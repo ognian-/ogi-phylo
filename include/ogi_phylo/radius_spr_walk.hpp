@@ -105,6 +105,9 @@ struct radius_spr_walk_continuation {
   double initial_temperature{}, cooling_rate{}, temperature{};
   uint64_t cooling_step{};
   radius_spr_walk_main_history main_history{radius_spr_walk_main_history::all_trials};
+  // Bound from the parallel descriptor, never inferred from a prior journal.
+  // An initialized condensed trajectory cannot resume through serial APIs.
+  radius_spr_source_policy source_policy{radius_spr_source_policy::all_nodes};
 };
 // Exclusive/nonpending working and its frozen source survive the call/join.
 // Score memory differs from working/source. Caller owns the COMPLETE declared

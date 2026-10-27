@@ -1,6 +1,7 @@
 #include <ogi_phylo/radius_spr_walk.hpp>
 #include "radius_spr_internal.hpp"
 #include "working_fitch_internal.hpp"
+#include <ogi/sort.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -108,8 +109,75 @@ bool query(radius_spr_job& job, uint64_t& score, uint64_t& ua,
 }
 } // namespace
 
-radius_spr_detail::lateral_cursor::lateral_cursor(const working_tree& tree,uint64_t radius) noexcept
-  :tree_{tree},bound_{tree.node_slots()},root_{tree.tree_root()},radius_{radius} {}
+bool radius_spr_detail::source_filter::prepare(const radius_spr_parallel_job& job,
+    radius_spr_source_metrics& metrics,ogi::stop_token stop,error& err) noexcept {
+  metrics={};
+  if(job.source_policy==radius_spr_source_policy::all_nodes)return true;
+  const auto started=clock_ns();
+  struct elapsed {radius_spr_source_metrics& value;uint64_t started;
+    ~elapsed(){value.preparation_ns=clock_ns()-started;}} timed{metrics,started};
+  const auto cancelled=[&]() noexcept {
+    return fail(err,errc::unsupported,job.id,"SPR source condensation cancelled");
+  };
+  // Caller has initialized lane0 and proved a TREE. SOURCE is compact even
+  // when logical MAIN retains old slots; no slot-sized bitmap is allocated.
+  const auto& source=*job.source;
+  const auto& ua=source.nodes[source.root];
+  const auto real_root=source.edges[source.outgoing[ua.outgoing_begin]].child;
+  for(uint64_t i=0;i<source.nodes.size();++i){
+    if(stop.stop_requested())return cancelled();
+    if(i!=source.root&&i!=real_root&&!source.nodes[i].outgoing_count)++metrics.leaf_sources;
+  }
+  if(metrics.leaf_sources>__SIZE_MAX__)
+    return fail(err,errc::overflow,job.id,"SPR source descriptor count overflow");
+  if(!leaves_.resize(size_t(metrics.leaf_sources),err))return false;
+  metrics.workspace_bytes=uint64_t(leaves_.capacity())*sizeof(leaf);
+  size_t position{};
+  for(uint64_t parent=0;parent<source.nodes.size();++parent){
+    const auto& p=source.nodes[parent];
+    for(uint64_t order=0;order<p.outgoing_count;++order){
+      if(stop.stop_requested())return cancelled();
+      const auto dense=source.edges[source.outgoing[p.outgoing_begin+order]].child;
+      const auto& n=source.nodes[dense];
+      if(dense==source.root||dense==real_root||n.outgoing_count)continue;
+      int compared{};
+      if(!source.genome_storage.compare(n.genome,n.genome,compared,err))return false;
+      leaves_[position++]={job.logical_work?uint64_t(n.source_id):dense,parent,order,
+        source.genome_storage.fingerprint(n.genome),dense,false};
+    }
+  }
+  error comparison_problem{};
+  if(leaves_.size()>1)ogi::sort_in_place(leaves_.begin(),leaves_.end(),[&](const leaf& a,const leaf& b) noexcept {
+    if(a.parent!=b.parent)return a.parent<b.parent;
+    if(a.fingerprint!=b.fingerprint)return a.fingerprint<b.fingerprint;
+    int order{};
+    // Every handle was checked before sorting; SOURCE remains immutable.
+    if(!source.genome_storage.compare(source.nodes[a.dense].genome,source.nodes[b.dense].genome,
+        order,comparison_problem))return a.order<b.order;
+    return order?order<0:a.order<b.order;
+  });
+  if(comparison_problem.code!=errc::none){err=comparison_problem;return false;}
+  if(stop.stop_requested())return cancelled();
+  for(size_t i=0;i<leaves_.size();++i){auto& current=leaves_[i];
+    if(stop.stop_requested())return cancelled();
+    if(i&&leaves_[i-1].parent==current.parent&&source.genome_storage.exact_equal(
+        source.nodes[leaves_[i-1].dense].genome,source.nodes[current.dense].genome)){
+      current.condensed=true;++metrics.condensed_sources;
+    }
+  }
+  if(leaves_.size()>1)ogi::sort_in_place(leaves_.begin(),leaves_.end(),
+    [](const leaf& a,const leaf& b) noexcept {return a.id<b.id;});
+  if(stop.stop_requested())return cancelled();
+  metrics.representative_sources=metrics.leaf_sources-metrics.condensed_sources;
+  metrics.prepared=true;return true;
+}
+bool radius_spr_detail::source_filter::excluded(uint64_t id,size_t& position) const noexcept {
+  while(position<leaves_.size()&&leaves_[position].id<id)++position;
+  return position<leaves_.size()&&leaves_[position].id==id&&leaves_[position].condensed;
+}
+radius_spr_detail::lateral_cursor::lateral_cursor(const working_tree& tree,uint64_t radius,
+    const source_filter* filter) noexcept
+  :tree_{tree},bound_{tree.node_slots()},root_{tree.tree_root()},radius_{radius},filter_{filter} {}
 uint64_t radius_spr_detail::lateral_cursor::parent(uint64_t node) const noexcept {
   return tree_.edge_at(tree_.node_at(node).parent_edge).parent;
 }
@@ -144,6 +212,7 @@ bool radius_spr_detail::lateral_cursor::next(lateral_pair& out) noexcept {
     while (source_next_ < bound_) {
       const auto candidate = source_next_++;
       if (!tree_.node_at(candidate).active || candidate == tree_.root() || candidate == root_) continue;
+      if(filter_&&filter_->excluded(candidate,leaf_next_))continue;
       src_ = candidate; previous_ = src_; lca_ = parent(src_); ascent_ = 1;
       sibling_ = tree_.node_at(lca_).first_child; break;
     }
@@ -384,9 +453,10 @@ bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop
   return true;
 }
 namespace {
-bool enumerate_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical,bool store) noexcept {
+bool enumerate_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical,bool store,
+    const radius_spr_detail::source_filter* filter) noexcept {
   phase_timer timed{job.report.scan_ns};
-  lateral_cursor cursor{logical ? *logical : *job.working,job.operation.radius}; lateral_pair pair{};
+  lateral_cursor cursor{logical ? *logical : *job.working,job.operation.radius,filter}; lateral_pair pair{};
   for (;;) {
     if (stop.stop_requested()) {
       job.report.cancelled = true; job.status = sampling_job_status::cancelled;
@@ -404,11 +474,13 @@ bool enumerate_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree
   }
 }
 } // namespace
-bool radius_spr_detail::enumerate_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical) noexcept {
-  return ::ogi_phylo::enumerate_pairs(job,stop,logical,true);
+bool radius_spr_detail::enumerate_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical,
+    const source_filter* filter) noexcept {
+  return ::ogi_phylo::enumerate_pairs(job,stop,logical,true,filter);
 }
-bool radius_spr_detail::count_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical) noexcept {
-  return ::ogi_phylo::enumerate_pairs(job,stop,logical,false);
+bool radius_spr_detail::count_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical,
+    const source_filter* filter) noexcept {
+  return ::ogi_phylo::enumerate_pairs(job,stop,logical,false,filter);
 }
 bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_t end,
     ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* lane,

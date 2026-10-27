@@ -5,6 +5,10 @@
 
 namespace ogi_phylo {
 
+// Opt-in search-source condensation only. Every named leaf, its payload and
+// every destination remain present. Multiplicity and seeded choices can change.
+enum class radius_spr_source_policy : uint8_t { all_nodes = 0, identical_sibling_leaves = 1 };
+
 struct radius_spr_options {
   uint64_t radius{2}, pair_cap{8};
   working_fitch_scoring scoring{working_fitch_scoring::full_tree};

@@ -2031,8 +2031,10 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
   job.report = {}; job.problem = {}; job.status = sampling_job_status::running;
   auto& report = job.report; auto& scan = report.scan;
   report.trial_history=job.trial_history;
+  report.source_policy=job.source_policy;
   const bool indexed = job.operation.scoring == working_fitch_scoring::affected_ancestors;
   working_fitch_detail::scan_index shared_index{*job.lanes[0].memory};
+  radius_spr_detail::source_filter sources{*job.lanes[0].memory};
   working_fitch_detail::scan_index::query_lane bindings[64]{};
   report.reserved_bytes = admission; report.source_current_bytes = job.source->memory->current();
   report.controller_current_bytes = state.options.memory->current();
@@ -2048,7 +2050,7 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
   const bool succeeded = [&]() noexcept {
     if (stopped() || !radius_spr_collect_detail::initialize_parallel_lane(job,0,err) || stopped() ||
         !radius_spr_collect_detail::prepare_parallel(job,state.options.cancellation,err,
-          indexed?&shared_index:nullptr)) return false;
+          indexed?&shared_index:nullptr,&sources)) return false;
     // The baseline fence and original logical enumeration (when prescribed)
     // are complete before other lane owners or asynchronous tasks are touched.
     // Workers never borrow mutable logical WORK; they consume only its journal.
@@ -2120,6 +2122,7 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
   // All spawned callbacks and deferred task frames have joined/drained above.
   for (size_t i = 0; i < job.lane_count; ++i) bindings[i] = {};
   shared_index.release();
+  sources.release();
   const bool completed = radius_spr_collect_detail::finish_parallel(job,succeeded,state.options.cancellation,err);
   for (size_t i = 0; i < job.lane_count; ++i) {
     auto& lane = job.lanes[i];
@@ -2153,6 +2156,7 @@ class packet_execution {
   const bool indexed;
   uint64_t allocations[64]{},copies[64]{},query_peaks[64]{};
   working_fitch_detail::scan_index shared_index;
+  radius_spr_detail::source_filter sources;
   working_fitch_detail::scan_index::query_lane bindings[64]{};
   radius_spr_collect_report baseline{};
   uint64_t passes{};
@@ -2166,7 +2170,7 @@ class packet_execution {
       sampling_spr_batch_metrics& batch,error& problem,uint64_t admission) noexcept
     :state{owner},packet_job{value},job{value.scan},metrics{batch},err{problem},report{job.report},
      scan{report.scan},packets{value.packets},indexed{job.operation.scoring==working_fitch_scoring::affected_ancestors},
-     shared_index{*job.lanes[0].memory} {
+     shared_index{*job.lanes[0].memory},sources{*job.lanes[0].memory} {
     err={};metrics={};
     metrics.workers_requested=state.options.workers;metrics.aggregate_reserved_bytes=admission;
     for(size_t i=0;i<job.lane_count;++i){auto& lane=job.lanes[i];
@@ -2177,7 +2181,7 @@ class packet_execution {
     }
     job.report={};job.problem={};job.status=sampling_job_status::running;packet_job.packets={};
     for(uint64_t i=0;i<job.max_moves;++i)job.ranks[i]={};
-    report.trial_history=job.trial_history;report.reserved_bytes=admission;
+    report.trial_history=job.trial_history;report.source_policy=job.source_policy;report.reserved_bytes=admission;
     report.source_current_bytes=job.source->memory->current();
     report.controller_current_bytes=state.options.memory->current();scan.attempted=true;
   }
@@ -2191,7 +2195,7 @@ class packet_execution {
   bool prepare() noexcept {
     if(stopped()||!radius_spr_collect_detail::initialize_parallel_lane(job,0,err)||stopped()||
        !radius_spr_collect_detail::prepare_ranked_packets(packet_job,state.options.cancellation,err,
-         indexed?&shared_index:nullptr))return false;
+         indexed?&shared_index:nullptr,&sources))return false;
     const auto active=scan.pairs<job.lane_count?size_t(scan.pairs):job.lane_count;
     const auto width=job.candidate_capacity<active?job.candidate_capacity:active;
     for(size_t i=1;i<width;++i)
@@ -2213,7 +2217,7 @@ class packet_execution {
     packets={};packets.enumeration_complete=true;selected=eligible=processed_pairs=0;found=false;witness={};witness_index=spr_no_id;
     for(auto& rank:chosen)rank={};
     radius_spr_detail::lateral_cursor cursor{job.logical_work?*job.logical_work:*job.lanes[0].working,
-                                            job.operation.radius};
+                                            job.operation.radius,&sources};
     uint64_t begin{};
     while(begin<scan.pairs){
       if(stopped())return false;
@@ -2312,6 +2316,7 @@ class packet_execution {
     observe();
     for(size_t i=0;i<job.lane_count;++i)bindings[i]={};
     shared_index.release();
+    sources.release();
     for(size_t i=0;i<job.lane_count;++i){auto& lane=job.lanes[i];
       lane.allocation_delta=lane.working_memory->allocation_count()+lane.memory->allocation_count()-allocations[i];
       lane.copy_delta=lane.working_memory->tracked_copy_bytes()+lane.memory->tracked_copy_bytes()-copies[i];
@@ -2435,6 +2440,9 @@ bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& para
     :radius_spr_collect_detail::check_parallel(parallel,metrics,err,output_safe,options.memory,
        options.aggregate_owned_bytes,parallel_admission,problem);
   if(!parallel_valid){if(output_safe)err=problem;return false;}
+  if(walk.continuation.enabled&&walk.continuation.initialized&&
+     walk.continuation.source_policy!=parallel.source_policy)
+    return fail(err,errc::invalid_graph,walk.id,"parallel WALK source policy differs from its continuation");
   if((!current&&walk.operation.max_steps!=1)||parallel.status!=sampling_job_status::pending||
      parallel.logical_work!=walk.working||parallel.id!=walk.id||parallel.candidates!=walk.candidates||
      parallel.candidate_capacity!=walk.candidate_capacity||parallel.operation.radius!=walk.operation.radius||
@@ -2571,6 +2579,7 @@ bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radiu
   if(!check_parallel_walk(walk,parallel,metrics,err,state.options,state.capacity,admission))return false;
   const auto started=clock_ns();err={};
   radius_spr_walk_detail::begin_segment(walk);
+  if(walk.continuation.enabled)walk.continuation.source_policy=parallel.source_policy;
   radius_spr_walk_detail::segment_observation observed{walk,started};
   auto& step=walk.steps[0];radius_spr_walk_detail::begin_step(walk,step);
   if(!parallel_walk_step(*this,walk,parallel,step,metrics,admission,err,state.options.cancellation))return false;
@@ -2590,6 +2599,7 @@ bool sampling_executor::run_radius_spr_walk_trajectory(radius_spr_walk_job& walk
   struct elapsed{radius_spr_walk_trajectory_metrics& value;uint64_t began;
     ~elapsed(){value.total_ns=clock_ns()-began;}} total{summary,started};
   radius_spr_walk_detail::begin_segment(walk);
+  if(walk.continuation.enabled)walk.continuation.source_policy=parallel.source_policy;
   radius_spr_walk_detail::segment_observation observed{walk,started};
   // These caller owners contain only this accepted execution's private work.
   // Cleanup precedes CURRENT destruction on every refresh and every return;
@@ -2633,6 +2643,7 @@ bool sampling_executor::run_radius_spr_walk_uniform_packets(radius_spr_walk_job&
     ~elapsed(){out.trajectory.total_ns=clock_ns()-began;out.physical_queries=add(job.report.query_count,out.lookup_queries);}
   } total{summary,walk,started};
   radius_spr_walk_detail::begin_segment(walk);
+  if(walk.continuation.enabled)walk.continuation.source_policy=parallel.source_policy;
   radius_spr_walk_detail::segment_observation observed{walk,started};
   struct lanes{radius_spr_parallel_job& job;~lanes(){retire_walk_lanes(job);}} cleanup{parallel};
   for(uint64_t i=0;i<walk.operation.max_steps;++i){auto& step=walk.steps[i];

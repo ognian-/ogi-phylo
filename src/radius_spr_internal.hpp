@@ -7,17 +7,30 @@ namespace ogi_phylo { struct radius_spr_walk_job; struct radius_spr_walk_step; }
 
 namespace ogi_phylo::radius_spr_detail {
 struct lateral_pair { uint64_t src{}, dst{}, lca{}; };
+// One compact SOURCE epoch. Sorting groups exact sibling-leaf genomes, then
+// restores logical-ID order for cursor lookup. No worker borrows these records.
+class source_filter {
+  struct leaf { uint64_t id{}, parent{}, order{}, fingerprint{}, dense{}; bool condensed{}; };
+  buffer<leaf> leaves_;
+ public:
+  explicit source_filter(memory_budget& memory) noexcept : leaves_{memory,true} {}
+  bool prepare(const radius_spr_parallel_job&,radius_spr_source_metrics&,ogi::stop_token,error&) noexcept;
+  bool excluded(uint64_t id,size_t& position) const noexcept;
+  void release() noexcept { leaves_=buffer<leaf>{}; }
+};
 // Constant-size cursor over one restored baseline. Trial appends never enter
 // its latched source bound, and every advance follows a complete rollback.
 class lateral_cursor {
   const working_tree& tree_;
   const uint64_t bound_, root_, radius_;
+  const source_filter* filter_{};
+  size_t leaf_next_{};
   uint64_t source_next_{}, src_{spr_no_id}, lca_{spr_no_id}, previous_{spr_no_id}, ascent_{};
   uint64_t sibling_{spr_no_id}, destination_{spr_no_id}, subtree_{spr_no_id}, depth_{}, remaining_{};
   uint64_t parent(uint64_t) const noexcept;
   void advance_subtree() noexcept;
  public:
-  lateral_cursor(const working_tree&,uint64_t radius) noexcept;
+  lateral_cursor(const working_tree&,uint64_t radius,const source_filter* = nullptr) noexcept;
   bool next(lateral_pair&) noexcept;
 };
 // Private compiled seam: same complete scan as radius-best, no winner replay.
@@ -27,8 +40,10 @@ bool run_scan(radius_spr_job&, ogi::stop_token) noexcept;
 // pair evaluator, takes one known baseline and never commits a trial.
 bool query_baseline(radius_spr_job&, ogi::stop_token,
                     working_fitch_detail::scan_index* = nullptr) noexcept;
-bool enumerate_pairs(radius_spr_job&, ogi::stop_token,const working_tree* logical=nullptr) noexcept;
-bool count_pairs(radius_spr_job&, ogi::stop_token,const working_tree* logical=nullptr) noexcept;
+bool enumerate_pairs(radius_spr_job&, ogi::stop_token,const working_tree* logical=nullptr,
+                     const source_filter* = nullptr) noexcept;
+bool count_pairs(radius_spr_job&, ogi::stop_token,const working_tree* logical=nullptr,
+                 const source_filter* = nullptr) noexcept;
 bool score_range(radius_spr_job&, uint64_t begin, uint64_t end, ogi::stop_token,
                  const working_fitch_detail::scan_index::query_lane* = nullptr,
                  const graph* logical_coordinates=nullptr,bool reuse_scratch=false,
@@ -79,9 +94,11 @@ bool check_ranked_packets(const radius_spr_ranked_packet_job&,const sampling_spr
                          uint64_t& admission,error&) noexcept;
 bool initialize_parallel_lane(radius_spr_parallel_job&, size_t, error&) noexcept;
 bool prepare_parallel(radius_spr_parallel_job&, ogi::stop_token, error&,
-                      working_fitch_detail::scan_index* = nullptr) noexcept;
+                      working_fitch_detail::scan_index* = nullptr,
+                      radius_spr_detail::source_filter* = nullptr) noexcept;
 bool prepare_ranked_packets(radius_spr_ranked_packet_job&,ogi::stop_token,error&,
-                            working_fitch_detail::scan_index* = nullptr) noexcept;
+                            working_fitch_detail::scan_index* = nullptr,
+                            radius_spr_detail::source_filter* = nullptr) noexcept;
 bool score_parallel_lane(radius_spr_parallel_job&, size_t, ogi::stop_token,
                          const working_fitch_detail::scan_index::query_lane* = nullptr,
                          uint64_t candidate_base=0) noexcept;

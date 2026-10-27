@@ -89,6 +89,13 @@ struct radius_spr_parallel_lane {
   // preparation, dimensions and mask capacity belong to report.scan.index.
   radius_spr_report report{};
 };
+struct radius_spr_source_metrics {
+  bool prepared{};
+  uint64_t leaf_sources{}, representative_sources{}, condensed_sources{};
+  // Descriptor payload only, excluding allocator headers; charged to lane0
+  // SCORE until the joined epoch closes. Preparation runs once across passes.
+  uint64_t workspace_bytes{}, preparation_ns{};
+};
 struct radius_spr_parallel_report {
   // Global pairs/ranks, no aggregate slot IDs. scan_ns is joined scoring wall;
   // query_ns is SUM query work, including the ONE coordinator baseline.
@@ -100,6 +107,8 @@ struct radius_spr_parallel_report {
   spr_trial_history trial_history{spr_trial_history::retain_history};
   uint64_t initialized_lanes{}, active_lanes{}, initialize_ns{}, enumeration_ns{};
   uint64_t source_current_bytes{}, controller_current_bytes{}, reserved_bytes{};
+  radius_spr_source_policy source_policy{radius_spr_source_policy::all_nodes};
+  radius_spr_source_metrics sources{};
 };
 // Every private WORK initializes from the fresh immutable source, preserving
 // its dense node/edge IDs and fixed UA. Default enumeration uses that domain;
@@ -157,6 +166,11 @@ struct radius_spr_parallel_job {
   // borrows end before reclamation. A failed begin can retain an unpublished
   // partial tail and stops its range. Logical CAP journals/ranks are unchanged.
   spr_trial_history trial_history{spr_trial_history::retain_history};
+  // Keep the first ordered child in each exact-genome sibling-leaf group as
+  // a SOURCE. Other leaves remain destinations; inner sources are unchanged.
+  // The filtered neighborhood defines CAP, candidate ordinals and ranks.
+  // Preparation is O(L) scratch and O(L log L) comparisons, not sibling pairs.
+  radius_spr_source_policy source_policy{radius_spr_source_policy::all_nodes};
 };
 
 struct radius_spr_ranked_packet_report {

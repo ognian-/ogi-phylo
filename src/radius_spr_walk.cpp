@@ -168,6 +168,10 @@ bool preflight(radius_spr_walk_job* jobs, size_t count, memory_budget* controlle
   for (size_t i = 0; i < count; ++i) {
     const auto& job = jobs[i]; const auto& working = *job.working;
     const auto& progress = job.continuation;
+    if(progress.enabled&&progress.initialized&&
+       (progress.source_policy!=radius_spr_source_policy::all_nodes&&
+        (!coordinator||progress.source_policy!=radius_spr_source_policy::identical_sibling_leaves)))
+      return fail(err,errc::invalid_graph,i,"radius walk source policy requires matching coordinator execution");
     if (progress.enabled && progress.initialized &&
         (progress.owner != job.working || progress.source != working.source() ||
          progress.id != job.id || progress.move_seed != job.operation.move_seed ||
