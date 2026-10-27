@@ -2,15 +2,15 @@
 
 ## Current five-campaign authorization — C149–153 / larch181–185
 
-The authorization is **2/5 ACTIVE**, from verified clean baseline
-shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Run1 completed under
-[CAMPAIGN-149.md](../ckit/CAMPAIGN-149.md); Run2 completed under
-[CAMPAIGN-150.md](../ckit/CAMPAIGN-150.md): prototypes/forward calls and mapped parallel
-endpoint SCAN. Run3 is selected under [CAMPAIGN-151.md](../ckit/CAMPAIGN-151.md): real
-two-argument calls/prototypes and saved ordinary K1..50. No Run3 result is claimed.
-The later two scopes derive from preceding verified results and remain unselected.
-Count reviewed four-clean/native-idle checkpoints, finish exactly five campaigns
-and final audit, then **STOP; no sixth**. Earlier outcomes/history remain unchanged.
+The authorization is **3/5 ACTIVE**, from verified clean baseline
+shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Run3 completed under
+[CAMPAIGN-151.md](../ckit/CAMPAIGN-151.md): two-argument calls/prototype scopes
+and saved ordinary K1..50. Run4 is selected under
+[CAMPAIGN-152.md](../ckit/CAMPAIGN-152.md): void-expression composition and
+saved drift fanout materialization. No Run4 result is claimed. One final scope
+remains unselected, derived from the preceding verified result. Count reviewed
+four-clean/native-idle checkpoints, finish exactly five campaigns and final audit,
+then **STOP; no sixth**. Earlier outcomes/history remain unchanged.
 
 Preserve decoupled authored full-C grammar, small compiled interfaces/live
 dependencies and practical build/RSS/fanout/ownership feedback. Larch3 retains
@@ -22,6 +22,32 @@ work only, keep receipts external and commits local; no new proof-ledger or
 forced timing/biology gate.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c149153--larch181185) owns selection/progress.
+
+## Run3 — C151 / larch183: complete
+
+Counted once at the [actual checkpoint](../ogi-phylo-results/campaign151-larch183.Jyg5XsOS/run3-completion-checkpoint.json),
+2026-10-27 08:08:48.771175 UTC: shared475525a/C9422d52/Appd84d03e/libogi
+cd0b04f, four clean/native idle, ancestry and77 frozen entries verified.
+**3/5 ACTIVE**.
+
+App183 source `9e70268` exposes saved ordinary begin K1..50 after its execution
+wrapper, with same-owner policy word6 and K/COUNT checks before effects. Omitted
+weightedK1/ALL0, drift and one-shot families remain; no native algorithm, report
+layout, bank, owner or quota changed. Pure/native/script STAR K4 versus K6 pins
+14/29/16 versus16/39/21 and continued17/45/24 versus18/53/29, with source-free
+payloads, saved binding, copied status and once-only effects.
+[Receipt](../ogi-phylo-results/campaign151-larch183.Jyg5XsOS/app-final-summary.md):
+FIRST production8TUs13.069s/143304KiB passed. Composite Release10 retains FIRST8
+and retries failed NEW2 only; FIRST NEW ASan/TSan2 pass in .841/2.616s.
+Twelve commands, one retained exit8, zero warnings/sanitizer diagnostics.
+
+Both failures were test mistakes missed in review: `f16e6a3` changes typed/script
+CAP64 to68 to match the pre-existing continued68-pair oracle; `d84d03e` captures
+refinement offset before deliberately rejected dispatch replaces it with
+malformed/offset0. Original payload/span checks and failed epochs remain; no
+production fix, diagnostic epoch or passing-target replay. Fifteen shared
+header-dependent TUs across production/sanitizers are counted; no MIR dependency
+was introduced. Full C/non-ML parity and release qualification remain unfinished.
 
 ## Run2 — C150 / larch182: complete
 
