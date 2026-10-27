@@ -46,13 +46,14 @@ void ranges(){const char* selectors[]{"","all_profitable","exhaustive_weighted"}
   }}
 void numeric(){memory_budget main{64*mib},parse{16*mib};error e{};{larch3::workspace w{main,options()};larch3::command_frontend f{parse};char source[4096]{};
   const char* v[19]{"1979","12","0","16777216","16777216","3","0","1","64","0","1","1","0","0","0","0","0","50","1"};
+  uint64_t refinement_offset{};
   const auto reject=[&](const char* message,bool at_k=false){const auto current=main.current(),allocations=main.allocation_count();CHECK(f.begin(text(source),e)&&f.refine(4,e)==larch3::parse_status::invalid&&(!message||strstr(e.message,message)));
-    if(at_k){const auto* at=strstr(source,")),");CHECK(at&&e.offset==size_t(at+3-source));}larch3::dispatch_result d{};CHECK(!f.dispatch(w,nullptr,d,e)&&!d.committed_commands&&!w.object_count()&&main.current()==current&&main.allocation_count()==allocations);};
+    refinement_offset=e.offset;if(at_k){const auto* at=strstr(source,")),");CHECK(at&&e.offset==size_t(at+3-source));}larch3::dispatch_result d{};CHECK(!f.dispatch(w,nullptr,d,e)&&e.code==errc::malformed&&!e.offset&&!d.committed_commands&&!w.object_count()&&main.current()==current&&main.allocation_count()==allocations);};
   for(unsigned i=0;i<19;++i){const auto old=v[i];v[i]="1+";REQUIRE(command(source,sizeof source,"builder",v));reject("expected unsigned integer");v[i]=old;}
   char long_name[65]{};memset(long_name,'x',64);v[0]="0-1";REQUIRE(command(source,sizeof source,long_name,v));reject("object name exceeds 63 bytes");
   v[17]="1+";REQUIRE(command(source,sizeof source,long_name,v));reject("expected unsigned integer");v[0]="1979";v[17]="50";
   constexpr unsigned roles[]{0,10,14,17,18};const char* missing[]{"unknown_seed","unknown_scan","unknown_pc","unknown_k","unknown_count"};
-  for(unsigned i=0;i<5;++i)v[roles[i]]=missing[i];for(unsigned i=0;i<5;++i){REQUIRE(command(source,sizeof source,"builder",v));reject("unknown constant name");CHECK(e.offset==size_t(strstr(source,missing[i])-source));v[roles[i]]=i==0?"1979":i==3?"50":i==4?"1":i==1?"1":"0";}
+  for(unsigned i=0;i<5;++i)v[roles[i]]=missing[i];for(unsigned i=0;i<5;++i){REQUIRE(command(source,sizeof source,"builder",v));reject("unknown constant name");CHECK(refinement_offset==size_t(strstr(source,missing[i])-source));v[roles[i]]=i==0?"1979":i==3?"50":i==4?"1":i==1?"1":"0";}
   const char* bad_k[]{"0","51"};for(const auto* value:bad_k){v[17]=value;REQUIRE(command(source,sizeof source,"builder",v));reject("K must be 1..50",true);}v[17]="50";
   v[14]="1";REQUIRE(command(source,sizeof source,"builder",v,"all_profitable"));reject("ALL does not accept a ranked K override",true);v[14]="0";
   v[15]="1";v[16]="16777216";REQUIRE(command(source,sizeof source,"builder",v,"exhaustive_weighted")&&ready(f,source,e));v[15]=v[16]="0";
