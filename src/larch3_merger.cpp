@@ -70,6 +70,8 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
        e.fanout.pair_cap == f.fanout.pair_cap && e.fanout.max_moves == f.fanout.max_moves &&
        e.fanout.acceptance == f.fanout.acceptance && e.fanout.mode == f.fanout.mode &&
        e.fanout.scoring == f.fanout.scoring && e.materialization.lanes == f.materialization.lanes &&
+       e.materialization.packet_pairs == f.materialization.packet_pairs &&
+       e.materialization.source_policy == f.materialization.source_policy &&
        (e.materialization.lanes==1 || (e.materialization.work_bytes == f.materialization.work_bytes &&
         e.materialization.output_bytes == f.materialization.output_bytes))));
 }
@@ -1320,8 +1322,15 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     }
     if (!validate_radius_spr_walk_selection(walk,err)) return finish(false);
     const bool parallel_walk=with_fanout&&policy.materialization.lanes>1;
+    if(with_fanout&&((policy.materialization.source_policy!=radius_spr_source_policy::all_nodes&&
+        policy.materialization.source_policy!=radius_spr_source_policy::identical_sibling_leaves)||
+       (!parallel_walk&&(policy.materialization.packet_pairs||policy.materialization.source_policy!=radius_spr_source_policy::all_nodes))||
+       (policy.materialization.packet_pairs&&walk.selection!=radius_spr_walk_selection::random_uniform))){
+      fail(err,errc::invalid_graph,0,"fanout scan needs B2..4; packets require uniform WALK and a valid source policy");return finish(false);
+    }
     uint64_t extra{}, combined{}, slots{1}, edge_slots{}, journals{}, step_bytes{}, fanout_bytes{};
-    const auto cap = with_fanout && fanout.pair_cap > walk.pair_cap ? fanout.pair_cap : walk.pair_cap;
+    const auto cap = parallel_walk&&policy.materialization.packet_pairs ? policy.materialization.packet_pairs
+      :with_fanout && fanout.pair_cap > walk.pair_cap ? fanout.pair_cap : walk.pair_cap;
     if (!checked_add(start,identities,drift_start) || !checked_mul(total,count,extra) ||
         !checked_mul(extra,policy.max_attempts,extra) ||
         !checked_add(identities,extra,combined) || !checked_add(start,combined-1,last_id) ||

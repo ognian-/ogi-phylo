@@ -249,7 +249,7 @@ struct optimize_drift_syntax {
 };
 // Auxiliary semantic fact: kind0, selection1, emission2; STEPS/THRESHOLD/
 // BUDGET/TEMP_MILLI/COOL_PPM/ATTEMPTS in3..8, mode9; optional fanout K/B/WORK/
-// OUTPUT in10..13, allzero absent, unused14..15 zero. Main fact stays unchanged.
+// OUTPUT in10..13, optional scan P/SOURCES in14/15. Main fact stays unchanged.
 ckit::grammar::status recognize_optimize_drift(ckit::context&, ckit::grammar::token_range,
     ckit::grammarlet_handle expected_parent, optimize_drift_syntax&) noexcept;
 const char* optimize_drift_signature() noexcept;
@@ -259,12 +259,23 @@ optimize_number_rule optimize_drift_numeric_rule(size_t source_order,
 struct optimize_drift_fanout_syntax {
   original_arguments inner{};
   ckit::grammar::token_range expressions[4]{};
+  ckit::grammar::token_range scan_range{};
   ckit::span problem{};
 };
 ckit::grammar::status recognize_optimize_drift_fanout(ckit::context&,ckit::grammar::token_range,
     ckit::grammarlet_handle expected_parent,optimize_drift_fanout_syntax&) noexcept;
 const char* optimize_drift_fanout_signature() noexcept;
 optimize_number_rule optimize_drift_fanout_numeric_rule(size_t source_order) noexcept;
+enum class optimize_scan_sources : uint64_t { all_nodes, identical_sibling_leaves };
+struct optimize_drift_scan_syntax {
+  original_arguments inner{};
+  ckit::grammar::token_range packet_pairs{};
+  optimize_scan_sources sources{};
+  ckit::span problem{};
+};
+ckit::grammar::status recognize_optimize_drift_scan(ckit::context&,ckit::grammar::token_range,
+    ckit::grammarlet_handle expected_parent,optimize_drift_scan_syntax&) noexcept;
+const char* optimize_drift_scan_signature() noexcept;
 
 // Outer roles are a completed coarse stage, not proof of budget/search/anneal
 // literal or numeric syntax. The caller checks six NO-FOLD ranges first.

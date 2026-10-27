@@ -515,6 +515,19 @@ void sum_walk_execution(radius_spr_walk_trajectory_metrics& total,
   if(value.aggregate_reserved_bytes>total.aggregate_reserved_bytes)total.aggregate_reserved_bytes=value.aggregate_reserved_bytes;
   if(value.refresh_remap_bytes>total.refresh_remap_bytes)total.refresh_remap_bytes=value.refresh_remap_bytes;
 }
+resident_walk_packet_metrics packet_metrics(const radius_spr_walk_uniform_packet_metrics& p,
+    uint64_t logical) noexcept {
+  return {logical,p.scan_packets,p.lookup_attempted,p.lookup_completed,p.lookup_packets,
+    p.lookup_pairs,p.lookup_scored_pairs,p.lookup_queries,p.lookup_ns,p.physical_queries};
+}
+void sum_walk_packets(resident_walk_packet_metrics& a,const resident_walk_packet_metrics& b) noexcept {
+  const auto sum=[](uint64_t& x,uint64_t y){if(!add(x,y))x=__UINT64_MAX__;};
+  sum(a.logical_queries,b.logical_queries);sum(a.scan_packets,b.scan_packets);
+  sum(a.lookup_attempted,b.lookup_attempted);sum(a.lookup_completed,b.lookup_completed);
+  sum(a.lookup_packets,b.lookup_packets);sum(a.lookup_pairs,b.lookup_pairs);
+  sum(a.lookup_scored_pairs,b.lookup_scored_pairs);sum(a.lookup_queries,b.lookup_queries);
+  sum(a.lookup_ns,b.lookup_ns);sum(a.physical_queries,b.physical_queries);
+}
 void sum_spr_batch(sampling_spr_batch_metrics& total,const sampling_spr_batch_metrics& value) noexcept {
   const auto sum=[](uint64_t& a,uint64_t b){if(!add(a,b))a=__UINT64_MAX__;};
   total.started=total.started||value.started;
@@ -541,6 +554,7 @@ class evaluation_wave_group {
   resident_parallel_evaluation_report* history_{};
   lane* lanes_{};
   size_t count_{}, constructed_{}, used_{};
+  fanout_materialization_options scan_options_{};
   static void sum(uint64_t& total,uint64_t value) noexcept { if (!add(total,value)) total=__UINT64_MAX__; }
   bool initialize(error& err) noexcept {
     if (lanes_) return true;
@@ -561,6 +575,7 @@ class evaluation_wave_group {
   }
   evaluation_wave_group(memory_budget& controller,const fanout_materialization_options& options,
       resident_parallel_evaluation_report* report) noexcept : controller_{controller} {
+    scan_options_=options;
     if (!report || options.lanes==1) return;
     report_=history_=report; count_=size_t(options.lanes);
     work_bytes_=options.work_bytes; output_bytes_=options.output_bytes;
@@ -608,7 +623,9 @@ class evaluation_wave_group {
     struct restore_score{radius_spr_walk_job& job;memory_budget* memory;memory_budget* option;
       ~restore_score(){job.memory=memory;job.options.memory=option;}} restore{target,target.memory,target.options.memory};
     target.memory=&lanes_[0].assigned_memory;target.options.memory=target.memory;
-    radius_spr_parallel_job scan{};scan.id=target.id;scan.source=&source;scan.logical_work=target.working;
+    radius_spr_ranked_packet_job packet{};auto& scan=packet.scan;
+    scan.id=target.id;scan.source=&source;scan.logical_work=target.working;
+    scan.source_policy=scan_options_.source_policy;
     scan.trial_history=spr_trial_history::reuse_scratch;
     scan.logical_score=score;scan.logical_ua_score=ua;scan.options=target.options;scan.options.memory=nullptr;
     scan.options.root_boundary={&source.genome_storage,source.nodes[source.root].genome};
@@ -617,7 +634,11 @@ class evaluation_wave_group {
     scan.candidates=target.candidates;scan.candidate_capacity=target.candidate_capacity;
     scan.ranks=ranks;scan.rank_capacity=rank_capacity;
     auto refresh=target.options;refresh.memory=source.memory;refresh.root_boundary={};
-    observed.completed=executor.run_radius_spr_walk_trajectory(target,scan,source,refresh,observed.execution,err);
+    if(scan_options_.packet_pairs){radius_spr_walk_uniform_packet_metrics execution{};
+      observed.completed=executor.run_radius_spr_walk_uniform_packets(target,packet,source,refresh,execution,err);
+      observed.execution=execution.trajectory;observed.packets=packet_metrics(execution,target.report.query_count);
+      observed.last_packets=packet.packets;observed.last_lookup=execution.last_lookup;
+    }else observed.completed=executor.run_radius_spr_walk_trajectory(target,scan,source,refresh,observed.execution,err);
     observed.last_scan=scan.report;
     for(size_t i=0;i<count_;++i){const auto& lane=lanes[i];auto& out=observed.lanes[i];
       out.begin=lane.begin;out.end=lane.end;out.initialize_ns=lane.initialize_ns;
@@ -643,7 +664,8 @@ class evaluation_wave_group {
       lanes[i].working=&lanes_[i].working; lanes[i].working_memory=&lanes_[i].working_memory;
       lanes[i].memory=&lanes_[i].assigned_memory; // OUTPUT is temporary SCORE.
     }
-    radius_spr_parallel_job scan{};
+    radius_spr_ranked_packet_job packet{};auto& scan=packet.scan;
+    scan.source_policy=scan_options_.source_policy;
     scan.trial_history=spr_trial_history::reuse_scratch;
     scan.id=target.id; scan.source=&source; scan.logical_work=&logical;
     scan.logical_score=score; scan.logical_ua_score=ua;
@@ -653,7 +675,10 @@ class evaluation_wave_group {
     scan.max_moves=target.operation.max_moves; scan.mode=target.operation.mode; scan.leaf_access=target.leaf_access;
     scan.lanes=lanes; scan.lane_count=count_; scan.candidates=target.candidates; scan.candidate_capacity=target.candidate_capacity;
     scan.ranks=target.ranks; scan.rank_capacity=target.rank_capacity;
-    const bool complete=executor.run_radius_spr_parallel(scan,observed.batch,err);
+    const bool complete=scan_options_.packet_pairs
+      ?executor.run_radius_spr_ranked_packets(packet,observed.batch,err)
+      :executor.run_radius_spr_parallel(scan,observed.batch,err);
+    observed.packets=packet.packets;
     observed.native=scan.report;
     for (size_t i=0;i<count_;++i) {
       const auto& lane=lanes[i]; auto& out=observed.lanes[i];
@@ -1759,6 +1784,11 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   if (!materialization.lanes || materialization.lanes>4 ||
       (materialization.lanes>1 && (!materialization.work_bytes || !materialization.output_bytes)))
     return fail(err,errc::resource_limit,0,"fanout materialization needs lanes1..4; parallel requires COUNT1..4 and positive WORK/OUTPUT limits");
+  if((materialization.source_policy!=radius_spr_source_policy::all_nodes&&
+      materialization.source_policy!=radius_spr_source_policy::identical_sibling_leaves)||
+     (!parallel_walk&&(materialization.packet_pairs||materialization.source_policy!=radius_spr_source_policy::all_nodes))||
+     (materialization.packet_pairs&&(checkpoints?checkpoints->operation:walk->operation).selection!=radius_spr_walk_selection::random_uniform))
+    return fail(err,errc::invalid_graph,0,"fanout scan needs B2..4; packets require uniform WALK and a valid source policy");
   const bool indexed = walking ? (materialization.lanes==1 && options_.radius_scoring == working_fitch_scoring::affected_ancestors) ||
       (fanout && materialization.lanes==1 && fanout->operation.scoring == working_fitch_scoring::affected_ancestors)
     : options_.radius_scoring == working_fitch_scoring::affected_ancestors;
@@ -1772,7 +1802,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   uint64_t last_id{}, slots{1}, edges{}, candidates_count{}, ranks_count{}, candidate_bytes{}, rank_bytes{}, bytes{};
   uint64_t fanout_slots{}, fanout_ranks{}, fanout_bytes{};
   const auto replay_capacity = all ? pair_cap : bound;
-  const auto candidate_cap = fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;
+  const auto candidate_cap = materialization.packet_pairs ? materialization.packet_pairs
+    : fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;
   const uint64_t result_size = walking ? sizeof(radius_spr_walk_step) : sizeof(radius_spr_rank);
   if (!checked_add(start, count - 1, last_id) ||
       (!parallel_walk&&!checked_add(pair_cap, walking ? 1 : replay_capacity, slots)) ||
@@ -2816,7 +2847,9 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   const uint64_t max_epochs = descent ? descent->max_epochs : 1;
   const uint64_t max_moves = all ? pair_cap : collect ? collect->max_moves : fanout ? fanout->operation.max_moves : 1;
   const uint64_t max_steps = walk ? walk->max_steps : 1;
-  const auto candidate_cap = fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;
+  const auto candidate_cap = parallel_fanout&&fanout->materialization.packet_pairs
+    ?fanout->materialization.packet_pairs
+    :fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;
   if (radius_mode) {
     if (!radius || !pair_cap || !max_epochs || !max_moves ||
         (!all && max_moves > (fanout ? radius_spr_rank_capacity : 4)) ||
@@ -3841,6 +3874,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             if(n.scan.attempted||n.initialized_lanes||n.initialize_ns||!phase.attempted){
               phase.attempted=true;phase.last_row=row;phase.source_id=current.source_id;
               phase.native=n;phase.batch=current.batch;
+              phase.packets=current.packets;
               for(size_t lane=0;lane<4;++lane)phase.lanes[lane]=current.lanes[lane];
             }
             if(!complete)return false;
@@ -4278,15 +4312,17 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               resident_parallel_walk_report current{};
               const bool complete=fanout_bank.walk(executor,*fanout_sources[row],job,score,ua,
                 ranks.data()+row*size_t(max_moves),size_t(max_moves),current,err);
-              observed.completed=complete;observed.execution=current.execution;
+              observed.completed=complete;observed.execution=current.execution;observed.packets=current.packets;
               // No outer COUNT batch exists. Every submitted inner task has
               // joined before this coordinator call returns, including errors.
               level.joined=level.joined||current.execution.submitted!=0;
               if(current.execution.scan_calls){phase.last_level=k;phase.last_row=row;phase.source_id=current.source_id;
                 phase.last_scan=current.last_scan;
+                phase.last_packets=current.last_packets;phase.last_lookup=current.last_lookup;
                 for(size_t lane=0;lane<4;++lane)phase.lanes[lane]=current.lanes[lane];}
               sum_walk_execution(execution.execution,current.execution);
               sum_walk_execution(phase.execution,current.execution);
+              sum_walk_packets(execution.packets,current.packets);sum_walk_packets(phase.packets,current.packets);
               if(!complete)return false;
               ++execution.completed_rows;
             }
@@ -4367,14 +4403,16 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           const auto& baseline=feedback->assignment(true,row);resident_parallel_walk_report current{};
           const bool complete=fanout_bank.walk(executor,*fanout_sources[row],job,baseline.score,baseline.ua_score,
             ranks.data()+row*size_t(max_moves),size_t(max_moves),current,err);
-          observed.completed=complete;observed.execution=current.execution;
+          observed.completed=complete;observed.execution=current.execution;observed.packets=current.packets;
           // A later preparation failure must not relabel an earlier physical
           // LAST. Only one scan/lanes copy survives the complete row prefix.
           if(current.execution.scan_calls||!phase.execution.scan_calls){
             phase.last_row=row;phase.source_id=current.source_id;phase.last_scan=current.last_scan;
+            phase.last_packets=current.last_packets;phase.last_lookup=current.last_lookup;
             for(size_t lane=0;lane<4;++lane)phase.lanes[lane]=current.lanes[lane];
           }
           sum_walk_execution(phase.execution,current.execution);
+          sum_walk_packets(phase.packets,current.packets);
           if(!complete)return false;
           ++phase.completed_rows;
         }

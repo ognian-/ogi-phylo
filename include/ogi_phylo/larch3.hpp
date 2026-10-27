@@ -1458,6 +1458,11 @@ inline constexpr uint64_t final_walk_step_capacity = 64;
 // Selected assignment/preparation and B1/native defaults retain their history.
 struct fanout_materialization_options {
   uint64_t lanes{1}, work_bytes{}, output_bytes{};
+  // Zero retains the complete diagnostic journal. Positive P reuses this
+  // many candidate entries for uniform WALK and strict ranked endpoint SCAN.
+  // Both opt-ins below require B2..4; weighted WALK accepts only P0.
+  uint64_t packet_pairs{};
+  radius_spr_source_policy source_policy{radius_spr_source_policy::all_nodes};
 };
 struct automatic_drift_options {
   bool enabled{}, every_step{};
@@ -1497,10 +1502,18 @@ struct resident_fanout_scan_report {
   // total_batch is the phase SUM with peak workers/reservation, never an owner.
   uint64_t count{}, attempted_scans{}, completed_scans{}, last_row{};
   sampling_spr_batch_metrics total_batch{};
+  radius_spr_ranked_packet_report packets{}; // Actual LAST scan's packet.
+};
+// Logical FIRST-pass queries and additional physical lookup work. These are
+// scalar SUMs, not another lane bank or a retained candidate journal.
+struct resident_walk_packet_metrics {
+  uint64_t logical_queries{}, scan_packets{}, lookup_attempted{}, lookup_completed{}, lookup_packets{};
+  uint64_t lookup_pairs{}, lookup_scored_pairs{}, lookup_queries{}, lookup_ns{}, physical_queries{};
 };
 struct resident_parallel_walk_row_report {
   bool attempted{}, completed{};
   radius_spr_walk_trajectory_metrics execution{};
+  resident_walk_packet_metrics packets{};
 };
 // One coordinator row phase and its actual LAST physical scan. Task SUMs
 // belong to execution; no outer COUNT-job task or LAST batch is fabricated.
@@ -1517,6 +1530,9 @@ struct resident_parallel_walk_report {
   // Lean per-row SUMs only. Physical geometry is copied once above, and stays
   // with its real row if a later row never starts a physical scan.
   resident_parallel_walk_row_report rows[4]{};
+  resident_walk_packet_metrics packets{};
+  radius_spr_ranked_packet_report last_packets{};
+  bool last_lookup{};
 };
 struct resident_parallel_checkpoint_level_report {
   // Native search only: completion does not claim checkpoint ADD succeeded.
@@ -1524,6 +1540,7 @@ struct resident_parallel_checkpoint_level_report {
   uint64_t active_rows{}, attempted_rows{}, completed_rows{};
   radius_spr_walk_trajectory_metrics execution{};
   resident_parallel_walk_row_report rows[4]{};
+  resident_walk_packet_metrics packets{};
 };
 struct resident_parallel_checkpoint_report {
   bool attempted{}, completed{};
@@ -1536,6 +1553,9 @@ struct resident_parallel_checkpoint_report {
   uint64_t last_level{}, last_row{}, source_id{};
   radius_spr_parallel_report last_scan{};
   resident_fanout_scan_lane_report lanes[4]{};
+  resident_walk_packet_metrics packets{};
+  radius_spr_ranked_packet_report last_packets{};
+  bool last_lookup{};
 };
 struct resident_auto_drift_row {
   uint64_t id{};

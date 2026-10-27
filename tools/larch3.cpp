@@ -45,6 +45,7 @@ void usage(FILE* out) {
     "  --max-fitch-journal-entries N  journal transition cap, zero allowed (default 1000000)\n"
     "  --fitch-verify-lanes N  CURRENT/refresh exact verification lanes, 1..64 (default 1)\n"
     "  --fitch-generate-lanes N  CURRENT/refresh journal generation lanes, 1..64 (default 1)\n"
+    "  Saved drift fanout(K,B,WORK,OUTPUT[,scan(P,all_nodes|identical_sibling_leaves)]): P0 full journal, positive P bounded uniform WALK/strict endpoint; opt-ins require B2..4.\n"
     "  --spr-scoring MODE   ordinary radius scans and inner walks: full|index (default full)\n"
     "                       index uses SCORE; native fanout is independent; descent stays full\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"

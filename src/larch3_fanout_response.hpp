@@ -18,6 +18,8 @@ struct resident_merger_walk_checkpoints_report;
 // Private copied-value seams shared by direct and saved final fanout writers.
 // A historical automatic LAST is self-contained; logical is used only when the
 // same direct call still carries its full selected-rank journal.
+// Packet observations carry a complete logical scan plus the actual physical
+// LAST packet/lookup prefix; a prefix is never checked as a full journal.
 bool validate_fanout_materialization_options(const fanout_materialization_options&,
     ogi::magic::uint64_t count) noexcept;
 bool validate_fanout_materialization_report(const fanout_materialization_options&,

@@ -721,6 +721,14 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
             const raw_token_range range{capture.begin,capture.end}; uint64_t unused{};
             if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
           }
+          if(fanout.scan_range.present){grammar_detail::optimize_drift_scan_syntax scan{};
+            status=grammar_detail::recognize_optimize_drift_scan(context,fanout.scan_range,fanout.inner.wrapper,scan);
+            if(status!=ckit::grammar::status::matched){
+              delta.fail(status==ckit::grammar::status::native_error?grammar_detail::optimize_drift_scan_signature()
+                :"optimizer scan grammar configuration failure",scan.problem);return;}
+            const raw_token_range range{scan.packet_pairs.begin,scan.packet_pairs.end};uint64_t unused{};
+            if(!numeric_expression{context,diagnostics,range,false}.read(unused))return;
+          }
         }
         if (session.drift_range.begin>__UINT32_MAX__ || session.drift_range.end>__UINT32_MAX__) {
           delta.fail("drift token range exceeds uint32",drift.problem); return;
@@ -1525,10 +1533,12 @@ struct optimize_drift_semantic_input {
 bool drift_fanout_plan(const ckit::fact_value& command,const ckit::fact_value& policy,uint64_t count,
     semantic_diagnostics& diagnostics,ckit::span use) noexcept {
   uint64_t slots{},edges{},cells{},candidates{},steps{},ranks{},bytes{};
-  if (!checked_add(command.words[4],1,slots) || !checked_mul(slots,policy.words[3],slots) ||
-      !checked_add(slots,command.words[4],slots) || !checked_add(slots,policy.words[10],slots) ||
+  const bool parallel=policy.words[11]>1;slots=1;
+  const auto capacity=policy.words[14]?policy.words[14]:command.words[4];
+  if ((!parallel&&!checked_add(command.words[4],1,slots)) || !checked_mul(slots,policy.words[3],slots) ||
+      (!parallel&&(!checked_add(slots,command.words[4],slots)||!checked_add(slots,policy.words[10],slots))) ||
       !checked_mul(slots,4,edges) || edges>uint64_t(__INT64_MAX__) || slots>__SIZE_MAX__/(2*sizeof(uint64_t)) ||
-      !checked_mul(count,command.words[4],cells) || !checked_mul(cells,sizeof(radius_spr_candidate),candidates) ||
+      !checked_mul(count,capacity,cells) || !checked_mul(cells,sizeof(radius_spr_candidate),candidates) ||
       !checked_mul(count,policy.words[3],cells) || !checked_mul(cells,sizeof(radius_spr_walk_step),steps) ||
       !checked_mul(count,policy.words[10],cells) || !checked_mul(cells,sizeof(radius_spr_rank),ranks) ||
       !checked_add(candidates,steps,bytes) || !checked_add(bytes,ranks,bytes) ||
@@ -1604,12 +1614,6 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
       !checked_mul(value.words[11],window,identities) || !checked_add(value.words[7],identities-1,last_id)) {
     diagnostics.fail("START + TOTAL * (STAGES + ATTEMPTS) - 1 exceeds uint64",anchors[5]); return failed();
   }
-  if (!checked_add(value.words[4],1,slots) || !checked_mul(slots,policy.words[3],slots) ||
-      (drift.mode==grammar_detail::optimize_drift_mode::walk_fanout &&
-        (!checked_add(slots,value.words[4],slots) || !checked_add(slots,1,slots))) ||
-      !checked_mul(slots,4,edges) || edges>uint64_t(__INT64_MAX__) || slots>__SIZE_MAX__/(2*sizeof(uint64_t))) {
-    diagnostics.fail("drift walk/fanout history exceeds supported range",anchors[5]); return failed();
-  }
   if (drift.fanout_range.present) {
     grammar_detail::optimize_drift_fanout_syntax fanout{};
     if (grammar_detail::recognize_optimize_drift_fanout(context,drift.fanout_range,drift.inner.wrapper,fanout)!=ckit::grammar::status::matched) {
@@ -1621,7 +1625,6 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
       if (!numeric_expression{context,diagnostics,range,true,value.words[environment_word]}.read(number)) return failed();
       const auto use=range_source(context,range); policy.words[rule.word]=number;
       if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
-      if (!i && !drift_fanout_plan(value,policy,1,diagnostics,use)) return failed();
       if (i>=2 && policy.words[11]>1 && !number) {
         diagnostics.fail(i==2 ? "fanout WORK must be positive when B > 1" : "fanout OUTPUT must be positive when B > 1",use); return failed();
       }
@@ -1632,7 +1635,25 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
         }
       }
     }
+    if(fanout.scan_range.present){grammar_detail::optimize_drift_scan_syntax scan{};
+      if(grammar_detail::recognize_optimize_drift_scan(context,fanout.scan_range,fanout.inner.wrapper,scan)!=ckit::grammar::status::matched){
+        diagnostics.fail(grammar_detail::optimize_drift_scan_signature(),scan.problem);return failed();}
+      const auto rule=grammar_detail::optimize_drift_fanout_numeric_rule(4);
+      const raw_token_range range{scan.packet_pairs.begin,scan.packet_pairs.end};uint64_t number{};
+      if(!numeric_expression{context,diagnostics,range,true,value.words[environment_word]}.read(number))return failed();
+      const auto use=range_source(context,range);policy.words[rule.word]=number;policy.words[15]=uint64_t(scan.sources);
+      if((number||policy.words[15])&&policy.words[11]==1){diagnostics.fail("scan opt-ins require B2..4",use);return failed();}
+      if(number&&drift.selection!=grammar_detail::optimize_drift_selection::uniform){
+        diagnostics.fail("bounded scan packets require uniform WALK",use);return failed();}
+    }
+    if(!drift_fanout_plan(value,policy,1,diagnostics,fanout.problem))return failed();
   }
+  const bool parallel=policy.words[11]>1;slots=1;
+  if((!parallel&&!checked_add(value.words[4],1,slots))||!checked_mul(slots,policy.words[3],slots)||
+      (drift.mode==grammar_detail::optimize_drift_mode::walk_fanout&&!parallel&&
+        (!checked_add(slots,value.words[4],slots)||!checked_add(slots,1,slots)))||
+      !checked_mul(slots,4,edges)||edges>uint64_t(__INT64_MAX__)||slots>__SIZE_MAX__/(2*sizeof(uint64_t))){
+    diagnostics.fail("drift walk/fanout history exceeds supported range",anchors[5]);return failed();}
   if (session.count_range.present) {
     const auto rule=grammar_detail::optimize_session_count_numeric_rule();
     const raw_token_range number{session.count_range.begin,session.count_range.end}; uint64_t folded{};
@@ -4454,14 +4475,16 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             fail(err,errc::malformed,region.source.begin,"optimizer drift policy refinement did not complete"); return failed();
           }
           const auto& p=policy.value;
-          bool valid_fanout=!p.words[14] && !p.words[15]; uint64_t fanout_bytes{};
-          if (!p.words[10]) valid_fanout=valid_fanout && !p.words[11] && !p.words[12] && !p.words[13];
+          bool valid_fanout=p.words[15]<=uint64_t(radius_spr_source_policy::identical_sibling_leaves);uint64_t fanout_bytes{};
+          if (!p.words[10]) valid_fanout=valid_fanout && !p.words[11] && !p.words[12] && !p.words[13]&&!p.words[14]&&!p.words[15];
           else {
             valid_fanout=valid_fanout && p.words[9]==uint64_t(grammar_detail::optimize_drift_mode::walk_fanout) &&
               p.words[10]<=radius_spr_rank_capacity && p.words[11]>=1 && p.words[11]<=4;
             if (p.words[11]>1) valid_fanout=valid_fanout && count>=1 && count<=4 &&
               p.words[12] && p.words[13] &&
               checked_add(p.words[12],p.words[13],fanout_bytes) && checked_mul(fanout_bytes,p.words[11],fanout_bytes);
+            if(p.words[14]||p.words[15])valid_fanout=valid_fanout&&p.words[11]>1;
+            if(p.words[14])valid_fanout=valid_fanout&&!p.words[1]&&p.words[14]<=__SIZE_MAX__/sizeof(radius_spr_candidate);
           }
           if (!valid_fanout) {
             fail(err,errc::malformed,region.source.begin,"optimizer drift fanout policy refinement did not complete"); return failed();
@@ -4478,7 +4501,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           drift.walk.initial_temperature=double(p.words[6])/1000.0;
           drift.walk.cooling_rate=double(p.words[7])/1000000.0;
           drift.fanout.pair_cap=value.words[4]; drift.fanout.max_moves=p.words[10] ? p.words[10] : 1;
-          if (p.words[10]) drift.materialization={p.words[11],p.words[12],p.words[13]};
+          if (p.words[10]) drift.materialization={p.words[11],p.words[12],p.words[13],p.words[14],radius_spr_source_policy(p.words[15])};
           drift.fanout_radius=fanout_radius_policy::endpoint_depth;
         }
         succeeded=workspace.begin_merger_automatic(merger,value.words[7],size_t(count),run,report,err);
@@ -5298,6 +5321,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  COUNT1..4 (default1); four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, final STEPS1..64/checkpoints STEPS1..4, ATTEMPTS1..4.\n"
         "  drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS) publishes accepted moves only, with no baseline occurrence or fanout.\n"
         "  Optional fanout uses K1..50 and B1..4; B2..4 requires COUNT1..4 and positive per-lane WORK/OUTPUT limits, for final or checkpoint emission. Omitted fanout stays K1/B1; radius follows endpoint depth.\n"
+        "  fanout(K,B,WORK,OUTPUT,scan(P,all_nodes|identical_sibling_leaves)): P0 retains full journals; positive P bounds candidate storage for uniform WALK and strict endpoint scans. Opt-ins require B2..4. Sibling condensation changes source multiplicity, retaining all destinations/payloads.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"
         "merger_optimize_status(M); saved cursor retires with MERGE; external mutation stales it; begin explicitly restarts.\n"

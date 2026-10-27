@@ -423,8 +423,17 @@ constexpr production optimize_drift_alternatives[]{
 constexpr syntax_description optimize_drift_inner{optimize_drift_alternatives,3,true};
 constexpr atom drift_fanout_keyword{atom_kind::literal,{"fanout",6}};
 constexpr atom drift_fanout_policy[]{drift_fanout_keyword,opening,re0,comma,re1,comma,re2,comma,re3,closing};
-constexpr production optimize_drift_fanout_alternatives[]{{1,0,drift_fanout_policy,10}};
-constexpr syntax_description optimize_drift_fanout_inner{optimize_drift_fanout_alternatives,1,true};
+constexpr atom drift_fanout_scan_policy[]{drift_fanout_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
+constexpr production optimize_drift_fanout_alternatives[]{{1,0,drift_fanout_policy,10},{2,0,drift_fanout_scan_policy,12}};
+constexpr syntax_description optimize_drift_fanout_inner{optimize_drift_fanout_alternatives,2,true};
+constexpr atom scan_keyword{atom_kind::literal,{"scan",4}};
+constexpr atom scan_all_nodes{atom_kind::literal,{"all_nodes",9}};
+constexpr atom scan_sibling_leaves{atom_kind::literal,{"identical_sibling_leaves",24}};
+constexpr atom drift_scan_policy[]{scan_keyword,opening,re0,comma,drift_literal,closing};
+constexpr production drift_scan_alternatives[]{{1,0,drift_scan_policy,6}};
+constexpr syntax_description drift_scan_inner{drift_scan_alternatives,1,true};
+constexpr production drift_scan_sources[]{{1,0,&scan_all_nodes,1},{2,0,&scan_sibling_leaves,1}};
+constexpr syntax_description drift_scan_sources_syntax{drift_scan_sources,2,true};
 constexpr production optimize_drift_selections[]{{1,0,&drift_uniform,1},{2,0,&drift_weighted,1}};
 constexpr syntax_description optimize_drift_selection_syntax{optimize_drift_selections,2,true};
 constexpr production optimize_drift_emissions[]{{1,0,&drift_final,1},{2,0,&drift_checkpoints,1}};
@@ -1539,16 +1548,46 @@ ckit::grammar::status recognize_optimize_drift_fanout(ckit::context& context,tok
   const auto matched=match(optimize_drift_fanout_inner,stream,0,stream.count,matches,{argument_role,&input,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
-  if (matches.count!=1 || matches.matches[0].id!=1 || arguments.count!=4) return status::invalid;
+  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>2 ||
+      arguments.count!=(matches.matches[0].id==1?4u:5u)) return status::invalid;
   optimize_drift_fanout_syntax prepared{}; prepared.inner=arguments;
   for (size_t i=0;i<4;++i) {
     const auto& capture=matches.matches[0].captures[i];
     if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
     prepared.expressions[i]=arguments.ranges[i];
   }
+  if(arguments.count==5){const auto& capture=matches.matches[0].captures[4];
+    if(!capture.present||capture.begin!=10||capture.end!=11)return status::invalid;
+    prepared.scan_range=arguments.ranges[4];}
   output=prepared; return status::matched;
 }
-const char* optimize_drift_fanout_signature() noexcept { return "expected fanout(K,B,WORK,OUTPUT)"; }
+const char* optimize_drift_fanout_signature() noexcept { return "expected fanout(K,B,WORK,OUTPUT[,scan(P,all_nodes|identical_sibling_leaves)])"; }
+ckit::grammar::status recognize_optimize_drift_scan(ckit::context& context,token_range range,
+    ckit::grammarlet_handle expected_parent,optimize_drift_scan_syntax& output) noexcept {
+  output={};output.problem=context.subject().source;
+  if(!range.present||range.begin>=range.end||range.end>context.token_count()||!expected_parent)return status::native_error;
+  output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,range.begin,range.end,expected_parent,arguments);
+  if(composed!=status::matched){output.problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  auto matched=match(drift_scan_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  if(matched==status::invalid||matched==status::exhausted)return matched;
+  if(matched!=status::matched)return status::native_error;
+  if(matches.count!=1||matches.matches[0].id!=1||arguments.count!=2)return status::invalid;
+  const auto& capture=matches.matches[0].captures[0];
+  if(!capture.present||capture.begin!=2||capture.end!=3)return status::invalid;
+  if(arguments.ranges[1].end!=arguments.ranges[1].begin+1)return status::native_error;
+  syntax_matches sources{};matched=match(drift_scan_sources_syntax,stream,4,5,sources);
+  if(matched==status::invalid||matched==status::exhausted)return matched;
+  if(matched!=status::matched)return status::native_error;
+  if(sources.count!=1||sources.matches[0].id<1||sources.matches[0].id>2)return status::invalid;
+  optimize_drift_scan_syntax prepared{};prepared.inner=arguments;prepared.packet_pairs=arguments.ranges[0];
+  prepared.sources=optimize_scan_sources(sources.matches[0].id-1);output=prepared;return status::matched;
+}
+const char* optimize_drift_scan_signature() noexcept { return "expected scan(P,all_nodes|identical_sibling_leaves)"; }
 const char* optimize_command_signature() noexcept { return "expected merger_optimize(M,S,I,N,sampling(...),rounds(...))"; }
 const char* optimize_sampling_signature() noexcept { return "expected sampling(MODE,SOURCE_BYTES,TREE_BYTES)"; }
 const char* optimize_rounds_signature() noexcept { return "expected rounds([all_profitable|exhaustive_weighted,]ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K[,execution(...)])"; }

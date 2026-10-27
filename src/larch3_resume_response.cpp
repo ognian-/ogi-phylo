@@ -22,6 +22,8 @@ bool valid_moves(const automatic_round_options& operation) noexcept {
 bool valid_drift_mode(const automatic_drift_options& policy) noexcept {
   if (!policy.enabled) return true;
   return (policy.mode==automatic_drift_mode::walk_fanout || policy.mode==automatic_drift_mode::walk_only) &&
+    (policy.mode==automatic_drift_mode::walk_only||!policy.materialization.packet_pairs||
+      policy.walk.selection==radius_spr_walk_selection::random_uniform)&&
     policy.walk.max_steps && policy.walk.max_steps<=(policy.every_step ? 4 : final_walk_step_capacity) &&
     (policy.mode==automatic_drift_mode::walk_only ||
       validate_fanout_materialization_options(policy.materialization,1));
