@@ -1,15 +1,38 @@
 # ogi-phylo campaign results
 
-The authorization is **1/5 ACTIVE**, from verified clean baseline
+The authorization is **2/5 ACTIVE**, from verified clean baseline
 shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Run1 completed under
-[CAMPAIGN-149.md](../ckit/CAMPAIGN-149.md): explicit C void casts/private typed facts
-and parallel selected fanout GEN/PREP. Run2 is selected under
-[CAMPAIGN-150.md](../ckit/CAMPAIGN-150.md): true file prototypes/forward calls and mapped
-parallel endpoint SCAN. No Run2 result is claimed. Later three scopes follow
-preceding verified results and actual source/reference gaps; they remain
-unselected. Count only reviewed four-clean/native-idle checkpoints, finish
-exactly five campaigns and final audit, then **STOP; no sixth**.
-The completed ten and all earlier history below are unchanged and never recounted.
+[CAMPAIGN-149.md](../ckit/CAMPAIGN-149.md); Run2 completed under
+[CAMPAIGN-150.md](../ckit/CAMPAIGN-150.md): prototypes/forward calls and mapped parallel
+endpoint SCAN. Run3 is selected under [CAMPAIGN-151.md](../ckit/CAMPAIGN-151.md): real
+two-argument calls/prototypes and saved ordinary K1..50. No Run3 result is claimed.
+The later two scopes derive from preceding verified results and remain unselected.
+Count reviewed four-clean/native-idle checkpoints, finish exactly five campaigns
+and final audit, then **STOP; no sixth**. Earlier outcomes/history remain unchanged.
+
+## Run2 — C150 / larch182: complete
+
+Counted once at the [actual checkpoint](../ogi-phylo-results/campaign150-larch182.cd87vkyu/run2-completion-checkpoint.json),
+2026-10-27 07:33:09.263105 UTC: shared6ebac99/C5f30650/App92826cf/libogi
+cd0b04f, four clean/native idle and73 frozen entries verified. **2/5 ACTIVE**.
+
+App182 source `cf9609c`/SCI `1345ee3`/guards `56ece9a` maps parallel
+endpoint SCAN onto retained SOURCE while preserving the complete original MAIN
+journal, ranks and invalid-node offsets. Four workers use dense geometry; original
+graft66 stays logical. Fixed-UA/gapped-ID/full/indexed controls and SCAN→GEN→PREP
+bank reuse pass; budget histories count each physical owner once. B1/checkpoints
+and the native null-logical-pointer route remain.
+[Receipt](../ogi-phylo-results/campaign150-larch182.cd87vkyu/app-final-summary.md):
+FIRST production23TUs37.031s/143332KiB, Release11/1.306s and ASan/TSan4
+1.103/2.984s pass; ten commands all0, no failures/retries/shared TUs. One existing
+GCC TSan fence warning, no sanitizer diagnostics.
+
+The guard fixture separation `92826cf` preceded test execution: in-memory native
+UA=C remains; the native-file App companion uses encodable reference UA=A and
+pins TOTAL2/UA1→1/UA0. Incoming-relation and partial-init report corrections were
+also pre-native. Original materialization payloads and failure prefixes remain.
+The four-lane scan report adds2848B fixed caller metadata; native job adds24B,
+with no new bank/quota or measured RSS/speedup claim.
 
 ## Run1 — C149 / larch181: complete
 
