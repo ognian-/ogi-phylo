@@ -1448,9 +1448,9 @@ enum class automatic_drift_mode : uint8_t { walk_fanout = 0, walk_only = 1 };
 // Final-only producers retain aggregate/LAST observations and a dynamic step
 // journal. Checkpoint producers retain their separate four-level report bound.
 inline constexpr uint64_t final_walk_step_capacity = 64;
-// B1 retains serial scanning/replay. B2..4 uses explicit per-lane limits for
-// final fanout SCAN then selected assignment/preparation on the same bank.
-// OUTPUT serves as SCORE during SCAN and is empty before assignment reuse.
+// B1 retains serial scanning/replay. COUNT1/final B2..4 uses one explicit bank
+// for coordinator WALK, endpoint SCAN, then selected assignment/preparation.
+// OUTPUT serves as SCORE during WALK/SCAN and is empty before assignment reuse.
 struct fanout_materialization_options {
   uint64_t lanes{1}, work_bytes{}, output_bytes{};
 };
@@ -1487,6 +1487,16 @@ struct resident_fanout_scan_report {
   bool attempted{}; uint64_t source_id{};
   radius_spr_parallel_report native{};
   sampling_spr_batch_metrics batch{};
+  resident_fanout_scan_lane_report lanes[4]{};
+};
+// ONE coordinator trajectory and its actual LAST physical scan. Task SUMs
+// belong to execution; no outer COUNT-job task or LAST batch is fabricated.
+// Bank WORK/OUTPUT histories remain only in materialization_waves and include
+// WALK/SCAN/GEN/PREP once. Logical MAIN history stays in the normal WALK row.
+struct resident_parallel_walk_report {
+  bool attempted{}, completed{}; uint64_t source_id{};
+  radius_spr_walk_trajectory_metrics execution{};
+  radius_spr_parallel_report last_scan{};
   resident_fanout_scan_lane_report lanes[4]{};
 };
 struct resident_auto_drift_row {
@@ -1543,6 +1553,7 @@ struct resident_merger_auto_drift_report {
   // ONE actual LAST selected fanout phase; no per-attempt bank/report copies.
   resident_parallel_evaluation_report fanout_materialization_waves{};
   resident_fanout_scan_report fanout_parallel_scan{};
+  resident_parallel_walk_report walk_parallel{}; // ONE actual LAST, not per-attempt copies.
 };
 struct automatic_run_options {
   automatic_round_options rounds{}; // max_iterations is this call's chunk cap1..4.
@@ -1619,6 +1630,7 @@ struct resident_walk_phase_report {
   resident_minimum_spr_view_report views[4]{};
   resident_walk_job_report jobs[4]{};
   radius_spr_walk_options operation{}; // Copied configuration, never a caller borrow.
+  resident_parallel_walk_report parallel_walk{};
 };
 // One evolving producer on the retained CURRENT generation. Native trajectories
 // retain private step prefixes; ONLY all-successful joined endpoints can enter

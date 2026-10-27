@@ -3,13 +3,14 @@
 #include <ogi/magic/cstdint.hpp>
 #include <stdio.h>
 
-namespace ogi_phylo {struct radius_spr_collect_options;}
+namespace ogi_phylo {struct radius_spr_collect_options;struct radius_spr_walk_options;struct radius_spr_walk_report;}
 namespace ogi_phylo::larch3 {
 struct resident_merger_walk_fanout_report;
 struct resident_walk_fanout_report;
 struct fanout_materialization_options;
 struct resident_parallel_evaluation_report;
 struct resident_fanout_scan_report;
+struct resident_parallel_walk_report;
 
 // Private copied-value seams shared by direct and saved final fanout writers.
 // A historical automatic LAST is self-contained; logical is used only when the
@@ -27,6 +28,11 @@ bool validate_fanout_parallel_scan(const fanout_materialization_options&,
     const resident_walk_fanout_report* logical=nullptr) noexcept;
 bool write_fanout_parallel_scan_fields(FILE*,const fanout_materialization_options&,
     const resident_fanout_scan_report&) noexcept;
+bool validate_parallel_walk_report(const fanout_materialization_options&,
+    const radius_spr_walk_options&,const resident_parallel_walk_report&,
+    ogi::magic::uint64_t id,const radius_spr_walk_report* logical=nullptr) noexcept;
+bool write_parallel_walk_fields(FILE*,const fanout_materialization_options&,
+    const resident_parallel_walk_report&) noexcept;
 
 // Copied-report-only formatting. Rows: summary, COUNT walk, COUNT scan, then
 // each configured rank and COUNT moves: 1+2*COUNT+K*(1+COUNT), at most259.

@@ -572,6 +572,43 @@ class evaluation_wave_group {
   const graph& output(size_t i) const noexcept { return lanes_[i].output; }
   const merge_preparation& preparation(size_t i) const noexcept { return lanes_[i].preparation; }
   const working_fitch_job& job(size_t i) const noexcept { return lanes_[i].job; }
+  bool walk(sampling_executor& executor,graph& source,radius_spr_walk_job& target,
+      uint64_t score,uint64_t ua,radius_spr_rank* ranks,size_t rank_capacity,
+      resident_parallel_walk_report& observed,error& err) noexcept {
+    retire(); observed.attempted=true; observed.source_id=target.id;
+    if(!initialize(err)){target.status=sampling_job_status::failed;target.problem=err;return false;}
+    used_=count_;radius_spr_parallel_lane lanes[4]{};
+    for(size_t i=0;i<count_;++i){lanes[i].working=&lanes_[i].working;
+      lanes[i].working_memory=&lanes_[i].working_memory;lanes[i].memory=&lanes_[i].assigned_memory;}
+    // CURRENT occupies MAIN ASSIGNED. The native union explicitly permits
+    // WALK SCORE to be this same lane0 SCORE; its LIMIT is counted once.
+    struct restore_score{radius_spr_walk_job& job;memory_budget* memory;memory_budget* option;
+      ~restore_score(){job.memory=memory;job.options.memory=option;}} restore{target,target.memory,target.options.memory};
+    target.memory=&lanes_[0].assigned_memory;target.options.memory=target.memory;
+    radius_spr_parallel_job scan{};scan.id=target.id;scan.source=&source;scan.logical_work=target.working;
+    scan.logical_score=score;scan.logical_ua_score=ua;scan.options=target.options;scan.options.memory=nullptr;
+    scan.options.root_boundary={&source.genome_storage,source.nodes[source.root].genome};
+    scan.algorithm=target.algorithm;scan.operation={target.operation.radius,target.operation.pair_cap,target.scoring};
+    scan.leaf_access=target.leaf_access;scan.lanes=lanes;scan.lane_count=count_;
+    scan.candidates=target.candidates;scan.candidate_capacity=target.candidate_capacity;
+    scan.ranks=ranks;scan.rank_capacity=rank_capacity;
+    auto refresh=target.options;refresh.memory=source.memory;refresh.root_boundary={};
+    observed.completed=executor.run_radius_spr_walk_trajectory(target,scan,source,refresh,observed.execution,err);
+    observed.last_scan=scan.report;
+    for(size_t i=0;i<count_;++i){const auto& lane=lanes[i];auto& out=observed.lanes[i];
+      out.begin=lane.begin;out.end=lane.end;out.initialize_ns=lane.initialize_ns;
+      out.allocation_delta=lane.allocation_delta;out.copy_delta=lane.copy_delta;
+      out.initialized=lane.initialized;out.status=lane.status;
+      out.problem=lane.problem.code;out.problem_offset=lane.problem.offset;out.scan=lane.report;
+    }
+    if(!observed.completed&&err.code==errc::none)
+      fail(err,errc::invalid_graph,target.id,"internal parallel WALK binding rejected before diagnostics");
+    if(!observed.completed){target.problem=err;
+      if(target.status!=sampling_job_status::cancelled)target.status=sampling_job_status::failed;}
+    // The native coordinator retired every scan cache/WORK borrow. This same
+    // bank may now serve final endpoint SCAN and selected generation/prep.
+    retire();return observed.completed;
+  }
   bool scan(sampling_executor& executor,const graph& source,const working_tree& logical,
       radius_spr_collect_job& target,uint64_t score,uint64_t ua,
       resident_fanout_scan_report& observed,error& err) noexcept {
@@ -1696,7 +1733,7 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   if (!materialization.lanes || materialization.lanes>4 ||
       (materialization.lanes>1 && (count!=1 || checkpoints || !materialization.work_bytes || !materialization.output_bytes)))
     return fail(err,errc::resource_limit,0,"fanout materialization needs lanes1..4; parallel requires COUNT1/final and positive WORK/OUTPUT limits");
-  const bool indexed = walking ? options_.radius_scoring == working_fitch_scoring::affected_ancestors ||
+  const bool indexed = walking ? (materialization.lanes==1 && options_.radius_scoring == working_fitch_scoring::affected_ancestors) ||
       (fanout && materialization.lanes==1 && fanout->operation.scoring == working_fitch_scoring::affected_ancestors)
     : options_.radius_scoring == working_fitch_scoring::affected_ancestors;
   if (indexed && !options_.score_bytes)
@@ -2720,7 +2757,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   auto report = walk ? spr_flow_observation{*walk} : collect ? spr_flow_observation{*collect} : descent ? spr_flow_observation{*descent}
                        : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
   const bool radius_mode = best || descent || collect || walk;
-  const bool indexed_walk = walk && options_.radius_scoring == working_fitch_scoring::affected_ancestors;
+  const bool indexed_walk = walk && !parallel_fanout && options_.radius_scoring == working_fitch_scoring::affected_ancestors;
   const bool indexed_fanout = fanout && !parallel_fanout && fanout->operation.scoring == working_fitch_scoring::affected_ancestors;
   const bool indexed_serial = indexed_walk || indexed_fanout || ((best || collect) &&
     !(feedback && feedback->parallel) && options_.radius_scoring == working_fitch_scoring::affected_ancestors);
@@ -4231,7 +4268,13 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         observed_minimum.search_source_current_bytes = feedback ? feedback->source_current(count) : sources[0]->memory->current();
         observed_minimum.search_controller_current_bytes = controller.current();
       }
-      const bool searched = walk ? executor.run_radius_spr_walk(walk_jobs, count, report.search, err)
+      const bool searched = walk ? [&]() noexcept {
+        if(!parallel_fanout)return executor.run_radius_spr_walk(walk_jobs,count,report.search,err);
+        if(!fanout_sources[0])return fail(err,errc::invalid_graph,0,"parallel WALK has no verified CURRENT SOURCE");
+        const auto& baseline=feedback->assignment(true,0);
+        return fanout_bank.walk(executor,*fanout_sources[0],walk_jobs[0],baseline.score,baseline.ua_score,
+          ranks.data(),size_t(max_moves),walk->parallel_walk,err);
+      }()
                           : collect ? executor.run_radius_spr_collect(collect_jobs, count, report.search, err)
                           : descent ? executor.run_radius_spr_descent(descent_jobs, count, report.search, err)
                           : best ? executor.run_radius_spr(best_jobs, count, report.search, err)
@@ -4271,7 +4314,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           random_job.exhausted = job.exhausted; observed.search_ns = job.total_ns;
         }
       }
-      report.cancelled = report.search.cancelled != 0;
+      report.cancelled = walk&&parallel_fanout ? walk_jobs[0].status==sampling_job_status::cancelled
+                                             : report.search.cancelled != 0;
       if (!searched || cancelled()) return false;
       if (descent || walk) for (size_t i = 0; i < count; ++i)
         if (!(walk ? walk_jobs[i].report.score_known : descent_jobs[i].report.score_known)) {

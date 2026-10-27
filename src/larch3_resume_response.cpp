@@ -179,6 +179,8 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
         drift->work.fanout_materialization_waves))return false;
     if(materialization_active(p)&&!write_fanout_parallel_scan_fields(output,p.materialization,
         drift->work.fanout_parallel_scan))return false;
+    if(materialization_active(p)&&!write_parallel_walk_fields(output,p.materialization,
+        drift->work.walk_parallel))return false;
   }
   return (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
     (!ua||write_ua_fields(output,*ua)) && (!all||write_all_fields(output,*all)) &&
@@ -224,6 +226,10 @@ bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& tota
       work.fanout_materialization_waves))return false;
   if(!walk_only&&!validate_fanout_parallel_scan(operation.materialization,operation.fanout,
       work.fanout_parallel_scan))return false;
+  if(!walk_only&&!validate_parallel_walk_report(operation.materialization,operation.walk,
+      work.walk_parallel,work.last[0].id))return false;
+  if(!walk_only&&operation.materialization.lanes>1&&work.last[0].last.attempted&&
+     !work.walk_parallel.attempted)return false;
   if (walk_only) for (size_t i=0;i<r.count;++i) {
     const auto& row=work.last[i];
     if (row.fanout_ranked || row.fanout_added || row.fanout_status!=sampling_job_status::pending ||

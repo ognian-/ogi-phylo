@@ -1386,11 +1386,12 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
            !checked_mul(materialization_limits,policy.materialization.lanes,materialization_limits))) {
         fail(err,errc::overflow,0,"automatic fanout materialization LIMITs overflow"); return finish(false);
       }
+      const bool parallel_walk=policy.mode==automatic_drift_mode::walk_fanout && policy.materialization.lanes>1;
       if (!checked_add(options_.working_bytes,options_.output_bytes,per_row) ||
-          ((options_.radius_scoring == working_fitch_scoring::affected_ancestors ||
+          ((!parallel_walk && (options_.radius_scoring == working_fitch_scoring::affected_ancestors ||
             (drift->operation.mode == automatic_drift_mode::walk_fanout &&
              drift->operation.materialization.lanes==1 &&
-             drift->operation.fanout.scoring == working_fitch_scoring::affected_ancestors)) &&
+             drift->operation.fanout.scoring == working_fitch_scoring::affected_ancestors))) &&
             !checked_add(per_row,options_.score_bytes,per_row)) || !checked_mul(count,per_row,limits) ||
           !checked_add(inventory.reserved_bytes,options_.controller_bytes,walking) ||
           !checked_add(walking,options_.output_bytes,walking) || !checked_add(walking,limits,walking) ||
@@ -1748,6 +1749,7 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     }
     if (with_fanout) {
       observe_drift_fanout(work.fanout,count,report.last,trace);
+      report.walk_parallel=common.phase.parallel_walk;
       report.fanout_materialization_waves=work.fanout.materialization_waves;
       report.fanout_parallel_scan=work.fanout.parallel_scan;
       const auto& waves=report.fanout_materialization_waves;
