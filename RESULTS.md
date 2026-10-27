@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-C139–148 / larch171–180 is **8/10 ACTIVE**, from verified clean baseline
+C139–148 / larch171–180 is **9/10 ACTIVE**, from verified clean baseline
 shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Run1 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md); Run2 completed under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md).
 Complete nonfallthrough-tail semantics and counted owned automatic begin passed
@@ -16,14 +16,40 @@ qualification. Run7 completed under [CAMPAIGN-145.md](../ckit/CAMPAIGN-145.md):
 bounded direct value calls/shared MIR modules and NC0 native-score cost selection
 passed focused qualification after the retained C repairs. Run8 completed under
 [CAMPAIGN-146.md](../ckit/CAMPAIGN-146.md): producer refresh/C coordinator adoption and NC0
-B1/default native-cost selection passed focused checks. Run9 is selected under
-[CAMPAIGN-147.md](../ckit/CAMPAIGN-147.md): TYPE-dependent statement choice before scope
-publication, and endpoint fanout K1..50. One final scope remains unselected;
-no Run9 result is claimed.
+B1/default native-cost selection passed focused checks. Run9 completed under
+[CAMPAIGN-147.md](../ckit/CAMPAIGN-147.md): TYPE-dependent statement choice and endpoint
+fanout K1..50 passed focused checks. Final Run10 is selected under
+[CAMPAIGN-148.md](../ckit/CAMPAIGN-148.md): bounded void/unit calls and final-only walks1..64.
+No later scope is authorized; no Run10 result is claimed.
 Derive each from verified results, commit plans before code and retain focused
 independent evidence/original failures. Root max4 native jobs, normally C2+App2;
 count actual clean/native-idle checkpoints, finish exactly ten then audit/STOP.
 Prior completed authorizations below are unchanged history, never recounted.
+
+## Run9 — C147 / larch179: complete
+
+App `f9441a5`/final SCI `761feb5`/guards `c536cca` extend endpoint fanout
+K1..50 with the same owners; ordinary collection and COUNT/steps/checkpoints/
+attempts remain4, saved authored automatic drift staysK1. A genuine reachable
+neutral endpoint has six strict moves: K4 gives18/47/26, K6/K50 gives20/56/30.
+FIRST production23TUs34.520s/143284KiB; composite Release15 retains FIRST14 and
+failed-SCI-only retry .162s. FIRST NEW ASan/TSan2 .750/1.982s pass.
+[App receipts](../ogi-phylo-results/campaign147-larch179.0j_r8oau/app-final-summary.md) retain twelve commands and the original SCI failure:
+its literal child/weight lists needed canonical partition order. The two-line
+TEST-only repair preserves every biological mapping/count/history; saved outputs
+independently decode identically. No producer change or passing14 replay. One
+existing GCC TSan fence compile warning remains, with no runtime diagnostics.
+[Exact prior/current DWARF sizes](../ogi-phylo-results/campaign147-larch179.0j_r8oau/app-report-type-sizes-final.json) show37168 bytes of extra
+metadata per containing fanout copy and8832 worst-COUNT4 journal bytes, not an RSS
+or resident-budget charge. No proper-K50,50-positive-rank or speedup claim is added.
+
+Actual [Run9 checkpoint](../ogi-phylo-results/campaign147-larch179.0j_r8oau/run9-completion-checkpoint.json)
+2026-10-27 02:33:15.311830 UTC counts **9/10 once**, four clean/native idle at
+sharedd65dd5e/Caf6cd87/App761feb5/libogi cd0b04f. The goal remains **ACTIVE**;
+final Run10 is selected and no later scope is authorized. Full C/non-ML parity,
+historical oracle debt and release qualification remain unfinished. After the
+actual tenth checkpoint, finish docs/history/hash/clean/idle audit and STOP;
+no eleventh campaign.
 
 ## Run8 — C146 / larch178: complete
 
