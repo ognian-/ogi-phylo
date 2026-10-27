@@ -9,7 +9,7 @@
 namespace final_context_test {
 using namespace ogi_phylo;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
-constexpr size_t node_cap=32,edge_cap=64;
+constexpr size_t node_cap=32,edge_cap=128;
 struct arc { uint64_t parent{},child{},clade{}; float weight{}; };
 struct model { size_t nodes{},edges{}; uint8_t state[node_cap][3]{},name[node_cap]{}; arc arcs[edge_cap]{}; };
 inline void add(model& value,uint64_t parent,uint64_t child,uint64_t clade,float weight) {
