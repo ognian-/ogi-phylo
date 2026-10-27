@@ -76,7 +76,7 @@ void numeric_order(){memory_budget main{64*mib},parse{16*mib};error e{};
     v[15]="0";REQUIRE(command(source,sizeof source,59,"builder",v));reject("NC must be positive for exhaustive_weighted");v[15]="1";
     v[16]="0";REQUIRE(command(source,sizeof source,59,"builder",v));reject("QUERY");v[16]="16777216";
     const char* selectors[]{"exhaustive_weighted_suffix","exhaustive_weighted+0","(exhaustive_weighted)"};for(auto selector:selectors){REQUIRE(command(source,sizeof source,59,"builder",v,selector));reject(nullptr);}
-    v[11]="4";v[12]="4194304";v[13]="16777216";REQUIRE(command(source,sizeof source,59,"builder",v,"exhaustive_weighted",true,false));reject("B > 1 requires all_profitable");
+    v[11]="4";v[12]="4194304";v[13]="16777216";REQUIRE(command(source,sizeof source,59,"builder",v,"exhaustive_weighted",true,false));reject("exhaustive_weighted requires scoring");
     v[15]="0";REQUIRE(command(source,sizeof source,59,"builder",v));reject("NC must be positive for exhaustive_weighted");
     const char* priority="const exhaustive_weighted=6;merger_optimize_begin(builder,1979,12,0,sampling(minimum,16777216,16777216),rounds(exhaustive_weighted,0,1,64,0,execution(1,1,0,0,scoring(3,1,16777216))));";
     CHECK(f.begin(text(priority),e)&&f.refine(4,e)==larch3::parse_status::invalid);larch3::dispatch_result d{};CHECK(!f.dispatch(w,nullptr,d,e)&&!d.committed_commands&&!w.object_count());
