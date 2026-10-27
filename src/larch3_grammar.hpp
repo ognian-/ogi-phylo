@@ -10,6 +10,8 @@ inline constexpr uint64_t command_key = 0x6c61726368330002ULL;
 inline constexpr uint64_t optimize_drift_policy_key = 0x6c61726368330003ULL;
 // Optional copied execution policy on the SAME command owner. Words0..4 are
 // command kind, scan lanes, candidate lanes, private WORK cap, private OUTPUT cap.
+// Word5 is the existing move-mode tag. Word6 optionally carries saved ordinary
+// ranked K1..50 (zero omitted); words7..15 remain unused.
 inline constexpr uint64_t optimize_execution_policy_key = 0x6c61726368330004ULL;
 // Optional nonnegative scoring policy: words0..3 are kind, PC, NC, QUERY.
 inline constexpr uint64_t optimize_scoring_policy_key = 0x6c61726368330005ULL;
@@ -152,6 +154,7 @@ struct optimize_rounds_syntax {
   optimize_move_policy move_policy{};
   ckit::grammar::token_range expressions[5]{};
   ckit::grammar::token_range execution_range{};
+  ckit::grammar::token_range ranked_k_range{}; // Ordinary saved begin only, after execution.
   ckit::span problem{};
 };
 struct optimize_execution_syntax {
@@ -175,7 +178,7 @@ ckit::grammar::status recognize_optimize_command(ckit::context&, size_t begin, s
 ckit::grammar::status recognize_optimize_sampling(ckit::context&, ckit::grammar::token_range,
     ckit::grammarlet_handle expected_parent, optimize_sampling_syntax&) noexcept;
 ckit::grammar::status recognize_optimize_rounds(ckit::context&, ckit::grammar::token_range,
-    ckit::grammarlet_handle expected_parent, optimize_rounds_syntax&) noexcept;
+    ckit::grammarlet_handle expected_parent, optimize_rounds_syntax&, bool saved_ordinary=false) noexcept;
 ckit::grammar::status recognize_optimize_execution(ckit::context&, ckit::grammar::token_range,
     ckit::grammarlet_handle expected_parent, optimize_execution_syntax&) noexcept;
 ckit::grammar::status recognize_optimize_scoring(ckit::context&, ckit::grammar::token_range,
@@ -231,6 +234,7 @@ const char* optimize_session_rounds_signature() noexcept;
 const ckit::grammar::semantic_description& optimize_session_command_semantics() noexcept;
 optimize_number_rule optimize_session_numeric_rule(size_t source_order) noexcept;
 optimize_number_rule optimize_session_count_numeric_rule() noexcept;
+optimize_number_rule optimize_session_k_numeric_rule() noexcept;
 enum class optimize_drift_selection : uint64_t { uniform, weighted };
 enum class optimize_drift_emission : uint64_t { final, checkpoints };
 enum class optimize_drift_mode : uint64_t { walk_fanout, walk_only };

@@ -528,7 +528,9 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
   const bool exhaustive=p.words[5]==uint64_t(automatic_move_policy::exhaustive_weighted);
   valid=valid && (!p.words[5] || (exhaustive && operation.move_policy==automatic_move_policy::weighted_best &&
     operation.explicit_scoring && operation.radii.scoring.novelty_coefficient>0));
-  for (size_t i=6;i<16;++i) valid=valid && !p.words[i];
+  valid=valid && (!p.words[6] || (kind==grammar_detail::merger_optimize_begin_kind &&
+    operation.move_policy!=automatic_move_policy::all_profitable && p.words[6]<=weighted_move_capacity));
+  for (size_t i=7;i<16;++i) valid=valid && !p.words[i];
   uint64_t bytes{};
   if (p.words[2]>1) valid=valid && count>=1 && count<=4 &&
     p.words[3] && p.words[4] && checked_add(p.words[3],p.words[4],bytes) && checked_mul(bytes,p.words[2],bytes);
@@ -537,6 +539,7 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
   operation.explicit_scan_lanes=true; auto& scoring=operation.radii.scoring;
   scoring.scan_lanes=p.words[1]; scoring.evaluation_lanes=p.words[2];
   scoring.evaluation_work_bytes=p.words[3]; scoring.evaluation_output_bytes=p.words[4];
+  if (p.words[6]) scoring.max_moves=p.words[6];
   return true;
 }
 void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
@@ -682,13 +685,18 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       }
       for (size_t i=0;i<2;++i) if (!capture_number(sampling.expressions[i],3+i)) return;
       grammar_detail::optimize_rounds_syntax rounds{};
-      status=grammar_detail::recognize_optimize_rounds(context,session.rounds_range,session.outer.wrapper,rounds);
+      status=grammar_detail::recognize_optimize_rounds(context,session.rounds_range,session.outer.wrapper,rounds,
+        session.kind==grammar_detail::merger_optimize_begin_kind);
       if (status!=ckit::grammar::status::matched) {
         delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_session_rounds_signature()
           : "optimizer rounds grammar configuration failure",rounds.problem); return;
       }
       for (size_t i=0;i<5;++i) if (!capture_number(rounds.expressions[i],5+i)) return;
       if (!execution_syntax(rounds)) return;
+      if (rounds.ranked_k_range.present) {
+        const raw_token_range range{rounds.ranked_k_range.begin,rounds.ranked_k_range.end}; uint64_t unused{};
+        if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
+      }
       syntax.words[13]=uint64_t(sampling.mode) |
         (rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable ? grammar_detail::optimize_move_policy_bit : 0);
       if (drift_begin) {
@@ -1261,6 +1269,25 @@ void resolve_prepared_subdags_command(ckit::context& context,ckit::delta& delta)
       status!=ckit::grammar::status::native_error)
     delta.fail("prepared subdag semantic grammar configuration failure",context.subject().source);
 }
+bool saved_k_plan(const ckit::fact_value& command,uint64_t k,uint64_t count,
+    semantic_diagnostics& diagnostics,ckit::span use) noexcept {
+  uint64_t history{},edges{},cells{},candidates{},ranks{},bytes{},progress{};
+  if (!checked_mul(command.words[4],2,history) || !checked_add(history,k,history) ||
+      !checked_mul(history,command.words[3],history) || !checked_mul(history,4,edges) ||
+      edges>uint64_t(__INT64_MAX__) || history>__SIZE_MAX__/(2*sizeof(uint64_t)) ||
+      !checked_mul(count,command.words[4],cells) ||
+      !checked_mul(cells,sizeof(radius_spr_candidate),candidates) || !checked_mul(cells,sizeof(radius_spr_rank),ranks) ||
+      !checked_add(candidates,ranks,bytes) || bytes>__SIZE_MAX__) {
+    diagnostics.fail("optimizer K history/journal plan exceeds supported range",use); return false;
+  }
+  // Begin executes one iteration. TOTAL reserves identities, not a TOTAL-sized
+  // progress advance; each later chunk checks its actual prior counters itself.
+  if (!checked_add(k,1,progress) || !checked_mul(progress,command.words[3],progress) ||
+      !checked_mul(progress,count,progress)) {
+    diagnostics.fail("optimizer K progress plan exceeds uint64",use); return false;
+  }
+  return true;
+}
 ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
     optimize_semantic_input& native,const ckit::fact_value& command,ckit::diagnostic& problem,
     ckit::grammar::token_range* trailing_count=nullptr) noexcept {
@@ -1295,7 +1322,8 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       *trailing_count=syntax.count_range;
   }
   grammar_detail::optimize_rounds_syntax rounds{};
-  if (grammar_detail::recognize_optimize_rounds(context,range,parent,rounds)!=ckit::grammar::status::matched) {
+  if (grammar_detail::recognize_optimize_rounds(context,range,parent,rounds,
+      kind==grammar_detail::merger_optimize_begin_kind)!=ckit::grammar::status::matched) {
     diagnostics.fail("invalid optimizer execution rounds range",context.subject().source); return failed();
   }
   const bool exhaustive=rounds.move_policy==grammar_detail::optimize_move_policy::exhaustive_weighted;
@@ -1354,6 +1382,18 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       }
     }
     native.scoring=score; native.scoring_ready=true;
+  }
+  if (rounds.ranked_k_range.present) {
+    const auto rule=grammar_detail::optimize_session_k_numeric_rule();
+    const raw_token_range range{rounds.ranked_k_range.begin,rounds.ranked_k_range.end}; uint64_t number{};
+    if (!numeric_expression{context,diagnostics,range,true,command.words[environment_word]}.read(number)) return failed();
+    const auto use=range_source(context,range);
+    if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
+    if (rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable) {
+      diagnostics.fail("ALL does not accept a ranked K override",use); return failed();
+    }
+    if (!saved_k_plan(command,number,1,diagnostics,use)) return failed();
+    policy.words[rule.word]=number;
   }
   native.execution=policy; native.execution_ready=true; return native_result::ready;
 }
@@ -1441,6 +1481,7 @@ ckit::grammar::native_result prepare_optimize_session_command(ckit::context& con
     diagnostics.fail("START + TOTAL * STAGES * COUNT - 1 exceeds uint64",use); return failed();
   }
   value.words[rule.word]=number;
+  if (native.execution.words[6] && !saved_k_plan(value,native.execution.words[6],number,diagnostics,use)) return failed();
   return native_result::ready;
 }
 void resolve_optimize_session_command(ckit::context& context,ckit::delta& delta) noexcept {
@@ -5163,7 +5204,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform|minimum_ua_free|minimum_ua_free_uniform; strict parsimony best-K, doubling radii and conditional refresh.\n"
         "rounds(all_profitable,ITERATIONS,PATIENCE,STAGES,PAIR_CAP,0) selects every strict profitable directed move; sampling MODE independently selects source trees.\n"
         "rounds(exhaustive_weighted,I,P,STAGES,CAP,K,execution(SCAN,B,WORK,OUTPUT,scoring(PC,NC,QUERY))) evaluates all eligible candidates; NC>0, K1..50.\n"
-        "Begin accepts the same selector and execution/scoring policy with rounds(TOTAL,PATIENCE,STAGES,CAP,MAX); saved weighted K is1 and MAX is the clade limit.\n"
+        "Begin accepts the same selector and execution/scoring policy with rounds(TOTAL,PATIENCE,STAGES,CAP,MAX); default saved weighted K is1 and MAX is the clade limit.\n"
         "Begin also accepts rounds(all_profitable,TOTAL,PATIENCE,STAGES,CAP,MAX); saved max_moves=0; minimum-record source modes also support drift.\n"
         "Edge-weight modes support COUNT1..4 with disabled drift; patience takes MIN actual original whole-sample edge-weight sum.\n"
         "Exact weight ties retain the first logical sample ID; strict preparation minima print separately.\n"
@@ -5172,10 +5213,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "UA-free modes exclude UA-edge records from sampling/ordinary patience, retaining raw records and fixed-UA Fitch.\n"
         "Drift samples follow that policy, but entry/post gates use full parsimony; reports distinguish these costs.\n"
         "SOURCE_BYTES admits distinct initial/refresh owners; TREE_BYTES limits initial TREEs. Publish/trim/save remain explicit.\n"
-        "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX)[,COUNT]);\n"
+        "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX[,execution(...)[,K]])[,COUNT]);\n"
+        "Ordinary saved begin accepts K=1..50 after execution; omitted K stays1, ALL stays0. MAX is the leaf bound.\n"
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
         "  Saved automatic PATIENCE0 disables early stopping and configured drift; best/idle observations continue through TOTAL. One-shot PATIENCE remains1..4.\n"
-        "  COUNT1..4 (default1); weighted K1 or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
+        "  COUNT1..4 (default1); weighted K1..50 (default1) or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
         "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS)[,COUNT]);\n"
         "  COUNT1..4 (default1); four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, final STEPS1..64/checkpoints STEPS1..4, ATTEMPTS1..4.\n"
         "  drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS) publishes accepted moves only, with no baseline occurrence or fanout.\n"

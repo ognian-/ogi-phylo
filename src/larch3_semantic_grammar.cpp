@@ -177,6 +177,7 @@ constexpr optimize_number_rule optimize_session_numbers[]{
   {4,1,__UINT64_MAX__,"PAIR_CAP must be positive"},{5,0,__UINT64_MAX__,nullptr}
 };
 constexpr optimize_number_rule optimize_session_count_number{15,1,4,"COUNT must be 1..4"};
+constexpr optimize_number_rule optimize_session_k_number{6,1,50,"K must be 1..50"};
 constexpr predicate prepared_subdags_matches[][2]{
   {{0,0,__UINT64_MAX__,merge_subdags_final_prepared_kind},{0,15,__UINT64_MAX__,3}},
   {{0,0,__UINT64_MAX__,merge_subdags_final_prepared_kind},{0,15,__UINT64_MAX__,4}},
@@ -659,6 +660,9 @@ optimize_number_rule optimize_session_numeric_rule(size_t number) noexcept {
 }
 optimize_number_rule optimize_session_count_numeric_rule() noexcept {
   return optimize_session_count_number;
+}
+optimize_number_rule optimize_session_k_numeric_rule() noexcept {
+  return optimize_session_k_number;
 }
 const ckit::grammar::semantic_description& prepared_subdags_command_semantics() noexcept {
   return prepared_subdags_meaning;

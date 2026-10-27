@@ -372,11 +372,20 @@ constexpr production optimize_move_selectors[]{
 constexpr syntax_description optimize_move_selector{optimize_move_selectors,2,false};
 constexpr atom optimize_rounds_tuple[]{re0,comma,re1,comma,re2,comma,re3,comma,re4};
 constexpr atom optimize_execution_tuple[]{re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5};
+constexpr atom optimize_saved_k_tuple[]{re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,comma,re6};
 constexpr production optimize_rounds_tuples[]{
   {1,0,optimize_rounds_tuple,9},{2,0,optimize_execution_tuple,11}
 };
 constexpr syntax_description optimize_rounds_families[]{
   optimize_move_selector,{optimize_rounds_tuples,2,false}
+};
+// Saved ordinary K follows the entire execution/scoring wrapper. Scoped
+// child captures retain the existing parent selector and tuple capture roles.
+constexpr production optimize_saved_rounds_tuples[]{
+  {1,0,optimize_rounds_tuple,9},{2,0,optimize_execution_tuple,11},{3,0,optimize_saved_k_tuple,13}
+};
+constexpr syntax_description optimize_saved_rounds_families[]{
+  optimize_move_selector,{optimize_saved_rounds_tuples,3,false}
 };
 constexpr atom rounds_selector{atom_kind::family,{}, {},0,6},rounds_tuple{atom_kind::family,{}, {},1,0};
 constexpr atom optimize_rounds[]{rounds_keyword,opening,rounds_tuple,closing};
@@ -1314,7 +1323,7 @@ const char* optimize_session_command_signature(uint64_t kind) noexcept {
     : "expected merger_optimize_status(M)";
 }
 const char* optimize_session_rounds_signature() noexcept {
-  return "expected rounds([all_profitable|exhaustive_weighted,]TOTAL,PATIENCE,STAGES,PAIR_CAP,MAX_LEAVES[,execution(...)])";
+  return "expected rounds([all_profitable|exhaustive_weighted,]TOTAL,PATIENCE,STAGES,PAIR_CAP,MAX_LEAVES[,execution(...)]) (ordinary saved begin permits K after execution)";
 }
 ckit::grammar::status recognize_optimize_sampling(ckit::context& context,
     token_range range, ckit::grammarlet_handle expected_parent, optimize_sampling_syntax& output) noexcept {
@@ -1349,7 +1358,8 @@ ckit::grammar::status recognize_optimize_sampling(ckit::context& context,
   output=prepared; return status::matched;
 }
 ckit::grammar::status recognize_optimize_rounds(ckit::context& context,
-    token_range range, ckit::grammarlet_handle expected_parent, optimize_rounds_syntax& output) noexcept {
+    token_range range, ckit::grammarlet_handle expected_parent, optimize_rounds_syntax& output,
+    bool saved_ordinary) noexcept {
   output={}; output.problem=context.subject().source;
   if (!range.present || range.begin>=range.end || range.end>context.token_count()) return status::native_error;
   output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
@@ -1361,10 +1371,10 @@ ckit::grammar::status recognize_optimize_rounds(ckit::context& context,
   argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
   const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
   const auto matched=match(optimize_rounds_inner,stream,0,stream.count,matches,
-    {argument_role,&input,2,optimize_rounds_families,2});
+    {argument_role,&input,2,saved_ordinary ? optimize_saved_rounds_families : optimize_rounds_families,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
-  // A complete one-token selector wins over the generic six-argument tuple.
+  // A complete one-token selector wins over the generic argument tuples.
   // Multi-token first expressions retain the generic execution-form fallback.
   const syntax_match* chosen{};
   for (size_t i=0;i<matches.count;++i) {
@@ -1379,10 +1389,12 @@ ckit::grammar::status recognize_optimize_rounds(ckit::context& context,
   if (!chosen) return status::native_error;
   optimize_rounds_syntax prepared{}; prepared.inner=arguments;
   const bool selected=chosen->id==2; const size_t offset=selected ? 1 : 0;
-  if (arguments.count!=5+offset && arguments.count!=6+offset) return status::invalid;
-  const bool execution=arguments.count==6+offset; const size_t first=selected ? 4 : 2;
+  if (arguments.count!=5+offset && arguments.count!=6+offset &&
+      (!saved_ordinary || arguments.count!=7+offset)) return status::invalid;
+  const bool ranked_k=arguments.count==7+offset;
+  const bool execution=arguments.count>=6+offset; const size_t first=selected ? 4 : 2;
   const auto& tuple=chosen->captures[0];
-  if (!tuple.present || tuple.begin!=first || tuple.end!=first+(execution ? 11 : 9)) return status::invalid;
+  if (!tuple.present || tuple.begin!=first || tuple.end!=first+(ranked_k ? 13 : execution ? 11 : 9)) return status::invalid;
   if (selected) {
     const auto& selector=chosen->captures[6]; syntax_matches policy{};
     if (!selector.present || selector.begin!=2 || selector.end!=3 ||
@@ -1394,6 +1406,7 @@ ckit::grammar::status recognize_optimize_rounds(ckit::context& context,
   // ranges carry the numeric roles and optional execution wrapper to callers.
   for (size_t i=0;i<5;++i) prepared.expressions[i]=arguments.ranges[offset+i];
   if (execution) prepared.execution_range=arguments.ranges[5+offset];
+  if (ranked_k) prepared.ranked_k_range=arguments.ranges[6+offset];
   output=prepared; return status::matched;
 }
 ckit::grammar::status recognize_optimize_execution(ckit::context& context,
