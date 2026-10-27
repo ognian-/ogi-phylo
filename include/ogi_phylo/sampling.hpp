@@ -455,6 +455,7 @@ struct radius_spr_ranked_packet_job;
 struct radius_spr_walk_trajectory_metrics;
 struct radius_spr_walk_uniform_packet_metrics;
 struct radius_spr_walk_retained_packet_metrics;
+enum class radius_spr_walk_cache_policy : uint8_t;
 struct radius_spr_walk_job;
 struct scored_spr_job;
 struct scored_spr_batch_metrics;
@@ -594,6 +595,11 @@ class sampling_executor {
   // failed promotion retains the real MAIN prefix and previous physical LAST.
   bool run_radius_spr_walk_retained_uniform_packets(radius_spr_walk_job&,radius_spr_ranked_packet_job&,
     radius_spr_walk_retained_packet_metrics&,error&) noexcept;
+  // Explicit incremental affected_ancestors cache: reserve advertised growth
+  // before first fill, then promote dirty rows during next-step lane0 replay.
+  // The overload above preserves rebuild policy and existing resident behavior.
+  bool run_radius_spr_walk_retained_uniform_packets(radius_spr_walk_job&,radius_spr_ranked_packet_job&,
+    radius_spr_walk_cache_policy,radius_spr_walk_retained_packet_metrics&,error&) noexcept;
   // Evolving complete-neighborhood nonworsening walks on distinct owners;
   // every accepted trajectory joins/drains before caller endpoint publication.
   bool run_radius_spr_walk(radius_spr_walk_job*, size_t count,

@@ -21,6 +21,12 @@ struct working_fitch_index_metrics {
   uint64_t query_workspace_bytes{};
   uint64_t prepare_ns{}, query_ns{};
 };
+// Coordinator-only maintenance, separate from candidate queries. Mask bytes
+// count only dirty writes; parent_writes counts changed values, not all rows.
+struct working_fitch_index_promotion_metrics {
+  working_fitch_index_metrics work{};
+  uint64_t mask_write_bytes{},parent_writes{},appended_rows{},reused_rows{};
+};
 
 
 struct working_fitch_metrics {

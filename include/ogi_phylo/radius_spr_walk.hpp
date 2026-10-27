@@ -94,6 +94,7 @@ struct radius_spr_walk_uniform_packet_metrics {
 // No compact CURRENT snapshots. Each private WORK forks once and survives
 // joined scans; caches/filters rebuild per step and retire before MAIN replay.
 // A later promotion failure keeps the earlier committed MAIN and physical LAST.
+enum class radius_spr_walk_cache_policy : uint8_t { rebuild, incremental };
 struct radius_spr_walk_retained_packet_metrics {
   radius_spr_walk_uniform_packet_metrics execution{};
   uint64_t forks_attempted{},forks_completed{},fork_ns{};
@@ -101,6 +102,12 @@ struct radius_spr_walk_retained_packet_metrics {
   uint64_t last_promotion_lane{spr_no_id};
   bool promotion_failed{};
   uint64_t failure_live_nodes{},failure_live_edges{},failure_node_slots{},failure_edge_slots{};
+  radius_spr_walk_cache_policy cache_policy{radius_spr_walk_cache_policy::rebuild};
+  uint64_t cache_build_attempts{},cache_builds{},cache_reuses{},cache_promotion_attempts{},cache_promotions{};
+  // Preparation work/timers are SUMs, geometry/storage are maxima. Maintenance
+  // counts dirty DP and writes only; it is never added to candidate queries.
+  working_fitch_index_metrics cache_preparation{};
+  working_fitch_index_promotion_metrics cache_maintenance{};
 };
 // Optional caller-owned progress, embedded in one job; no additional owner or
 // journal. Saved pointers are binding comparisons, never dereferenced. Once

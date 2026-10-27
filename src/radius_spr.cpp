@@ -451,7 +451,7 @@ bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop
   if (index) {
     phase_timer queried{job.report.query_ns};
     ++job.report.query_count;
-    if (!index->prepare(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem)) return false;
+    if (!index->baseline(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem)) return false;
     job.report.baseline_score = index->baseline_score();
     job.report.baseline_ua_score = index->baseline_ua_score();
   } else if (!query(job,job.report.baseline_score,job.report.baseline_ua_score)) return false;

@@ -2,9 +2,9 @@
 #include <ogi_phylo/working_fitch.hpp>
 
 namespace ogi_phylo::working_fitch_detail {
-// Private to ONE synchronous restored scan. Only actual begin_trial results
-// may be queried; rollback resolves each query before another begins. No
-// accepted commit, source lifetime or reusable capability escapes this scope.
+// Private to a synchronous scan or explicitly retained WORK cohort. Actual
+// pending trial results are queried/promoted; no source lifetime or reusable
+// cache capability escapes the enclosing native call.
 class scan_index {
   memory_budget& memory_;
   const working_tree* tree_{};
@@ -14,8 +14,10 @@ class scan_index {
   buffer<uint8_t> masks_;
   uint64_t score_{}, ua_score_{};
   bool ready_{};
+  const uint64_t growth_rows_{};
   bool evaluate(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
-                bool include_cache,working_fitch_index_metrics&,uint64_t&,uint64_t&,error&) const noexcept;
+                bool include_cache,working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,
+                scan_index* promotion=nullptr,working_fitch_index_promotion_metrics* = nullptr) const noexcept;
  public:
   // Private lexical borrow bound BEFORE dispatch; workers access only their
   // own exact baseline topology (fresh or forked, including inactive slots)
@@ -29,13 +31,21 @@ class scan_index {
     bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,error&) const noexcept;
   };
-  explicit scan_index(memory_budget& memory) noexcept : memory_{memory},
+  explicit scan_index(memory_budget& memory,uint64_t growth_rows=0) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
-    sites_{memory,true},masks_{memory,true} {}
+    sites_{memory,true},masks_{memory,true},growth_rows_{growth_rows} {}
   scan_index(const scan_index&)=delete;
   scan_index& operator=(const scan_index&)=delete;
   bool prepare(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                working_fitch_index_metrics&,error&) noexcept;
+  bool baseline(const working_tree&,const fitch_options&,working_fitch_leaf_access,
+                working_fitch_index_metrics&,error&) noexcept;
+  bool prepared() const noexcept { return ready_; }
+  // Requires the owning lane0's actual pending replay, after every query lane
+  // has retired. Failure invalidates this private index; caller resolves the
+  // token and ends the cohort. No full matrix recovery copy is retained.
+  bool promote_trial(const working_tree&,const spr_result&,const fitch_options&,uint64_t expected_score,
+                     uint64_t expected_ua,working_fitch_index_promotion_metrics&,error&) noexcept;
   bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
                    working_fitch_index_metrics&,uint64_t& score,uint64_t& ua,error&) const noexcept;
   bool bind_lane(const working_tree&,memory_budget& scratch,query_lane&,error&) const noexcept;
