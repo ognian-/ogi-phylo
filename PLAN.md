@@ -2,7 +2,7 @@
 
 ## Current authorization — C139–148 / larch171–180
 
-Exactly ten new campaigns are authorized, **6/10 ACTIVE**, from verified clean
+Exactly ten new campaigns are authorized, **7/10 ACTIVE**, from verified clean
 baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c139148--larch171180)
 owns selection/progress and per-campaign scope. Run1 C139/App171 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md): authored dead structured controls and
@@ -15,10 +15,12 @@ authored counted drift begin. Run5 completed under [CAMPAIGN-143.md](../ckit/CAM
 grouped scalar declarators and parallel structural ALL preparation passed focused
 qualification. Run6 completed under [CAMPAIGN-144.md](../ckit/CAMPAIGN-144.md):
 real bounded switch and same-bank weighted selected preparation passed focused
-qualification. Run7 is selected under [CAMPAIGN-145.md](../ckit/CAMPAIGN-145.md):
-bounded direct value calls with a shared MIR module floor, and NC0 native-score
-cost selection before verified selected preparation. Three later scopes remain
-unselected; no Run7 result is claimed.
+qualification. Run7 completed under [CAMPAIGN-145.md](../ckit/CAMPAIGN-145.md):
+bounded direct value calls/shared MIR modules and NC0 native-score cost selection
+passed focused qualification after the retained C repairs. Run8 is selected under
+[CAMPAIGN-146.md](../ckit/CAMPAIGN-146.md): producer refresh with C coordinator adoption, and
+NC0 B1/default native-cost selection. Two later scopes remain unselected;
+no Run8 result is claimed.
 Successors follow preceding verified results, with committed plans before code.
 
 Preserve decoupled authored semantics/complex full-C coverage, practical compiled
@@ -32,6 +34,25 @@ audit and **STOP after10; no eleventh**.
 
 Prior C136–138 / larch168–170 completed3/3. The completed authorization below
 retains its original history/stop boundary verbatim and is never recounted.
+
+## Run7 — C145 / larch177: complete
+
+App `105cac6`/SCI `9f54a26`/guards `815dbd5`+`3ac83b9` add genuine NC0
+B2..4 native-score cost selection with zero evaluation Fitch/query work, followed
+by verified selected generation/preparation. Exact STAR16/39/21, proper fixed-UA
+COUNT2 20/43/26 and saved PC0 baseline-only ownership histories pass; cap14 retains
+the actual ALT4/public5 ADD-poison prefix. FIRST production19TUs26.392s/142864KiB,
+Release9 and NEW A/T2 .566/1.616s pass. [App receipts](../ogi-phylo-results/campaign145-larch177.CIsSOc/app-qualification-summary.txt)
+retain ten commands/all0/zero warnings, no failure/retry/shared rebuild. B1 stayed
+on its previous path in Run7. Signed native PC filtering differs from reference
+NC0 behavior; no blanket parity, timing or memory improvement is claimed.
+
+Actual [Run7 checkpoint](../ogi-phylo-results/campaign145-larch177.CIsSOc/run7-completion-checkpoint.json)
+2026-10-27 00:50:56.376587 UTC counts **7/10 once**, four clean/native idle at
+shared8bc987c/Cfbf0c11/App3ac83b9/libogi cd0b04f. The goal remains **ACTIVE**;
+Run8 is selected, two later scopes remain unselected. Historical C oracle debt,
+bounded language/runtime and copied-COUNT limitations remain; full C/non-ML parity
+and release qualification are unfinished. Finish exactly ten then audit/STOP.
 
 ## Run6 — C144 / larch176: complete
 

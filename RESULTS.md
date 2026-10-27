@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-C139–148 / larch171–180 is **6/10 ACTIVE**, from verified clean baseline
+C139–148 / larch171–180 is **7/10 ACTIVE**, from verified clean baseline
 shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Run1 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md); Run2 completed under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md).
 Complete nonfallthrough-tail semantics and counted owned automatic begin passed
@@ -12,14 +12,35 @@ Run5 completed under [CAMPAIGN-143.md](../ckit/CAMPAIGN-143.md):
 grouped scalar declarators and parallel structural ALL preparation passed focused
 qualification. Run6 completed under [CAMPAIGN-144.md](../ckit/CAMPAIGN-144.md):
 real bounded switch and same-bank weighted selected preparation passed focused
-qualification. Run7 is selected under [CAMPAIGN-145.md](../ckit/CAMPAIGN-145.md):
-bounded direct value calls with a shared MIR module floor, and NC0 native-score
-cost selection before verified selected preparation. Three later scopes remain
-unselected; no Run7 result is claimed.
+qualification. Run7 completed under [CAMPAIGN-145.md](../ckit/CAMPAIGN-145.md):
+bounded direct value calls/shared MIR modules and NC0 native-score cost selection
+passed focused qualification after the retained C repairs. Run8 is selected under
+[CAMPAIGN-146.md](../ckit/CAMPAIGN-146.md): producer refresh with C coordinator adoption, and
+NC0 B1/default native-cost selection. Two later scopes remain unselected;
+no Run8 result is claimed.
 Derive each from verified results, commit plans before code and retain focused
 independent evidence/original failures. Root max4 native jobs, normally C2+App2;
 count actual clean/native-idle checkpoints, finish exactly ten then audit/STOP.
 Prior completed authorizations below are unchanged history, never recounted.
+
+## Run7 — C145 / larch177: complete
+
+App `105cac6`/SCI `9f54a26`/guards `815dbd5`+`3ac83b9` add genuine NC0
+B2..4 native-score cost selection with zero evaluation Fitch/query work, followed
+by verified selected generation/preparation. Exact STAR16/39/21, proper fixed-UA
+COUNT2 20/43/26 and saved PC0 baseline-only ownership histories pass; cap14 retains
+the actual ALT4/public5 ADD-poison prefix. FIRST production19TUs26.392s/142864KiB,
+Release9 and NEW A/T2 .566/1.616s pass. [App receipts](../ogi-phylo-results/campaign145-larch177.CIsSOc/app-qualification-summary.txt)
+retain ten commands/all0/zero warnings, no failure/retry/shared rebuild. B1 stayed
+on its previous path in Run7. Signed native PC filtering differs from reference
+NC0 behavior; no blanket parity, timing or memory improvement is claimed.
+
+Actual [Run7 checkpoint](../ogi-phylo-results/campaign145-larch177.CIsSOc/run7-completion-checkpoint.json)
+2026-10-27 00:50:56.376587 UTC counts **7/10 once**, four clean/native idle at
+shared8bc987c/Cfbf0c11/App3ac83b9/libogi cd0b04f. The goal remains **ACTIVE**;
+Run8 is selected, two later scopes remain unselected. Historical C oracle debt,
+bounded language/runtime and copied-COUNT limitations remain; full C/non-ML parity
+and release qualification are unfinished. Finish exactly ten then audit/STOP.
 
 ## Run6 — C144 / larch176: complete
 
