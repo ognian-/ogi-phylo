@@ -1,13 +1,49 @@
 # ogi-phylo campaign results
 
-The authorization is **4/5 ACTIVE**, from verified clean baseline
-shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Run4 completed under
-[CAMPAIGN-152.md](../ckit/CAMPAIGN-152.md): void-expression composition and
-saved drift fanout materialization. The final Run5 is selected under
-[CAMPAIGN-153.md](../ckit/CAMPAIGN-153.md): file-scope static assertions and
-random binary sibling regrafts. No Run5 result is claimed. Count reviewed
-four-clean/native-idle checkpoints, finish exactly five campaigns and final audit,
-then **STOP; no sixth or successor selected**. Earlier outcomes/history remain unchanged.
+The five-campaign authorization is **5/5 COMPLETE**, from verified clean
+baseline shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Final Run5 completed
+under [CAMPAIGN-153.md](../ckit/CAMPAIGN-153.md): file-scope static assertions and
+random binary sibling regrafts. All five were counted once at actual reviewed
+four-clean/native-idle checkpoints. Implementation and native work are **STOPPED**;
+final root audit/status closure is recorded separately. No sixth campaign or
+successor is selected. Earlier outcomes and original failure history remain unchanged.
+
+## Run5 — C153 / larch185: complete
+
+Counted once at the [actual fifth checkpoint](../ogi-phylo-results/campaign153-larch185.6u0LPA53/run5-completion-checkpoint.json),
+2026-10-27 09:21:45.130617 UTC: shared7f554da/C9f44b2a/App30e4f27/libogi
+cd0b04f, four clean/native idle, ancestry and69 frozen entries verified.
+**5/5 COMPLETE; implementation/native STOPPED.**
+
+App185 source `e0e365c` opts random production into committed binary sibling
+regrafts with three unique removals/three fresh edges, genuine Fitch and ordered
+ADD/baseline ownership. Default apply/trials/random_step/scoring rejection stays.
+Larch3 retains its keyed generator and fresh unit weights1 (reference0); changed
+RNG consumption, stopping and occurrence multiplicity are intentional, with no
+RNG/weight bit-parity claim. The two-leaf model pins128 draws, ten ties plus
+baseline, twelve graph occurrences/48N36E and source-free4N3E1M; mixed data also
+retains independently checked improvement and continuation.
+[Receipt](../ogi-phylo-results/campaign153-larch185.6u0LPA53/app-final-summary.md):
+FIRST production41TUs64.329s/145380KiB passed. Composite Release14 retains
+FIRST13 plus failed-guard-only retry; FIRST NEW ASan/TSan2 pass in .794/2.779s.
+Twelve commands include one retained exit8, zero shared TUs/runtime diagnostics
+and nine inherited warning lines. Options216→224B/job1944→1952B (+8 each) and
+header rebuild fanout are measured costs; existing sizeof-based plans account
+for them without a new owner/bank/quota.
+
+TEST-only `30e4f27` supplies the existing C-UA boundary to both WORK fixtures
+and explicit move_seed1979, retaining every edge/RNG/payload/lifetime assertion.
+The missing seed initially matched attempt5 then diverged; patience0 was already
+correct. Original failed source/logs remain; no production fix, diagnostic epoch
+or passing13 replay. The later qualifier snapshot's temporary dirty tree was the
+separately reviewed comment-only `03e7ef7`, after root's clean fifth checkpoint;
+declarations/layout stayed byte-identical and no native replay/count followed.
+
+All five authorized campaigns are complete. Full C coverage and full non-ML
+larch2 parity remain unfinished; ML/NN is excluded and release/conformance
+qualification remains deferred. Prepared-random materialization and the recorded
+language boundaries are unimplemented, not a selected successor. No universal
+speedup, biological improvement or broad historical-suite green is claimed.
 
 ## Run4 — C152 / larch184: complete
 
