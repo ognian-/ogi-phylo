@@ -91,6 +91,7 @@ if(OGI_PHYLO_BUILD_LARCH3)
     src/larch3_collect_all_response.cpp src/larch3_collect_rounds_response.cpp src/larch3_trim_response.cpp
     src/larch3_automatic_response.cpp src/larch3_subdags_prepared_response.cpp src/larch3_resume_response.cpp)
   target_include_directories(ogi_larch3 PUBLIC include)
+  target_sources(ogi_larch3 PRIVATE src/larch3_import.cpp)
   target_link_libraries(ogi_larch3 PUBLIC ogi_phylo ckit::core ckit::grammar)
   target_compile_options(ogi_larch3 PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
   add_executable(larch3 tools/larch3.cpp)
