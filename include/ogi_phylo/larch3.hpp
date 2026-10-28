@@ -200,6 +200,12 @@ struct resident_minimum_sample_report {
   uint64_t native_source_current_bytes{}, native_controller_current_bytes{};
 };
 using resident_maximum_sample_report = resident_minimum_sample_report;
+struct resident_rf_sample_report {
+  resident_sample_report common{};
+  rf_sampling_report preparation{};
+  object_handle reference{};
+  uint64_t native_source_current_bytes{}, native_controller_current_bytes{};
+};
 struct resident_record_trim_report {
   object_handle source{};
   bool attempted{}, completed{}, published{}, cancelled{};
@@ -207,6 +213,15 @@ struct resident_record_trim_report {
   mutation_record_report preparation{};
   mutation_record_trim_report trim{};
   mutation_record_trim_validation_report verification{};
+  resident_sample_budget controller{}, score{}, output{};
+};
+struct resident_rf_trim_report {
+  object_handle source{}, reference{};
+  bool attempted{}, completed{}, published{}, cancelled{};
+  uint64_t reserved_bytes{}, total_ns{};
+  rf_sampling_report preparation{};
+  rf_trim_report trim{};
+  rf_trim_validation_report verification{};
   resident_sample_budget controller{}, score{}, output{};
 };
 struct resident_validation_budget {
@@ -1966,7 +1981,9 @@ class workspace {
                          size_t count, object_handle (&outputs)[4], resident_sample_report&,
                          resident_minimum_sample_report*, error&,
                          minimum_sampling_policy = minimum_sampling_policy::local_edges,
-                         mutation_record_objective = mutation_record_objective::minimum) noexcept;
+                         mutation_record_objective = mutation_record_objective::minimum,
+                         resident_rf_sample_report* = nullptr, object_handle reference = {},
+                         rf_sampling_objective = rf_sampling_objective::minimum_sum) noexcept;
   bool merge_graphs_impl(const char*, const object_handle*, size_t, object_handle&,
                          resident_merge_report&, resident_prepared_merge_report*,
                          merge_preparation_scope, error&) noexcept;
@@ -2228,6 +2245,15 @@ class workspace {
   // The retained union's record total may exceed the per-tree optimum.
   bool trim_max_graph(const char* destination, object_handle source, object_handle&,
                       resident_record_trim_report&, error&) noexcept;
+  // Counted full physical RF-optimal trees, or their all-tie owned DAG union.
+  // Source/reference must have identical unique primary-name taxon sets.
+  // RF uses clade occurrences, independent of genotypes/weights; output copies
+  // SOURCE payload and UA. Both handles are checked, reference is used at prep.
+  bool sample_rf_trees(const char* prefix, object_handle source, object_handle reference,
+                       uint64_t seed, uint64_t start, size_t count, rf_sampling_objective,
+                       object_handle (&outputs)[4], resident_rf_sample_report&, error&) noexcept;
+  bool trim_rf_graph(const char* destination, object_handle source, object_handle reference,
+                     rf_sampling_objective, object_handle&, resident_rf_trim_report&, error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
   // trees or anchored fragments, followed by assigned exact-verified owners
   // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including

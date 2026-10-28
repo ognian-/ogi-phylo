@@ -77,7 +77,7 @@ struct constant_syntax {
   initializer kind{};
 };
 struct resident_command_syntax {
-  uint64_t kind{}, candidates{}, name_count{}, edge_count{}, maximum_records{};
+  uint64_t kind{}, candidates{}, name_count{}, edge_count{}, record_operation{};
   ckit::grammar::token_range names[5]{};
   // Bounded integer captures: source edges or explicit minimum-operation IDs.
   // Kinds54/55 retain five/seven original checked-expression ranges here;
@@ -86,6 +86,10 @@ struct resident_command_syntax {
   ckit::span problem{};
 };
 inline constexpr size_t record_objective_word = 13;
+// Kinds38/56: 0 legacy minimum/merger trim, 1 maximum records,
+// 2/3 separate-reference RF min/max. RF uses three name spans1..6,
+// numeric words7..9/count10 (sample only), selector13/environment14/count15.
+inline constexpr size_t rf_numeric_word = 7, rf_numeric_count_word = 10;
 enum class object_path : uint64_t { none, quoted, named };
 // SAVE alone uses word8 for this format tag; validate's name ranges own the
 // same word in their distinct command layout. Native is the omitted default.

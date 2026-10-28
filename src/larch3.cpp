@@ -1047,10 +1047,11 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     syntax.words[list_name_count_word] = described.name_count;
     if (described.kind == grammar_detail::sample_min_many_kind || described.kind == grammar_detail::merger_publish_trimmed_kind)
-      syntax.words[grammar_detail::record_objective_word] = described.maximum_records;
+      syntax.words[grammar_detail::record_objective_word] = described.record_operation;
     // These bounded literal layouts have numeric count at5; old wide-name spans
     // occupy that word and must never be overwritten by a common assignment.
-    if (command_kind(described.kind) == command_kind::sample_min_many ||
+    if (described.record_operation >= 2) syntax.words[grammar_detail::rf_numeric_count_word] = described.edge_count;
+    else if (command_kind(described.kind) == command_kind::sample_min_many ||
         command_kind(described.kind) == command_kind::spr_min_many ||
         command_kind(described.kind) == command_kind::spr_min_best_many ||
         command_kind(described.kind) == command_kind::spr_min_descent_many ||
@@ -1075,7 +1076,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       if (edge.begin > __UINT32_MAX__ || edge.end > __UINT32_MAX__) {
         delta.fail("SOURCE_EDGE token range exceeds uint32", context.subject().source); return;
       }
-      syntax.words[first_number_word(command_kind(described.kind)) + i] = uint64_t(edge.begin)
+      syntax.words[(described.record_operation >= 2 ? grammar_detail::rf_numeric_word : first_number_word(command_kind(described.kind))) + i] = uint64_t(edge.begin)
         | (uint64_t(edge.end) << 32);
     }
     delta.narrow(described.candidates);
@@ -2233,10 +2234,10 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 24 || names < 1 || names > 5 ||
+  if (!opaque || !inputs || count != 2 || action > 26 || names < 1 || names > 5 ||
       ((action == 21) != (value.words[0] == grammar_detail::merger_collect_all_kind)) ||
       ((action == 22) != (value.words[0] == grammar_detail::merger_collect_all_rounds_kind)) ||
-      ((action == 23 || action == 24) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
+      ((action == 23 || action == 24 || action == 26) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
       ((action == 12 || action == 23 || action == 24) && value.words[grammar_detail::record_objective_word] > 1))
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
@@ -2252,7 +2253,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     memcpy(name, source.data + size_t(begin), size_t(end - begin));
     if (!valid_name(name)) return fail_names("invalid object identifier",
       {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
-    if ((action == 12 || action == 13 || action == 14 || action == 15) && !i && end - begin > 61)
+    if ((action == 12 || action == 13 || action == 14 || action == 15 || action == 25) && !i && end - begin > 61)
       return fail_names("PREFIX exceeds 61 bytes",
         {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
   }
@@ -2272,13 +2273,14 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       value.words[word + i] = edge;
     }
   }
-  if (action == 12 || action == 13 || action == 14 || action == 15) {
+  if (action == 12 || action == 13 || action == 14 || action == 15 || action == 25) {
     const bool spr = action == 13;
     const bool best = action == 14;
     const bool descent = action == 15;
     const size_t numbers = descent ? 6 : spr || best ? 5 : 3;
     const size_t start_index = spr ? 2 : 1, count_index = spr ? 3 : 2;
-    if (value.words[numeric_count_word] != numbers)
+    const size_t number_word = action == 25 ? grammar_detail::rf_numeric_word : numeric_word;
+    if (value.words[action == 25 ? grammar_detail::rf_numeric_count_word : numeric_count_word] != numbers)
       return fail_names("invalid minimum sampling numeric layout", context.subject().source);
     ckit::span count_source{}, trials_source{}, radius_source{}, epochs_source{};
     const char* literal_errors[]{"SEED must be one decimal uint64 literal",
@@ -2294,7 +2296,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       "RADIUS must be one decimal uint64 literal", "PAIR_CAP must be one decimal uint64 literal",
       "MAX_EPOCHS must be one decimal uint64 literal"};
     for (size_t i = 0; i < numbers; ++i) {
-      const auto packed = value.words[numeric_word + i];
+      const auto packed = value.words[number_word + i];
       const auto begin = size_t(uint32_t(packed)), end = size_t(uint32_t(packed >> 32));
       if (begin >= context.token_count() || end != begin + 1)
         return fail_names("invalid minimum sampling literal token range", context.subject().source);
@@ -2302,23 +2304,23 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       uint64_t number{};
       if (token.kind != ckit::token_kind::integer || !unsigned_decimal(context.text(token), number))
         return fail_names(descent ? descent_literal_errors[i] : best ? best_literal_errors[i] : spr ? spr_literal_errors[i] : literal_errors[i], token.source);
-      value.words[numeric_word + i] = number;
+      value.words[number_word + i] = number;
       if (i == count_index) count_source = token.source;
       if ((spr || best || descent) && i == 4) trials_source = token.source;
       if ((best || descent) && i == 3) radius_source = token.source;
       if (descent && i == 5) epochs_source = token.source;
     }
-    const auto count = value.words[numeric_word + count_index];
+    const auto count = value.words[number_word + count_index];
     if (count < 1 || count > 4) return fail_names("COUNT must be 1..4", count_source);
-    if (value.words[numeric_word + start_index] > __UINT64_MAX__ - (count - 1))
+    if (value.words[number_word + start_index] > __UINT64_MAX__ - (count - 1))
       return fail_names("START + COUNT - 1 exceeds uint64 range", count_source);
-    if (spr && (value.words[numeric_word + 4] < 1 || value.words[numeric_word + 4] > 8))
+    if (spr && (value.words[number_word + 4] < 1 || value.words[number_word + 4] > 8))
       return fail_names("TRIALS must be 1..8", trials_source);
-    if ((best || descent) && !value.words[numeric_word + 3]) return fail_names("RADIUS must be positive", radius_source);
-    if ((best || descent) && !value.words[numeric_word + 4]) return fail_names("PAIR_CAP must be positive", trials_source);
-    if (descent && !value.words[numeric_word + 5]) return fail_names("MAX_EPOCHS must be positive", epochs_source);
+    if ((best || descent) && !value.words[number_word + 3]) return fail_names("RADIUS must be positive", radius_source);
+    if ((best || descent) && !value.words[number_word + 4]) return fail_names("PAIR_CAP must be positive", trials_source);
+    if (descent && !value.words[number_word + 5]) return fail_names("MAX_EPOCHS must be positive", epochs_source);
     if (best) {
-      const auto cap = value.words[numeric_word + 4];
+      const auto cap = value.words[number_word + 4];
       // Only cap-alone arithmetic belongs to syntax staging. Selected working
       // node/edge slot sums are checked once real minimum views exist.
       if (cap == __UINT64_MAX__ || cap > __SIZE_MAX__ / sizeof(radius_spr_candidate) / count ||
@@ -2327,7 +2329,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
         return fail_names("PAIR_CAP + 1 or candidate/slot span exceeds supported range", trials_source);
     }
     if (descent) {
-      const auto cap = value.words[numeric_word + 4], epochs = value.words[numeric_word + 5];
+      const auto cap = value.words[number_word + 4], epochs = value.words[number_word + 5];
       // Full history is retained across epochs; journals are ONE reused pair
       // span plus one copied report per epoch. Real initial slots are resident facts.
       if (cap == __UINT64_MAX__ || cap > __SIZE_MAX__ / sizeof(radius_spr_candidate) / count)
@@ -2561,6 +2563,9 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
   if (action == 24 && (names != 2 || value.words[numeric_count_word] ||
       value.words[grammar_detail::record_objective_word] != 1))
     return fail_names("invalid maximum trim command layout",context.subject().source);
+  if ((action == 25 || action == 26) && (names != 3 || value.words[grammar_detail::record_objective_word] < 2 ||
+      value.words[grammar_detail::record_objective_word] > 3))
+    return fail_names("invalid separate-reference RF command layout",context.subject().source);
   return native_result::ready;
 }
 void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexcept {
@@ -2576,7 +2581,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 25
+    inputs, 2, {}, prepare_resident_command, &native, 27
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -2746,6 +2751,25 @@ bool sample_response_maximum(FILE* output, resident_maximum_sample_report const&
     {"native_controller_current_bytes",report.native_controller_current_bytes}
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
+bool reference_rf_fields(FILE* output,object_handle reference,const rf_sampling_report& p) noexcept {
+  const response_number fields[]{
+    {"reference_slot",reference.slot},{"reference_generation",reference.generation},
+    {"rf_separate_reference",p.separate_reference},{"rf_reference_nodes",p.reference_nodes},
+    {"rf_reference_edges",p.reference_edges},{"rf_reference_trees",p.reference_trees},
+    {"rf_represented_trees",p.represented_trees},{"rf_objective",uint64_t(p.objective)},
+    {"rf_sampling_policy",uint64_t(p.policy)},{"rf_optimal_trees",p.optimal_trees},
+    {"rf_attempted",p.attempted},{"rf_prepared",p.prepared},{"rf_cancelled",p.cancelled},
+    {"rf_payload_bytes",p.payload_bytes},{"rf_count_payload_bytes",p.count_payload_bytes},
+    {"rf_dp_nodes",p.dp_nodes},{"rf_dp_edges",p.dp_edges},{"rf_dp_clades",p.dp_clades},
+    {"rf_count_nodes",p.count_nodes},{"rf_count_edges",p.count_edges},{"rf_count_clades",p.count_clades},
+    {"rf_validation_ns",p.validation_ns},{"rf_preparation_ns",p.preparation_ns},{"rf_dp_ns",p.dp_ns},
+    {"rf_count_ns",p.count_ns},{"rf_total_ns",p.total_ns},{"rf_budget_current_bytes",p.budget_current_bytes},
+    {"rf_budget_peak_bytes",p.budget_peak_bytes},{"rf_problem",uint64_t(p.problem)},{"rf_problem_offset",p.problem_offset}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false) &&
+    fprintf(output," strict_optimal_rf_sum=%lld rf_shift_sum=%lld rf_optimal_unshifted_sum=%lld\n",
+      (long long)p.optimal_sum,(long long)p.shift_sum,(long long)p.optimal_unshifted_sum)>=0;
 }
 template<class Report>
 bool spr_response_minimum(FILE* output, Report const& report, object_handle source) noexcept {
@@ -4034,6 +4058,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
     if(import_vcf)expected.names=2;
     if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
+    const bool reference_rf=(kind==command_kind::sample_min_many || kind==command_kind::merger_publish_trimmed) &&
+      value.words[grammar_detail::record_objective_word]>=2;
+    if(reference_rf)expected.names=3;
     if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
     if (kind == command_kind::merger_publish_trimmed && value.words[grammar_detail::record_objective_word]) expected.numbers = 0;
     if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
@@ -4042,7 +4069,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       expected.numbers = uint8_t(expected.names - 2);
     for (size_t i = 0; i < expected.names; ++i)
       memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
-    const auto* numbers = value.words + first_number_word(kind);
+    const auto* numbers = value.words + (reference_rf ? grammar_detail::rf_numeric_word : first_number_word(kind));
     object_handle handle{}, source_handle{}; object_stats stats{}; run_handle run{}; run_stats run_stats{}; int written{};
     merger_handle cursor_merger{}; resident_merger_random_status_report random_cursor{};
     if (kind==command_kind::merger_optimize_step || kind==command_kind::merger_optimize_status) {
@@ -4382,6 +4409,22 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (output && (!sample_response_summary(output, "sample_batch", names[0], report) ||
           !sample_response_jobs(output, "sample_job", names[0], outputs, report))) written=-1;
     } else if (kind == command_kind::sample_min_many) {
+      if(reference_rf){
+        object_handle reference{},outputs[4]{};resident_rf_sample_report report{};
+        const bool maximum=value.words[grammar_detail::record_objective_word]==3;
+        if(!workspace.lookup(names[1],source_handle,err)||!workspace.lookup(names[2],reference,err)||
+           !workspace.sample_rf_trees(names[0],source_handle,reference,numbers[0],numbers[1],size_t(numbers[2]),
+             maximum?rf_sampling_objective::maximum_sum:rf_sampling_objective::minimum_sum,outputs,report,err))return failed();
+        ++impl_->committed;
+        const auto* label=maximum?"sample_rf_max_many":"sample_rf_min_many";
+        if(output){
+          if(!sample_response_summary(output,label,names[0],report.common,false)||!reference_rf_fields(output,reference,report.preparation)||
+             !sample_response_jobs(output,maximum?"sample_rf_max_job":"sample_rf_min_job",names[0],outputs,report.common))written=-1;
+          for(size_t i=0;i<report.common.count&&written>=0;++i)
+            if(fprintf(output,"sample_rf_score %s input=%zu selected_rf_sum=%lld verified_rf_sum=%lld\n",names[0],i,
+                (long long)report.common.jobs[i].sampling.selected_rf_sum,(long long)report.common.jobs[i].validation.selected_rf_sum)<0)written=-1;
+        }
+      }else{
       object_handle outputs[4]{}; resident_minimum_sample_report report{};
       const bool maximum = value.words[grammar_detail::record_objective_word] != 0;
       if (!workspace.lookup(names[1], source_handle, err) ||
@@ -4391,6 +4434,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (output && (!sample_response_summary(output, maximum ? "sample_max_many" : "sample_min_many", names[0], report.common, false) ||
           !(maximum ? sample_response_maximum(output,report) : sample_response_minimum(output, report)) ||
           !sample_response_jobs(output, maximum ? "sample_max_job" : "sample_min_job", names[0], outputs, report.common))) written=-1;
+      }
     } else if (kind == command_kind::fitch) {
       resident_fitch_request requests[4]{}; object_handle outputs[4]{}; resident_fitch_report report{};
       char destinations[4][64]{}; const auto count = size_t(expected.names - 1);
@@ -4924,7 +4968,29 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output && !merger_response_publish(output, "merger_publish", names[0], names[1], handle, report)) written=-1;
     } else if (kind == command_kind::merger_publish_trimmed) {
-      if (value.words[grammar_detail::record_objective_word]) {
+      if(reference_rf){
+        object_handle reference{};resident_rf_trim_report report{};
+        const bool maximum=value.words[grammar_detail::record_objective_word]==3;
+        if(!workspace.lookup(names[1],source_handle,err)||!workspace.lookup(names[2],reference,err)||
+           !workspace.trim_rf_graph(names[0],source_handle,reference,
+             maximum?rf_sampling_objective::maximum_sum:rf_sampling_objective::minimum_sum,handle,report,err))return failed();
+        ++impl_->committed;
+        if(output){
+          const response_number fields[]{
+            {"handle_slot",handle.slot},{"handle_generation",handle.generation},{"source_slot",source_handle.slot},
+            {"source_generation",source_handle.generation},{"attempted",report.attempted},{"completed",report.completed},
+            {"published",report.published},{"cancelled",report.cancelled},{"reserved_bytes",report.reserved_bytes},
+            {"output_nodes",report.trim.projection.selected_nodes},{"output_edges",report.trim.projection.selected_edges},
+            {"output_mutations",report.trim.projection.selected_mutations},{"output_alleles",report.trim.projection.selected_alleles},
+            {"verified",report.verification.complete},{"controller_current_bytes",report.controller.current_bytes},
+            {"controller_peak_bytes",report.controller.peak_bytes},{"score_current_bytes",report.score.current_bytes},
+            {"score_peak_bytes",report.score.peak_bytes},{"output_current_bytes",report.output.current_bytes},
+            {"output_peak_bytes",report.output.peak_bytes},{"total_ns",report.total_ns}
+          };
+          if(fprintf(output,"%s %s source=%s",maximum?"trim_rf_max":"trim_rf_min",names[0],names[1])<0 ||
+             !response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||!reference_rf_fields(output,reference,report.preparation))written=-1;
+        }
+      } else if (value.words[grammar_detail::record_objective_word]) {
         resident_record_trim_report report{};
         if (!workspace.lookup(names[1],source_handle,err) || !workspace.trim_max_graph(names[0],source_handle,handle,report,err)) return failed();
         ++impl_->committed;
@@ -5461,6 +5527,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "sample_min_many(PREFIX, SOURCE, SEED, START, COUNT); stored-mutation minimum trees.\n"
         "sample_max_many(PREFIX, SOURCE, SEED, START, COUNT); full-uniform maximum stored-record trees, including UA.\n"
         "trim_max(DEST,SOURCE); owned union of all maximum stored-record paths, including UA; no Fitch reassignment.\n"
+        "sample_rf_min_many/sample_rf_max_many(PREFIX,SOURCE,REFERENCE,SEED,START,COUNT); full-uniform separate-reference RF occurrence optima.\n"
+        "trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE); all RF-optimal paths; exact named taxa, independent genomes/weights.\n"
+        "RF sums rooted clade occurrences over all physical reference trees, including singleton/full clades; unary repeats can give negative scores.\n"
         "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views into retained SPR.\n"
         "spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP); complete radius-best SPR.\n"
         "spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); repeated complete best SPR.\n"

@@ -1430,7 +1430,8 @@ bool workspace::sample_max_trees(const char* prefix, object_handle source_handle
 bool workspace::sample_trees_impl(const char* prefix, object_handle source_handle, uint64_t seed,
                                   uint64_t start, size_t count, object_handle (&outputs)[4],
                                   resident_sample_report& report, resident_minimum_sample_report* minimum,
-                                  error& err, minimum_sampling_policy policy, mutation_record_objective objective) noexcept {
+                                  error& err, minimum_sampling_policy policy, mutation_record_objective objective,
+                                  resident_rf_sample_report* rf,object_handle reference_handle,rf_sampling_objective rf_objective) noexcept {
   report = {};
   resident_sample_timer elapsed{report.total_ns};
   report.source = source_handle; report.seed = seed; report.start = start; report.count = count;
@@ -1462,6 +1463,12 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
       return fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for sampling batch");
   }
   const auto* source = graph_view(source_handle, err); if (!source) return false;
+  const graph* reference{};
+  if (rf) {
+    reference = graph_view(reference_handle,err); if (!reference) return false;
+    if (objects_[reference_handle.slot].kind == object_kind::anchored_fragment)
+      return fail(err,errc::unsupported,0,"anchored fragments cannot be complete-graph RF references");
+  }
   if (objects_[source_handle.slot].kind == object_kind::anchored_fragment)
     return fail(err, errc::unsupported, 0, "anchored fragments cannot enter a complete-graph sampling batch");
   if (!source->finalized || source->root >= source->nodes.size() ||
@@ -1495,6 +1502,7 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
     // It survives every query/verification and retires before the controller
     // observation below. Uniform mode leaves this owner entirely unallocated.
     minimum_mutation_plan minimum_plan{};
+    rf_sampling_plan rf_plan{};
     tree_sampler sampler{};
     // The sampler retains its frozen source, not initialization options.
     // The ACTUAL boundary must therefore be explicit here AND in each job.
@@ -1502,7 +1510,11 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
       .max_nodes=options_.max_nodes, .max_edges=options_.max_edges,
       .root_boundary={&source->genome_storage, source->nodes[source->root].genome}};
     const auto prepare_start = clock_ns();
-    if (minimum) {
+    if (rf) {
+      report.source_prepared = rf_plan.initialize(*source,*reference,prepare_options,rf_objective,
+        minimum_sampling_policy::full_optimal_trees,rf->preparation,err,options_.cancellation) && sampler.initialize(rf_plan,err);
+      if (rf->preparation.cancelled) report.cancelled = true;
+    } else if (minimum) {
       report.source_prepared = minimum_plan.initialize(*source, prepare_options, objective,
         mutation_record_root_policy::include_ua,policy,policy == minimum_sampling_policy::full_optimal_trees
           ? tree_count_scope::optimal : tree_count_scope::none,
@@ -1531,6 +1543,10 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
     if (minimum) {
       minimum->native_source_current_bytes = source->memory->current();
       minimum->native_controller_current_bytes = controller.current();
+    }
+    if (rf) {
+      rf->native_source_current_bytes = source->memory->current();
+      rf->native_controller_current_bytes = controller.current();
     }
     const bool completed = ogi_phylo::sample_batch(sampler, seed, jobs, count, batch_options, report.batch, err);
     for (size_t i = 0; i < count; ++i) {
@@ -1569,6 +1585,15 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
   }
   report.controller = sample_budget(controller);
   return succeeded;
+}
+bool workspace::sample_rf_trees(const char* prefix,object_handle source,object_handle reference,
+    uint64_t seed,uint64_t start,size_t count,rf_sampling_objective objective,
+    object_handle (&outputs)[4],resident_rf_sample_report& report,error& err) noexcept {
+  if(objective!=rf_sampling_objective::minimum_sum && objective!=rf_sampling_objective::maximum_sum)
+    return fail(err,errc::invalid_graph,0,"invalid RF sampling objective");
+  report={};report.reference=reference;
+  return sample_trees_impl(prefix,source,seed,start,count,outputs,report.common,nullptr,err,
+    minimum_sampling_policy::full_optimal_trees,mutation_record_objective::minimum,&report,reference,objective);
 }
 bool workspace::trim_max_graph(const char* name, object_handle source_handle, object_handle& output,
                                resident_record_trim_report& report, error& err) noexcept {
@@ -1623,6 +1648,48 @@ bool workspace::trim_max_graph(const char* name, object_handle source_handle, ob
   report.cancelled = report.preparation.cancelled || report.trim.cancelled || report.verification.cancelled;
   report.controller = sample_budget(controller); report.score = sample_budget(score);
   return succeeded;
+}
+bool workspace::trim_rf_graph(const char* name,object_handle source_handle,object_handle reference_handle,
+    rf_sampling_objective objective,object_handle& output,resident_rf_trim_report& report,error& err) noexcept {
+  if(objective!=rf_sampling_objective::minimum_sum && objective!=rf_sampling_objective::maximum_sum)
+    return fail(err,errc::invalid_graph,0,"invalid RF trim objective");
+  report={};report.source=source_handle;report.reference=reference_handle;
+  resident_sample_timer elapsed{report.total_ns};
+  uint32_t slot{};if(!graph_slot(name,slot,err))return false;
+  const auto* source=graph_view(source_handle,err);if(!source)return false;
+  const auto* reference=graph_view(reference_handle,err);if(!reference)return false;
+  if(objects_[source_handle.slot].kind==object_kind::anchored_fragment || objects_[reference_handle.slot].kind==object_kind::anchored_fragment)
+    return fail(err,errc::unsupported,0,"anchored fragments cannot enter complete-graph RF trimming");
+  if(!source->finalized || source->root>=source->nodes.size() || source->nodes.size()>options_.max_nodes || source->edges.size()>options_.max_edges)
+    return fail(err,errc::resource_limit,0,"RF trimming source exceeds workspace graph bounds");
+  if(!options_.controller_bytes || !options_.score_bytes || !options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"RF trimming needs positive controller/score/output limits");
+  workspace_snapshot inventory{};if(!list_objects(inventory,err))return false;
+  if(!checked_add(inventory.reserved_bytes,options_.controller_bytes,report.reserved_bytes) ||
+     !checked_add(report.reserved_bytes,options_.score_bytes,report.reserved_bytes) ||
+     !checked_add(report.reserved_bytes,options_.output_bytes,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RF trimming aggregate reservation overflows");
+  if(report.reserved_bytes>options_.aggregate_bytes)return fail(err,errc::resource_limit,0,"RF trimming limits exceed aggregate capacity");
+  memory_budget controller{options_.controller_bytes},score{options_.score_bytes};memory_budget* owned{};graph* value{};
+  report.attempted=true;
+  const bool succeeded=[&]() noexcept {
+    rf_sampling_plan plan{};
+    const load_options prepare{.memory=&controller,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
+      .root_boundary={&source->genome_storage,source->nodes[source->root].genome}};
+    if(!plan.initialize(*source,*reference,prepare,objective,report.preparation,err,options_.cancellation))return false;
+    auto* allocation=memory_->allocate(sizeof(memory_budget),err);if(!allocation)return false;
+    owned=::new(allocation)memory_budget{options_.output_bytes};
+    allocation=memory_->allocate(sizeof(graph),err);if(!allocation)return false;value=::new(allocation)graph{};
+    auto options=prepare;options.memory=owned;if(!plan.trim(*value,options,report.trim,err,options_.cancellation))return false;
+    options.memory=&score;if(!plan.verify_trim(*value,options,report.verification,err,options_.cancellation))return false;
+    report.completed=true;auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);
+    object.value=value;object.private_budget=owned;object.kind=object_kind::merged_result;object.load_number=0;
+    report.output=sample_budget(*owned);value=nullptr;owned=nullptr;output={slot,object.generation,this};report.published=true;return true;
+  }();
+  if(value){value->~graph();memory_->deallocate(value);}if(owned){report.output=sample_budget(*owned);owned->~memory_budget();memory_->deallocate(owned);}
+  report.cancelled=report.preparation.cancelled || report.trim.cancelled || report.verification.cancelled;
+  report.controller=sample_budget(controller);report.score=sample_budget(score);return succeeded;
 }
 bool workspace::spr_trees(const char* prefix, const object_handle* requested, size_t count,
                          uint64_t seed, uint64_t start, uint64_t trials,

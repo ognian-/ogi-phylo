@@ -96,6 +96,10 @@ struct rf_sampling_report {
   uint64_t validation_ns{}, preparation_ns{}, dp_ns{}, count_ns{}, total_ns{};
   uint64_t budget_current_bytes{}, budget_peak_bytes{};
   errc problem{}; uint64_t problem_offset{};
+  // External reference preparation does not count every source completion.
+  // represented_trees retains its legacy self-reference meaning (external0).
+  bool separate_reference{};
+  uint64_t reference_nodes{}, reference_edges{}, reference_trees{};
 };
 struct minimum_trim_report {
   bool attempted{}, complete{}, cancelled{};
@@ -123,6 +127,25 @@ struct minimum_trim_validation_report {
 };
 using mutation_record_trim_report = minimum_trim_report;
 using mutation_record_trim_validation_report = minimum_trim_validation_report;
+struct rf_trim_report {
+  bool attempted{}, complete{}, cancelled{};
+  uint64_t source_nodes{}, source_edges{};
+  sampling_metrics projection{}; // Raw retained edge-union payload, not RF cost.
+  uint64_t budget_current_bytes{}, budget_peak_bytes{}, total_ns{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  rf_sampling_objective objective{rf_sampling_objective::minimum_sum};
+  int64_t optimal_rf_sum{};
+};
+struct rf_trim_validation_report {
+  bool attempted{}, complete{}, cancelled{};
+  uint64_t source_nodes{}, source_edges{};
+  sampling_validation_metrics validation{};
+  uint64_t source_edges_examined{}, workspace_bytes{};
+  uint64_t budget_current_bytes{}, budget_peak_bytes{}, total_ns{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  rf_sampling_objective objective{rf_sampling_objective::minimum_sum};
+  int64_t optimal_rf_sum{};
+};
 
 // Owns one cost per source node and borrows an exactly validated, immutable
 // source. Both source and preparation budget outlive this owner, every bound
@@ -270,8 +293,12 @@ class rf_sampling_plan {
   rf_sampling_objective objective_{rf_sampling_objective::minimum_sum};
   minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
   uint64_t represented_trees_{};
+  uint64_t reference_trees_{};
+  bool separate_reference_{};
   int64_t shift_sum_{};
   friend class tree_sampler;
+  bool initialize_impl(const graph&, const graph&, bool, const load_options&, rf_sampling_objective,
+                       minimum_sampling_policy, rf_sampling_report&, error&, ogi::stop_token) noexcept;
  public:
   rf_sampling_plan() noexcept = default;
   rf_sampling_plan(const rf_sampling_plan&) = delete;
@@ -282,18 +309,33 @@ class rf_sampling_plan {
                   rf_sampling_report&, error&, ogi::stop_token = {}) noexcept;
   bool initialize(const graph&, const load_options&, rf_sampling_objective,
                   minimum_sampling_policy, rf_sampling_report&, error&, ogi::stop_token = {}) noexcept;
+  // Exact same unique PRIMARY-name taxon set; graph IDs, genomes, references
+  // and weights may differ. Sum rooted clade-OCCURRENCE RF over every physical
+  // reference completion, including singleton/real-root clades. Repeated unary
+  // clades can give negative values; this is not a deduplicated set metric.
+  // Reference is borrowed only during preparation. Its copied contributions
+  // and constant survive its death; source/budget retain normal plan lifetime.
+  bool initialize(const graph& source, const graph& reference, const load_options&,
+                  rf_sampling_objective, rf_sampling_report&, error&, ogi::stop_token = {}) noexcept;
+  bool initialize(const graph& source, const graph& reference, const load_options&,
+                  rf_sampling_objective, minimum_sampling_policy, rf_sampling_report&,
+                  error&, ogi::stop_token = {}) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
   const memory_budget* memory() const noexcept { return memory_; }
   rf_sampling_objective objective() const noexcept { return objective_; }
   minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
   uint64_t represented_trees() const noexcept { return represented_trees_; }
+  uint64_t reference_trees() const noexcept { return reference_trees_; }
+  bool separate_reference() const noexcept { return separate_reference_; }
   int64_t shift_sum() const noexcept { return shift_sum_; }
   int64_t optimal_unshifted_sum() const noexcept { return source_ ? costs_[size_t(source_->root)] : 0; }
   int64_t optimal_sum() const noexcept { return source_ ? optimal_unshifted_sum()+shift_sum_ : 0; }
   uint64_t optimal_trees() const noexcept {
     return source_ && policy_ == minimum_sampling_policy::full_minimum_trees ? counts_[size_t(source_->root)] : 0;
   }
+  bool trim(graph& fresh_output, const load_options&, rf_trim_report&, error&, ogi::stop_token = {}) const noexcept;
+  bool verify_trim(const graph&, const load_options&, rf_trim_validation_report&, error&, ogi::stop_token = {}) const noexcept;
 };
 
 // Borrows an exactly validated, immutable source. Source and sampler must

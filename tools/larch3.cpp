@@ -55,6 +55,8 @@ void usage(FILE* out) {
     "  sample_min_many(PREFIX,SOURCE,SEED,START,COUNT);\n"
     "  sample_max_many(PREFIX,SOURCE,SEED,START,COUNT); counted maximum stored-record trees (including UA).\n"
     "  trim_max(DEST,SOURCE); maximum stored-record path union, without Fitch reassignment.\n"
+    "  sample_rf_min_many/sample_rf_max_many(PREFIX,SOURCE,REFERENCE,SEED,START,COUNT);\n"
+    "  trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE); separate-reference clade-occurrence RF, not genome distance.\n"
     "  spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS);\n"
     "  spr_min_best_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP);\n"
     "  spr_min_descent_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_EPOCHS);\n"

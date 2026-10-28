@@ -71,31 +71,31 @@ bool trim_options(const graph& source, const memory_budget* preparation, const l
       !requested.workers || requested.workers > 256 || !requested.max_nodes || !requested.max_edges ||
       (requested.storage != storage_backend::chain && requested.storage != storage_backend::cdra) ||
       (requested.genomes != genome_mode::copied && requested.genomes != genome_mode::shared))
-    return fail(err,errc::invalid_graph,0,"optimal-record DAG trim needs a distinct private budget and valid graph options");
+    return fail(err,errc::invalid_graph,0,"optimal DAG trim needs a distinct private budget and valid graph options");
   const auto boundary = requested.root_boundary;
   if (boundary.storage || boundary.genome.id || boundary.genome.count) {
-    if (!boundary.storage) return fail(err,errc::invalid_graph,0,"optimal-record DAG trim boundary needs its owning store");
+    if (!boundary.storage) return fail(err,errc::invalid_graph,0,"optimal DAG trim boundary needs its owning store");
     int order{};
     if (!source.genome_storage.compare(source.nodes[source.root].genome,*boundary.storage,boundary.genome,order,err)) return false;
-    if (order) return fail(err,errc::unsupported,0,"optimal-record DAG trim cannot replace the source UA boundary");
+    if (order) return fail(err,errc::unsupported,0,"optimal DAG trim cannot replace the source UA boundary");
   }
   effective = requested;
   effective.root_boundary = {&source.genome_storage,source.nodes[source.root].genome};
   return true;
 }
 
-}  // namespace
-
-bool mutation_record_plan::trim(graph& result, const load_options& requested,
-    minimum_trim_report& report, error& err, ogi::stop_token stop) const noexcept {
+template<class Cost,class Report,class Calculate,class Metadata>
+bool trim_impl(const graph* source_,const memory_budget* memory_,size_t cost_count,
+    graph& result,const load_options& requested,Report& report,error& err,ogi::stop_token stop,
+    bool maximize,Calculate calculate,Metadata metadata) noexcept {
   const auto copied = requested; report = {}; err = {};
   trim_observer observed{report,err,report.projection.total_ns};
   if (!source_ || !source_->finalized || !source_->memory || !memory_ ||
-      source_->root >= source_->nodes.size() || costs_.size() != source_->nodes.size())
-    return fail(err,errc::invalid_graph,0,"optimal-record DAG trim needs a prepared immutable cost plan");
+      source_->root >= source_->nodes.size() || cost_count != source_->nodes.size())
+    return fail(err,errc::invalid_graph,0,"optimal DAG trim needs a prepared immutable cost plan");
   if (&result == source_ || result.memory || result.finalized || result.nodes.size() || result.edges.size() ||
       result.mutations.size() || result.alleles.size() || result.strings.size() || result.samples.size() || result.annotations.size())
-    return fail(err,errc::invalid_graph,0,"optimal-record DAG trim needs a fresh output graph");
+    return fail(err,errc::invalid_graph,0,"optimal DAG trim needs a fresh output graph");
   const auto& source = *source_; load_options options{};
   if (!trim_options(source,memory_,copied,options,err)) return false;
   uint64_t slots{}, bytes{};
@@ -103,13 +103,12 @@ bool mutation_record_plan::trim(graph& result, const load_options& requested,
       source.nodes.size() > __SIZE_MAX__ || source.edges.size() > __SIZE_MAX__ ||
       !checked_mul(source.nodes.size(),2,slots) || !checked_add(slots,source.edges.size(),slots) ||
       !checked_mul(slots,sizeof(uint64_t),bytes) || bytes > __SIZE_MAX__)
-    return fail(err,errc::overflow,0,"optimal-record DAG trim source/index plan overflows");
+    return fail(err,errc::overflow,0,"optimal DAG trim source/index plan overflows");
   report.attempted = true; report.source_nodes = source.nodes.size(); report.source_edges = source.edges.size();
-  report.minimum_mutations = minimum_mutations(); report.root_policy = root_policy_; observed.memory = options.memory;
-  report.objective = objective_; report.optimal_mutations = optimal_mutations();
+  metadata(report); observed.memory = options.memory;
   const auto cancelled = [&]() noexcept {
     if (!stop.stop_requested()) return false;
-    report.cancelled = true; fail(err,errc::unsupported,0,"optimal-record DAG trim cancelled at a synchronous boundary"); return true;
+    report.cancelled = true; fail(err,errc::unsupported,0,"optimal DAG trim cancelled at a synchronous boundary"); return true;
   };
   if (cancelled()) return false;
   return [&]() noexcept {
@@ -122,7 +121,7 @@ bool mutation_record_plan::trim(graph& result, const load_options& requested,
         nodes.reserve(size_t(source.nodes.size()),err) && edges.reserve(size_t(source.edges.size()),err);
       if (!checked_add(remap.capacity(),nodes.capacity(),slots) || !checked_add(slots,edges.capacity(),slots) ||
           !checked_mul(slots,sizeof(uint64_t),metrics.workspace_bytes))
-        return fail(err,errc::overflow,0,"optimal-record DAG trim workspace overflows");
+        return fail(err,errc::overflow,0,"optimal DAG trim workspace overflows");
       if (!reserved) return false;
       for (auto& id : remap) id = no_id;
       if (!nodes.push(source.root,err)) return false;
@@ -135,19 +134,17 @@ bool mutation_record_plan::trim(graph& result, const load_options& requested,
           auto end = begin+1;
           while (end < node.outgoing_count && source.edges[source.outgoing[node.outgoing_begin+end]].clade == clade) ++end;
           add(metrics.clades); add(metrics.source_edges_examined,end-begin);
-          uint64_t best{}; bool first = true;
+          Cost best{}; bool first = true;
           for (auto at = begin; at < end; ++at) {
-            const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id];
-            uint64_t cost{};
-            if (!checked_add(sampling_detail::record_cost(source,edge,root_policy_ == mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost))
-              return fail(err,errc::overflow,edge_id,"optimal-record DAG trim edge cost overflows");
-            if (first || (objective_ == mutation_record_objective::maximum ? cost > best : cost < best)) { best = cost; first = false; }
+            const auto edge_id = source.outgoing[node.outgoing_begin+at];
+            Cost cost{};
+            if (!calculate(edge_id,cost,err)) return false;
+            if (first || (maximize ? cost > best : cost < best)) { best = cost; first = false; }
           }
           for (auto at = begin; at < end; ++at) {
             const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id];
-            uint64_t cost{};
-            if (!checked_add(sampling_detail::record_cost(source,edge,root_policy_ == mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost))
-              return fail(err,errc::overflow,edge_id,"optimal-record DAG trim edge cost overflows");
+            Cost cost{};
+            if (!calculate(edge_id,cost,err)) return false;
             if (cost != best) continue;
             if (remap[size_t(edge.child)] == no_id) {
               remap[size_t(edge.child)] = nodes.size();
@@ -157,16 +154,16 @@ bool mutation_record_plan::trim(graph& result, const load_options& requested,
             if (!edges.push(edge_id,err)) return false;
             metrics.selected_edges = edges.size();
             if (!checked_add(metrics.selected_mutations,edge.mutation_count,metrics.selected_mutations))
-              return fail(err,errc::overflow,edge_id,"optimal-record DAG trim retained record sum overflows");
+              return fail(err,errc::overflow,edge_id,"optimal DAG trim retained record sum overflows");
             for (uint64_t k = 0; k < edge.mutation_count; ++k)
               if (!checked_add(metrics.selected_alleles,source.mutations[edge.mutation_begin+k].allele_count,metrics.selected_alleles))
-                return fail(err,errc::overflow,edge_id,"optimal-record DAG trim retained allele sum overflows");
+                return fail(err,errc::overflow,edge_id,"optimal DAG trim retained allele sum overflows");
           }
           begin = end;
         }
       }
       if (metrics.selected_nodes > options.max_nodes || metrics.selected_edges > options.max_edges)
-        return fail(err,errc::resource_limit,0,"optimal-record DAG trim exceeds output node/edge caps");
+        return fail(err,errc::resource_limit,0,"optimal DAG trim exceeds output node/edge caps");
       shape = sampling_detail::graph_shape(source,metrics);
       if (!sampling_detail::payload_size(shape,bytes,err) || cancelled()) return false;
     }
@@ -181,32 +178,33 @@ bool mutation_record_plan::trim(graph& result, const load_options& requested,
   }();
 }
 
-bool mutation_record_plan::verify_trim(const graph& candidate, const load_options& requested,
-    minimum_trim_validation_report& report, error& err, ogi::stop_token stop) const noexcept {
+template<class Cost,class Report,class Calculate,class Metadata>
+bool verify_trim_impl(const graph* source_,const memory_budget* memory_,size_t cost_count,
+    const graph& candidate,const load_options& requested,Report& report,error& err,ogi::stop_token stop,
+    bool maximize,Calculate calculate,Metadata metadata) noexcept {
   const auto copied = requested; report = {}; err = {};
   trim_observer observed{report,err,report.validation.total_ns};
   if (!source_ || !source_->finalized || !source_->memory || !memory_ ||
-      source_->root >= source_->nodes.size() || costs_.size() != source_->nodes.size())
-    return fail(err,errc::invalid_graph,0,"optimal-record DAG verification needs a prepared immutable cost plan");
+      source_->root >= source_->nodes.size() || cost_count != source_->nodes.size())
+    return fail(err,errc::invalid_graph,0,"optimal DAG verification needs a prepared immutable cost plan");
   const auto& source = *source_; load_options options{};
   if (!trim_options(source,memory_,copied,options,err)) return false;
   if (!candidate.finalized || !candidate.memory || options.memory == candidate.memory ||
       candidate.root >= candidate.nodes.size())
-    return fail(err,errc::invalid_graph,0,"optimal-record DAG verification needs a finalized candidate and distinct scratch budget");
+    return fail(err,errc::invalid_graph,0,"optimal DAG verification needs a finalized candidate and distinct scratch budget");
   if (candidate.nodes.size() > options.max_nodes || candidate.edges.size() > options.max_edges)
-    return fail(err,errc::resource_limit,0,"optimal-record DAG verification candidate exceeds node/edge caps");
+    return fail(err,errc::resource_limit,0,"optimal DAG verification candidate exceeds node/edge caps");
   uint64_t bytes{};
   if (source.nodes.size() > uint64_t(__INT64_MAX__) || source.edges.size() > uint64_t(__INT64_MAX__) ||
       source.nodes.size() > __SIZE_MAX__ || source.edges.size() > __SIZE_MAX__ ||
       !checked_mul(source.nodes.size(),sizeof(uint64_t)+sizeof(uint8_t),bytes) ||
       !checked_add(bytes,source.edges.size(),bytes) || bytes > __SIZE_MAX__)
-    return fail(err,errc::overflow,0,"optimal-record DAG verification source/index plan overflows");
+    return fail(err,errc::overflow,0,"optimal DAG verification source/index plan overflows");
   report.attempted = true; report.source_nodes = source.nodes.size(); report.source_edges = source.edges.size();
-  report.minimum_mutations = minimum_mutations(); report.root_policy = root_policy_; observed.memory = options.memory;
-  report.objective = objective_; report.optimal_mutations = optimal_mutations();
+  metadata(report); observed.memory = options.memory;
   const auto cancelled = [&]() noexcept {
     if (!stop.stop_requested()) return false;
-    report.cancelled = true; fail(err,errc::unsupported,0,"optimal-record DAG verification cancelled at a synchronous boundary"); return true;
+    report.cancelled = true; fail(err,errc::unsupported,0,"optimal DAG verification cancelled at a synchronous boundary"); return true;
   };
   if (cancelled()) return false;
   return [&]() noexcept {
@@ -222,16 +220,16 @@ bool mutation_record_plan::verify_trim(const graph& candidate, const load_option
         candidate.samples.size() != source.samples.size() || candidate.annotations.size() != source.annotations.size() ||
         !same_text(source,source.reference_id,candidate,candidate.reference_id) ||
         !same_text(source,source.reference_sequence,candidate,candidate.reference_sequence))
-      return fail(err,errc::invalid_graph,0,"optimal-record DAG changes source reference/text tables or root provenance");
+      return fail(err,errc::invalid_graph,0,"optimal DAG changes source reference/text tables or root provenance");
     for (uint64_t i = 0; i < source.strings.size(); ++i)
       if (source.strings[i] != candidate.strings[i])
-        return fail(err,errc::invalid_graph,i,"optimal-record DAG changes copied source text bytes");
+        return fail(err,errc::invalid_graph,i,"optimal DAG changes copied source text bytes");
     for (uint64_t i = 0; i < source.samples.size(); ++i)
       if (!same_text(source,source.samples[i],candidate,candidate.samples[i]))
-        return fail(err,errc::invalid_graph,i,"optimal-record DAG changes copied source sample entries");
+        return fail(err,errc::invalid_graph,i,"optimal DAG changes copied source sample entries");
     for (uint64_t i = 0; i < source.annotations.size(); ++i)
       if (!same_text(source,source.annotations[i],candidate,candidate.annotations[i]))
-        return fail(err,errc::invalid_graph,i,"optimal-record DAG changes copied source annotations");
+        return fail(err,errc::invalid_graph,i,"optimal DAG changes copied source annotations");
     buffer<uint64_t> remap{*options.memory,true};
     buffer<uint8_t> seen_edges{*options.memory,true}, reached{*options.memory,true};
     const bool reserved = remap.resize(size_t(source.nodes.size()),err) &&
@@ -239,7 +237,7 @@ bool mutation_record_plan::verify_trim(const graph& candidate, const load_option
     if (!checked_mul(remap.capacity(),sizeof(uint64_t),report.workspace_bytes) ||
         !checked_add(report.workspace_bytes,seen_edges.capacity(),report.workspace_bytes) ||
         !checked_add(report.workspace_bytes,reached.capacity(),report.workspace_bytes))
-      return fail(err,errc::overflow,0,"optimal-record DAG verification workspace overflows");
+      return fail(err,errc::overflow,0,"optimal DAG verification workspace overflows");
     if (!reserved) return false;
     for (auto& id : remap) id = no_id;
     for (auto& flag : seen_edges) flag = 0;
@@ -248,13 +246,13 @@ bool mutation_record_plan::verify_trim(const graph& candidate, const load_option
       if (cancelled()) return false;
       const auto& actual = candidate.nodes[i];
       if (actual.source_id < 0 || uint64_t(actual.source_id) >= source.nodes.size())
-        return fail(err,errc::invalid_graph,i,"optimal-record DAG node provenance is outside the source");
+        return fail(err,errc::invalid_graph,i,"optimal DAG node provenance is outside the source");
       const auto id = uint64_t(actual.source_id); const auto& expected = source.nodes[id];
       if (remap[size_t(id)] != no_id || !same_node_payload(source,expected,candidate,actual))
-        return fail(err,errc::invalid_graph,id,"optimal-record DAG repeats a source node or changes its payload");
+        return fail(err,errc::invalid_graph,id,"optimal DAG repeats a source node or changes its payload");
       remap[size_t(id)] = i; int order{};
       if (!source.genome_storage.compare(expected.genome,candidate.genome_storage,actual.genome,order,err,&metrics.genome)) return false;
-      if (order) return fail(err,errc::invalid_graph,id,"optimal-record DAG changes a source node genome");
+      if (order) return fail(err,errc::invalid_graph,id,"optimal DAG changes a source node genome");
       add(metrics.nodes); if (actual.kind == node_kind::leaf) add(metrics.leaves);
     }
     uint64_t mutation_offset{}, allele_offset{};
@@ -262,28 +260,28 @@ bool mutation_record_plan::verify_trim(const graph& candidate, const load_option
       if (cancelled()) return false;
       const auto& actual = candidate.edges[i];
       if (actual.source_id < 0 || uint64_t(actual.source_id) >= source.edges.size())
-        return fail(err,errc::invalid_graph,i,"optimal-record DAG edge provenance is outside the source");
+        return fail(err,errc::invalid_graph,i,"optimal DAG edge provenance is outside the source");
       const auto id = uint64_t(actual.source_id); const auto& expected = source.edges[id];
       if (seen_edges[size_t(id)] || remap[size_t(expected.parent)] != actual.parent ||
           remap[size_t(expected.child)] != actual.child || actual.clade != expected.clade ||
           !same_weight(expected.weight,actual.weight) || actual.mutation_count != expected.mutation_count ||
           actual.mutation_begin != mutation_offset)
-        return fail(err,errc::invalid_graph,id,"optimal-record DAG changes source edge identity, endpoints, clade, weight or record layout");
+        return fail(err,errc::invalid_graph,id,"optimal DAG changes source edge identity, endpoints, clade, weight or record layout");
       seen_edges[size_t(id)] = 1;
       for (uint64_t k = 0; k < actual.mutation_count; ++k) {
         const auto& original = source.mutations[expected.mutation_begin+k];
         const auto& copied_mutation = candidate.mutations[actual.mutation_begin+k];
         if (copied_mutation.alleles_begin != allele_offset || !same_mutation_payload(source,original,candidate,copied_mutation))
-          return fail(err,errc::invalid_graph,id,"optimal-record DAG changes source mutation/allele payload or layout");
+          return fail(err,errc::invalid_graph,id,"optimal DAG changes source mutation/allele payload or layout");
         if (!checked_add(allele_offset,original.allele_count,allele_offset))
-          return fail(err,errc::overflow,id,"optimal-record DAG verification allele sum overflows");
+          return fail(err,errc::overflow,id,"optimal DAG verification allele sum overflows");
       }
       if (!checked_add(mutation_offset,expected.mutation_count,mutation_offset))
-        return fail(err,errc::overflow,id,"optimal-record DAG verification record sum overflows");
+        return fail(err,errc::overflow,id,"optimal DAG verification record sum overflows");
       add(metrics.edges);
     }
     if (mutation_offset != candidate.mutations.size() || allele_offset != candidate.alleles.size())
-      return fail(err,errc::invalid_graph,0,"optimal-record DAG has extra or missing union mutation/allele records");
+      return fail(err,errc::invalid_graph,0,"optimal DAG has extra or missing union mutation/allele records");
     // Independently propagate reachability in SOURCE topological order. Every
     // reached clade must contain ALL and ONLY edges attaining its exact minimum.
     reached[size_t(source.root)] = 1;
@@ -292,29 +290,27 @@ bool mutation_record_plan::verify_trim(const graph& candidate, const load_option
       const auto id = source.topological[order]; const auto& node = source.nodes[id];
       if (!reached[size_t(id)]) {
         if (remap[size_t(id)] != no_id)
-          return fail(err,errc::invalid_graph,id,"optimal-record DAG includes a root-unreachable source node");
+          return fail(err,errc::invalid_graph,id,"optimal DAG includes a root-unreachable source node");
         continue;
       }
-      if (remap[size_t(id)] == no_id) return fail(err,errc::invalid_graph,id,"optimal-record DAG omits a root-reachable optimal node");
+      if (remap[size_t(id)] == no_id) return fail(err,errc::invalid_graph,id,"optimal DAG omits a root-reachable optimal node");
       for (uint64_t begin = 0; begin < node.outgoing_count;) {
         const auto clade = source.edges[source.outgoing[node.outgoing_begin+begin]].clade;
         auto end = begin+1;
         while (end < node.outgoing_count && source.edges[source.outgoing[node.outgoing_begin+end]].clade == clade) ++end;
         add(metrics.clades); add(report.source_edges_examined,end-begin);
-        uint64_t best{}; bool first = true;
+        Cost best{}; bool first = true;
         for (auto at = begin; at < end; ++at) {
-          const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id]; uint64_t cost{};
-          if (!checked_add(sampling_detail::record_cost(source,edge,root_policy_ == mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost))
-            return fail(err,errc::overflow,edge_id,"optimal-record DAG verification edge cost overflows");
-          if (first || (objective_ == mutation_record_objective::maximum ? cost > best : cost < best)) { best = cost; first = false; }
+          const auto edge_id = source.outgoing[node.outgoing_begin+at]; Cost cost{};
+          if (!calculate(edge_id,cost,err)) return false;
+          if (first || (maximize ? cost > best : cost < best)) { best = cost; first = false; }
         }
         for (auto at = begin; at < end; ++at) {
-          const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id]; uint64_t cost{};
-          if (!checked_add(sampling_detail::record_cost(source,edge,root_policy_ == mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost))
-            return fail(err,errc::overflow,edge_id,"optimal-record DAG verification edge cost overflows");
+          const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id]; Cost cost{};
+          if (!calculate(edge_id,cost,err)) return false;
           const bool eligible = cost == best;
           if (bool(seen_edges[size_t(edge_id)]) != eligible)
-            return fail(err,errc::invalid_graph,edge_id,"optimal-record DAG omits a tied optimal edge or retains a nonoptimal edge");
+            return fail(err,errc::invalid_graph,edge_id,"optimal DAG omits a tied optimal edge or retains a nonoptimal edge");
           if (eligible) reached[size_t(edge.child)] = 1;
         }
         begin = end;
@@ -323,6 +319,57 @@ bool mutation_record_plan::verify_trim(const graph& candidate, const load_option
     if (cancelled()) return false;
     report.complete = true; return true;
   }();
+}
+
+} // namespace
+
+bool mutation_record_plan::trim(graph& result,const load_options& requested,
+    minimum_trim_report& report,error& err,ogi::stop_token stop) const noexcept {
+  const auto calculate=[&](uint64_t id,uint64_t& cost,error& problem) noexcept {
+    const auto& edge=source_->edges[id];
+    return checked_add(sampling_detail::record_cost(*source_,edge,root_policy_==mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost)
+      || fail(problem,errc::overflow,id,"optimal DAG record edge cost overflow");
+  };
+  const auto metadata=[&](minimum_trim_report& r) noexcept {
+    r.minimum_mutations=minimum_mutations();r.root_policy=root_policy_;r.objective=objective_;r.optimal_mutations=optimal_mutations();
+  };
+  return trim_impl<uint64_t>(source_,memory_,costs_.size(),result,requested,report,err,stop,
+    objective_==mutation_record_objective::maximum,calculate,metadata);
+}
+bool mutation_record_plan::verify_trim(const graph& result,const load_options& requested,
+    minimum_trim_validation_report& report,error& err,ogi::stop_token stop) const noexcept {
+  const auto calculate=[&](uint64_t id,uint64_t& cost,error& problem) noexcept {
+    const auto& edge=source_->edges[id];
+    return checked_add(sampling_detail::record_cost(*source_,edge,root_policy_==mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost)
+      || fail(problem,errc::overflow,id,"optimal DAG record edge cost overflow");
+  };
+  const auto metadata=[&](minimum_trim_validation_report& r) noexcept {
+    r.minimum_mutations=minimum_mutations();r.root_policy=root_policy_;r.objective=objective_;r.optimal_mutations=optimal_mutations();
+  };
+  return verify_trim_impl<uint64_t>(source_,memory_,costs_.size(),result,requested,report,err,stop,
+    objective_==mutation_record_objective::maximum,calculate,metadata);
+}
+bool rf_sampling_plan::trim(graph& result,const load_options& requested,
+    rf_trim_report& report,error& err,ogi::stop_token stop) const noexcept {
+  const auto calculate=[&](uint64_t id,int64_t& cost,error& problem) noexcept {
+    const auto child=source_->edges[id].child;
+    return sampling_detail::rf_add(contributions_[size_t(child)],costs_[size_t(child)],cost)
+      || fail(problem,errc::overflow,id,"optimal DAG RF edge cost overflow");
+  };
+  const auto metadata=[&](rf_trim_report& r) noexcept {r.objective=objective_;r.optimal_rf_sum=optimal_sum();};
+  return trim_impl<int64_t>(source_,memory_,contributions_.size()==costs_.size()?costs_.size():0,
+    result,requested,report,err,stop,objective_==rf_sampling_objective::maximum_sum,calculate,metadata);
+}
+bool rf_sampling_plan::verify_trim(const graph& result,const load_options& requested,
+    rf_trim_validation_report& report,error& err,ogi::stop_token stop) const noexcept {
+  const auto calculate=[&](uint64_t id,int64_t& cost,error& problem) noexcept {
+    const auto child=source_->edges[id].child;
+    return sampling_detail::rf_add(contributions_[size_t(child)],costs_[size_t(child)],cost)
+      || fail(problem,errc::overflow,id,"optimal DAG RF edge cost overflow");
+  };
+  const auto metadata=[&](rf_trim_validation_report& r) noexcept {r.objective=objective_;r.optimal_rf_sum=optimal_sum();};
+  return verify_trim_impl<int64_t>(source_,memory_,contributions_.size()==costs_.size()?costs_.size():0,
+    result,requested,report,err,stop,objective_==rf_sampling_objective::maximum_sum,calculate,metadata);
 }
 
 bool tree_sampler::initialize(const graph& source, const load_options& options, error& err) noexcept {

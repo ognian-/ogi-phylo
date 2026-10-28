@@ -39,6 +39,12 @@ constexpr atom merger_add_keyword{atom_kind::literal, {"merger_add", 10}};
 constexpr atom merger_stage_fragment_keyword{atom_kind::literal, {"merger_stage_fragment", 21}};
 constexpr atom sample_min_many_keyword{atom_kind::literal, {"sample_min_many", 15}};
 constexpr atom sample_max_many_keyword{atom_kind::literal, {"sample_max_many", 15}};
+constexpr atom sample_rf_min_keyword{atom_kind::literal,{"sample_rf_min_many",18}};
+constexpr atom sample_rf_max_keyword{atom_kind::literal,{"sample_rf_max_many",18}};
+constexpr atom rf_reference_name{atom_kind::token_kind,{},ckit::token_kind::identifier,0,2};
+constexpr atom rf_seed{atom_kind::token_kind,{},ckit::token_kind::integer,0,3};
+constexpr atom rf_start{atom_kind::token_kind,{},ckit::token_kind::integer,0,4};
+constexpr atom rf_count{atom_kind::token_kind,{},ckit::token_kind::integer,0,5};
 constexpr atom spr_min_many_keyword{atom_kind::literal, {"spr_min_many", 12}};
 constexpr atom spr_min_best_many_keyword{atom_kind::literal, {"spr_min_best_many", 17}};
 constexpr atom spr_min_descent_many_keyword{atom_kind::literal, {"spr_min_descent_many", 20}};
@@ -718,6 +724,10 @@ constexpr atom sample_min_many_production[]{sample_min_many_keyword, opening, na
   base_name, comma, minimum_seed, comma, minimum_start, comma, minimum_count, closing};
 constexpr atom sample_max_many_production[]{sample_max_many_keyword, opening, name, comma,
   base_name, comma, minimum_seed, comma, minimum_start, comma, minimum_count, closing};
+constexpr atom sample_rf_min_production[]{sample_rf_min_keyword,opening,name,comma,base_name,comma,
+  rf_reference_name,comma,rf_seed,comma,rf_start,comma,rf_count,closing};
+constexpr atom sample_rf_max_production[]{sample_rf_max_keyword,opening,name,comma,base_name,comma,
+  rf_reference_name,comma,rf_seed,comma,rf_start,comma,rf_count,closing};
 constexpr atom spr_min_many_production[]{spr_min_many_keyword, opening, name, comma,
   base_name, comma, minimum_seed, comma, minimum_spr_seed, comma, minimum_spr_start,
   comma, minimum_spr_count, comma, minimum_spr_trials, closing};
@@ -751,6 +761,10 @@ constexpr atom merger_collect_all_rounds_production[]{merger_collect_all_rounds_
 constexpr atom merger_trimmed_keyword{atom_kind::literal,{"merger_publish_trimmed",22}};
 constexpr atom trim_max_keyword{atom_kind::literal,{"trim_max",8}};
 constexpr atom trim_max_production[]{trim_max_keyword,opening,rn0,comma,rn1,closing};
+constexpr atom trim_rf_min_keyword{atom_kind::literal,{"trim_rf_min",11}};
+constexpr atom trim_rf_max_keyword{atom_kind::literal,{"trim_rf_max",11}};
+constexpr atom trim_rf_min_production[]{trim_rf_min_keyword,opening,rn0,comma,rn1,comma,rn2,closing};
+constexpr atom trim_rf_max_production[]{trim_rf_max_keyword,opening,rn0,comma,rn1,comma,rn2,closing};
 constexpr atom merger_trimmed_production[]{merger_trimmed_keyword,opening,rn0,comma,rn1,comma,re2,closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
@@ -807,7 +821,9 @@ constexpr production merger_stage_fragment_alternatives[]{
 };
 constexpr production sample_min_many_alternatives[]{
   {uint32_t(sample_min_many_kind), uint64_t{1} << (sample_min_many_kind - 1), sample_min_many_production, 12},
-  {uint32_t(sample_min_many_kind) | 0x10000u, uint64_t{1} << (sample_min_many_kind - 1), sample_max_many_production, 12}
+  {uint32_t(sample_min_many_kind) | 0x10000u, uint64_t{1} << (sample_min_many_kind - 1), sample_max_many_production, 12},
+  {uint32_t(sample_min_many_kind) | 0x20000u, uint64_t{1} << (sample_min_many_kind - 1), sample_rf_min_production, 14},
+  {uint32_t(sample_min_many_kind) | 0x30000u, uint64_t{1} << (sample_min_many_kind - 1), sample_rf_max_production, 14}
 };
 constexpr production spr_min_many_alternatives[]{
   {uint32_t(spr_min_many_kind), uint64_t{1} << (spr_min_many_kind - 1), spr_min_many_production, 16}
@@ -841,7 +857,9 @@ constexpr production merger_collect_all_rounds_alternatives[]{
 };
 constexpr production merger_trimmed_alternatives[]{
   {uint32_t(merger_publish_trimmed_kind),uint64_t{1} << (merger_publish_trimmed_kind-1),merger_trimmed_production,8},
-  {uint32_t(merger_publish_trimmed_kind) | 0x10000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_max_production,6}
+  {uint32_t(merger_publish_trimmed_kind) | 0x10000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_max_production,6},
+  {uint32_t(merger_publish_trimmed_kind) | 0x20000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_rf_min_production,8},
+  {uint32_t(merger_publish_trimmed_kind) | 0x30000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_rf_max_production,8}
 };
 struct resident_operation {
   uint32_t kind;
@@ -877,8 +895,8 @@ constexpr resident_operation resident_operations[]{
    "expected merger_add(BUILDER, SOURCE)", 2},
   {uint32_t(merger_stage_fragment_kind), {merger_stage_fragment_alternatives, 1, true},
    "expected merger_stage_fragment(BUILDER, SOURCE)", 2},
-  {uint32_t(sample_min_many_kind), {sample_min_many_alternatives, 2, true},
-   "expected sample_min_many(PREFIX, SOURCE, SEED, START, COUNT) or sample_max_many(PREFIX, SOURCE, SEED, START, COUNT); SEED, START and COUNT must be single decimal uint64 literals", 2, 2, 3},
+  {uint32_t(sample_min_many_kind), {sample_min_many_alternatives, 4, true},
+   "expected sample_min_many(PREFIX, SOURCE, SEED, START, COUNT), sample_max_many(...) or sample_rf_min_many/sample_rf_max_many(PREFIX,SOURCE,REFERENCE,SEED,START,COUNT); numeric arguments must be single decimal uint64 literals", 2, 2, 3},
   {uint32_t(spr_min_many_kind), {spr_min_many_alternatives, 1, true},
    "expected spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); numeric arguments must be single decimal uint64 literals", 2, 2, 5},
   {uint32_t(spr_min_best_many_kind), {spr_min_best_many_alternatives, 1, true},
@@ -899,8 +917,8 @@ constexpr resident_operation resident_operations[]{
    "expected merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP)", 1, 1, 5},
   {uint32_t(merger_collect_all_rounds_kind), {merger_collect_all_rounds_alternatives, 1, true},
    "expected merger_collect_all_rounds(M,S,I,N,R,C,ROUNDS,PATIENCE)", 1, 1, 7},
-  {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives,2,true},
-   "expected merger_publish_trimmed(DEST,M,SOURCE_BYTES) or trim_max(DEST,SOURCE)",2,2,1}
+  {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives,4,true},
+   "expected merger_publish_trimmed(DEST,M,SOURCE_BYTES), trim_max(DEST,SOURCE) or trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE)",2,2,1}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -928,12 +946,16 @@ constexpr production fragment_prefix[]{
   {uint32_t(merger_collect_all_rounds_kind), 0, merger_collect_all_rounds_production, 1},
   {uint32_t(merger_publish_trimmed_kind),0,merger_trimmed_production,1},
   {uint32_t(sample_min_many_kind),0,sample_max_many_production,1},
-  {uint32_t(merger_publish_trimmed_kind),0,trim_max_production,1}
+  {uint32_t(merger_publish_trimmed_kind),0,trim_max_production,1},
+  {uint32_t(sample_min_many_kind),0,sample_rf_min_production,1},
+  {uint32_t(sample_min_many_kind),0,sample_rf_max_production,1},
+  {uint32_t(merger_publish_trimmed_kind),0,trim_rf_min_production,1},
+  {uint32_t(merger_publish_trimmed_kind),0,trim_rf_max_production,1}
 };
 // Consumer composition stays below the shared sixteen-alternative cap: merge
 // families precede minimum/search/feedback families, each independently described.
 constexpr syntax_description resident_prefix_groups[]{
-  {fragment_prefix, 16, false}, {fragment_prefix + 16, 10, false}
+  {fragment_prefix, 16, false}, {fragment_prefix + 16, 14, false}
 };
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
@@ -2292,13 +2314,13 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
                                {argument_role,&roles,2});
     if (outcome == status::invalid || outcome == status::exhausted) return outcome;
     if (outcome != status::matched) return status::native_error;
-    if (matched.count != 1 || (matched.matches[0].id & ~0x10000u) != operation->kind) return status::invalid;
+    if (matched.count != 1 || (matched.matches[0].id & 0xffffu) != operation->kind) return status::invalid;
     const auto& selected = matched.matches[0];
     resident_command_syntax prepared{};
     prepared.kind = operation->kind; prepared.candidates = selected.candidates;
-    prepared.maximum_records = bool(selected.id & 0x10000u);
-    prepared.name_count = operation->name_captures;
-    prepared.edge_count = prepared.maximum_records ? 0 : operation->edge_captures;
+    prepared.record_operation = selected.id >> 16;
+    prepared.name_count = prepared.record_operation >= 2 ? 3 : operation->name_captures;
+    prepared.edge_count = prepared.record_operation ? 0 : operation->edge_captures;
     for (size_t i = 0; i < prepared.name_count+prepared.edge_count; ++i) {
       const auto& capture = selected.captures[i];
       if (!capture.present || capture.begin != 2+2*i || capture.end != capture.begin+1)
@@ -2315,10 +2337,11 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     auto const& selected = matches.matches[0];
     resident_command_syntax prepared{};
     prepared.kind = operation->kind;
-    prepared.maximum_records = bool(selected.id & 0x10000u);
+    prepared.record_operation = selected.id >> 16;
     prepared.candidates = selected.candidates;
     bool gap{};
-    for (size_t i = 0; i < operation->name_captures; ++i) {
+    const auto names = prepared.record_operation >= 2 ? size_t{3} : size_t(operation->name_captures);
+    for (size_t i = 0; i < names; ++i) {
       auto const& captured = selected.captures[i];
       if (!captured.present) { gap = true; continue; }
       if (gap || captured.begin >= captured.end) return status::invalid;
@@ -2330,7 +2353,7 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     if (operation->edge_capture != no_capture) {
       bool gap{};
       for (size_t i = 0; i < operation->edge_captures; ++i) {
-        auto const& edge = selected.captures[operation->edge_capture + i];
+        auto const& edge = selected.captures[(prepared.record_operation >= 2 ? 3 : operation->edge_capture) + i];
         if (!edge.present) { gap = true; continue; }
         if (gap || edge.end != edge.begin + 1) return status::invalid;
         prepared.source_edges[i] = {input.raw(edge.begin), input.raw(edge.end - 1) + 1, true};
