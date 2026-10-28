@@ -87,6 +87,8 @@ bool bytes(const char* path,const char* expected){auto* file=fopen(path,"rb");if
   for(size_t i=0;i<strlen(expected);++i)if(fgetc(file)!=uint8_t(expected[i]))same=false;same=same&&fgetc(file)==EOF&&!ferror(file);return !fclose(file)&&same;}
 void run(const char* directory,unsigned ordinal,unsigned kind,bool fasta_reference,storage_backend backend){const auto m=fixture(kind,fasta_reference);const auto t=oracle(m);
   CHECK(t.score==m.score&&t.ua==m.ua);if(!kind)CHECK(t.assigned[2][4]==3&&t.assigned[3][4]==0); // T->A reversion on AB->O'Brien.
+  uint64_t source_ua{};for(uint64_t n=1;n<m.nodes;++n)if(!m.parent[n])for(size_t site=0;site<strlen(m.reference);++site)
+    source_ua+=expected_base(m,t,n,site,false)!=base(m.reference[site]);CHECK(source_ua==(kind==1?2u:0u));
   memory_budget source_memory{32*mib},assigned_memory{32*mib},setup{8*mib};error e{};
   {graph assigned{};load_options out{.memory=&assigned_memory,.storage=backend};
     {graph source{};load_options in{.memory=&source_memory,.storage=backend};fasta_newick_metrics metrics{};load_owned(m,in,source,metrics,e);REQUIRE(source.finalized);
@@ -95,7 +97,7 @@ void run(const char* directory,unsigned ordinal,unsigned kind,bool fasta_referen
       fitch_test::frozen frozen{source};const auto* node_address=&source.nodes[source.root];const auto* edge_address=&source.edges[0];tree_fitch owner{};
       load_options init{.memory=&setup};fitch_options algorithm{};algorithm.tile_sites=2;fitch_metrics fitch{};
       REQUIRE(owner.initialize(source,init,e)&&owner.reassign(assigned,out,algorithm,fitch,e)&&owner.verify(assigned,out,algorithm,e));
-      CHECK(fitch.source_score==m.raw_mutations&&!fitch.source_ua_score&&fitch.score==m.score&&fitch.ua_score==m.ua&&frozen.unchanged(source)&&
+      CHECK(fitch.source_score==m.raw_mutations&&fitch.source_ua_score==source_ua&&fitch.score==m.score&&fitch.ua_score==m.ua&&frozen.unchanged(source)&&
         &source.nodes[source.root]==node_address&&&source.edges[0]==edge_address);
     }CHECK(!source_memory.current()&&!setup.current());
     // Original byte views and the loaded source TREE are gone before export.
