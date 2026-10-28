@@ -1,5 +1,27 @@
 # ogi-phylo / larch3 development plan
 
+## Current ten-campaign authorization — C184–193 / larch216–225
+
+Exactly ten new campaigns are authorized after completed C174–183/App206–215.
+**0/10 complete**; Run1 C184 / larch216 is selected before code, with no native
+outcome yet. Baseline shared 6fb351b0 / C 8f8f5100 / App 2af90656 / libogi cd0b04f2.
+The [series state](../ogi-phylo-results/ten184-state.json) records actual completions.
+
+[CAMPAIGN-184](../ckit/CAMPAIGN-184.md) pins local int-pointer reassignment through existing address phis and an
+opt-in ranked packet-prefix checkpoint: replay its best rank, independently
+Fitch-verify it, then publish an owned tree. Existing complete-scan behavior
+remains; incomplete progress does not establish global-sweep convergence.
+Later scopes follow evidence; no eleventh campaign is authorized.
+
+Root owns shared C2+App2 admission (four compiler jobs maximum), CTest1 and
+serial profiles; authors do not build. Keep independent scoped review, exact
+checks and honest CPU/RSS/allocation measurements. Preserve failures, affected-
+only retries, old bodies/CAMs and the concurrency erratum. Keep the two existing
+uncommitted larch2 benchmark files untouched; no new larch2 run, mandatory 20B,
+timing/biological win or production gate. Full C and non-ML/NN parity remain
+unfinished targets. Earlier records remain below; the frozen 20C comparison
+is unchanged.
+
 ## Standalone 20C SPR comparison — 2026-10-28
 
 The user-requested comparison follows the completed ten-campaign batch below.
