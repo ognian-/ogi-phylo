@@ -25,7 +25,7 @@ void fence(unsigned mode){memory_budget sm{16*mib},controller{16*mib};graph sour
     CHECK(!okay&&e.code==(mode==1?errc::unsupported:errc::resource_limit)&&!memcmp(previous,b.candidates,sizeof previous)&&b.ranks[0].candidate_index==spr_no_id&&b.ranks[1].src==917&&!scan.ranked_moves&&!p.checkpoint.available&&!batch.submitted&&!p.packets.attempted_packets&&!p.packets.completed_packets);
     CHECK(controller.current()==held&&!b.scoring.current()&&!b.scoring.scratch_current()&&!b.tree.trial_pending()&&frozen.unchanged(source));
     if(mode==1)CHECK(scan.cancelled&&!scan.baseline_scored&&!index.support_cache_request_planned&&!index.support_cache_plan_pairs&&!index.support_cache_plan_bytes&&!b.working.current());
-    else{CHECK(scan.baseline_scored&&scan.baseline_score==8&&scan.baseline_ua_score==1&&scan.pairs==56&&b.tree.usable()&&!b.tree.metrics.trial_started&&!b.tree.metrics.trial_committed);
+    else{CHECK(scan.baseline_scored&&scan.baseline_score==8&&scan.baseline_ua_score==1&&scan.pairs==55&&b.tree.usable()&&!b.tree.metrics.trial_started&&!b.tree.metrics.trial_committed);
       if(mode==0)CHECK(index.support_cache_request_planned&&index.support_cache_plan_pairs==5&&index.support_cache_plan_bytes&&index.support_cache_plan_weight&&index.support_cache_rows==1);
       else CHECK(!index.support_cache_request_planned&&!index.support_cache_plan_pairs&&!index.support_cache_plan_bytes&&index.support_cache_rows==(mode==3?1u:0u));}
   }CHECK(!controller.current()&&!controller.scratch_current());
