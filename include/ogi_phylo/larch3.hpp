@@ -250,12 +250,16 @@ struct resident_record_histogram_report {
 };
 struct spr_checkpoint_options {
   uint64_t radius{},pair_cap{},packet_pairs{},max_completed_packets{};
+  uint64_t support_cache_rows{}; // 0..16; positive requires affected_ancestors.
 };
 struct resident_spr_checkpoint_report {
   object_handle source{},result{};
   spr_checkpoint_options operation{};
   bool attempted{},scanned{},verified{},published{},improved{},cancelled{};
   uint64_t reserved_bytes{},total_ns{},baseline_score{},baseline_ua_score{},score{},ua_score{};
+  // Completed support memcpy work, including failed scans; diagnostic bytes
+  // saturate like memory_budget::tracked_copy_bytes, without replacing errors.
+  uint64_t support_cache_copy_bytes{};
   radius_spr_parallel_report scan{};
   radius_spr_ranked_packet_report packets{};
   radius_spr_ranked_checkpoint checkpoint{};
@@ -2342,6 +2346,8 @@ class workspace {
   // Native error/cancellation before the fence publishes nothing. Verification
   // is a separately bounded synchronous phase, not an interrupted kernel.
   // Options may alias a previous copied report: copy before resetting it.
+  // Optional support_cache_rows is explicit0..16/default0; positive requests
+  // require index scoring. Report actual selected rows/read/copy cost separately.
   bool spr_checkpoint(const char* destination,object_handle source,const spr_checkpoint_options&,
                       object_handle& result,resident_spr_checkpoint_report&,error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch

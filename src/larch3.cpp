@@ -2604,20 +2604,23 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     }
   }
   if(action==31){
-    if(names!=2||value.words[numeric_count_word]!=4||value.words[grammar_detail::record_objective_word]!=7)
+    const auto numbers=value.words[numeric_count_word];
+    if(names!=2||(numbers!=4&&numbers!=5)||value.words[grammar_detail::record_objective_word]!=7)
       return fail_names("invalid SPR checkpoint command layout",context.subject().source);
     const char* messages[]{"RADIUS must be one decimal uint64 literal","CAP must be one decimal uint64 literal",
-      "PACKET must be one decimal uint64 literal","PACKETS must be one decimal uint64 literal"};
+      "PACKET must be one decimal uint64 literal","PACKETS must be one decimal uint64 literal","ROWS must be one decimal uint64 literal"};
     const char* positive[]{"RADIUS must be positive","CAP must be positive","PACKET must be positive","PACKETS must be positive"};
-    for(size_t i=0;i<4;++i){const auto packed=value.words[numeric_word+i];
+    for(size_t i=0;i<size_t(numbers);++i){const auto packed=value.words[numeric_word+i];
       const auto begin=size_t(uint32_t(packed)),end=size_t(uint32_t(packed>>32));uint64_t number{};
       if(begin>=context.token_count()||end!=begin+1)return fail_names(messages[i],context.subject().source);
       const auto token=context.token_at(begin);
       if(token.kind!=ckit::token_kind::integer||!unsigned_decimal(context.text(token),number))return fail_names(messages[i],token.source);
-      if(!number)return fail_names(positive[i],token.source);
+      if(i<4&&!number)return fail_names(positive[i],token.source);
       if(i==2&&number>__SIZE_MAX__/sizeof(radius_spr_candidate))return fail_names("PACKET span exceeds supported range",token.source);
+      if(i==4&&number>fitch_support_cache_capacity)return fail_names("ROWS must be 0..16",token.source);
       value.words[numeric_word+i]=number;
     }
+    if(numbers==4)value.words[numeric_word+4]=0;
   }
   return native_result::ready;
 }
@@ -2908,6 +2911,11 @@ bool spr_checkpoint_response(FILE* output,const char* name,const resident_spr_ch
     {"source_slot",r.source.slot},{"source_generation",r.source.generation},{"result_slot",r.result.slot},
     {"result_generation",r.result.generation},{"radius",r.operation.radius},{"pair_cap",r.operation.pair_cap},
     {"packet_pairs",r.operation.packet_pairs},{"max_completed_packets",r.operation.max_completed_packets},
+    {"support_cache_rows_requested",r.operation.support_cache_rows},
+    {"support_cache_rows",s.index.support_cache_rows},{"support_cache_bytes",s.index.support_cache_bytes},
+    {"support_cache_build_cells",s.index.support_cache_build_cells},{"support_cache_query_cells",s.index.support_cache_query_cells},
+    {"support_cache_delta_cells",s.index.support_cache_delta_cells},{"support_cache_copy_bytes",r.support_cache_copy_bytes},
+    {"index_node_site_cells",s.index.node_site_cells},{"index_edge_site_cells",s.index.edge_site_cells},{"index_mask_bytes",s.index.mask_bytes},
     {"attempted",r.attempted},{"scanned",r.scanned},{"verified",r.verified},{"published",r.published},
     {"improved",r.improved},{"cancelled",r.cancelled},{"baseline_score",r.baseline_score},
     {"baseline_ua_score",r.baseline_ua_score},{"score",r.score},{"ua_score",r.ua_score},
@@ -4224,7 +4232,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
     if (kind == command_kind::merger_publish_trimmed && value.words[grammar_detail::record_objective_word])
       expected.numbers = value.words[grammar_detail::record_objective_word]==6?2:
-        value.words[grammar_detail::record_objective_word]==7?4:0;
+        value.words[grammar_detail::record_objective_word]==7?uint8_t(value.words[numeric_count_word]):0;
     if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
     if (kind == command_kind::merge_clades_into) expected.numbers = uint8_t(expected.names - 3);
     if (kind == command_kind::merge_subdags_final || kind == command_kind::merge_subdags_final_prepared)
@@ -5139,7 +5147,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(value.words[grammar_detail::record_objective_word]==7){
         resident_spr_checkpoint_report report{};
         if(!workspace.lookup(names[1],source_handle,err))return failed();
-        if(!workspace.spr_checkpoint(names[0],source_handle,{numbers[0],numbers[1],numbers[2],numbers[3]},handle,report,err)){
+        if(!workspace.spr_checkpoint(names[0],source_handle,{numbers[0],numbers[1],numbers[2],numbers[3],numbers[4]},handle,report,err)){
           if(report.published)++impl_->committed;
           return failed();
         }
@@ -5733,7 +5741,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "edge_penalties(SOURCE); exact uint64 full-tree forced-edge record minima and global penalties.\n"
         "penalty_graph(DEST,SOURCE); full owned graph with exact float32 penalty weights; tree weight sum is not the parsimony gap.\n"
         "score_histogram(SOURCE,SUPPORT,WORK); exact stored-record score/multiplicity over ALL physical trees, bounded sparse support/work/query memory.\n"
-        "spr_checkpoint(DEST,SOURCE,RADIUS,CAP,PACKET,PACKETS); verified improving TREE from a completed-packet prefix; incomplete neighborhoods are explicit.\n"
+        "spr_checkpoint(DEST,SOURCE,RADIUS,CAP,PACKET,PACKETS[,ROWS]); verified improving TREE from a completed-packet prefix; ROWS0..16/default0, positive requires index scoring.\n"
         "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views into retained SPR.\n"
         "spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP); complete radius-best SPR.\n"
         "spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); repeated complete best SPR.\n"
