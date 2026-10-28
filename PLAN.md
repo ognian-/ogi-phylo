@@ -2,36 +2,58 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The authorization is **9/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
-App d527536 / libogi cd0b04f. Run9 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign172-larch204.gunf8_j8/run9-completion-checkpoint.json),
-2026-10-28 00:04:04.510970 UTC: shared 54e3dbc / C bfc79c77 / App 3379d08 /
-libogi cd0b04f. Root verified 119 frozen entries, Run8 ancestry, four clean
-trees and native idle. FINAL Run10 is selected before code; no later campaign
-is authorized. Plans 164–172 and all prior outcomes/failures are preserved.
+The authorization is **10/10 COMPLETE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. The tenth and final run completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign173-larch205.iw_sbjwh/run10-completion-checkpoint.json),
+2026-10-28 00:23:08.454247 UTC: shared 14ba5ed6 / C 8a5aea58 / App a6527063 /
+libogi cd0b04f. Root verified 120 frozen entries, Run9 ancestry, four clean
+trees and native idle before this documentation-only closure. All ten precode
+plans and prior outcomes/failures remain preserved.
 
-**No larch2 comparison runs are permitted in this batch.** Read-only reference
-source and fixtures remain allowed. The native budget is restored to C2 plus
-App2, profiles serial per lane, authors non-native. Full C and non-ML larch2
-parity remain the targets; release qualification is deferred.
+**No larch2 comparison was run in this batch.** Native work is stopped;
+In Run10, App used two jobs, and C returned its post-App four-job loan to two before
+final idle. Full C coverage and non-ML/NN larch2 parity remain unfinished;
+production/release qualification is deferred. No eleventh campaign is selected
+or authorized.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-173](../ckit/CAMPAIGN-173.md) records the
-selected precode scope. Later scopes follow actual results.
+owns campaign progress; [CAMPAIGN-173](../ckit/CAMPAIGN-173.md) preserves the
+final precode scope. This ten-campaign authorization ends here.
 
-## Run10 — C173 / larch205: selected FINAL before code
+## Run10 — C173 / larch205: complete
 
-FINAL App205 retains existing SCORE scratch with the retained WALK cohort
-across steps. After joins/drain, retire index/WORK borrows before promotion;
-rebind only the same owner and lend retired lane0 scratch to promotion without
-an active binding. Clear/resize dirty row-cost accumulation correctly and
-preserve actual peak/failure-prefix accounting. CURRENT-refresh/direct controls
-keep their existing fresh semantics. No new option, wire, pool, fallback,
-shared change or native Run10 outcome is claimed.
+App205 retains existing cohort SCORE buffers across steps and lends retired
+lane0 scratch to incremental promotion. Query borrows retire after task
+joins/drain and before promotion; exact same-SCORE rebinding and staged
+active/foreign-role rejection preserve ownership. Dirty row costs clear
+before accumulation. CURRENT-refresh/local controls retain fresh semantics;
+there is no new option, wire, pool or fallback.
 
-[CAMPAIGN-173](../ckit/CAMPAIGN-173.md) owns exact scope. Evidence belongs in
-`../ogi-phylo-results/campaign173-larch205.iw_sbjwh`. Finish actual Run10,
-final documents/audit and goal closure, then STOP; no eleventh campaign.
+[App receipt](../ogi-phylo-results/campaign173-larch205.iw_sbjwh/app-final-summary.md):
+source4507a82b, SCI9e0933c2 and guardsa6527063 pass FIRST production,
+Release22 and NEW ASan/TSan2 each, without failures or repairs. Four-step B1/B4
+query initializations fall94/376→24/96 and allocations30/120→10/40 versus
+Run9; promotion initialization falls70→0 with one actual row-cost allocation,
+22 resets,9 dirty node cells/30 edge cells and9 mask bytes. Independent scores,
+choices/RNG, stable pointers, owned payload and drain agree. The directly
+affected App204 counter oracle now computes retained lane highwater, including
+lane0 maintenance warmup; scientific fixtures remain. Proper cases initialize
+14/42 entries at B1/B4. Active/foreign rejection, genuine private growth
+failure/rollback/reprepare, accepted MAIN CAP prefix and terminal no-promotion
+controls pass; private failure coverage is not a public atomic-cohort claim.
+
+Production took15.506s/159632KiB/five TUs. Ten commands total53.574s/
+25 compile attempts, zero shared TUs and one inherited warning. Initial Fitch
+discovery/DP, exact O(stable slots) rebinding and per-step source-filter rebuild/
+sort remain. Retained scratch/growth can raise SCORE peaks or reject earlier;
+budgets and counters remain authoritative, without a universal performance
+or memory win. Reuse ends at native return; one-step checkpoints have no
+cross-call amortization. No CLI replay, benchmark or larch2 comparison ran.
+
+All ten actual campaigns are complete. Final documentation and root audit
+close this authorization; native work is stopped and no successor campaign
+is selected or started. Further full-C and non-ML/NN parity work requires a
+separate campaign authorization.
 
 ## Run9 — C172 / larch204: complete
 
