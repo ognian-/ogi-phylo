@@ -1,5 +1,71 @@
 # ogi-phylo campaign results
 
+## Current ten-campaign authorization — C174–183 / larch206–215
+
+This is a NEW authorization for exactly ten campaigns, **0/10 ACTIVE**, from
+clean baseline shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f.
+Run1 C174/App206 is selected before code. Nine later campaigns remain
+unselected and must follow verified results of their predecessors; earlier
+completed campaigns are not recounted. Root owns the active goal and actual
+completion checkpoints. Run1 evidence belongs in
+`../ogi-phylo-results/campaign174-larch206.8w77fxv_`.
+
+C work advances difficult semantics through useful source-to-MIR slices:
+stable derived type identity and separate completion, then object/pointer
+memory, aggregates, VLA and atomics as established foundations permit. This is
+a direction, not a promise to finish full C in ten campaigns. Keep C syntax/
+semantic policy authored and mechanisms behind small compiled bindings; watch
+build time/RSS, coupling and ownership without a peak-performance gate.
+
+Larch3 targets NON-SCALING functional parity gaps, including real FASTA/Newick
+construction and VCF application during this batch. Saved optimizer policy
+exposure comes first; later verified frontiers may include objective trimming,
+diverse extraction and distributions. Do not spend the batch on scorer,
+capacity, throughput or repeated minor policy campaigns. Full non-ML/NN parity
+remains the target; novel optimizers follow it.
+
+No larch2 comparison run, mandatory20B/timing win or production qualification
+is required or authorized. Root shares at most four native jobs, normally C2
+plus App2, with serial profiles and native-free source/test authors. Reviewed
+committed source precedes source-only production; tests require a final frozen
+hold before compilation. Preserve failures, retry only affected checks, use
+local commits and do not push. Select no eleventh campaign.
+
+The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c174183--larch206215)
+owns progress; [CAMPAIGN-174](../ckit/CAMPAIGN-174.md) records exact first scope.
+
+## Run1 — C174 / larch206: selected before code
+
+App206 exposes existing saved ordinary/drift optimizer routing through the
+authored optional `routing(SWITCH_AFTER,REFRESH)` execution policy, independently
+of optional scoring. Omission preserves immediate proper-if-MIN/whole-if-MIN0
+and refresh=true. Explicit MIN0 requires SWITCH_AFTER0; delayed MIN>0 switching
+uses native global iteration across chunks. Reuse existing fact words and native
+options/state/equality rather than introducing a second execution mechanism.
+
+Exact five source paths are `src/larch3_grammar.hpp`,
+`src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp`,
+`src/larch3.cpp` and `src/larch3_automatic_response.cpp`. Existing response-helper
+calls carry effective switch/min/max/refresh fields into saved begin/step/status
+and resume, without editing resume_response. Existing resume controls remain.
+app_science owns positive
+policy/scientific fixtures; app_guards owns staged rejection and failure-prefix
+controls; app_build qualifies the reviewed source and frozen tests.
+
+Finite proof compares authored/typed policies and actual saved begin/step/status
+continuation across chunks and switching; no forced drift escape or
+resumed_previous event is required. Proper-tree fixtures prove delay/boundary
+behavior; a separate
+profitable whole-only ladder fixture proves actual refresh0/1 execution. The
+authored SOURCE_BYTES still bounds initial and refresh SOURCE together, so a
+tiny initial budget proves pre-ADD failure only. Genuine later refresh failure
+uses existing typed split budgets and must preserve its real baseline/ALT
+prefix. Effective response fields are additive; no new native kernel,
+refresh-limit operand, saved-state layout, pool
+or scaling campaign. No native result is claimed before qualification.
+
+Earlier completed authorizations are preserved verbatim below.
+
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
 The authorization is **10/10 COMPLETE** from baseline shared fc4305a / C dd23132 /
