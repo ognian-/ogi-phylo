@@ -2,16 +2,37 @@
 
 ## Current ten-campaign authorization — C184–193 / larch216–225
 
-**4/10 complete.** Root recorded actual Run4 C187/larch219 at
-[2026-10-28 17:55:07 UTC](../ogi-phylo-results/campaign187-larch219.2tju954p/run4-completion-checkpoint.json),
+**5/10 complete.** Root recorded actual Run5 C188/larch220 at
+[2026-10-28 18:41:26 UTC](../ogi-phylo-results/campaign188-larch220.2sh4k8kw/run5-completion-checkpoint.json),
 with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. [CAMPAIGN-188](../ckit/CAMPAIGN-188.md) selects Run5 C188/larch220 before code;
-no Run5 native outcome yet. Six authorized campaigns remain.
+records the count. [CAMPAIGN-189](../ckit/CAMPAIGN-189.md) selects Run6 C189/larch221 before code;
+no Run6 native outcome yet. Five authorized campaigns remain.
 
 Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
 build. Preserve failures, affected-only retries and prior histories. Existing
 larch2 changes stay untouched/uncommitted; no new larch2 run or compulsory
 20B/timing/biological win. Full C and full non-ML/NN parity remain unfinished.
+
+### Run5 — C188 / larch220: complete
+
+App220 supports preparation-inclusive soft scan budgets checked between joined
+packets, separately from hard cancellation. Before-first-packet exhaustion,
+finite/default compatibility, budget-only full completion, completion precedence,
+hard-stop/error withholding and owned PB pass. Replay/verification/publication
+remain outside the scan budget; active packets can overrun it.
+[App result](../ogi-phylo-results/campaign188-larch220.2sh4k8kw/app-result.json):
+Release8 and one real CLI all FIRST pass, no native failure or retry. Prior
+ownership/cache ASan evidence is retained without a new sanitizer build.
+Production 77.079 s / 162192 KiB; total 96.717 s / 58 TUs.
+
+### Real 20C soft-budget probe after Run5
+
+[Measurement](../ogi-phylo-results/campaign188-larch220.2sh4k8kw/budget20c/measurement.json):
+a 30 s scan budget ended successfully after 52 joined packets, 13306 scored
+pairs and 6 invalid pairs. Scan time was 35.592 s (soft overshoot), whole process
+35.821 s, peak 2289720 KiB. Baseline/end remained 158600 / UA 0; no profitable
+candidate was seen, so no tree/file was published. Hard cancellation stayed off.
+This is a valid incomplete no-winner outcome, with no improvement claim.
 
 ### Run4 — C187 / larch219: complete
 
