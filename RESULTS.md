@@ -2,16 +2,53 @@
 
 ## Current ten-campaign authorization — C184–193 / larch216–225
 
-**9/10 complete.** Root recorded actual Run9 C192/larch224 at
-[2026-10-28 21:14:02 UTC](../ogi-phylo-results/campaign192-larch224.tky6vs71/run9-completion-checkpoint.json),
-with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. [CAMPAIGN-193](../ckit/CAMPAIGN-193.md) selects final Run10 C193/larch225 before code;
-no Run10 native outcome yet. Only this final campaign remains; no eleventh.
+**10/10 COMPLETE.** Root recorded the tenth actual completion once at
+[2026-10-28 21:40:19 UTC](../ogi-phylo-results/campaign193-larch225.lbtw3lml/run10-completion-checkpoint.json).
+Qualified heads: shared d7c64690 / C 3934eb6b / App 6c7b4241 / libogi cd0b04f2;
+all four repositories were clean and native idle. The
+[series state](../ogi-phylo-results/ten184-state.json) records all ten completions.
+No eleventh campaign is selected or started. Feature/native work stops here;
+these final documentation commits descend from the qualified checkpoint.
 
-Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
-build. Preserve failures, affected-only retries and prior histories. Existing
-larch2 changes stay untouched/uncommitted; no new larch2 run or compulsory
-20B/timing/biological win. Full C and full non-ML/NN parity remain unfinished.
+The series advances executing C object/pointer/qualifier/array/record/VLA slices
+and verified incomplete search checkpoints, retained caches and parallel index
+preparation. Full C coverage, full non-ML/NN larch2 parity and production
+qualification remain unfinished. The [current C family audit](../ckit-c/PLAN.md#current-coverage-of-the-five-hard-semantic-families)
+records the remaining language gaps. All failures, affected retries and older
+histories remain below. No larch2 rerun occurred; its two authorized benchmark
+files remain untouched/uncommitted. No general speedup or biological gain is claimed.
+
+### Final Run10 — C193 / larch225: complete
+
+App225 adds the reusable [host measurement driver](tools/measure_retained_checkpoint.py).
+Python AST validation and two tiny integration controls FIRST pass: owned
+6→3 after three commits survives SOURCE drop, 288 B PB save and exact reload;
+the separate score-6 incomplete no-owner control produces no PB. No C++ build
+was needed; App224 Release8/ASan2 evidence is retained.
+[App result](../ogi-phylo-results/campaign193-larch225.lbtw3lml/app-result.json)
+and [tiny receipt](../ogi-phylo-results/campaign193-larch225.lbtw3lml/app-host-integration/receipt.json)
+keep those controls separate from the real workload below.
+
+### Final real 20C retained soft-budget run
+
+[Measurement](../ogi-phylo-results/campaign193-larch225.lbtw3lml/real20c/measurement.json):
+workers 4 on CPUs 0/2/4/6, radius 2, all-nodes, packet 256, at most four commits,
+requested rows 16/selected 14 and a 60 s soft scan budget. The run passed with
+58 joined packets, 14842 scored pairs plus 6 invalid, one index build and
+4.288 s index preparation. Scan time was 62.016 s, whole process 62.306 s,
+peak RSS 2381640 KiB. Summed worker query-kernel time was 213.837 s.
+
+Baseline/end remained 158600 / UA 0, with zero profitable candidates/commits and
+no owned result or PB. Budget exhaustion was true; convergence and cancellation
+were false. This valid incomplete no-winner run differs from the earlier
+600-second comparison and establishes no new larch2 or general speedup result.
+Loading/private MAIN setup and final verification/export/reload are outside the
+native clock; preparation and an active packet can overrun it.
+
+Remaining performance inference: the fixed first-packet 14-row plan can miss
+later expensive ancestors as child-site reads grow. Bounded cache replanning
+and source-batch experiments are future recommendations only; no campaign11
+or further implementation is started. Full optimizer/non-ML parity remains open.
 
 ### Run9 — C192 / larch224: complete
 
