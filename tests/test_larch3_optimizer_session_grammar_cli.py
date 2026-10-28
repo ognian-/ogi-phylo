@@ -15,6 +15,8 @@ STATES=((0,0,0),)+((1,0,0),)*5
 NAMES={3:b'c',4:b'a',5:b'b'}
 EDGES=((0,1,0,-0.),(1,2,0,2.),(1,3,1,3.),(2,4,0,4.),(2,5,1,5.))
 MODES=('minimum','minimum_uniform','all_local','all_uniform')
+LAST_EMPTY_SCORING=dict(last_shortlist_applied=1,last_shortlist_limit=1,last_row0_eligible_candidates=0,
+  last_row0_shortlisted_candidates=0,last_native_cost_attempted=0,last_native_cost_completed=0)
 def routing_defaults(proper):
     return dict(switch_after=0 if proper else 2**64-1,min_leaves=2,max_leaves=2 if proper else 2**64-1,
       refresh_enabled=1,refresh_source_limit_bytes=8388608)
@@ -93,9 +95,10 @@ class SessionGrammarCli(unittest.TestCase):
                         self.assertEqual([p['last_proper'] for p in begins],[0,1])
                         self.assertEqual(begins[1]['last_selected_leaves'],2)
                         for p in begins:
-                            self.assertEqual(len(p),26);self.assertEqual(p['admitted'],1)
+                            self.assertEqual(len(p),32);self.assertEqual(p['admitted'],1)
                             routing=routing_defaults(bool(p['last_proper']))
                             self.assertEqual({key:p[key] for key in routing},routing)
+                            self.assertEqual({key:p[key] for key in LAST_EMPTY_SCORING},LAST_EMPTY_SCORING)
                         statuses=self.rows(actual.stdout,'merger_optimize_status')
                         self.assertEqual([p['start'] for p in statuses],[12,12,12,12,20,20])
                         for p in statuses:

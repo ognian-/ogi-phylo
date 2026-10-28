@@ -16,6 +16,8 @@ POLICY_KEYS=set("enabled every_step selection sample_seed move_seed radius pair_
 SUMMARY_KEYS=set("attempted_drifts completed_drifts escapes resumed_iterations pending_resume resumed_previous normal_public_add_attempts drift_public_add_attempts public_add_attempts normal_baseline_added normal_alternatives_added drift_baseline_added drift_endpoint_added drift_checkpoint_added drift_alternatives_added reserved_bytes temporary_allocations temporary_tracked_copy_bytes total_ns".split())
 ATTEMPT_KEYS=set("iteration attempt start count attempted walk_completed completed entry_observed post_observed entry_objective post_objective best_objective idle_before idle_after escaped resumed cancelled problem problem_offset public_add_attempts baseline_added endpoint_added checkpoint_added alternatives_added source_nodes source_edges source_mutations post_nodes post_edges post_mutations reserved_bytes total_ns trigger_attempted trigger_completed trigger_limit_reached sampling_policy minimum_trees count_payload_bytes count_nodes count_edges".split())
 ROUTING_DEFAULTS=dict(switch_after=2**64-1,min_leaves=2,max_leaves=2**64-1,refresh_enabled=1,refresh_source_limit_bytes=8388608)
+LAST_EMPTY_SCORING=dict(last_shortlist_applied=1,last_shortlist_limit=1,last_row0_eligible_candidates=0,
+  last_row0_shortlisted_candidates=0,last_native_cost_attempted=0,last_native_cost_completed=0)
 def begin(select='uniform',emit='final',mode='minimum',source='bytes'):
     return (f'merger_optimize_drift_begin(builder,1979,12,0,sampling({mode},{source},{source}),'
       f'rounds(4,1,1,64,0),drift({select},{emit},1,0,0,1250,500000,1));')
@@ -83,8 +85,9 @@ class DriftGrammarCli(unittest.TestCase):
                             chunks=self.rows(actual.stdout,'merger_optimize_drift_begin')+self.rows(actual.stdout,'merger_optimize_step')
                             self.assertEqual(len(chunks),2)
                             for r in chunks:
-                                self.assertEqual(len(r),26);self.assertEqual(r['admitted'],1)
+                                self.assertEqual(len(r),32);self.assertEqual(r['admitted'],1)
                                 self.assertEqual({key:r[key] for key in ROUTING_DEFAULTS},ROUTING_DEFAULTS)
+                                self.assertEqual({key:r[key] for key in LAST_EMPTY_SCORING},LAST_EMPTY_SCORING)
                                 self.assertEqual((r['normal_last_whole'],r['normal_last_proper'],r['normal_last_no_eligible']),(1,0,0))
                                 self.assertNotIn('last_whole',r)
                             iterations=self.rows(actual.stdout,'optimizer_iteration')
