@@ -118,7 +118,7 @@ bool search(const configuration& config,const graph& source,working_tree& main,m
     radius_spr_detail::lateral_cursor cursor{main,config.radius};radius_spr_detail::lateral_pair pair{};
     while(cursor.next(pair)){
       if(stop.stop_requested()||clock_ns()>=deadline)break;
-      if(!checked_add(cap,1,cap))return finish(fail(err,errc::overflow,0,"benchmark exact neighborhood count overflows"));
+      if(!checked_add(cap,1,cap))return finish(fail(err,errc::overflow,0,"benchmark unfiltered neighborhood upper bound overflows"));
     }
     out.enumeration_ns+=clock_ns()-began;
     if(!add(out.pairs_enumerated,cap,err))return finish(false);
@@ -129,7 +129,7 @@ bool search(const configuration& config,const graph& source,working_tree& main,m
       began=clock_ns();const bool snapped=snapshot_working_tree_compact(main,current,options(&current_memory,&source),compact,err);
       out.compact_ns+=clock_ns()-began;if(!snapped)return finish(false);
       if(stop.stop_requested()||clock_ns()>=deadline)break;
-      fprintf(stderr,"progress phase=before_scan sweep=%llu elapsed=%.6f pairs=%llu packet_capacity=%llu\n",
+      fprintf(stderr,"progress phase=before_scan sweep=%llu elapsed=%.6f pair_cap_unfiltered_upper_bound=%llu packet_capacity=%llu\n",
         (unsigned long long)(out.attempted_sweeps-1),double(clock_ns()-started)/1e9,
         (unsigned long long)cap,(unsigned long long)packet_capacity);fflush(stderr);
       radius_spr_parallel_lane lanes[4]{};for(size_t i=0;i<config.workers;++i)
@@ -140,9 +140,10 @@ bool search(const configuration& config,const graph& source,working_tree& main,m
       job.options=options(nullptr,&current);job.algorithm=algorithm();job.operation={config.radius,cap,working_fitch_scoring::affected_ancestors};
       job.max_moves=1;job.lanes=lanes;job.lane_count=config.workers;job.candidates=candidates.data();job.candidate_capacity=candidates.size();
       job.ranks=&rank;job.rank_capacity=1;job.trial_history=spr_trial_history::reuse_scratch;
-      // all_nodes is the full existing directed-neighborhood policy. Do not
-      // silently condense sources or reinterpret physical aliases as taxa.
-      job.source_policy=radius_spr_source_policy::all_nodes;
+      // Match larch2's exact-genome sibling-leaf SOURCE condensation; all taxa
+      // and destinations remain. The unfiltered cursor count is a conservative
+      // CAP upper bound; the native filtered counting pass reports actual pairs.
+      job.source_policy=radius_spr_source_policy::identical_sibling_leaves;
       sampling_spr_batch_metrics batch{};began=clock_ns();const bool scanned=executor.run_radius_spr_ranked_packets(packet,batch,err);
       out.scan_ns+=clock_ns()-began;const auto& r=job.report.scan;
       if(!add(out.pairs_counted,r.pairs,err)||!add(out.invalid,r.invalid_pairs,err)||!add(out.scored,r.scored_pairs,err)||
@@ -238,7 +239,8 @@ void print(const configuration& config,const observations& r,bool okay,const err
   const auto scalar=[](const char* key,uint64_t value){printf("%s\t%llu\n",key,(unsigned long long)value);};
   puts("schema\togi-phylo-strict-greedy-packet-spr-benchmark-v1");
   printf("status\t%s\n",okay?(r.converged?"converged":r.deadline?"deadline":"completed"):"error");
-  puts("policy\tcomplete_radius_strict_K1_affected_ancestors_all_nodes_packet_reuse_scratch");
+  puts("policy\tcomplete_radius_strict_K1_affected_ancestors_identical_sibling_leaf_sources_packet_reuse_scratch");
+  puts("pair_cap_policy\tunfiltered_cursor_count_conservative_upper_bound_for_condensed_native_scan");
   puts("input_contract\texternally_common_fitch_normalized_native_TREE");
   puts("best_observed_scope\tcompleted_scans_and_diagnostic_LAST_packet_on_failure");
   scalar("workers",config.workers);scalar("radius",config.radius);scalar("requested_seconds",config.seconds);
