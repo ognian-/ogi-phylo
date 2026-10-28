@@ -2,12 +2,12 @@
 
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
-The NEW ten-campaign authorization is **6/10 ACTIVE**, from baseline
-shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run6 completed once at
-the [actual checkpoint](../ogi-phylo-results/campaign179-larch211.7fxroegu/run6-completion-checkpoint.json),
-2026-10-28 09:51:23.681479 UTC: shared dbbf1672 / C ea5fab2 / App4da8bdf /
-libogi cd0b04f. Root verified160 frozen entries, four clean trees and native
-idle. Run7 C180/App212 is selected before code; three later scopes remain
+The NEW ten-campaign authorization is **7/10 ACTIVE**, from baseline
+shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run7 completed once at
+the [actual checkpoint](../ogi-phylo-results/campaign180-larch212.x6vs008z/run7-completion-checkpoint.json),
+2026-10-28 11:00:15.752599 UTC: shared ce5202119 / C a0656e34 / App c019c191 /
+libogi cd0b04f. Root verified166 frozen entries, four clean trees and native
+idle. Run8 C181/App213 is selected before code; two later scopes remain
 unselected. Earlier completed campaigns are not recounted.
 
 **Historical budget correction:** the
@@ -19,51 +19,81 @@ scripts and checkpoints remain unchanged, with no forensic rerun or matched
 timing claim. Current campaigns use verified C2/App2, serial profiles/CTest1;
 check actual copied scripts/argv before each profile and infer no loan.
 
-C advances difficult semantics through useful source-to-MIR slices. Record
-initialization now supports the next fixed-array/addressing foundation. VLA,
-atomics and broader C follow verified foundations; full C is not promised in ten
-campaigns. Keep syntax/semantic policy authored, mechanisms small/compiled and
-build/RSS/coupling practical without peak-performance tuning.
+C advances difficult semantics through useful source-to-MIR slices. Fixed arrays
+now support real root-lived memory with control flow and scalar calls next.
+Nested object lifetimes, VLA/atomics and broader C follow verified foundations;
+full C is not promised in ten campaigns. Keep syntax/semantic policy authored,
+mechanisms small/compiled and build/RSS/coupling practical without peak tuning.
 
-Larch3 targets NON-SCALING functional parity. Usable input workflows and min/max
-record-cost operations now support separate-reference RF sampling and trimming.
-Continue meaningful functional/I/O frontiers; avoid repeated scorer/capacity/
-throughput increments. Full non-ML/NN parity remains the target; novel optimizers
-follow it. No larch2 comparison, mandatory20B/timing win, push or production gate.
-Authors remain native-free; preserve failures and retry affected checks only.
-No eleventh campaign is selected or authorized.
+Larch3 targets NON-SCALING functional parity. Input, objective sampling/trim and
+separate-reference RF workflows now support diverse-optimal extraction next.
+Continue meaningful functional/I/O frontiers; avoid repeated capacity/throughput
+increments. Full non-ML/NN parity remains the target; novel optimizers follow it.
+No larch2 comparison, mandatory20B/timing win, push or production gate. Authors
+remain native-free; preserve failures and retry affected checks only. No
+eleventh campaign is selected or authorized.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c174183--larch206215)
-owns progress; [CAMPAIGN-180](../ckit/CAMPAIGN-180.md) owns exact selected scope.
+owns progress; [CAMPAIGN-181](../ckit/CAMPAIGN-181.md) owns exact selected scope.
 
-## Run7 — C180 / larch212: selected before code
+## Run8 — C181 / larch213: selected before code
 
-App212 samples and trims min/max rooted RF objectives against a SEPARATE
-finalized reference DAG (TREE is a subset). Source and reference must have the
-same unique primary-name taxon set. Ignore genotypes/reference bases/float
-weights for RF; preserve the source payload/boundary in outputs. Reuse existing
-physical-reference counts, clade-occurrence algebra and signed DP/count core;
-reference is borrowed during preparation only, source/plan through queries.
-RF trimming reuses generic optimal closure/emission/verification. Retain the
-existing clade-occurrence convention, including singleton/real-root occurrences;
-repeated unary clades can yield negative objectives, not a deduplicated set metric.
+App213 adds diverse optimal extraction with a native caller-planned output
+count K (no native four-output cap) and resident existing batch width1..4.
+`sample_diverse_many(PREFIX,SOURCE,SEED,START,POOL,COUNT[,KEEP])` draws exactly
+POOL LOCAL mutation-record-optimal samples with no retry-until-unique loop.
+Deduplicate sorted INTERNAL non-real-root clade MULTISETS, retaining unary
+multiplicity and earliest logical draw ID. Pair distance is nonnegative multiset
+RF, distinct from App212's potentially negative clade-occurrence objective.
 
-Authored forms: `sample_rf_min_many(PREFIX,SOURCE,REFERENCE,SEED,START,COUNT)`,
-`sample_rf_max_many(...)`, `trim_rf_min(DEST,SOURCE,REFERENCE)` and
-`trim_rf_max(...)`. Reuse kinds38/56 selector tags2/3 and bounded16-word variant
-facts. Exact ten existing paths: `include/ogi_phylo/sampling.hpp`,
-`src/rf_sampling.cpp`, `src/sampling.cpp`, `include/ogi_phylo/larch3.hpp`,
-`src/larch3_workspace.cpp`, `src/larch3_grammar.hpp`,
+Fresh Fitch each unique candidate. Order by score/logical ID; KEEP defaults to
+max(2K,20), explicit KEEP must be at least K, and include all cutoff ties. Report
+honest shortfalls. First selection maximizes total RF to the eligible pool;
+later selections maximize minimum distance to selected, then sum to selected,
+then earliest logical ID. This is true farthest-first, not repeated max-sum.
+Retain canonical clade lists/IDs/scores and O(pool) vectors; stream distances
+without an NxN matrix. Regenerate chosen logical draws through sampler/Fitch
+into private owned outputs, verify, atomically publish and drain all scratch.
+
+Exact ten paths: new `include/ogi_phylo/diverse_sampling.hpp`, new
+`src/diverse_sampling.cpp`, `CMakeLists.txt`, `include/ogi_phylo/larch3.hpp`,
+new `src/larch3_diverse.cpp`, `src/larch3_grammar.hpp`,
 `src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp`,
-`src/larch3.cpp`, `tools/larch3.cpp`. No new CMake source/TU/capacity knob.
+`src/larch3.cpp`, `tools/larch3.cpp`. app_source first separately peer-commits
+library/resident production source bindings before NEW tests. Reuse kind38 tag4,
+factored grammar/current limits and existing planned lifetime/budget primitives.
 
-Independent rooted-clade enumeration proves source worlds AB/AC/AC versus TREE
-AB costs0/4/4, and versus DAG AB/AC/AC costs8/4/4. Check min/max physical ties,
-counts/samples/trim unions, conflicting genotypes, native/typed/authored payloads,
-source/reference death, existing self-RF/min/max record controls and staged
-errors/drain. Keep reference and sampling ownership explicit; no biological or
-performance-win claim. App source freeze/native waits for the reviewed committed
-shared core pair, not for the remaining C/MIR work. No native outcome yet.
+Independent five-tree clade enumeration must distinguish true picks4,1,3 from
+max-sum's third2. Check duplicate draws, unique Fitch/cutoff ties/defaults,
+regenerated full payloads, K>4 native caller planning, resident atomic names,
+source death, shortfall and cheap/profile/resource failures. No matrix/capacity
+framework, retry quota, new scorer tuning or native outcome yet.
+
+## Run7 — C180 / larch212: complete
+
+App212 qualifies separate-reference min/max RF samples/trim for TREE and DAG
+references. Literal rooted-clade worlds yield0/4/4 versus TREE and8/4/4 versus
+three physical DAG references, reversing optima/ties. Reference dies before
+queries; detached outputs preserve SOURCE payload/UA. Views/trim/Fitch and one
+persistent thirteen-PB CLI plus three negative drivers agree with independent
+oracles. The objective remains clade-occurrence algebra, possibly negative with
+unary repeats, not a normalized deduplicated metric.
+
+[App receipt](../ogi-phylo-results/campaign180-larch212.x6vs008z/app-final-summary.md):
+FIRST production68.309s/160296KiB passed. FIRST positive CLI failed after three
+loads because unchanged sampler admission required self represented_trees>0;
+external plans truthfully keep that0/reference positive. Reviewed SOURCEc019c19
+corrects this invariant, preserving self checks; source/qualifier reviews had
+missed it. Only sampling.cpp/links rebuilt4.730s and the failed unchanged CLI
+retried. Original failure/input epochs remain; no oracle repair. FIRST Release16
+and NEW ASan2 pass; negative three pass FIRST.
+
+Eleven commands total162.530s/112 compile attempts (ten linked shared), maximum
+childRSS263644KiB and four inherited indentation warnings. Generic core2 and
+optional shared CMake were reviewed/committed before App freeze, without late
+unreviewed mutation. Actual App2/CTest1/serial profiles,110 final bindings,
+flags/output hashes and native idle checked. TSan omitted without a new mutable
+concurrency mechanism. No larch2,20B,scaling/biology win or parity/release claim.
 
 ## Run6 — C179 / larch211: complete
 
