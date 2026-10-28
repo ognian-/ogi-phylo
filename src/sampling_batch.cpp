@@ -2148,8 +2148,79 @@ void cache_preparation_metrics(working_fitch_index_metrics& a,const working_fitc
   maximum(a.mask_bytes,b.mask_bytes);maximum(a.workspace_bytes,b.workspace_bytes);maximum(a.query_workspace_bytes,b.query_workspace_bytes);
   maximum(a.support_cache_rows,b.support_cache_rows);maximum(a.support_cache_bytes,b.support_cache_bytes);
   a.support_cache_build_cells=add(a.support_cache_build_cells,b.support_cache_build_cells);
+  a.support_cache_request_planned=a.support_cache_request_planned||b.support_cache_request_planned;
+  maximum(a.support_cache_plan_bytes,b.support_cache_plan_bytes);maximum(a.support_cache_plan_weight,b.support_cache_plan_weight);
+  a.support_cache_plan_pairs=add(a.support_cache_plan_pairs,b.support_cache_plan_pairs);
+  a.support_cache_plan_entries=add(a.support_cache_plan_entries,b.support_cache_plan_entries);
+  a.support_cache_plan_ancestor_visits=add(a.support_cache_plan_ancestor_visits,b.support_cache_plan_ancestor_visits);
+  a.support_cache_plan_ns=add(a.support_cache_plan_ns,b.support_cache_plan_ns);
   a.baseline_node_site_cells=add(a.baseline_node_site_cells,b.baseline_node_site_cells);
   a.baseline_edge_site_cells=add(a.baseline_edge_site_cells,b.baseline_edge_site_cells);a.prepare_ns=add(a.prepare_ns,b.prepare_ns);
+}
+bool plan_support_rows(const working_tree& tree,uint64_t radius,uint64_t limit,uint64_t requested,
+    memory_budget& memory,ogi::stop_token stop,uint64_t* ids,working_fitch_detail::support_row_plan& plan,
+    working_fitch_index_metrics& observed,error& err) noexcept {
+  observed={};observed.support_cache_request_planned=true;plan={ids,0};
+  buffer<uint64_t> frequency{memory,true};
+  struct account {buffer<uint64_t>& frequency;working_fitch_index_metrics& out;memory_budget& memory;uint64_t start{clock_ns()};
+    ~account(){out.support_cache_plan_entries=frequency.size();out.support_cache_plan_bytes=frequency.capacity()*sizeof(uint64_t);
+      frequency=buffer<uint64_t>{memory,true};out.support_cache_plan_ns=clock_ns()-start;}
+  } accounting{frequency,observed,memory};
+  if(requested>fitch_support_cache_capacity||tree.node_slots()>__SIZE_MAX__/sizeof(uint64_t))
+    return fail(err,errc::invalid_graph,0,"request-aware support cache plan exceeds its row or node bound");
+  if(!frequency.resize(size_t(tree.node_slots()),err))return false;
+  const auto cancelled=[&]() noexcept {
+    return stop.stop_requested()&&!fail(err,errc::unsupported,0,"support cache request planning cancelled");
+  };
+  const auto parent=[&](uint64_t id,uint64_t& result) noexcept {
+    if(id>=tree.node_slots()||!tree.node_at(id).active)
+      return fail(err,errc::invalid_graph,id,"support cache preview contains an inactive node");
+    if(id==tree.root()){result=spr_no_id;return true;}
+    const auto edge=tree.node_at(id).parent_edge;
+    if(edge>=tree.edge_slots()||!tree.edge_at(edge).active||tree.edge_at(edge).child!=id)
+      return fail(err,errc::invalid_graph,id,"support cache preview parent edge is invalid");
+    result=tree.edge_at(edge).parent;return true;
+  };
+  const auto path=[&](uint64_t id,uint64_t end) noexcept {
+    uint64_t steps{};
+    while(id!=end){
+      if(cancelled())return false;
+      if(id==spr_no_id||steps++>=tree.live_node_count()||id>=tree.node_slots()||!tree.node_at(id).active)
+        return fail(err,errc::invalid_graph,id,"support cache preview ancestor path is invalid");
+      if(!checked_add(observed.support_cache_plan_ancestor_visits,1,observed.support_cache_plan_ancestor_visits))
+        return fail(err,errc::overflow,id,"support cache ancestor visit count overflows");
+      if(tree.node_at(id).child_count>=4&&!checked_add(frequency[size_t(id)],1,frequency[size_t(id)]))
+        return fail(err,errc::overflow,id,"support cache request frequency overflows");
+      if(!parent(id,id))return false;
+    }
+    return true;
+  };
+  radius_spr_detail::lateral_cursor cursor{tree,radius};radius_spr_detail::lateral_pair pair{};
+  while(observed.support_cache_plan_pairs<limit){
+    if(cancelled())return false;
+    if(!cursor.next(pair))break;
+    ++observed.support_cache_plan_pairs;uint64_t source_parent{},destination_parent{};
+    if(!parent(pair.src,source_parent)||!parent(pair.dst,destination_parent))return false;
+    if(tree.node_at(source_parent).child_count==2&&(pair.dst==source_parent||source_parent==destination_parent))continue;
+    // The cursor's LCA separates both original paths; count the common suffix once.
+    if(!path(source_parent,pair.lca)||!path(destination_parent,pair.lca)||!path(pair.lca,spr_no_id))return false;
+  }
+  uint64_t weights[fitch_support_cache_capacity]{};
+  for(uint64_t id=0;id<tree.node_slots();++id){
+    if(cancelled())return false;
+    if(!frequency[size_t(id)])continue;
+    uint64_t weight{};
+    if(!checked_mul(frequency[size_t(id)],tree.node_at(id).child_count,weight))
+      return fail(err,errc::overflow,id,"support cache frequency-degree weight overflows");
+    size_t at{};while(at<plan.count&&(weights[at]>weight||(weights[at]==weight&&ids[at]<id)))++at;
+    if(at>=requested)continue;
+    if(plan.count<requested)++plan.count;
+    for(auto i=plan.count-1;i>at;--i){ids[i]=ids[i-1];weights[i]=weights[i-1];}
+    ids[at]=id;weights[at]=weight;
+  }
+  for(size_t i=0;i<plan.count;++i)if(!checked_add(observed.support_cache_plan_weight,weights[i],observed.support_cache_plan_weight))
+    return fail(err,errc::overflow,0,"support cache selected weight overflows");
+  return true;
 }
 // One concrete epoch engine for ranked collection and uniform count/lookup.
 // Tasks/queries retire before overwrite; an explicit outer cohort index may
@@ -2232,10 +2303,29 @@ class packet_execution {
   }
   bool prepare() noexcept {
     if(stopped()||!initialize_lane(0)||stopped())return false;
+    uint64_t ids[fitch_support_cache_capacity]{};working_fitch_detail::support_row_plan row_plan{};
+    working_fitch_index_metrics planning{};
+    const bool request_plan=completed_packet_limit_&&indexed&&job.algorithm.support_cache_rows&&!retained_&&!job.logical_work&&
+      job.source_policy==radius_spr_source_policy::all_nodes;
+    const auto observe_plan=[&]() noexcept {
+      scan.index.support_cache_request_planned=planning.support_cache_request_planned;
+      scan.index.support_cache_plan_pairs=planning.support_cache_plan_pairs;
+      scan.index.support_cache_plan_entries=planning.support_cache_plan_entries;
+      scan.index.support_cache_plan_ancestor_visits=planning.support_cache_plan_ancestor_visits;
+      scan.index.support_cache_plan_bytes=planning.support_cache_plan_bytes;
+      scan.index.support_cache_plan_weight=planning.support_cache_plan_weight;
+      scan.index.support_cache_plan_ns=planning.support_cache_plan_ns;
+    };
+    const auto preview=job.operation.pair_cap<job.candidate_capacity?job.operation.pair_cap:uint64_t(job.candidate_capacity);
+    if(request_plan&&!plan_support_rows(*job.lanes[0].working,job.operation.radius,preview,job.algorithm.support_cache_rows,
+        *state.options.memory,state.options.cancellation,ids,row_plan,planning,err)){
+      observe_plan();scan.cancelled=state.options.cancellation.stop_requested();return false;
+    }
     const bool reused=indexed&&shared_index.prepared();
     if(retained_&&indexed&&!reused)++retained_->cache_build_attempts;
     const bool prepared=radius_spr_collect_detail::prepare_ranked_packets(packet_job,state.options.cancellation,err,
-      indexed?&shared_index:nullptr,&sources,retained_!=nullptr);
+      indexed?&shared_index:nullptr,&sources,retained_!=nullptr,request_plan?&row_plan:nullptr);
+    observe_plan();
     if(retained_&&indexed){
       if(reused){if(scan.baseline_scored)++retained_->cache_reuses;}
       else{cache_preparation_metrics(retained_->cache_preparation,scan.index);

@@ -435,10 +435,10 @@ bool radius_spr_detail::run_scan(radius_spr_job& job, ogi::stop_token stop) noex
 }
 
 bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop,
-    working_fitch_detail::scan_index* index) noexcept {
+    working_fitch_detail::scan_index* index,const working_fitch_detail::support_row_plan* plan) noexcept {
   const bool indexed = job.operation.scoring == working_fitch_scoring::affected_ancestors;
   if ((indexed && !index) || (!indexed &&
-      (job.operation.scoring != working_fitch_scoring::full_tree || index))) {
+      (job.operation.scoring != working_fitch_scoring::full_tree || index || plan))) {
     job.status = sampling_job_status::failed;
     return fail(job.problem,errc::invalid_graph,job.id,"parallel radius SPR needs matching baseline scoring storage");
   }
@@ -451,7 +451,9 @@ bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop
   if (index) {
     phase_timer queried{job.report.query_ns};
     ++job.report.query_count;
-    if (!index->baseline(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem)) return false;
+    const bool prepared=plan?index->prepare(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem,plan):
+      index->baseline(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem);
+    if(!prepared)return false;
     job.report.baseline_score = index->baseline_score();
     job.report.baseline_ua_score = index->baseline_ua_score();
   } else if (!query(job,job.report.baseline_score,job.report.baseline_ua_score)) return false;

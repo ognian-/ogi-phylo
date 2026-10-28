@@ -30,6 +30,12 @@ struct working_fitch_index_metrics {
   // edge_site_cells includes these reads instead of untouched child scans.
   uint64_t support_cache_rows{},support_cache_bytes{},support_cache_build_cells{};
   uint64_t support_cache_query_cells{},support_cache_delta_cells{};
+  // First-packet request preview, distinct from the complete CAP count pass.
+  // Scratch bytes are a peak; entries/pairs/ancestor visits are actual work.
+  // Weight is the selected frequency*degree sum, an estimate, not saved work.
+  bool support_cache_request_planned{};
+  uint64_t support_cache_plan_pairs{},support_cache_plan_entries{},support_cache_plan_ancestor_visits{};
+  uint64_t support_cache_plan_bytes{},support_cache_plan_weight{},support_cache_plan_ns{};
 };
 // Coordinator-only maintenance, separate from candidate queries. Mask bytes
 // count only dirty writes; parent_writes counts changed values, not all rows.

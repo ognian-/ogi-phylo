@@ -39,11 +39,13 @@ struct fitch_options {
   // actual entry SUM before output initialization (see fitch_generate_lane).
   fitch_emission emission{fitch_emission::two_pass};
   uint64_t max_journal_entries{1000000};
-  // Scan-index optimization only: select up to this many highest-degree rows
+  // Scan-index optimization only: select up to this many high-degree rows
   // (degree>=4), retaining four uint64 child-support counts per active site.
   // Valid0..16; default0 preserves allocation planning. Immutable fresh indices
   // may use it; growth-planned indices and ordinary full Fitch keep their
   // existing paths. This never changes candidates, scoring or tie policy.
+  // A supported finite packet request may supply a checked query-aware row
+  // plan; standalone indices otherwise select by degree.
   uint64_t support_cache_rows{};
 };
 struct fitch_projection_metrics {
