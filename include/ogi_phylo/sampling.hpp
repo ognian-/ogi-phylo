@@ -128,6 +128,16 @@ struct minimum_trim_validation_report {
 using mutation_record_trim_report = minimum_trim_report;
 using mutation_record_trim_validation_report = minimum_trim_validation_report;
 struct record_edge_score {uint64_t constrained_min{},penalty{};};
+struct record_score_count {uint64_t score{},multiplicity{};};
+struct record_histogram_limits {uint64_t max_support{},max_work{};};
+struct record_histogram_report {
+  bool attempted{},complete{},cancelled{};
+  mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+  uint64_t max_support{},max_work{},source_nodes{},source_edges{},total_trees{},minimum_score{},maximum_score{},support{};
+  uint64_t dp_nodes{},dp_clades{},edge_visits{},coefficient_visits{},coefficient_products{},key_comparisons{},row_moves{},work_units{};
+  uint64_t stored_terms{},payload_bytes{},workspace_bytes{},budget_current_bytes{},budget_peak_bytes{},total_ns{};
+  errc problem{errc::none};uint64_t problem_offset{};
+};
 struct global_edge_penalty_report {
   bool attempted{},complete{},cancelled{};
   mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
@@ -274,6 +284,17 @@ class mutation_record_plan {
   bool penalty_graph(graph& fresh,const load_options& output,memory_budget& query,
                      buffer<record_edge_score>& fresh_table,penalty_graph_report&,
                      error&,ogi::stop_token = {}) const noexcept;
+  // ALL physical completions, regardless of this plan's min/max objective.
+  // Sparse clade sums/node products use inherited UA policy and checked uint64
+  // scores/counts. SUPPORT bounds each polynomial's distinct scores; WORK
+  // bounds graph/coefficient visits, products, comparisons and actual row moves
+  // (including successful buffer growth copies). Both limits must be positive.
+  // QUERY differs from SOURCE/PREP; its byte budget covers every intermediate.
+  // Fresh means size==capacity==0, default/prebound empty allowed. Failure
+  // leaves it fresh; success owns sorted rows after plan/source retirement.
+  bool score_histogram(buffer<record_score_count>& fresh,const load_options& query,
+                       record_histogram_limits,record_histogram_report&,error&,
+                       ogi::stop_token = {}) const noexcept;
 };
 using minimum_mutation_plan = mutation_record_plan;
 

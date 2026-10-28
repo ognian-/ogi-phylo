@@ -88,7 +88,8 @@ struct resident_command_syntax {
 inline constexpr size_t record_objective_word = 13;
 // Kinds38/56: 0 legacy minimum/merger trim, 1 maximum records,
 // 2/3 separate-reference RF min/max; kind38 tag4 is diverse sampling,
-// kind56 tags4/5 are integer edge analysis/exact weighted projection.
+// Kind56 tags4/5 are integer edge analysis/exact weighted projection;
+// tag6 is ALL-physical score histogram with two numeric limits.
 // RF uses three name spans1..6,
 // numeric words7..9/count10 (sample only), selector13/environment14/count15.
 inline constexpr size_t rf_numeric_word = 7, rf_numeric_count_word = 10;

@@ -236,6 +236,18 @@ struct resident_edge_penalty_report {
   penalty_graph_report projection{};
   resident_sample_budget controller{},score{},output{};
 };
+struct record_histogram_consumer {
+  bool (*row)(void*,const record_score_count&,error&) noexcept{};
+  void* user{};
+};
+struct resident_record_histogram_report {
+  object_handle source{};
+  bool attempted{},analyzed{},completed{},cancelled{};
+  uint64_t rows_emitted{},reserved_bytes{},total_ns{};
+  mutation_record_report preparation{};
+  record_histogram_report analysis{};
+  resident_sample_budget controller{},score{};
+};
 struct resident_record_trim_report {
   object_handle source{};
   bool attempted{}, completed{}, published{}, cancelled{};
@@ -2298,6 +2310,12 @@ class workspace {
   bool edge_penalties(object_handle source,edge_penalty_consumer,resident_edge_penalty_report&,error&) noexcept;
   bool penalty_graph(const char* destination,object_handle source,object_handle&,
                      edge_penalty_consumer,resident_edge_penalty_report&,error&) noexcept;
+  // Read-only ALL-physical histogram, with explicit support/work/QUERY plan.
+  // Null consumer is summary-only. Scientific completion precedes delivery;
+  // consumer failure preserves analyzed=true and the accepted copied prefix.
+  // Callbacks must not mutate/drop the workspace during this synchronous call.
+  bool score_histogram(object_handle source,record_histogram_limits,record_histogram_consumer,
+                       resident_record_histogram_report&,error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
   // trees or anchored fragments, followed by assigned exact-verified owners
   // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including

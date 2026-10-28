@@ -2234,10 +2234,10 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 29 || names < 1 || names > 5 ||
+  if (!opaque || !inputs || count != 2 || action > 30 || names < 1 || names > 5 ||
       ((action == 21) != (value.words[0] == grammar_detail::merger_collect_all_kind)) ||
       ((action == 22) != (value.words[0] == grammar_detail::merger_collect_all_rounds_kind)) ||
-      ((action == 23 || action == 24 || action == 26 || action == 28 || action == 29) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
+      ((action == 23 || action == 24 || action == 26 || action == 28 || action == 29 || action == 30) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
       ((action == 12 || action == 23 || action == 24) && value.words[grammar_detail::record_objective_word] > 1))
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
@@ -2589,6 +2589,20 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
   if((action==28||action==29)&&(names!=(action==28?1u:2u)||value.words[numeric_count_word]||
       value.words[grammar_detail::record_objective_word]!=(action==28?4u:5u)))
     return fail_names("invalid global edge penalty command layout",context.subject().source);
+  if(action==30){
+    if(names!=1||value.words[numeric_count_word]!=2||value.words[grammar_detail::record_objective_word]!=6)
+      return fail_names("invalid score histogram command layout",context.subject().source);
+    const char* messages[]{"SUPPORT must be one decimal uint64 literal","WORK must be one decimal uint64 literal"};
+    for(size_t i=0;i<2;++i){const auto packed=value.words[numeric_word+i];
+      const auto begin=size_t(uint32_t(packed)),end=size_t(uint32_t(packed>>32));uint64_t number{};
+      if(begin>=context.token_count()||end!=begin+1)return fail_names(messages[i],context.subject().source);
+      const auto token=context.token_at(begin);
+      if(token.kind!=ckit::token_kind::integer||!unsigned_decimal(context.text(token),number))return fail_names(messages[i],token.source);
+      if(!number)return fail_names(i?"WORK must be positive":"SUPPORT must be positive",token.source);
+      if(!i&&number>__SIZE_MAX__/sizeof(record_score_count))return fail_names("SUPPORT row span exceeds supported range",token.source);
+      value.words[numeric_word+i]=number;
+    }
+  }
   return native_result::ready;
 }
 void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexcept {
@@ -2604,7 +2618,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 30
+    inputs, 2, {}, prepare_resident_command, &native, 31
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -2849,6 +2863,28 @@ bool edge_penalty_response(FILE* output,const char* label,const char* name,const
     {"analysis_ns",a.total_ns},{"projection_ns",r.projection.total_ns},{"total_ns",r.total_ns}
   };
   return fprintf(output,"%s %s",label,name)>=0&&response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
+struct histogram_row_output {FILE* file{};const char* name{};};
+bool histogram_row(void* opaque,const record_score_count& row,error& err) noexcept {
+  const auto& out=*static_cast<histogram_row_output*>(opaque);
+  return fprintf(out.file,"score_histogram_row %s score=%llu multiplicity=%llu\n",out.name,
+    (unsigned long long)row.score,(unsigned long long)row.multiplicity)>=0||
+    fail(err,errc::io,row.score,"score histogram row write failed");
+}
+bool histogram_response(FILE* output,const char* name,const resident_record_histogram_report& r) noexcept {
+  const auto& a=r.analysis;
+  const response_number fields[]{
+    {"source_slot",r.source.slot},{"source_generation",r.source.generation},{"attempted",r.attempted},
+    {"analyzed",r.analyzed},{"completed",r.completed},{"cancelled",r.cancelled},{"rows_emitted",r.rows_emitted},
+    {"max_support",a.max_support},{"max_work",a.max_work},{"source_nodes",a.source_nodes},{"source_edges",a.source_edges},
+    {"total_trees",a.total_trees},{"minimum_score",a.minimum_score},{"maximum_score",a.maximum_score},{"support",a.support},
+    {"dp_nodes",a.dp_nodes},{"dp_clades",a.dp_clades},{"edge_visits",a.edge_visits},{"coefficient_visits",a.coefficient_visits},
+    {"coefficient_products",a.coefficient_products},{"key_comparisons",a.key_comparisons},{"row_moves",a.row_moves},
+    {"work_units",a.work_units},{"stored_terms",a.stored_terms},{"payload_bytes",a.payload_bytes},{"workspace_bytes",a.workspace_bytes},
+    {"reserved_bytes",r.reserved_bytes},{"controller_current_bytes",r.controller.current_bytes},{"controller_peak_bytes",r.controller.peak_bytes},
+    {"score_current_bytes",r.score.current_bytes},{"score_peak_bytes",r.score.peak_bytes},{"analysis_ns",a.total_ns},{"total_ns",r.total_ns}
+  };
+  return fprintf(output,"score_histogram %s",name)>=0&&response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
 }
 template<class Report>
 bool spr_response_minimum(FILE* output, Report const& report, object_handle source) noexcept {
@@ -4141,7 +4177,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       grammar_detail::reference_rf_operation(value.words[grammar_detail::record_objective_word]);
     if(reference_rf)expected.names=3;
     if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
-    if (kind == command_kind::merger_publish_trimmed && value.words[grammar_detail::record_objective_word]) expected.numbers = 0;
+    if (kind == command_kind::merger_publish_trimmed && value.words[grammar_detail::record_objective_word])
+      expected.numbers = value.words[grammar_detail::record_objective_word]==6?2:0;
     if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
     if (kind == command_kind::merge_clades_into) expected.numbers = uint8_t(expected.names - 3);
     if (kind == command_kind::merge_subdags_final || kind == command_kind::merge_subdags_final_prepared)
@@ -5053,7 +5090,17 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output && !merger_response_publish(output, "merger_publish", names[0], names[1], handle, report)) written=-1;
     } else if (kind == command_kind::merger_publish_trimmed) {
-      if(value.words[grammar_detail::record_objective_word]==4||value.words[grammar_detail::record_objective_word]==5){
+      if(value.words[grammar_detail::record_objective_word]==6){
+        resident_record_histogram_report report{};histogram_row_output row_output{output,names[0]};
+        record_histogram_consumer consumer{};if(output)consumer={histogram_row,&row_output};
+        if(!workspace.lookup(names[0],source_handle,err))return failed();
+        if(!workspace.score_histogram(source_handle,{numbers[0],numbers[1]},consumer,report,err)){
+          if(report.analyzed)++impl_->committed;
+          return failed();
+        }
+        ++impl_->committed;
+        if(output&&!histogram_response(output,names[0],report))written=-1;
+      }else if(value.words[grammar_detail::record_objective_word]==4||value.words[grammar_detail::record_objective_word]==5){
         const bool projection=value.words[grammar_detail::record_objective_word]==5;
         const auto* source_name=names[projection?1:0];
         penalty_row_output row_output{output,projection?"penalty_graph_row":"edge_penalty_row",names[0]};
@@ -5630,6 +5677,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "sample_diverse_many(PREFIX,SOURCE,SEED,START,POOL,COUNT[,KEEP]); exact LOCAL record-optimal pool, unique topologies/Fitch cutoff ties, true farthest-first internal-clade multiset RF.\n"
         "edge_penalties(SOURCE); exact uint64 full-tree forced-edge record minima and global penalties.\n"
         "penalty_graph(DEST,SOURCE); full owned graph with exact float32 penalty weights; tree weight sum is not the parsimony gap.\n"
+        "score_histogram(SOURCE,SUPPORT,WORK); exact stored-record score/multiplicity over ALL physical trees, bounded sparse support/work/query memory.\n"
         "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views into retained SPR.\n"
         "spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP); complete radius-best SPR.\n"
         "spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); repeated complete best SPR.\n"
