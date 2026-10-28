@@ -54,6 +54,14 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::invalid_graph,0,"SPR checkpoint source is not finalized");
   if(!operation.radius||!operation.pair_cap||!operation.packet_pairs||(!operation.max_completed_packets&&!operation.max_scan_ns))
     return fail(err,errc::invalid_graph,0,"SPR checkpoint needs positive radius/CAP/PACKET and a packet limit or soft budget");
+  if(!operation.max_commits)
+    return fail(err,errc::invalid_graph,0,"SPR checkpoint max_commits must be positive");
+  if(operation.max_commits>1&&(operation.max_scan_ns||!operation.max_completed_packets||
+      options_.radius_scoring!=working_fitch_scoring::affected_ancestors))
+    return fail(err,errc::invalid_graph,0,"multi-commit SPR checkpoint needs indexed finite packets and no soft budget");
+  uint64_t main_slots{};
+  if(!checked_add(operation.max_commits,1,main_slots))
+    return fail(err,errc::overflow,0,"SPR checkpoint commit plan overflows");
   if(operation.packet_pairs>__SIZE_MAX__/sizeof(radius_spr_candidate))
     return fail(err,errc::overflow,0,"SPR checkpoint packet span overflows");
   if(operation.support_cache_rows>fitch_support_cache_capacity)
@@ -112,30 +120,39 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     job.lanes=lanes;job.lane_count=options_.workers;job.candidates=candidates.data();
     job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;
     job.leaf_access=working_fitch_leaf_access::stream;job.trial_history=spr_trial_history::reuse_scratch;
-    sampling_spr_batch_metrics batch{};report.attempted=true;
-    const bool scanned=executor.run_radius_spr_ranked_prefix(packet,operation.max_completed_packets,batch,err,operation.max_scan_ns);
+    sampling_spr_batch_metrics batch{};report.attempted=true;working_tree main{};bool scanned{};
+    if(operation.max_commits>1){
+      if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{main_slots}))return false;
+      job.logical_work=&main;
+      scanned=executor.run_radius_spr_retained_prefix(main,packet,{operation.max_commits,operation.max_completed_packets},report.retained,err);
+    }else scanned=executor.run_radius_spr_ranked_prefix(packet,operation.max_completed_packets,batch,err,operation.max_scan_ns);
     report.scan=job.report;report.packets=packet.packets;report.checkpoint=packet.checkpoint;
-    report.cancelled=packet.checkpoint.cancelled||job.report.scan.cancelled;
+    report.cancelled=packet.checkpoint.cancelled||job.report.scan.cancelled||report.retained.cancelled;
     uint64_t copy_cells{};
     if(!checked_add(job.report.scan.index.support_cache_build_cells,job.report.scan.index.support_cache_query_cells,copy_cells)||
        !checked_mul(copy_cells,4*sizeof(uint64_t),report.support_cache_copy_bytes))
       report.support_cache_copy_bytes=__UINT64_MAX__;
+    if(operation.max_commits>1)report.support_cache_copy_bytes=report.retained.support_cache_copy_bytes;
     if(!scanned)return false;
     report.scanned=true;
-    report.baseline_score=packet.checkpoint.baseline_score;
-    report.baseline_ua_score=packet.checkpoint.baseline_ua_score;
-    report.score=report.baseline_score;report.ua_score=report.baseline_ua_score;
-    if(!packet.checkpoint.available)return true;
+    report.baseline_score=operation.max_commits>1?report.retained.initial_score:packet.checkpoint.baseline_score;
+    report.baseline_ua_score=operation.max_commits>1?report.retained.initial_ua_score:packet.checkpoint.baseline_ua_score;
+    report.score=operation.max_commits>1?report.retained.score:report.baseline_score;
+    report.ua_score=operation.max_commits>1?report.retained.ua_score:report.baseline_ua_score;
+    if(operation.max_commits>1?!report.retained.committed_moves:!packet.checkpoint.available)return true;
     if(options_.cancellation.stop_requested()){
       report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before replay");
     }
-    working_tree main{};
-    if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{1}))return false;
-    radius_spr_detail::replay_result replay{};const auto best=packet.checkpoint.best;
-    const bool replayed=radius_spr_detail::replay(main,best.src,best.dst,0,replay,err,options_.cancellation);
-    report.move=replay.move;report.cancelled|=replay.cancelled;
-    if(!replayed)return false;
-    if(!replay.committed)return fail(err,errc::invalid_graph,0,"SPR checkpoint replay did not commit privately");
+    const auto best=packet.checkpoint.best;
+    if(operation.max_commits>1)report.move=report.retained.last_move;
+    else{
+      if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{1}))return false;
+      radius_spr_detail::replay_result replay{};
+      const bool replayed=radius_spr_detail::replay(main,best.src,best.dst,0,replay,err,options_.cancellation);
+      report.move=replay.move;report.cancelled|=replay.cancelled;
+      if(!replayed)return false;
+      if(!replay.committed)return fail(err,errc::invalid_graph,0,"SPR checkpoint replay did not commit privately");
+    }
     if(!staged.create(options_.output_bytes,err))return false;
     graph projection{};working_fitch_job fit{};fit.input=&main;fit.memory=staged.budget;
     fit.options=graph_options(staged.budget,*source,options_);fit.algorithm=job.algorithm;
@@ -143,7 +160,9 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     const bool verified=run_working_fitch(fit);
     report.projection=fit.compact;report.assignment=fit.reassignment;report.verification=fit.validation;
     if(!verified){err=fit.problem;return false;}
-    if(fit.score!=best.score||fit.ua_score!=best.ua_score||fit.score>=report.baseline_score)
+    const auto expected_score=operation.max_commits>1?report.retained.score:best.score;
+    const auto expected_ua=operation.max_commits>1?report.retained.ua_score:best.ua_score;
+    if(fit.score!=expected_score||fit.ua_score!=expected_ua||fit.score>=report.baseline_score)
       return fail(err,errc::invalid_graph,0,"SPR checkpoint independent score disagrees with strict witness");
     report.verified=true;report.improved=true;report.score=fit.score;report.ua_score=fit.ua_score;
     if(options_.cancellation.stop_requested()){

@@ -17,6 +17,7 @@
 #include <ogi_phylo/radius_spr_descent.hpp>
 #include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/radius_spr_walk.hpp>
+#include <ogi_phylo/radius_spr_prefix.hpp>
 #include <ogi_phylo/validation_batch.hpp>
 #include <ogi_phylo/anchored.hpp>
 #include <ogi/coro/stop_token.hpp>
@@ -252,6 +253,9 @@ struct spr_checkpoint_options {
   uint64_t radius{},pair_cap{},packet_pairs{},max_completed_packets{};
   uint64_t support_cache_rows{}; // 0..16; positive requires affected_ancestors.
   uint64_t max_scan_ns{}; // Soft native scan budget; zero disables it.
+  // Typed opt-in only: >1 keeps a strict prefix cohort for bounded commits.
+  // Requires indexed scoring, a positive packet limit and no soft scan budget.
+  uint64_t max_commits{1};
 };
 struct resident_spr_checkpoint_report {
   object_handle source{},result{};
@@ -264,6 +268,7 @@ struct resident_spr_checkpoint_report {
   radius_spr_parallel_report scan{};
   radius_spr_ranked_packet_report packets{};
   radius_spr_ranked_checkpoint checkpoint{};
+  radius_spr_retained_prefix_report retained{};
   spr_result move{};
   compact_snapshot_metrics projection{};
   fitch_metrics assignment{};

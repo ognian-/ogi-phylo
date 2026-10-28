@@ -581,6 +581,9 @@ struct radius_spr_descent_job;
 struct radius_spr_collect_job;
 struct radius_spr_parallel_job;
 struct radius_spr_ranked_packet_job;
+class working_tree;
+struct radius_spr_retained_prefix_options;
+struct radius_spr_retained_prefix_report;
 struct radius_spr_walk_trajectory_metrics;
 struct radius_spr_walk_uniform_packet_metrics;
 struct radius_spr_walk_retained_packet_metrics;
@@ -722,6 +725,8 @@ class sampling_executor {
   // abort. No in-flight packet records are salvaged.
   bool run_radius_spr_ranked_prefix(radius_spr_ranked_packet_job&,uint64_t max_completed_packets,
                                    sampling_spr_batch_metrics&,error&,uint64_t max_scan_ns=0) noexcept;
+  bool run_radius_spr_retained_prefix(working_tree&,radius_spr_ranked_packet_job&,
+    const radius_spr_retained_prefix_options&,radius_spr_retained_prefix_report&,error&) noexcept;
   // Explicit bounded UNIFORM trajectory. WALK and packet candidates share P
   // records independent of CAP; commits_only and reuse_scratch are required.
   // Complete eligible-count scoring precedes the existing chooser draw, then
