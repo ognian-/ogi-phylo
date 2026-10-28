@@ -431,7 +431,8 @@ bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query
   err={}; return true;
 }
 bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm,
-    working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err) noexcept {
+    working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err,
+    const support_row_plan* requested_rows) noexcept {
   release(); observed={}; timer elapsed{observed.prepare_ns}; working_fitch_metrics build{};
   struct account {
     working_fitch_index_metrics& out; working_fitch_metrics& build;
@@ -452,6 +453,12 @@ bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm
   } accounting{observed,build,masks_,costs_,parents_,support_rows_,support_cache_};
   if(algorithm.support_cache_rows>fitch_support_cache_capacity)
     return fail(err,errc::invalid_graph,0,"scan Fitch support cache rows must be 0..16");
+  if(requested_rows&&growth_rows_)
+    return fail(err,errc::unsupported,0,"scan Fitch row plan requires an immutable index");
+  if(requested_rows&&(requested_rows->count>algorithm.support_cache_rows||
+      (requested_rows->count&&(!requested_rows->node_ids||
+       reinterpret_cast<uintptr_t>(requested_rows->node_ids)%alignof(uint64_t)))))
+    return fail(err,errc::invalid_graph,0,"scan Fitch row plan span exceeds requested rows or is invalid");
   const auto* source=tree.source();
   if (!tree.usable() || tree.trial_pending() || !source || !source->finalized || !source->memory || !tree.memory() ||
       &memory_==tree.memory() || &memory_==source->memory || !algorithm.tile_sites ||
@@ -473,8 +480,18 @@ bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm
   if (!scratch.topology(tree,*source,err) || !scratch.discover(tree,*source,algorithm,err)) return false;
   if (!checked_mul(build.nodes,build.active_sites,observed.mask_cells) || observed.mask_cells>__SIZE_MAX__)
     return fail(err,errc::overflow,0,"scan Fitch mask cell range overflows");
-  if(!growth_rows_&&algorithm.support_cache_rows&&build.active_sites){
-    uint64_t rows[fitch_support_cache_capacity]{},degrees[fitch_support_cache_capacity]{};size_t count{};
+  uint64_t rows[fitch_support_cache_capacity]{},degrees[fitch_support_cache_capacity]{};size_t count{};
+  if(requested_rows){
+    for(size_t i=0;i<requested_rows->count;++i){const auto id=requested_rows->node_ids[i];
+      if(id>=scratch.dense.size()||!scratch.dense[size_t(id)]||
+         tree.node_at(id).kind==node_kind::leaf||tree.node_at(id).child_count<4)
+        return fail(err,errc::invalid_graph,id,"scan Fitch row plan needs active high-degree internal nodes");
+      const auto row=scratch.dense[size_t(id)]-1;
+      for(size_t j=0;j<count;++j)if(rows[j]==row)
+        return fail(err,errc::invalid_graph,id,"scan Fitch row plan repeats a node");
+      rows[count++]=row;
+    }
+  }else if(!growth_rows_&&algorithm.support_cache_rows&&build.active_sites){
     for(size_t row=0;row<scratch.order.size();++row){
       const auto degree=tree.node_at(scratch.order[row]).child_count;
       if(degree<4)continue;
@@ -484,6 +501,8 @@ bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm
       for(auto i=count-1;i>at;--i){rows[i]=rows[i-1];degrees[i]=degrees[i-1];}
       rows[at]=row;degrees[at]=degree;
     }
+  }
+  if(!growth_rows_&&algorithm.support_cache_rows&&build.active_sites){
     uint64_t entries{};
     if(!checked_mul(count,build.active_sites,entries)||!checked_mul(entries,4,entries)||entries>__SIZE_MAX__/sizeof(uint64_t))
       return fail(err,errc::overflow,0,"scan Fitch support cache span overflows");

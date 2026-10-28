@@ -2,6 +2,9 @@
 #include <ogi_phylo/working_fitch.hpp>
 
 namespace ogi_phylo::working_fitch_detail {
+// Lexical input only; prepare maps and copies selected runtime node IDs.
+// A null plan keeps global selection. An explicit empty plan caches no rows.
+struct support_row_plan {const uint64_t* node_ids{};size_t count{};};
 // Private to a synchronous scan or explicitly retained WORK cohort. Actual
 // pending trial results are queried/promoted; no source lifetime or reusable
 // cache capability escapes the enclosing native call.
@@ -62,7 +65,7 @@ class scan_index {
   scan_index(const scan_index&)=delete;
   scan_index& operator=(const scan_index&)=delete;
   bool prepare(const working_tree&,const fitch_options&,working_fitch_leaf_access,
-               working_fitch_index_metrics&,error&) noexcept;
+               working_fitch_index_metrics&,error&,const support_row_plan* =nullptr) noexcept;
   bool baseline(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                 working_fitch_index_metrics&,error&) noexcept;
   bool prepared() const noexcept { return ready_; }
