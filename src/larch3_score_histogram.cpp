@@ -26,7 +26,11 @@ bool workspace::score_histogram(object_handle source_handle,record_histogram_lim
   if(!source->finalized||!source->memory||source->root>=source->nodes.size()||
      source->nodes.size()>options_.max_nodes||source->edges.size()>options_.max_edges)
     return fail(err,errc::resource_limit,0,"score-histogram source exceeds workspace graph bounds");
-  if(!limits.max_support||!limits.max_work||!options_.workers||options_.workers>64||
+  if(!limits.max_support||!limits.max_work)
+    return fail(err,errc::invalid_graph,0,"score histogram needs positive SUPPORT and WORK limits");
+  if(limits.max_support>__SIZE_MAX__/sizeof(record_score_count))
+    return fail(err,errc::overflow,0,"score histogram support row span overflows");
+  if(!options_.workers||options_.workers>64||
      !options_.controller_bytes||!options_.score_bytes||
      (options_.storage!=storage_backend::chain&&options_.storage!=storage_backend::cdra))
     return fail(err,errc::resource_limit,0,"invalid score-histogram support/work/controller/query plan");
