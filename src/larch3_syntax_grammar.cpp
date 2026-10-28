@@ -395,12 +395,24 @@ constexpr production optimize_rounds_alternatives[]{
 };
 constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,2,true};
 constexpr atom execution_shape[]{execution_keyword,opening,re0,comma,re1,comma,re2,comma,re3,closing};
-constexpr atom scored_execution_shape[]{execution_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
-constexpr production optimize_execution_alternatives[]{{1,0,execution_shape,10},{2,0,scored_execution_shape,12}};
-constexpr syntax_description optimize_execution_inner{optimize_execution_alternatives,2,true};
+constexpr atom scoring_argument{atom_kind::literal,{"scoring",7},{},0,4};
+constexpr atom routing_keyword{atom_kind::literal,{"routing",7}};
+constexpr atom routing_argument{atom_kind::literal,{"routing",7},{},0,4};
+constexpr atom routing_after_scoring{atom_kind::literal,{"routing",7},{},0,5};
+constexpr atom scored_execution_shape[]{execution_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,scoring_argument,closing};
+constexpr atom routed_execution_shape[]{execution_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,routing_argument,closing};
+constexpr atom scored_routed_execution_shape[]{execution_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,scoring_argument,comma,routing_after_scoring,closing};
+constexpr production optimize_execution_alternatives[]{
+  {1,0,execution_shape,10},{2,0,scored_execution_shape,12},
+  {3,0,routed_execution_shape,12},{4,0,scored_routed_execution_shape,14}
+};
+constexpr syntax_description optimize_execution_inner{optimize_execution_alternatives,4,true};
 constexpr atom scoring_shape[]{scoring_keyword,opening,re0,comma,re1,comma,re2,closing};
 constexpr production optimize_scoring_alternatives[]{{1,0,scoring_shape,8}};
 constexpr syntax_description optimize_scoring_inner{optimize_scoring_alternatives,1,true};
+constexpr atom routing_shape[]{routing_keyword,opening,re0,comma,re1,closing};
+constexpr production optimize_routing_alternatives[]{{1,0,routing_shape,6}};
+constexpr syntax_description optimize_routing_inner{optimize_routing_alternatives,1,true};
 constexpr atom random_keyword{atom_kind::literal,{"random",6}};
 constexpr atom random_shape[]{random_keyword,opening,re0,comma,re1,comma,re2,comma,re3,closing};
 constexpr production random_alternatives[]{{1,0,random_shape,10}};
@@ -1437,19 +1449,46 @@ ckit::grammar::status recognize_optimize_execution(ckit::context& context,
   const auto matched=match(optimize_execution_inner,stream,0,stream.count,matches,{argument_role,&input,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
-  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>2) return status::invalid;
+  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>4) return status::invalid;
   optimize_execution_syntax prepared{}; prepared.inner=arguments;
   for (size_t i=0;i<4;++i) {
     const auto& capture=matches.matches[0].captures[i];
     if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
     prepared.expressions[i]=arguments.ranges[i];
   }
-  if (matches.matches[0].id==2) {
+  const auto selected=matches.matches[0].id;
+  if (selected==2 || selected==4) {
     const auto& capture=matches.matches[0].captures[4];
     if (!capture.present || capture.begin!=10 || capture.end!=capture.begin+1) return status::invalid;
     prepared.scoring_range=arguments.ranges[4];
   }
+  if (selected==3 || selected==4) {
+    const size_t index=selected==3?4:5;const auto& capture=matches.matches[0].captures[index];
+    if(!capture.present||capture.begin!=2+2*index||capture.end!=capture.begin+1)return status::invalid;
+    prepared.routing_range=arguments.ranges[index];
+  }
   output=prepared; return status::matched;
+}
+ckit::grammar::status recognize_optimize_routing(ckit::context& context,
+    token_range range,ckit::grammarlet_handle expected_parent,optimize_routing_syntax& output) noexcept {
+  output={};output.problem=context.subject().source;
+  if(!range.present||range.begin>=range.end||range.end>context.token_count()||!expected_parent)return status::native_error;
+  output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,range.begin,range.end,expected_parent,arguments);
+  if(composed!=status::matched){output.problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const auto matched=match(optimize_routing_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  if(matched==status::invalid||matched==status::exhausted)return matched;
+  if(matched!=status::matched)return status::native_error;
+  if(matches.count!=1||matches.matches[0].id!=1)return status::invalid;
+  optimize_routing_syntax prepared{};prepared.inner=arguments;
+  for(size_t i=0;i<2;++i){const auto& capture=matches.matches[0].captures[i];
+    if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+    prepared.expressions[i]=arguments.ranges[i];}
+  output=prepared;return status::matched;
 }
 ckit::grammar::status recognize_optimize_scoring(ckit::context& context,
     token_range range,ckit::grammarlet_handle expected_parent,optimize_scoring_syntax& output) noexcept {
@@ -1474,8 +1513,9 @@ ckit::grammar::status recognize_optimize_scoring(ckit::context& context,
   }
   output=prepared; return status::matched;
 }
-const char* optimize_execution_signature() noexcept { return "expected execution(SCAN,B,WORK,OUTPUT[,scoring(PC,NC,QUERY)])"; }
+const char* optimize_execution_signature() noexcept { return "expected execution(SCAN,B,WORK,OUTPUT[,scoring(PC,NC,QUERY)][,routing(SWITCH_AFTER,REFRESH)])"; }
 const char* optimize_scoring_signature() noexcept { return "expected scoring(PC,NC,QUERY)"; }
+const char* optimize_routing_signature() noexcept { return "expected routing(SWITCH_AFTER,REFRESH)"; }
 ckit::grammar::status recognize_optimize_drift(ckit::context& context,
     token_range range, ckit::grammarlet_handle expected_parent, optimize_drift_syntax& output) noexcept {
   output={}; output.problem=context.subject().source;

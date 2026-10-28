@@ -530,7 +530,12 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
     operation.explicit_scoring && operation.radii.scoring.novelty_coefficient>0));
   valid=valid && (!p.words[6] || (kind==grammar_detail::merger_optimize_begin_kind &&
     operation.move_policy!=automatic_move_policy::all_profitable && p.words[6]<=weighted_move_capacity));
-  for (size_t i=7;i<16;++i) valid=valid && !p.words[i];
+  const bool routing=p.words[7]==1;
+  valid=valid && (routing ? ((kind==grammar_detail::merger_optimize_begin_kind ||
+    kind==grammar_detail::merger_optimize_drift_begin_kind) && p.words[9]<=1 &&
+    (operation.selection.switch_after!=__UINT64_MAX__ || !p.words[8]))
+    : (!p.words[7]&&!p.words[8]&&!p.words[9]));
+  for (size_t i=10;i<16;++i) valid=valid && !p.words[i];
   uint64_t bytes{};
   if (p.words[2]>1) valid=valid && count>=1 && count<=4 &&
     p.words[3] && p.words[4] && checked_add(p.words[3],p.words[4],bytes) && checked_mul(bytes,p.words[2],bytes);
@@ -540,6 +545,10 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
   scoring.scan_lanes=p.words[1]; scoring.evaluation_lanes=p.words[2];
   scoring.evaluation_work_bytes=p.words[3]; scoring.evaluation_output_bytes=p.words[4];
   if (p.words[6]) scoring.max_moves=p.words[6];
+  if(routing){
+    if(operation.selection.switch_after!=__UINT64_MAX__)operation.selection.switch_after=p.words[8];
+    operation.radii.refresh_whole=bool(p.words[9]);
+  }
   return true;
 }
 void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
@@ -567,6 +576,18 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       for (const auto& expression:scoring.expressions) {
         const raw_token_range range{expression.begin,expression.end}; uint64_t unused{};
         if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return false;
+      }
+    }
+    if(execution.routing_range.present){
+      grammar_detail::optimize_routing_syntax routing{};
+      const auto status=grammar_detail::recognize_optimize_routing(context,execution.routing_range,execution.inner.wrapper,routing);
+      if(status!=ckit::grammar::status::matched){
+        delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_routing_signature()
+          : "optimizer routing grammar configuration failure",routing.problem);return false;
+      }
+      for(const auto& expression:routing.expressions){
+        const raw_token_range range{expression.begin,expression.end};uint64_t unused{};
+        if(!numeric_expression{context,diagnostics,range,false}.read(unused))return false;
       }
     }
     return true;
@@ -1402,6 +1423,25 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       }
     }
     native.scoring=score; native.scoring_ready=true;
+  }
+  if(execution.routing_range.present){
+    grammar_detail::optimize_routing_syntax routing{};
+    if(grammar_detail::recognize_optimize_routing(context,execution.routing_range,execution.inner.wrapper,routing)!=ckit::grammar::status::matched){
+      diagnostics.fail(grammar_detail::optimize_routing_signature(),routing.problem);return failed();
+    }
+    if(kind!=grammar_detail::merger_optimize_begin_kind && kind!=grammar_detail::merger_optimize_drift_begin_kind){
+      diagnostics.fail("routing requires saved optimizer begin",routing.problem);return failed();
+    }
+    policy.words[7]=1;
+    for(size_t i=0;i<2;++i){
+      const auto rule=grammar_detail::optimize_routing_numeric_rule(i);
+      const raw_token_range range{routing.expressions[i].begin,routing.expressions[i].end};uint64_t number{};
+      if(!numeric_expression{context,diagnostics,range,true,command.words[environment_word]}.read(number))return failed();
+      const auto use=range_source(context,range);
+      if(number<rule.minimum || number>rule.maximum){diagnostics.fail(rule.message,use);return failed();}
+      if(!i && !command.words[8] && number){diagnostics.fail("SWITCH_AFTER must be 0 when MIN_LEAVES is 0",use);return failed();}
+      policy.words[rule.word]=number;
+    }
   }
   if (rounds.ranked_k_range.present) {
     const auto rule=grammar_detail::optimize_session_k_numeric_rule();
@@ -5316,6 +5356,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX[,execution(...)[,K]])[,COUNT]);\n"
         "Ordinary saved begin accepts K=1..50 after execution; omitted K stays1, ALL stays0. MAX is the leaf bound.\n"
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
+        "  Saved begin execution(SCAN,B,WORK,OUTPUT[,scoring(PC,NC,QUERY)][,routing(SWITCH_AFTER,REFRESH)]) optionally delays clade selection and sets whole-radius refresh0/1.\n"
+        "  SWITCH_AFTER uses global iterations across chunks; MIN0 requires SWITCH_AFTER0 and stays whole-only. Omitted routing keeps immediate clades and refresh1.\n"
         "  Saved automatic PATIENCE0 disables early stopping and configured drift; best/idle observations continue through TOTAL. One-shot PATIENCE remains1..4.\n"
         "  COUNT1..4 (default1); weighted K1..50 (default1) or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
         "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS[,fanout(K,B,WORK,OUTPUT)])[,COUNT]);\n"

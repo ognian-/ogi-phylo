@@ -693,6 +693,13 @@ optimize_number_rule optimize_scoring_numeric_rule(size_t number) noexcept {
   };
   return number<3 ? rules[number] : optimize_number_rule{};
 }
+optimize_number_rule optimize_routing_numeric_rule(size_t number) noexcept {
+  static constexpr optimize_number_rule rules[]{
+    {8,0,__UINT64_MAX__,"SWITCH_AFTER exceeds uint64"},
+    {9,0,1,"REFRESH must be 0 or 1"}
+  };
+  return number<2 ? rules[number] : optimize_number_rule{};
+}
 ckit::grammar::semantic_description const& remaining_command_semantics() noexcept { return remaining_meaning; }
 
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept {

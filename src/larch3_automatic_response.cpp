@@ -435,6 +435,10 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
 
 bool write_optimizer_execution_fields(FILE* output,const automatic_round_options& o,bool include_scan) noexcept {
   const auto& s=o.radii.scoring;
+  if(fprintf(output," switch_after=%llu min_leaves=%llu max_leaves=%llu refresh_enabled=%u refresh_source_limit_bytes=%llu",
+      static_cast<unsigned long long>(o.selection.switch_after),static_cast<unsigned long long>(o.selection.min_leaves),
+      static_cast<unsigned long long>(o.selection.max_leaves),unsigned(o.radii.refresh_whole),
+      static_cast<unsigned long long>(o.radii.refresh_source_bytes))<0)return false;
   if (o.move_policy==automatic_move_policy::exhaustive_weighted &&
       fprintf(output," move_policy=2")<0) return false;
   if (execution_visible(o) && !(fprintf(output," explicit_scan_lanes=%u",unsigned(o.explicit_scan_lanes))>=0 &&
@@ -687,7 +691,6 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     {"pair_cap",o.selection.pair_cap},{"max_moves",o.radii.scoring.max_moves},
     {"sampling_domain",uint64_t(o.sampling_domain)},{"sampling_policy",uint64_t(o.sampling_policy)},
     {"initial_source_limit_bytes",o.source_bytes},{"initial_tree_limit_bytes",o.initial_tree_bytes},
-    {"refresh_enabled",o.radii.refresh_whole},{"refresh_source_limit_bytes",o.radii.refresh_source_bytes},
     {"attempted",r.attempted},{"completed",r.completed},{"cancelled",r.cancelled},
     {"problem",uint64_t(r.problem)},{"problem_offset",r.problem_offset},
     {"attempted_iterations",r.attempted_iterations},{"completed_iterations",r.completed_iterations},
