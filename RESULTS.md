@@ -2,16 +2,31 @@
 
 ## Current ten-campaign authorization — C184–193 / larch216–225
 
-**6/10 complete.** Root recorded actual Run6 C189/larch221 at
-[2026-10-28 19:47:42 UTC](../ogi-phylo-results/campaign189-larch221.68w1gan0/run6-completion-checkpoint.json),
+**7/10 complete.** Root recorded actual Run7 C190/larch222 at
+[2026-10-28 20:26:55 UTC](../ogi-phylo-results/campaign190-larch222.nqz52v9s/run7-completion-checkpoint.json),
 with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. [CAMPAIGN-190](../ckit/CAMPAIGN-190.md) selects Run7 C190/larch222 before code;
-no Run7 native outcome yet. Four authorized campaigns remain.
+records the count. [CAMPAIGN-191](../ckit/CAMPAIGN-191.md) selects Run8 C191/larch223 before code;
+no Run8 native outcome yet. Three authorized campaigns remain.
 
 Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
 build. Preserve failures, affected-only retries and prior histories. Existing
 larch2 changes stay untouched/uncommitted; no new larch2 run or compulsory
 20B/timing/biological win. Full C and full non-ML/NN parity remain unfinished.
+
+### Run7 — C190 / larch222: complete
+
+App222 reuses one retained index/cohort across strict K1 prefix commits.
+Prefix35 reaches 6→5→4 then reports incomplete no-improvement; independent full
+candidate 44 still reaches 3. Full128 reaches 3 and converges only within its
+configured neighborhood. Workers 1/4 and rows 0/1 agree without RNG. Failed later
+CAP preserves the native committed MAIN prefix while resident output remains
+atomic; successful owned partial/full outputs survive SOURCE retirement/PB.
+[App result](../ogi-phylo-results/campaign190-larch222.nqz52v9s/app-result.json):
+source production FIRST pass (75.181 s / 166512 KiB); an initial TEST compile
+failed because a local check shadowed the assertion helper. Rename b0890cc
+preserved the oracle/source and continued only the unfinished build. Runtime
+Release8/ASan2 then FIRST pass. Total 142.232 s / 105 compile attempts,
+peak 267192 KiB. No grammar, cross-call reuse or new benchmark claim.
 
 ### Run6 — C189 / larch221: complete
 
