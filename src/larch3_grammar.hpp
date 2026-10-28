@@ -77,7 +77,7 @@ struct constant_syntax {
   initializer kind{};
 };
 struct resident_command_syntax {
-  uint64_t kind{}, candidates{}, name_count{}, edge_count{};
+  uint64_t kind{}, candidates{}, name_count{}, edge_count{}, maximum_records{};
   ckit::grammar::token_range names[5]{};
   // Bounded integer captures: source edges or explicit minimum-operation IDs.
   // Kinds54/55 retain five/seven original checked-expression ranges here;
@@ -85,6 +85,7 @@ struct resident_command_syntax {
   ckit::grammar::token_range source_edges[7]{};
   ckit::span problem{};
 };
+inline constexpr size_t record_objective_word = 13;
 enum class object_path : uint64_t { none, quoted, named };
 // SAVE alone uses word8 for this format tag; validate's name ranges own the
 // same word in their distinct command layout. Native is the omitted default.

@@ -199,6 +199,16 @@ struct resident_minimum_sample_report {
   // controller charge; these are not peaks or whole workspace LIMITs.
   uint64_t native_source_current_bytes{}, native_controller_current_bytes{};
 };
+using resident_maximum_sample_report = resident_minimum_sample_report;
+struct resident_record_trim_report {
+  object_handle source{};
+  bool attempted{}, completed{}, published{}, cancelled{};
+  uint64_t reserved_bytes{}, total_ns{};
+  mutation_record_report preparation{};
+  mutation_record_trim_report trim{};
+  mutation_record_trim_validation_report verification{};
+  resident_sample_budget controller{}, score{}, output{};
+};
 struct resident_validation_budget {
   uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
   uint64_t allocations{}, tracked_copy_bytes{};
@@ -1955,7 +1965,8 @@ class workspace {
   bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
                          size_t count, object_handle (&outputs)[4], resident_sample_report&,
                          resident_minimum_sample_report*, error&,
-                         minimum_sampling_policy = minimum_sampling_policy::local_edges) noexcept;
+                         minimum_sampling_policy = minimum_sampling_policy::local_edges,
+                         mutation_record_objective = mutation_record_objective::minimum) noexcept;
   bool merge_graphs_impl(const char*, const object_handle*, size_t, object_handle&,
                          resident_merge_report&, resident_prepared_merge_report*,
                          merge_preparation_scope, error&) noexcept;
@@ -2207,6 +2218,16 @@ class workspace {
   bool sample_min_trees(const char* prefix, object_handle source, uint64_t seed,
                         uint64_t start, size_t count, minimum_sampling_policy,
                         object_handle (&outputs)[4], resident_minimum_sample_report&, error&) noexcept;
+  // Exact full physical maximum-record trees, including actual UA records.
+  // Counts, budgets, independent sampled TREE owners and atomic batch publish
+  // use the same transaction as sample_min_trees. No Fitch reassignment occurs.
+  bool sample_max_trees(const char* prefix, object_handle source, uint64_t seed,
+                        uint64_t start, size_t count, object_handle (&outputs)[4],
+                        resident_maximum_sample_report&, error&) noexcept;
+  // Fresh independently owned DAG containing ALL maximum-record paths/ties.
+  // The retained union's record total may exceed the per-tree optimum.
+  bool trim_max_graph(const char* destination, object_handle source, object_handle&,
+                      resident_record_trim_report&, error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
   // trees or anchored fragments, followed by assigned exact-verified owners
   // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including

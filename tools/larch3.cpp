@@ -53,6 +53,8 @@ void usage(FILE* out) {
     "  Text imports use quoted/existing path constants and fresh private output limits; explicit fitch assigns raw TREE ancestors.\n"
     "  sample_batch(PREFIX,DAG,SEED,START,COUNT);\n"
     "  sample_min_many(PREFIX,SOURCE,SEED,START,COUNT);\n"
+    "  sample_max_many(PREFIX,SOURCE,SEED,START,COUNT); counted maximum stored-record trees (including UA).\n"
+    "  trim_max(DEST,SOURCE); maximum stored-record path union, without Fitch reassignment.\n"
     "  spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS);\n"
     "  spr_min_best_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP);\n"
     "  spr_min_descent_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_EPOCHS);\n"

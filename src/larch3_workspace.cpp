@@ -1420,10 +1420,17 @@ bool workspace::sample_min_trees(const char* prefix, object_handle source_handle
   report = {}; report.preparation.policy = policy;
   return sample_trees_impl(prefix,source_handle,seed,start,count,outputs,report.common,&report,err,policy);
 }
+bool workspace::sample_max_trees(const char* prefix, object_handle source_handle, uint64_t seed,
+                                 uint64_t start, size_t count, object_handle (&outputs)[4],
+                                 resident_maximum_sample_report& report, error& err) noexcept {
+  report = {};
+  return sample_trees_impl(prefix,source_handle,seed,start,count,outputs,report.common,&report,err,
+    minimum_sampling_policy::full_optimal_trees,mutation_record_objective::maximum);
+}
 bool workspace::sample_trees_impl(const char* prefix, object_handle source_handle, uint64_t seed,
                                   uint64_t start, size_t count, object_handle (&outputs)[4],
                                   resident_sample_report& report, resident_minimum_sample_report* minimum,
-                                  error& err, minimum_sampling_policy policy) noexcept {
+                                  error& err, minimum_sampling_policy policy, mutation_record_objective objective) noexcept {
   report = {};
   resident_sample_timer elapsed{report.total_ns};
   report.source = source_handle; report.seed = seed; report.start = start; report.count = count;
@@ -1496,7 +1503,9 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
       .root_boundary={&source->genome_storage, source->nodes[source->root].genome}};
     const auto prepare_start = clock_ns();
     if (minimum) {
-      report.source_prepared = minimum_plan.initialize(*source, prepare_options, policy,
+      report.source_prepared = minimum_plan.initialize(*source, prepare_options, objective,
+        mutation_record_root_policy::include_ua,policy,policy == minimum_sampling_policy::full_optimal_trees
+          ? tree_count_scope::optimal : tree_count_scope::none,
         minimum->preparation, err, options_.cancellation) && sampler.initialize(minimum_plan, err);
       if (minimum->preparation.cancelled) report.cancelled = true;
     } else report.source_prepared = sampler.initialize(*source, prepare_options, err);
@@ -1559,6 +1568,60 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
     }
   }
   report.controller = sample_budget(controller);
+  return succeeded;
+}
+bool workspace::trim_max_graph(const char* name, object_handle source_handle, object_handle& output,
+                               resident_record_trim_report& report, error& err) noexcept {
+  report = {}; report.source = source_handle;
+  resident_sample_timer elapsed{report.total_ns};
+  uint32_t slot{}; if (!graph_slot(name,slot,err)) return false;
+  const auto* source = graph_view(source_handle,err); if (!source) return false;
+  if (objects_[source_handle.slot].kind == object_kind::anchored_fragment)
+    return fail(err,errc::unsupported,0,"anchored fragments cannot enter complete-graph maximum trimming");
+  if (!source->finalized || source->root >= source->nodes.size() ||
+      source->nodes.size() > options_.max_nodes || source->edges.size() > options_.max_edges)
+    return fail(err,errc::resource_limit,0,"maximum trimming source exceeds workspace graph bounds");
+  if (!options_.controller_bytes || !options_.score_bytes || !options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"maximum trimming needs positive controller/score/output limits");
+  workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return false;
+  if (!checked_add(inventory.reserved_bytes,options_.controller_bytes,report.reserved_bytes) ||
+      !checked_add(report.reserved_bytes,options_.score_bytes,report.reserved_bytes) ||
+      !checked_add(report.reserved_bytes,options_.output_bytes,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"maximum trimming aggregate reservation overflows");
+  if (report.reserved_bytes > options_.aggregate_bytes)
+    return fail(err,errc::resource_limit,0,"maximum trimming limits exceed aggregate capacity");
+  memory_budget controller{options_.controller_bytes}, score{options_.score_bytes};
+  memory_budget* owned{}; graph* value{};
+  report.attempted = true;
+  const bool succeeded = [&]() noexcept {
+    mutation_record_plan plan{};
+    const load_options prepare{.memory=&controller,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
+      .root_boundary={&source->genome_storage,source->nodes[source->root].genome}};
+    if (!plan.initialize(*source,prepare,mutation_record_objective::maximum,
+        mutation_record_root_policy::include_ua,minimum_sampling_policy::local_edges,tree_count_scope::none,
+        report.preparation,err,options_.cancellation)) return false;
+    auto* budget_allocation = memory_->allocate(sizeof(memory_budget),err); if (!budget_allocation) return false;
+    owned = ::new (budget_allocation) memory_budget{options_.output_bytes};
+    auto* graph_allocation = memory_->allocate(sizeof(graph),err); if (!graph_allocation) return false;
+    value = ::new (graph_allocation) graph{};
+    auto options = prepare; options.memory = owned;
+    if (!plan.trim(*value,options,report.trim,err,options_.cancellation)) return false;
+    options.memory = &score;
+    if (!plan.verify_trim(*value,options,report.verification,err,options_.cancellation)) return false;
+    report.completed = true;
+    auto& object = objects_[slot]; memcpy(object.name,name,strlen(name)+1);
+    object.value = value; object.private_budget = owned; object.kind = object_kind::merged_result; object.load_number = 0;
+    report.output = sample_budget(*owned); value = nullptr; owned = nullptr;
+    output = {slot,object.generation,this}; report.published = true;
+    return true;
+  }();
+  if (value) { value->~graph(); memory_->deallocate(value); }
+  if (owned) {
+    report.output = sample_budget(*owned); owned->~memory_budget(); memory_->deallocate(owned);
+  }
+  report.cancelled = report.preparation.cancelled || report.trim.cancelled || report.verification.cancelled;
+  report.controller = sample_budget(controller); report.score = sample_budget(score);
   return succeeded;
 }
 bool workspace::spr_trees(const char* prefix, const object_handle* requested, size_t count,

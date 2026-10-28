@@ -84,7 +84,8 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
             const uint64_t* minimum_counts = nullptr,
             const double* minimum_weights = nullptr,
             const int64_t* rf_contributions = nullptr, const int64_t* rf_costs = nullptr,
-            bool rf_maximum = false, int64_t rf_shift = 0, bool exclude_ua = false) noexcept {
+            bool rf_maximum = false, int64_t rf_shift = 0, bool exclude_ua = false,
+            bool records_maximum = false) noexcept {
   const auto source_nodes = source.nodes.size();
   for (uint64_t i = 0; i < source_nodes; ++i) remap[i] = no_id;
   if (source.root >= source_nodes)
@@ -118,8 +119,8 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
           const auto& edge = source.edges[edge_id];
           uint64_t cost{};
           if (!checked_add(record_cost(source,edge,exclude_ua), minimum_costs[edge.child], cost))
-            return fail(err, errc::overflow, edge_id, "minimum-mutation choice cost overflow");
-          if (!eligible || cost < minimum) { minimum = cost; eligible = 1; }
+            return fail(err, errc::overflow, edge_id, "mutation-record choice cost overflow");
+          if (!eligible || (records_maximum ? cost > minimum : cost < minimum)) { minimum = cost; eligible = 1; }
           else if (cost == minimum) ++eligible;
         }
       }
@@ -159,7 +160,7 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
           const auto& candidate = source.edges[candidate_id]; uint64_t cost{};
           if (minimum_costs) {
             if (!checked_add(record_cost(source,candidate,exclude_ua),minimum_costs[candidate.child],cost))
-              return fail(err,errc::overflow,candidate_id,"minimum-tree weighted choice cost overflow");
+              return fail(err,errc::overflow,candidate_id,"optimal-tree weighted choice cost overflow");
             if (cost != minimum) continue;
           }
           if (minimum_weights &&
@@ -171,9 +172,9 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
             if (rf_cost != rf_best) continue;
           }
           const auto weight = minimum_counts[candidate.child];
-          if (!weight) return fail(err,errc::invalid_graph,candidate_id,"minimum-tree weighted choice has zero count");
+          if (!weight) return fail(err,errc::invalid_graph,candidate_id,"optimal-tree weighted choice has zero count");
           if (!checked_add(choices,weight,choices))
-            return fail(err,errc::overflow,candidate_id,"minimum-tree weighted choice sum overflow");
+            return fail(err,errc::overflow,candidate_id,"optimal-tree weighted choice sum overflow");
         }
       }
       // A single eligible edge never draws, even with many completions below
@@ -187,7 +188,7 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
           const auto& candidate = source.edges[candidate_id];
           uint64_t cost{};
           if (minimum_costs && !checked_add(record_cost(source,candidate,exclude_ua), minimum_costs[candidate.child], cost))
-            return fail(err, errc::overflow, candidate_id, "minimum-mutation choice cost overflow");
+            return fail(err, errc::overflow, candidate_id, "mutation-record choice cost overflow");
           if (rf_costs) {
             int64_t rf_cost{};
             if (!rf_add(rf_contributions[candidate.child],rf_costs[candidate.child],rf_cost))
@@ -197,7 +198,7 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
           if ((!minimum_costs || cost == minimum) && (!minimum_weights ||
               minimum_weight_tie(double(candidate.weight)+minimum_weights[candidate.child],minimum_weight))) {
             const auto weight = minimum_counts ? minimum_counts[candidate.child] : uint64_t{1};
-            if (!weight) return fail(err,errc::invalid_graph,candidate_id,"minimum-tree weighted choice has zero count");
+            if (!weight) return fail(err,errc::invalid_graph,candidate_id,"optimal-tree weighted choice has zero count");
             if (picked < weight) { edge_id = candidate_id; break; }
             picked -= weight;
           }

@@ -33,11 +33,12 @@ struct sampling_consumer_metrics {
   uint64_t text_bytes{}, genome_entries{}, signature{}, total_ns{};
 };
 class sampled_tree_view;
-enum class minimum_sampling_policy : uint8_t { local_edges, full_minimum_trees };
+enum class minimum_sampling_policy : uint8_t { local_edges, full_minimum_trees, full_optimal_trees = full_minimum_trees };
 enum class mutation_record_root_policy : uint8_t { include_ua, exclude_ua };
-enum class tree_sampling_domain : uint8_t { minimum_records, all_local, all_uniform, minimum_edge_weight, minimum_rf_sum, maximum_rf_sum };
+enum class mutation_record_objective : uint8_t { minimum, maximum };
+enum class tree_sampling_domain : uint8_t { minimum_records, all_local, all_uniform, minimum_edge_weight, minimum_rf_sum, maximum_rf_sum, maximum_records };
 enum class rf_sampling_objective : uint8_t { minimum_sum, maximum_sum };
-enum class tree_count_scope : uint8_t { none, minimum, all };
+enum class tree_count_scope : uint8_t { none, minimum, all, optimal = minimum };
 
 // One preparation attempt. payload_bytes is the uint64 cost table only;
 // budget observations include all current/peak charges in its owning budget.
@@ -62,7 +63,12 @@ struct minimum_mutation_report {
   // Full-UA minimum derived from the SAME nonroot DP. Distinct from both the
   // selected-policy objective and the actual raw count of a sampled tree.
   uint64_t minimum_mutations_including_ua{};
+  // Neutral observations apply to either direction. Legacy minimum_* fields
+  // remain zero for maximum objectives; ALL counts remain separate.
+  mutation_record_objective objective{mutation_record_objective::minimum};
+  uint64_t optimal_mutations{}, optimal_mutations_including_ua{}, optimal_trees{};
 };
+using mutation_record_report = minimum_mutation_report;
 struct minimum_edge_weight_report {
   bool attempted{}, prepared{}, cancelled{};
   uint64_t source_nodes{}, source_edges{};
@@ -101,6 +107,8 @@ struct minimum_trim_report {
   uint64_t budget_current_bytes{}, budget_peak_bytes{}, total_ns{};
   errc problem{errc::none}; uint64_t problem_offset{};
   mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+  mutation_record_objective objective{mutation_record_objective::minimum};
+  uint64_t optimal_mutations{};
 };
 struct minimum_trim_validation_report {
   bool attempted{}, complete{}, cancelled{};
@@ -110,7 +118,11 @@ struct minimum_trim_validation_report {
   uint64_t budget_current_bytes{}, budget_peak_bytes{}, total_ns{};
   errc problem{errc::none}; uint64_t problem_offset{};
   mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+  mutation_record_objective objective{mutation_record_objective::minimum};
+  uint64_t optimal_mutations{};
 };
+using mutation_record_trim_report = minimum_trim_report;
+using mutation_record_trim_validation_report = minimum_trim_validation_report;
 
 // Owns one cost per source node and borrows an exactly validated, immutable
 // source. Both source and preparation budget outlive this owner, every bound
@@ -119,7 +131,7 @@ struct minimum_trim_validation_report {
 // exclude_ua gives zero cost only to edges whose parent is the actual source
 // root. Selected raw records, payload and genomes remain unchanged. This is
 // not allele count, float weight, net genome difference or fresh Fitch score.
-class minimum_mutation_plan {
+class mutation_record_plan {
   const graph* source_{};
   memory_budget* memory_{};
   buffer<uint64_t> costs_{};
@@ -127,14 +139,15 @@ class minimum_mutation_plan {
   minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
   tree_count_scope count_scope_{tree_count_scope::none};
   mutation_record_root_policy root_policy_{mutation_record_root_policy::include_ua};
-  uint64_t minimum_including_ua_{};
+  mutation_record_objective objective_{mutation_record_objective::minimum};
+  uint64_t optimal_including_ua_{};
   friend class tree_sampler;
  public:
-  minimum_mutation_plan() noexcept = default;
-  minimum_mutation_plan(const minimum_mutation_plan&) = delete;
-  minimum_mutation_plan& operator=(const minimum_mutation_plan&) = delete;
-  minimum_mutation_plan(minimum_mutation_plan&&) = delete;
-  minimum_mutation_plan& operator=(minimum_mutation_plan&&) = delete;
+  mutation_record_plan() noexcept = default;
+  mutation_record_plan(const mutation_record_plan&) = delete;
+  mutation_record_plan& operator=(const mutation_record_plan&) = delete;
+  mutation_record_plan(mutation_record_plan&&) = delete;
+  mutation_record_plan& operator=(mutation_record_plan&&) = delete;
   bool initialize(const graph&, const load_options&, minimum_mutation_report&,
                   error&, ogi::stop_token = {}) noexcept;
   // full_minimum_trees owns one extra uint64/source-node table. Only nodes
@@ -155,24 +168,37 @@ class minimum_mutation_plan {
                   minimum_sampling_policy, minimum_mutation_report&, error&, ogi::stop_token = {}) noexcept;
   bool initialize(const graph&, const load_options&, mutation_record_root_policy,
                   minimum_sampling_policy, tree_count_scope, minimum_mutation_report&, error&, ogi::stop_token = {}) noexcept;
+  // One shared DP/count engine. Maximum supports local or counted optimal
+  // choices, never an ALL count table. Old overloads always choose minimum.
+  bool initialize(const graph&, const load_options&, mutation_record_objective,
+                  mutation_record_root_policy, minimum_sampling_policy, tree_count_scope,
+                  mutation_record_report&, error&, ogi::stop_token = {}) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
   const memory_budget* memory() const noexcept { return memory_; }
   uint64_t minimum_mutations() const noexcept {
-    return source_ ? costs_[size_t(source_->root)] : 0;
+    return objective_ == mutation_record_objective::minimum ? optimal_mutations() : 0;
   }
+  mutation_record_objective objective() const noexcept { return objective_; }
+  uint64_t optimal_mutations() const noexcept { return source_ ? costs_[size_t(source_->root)] : 0; }
+  uint64_t optimal_mutations_including_ua() const noexcept { return source_ ? optimal_including_ua_ : 0; }
   minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
   mutation_record_root_policy root_policy() const noexcept { return root_policy_; }
-  uint64_t minimum_mutations_including_ua() const noexcept { return source_ ? minimum_including_ua_ : 0; }
+  uint64_t minimum_mutations_including_ua() const noexcept {
+    return objective_ == mutation_record_objective::minimum ? optimal_mutations_including_ua() : 0;
+  }
   tree_count_scope count_scope() const noexcept { return count_scope_; }
   uint64_t minimum_trees() const noexcept {
+    return objective_ == mutation_record_objective::minimum ? optimal_trees() : 0;
+  }
+  uint64_t optimal_trees() const noexcept {
     return source_ && count_scope_ == tree_count_scope::minimum
       ? counts_[size_t(source_->root)] : 0;
   }
   uint64_t all_trees() const noexcept {
     return source_ && count_scope_ == tree_count_scope::all ? counts_[size_t(source_->root)] : 0;
   }
-  // Keep ALL root-reachable minimum edges/ties in one owned DAG, sharing each
+  // Keep ALL root-reachable optimal edges/ties in one owned DAG, sharing each
   // reached source node once. No RNG/count table is required. Output must be
   // fresh; its private budget differs from both source and preparation budgets.
   // The actual source UA is inherited. An explicit boundary must equal it.
@@ -188,6 +214,7 @@ class minimum_mutation_plan {
   bool verify_trim(const graph&, const load_options&, minimum_trim_validation_report&,
                     error&, ogi::stop_token = {}) const noexcept;
 };
+using minimum_mutation_plan = mutation_record_plan;
 
 // Dedicated stored-edge-weight preparation: ONE double/source-node table and
 // optional uint64 completion table. It does not compute mutation-record costs.
@@ -284,7 +311,7 @@ class tree_sampler {
   const rf_sampling_plan* rf_{};
  public:
   bool initialize(const graph&, const load_options&, error&) noexcept;
-  // Use the prepared local-edge or exact full-minimum-tree choice policy. The plan
+  // Use the prepared objective and local-edge or exact full-optimal-tree policy. The plan
   // and frozen source outlive every sampler copy/call. Views retain their
   // policy and selected source IDs, not this plan; verification still requires
   // a matching live sampler/plan.
@@ -302,7 +329,8 @@ class tree_sampler {
   bool initialize(const rf_sampling_plan&, error&) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
-  bool minimum_policy() const noexcept { return minimum_ || weight_minimum_ || rf_; }
+  bool optimal_policy() const noexcept { return minimum_ || weight_minimum_ || rf_; }
+  bool minimum_policy() const noexcept { return optimal_policy(); } // Legacy name, also used by maximum RF.
   bool edge_weight_policy() const noexcept { return weight_minimum_ != nullptr; }
   mutation_record_root_policy root_policy() const noexcept {
     return minimum_ ? minimum_->root_policy() : mutation_record_root_policy::include_ua;
@@ -310,7 +338,7 @@ class tree_sampler {
   tree_sampling_domain sampling_domain() const noexcept {
     return rf_ ? (rf_->objective() == rf_sampling_objective::maximum_sum ? tree_sampling_domain::maximum_rf_sum : tree_sampling_domain::minimum_rf_sum) :
       weight_minimum_ ? tree_sampling_domain::minimum_edge_weight :
-      minimum_ ? tree_sampling_domain::minimum_records :
+      minimum_ ? (minimum_->objective() == mutation_record_objective::maximum ? tree_sampling_domain::maximum_records : tree_sampling_domain::minimum_records) :
       all_counts_ ? tree_sampling_domain::all_uniform : tree_sampling_domain::all_local;
   }
   minimum_sampling_policy sampling_policy() const noexcept {
