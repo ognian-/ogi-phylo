@@ -2,16 +2,29 @@
 
 ## Current ten-campaign authorization — C184–193 / larch216–225
 
-**5/10 complete.** Root recorded actual Run5 C188/larch220 at
-[2026-10-28 18:41:26 UTC](../ogi-phylo-results/campaign188-larch220.2sh4k8kw/run5-completion-checkpoint.json),
+**6/10 complete.** Root recorded actual Run6 C189/larch221 at
+[2026-10-28 19:47:42 UTC](../ogi-phylo-results/campaign189-larch221.68w1gan0/run6-completion-checkpoint.json),
 with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. [CAMPAIGN-189](../ckit/CAMPAIGN-189.md) selects Run6 C189/larch221 before code;
-no Run6 native outcome yet. Five authorized campaigns remain.
+records the count. [CAMPAIGN-190](../ckit/CAMPAIGN-190.md) selects Run7 C190/larch222 before code;
+no Run7 native outcome yet. Four authorized campaigns remain.
 
 Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
 build. Preserve failures, affected-only retries and prior histories. Existing
 larch2 changes stay untouched/uncommitted; no new larch2 run or compulsory
 20B/timing/biological win. Full C and full non-ML/NN parity remain unfinished.
+
+### Run6 — C189 / larch221: complete
+
+App221 maintains retained support counts using old-mask snapshots and metadata-
+only plane eviction. Cached workers 1/4 match rebuild/incremental score/UA and
+RNG trajectories; dirty-child reuse, nested suppression and source-free owned
+endpoints pass. Evicting a non-last row keeps the surviving plane correct while
+active rows shrink 2→1 and the 208 B payload remains charged. Initial selection
+runs once; automatic replacement/replanning and cross-call reuse remain absent.
+[App result](../ogi-phylo-results/campaign189-larch221.68w1gan0/app-result.json):
+Release8/ASan2 all FIRST pass, without failure or retry. Production 102.431 s /
+162888 KiB; total 157.981 s / 103 TUs, peak 173440 KiB. No grammar/resident
+adoption, new benchmark or timing-win claim.
 
 ### Run5 — C188 / larch220: complete
 
