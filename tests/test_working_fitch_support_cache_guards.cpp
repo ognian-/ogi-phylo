@@ -31,9 +31,9 @@ void binary_fallback(){memory_budget sm{16*mib},wm{16*mib},plain{8*mib},requeste
   REQUIRE(fc::emit(m,source,options(sm),e)&&work.initialize(source,options(wm),e,{1}));fitch_test::frozen frozen{source};
   {wd::scan_index a{plain},b{requested};working_fitch_index_metrics x{},y{};REQUIRE(a.prepare(work,algorithm(),working_fitch_leaf_access::point,x,e)&&b.prepare(work,algorithm(16),working_fitch_leaf_access::point,y,e));CHECK(x.active_sites==2&&y.active_sites==2&&!x.support_cache_rows&&!y.support_cache_rows&&!y.support_cache_bytes&&!y.support_cache_build_cells&&a.retained_payload_bytes()==b.retained_payload_bytes()&&plain.current()==requested.current()&&plain.allocation_count()==requested.allocation_count()&&a.baseline_score()==4&&b.baseline_score()==4&&a.baseline_ua_score()==2&&b.baseline_ua_score()==2&&frozen.unchanged(source));a.release();b.release();CHECK(!plain.current()&&!requested.current());}}
 void promotion_fence(){memory_budget sm{16*mib},wm{16*mib},score_memory{16*mib};graph source{};working_tree work{};error e{};REQUIRE(star(source,sm,3,e)&&work.initialize(source,options(wm),e,{1}));fitch_test::frozen frozen{source};const auto a=algorithm(16);
-  for(unsigned growth=0;growth<2;++growth){wd::scan_index index{score_memory,growth};working_fitch_index_metrics prepared{};REQUIRE(index.prepare(work,a,working_fitch_leaf_access::point,prepared,e));CHECK(prepared.support_cache_rows==(growth?0u:1u)&&prepared.support_cache_bytes==(growth?0u:104u)&&prepared.support_cache_build_cells==(growth?0u:3u));spr_result move{};spr_trial_token token{};REQUIRE(work.begin_trial(2,3,move,token,e));uint64_t score{},ua{};working_fitch_index_metrics query{};REQUIRE(index.score_trial(work,move,a,query,score,ua,e));CHECK(score==18&&ua==3&&query.support_cache_query_cells==(growth?0u:3u)&&query.support_cache_delta_cells==(growth?0u:9u));
+  for(unsigned growth=0;growth<2;++growth){wd::scan_index index{score_memory,growth};working_fitch_index_metrics prepared{};REQUIRE(index.prepare(work,a,working_fitch_leaf_access::point,prepared,e));CHECK(prepared.support_cache_rows==1&&prepared.support_cache_bytes==104&&prepared.support_cache_build_cells==3);spr_result move{};spr_trial_token token{};REQUIRE(work.begin_trial(2,3,move,token,e));uint64_t score{},ua{};working_fitch_index_metrics query{};REQUIRE(index.score_trial(work,move,a,query,score,ua,e));CHECK(score==18&&ua==3&&query.support_cache_query_cells==3&&query.support_cache_delta_cells==9);
     working_fitch_index_promotion_metrics promotion{};const auto held=score_memory.current();const auto root=work.node_at(1);if(!growth){promotion.mask_write_bytes=91;promotion.work.query_attempts=77;CHECK(!index.promote_trial(work,move,a,score,ua,promotion,e)&&e.code==errc::unsupported&&index.prepared()&&score_memory.current()==held&&promotion.mask_write_bytes==91&&promotion.work.query_attempts==77&&work.trial_pending()&&!memcmp(&root,&work.node_at(1),sizeof root));REQUIRE(work.rollback_scratch_trial(token,e));uint64_t unchanged=701,unchanged_ua=702;working_fitch_index_metrics invalid{};CHECK(!index.score_trial(work,move,a,invalid,unchanged,unchanged_ua,e)&&e.code==errc::invalid_graph&&unchanged==701&&unchanged_ua==702&&index.prepared());REQUIRE(work.begin_trial(2,4,move,token,e));working_fitch_index_metrics retry{};REQUIRE(index.score_trial(work,move,a,retry,score,ua,e));CHECK(score==18&&!ua&&retry.support_cache_query_cells==3&&retry.support_cache_delta_cells==9);REQUIRE(work.rollback_scratch_trial(token,e));}
-    else{REQUIRE(index.promote_trial(work,move,a,score,ua,promotion,e)&&work.commit_trial(token,e));CHECK(index.prepared()&&index.baseline_score()==18&&index.baseline_ua_score()==3&&promotion.appended_rows==1&&!promotion.work.support_cache_query_cells&&!promotion.work.support_cache_delta_cells);}
+    else{REQUIRE(index.promote_trial(work,move,a,score,ua,promotion,e)&&work.commit_trial(token,e));CHECK(index.prepared()&&index.baseline_score()==18&&index.baseline_ua_score()==3&&promotion.appended_rows==1&&promotion.work.support_cache_query_cells==3&&promotion.work.support_cache_delta_cells==9&&promotion.support_cache_old_mask_bytes==6&&promotion.support_cache_write_cells==3&&!promotion.support_cache_evicted_rows);}
     index.release();CHECK(!score_memory.current()&&!score_memory.scratch_current()&&frozen.unchanged(source));
   }}
 void explicit_row_plans(){memory_budget sm{16*mib},wm{16*mib},score_memory{16*mib};graph source{};working_tree work{};error e{};
@@ -51,8 +51,26 @@ void explicit_row_plans(){memory_budget sm{16*mib},wm{16*mib},score_memory{16*mi
     REQUIRE(index.score_trial(work,move,algorithm(1),query,score,ua_score,e));CHECK(score==18&&!ua_score&&query.support_cache_query_cells==3);REQUIRE(work.rollback_scratch_trial(token,e));index.release();
   }
   {wd::scan_index growing{score_memory,1};working_fitch_index_metrics m{};uint64_t id=1;wd::support_row_plan plan{&id,1};
-    CHECK(!growing.prepare(work,algorithm(1),working_fitch_leaf_access::point,m,e,&plan)&&e.code==errc::unsupported&&!growing.prepared());}
+    REQUIRE(growing.prepare(work,algorithm(1),working_fitch_leaf_access::point,m,e,&plan));CHECK(growing.prepared()&&m.support_cache_rows==1);growing.release();}
   CHECK(!score_memory.current()&&!score_memory.scratch_current()&&frozen.unchanged(source));
 }
+void eviction_keeps_the_remaining_physical_plane(){memory_budget sm{16*mib},wm{16*mib},score_memory{16*mib};graph source{};working_tree work{};error e{};
+  fc::model m{};m.nodes=18;fc::add(m,0,1,0,0);fc::add(m,1,2,0,0);fc::add(m,1,3,1,0);
+  for(unsigned n=4;n<18;++n){m.name[n]=uint8_t('a'+n-4);for(unsigned p=0;p<3;++p)m.state[n][p]=1;fc::add(m,n<10?2:3,n,n<10?n-4:n-10,0);}
+  REQUIRE(fc::emit(m,source,options(sm),e)&&work.initialize(source,options(wm),e,{6}));fitch_test::frozen frozen{source};
+  {wd::scan_index index{score_memory,6};uint64_t ids[]{2,3};wd::support_row_plan plan{ids,2};const auto a=algorithm(2);working_fitch_index_metrics prepared{};
+    REQUIRE(index.prepare(work,a,working_fitch_leaf_access::point,prepared,e,&plan));CHECK(index.baseline_score()==3&&index.baseline_ua_score()==3&&prepared.support_cache_rows==2&&prepared.support_cache_bytes==208);
+    const auto held=index.retained_payload_bytes();constexpr uint64_t moves[6][2]{{4,5},{6,7},{8,9},{18,19},{20,10},{11,12}};
+    for(unsigned step=0;step<6;++step){spr_result move{};spr_trial_token token{};REQUIRE(work.begin_trial(moves[step][0],moves[step][1],move,token,e));
+      CHECK(move.new_parent==18+step&&move.suppressed==(step==4));uint64_t score{},ua{};working_fitch_index_metrics query{};
+      REQUIRE(index.score_trial(work,move,a,query,score,ua,e));CHECK(score==3&&ua==3);
+      working_fitch_index_promotion_metrics promotion{};REQUIRE(index.promote_trial(work,move,a,score,ua,promotion,e)&&work.commit_trial(token,e));
+      CHECK(promotion.support_cache_evicted_rows==uint64_t(step==4)&&index.retained_payload_bytes()==held);
+      working_fitch_index_metrics baseline{};REQUIRE(index.baseline(work,a,working_fitch_leaf_access::point,baseline,e));
+      CHECK(index.baseline_score()==3&&index.baseline_ua_score()==3&&baseline.support_cache_rows==(step<4?2u:1u)&&baseline.support_cache_bytes==208);
+    }
+    index.release();CHECK(!score_memory.current()&&!score_memory.scratch_current()&&frozen.unchanged(source));
+  }
 }
-int main(){quota_and_bound();binary_fallback();promotion_fence();explicit_row_plans();if(!failures)puts("support cache bounds, quota cleanup, fallback, promotion and explicit row plans pass");return failures?1:0;}
+}
+int main(){quota_and_bound();binary_fallback();promotion_fence();explicit_row_plans();eviction_keeps_the_remaining_physical_plane();if(!failures)puts("support cache plans, retained promotion and plane-preserving eviction pass");return failures?1:0;}
