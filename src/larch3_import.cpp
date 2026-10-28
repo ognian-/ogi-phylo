@@ -52,7 +52,7 @@ bool workspace::load_fasta_newick(const char* name,const char* fasta,const char*
     if(!report.completed)return false;
   }
   auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);object.value=owner.value;
-  object.private_budget=owner.budget;object.kind=object_kind::loaded_dag;object.load_number=++loads_;
+  object.private_budget=owner.budget;object.kind=object_kind::imported_tree;object.load_number=++loads_;
   const object_handle published{slot,object.generation,this};report.load_number=object.load_number;report.published=true;
   owner.release();result=published;return true;
 }
@@ -83,7 +83,7 @@ bool workspace::apply_vcf_snps(const char* name,object_handle source_handle,cons
     if(!report.completed)return false;
   }
   auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);object.value=owner.value;
-  object.private_budget=owner.budget;object.kind=object_kind::loaded_dag;object.load_number=++loads_;
+  object.private_budget=owner.budget;object.kind=object_kind::imported_tree;object.load_number=++loads_;
   const object_handle published{slot,object.generation,this};report.load_number=object.load_number;report.published=true;
   owner.release();result=published;return true;
 }

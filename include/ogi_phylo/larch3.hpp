@@ -31,7 +31,7 @@ namespace ogi_phylo::larch3 {
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
 struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
-enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment };
+enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment, imported_tree };
 struct object_stats {
   object_handle handle{};
   uint64_t nodes{}, edges{}, mutations{}, owned_bytes{}, load_number{};

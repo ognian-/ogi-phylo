@@ -2988,7 +2988,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
                                : feedback ? object_kind::merged_result : objects_[handles[i].slot].kind;
     if (minimum_mode && kind == object_kind::anchored_fragment)
       return fail(err, errc::unsupported, i, "minimum SPR requires an ordinary complete source, not an anchored fragment");
-    if (!minimum_mode && kind != object_kind::sampled_tree && kind != object_kind::fitch_tree && kind != object_kind::anchored_fragment)
+    if (!minimum_mode && kind != object_kind::sampled_tree && kind != object_kind::fitch_tree && kind != object_kind::anchored_fragment && kind != object_kind::imported_tree)
       return fail(err, errc::invalid_graph, i, "SPR requires independently owned sampled/Fitch trees or anchored fragments; sample a DAG first");
     // Each trajectory preserves its source's category, even in mixed/repeated
     // batches or when a fragment's actual fixed UA is the reference genome.
@@ -4657,7 +4657,7 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
     if (slots[i] == 16) return fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for Fitch batch");
     sources[i] = graph_view(handles[i], err); if (!sources[i]) { err.offset = i; return false; }
     const auto kind = objects_[handles[i].slot].kind;
-    if (kind != object_kind::sampled_tree && kind != object_kind::fitch_tree && kind != object_kind::anchored_fragment)
+    if (kind != object_kind::sampled_tree && kind != object_kind::fitch_tree && kind != object_kind::anchored_fragment && kind != object_kind::imported_tree)
       return fail(err, errc::invalid_graph, i, "Fitch requires an independently owned sampled/Fitch tree or anchored fragment; sample a DAG first");
     // Category belongs to each source, not to this batch or its shared owner
     // preparation. Even an empty-UA/repeatedly assigned fragment stays local.
@@ -5021,7 +5021,7 @@ bool workspace::begin_run(const char* name, object_handle source_handle, const u
   for (const auto& object : objects_) if (object.value && !strcmp(object.name, name))
     return fail(err, errc::invalid_graph, 0, "search name is occupied by a graph");
   const auto* source = graph_view(source_handle, err); if (!source) return false;
-  if (objects_[source_handle.slot].kind != object_kind::sampled_tree && objects_[source_handle.slot].kind != object_kind::fitch_tree)
+  if (objects_[source_handle.slot].kind != object_kind::sampled_tree && objects_[source_handle.slot].kind != object_kind::fitch_tree && objects_[source_handle.slot].kind != object_kind::imported_tree)
     return fail(err, errc::invalid_graph, 0, "begin requires an independently owned eligible sampled/Fitch tree; sample first");
   if (root_count != 4 || !roots || !waves || waves > 4 || !trials || trials > 8 ||
       (options_.workers != 1 && options_.workers != 4) || !options_.controller_bytes ||
@@ -5137,7 +5137,7 @@ bool workspace::inventory(object_handle handle, const clade_query& requested, cl
   // Copy first: no query or caller output is retained by the workspace.
   const auto query = requested;
   const auto* source = graph_view(handle, err); if (!source) return false;
-  if (objects_[handle.slot].kind != object_kind::sampled_tree && objects_[handle.slot].kind != object_kind::fitch_tree)
+  if (objects_[handle.slot].kind != object_kind::sampled_tree && objects_[handle.slot].kind != object_kind::fitch_tree && objects_[handle.slot].kind != object_kind::imported_tree)
     return fail(err, errc::invalid_graph, 0, "clades requires a sampled/Fitch tree; sample the loaded or merged DAG first");
   if (query.cursor > source->nodes.size() || query.min_leaves < 2 || query.max_leaves < query.min_leaves ||
       !query.scan_nodes || !query.limit || query.limit > 64 || capacity < query.limit || !rows ||

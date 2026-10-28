@@ -3903,6 +3903,7 @@ const char* kind_name(object_kind kind) noexcept {
     case object_kind::merged_result: return "merged_result";
     case object_kind::fitch_tree: return "fitch_tree";
     case object_kind::anchored_fragment: return "anchored_fragment";
+    case object_kind::imported_tree: return "imported_tree";
   }
   return "invalid";
 }
