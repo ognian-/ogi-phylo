@@ -19,7 +19,15 @@ class scan_index {
   uint8_t support_planes_[fitch_support_cache_capacity]{};
   uint64_t score_{}, ua_score_{};
   bool ready_{};
+  bool preparing_{};
+  fitch_options preparation_algorithm_{};
+  working_fitch_leaf_access preparation_access_{};
+  working_fitch_metrics preparation_work_{};
+  uint64_t preparation_started_{};
   const uint64_t growth_rows_{};
+  void observe_preparation(working_fitch_index_metrics&) const noexcept;
+  bool prepare_common(const working_tree&,const fitch_options&,working_fitch_leaf_access,
+                      working_fitch_index_metrics&,error&,const support_row_plan*,bool) noexcept;
   struct support_patch {uint64_t child{};uint8_t mode{};}; // remove/add/change
   struct query_scratch {
     buffer<uint8_t> marked,cells,old_patch_masks;
@@ -35,6 +43,18 @@ class scan_index {
                 scan_index* promotion=nullptr,working_fitch_index_promotion_metrics* = nullptr,
                 query_scratch* = nullptr) const noexcept;
  public:
+  // Coordinator constructs one layout; joined workers write disjoint global
+  // site ranges. Each lane exclusively owns its SCORE scratch and cost sums.
+  // No query binding is allowed until prepare_finish checks complete coverage.
+  struct preparation_lane {
+    memory_budget* memory{};
+    uint64_t begin{},end{};
+    buffer<uint64_t> costs{};
+    working_fitch_metrics work{};
+    working_fitch_index_metrics index{};
+    error problem{};
+    bool completed{};
+  };
   // Private lexical borrow bound BEFORE dispatch; workers access only their
   // own exact baseline topology (fresh or forked, including inactive slots)
   // and scratch, plus immutable shared index arrays.
@@ -67,6 +87,13 @@ class scan_index {
   scan_index& operator=(const scan_index&)=delete;
   bool prepare(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                working_fitch_index_metrics&,error&,const support_row_plan* =nullptr) noexcept;
+  bool prepare_begin(const working_tree&,const fitch_options&,working_fitch_leaf_access,
+                     working_fitch_index_metrics&,error&,const support_row_plan* =nullptr) noexcept;
+  uint64_t preparation_sites() const noexcept {return preparing_?sites_.size():0;}
+  bool prepare_range(preparation_lane&,error&,ogi::stop_token={}) noexcept;
+  // Workers have joined before this call. Their private cost buffers retire
+  // here on success; failures leave the shared index unbindable.
+  bool prepare_finish(preparation_lane*,size_t,working_fitch_index_metrics&,error&) noexcept;
   bool baseline(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                 working_fitch_index_metrics&,error&) noexcept;
   bool prepared() const noexcept { return ready_; }
