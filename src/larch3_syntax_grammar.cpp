@@ -2169,7 +2169,7 @@ char const* object_command_signature(uint64_t kind) noexcept {
   switch (kind) {
     case load_kind: return "expected load(NAME, \"PATH\")";
     case stats_kind: return "expected stats(NAME)";
-    case save_kind: return "expected save(NAME, \"PATH\"[, newick])";
+    case save_kind: return "expected save(NAME, \"PATH\") or save(NAME, \"PATH\", newick)";
     case drop_kind: return "expected drop(NAME)";
     case validate_kind: return "expected validate(NAME0[, NAME1[, NAME2[, NAME3]]])";
     default: return "unknown object command grammar operation";

@@ -171,7 +171,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::retire: return {"expected retire(RUN)", 1, 1, 0, false};
     case command_kind::drop: return {"expected drop(NAME)", 1, 1, 0, false};
     case command_kind::objects: return {"objects takes no arguments", 0, 0, 0, false};
-    case command_kind::save: return {"expected save(NAME, \"PATH\"[, newick])", 2, 1, 0, true};
+    case command_kind::save: return {"expected save(NAME, \"PATH\") or save(NAME, \"PATH\", newick)", 2, 1, 0, true};
     case command_kind::fitch: return {"expected fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])", 2, 2, 0, false};
     case command_kind::merge: return {"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
     case command_kind::merge_prepared: return {"expected merge_prepared(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
