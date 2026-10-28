@@ -2247,6 +2247,7 @@ class packet_execution {
   working_fitch_detail::scan_index::query_lane* bindings;
   const bool borrowed_bindings_;
   const uint64_t completed_packet_limit_;
+  const uint64_t max_scan_ns_;
   radius_spr_collect_report baseline{};
   uint64_t passes{};
   bool closed{};
@@ -2254,18 +2255,18 @@ class packet_execution {
   radius_spr_rank chosen[radius_spr_rank_capacity]{};
   uint64_t selected{},eligible{},witness_index{spr_no_id},processed_pairs{};
   radius_spr_candidate witness{};
-  bool found{},prefix_limited{};
+  bool found{},prefix_limited{},budget_exhausted{};
   packet_execution(sampling_executor_impl& owner,radius_spr_ranked_packet_job& value,
       sampling_spr_batch_metrics& batch,error& problem,uint64_t admission,
       radius_spr_walk_retained_packet_metrics* retained=nullptr,uint64_t fork_slots=0,
       working_fitch_detail::scan_index* persistent=nullptr,
-      working_fitch_detail::scan_index::query_lane* cohort=nullptr,uint64_t completed_limit=0) noexcept
+      working_fitch_detail::scan_index::query_lane* cohort=nullptr,uint64_t completed_limit=0,uint64_t max_scan_ns=0) noexcept
     :state{owner},packet_job{value},job{value.scan},metrics{batch},err{problem},report{job.report},
      scan{report.scan},packets{value.packets},indexed{job.operation.scoring==working_fitch_scoring::affected_ancestors},
      retained_{retained},fork_slots_{fork_slots},
      owned_index_{*job.lanes[0].memory},shared_index{persistent?*persistent:owned_index_},
      borrowed_index_{persistent!=nullptr},sources{*job.lanes[0].memory},
-     bindings{cohort?cohort:local_bindings},borrowed_bindings_{cohort!=nullptr},completed_packet_limit_{completed_limit} {
+     bindings{cohort?cohort:local_bindings},borrowed_bindings_{cohort!=nullptr},completed_packet_limit_{completed_limit},max_scan_ns_{max_scan_ns} {
     err={};metrics={};
     metrics.workers_requested=state.options.workers;metrics.aggregate_reserved_bytes=admission;
     for(size_t i=0;i<job.lane_count;++i){auto& lane=job.lanes[i];
@@ -2275,7 +2276,8 @@ class packet_execution {
       lane.initialized=false;lane.status=sampling_job_status::pending;lane.problem={};lane.report={};
     }
     job.report={};job.problem={};job.status=sampling_job_status::running;packet_job.packets={};packet_job.checkpoint={};
-    if(completed_limit){packet_job.checkpoint.attempted=true;packet_job.checkpoint.max_completed_packets=completed_limit;}
+    if(completed_limit||max_scan_ns){packet_job.checkpoint.attempted=true;packet_job.checkpoint.max_completed_packets=completed_limit;
+      packet_job.checkpoint.max_scan_ns=max_scan_ns;}
     for(uint64_t i=0;i<job.max_moves;++i)job.ranks[i]={};
     report.trial_history=job.trial_history;report.source_policy=job.source_policy;report.reserved_bytes=admission;
     report.source_current_bytes=job.source->memory->current();
@@ -2287,6 +2289,10 @@ class packet_execution {
     scan.cancelled=true;
     fail(err,errc::unsupported,job.id,"ranked packet scan cancelled at a coordinator boundary");
     return true;
+  }
+  bool budget_boundary() noexcept {
+    if(!max_scan_ns_||clock_ns()-started<max_scan_ns_)return false;
+    budget_exhausted=true;prefix_limited=true;scan.incomplete=true;return true;
   }
   bool initialize_lane(size_t i) noexcept {
     if(!retained_)return radius_spr_collect_detail::initialize_parallel_lane(job,i,err);
@@ -2305,7 +2311,7 @@ class packet_execution {
     if(stopped()||!initialize_lane(0)||stopped())return false;
     uint64_t ids[fitch_support_cache_capacity]{};working_fitch_detail::support_row_plan row_plan{};
     working_fitch_index_metrics planning{};
-    const bool request_plan=completed_packet_limit_&&indexed&&job.algorithm.support_cache_rows&&!retained_&&!job.logical_work&&
+    const bool request_plan=(completed_packet_limit_||max_scan_ns_)&&indexed&&job.algorithm.support_cache_rows&&!retained_&&!job.logical_work&&
       job.source_policy==radius_spr_source_policy::all_nodes;
     const auto observe_plan=[&]() noexcept {
       scan.index.support_cache_request_planned=planning.support_cache_request_planned;
@@ -2357,6 +2363,7 @@ class packet_execution {
     uint64_t begin{};
     while(begin<scan.pairs){
       if(stopped())return false;
+      if(budget_boundary())return true;
       ++packets.attempted_packets;packets.last_begin=packets.last_end=begin;packets.last_batch={};
       report.active_lanes=0;
       for(size_t i=0;i<job.lane_count;++i){auto& lane=job.lanes[i];
@@ -2433,6 +2440,8 @@ class packet_execution {
         }
       }
       scan.rank_ns=add(scan.rank_ns,clock_ns()-ranking);++packets.completed_packets;begin+=size;
+      // The final packet completes the neighborhood even if it overran time.
+      if(begin<scan.pairs&&budget_boundary())return true;
       if(completed_packet_limit_&&packets.completed_packets==completed_packet_limit_&&begin<scan.pairs){
         // A fully joined/reduced scientific prefix, separate from full ranks.
         // Cancellation/publication gating remains with the outer request.
@@ -2471,7 +2480,7 @@ class packet_execution {
 } // namespace
 
 static bool run_ranked_packet_request(sampling_executor_impl& state,radius_spr_ranked_packet_job& packet_job,
-    bool prefix,uint64_t max_completed_packets,sampling_spr_batch_metrics& metrics,error& err) noexcept {
+    bool prefix,uint64_t max_completed_packets,sampling_spr_batch_metrics& metrics,error& err,uint64_t max_scan_ns=0) noexcept {
   auto& job=packet_job.scan;uint64_t admission{};bool error_safe{};error problem{};
   if(!radius_spr_collect_detail::check_ranked_packets(packet_job,metrics,err,error_safe,
       state.options.memory,state.options.aggregate_owned_bytes,admission,problem)){
@@ -2480,15 +2489,17 @@ static bool run_ranked_packet_request(sampling_executor_impl& state,radius_spr_r
   }
   if(job.lane_count>state.capacity)
     return fail(err,errc::invalid_graph,job.id,"ranked packet executor capacity exceeded");
-  if(prefix&&(!max_completed_packets||job.max_moves!=1))
-    return fail(err,errc::invalid_graph,job.id,"ranked prefix needs positive completed-packet limit and strict K1");
-  packet_execution execution{state,packet_job,metrics,err,admission,nullptr,0,nullptr,nullptr,prefix?max_completed_packets:0};
+  if(prefix&&((!max_completed_packets&&!max_scan_ns)||job.max_moves!=1))
+    return fail(err,errc::invalid_graph,job.id,"ranked prefix needs a positive packet limit or soft budget and strict K1");
+  packet_execution execution{state,packet_job,metrics,err,admission,nullptr,0,nullptr,nullptr,
+    prefix?max_completed_packets:0,prefix?max_scan_ns:0};
   const bool succeeded=execution.prepare()&&execution.run(packet_reduction::ranked);
   execution.close();const bool accepted=succeeded&&!execution.stopped();auto& scan=job.report.scan;
   if(prefix){auto& checkpoint=packet_job.checkpoint;
     checkpoint.completed_packets=packet_job.packets.completed_packets;checkpoint.counted_pairs=scan.pairs;
     checkpoint.scored_pairs=scan.scored_pairs;checkpoint.baseline_score=scan.baseline_score;
     checkpoint.baseline_ua_score=scan.baseline_ua_score;checkpoint.cancelled=scan.cancelled;
+    checkpoint.scan_elapsed_ns=scan.total_ns;checkpoint.budget_exhausted=execution.budget_exhausted;
     if(accepted){checkpoint.prefix_limited=execution.prefix_limited;checkpoint.neighborhood_complete=!execution.prefix_limited;
       checkpoint.available=execution.selected!=0;if(checkpoint.available)checkpoint.best=execution.chosen[0];}
   }
@@ -2503,8 +2514,8 @@ bool sampling_executor::run_radius_spr_ranked_packets(radius_spr_ranked_packet_j
   return impl_&&impl_->ready&&run_ranked_packet_request(*impl_,packet_job,false,0,metrics,err);
 }
 bool sampling_executor::run_radius_spr_ranked_prefix(radius_spr_ranked_packet_job& packet_job,uint64_t max_completed_packets,
-    sampling_spr_batch_metrics& metrics,error& err) noexcept {
-  return impl_&&impl_->ready&&run_ranked_packet_request(*impl_,packet_job,true,max_completed_packets,metrics,err);
+    sampling_spr_batch_metrics& metrics,error& err,uint64_t max_scan_ns) noexcept {
+  return impl_&&impl_->ready&&run_ranked_packet_request(*impl_,packet_job,true,max_completed_packets,metrics,err,max_scan_ns);
 }
 
 namespace {

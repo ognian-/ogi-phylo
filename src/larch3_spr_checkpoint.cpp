@@ -52,8 +52,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::invalid_graph,0,"SPR checkpoint requires a complete eligible TREE");
   if(!source->finalized||!source->memory||source->root>=source->nodes.size())
     return fail(err,errc::invalid_graph,0,"SPR checkpoint source is not finalized");
-  if(!operation.radius||!operation.pair_cap||!operation.packet_pairs||!operation.max_completed_packets)
-    return fail(err,errc::invalid_graph,0,"SPR checkpoint radius/CAP/PACKET/PACKETS must be positive");
+  if(!operation.radius||!operation.pair_cap||!operation.packet_pairs||(!operation.max_completed_packets&&!operation.max_scan_ns))
+    return fail(err,errc::invalid_graph,0,"SPR checkpoint needs positive radius/CAP/PACKET and a packet limit or soft budget");
   if(operation.packet_pairs>__SIZE_MAX__/sizeof(radius_spr_candidate))
     return fail(err,errc::overflow,0,"SPR checkpoint packet span overflows");
   if(operation.support_cache_rows>fitch_support_cache_capacity)
@@ -113,7 +113,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;
     job.leaf_access=working_fitch_leaf_access::stream;job.trial_history=spr_trial_history::reuse_scratch;
     sampling_spr_batch_metrics batch{};report.attempted=true;
-    const bool scanned=executor.run_radius_spr_ranked_prefix(packet,operation.max_completed_packets,batch,err);
+    const bool scanned=executor.run_radius_spr_ranked_prefix(packet,operation.max_completed_packets,batch,err,operation.max_scan_ns);
     report.scan=job.report;report.packets=packet.packets;report.checkpoint=packet.checkpoint;
     report.cancelled=packet.checkpoint.cancelled||job.report.scan.cancelled;
     uint64_t copy_cells{};

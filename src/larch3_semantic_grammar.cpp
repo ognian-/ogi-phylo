@@ -620,6 +620,10 @@ constexpr predicate resident_spr_checkpoint_cached[]{
   {0,0,__UINT64_MAX__,merger_publish_trimmed_kind},{0,15,__UINT64_MAX__,2},
   {0,record_objective_word,__UINT64_MAX__,7},{0,5,__UINT64_MAX__,5}
 };
+constexpr predicate resident_spr_checkpoint_budget[]{
+  {0,0,__UINT64_MAX__,merger_publish_trimmed_kind},{0,15,__UINT64_MAX__,2},
+  {0,record_objective_word,__UINT64_MAX__,7},{0,5,__UINT64_MAX__,6}
+};
 // Own syntax and the real immediate source predecessor must both be captured
 // before the staging-only name/environment/literal leaf runs. This grammar, not that
 // native leaf, selects command kind/arity/action and publishes its semantic
@@ -670,7 +674,8 @@ constexpr clause all_collect_clauses[]{
   {resident_penalty_graph,4,29,0,{},false,true,0},
   {resident_score_histogram,4,30,0,{},false,true,0},
   {resident_spr_checkpoint,4,31,0,{},false,true,0},
-  {resident_spr_checkpoint_cached,4,31,0,{},false,true,0}
+  {resident_spr_checkpoint_cached,4,31,0,{},false,true,0},
+  {resident_spr_checkpoint_budget,4,31,0,{},false,true,0}
 };
 // All independently authored groups require the same own syntax and actual
 // predecessor. Their exact kind predicates are disjoint; this is ordered
@@ -678,7 +683,7 @@ constexpr clause all_collect_clauses[]{
 constexpr semantic_description resident_groups[]{
   {inputs, 2, context_clauses, 11, command_key, ckit::fact_domain::semantic},
   {inputs, 2, builder_clauses, 16, command_key, ckit::fact_domain::semantic},
-  {inputs, 2, all_collect_clauses, 15, command_key, ckit::fact_domain::semantic}
+  {inputs, 2, all_collect_clauses, 16, command_key, ckit::fact_domain::semantic}
 };
 constexpr binary_semantic_binding arithmetic[]{
   {1, uint16_t(arithmetic_action::add)},

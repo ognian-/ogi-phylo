@@ -178,7 +178,7 @@ struct radius_spr_ranked_packet_report {
   uint64_t attempted_packets{}, completed_packets{}, last_begin{}, last_end{}, peak_packet_pairs{};
   sampling_spr_batch_metrics last_batch{};
 };
-// Opt-in finite completed-packet checkpoint, separate from complete ranks.
+// Opt-in finite packet-boundary checkpoint, separate from complete ranks.
 // An available rank is strict-profitable on the same immutable SOURCE/baseline
 // and uses that scan's coordinates. Keep that SOURCE/baseline unchanged until
 // replay/materialization. This is a scored witness, not an owned TREE: replay
@@ -190,6 +190,11 @@ struct radius_spr_ranked_checkpoint {
   uint64_t max_completed_packets{},completed_packets{},counted_pairs{},scored_pairs{};
   uint64_t baseline_score{},baseline_ua_score{};
   radius_spr_rank best{};
+  // Soft scan budget includes preparation; observed only before packets and
+  // after joined reductions. Full completion wins. No hard wall-time bound:
+  // preparation/a packet may overrun; independent verification is separate.
+  uint64_t max_scan_ns{},scan_elapsed_ns{};
+  bool budget_exhausted{};
 };
 // Explicit strict ranked collection with bounded caller storage. scan contains
 // the existing source/logical-coordinate, lane, K and scoring configuration.

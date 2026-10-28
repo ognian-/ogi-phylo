@@ -251,6 +251,7 @@ struct resident_record_histogram_report {
 struct spr_checkpoint_options {
   uint64_t radius{},pair_cap{},packet_pairs{},max_completed_packets{};
   uint64_t support_cache_rows{}; // 0..16; positive requires affected_ancestors.
+  uint64_t max_scan_ns{}; // Soft native scan budget; zero disables it.
 };
 struct resident_spr_checkpoint_report {
   object_handle source{},result{};
@@ -2348,6 +2349,8 @@ class workspace {
   // Options may alias a previous copied report: copy before resetting it.
   // Optional support_cache_rows is explicit0..16/default0; positive requests
   // require index scoring. Report actual selected rows/read/copy cost separately.
+  // max_scan_ns is soft at packet boundaries and excludes independent replay/
+  // verification. A zero packet limit requires a positive soft budget.
   bool spr_checkpoint(const char* destination,object_handle source,const spr_checkpoint_options&,
                       object_handle& result,resident_spr_checkpoint_report&,error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
