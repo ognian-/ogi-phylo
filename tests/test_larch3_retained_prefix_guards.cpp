@@ -31,7 +31,7 @@ void native(unsigned mode){memory_budget sm{16*mib},mm{16*mib},controller{16*mib
     if(!mode)CHECK(r.last_checkpoint.counted_pairs==55&&!r.completed_packets&&!r.attempted_packets&&!r.cancelled);
     if(mode==2)CHECK(r.cancelled&&!r.cohort.forks_attempted&&!r.attempted_packets);
     if(mode==1){REQUIRE(expected.valid(4,5));const auto move=expected.apply(4,5);(void)move;uint64_t score{},ua{};int32_t assigned[rt::capacity][3]{};REQUIRE(expected.score(score,ua,assigned));CHECK(score==5&&!ua&&restored(main,expected)&&main.metrics.trial_committed==1&&main.metrics.trial_started==1&&r.score_known&&r.initial_score==6&&!r.initial_ua_score&&r.score==5&&!r.ua_score&&r.committed_moves==1&&r.completed_scans==1&&r.completed_packets==1&&r.last_checkpoint.counted_pairs==60&&r.last_move.src==4&&r.last_move.dst==5&&p.scan.logical_score==5&&!p.scan.logical_ua_score&&!r.cancelled&&!r.cohort.execution.lookup_attempted);
-      working_fitch_metrics check{};REQUIRE(score_working_tree(main,query,{2,8,1000000},working_fitch_leaf_access::stream,check,e));CHECK(check.score==5&&!check.ua_score&&!query.current());}
+      working_fitch_metrics verified{};REQUIRE(score_working_tree(main,query,{2,8,1000000},working_fitch_leaf_access::stream,verified,e));CHECK(verified.score==5&&!verified.ua_score&&!query.current());}
   }CHECK(!controller.current());
 }
 bool payload(const fitch_test::frozen& f,const graph& g){bool equal=f.count==fitch_test::frozen::size(g);if(equal)f.transfer(g,nullptr,equal);return equal&&!memcmp(&f.metrics,&g.metrics,sizeof f.metrics)&&!memcmp(&f.genomes,&g.genome_storage.metrics(),sizeof f.genomes);}
