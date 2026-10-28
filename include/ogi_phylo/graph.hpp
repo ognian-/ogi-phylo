@@ -27,7 +27,7 @@ struct load_options {
 };
 struct text_ref { uint64_t offset{}; uint64_t size{}; };
 enum class node_kind : uint8_t { ua, inner, leaf };
-enum class source_format : uint8_t { native, usher };
+enum class source_format : uint8_t { native, usher, fasta_newick };
 struct node {
   int64_t source_id{};
   node_kind kind{node_kind::inner};
