@@ -56,9 +56,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::invalid_graph,0,"SPR checkpoint needs positive radius/CAP/PACKET and a packet limit or soft budget");
   if(!operation.max_commits)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint max_commits must be positive");
-  if(operation.max_commits>1&&(operation.max_scan_ns||!operation.max_completed_packets||
-      options_.radius_scoring!=working_fitch_scoring::affected_ancestors))
-    return fail(err,errc::invalid_graph,0,"multi-commit SPR checkpoint needs indexed finite packets and no soft budget");
+  if(operation.max_commits>1&&options_.radius_scoring!=working_fitch_scoring::affected_ancestors)
+    return fail(err,errc::invalid_graph,0,"multi-commit SPR checkpoint requires indexed scoring");
   uint64_t main_slots{};
   if(!checked_add(operation.max_commits,1,main_slots))
     return fail(err,errc::overflow,0,"SPR checkpoint commit plan overflows");
@@ -124,7 +123,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     if(operation.max_commits>1){
       if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{main_slots}))return false;
       job.logical_work=&main;
-      scanned=executor.run_radius_spr_retained_prefix(main,packet,{operation.max_commits,operation.max_completed_packets},report.retained,err);
+      scanned=executor.run_radius_spr_retained_prefix(main,packet,
+        {operation.max_commits,operation.max_completed_packets,operation.max_scan_ns},report.retained,err);
     }else scanned=executor.run_radius_spr_ranked_prefix(packet,operation.max_completed_packets,batch,err,operation.max_scan_ns);
     report.scan=job.report;report.packets=packet.packets;report.checkpoint=packet.checkpoint;
     report.cancelled=packet.checkpoint.cancelled||job.report.scan.cancelled||report.retained.cancelled;
@@ -134,7 +134,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       report.support_cache_copy_bytes=__UINT64_MAX__;
     if(operation.max_commits>1)report.support_cache_copy_bytes=report.retained.support_cache_copy_bytes;
     if(!scanned)return false;
-    report.scanned=true;
+    report.scanned=operation.max_commits==1||report.retained.attempted_scans!=0;
     report.baseline_score=operation.max_commits>1?report.retained.initial_score:packet.checkpoint.baseline_score;
     report.baseline_ua_score=operation.max_commits>1?report.retained.initial_ua_score:packet.checkpoint.baseline_ua_score;
     report.score=operation.max_commits>1?report.retained.score:report.baseline_score;

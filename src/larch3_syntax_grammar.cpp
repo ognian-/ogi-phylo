@@ -781,6 +781,16 @@ constexpr atom spr_checkpoint_keyword{atom_kind::literal,{"spr_checkpoint",14}};
 constexpr atom spr_checkpoint_production[]{spr_checkpoint_keyword,opening,rn0,comma,rn1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
 constexpr atom spr_checkpoint_cached_production[]{spr_checkpoint_keyword,opening,rn0,comma,rn1,comma,re2,comma,re3,comma,re4,comma,re5,comma,re6,closing};
 constexpr atom spr_checkpoint_budget_production[]{spr_checkpoint_keyword,opening,rn0,comma,rn1,comma,re2,comma,re3,comma,re4,comma,re5,comma,re6,comma,re7,closing};
+constexpr atom spr_checkpoint_grouped_production[]{spr_checkpoint_keyword,opening,rn0,comma,rn1,comma,re2,comma,re3,closing};
+constexpr atom checkpoint_scan_keyword{atom_kind::literal,{"scan",4}};
+constexpr atom checkpoint_retain_keyword{atom_kind::literal,{"retain",6}};
+constexpr atom checkpoint_scan_production[]{checkpoint_scan_keyword,opening,re0,comma,re1,comma,re2,comma,re3,closing};
+constexpr atom checkpoint_retain_production[]{checkpoint_retain_keyword,opening,re0,comma,re1,closing};
+constexpr atom checkpoint_retain_budget_production[]{checkpoint_retain_keyword,opening,re0,comma,re1,comma,re2,closing};
+constexpr production checkpoint_scan_alternatives[]{{1,1,checkpoint_scan_production,10}};
+constexpr production checkpoint_retain_alternatives[]{{1,1,checkpoint_retain_production,6},{2,1,checkpoint_retain_budget_production,8}};
+constexpr syntax_description checkpoint_scan_syntax{checkpoint_scan_alternatives,1,true};
+constexpr syntax_description checkpoint_retain_syntax{checkpoint_retain_alternatives,2,true};
 constexpr atom trim_rf_min_production[]{trim_rf_min_keyword,opening,rn0,comma,rn1,comma,rn2,closing};
 constexpr atom trim_rf_max_production[]{trim_rf_max_keyword,opening,rn0,comma,rn1,comma,rn2,closing};
 constexpr atom merger_trimmed_production[]{merger_trimmed_keyword,opening,rn0,comma,rn1,comma,re2,closing};
@@ -887,7 +897,8 @@ constexpr production score_histogram_alternatives[]{
 constexpr production spr_checkpoint_alternatives[]{
   {uint32_t(merger_publish_trimmed_kind)|0x70000u,uint64_t{1}<<(merger_publish_trimmed_kind-1),spr_checkpoint_production,14},
   {uint32_t(merger_publish_trimmed_kind)|0x70000u,uint64_t{1}<<(merger_publish_trimmed_kind-1),spr_checkpoint_cached_production,16},
-  {uint32_t(merger_publish_trimmed_kind)|0x70000u,uint64_t{1}<<(merger_publish_trimmed_kind-1),spr_checkpoint_budget_production,18}
+  {uint32_t(merger_publish_trimmed_kind)|0x70000u,uint64_t{1}<<(merger_publish_trimmed_kind-1),spr_checkpoint_budget_production,18},
+  {uint32_t(merger_publish_trimmed_kind)|0x80000u,uint64_t{1}<<(merger_publish_trimmed_kind-1),spr_checkpoint_grouped_production,10}
 };
 constexpr production sample_diverse_alternatives[]{
   {uint32_t(sample_min_many_kind)|0x40000u,uint64_t{1}<<(sample_min_many_kind-1),sample_diverse_production,14},
@@ -960,7 +971,7 @@ constexpr resident_operation resident_operations[]{
    "expected penalty_graph(DEST,SOURCE)",2,no_capture,0,5},
   {uint32_t(merger_publish_trimmed_kind),{score_histogram_alternatives,1,true},
    "expected score_histogram(SOURCE,SUPPORT,WORK)",1,1,2,6},
-  {uint32_t(merger_publish_trimmed_kind),{spr_checkpoint_alternatives,3,true},
+  {uint32_t(merger_publish_trimmed_kind),{spr_checkpoint_alternatives,4,true},
    "expected spr_checkpoint(DEST,SOURCE,RADIUS,CAP,PACKET,PACKETS[,ROWS[,MS]])",2,2,6,7}
 };
 constexpr production fragment_prefix[]{
@@ -2324,6 +2335,27 @@ bool recognize_constant(ckit::context& context, ckit::delta& delta,
   return true;
 }
 
+static status recognize_checkpoint_group(ckit::context& context,token_range range,
+    ckit::grammarlet_handle parent,bool retained,token_range* ranges,size_t& count,ckit::span& problem) noexcept {
+  if(!range.present||range.begin>=range.end||range.end>context.token_count())return status::native_error;
+  problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  original_arguments arguments{};const auto composed=compose_original_arguments(context,range.begin,range.end,parent,arguments);
+  if(composed!=status::matched){problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matched{};
+  const auto result=match(retained?checkpoint_retain_syntax:checkpoint_scan_syntax,stream,0,stream.count,matched,{argument_role,&input,2});
+  if(result==status::invalid||result==status::exhausted)return result;
+  if(result!=status::matched||matched.count!=1)return status::native_error;
+  count=arguments.count;
+  if((!retained&&count!=4)||(retained&&count!=2&&count!=3))return status::invalid;
+  for(size_t i=0;i<count;++i){const auto& capture=matched.matches[0].captures[i];
+    if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+    ranges[i]=arguments.ranges[i];
+  }
+  return status::matched;
+}
+
 ckit::grammar::status recognize_resident_command(ckit::context& context,
     size_t begin, size_t end, resident_command_syntax& output) noexcept {
   lexical_input input{&context, begin, end};
@@ -2368,6 +2400,21 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     resident_command_syntax prepared{};
     prepared.kind = operation->kind; prepared.candidates = selected.candidates;
     prepared.record_operation = selected.id >> 16;
+    if(prepared.record_operation==8){
+      output.record_operation=8;prepared.name_count=2;
+      for(size_t i=0;i<2;++i){const auto& capture=selected.captures[i];
+        if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+        prepared.names[i]=arguments.ranges[i];
+      }
+      size_t scan_count{},retain_count{};
+      auto result=recognize_checkpoint_group(context,arguments.ranges[2],arguments.wrapper,false,
+        prepared.source_edges,scan_count,output.problem);
+      if(result!=status::matched)return result;
+      result=recognize_checkpoint_group(context,arguments.ranges[3],arguments.wrapper,true,
+        prepared.source_edges+scan_count,retain_count,output.problem);
+      if(result!=status::matched)return result;
+      prepared.edge_count=scan_count+retain_count;output=prepared;return status::matched;
+    }
     prepared.name_count = reference_rf_operation(prepared.record_operation) ? 3 : prepared.record_operation==4 ? 1 : operation->name_captures;
     prepared.edge_count = prepared.record_operation && prepared.record_operation!=6 && prepared.record_operation!=7 ? 0 : operation->edge_captures;
     if(prepared.record_operation==7)prepared.edge_count=selected.captures[7].present?6:selected.captures[6].present?5:4;
@@ -2419,6 +2466,8 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
 }
 
 char const* resident_command_signature(uint64_t kind,uint64_t variant) noexcept {
+  if(kind==merger_publish_trimmed_kind&&variant==8)
+    return "expected spr_checkpoint(DEST,SOURCE,scan(R,C,P,N),retain(COMMITS,ROWS[,MS]))";
   for (auto const& operation : resident_operations)
     if (operation.kind == kind && operation.prefix_variant == variant) return operation.signature;
   return "unknown resident command grammar operation";

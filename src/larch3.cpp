@@ -2234,10 +2234,10 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 31 || names < 1 || names > 5 ||
+  if (!opaque || !inputs || count != 2 || action > 32 || names < 1 || names > 5 ||
       ((action == 21) != (value.words[0] == grammar_detail::merger_collect_all_kind)) ||
       ((action == 22) != (value.words[0] == grammar_detail::merger_collect_all_rounds_kind)) ||
-      ((action == 23 || action == 24 || action == 26 || action == 28 || action == 29 || action == 30 || action == 31) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
+      ((action == 23 || action == 24 || action == 26 || action == 28 || action == 29 || action == 30 || action == 31 || action == 32) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
       ((action == 12 || action == 23 || action == 24) && value.words[grammar_detail::record_objective_word] > 1))
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
@@ -2603,6 +2603,32 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       value.words[numeric_word+i]=number;
     }
   }
+  if(action==32){
+    const auto numbers=value.words[numeric_count_word];
+    if(names!=2||(numbers!=6&&numbers!=7)||value.words[grammar_detail::record_objective_word]!=8)
+      return fail_names("invalid grouped SPR checkpoint layout",context.subject().source);
+    const char* messages[]{"RADIUS must be one decimal uint64 literal","CAP must be one decimal uint64 literal",
+      "PACKET must be one decimal uint64 literal","PACKETS must be one decimal uint64 literal",
+      "COMMITS must be one decimal uint64 literal","ROWS must be one decimal uint64 literal","MS must be one decimal uint64 literal"};
+    const char* positive[]{"RADIUS must be positive","CAP must be positive","PACKET must be positive"};
+    ckit::span packets_source{};
+    for(size_t i=0;i<size_t(numbers);++i){const auto packed=value.words[numeric_word+i];
+      const auto begin=size_t(uint32_t(packed)),end=size_t(uint32_t(packed>>32));uint64_t number{};
+      if(begin>=context.token_count()||end!=begin+1)return fail_names(messages[i],context.subject().source);
+      const auto token=context.token_at(begin);
+      if(token.kind!=ckit::token_kind::integer||!unsigned_decimal(context.text(token),number))return fail_names(messages[i],token.source);
+      if(i<3&&!number)return fail_names(positive[i],token.source);
+      if(i==3)packets_source=token.source;
+      if(i==2&&number>__SIZE_MAX__/sizeof(radius_spr_candidate))return fail_names("PACKET span exceeds supported range",token.source);
+      if(i==4&&!number)return fail_names("COMMITS must be positive",token.source);
+      if(i==4&&number==__UINT64_MAX__)return fail_names("COMMITS exceeds supported growth plan",token.source);
+      if(i==5&&number>fitch_support_cache_capacity)return fail_names("ROWS must be 0..16",token.source);
+      if(i==6&&!checked_mul(number,1000000,number))return fail_names("MS exceeds supported nanosecond duration",token.source);
+      value.words[numeric_word+i]=number;
+    }
+    if(numbers==6)value.words[numeric_word+6]=0;
+    if(!value.words[numeric_word+3]&&!value.words[numeric_word+6])return fail_names("PACKETS must be positive unless MS is positive",packets_source);
+  }
   if(action==31){
     const auto numbers=value.words[numeric_count_word];
     if(names!=2||(numbers!=4&&numbers!=5&&numbers!=6)||value.words[grammar_detail::record_objective_word]!=7)
@@ -2913,11 +2939,23 @@ bool histogram_response(FILE* output,const char* name,const resident_record_hist
 }
 bool spr_checkpoint_response(FILE* output,const char* name,const resident_spr_checkpoint_report& r) noexcept {
   const auto& c=r.checkpoint;const auto& s=r.scan.scan;const auto& p=r.packets;
+  const auto& t=r.retained;const bool multi=r.operation.max_commits>1;
   const response_number fields[]{
     {"source_slot",r.source.slot},{"source_generation",r.source.generation},{"result_slot",r.result.slot},
     {"result_generation",r.result.generation},{"radius",r.operation.radius},{"pair_cap",r.operation.pair_cap},
     {"packet_pairs",r.operation.packet_pairs},{"max_completed_packets",r.operation.max_completed_packets},
-    {"max_scan_ns",r.operation.max_scan_ns},{"scan_elapsed_ns",c.scan_elapsed_ns},{"budget_exhausted",c.budget_exhausted},
+    {"max_scan_ns",r.operation.max_scan_ns},{"scan_elapsed_ns",multi?t.scan_elapsed_ns:c.scan_elapsed_ns},
+    {"budget_exhausted",multi?t.budget_exhausted:c.budget_exhausted},{"max_commits",r.operation.max_commits},
+    {"score_known",multi?t.score_known:s.baseline_scored},{"retained_scans",t.attempted_scans},
+    {"committed_moves",multi?t.committed_moves:uint64_t(r.improved)},
+    {"converged",multi?t.converged:c.neighborhood_complete&&!c.available},
+    {"prefix_no_improvement",multi?t.prefix_no_improvement:c.prefix_limited&&!c.available&&!c.budget_exhausted},
+    {"commit_limit_reached",multi?t.commit_limit_reached:r.improved},
+    {"retained_counted_pairs",t.counted_pairs},{"retained_scored_pairs",t.scored_pairs},{"retained_invalid_pairs",t.invalid_pairs},
+    {"retained_attempted_packets",t.attempted_packets},{"retained_completed_packets",t.completed_packets},
+    {"retained_index_node_site_cells",t.index_node_site_cells},{"retained_index_edge_site_cells",t.index_edge_site_cells},
+    {"retained_cache_builds",t.cohort.cache_builds},{"retained_cache_reuses",t.cohort.cache_reuses},
+    {"retained_cache_promotions",t.cohort.cache_promotions},
     {"support_cache_rows_requested",r.operation.support_cache_rows},
     {"support_cache_rows",s.index.support_cache_rows},{"support_cache_bytes",s.index.support_cache_bytes},
     {"support_cache_build_cells",s.index.support_cache_build_cells},{"support_cache_query_cells",s.index.support_cache_query_cells},
@@ -4243,7 +4281,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
     if (kind == command_kind::merger_publish_trimmed && value.words[grammar_detail::record_objective_word])
       expected.numbers = value.words[grammar_detail::record_objective_word]==6?2:
-        value.words[grammar_detail::record_objective_word]==7?uint8_t(value.words[numeric_count_word]):0;
+        (value.words[grammar_detail::record_objective_word]==7||value.words[grammar_detail::record_objective_word]==8)?uint8_t(value.words[numeric_count_word]):0;
     if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
     if (kind == command_kind::merge_clades_into) expected.numbers = uint8_t(expected.names - 3);
     if (kind == command_kind::merge_subdags_final || kind == command_kind::merge_subdags_final_prepared)
@@ -5155,10 +5193,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output && !merger_response_publish(output, "merger_publish", names[0], names[1], handle, report)) written=-1;
     } else if (kind == command_kind::merger_publish_trimmed) {
-      if(value.words[grammar_detail::record_objective_word]==7){
+      if(value.words[grammar_detail::record_objective_word]==7||value.words[grammar_detail::record_objective_word]==8){
         resident_spr_checkpoint_report report{};
         if(!workspace.lookup(names[1],source_handle,err))return failed();
-        if(!workspace.spr_checkpoint(names[0],source_handle,{numbers[0],numbers[1],numbers[2],numbers[3],numbers[4],numbers[5]},handle,report,err)){
+        const bool grouped=value.words[grammar_detail::record_objective_word]==8;
+        const spr_checkpoint_options operation{numbers[0],numbers[1],numbers[2],numbers[3],
+          numbers[grouped?5:4],numbers[grouped?6:5],grouped?numbers[4]:1};
+        if(!workspace.spr_checkpoint(names[0],source_handle,operation,handle,report,err)){
           if(report.published)++impl_->committed;
           return failed();
         }

@@ -62,6 +62,8 @@ void usage(FILE* out) {
     "  penalty_graph(DEST,SOURCE); owned exact-float32 edge weights (tree weight sum is not parsimony gap).\n"
     "  score_histogram(SOURCE,SUPPORT,WORK); exact ALL-physical stored-record score/multiplicity, explicit sparse support/work/query budget.\n"
     "  spr_checkpoint(DEST,SOURCE,RADIUS,CAP,PACKET,PACKETS[,ROWS[,MS]]); verified TREE; ROWS0..16/default0 requires index when positive. MS0 disables soft budget; PACKETS0 needs MS>0.\n"
+    "  spr_checkpoint(DEST,SOURCE,scan(RADIUS,CAP,PACKET,PACKETS),retain(COMMITS,ROWS[,MS])); indexed multi-commit prefixes; one total soft budget, final verification once.\n"
+    "    Prefix-no-winner is not full convergence. retained_* fields sum trajectory work; other scan fields describe LAST. MS may overrun preparation/a packet; final verification is outside it.\n"
     "  Soft scan budgets include preparation and stop at packet boundaries; preparation/one packet/verification may overrun; hard cancellation still aborts.\n"
     "  spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS);\n"
     "  spr_min_best_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP);\n"

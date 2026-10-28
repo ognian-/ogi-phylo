@@ -254,7 +254,7 @@ struct spr_checkpoint_options {
   uint64_t support_cache_rows{}; // 0..16; positive requires affected_ancestors.
   uint64_t max_scan_ns{}; // Soft native scan budget; zero disables it.
   // Typed opt-in only: >1 keeps a strict prefix cohort for bounded commits.
-  // Requires indexed scoring, a positive packet limit and no soft scan budget.
+  // Requires indexed scoring; a soft budget covers the whole retained call.
   uint64_t max_commits{1};
 };
 struct resident_spr_checkpoint_report {
