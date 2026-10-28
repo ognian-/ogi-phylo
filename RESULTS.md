@@ -1,5 +1,94 @@
 # ogi-phylo campaign results
 
+## Standalone 20C SPR comparison — 2026-10-28
+
+This user-requested benchmark follows the completed ten-campaign batch below.
+[Raw summary](../ogi-phylo-results/spr-20c-lnhuc22q/comparison.json),
+[larch2 run](../ogi-phylo-results/spr-20c-lnhuc22q/larch2-budget600.result.json),
+[larch3 run](../ogi-phylo-results/spr-20c-lnhuc22q/larch3-budget600.result.json).
+Large datasets, outputs, build artifacts, logs and measurements stay outside Git.
+
+Input: `~/tmp/20C.pb.gz` plus `~/tmp/20C_refseq.txt.gz`. The actual larch2 MAT
+loader produced a native tree with 78,097 taxa, 107,166 nodes, 107,165 edges,
+2,077,851 stored genome entries and 158,600 mutation records. No clade was
+selected, contracted, pruned or binarized. Independent scientific-inventory
+comparison passed. The common Fitch-assigned input has 20,462 active sites,
+TOTAL 158,600 and UA 0. A host proof established exact rooted topology,
+child order, all taxon names and all leaf states before the two runs:
+[proof](../ogi-phylo-results/spr-20c-lnhuc22q/20C.raw-vs-fitch-equivalence.attempt2.json).
+
+Protocol: one Release run per implementation, 600 seconds after loading and
+initial representation/setup, including initial optimizer index/scoring work.
+Four workers on the same four physical cores (CPU affinity 0,2,4,6), sequential
+runs with project builds drained, radius 2, strict improvement, at most one
+winner per complete sweep, include-UA parsimony. Both received a 48 GiB virtual
+address-space ceiling and neither hit it. Preparation and final verification/
+export lie outside the search budget. Cooperative stops admit a small overrun.
+
+| Observation | larch2 | larch3 |
+| --- | ---: | ---: |
+| Search wall including drain/cleanup | 606.044 s | 600.354 s |
+| Candidates scored, engine counters | 4,660,058 | 27,459 |
+| Reported improving candidates | 1,763 | 75 |
+| Completed global sweeps | 0 | 0 |
+| Committed improvements | 0 | 0 |
+| Common-scorer endpoint TOTAL / UA | 158,600 / 0 | 158,600 / 0 |
+| Whole-process peak RSS | 37.541 GiB | 2.254 GiB |
+| Whole-process wall | 608.470 s | 635.106 s |
+
+The observed candidate-count ratio is about 169.7, with about 16.65 times the
+peak RSS in larch2. Traversal order, validity handling, scoring kernels and
+workflow differ: these ratios describe this workload and are not an identical
+kernel speedup. This is whole-tree search, not larch3's saved proper-fragment/
+mergeback optimizer workflow. No repeated timing or host-qualification matrix
+was required for this first comparison.
+
+Both runs found improvements but stopped during their first global sweep.
+Their complete-sweep publication rules retained no move, so neither converged
+and neither endpoint improved. Larch2 reported a best predicted candidate
+158,598 (delta -2) across its joined evaluated source calls. Larch3 reported
+158,599 from its diagnostic last partial packet; earlier packet ranks are not
+published on cancellation, so its value is not a whole-prefix minimum. Neither
+reported candidate was applied or independently published as a verified tree.
+
+The commonly rescored larch2 endpoint and larch3's independently verified
+endpoint are both byte-for-byte equal to the common starting protobuf.
+All 78,097 named terminal payloads were also checked exactly:
+[terminal proof](../ogi-phylo-results/spr-20c-lnhuc22q/larch2-final-leaf-proof.json).
+The additional larch2 common assignment/verification took about 24 seconds;
+larch3's internal final assignment/verification took about 34.4 seconds.
+These checks/export costs are outside the 600-second search budgets. RSS is the
+native process lifetime maximum, including loading and final output, not an
+optimizer-only counter or a sum of allocation limits.
+
+Source-backed follow-up, without claiming profiler attribution: larch3 retains
+one mask per node/site (2,192,830,692 baseline cells here), but trial evaluation
+still visits every active site, every dirty ancestor, and its children in
+[working_fitch.cpp](src/working_fitch.cpp). The larch2 index stores 18 bytes per
+node/site, including cached child-state counts. Investigate selective cached
+support, mutation/site sparsity and packet load balance while preserving explicit
+memory plans. Separately, useful anytime optimization needs a validated
+best-so-far checkpoint before a complete 20,191,614-pair scan. Seventy-five
+profitable larch3 candidates with zero commits demonstrate that policy gap.
+
+Both requested identical-sibling-leaf source condensation. Larch3's filter was
+traced through preparation and enumeration; the measured count equals its
+unfiltered upper bound and condensed-source counters were not exported, so no
+effective source reduction or identical neighborhood mapping is claimed.
+Cross-move cache promotion was not exercised because neither run committed.
+
+Reproduction: the benchmark adapter is
+[benchmark_spr_larch3.cpp](tools/benchmark_spr_larch3.cpp), commit `3696e00`;
+exact compile/link argv, binaries, command lines, affinity/caps and source hashes
+are retained with [the runner](../ogi-phylo-results/spr-20c-lnhuc22q/timed_run.py).
+Tiny smoke tests verified a 2-to-1 improvement and stopping/saving. A missing
+graph finalization in the initial adapter was repaired before timed runs;
+failed smoke logs and prior binaries remain in the external archive.
+Larch2 base `3108f4cc` has exactly the two user-authorized **uncommitted** files:
+`tools/larch2.cpp` and `include/larch/thread_pool.hpp`. They add worker/radius/
+deadline controls, real scored counters and joined merge checkpoints, without
+changing native move scoring. The patch/build receipt remains external.
+
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
 The authorization is **10/10 COMPLETE**. The tenth actual campaign completed

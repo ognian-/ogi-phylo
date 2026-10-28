@@ -1,5 +1,27 @@
 # ogi-phylo / larch3 development plan
 
+## Standalone 20C SPR comparison — 2026-10-28
+
+The user-requested comparison follows the completed ten-campaign batch below.
+The Usher `20C.pb.gz` and reference were converted through larch2's actual
+loader, then commonly Fitch-assigned and exactly verified: 78,097 taxa,
+107,166 nodes, 20,462 active sites, initial TOTAL 158,600 / UA 0.
+
+Both 600-second, four-core whole-tree radius-2 strict-K1 runs completed.
+Larch2 scored 4,660,058 candidates at 37.54 GiB peak RSS; larch3 scored 27,459
+at 2.25 GiB. Both stopped during the first sweep and committed no improvement;
+both verified endpoints remain 158,600. See the
+[recorded comparison](RESULTS.md#standalone-20c-spr-comparison--2026-10-28)
+and [raw summary](../ogi-phylo-results/spr-20c-lnhuc22q/comparison.json).
+
+The measured frontier is whole-tree candidate-scoring throughput and useful
+deadline checkpoints. Investigate cached child-state support and mutation/site
+sparsity in affected-ancestor queries, and bounded progress/publication that can
+retain a validated improvement before a complete global sweep. Keep the explicit
+memory advantage visible. Fragment-based optimizer workflows remain a separate
+comparison target; these measurements do not establish their performance.
+The user-authorized larch2 budget patch remains uncommitted in its checkout.
+
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
 The authorization is **10/10 COMPLETE**. The tenth actual campaign completed
