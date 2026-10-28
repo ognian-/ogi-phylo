@@ -606,11 +606,12 @@ namespace {
 bool prepare_parallel(radius_spr_parallel_job& job,ogi::stop_token stop,error& err,
     working_fitch_detail::scan_index* index,bool packets,bool& enumerated,
     radius_spr_detail::source_filter* filter,bool retained=false,
-    const working_fitch_detail::support_row_plan* plan=nullptr) noexcept {
+    const working_fitch_detail::support_row_plan* plan=nullptr,bool seed_initial_score=false) noexcept {
   auto scan = parallel_scan(job,0);
+  const bool seed=seed_initial_score&&retained&&index&&!index->prepared();
   const bool baseline = radius_spr_detail::query_baseline(scan,stop,index,plan);
   bool agreed=baseline;
-  if (baseline && job.logical_work && (scan.report.baseline_score!=job.logical_score ||
+  if (baseline && job.logical_work && !seed && (scan.report.baseline_score!=job.logical_score ||
       scan.report.baseline_ua_score!=job.logical_ua_score)) {
     agreed=false;
     fail(scan.problem,errc::invalid_graph,job.id,"mapped radius SPR SOURCE baseline disagrees with logical TOTAL/UA");
@@ -656,8 +657,9 @@ bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
 }
 bool radius_spr_collect_detail::prepare_ranked_packets(radius_spr_ranked_packet_job& job,
     ogi::stop_token stop,error& err,working_fitch_detail::scan_index* index,
-    radius_spr_detail::source_filter* filter,bool retained,const working_fitch_detail::support_row_plan* plan) noexcept {
-  const bool ready=::ogi_phylo::prepare_parallel(job.scan,stop,err,index,true,job.packets.enumeration_complete,filter,retained,plan);
+    radius_spr_detail::source_filter* filter,bool retained,const working_fitch_detail::support_row_plan* plan,
+    bool seed_initial_score) noexcept {
+  const bool ready=::ogi_phylo::prepare_parallel(job.scan,stop,err,index,true,job.packets.enumeration_complete,filter,retained,plan,seed_initial_score);
   if(!job.scan.logical_work){job.scan.report.scan.initial_node_slots=job.scan.source->nodes.size();
     job.scan.report.scan.initial_edge_slots=job.scan.source->edges.size();}
   return ready;

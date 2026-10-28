@@ -100,7 +100,8 @@ bool prepare_parallel(radius_spr_parallel_job&, ogi::stop_token, error&,
 bool prepare_ranked_packets(radius_spr_ranked_packet_job&,ogi::stop_token,error&,
                             working_fitch_detail::scan_index* = nullptr,
                             radius_spr_detail::source_filter* = nullptr,bool retained=false,
-                            const working_fitch_detail::support_row_plan* = nullptr) noexcept;
+                            const working_fitch_detail::support_row_plan* = nullptr,
+                            bool seed_initial_score=false) noexcept;
 bool score_parallel_lane(radius_spr_parallel_job&, size_t, ogi::stop_token,
                          const working_fitch_detail::scan_index::query_lane* = nullptr,
                          uint64_t candidate_base=0,bool retained=false) noexcept;
