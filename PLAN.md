@@ -2,72 +2,71 @@
 
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
-The NEW ten-campaign authorization is **9/10 ACTIVE**, from baseline
-shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run9 completed once at
-the [actual checkpoint](../ogi-phylo-results/campaign182-larch214.vhz_l_st/run9-completion-checkpoint.json),
-2026-10-28 12:19:17.265831 UTC: shared d865832c / C86637bf2 / App a112afed /
-libogi cd0b04f. Root verified163 frozen entries, four clean trees and native
-idle. Final Run10 C183/App215 is selected before code. No later campaign is
-selected or authorized; finish actual10, final documents/audit and stop.
+The authorization is **10/10 COMPLETE**. The tenth actual campaign completed
+once at the [final checkpoint](../ogi-phylo-results/campaign183-larch215.3oyld_hb/run10-completion-checkpoint.json),
+2026-10-28 13:07:16.018205 UTC. Its qualified heads are shared d0434cc2 /
+C a65abd99 / App d0ca4cfe / libogi cd0b04f2. Root verified 169 frozen entries,
+all four clean repositories and native idle. All ten actual completions are
+recorded; no eleventh campaign is selected or started. Feature work stops here.
+Final documentation commits descend from those qualified heads.
+
+C now has canonical derived/nominal types and current completion artifacts,
+checked local byte objects, record initialization, fixed/runtime arrays and a
+bounded lexical-lifetime implementation. Full C remains unfinished, including
+wider type/qualifier/effect rules and pointer ABI/escape/lifetime cases.
+Larch3 advanced non-scaling functionality through Newick output, strict FASTA/
+Newick loading, VCF overlay and resident imports, followed by record/RF/diverse
+analysis, global edge penalties and exact physical-tree score histograms.
+Full non-ML/NN parity remains unfinished; no complete larch2 parity, comparison,
+performance win, biological improvement or production certification is claimed.
+No push, larch2 run or mandatory 20B workload was part of this batch.
 
 **Historical budget correction:** the
 [erratum](../ogi-phylo-results/campaign174-larch206.8w77fxv_/app-concurrency-erratum.json)
-supersedes old App202–205 all-App2/global-max4 claims. Source productions used2;
-Release/ASan/TSan test helpers actually inherited4. Results, input hashes and
-absolute costs remain; actual C overlap is not inferred. Original histories,
-scripts and checkpoints remain unchanged, with no forensic rerun or matched
-timing claim. Current campaigns use verified C2/App2, serial profiles/CTest1;
-check actual copied scripts/argv before each profile and infer no loan.
-
-C advances difficult semantics through useful source-to-MIR slices. Root-lived
-runtime arrays now have captured geometry and caller-planned storage. Final
-Run10 adds bounded lexical lifetimes; broader C remains unfinished.
-Keep syntax/semantic policy authored, mechanisms small/compiled and build/RSS/
-coupling practical without peak tuning.
-
-Larch3 targets NON-SCALING functional parity. Exact global edge penalties and
-explicit weight projection now join diverse extraction and input/objective/RF
-workflows. Final Run10 adds exact physical-tree score histograms. Full non-ML/NN
-parity remains unfinished; novel optimizers follow it.
-No larch2 comparison, mandatory20B/timing win, push or production gate. Authors
-remain native-free; preserve failures and retry affected checks only. No
-eleventh campaign is selected or authorized.
+supersedes old App202–205 all-App2/global-max4 claims. Their source productions
+used 2 jobs; Release/ASan/TSan test helpers inherited 4. Original results,
+costs, histories, scripts and checkpoints remain unchanged; exact C overlap
+is not inferred and no forensic rerun was used. This new series verified actual
+C2/App2/CTest1 commands and serial profiles without inferred loans. Original
+failures and affected-only retries remain recorded below and in their receipts.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c174183--larch206215)
-owns progress; [CAMPAIGN-183](../ckit/CAMPAIGN-183.md) owns the final selected scope.
+indexes all ten campaigns and their detailed histories.
 
-## Final Run10 — C183 / larch215: selected before code
+## Final Run10 — C183 / larch215: complete
 
-App215 computes exact mutation-record score histograms over ALL physical
-trees of the existing validated plan, independently of its min/max objective.
-Use sparse shifted child sums per clade and node convolutions; preserve physical
-multiplicity and inherited UA policy. Publish an owned sorted uint64(score,
-multiplicity) table that survives plan/source retirement. Explicit max_support
-per polynomial, charged WORK visits/products/comparisons/moves and QUERY byte
-budget bound execution. Check score/count/product/coalescing/total overflow;
-fail with a fresh public table, without truncation or retry.
+[CAMPAIGN-183](../ckit/CAMPAIGN-183.md) preserves the final precode scope.
 
-Retain flattened node ranges/coefficients and reuse current/clade/next buffers,
-without a dense score range, owner-per-node buffer array or new framework.
-Authored `score_histogram(SOURCE,SUPPORT,WORK)` synchronously consumes uint64
-rows with honest read-only analyzed-commit/prefix semantics. Use kind56 tag6
-and a short exact signature from the start. No retained registry.
+App215 qualifies exact sparse mutation-record score histograms over ALL physical
+trees, independently of the prepared plan's min/max objective and inheriting
+its UA policy. The private 10N/13E/17-record fixture has eight physical worlds
+and two internal-clade-multiset topologies: include-UA 4:2,8:2,9:2,13:2;
+exclude-UA 3:2,7:4,11:2. MIN/MAX plans agree. Owned tables survive source/plan
+retirement, and exact weight projection/reload changes no record histogram.
+Coefficients are physical-tree multiplicities at stored mutation-record costs;
+unique topology counts and fresh Fitch scores are separate analyses.
 
-Exact ten paths: `include/ogi_phylo/sampling.hpp`, new
-`src/score_histogram.cpp`, `CMakeLists.txt`, `include/ogi_phylo/larch3.hpp`,
-new `src/larch3_score_histogram.cpp`, `src/larch3_grammar.hpp`,
-`src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp`,
-`src/larch3.cpp`, `tools/larch3.cpp`. Root owns the new resident wrapper;
-app_source owns the other nine and first separately peer-commits library/
-resident production bindings before NEW tests.
+[App receipt](../ogi-phylo-results/campaign183-larch215.3oyld_hb/app-final-summary.md):
+all FIRST production 74.148 s / 160432 KiB / 49 TUs, Release12, NEW ASan2,
+one persistent positive CLI (three summaries/twelve bins/five PB stages) and
+three negative drivers. No actual failure, repair or retry. Typed zero/hostspan
+preflight and enum expectations were reconciled before frozen production.
+Checked 2^63 succeeds; a nonoptimal branch coefficient 2^64 and two distinct
+bins totaling 2^64 reject.
+Real support/work/query/stop/fresh-role failures preserve fresh output/SOURCE.
+Third-row refusal retains two accepted rows/analyzed status, drains private
+owners and needs no registry slot even when all 16 are occupied. Consumers
+are synchronous/read-only.
 
-Independent private10N/13E/17-record fixture has eight physical trees/two
-unique internal-clade-multiset topologies: include-UA4:2,8:2,9:2,13:2;
-exclude-UA3:2,7:4,11:2. Projected weights
-are ignored. Count2^63 is valid, but a nonoptimal branch containing2^64 must
-overflow even when a good minimum branch exists. Check real support/work/quota/
-callback failure, owner death and typed/authored CLI, without bigints or a
-scaling/microbenchmark gate. No native outcome yet.
+Nine commands total 152.572 s / 109 compile attempts, zero shared TUs,
+four inherited legacy warnings and maximum childRSS 268484 KiB. Actual App2/
+CTest1/serial profiles, 115 final bindings and exact flags/hashes were verified.
+Both production CMake bindings and the early shared optional-MIR test binding
+preceded the final freeze; MIR stays disabled in App. TSan was omitted without
+a new mutable concurrency mechanism. Sparse support/work/query budgets and
+checked uint64 arithmetic are real limits; no bigint, truncation, retry or
+scaling claim. Full non-ML/NN parity and production qualification remain
+unfinished targets.
 
 ## Run9 — C182 / larch214: complete
 
