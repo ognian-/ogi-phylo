@@ -2,16 +2,48 @@
 
 ## Current ten-campaign authorization — C184–193 / larch216–225
 
-**3/10 complete.** Root recorded actual Run3 C186/larch218 at
-[2026-10-28 17:15:30 UTC](../ogi-phylo-results/campaign186-larch218.h84xgfjv/run3-completion-checkpoint.json),
+**4/10 complete.** Root recorded actual Run4 C187/larch219 at
+[2026-10-28 17:55:07 UTC](../ogi-phylo-results/campaign187-larch219.2tju954p/run4-completion-checkpoint.json),
 with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. [CAMPAIGN-187](../ckit/CAMPAIGN-187.md) selects Run4 C187/larch219 before code;
-no Run4 native outcome yet. Seven authorized campaigns remain.
+records the count. [CAMPAIGN-188](../ckit/CAMPAIGN-188.md) selects Run5 C188/larch220 before code;
+no Run5 native outcome yet. Six authorized campaigns remain.
 
 Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
 build. Preserve failures, affected-only retries and prior histories. Existing
 larch2 changes stay untouched/uncommitted; no new larch2 run or compulsory
 20B/timing/biological win. Full C and full non-ML/NN parity remain unfinished.
+
+### Run4 — C187 / larch219: complete
+
+App219 chooses support rows from first-packet ancestor frequency×degree for
+eligible fresh prefixes, retaining global fallback/default 0. The adversarial
+oracle keeps verified score 3 from baseline 6 while child-site reads fall
+906→762→726 for off/global/request-aware selection. Workers 1/4, owned PB,
+private row-plan validation, quota and cleanup pass.
+[App result](../ogi-phylo-results/campaign187-larch219.2tju954p/app-result.json):
+Release8/ASan3 and one real CLI all FIRST pass; no native failure or retry.
+A CAP guard literal was corrected before compilation. Production 103.815 s /
+161584 KiB; total 186.074 s / 129 TUs, peak 268764 KiB.
+
+### Matched finite 20C check after Run4
+
+[Measurement](../ogi-phylo-results/campaign187-larch219.2tju954p/cache20c/measurement.json):
+workers 4, packet 256, two packets. Both rows 0/16 runs score the same 510 valid
+pairs plus 2 invalid, find no winner and retain score 158600. Request planning
+selects 14 rows: 9167088 B cache payload plus 857328 B ephemeral planning, with
+14323400 cached query cells and 467515776 B support copying.
+
+| Observation | Rows 0 | Requested 16 |
+| --- | ---: | ---: |
+| Wall seconds | 14.908 | 14.675 |
+| Peak RSS, KiB | 2280812 | 2289848 |
+| Child-site reads | 768307176 | 91506064 |
+| Summed index-query seconds | 2.2903 | 0.7707 |
+| Index preparation seconds | 13.40 | 13.54 |
+
+Child-site reads fall about 8.4× and summed query time about 3×; unchanged
+46203196 node-site cells and preparation dominate this short run. These finite
+measurements do not establish a broad end-to-end speedup.
 
 ### Run3 — C186 / larch218: complete
 
