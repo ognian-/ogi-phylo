@@ -2,13 +2,13 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The authorization is **8/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
-App d527536 / libogi cd0b04f. Run8 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign171-larch203.O45Nlcws/run8-completion-checkpoint.json),
-2026-10-27 23:36:43.882340 UTC: shared 7357f7a / C 0f6ac389 / App 8473618 /
-libogi cd0b04f. Root verified 147 frozen entries, Run7 ancestry, four clean
-trees and native idle. Run9 is selected before code; only final Run10 remains
-unselected. Plans 164–171 and all prior outcomes/failures are preserved.
+The authorization is **9/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. Run9 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign172-larch204.gunf8_j8/run9-completion-checkpoint.json),
+2026-10-28 00:04:04.510970 UTC: shared 54e3dbc / C bfc79c77 / App 3379d08 /
+libogi cd0b04f. Root verified 119 frozen entries, Run8 ancestry, four clean
+trees and native idle. FINAL Run10 is selected before code; no later campaign
+is authorized. Plans 164–172 and all prior outcomes/failures are preserved.
 
 **No larch2 comparison runs are permitted in this batch.** Read-only reference
 source and fixtures remain allowed. The native budget is restored to C2 plus
@@ -16,23 +16,46 @@ App2, profiles serial per lane, authors non-native. Full C and non-ML larch2
 parity remain the targets; release qualification is deferred.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-172](../ckit/CAMPAIGN-172.md) records the
+owns campaign progress; [CAMPAIGN-173](../ckit/CAMPAIGN-173.md) records the
 selected precode scope. Later scopes follow actual results.
 
-## Run9 — C172 / larch204: selected before code
+## Run10 — C173 / larch205: selected FINAL before code
 
-App204 reuses private scoring scratch within each bound query lane and
-resets only deduplicated touched rows on every exit. Iterate the touched list
-for old-cost/adjacency work as well as cleanup, removing the dense marked-row
-scan. Keep exact topology binding and one dense initialization per binding
-as honest costs. Direct index.score_trial remains an ephemeral same-DP control;
-existing binding retirement precedes promotion/join/WORK retirement. Native
-scratch allocation/initialization/reset metrics aggregate through existing
-collection, with no resident wire/option/pool change. No native Run9 outcome
-is claimed.
+FINAL App205 retains existing SCORE scratch with the retained WALK cohort
+across steps. After joins/drain, retire index/WORK borrows before promotion;
+rebind only the same owner and lend retired lane0 scratch to promotion without
+an active binding. Clear/resize dirty row-cost accumulation correctly and
+preserve actual peak/failure-prefix accounting. CURRENT-refresh/direct controls
+keep their existing fresh semantics. No new option, wire, pool, fallback,
+shared change or native Run10 outcome is claimed.
 
-[CAMPAIGN-172](../ckit/CAMPAIGN-172.md) owns exact scope. Evidence belongs in
-`../ogi-phylo-results/campaign172-larch204.gunf8_j8`.
+[CAMPAIGN-173](../ckit/CAMPAIGN-173.md) owns exact scope. Evidence belongs in
+`../ogi-phylo-results/campaign173-larch205.iw_sbjwh`. Finish actual Run10,
+final documents/audit and goal closure, then STOP; no eleventh campaign.
+
+## Run9 — C172 / larch204: complete
+
+App204 qualifies move-only bound query lanes with private reusable SCORE
+scratch and deduplicated touched iteration/reset on every exit. Exact O(slots)
+bind and one lazy O(N) initialization per binding remain; scratch retires
+before promotion after task joins/drain. Direct scoring stays ephemeral.
+[App receipt](../ogi-phylo-results/campaign172-larch204.gunf8_j8/app-final-summary.md):
+source73c31be4, SCI3379d08b and guardsbbeaeb9d pass FIRST production,
+Release20 and NEW ASan/TSan2 each, with no failure, repair or replay. Frozen
+test holds preceded compilation. Genuine after-mark quota failure followed
+by warm reuse, failed/successful rebind, inactive/virtual resets and four-worker
+failure/prestop stage owners/counters correctly.
+
+Eight direct DAG queries use48 cold allocations/112 initializations versus
+6 bound allocations/14 initializations plus64 sparse resets; warm pass allocates
+zero. Four-step STAR B1/B4 initializes94/376 entries versus4216 ephemeral,
+with1188 resets and exact scores/RNG/pointers/payload. Tiny proper B4 needs
+84 initializations+64 resets versus112 ephemeral initializations, so no
+universal work win is claimed. Production took47.551s/158788KiB/29 TUs.
+Ten commands total103.423s/73 attempts, zero shared TUs and seven inherited
+warnings. App remainedApp2; C borrowed j4 only after App drained and returned
+to C2. Scratch still retires per step and promotion remains ephemeral; no
+benchmark, CLI replay, larch2 comparison or new pool/option/wire change.
 
 ## Run8 — C171 / larch203: complete
 
