@@ -265,6 +265,13 @@ ogi::task<void,job_traits> run_scored_spr_job(scored_spr_job* job,ogi::stop_toke
     job->problem={errc::unsupported,job->id,"scored-SPR candidate cancelled before generation"};co_return;}
   job->status=scored_spr_status::running;(void)score_spr_candidate(*job,job->problem,token);
 }
+ogi::task<void,job_traits> run_index_preparation_lane(working_fitch_detail::scan_index* index,
+    working_fitch_detail::scan_index::preparation_lane* lane,ogi::stop_token token) {
+  if(co_await ogi::cancel_point{}){
+    lane->problem={errc::unsupported,lane->begin,"scan Fitch preparation task cancelled"};co_return;
+  }
+  (void)index->prepare_range(*lane,lane->problem,token);
+}
 ogi::task<void, job_traits> run_merge_preparation_job(merge_preparation_job* job, ogi::stop_token token) {
   job->status = merge_preparation_status::running;
   if (co_await ogi::cancel_point{}) {
@@ -2224,6 +2231,50 @@ bool plan_support_rows(const working_tree& tree,uint64_t radius,uint64_t limit,u
   return true;
 }
 // One concrete epoch engine for ranked collection and uniform count/lookup.
+bool prepare_packet_index(sampling_executor_impl& state,radius_spr_parallel_job& job,
+    working_fitch_detail::scan_index& index,const working_fitch_detail::support_row_plan* plan,
+    working_fitch_index_metrics& observed,error& err) noexcept {
+  if(!index.prepare_begin(*job.lanes[0].working,job.algorithm,job.leaf_access,observed,err,plan))return false;
+  using preparation_lane=working_fitch_detail::scan_index::preparation_lane;
+  preparation_lane lanes[64]{};const auto sites=index.preparation_sites();
+  const size_t active=sites?(sites<job.lane_count?size_t(sites):job.lane_count):1;
+  uint64_t begin{};
+  for(size_t i=0;i<active;++i){auto& lane=lanes[i];lane.memory=job.lanes[i].memory;lane.begin=begin;
+    begin+=sites/active+uint64_t(i<sites%active);lane.end=begin;
+  }
+  error admission_problem{};
+  if(active==1)(void)index.prepare_range(lanes[0],lanes[0].problem,state.options.cancellation);
+  else{
+    auto reservation=state.domain.try_reserve(active,size_t(state.options.maximum_frame_bytes));
+    const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
+      state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+    if(!reservation||!region)admission_problem={errc::resource_limit,0,"scan Fitch preparation scope reservation failed"};
+    else{
+      auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),active);
+      if(!scope)admission_problem={errc::resource_limit,0,"scan Fitch preparation scope creation failed"};
+      else{
+        ogi::stop_callback cancel{state.options.cancellation,[owner=&*scope]() noexcept {(void)owner->request_cancel();}};
+        for(size_t i=0;i<active;++i){
+          const auto submitted=scope->try_spawn([owner=&index,lane=lanes+i,token=state.options.cancellation](){
+            return run_index_preparation_lane(owner,lane,token);
+          });
+          if(!submitted){admission_problem={errc::resource_limit,i,"scan Fitch preparation task admission failed"};
+            (void)scope->request_cancel();break;}
+        }
+        scope->join();
+      }
+    }
+    while(state.pool->drain_destroy(state.capacity)){}
+  }
+  const bool complete=index.prepare_finish(lanes,active,observed,err);
+  if(admission_problem.code!=errc::none){index.release();err=admission_problem;return false;}
+  if(!complete){index.release();return false;}
+  if(state.options.cancellation.stop_requested()){
+    index.release();return fail(err,errc::unsupported,0,"scan Fitch preparation cancelled after joined ranges");
+  }
+  return true;
+}
+
 // Tasks/queries retire before overwrite; an explicit outer cohort index may
 // survive close(), with every query binding and source filter already retired.
 class packet_execution {
@@ -2337,15 +2388,24 @@ class packet_execution {
     }
     const bool reused=indexed&&shared_index.prepared();
     if(retained_&&indexed&&!reused)++retained_->cache_build_attempts;
-    const bool prepared=radius_spr_collect_detail::prepare_ranked_packets(packet_job,state.options.cancellation,err,
-      indexed?&shared_index:nullptr,&sources,retained_!=nullptr,request_plan?&row_plan:nullptr,seed_initial_score_);
+    // Capture cold/seed classification before ranged fill marks the index
+    // ready. CAP and candidate writes still belong to the following phase.
+    const bool ranged=indexed&&!reused&&job.lane_count>1;
+    working_fitch_index_metrics preparation{};
+    const bool filled=!ranged||prepare_packet_index(state,job,shared_index,request_plan?&row_plan:nullptr,preparation,err);
+    const bool prepared=filled&&radius_spr_collect_detail::prepare_ranked_packets(packet_job,state.options.cancellation,err,
+      indexed?&shared_index:nullptr,&sources,retained_!=nullptr,ranged?nullptr:request_plan?&row_plan:nullptr,
+      seed_initial_score_&&!reused);
+    if(ranged){scan.index=preparation;scan.baseline_ns=add(scan.baseline_ns,preparation.prepare_ns);
+      scan.query_ns=add(scan.query_ns,preparation.prepare_ns);}
     observe_plan();
     if(retained_&&indexed){
       if(reused){if(scan.baseline_scored)++retained_->cache_reuses;}
       else{cache_preparation_metrics(retained_->cache_preparation,scan.index);
         if(shared_index.prepared())++retained_->cache_builds;}
     }
-    if(!prepared)return false;
+    if(!prepared){scan.cancelled=scan.cancelled||
+      (err.code==errc::unsupported&&state.options.cancellation.stop_requested());return false;}
     const auto active=scan.pairs<job.lane_count?size_t(scan.pairs):job.lane_count;
     const auto width=job.candidate_capacity<active?job.candidate_capacity:active;
     for(size_t i=1;i<(retained_?job.lane_count:width);++i)

@@ -608,7 +608,9 @@ bool prepare_parallel(radius_spr_parallel_job& job,ogi::stop_token stop,error& e
     radius_spr_detail::source_filter* filter,bool retained=false,
     const working_fitch_detail::support_row_plan* plan=nullptr,bool seed_initial_score=false) noexcept {
   auto scan = parallel_scan(job,0);
-  const bool seed=seed_initial_score&&retained&&index&&!index->prepared();
+  // The coordinator captures cold ownership before an optional joined ranged
+  // fill. Do not mutate logical scores here, including on later CAP failure.
+  const bool seed=seed_initial_score&&retained&&index;
   const bool baseline = radius_spr_detail::query_baseline(scan,stop,index,plan);
   bool agreed=baseline;
   if (baseline && job.logical_work && !seed && (scan.report.baseline_score!=job.logical_score ||
