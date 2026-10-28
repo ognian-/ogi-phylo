@@ -2,69 +2,102 @@
 
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
-This is a NEW authorization for exactly ten campaigns, **0/10 ACTIVE**, from
-clean baseline shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f.
-Run1 C174/App206 is selected before code. Nine later campaigns remain
-unselected and must follow verified results of their predecessors; earlier
-completed campaigns are not recounted. Root owns the active goal and actual
-completion checkpoints. Run1 evidence belongs in
-`../ogi-phylo-results/campaign174-larch206.8w77fxv_`.
+The NEW ten-campaign authorization is **1/10 ACTIVE**, from baseline
+shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run1 completed once at
+the [actual checkpoint](../ogi-phylo-results/campaign174-larch206.8w77fxv_/run1-completion-checkpoint.json),
+2026-10-28 05:17:20.554621 UTC: shared79450c1 / C0c0999b / App c8f0b995 /
+libogi cd0b04f. Root verified137 frozen entries, baseline ancestry, four clean
+trees and native idle. Run2 C175/App207 is selected before code; eight later
+scopes remain unselected. Earlier completed campaigns are not recounted.
 
-C work advances difficult semantics through useful source-to-MIR slices:
-stable derived type identity and separate completion, then object/pointer
-memory, aggregates, VLA and atomics as established foundations permit. This is
-a direction, not a promise to finish full C in ten campaigns. Keep C syntax/
-semantic policy authored and mechanisms behind small compiled bindings; watch
-build time/RSS, coupling and ownership without a peak-performance gate.
+**Historical budget correction:** the
+[erratum](../ogi-phylo-results/campaign174-larch206.8w77fxv_/app-concurrency-erratum.json)
+supersedes old App202–205 all-App2/global-max4 claims. Source productions used2;
+Release/ASan/TSan test helpers actually inherited4. Results, input hashes and
+absolute costs remain; actual C overlap is not inferred. Original histories,
+scripts and checkpoints remain unchanged, with no forensic rerun or matched
+timing claim. C174/App206 actual commands were verified2. For Run2 retain
+C2/App2, serial profiles/CTest1, and check actual scripts/argv before every
+copied helper/profile; do not infer a loan or add a scheduler.
 
-Larch3 targets NON-SCALING functional parity gaps, including real FASTA/Newick
-construction and VCF application during this batch. Saved optimizer policy
-exposure comes first; later verified frontiers may include objective trimming,
-diverse extraction and distributions. Do not spend the batch on scorer,
-capacity, throughput or repeated minor policy campaigns. Full non-ML/NN parity
-remains the target; novel optimizers follow it.
+C advances difficult semantics through useful source-to-MIR slices: derived
+identity/completion, then object/pointer memory, aggregates, VLA and atomics as
+verified foundations permit. Full C is not promised in ten campaigns. Keep
+syntax/semantic policy authored, mechanisms small and compiled, and build/RSS/
+coupling practical without peak-performance tuning.
 
-No larch2 comparison run, mandatory20B/timing win or production qualification
-is required or authorized. Root shares at most four native jobs, normally C2
-plus App2, with serial profiles and native-free source/test authors. Reviewed
-committed source precedes source-only production; tests require a final frozen
-hold before compilation. Preserve failures, retry only affected checks, use
-local commits and do not push. Select no eleventh campaign.
+Larch3 targets NON-SCALING functional parity, including FASTA/Newick construction
+and VCF application during this batch. Following saved optimizer routing,
+Run2 adds useful Newick output. Further verified frontiers may include objective
+trimming, diverse extraction and distributions; do not spend the batch on
+scorer/capacity/throughput or repeated minor policy changes. Full non-ML/NN
+parity remains the target; novel optimizers follow it. No larch2 comparison,
+mandatory20B/timing win, push or production-qualification gate. Authors remain
+native-free; reviewed committed source precedes production, final test holds
+precede compilation, and only affected failed checks rerun. No eleventh campaign.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c174183--larch206215)
-owns progress; [CAMPAIGN-174](../ckit/CAMPAIGN-174.md) records exact first scope.
+owns progress; [CAMPAIGN-175](../ckit/CAMPAIGN-175.md) owns exact selected scope.
 
-## Run1 — C174 / larch206: selected before code
+## Run2 — C175 / larch207: selected before code
 
-App206 exposes existing saved ordinary/drift optimizer routing through the
-authored optional `routing(SWITCH_AFTER,REFRESH)` execution policy, independently
-of optional scoring. Omission preserves immediate proper-if-MIN/whole-if-MIN0
-and refresh=true. Explicit MIN0 requires SWITCH_AFTER0; delayed MIN>0 switching
-uses native global iteration across chunks. Reuse existing fact words and native
-options/state/equality rather than introducing a second execution mechanism.
+App207 adds budgeted native TREE Newick export and `save(NAME,PATH,newick)`;
+existing protobuf save behavior remains. Export finalized actual TREEs with a
+single UA child, omit UA and preserve stored child order. Only primary LEAF
+labels are emitted (compat_sample, otherwise first sample); internal labels,
+other aliases, weights, genomes and annotations are omitted. This is an explicit
+topology projection, not a lossless replacement for native protobuf. Quote every
+label with doubled apostrophes, and reject missing/empty/NUL/control labels.
+Single-leaf trees are valid; do not silently sample a DAG.
 
-Exact five source paths are `src/larch3_grammar.hpp`,
-`src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp`,
-`src/larch3.cpp` and `src/larch3_automatic_response.cpp`. Existing response-helper
-calls carry effective switch/min/max/refresh fields into saved begin/step/status
-and resume, without editing resume_response. Existing resume controls remain.
-app_science owns positive
-policy/scientific fixtures; app_guards owns staged rejection and failure-prefix
-controls; app_build qualifies the reviewed source and frozen tests.
+Exact nine paths are new `include/ogi_phylo/save_newick.hpp`, new
+`src/save_newick.cpp`, `CMakeLists.txt`, `include/ogi_phylo/larch3.hpp`,
+`src/larch3_workspace.cpp`, `src/larch3_grammar.hpp`,
+`src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp` and
+`src/larch3.cpp`. app_source first commits the narrow production CMake source
+binding, then the eight implementation paths. Reuse the existing SAVE kind/fact
+format tag and factor grammar families within64 atoms, without raising limits.
 
-Finite proof compares authored/typed policies and actual saved begin/step/status
-continuation across chunks and switching; no forced drift escape or
-resumed_previous event is required. Proper-tree fixtures prove delay/boundary
-behavior; a separate
-profitable whole-only ladder fixture proves actual refresh0/1 execution. The
-authored SOURCE_BYTES still bounds initial and refresh SOURCE together, so a
-tiny initial budget proves pre-ADD failure only. Genuine later refresh failure
-uses existing typed split budgets and must preserve its real baseline/ALT
-prefix. Effective response fields are additive; no new native kernel,
-refresh-limit operand, saved-state layout, pool
-or scaling campaign. No native result is claimed before qualification.
+The compiled writer uses an explicit memory budget, iterative stack and fixed
+output buffer. Validate all shape/name/quota conditions before exclusive file
+creation; preexisting files remain untouched. Report genuine partial I/O
+failure honestly. The resident wrapper uses the same native writer; no view
+export, hidden sampling, scorer/kernel/allocator tuning or new state framework.
+Finite proof covers actual sampled/Fitch TREE export, independent literal/
+scanner topology and quoted names, stable order, UA/internal-label omission,
+single leaf, DAG rejection, preflight staging, exclusive create and natural I/O
+failure/report drain. No forced partial-file hook or unavailable partial-write
+witness is required; record an explicit source-audit limit if that case cannot
+be exercised naturally. Test actors own disjoint NEW auto-discovered tests. No
+native outcome is claimed before qualification.
 
-Earlier completed authorizations are preserved verbatim below.
+## Run1 — C174 / larch206: complete
+
+App206 qualifies authored optional saved routing/refresh using existing native
+options/state/equality and additive response-helper fields. Sourcef901e0b7 /
+SCI76c03a19 stay unchanged.
+[App receipt](../ogi-phylo-results/campaign174-larch206.8w77fxv_/app-final-summary.md):
+FIRST production and composite Release18 pass; FIRST Release retained15 passes,
+then TESTc8f0b995 repaired only the failed guard and two CLI scripts. Three guard
+sites had compared shared-MAIN lifetime allocation histories across legitimate
+effects; the repair checks exact graph/payload/genome invariants while retaining
+strict rejection/current/reserved/drain ledgers. CLI rows now check32 fields,
+including six preexisting native-cost fields missed by the pre-native port.
+Only one TU and those three failed targets rerun; original failures/review misses
+remain. NEW ASan/TSan2 each pass FIRST. Actual48 CLI subprocesses include failed
+scripts and passing retries, preserving the24-submission compatibility fixture.
+
+Typed/authored controls prove stored begin/step/status global-iteration switching
+and separate profitable whole refresh0/1 with independent payloads. No forced
+escape/resumed_previous or filesystem checkpoint is claimed. Authored SOURCE1
+fails initial pre-ADD; typed split budgets prove a genuine later refresh prefix.
+Production took13.200s/145420KiB/four TUs. Twelve commands total110.661s/65 TU
+attempts, zero shared TUs/warnings. All actual App206 helpers were checked2,
+CTest1/profiles serial. The historical concurrency correction above supersedes
+prior budget metadata without changing old scientific outcomes or costs.
+
+Earlier completed authorizations remain verbatim below; the explicit
+concurrency erratum above supersedes only their resource metadata.
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
