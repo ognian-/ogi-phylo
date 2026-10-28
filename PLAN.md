@@ -2,12 +2,12 @@
 
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
-The NEW ten-campaign authorization is **1/10 ACTIVE**, from baseline
-shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run1 completed once at
-the [actual checkpoint](../ogi-phylo-results/campaign174-larch206.8w77fxv_/run1-completion-checkpoint.json),
-2026-10-28 05:17:20.554621 UTC: shared79450c1 / C0c0999b / App c8f0b995 /
-libogi cd0b04f. Root verified137 frozen entries, baseline ancestry, four clean
-trees and native idle. Run2 C175/App207 is selected before code; eight later
+The NEW ten-campaign authorization is **2/10 ACTIVE**, from baseline
+shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run2 completed once at
+the [actual checkpoint](../ogi-phylo-results/campaign175-larch207.ytvl559c/run2-completion-checkpoint.json),
+2026-10-28 05:54:54.204343 UTC: shared ed75e1f / C ee3aabb / App f7c7b034 /
+libogi cd0b04f. Root verified119 frozen entries, Run1 ancestry, four clean
+trees and native idle. Run3 C176/App208 is selected before code; seven later
 scopes remain unselected. Earlier completed campaigns are not recounted.
 
 **Historical budget correction:** the
@@ -16,9 +16,8 @@ supersedes old App202–205 all-App2/global-max4 claims. Source productions used
 Release/ASan/TSan test helpers actually inherited4. Results, input hashes and
 absolute costs remain; actual C overlap is not inferred. Original histories,
 scripts and checkpoints remain unchanged, with no forensic rerun or matched
-timing claim. C174/App206 actual commands were verified2. For Run2 retain
-C2/App2, serial profiles/CTest1, and check actual scripts/argv before every
-copied helper/profile; do not infer a loan or add a scheduler.
+timing claim. Current campaigns use verified C2/App2, serial profiles/CTest1;
+check actual copied scripts/argv before each profile and infer no loan.
 
 C advances difficult semantics through useful source-to-MIR slices: derived
 identity/completion, then object/pointer memory, aggregates, VLA and atomics as
@@ -27,49 +26,71 @@ syntax/semantic policy authored, mechanisms small and compiled, and build/RSS/
 coupling practical without peak-performance tuning.
 
 Larch3 targets NON-SCALING functional parity, including FASTA/Newick construction
-and VCF application during this batch. Following saved optimizer routing,
-Run2 adds useful Newick output. Further verified frontiers may include objective
-trimming, diverse extraction and distributions; do not spend the batch on
-scorer/capacity/throughput or repeated minor policy changes. Full non-ML/NN
-parity remains the target; novel optimizers follow it. No larch2 comparison,
-mandatory20B/timing win, push or production-qualification gate. Authors remain
-native-free; reviewed committed source precedes production, final test holds
-precede compilation, and only affected failed checks rerun. No eleventh campaign.
+and VCF application during this batch. Following saved routing and Newick output,
+Run3 builds an actual FASTA/Newick TREE loader and usable assignment CLI. Further
+verified frontiers may include objective trimming, diverse extraction and
+distributions; do not spend the batch on scorer/capacity/throughput or repeated
+minor policy changes. Full non-ML/NN parity remains the target; novel optimizers
+follow it. No larch2 comparison, mandatory20B/timing win, push or production gate.
+Authors remain native-free; preserve failures and retry only affected checks.
+No eleventh campaign is selected or authorized.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c174183--larch206215)
-owns progress; [CAMPAIGN-175](../ckit/CAMPAIGN-175.md) owns exact selected scope.
+owns progress; [CAMPAIGN-176](../ckit/CAMPAIGN-176.md) owns exact selected scope.
 
-## Run2 — C175 / larch207: selected before code
+## Run3 — C176 / larch208: selected before code
 
-App207 adds budgeted native TREE Newick export and `save(NAME,PATH,newick)`;
-existing protobuf save behavior remains. Export finalized actual TREEs with a
-single UA child, omit UA and preserve stored child order. Only primary LEAF
-labels are emitted (compat_sample, otherwise first sample); internal labels,
-other aliases, weights, genomes and annotations are omitted. This is an explicit
-topology projection, not a lossless replacement for native protobuf. Quote every
-label with doubled apostrophes, and reject missing/empty/NUL/control labels.
-Single-leaf trees are valid; do not silently sample a DAG.
+App208 adds a strict native FASTA+Newick owned TREE loader and immediate CLI
+that reads three input_source owners, loads, runs existing Fitch reassignment/
+verification and writes exclusive native protobuf. The result is immediately
+usable by current loading/optimization workflows; this is not an unused parser
+API. Borrow input bytes without copying a full alignment matrix. The loader
+accepts ordinary reference UA only and rejects external boundary context.
 
-Exact nine paths are new `include/ogi_phylo/save_newick.hpp`, new
-`src/save_newick.cpp`, `CMakeLists.txt`, `include/ogi_phylo/larch3.hpp`,
-`src/larch3_workspace.cpp`, `src/larch3_grammar.hpp`,
-`src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp` and
-`src/larch3.cpp`. app_source first commits the narrow production CMake source
-binding, then the eight implementation paths. Reuse the existing SAVE kind/fact
-format tag and factor grammar families within64 atoms, without raising limits.
+Exact five paths are new `include/ogi_phylo/fasta_newick.hpp`, new
+`src/fasta_newick.cpp`, new `tools/fasta_newick.cpp`, `CMakeLists.txt` and
+`include/ogi_phylo/graph.hpp` (appended source_format tag). app_source first
+peer-reviews/commits the production library source and ogi_phylo_fasta_newick tool
+binding before NEW tests. The native load API takes borrowed alignment/Newick/
+reference byte views, load options, owned output/error and optional metrics.
+CLI requires --fasta/--newick/--reference/--output with explicit independent
+source, score, output and writer budgets. No resident grammar in this slice.
 
-The compiled writer uses an explicit memory budget, iterative stack and fixed
-output buffer. Validate all shape/name/quota conditions before exclusive file
-creation; preexisting files remain untouched. Report genuine partial I/O
-failure honestly. The resident wrapper uses the same native writer; no view
-export, hidden sampling, scorer/kernel/allocator tuning or new state framework.
-Finite proof covers actual sampled/Fitch TREE export, independent literal/
-scanner topology and quoted names, stable order, UA/internal-label omission,
-single leaf, DAG rejection, preflight staging, exclusive create and natural I/O
-failure/report drain. No forced partial-file hook or unavailable partial-write
-witness is required; record an explicit source-audit limit if that case cannot
-be exercised naturally. Test actors own disjoint NEW auto-discovered tests. No
-native outcome is claimed before qualification.
+Match full trimmed FASTA headers and decoded UTF8 leaf labels exactly, with a
+bijection and no duplicate, missing or extra names. Normalize ACGT only; support
+CRLF, multiline records and whitespace, require equal nonzero reference width
+and positions within INT32_MAX, and explicitly reject N/IUPAC/gaps. Reference
+is one-record FASTA or raw sequence. Preserve decoded internal Newick labels
+(including empty) and child/clade order; parsed branch lengths are not objective
+weights. Finite independent sequence/mutation/topology fixtures, input-owner
+death, staged format/quota/name failures and real CLI assigned-PB reload/verify
+prove usable functionality. No native outcome is claimed before qualification.
+
+## Run2 — C175 / larch207: complete
+
+App207 qualifies native/resident/authored TREE-only Newick topology projection,
+with quoted primary leaf names, stable order, UA/internal-label/other-alias/
+weight/genome omission and full preflight before exclusive creation.
+[App receipt](../ogi-phylo-results/campaign175-larch207.ytvl559c/app-final-summary.md):
+FIRST production0bb5190 passed32.713s/145556KiB/22 TUs. Two pre-test save-prefix
+strings were repaired in source6cc423f with only affected TUs/links rebuilt
+(12.576s); no runtime failure or full replay occurred. Two NEW test files were
+renamed without changing content so existing CMake rules link resident calls;
+final holds were reissued before compilation.
+
+FIRST Release8, NEW ASan2 and the actual new-format CLI all pass. Existing graph
+CLI contributes28 processes,29 driver processes total. Independent literal/
+scanner and owned sampled/Fitch fixtures prove quotes/UTF8/order, single leaf,
+owner death and exact legacy protobuf payload. An isolated RLIMIT child really
+writes one byte before failure, retaining partial-file evidence and parent
+signal/limit state; scratch drains. This is explicit topology projection,
+not an archival format or implicit DAG sampler. TSan is omitted proportionately
+because the writer introduces no shared mutable state/concurrency mechanism.
+
+Nine commands total89.199s/54 compile attempts, zero shared TUs/warnings.
+Actual App2/CTest1/profile ordering and ASan flags were checked. No failed-test
+retry, benchmark, larch2 comparison or mandatory20B run occurred. Historical
+budget metadata remains superseded by the preserved front erratum.
 
 ## Run1 — C174 / larch206: complete
 
