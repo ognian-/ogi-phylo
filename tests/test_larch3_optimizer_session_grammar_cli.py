@@ -15,6 +15,9 @@ STATES=((0,0,0),)+((1,0,0),)*5
 NAMES={3:b'c',4:b'a',5:b'b'}
 EDGES=((0,1,0,-0.),(1,2,0,2.),(1,3,1,3.),(2,4,0,4.),(2,5,1,5.))
 MODES=('minimum','minimum_uniform','all_local','all_uniform')
+def routing_defaults(proper):
+    return dict(switch_after=0 if proper else 2**64-1,min_leaves=2,max_leaves=2 if proper else 2**64-1,
+      refresh_enabled=1,refresh_source_limit_bytes=8388608)
 def expected():
     ids=roles(dict(enumerate(STATES)),NAMES,EDGES,0)
     arcs=Counter((ids[p],ids[c],k,struct.pack('<f',weight),
@@ -70,7 +73,9 @@ class SessionGrammarCli(unittest.TestCase):
                         totals=[6]*7+[2]*4
                         self.assertEqual([p['total_iterations'] for p in progress],totals)
                         for p,total in zip(progress,totals):
-                            self.assertEqual(len(p),16);self.assertEqual(p['initialized'],1)
+                            self.assertEqual(len(p),21);self.assertEqual(p['initialized'],1)
+                            routing=routing_defaults(total==2)
+                            self.assertEqual({key:p[key] for key in routing},routing)
                             self.assertEqual(p['completed_iterations'],p['next_iteration'])
                             self.assertEqual(p['attempted_iterations'],p['next_iteration'])
                             self.assertEqual(p['failed'],0);self.assertEqual(p['pending_resume'],0)
@@ -87,11 +92,16 @@ class SessionGrammarCli(unittest.TestCase):
                         self.assertEqual([p['last_whole'] for p in begins],[1,0])
                         self.assertEqual([p['last_proper'] for p in begins],[0,1])
                         self.assertEqual(begins[1]['last_selected_leaves'],2)
-                        for p in begins:self.assertEqual(len(p),21);self.assertEqual(p['admitted'],1)
+                        for p in begins:
+                            self.assertEqual(len(p),26);self.assertEqual(p['admitted'],1)
+                            routing=routing_defaults(bool(p['last_proper']))
+                            self.assertEqual({key:p[key] for key in routing},routing)
                         statuses=self.rows(actual.stdout,'merger_optimize_status')
                         self.assertEqual([p['start'] for p in statuses],[12,12,12,12,20,20])
                         for p in statuses:
-                            self.assertEqual(len(p),7)
+                            self.assertEqual(len(p),12)
+                            routing=routing_defaults(p['start']==20)
+                            self.assertEqual({key:p[key] for key in routing},routing)
                             self.assertEqual((p['initialized'],p['stale'],p['ready'],p['usable'],p['count']),(1,0,1,1,1))
                         graph,nodes,arcs=actual_projection(saved)
                         self.assertEqual((nodes,arcs),expected());self.assertEqual(graph['reference'],b'AAA')
