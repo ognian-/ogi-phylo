@@ -2944,6 +2944,9 @@ bool retained_prefix(sampling_executor_impl& state,working_tree& main,radius_spr
     return operation.max_scan_ns&&clock_ns()-began>=operation.max_scan_ns;
   };
   const auto budget_stop=[&]() noexcept {
+    if(state.options.cancellation.stop_requested()){
+      report.cancelled=true;fail(err,errc::unsupported,parallel.id,"retained prefix cancelled at a soft-budget boundary");return failed();
+    }
     report.budget_exhausted=true;parallel.status=sampling_job_status::succeeded;parallel.problem={};return true;
   };
   for(uint64_t scan_number=0;scan_number<operation.max_commits;++scan_number){
