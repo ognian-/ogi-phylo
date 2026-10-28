@@ -49,7 +49,8 @@ truth oracle(const model& m){truth out{};for(size_t p=0;p<strlen(m.reference);++
       out.states[n][p]=chosen;if(!m.parent[n])out.ua+=chosen!=fixed;}}
   return out;
 }
-bool equal(const graph& g,text_ref value,const char* s){return value.size==strlen(s)&&!memcmp(g.strings.data()+value.offset,s,size_t(value.size));}
+bool equal(const graph& g,text_ref value,const char* s){if(value.size!=strlen(s)||value.offset>g.strings.size()||value.size>g.strings.size()-value.offset)return false;
+  for(uint64_t i=0;i<value.size;++i)if(g.strings[value.offset+i]!=uint8_t(s[i]))return false;return true;}
 bool map(const graph& g,const model& m,uint64_t (&ids)[16]){if(g.nodes.size()!=m.nodes||g.edges.size()!=m.nodes-1||g.root>=m.nodes)return false;
   for(auto& id:ids)id=__UINT64_MAX__;ids[0]=g.root;
   for(uint64_t n=0;n<m.nodes;++n){uint64_t count{};for(uint64_t c=n+1;c<m.nodes;++c)count+=m.parent[c]==n;
