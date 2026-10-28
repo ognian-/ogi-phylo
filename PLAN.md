@@ -2,16 +2,29 @@
 
 ## Current ten-campaign authorization — C184–193 / larch216–225
 
-**1/10 complete.** Root recorded actual Run1 C184/larch216 at
-[2026-10-28 16:19:44 UTC](../ogi-phylo-results/campaign184-larch216.s9v0apgg/run1-completion-checkpoint.json),
+**2/10 complete.** Root recorded actual Run2 C185/larch217 at
+[2026-10-28 16:48:40 UTC](../ogi-phylo-results/campaign185-larch217.htagw0qt/run2-completion-checkpoint.json),
 with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. [CAMPAIGN-185](../ckit/CAMPAIGN-185.md) selects Run2 C185/larch217 before code; no Run2 native
-result yet. Exactly nine authorized campaigns remain.
+records the count. [CAMPAIGN-186](../ckit/CAMPAIGN-186.md) selects Run3 C186/larch218 before code; no Run3 native
+result yet. Exactly eight authorized campaigns remain.
 
 Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
 build. Preserve failures, affected-only retries and prior histories. Existing
 larch2 changes stay untouched/uncommitted; no new larch2 run or compulsory
 20B/timing/biological win. Full C and full non-ML/NN parity remain unfinished.
+
+### Run2 — C185 / larch217: complete
+
+App217 adds opt-in0..16 high-degree support rows to fresh immutable indices,
+keeping default0, one-byte masks and the retained-growth bypass. The finite
+hard-polytomy oracle preserves score/UA and cuts child-site reads1680→1008 over
+56 queries, with504 node-site cells. One row uses104 B support payload and96 B
+per-query copy; these are distinct from total allocation charge. No wall-time
+speedup is claimed.
+[App result](../ogi-phylo-results/campaign185-larch217.htagw0qt/app-result.json):
+Release10/NEW ASan2 all FIRST pass, no failures/repairs/retries; source production
+105.208 s / 161180 KiB, total166.190 s / 105 TUs, peak172368 KiB. No new large
+benchmark or larch2 run.
 
 ### Run1 — C184 / larch216: complete
 
