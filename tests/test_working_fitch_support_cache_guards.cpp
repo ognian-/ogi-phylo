@@ -36,5 +36,23 @@ void promotion_fence(){memory_budget sm{16*mib},wm{16*mib},score_memory{16*mib};
     else{REQUIRE(index.promote_trial(work,move,a,score,ua,promotion,e)&&work.commit_trial(token,e));CHECK(index.prepared()&&index.baseline_score()==18&&index.baseline_ua_score()==3&&promotion.appended_rows==1&&!promotion.work.support_cache_query_cells&&!promotion.work.support_cache_delta_cells);}
     index.release();CHECK(!score_memory.current()&&!score_memory.scratch_current()&&frozen.unchanged(source));
   }}
+void explicit_row_plans(){memory_budget sm{16*mib},wm{16*mib},score_memory{16*mib};graph source{};working_tree work{};error e{};
+  REQUIRE(star(source,sm,3,e)&&work.initialize(source,options(wm),e,{1}));fitch_test::frozen frozen{source};
+  const auto rejected=[&](wd::support_row_plan plan,uint64_t rows){wd::scan_index index{score_memory};working_fitch_index_metrics m{};
+    CHECK(!index.prepare(work,algorithm(rows),working_fitch_leaf_access::point,m,e,&plan)&&e.code==errc::invalid_graph&&!index.prepared()&&!score_memory.current());};
+  uint64_t missing[]{999},leaf[]{2},ua[]{0},duplicate[]{1,1};
+  rejected({missing,1},1);rejected({leaf,1},1);rejected({ua,1},1);rejected({duplicate,2},2);rejected({duplicate,2},1);rejected({nullptr,1},1);
+  alignas(uint64_t) unsigned char misaligned[16]{};rejected({reinterpret_cast<const uint64_t*>(misaligned+1),1},1);
+  {wd::scan_index index{score_memory};working_fitch_index_metrics m{};wd::support_row_plan empty{};
+    REQUIRE(index.prepare(work,algorithm(1),working_fitch_leaf_access::point,m,e,&empty));CHECK(!m.support_cache_rows&&!m.support_cache_bytes&&index.baseline_score()==18);index.release();
+    uint64_t ids[]{1};wd::support_row_plan selected{ids,1};REQUIRE(index.prepare(work,algorithm(1),working_fitch_leaf_access::point,m,e,&selected));
+    CHECK(m.support_cache_rows==1&&m.support_cache_bytes==104);ids[0]=999;
+    spr_result move{};spr_trial_token token{};REQUIRE(work.begin_trial(2,4,move,token,e));uint64_t score{},ua_score{};working_fitch_index_metrics query{};
+    REQUIRE(index.score_trial(work,move,algorithm(1),query,score,ua_score,e));CHECK(score==18&&!ua_score&&query.support_cache_query_cells==3);REQUIRE(work.rollback_scratch_trial(token,e));index.release();
+  }
+  {wd::scan_index growing{score_memory,1};working_fitch_index_metrics m{};uint64_t id=1;wd::support_row_plan plan{&id,1};
+    CHECK(!growing.prepare(work,algorithm(1),working_fitch_leaf_access::point,m,e,&plan)&&e.code==errc::unsupported&&!growing.prepared());}
+  CHECK(!score_memory.current()&&!score_memory.scratch_current()&&frozen.unchanged(source));
 }
-int main(){quota_and_bound();binary_fallback();promotion_fence();if(!failures)puts("support cache bounds, actual quota cleanup, binary fallback and retained promotion fence pass");return failures?1:0;}
+}
+int main(){quota_and_bound();binary_fallback();promotion_fence();explicit_row_plans();if(!failures)puts("support cache bounds, quota cleanup, fallback, promotion and explicit row plans pass");return failures?1:0;}
