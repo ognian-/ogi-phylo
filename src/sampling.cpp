@@ -433,7 +433,8 @@ bool tree_sampler::initialize(const rf_sampling_plan& plan, error& err) noexcept
   err = {};
   if (source_) return fail(err,errc::invalid_graph,0,"tree sampler initialized twice");
   if (!plan.source_ || !plan.source_->finalized || !plan.memory_ ||
-      plan.source_->root >= plan.source_->nodes.size() || !plan.represented_trees_ ||
+      plan.source_->root >= plan.source_->nodes.size() || !plan.reference_trees_ ||
+      (plan.separate_reference_ ? plan.represented_trees_ != 0 : plan.represented_trees_ != plan.reference_trees_) ||
       plan.costs_.size() != plan.source_->nodes.size() || plan.contributions_.size() != plan.source_->nodes.size() ||
       (plan.objective_ != rf_sampling_objective::minimum_sum && plan.objective_ != rf_sampling_objective::maximum_sum) ||
       (plan.policy_ != minimum_sampling_policy::local_edges && plan.policy_ != minimum_sampling_policy::full_minimum_trees) ||
