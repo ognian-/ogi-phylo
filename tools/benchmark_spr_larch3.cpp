@@ -198,7 +198,8 @@ bool run(const configuration& config,observations& out,error& err) noexcept {
   bool okay{};
   {
     graph source{};auto began=clock_ns();
-    {input_source input{};if(!input.open(config.input,{},input_memory,err)||!load_native(input.view(),options(&source_memory),source,err))return false;}
+    {input_source input{};if(!input.open(config.input,{},input_memory,err)||!load_native(input.view(),options(&source_memory),source,err)||
+        !finalize_graph(source,options(&source_memory),err))return false;}
     out.load_ns=clock_ns()-began;out.nodes=source.nodes.size();out.edges=source.edges.size();out.reference_bytes=source.reference_sequence.size;
     out.initial_records=source.mutations.size();
     for(uint64_t i=0;i<source.nodes.size();++i)out.leaves+=source.nodes[i].kind==node_kind::leaf;
