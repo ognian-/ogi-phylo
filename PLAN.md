@@ -2,12 +2,12 @@
 
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
-The NEW ten-campaign authorization is **2/10 ACTIVE**, from baseline
-shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run2 completed once at
-the [actual checkpoint](../ogi-phylo-results/campaign175-larch207.ytvl559c/run2-completion-checkpoint.json),
-2026-10-28 05:54:54.204343 UTC: shared ed75e1f / C ee3aabb / App f7c7b034 /
-libogi cd0b04f. Root verified119 frozen entries, Run1 ancestry, four clean
-trees and native idle. Run3 C176/App208 is selected before code; seven later
+The NEW ten-campaign authorization is **3/10 ACTIVE**, from baseline
+shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run3 completed once at
+the [actual checkpoint](../ogi-phylo-results/campaign176-larch208.c8cs5clt/run3-completion-checkpoint.json),
+2026-10-28 07:01:24.773248 UTC: shared f0fc424 / C c6cd8cc / App48f8839 /
+libogi cd0b04f. Root verified132 frozen entries, Run2 ancestry, four clean
+trees and native idle. Run4 C177/App209 is selected before code; six later
 scopes remain unselected. Earlier completed campaigns are not recounted.
 
 **Historical budget correction:** the
@@ -19,52 +19,79 @@ scripts and checkpoints remain unchanged, with no forensic rerun or matched
 timing claim. Current campaigns use verified C2/App2, serial profiles/CTest1;
 check actual copied scripts/argv before each profile and infer no loan.
 
-C advances difficult semantics through useful source-to-MIR slices: derived
-identity/completion, then object/pointer memory, aggregates, VLA and atomics as
-verified foundations permit. Full C is not promised in ten campaigns. Keep
-syntax/semantic policy authored, mechanisms small and compiled, and build/RSS/
-coupling practical without peak-performance tuning.
+C advances difficult semantics through useful source-to-MIR slices. Following
+canonical identities and current record completion, Run4 adds a real bounded
+object/pointer execution floor. Aggregates, VLA and atomics follow only as
+verified foundations permit; full C is not promised in ten campaigns. Keep
+syntax/semantic policy authored, mechanisms small/compiled and build/RSS/coupling
+practical without peak-performance tuning.
 
-Larch3 targets NON-SCALING functional parity, including FASTA/Newick construction
-and VCF application during this batch. Following saved routing and Newick output,
-Run3 builds an actual FASTA/Newick TREE loader and usable assignment CLI. Further
-verified frontiers may include objective trimming, diverse extraction and
-distributions; do not spend the batch on scorer/capacity/throughput or repeated
-minor policy changes. Full non-ML/NN parity remains the target; novel optimizers
-follow it. No larch2 comparison, mandatory20B/timing win, push or production gate.
+Larch3 targets NON-SCALING functional parity. Actual FASTA/Newick construction
+now works; Run4 adds usable VCF SNP application. Further verified frontiers may
+include objective trimming, diverse extraction, distributions and broader input
+coverage. Do not spend the batch on scorer/capacity/throughput or repeated minor
+policy changes. Full non-ML/NN parity remains the target; novel optimizers follow
+it. No larch2 comparison, mandatory20B/timing win, push or production gate.
 Authors remain native-free; preserve failures and retry only affected checks.
 No eleventh campaign is selected or authorized.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c174183--larch206215)
-owns progress; [CAMPAIGN-176](../ckit/CAMPAIGN-176.md) owns exact selected scope.
+owns progress; [CAMPAIGN-177](../ckit/CAMPAIGN-177.md) owns exact selected scope.
 
-## Run3 — C176 / larch208: selected before code
+## Run4 — C177 / larch209: selected before code
 
-App208 adds a strict native FASTA+Newick owned TREE loader and immediate CLI
-that reads three input_source owners, loads, runs existing Fitch reassignment/
-verification and writes exclusive native protobuf. The result is immediately
-usable by current loading/optimization workflows; this is not an unused parser
-API. Borrow input bytes without copying a full alignment matrix. The loader
-accepts ordinary reference UA only and rejects external boundary context.
+App209 adds native VCF SNP overlay and a real CLI pipeline: native PB input→
+overlay→existing Fitch assignment/verification→exclusive native PB output.
+Exact four paths are new `include/ogi_phylo/vcf.hpp`, `src/vcf.cpp`,
+`tools/vcf.cpp` and `CMakeLists.txt`. app_source first peer-reviews/commits the
+production source and ogi_phylo_vcf tool binding before NEW tests. Native API
+takes finalized source graph, borrowed VCF and explicit contig mapping, load
+options, fresh owned output/error and optional metrics. CLI exposes --input/
+--vcf/--chrom/--output and separate source/overlay/score/output/writer budgets.
 
-Exact five paths are new `include/ogi_phylo/fasta_newick.hpp`, new
-`src/fasta_newick.cpp`, new `tools/fasta_newick.cpp`, `CMakeLists.txt` and
-`include/ogi_phylo/graph.hpp` (appended source_format tag). app_source first
-peer-reviews/commits the production library source and ogi_phylo_fasta_newick tool
-binding before NEW tests. The native load API takes borrowed alignment/Newick/
-reference byte views, load options, owned output/error and optional metrics.
-CLI requires --fasta/--newick/--reference/--output with explicit independent
-source, score, output and writer budgets. No resident grammar in this slice.
+First profile is an ordinary-reference-UA TREE with uniquely named primary
+single-identity selected leaves. VCF headers may select a subset; unmentioned
+leaves and positions remain. No alias expansion or implicit DAG sampling.
+CHROM must match the caller's explicit mapping, not a descriptive reference ID;
+REF/POS match source reference/bounds. Find GT at its actual FORMAT position,
+parse full numeric multi-ALT indexes and haploid/homozygous diploid / or |.
+GT0 truly removes prior variation. Reject uncertainty/missing/heterozygous calls,
+IUPAC/gaps/indels, unknown/duplicate sample columns and duplicate/decreasing sites.
 
-Match full trimmed FASTA headers and decoded UTF8 leaf labels exactly, with a
-bijection and no duplicate, missing or extra names. Normalize ACGT only; support
-CRLF, multiline records and whitespace, require equal nonzero reference width
-and positions within INT32_MAX, and explicitly reject N/IUPAC/gaps. Reference
-is one-record FASTA or raw sequence. Preserve decoded internal Newick labels
-(including empty) and child/clade order; parsed branch lengths are not objective
-weights. Finite independent sequence/mutation/topology fixtures, input-owner
-death, staged format/quota/name failures and real CLI assigned-PB reload/verify
-prove usable functionality. No native outcome is claimed before qualification.
+Preserve source geometry, labels/samples/annotations, reference/source IDs and
+weight bits; rebuild canonical endpoint mutations, then let existing Fitch
+choose ancestors. Mutation annotations and existing PB projection losses are
+not claimed archival. Finite independent full/subset/singleton GT0/multi-ALT/
+FORMAT/oracle and real CLI conversion/inspection proofs exercise useful output,
+source immutability, owner death and failure drain. General DAG/aliased-leaf
+workflows need distinct qualification and remain deferred. No scaling campaign
+or native outcome is claimed by this precode.
+
+## Run3 — C176 / larch208: complete
+
+App208 qualifies the strict owned FASTA+Newick TREE loader and real converter
+through existing Fitch assignment/verification to exclusive assigned native PB.
+[App receipt](../ogi-phylo-results/campaign176-larch208.c8cs5clt/app-final-summary.md):
+early CMake44fc289/source48f8839 pass FIRST production, Release7, NEW ASan2,
+positive converter/inspector pair and three real CLI failures. Five driver
+processes total; no source repair, runtime failure or failed-test retry. A raw
+singleton UA oracle was corrected before native test compilation, preserving
+source/assigned fixtures and original review history.
+
+Independent Sankoff/raw/assigned genotype/topology/reference oracles, owner
+death, exact UTF8/header bijection and strict failures pass. Real CDRA4 CLI
+creates8 nodes/7 edges/4 leaves/6 sites: raw six mutations→assigned score5/UA1,
+with canonical endpoint mutations and +0 weights. Internal labels survive the
+native loader but existing PB omits them and original Newick spelling. N/IUPAC/
+gaps, external root context, resident import and VCF remain deferred by App208;
+admitted failure requires destroying partial output.
+
+Production took111.738s/160488KiB/63 TUs; public graph.hpp caused expected
+library/resident/tool rebuild fanout. Nine commands total167.333s/108 attempts,
+zero shared TUs and four inherited warning emissions; maximum childRSS171552KiB.
+All actual builds2/CTest1/profiles were checked. TSan was omitted for the
+synchronous loader/tool without a new shared mutable mechanism; ASan checks
+ownership. No benchmark/larch2/20B/production-qualification claim.
 
 ## Run2 — C175 / larch207: complete
 
