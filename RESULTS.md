@@ -2,16 +2,42 @@
 
 ## Current ten-campaign authorization — C184–193 / larch216–225
 
-**8/10 complete.** Root recorded actual Run8 C191/larch223 at
-[2026-10-28 20:48:27 UTC](../ogi-phylo-results/campaign191-larch223.mqzilfuc/run8-completion-checkpoint.json),
+**9/10 complete.** Root recorded actual Run9 C192/larch224 at
+[2026-10-28 21:14:02 UTC](../ogi-phylo-results/campaign192-larch224.tky6vs71/run9-completion-checkpoint.json),
 with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. [CAMPAIGN-192](../ckit/CAMPAIGN-192.md) selects Run9 C192/larch224 before code;
-no Run9 native outcome yet. Two authorized campaigns remain.
+records the count. [CAMPAIGN-193](../ckit/CAMPAIGN-193.md) selects final Run10 C193/larch225 before code;
+no Run10 native outcome yet. Only this final campaign remains; no eleventh.
 
 Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
 build. Preserve failures, affected-only retries and prior histories. Existing
 larch2 changes stay untouched/uncommitted; no new larch2 run or compulsory
 20B/timing/biological win. Full C and full non-ML/NN parity remain unfinished.
+
+### Run9 — C192 / larch224: complete
+
+App224 fills the initial shared index with disjoint site ranges on the existing
+pool and binds it only after join. Four nonempty ranges include nonzero stream
+starts; exact score/UA, one mask/cache build, retained endpoints and source-free
+PB agree with serial/independent controls. Real worker quota failure and owner
+rejection leave no bindable index. Warm retained steps reuse/promote normally.
+[App result](../ogi-phylo-results/campaign192-larch224.tky6vs71/app-result.json):
+Release8/ASan2 all FIRST pass, no failures. Production 17.756 s;
+total 67.040 s / 42 TUs, peak 267392 KiB. No new scheduler/public schema.
+
+### Matched 20C preparation check after Run9
+
+[Measurement](../ogi-phylo-results/campaign192-larch224.tky6vs71/prepare20c/measurement.json):
+rows requested 16/selecting 14, packet 256, two packets. Workers 1/4 score the
+same 510 valid pairs plus 2 invalid and retain 158600 / UA 0 with no owner.
+
+| Observation | One worker | Four workers |
+| --- | ---: | ---: |
+| Index preparation seconds | 11.818 | 4.263 |
+| Whole-process seconds | 13.216 | 5.379 |
+| Peak RSS, KiB | 2274744 | 2367940 |
+
+This is one matched preparation pair, with higher parallel RSS; it establishes
+neither statistical timing confidence nor a larch2 comparison.
 
 ### Run8 — C191 / larch223: complete
 
