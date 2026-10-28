@@ -66,34 +66,44 @@ constexpr atom stats_named[]{stats_keyword, opening, name, closing};
 constexpr atom drop_named[]{drop_keyword, opening, name, closing};
 constexpr atom save_quoted[]{save_keyword, opening, name, comma, quoted, closing};
 constexpr atom save_named[]{save_keyword, opening, name, comma, alias_name, closing};
+constexpr atom newick_format{atom_kind::literal, {"newick", 6}};
+constexpr atom save_newick_quoted[]{save_keyword, opening, name, comma, quoted, comma, newick_format, closing};
+constexpr atom save_newick_named[]{save_keyword, opening, name, comma, alias_name, comma, newick_format, closing};
 constexpr atom validate_one[]{validate_keyword, opening, name, closing};
 constexpr atom validate_two[]{validate_keyword, opening, name, comma, base_name, closing};
 constexpr atom validate_three[]{validate_keyword, opening, name, comma, base_name,
   comma, fragment_name, closing};
 constexpr atom validate_four[]{validate_keyword, opening, name, comma, base_name,
   comma, fragment_name, comma, second_fragment_name, closing};
-// Ten whole signatures / sixty atoms. Path kind and name-list arity are actual
-// syntax alternatives, not a subsequent split_arguments/verb acceptance switch.
+// Separate authored SAVE family keeps each description below64 atoms. Path
+// kind, format and name-list arity remain exact whole grammar alternatives.
 constexpr production object_alternatives[]{
   {1, uint64_t{1} << (load_kind - 1), load_quoted, 6},
   {2, uint64_t{1} << (load_kind - 1), load_named, 6},
   {3, uint64_t{1} << (stats_kind - 1), stats_named, 4},
   {4, uint64_t{1} << (drop_kind - 1), drop_named, 4},
-  {5, uint64_t{1} << (save_kind - 1), save_quoted, 6},
-  {6, uint64_t{1} << (save_kind - 1), save_named, 6},
   {7, uint64_t{1} << (validate_kind - 1), validate_one, 4},
   {8, uint64_t{1} << (validate_kind - 1), validate_two, 6},
   {9, uint64_t{1} << (validate_kind - 1), validate_three, 8},
   {10, uint64_t{1} << (validate_kind - 1), validate_four, 10}
 };
-constexpr syntax_description object_syntax{object_alternatives, 10, true};
-struct object_signature { uint64_t kind; uint8_t names; object_path path; };
+constexpr syntax_description object_syntax{object_alternatives, 8, true};
+constexpr production save_alternatives[]{
+  {5, uint64_t{1} << (save_kind - 1), save_quoted, 6},
+  {6, uint64_t{1} << (save_kind - 1), save_named, 6},
+  {11, uint64_t{1} << (save_kind - 1), save_newick_quoted, 8},
+  {12, uint64_t{1} << (save_kind - 1), save_newick_named, 8}
+};
+constexpr syntax_description save_syntax{save_alternatives, 4, true};
+struct object_signature { uint64_t kind; uint8_t names; object_path path; save_format format{}; };
 constexpr object_signature object_signatures[]{
   {load_kind,1,object_path::quoted}, {load_kind,1,object_path::named},
   {stats_kind,1,object_path::none}, {drop_kind,1,object_path::none},
   {save_kind,1,object_path::quoted}, {save_kind,1,object_path::named},
   {validate_kind,1,object_path::none}, {validate_kind,2,object_path::none},
-  {validate_kind,3,object_path::none}, {validate_kind,4,object_path::none}
+  {validate_kind,3,object_path::none}, {validate_kind,4,object_path::none},
+  {save_kind,1,object_path::quoted,save_format::newick},
+  {save_kind,1,object_path::named,save_format::newick}
 };
 constexpr production object_prefix[]{
   {uint32_t(load_kind),0,load_quoted,1}, {uint32_t(stats_kind),0,stats_named,1},
@@ -1964,7 +1974,8 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   output.kind = prefixes.matches[0].id;
   output.problem = context.subject().source;
   syntax_matches matches{};
-  const auto result = match(object_syntax,stream,0,count,matches);
+  const auto& description = output.kind == save_kind ? save_syntax : object_syntax;
+  const auto result = match(description,stream,0,count,matches);
   if (result == status::matched) {
     if (matches.count != 1) return status::invalid;
     const auto& selected = matches.matches[0];
@@ -1976,6 +1987,7 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
     prepared.candidates = selected.candidates;
     prepared.name_count = signature.names;
     prepared.path_form = signature.path;
+    prepared.format = signature.format;
     for (size_t i = 0; i < signature.names; ++i) {
       const auto& capture = selected.captures[i];
       if (!capture.present || capture.end != capture.begin + 1) return status::invalid;
@@ -2157,7 +2169,7 @@ char const* object_command_signature(uint64_t kind) noexcept {
   switch (kind) {
     case load_kind: return "expected load(NAME, \"PATH\")";
     case stats_kind: return "expected stats(NAME)";
-    case save_kind: return "expected save(NAME, \"PATH\")";
+    case save_kind: return "expected save(NAME, \"PATH\"[, newick])";
     case drop_kind: return "expected drop(NAME)";
     case validate_kind: return "expected validate(NAME0[, NAME1[, NAME2[, NAME3]]])";
     default: return "unknown object command grammar operation";

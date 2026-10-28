@@ -108,6 +108,7 @@ constexpr size_t environment_word = 14;
 // Only constants and one-name path commands use this tagged layout. A path
 // borrows its original quoted literal by full owner generation, never by pointer.
 constexpr size_t path_owner_word = 7, constant_type_word = 15;
+constexpr size_t save_format_word = 8;
 enum class constant_type : uint64_t { number = 0, path = 1, path_name = 2 };
 static_assert(uint64_t(grammar_detail::object_path::quoted) == uint64_t(constant_type::path));
 static_assert(uint64_t(grammar_detail::object_path::named) == uint64_t(constant_type::path_name));
@@ -170,7 +171,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::retire: return {"expected retire(RUN)", 1, 1, 0, false};
     case command_kind::drop: return {"expected drop(NAME)", 1, 1, 0, false};
     case command_kind::objects: return {"objects takes no arguments", 0, 0, 0, false};
-    case command_kind::save: return {"expected save(NAME, \"PATH\")", 2, 1, 0, true};
+    case command_kind::save: return {"expected save(NAME, \"PATH\"[, newick])", 2, 1, 0, true};
     case command_kind::fitch: return {"expected fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])", 2, 2, 0, false};
     case command_kind::merge: return {"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
     case command_kind::merge_prepared: return {"expected merge_prepared(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
@@ -991,6 +992,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     if (object.kind == grammar_detail::validate_kind)
       syntax.words[list_name_count_word] = object.name_count;
+    if (object.kind == grammar_detail::save_kind)
+      syntax.words[save_format_word] = uint64_t(object.format);
     if (object.path_form != grammar_detail::object_path::none) {
       const auto token = context.token_at(object.path.begin);
       syntax.words[path_begin_word] = token.source.begin - origin;
@@ -5252,14 +5255,31 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         (unsigned long long)workspace.load_count(), (unsigned long long)workspace.owned_bytes(), (unsigned long long)workspace.reserved_bytes());
     } else if (kind == command_kind::save) {
       memory_budget writer{uint64_t{128} << 10}; native_save_metrics metrics{};
+      newick_save_metrics newick_metrics{};
+      const auto format = grammar_detail::save_format(value.words[save_format_word]);
+      if (format != grammar_detail::save_format::native && format != grammar_detail::save_format::newick) {
+        fail(err, errc::malformed, region.source.begin, "invalid save format"); return failed();
+      }
       if (!decode_owned_path(impl_->graph, value, path, err, false) ||
-          !workspace.lookup(names[0], handle, err) || !workspace.save_graph(handle, path, writer, err, metrics)) {
+          !workspace.lookup(names[0], handle, err) ||
+          !(format == grammar_detail::save_format::newick
+            ? workspace.save_graph_newick(handle, path, writer, err, newick_metrics)
+            : workspace.save_graph(handle, path, writer, err, metrics))) {
         char cause[80]{}; snprintf(cause,sizeof(cause),"%s",err.message);
         snprintf(impl_->diagnostic,sizeof(impl_->diagnostic),"save failed: %.54s; any newly created output may be partial",cause);
         err.message=impl_->diagnostic; return failed();
       }
       ++impl_->committed;
-      if (output) written = fprintf(output,
+      if (output && format == grammar_detail::save_format::newick) written = fprintf(output,
+        "saved_newick %s handle=%u:%llu nodes=%llu edges=%llu leaves=%llu encoded_bytes=%llu bytes_written=%llu write_calls=%llu max_depth=%llu buffer_bytes=%llu stack_bytes=%llu scratch_charge_bytes=%llu allocations=%llu tracked_copy_bytes=%llu total_ns=%llu\n",
+        names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)newick_metrics.nodes,
+        (unsigned long long)newick_metrics.edges, (unsigned long long)newick_metrics.leaves,
+        (unsigned long long)newick_metrics.encoded_bytes, (unsigned long long)newick_metrics.bytes_written,
+        (unsigned long long)newick_metrics.write_calls, (unsigned long long)newick_metrics.max_depth,
+        (unsigned long long)newick_metrics.buffer_bytes, (unsigned long long)newick_metrics.stack_bytes,
+        (unsigned long long)newick_metrics.scratch_charge_bytes, (unsigned long long)newick_metrics.allocations,
+        (unsigned long long)newick_metrics.tracked_copy_bytes, (unsigned long long)newick_metrics.total_ns);
+      else if (output) written = fprintf(output,
         "saved %s handle=%u:%llu nodes=%llu edges=%llu mutations=%llu alleles=%llu encoded_bytes=%llu bytes_written=%llu write_calls=%llu buffer_bytes=%llu scratch_charge_bytes=%llu allocations=%llu tracked_copy_bytes=%llu total_ns=%llu\n",
         names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)metrics.nodes,
         (unsigned long long)metrics.edges, (unsigned long long)metrics.mutations, (unsigned long long)metrics.alleles,
@@ -5304,7 +5324,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     } else if (kind == command_kind::help) {
       ++impl_->committed;
       if (output) written = fprintf(output,
-        "load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
+        "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
+        "Newick saves an explicit TREE topology with quoted primary leaf names; UA/internal labels, aliases, weights and genomes are omitted.\n"
         "sample_batch(PREFIX, DAG, SEED, START, COUNT);\n"
         "sample_min_many(PREFIX, SOURCE, SEED, START, COUNT); stored-mutation minimum trees.\n"
         "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views into retained SPR.\n"

@@ -11,7 +11,8 @@ inline constexpr uint64_t optimize_drift_policy_key = 0x6c61726368330003ULL;
 // Optional copied execution policy on the SAME command owner. Words0..4 are
 // command kind, scan lanes, candidate lanes, private WORK cap, private OUTPUT cap.
 // Word5 is the existing move-mode tag. Word6 optionally carries saved ordinary
-// ranked K1..50 (zero omitted); words7..15 remain unused.
+// ranked K1..50 (zero omitted); words7..9 carry optional saved routing and
+// words10..15 remain unused.
 inline constexpr uint64_t optimize_execution_policy_key = 0x6c61726368330004ULL;
 // Optional nonnegative scoring policy: words0..3 are kind, PC, NC, QUERY.
 inline constexpr uint64_t optimize_scoring_policy_key = 0x6c61726368330005ULL;
@@ -85,6 +86,9 @@ struct resident_command_syntax {
   ckit::span problem{};
 };
 enum class object_path : uint64_t { none, quoted, named };
+// SAVE alone uses word8 for this format tag; validate's name ranges own the
+// same word in their distinct command layout. Native is the omitted default.
+enum class save_format : uint64_t { native, newick };
 enum class object_action : uint16_t {
   one_name, name_list, input_quoted, input_named, output_quoted, output_named,
   prefixed_name_list, fixed_two_names, zero_names
@@ -93,6 +97,7 @@ struct object_command_syntax {
   uint64_t kind{}, candidates{}, name_count{};
   ckit::grammar::token_range names[4]{}, path{};
   object_path path_form{};
+  save_format format{};
   ckit::span problem{};
 };
 struct named_graph_command_syntax {

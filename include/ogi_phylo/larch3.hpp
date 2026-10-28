@@ -3,6 +3,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi_phylo/save_newick.hpp>
 #include <ogi_phylo/fitch.hpp>
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/merge_prepare.hpp>
@@ -2124,6 +2125,11 @@ class workspace {
   // is not filesystem rollback. Successful response/output is a separate step.
   bool save_graph(object_handle, const char* path, memory_budget& writer,
                   error&, native_save_metrics&) const noexcept;
+  // The same exclusive-save/admission contract, but a TREE-only topology
+  // projection with quoted primary leaf names. UA, internal labels, aliases,
+  // weights, genomes and boundary context are omitted; see save_newick.hpp.
+  bool save_graph_newick(object_handle, const char* path, memory_budget& writer,
+                         error&, newick_save_metrics&) const noexcept;
   // Destroy one checked graph/name owner and invalidate its handles/views.
   // The source of ANY retained run phase is protected until that run retires.
   // Independent sampled/result copies and unrelated graphs/runs survive; this

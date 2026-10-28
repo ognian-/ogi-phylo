@@ -1319,6 +1319,29 @@ bool workspace::save_graph(object_handle handle, const char* path, memory_budget
   // and releases it on every path. No workspace owner or view is retired here.
   return save_native(*value, path, writer, err, metrics);
 }
+bool workspace::save_graph_newick(object_handle handle, const char* path, memory_budget& writer,
+                                  error& err, newick_save_metrics& metrics) const noexcept {
+  metrics = {};
+  const auto* value = graph_view(handle, err); if (!value) return false;
+  if (!value->finalized) return fail(err, errc::invalid_graph, 0, "save requires a finalized workspace graph");
+  if (!path || !*path || !strcmp(path, "-")) return fail(err, errc::malformed, 0, "save requires a nonempty file path, not stdout or REPL input");
+  size_t length{}; while (length < 4096 && path[length]) ++length;
+  if (length == 4096) return fail(err, errc::resource_limit, 0, "save path exceeds 4095 bytes");
+  if (&writer == memory_ || (run_ && &writer == &run_->controller))
+    return fail(err, errc::invalid_graph, 0, "save writer must be a dedicated empty external budget");
+  for (const auto& object : objects_) if (object.private_budget == &writer)
+    return fail(err, errc::invalid_graph, 0, "save writer aliases a workspace result budget");
+  if (writer.current()) return fail(err, errc::invalid_graph, 0, "save writer budget must be empty");
+  workspace_snapshot snapshot{}; if (!list_objects(snapshot, err)) return false;
+  uint64_t reservation{};
+  if (!checked_add(snapshot.reserved_bytes, writer.limit(), reservation))
+    return fail(err, errc::overflow, 0, "save writer aggregate reservation overflow");
+  if (reservation > snapshot.aggregate_limit_bytes)
+    return fail(err, errc::resource_limit, 0, "save writer limit exceeds remaining aggregate capacity");
+  // Fixed-UA context is intentionally omitted by this topology projection.
+  // No graph owner, source genome or run boundary is materialized or retired.
+  return save_newick(*value, path, writer, err, metrics);
+}
 bool workspace::load(const char* name, const char* path, object_handle& result, error& err) noexcept {
   uint32_t slot{}; if (!graph_slot(name, slot, err) || !admission(0, false, err)) return false;
   if (!path || !*path || !strcmp(path, "-")) return fail(err, errc::malformed, 0, "load requires a nonempty file path (stdin belongs to the REPL)");
