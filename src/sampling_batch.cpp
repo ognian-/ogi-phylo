@@ -2892,9 +2892,9 @@ bool check_retained_prefix(sampling_executor_impl& state,working_tree& main,
   }
   auto* memory=main.memory();const auto* source=main.source();
   if(!safe(memory,sizeof(memory_budget))||!safe(source->memory,sizeof(memory_budget)))return false;
-  if(!operation.max_commits||!operation.packets_per_scan||job.max_moves!=1||
+  if(!operation.max_commits||(!operation.packets_per_scan&&!operation.max_scan_ns)||job.max_moves!=1||
      job.operation.scoring!=working_fitch_scoring::affected_ancestors||job.lane_count>state.capacity)
-    return fail(err,errc::invalid_graph,job.id,"retained prefix needs positive commit/packet limits, indexed strict K1 and prepared lanes");
+    return fail(err,errc::invalid_graph,job.id,"retained prefix needs a positive commit limit, packets or a soft budget, indexed strict K1 and prepared lanes");
   if(memory==state.options.memory||memory==source->memory)
     return fail(err,errc::invalid_graph,job.id,"retained prefix MAIN needs a distinct private budget");
   uint64_t nodes{},edges{},tail{};
@@ -2916,12 +2916,15 @@ bool retained_prefix(sampling_executor_impl& state,working_tree& main,radius_spr
     const radius_spr_retained_prefix_options& requested,radius_spr_retained_prefix_report& report,error& err) noexcept {
   const auto operation=requested;sampling_spr_batch_metrics batch{};uint64_t admission{},slots{};
   if(!check_retained_prefix(state,main,packet,operation,report,batch,admission,slots,err))return false;
-  report={};report.attempted=true;report.reserved_bytes=admission;err={};const auto began=clock_ns();
+  report={};report.attempted=true;report.reserved_bytes=admission;report.max_scan_ns=operation.max_scan_ns;
+  packet.checkpoint={};err={};const auto began=clock_ns();
   auto& parallel=packet.scan;auto& cohort=report.cohort;auto& execution=cohort.execution.trajectory;
+  parallel.report={};parallel.problem={};packet.packets={};
   cohort.cache_policy=radius_spr_walk_cache_policy::incremental;
   execution.workers_requested=state.options.workers;execution.aggregate_reserved_bytes=admission;
   struct total{radius_spr_retained_prefix_report& report;uint64_t began;
-    ~total(){report.total_ns=clock_ns()-began;report.cohort.execution.trajectory.total_ns=report.total_ns;
+    ~total(){report.total_ns=clock_ns()-began;report.scan_elapsed_ns=report.total_ns;
+      report.cohort.execution.trajectory.total_ns=report.total_ns;
       const auto& c=report.cohort;uint64_t cells=add(c.cache_preparation.support_cache_build_cells,report.support_cache_query_cells);
       cells=add(cells,c.cache_maintenance.work.support_cache_query_cells);cells=add(cells,c.cache_maintenance.support_cache_write_cells);
       report.support_cache_copy_bytes=cells>__UINT64_MAX__/(4*sizeof(uint64_t))?__UINT64_MAX__:cells*(4*sizeof(uint64_t));}
@@ -2937,14 +2940,32 @@ bool retained_prefix(sampling_executor_impl& state,working_tree& main,radius_spr
     parallel.status=report.cancelled&&!batch.failed?sampling_job_status::cancelled:sampling_job_status::failed;
     parallel.problem=err;return false;
   };
+  const auto budget_expired=[&]() noexcept {
+    return operation.max_scan_ns&&clock_ns()-began>=operation.max_scan_ns;
+  };
+  const auto budget_stop=[&]() noexcept {
+    report.budget_exhausted=true;parallel.status=sampling_job_status::succeeded;parallel.problem={};return true;
+  };
   for(uint64_t scan_number=0;scan_number<operation.max_commits;++scan_number){
+    if(operation.max_scan_ns&&state.options.cancellation.stop_requested()){
+      report.cancelled=true;fail(err,errc::unsupported,parallel.id,"retained prefix cancelled at a coordinator boundary");return failed();
+    }
+    if(budget_expired())return budget_stop();
     if(promote&&!promote_walk_cohort(parallel,report.last_move,cohort,state.options.cancellation,err,
         &persistent,report.score,report.ua_score,scratch))return failed();
+    // A zero phase allowance disables its timer, so never pass an exhausted
+    // trajectory's remaining allowance down as zero.
+    uint64_t remaining{};
+    if(operation.max_scan_ns){
+      const auto elapsed=clock_ns()-began;
+      if(elapsed>=operation.max_scan_ns)return budget_stop();
+      remaining=operation.max_scan_ns-elapsed;
+    }
     ++report.attempted_scans;++execution.scan_calls;
     bool accepted{};
     {
       packet_execution phase{state,packet,batch,err,admission,&cohort,slots,&persistent,scratch,
-        operation.packets_per_scan,0,!report.score_known};
+        operation.packets_per_scan,remaining,!report.score_known};
       const bool prepared=phase.prepare();
       if(prepared&&!report.score_known){
         const auto& scan=parallel.report.scan;
@@ -2978,6 +2999,7 @@ bool retained_prefix(sampling_executor_impl& state,working_tree& main,radius_spr
     scan.complete=!packet.checkpoint.prefix_limited;
     if(!packet.checkpoint.available){
       report.converged=packet.checkpoint.neighborhood_complete;
+      if(!report.converged&&(packet.checkpoint.budget_exhausted||budget_expired()))return budget_stop();
       report.prefix_no_improvement=packet.checkpoint.prefix_limited;return true;
     }
     const auto best=packet.checkpoint.best;radius_spr_detail::replay_result replay{};
@@ -2986,7 +3008,9 @@ bool retained_prefix(sampling_executor_impl& state,working_tree& main,radius_spr
     }
     report.last_move=replay.move;report.score=best.score;report.ua_score=best.ua_score;
     ++report.committed_moves;parallel.logical_score=report.score;parallel.logical_ua_score=report.ua_score;promote=true;
+    if(packet.checkpoint.budget_exhausted||budget_expired())report.budget_exhausted=true;
     if(report.committed_moves==operation.max_commits){report.commit_limit_reached=true;return true;}
+    if(report.budget_exhausted)return budget_stop();
   }
   return true;
 }

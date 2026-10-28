@@ -6,10 +6,13 @@
 namespace ogi_phylo {
 struct radius_spr_retained_prefix_options {
   uint64_t max_commits{1},packets_per_scan{1};
+  uint64_t max_scan_ns{};
 };
 struct radius_spr_retained_prefix_report {
   bool attempted{},score_known{},cancelled{};
   bool converged{},prefix_no_improvement{},commit_limit_reached{};
+  bool budget_exhausted{};
+  uint64_t max_scan_ns{},scan_elapsed_ns{};
   uint64_t attempted_scans{},completed_scans{},committed_moves{};
   uint64_t initial_score{},initial_ua_score{},score{},ua_score{};
   uint64_t counted_pairs{},scored_pairs{},invalid_pairs{},profitable_pairs{},ties{},worse{};
@@ -36,6 +39,10 @@ struct radius_spr_retained_prefix_report {
 // no-winner scan converges for the requested radius/source policy; an incomplete
 // no-winner prefix does not establish convergence. A commit-limit stop is bounded
 // progress. No RNG/cross-call state.
+// A positive soft budget covers initial preparation, promotions, joined scans
+// and replay across the whole call. Checks occur at joined boundaries; a
+// winning joined prefix may commit once after time expires. Final verification
+// belongs to the owner and is outside this scan budget. Zero disables time.
 // Later failure retains real prior MAIN commits/report score, never the failed
 // scan's witness. Final owning output still needs independent Fitch validation.
 }
