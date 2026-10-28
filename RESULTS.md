@@ -5,8 +5,8 @@
 **3/10 complete.** Root recorded actual Run3 C186/larch218 at
 [2026-10-28 17:15:30 UTC](../ogi-phylo-results/campaign186-larch218.h84xgfjv/run3-completion-checkpoint.json),
 with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. Seven authorized campaigns remain; the next paired scope is
-being finalized and has no START yet.
+records the count. [CAMPAIGN-187](../ckit/CAMPAIGN-187.md) selects Run4 C187/larch219 before code;
+no Run4 native outcome yet. Seven authorized campaigns remain.
 
 Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
 build. Preserve failures, affected-only retries and prior histories. Existing
