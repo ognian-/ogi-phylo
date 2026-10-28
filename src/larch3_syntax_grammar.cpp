@@ -938,8 +938,12 @@ constexpr resident_operation resident_operations[]{
    "expected merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP)", 1, 1, 5},
   {uint32_t(merger_collect_all_rounds_kind), {merger_collect_all_rounds_alternatives, 1, true},
    "expected merger_collect_all_rounds(M,S,I,N,R,C,ROUNDS,PATIENCE)", 1, 1, 7},
-  {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives,6,true},
-   "expected merger_publish_trimmed(DEST,M,SOURCE_BYTES), trim_max(DEST,SOURCE), trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE), edge_penalties(SOURCE) or penalty_graph(DEST,SOURCE)",2,2,1}
+  {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives,4,true},
+   "expected merger_publish_trimmed(DEST,M,SOURCE_BYTES), trim_max(DEST,SOURCE) or trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE)",2,2,1},
+  {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives+4,1,true},
+   "expected edge_penalties(SOURCE)",1,no_capture,0,4},
+  {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives+5,1,true},
+   "expected penalty_graph(DEST,SOURCE)",2,no_capture,0,5}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -973,8 +977,8 @@ constexpr production fragment_prefix[]{
   {uint32_t(merger_publish_trimmed_kind),0,trim_rf_min_production,1},
   {uint32_t(merger_publish_trimmed_kind),0,trim_rf_max_production,1},
   {uint32_t(sample_min_many_kind)|0x40000u,0,sample_diverse_production,1},
-  {uint32_t(merger_publish_trimmed_kind),0,edge_penalties_production,1},
-  {uint32_t(merger_publish_trimmed_kind),0,penalty_graph_production,1}
+  {uint32_t(merger_publish_trimmed_kind)|0x40000u,0,edge_penalties_production,1},
+  {uint32_t(merger_publish_trimmed_kind)|0x50000u,0,penalty_graph_production,1}
 };
 // Consumer composition stays below the shared sixteen-alternative cap: merge
 // families precede minimum/search/feedback families, each independently described.
