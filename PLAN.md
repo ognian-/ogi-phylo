@@ -22,6 +22,24 @@ memory advantage visible. Fragment-based optimizer workflows remain a separate
 comparison target; these measurements do not establish their performance.
 The user-authorized larch2 budget patch remains uncommitted in its checkout.
 
+### Steering for the next campaigns
+
+The user explicitly prioritizes **faster candidate scoring and useful deadline
+checkpoints** in the next campaigns. Advance both while retaining the measured
+memory advantage and explicit allocation/lifetime plans. Start scoring work with
+bounded reuse of child-state support and change-driven site work; measure the
+actual CPU/memory tradeoff on the frozen 20C input. Checkpoint work should retain
+a best-so-far candidate across packet boundaries, verify it before publication,
+and save useful progress at a deadline while reporting the scan as incomplete.
+Preserve the existing complete-sweep policy as a selectable control.
+
+Continue using libogi-backed stable topology storage, borrowed immutable
+payloads, and worker-private reused scratch. Improve residual buffer growth and
+per-sweep copying where measured; the 20C memory saving is primarily a scoring
+representation result, and its chain-backed run does not establish a CDRA win.
+Mature generic stable-buffer/arena utilities can move upstream after concrete
+consumer use, without coupling libogi to phylogenetic scoring or languages.
+
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
 The authorization is **10/10 COMPLETE**. The tenth actual campaign completed
