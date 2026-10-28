@@ -533,7 +533,8 @@ constexpr predicate resident_merger_stage_fragment[]{
   {0, 0, __UINT64_MAX__, merger_stage_fragment_kind}, {0, 15, __UINT64_MAX__, 2}
 };
 constexpr predicate resident_sample_min_many[]{
-  {0, 0, __UINT64_MAX__, sample_min_many_kind}, {0, 15, __UINT64_MAX__, 2}
+  {0, 0, __UINT64_MAX__, sample_min_many_kind}, {0, 15, __UINT64_MAX__, 2},
+  {0,record_objective_word,~uint64_t{1},0}
 };
 constexpr predicate resident_spr_min_many[]{
   {0, 0, __UINT64_MAX__, spr_min_many_kind}, {0, 15, __UINT64_MAX__, 2}
@@ -591,6 +592,14 @@ constexpr predicate resident_trim_rf_max[]{
   {0,0,__UINT64_MAX__,merger_publish_trimmed_kind},{0,15,__UINT64_MAX__,3},
   {0,record_objective_word,__UINT64_MAX__,3},{0,rf_numeric_count_word,__UINT64_MAX__,0}
 };
+constexpr predicate resident_diverse_default[]{
+  {0,0,__UINT64_MAX__,sample_min_many_kind},{0,15,__UINT64_MAX__,2},
+  {0,record_objective_word,__UINT64_MAX__,4},{0,5,__UINT64_MAX__,4}
+};
+constexpr predicate resident_diverse_keep[]{
+  {0,0,__UINT64_MAX__,sample_min_many_kind},{0,15,__UINT64_MAX__,2},
+  {0,record_objective_word,__UINT64_MAX__,4},{0,5,__UINT64_MAX__,5}
+};
 // Own syntax and the real immediate source predecessor must both be captured
 // before the staging-only name/environment/literal leaf runs. This grammar, not that
 // native leaf, selects command kind/arity/action and publishes its semantic
@@ -616,7 +625,7 @@ constexpr clause builder_clauses[]{
   {resident_merger_prepared, 2, 9, 0, {}, false, true, 0},
   {resident_merger_add, 2, 10, 0, {}, false, true, 0},
   {resident_merger_stage_fragment, 2, 11, 0, {}, false, true, 0},
-  {resident_sample_min_many, 2, 12, 0, {}, false, true, 0},
+  {resident_sample_min_many, 3, 12, 0, {}, false, true, 0},
   {resident_spr_min_many, 2, 13, 0, {}, false, true, 0},
   {resident_spr_min_best_many, 2, 14, 0, {}, false, true, 0},
   {resident_spr_min_descent_many, 2, 15, 0, {}, false, true, 0},
@@ -634,7 +643,9 @@ constexpr clause all_collect_clauses[]{
   {resident_sample_rf_min,4,25,0,{},false,true,0},
   {resident_sample_rf_max,4,25,0,{},false,true,0},
   {resident_trim_rf_min,4,26,0,{},false,true,0},
-  {resident_trim_rf_max,4,26,0,{},false,true,0}
+  {resident_trim_rf_max,4,26,0,{},false,true,0},
+  {resident_diverse_default,4,27,0,{},false,true,0},
+  {resident_diverse_keep,4,27,0,{},false,true,0}
 };
 // All independently authored groups require the same own syntax and actual
 // predecessor. Their exact kind predicates are disjoint; this is ordered
@@ -642,7 +653,7 @@ constexpr clause all_collect_clauses[]{
 constexpr semantic_description resident_groups[]{
   {inputs, 2, context_clauses, 11, command_key, ckit::fact_domain::semantic},
   {inputs, 2, builder_clauses, 16, command_key, ckit::fact_domain::semantic},
-  {inputs, 2, all_collect_clauses, 8, command_key, ckit::fact_domain::semantic}
+  {inputs, 2, all_collect_clauses, 10, command_key, ckit::fact_domain::semantic}
 };
 constexpr binary_semantic_binding arithmetic[]{
   {1, uint16_t(arithmetic_action::add)},

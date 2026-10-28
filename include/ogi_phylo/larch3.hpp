@@ -10,6 +10,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/merge_prepare.hpp>
 #include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/diverse_sampling.hpp>
 #include <ogi_phylo/retained_spr.hpp>
 #include <ogi_phylo/scored_spr.hpp>
 #include <ogi_phylo/radius_spr.hpp>
@@ -205,6 +206,21 @@ struct resident_rf_sample_report {
   rf_sampling_report preparation{};
   object_handle reference{};
   uint64_t native_source_current_bytes{}, native_controller_current_bytes{};
+};
+struct resident_diverse_job_report {
+  uint64_t logical_id{},pool_index{},fitch_score{},total_rf{},minimum_rf_to_selected{},sum_rf_to_selected{};
+  bool complete{};
+  sampling_metrics sampling{};
+  fitch_metrics reassignment{};
+  fitch_validation_metrics validation{};
+  resident_sample_budget output{};
+};
+struct resident_diverse_sample_report {
+  object_handle source{};
+  uint64_t seed{},start{},pool_size{},count{},keep_target{},published{},reserved_bytes{},total_ns{};
+  bool attempted{},completed{},cancelled{};
+  diverse_sampling_report extraction{};
+  resident_diverse_job_report jobs[4]{};
 };
 struct resident_record_trim_report {
   object_handle source{};
@@ -2254,6 +2270,12 @@ class workspace {
                        object_handle (&outputs)[4], resident_rf_sample_report&, error&) noexcept;
   bool trim_rf_graph(const char* destination, object_handle source, object_handle reference,
                      rf_sampling_objective, object_handle&, resident_rf_trim_report&, error&) noexcept;
+  // Native K remains caller-planned; this registry wrapper preserves its1..4
+  // output batch width. Shortfall is successful and publishes only the chosen
+  // prefix. Accepted failure publishes none and discards private partials.
+  bool sample_diverse_trees(const char* prefix,object_handle source,uint64_t seed,uint64_t start,
+                            uint64_t pool_size,size_t count,uint64_t keep_target,
+                            object_handle (&outputs)[4],resident_diverse_sample_report&,error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
   // trees or anchored fragments, followed by assigned exact-verified owners
   // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including

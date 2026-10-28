@@ -1030,7 +1030,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   if (recognized != ckit::grammar::status::no_match) {
     if (recognized != ckit::grammar::status::matched) {
       delta.fail(recognized == ckit::grammar::status::native_error
-        ? grammar_detail::resident_command_signature(described.kind)
+        ? grammar_detail::resident_command_signature(described.kind,described.record_operation)
         : "resident command syntax grammar configuration failure",
         described.kind == grammar_detail::merger_collect_all_kind || described.kind == grammar_detail::merger_collect_all_rounds_kind ||
           described.kind == grammar_detail::merger_publish_trimmed_kind
@@ -1050,7 +1050,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       syntax.words[grammar_detail::record_objective_word] = described.record_operation;
     // These bounded literal layouts have numeric count at5; old wide-name spans
     // occupy that word and must never be overwritten by a common assignment.
-    if (described.record_operation >= 2) syntax.words[grammar_detail::rf_numeric_count_word] = described.edge_count;
+    if (grammar_detail::reference_rf_operation(described.record_operation)) syntax.words[grammar_detail::rf_numeric_count_word] = described.edge_count;
     else if (command_kind(described.kind) == command_kind::sample_min_many ||
         command_kind(described.kind) == command_kind::spr_min_many ||
         command_kind(described.kind) == command_kind::spr_min_best_many ||
@@ -1076,7 +1076,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       if (edge.begin > __UINT32_MAX__ || edge.end > __UINT32_MAX__) {
         delta.fail("SOURCE_EDGE token range exceeds uint32", context.subject().source); return;
       }
-      syntax.words[(described.record_operation >= 2 ? grammar_detail::rf_numeric_word : first_number_word(command_kind(described.kind))) + i] = uint64_t(edge.begin)
+      syntax.words[(grammar_detail::reference_rf_operation(described.record_operation) ? grammar_detail::rf_numeric_word : first_number_word(command_kind(described.kind))) + i] = uint64_t(edge.begin)
         | (uint64_t(edge.end) << 32);
     }
     delta.narrow(described.candidates);
@@ -2234,7 +2234,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 26 || names < 1 || names > 5 ||
+  if (!opaque || !inputs || count != 2 || action > 27 || names < 1 || names > 5 ||
       ((action == 21) != (value.words[0] == grammar_detail::merger_collect_all_kind)) ||
       ((action == 22) != (value.words[0] == grammar_detail::merger_collect_all_rounds_kind)) ||
       ((action == 23 || action == 24 || action == 26) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
@@ -2253,7 +2253,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     memcpy(name, source.data + size_t(begin), size_t(end - begin));
     if (!valid_name(name)) return fail_names("invalid object identifier",
       {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
-    if ((action == 12 || action == 13 || action == 14 || action == 15 || action == 25) && !i && end - begin > 61)
+    if ((action == 12 || action == 13 || action == 14 || action == 15 || action == 25 || action == 27) && !i && end - begin > 61)
       return fail_names("PREFIX exceeds 61 bytes",
         {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
   }
@@ -2566,6 +2566,26 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
   if ((action == 25 || action == 26) && (names != 3 || value.words[grammar_detail::record_objective_word] < 2 ||
       value.words[grammar_detail::record_objective_word] > 3))
     return fail_names("invalid separate-reference RF command layout",context.subject().source);
+  if(action==27){
+    const auto numbers=value.words[numeric_count_word];
+    if(names!=2||value.words[grammar_detail::record_objective_word]!=4||(numbers!=4&&numbers!=5))
+      return fail_names("invalid diverse sampling command layout",context.subject().source);
+    ckit::span anchors[5]{};const char* messages[]{"SEED must be one decimal uint64 literal","START must be one decimal uint64 literal",
+      "POOL must be one decimal uint64 literal","COUNT must be one decimal uint64 literal","KEEP must be one decimal uint64 literal"};
+    for(size_t i=0;i<size_t(numbers);++i){const auto packed=value.words[numeric_word+i];
+      const auto begin=size_t(uint32_t(packed)),end=size_t(uint32_t(packed>>32));uint64_t number{};
+      if(begin>=context.token_count()||end!=begin+1)return fail_names("invalid diverse literal token range",context.subject().source);
+      const auto token=context.token_at(begin);if(token.kind!=ckit::token_kind::integer||!unsigned_decimal(context.text(token),number))
+        return fail_names(messages[i],token.source);
+      value.words[numeric_word+i]=number;anchors[i]=token.source;
+    }
+    const auto pool=value.words[numeric_word+2],requested=value.words[numeric_word+3];
+    if(requested<1||requested>4)return fail_names("COUNT must be 1..4",anchors[3]);
+    if(pool<requested)return fail_names("POOL must be at least COUNT",anchors[2]);
+    if(value.words[numeric_word+1]>__UINT64_MAX__-(pool-1))return fail_names("START + POOL - 1 exceeds uint64 range",anchors[2]);
+    if(numbers==5&&value.words[numeric_word+4]<requested)return fail_names("KEEP must be at least COUNT",anchors[4]);
+    if(numbers==4)value.words[numeric_word+4]=0;
+  }
   return native_result::ready;
 }
 void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexcept {
@@ -2581,7 +2601,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 27
+    inputs, 2, {}, prepare_resident_command, &native, 28
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -2770,6 +2790,36 @@ bool reference_rf_fields(FILE* output,object_handle reference,const rf_sampling_
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false) &&
     fprintf(output," strict_optimal_rf_sum=%lld rf_shift_sum=%lld rf_optimal_unshifted_sum=%lld\n",
       (long long)p.optimal_sum,(long long)p.shift_sum,(long long)p.optimal_unshifted_sum)>=0;
+}
+bool diverse_response(FILE* output,const char* prefix,const object_handle* handles,const resident_diverse_sample_report& r) noexcept {
+  const auto& e=r.extraction;
+  const response_number fields[]{
+    {"source_slot",r.source.slot},{"source_generation",r.source.generation},{"seed",r.seed},{"start",r.start},
+    {"pool_size",r.pool_size},{"count",r.count},{"keep_target",r.keep_target},{"effective_keep",e.effective_keep},
+    {"attempted",r.attempted},{"completed",r.completed},{"cancelled",r.cancelled},{"published",r.published},
+    {"sampled",e.sampled},{"unique_topologies",e.unique_topologies},{"duplicates",e.duplicates},{"retained",e.retained},
+    {"selected",e.selected},{"completed_outputs",e.completed_outputs},{"shortfall",e.shortfall},{"cutoff_score",e.cutoff_score},
+    {"stored_optimal_records",e.preparation.optimal_mutations},{"fitch_evaluations",e.fitch_evaluations},
+    {"fitch_completed",e.fitch_completed},{"regenerations",e.regenerations},{"topology_comparisons",e.topology_comparisons},
+    {"pair_evaluations",e.pair_evaluations},{"clade_records",e.clade_records},{"reserved_bytes",r.reserved_bytes},
+    {"native_aggregate_reserved_bytes",e.aggregate_reserved_bytes},{"controller_current_bytes",e.controller.current_bytes},
+    {"controller_peak_bytes",e.controller.peak_bytes},{"working_current_bytes",e.working.current_bytes},
+    {"working_peak_bytes",e.working.peak_bytes},{"score_current_bytes",e.score.current_bytes},{"score_peak_bytes",e.score.peak_bytes},
+    {"extraction_ns",e.total_ns},{"total_ns",r.total_ns}
+  };
+  if(fprintf(output,"sample_diverse_many %s",prefix)<0||!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
+  for(size_t i=0;i<size_t(r.published);++i){const auto& j=r.jobs[i];
+    const response_number fields[]{
+      {"index",i},{"handle_slot",handles[i].slot},{"handle_generation",handles[i].generation},{"logical_id",j.logical_id},
+      {"pool_index",j.pool_index},{"fitch_score",j.fitch_score},{"total_rf",j.total_rf},
+      {"minimum_rf_to_selected",j.minimum_rf_to_selected},{"sum_rf_to_selected",j.sum_rf_to_selected},{"complete",j.complete},
+      {"raw_selected_records",j.sampling.selected_mutations},{"assigned_score",j.reassignment.score},{"ua_score",j.reassignment.ua_score},
+      {"nodes",j.reassignment.nodes},{"edges",j.reassignment.edges},{"output_current_bytes",j.output.current_bytes},
+      {"output_peak_bytes",j.output.peak_bytes}
+    };
+    if(fprintf(output,"sample_diverse_job %s_%zu",prefix,i)<0||!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
+  }
+  return true;
 }
 template<class Report>
 bool spr_response_minimum(FILE* output, Report const& report, object_handle source) noexcept {
@@ -4059,7 +4109,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(import_vcf)expected.names=2;
     if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
     const bool reference_rf=(kind==command_kind::sample_min_many || kind==command_kind::merger_publish_trimmed) &&
-      value.words[grammar_detail::record_objective_word]>=2;
+      grammar_detail::reference_rf_operation(value.words[grammar_detail::record_objective_word]);
     if(reference_rf)expected.names=3;
     if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
     if (kind == command_kind::merger_publish_trimmed && value.words[grammar_detail::record_objective_word]) expected.numbers = 0;
@@ -4409,7 +4459,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (output && (!sample_response_summary(output, "sample_batch", names[0], report) ||
           !sample_response_jobs(output, "sample_job", names[0], outputs, report))) written=-1;
     } else if (kind == command_kind::sample_min_many) {
-      if(reference_rf){
+      if(value.words[grammar_detail::record_objective_word]==4){
+        object_handle outputs[4]{};resident_diverse_sample_report report{};
+        if(!workspace.lookup(names[1],source_handle,err)||!workspace.sample_diverse_trees(names[0],source_handle,
+            numbers[0],numbers[1],numbers[2],size_t(numbers[3]),numbers[4],outputs,report,err))return failed();
+        ++impl_->committed;
+        if(output&&!diverse_response(output,names[0],outputs,report))written=-1;
+      }else if(reference_rf){
         object_handle reference{},outputs[4]{};resident_rf_sample_report report{};
         const bool maximum=value.words[grammar_detail::record_objective_word]==3;
         if(!workspace.lookup(names[1],source_handle,err)||!workspace.lookup(names[2],reference,err)||
@@ -5530,6 +5586,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "sample_rf_min_many/sample_rf_max_many(PREFIX,SOURCE,REFERENCE,SEED,START,COUNT); full-uniform separate-reference RF occurrence optima.\n"
         "trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE); all RF-optimal paths; exact named taxa, independent genomes/weights.\n"
         "RF sums rooted clade occurrences over all physical reference trees, including singleton/full clades; unary repeats can give negative scores.\n"
+        "sample_diverse_many(PREFIX,SOURCE,SEED,START,POOL,COUNT[,KEEP]); exact LOCAL record-optimal pool, unique topologies/Fitch cutoff ties, true farthest-first internal-clade multiset RF.\n"
         "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views into retained SPR.\n"
         "spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP); complete radius-best SPR.\n"
         "spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); repeated complete best SPR.\n"

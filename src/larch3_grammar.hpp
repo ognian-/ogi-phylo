@@ -90,6 +90,7 @@ inline constexpr size_t record_objective_word = 13;
 // 2/3 separate-reference RF min/max. RF uses three name spans1..6,
 // numeric words7..9/count10 (sample only), selector13/environment14/count15.
 inline constexpr size_t rf_numeric_word = 7, rf_numeric_count_word = 10;
+inline constexpr bool reference_rf_operation(uint64_t mode) noexcept {return mode==2||mode==3;}
 enum class object_path : uint64_t { none, quoted, named };
 // SAVE alone uses word8 for this format tag; validate's name ranges own the
 // same word in their distinct command layout. Native is the omitted default.
@@ -443,7 +444,7 @@ ckit::grammar::semantic_description const& name_list_command_semantics() noexcep
 // continuation. Captured ranges retain raw token indices, including newlines.
 ckit::grammar::status recognize_resident_command(ckit::context&, size_t begin,
     size_t end, resident_command_syntax&) noexcept;
-char const* resident_command_signature(uint64_t kind) noexcept;
+char const* resident_command_signature(uint64_t kind,uint64_t variant=0) noexcept;
 ckit::grammar::semantic_description const& constant_semantics() noexcept;
 // Consumer-authored groups share real prerequisites. Only no_match advances;
 // pending/native/configuration failures never fall through to another group.

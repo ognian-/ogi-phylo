@@ -41,6 +41,10 @@ constexpr atom sample_min_many_keyword{atom_kind::literal, {"sample_min_many", 1
 constexpr atom sample_max_many_keyword{atom_kind::literal, {"sample_max_many", 15}};
 constexpr atom sample_rf_min_keyword{atom_kind::literal,{"sample_rf_min_many",18}};
 constexpr atom sample_rf_max_keyword{atom_kind::literal,{"sample_rf_max_many",18}};
+constexpr atom sample_diverse_keyword{atom_kind::literal,{"sample_diverse_many",19}};
+constexpr atom diverse_pool{atom_kind::token_kind,{},ckit::token_kind::integer,0,4};
+constexpr atom diverse_count{atom_kind::token_kind,{},ckit::token_kind::integer,0,5};
+constexpr atom diverse_keep{atom_kind::token_kind,{},ckit::token_kind::integer,0,6};
 constexpr atom rf_reference_name{atom_kind::token_kind,{},ckit::token_kind::identifier,0,2};
 constexpr atom rf_seed{atom_kind::token_kind,{},ckit::token_kind::integer,0,3};
 constexpr atom rf_start{atom_kind::token_kind,{},ckit::token_kind::integer,0,4};
@@ -728,6 +732,10 @@ constexpr atom sample_rf_min_production[]{sample_rf_min_keyword,opening,name,com
   rf_reference_name,comma,rf_seed,comma,rf_start,comma,rf_count,closing};
 constexpr atom sample_rf_max_production[]{sample_rf_max_keyword,opening,name,comma,base_name,comma,
   rf_reference_name,comma,rf_seed,comma,rf_start,comma,rf_count,closing};
+constexpr atom sample_diverse_production[]{sample_diverse_keyword,opening,name,comma,base_name,comma,
+  minimum_seed,comma,minimum_start,comma,diverse_pool,comma,diverse_count,closing};
+constexpr atom sample_diverse_keep_production[]{sample_diverse_keyword,opening,name,comma,base_name,comma,
+  minimum_seed,comma,minimum_start,comma,diverse_pool,comma,diverse_count,comma,diverse_keep,closing};
 constexpr atom spr_min_many_production[]{spr_min_many_keyword, opening, name, comma,
   base_name, comma, minimum_seed, comma, minimum_spr_seed, comma, minimum_spr_start,
   comma, minimum_spr_count, comma, minimum_spr_trials, closing};
@@ -861,16 +869,23 @@ constexpr production merger_trimmed_alternatives[]{
   {uint32_t(merger_publish_trimmed_kind) | 0x20000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_rf_min_production,8},
   {uint32_t(merger_publish_trimmed_kind) | 0x30000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_rf_max_production,8}
 };
+constexpr production sample_diverse_alternatives[]{
+  {uint32_t(sample_min_many_kind)|0x40000u,uint64_t{1}<<(sample_min_many_kind-1),sample_diverse_production,14},
+  {uint32_t(sample_min_many_kind)|0x40000u,uint64_t{1}<<(sample_min_many_kind-1),sample_diverse_keep_production,16}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
   char const* signature;
   uint8_t name_captures{5}, edge_capture{no_capture}, edge_captures{1};
+  uint16_t prefix_variant{};
 };
 // Each operation's whole description is independently bounded (at most42 atoms).
 // Keyword matching routes only to grammar data; it never parses arguments or
 // chooses an arity. Do not grow the shared atom cap for unrelated operations.
 constexpr resident_operation resident_operations[]{
+  {uint32_t(sample_min_many_kind),{sample_diverse_alternatives,2,true},
+   "expected sample_diverse_many(PREFIX,SOURCE,SEED,START,POOL,COUNT[,KEEP]); numeric arguments must be decimal uint64 literals",2,2,5,4},
   {uint32_t(merge_fragment_kind), {fragment_alternatives, 1, true},
    "expected merge_fragment(DEST, BASE, FRAGMENT)"},
   {uint32_t(merge_fragments_kind), {fragments_alternatives, 3, true},
@@ -950,12 +965,13 @@ constexpr production fragment_prefix[]{
   {uint32_t(sample_min_many_kind),0,sample_rf_min_production,1},
   {uint32_t(sample_min_many_kind),0,sample_rf_max_production,1},
   {uint32_t(merger_publish_trimmed_kind),0,trim_rf_min_production,1},
-  {uint32_t(merger_publish_trimmed_kind),0,trim_rf_max_production,1}
+  {uint32_t(merger_publish_trimmed_kind),0,trim_rf_max_production,1},
+  {uint32_t(sample_min_many_kind)|0x40000u,0,sample_diverse_production,1}
 };
 // Consumer composition stays below the shared sixteen-alternative cap: merge
 // families precede minimum/search/feedback families, each independently described.
 constexpr syntax_description resident_prefix_groups[]{
-  {fragment_prefix, 16, false}, {fragment_prefix + 16, 14, false}
+  {fragment_prefix, 16, false}, {fragment_prefix + 16, 15, false}
 };
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
@@ -2293,10 +2309,11 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
   if (prefix.count != 1) return status::invalid;
   resident_operation const* operation{};
   for (auto const& candidate : resident_operations)
-    if (candidate.kind == prefix.matches[0].id) { operation = &candidate; break; }
+    if (candidate.kind == (prefix.matches[0].id&0xffffu) && candidate.prefix_variant == (prefix.matches[0].id>>16)) { operation = &candidate; break; }
   if (!operation) return status::invalid;
   output = {};
   output.kind = operation->kind;
+  output.record_operation = operation->prefix_variant;
   if (operation->kind == merger_collect_all_kind || operation->kind == merger_collect_all_rounds_kind ||
       operation->kind == merger_publish_trimmed_kind) {
     // The same token-tree boundary composition used by the other expression
@@ -2319,7 +2336,7 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     resident_command_syntax prepared{};
     prepared.kind = operation->kind; prepared.candidates = selected.candidates;
     prepared.record_operation = selected.id >> 16;
-    prepared.name_count = prepared.record_operation >= 2 ? 3 : operation->name_captures;
+    prepared.name_count = reference_rf_operation(prepared.record_operation) ? 3 : operation->name_captures;
     prepared.edge_count = prepared.record_operation ? 0 : operation->edge_captures;
     for (size_t i = 0; i < prepared.name_count+prepared.edge_count; ++i) {
       const auto& capture = selected.captures[i];
@@ -2340,7 +2357,7 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     prepared.record_operation = selected.id >> 16;
     prepared.candidates = selected.candidates;
     bool gap{};
-    const auto names = prepared.record_operation >= 2 ? size_t{3} : size_t(operation->name_captures);
+    const auto names = reference_rf_operation(prepared.record_operation) ? size_t{3} : size_t(operation->name_captures);
     for (size_t i = 0; i < names; ++i) {
       auto const& captured = selected.captures[i];
       if (!captured.present) { gap = true; continue; }
@@ -2353,7 +2370,7 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     if (operation->edge_capture != no_capture) {
       bool gap{};
       for (size_t i = 0; i < operation->edge_captures; ++i) {
-        auto const& edge = selected.captures[(prepared.record_operation >= 2 ? 3 : operation->edge_capture) + i];
+        auto const& edge = selected.captures[(reference_rf_operation(prepared.record_operation) ? 3 : operation->edge_capture) + i];
         if (!edge.present) { gap = true; continue; }
         if (gap || edge.end != edge.begin + 1) return status::invalid;
         prepared.source_edges[i] = {input.raw(edge.begin), input.raw(edge.end - 1) + 1, true};
@@ -2368,9 +2385,9 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
   return status::native_error;
 }
 
-char const* resident_command_signature(uint64_t kind) noexcept {
+char const* resident_command_signature(uint64_t kind,uint64_t variant) noexcept {
   for (auto const& operation : resident_operations)
-    if (operation.kind == kind) return operation.signature;
+    if (operation.kind == kind && operation.prefix_variant == variant) return operation.signature;
   return "unknown resident command grammar operation";
 }
 
