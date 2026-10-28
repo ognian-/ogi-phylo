@@ -2,13 +2,13 @@
 
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
-The NEW ten-campaign authorization is **5/10 ACTIVE**, from baseline
-shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run5 completed once at
-the [actual checkpoint](../ogi-phylo-results/campaign178-larch210.hhf2383r/run5-completion-checkpoint.json),
-2026-10-28 09:00:49.327781 UTC: shared761c988 / C77d84eb / App08d7c0e /
-libogi cd0b04f. Root verified135 frozen entries, Run4 ancestry, four clean
-trees and native idle. Run6 C179/App211 is selected before code; four later
-scopes remain unselected. Earlier completed campaigns are not recounted.
+The NEW ten-campaign authorization is **6/10 ACTIVE**, from baseline
+shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run6 completed once at
+the [actual checkpoint](../ogi-phylo-results/campaign179-larch211.7fxroegu/run6-completion-checkpoint.json),
+2026-10-28 09:51:23.681479 UTC: shared dbbf1672 / C ea5fab2 / App4da8bdf /
+libogi cd0b04f. Root verified160 frozen entries, four clean trees and native
+idle. Run7 C180/App212 is selected before code; three later scopes remain
+unselected. Earlier completed campaigns are not recounted.
 
 **Historical budget correction:** the
 [erratum](../ogi-phylo-results/campaign174-larch206.8w77fxv_/app-concurrency-erratum.json)
@@ -19,52 +19,77 @@ scripts and checkpoints remain unchanged, with no forensic rerun or matched
 timing claim. Current campaigns use verified C2/App2, serial profiles/CTest1;
 check actual copied scripts/argv before each profile and infer no loan.
 
-C advances difficult semantics through useful source-to-MIR slices. Checked
-record-member execution now supports bounded aggregate initialization next.
-Arrays, VLA and atomics follow only as verified foundations permit; full C is
-not promised in ten campaigns. Keep syntax/semantic policy authored, mechanisms
-small/compiled and build/RSS/coupling practical without peak-performance tuning.
+C advances difficult semantics through useful source-to-MIR slices. Record
+initialization now supports the next fixed-array/addressing foundation. VLA,
+atomics and broader C follow verified foundations; full C is not promised in ten
+campaigns. Keep syntax/semantic policy authored, mechanisms small/compiled and
+build/RSS/coupling practical without peak-performance tuning.
 
-Larch3 targets NON-SCALING functional parity. Native and resident FASTA/Newick/
-VCF workflows now work with explicit Fitch; Run6 adds meaningful maximum-cost
-sampling and trimming alongside existing minimum behavior. Continue functional
-and I/O frontiers, not repeated scorer/capacity/throughput increments. Full
-non-ML/NN parity remains the target; novel optimizers follow it. No larch2
-comparison, mandatory20B/timing win, push or production gate. Authors remain
-native-free; preserve failures and retry only affected checks. No eleventh
-campaign is selected or authorized.
+Larch3 targets NON-SCALING functional parity. Usable input workflows and min/max
+record-cost operations now support separate-reference RF sampling and trimming.
+Continue meaningful functional/I/O frontiers; avoid repeated scorer/capacity/
+throughput increments. Full non-ML/NN parity remains the target; novel optimizers
+follow it. No larch2 comparison, mandatory20B/timing win, push or production gate.
+Authors remain native-free; preserve failures and retry affected checks only.
+No eleventh campaign is selected or authorized.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c174183--larch206215)
-owns progress; [CAMPAIGN-179](../ckit/CAMPAIGN-179.md) owns exact selected scope.
+owns progress; [CAMPAIGN-180](../ckit/CAMPAIGN-180.md) owns exact selected scope.
 
-## Run6 — C179 / larch211: selected before code
+## Run7 — C180 / larch212: selected before code
 
-App211 adds maximum mutation-record-cost sampling and trimming, alongside
-unchanged minimum behavior. Native planning uses one neutral min|max objective
-DP/count/trim engine, retaining the legacy minimum plan alias/default API.
-Add a maximum_records sampler domain and honest optimal_* max reports;
-minimum_* fields remain minimum-only. This optimizes stored mutation records,
-not a hidden Fitch reassignment. Native UA inclusion/exclusion stays explicit;
-resident commands default to include UA.
+App212 samples and trims min/max rooted RF objectives against a SEPARATE
+finalized reference DAG (TREE is a subset). Source and reference must have the
+same unique primary-name taxon set. Ignore genotypes/reference bases/float
+weights for RF; preserve the source payload/boundary in outputs. Reuse existing
+physical-reference counts, clade-occurrence algebra and signed DP/count core;
+reference is borrowed during preparation only, source/plan through queries.
+RF trimming reuses generic optimal closure/emission/verification. Retain the
+existing clade-occurrence convention, including singleton/real-root occurrences;
+repeated unary clades can yield negative objectives, not a deduplicated set metric.
 
-Authored `sample_max_many(PREFIX,SOURCE,SEED,START,COUNT)` samples counted full
-maximum physical trees; `trim_max(DEST,SOURCE)` retains the union of maximum-
-cost paths from an immutable named graph. Reuse existing kinds38/56 operation
-tags and grammar families under current bounds. Exact twelve existing source
-paths: `include/ogi_phylo/sampling.hpp`, `src/minimum_sampling.cpp`,
-`src/sampling.cpp`, `src/sampling_plan.hpp`, `src/sampling_view.cpp`,
-`include/ogi_phylo/larch3.hpp`, `src/larch3_workspace.cpp`,
-`src/larch3_grammar.hpp`, `src/larch3_syntax_grammar.cpp`,
-`src/larch3_semantic_grammar.cpp`, `src/larch3.cpp`, `tools/larch3.cpp`.
-No new source/CMake binding, pool or capacity changes.
+Authored forms: `sample_rf_min_many(PREFIX,SOURCE,REFERENCE,SEED,START,COUNT)`,
+`sample_rf_max_many(...)`, `trim_rf_min(DEST,SOURCE,REFERENCE)` and
+`trim_rf_max(...)`. Reuse kinds38/56 selector tags2/3 and bounded16-word variant
+facts. Exact ten existing paths: `include/ogi_phylo/sampling.hpp`,
+`src/rf_sampling.cpp`, `src/sampling.cpp`, `include/ogi_phylo/larch3.hpp`,
+`src/larch3_workspace.cpp`, `src/larch3_grammar.hpp`,
+`src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp`,
+`src/larch3.cpp`, `tools/larch3.cpp`. No new CMake source/TU/capacity knob.
 
-Finite independent physical-world costs0/2/2 prove two maximum ties, counted
-sampling and trimmed union excluding cost0, while minimum controls remain.
-Owned output followed by explicit Fitch0 proves record cost is distinct from
-reassigned score. Compare native/typed/authored payloads, deterministic streams,
-UA policy and owner death; guards retain checked arithmetic/count errors,
-invalid options/source/name handling and exact partial-publication/drain rules.
-No native outcome or scaling comparison yet.
+Independent rooted-clade enumeration proves source worlds AB/AC/AC versus TREE
+AB costs0/4/4, and versus DAG AB/AC/AC costs8/4/4. Check min/max physical ties,
+counts/samples/trim unions, conflicting genotypes, native/typed/authored payloads,
+source/reference death, existing self-RF/min/max record controls and staged
+errors/drain. Keep reference and sampling ownership explicit; no biological or
+performance-win claim. App source freeze/native waits for the reviewed committed
+shared core pair, not for the remaining C/MIR work. No native outcome yet.
+
+## Run6 — C179 / larch211: complete
+
+App211 qualifies a single neutral min|max mutation-record plan, preserving the
+legacy minimum alias/defaults and honest optimal versus minimum-only reports.
+Independent worlds0/2/2 prove two maximum physical ties, max union8N/8E/4records
+and each selected TREE cost2, then explicit Fitch0. Native UA include/exclude,
+view verification/materialization, owned detached payloads, counted samples and
+resident sample_max_many/trim_max agree with literal enumeration. The objective
+is stored records, not float weights, net alleles or hidden reassignment.
+
+[App receipt](../ogi-phylo-results/campaign179-larch211.7fxroegu/app-final-summary.md):
+all FIRST production68.186s/160476KiB/43 TUs, Release11, NEW ASan2, one persistent
+positive CLI checking eight PB stages and three failure drivers. No source/test/
+native failures or retries. Pre-native trim identifier/range and neutral-error
+labels and two artifact wire-key suffixes were corrected before frozen execution;
+no invented failed epochs. Nine commands total143.204s/96 compile attempts,
+zero shared TUs and maximum childRSS259144KiB. Four inherited indentation-warning
+emissions recur at two unchanged sites; no new-source warnings.
+
+Existing minimum/ALL/weights/RF controls pass. Prepared source/count tables stay
+immutable during joined queries; exact physical completion counts use checked
+uint64 arithmetic, not unique-topology/unbounded-ALL claims. Actual App2/CTest1/
+serial profiles, final holds and unchanged shared9/CMake were checked. TSan was
+omitted proportionately without a new shared mutable mechanism. No unchanged
+MIR replay, scaling, larch2 run or production gate.
 
 ## Run5 — C178 / larch210: complete
 
