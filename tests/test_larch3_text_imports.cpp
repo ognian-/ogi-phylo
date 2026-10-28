@@ -1,3 +1,4 @@
+#include "fitch_fixture.hpp"
 #include "larch3_science_fixture.hpp"
 #include <ogi_phylo/fasta_newick.hpp>
 #include <ogi_phylo/vcf.hpp>
