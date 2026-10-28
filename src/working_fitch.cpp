@@ -414,8 +414,9 @@ bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query
         a.next!=b.next || memcmp(&a.weight,&b.weight,sizeof(a.weight)))
       return fail(err,errc::invalid_graph,id,"scan Fitch lane edge differs from prepared baseline");
   }
-  query_lane result{*this,tree,scratch};
-  out=ogi::move(result); err={}; return true;
+  if(!out.index_&&!out.tree_&&out.memory_==&scratch){out.index_=this;out.tree_=&tree;}
+  else{query_lane result{*this,tree,scratch};out=ogi::move(result);}
+  err={}; return true;
 }
 bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm,
     working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err) noexcept {
@@ -487,7 +488,10 @@ bool scan_index::baseline(const working_tree& tree,const fitch_options& algorith
   err={};return true;
 }
 bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
-    uint64_t expected_score,uint64_t expected_ua,working_fitch_index_promotion_metrics& observed,error& err) noexcept {
+    uint64_t expected_score,uint64_t expected_ua,working_fitch_index_promotion_metrics& observed,error& err,
+    query_lane* retired) noexcept {
+  if(retired&&(retired->index_||retired->tree_||retired->memory_!=&memory_))
+    return fail(err,errc::invalid_graph,0,"scan Fitch promotion scratch must be retired and share its SCORE owner");
   const bool okay=[&]() noexcept {
     if(!ready_||tree_!=&tree||!tree.usable()||!tree.trial_pending()||tree.source()!=source_||!growth_rows_||
        move.new_parent<dense_.size()||move.new_parent>=tree.node_slots())
@@ -507,7 +511,8 @@ bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,c
     if(cells>work.mask_cells)work.mask_cells=cells;
     if(masks_.capacity()>work.mask_bytes)work.mask_bytes=masks_.capacity();
     uint64_t score{},ua{};
-    if(!evaluate(tree,move,algorithm,memory_,true,observed.work,score,ua,err,this,&observed))return false;
+    if(!evaluate(tree,move,algorithm,memory_,true,observed.work,score,ua,err,this,&observed,
+        retired?&retired->scratch_:nullptr))return false;
     if(score!=expected_score||ua!=expected_ua)
       return fail(err,errc::invalid_graph,move.new_parent,"scan Fitch promoted TOTAL/UA differs from MAIN");
     const auto row=move.suppressed?dense_[size_t(move.old_parent)]-1:uint64_t(nodes);
@@ -676,7 +681,12 @@ bool scan_index::evaluate(const working_tree& tree,const spr_result& move,const 
       !checked_mul(width,4,support_count) || support_count>__SIZE_MAX__)
     return fail(err,errc::overflow,0,"scan Fitch dirty tile workspace overflows");
   if (!growth(cells,size_t(cell_count),true) || !growth(support,size_t(support_count),true)) return false;
-  if(promotion&&(!promotion_metrics||promotion!=this||!growth(row_costs,queue.size(),true)))return false;
+  if(promotion){
+    if(!promotion_metrics||promotion!=this)return false;
+    // Costs accumulate within one dirty pass, never across promotions. This
+    // clears only dirty rows, while dense marked/dependency storage survives.
+    row_costs.clear();if(!growth(row_costs,queue.size(),true))return false;
+  }
   const auto promoted_row=[&](uint64_t at) noexcept {
     return at==nodes&&move.suppressed?dense_[size_t(move.old_parent)]-1:at;
   };

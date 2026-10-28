@@ -47,6 +47,9 @@ class scan_index {
     query_lane& operator=(query_lane&&) noexcept=default;
     query_lane(const query_lane&)=delete;
     query_lane& operator=(const query_lane&)=delete;
+    // Joined queries have ended. Keep only SCORE-owned capacity, with no
+    // WORK/index borrow across coordinator promotion or exact rebinding.
+    void retire_binding() noexcept { index_=nullptr;tree_=nullptr; }
     bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,error&) const noexcept;
   };
@@ -61,10 +64,12 @@ class scan_index {
                 working_fitch_index_metrics&,error&) noexcept;
   bool prepared() const noexcept { return ready_; }
   // Requires the owning lane0's actual pending replay, after every query lane
-  // has retired. Failure invalidates this private index; caller resolves the
-  // token and ends the cohort. No full matrix recovery copy is retained.
+  // has retired. Scratch-role rejection is staged; after replay admission,
+  // failure invalidates this private index and the caller resolves its token.
+  // No full matrix recovery copy is retained.
   bool promote_trial(const working_tree&,const spr_result&,const fitch_options&,uint64_t expected_score,
-                     uint64_t expected_ua,working_fitch_index_promotion_metrics&,error&) noexcept;
+                     uint64_t expected_ua,working_fitch_index_promotion_metrics&,error&,
+                     query_lane* retired=nullptr) noexcept;
   bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
                    working_fitch_index_metrics&,uint64_t& score,uint64_t& ua,error&) const noexcept;
   bool bind_lane(const working_tree&,memory_budget& scratch,query_lane&,error&) const noexcept;

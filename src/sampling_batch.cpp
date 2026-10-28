@@ -2170,7 +2170,9 @@ class packet_execution {
   working_fitch_detail::scan_index& shared_index;
   const bool borrowed_index_;
   radius_spr_detail::source_filter sources;
-  working_fitch_detail::scan_index::query_lane bindings[64]{};
+  working_fitch_detail::scan_index::query_lane local_bindings[64]{};
+  working_fitch_detail::scan_index::query_lane* bindings;
+  const bool borrowed_bindings_;
   radius_spr_collect_report baseline{};
   uint64_t passes{};
   bool closed{};
@@ -2182,12 +2184,14 @@ class packet_execution {
   packet_execution(sampling_executor_impl& owner,radius_spr_ranked_packet_job& value,
       sampling_spr_batch_metrics& batch,error& problem,uint64_t admission,
       radius_spr_walk_retained_packet_metrics* retained=nullptr,uint64_t fork_slots=0,
-      working_fitch_detail::scan_index* persistent=nullptr) noexcept
+      working_fitch_detail::scan_index* persistent=nullptr,
+      working_fitch_detail::scan_index::query_lane* cohort=nullptr) noexcept
     :state{owner},packet_job{value},job{value.scan},metrics{batch},err{problem},report{job.report},
      scan{report.scan},packets{value.packets},indexed{job.operation.scoring==working_fitch_scoring::affected_ancestors},
      retained_{retained},fork_slots_{fork_slots},
      owned_index_{*job.lanes[0].memory},shared_index{persistent?*persistent:owned_index_},
-     borrowed_index_{persistent!=nullptr},sources{*job.lanes[0].memory} {
+     borrowed_index_{persistent!=nullptr},sources{*job.lanes[0].memory},
+     bindings{cohort?cohort:local_bindings},borrowed_bindings_{cohort!=nullptr} {
     err={};metrics={};
     metrics.workers_requested=state.options.workers;metrics.aggregate_reserved_bytes=admission;
     for(size_t i=0;i<job.lane_count;++i){auto& lane=job.lanes[i];
@@ -2352,7 +2356,9 @@ class packet_execution {
   void close() noexcept {
     if(closed)return;
     observe();
-    for(size_t i=0;i<job.lane_count;++i)bindings[i]={};
+    for(size_t i=0;i<job.lane_count;++i){
+      if(borrowed_bindings_)bindings[i].retire_binding();else bindings[i]={};
+    }
     if(!borrowed_index_)shared_index.release();
     sources.release();
     for(size_t i=0;i<job.lane_count;++i){auto& lane=job.lanes[i];
@@ -2689,7 +2695,8 @@ bool same_spr_move(const spr_result& a,const spr_result& b) noexcept {
 }
 bool promote_walk_cohort(radius_spr_parallel_job& parallel,const spr_result& prior,
     radius_spr_walk_retained_packet_metrics& metrics,ogi::stop_token stop,error& err,
-    working_fitch_detail::scan_index* index=nullptr,uint64_t expected_score=0,uint64_t expected_ua=0) noexcept {
+    working_fitch_detail::scan_index* index=nullptr,uint64_t expected_score=0,uint64_t expected_ua=0,
+    working_fitch_detail::scan_index::query_lane* scratch=nullptr) noexcept {
   ++metrics.promotions_attempted;const auto began=clock_ns();
   struct elapsed{radius_spr_walk_retained_packet_metrics& m;uint64_t began;
     ~elapsed(){m.promotion_ns=add(m.promotion_ns,clock_ns()-began);}} timed{metrics,began};
@@ -2706,7 +2713,7 @@ bool promote_walk_cohort(radius_spr_parallel_job& parallel,const spr_result& pri
       fail(err,errc::invalid_graph,i,"retained WALK cohort replay differs from MAIN");return failed();}
     if(!i&&index){
       ++metrics.cache_promotion_attempts;
-      if(!index->promote_trial(work,move,parallel.algorithm,expected_score,expected_ua,metrics.cache_maintenance,err)){
+      if(!index->promote_trial(work,move,parallel.algorithm,expected_score,expected_ua,metrics.cache_maintenance,err,scratch)){
         const auto original=err;error unused{};(void)work.rollback_scratch_trial(token,unused);err=original;return failed();}
     }
     if(!work.commit_trial(token,err)){const auto original=err;error unused{};
@@ -2743,12 +2750,15 @@ bool uniform_packet_walk(sampling_executor_impl& state,radius_spr_walk_job& walk
   working_fitch_detail::scan_index persistent{*parallel.lanes[0].memory,
     cache_policy==radius_spr_walk_cache_policy::incremental?walk.operation.max_steps:0};
   auto* retained_index=cache_policy==radius_spr_walk_cache_policy::incremental?&persistent:nullptr;
+  // Private capacity survives step boundaries, while every index/WORK borrow
+  // retires after task joins. Destruction precedes both index and WORK cleanup.
+  working_fitch_detail::scan_index::query_lane cohort_scratch[64]{};
   for(uint64_t i=0;i<walk.operation.max_steps;++i){auto& step=walk.steps[i];
     radius_spr_walk_detail::begin_step(walk,step);const auto step_started=clock_ns();
     if(i){
       if(retained){
         if(!promote_walk_cohort(parallel,walk.steps[i-1].move,*retained,state.options.cancellation,err,
-            retained_index,walk.report.score,walk.report.ua_score)){
+            retained_index,walk.report.score,walk.report.ua_score,cohort_scratch)){
           walk.problem=err;walk.status=state.options.cancellation.stop_requested()?sampling_job_status::cancelled:sampling_job_status::failed;
           step.cancelled=walk.status==sampling_job_status::cancelled;
           (void)radius_spr_walk_detail::consume_choice(walk,step,false,step_started,state.options.cancellation);return false;
@@ -2762,7 +2772,8 @@ bool uniform_packet_walk(sampling_executor_impl& state,radius_spr_walk_job& walk
     const auto copies=walk.memory->tracked_copy_bytes()+walk.working->memory()->tracked_copy_bytes();
     bool ready{};
     {
-      packet_execution phase{state,packets,batch,err,admission,retained,retained?walk.operation.max_steps+1:0,retained_index};
+      packet_execution phase{state,packets,batch,err,admission,retained,retained?walk.operation.max_steps+1:0,
+        retained_index,retained?cohort_scratch:nullptr};
       ready=phase.prepare()&&phase.run(packet_reduction::count_eligible,walk.operation.accept_threshold);
       phase.observe();copy_walk_scan(step.scan,parallel.report.scan);
       step.scan.initial_nodes=step.scan.live_nodes=walk.working->live_node_count();
