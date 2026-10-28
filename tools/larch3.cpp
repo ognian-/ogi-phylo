@@ -58,6 +58,8 @@ void usage(FILE* out) {
     "  sample_rf_min_many/sample_rf_max_many(PREFIX,SOURCE,REFERENCE,SEED,START,COUNT);\n"
     "  trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE); separate-reference clade-occurrence RF, not genome distance.\n"
     "  sample_diverse_many(PREFIX,SOURCE,SEED,START,POOL,COUNT[,KEEP]); COUNT1..4, KEEP defaults max(2*COUNT,20), includes Fitch cutoff ties.\n"
+    "  edge_penalties(SOURCE); exact integer global forced-edge record penalties.\n"
+    "  penalty_graph(DEST,SOURCE); owned exact-float32 edge weights (tree weight sum is not parsimony gap).\n"
     "  spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS);\n"
     "  spr_min_best_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP);\n"
     "  spr_min_descent_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_EPOCHS);\n"

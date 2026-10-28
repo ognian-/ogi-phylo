@@ -771,6 +771,10 @@ constexpr atom trim_max_keyword{atom_kind::literal,{"trim_max",8}};
 constexpr atom trim_max_production[]{trim_max_keyword,opening,rn0,comma,rn1,closing};
 constexpr atom trim_rf_min_keyword{atom_kind::literal,{"trim_rf_min",11}};
 constexpr atom trim_rf_max_keyword{atom_kind::literal,{"trim_rf_max",11}};
+constexpr atom edge_penalties_keyword{atom_kind::literal,{"edge_penalties",14}};
+constexpr atom penalty_graph_keyword{atom_kind::literal,{"penalty_graph",13}};
+constexpr atom edge_penalties_production[]{edge_penalties_keyword,opening,rn0,closing};
+constexpr atom penalty_graph_production[]{penalty_graph_keyword,opening,rn0,comma,rn1,closing};
 constexpr atom trim_rf_min_production[]{trim_rf_min_keyword,opening,rn0,comma,rn1,comma,rn2,closing};
 constexpr atom trim_rf_max_production[]{trim_rf_max_keyword,opening,rn0,comma,rn1,comma,rn2,closing};
 constexpr atom merger_trimmed_production[]{merger_trimmed_keyword,opening,rn0,comma,rn1,comma,re2,closing};
@@ -867,7 +871,9 @@ constexpr production merger_trimmed_alternatives[]{
   {uint32_t(merger_publish_trimmed_kind),uint64_t{1} << (merger_publish_trimmed_kind-1),merger_trimmed_production,8},
   {uint32_t(merger_publish_trimmed_kind) | 0x10000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_max_production,6},
   {uint32_t(merger_publish_trimmed_kind) | 0x20000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_rf_min_production,8},
-  {uint32_t(merger_publish_trimmed_kind) | 0x30000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_rf_max_production,8}
+  {uint32_t(merger_publish_trimmed_kind) | 0x30000u,uint64_t{1} << (merger_publish_trimmed_kind-1),trim_rf_max_production,8},
+  {uint32_t(merger_publish_trimmed_kind) | 0x40000u,uint64_t{1} << (merger_publish_trimmed_kind-1),edge_penalties_production,4},
+  {uint32_t(merger_publish_trimmed_kind) | 0x50000u,uint64_t{1} << (merger_publish_trimmed_kind-1),penalty_graph_production,6}
 };
 constexpr production sample_diverse_alternatives[]{
   {uint32_t(sample_min_many_kind)|0x40000u,uint64_t{1}<<(sample_min_many_kind-1),sample_diverse_production,14},
@@ -932,8 +938,8 @@ constexpr resident_operation resident_operations[]{
    "expected merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP)", 1, 1, 5},
   {uint32_t(merger_collect_all_rounds_kind), {merger_collect_all_rounds_alternatives, 1, true},
    "expected merger_collect_all_rounds(M,S,I,N,R,C,ROUNDS,PATIENCE)", 1, 1, 7},
-  {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives,4,true},
-   "expected merger_publish_trimmed(DEST,M,SOURCE_BYTES), trim_max(DEST,SOURCE) or trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE)",2,2,1}
+  {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives,6,true},
+   "expected merger_publish_trimmed(DEST,M,SOURCE_BYTES), trim_max(DEST,SOURCE), trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE), edge_penalties(SOURCE) or penalty_graph(DEST,SOURCE)",2,2,1}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -966,12 +972,14 @@ constexpr production fragment_prefix[]{
   {uint32_t(sample_min_many_kind),0,sample_rf_max_production,1},
   {uint32_t(merger_publish_trimmed_kind),0,trim_rf_min_production,1},
   {uint32_t(merger_publish_trimmed_kind),0,trim_rf_max_production,1},
-  {uint32_t(sample_min_many_kind)|0x40000u,0,sample_diverse_production,1}
+  {uint32_t(sample_min_many_kind)|0x40000u,0,sample_diverse_production,1},
+  {uint32_t(merger_publish_trimmed_kind),0,edge_penalties_production,1},
+  {uint32_t(merger_publish_trimmed_kind),0,penalty_graph_production,1}
 };
 // Consumer composition stays below the shared sixteen-alternative cap: merge
 // families precede minimum/search/feedback families, each independently described.
 constexpr syntax_description resident_prefix_groups[]{
-  {fragment_prefix, 16, false}, {fragment_prefix + 16, 15, false}
+  {fragment_prefix, 16, false}, {fragment_prefix + 16, 15, false}, {fragment_prefix + 31, 2, false}
 };
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
@@ -2336,7 +2344,7 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     resident_command_syntax prepared{};
     prepared.kind = operation->kind; prepared.candidates = selected.candidates;
     prepared.record_operation = selected.id >> 16;
-    prepared.name_count = reference_rf_operation(prepared.record_operation) ? 3 : operation->name_captures;
+    prepared.name_count = reference_rf_operation(prepared.record_operation) ? 3 : prepared.record_operation==4 ? 1 : operation->name_captures;
     prepared.edge_count = prepared.record_operation ? 0 : operation->edge_captures;
     for (size_t i = 0; i < prepared.name_count+prepared.edge_count; ++i) {
       const auto& capture = selected.captures[i];

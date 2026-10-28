@@ -2234,10 +2234,10 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 27 || names < 1 || names > 5 ||
+  if (!opaque || !inputs || count != 2 || action > 29 || names < 1 || names > 5 ||
       ((action == 21) != (value.words[0] == grammar_detail::merger_collect_all_kind)) ||
       ((action == 22) != (value.words[0] == grammar_detail::merger_collect_all_rounds_kind)) ||
-      ((action == 23 || action == 24 || action == 26) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
+      ((action == 23 || action == 24 || action == 26 || action == 28 || action == 29) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
       ((action == 12 || action == 23 || action == 24) && value.words[grammar_detail::record_objective_word] > 1))
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
@@ -2586,6 +2586,9 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     if(numbers==5&&value.words[numeric_word+4]<requested)return fail_names("KEEP must be at least COUNT",anchors[4]);
     if(numbers==4)value.words[numeric_word+4]=0;
   }
+  if((action==28||action==29)&&(names!=(action==28?1u:2u)||value.words[numeric_count_word]||
+      value.words[grammar_detail::record_objective_word]!=(action==28?4u:5u)))
+    return fail_names("invalid global edge penalty command layout",context.subject().source);
   return native_result::ready;
 }
 void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexcept {
@@ -2601,7 +2604,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 28
+    inputs, 2, {}, prepare_resident_command, &native, 30
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -2820,6 +2823,32 @@ bool diverse_response(FILE* output,const char* prefix,const object_handle* handl
     if(fprintf(output,"sample_diverse_job %s_%zu",prefix,i)<0||!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
   }
   return true;
+}
+struct penalty_row_output {FILE* file{};const char* label{};const char* name{};};
+bool penalty_row(void* opaque,const resident_edge_penalty_row& row,error& err) noexcept {
+  const auto& out=*static_cast<penalty_row_output*>(opaque);
+  return fprintf(out.file,"%s %s edge_id=%llu source_id=%lld constrained_min=%llu penalty=%llu\n",out.label,out.name,
+    (unsigned long long)row.edge_id,(long long)row.source_id,(unsigned long long)row.score.constrained_min,
+    (unsigned long long)row.score.penalty)>=0||fail(err,errc::io,row.edge_id,"global edge penalty row write failed");
+}
+bool edge_penalty_response(FILE* output,const char* label,const char* name,const resident_edge_penalty_report& r) noexcept {
+  const auto& a=r.analysis;
+  const response_number fields[]{
+    {"source_slot",r.source.slot},{"source_generation",r.source.generation},{"result_slot",r.result.slot},
+    {"result_generation",r.result.generation},{"attempted",r.attempted},{"analyzed",r.analyzed},{"completed",r.completed},
+    {"published",r.published},{"cancelled",r.cancelled},{"rows_emitted",r.rows_emitted},
+    {"global_minimum",a.global_minimum},{"root_policy",uint64_t(a.root_policy)},{"source_nodes",a.source_nodes},
+    {"source_edges",a.source_edges},{"zero_penalties",a.zero_penalties},{"nonzero_penalties",a.nonzero_penalties},
+    {"maximum_penalty",a.maximum_penalty},{"above_nodes",a.above_nodes},{"above_clades",a.above_clades},
+    {"edge_visits",a.edge_visits},{"relaxations",a.relaxations},{"table_payload_bytes",a.payload_bytes},
+    {"query_workspace_bytes",a.workspace_bytes},{"weights_checked",r.projection.weights_checked},
+    {"copied_payload_bytes",r.projection.copied_payload_bytes},{"genome_comparisons",r.projection.genome_comparisons},
+    {"reserved_bytes",r.reserved_bytes},{"controller_current_bytes",r.controller.current_bytes},
+    {"controller_peak_bytes",r.controller.peak_bytes},{"score_current_bytes",r.score.current_bytes},
+    {"score_peak_bytes",r.score.peak_bytes},{"output_current_bytes",r.output.current_bytes},{"output_peak_bytes",r.output.peak_bytes},
+    {"analysis_ns",a.total_ns},{"projection_ns",r.projection.total_ns},{"total_ns",r.total_ns}
+  };
+  return fprintf(output,"%s %s",label,name)>=0&&response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
 }
 template<class Report>
 bool spr_response_minimum(FILE* output, Report const& report, object_handle source) noexcept {
@@ -5024,7 +5053,19 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output && !merger_response_publish(output, "merger_publish", names[0], names[1], handle, report)) written=-1;
     } else if (kind == command_kind::merger_publish_trimmed) {
-      if(reference_rf){
+      if(value.words[grammar_detail::record_objective_word]==4||value.words[grammar_detail::record_objective_word]==5){
+        const bool projection=value.words[grammar_detail::record_objective_word]==5;
+        const auto* source_name=names[projection?1:0];
+        penalty_row_output row_output{output,projection?"penalty_graph_row":"edge_penalty_row",names[0]};
+        edge_penalty_consumer consumer{};if(output)consumer={penalty_row,&row_output};
+        resident_edge_penalty_report report{};
+        if(!workspace.lookup(source_name,source_handle,err))return failed();
+        const bool okay=projection?workspace.penalty_graph(names[0],source_handle,handle,consumer,report,err)
+          :workspace.edge_penalties(source_handle,consumer,report,err);
+        if(!okay){if(projection?report.published:report.analyzed)++impl_->committed;return failed();}
+        ++impl_->committed;
+        if(output&&!edge_penalty_response(output,projection?"penalty_graph":"edge_penalties",names[0],report))written=-1;
+      }else if(reference_rf){
         object_handle reference{};resident_rf_trim_report report{};
         const bool maximum=value.words[grammar_detail::record_objective_word]==3;
         if(!workspace.lookup(names[1],source_handle,err)||!workspace.lookup(names[2],reference,err)||
@@ -5587,6 +5628,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "trim_rf_min/trim_rf_max(DEST,SOURCE,REFERENCE); all RF-optimal paths; exact named taxa, independent genomes/weights.\n"
         "RF sums rooted clade occurrences over all physical reference trees, including singleton/full clades; unary repeats can give negative scores.\n"
         "sample_diverse_many(PREFIX,SOURCE,SEED,START,POOL,COUNT[,KEEP]); exact LOCAL record-optimal pool, unique topologies/Fitch cutoff ties, true farthest-first internal-clade multiset RF.\n"
+        "edge_penalties(SOURCE); exact uint64 full-tree forced-edge record minima and global penalties.\n"
+        "penalty_graph(DEST,SOURCE); full owned graph with exact float32 penalty weights; tree weight sum is not the parsimony gap.\n"
         "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views into retained SPR.\n"
         "spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP); complete radius-best SPR.\n"
         "spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); repeated complete best SPR.\n"

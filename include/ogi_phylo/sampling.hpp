@@ -127,6 +127,27 @@ struct minimum_trim_validation_report {
 };
 using mutation_record_trim_report = minimum_trim_report;
 using mutation_record_trim_validation_report = minimum_trim_validation_report;
+struct record_edge_score {uint64_t constrained_min{},penalty{};};
+struct global_edge_penalty_report {
+  bool attempted{},complete{},cancelled{};
+  mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+  uint64_t source_nodes{},source_edges{},global_minimum{},zero_penalties{},nonzero_penalties{},maximum_penalty{};
+  uint64_t above_nodes{},above_clades{},edge_visits{},relaxations{},payload_bytes{},workspace_bytes{};
+  uint64_t budget_current_bytes{},budget_peak_bytes{},total_ns{};
+  errc problem{errc::none};uint64_t problem_offset{};
+};
+struct penalty_graph_report {
+  bool attempted{},complete{},cancelled{};
+  global_edge_penalty_report analysis{};
+  uint64_t weights_checked{},copied_payload_bytes{},genome_comparisons{};
+  validation_metrics validation{};
+  uint64_t output_current_bytes{},output_peak_bytes{},query_current_bytes{},query_peak_bytes{},total_ns{};
+  errc problem{errc::none};uint64_t problem_offset{};
+};
+// IEEE float32 conversion, accepting ONLY exactly representable integers.
+// Inexact values fail unsupported without modifying result; no float->uint64
+// round trip (UINT64_MAX would round to2^64). Zero projects to positive zero.
+bool exact_edge_penalty_weight(uint64_t,float& result,error&) noexcept;
 struct rf_trim_report {
   bool attempted{}, complete{}, cancelled{};
   uint64_t source_nodes{}, source_edges{};
@@ -236,6 +257,23 @@ class mutation_record_plan {
   // trim/the producer selector or enforce TREE-only N-1/repeated-child rules.
   bool verify_trim(const graph&, const load_options&, minimum_trim_validation_report&,
                     error&, ogi::stop_token = {}) const noexcept;
+  // Minimum plan only: conditional full-tree minimum containing each physical
+  // edge, minus global minimum. Above + sibling-exclusion DP reuses below.
+  // Fresh means size==capacity==0 (default/prebound empty allowed); success
+  // rebinds the exact uint64 table to QUERY. QUERY differs from SOURCE/PREP.
+  // Public table stays fresh on failure; completed rows outlive plan/source.
+  bool global_edge_penalties(buffer<record_edge_score>& fresh,const load_options& query,
+                             global_edge_penalty_report&,error&,ogi::stop_token = {}) const noexcept;
+  // Computes its OWN exact table, checks every float weight BEFORE initializing
+  // the output, then copies ALL payload/runtime+source IDs/Newick and recreates
+  // owned genomes under actual SOURCE UA. Only edge weights change. Their tree
+  // sum is an edge objective, NOT the original tree's parsimony excess.
+  // SOURCE/PREP/QUERY/OUTPUT budgets are distinct. Both public outputs start
+  // fresh; table stays fresh on any failure, graph can be destroy-only partial
+  // after admitted allocation/finalization failure. SOURCE/plan stay frozen.
+  bool penalty_graph(graph& fresh,const load_options& output,memory_budget& query,
+                     buffer<record_edge_score>& fresh_table,penalty_graph_report&,
+                     error&,ogi::stop_token = {}) const noexcept;
 };
 using minimum_mutation_plan = mutation_record_plan;
 

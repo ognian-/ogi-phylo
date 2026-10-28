@@ -600,6 +600,14 @@ constexpr predicate resident_diverse_keep[]{
   {0,0,__UINT64_MAX__,sample_min_many_kind},{0,15,__UINT64_MAX__,2},
   {0,record_objective_word,__UINT64_MAX__,4},{0,5,__UINT64_MAX__,5}
 };
+constexpr predicate resident_edge_penalties[]{
+  {0,0,__UINT64_MAX__,merger_publish_trimmed_kind},{0,15,__UINT64_MAX__,1},
+  {0,record_objective_word,__UINT64_MAX__,4},{0,5,__UINT64_MAX__,0}
+};
+constexpr predicate resident_penalty_graph[]{
+  {0,0,__UINT64_MAX__,merger_publish_trimmed_kind},{0,15,__UINT64_MAX__,2},
+  {0,record_objective_word,__UINT64_MAX__,5},{0,5,__UINT64_MAX__,0}
+};
 // Own syntax and the real immediate source predecessor must both be captured
 // before the staging-only name/environment/literal leaf runs. This grammar, not that
 // native leaf, selects command kind/arity/action and publishes its semantic
@@ -645,7 +653,9 @@ constexpr clause all_collect_clauses[]{
   {resident_trim_rf_min,4,26,0,{},false,true,0},
   {resident_trim_rf_max,4,26,0,{},false,true,0},
   {resident_diverse_default,4,27,0,{},false,true,0},
-  {resident_diverse_keep,4,27,0,{},false,true,0}
+  {resident_diverse_keep,4,27,0,{},false,true,0},
+  {resident_edge_penalties,4,28,0,{},false,true,0},
+  {resident_penalty_graph,4,29,0,{},false,true,0}
 };
 // All independently authored groups require the same own syntax and actual
 // predecessor. Their exact kind predicates are disjoint; this is ordered
@@ -653,7 +663,7 @@ constexpr clause all_collect_clauses[]{
 constexpr semantic_description resident_groups[]{
   {inputs, 2, context_clauses, 11, command_key, ckit::fact_domain::semantic},
   {inputs, 2, builder_clauses, 16, command_key, ckit::fact_domain::semantic},
-  {inputs, 2, all_collect_clauses, 10, command_key, ckit::fact_domain::semantic}
+  {inputs, 2, all_collect_clauses, 12, command_key, ckit::fact_domain::semantic}
 };
 constexpr binary_semantic_binding arithmetic[]{
   {1, uint16_t(arithmetic_action::add)},

@@ -222,6 +222,20 @@ struct resident_diverse_sample_report {
   diverse_sampling_report extraction{};
   resident_diverse_job_report jobs[4]{};
 };
+struct resident_edge_penalty_row {uint64_t edge_id{};int64_t source_id{};record_edge_score score{};};
+struct edge_penalty_consumer {
+  bool (*row)(void*,const resident_edge_penalty_row&,error&) noexcept{};
+  void* user{};
+};
+struct resident_edge_penalty_report {
+  object_handle source{},result{};
+  bool attempted{},analyzed{},completed{},published{},cancelled{};
+  uint64_t rows_emitted{},reserved_bytes{},total_ns{};
+  mutation_record_report preparation{};
+  global_edge_penalty_report analysis{};
+  penalty_graph_report projection{};
+  resident_sample_budget controller{},score{},output{};
+};
 struct resident_record_trim_report {
   object_handle source{};
   bool attempted{}, completed{}, published{}, cancelled{};
@@ -2276,6 +2290,14 @@ class workspace {
   bool sample_diverse_trees(const char* prefix,object_handle source,uint64_t seed,uint64_t start,
                             uint64_t pool_size,size_t count,uint64_t keep_target,
                             object_handle (&outputs)[4],resident_diverse_sample_report&,error&) noexcept;
+  // Null consumer is summary-only; callbacks borrow one copied row and must
+  // not mutate/drop this workspace during the call. Scientific failure has
+  // no publication. Projection publishes its fully verified owner BEFORE row
+  // delivery: a consumer error retains that owner with report.published=true.
+  // Analysis marks analyzed before delivery. Both preserve real row prefixes.
+  bool edge_penalties(object_handle source,edge_penalty_consumer,resident_edge_penalty_report&,error&) noexcept;
+  bool penalty_graph(const char* destination,object_handle source,object_handle&,
+                     edge_penalty_consumer,resident_edge_penalty_report&,error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
   // trees or anchored fragments, followed by assigned exact-verified owners
   // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including
