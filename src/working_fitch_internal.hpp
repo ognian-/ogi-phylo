@@ -12,15 +12,18 @@ class scan_index {
   buffer<uint64_t> dense_, order_, parents_, costs_;
   buffer<int32_t> sites_;
   buffer<uint8_t> masks_;
+  buffer<uint64_t> support_rows_,support_cache_;
   uint64_t score_{}, ua_score_{};
   bool ready_{};
   const uint64_t growth_rows_{};
+  struct support_patch {uint64_t child{};uint8_t mode{};}; // remove/add/change
   struct query_scratch {
     buffer<uint8_t> marked,cells;
     buffer<uint64_t> pending,touched,queue,support,row_costs;
+    buffer<support_patch> patches;
     query_scratch() noexcept=default;
     explicit query_scratch(memory_budget& memory) noexcept : marked{memory,true},cells{memory,true},
-      pending{memory,true},touched{memory,true},queue{memory,true},support{memory,true},row_costs{memory,true} {}
+      pending{memory,true},touched{memory,true},queue{memory,true},support{memory,true},row_costs{memory,true},patches{memory,true} {}
     uint64_t payload_bytes() const noexcept;
   };
   bool evaluate(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
@@ -55,7 +58,7 @@ class scan_index {
   };
   explicit scan_index(memory_budget& memory,uint64_t growth_rows=0) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
-    sites_{memory,true},masks_{memory,true},growth_rows_{growth_rows} {}
+    sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},growth_rows_{growth_rows} {}
   scan_index(const scan_index&)=delete;
   scan_index& operator=(const scan_index&)=delete;
   bool prepare(const working_tree&,const fitch_options&,working_fitch_leaf_access,
@@ -66,6 +69,7 @@ class scan_index {
   // Requires the owning lane0's actual pending replay, after every query lane
   // has retired. Scratch-role rejection is staged; after replay admission,
   // failure invalidates this private index and the caller resolves its token.
+  // Immutable support-cache indices reject promotion before any writes.
   // No full matrix recovery copy is retained.
   bool promote_trial(const working_tree&,const spr_result&,const fitch_options&,uint64_t expected_score,
                      uint64_t expected_ua,working_fitch_index_promotion_metrics&,error&,

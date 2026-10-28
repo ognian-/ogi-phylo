@@ -15,6 +15,7 @@ enum class fitch_emission { two_pass, transition_journal };
 // fixed to reference by default, or the explicit initialization boundary;
 // its outgoing changes are INCLUDED in score. Parent wins
 // only inside the unconstrained subtree-optimum mask, else A<C<G<T wins.
+inline constexpr uint64_t fitch_support_cache_capacity=16;
 struct fitch_options {
   // Effective width is min(requested, discovered sites); huge requests on
   // small inputs are valid. The site/work caps may be zero for zero-site input.
@@ -38,6 +39,12 @@ struct fitch_options {
   // actual entry SUM before output initialization (see fitch_generate_lane).
   fitch_emission emission{fitch_emission::two_pass};
   uint64_t max_journal_entries{1000000};
+  // Scan-index optimization only: select up to this many highest-degree rows
+  // (degree>=4), retaining four uint64 child-support counts per active site.
+  // Valid0..16; default0 preserves allocation planning. Immutable fresh indices
+  // may use it; growth-planned indices and ordinary full Fitch keep their
+  // existing paths. This never changes candidates, scoring or tie policy.
+  uint64_t support_cache_rows{};
 };
 struct fitch_projection_metrics {
   // Logical projected cells in every policy; actual point calls exclude UA

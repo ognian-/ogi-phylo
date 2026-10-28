@@ -2146,6 +2146,8 @@ void cache_preparation_metrics(working_fitch_index_metrics& a,const working_fitc
   a.prepared=a.prepared||b.prepared;
   maximum(a.active_nodes,b.active_nodes);maximum(a.active_sites,b.active_sites);maximum(a.mask_cells,b.mask_cells);
   maximum(a.mask_bytes,b.mask_bytes);maximum(a.workspace_bytes,b.workspace_bytes);maximum(a.query_workspace_bytes,b.query_workspace_bytes);
+  maximum(a.support_cache_rows,b.support_cache_rows);maximum(a.support_cache_bytes,b.support_cache_bytes);
+  a.support_cache_build_cells=add(a.support_cache_build_cells,b.support_cache_build_cells);
   a.baseline_node_site_cells=add(a.baseline_node_site_cells,b.baseline_node_site_cells);
   a.baseline_edge_site_cells=add(a.baseline_edge_site_cells,b.baseline_edge_site_cells);a.prepare_ns=add(a.prepare_ns,b.prepare_ns);
 }

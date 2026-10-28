@@ -692,6 +692,8 @@ bool radius_spr_collect_detail::accumulate_parallel(radius_spr_parallel_job& job
           !checked_add(global.scratch_allocations,local.scratch_allocations,global.scratch_allocations) ||
           !checked_add(global.scratch_initialized_entries,local.scratch_initialized_entries,global.scratch_initialized_entries) ||
           !checked_add(global.scratch_reset_entries,local.scratch_reset_entries,global.scratch_reset_entries) ||
+          !checked_add(global.support_cache_query_cells,local.support_cache_query_cells,global.support_cache_query_cells) ||
+          !checked_add(global.support_cache_delta_cells,local.support_cache_delta_cells,global.support_cache_delta_cells) ||
           !checked_add(global.query_ns,local.query_ns,global.query_ns))
         return fail(err,errc::overflow,job.id,"parallel indexed Fitch query work overflows");
     }

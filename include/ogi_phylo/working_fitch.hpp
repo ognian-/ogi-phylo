@@ -24,6 +24,12 @@ struct working_fitch_index_metrics {
   // initialized once per binding. Sparse reset counts both entries for every
   // touched row, including suppressed inactive rows and the virtual graft.
   uint64_t scratch_allocations{},scratch_initialized_entries{},scratch_reset_entries{};
+  // Prepared sparse high-degree support cache: actual selected rows and owned
+  // payload, not a full node/site plane. Build/query cells count node/site
+  // support writes/reads; delta cells count actual old/new child-mask reads.
+  // edge_site_cells includes these reads instead of untouched child scans.
+  uint64_t support_cache_rows{},support_cache_bytes{},support_cache_build_cells{};
+  uint64_t support_cache_query_cells{},support_cache_delta_cells{};
 };
 // Coordinator-only maintenance, separate from candidate queries. Mask bytes
 // count only dirty writes; parent_writes counts changed values, not all rows.
