@@ -89,9 +89,21 @@ enum class object_path : uint64_t { none, quoted, named };
 // SAVE alone uses word8 for this format tag; validate's name ranges own the
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
+// Existing LOAD kind, separate layout: dest1/2, optional source3/4, strings in
+// three (begin,end,owner) triples5..13, environment14 and selector15. Syntax
+// triples initially carry quoted/named tags, replaced by captured owner IDs.
+enum class text_import_mode : uint64_t { fasta_newick=16, vcf=17 };
+struct text_import_syntax {
+  text_import_mode mode{};
+  ckit::grammar::token_range names[2]{},strings[3]{};
+  ckit::span problem{};
+};
+ckit::grammar::status recognize_text_import_command(ckit::context&,size_t,size_t,text_import_syntax&) noexcept;
+const char* text_import_signature(text_import_mode) noexcept;
+const ckit::grammar::semantic_description& text_import_semantics() noexcept;
 enum class object_action : uint16_t {
   one_name, name_list, input_quoted, input_named, output_quoted, output_named,
-  prefixed_name_list, fixed_two_names, zero_names
+  prefixed_name_list, fixed_two_names, zero_names, import_fasta, import_vcf
 };
 struct object_command_syntax {
   uint64_t kind{}, candidates{}, name_count{};

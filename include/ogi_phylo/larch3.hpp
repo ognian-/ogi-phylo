@@ -4,6 +4,8 @@
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/save_newick.hpp>
+#include <ogi_phylo/fasta_newick.hpp>
+#include <ogi_phylo/vcf.hpp>
 #include <ogi_phylo/fitch.hpp>
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/merge_prepare.hpp>
@@ -1887,6 +1889,19 @@ struct workspace_options {
   // Native fanout keeps explicit operation.scoring; descent/random stay full.
   working_fitch_scoring radius_scoring{working_fitch_scoring::full_tree};
 };
+// Copied observations of a synchronous named import. input_count is the
+// requested owner count; each input preserves reached open/decode metrics.
+// Output current is retained storage on success, zero after failed cleanup;
+// peaks/native work survive failure. No input or source borrow is retained.
+struct resident_text_import_report {
+  object_handle source{};
+  input_metrics inputs[3]{};
+  fasta_newick_metrics fasta{};
+  vcf_metrics vcf{};
+  uint64_t input_count{},load_number{},total_ns{};
+  uint64_t output_limit_bytes{},output_current_bytes{},output_peak_bytes{},output_scratch_peak_bytes{};
+  bool attempted{},completed{},published{};
+};
 class workspace {
   struct entry {
     char name[64]{}; graph* value{}; uint64_t generation{1}, load_number{};
@@ -2038,6 +2053,17 @@ class workspace {
   workspace& operator=(const workspace&) = delete;
   ~workspace();
   bool load(const char* name, const char* path, object_handle&, error&) noexcept;
+  // Raw owned TREE imports, with no hidden Fitch assignment or CLI subprocess.
+  // Use the existing output_bytes private limit, admitted against ALL workspace
+  // reservations. Name/slot/path/source roles stage before I/O/allocation; only
+  // a complete native output publishes a new slot and increments load_count.
+  // Files are never stdin; all input owners die before atomic publication.
+  // Admitted failures may change MAIN descriptor allocation history, but leave
+  // source payload/handles and the named graph inventory intact.
+  bool load_fasta_newick(const char* name,const char* fasta,const char* newick,const char* reference,
+                        object_handle&,resident_text_import_report&,error&) noexcept;
+  bool apply_vcf_snps(const char* name,object_handle source,const char* vcf,byte_view contig,
+                      object_handle&,resident_text_import_report&,error&) noexcept;
   bool lookup(const char* name, object_handle&, error&) const noexcept;
   bool inspect(object_handle, object_stats&, error&) noexcept;
   // Fixed-capacity copied inventory, ordered by occupied physical graph slot.

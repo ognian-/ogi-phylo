@@ -49,6 +49,8 @@ void usage(FILE* out) {
     "  --spr-scoring MODE   ordinary radius scans and inner walks: full|index (default full)\n"
     "                       index uses SCORE; native fanout is independent; descent stays full\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
+    "  load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM);\n"
+    "  Text imports use quoted/existing path constants and fresh private output limits; explicit fitch assigns raw TREE ancestors.\n"
     "  sample_batch(PREFIX,DAG,SEED,START,COUNT);\n"
     "  sample_min_many(PREFIX,SOURCE,SEED,START,COUNT);\n"
     "  spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS);\n"

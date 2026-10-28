@@ -111,6 +111,23 @@ constexpr production object_prefix[]{
   {uint32_t(validate_kind),0,validate_one,1}
 };
 constexpr syntax_description object_keywords{object_prefix,5,false};
+constexpr atom fasta_import_keyword{atom_kind::literal,{"load_fasta",10}};
+constexpr atom vcf_import_keyword{atom_kind::literal,{"apply_vcf",9}};
+constexpr atom import_string_quoted[]{quoted},import_string_named[]{alias_name};
+constexpr production import_string_alternatives[]{
+  {1,0,import_string_quoted,1},{2,0,import_string_named,1}
+};
+constexpr syntax_description import_families[]{{import_string_alternatives,2,false}};
+constexpr atom import_string1{atom_kind::family,{}, {},0,1},
+  import_string2{atom_kind::family,{}, {},0,2},import_string3{atom_kind::family,{}, {},0,3};
+constexpr atom fasta_import[]{fasta_import_keyword,opening,name,comma,import_string1,comma,import_string2,comma,import_string3,closing};
+constexpr atom vcf_import[]{vcf_import_keyword,opening,name,comma,base_name,comma,import_string2,comma,import_string3,closing};
+constexpr production import_alternatives[]{
+  {16,uint64_t{1}<<(load_kind-1),fasta_import,10},{17,uint64_t{1}<<(load_kind-1),vcf_import,10}
+};
+constexpr syntax_description import_syntax{import_alternatives,2,true};
+constexpr production import_prefixes[]{{16,0,fasta_import,1},{17,0,vcf_import,1}};
+constexpr syntax_description import_keywords{import_prefixes,2,false};
 // Error-only probes retain wrong-kind argument spans. They can NEVER
 // publish syntax or accept a command: the exact whole grammar above has failed.
 // A native diagnostic view collapses argument ranges using existing token-tree
@@ -1957,6 +1974,32 @@ char const* remaining_command_signature(uint64_t kind) noexcept {
   for (const auto& operation : remaining_operations)
     if (operation.kind == kind) return operation.signature;
   return "unknown remaining command grammar operation";
+}
+
+ckit::grammar::status recognize_text_import_command(ckit::context& context,size_t begin,size_t end,text_import_syntax& output) noexcept {
+  lexical_input input{&context,begin,end};size_t count{};
+  for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
+  const token_stream stream{&input,count,token_at};syntax_matches prefixes{};
+  const auto targeted=match(import_keywords,stream,0,count,prefixes);
+  if(targeted!=status::matched)return targeted;
+  if(prefixes.count!=1)return status::invalid;
+  output={};output.mode=text_import_mode(prefixes.matches[0].id);output.problem=context.subject().source;
+  syntax_matches matches{};
+  const auto matched=match(import_syntax,stream,0,count,matches,{nullptr,nullptr,0,import_families,1});
+  if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
+  if(matches.count!=1)return status::invalid;
+  const auto& selected=matches.matches[0];
+  const auto capture=[&](size_t i,token_range& range){const auto& value=selected.captures[i];
+    if(!value.present||value.end!=value.begin+1)return false;
+    range={input.raw(value.begin),input.raw(value.end-1)+1,true};return true;};
+  const auto names=output.mode==text_import_mode::vcf?2u:1u;
+  for(unsigned i=0;i<names;++i)if(!capture(i,output.names[i]))return status::invalid;
+  const auto strings=output.mode==text_import_mode::vcf?2u:3u;
+  for(unsigned i=0;i<strings;++i)if(!capture(names+i,output.strings[i]))return status::invalid;
+  return status::matched;
+}
+const char* text_import_signature(text_import_mode mode) noexcept {
+  return mode==text_import_mode::vcf?"expected apply_vcf(DEST,SOURCE,VCF,CHROM)":"expected load_fasta(NAME,FASTA,NEWICK,REFERENCE)";
 }
 
 ckit::grammar::status recognize_object_command(ckit::context& context,

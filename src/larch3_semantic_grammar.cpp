@@ -395,6 +395,17 @@ constexpr clause object_clauses[]{
 constexpr semantic_description object_meaning{
   inputs,2,object_clauses,12,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate import_fasta_matches[]{
+  {0,0,__UINT64_MAX__,load_kind},{0,15,__UINT64_MAX__,uint64_t(text_import_mode::fasta_newick)}
+};
+constexpr predicate import_vcf_matches[]{
+  {0,0,__UINT64_MAX__,load_kind},{0,15,__UINT64_MAX__,uint64_t(text_import_mode::vcf)}
+};
+constexpr clause import_clauses[]{
+  {import_fasta_matches,2,uint16_t(object_action::import_fasta),0,{},false,true,0},
+  {import_vcf_matches,2,uint16_t(object_action::import_vcf),0,{},false,true,0}
+};
+constexpr semantic_description import_meaning{inputs,2,import_clauses,2,command_key,ckit::fact_domain::semantic};
 constexpr predicate control_matches[][2]{
   {{0,0,__UINT64_MAX__,help_kind},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,quit_kind},{0,15,__UINT64_MAX__,0}},
@@ -754,6 +765,7 @@ budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcep
 ckit::grammar::semantic_description const& object_command_semantics() noexcept {
   return object_meaning;
 }
+ckit::grammar::semantic_description const& text_import_semantics() noexcept {return import_meaning;}
 
 ckit::grammar::semantic_description const& control_command_semantics() noexcept {
   return control_meaning;

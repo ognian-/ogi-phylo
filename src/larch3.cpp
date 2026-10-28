@@ -970,6 +970,25 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::text_import_syntax imported{};
+  const auto import_status=grammar_detail::recognize_text_import_command(context,begin,end,imported);
+  if(import_status!=ckit::grammar::status::no_match){
+    if(import_status!=ckit::grammar::status::matched){
+      delta.fail(import_status==ckit::grammar::status::native_error?grammar_detail::text_import_signature(imported.mode):
+        "text import syntax grammar configuration failure",imported.problem);return;}
+    ckit::fact_value syntax{};syntax.words[0]=grammar_detail::load_kind;
+    syntax.words[15]=uint64_t(imported.mode);const auto origin=context.subject().source.begin;
+    const auto names=imported.mode==grammar_detail::text_import_mode::vcf?2u:1u;
+    const auto strings=imported.mode==grammar_detail::text_import_mode::vcf?2u:3u;
+    for(unsigned i=0;i<names;++i){const auto token=context.token_at(imported.names[i].begin);
+      syntax.words[1+2*i]=token.source.begin-origin;syntax.words[2+2*i]=token.source.end-origin;}
+    for(unsigned i=0;i<strings;++i){const auto token=context.token_at(imported.strings[i].begin);const auto word=5+3*i;
+      syntax.words[word]=token.source.begin-origin;syntax.words[word+1]=token.source.end-origin;
+      syntax.words[word+2]=uint64_t(token.kind==ckit::token_kind::quoted?constant_type::path:constant_type::path_name);}
+    delta.narrow(uint64_t{1}<<(grammar_detail::load_kind-1));
+    if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("text import syntax output limit");
+    return;
+  }
   grammar_detail::object_command_syntax object{};
   auto object_status = grammar_detail::recognize_control_command(context,begin,end,object);
   const bool control = object_status != ckit::grammar::status::no_match;
@@ -1112,7 +1131,7 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::zero_names)) {
+  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::import_vcf)) {
     diagnostics.fail("invalid object command native grammar binding", context.subject().source);
     return failed();
   }
@@ -1124,7 +1143,7 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
   const auto mode = object_action(action);
   if (mode == object_action::zero_names) return native_result::ready;
   const bool list = mode == object_action::name_list || mode == object_action::prefixed_name_list;
-  const auto names = list ? value.words[list_name_count_word] : mode == object_action::fixed_two_names ? 2 : 1;
+  const auto names = list ? value.words[list_name_count_word] : mode == object_action::fixed_two_names || mode==object_action::import_vcf ? 2 : 1;
   if (!names || names > 5) {
     diagnostics.fail("invalid object command name count", context.subject().source); return failed();
   }
@@ -1143,6 +1162,24 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
       diagnostics.fail("PREFIX exceeds 61 bytes", {context.subject().source.begin+size_t(begin),
         context.subject().source.begin+size_t(end)}); return failed();
     }
+  }
+  if(mode==object_action::import_fasta||mode==object_action::import_vcf){
+    const auto strings=mode==object_action::import_fasta?3u:2u;
+    for(unsigned i=0;i<strings;++i){const auto word=5+3*i;const auto begin=value.words[word],end=value.words[word+1];
+      const ckit::span use{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)};
+      if(begin>end||end>source.size){diagnostics.fail("invalid text import string span",use);return failed();}
+      constant_value path{};const auto form=constant_type(value.words[word+2]);
+      if(form==constant_type::path_name){
+        if(!named_constant(context,diagnostics,environment,{source.data+size_t(begin),size_t(end-begin)},use,path))return failed();
+        if(path.type!=constant_type::path){diagnostics.fail("text import string requires a path constant",use);return failed();}
+      }else if(form==constant_type::path)path={constant_type::path,0,begin,end,pack_owner(context.subject().handle)};
+      else {diagnostics.fail("invalid text import string tag",use);return failed();}
+      ckit::text_view text{};error err{};
+      if(!anchored_path(context,diagnostics,path,use,text))return failed();
+      if(!decode_path(text,nullptr,err)){diagnostics.fail(err.message,use);return failed();}
+      value.words[word]=path.begin;value.words[word+1]=path.end;value.words[word+2]=path.owner;
+    }
+    return native_result::ready;
   }
   if (mode == object_action::one_name || mode == object_action::fixed_two_names || list)
     return native_result::ready;
@@ -1187,7 +1224,7 @@ void resolve_object_command(ckit::context& context, ckit::delta& delta,
     {context.subject().handle,true}, {native.predecessor,bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs,2,{},prepare_object_command,&native,9
+    inputs,2,{},prepare_object_command,&native,uint16_t(grammar_detail::object_action::import_vcf)+1
   };
   const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
@@ -2574,7 +2611,10 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   }
   if (kind == command_kind::load || kind == command_kind::stats || kind == command_kind::save ||
       kind == command_kind::drop || kind == command_kind::validate) {
-    resolve_object_command(context,delta,grammar_detail::object_command_semantics()); return;
+    const auto selector=value.words[15];
+    const auto imported=kind==command_kind::load&&(selector==uint64_t(grammar_detail::text_import_mode::fasta_newick)||
+      selector==uint64_t(grammar_detail::text_import_mode::vcf));
+    resolve_object_command(context,delta,imported?grammar_detail::text_import_semantics():grammar_detail::object_command_semantics()); return;
   }
   if (kind == command_kind::merge || kind == command_kind::fitch || kind == command_kind::merge_prepared ||
       kind == command_kind::merger_add_prepared) {
@@ -3962,6 +4002,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if (kind == command_kind::constant || kind == command_kind::empty) continue;
     char names[5][64]{}; char path[4096]{};
     auto expected = shape(kind);
+    const auto import_mode=kind==command_kind::load?value.words[15]:0;
+    const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
+    const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
+    if(import_vcf)expected.names=2;
     if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
     if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
     if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
@@ -3977,7 +4021,38 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (!workspace.lookup_merger(names[0],cursor_merger,err) ||
           !workspace.inspect_merger_random(cursor_merger,random_cursor,err)) return failed();
     }
-    if (kind == command_kind::load) {
+    if(import_fasta||import_vcf){
+      char strings[3][4096]{};const auto count=import_fasta?3u:2u;
+      for(unsigned i=0;i<count;++i){const auto word=5+3*i;ckit::fact_value captured{};
+        captured.words[path_begin_word]=value.words[word];captured.words[path_end_word]=value.words[word+1];
+        captured.words[path_owner_word]=value.words[word+2];
+        if(!decode_owned_path(impl_->graph,captured,strings[i],err))return failed();}
+      resident_text_import_report report{};
+      if(import_fasta){
+        if(!workspace.load_fasta_newick(names[0],strings[0],strings[1],strings[2],handle,report,err))return failed();
+      }else{
+        if(!workspace.lookup(names[1],source_handle,err)||!workspace.apply_vcf_snps(names[0],source_handle,strings[0],
+            {reinterpret_cast<const uint8_t*>(strings[1]),strlen(strings[1])},handle,report,err))return failed();
+      }
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"%s %s handle=%u:%llu",import_fasta?"loaded_fasta":"applied_vcf",names[0],handle.slot,
+          static_cast<unsigned long long>(handle.generation));
+        const response_number fields[]{
+          {"loads",workspace.load_count()},{"load_number",report.load_number},{"input_count",report.input_count},
+          {"attempted",report.attempted},{"completed",report.completed},{"published",report.published},
+          {"nodes",import_fasta?report.fasta.nodes:report.vcf.nodes},{"edges",import_fasta?report.fasta.edges:report.vcf.edges},
+          {"mutations",import_fasta?report.fasta.mutations:report.vcf.mutations},
+          {"records",import_fasta?report.fasta.records:report.vcf.records},{"sites",report.fasta.sites},
+          {"sample_columns",report.vcf.sample_columns},{"calls",report.vcf.calls},{"reference_calls",report.vcf.reference_calls},
+          {"changed_calls",report.vcf.changed_calls},{"changed_leaves",report.vcf.changed_leaves},
+          {"output_limit_bytes",report.output_limit_bytes},{"output_current_bytes",report.output_current_bytes},
+          {"output_peak_bytes",report.output_peak_bytes},{"output_scratch_peak_bytes",report.output_scratch_peak_bytes},
+          {"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if (kind == command_kind::load) {
       if (!decode_owned_path(impl_->graph, value, path, err) ||
           !workspace.load(names[0], path, handle, err)) return failed();
       ++impl_->committed;
@@ -5325,6 +5400,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output) written = fprintf(output,
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
+        "load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM); strings quoted or existing path constants.\n"
+        "Text imports publish raw independently owned TREEs; fitch(PREFIX,TREE) assigns ancestors explicitly. Native strict concrete/VCF profiles apply.\n"
         "Newick saves an explicit TREE topology with quoted primary leaf names; UA/internal labels, aliases, weights and genomes are omitted.\n"
         "sample_batch(PREFIX, DAG, SEED, START, COUNT);\n"
         "sample_min_many(PREFIX, SOURCE, SEED, START, COUNT); stored-mutation minimum trees.\n"
