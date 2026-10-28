@@ -41,11 +41,12 @@ struct fitch_options {
   uint64_t max_journal_entries{1000000};
   // Scan-index optimization only: select up to this many high-degree rows
   // (degree>=4), retaining four uint64 child-support counts per active site.
-  // Valid0..16; default0 preserves allocation planning. Immutable fresh indices
-  // may use it; growth-planned indices and ordinary full Fitch keep their
-  // existing paths. This never changes candidates, scoring or tie policy.
-  // A supported finite packet request may supply a checked query-aware row
-  // plan; standalone indices otherwise select by degree.
+  // Valid0..16; default0 preserves allocation planning. Retained growth indices
+  // maintain their selected counts through accepted moves, evicting suppressed
+  // rows while retaining allocated capacity. Ordinary full Fitch is unchanged.
+  // A supported finite prefix or initial retained all_nodes packet may supply
+  // a checked query-aware row plan; other indices select by degree. This never
+  // changes candidates, scoring or tie policy.
   uint64_t support_cache_rows{};
 };
 struct fitch_projection_metrics {

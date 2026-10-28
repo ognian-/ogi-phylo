@@ -92,7 +92,9 @@ struct radius_spr_walk_uniform_packet_metrics {
   bool last_lookup{};
 };
 // No compact CURRENT snapshots. Each private WORK forks once and survives
-// joined scans; caches/filters rebuild per step and retire before MAIN replay.
+// joined scans. Rebuild policy recreates caches per step; incremental policy
+// maintains masks and optional support rows after joined queries. Source
+// filters still rebuild per step and retire before MAIN replay.
 // A later promotion failure keeps the earlier committed MAIN and physical LAST.
 enum class radius_spr_walk_cache_policy : uint8_t { rebuild, incremental };
 struct radius_spr_walk_retained_packet_metrics {

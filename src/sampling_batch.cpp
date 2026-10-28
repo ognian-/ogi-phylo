@@ -2311,7 +2311,11 @@ class packet_execution {
     if(stopped()||!initialize_lane(0)||stopped())return false;
     uint64_t ids[fitch_support_cache_capacity]{};working_fitch_detail::support_row_plan row_plan{};
     working_fitch_index_metrics planning{};
-    const bool request_plan=(completed_packet_limit_||max_scan_ns_)&&indexed&&job.algorithm.support_cache_rows&&!retained_&&!job.logical_work&&
+    const bool prefix_plan=(completed_packet_limit_||max_scan_ns_)&&!retained_&&!job.logical_work;
+    // Retained lanes fork the same runtime IDs before this first preview.
+    // Later steps keep their selected rows and promoted counts, not a new plan.
+    const bool retained_plan=retained_&&borrowed_index_&&!shared_index.prepared();
+    const bool request_plan=(prefix_plan||retained_plan)&&indexed&&job.algorithm.support_cache_rows&&
       job.source_policy==radius_spr_source_policy::all_nodes;
     const auto observe_plan=[&]() noexcept {
       scan.index.support_cache_request_planned=planning.support_cache_request_planned;

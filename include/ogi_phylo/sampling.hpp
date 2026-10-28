@@ -741,6 +741,9 @@ class sampling_executor {
     radius_spr_walk_retained_packet_metrics&,error&) noexcept;
   // Explicit incremental affected_ancestors cache: reserve advertised growth
   // before first fill, then promote dirty rows during next-step lane0 replay.
+  // Optional support rows are selected once (first-packet request planning for
+  // all_nodes), maintained after joins, and evicted if their node is suppressed.
+  // Their allocated capacity remains charged until the enclosing call ends.
   // The overload above preserves rebuild policy and existing resident behavior.
   bool run_radius_spr_walk_retained_uniform_packets(radius_spr_walk_job&,radius_spr_ranked_packet_job&,
     radius_spr_walk_cache_policy,radius_spr_walk_retained_packet_metrics&,error&) noexcept;
