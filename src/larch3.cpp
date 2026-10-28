@@ -2669,7 +2669,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 32
+    inputs, 2, {}, prepare_resident_command, &native, 33
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
