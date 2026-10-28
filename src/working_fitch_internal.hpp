@@ -16,16 +16,17 @@ class scan_index {
   buffer<int32_t> sites_;
   buffer<uint8_t> masks_;
   buffer<uint64_t> support_rows_,support_cache_;
+  uint8_t support_planes_[fitch_support_cache_capacity]{};
   uint64_t score_{}, ua_score_{};
   bool ready_{};
   const uint64_t growth_rows_{};
   struct support_patch {uint64_t child{};uint8_t mode{};}; // remove/add/change
   struct query_scratch {
-    buffer<uint8_t> marked,cells;
+    buffer<uint8_t> marked,cells,old_patch_masks;
     buffer<uint64_t> pending,touched,queue,support,row_costs;
     buffer<support_patch> patches;
     query_scratch() noexcept=default;
-    explicit query_scratch(memory_budget& memory) noexcept : marked{memory,true},cells{memory,true},
+    explicit query_scratch(memory_budget& memory) noexcept : marked{memory,true},cells{memory,true},old_patch_masks{memory,true},
       pending{memory,true},touched{memory,true},queue{memory,true},support{memory,true},row_costs{memory,true},patches{memory,true} {}
     uint64_t payload_bytes() const noexcept;
   };

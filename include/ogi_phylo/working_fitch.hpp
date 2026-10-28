@@ -42,6 +42,9 @@ struct working_fitch_index_metrics {
 struct working_fitch_index_promotion_metrics {
   working_fitch_index_metrics work{};
   uint64_t mask_write_bytes{},parent_writes{},appended_rows{},reused_rows{};
+  // Coordinator-only snapshots and adjusted support writes. Eviction drops
+  // metadata ownership; fixed plane capacity remains until index release.
+  uint64_t support_cache_old_mask_bytes{},support_cache_write_cells{},support_cache_evicted_rows{};
 };
 
 
