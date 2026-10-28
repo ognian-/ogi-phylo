@@ -707,6 +707,16 @@ class sampling_executor {
   // Metrics sum packet tasks/wall time and retain peak workers/reservation.
   bool run_radius_spr_ranked_packets(radius_spr_ranked_packet_job&,
                                     sampling_spr_batch_metrics&, error&) noexcept;
+  // Explicit strict K1 checkpoint after a positive number of COMPLETED packet
+  // joins/reductions, or earlier full-neighborhood completion. The complete
+  // CAP+lookahead counting fence remains before scoring. Successful prefix
+  // returns true with scan.complete=false/checkpoint.prefix_limited=true;
+  // only checkpoint.best is available, never an incomplete global rank span.
+  // A successful fence with no improving witness sets available=false.
+  // Native failure/cancellation withholds the checkpoint. The old complete
+  // method retains its existing completion/failure contract unchanged.
+  bool run_radius_spr_ranked_prefix(radius_spr_ranked_packet_job&,uint64_t max_completed_packets,
+                                   sampling_spr_batch_metrics&,error&) noexcept;
   // Explicit bounded UNIFORM trajectory. WALK and packet candidates share P
   // records independent of CAP; commits_only and reuse_scratch are required.
   // Complete eligible-count scoring precedes the existing chooser draw, then

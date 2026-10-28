@@ -2234,10 +2234,10 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 30 || names < 1 || names > 5 ||
+  if (!opaque || !inputs || count != 2 || action > 31 || names < 1 || names > 5 ||
       ((action == 21) != (value.words[0] == grammar_detail::merger_collect_all_kind)) ||
       ((action == 22) != (value.words[0] == grammar_detail::merger_collect_all_rounds_kind)) ||
-      ((action == 23 || action == 24 || action == 26 || action == 28 || action == 29 || action == 30) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
+      ((action == 23 || action == 24 || action == 26 || action == 28 || action == 29 || action == 30 || action == 31) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)) ||
       ((action == 12 || action == 23 || action == 24) && value.words[grammar_detail::record_objective_word] > 1))
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
@@ -2603,6 +2603,22 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       value.words[numeric_word+i]=number;
     }
   }
+  if(action==31){
+    if(names!=2||value.words[numeric_count_word]!=4||value.words[grammar_detail::record_objective_word]!=7)
+      return fail_names("invalid SPR checkpoint command layout",context.subject().source);
+    const char* messages[]{"RADIUS must be one decimal uint64 literal","CAP must be one decimal uint64 literal",
+      "PACKET must be one decimal uint64 literal","PACKETS must be one decimal uint64 literal"};
+    const char* positive[]{"RADIUS must be positive","CAP must be positive","PACKET must be positive","PACKETS must be positive"};
+    for(size_t i=0;i<4;++i){const auto packed=value.words[numeric_word+i];
+      const auto begin=size_t(uint32_t(packed)),end=size_t(uint32_t(packed>>32));uint64_t number{};
+      if(begin>=context.token_count()||end!=begin+1)return fail_names(messages[i],context.subject().source);
+      const auto token=context.token_at(begin);
+      if(token.kind!=ckit::token_kind::integer||!unsigned_decimal(context.text(token),number))return fail_names(messages[i],token.source);
+      if(!number)return fail_names(positive[i],token.source);
+      if(i==2&&number>__SIZE_MAX__/sizeof(radius_spr_candidate))return fail_names("PACKET span exceeds supported range",token.source);
+      value.words[numeric_word+i]=number;
+    }
+  }
   return native_result::ready;
 }
 void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexcept {
@@ -2618,7 +2634,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 31
+    inputs, 2, {}, prepare_resident_command, &native, 32
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -2885,6 +2901,35 @@ bool histogram_response(FILE* output,const char* name,const resident_record_hist
     {"score_current_bytes",r.score.current_bytes},{"score_peak_bytes",r.score.peak_bytes},{"analysis_ns",a.total_ns},{"total_ns",r.total_ns}
   };
   return fprintf(output,"score_histogram %s",name)>=0&&response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
+bool spr_checkpoint_response(FILE* output,const char* name,const resident_spr_checkpoint_report& r) noexcept {
+  const auto& c=r.checkpoint;const auto& s=r.scan.scan;const auto& p=r.packets;
+  const response_number fields[]{
+    {"source_slot",r.source.slot},{"source_generation",r.source.generation},{"result_slot",r.result.slot},
+    {"result_generation",r.result.generation},{"radius",r.operation.radius},{"pair_cap",r.operation.pair_cap},
+    {"packet_pairs",r.operation.packet_pairs},{"max_completed_packets",r.operation.max_completed_packets},
+    {"attempted",r.attempted},{"scanned",r.scanned},{"verified",r.verified},{"published",r.published},
+    {"improved",r.improved},{"cancelled",r.cancelled},{"baseline_score",r.baseline_score},
+    {"baseline_ua_score",r.baseline_ua_score},{"score",r.score},{"ua_score",r.ua_score},
+    {"checkpoint_available",c.available},{"prefix_limited",c.prefix_limited},{"neighborhood_complete",c.neighborhood_complete},
+    {"counted_pairs",c.counted_pairs},{"scored_pairs",c.scored_pairs},{"completed_packets",c.completed_packets},
+    {"best_index",c.best.candidate_index},{"best_src",c.best.src},{"best_dst",c.best.dst},{"best_lca",c.best.lca},
+    {"best_score",c.best.score},{"best_ua_score",c.best.ua_score},{"scan_complete",s.complete},{"scan_incomplete",s.incomplete},
+    {"invalid_pairs",s.invalid_pairs},{"profitable_pairs",s.profitable_pairs},{"ties",s.ties},{"worse",s.worse},
+    {"query_count",s.query_count},{"attempted_packets",p.attempted_packets},{"last_begin",p.last_begin},{"last_end",p.last_end},
+    {"enumeration_complete",p.enumeration_complete},{"source_policy",uint64_t(r.scan.source_policy)},
+    {"assigned_score",r.assignment.score},{"assigned_ua_score",r.assignment.ua_score},
+    {"verified_score",r.verification.score},{"verified_ua_score",r.verification.ua_score},
+    {"reserved_bytes",r.reserved_bytes},{"controller_current_bytes",r.controller.current_bytes},
+    {"controller_peak_bytes",r.controller.peak_bytes},{"main_working_current_bytes",r.main_working.current_bytes},
+    {"main_working_peak_bytes",r.main_working.peak_bytes},{"output_current_bytes",r.output.current_bytes},
+    {"output_peak_bytes",r.output.peak_bytes},{"total_ns",r.total_ns}
+  };
+  if(fprintf(output,"spr_checkpoint %s",name)<0||!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false))return false;
+  for(size_t i=0;i<4;++i)if(fprintf(output," lane%zu_working_current_bytes=%llu lane%zu_working_peak_bytes=%llu lane%zu_scoring_current_bytes=%llu lane%zu_scoring_peak_bytes=%llu",
+      i,(unsigned long long)r.lane_working[i].current_bytes,i,(unsigned long long)r.lane_working[i].peak_bytes,
+      i,(unsigned long long)r.lane_scoring[i].current_bytes,i,(unsigned long long)r.lane_scoring[i].peak_bytes)<0)return false;
+  return fputc('\n',output)!=EOF;
 }
 template<class Report>
 bool spr_response_minimum(FILE* output, Report const& report, object_handle source) noexcept {
@@ -4178,7 +4223,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(reference_rf)expected.names=3;
     if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
     if (kind == command_kind::merger_publish_trimmed && value.words[grammar_detail::record_objective_word])
-      expected.numbers = value.words[grammar_detail::record_objective_word]==6?2:0;
+      expected.numbers = value.words[grammar_detail::record_objective_word]==6?2:
+        value.words[grammar_detail::record_objective_word]==7?4:0;
     if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
     if (kind == command_kind::merge_clades_into) expected.numbers = uint8_t(expected.names - 3);
     if (kind == command_kind::merge_subdags_final || kind == command_kind::merge_subdags_final_prepared)
@@ -5090,7 +5136,16 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output && !merger_response_publish(output, "merger_publish", names[0], names[1], handle, report)) written=-1;
     } else if (kind == command_kind::merger_publish_trimmed) {
-      if(value.words[grammar_detail::record_objective_word]==6){
+      if(value.words[grammar_detail::record_objective_word]==7){
+        resident_spr_checkpoint_report report{};
+        if(!workspace.lookup(names[1],source_handle,err))return failed();
+        if(!workspace.spr_checkpoint(names[0],source_handle,{numbers[0],numbers[1],numbers[2],numbers[3]},handle,report,err)){
+          if(report.published)++impl_->committed;
+          return failed();
+        }
+        ++impl_->committed;
+        if(output&&!spr_checkpoint_response(output,names[0],report))written=-1;
+      }else if(value.words[grammar_detail::record_objective_word]==6){
         resident_record_histogram_report report{};histogram_row_output row_output{output,names[0]};
         record_histogram_consumer consumer{};if(output)consumer={histogram_row,&row_output};
         if(!workspace.lookup(names[0],source_handle,err))return failed();
@@ -5678,6 +5733,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "edge_penalties(SOURCE); exact uint64 full-tree forced-edge record minima and global penalties.\n"
         "penalty_graph(DEST,SOURCE); full owned graph with exact float32 penalty weights; tree weight sum is not the parsimony gap.\n"
         "score_histogram(SOURCE,SUPPORT,WORK); exact stored-record score/multiplicity over ALL physical trees, bounded sparse support/work/query memory.\n"
+        "spr_checkpoint(DEST,SOURCE,RADIUS,CAP,PACKET,PACKETS); verified improving TREE from a completed-packet prefix; incomplete neighborhoods are explicit.\n"
         "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views into retained SPR.\n"
         "spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP); complete radius-best SPR.\n"
         "spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); repeated complete best SPR.\n"

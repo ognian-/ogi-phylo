@@ -777,6 +777,8 @@ constexpr atom edge_penalties_production[]{edge_penalties_keyword,opening,rn0,cl
 constexpr atom penalty_graph_production[]{penalty_graph_keyword,opening,rn0,comma,rn1,closing};
 constexpr atom score_histogram_keyword{atom_kind::literal,{"score_histogram",15}};
 constexpr atom score_histogram_production[]{score_histogram_keyword,opening,rn0,comma,re1,comma,re2,closing};
+constexpr atom spr_checkpoint_keyword{atom_kind::literal,{"spr_checkpoint",14}};
+constexpr atom spr_checkpoint_production[]{spr_checkpoint_keyword,opening,rn0,comma,rn1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
 constexpr atom trim_rf_min_production[]{trim_rf_min_keyword,opening,rn0,comma,rn1,comma,rn2,closing};
 constexpr atom trim_rf_max_production[]{trim_rf_max_keyword,opening,rn0,comma,rn1,comma,rn2,closing};
 constexpr atom merger_trimmed_production[]{merger_trimmed_keyword,opening,rn0,comma,rn1,comma,re2,closing};
@@ -880,6 +882,9 @@ constexpr production merger_trimmed_alternatives[]{
 constexpr production score_histogram_alternatives[]{
   {uint32_t(merger_publish_trimmed_kind)|0x60000u,uint64_t{1}<<(merger_publish_trimmed_kind-1),score_histogram_production,8}
 };
+constexpr production spr_checkpoint_alternatives[]{
+  {uint32_t(merger_publish_trimmed_kind)|0x70000u,uint64_t{1}<<(merger_publish_trimmed_kind-1),spr_checkpoint_production,14}
+};
 constexpr production sample_diverse_alternatives[]{
   {uint32_t(sample_min_many_kind)|0x40000u,uint64_t{1}<<(sample_min_many_kind-1),sample_diverse_production,14},
   {uint32_t(sample_min_many_kind)|0x40000u,uint64_t{1}<<(sample_min_many_kind-1),sample_diverse_keep_production,16}
@@ -950,7 +955,9 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives+5,1,true},
    "expected penalty_graph(DEST,SOURCE)",2,no_capture,0,5},
   {uint32_t(merger_publish_trimmed_kind),{score_histogram_alternatives,1,true},
-   "expected score_histogram(SOURCE,SUPPORT,WORK)",1,1,2,6}
+   "expected score_histogram(SOURCE,SUPPORT,WORK)",1,1,2,6},
+  {uint32_t(merger_publish_trimmed_kind),{spr_checkpoint_alternatives,1,true},
+   "expected spr_checkpoint(DEST,SOURCE,RADIUS,CAP,PACKET,PACKETS)",2,2,4,7}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -986,12 +993,13 @@ constexpr production fragment_prefix[]{
   {uint32_t(sample_min_many_kind)|0x40000u,0,sample_diverse_production,1},
   {uint32_t(merger_publish_trimmed_kind)|0x40000u,0,edge_penalties_production,1},
   {uint32_t(merger_publish_trimmed_kind)|0x50000u,0,penalty_graph_production,1},
-  {uint32_t(merger_publish_trimmed_kind)|0x60000u,0,score_histogram_production,1}
+  {uint32_t(merger_publish_trimmed_kind)|0x60000u,0,score_histogram_production,1},
+  {uint32_t(merger_publish_trimmed_kind)|0x70000u,0,spr_checkpoint_production,1}
 };
 // Consumer composition stays below the shared sixteen-alternative cap: merge
 // families precede minimum/search/feedback families, each independently described.
 constexpr syntax_description resident_prefix_groups[]{
-  {fragment_prefix, 16, false}, {fragment_prefix + 16, 15, false}, {fragment_prefix + 31, 3, false}
+  {fragment_prefix, 16, false}, {fragment_prefix + 16, 15, false}, {fragment_prefix + 31, 4, false}
 };
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
@@ -2357,7 +2365,7 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     prepared.kind = operation->kind; prepared.candidates = selected.candidates;
     prepared.record_operation = selected.id >> 16;
     prepared.name_count = reference_rf_operation(prepared.record_operation) ? 3 : prepared.record_operation==4 ? 1 : operation->name_captures;
-    prepared.edge_count = prepared.record_operation && prepared.record_operation!=6 ? 0 : operation->edge_captures;
+    prepared.edge_count = prepared.record_operation && prepared.record_operation!=6 && prepared.record_operation!=7 ? 0 : operation->edge_captures;
     for (size_t i = 0; i < prepared.name_count+prepared.edge_count; ++i) {
       const auto& capture = selected.captures[i];
       if (!capture.present || capture.begin != 2+2*i || capture.end != capture.begin+1)

@@ -248,6 +248,23 @@ struct resident_record_histogram_report {
   record_histogram_report analysis{};
   resident_sample_budget controller{},score{};
 };
+struct spr_checkpoint_options {
+  uint64_t radius{},pair_cap{},packet_pairs{},max_completed_packets{};
+};
+struct resident_spr_checkpoint_report {
+  object_handle source{},result{};
+  spr_checkpoint_options operation{};
+  bool attempted{},scanned{},verified{},published{},improved{},cancelled{};
+  uint64_t reserved_bytes{},total_ns{},baseline_score{},baseline_ua_score{},score{},ua_score{};
+  radius_spr_parallel_report scan{};
+  radius_spr_ranked_packet_report packets{};
+  radius_spr_ranked_checkpoint checkpoint{};
+  spr_result move{};
+  compact_snapshot_metrics projection{};
+  fitch_metrics assignment{};
+  fitch_validation_metrics verification{};
+  resident_sample_budget controller{},main_working{},output{},lane_working[4]{},lane_scoring[4]{};
+};
 struct resident_record_trim_report {
   object_handle source{};
   bool attempted{}, completed{}, published{}, cancelled{};
@@ -2316,6 +2333,17 @@ class workspace {
   // Callbacks must not mutate/drop the workspace during this synchronous call.
   bool score_histogram(object_handle source,record_histogram_limits,record_histogram_consumer,
                        resident_record_histogram_report&,error&) noexcept;
+  // Explicit finite completed-packet best checkpoint on an actual SPR-eligible
+  // loaded/sampled/Fitch/imported TREE. Source stays immutable; fragments defer.
+  // Reserve controller, each lane WORK/SCORE, private MAIN and OUTPUT limits
+  // before work. Only replay+independent exact Fitch-verified improving trees
+  // publish atomically. A successful fence without improvement publishes
+  // nothing and leaves result unchanged; it never substitutes the baseline.
+  // Native error/cancellation before the fence publishes nothing. Verification
+  // is a separately bounded synchronous phase, not an interrupted kernel.
+  // Options may alias a previous copied report: copy before resetting it.
+  bool spr_checkpoint(const char* destination,object_handle source,const spr_checkpoint_options&,
+                      object_handle& result,resident_spr_checkpoint_report&,error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
   // trees or anchored fragments, followed by assigned exact-verified owners
   // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including

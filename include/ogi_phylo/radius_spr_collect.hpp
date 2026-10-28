@@ -178,6 +178,19 @@ struct radius_spr_ranked_packet_report {
   uint64_t attempted_packets{}, completed_packets{}, last_begin{}, last_end{}, peak_packet_pairs{};
   sampling_spr_batch_metrics last_batch{};
 };
+// Opt-in finite completed-packet checkpoint, separate from complete ranks.
+// An available rank is strict-profitable on the same immutable SOURCE/baseline
+// and uses that scan's coordinates. Keep that SOURCE/baseline unchanged until
+// replay/materialization. This is a scored witness, not an owned TREE: replay
+// and independent exact Fitch verification are required before publication.
+// Error/cancellation before the requested fence exposes no available rank;
+// in-flight/failed-packet salvage is deliberately outside this first contract.
+struct radius_spr_ranked_checkpoint {
+  bool attempted{},available{},prefix_limited{},neighborhood_complete{},cancelled{};
+  uint64_t max_completed_packets{},completed_packets{},counted_pairs{},scored_pairs{};
+  uint64_t baseline_score{},baseline_ua_score{};
+  radius_spr_rank best{};
+};
 // Explicit strict ranked collection with bounded caller storage. scan contains
 // the existing source/logical-coordinate, lane, K and scoring configuration.
 // Its candidate span is a reusable packet, independent of operation.pair_cap;
@@ -195,6 +208,7 @@ struct radius_spr_ranked_packet_report {
 struct radius_spr_ranked_packet_job {
   radius_spr_parallel_job scan{};
   radius_spr_ranked_packet_report packets{};
+  radius_spr_ranked_checkpoint checkpoint{};
 };
 
 namespace radius_spr_collect_detail {

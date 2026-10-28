@@ -61,6 +61,7 @@ void usage(FILE* out) {
     "  edge_penalties(SOURCE); exact integer global forced-edge record penalties.\n"
     "  penalty_graph(DEST,SOURCE); owned exact-float32 edge weights (tree weight sum is not parsimony gap).\n"
     "  score_histogram(SOURCE,SUPPORT,WORK); exact ALL-physical stored-record score/multiplicity, explicit sparse support/work/query budget.\n"
+    "  spr_checkpoint(DEST,SOURCE,RADIUS,CAP,PACKET,PACKETS); independently verified improving TREE from a finite completed-packet prefix.\n"
     "  spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS);\n"
     "  spr_min_best_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP);\n"
     "  spr_min_descent_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_EPOCHS);\n"
