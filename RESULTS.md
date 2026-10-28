@@ -2,16 +2,32 @@
 
 ## Current ten-campaign authorization — C184–193 / larch216–225
 
-**7/10 complete.** Root recorded actual Run7 C190/larch222 at
-[2026-10-28 20:26:55 UTC](../ogi-phylo-results/campaign190-larch222.nqz52v9s/run7-completion-checkpoint.json),
+**8/10 complete.** Root recorded actual Run8 C191/larch223 at
+[2026-10-28 20:48:27 UTC](../ogi-phylo-results/campaign191-larch223.mqzilfuc/run8-completion-checkpoint.json),
 with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. [CAMPAIGN-191](../ckit/CAMPAIGN-191.md) selects Run8 C191/larch223 before code;
-no Run8 native outcome yet. Three authorized campaigns remain.
+records the count. [CAMPAIGN-192](../ckit/CAMPAIGN-192.md) selects Run9 C192/larch224 before code;
+no Run9 native outcome yet. Two authorized campaigns remain.
 
 Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
 build. Preserve failures, affected-only retries and prior histories. Existing
 larch2 changes stay untouched/uncommitted; no new larch2 run or compulsory
 20B/timing/biological win. Full C and full non-ML/NN parity remain unfinished.
+
+### Run8 — C191 / larch223: complete
+
+App223 exposes grouped scan/retain checkpoint requests and one soft clock across
+the retained trajectory. Partial two-commit score 4 stays incomplete; full
+three-commit score 3 converges within the configured neighborhood. A one-ns
+budget expires before preparation with no scan/known score/publication. Old
+flat forms remain compatible; joined-boundary overruns and hard abort stay distinct.
+[App result](../ogi-phylo-results/campaign191-larch223.mqzilfuc/app-result.json):
+Release6 and one successful real CLI with four owned PB stages pass; prior
+App222 ASan2 evidence is reused. Initial grouped tests/CLI exposed semantic
+action32 excluded by resolver count32: cd4770e changes that count to33, then only
+the affected TU/tests/CLI rerun; source production and old4 passes remain. A
+launcher-only relative-Python failure was corrected before application start.
+Production 47.084 s; total 75.703 s / 34 TUs, peak 164744 KiB. Original failures
+remain recorded; no public capacity or ownership mechanism grew.
 
 ### Run7 — C190 / larch222: complete
 
