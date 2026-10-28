@@ -1,0 +1,151 @@
+#include <ogi_phylo/larch3.hpp>
+#include "radius_spr_internal.hpp"
+
+namespace ogi_phylo::larch3 {
+namespace {
+struct timer {
+  uint64_t& elapsed;uint64_t start{clock_ns()};
+  ~timer(){elapsed=clock_ns()-start;}
+};
+resident_sample_budget metrics(const memory_budget& memory) noexcept {
+  return {memory.limit(),memory.current(),memory.peak(),memory.scratch_peak(),
+    memory.allocation_count(),memory.tracked_copy_bytes()};
+}
+load_options graph_options(memory_budget* memory,const graph& source,const workspace_options& options) noexcept {
+  return {.memory=memory,.storage=options.storage,.workers=options.workers,
+    .max_nodes=options.max_search_nodes,.max_edges=options.max_edges,
+    .root_boundary={&source.genome_storage,source.nodes[source.root].genome}};
+}
+struct lane_memory {
+  memory_budget work,score;
+  lane_memory(uint64_t working,uint64_t scoring) noexcept:work{working},score{scoring}{}
+};
+struct private_output {
+  memory_budget& main;resident_spr_checkpoint_report& report;
+  memory_budget* budget{};graph* value{};
+  ~private_output(){clear();}
+  bool create(uint64_t limit,error& err) noexcept {
+    auto* allocation=main.allocate(sizeof(memory_budget),err);if(!allocation)return false;
+    budget=::new(allocation)memory_budget{limit};
+    allocation=main.allocate(sizeof(graph),err);if(!allocation)return false;
+    value=::new(allocation)graph{};return true;
+  }
+  void clear() noexcept {
+    if(value){value->~graph();main.deallocate(value);value=nullptr;}
+    if(budget){report.output=metrics(*budget);budget->~memory_budget();main.deallocate(budget);budget=nullptr;}
+  }
+  void release() noexcept {report.output=metrics(*budget);value=nullptr;budget=nullptr;}
+};
+}
+
+bool workspace::spr_checkpoint(const char* destination,object_handle source_handle,
+    const spr_checkpoint_options& requested,object_handle& result,
+    resident_spr_checkpoint_report& report,error& err) noexcept {
+  const auto operation=requested;
+  report={};timer elapsed{report.total_ns};report.source=source_handle;report.operation=operation;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  char name[64]{};memcpy(name,destination,strlen(destination)+1);
+  const auto* source=graph_view(source_handle,err);if(!source)return false;
+  const auto kind=objects_[source_handle.slot].kind;
+  if(kind!=object_kind::loaded_dag&&kind!=object_kind::sampled_tree&&
+     kind!=object_kind::fitch_tree&&kind!=object_kind::imported_tree)
+    return fail(err,errc::invalid_graph,0,"SPR checkpoint requires a complete eligible TREE");
+  if(!source->finalized||!source->memory||source->root>=source->nodes.size())
+    return fail(err,errc::invalid_graph,0,"SPR checkpoint source is not finalized");
+  if(!operation.radius||!operation.pair_cap||!operation.packet_pairs||!operation.max_completed_packets)
+    return fail(err,errc::invalid_graph,0,"SPR checkpoint radius/CAP/PACKET/PACKETS must be positive");
+  if(operation.packet_pairs>__SIZE_MAX__/sizeof(radius_spr_candidate))
+    return fail(err,errc::overflow,0,"SPR checkpoint packet span overflows");
+  if((options_.workers!=1&&options_.workers!=4)||!options_.controller_bytes||
+     !options_.working_bytes||!options_.score_bytes||!options_.output_bytes||
+     !options_.max_search_nodes||!options_.max_search_leaves||!options_.tile_sites||
+     !options_.max_active_sites||!options_.max_node_site_work||
+     (options_.storage!=storage_backend::chain&&options_.storage!=storage_backend::cdra)||
+     (options_.radius_scoring!=working_fitch_scoring::full_tree&&
+      options_.radius_scoring!=working_fitch_scoring::affected_ancestors))
+    return fail(err,errc::resource_limit,0,"invalid SPR checkpoint worker/storage/scoring plan");
+  uint64_t leaves{};
+  for(uint64_t i=0;i<source->nodes.size();++i)leaves+=source->nodes[i].kind==node_kind::leaf;
+  if(source->nodes.size()>options_.max_search_nodes||source->edges.size()>options_.max_edges||
+     leaves>options_.max_search_leaves)
+    return fail(err,errc::resource_limit,0,"SPR checkpoint source exceeds search bounds");
+  workspace_snapshot inventory{};if(!list_objects(inventory,err))return false;
+  uint64_t lane_limit{},lanes_limit{},reservation{};
+  if(!checked_add(options_.working_bytes,options_.score_bytes,lane_limit)||
+     !checked_mul(lane_limit,options_.workers,lanes_limit)||
+     !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation)||
+     !checked_add(reservation,lanes_limit,reservation)||
+     !checked_add(reservation,options_.working_bytes,reservation)||
+     !checked_add(reservation,options_.output_bytes,reservation))
+    return fail(err,errc::overflow,0,"SPR checkpoint aggregate reservation overflows");
+  report.reserved_bytes=reservation;
+  if(reservation>options_.aggregate_bytes)
+    return fail(err,errc::resource_limit,0,"SPR checkpoint private limits exceed aggregate capacity");
+  if(options_.cancellation.stop_requested()){
+    report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before scan");
+  }
+  memory_budget controller{options_.controller_bytes},main_memory{options_.working_bytes};
+  lane_memory memories[4]{{options_.working_bytes,options_.score_bytes},
+    {options_.working_bytes,options_.score_bytes},{options_.working_bytes,options_.score_bytes},
+    {options_.working_bytes,options_.score_bytes}};
+  private_output staged{*memory_,report};report.output.limit_bytes=options_.output_bytes;
+  const bool completed=[&]() noexcept {
+    working_tree workers[4]{};radius_spr_parallel_lane lanes[4]{};
+    for(uint32_t i=0;i<options_.workers;++i)
+      lanes[i]={.working=&workers[i],.working_memory=&memories[i].work,.memory=&memories[i].score};
+    sampling_executor executor{};
+    if(!executor.initialize(options_.workers,{.memory=&controller,.workers=options_.workers,
+         .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation},err))return false;
+    buffer<radius_spr_candidate> candidates{controller};
+    if(!candidates.resize(size_t(operation.packet_pairs),err))return false;
+    radius_spr_rank rank{};radius_spr_ranked_packet_job packet{};auto& job=packet.scan;
+    job.source=source;job.options=graph_options(nullptr,*source,options_);
+    job.algorithm={.tile_sites=options_.tile_sites,.max_active_sites=options_.max_active_sites,
+      .max_node_site_work=options_.max_node_site_work,.genome_access=options_.genome_access,
+      .emission=options_.emission,.max_journal_entries=options_.max_journal_entries};
+    job.operation={operation.radius,operation.pair_cap,options_.radius_scoring};job.max_moves=1;
+    job.lanes=lanes;job.lane_count=options_.workers;job.candidates=candidates.data();
+    job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;
+    job.leaf_access=working_fitch_leaf_access::stream;job.trial_history=spr_trial_history::reuse_scratch;
+    sampling_spr_batch_metrics batch{};report.attempted=true;
+    const bool scanned=executor.run_radius_spr_ranked_prefix(packet,operation.max_completed_packets,batch,err);
+    report.scan=job.report;report.packets=packet.packets;report.checkpoint=packet.checkpoint;
+    report.cancelled=packet.checkpoint.cancelled||job.report.scan.cancelled;
+    if(!scanned)return false;
+    report.scanned=true;report.baseline_score=packet.checkpoint.baseline_score;
+    report.baseline_ua_score=packet.checkpoint.baseline_ua_score;
+    report.score=report.baseline_score;report.ua_score=report.baseline_ua_score;
+    if(!packet.checkpoint.available)return true;
+    if(options_.cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before replay");
+    }
+    working_tree main{};
+    if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{1}))return false;
+    radius_spr_detail::replay_result replay{};const auto best=packet.checkpoint.best;
+    const bool replayed=radius_spr_detail::replay(main,best.src,best.dst,0,replay,err,options_.cancellation);
+    report.move=replay.move;report.cancelled|=replay.cancelled;
+    if(!replayed)return false;
+    if(!replay.committed)return fail(err,errc::invalid_graph,0,"SPR checkpoint replay did not commit privately");
+    if(!staged.create(options_.output_bytes,err))return false;
+    graph projection{};working_fitch_job fit{};fit.input=&main;fit.memory=staged.budget;
+    fit.options=graph_options(staged.budget,*source,options_);fit.algorithm=job.algorithm;
+    fit.mode=working_fitch_mode::compact_snapshot;fit.projection=&projection;fit.output=staged.value;
+    const bool verified=run_working_fitch(fit);
+    report.projection=fit.compact;report.assignment=fit.reassignment;report.verification=fit.validation;
+    if(!verified){err=fit.problem;return false;}
+    if(fit.score!=best.score||fit.ua_score!=best.ua_score||fit.score>=report.baseline_score)
+      return fail(err,errc::invalid_graph,0,"SPR checkpoint independent score disagrees with strict witness");
+    report.verified=true;report.improved=true;report.score=fit.score;report.ua_score=fit.ua_score;
+    if(options_.cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before publication");
+    }
+    auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);
+    object.value=staged.value;object.private_budget=staged.budget;object.kind=object_kind::fitch_tree;object.load_number=0;
+    const object_handle published{slot,object.generation,this};staged.release();
+    report.result=published;report.published=true;result=published;return true;
+  }();
+  staged.clear();report.controller=metrics(controller);report.main_working=metrics(main_memory);
+  for(uint32_t i=0;i<options_.workers;++i){report.lane_working[i]=metrics(memories[i].work);report.lane_scoring[i]=metrics(memories[i].score);}
+  return completed;
+}
+} // namespace ogi_phylo::larch3
