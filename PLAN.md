@@ -2,13 +2,13 @@
 
 ## Current ten-campaign authorization — C174–183 / larch206–215
 
-The NEW ten-campaign authorization is **8/10 ACTIVE**, from baseline
-shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run8 completed once at
-the [actual checkpoint](../ogi-phylo-results/campaign181-larch213.isccycdz/run8-completion-checkpoint.json),
-2026-10-28 11:28:58.823506 UTC: shared784a3ed4 / C59c6b36e / App3a5a6258 /
-libogi cd0b04f. Root verified151 frozen entries, four clean trees and native
-idle. Run9 C182/App214 is selected before code; the final Run10 scope remains
-unselected. Earlier completed campaigns are not recounted.
+The NEW ten-campaign authorization is **9/10 ACTIVE**, from baseline
+shared616b5d4 / C e3dfc0a / App fa47993 / libogi cd0b04f. Run9 completed once at
+the [actual checkpoint](../ogi-phylo-results/campaign182-larch214.vhz_l_st/run9-completion-checkpoint.json),
+2026-10-28 12:19:17.265831 UTC: shared d865832c / C86637bf2 / App a112afed /
+libogi cd0b04f. Root verified163 frozen entries, four clean trees and native
+idle. Final Run10 C183/App215 is selected before code. No later campaign is
+selected or authorized; finish actual10, final documents/audit and stop.
 
 **Historical budget correction:** the
 [erratum](../ogi-phylo-results/campaign174-larch206.8w77fxv_/app-concurrency-erratum.json)
@@ -20,56 +20,90 @@ timing claim. Current campaigns use verified C2/App2, serial profiles/CTest1;
 check actual copied scripts/argv before each profile and infer no loan.
 
 C advances difficult semantics through useful source-to-MIR slices. Root-lived
-memory now works with CFG/lazy/scalar calls. Run9 adds runtime array geometry
-with caller-planned storage; nested lifetimes remain later work. Full C remains
-unfinished. Keep syntax/semantic policy authored, mechanisms small/compiled and
-build/RSS/coupling practical without peak tuning.
+runtime arrays now have captured geometry and caller-planned storage. Final
+Run10 adds bounded lexical lifetimes; broader C remains unfinished.
+Keep syntax/semantic policy authored, mechanisms small/compiled and build/RSS/
+coupling practical without peak tuning.
 
-Larch3 targets NON-SCALING functional parity. Diverse-optimal extraction now
-joins input, objective sampling/trim and separate-reference RF workflows. Run9
-adds exact global edge penalties and explicit weight projection. Continue
-meaningful functional frontiers; avoid repeated capacity/throughput
-increments. Full non-ML/NN parity remains unfinished; novel optimizers follow it.
+Larch3 targets NON-SCALING functional parity. Exact global edge penalties and
+explicit weight projection now join diverse extraction and input/objective/RF
+workflows. Final Run10 adds exact physical-tree score histograms. Full non-ML/NN
+parity remains unfinished; novel optimizers follow it.
 No larch2 comparison, mandatory20B/timing win, push or production gate. Authors
 remain native-free; preserve failures and retry affected checks only. No
 eleventh campaign is selected or authorized.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c174183--larch206215)
-owns progress; [CAMPAIGN-182](../ckit/CAMPAIGN-182.md) owns exact selected scope.
+owns progress; [CAMPAIGN-183](../ckit/CAMPAIGN-183.md) owns the final selected scope.
 
-## Run9 — C182 / larch214: selected before code
+## Final Run10 — C183 / larch215: selected before code
 
-App214 computes an exact uint64 global mutation-record parsimony edge-penalty
-table, then exposes an explicit fresh-graph exact-float32 weight projection.
-Reuse the minimum plan's below costs plus checked above/sibling-exclusion DP:
-forced minimum minus global minimum for each edge. Include UA by default;
-existing native exclude-UA policy remains explicit. Table ownership survives
-plan/source retirement. This is analysis/projection, not a new scoring kernel.
+App215 computes exact mutation-record score histograms over ALL physical
+trees of the existing validated plan, independently of its min/max objective.
+Use sparse shifted child sums per clade and node convolutions; preserve physical
+multiplicity and inherited UA policy. Publish an owned sorted uint64(score,
+multiplicity) table that survives plan/source retirement. Explicit max_support
+per polynomial, charged WORK visits/products/comparisons/moves and QUERY byte
+budget bound execution. Check score/count/product/coalescing/total overflow;
+fail with a fresh public table, without truncation or retry.
 
-Only exactly representable uint64 values may become float32 weights: reject
-2^24+1, admit 2^24+2 and2^63, with conversion checked before weighted graph
-publication. Copy the FULL graph/payload with runtime IDs/source IDs, genomes,
-mutations, aliases/annotations and Newick preserved under actual UA; weights
-alone change. A projected TREE's weight sum is not claimed to equal its global
-parsimony gap. Exercise zero-penalty weighted sampling and native PB roundtrip.
+Retain flattened node ranges/coefficients and reuse current/clade/next buffers,
+without a dense score range, owner-per-node buffer array or new framework.
+Authored `score_histogram(SOURCE,SUPPORT,WORK)` synchronously consumes uint64
+rows with honest read-only analyzed-commit/prefix semantics. Use kind56 tag6
+and a short exact signature from the start. No retained registry.
 
-Authored `edge_penalties(SOURCE)` consumes synchronous uint64 rows;
-`penalty_graph(DEST,SOURCE)` atomically publishes the owned weighted graph and
-summary/rows. Reuse controller/score/output budgets and kind56 variants4/5,
-current16-word facts/grammar bounds, with no retained registry or new cap.
-Exact ten paths: `include/ogi_phylo/sampling.hpp`, new `src/edge_penalties.cpp`,
-`CMakeLists.txt`, `include/ogi_phylo/larch3.hpp`, new
-`src/larch3_edge_penalties.cpp`, `src/larch3_grammar.hpp`,
+Exact ten paths: `include/ogi_phylo/sampling.hpp`, new
+`src/score_histogram.cpp`, `CMakeLists.txt`, `include/ogi_phylo/larch3.hpp`,
+new `src/larch3_score_histogram.cpp`, `src/larch3_grammar.hpp`,
 `src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp`,
-`src/larch3.cpp`, `tools/larch3.cpp`. First separately peer-commit library/
-resident production bindings before NEW tests; root may own the new wrapper
-through an explicit disjoint transfer.
+`src/larch3.cpp`, `tools/larch3.cpp`. Root owns the new resident wrapper;
+app_source owns the other nine and first separately peer-commits library/
+resident production bindings before NEW tests.
 
-Independent four-tree costs9/13/4/8 give minimum4 and edge penalties
-5/0/5/5/0/0/0/4/0. Verify exact uint64 rows, full copied payload/owner death,
-inexact-float rejection staging, weighted zero closure/PB and typed/authored
-atomic publication/drain with unchanged source. No performance or biological
-improvement gate, implicit projection or native outcome yet.
+Independent private10N/13E/17-record fixture has eight physical trees/two
+unique internal-clade-multiset topologies: include-UA4:2,8:2,9:2,13:2;
+exclude-UA3:2,7:4,11:2. Projected weights
+are ignored. Count2^63 is valid, but a nonoptimal branch containing2^64 must
+overflow even when a good minimum branch exists. Check real support/work/quota/
+callback failure, owner death and typed/authored CLI, without bigints or a
+scaling/microbenchmark gate. No native outcome yet.
+
+## Run9 — C182 / larch214: complete
+
+App214 qualifies exact uint64 global mutation-record edge penalties and an
+explicit full owned graph projection that changes only exactly representable
+float32 weights. Independent valid8N/10E fixture costs9/13/4/8 give min4 and
+penalties5/0/5/5/0/0/0/4/0/4. The precode's direct duplicate child was corrected
+before native to a unary alternative under the existing validator; original
+CAM182 remains unchanged. Projected TREE sums15/23/0/8 differ from gaps5/9/0/4.
+Include/exclude UA, full payload/runtime+source IDs/Newick and owner retirement
+pass. Native weighted sampling proves the zero closure; authored sampling uses
+existing record minimum, not a newly invented weighted command.
+
+[App receipt](../ogi-phylo-results/campaign182-larch214.vhz_l_st/app-final-summary.md):
+FIRST production73.931s/160276KiB, positive persistent CLI (eight PB stages/five
+summaries/fifty rows), Release12 and NEW ASan2 pass. FIRST negative driver failed
+only because the generic long command diagnostic truncated its new signature;
+committed0/no output was correct and two cases were unattempted. Reviewed
+SOURCEa112afe restores short exact variant signatures at the existing routing
+site. One TU/links rebuilt2.121s; only the failed negative script retried3/3 with
+one exact expectation strengthening. Original script/log/hash pairs stay; no
+science weakened or passing replay.
+
+Exact conversion rejects2^24+1/MAX and accepts2^24+2/2^63/+0. Complete all-row
+conversion preflight is source-audited; no huge inexact graph was fabricated.
+Synchronous row refusal retains the real accepted prefix. Scientific projection
+publishes before row callbacks, so later I/O failure may report false with
+published=true and rows emitted; no filesystem rollback/callback retry claim,
+and callbacks must not mutate the workspace. PB keeps its existing projection
+limits despite the lossless in-memory clone.
+
+Eleven commands total153.229s/106 compile attempts, zero shared TUs, four inherited
+warnings and maximum childRSS267736KiB. Actual App2/CTest1/serial profiles,
+112 final bindings and held flags/hashes verified. TSan omitted without a new
+mutable concurrency mechanism. No scaling, larch2,20B, full-parity or production
+claim.
 
 ## Run8 — C181 / larch213: complete
 
