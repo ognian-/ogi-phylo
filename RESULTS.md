@@ -2,16 +2,39 @@
 
 ## Current ten-campaign authorization — C184–193 / larch216–225
 
-**2/10 complete.** Root recorded actual Run2 C185/larch217 at
-[2026-10-28 16:48:40 UTC](../ogi-phylo-results/campaign185-larch217.htagw0qt/run2-completion-checkpoint.json),
+**3/10 complete.** Root recorded actual Run3 C186/larch218 at
+[2026-10-28 17:15:30 UTC](../ogi-phylo-results/campaign186-larch218.h84xgfjv/run3-completion-checkpoint.json),
 with clean repositories and native idle. The [series state](../ogi-phylo-results/ten184-state.json)
-records the count. [CAMPAIGN-186](../ckit/CAMPAIGN-186.md) selects Run3 C186/larch218 before code; no Run3 native
-result yet. Exactly eight authorized campaigns remain.
+records the count. Seven authorized campaigns remain; the next paired scope is
+being finalized and has no START yet.
 
 Root owns shared C2+App2 admission, CTest1 and serial profiles; authors do not
 build. Preserve failures, affected-only retries and prior histories. Existing
 larch2 changes stay untouched/uncommitted; no new larch2 run or compulsory
 20B/timing/biological win. Full C and full non-ML/NN parity remain unfinished.
+
+### Run3 — C186 / larch218: complete
+
+App218 exposes optional checkpoint ROWS, default 0 and valid 0..16; positive
+requests require indexed scoring. Workers 1/4 preserve independently verified
+owned output and PB reload. One-row finite prefix keeps score 7 / UA 1 from
+baseline 8 / UA 1, with 104 B support payload, 2016 B support-copy cost and
+child-site reads 600→360. Default/invalid/scoring/quota guards pass.
+[App result](../ogi-phylo-results/campaign186-larch218.h84xgfjv/app-result.json):
+Release6 and one real CLI with three owned PB stages all FIRST pass; no failure
+or retry. Prior checkpoint/cache ASan evidence was retained without a new
+sanitizer build. Production 37.535 s / 154152 KiB; total 48.061 s / 30 TUs.
+
+### Finite 20C cache check after Run3
+
+[Saved measurement](../ogi-phylo-results/campaign186-larch218.h84xgfjv/cache20c/measurement.json):
+workers 4, packet 256, two packets, rows 0/16. Both native runs passed with
+512 enumerated = 510 scored + 2 invalid, no winner and unchanged score 158600.
+Wall time was 14.608/14.710 s; process peaks were 2280888/2290956 KiB. Rows 16
+allocated 10476672 B support payload but had zero query hits. This finite prefix
+shows no cache benefit; request-aware selection is the next proposed step.
+The original driver's 512-scored assertion failed after both native passes;
+saved reports were reviewed and the analysis corrected without rerunning.
 
 ### Run2 — C185 / larch217: complete
 
