@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Exact current-root derivation selection and owned fixed witnesses."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from test_larch3_extract_cli import LIMITS
+from test_larch3_rs_score_cli import native_tree
+
+
+def fixture(alternate=False, mode="gap"):
+    left = ("a", ("b", "c")) if alternate else (("a", "b"), "c")
+    right = ("d", ("e", "f")) if alternate else (("d", "e"), "f")
+    reference = "ACAGT" if mode == "ambiguity" else ("A" if mode == "ua_tie" else "AAAAAAA")
+    parents, names, overrides = [], {}, {}
+    def visit(tree, parent):
+        node = len(parents) + 1; parents.append(parent)
+        if isinstance(tree, str):
+            rank = ord(tree) - ord("a"); names[node] = (f"{tree}-full-original-leaf",)
+            for site in range(len(reference)):
+                if mode == "ambiguity":
+                    mask = 1 if site < 2 else (15 if site == 4 and rank == 0 else 3)
+                elif mode == "ua_tie":
+                    mask = (1, 1, 2, 2, 1, 2)[rank]
+                else:
+                    mask = 2 if (rank in (0, 1) if site < 2 else rank in (1, 2)) else 1
+                    if mode == "mixed" and rank >= 3:
+                        mask = 2 if rank < 5 else 1
+                overrides[node, site + 1] = mask
+        else:
+            visit(tree[0], node); visit(tree[1], node)
+    visit((left, right), 0)
+    return native_tree(reference, tuple(parents), overrides, names)
+
+
+def prefix(a, b):
+    return (f'load(raw_a,"{a}");rs_fold(left,raw_a);drop(raw_a);'
+            f'load(raw_b,"{b}");rs_fold(right,raw_b);drop(raw_b);'
+            'rs_union(grammar,left,right);rs_drop(left);rs_drop(right);')
+
+
+class RsJointCli(unittest.TestCase):
+    def invoke(self, source="", flags=()):
+        return subprocess.run([str(OPTIONS.larch3), *LIMITS, *flags], input=source,
+                              text=True, capture_output=True, timeout=30)
+
+    @staticmethod
+    def rows(actual, tag):
+        return [dict(item.split("=", 1) for item in line.split() if "=" in item)
+                for line in actual.stdout.splitlines() if line.startswith(tag)]
+
+    def test_gap_exact_winner_independent_rescore_flattened_source_retirement(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-joint-cli-") as temporary:
+            root = Path(temporary); a, b = root / "a.pb", root / "b.pb"
+            a.write_bytes(fixture()); b.write_bytes(fixture(True))
+            source = (prefix(a, b) + 'rs_envelopes(grammar);rs_optimize(winner,grammar);rs_drop(grammar);objects;'
+                      'rs_score(winner);rs_envelopes(winner);rs_context(winner,0);'
+                      'rs_optimize(second,winner);rs_drop(winner);rs_score(second);objects;rs_drop(second);objects;')
+            for storage in ("chain", "cdra"):
+                for workers in ("1", "4"):
+                    for tile in ("1", "4"):
+                        actual = self.invoke(source, ("--storage", storage, "--workers", workers, "--tile-sites", tile))
+                        with self.subTest(storage=storage, workers=workers, tile=tile):
+                            self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stdout)
+                            rows = self.rows(actual, "rs_optimize "); self.assertEqual(len(rows), 2, actual.stdout)
+                            row = rows[0]
+                            expected = {"status": "complete", "scope": "current_root_product_exact", "domain": "derivations",
+                                        "total": "9", "ua": "0", "verified_total": "9", "verified_ua": "0", "scoped_optimal": "1", "verified": "1",
+                                        "verification_completed": "1", "completed": "1", "prepared": "1", "published": "1", "classes": "2", "classes_completed": "2",
+                                        "sites": "7", "logical_leaves": "6", "root_partitions": "1", "derivations": "4", "derivations_scored": "4",
+                                        "selected_derivation": "2", "selected_partition": "0", "selected_slots": "2", "materialized_nodes": "11", "class_derivation_cells": "8", "query_current_bytes": "0"}
+                            self.assertEqual({key: row[key] for key in expected}, expected)
+                            self.assertEqual(row["tiles"], "2" if tile == "1" else "1")
+                            self.assertEqual((rows[1]["derivations"], rows[1]["total"]), ("1", "9"))
+                            scores = self.rows(actual, "rs_score "); self.assertEqual([(r["total"], r["ua"]) for r in scores], [("9", "0"), ("9", "0")])
+                            bounds = self.rows(actual, "rs_envelopes "); self.assertEqual([r["relaxed_total"] for r in bounds], ["7", "9"])
+                            self.assertEqual(self.rows(actual, "rs_context ")[0]["identity_total"], "9")
+                            self.assertTrue(all(key not in row for key in ("all_optimal", "global_optimal", "joint_lower_bound", "biological_improvement")))
+                            inventory = self.rows(actual, "objects ")
+                            self.assertEqual([(r["graphs"], r["folds"]) for r in inventory], [("0", "1"), ("0", "1"), ("0", "0")])
+                            self.assertEqual(inventory[0]["private_reserved_bytes"], inventory[1]["private_reserved_bytes"])
+                            self.assertEqual((inventory[-1]["private_owned_bytes"], inventory[-1]["private_reserved_bytes"]), ("0", "0"))
+
+    def test_genuine_mixed_winner_TOTAL_tie_and_reference_ambiguity(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-joint-controls-") as temporary:
+            root = Path(temporary); a, b = root / "a.pb", root / "b.pb"
+            controls = (("mixed", "16", "2", "2"), ("ua_tie", "3", "1", "0"), ("ambiguity", "3", "3", "0"))
+            for mode, total, ua, ordinal in controls:
+                a.write_bytes(fixture(mode=mode)); b.write_bytes(fixture(True, mode))
+                for workers in ("1", "4"):
+                    actual = self.invoke(prefix(a, b) + 'rs_optimize(winner,grammar);rs_drop(grammar);rs_score(winner);', ("--workers", workers))
+                    with self.subTest(mode=mode, workers=workers):
+                        self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stdout)
+                        row = self.rows(actual, "rs_optimize ")[0]; independent = self.rows(actual, "rs_score ")[0]
+                        self.assertEqual((row["total"], row["ua"], row["selected_derivation"]), (total, ua, ordinal))
+                        self.assertEqual((independent["total"], independent["ua"]), (total, ua))
+                        self.assertEqual((row["verified_total"], row["verified_ua"], row["published"]), (total, ua, "1"))
+
+    def test_authored_shape_check_only_and_runtime_prefix_without_false_publication(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-joint-errors-") as temporary:
+            root = Path(temporary); script = root / "check.l3"
+            script.write_text("rs_optimize(destination,absent);", encoding="ascii")
+            actual = self.invoke(flags=("--check", "--script", str(script), "--script-mode", "submission"))
+            self.assertEqual((actual.returncode, actual.stdout, actual.stderr), (0, "", ""))
+            for malformed in ("rs_optimize();", "rs_optimize(a);", "rs_optimize(a,b,c);", "rs_optimize((a),b);", "rs_optimize(a,(b));", "rs_optimize(a,1);", "rs_optimize a,b;"):
+                script.write_text("help;" + malformed, encoding="ascii")
+                actual = self.invoke(flags=("--script", str(script), "--script-mode", "submission"))
+                self.assertEqual(actual.returncode, 1, actual.stderr); self.assertEqual(actual.stdout, "")
+                self.assertIn("committed_commands=0;", actual.stderr)
+            a, b = root / "a.pb", root / "b.pb"; a.write_bytes(fixture()); b.write_bytes(fixture(True))
+            for destination, grammar in (("grammar", "grammar"), ("winner", "absent")):
+                actual = self.invoke(prefix(a, b) + f'rs_optimize({destination},{grammar});load(suffix,"{a}");')
+                self.assertEqual(actual.returncode, 1, actual.stderr); self.assertIn("committed_commands=9;", actual.stderr)
+                self.assertEqual(self.rows(actual, "rs_optimize "), []); self.assertNotIn("loaded suffix ", actual.stdout)
+            actual = self.invoke(f'load(raw,"{a}");rs_optimize(winner,raw);load(suffix,"{a}");')
+            self.assertEqual(actual.returncode, 1, actual.stderr); self.assertIn("committed_commands=1;", actual.stderr)
+            self.assertEqual(self.rows(actual, "rs_optimize "), []); self.assertNotIn("loaded suffix ", actual.stdout)
+
+    def test_class_whole_work_and_query_byte_censors_stop_without_witness(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-joint-censors-") as temporary:
+            root = Path(temporary); a, b = root / "a.pb", root / "b.pb"
+            a.write_bytes(fixture()); b.write_bytes(fixture(True))
+            baseline = self.invoke(prefix(a, b) + 'rs_optimize(winner,grammar);')
+            self.assertEqual((baseline.returncode, baseline.stderr), (0, ""), baseline.stdout)
+            whole_work = int(self.rows(baseline, "rs_optimize ")[0]["work"])
+            for flags in (("--max-active-sites", "1"), ("--max-node-site-work", str(whole_work - 1)),
+                          ("--aggregate-bytes", str((200 << 20) - 1))):
+                actual = self.invoke(prefix(a, b) + f'rs_optimize(winner,grammar);load(suffix,"{a}");', flags)
+                self.assertEqual(actual.returncode, 1, actual.stderr); self.assertIn("committed_commands=9;", actual.stderr)
+                self.assertEqual(self.rows(actual, "rs_optimize "), []); self.assertNotIn("loaded suffix ", actual.stdout)
+                self.assertNotIn("ownership imbalance", actual.stderr)
+            fixed = f'load(raw,"{a}");rs_fold(fixed,raw);drop(raw);'
+            actual = self.invoke(fixed + f'rs_optimize(winner,fixed);load(suffix,"{a}");', ("--score-bytes", "64"))
+            self.assertEqual(actual.returncode, 1, actual.stderr); self.assertIn("committed_commands=3;", actual.stderr)
+            self.assertEqual(self.rows(actual, "rs_optimize "), []); self.assertNotIn("loaded suffix ", actual.stdout)
+            self.assertNotIn("ownership imbalance", actual.stderr)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--larch3", type=Path, required=True)
+    OPTIONS, remaining = parser.parse_known_args()
+    unittest.main(argv=[sys.argv[0], *remaining])
