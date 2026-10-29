@@ -73,7 +73,8 @@ class RsJointCli(unittest.TestCase):
                                         "profile_alternatives": "4", "profile_groups": "3", "profile_removed": "1", "profile_hash_cells": "8",
                                         "selected_derivation": "2", "selected_partition": "0", "selected_slots": "2", "materialized_nodes": "11", "class_derivation_cells": "4", "query_current_bytes": "0"}
                             self.assertEqual({key: row[key] for key in expected}, expected)
-                            passes = int(row["batches"]) + 1 + int(row["profile_equality_passes"])
+                            self.assertEqual(int(row["derivations_scored"]) + int(row["derivations_pruned"]), int(row["retained_derivations"]))
+                            passes = 1 + int(row["profile_equality_passes"]) + (int(row["bound_passes"]) + int(row["derivations_scored"]) if row["branched"] == "1" else int(row["batches"]))
                             self.assertEqual(int(row["tiles"]), (2 if tile == "1" else 1) * passes)
                             self.assertEqual(int(row["node_class_cells"]), int(row["reachable_forms"]) * 2 * passes)
                             self.assertEqual((rows[1]["derivations"], rows[1]["total"]), ("1", "9"))

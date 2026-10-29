@@ -6,7 +6,7 @@ namespace {
 namespace jf=rs_joint_test;namespace ef=rs_envelope_test;namespace cf=rs_context_test;namespace uf=rs_union_test;constexpr uint64_t mib=uint64_t{1}<<20;
 [[noreturn]] void failed(const char* expression,int line){fprintf(stderr,"RS joint:%d %s\n",line,expression);abort();}
 #define CHECK(x) do{if(!(x))failed(#x,__LINE__);}while(false)
-rs_joint_limits exhaustive_limits(){rs_joint_limits limits{};limits.reduce_profiles=false;return limits;}
+rs_joint_limits exhaustive_limits(){rs_joint_limits limits{};limits.reduce_profiles=false;limits.branch_and_bound=false;return limits;}
 void fixed(rs_fold& fold,memory_budget& memory,const ef::configuration& data){memory_budget raw{32*mib};graph g{};error err{};rs_fold_metrics metrics{};
   CHECK(ef::fixture(g,{.memory=&raw},err,data)&&fold.initialize(g,{.memory=&memory,.force_hash_collisions=true},{},metrics,err));}
 void joined(rs_fold& fold,const rs_fold& a,const rs_fold& b,memory_budget& memory,memory_budget& query){error err{};rs_union_metrics report{};CHECK(fold.union_from(a,b,{.memory=&memory,.force_hash_collisions=true},query,{},report,err));}

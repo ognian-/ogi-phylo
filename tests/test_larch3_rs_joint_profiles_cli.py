@@ -114,13 +114,14 @@ class RsJointProfilesCli(unittest.TestCase):
                          ("complete", "1", "1", "1", "1"))
         for field, key in (("total", "total"), ("ua", "ua"), ("selected_derivation", "ordinal"),
                            ("classes", "classes"), ("sites", "sites"), ("derivations", "raw"),
-                           ("retained_derivations", "retained"), ("derivations_scored", "retained"),
+                           ("retained_derivations", "retained"),
                            ("profile_alternatives", "alternatives"), ("profile_groups", "groups"), ("profile_removed", "removed")):
             self.assertEqual(int(row[field]), expected[key], (field, row))
-        self.assertEqual(int(row["class_derivation_cells"]), expected["classes"] * expected["retained"])
+        self.assertEqual(int(row["derivations_scored"]) + int(row["derivations_pruned"]), expected["retained"])
+        self.assertEqual(int(row["class_derivation_cells"]), expected["classes"] * int(row["derivations_scored"]))
         self.assertEqual(int(row["profile_hash_cells"]), expected["classes"] * expected["alternatives"])
         self.assertEqual(int(row["classes_completed"]), expected["classes"])
-        passes = int(row["batches"]) + 1 + int(row["profile_equality_passes"])
+        passes = 1 + int(row["profile_equality_passes"]) + (int(row["bound_passes"]) + int(row["derivations_scored"]) if row["branched"] == "1" else int(row["batches"]))
         self.assertEqual(int(row["tiles"]), ((expected["classes"] + tile - 1) // tile) * passes)
         self.assertEqual(int(row["node_class_cells"]), int(row["reachable_forms"]) * expected["classes"] * passes)
         self.assertEqual((row["query_current_bytes"], row["verified_total"], row["verified_ua"]),

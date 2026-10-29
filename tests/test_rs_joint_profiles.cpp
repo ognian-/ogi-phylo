@@ -17,6 +17,7 @@ classes dense_classes(const ef::configuration& data){classes out{};
     if(selected==none){selected=out.count++;out.site[selected]=site;}++out.weight[selected];
   }return out;
 }
+rs_joint_limits batch_limits(){rs_joint_limits out{};out.branch_and_bound=false;return out;}
 void fixed(rs_fold& out,memory_budget& owner,const char* shape,const ef::configuration& data,bool collision){
   memory_budget raw{16*mib};graph source{};rs_fold_metrics prepared{};error err{};
   CHECK(cf::fixture(source,{.memory=&raw},err,shape,jf::direct_domain(data))&&out.initialize(source,{.memory=&owner,.force_hash_collisions=collision},{},prepared,err));
@@ -77,7 +78,7 @@ uint64_t full_envelopes(const rs_fold& grammar,const ef::configuration& data){
 void matrix(const rs_fold& grammar,const ef::configuration& data,bool collision){
   const bool reductions[]{false,true};const uint64_t tiles[]{1,4},batches[]{1,3,1000};memory_budget out{16*mib},query{16*mib};
   const auto before=full_envelopes(grammar,data);
-  for(bool reduction:reductions)for(auto tile:tiles)for(auto batch:batches){rs_fold winner{};error err{};rs_joint_limits limits{};limits.reduce_profiles=reduction;limits.tile_classes=tile;limits.batch_derivations=batch;rs_joint_metrics report{};
+  for(bool reduction:reductions)for(auto tile:tiles)for(auto batch:batches){rs_fold winner{};error err{};rs_joint_limits limits=batch_limits();limits.reduce_profiles=reduction;limits.tile_classes=tile;limits.batch_derivations=batch;rs_joint_metrics report{};
     CHECK(winner.optimize_root_from(grammar,{.memory=&out,.force_hash_collisions=collision},query,limits,report,err));verify(grammar,winner,data,limits,report,query);
   }
   CHECK(!out.current()&&!query.current()&&full_envelopes(grammar,data)==before);
@@ -129,7 +130,7 @@ bool reached(unsigned phase,const rs_joint_metrics& r){
 void phase_censors_are_never_witnesses(){
   stage="phase work/query/output/cancel censors";memory_budget a_memory{16*mib},b_memory{16*mib},u_memory{16*mib},query{16*mib},out{16*mib};
   {const auto data=jf::observations();rs_fold a{},b{},grammar{};fixed(a,a_memory,left_right,data,true);fixed(b,b_memory,alternate,data,true);unite(grammar,u_memory,a,b,query,true);
-    rs_joint_limits limits{};limits.batch_derivations=1;limits.tile_classes=1;rs_joint_metrics full{};error err{};uint64_t query_peak{},output_peak{};
+    rs_joint_limits limits=batch_limits();limits.batch_derivations=1;limits.tile_classes=1;rs_joint_metrics full{};error err{};uint64_t query_peak{},output_peak{};
     {memory_budget measured_query{16*mib},measured_out{16*mib};{rs_fold winner{};CHECK(winner.optimize_root_from(grammar,{.memory=&measured_out},measured_query,limits,full,err));query_peak=measured_query.peak();output_peak=measured_out.peak();verify(grammar,winner,data,limits,full,measured_query);}CHECK(!measured_query.current()&&!measured_out.current());}
     CHECK(full.profile_hash_cells&&full.profile_equality_passes&&full.verification.work&&query_peak&&output_peak);
     const auto denied=[&](uint64_t cap)->rs_joint_metrics{auto bounded=limits;bounded.work.max_work=cap;rs_joint_metrics report{};
@@ -163,7 +164,7 @@ void bounded_batches_without_product_sized_storage(){
     CHECK(grammar.partition_at(grammar.root_form(),0,partition,shape_error)&&grammar.partition_view(partition,partition_view,shape_error)&&partition_view.slot_count==2);
     for(unsigned s=0;s<2;++s){rs_slot_ref slot{};rs_slot_view view{};CHECK(grammar.slot_at(partition,s,slot,shape_error)&&grammar.slot_view(slot,view,shape_error)&&view.alternative_count==64);}
     const bool reductions[]{false,true};const uint64_t batches[]{1,1000};
-    for(bool reduction:reductions)for(auto batch:batches){memory_budget query{16*mib};rs_joint_limits limits{};limits.reduce_profiles=reduction;limits.batch_derivations=batch;limits.max_derivations=4096;rs_joint_metrics report{};error err{};
+    for(bool reduction:reductions)for(auto batch:batches){memory_budget query{16*mib};rs_joint_limits limits=batch_limits();limits.reduce_profiles=reduction;limits.batch_derivations=batch;limits.max_derivations=4096;rs_joint_metrics report{};error err{};
       {rs_fold winner{};CHECK(winner.optimize_root_from(grammar,{.memory=&out},query,limits,report,err));CHECK(report.completed&&report.verified&&report.optimal&&report.derivations==4096&&report.retained_derivations==(reduction?1:4096)&&report.derivations_scored==report.retained_derivations&&!report.selected_derivation&&!report.score&&!report.ua_score&&report.reachable_forms==129&&jf::topology(winner,pressure_shape,err));
         CHECK(report.batch_capacity==(reduction||batch==1?1:64)&&report.batches==(report.retained_derivations+report.batch_capacity-1)/report.batch_capacity&&report.classes==1&&report.classes_completed==1&&report.class_derivation_cells==report.retained_derivations);
         const auto passes=report.batches+(reduction?1+report.profile_equality_passes:0);CHECK(report.tiles==passes&&report.node_class_cells==report.reachable_forms*passes);
@@ -176,18 +177,18 @@ void bounded_batches_without_product_sized_storage(){
         rs_score_metrics score{};CHECK(winner.score({},score,err,&query)&&score.completed&&!score.score&&!score.ua_score);
       }CHECK(!query.current()&&!out.current());
     }
-    {memory_budget query{16*mib};rs_fold denied_output{};rs_joint_limits limits{};limits.max_derivations=4095;rs_joint_metrics report{};error err{};CHECK(!denied_output.optimize_root_from(grammar,{.memory=&out},query,limits,report,err)&&report.status==rs_status::incomplete);empty(denied_output,report);CHECK(!report.profile_hash_cells&&!query.current());}
+    {memory_budget query{16*mib};rs_fold denied_output{};rs_joint_limits limits=batch_limits();limits.max_derivations=4095;rs_joint_metrics report{};error err{};CHECK(!denied_output.optimize_root_from(grammar,{.memory=&out},query,limits,report,err)&&report.status==rs_status::incomplete);empty(denied_output,report);CHECK(!report.profile_hash_cells&&!query.current());}
   }CHECK(!construction.current()&&!out.current());for(const auto& owner:owners)CHECK(!owner.current());for(const auto& owner:input_owners)CHECK(!owner.current());
 }
 void source_retired_reduced_witness_checkpoint(){
   stage="owned reduced winner after source retirement";const auto data=quartets(1,2);memory_budget a_memory{16*mib},b_memory{16*mib},u_memory{16*mib},out{16*mib},query{16*mib},writer{65552},reload_graph{8*mib},reload_fold{8*mib};
   char path[]="/tmp/ogi-rs-profile-checkpoint-XXXXXX";const auto descriptor=mkstemp(path);CHECK(descriptor>=0&&!close(descriptor)&&!unlink(path));
   {rs_fold winner{};error err{};
-    {rs_fold a{},b{},grammar{};fixed(a,a_memory,quartet_a,data,true);fixed(b,b_memory,quartet_b,data,true);unite(grammar,u_memory,a,b,query,true);rs_joint_limits limits{};limits.batch_derivations=1;limits.tile_classes=1;rs_joint_metrics report{};CHECK(winner.optimize_root_from(grammar,{.memory=&out},query,limits,report,err));verify(grammar,winner,data,limits,report,query);CHECK(report.retained_derivations==1&&report.selected_derivation==2&&report.score==4&&!report.ua_score);}
+    {rs_fold a{},b{},grammar{};fixed(a,a_memory,quartet_a,data,true);fixed(b,b_memory,quartet_b,data,true);unite(grammar,u_memory,a,b,query,true);rs_joint_limits limits=batch_limits();limits.batch_derivations=1;limits.tile_classes=1;rs_joint_metrics report{};CHECK(winner.optimize_root_from(grammar,{.memory=&out},query,limits,report,err));verify(grammar,winner,data,limits,report,query);CHECK(report.retained_derivations==1&&report.selected_derivation==2&&report.score==4&&!report.ua_score);}
     CHECK(a_memory.current()&&!b_memory.current()&&!u_memory.current()&&!query.current());rs_score_metrics score{};CHECK(winner.score({},score,err,&query)&&score.completed&&score.score==4&&!score.ua_score&&jf::topology(winner,quartet_b,err));
     rs_checkpoint_metrics checkpoint{};CHECK(winner.checkpoint_native(path,{&writer,&reload_graph,&reload_fold,&query},{},checkpoint,err)&&checkpoint.completed&&checkpoint.verified&&checkpoint.published&&checkpoint.source_score.score==4&&checkpoint.reload_score.score==4&&!checkpoint.reload_score.ua_score);CHECK(!writer.current()&&!reload_graph.current()&&!reload_fold.current()&&!query.current());
     memory_budget repeated_memory{16*mib};
-    {rs_fold copy{};rs_joint_metrics report{};CHECK(copy.optimize_root_from(winner,{.memory=&repeated_memory},query,{},report,err)&&report.derivations==1&&report.retained_derivations==1&&report.score==4);profile_zero(report);}
+    {rs_fold copy{};rs_joint_metrics report{};CHECK(copy.optimize_root_from(winner,{.memory=&repeated_memory},query,batch_limits(),report,err)&&report.derivations==1&&report.retained_derivations==1&&report.score==4);profile_zero(report);}
     CHECK(!repeated_memory.current());
   }CHECK(!a_memory.current()&&!b_memory.current()&&!u_memory.current()&&!out.current()&&!query.current()&&!unlink(path));
 }
