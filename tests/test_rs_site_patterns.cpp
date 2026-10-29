@@ -11,14 +11,14 @@ constexpr uint64_t mib=uint64_t{1}<<20;
 const char* stage="setup";
 [[noreturn]] void failed(const char* expression,int line){fprintf(stderr,"RS sparse patterns:%d %s stage=%s\n",line,expression,stage);abort();}
 #define CHECK(x) do{if(!(x))failed(#x,__LINE__);}while(false)
-void no_preparation(const rs_score_metrics& r){CHECK(!r.row_scan_work&&!r.pattern_work&&!r.pattern_entries&&!r.pattern_probes&&!r.pattern_comparisons&&!r.pattern_scratch_bytes);}
+void no_preparation(const rs_score_metrics& r){CHECK(!r.row_scan_work&&!r.row_prepare_work&&!r.row_active_entries&&!r.row_state_updates&&!r.row_sort_comparisons&&!r.row_peak_active&&!r.row_state_bytes&&!r.row_active_bytes&&!r.row_snapshot_bytes&&!r.pattern_work&&!r.pattern_entries&&!r.pattern_probes&&!r.pattern_comparisons&&!r.pattern_scratch_bytes);}
 void compare(const rs_tree& tree,const pf::specification& source,const rs_score_metrics& setup,bool collisions){
   const auto expected=pf::dense_oracle(source);error err{};
   CHECK(tree.usable()&&setup.prepared&&!setup.completed&&setup.status==rs_status::ready);
   CHECK(tree.class_count()==expected.classes&&tree.leaf_count()==expected.logical&&tree.physical_leaf_count()==expected.physical&&tree.payload_count()==expected.payloads);
   CHECK(setup.classes==expected.classes&&setup.observation_entries==expected.entries&&setup.pattern_entries==expected.entries);
-  CHECK(setup.row_scan_work==expected.physical*source.sites&&setup.pattern_work&&setup.pattern_probes>=source.sites&&setup.pattern_scratch_bytes);
-  CHECK(setup.work>=setup.row_scan_work+setup.pattern_work);uint64_t weights{};
+  CHECK(!setup.row_scan_work&&setup.row_prepare_work&&setup.pattern_work&&setup.pattern_probes>=source.sites&&setup.pattern_scratch_bytes);
+  CHECK(setup.work>=setup.row_prepare_work+setup.pattern_work);uint64_t weights{};
   for(uint64_t id=0;id<expected.classes;++id){const auto* actual=tree.class_info(id);CHECK(actual);
     CHECK(actual->representative_site==expected.representatives[id]&&actual->weight==expected.weights[id]&&actual->reference==source.reference[expected.representatives[id]-1]);
     if(collisions)CHECK(actual->hash==1);
@@ -100,14 +100,14 @@ void sparse_pressure_counts_payload_events_not_logical_site_cells(){
       CHECK(finalize_graph(g,{.memory=&raw},err)&&tree.initialize(g,{.memory=&owned},{},setup,err));
     }
     CHECK(!raw.current()&&tree.leaf_count()==leaves&&tree.physical_leaf_count()==1&&tree.payload_count()==1&&tree.class_count()==5);
-    CHECK(setup.row_scan_work==sites&&setup.pattern_entries==1&&setup.observation_entries==1&&setup.pattern_work<32*sites&&setup.pattern_scratch_bytes<leaves*sites);
+    CHECK(!setup.row_scan_work&&setup.row_prepare_work&&setup.row_prepare_work<4*sites&&setup.pattern_entries==1&&setup.observation_entries==1&&setup.pattern_work<32*sites&&setup.pattern_scratch_bytes<leaves*sites);
     for(uint64_t site=1;site<=sites;++site)CHECK(tree.site_class(site)==(site==changed?4:(site-1)%4));
     for(uint64_t id=0;id<5;++id){const auto* cls=tree.class_info(id);CHECK(cls&&cls->representative_site==(id==4?changed:id+1)&&cls->reference==(id==4?3:id)&&cls->weight==(id==4?1:sites/4-uint64_t(id==3)));}
     uint8_t mask{};CHECK(tree.mask(leaves-1,changed,mask,err)&&mask==15);CHECK(tree.mask(leaves-1,changed-1,mask,err)&&mask==4);
     rs_score_metrics score{};CHECK(tree.score({},score,err)&&score.completed&&!score.score&&!score.ua_score);no_preparation(score);
   }
   CHECK(!owned.current()&&!owned.scratch_current());
-  puts("sparse classes:96 logical names/8192 sites use one deviation event; class work/scratch are separate from the unchanged physical-row scan");
+  puts("sparse classes:96 logical names/8192 sites use one deviation event; sparse row and class preparation report separate work");
 }
 void source_retired_patterns_feed_envelopes_context_joint_and_checkpoint(){
   stage="downstream source retirement";memory_budget raw{32*mib},a_memory{16*mib},b_memory{16*mib},u_memory{8*mib},joint_memory{8*mib},winner_memory{8*mib},context_memory{8*mib},query{32*mib};

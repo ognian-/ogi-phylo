@@ -58,14 +58,15 @@ class RsSitePatternsCli(unittest.TestCase):
     def metrics(self, row, *, sites, logical, physical, entries, count):
         self.assertEqual((row["status"], row["classes"], row["logical_leaves"], row["published"]),
                          ("ready", str(count), str(logical), "1"))
-        self.assertEqual(int(row["observation_row_scan_work"]), physical * sites)
+        self.assertEqual(int(row["observation_row_scan_work"]), 0)
+        self.assertGreater(int(row["observation_row_prepare_work"]), 0)
         self.assertEqual(int(row["observation_pattern_entries"]), entries)
         self.assertEqual(int(row["observation_entries"]), entries)
         self.assertGreater(int(row["observation_pattern_work"]), 0)
         self.assertGreaterEqual(int(row["observation_pattern_probes"]), sites)
         self.assertGreater(int(row["observation_pattern_scratch_bytes"]), 0)
         self.assertGreaterEqual(int(row["observation_work"]),
-                                physical * sites + int(row["observation_pattern_work"]))
+                                int(row["observation_row_prepare_work"]) + int(row["observation_pattern_work"]))
 
     def test_all_masks_reference_keys_retire_and_reload_in_fresh_process(self):
         refs = [ref for ref in range(4) for _ in range(15)]
@@ -109,7 +110,7 @@ class RsSitePatternsCli(unittest.TestCase):
                 self.metrics(rows[0], sites=8, logical=2, physical=2, entries=6, count=7)
                 self.assertEqual([(r["total"], r["ua"]) for r in self.rows(actual, "rs_score ")], [("5", "1")])
 
-    def test_sparse_pressure_has_separate_class_and_physical_scan_cost(self):
+    def test_sparse_pressure_has_separate_row_and_class_cost(self):
         sites, leaves, changed = 8192, 96, 4096
         raw = native_tree("ACGT" * (sites // 4), (0,), {(1, changed): 15},
                           {1: tuple(f"sparse-condensed-original-{leaf:03}" for leaf in range(leaves))})
@@ -119,6 +120,7 @@ class RsSitePatternsCli(unittest.TestCase):
                                  'rs_drop(fold);objects;', ("--workers", "4"))
             self.successful(actual); rows = self.rows(actual, "rs_fold "); self.assertEqual(len(rows), 1)
             self.metrics(rows[0], sites=sites, logical=leaves, physical=1, entries=1, count=5)
+            self.assertLess(int(rows[0]["observation_row_prepare_work"]), 4 * sites)
             self.assertLess(int(rows[0]["observation_pattern_work"]), 32 * sites)
             self.assertLess(int(rows[0]["observation_pattern_scratch_bytes"]), leaves * sites)
             self.assertEqual([(r["total"], r["ua"], r["classes"]) for r in self.rows(actual, "rs_score ")], [("0", "0", "5")])
