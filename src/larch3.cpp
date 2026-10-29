@@ -2940,6 +2940,7 @@ bool histogram_response(FILE* output,const char* name,const resident_record_hist
 bool spr_checkpoint_response(FILE* output,const char* name,const resident_spr_checkpoint_report& r) noexcept {
   const auto& c=r.checkpoint;const auto& s=r.scan.scan;const auto& p=r.packets;
   const auto& t=r.retained;const bool multi=r.operation.max_commits>1;
+  const auto& initial=t.cohort.cache_preparation;const auto& maintenance=t.cohort.cache_maintenance;
   const response_number fields[]{
     {"source_slot",r.source.slot},{"source_generation",r.source.generation},{"result_slot",r.result.slot},
     {"result_generation",r.result.generation},{"radius",r.operation.radius},{"pair_cap",r.operation.pair_cap},
@@ -2956,6 +2957,20 @@ bool spr_checkpoint_response(FILE* output,const char* name,const resident_spr_ch
     {"retained_index_node_site_cells",t.index_node_site_cells},{"retained_index_edge_site_cells",t.index_edge_site_cells},
     {"retained_cache_builds",t.cohort.cache_builds},{"retained_cache_reuses",t.cohort.cache_reuses},
     {"retained_cache_promotions",t.cohort.cache_promotions},
+    {"retained_initial_cache_rows",initial.support_cache_rows},
+    {"retained_initial_cache_bytes",initial.support_cache_bytes},
+    {"retained_initial_cache_build_cells",initial.support_cache_build_cells},
+    {"retained_initial_cache_request_planned",initial.support_cache_request_planned},
+    {"retained_initial_cache_plan_pairs",initial.support_cache_plan_pairs},
+    {"retained_initial_cache_plan_weight",initial.support_cache_plan_weight},
+    {"retained_initial_cache_prepare_ns",initial.prepare_ns},
+    {"retained_initial_cache_plan_ns",initial.support_cache_plan_ns},
+    {"retained_initial_cache_plan_bytes",initial.support_cache_plan_bytes},
+    {"retained_initial_cache_plan_entries",initial.support_cache_plan_entries},
+    {"retained_initial_cache_plan_ancestor_visits",initial.support_cache_plan_ancestor_visits},
+    {"retained_cache_old_mask_bytes",maintenance.support_cache_old_mask_bytes},
+    {"retained_cache_write_cells",maintenance.support_cache_write_cells},
+    {"retained_cache_evicted_rows",maintenance.support_cache_evicted_rows},
     {"support_cache_rows_requested",r.operation.support_cache_rows},
     {"support_cache_rows",s.index.support_cache_rows},{"support_cache_bytes",s.index.support_cache_bytes},
     {"support_cache_build_cells",s.index.support_cache_build_cells},{"support_cache_query_cells",s.index.support_cache_query_cells},
