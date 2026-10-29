@@ -2,6 +2,7 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_joint_profiles.hpp"
 #include "rs_root_responses.hpp"
+#include "rs_root_completion.hpp"
 
 namespace ogi_phylo {
 bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& output,memory_budget& query,
@@ -181,6 +182,9 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
       bool have_best{};
       if(limits.branch_and_bound&&report.retained_derivations>1){
         report.branched=true;
+        rs_joint_detail::root_completion completion{query};
+        const bool complete_bounds=limits.bound_completion;
+        if(complete_bounds&&!completion.prepare(report.classes,width,work,report))return false;
         const auto radix=[&](const product& product,uint64_t s) noexcept {
           return reduce?profiles.slots[size_t(product.profile_begin+s)].retained_count:
             grammar.slots[size_t(product.slots_begin+s)].child_count;
@@ -193,14 +197,16 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
         // Selected children stay fixed across ALL classes. Remaining slots
         // relax their choice separately for each class/root state. Attached M
         // already includes the child edge; the fixed-reference UA is added once.
-        const auto evaluate=[&](const product& product,uint64_t depth,bool bound,uint64_t& total,uint64_t& ua_total) noexcept {
-          total=ua_total=0;const auto begin=report.work;
+        const auto evaluate=[&](const product& product,uint64_t depth,bool bound,uint64_t& total,uint64_t& ua_total,bool seed_pass=false) noexcept {
+          total=ua_total=0;const auto begin=report.work,completion_begin=report.completion_prepare_work;
           const bool evaluated=[&]() noexcept {
             if(!work.take())return false;
             if(bound)++report.bound_passes;
             for(uint64_t first=0;first<report.classes;){
               const auto left=report.classes-first,count=left<width?left:width;
               if(!root_tile(first,count))return false;
+              if(bound&&complete_bounds)++report.bound_completion_tiles;
+              if(seed_pass&&complete_bounds&&!completion.collect_seed_tile(grammar,observed,first,count,width,plane,work,report))return false;
               for(uint64_t column=0;column<count;++column){
                 if(!work.take())return false;
                 if(bound)++report.bound_class_cells;else ++report.class_derivation_cells;
@@ -236,10 +242,16 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
               }
               first+=count;
               if(!bound&&first>report.classes_completed)report.classes_completed=first;
+              if(bound&&complete_bounds&&first<report.classes){
+                uint64_t completed{};bool cut{};
+                if(!completion.complete(first,total,best_score,completed,cut,work,report))return false;
+                if(cut){total=completed;return work.take(0);}
+              }
             }
             return work.take(0);
           }();
-          if(bound)report.bound_work+=report.work-begin;else report.leaf_work+=report.work-begin;
+          if(bound)report.bound_work+=report.work-begin;
+          else report.leaf_work+=(report.work-begin)-(report.completion_prepare_work-completion_begin);
           return evaluated;
         };
         // Only seed/strict improvements are materialized. This independently
@@ -277,9 +289,10 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
         };
         uint64_t seed{},total{},ua{};
         const auto& first_product=products[0];
-        if(!decode(first_product,0,seed)||!evaluate(first_product,first_product.slot_count,false,total,ua))return false;
+        if(!decode(first_product,0,seed)||!evaluate(first_product,first_product.slot_count,false,total,ua,true))return false;
         ++report.derivations_scored;report.seed_derivations=1;report.seed_derivation=seed;
         if(!verify_incumbent(first_product,seed,total,ua))return false;
+        if(complete_bounds&&!completion.finish(total,work,report))return false;
         have_best=true;winning_derivation=seed;best_score=total;best_ua=ua;
         struct frame {uint64_t depth{},next{},first{},span{};bool entered{},contains_seed{};};
         buffer<frame> stack{query,true};

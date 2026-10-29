@@ -95,7 +95,8 @@ struct rs_joint_limits {
   // Store at most64 scalar candidates, independent of the admitted product
   // count; requests above64 clamp to64, and a smaller batch must be positive.
   // BnB uses that batch path when disabled or only one survivor remains.
-  uint64_t batch_derivations{64};bool reduce_profiles{true},branch_and_bound{true};
+  // bound_completion uses a full-raw class-tile tail bound built by the seed.
+  uint64_t batch_derivations{64};bool reduce_profiles{true},branch_and_bound{true},bound_completion{true};
   // ROOT-child unweighted response retention policy, not a problem class cap.
   // Keep a whole-tile class prefix within this many message cells;0 is direct.
   uint64_t response_cache_cells{65536};
@@ -142,6 +143,17 @@ struct rs_joint_metrics {
   uint64_t response_forms{},response_cached_classes{},response_capacity_cells{},response_capacity_bytes{};
   uint64_t response_prepare_work{},response_fill_cells{},response_restore_cells{},response_hit_tiles{};
   uint64_t response_copy_bytes{},response_work{},response_requests{};
+  // Actual BnB only: seed builds a weighted FULL RAW grammar lower-bound
+  // prefix at each class-tile boundary from root-child M. Ready only after
+  // full seed evaluation and independent verification. Prepare work is
+  // separate from coherent leaf_work; all fields stay0 when disabled/bypassed.
+  uint64_t completion_capacity_tiles{},completion_capacity_bytes{},completion_classes{},completion_tiles{};
+  uint64_t completion_prepare_work{},completion_lower_bound{};
+  // Only proper bounds may stop after at least one complete class tile.
+  // Completed bound_class_cells+bound_skipped_classes=classes*bound_passes.
+  // bound_completion_tiles counts successful root_tile retrievals on enabled
+  // bounds, including tiles whose subsequent cost loop fails partway through.
+  uint64_t bound_completion_tiles{},bound_early_completions{},bound_skipped_classes{},bound_skipped_tiles{};
   // Tiles/node cells count ACTUAL full-kernel calls; response_requests/hits
   // distinguish logical root-only replay when caching is enabled. Scoring's
   // classes_completed is a distinct class prefix, not a sum over replays.
@@ -151,7 +163,7 @@ struct rs_joint_metrics {
   // actual explicit topology-record bytes, excluding backend growth copies.
   uint64_t materialized_clade_members{},topology_copy_bytes{},score{},ua_score{};
   rs_score_metrics verification{};
-  bool prepared{},completed{},optimal{},verified{},cancelled{},branched{};
+  bool prepared{},completed{},optimal{},verified{},cancelled{},branched{},completion_ready{};
 };
 // Owned canonical fixed-fold carrier over original raw TREE observations.
 // Logical ranks use byte-exact full-name order. Expand each condensed source
