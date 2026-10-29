@@ -167,7 +167,8 @@ class RsJointProfilesCli(unittest.TestCase):
             root = Path(temporary); a, b = root / "a.pb", root / "b.pb"
             a.write_bytes(encoded((TRIPLE0, RIGHT0), reference, masks)); b.write_bytes(encoded((TRIPLE1, RIGHT1), reference, masks))
             script = (f'load(raw_a,"{a}");rs_fold(left,raw_a);drop(raw_a);load(raw_b,"{b}");rs_fold(right,raw_b);drop(raw_b);'
-                      'rs_union(first,left,right);rs_union(grammar,first,left);rs_drop(first);rs_drop(left);rs_drop(right);'
+                      f'load(raw_copy,"{a}");rs_fold(copy,raw_copy);drop(raw_copy);'
+                      'rs_union(first,left,right);rs_union(grammar,first,copy);rs_drop(first);rs_drop(left);rs_drop(right);rs_drop(copy);'
                       'rs_optimize(winner,grammar);rs_drop(grammar);rs_optimize(second,winner);rs_drop(winner);rs_score(second);rs_drop(second);objects;')
             actual = self.invoke(script); self.successful(actual); self.retired(actual)
             rows = self.rows(actual, "rs_optimize "); self.assertEqual(len(rows), 2)

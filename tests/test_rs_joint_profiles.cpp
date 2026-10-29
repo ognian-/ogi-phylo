@@ -91,11 +91,11 @@ ef::configuration quartets(unsigned first_weight,unsigned second_weight){ef::con
 }
 void exact_profiles_weighted_shifts_and_raw_ties(){
   stage="all-A duplicate derivations versus topologies";const bool collisions[]{false,true};
-  for(bool collision:collisions){memory_budget a_memory{16*mib},b_memory{16*mib},u_memory{16*mib},v_memory{16*mib},cross_memory{16*mib},w_memory{16*mib},query{16*mib};
-    {const auto data=jf::observations(jf::scenario::tie);rs_fold a{},b{},u{},v{};fixed(a,a_memory,left_right,data,collision);fixed(b,b_memory,alternate,data,collision);unite(u,u_memory,a,b,query,collision);unite(v,v_memory,u,a,query,collision);
+  for(bool collision:collisions){memory_budget a_memory{16*mib},b_memory{16*mib},copy_memory{16*mib},u_memory{16*mib},v_memory{16*mib},cross_memory{16*mib},w_memory{16*mib},query{16*mib};
+    {const auto data=jf::observations(jf::scenario::tie);rs_fold a{},b{},copy{},u{},v{};fixed(a,a_memory,left_right,data,collision);fixed(b,b_memory,alternate,data,collision);fixed(copy,copy_memory,left_right,data,collision);unite(u,u_memory,a,b,query,collision);unite(v,v_memory,u,copy,query,collision);
       jf::derivations raw{};uf::language distinct{};error err{};CHECK(jf::enumerate_current(v,raw,err)&&raw.count==9&&uf::enumerate(v,v.root_form(),distinct,err)&&distinct.count==4);const auto profiles=independent_reduction(v,data,raw);CHECK(profiles.retained==1&&profiles.alternatives==6&&profiles.groups==2&&profiles.removed==4);matrix(v,data,collision);matrix(a,data,collision);
       rs_fold cross{},w{};fixed(cross,cross_memory,"(((a,d),e),((b,c),f))",data,collision);unite(w,w_memory,v,cross,query,collision);jf::derivations across{};CHECK(jf::enumerate_current(w,across,err)&&across.count==10&&independent_reduction(w,data,across).retained==2);matrix(w,data,collision);
-    }CHECK(!a_memory.current()&&!b_memory.current()&&!u_memory.current()&&!v_memory.current()&&!cross_memory.current()&&!w_memory.current()&&!query.current());
+    }CHECK(!a_memory.current()&&!b_memory.current()&&!copy_memory.current()&&!u_memory.current()&&!v_memory.current()&&!cross_memory.current()&&!w_memory.current()&&!query.current());
   }
   stage="gap and mixed direct products";const jf::scenario scenarios[]{jf::scenario::gap,jf::scenario::mixed};
   for(auto scenario:scenarios)for(bool collision:collisions){memory_budget a_memory{16*mib},b_memory{16*mib},u_memory{16*mib},cross_memory{16*mib},v_memory{16*mib},query{16*mib};
@@ -151,23 +151,33 @@ void phase_censors_are_never_witnesses(){
   }CHECK(!a_memory.current()&&!b_memory.current()&&!u_memory.current()&&!out.current()&&!query.current());
 }
 void bounded_batches_without_product_sized_storage(){
-  stage="4096 raw products with bounded scalar batches";memory_budget a_memory{16*mib},b_memory{16*mib},construction{16*mib},out{16*mib};memory_budget owners[63];
-  {const auto data=jf::observations(jf::scenario::tie);rs_fold a{},b{},chain[63]{};fixed(a,a_memory,left_right,data,true);fixed(b,b_memory,alternate,data,true);unite(chain[0],owners[0],a,b,construction,true);
-    for(unsigned i=1;i<63;++i)unite(chain[i],owners[i],chain[i-1],a,construction,true);
-    const auto& grammar=chain[62];const bool reductions[]{false,true};const uint64_t batches[]{1,1000};
+  stage="4096 raw products with bounded scalar batches";memory_budget construction{16*mib},out{16*mib};memory_budget owners[63],input_owners[64];constexpr const char* pressure_shape="(a,b)";
+  {const auto data=jf::observations(jf::scenario::tie);rs_fold inputs[64]{},tree[63]{};
+    // Normal union deduplicates identical qualified forms. Independent input
+    // backings supply64 distinct alternatives in EACH singleton root slot.
+    for(unsigned i=0;i<64;++i)fixed(inputs[i],input_owners[i],pressure_shape,data,true);
+    for(unsigned i=0;i<32;++i)unite(tree[i],owners[i],inputs[2*i],inputs[2*i+1],construction,true);
+    unsigned begin{},count=32,next=32;
+    while(count>1){const auto level=next;for(unsigned i=0;i<count/2;++i){unite(tree[next],owners[next],tree[begin+2*i],tree[begin+2*i+1],construction,true);++next;}begin=level;count/=2;}
+    CHECK(next==63);const auto& grammar=tree[62];CHECK(grammar.metrics().parent_depth==6);error shape_error{};rs_partition_ref partition{};rs_partition_view partition_view{};
+    CHECK(grammar.partition_at(grammar.root_form(),0,partition,shape_error)&&grammar.partition_view(partition,partition_view,shape_error)&&partition_view.slot_count==2);
+    for(unsigned s=0;s<2;++s){rs_slot_ref slot{};rs_slot_view view{};CHECK(grammar.slot_at(partition,s,slot,shape_error)&&grammar.slot_view(slot,view,shape_error)&&view.alternative_count==64);}
+    const bool reductions[]{false,true};const uint64_t batches[]{1,1000};
     for(bool reduction:reductions)for(auto batch:batches){memory_budget query{16*mib};rs_joint_limits limits{};limits.reduce_profiles=reduction;limits.batch_derivations=batch;limits.max_derivations=4096;rs_joint_metrics report{};error err{};
-      {rs_fold winner{};CHECK(winner.optimize_root_from(grammar,{.memory=&out},query,limits,report,err));CHECK(report.completed&&report.verified&&report.optimal&&report.derivations==4096&&report.retained_derivations==(reduction?1:4096)&&report.derivations_scored==report.retained_derivations&&!report.selected_derivation&&!report.score&&!report.ua_score&&jf::topology(winner,left_right,err));
+      {rs_fold winner{};CHECK(winner.optimize_root_from(grammar,{.memory=&out},query,limits,report,err));CHECK(report.completed&&report.verified&&report.optimal&&report.derivations==4096&&report.retained_derivations==(reduction?1:4096)&&report.derivations_scored==report.retained_derivations&&!report.selected_derivation&&!report.score&&!report.ua_score&&report.reachable_forms==129&&jf::topology(winner,pressure_shape,err));
         CHECK(report.batch_capacity==(reduction||batch==1?1:64)&&report.batches==(report.retained_derivations+report.batch_capacity-1)/report.batch_capacity&&report.classes==1&&report.classes_completed==1&&report.class_derivation_cells==report.retained_derivations);
         const auto passes=report.batches+(reduction?1+report.profile_equality_passes:0);CHECK(report.tiles==passes&&report.node_class_cells==report.reachable_forms*passes);
         if(reduction)CHECK(report.profile_alternatives==128&&report.profile_groups==2&&report.profile_removed==126&&report.profile_hash_cells==128);else profile_zero(report);
         // The retired eager totals[D] block alone needed65536bytes. The full
         // measured query peak here, including metadata and verification, fits
         // below that charge, in both reduced and exhaustive bounded modes.
-        CHECK(query.peak()<4096*16&&query.current()==0);rs_score_metrics score{};CHECK(winner.score({},score,err,&query)&&score.completed&&!score.score&&!score.ua_score);
+        CHECK(query.peak()<4096*16&&query.current()==0);
+        printf("profile batch pressure reduced=%u raw=%llu retained=%llu capacity=%llu batches=%llu forms=%llu query_peak_bytes=%llu work=%llu\n",unsigned(reduction),static_cast<unsigned long long>(report.derivations),static_cast<unsigned long long>(report.retained_derivations),static_cast<unsigned long long>(report.batch_capacity),static_cast<unsigned long long>(report.batches),static_cast<unsigned long long>(report.reachable_forms),static_cast<unsigned long long>(query.peak()),static_cast<unsigned long long>(report.work));
+        rs_score_metrics score{};CHECK(winner.score({},score,err,&query)&&score.completed&&!score.score&&!score.ua_score);
       }CHECK(!query.current()&&!out.current());
     }
     {memory_budget query{16*mib};rs_fold denied_output{};rs_joint_limits limits{};limits.max_derivations=4095;rs_joint_metrics report{};error err{};CHECK(!denied_output.optimize_root_from(grammar,{.memory=&out},query,limits,report,err)&&report.status==rs_status::incomplete);empty(denied_output,report);CHECK(!report.profile_hash_cells&&!query.current());}
-  }CHECK(!a_memory.current()&&!b_memory.current()&&!construction.current()&&!out.current());for(const auto& owner:owners)CHECK(!owner.current());
+  }CHECK(!construction.current()&&!out.current());for(const auto& owner:owners)CHECK(!owner.current());for(const auto& owner:input_owners)CHECK(!owner.current());
 }
 void source_retired_reduced_witness_checkpoint(){
   stage="owned reduced winner after source retirement";const auto data=quartets(1,2);memory_budget a_memory{16*mib},b_memory{16*mib},u_memory{16*mib},out{16*mib},query{16*mib},writer{65552},reload_graph{8*mib},reload_fold{8*mib};
