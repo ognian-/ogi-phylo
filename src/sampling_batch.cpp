@@ -2228,6 +2228,20 @@ bool plan_support_rows(const working_tree& tree,uint64_t radius,uint64_t limit,u
   }
   for(size_t i=0;i<plan.count;++i)if(!checked_add(observed.support_cache_plan_weight,weights[i],observed.support_cache_plan_weight))
     return fail(err,errc::overflow,0,"support cache selected weight overflows");
+  // Keep every preview-selected row in place. Spare capacity covers expensive
+  // ancestors outside the first packet without displacing its weighted picks.
+  const auto preview_count=plan.count;
+  if(preview_count<requested)for(uint64_t id=0;id<tree.node_slots();++id){
+    if(cancelled())return false;
+    const auto& node=tree.node_at(id);const auto degree=node.child_count;
+    if(frequency[size_t(id)]||!node.active||node.kind==node_kind::leaf||degree<4)continue;
+    size_t at=preview_count;
+    while(at<plan.count&&(weights[at]>degree||(weights[at]==degree&&ids[at]<id)))++at;
+    if(at>=requested)continue;
+    if(plan.count<requested)++plan.count;
+    for(auto i=plan.count-1;i>at;--i){ids[i]=ids[i-1];weights[i]=weights[i-1];}
+    ids[at]=id;weights[at]=degree;
+  }
   return true;
 }
 // One concrete epoch engine for ranked collection and uniform count/lookup.
