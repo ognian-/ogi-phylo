@@ -41,6 +41,56 @@ def prefix(a, b):
             'rs_union(grammar,left,right);rs_drop(left);rs_drop(right);')
 
 
+RESPONSE_FIELDS = (
+    "response_forms", "response_cached_classes", "response_capacity_cells", "response_capacity_bytes",
+    "response_prepare_work", "response_fill_cells", "response_restore_cells", "response_hit_tiles",
+    "response_copy_bytes", "response_work", "response_requests",
+)
+
+
+def root_passes(row):
+    profiles = 1 + int(row["profile_equality_passes"]) if int(row["profile_alternatives"]) else 0
+    scoring = (int(row["bound_passes"]) + int(row["derivations_scored"])
+               if row["branched"] == "1" else int(row["batches"]))
+    return profiles + scoring
+
+
+def assert_default_response_cache(test, row, passes, occurrences=None):
+    """These bounded CLI fixtures fit the default cache's complete class prefix."""
+    classes, width, nodes = (int(row[key]) for key in ("classes", "max_tile_classes", "reachable_forms"))
+    tiles = (classes + width - 1) // width
+    if int(row["derivations"]) == 1:
+        for field in RESPONSE_FIELDS:
+            test.assertEqual(row[field], "0", field)
+        test.assertEqual(int(row["tiles"]), tiles * passes)
+        test.assertEqual(int(row["node_class_cells"]), nodes * classes * passes)
+        return
+    forms = int(row["response_forms"])
+    cells = forms * classes
+    test.assertGreater(forms, 0)
+    test.assertLessEqual(cells, 65536)
+    test.assertEqual(int(row["response_cached_classes"]), classes)
+    test.assertEqual(int(row["response_capacity_cells"]), cells)
+    test.assertEqual(int(row["response_requests"]), tiles * passes)
+    test.assertEqual(int(row["response_hit_tiles"]), tiles * (passes - 1))
+    test.assertEqual(int(row["response_fill_cells"]), cells)
+    test.assertEqual(int(row["response_restore_cells"]), cells * (passes - 1))
+    # Native message records and allocation headers are 16 bytes on this LP64
+    # fixture platform; IDs retain their original occurrence-sized capacity.
+    id_bytes = int(row["response_copy_bytes"]) - 16 * cells * passes
+    test.assertGreaterEqual(id_bytes, forms * 8)
+    test.assertEqual(id_bytes % 8, 0)
+    if occurrences is not None:
+        test.assertEqual(id_bytes, occurrences * 8)
+    test.assertEqual(int(row["response_capacity_bytes"]), id_bytes + 16 + cells * 16 + 16)
+    test.assertEqual(int(row["tiles"]), int(row["response_requests"]) - int(row["response_hit_tiles"]))
+    test.assertEqual(int(row["tiles"]), tiles)
+    test.assertEqual(int(row["node_class_cells"]), nodes * classes)
+    test.assertGreater(int(row["response_prepare_work"]), 0)
+    test.assertGreaterEqual(int(row["response_work"]), int(row["response_prepare_work"]))
+    test.assertGreaterEqual(int(row["work"]), int(row["response_work"]))
+
+
 class RsJointCli(unittest.TestCase):
     def invoke(self, source="", flags=()):
         return subprocess.run([str(OPTIONS.larch3), *LIMITS, *flags], input=source,
@@ -74,10 +124,9 @@ class RsJointCli(unittest.TestCase):
                                         "selected_derivation": "2", "selected_partition": "0", "selected_slots": "2", "materialized_nodes": "11", "class_derivation_cells": "4", "query_current_bytes": "0"}
                             self.assertEqual({key: row[key] for key in expected}, expected)
                             self.assertEqual(int(row["derivations_scored"]) + int(row["derivations_pruned"]), int(row["retained_derivations"]))
-                            passes = 1 + int(row["profile_equality_passes"]) + (int(row["bound_passes"]) + int(row["derivations_scored"]) if row["branched"] == "1" else int(row["batches"]))
-                            self.assertEqual(int(row["tiles"]), (2 if tile == "1" else 1) * passes)
-                            self.assertEqual(int(row["node_class_cells"]), int(row["reachable_forms"]) * 2 * passes)
+                            assert_default_response_cache(self, row, root_passes(row), occurrences=4)
                             self.assertEqual((rows[1]["derivations"], rows[1]["total"]), ("1", "9"))
+                            assert_default_response_cache(self, rows[1], root_passes(rows[1]))
                             scores = self.rows(actual, "rs_score "); self.assertEqual([(r["total"], r["ua"]) for r in scores], [("9", "0"), ("9", "0")])
                             bounds = self.rows(actual, "rs_envelopes "); self.assertEqual([r["relaxed_total"] for r in bounds], ["7", "9"])
                             self.assertEqual(self.rows(actual, "rs_context ")[0]["identity_total"], "9")
@@ -101,6 +150,7 @@ class RsJointCli(unittest.TestCase):
                         self.assertEqual((row["total"], row["ua"], row["selected_derivation"]), (total, ua, ordinal))
                         self.assertEqual((independent["total"], independent["ua"]), (total, ua))
                         self.assertEqual((row["verified_total"], row["verified_ua"], row["published"]), (total, ua, "1"))
+                        assert_default_response_cache(self, row, root_passes(row), occurrences=4)
 
     def test_authored_shape_check_only_and_runtime_prefix_without_false_publication(self):
         with tempfile.TemporaryDirectory(prefix="ogi-joint-errors-") as temporary:

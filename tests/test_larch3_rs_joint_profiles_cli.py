@@ -10,7 +10,7 @@ import unittest
 
 from test_larch3_extract_cli import LIMITS
 from test_larch3_rs_score_cli import native_tree
-from test_larch3_rs_joint_cli import fixture as old_fixture, prefix
+from test_larch3_rs_joint_cli import fixture as old_fixture, prefix, root_passes, assert_default_response_cache
 
 Q0, Q1 = (("a", "b"), ("c", "d")), (("a", "c"), ("b", "d"))
 PAIR = ("e", "f")
@@ -121,9 +121,8 @@ class RsJointProfilesCli(unittest.TestCase):
         self.assertEqual(int(row["class_derivation_cells"]), expected["classes"] * int(row["derivations_scored"]))
         self.assertEqual(int(row["profile_hash_cells"]), expected["classes"] * expected["alternatives"])
         self.assertEqual(int(row["classes_completed"]), expected["classes"])
-        passes = 1 + int(row["profile_equality_passes"]) + (int(row["bound_passes"]) + int(row["derivations_scored"]) if row["branched"] == "1" else int(row["batches"]))
-        self.assertEqual(int(row["tiles"]), ((expected["classes"] + tile - 1) // tile) * passes)
-        self.assertEqual(int(row["node_class_cells"]), int(row["reachable_forms"]) * expected["classes"] * passes)
+        self.assertEqual(int(row["max_tile_classes"]), min(expected["classes"], tile))
+        assert_default_response_cache(self, row, root_passes(row), occurrences=expected["alternatives"])
         self.assertEqual((row["query_current_bytes"], row["verified_total"], row["verified_ua"]),
                          ("0", str(expected["total"]), str(expected["ua"])))
 
@@ -177,6 +176,7 @@ class RsJointProfilesCli(unittest.TestCase):
             self.assertEqual((rows[1]["derivations"], rows[1]["retained_derivations"], rows[1]["derivations_scored"], rows[1]["total"], rows[1]["ua"]), ("1", "1", "1", "0", "0"))
             for field in ("profile_alternatives", "profile_groups", "profile_removed", "profile_hash_cells", "profile_comparisons", "profile_equality_passes", "profile_work"):
                 self.assertEqual(rows[1][field], "0", field)
+            assert_default_response_cache(self, rows[1], root_passes(rows[1]))
 
     def test_gap_mixed_and_TOTAL_tie_default_profiles_preserve_exact_science(self):
         with tempfile.TemporaryDirectory(prefix="ogi-joint-profile-defaults-") as temporary:

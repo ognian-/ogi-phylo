@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 from test_larch3_extract_cli import LIMITS
-from test_larch3_rs_joint_cli import fixture as old_fixture, prefix
+from test_larch3_rs_joint_cli import fixture as old_fixture, prefix, root_passes, assert_default_response_cache
 from test_larch3_rs_joint_profiles_cli import encoded, objective, oracle, quartet_data, Q0, Q1, PAIR, TRIPLE0, TRIPLE1, RIGHT0, RIGHT1
 
 LEFT0, LEFT1 = (("a", "b"), "c"), (("a", "c"), "b")
@@ -31,7 +31,7 @@ class RsJointBnbCli(unittest.TestCase):
     def successful(self, actual):
         self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stdout)
 
-    def complete(self, actual, total, ua, ordinal, retained):
+    def complete(self, actual, total, ua, ordinal, retained, occurrences=4):
         row = self.rows(actual, "rs_optimize ")[0]
         self.assertEqual(tuple(row[key] for key in ("status", "completed", "verified", "published", "scoped_optimal", "branched")), ("complete", "1", "1", "1", "1", "1"))
         self.assertEqual(tuple(int(row[key]) for key in ("total", "ua", "selected_derivation", "retained_derivations")), (total, ua, ordinal, retained))
@@ -40,10 +40,7 @@ class RsJointBnbCli(unittest.TestCase):
         classes = int(row["classes"])
         self.assertEqual(int(row["class_derivation_cells"]), classes * int(row["derivations_scored"]))
         self.assertEqual(int(row["bound_class_cells"]), classes * int(row["bound_passes"]))
-        passes = (1 + int(row["profile_equality_passes"]) if int(row["profile_alternatives"]) else 0) + int(row["bound_passes"]) + int(row["derivations_scored"])
-        width = int(row["max_tile_classes"])
-        self.assertEqual(int(row["tiles"]), ((classes + width - 1) // width) * passes)
-        self.assertEqual(int(row["node_class_cells"]), int(row["reachable_forms"]) * classes * passes)
+        assert_default_response_cache(self, row, root_passes(row), occurrences=occurrences)
         self.assertEqual(tuple(self.rows(actual, "objects ")[-1][key] for key in ("graphs", "folds", "private_owned_bytes")), ("0", "0", "0"))
         return row
 
@@ -101,7 +98,7 @@ class RsJointBnbCli(unittest.TestCase):
             self.assertEqual(raw_scores, [(5, 0), (5, 0), (4, 0), (4, 0), (6, 0)])
             script = (prefix(a, b) + f'load(raw_c,"{c}");rs_fold(cross,raw_c);drop(raw_c);'
                       'rs_union(both,grammar,cross);rs_drop(grammar);rs_drop(cross);rs_optimize(winner,both);rs_drop(both);rs_score(winner);rs_drop(winner);objects;')
-            actual = self.invoke(script); self.successful(actual); row = self.complete(actual, 4, 0, 2, 2)
+            actual = self.invoke(script); self.successful(actual); row = self.complete(actual, 4, 0, 2, 2, occurrences=6)
             self.assertEqual(tuple(row[key] for key in ("derivations", "seed_derivations", "seed_derivation", "derivations_scored", "derivations_pruned", "incumbents_verified")), ("5", "1", "2", "1", "1", "1"))
 
 
