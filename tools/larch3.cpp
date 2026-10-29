@@ -54,6 +54,8 @@ void usage(FILE* out) {
     "  rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
     "  rs_optimize(DEST,GRAMMAR); score current root derivations with fixed descendants and own the verified winner.\n"
     "  rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
+    "  rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
+    "  Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"
     "  rs_envelopes(FOLD); bounded per-class relaxation over every grammar choice.\n"
     "  rs_context(FOLD,CUT); fixed-carrier context at a local fold node ID; CUT accepts checked integer expressions.\n"
     "  rs_context_envelopes(CARRIER,CUT,GRAMMAR,PARTITION,SLOT); contextual per-class relaxation over a selected root slot.\n"

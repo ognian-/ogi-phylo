@@ -1,8 +1,6 @@
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/sampling_view.hpp>
-#include <errno.h>
-#include <fcntl.h>
-#include <unistd.h>
+#include "native_writer_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -18,57 +16,12 @@ bool add_size(uint64_t& value, uint64_t count, error& err) noexcept {
 bool text_size(uint64_t& value, uint64_t count, error& err) noexcept {
   return add_size(value, 1 + varint_size(count), err) && add_size(value, count, err);
 }
-class writer {
-  int fd_{-1};
-  buffer<uint8_t> data_;
-  size_t used_{};
-  error& err_;
-  native_save_metrics& metrics_;
- public:
-  writer(memory_budget& memory, error& err, native_save_metrics& metrics)
-    : data_{memory, true}, err_{err}, metrics_{metrics} {}
-  ~writer() { if (fd_ >= 0) close(fd_); }
-  bool open(const char* path, memory_budget& memory) {
-    const auto live = memory.current();
-    if (!data_.resize(65536, err_)) return false;
-    metrics_.buffer_bytes = data_.size();
-    metrics_.scratch_charge_bytes = memory.current() - live;
-    fd_ = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    return fd_ >= 0 || fail(err_, errc::io, 0, "cannot exclusively create native output");
-  }
-  bool flush() {
-    size_t offset{};
-    while (offset < used_) {
-      ++metrics_.write_calls;
-      auto count = ::write(fd_, data_.data() + offset, used_ - offset);
-      if (count < 0 && errno == EINTR) continue;
-      if (count <= 0) return fail(err_, errc::io, 0, "native output write failed");
-      offset += size_t(count);
-      metrics_.bytes_written += uint64_t(count);
-    }
-    used_ = 0; return true;
-  }
-  bool byte(uint8_t value) {
-    if (used_ == data_.size() && !flush()) return false;
-    data_[used_++] = value; ++metrics_.encoded_bytes; return true;
-  }
-  bool integer(uint64_t value) {
-    while (value > 127) { if (!byte(uint8_t(value) | 128)) return false; value >>= 7; }
-    return byte(uint8_t(value));
-  }
-  bool scalar(uint8_t field, uint64_t value) { return byte(uint8_t(field << 3)) && integer(value); }
-  bool message(uint8_t field, uint64_t size) { return byte(uint8_t((field << 3) | 2)) && integer(size); }
-  bool text(const graph& g, uint8_t field, text_ref value) {
-    if (!message(field, value.size)) return false;
-    for (uint64_t i = 0; i < value.size; ++i) if (!byte(g.strings[value.offset + i])) return false;
-    return true;
-  }
-  bool finish() {
-    if (!flush()) return false;
-    auto descriptor = fd_; fd_ = -1;
-    return close(descriptor) == 0 || fail(err_, errc::io, 0, "native output close failed");
-  }
-};
+using native_detail::writer;
+bool write_text(writer& out,const graph& g,uint8_t field,text_ref value) noexcept {
+  if(!out.message(field,value.size))return false;
+  for(uint64_t i=0;i<value.size;++i)if(!out.byte(g.strings[value.offset+i]))return false;
+  return true;
+}
 bool valid_text(const graph& g, text_ref value) {
   return value.offset <= g.strings.size() && value.size <= g.strings.size() - value.offset;
 }
@@ -90,7 +43,7 @@ bool write_mutation(writer& out, const graph& g, const mutation& m, uint64_t cou
   if (!out.message(3, packed)) return false;
   for (uint64_t i = 0; i < m.allele_count; ++i)
     if (!out.integer(uint64_t(int64_t(g.alleles[m.alleles_begin + i])))) return false;
-  return !m.chromosome.size || out.text(g, 5, m.chromosome);
+  return !m.chromosome.size || write_text(out, g, 5, m.chromosome);
 }
 
 // The shared encoder knows only dense output topology and borrowed payload.
@@ -181,7 +134,7 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
     return fail(err, errc::unsupported, g.root, "native output cannot encode a nonreference universal ancestor");
   metrics.nodes = projection.nodes(); metrics.edges = projection.edges();
   writer out{memory, err, metrics};
-  if (!out.open(path, memory)) return false;
+  if (!out.open(path)) return false;
   for (uint64_t i = 0; i < projection.edges(); ++i) {
     const edge* payload{}; uint64_t parent{}, child{};
     if (!projection.edge_at(i, payload, parent, child, err)) return false;
@@ -220,9 +173,9 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
     uint64_t count = scalar_size(i);
     if (n.kind == node_kind::leaf && !text_size(count, sample.size, err)) return false;
     if (!out.message(2, count) || !out.scalar(1, i)) return false;
-    if (n.kind == node_kind::leaf && !out.text(g, 2, sample)) return false;
+    if (n.kind == node_kind::leaf && !write_text(out, g, 2, sample)) return false;
   }
-  return (!g.reference_id.size || out.text(g, 3, g.reference_id)) && out.text(g, 4, g.reference_sequence) && out.finish();
+  return (!g.reference_id.size || write_text(out, g, 3, g.reference_id)) && write_text(out, g, 4, g.reference_sequence) && out.finish();
 }
 
 template<class Projection>

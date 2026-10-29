@@ -4,6 +4,7 @@
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi_phylo/rs_fold.hpp>
 #include <ogi_phylo/rs_context.hpp>
+#include <ogi_phylo/rs_checkpoint.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/save_newick.hpp>
@@ -235,6 +236,14 @@ struct resident_rs_context_optimize_report {
   uint64_t max_work{},max_classes{},tile_classes{},max_derivations{};
   uint64_t work{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
+};
+struct resident_rs_checkpoint_report {
+  rs_fold_handle source{};
+  rs_checkpoint_metrics checkpoint{};
+  resident_sample_budget writer{},reload_graph{},reload_fold{},query{};
+  uint64_t max_work{},max_output_bytes{},max_record_bytes{},max_nodes{},max_edges{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},completed{},cancelled{};
 };
 struct resident_rs_envelopes_report {
   rs_fold_handle source{};
@@ -2478,6 +2487,8 @@ class workspace {
   bool create_rs_context_optimized(const char* destination,rs_fold_handle carrier,uint64_t cut,
       rs_fold_handle grammar,uint64_t root_partition,uint64_t root_slot,rs_joint_limits,
       rs_fold_handle&,resident_rs_context_optimize_report&,error&) noexcept;
+  bool rs_checkpoint(rs_fold_handle source,const char* path,rs_checkpoint_limits,
+      resident_rs_checkpoint_report&,error&) noexcept;
   // Full-grammar per-class relaxation over a typed immutable fold. Query rows
   // and scratch retire before return; only a complete aggregate is published.
   // This is neither a feasible witness score nor a joint grammar optimum.

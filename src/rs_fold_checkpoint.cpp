@@ -1,0 +1,244 @@
+#include <ogi_phylo/rs_checkpoint.hpp>
+#include <ogi_phylo/input.hpp>
+#include "rs_fold_internal.hpp"
+#include "native_writer_internal.hpp"
+#include "owned_native_file_internal.hpp"
+
+namespace ogi_phylo {
+namespace {
+uint64_t checkpoint_varint(uint64_t value) noexcept {uint64_t size=1;while(value>127){value>>=7;++size;}return size;}
+uint64_t checkpoint_scalar(uint64_t value) noexcept {return 1+checkpoint_varint(value);}
+unsigned mask_size(uint8_t mask) noexcept {unsigned count{};for(;mask;mask=uint8_t(mask&(mask-1)))++count;return count;}
+}
+bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,rs_checkpoint_limits limits,
+    rs_checkpoint_metrics& report,error& err) const noexcept {
+  report={};report.attempted=true;
+  if(!fixed_storage()){report.status=usable()?rs_status::unsupported:rs_status::invalid;
+    return fail(err,usable()?errc::unsupported:errc::invalid_graph,0,"RS checkpoint requires one ready fixed witness");}
+  memory_budget* all[]{budgets.writer,budgets.reload_graph,budgets.reload_fold,budgets.query};
+  for(unsigned i=0;i<4;++i){
+    if(!all[i]||all[i]==storage_->memory_||all[i]==storage_->observation_owner_->memory_){report.status=rs_status::invalid;
+      return fail(err,errc::invalid_graph,0,"RS checkpoint needs four private budgets");}
+    for(unsigned j=0;j<i;++j)if(all[i]==all[j]){report.status=rs_status::invalid;
+      return fail(err,errc::invalid_graph,0,"RS checkpoint budgets must be distinct");}
+  }
+  auto& query=*budgets.query;const auto* owner=storage_->observation_owner_;const auto& observed=owner->observations_;
+  report.logical_leaves=observed.leaf_count();report.sites=observed.site_count();report.classes=observed.class_count();
+  const auto take=[&](uint64_t count,uint64_t& phase) noexcept {
+    if(limits.cancellation.stop_requested()){report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS checkpoint cancelled");}
+    if(count>limits.work.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS checkpoint work limit reached");
+    report.work+=count;phase+=count;return true;
+  };
+  native_detail::owned_native_file file{query};
+  const bool completed=[&]() noexcept {
+    if(!take(0,report.plan_work))return false;
+    if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS checkpoint needs a nonempty file path");
+    if(!checked_add(node_count(),1,report.nodes)||report.nodes>uint64_t(__INT64_MAX__)||report.nodes>limits.max_nodes||
+       node_count()>limits.max_edges)return fail(err,errc::resource_limit,node_count(),"RS checkpoint topology record limit reached");
+    report.edges=node_count();
+    const bool scored=score({limits.work.max_work-report.work},report.source_score,err,&query);
+    report.work+=report.source_score.work;report.verification_work+=report.source_score.work;
+    if(limits.cancellation.stop_requested())report.cancelled=true;
+    if(!scored||!take(0,report.verification_work))return false;
+    constexpr uint64_t none=__UINT64_MAX__;
+    buffer<uint64_t> parents{query,true},clades{query,true},edge_sizes{query,true};buffer<uint8_t> seen{query,true};
+    if(!parents.resize(size_t(node_count()),err)||!clades.resize(size_t(node_count()),err)||
+       !edge_sizes.resize(size_t(node_count()),err)||!seen.resize(size_t(report.logical_leaves),err))return false;
+    for(size_t i=0;i<parents.size();++i){if(!take(1,report.plan_work))return false;parents[i]=none;}
+    for(uint64_t id=0;id<node_count();++id){
+      if(!take(1,report.plan_work))return false;
+      const auto& form=*node(id);
+      if(form.logical_leaf!=none){
+        if(form.partition_count||form.logical_leaf>=seen.size()||seen[size_t(form.logical_leaf)])
+          return fail(err,errc::invalid_graph,id,"RS checkpoint terminal identity is invalid");
+        seen[size_t(form.logical_leaf)]=1;continue;
+      }
+      if(form.partition_count!=1)return fail(err,errc::unsupported,id,"RS checkpoint does not save grammar choices");
+      const auto* part=partition(form.partitions_begin);
+      if(!part||part->slot_count<2)return fail(err,errc::invalid_graph,id,"RS checkpoint fixed partition is invalid");
+      for(uint64_t s=0;s<part->slot_count;++s){
+        if(!take(1,report.plan_work))return false;
+        const auto* selected=slot(part->slots_begin+s);
+        if(!selected||selected->alternative_count!=1)return fail(err,errc::unsupported,id,"RS checkpoint slot is not fixed");
+        const auto child=alternative(selected->alternatives_begin);
+        if(child>=id||parents[size_t(child)]!=none)return fail(err,errc::invalid_graph,id,"RS checkpoint topology is not an ordinary tree");
+        parents[size_t(child)]=id;clades[size_t(child)]=s;
+      }
+    }
+    for(uint64_t id=0;id<node_count();++id){if(!take(1,report.plan_work))return false;
+      if((id==root())!=(parents[size_t(id)]==none))return fail(err,errc::invalid_graph,id,"RS checkpoint root or parent is invalid");}
+    for(size_t i=0;i<seen.size();++i){if(!take(1,report.plan_work))return false;
+      if(!seen[i])return fail(err,errc::invalid_graph,i,"RS checkpoint omits a logical name");}
+    const auto payload=[&](uint64_t rank) noexcept -> const rs_tree::observation_payload* {
+      if(rank>=owner->canonical_to_observation_.size())return nullptr;
+      const auto leaf=owner->canonical_to_observation_[size_t(rank)];
+      if(leaf>=observed.leaves_.size()||observed.leaves_[size_t(leaf)].payload>=observed.payloads_.size())return nullptr;
+      const auto& row=observed.payloads_[size_t(observed.leaves_[size_t(leaf)].payload)];
+      return row.begin<=observed.entries_.size()&&row.count<=observed.entries_.size()-row.begin?&row:nullptr;
+    };
+    const auto add=[&](uint64_t& count,uint64_t extra) noexcept {
+      return checked_add(count,extra,count)||fail(err,errc::overflow,0,"RS checkpoint wire size overflows");
+    };
+    const auto text_size=[&](uint64_t& count,uint64_t bytes) noexcept {
+      return add(count,1+checkpoint_varint(bytes))&&add(count,bytes);
+    };
+    uint64_t expected{};
+    const auto plan_edge=[&](uint64_t id,uint64_t edge_id) noexcept {
+      if(!take(1,report.plan_work))return false;
+      const auto parent=id==root()?0:parents[size_t(id)]+1;
+      auto bytes=checkpoint_scalar(edge_id)+checkpoint_scalar(parent)+checkpoint_scalar(id==root()?0:clades[size_t(id)])+checkpoint_scalar(id+1)+5;
+      const auto rank=node(id)->logical_leaf;
+      if(rank!=none){const auto* row=payload(rank);if(!row)return fail(err,errc::invalid_graph,rank,"RS checkpoint sparse payload is invalid");
+        uint64_t previous{};
+        for(uint64_t at=0;at<row->count;++at){
+          if(!take(1,report.plan_work))return false;
+          const auto& entry=observed.entries_[size_t(row->begin+at)];
+          if(!entry.site||entry.site<=previous||entry.site>report.sites||entry.site>uint64_t(__INT32_MAX__)||!entry.mask||entry.mask>15)
+            return fail(err,errc::unsupported,entry.site,"RS checkpoint sparse mask or wire position is unsupported");
+          previous=entry.site;const auto reference=observed.reference_[size_t(entry.site-1)];
+          const auto alleles=mask_size(entry.mask);uint64_t nested=checkpoint_scalar(entry.site)+checkpoint_scalar(reference);
+          if(!take(alleles,report.plan_work)||!text_size(nested,alleles)||!text_size(bytes,nested)||
+             !add(report.sparse_entries,1)||!add(report.wire.alleles,alleles))return false;
+        }
+      }
+      if(bytes>limits.max_record_bytes)return fail(err,errc::resource_limit,bytes,"RS checkpoint edge record byte limit reached");
+      edge_sizes[size_t(id)]=bytes;return text_size(expected,bytes);
+    };
+    if(!plan_edge(root(),0))return false;
+    uint64_t edge_id=1;
+    for(uint64_t id=0;id<node_count();++id)if(id!=root()&&!plan_edge(id,edge_id++))return false;
+    if(!text_size(expected,checkpoint_scalar(0)))return false;
+    for(uint64_t id=0;id<node_count();++id){
+      if(!take(1,report.plan_work))return false;
+      auto bytes=checkpoint_scalar(id+1);const auto rank=node(id)->logical_leaf;
+      if(rank!=none){const auto full=name(rank);
+        if(!full.size)return fail(err,errc::invalid_graph,rank,"RS checkpoint sample name is empty");
+        if(!take(full.size,report.plan_work)||!text_size(bytes,full.size)||!add(report.name_bytes,full.size))return false;}
+      if(bytes>limits.max_record_bytes)return fail(err,errc::resource_limit,bytes,"RS checkpoint node record byte limit reached");
+      if(!text_size(expected,bytes))return false;
+    }
+    const auto identity=observed.reference_identity();
+    if(identity.size>limits.max_record_bytes||report.sites>limits.max_record_bytes)
+      return fail(err,errc::resource_limit,report.sites,"RS checkpoint reference record byte limit reached");
+    if(!take(identity.size,report.plan_work)||!take(report.sites,report.plan_work)||
+       (identity.size&&!text_size(expected,identity.size))||!text_size(expected,report.sites))return false;
+    if(expected>limits.max_output_bytes)return fail(err,errc::resource_limit,expected,"RS checkpoint output byte limit reached");
+    report.wire.nodes=report.nodes;report.wire.edges=report.edges;report.wire.mutations=report.sparse_entries;
+    const auto write_begin=clock_ns();
+    const auto writer_allocations=budgets.writer->allocation_count(),writer_copies=budgets.writer->tracked_copy_bytes();
+    const bool written=[&]() noexcept {
+      native_detail::writer writer{*budgets.writer,err,report.wire};
+      if(!writer.prepare()||!file.create(path,err)||!writer.attach(file.release_descriptor()))return false;
+      const auto write_edge=[&](uint64_t id,uint64_t index) noexcept {
+        if(!take(1,report.write_work))return false;
+        if(!writer.message(1,edge_sizes[size_t(id)])||!writer.scalar(1,index)||!writer.scalar(2,id==root()?0:parents[size_t(id)]+1)||
+           !writer.scalar(3,id==root()?0:clades[size_t(id)])||!writer.scalar(4,id+1))return false;
+        const auto rank=node(id)->logical_leaf;
+        if(rank!=none){const auto* row=payload(rank);if(!row)return fail(err,errc::invalid_graph,rank,"RS checkpoint sparse payload changed");
+          for(uint64_t at=0;at<row->count;++at){
+            if(!take(1,report.write_work))return false;
+            const auto& entry=observed.entries_[size_t(row->begin+at)];const auto reference=observed.reference_[size_t(entry.site-1)];
+            const auto count=mask_size(entry.mask);uint64_t nested=checkpoint_scalar(entry.site)+checkpoint_scalar(reference);
+            if(!text_size(nested,count)||!writer.message(5,nested)||!writer.scalar(1,entry.site)||!writer.scalar(2,reference)||!writer.message(3,count))return false;
+            for(unsigned a=0;a<4;++a)if(entry.mask&(1u<<a)){
+              if(!take(1,report.write_work)||!writer.integer(a))return false;
+            }
+          }
+        }
+        // Unit metadata weight. RS scoring is defined by state changes.
+        return writer.byte(uint8_t((6u<<3)|5u))&&writer.byte(0)&&writer.byte(0)&&writer.byte(128)&&writer.byte(63);
+      };
+      if(!write_edge(root(),0))return false;
+      uint64_t index=1;
+      for(uint64_t id=0;id<node_count();++id)if(id!=root()&&!write_edge(id,index++))return false;
+      if(!take(1,report.write_work)||!writer.message(2,checkpoint_scalar(0))||!writer.scalar(1,0))return false;
+      for(uint64_t id=0;id<node_count();++id){
+        if(!take(1,report.write_work))return false;
+        auto count=checkpoint_scalar(id+1);const auto rank=node(id)->logical_leaf;
+        if(rank!=none&&!text_size(count,name(rank).size))return false;
+        if(!writer.message(2,count)||!writer.scalar(1,id+1))return false;
+        if(rank!=none){const auto full=name(rank);
+          if(!take(full.size,report.write_work)||!writer.text(2,full))return false;}
+      }
+      if(identity.size&&(!take(identity.size,report.write_work)||!writer.text(3,identity)))return false;
+      if(!writer.message(4,report.sites))return false;
+      for(uint64_t site=0;site<report.sites;++site){if(!take(1,report.write_work)||!writer.byte(uint8_t("ACGT"[observed.reference_[size_t(site)]])))return false;}
+      return writer.finish();
+    }();
+    report.wire.total_ns=clock_ns()-write_begin;
+    report.wire.allocations=budgets.writer->allocation_count()-writer_allocations;
+    report.wire.tracked_copy_bytes=budgets.writer->tracked_copy_bytes()-writer_copies;
+    if(!written||!take(0,report.write_work))return false;
+    if(report.wire.encoded_bytes!=expected||report.wire.bytes_written!=expected)
+      return fail(err,errc::invalid_graph,expected,"RS checkpoint wire byte plan disagrees with writer");
+    rs_fold restored{};
+    {
+      input_source input{};graph loaded{};
+      const input_limits input_bounds{.max_input_bytes=limits.max_output_bytes,.max_spool_bytes=limits.max_output_bytes};
+      if(!input.open(file.path(),input_bounds,*budgets.reload_graph,err))return false;
+      report.mapped_bytes=input.metrics().mapped_bytes;
+      const load_options graph_options{.memory=budgets.reload_graph,.storage=limits.storage,.workers=1,
+        .max_record_bytes=limits.max_record_bytes,.max_nodes=limits.max_nodes,.max_edges=limits.max_edges};
+      if(!take(0,report.reload_work))return false;
+      // Existing loader/finalization has its own byte/record limits. Its
+      // internal work and cancellation are not covered by the RS meter.
+      if(!load_native(input.view(),graph_options,loaded,err))return false;
+      report.reload_nodes=loaded.nodes.size();report.reload_edges=loaded.edges.size();
+      if(!take(0,report.reload_work))return false;
+      rs_fold_metrics preparation{};
+      const load_options fold_options{.memory=budgets.reload_fold,.storage=limits.storage,
+        .force_hash_collisions=storage_->force_collisions_,.workers=1,.max_record_bytes=limits.max_record_bytes,
+        .max_nodes=limits.max_nodes,.max_edges=limits.max_edges};
+      const bool prepared=restored.initialize(loaded,fold_options,{limits.work.max_work-report.work},preparation,err);
+      report.work+=preparation.work;report.reload_work+=preparation.work;
+      if(limits.cancellation.stop_requested())report.cancelled=true;
+      if(!prepared||!take(0,report.reload_work))return false;
+    }
+    const bool compatible=compatible_with(restored,query,{limits.work.max_work-report.work},report.compatibility,err);
+    report.work+=report.compatibility.work;report.comparison_work+=report.compatibility.work;
+    if(limits.cancellation.stop_requested())report.cancelled=true;
+    if(!compatible||!take(0,report.comparison_work))return false;
+    if(!report.compatibility.compatible)return fail(err,errc::invalid_graph,0,"RS checkpoint changed original observations or reference");
+    if(restored.node_count()!=node_count())return fail(err,errc::invalid_graph,0,"RS checkpoint changed fixed topology size");
+    struct pair {uint64_t source{},reload{};};buffer<pair> pending{query,true};
+    if(!pending.push({root(),restored.root()},err))return false;
+    uint64_t compared{};
+    while(!pending.empty()){
+      if(!take(1,report.topology_work))return false;
+      const auto current=pending[pending.size()-1];pending.pop();++compared;
+      const auto* a=node(current.source);const auto* b=restored.node(current.reload);
+      if(!a||!b||a->logical_leaf!=b->logical_leaf||a->partition_count!=b->partition_count)
+        return fail(err,errc::invalid_graph,compared,"RS checkpoint changed a fixed topology node");
+      if(a->logical_leaf!=none)continue;
+      const auto* ap=partition(a->partitions_begin);const auto* bp=restored.partition(b->partitions_begin);
+      if(!ap||!bp||ap->slot_count!=bp->slot_count)return fail(err,errc::invalid_graph,compared,"RS checkpoint changed a fixed partition");
+      for(uint64_t s=0;s<ap->slot_count;++s){
+        if(!take(1,report.topology_work))return false;
+        const auto* as=slot(ap->slots_begin+s);const auto* bs=restored.slot(bp->slots_begin+s);
+        if(!as||!bs||as->alternative_count!=1||bs->alternative_count!=1)
+          return fail(err,errc::invalid_graph,compared,"RS checkpoint changed a fixed slot");
+        if(!pending.push({alternative(as->alternatives_begin),restored.alternative(bs->alternatives_begin)},err))return false;
+      }
+    }
+    if(compared!=node_count())return fail(err,errc::invalid_graph,compared,"RS checkpoint topology comparison is incomplete");
+    const bool rescored=restored.score({limits.work.max_work-report.work},report.reload_score,err,&query);
+    report.work+=report.reload_score.work;report.verification_work+=report.reload_score.work;
+    if(limits.cancellation.stop_requested())report.cancelled=true;
+    if(!rescored||!take(0,report.verification_work))return false;
+    if(report.source_score.score!=report.reload_score.score||report.source_score.ua_score!=report.reload_score.ua_score)
+      return fail(err,errc::invalid_graph,0,"RS checkpoint fixed TOTAL/UA verification disagrees");
+    if(!file.publish_no_replace(err))return false;
+    report.published=true;return true;
+  }();
+  report.completed=completed;report.verified=completed;
+  report.status=completed?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:
+    err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+  if(!completed){
+    report.source_score.score=0;report.source_score.ua_score=0;report.source_score.completed=false;
+    report.reload_score.score=0;report.reload_score.ua_score=0;report.reload_score.completed=false;
+    if(report.source_score.prepared)report.source_score.status=report.status;
+    if(report.reload_score.prepared)report.reload_score.status=report.status;
+  }
+  return completed;
+}
+} // namespace ogi_phylo

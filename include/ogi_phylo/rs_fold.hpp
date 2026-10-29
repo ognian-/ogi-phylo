@@ -7,6 +7,7 @@
 namespace ogi_phylo {
 namespace rs_envelope_detail {struct query;struct meter;struct message;struct cost_row;}
 namespace rs_materialize_detail {struct tree;}
+struct rs_checkpoint_budgets;struct rs_checkpoint_limits;struct rs_checkpoint_metrics;
 // A node FORM has a clade key and an explicit OR of partitions. A partition
 // takes every slot; a slot chooses only from its listed same-clade forms.
 // Equal clade keys never imply permission to use every form for that clade.
@@ -182,6 +183,8 @@ class rs_fold {
   // native failed owners release staged allocations/pins at destruction.
   bool optimize_root_from(const rs_fold&,const load_options& output,memory_budget& query,
                           rs_joint_limits,rs_joint_metrics&,error&) noexcept;
+  bool checkpoint_native(const char* path,rs_checkpoint_budgets,rs_checkpoint_limits,
+                         rs_checkpoint_metrics&,error&) const noexcept;
   bool shares_backing(const rs_fold&) const noexcept;
   uint64_t reference_count() const noexcept;
   // Exact canonical name/reference/mask/policy comparison, independent of

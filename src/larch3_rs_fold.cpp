@@ -1,5 +1,6 @@
 #include <ogi_phylo/larch3.hpp>
 #include "larch3_workspace_detail.hpp"
+#include "native_writer_internal.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -385,6 +386,42 @@ bool workspace::create_rs_context_optimized(const char* destination,rs_fold_hand
   auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
   object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
   result={slot,object.generation,this};report.result=result;report.published=true;return true;
+}
+bool workspace::rs_checkpoint(rs_fold_handle handle,const char* path,rs_checkpoint_limits limits,
+    resident_rs_checkpoint_report& report,error& err) noexcept {
+  report={};report.source=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_output_bytes>options_.input.max_input_bytes)limits.max_output_bytes=options_.input.max_input_bytes;
+  if(limits.max_nodes>options_.max_nodes)limits.max_nodes=options_.max_nodes;
+  if(limits.max_edges>options_.max_edges)limits.max_edges=options_.max_edges;
+  limits.storage=options_.storage;
+  report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
+  report.max_record_bytes=limits.max_record_bytes;report.max_nodes=limits.max_nodes;report.max_edges=limits.max_edges;
+  const auto* source=rs_fold_view(handle,err);if(!source)return false;
+  if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS checkpoint requires a nonempty file path");
+  size_t length{};while(length<4096&&path[length])++length;
+  if(length==4096)return fail(err,errc::resource_limit,0,"RS checkpoint path exceeds4095 bytes");
+  if(!options_.working_bytes||!options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"RS checkpoint needs positive reload and query limits");
+  uint64_t extra{};
+  if(!checked_mul(options_.working_bytes,2,extra)||!checked_add(extra,options_.score_bytes,extra)||
+     !checked_add(extra,native_detail::writer_budget_bytes,extra)||
+     !checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS checkpoint four-budget reservation overflows");
+  if(!admission(extra,false,err))return false;
+  memory_budget writer{native_detail::writer_budget_bytes},reload_graph{options_.working_bytes};
+  memory_budget reload_fold{options_.working_bytes},query{options_.score_bytes};ogi::stop_source cancellation{};
+  const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,request_stop};
+  ogi::stop_callback workspace_stop{options_.cancellation,request_stop};
+  limits.cancellation=cancellation.get_token();report.attempted=true;
+  const rs_checkpoint_budgets budgets{&writer,&reload_graph,&reload_fold,&query};
+  const bool completed=source->checkpoint_native(path,budgets,limits,report.checkpoint,err);
+  // A native link success is the commit point. Never withdraw a published
+  // checkpoint merely because cancellation arrives after that operation.
+  report.writer=budget_metrics(writer);report.reload_graph=budget_metrics(reload_graph);
+  report.reload_fold=budget_metrics(reload_fold);report.query=budget_metrics(query);
+  report.completed=completed;report.cancelled=report.checkpoint.cancelled;return completed;
 }
 bool workspace::rs_envelopes(rs_fold_handle handle,rs_envelope_limits limits,
     resident_rs_envelopes_report& report,error& err) noexcept {
