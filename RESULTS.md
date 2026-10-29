@@ -2,29 +2,36 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**1/10 actual completions: C209/App241 COMPLETE.**
-[Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json),
-[scope](../ckit/CAMPAIGN-209.md) and [actual checkpoint](../ogi-phylo-results/campaign209-larch241.etk18g41/run1-completion-checkpoint.json).
-Old completions remain closed history. Successors follow verified results;
-exactly10 new completions then documents/audit/COMPLETE/STOP, no eleventh.
-Global4 compiler jobs, serial profiles/CTest1, source-first local commits/no push,
-and exact user/larch2 preservation remain required.
+**2/10 actual completions: C209–210 / App241–242 COMPLETE.**
+[Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
+Successors follow implemented, independently reviewed and verified predecessors;
+old series remain closed history. Exactly10 new completions then final documents,
+clean/source/history/link/native-idle/preservation audit, COMPLETE and STOP; no11.
+Global4 compiler jobs, serial profiles including runtime, CTest1, source-first
+local commits/no push and exact user/larch2 preservation remain required.
 
-App241 production `d0cdb90`, tests `8c98b1c`: Release28/ASan28/UBSan28
-FIRST PASS, all9 commands313.987s/189TUs, peak build RSS318756KiB, zero warnings.
-Dense independent logical-column oracles cover masks/reference/name/condensed/
-collision cases; resource and source-retirement controls hold. The reserved
-seedtree two-process control preserves TOTAL1640/UA1,1110classes/29903sites and
-exact279391B checkpoint SHA. Row scan17,852,091; sparse-pattern work184,739;
-entries20,697; helper scratch1,095,333B. These are metered phases, not timing or
-search-scaling claims. [Result](../ogi-phylo-results/campaign209-larch241.etk18g41/app-result.json),
-[data](../ogi-phylo-results/campaign209-larch241.etk18g41/seedtree-checkpoint-receipt.json).
+| New run | Shared scope | Actual completion |
+| --- | --- | --- |
+| 1 | [C209/App241](../ckit/CAMPAIGN-209.md) | [checkpoint](../ogi-phylo-results/campaign209-larch241.etk18g41/run1-completion-checkpoint.json) |
+| 2 | [C210/App242](../ckit/CAMPAIGN-210.md) | [checkpoint](../ogi-phylo-results/campaign210-larch242.ed9wuq0x/run2-completion-checkpoint.json) |
 
-Shared libogi `f979e8f`/tests`9011d06` extracts borrowed synchronous buffered
-byte output into optional `ogi::io`. Native/Newick retain codecs, ownership,
-errors/publication and65552B buffer charge. Standalone R/A/U units and consumer
-28-test profiles pass with actual archive instrumentation verified.
-[Contract/results](../libogi/BUFFERED-IO-RESULTS.md); no release gate is inferred.
+App242 production `95fbe6b`, tests `949c6b4`: Release30/ASan30/UBSan30
+FIRST PASS. All9 commands320.037s/183TUs, peak build RSS322920KiB, zero warnings.
+Independent dense rows/classes and direct endpoint enumeration cover repeated
+same-edge writes, undo/siblings/defaults/masks/names/collisions, resource fences
+and source-retired downstream queries. The reserved two-process seedtree control
+preserves TOTAL1640/UA1/1110classes and exact279391B checkpoint SHA. Source row
+work260944, sort comparisons158965, row_scan0; state269159B, active1040B,
+snapshot632B; pattern work184739/scratch1095333B. Source whole-owner peak2091484B,
+scratch peak1095333B includes the class helper after row scratch retirement.
+No timing, whole-pipeline linearity, BnB or search-scaling claim follows.
+[Result](../ogi-phylo-results/campaign210-larch242.ed9wuq0x/app-result.json), [data](../ogi-phylo-results/campaign210-larch242.ed9wuq0x/seedtree-checkpoint-receipt.json).
+
+Libogi's [borrowed buffered output](../libogi/BUFFERED-IO-RESULTS.md) remains the
+shared native/Newick foundation established in Run1. Further fallible formatting/
+append candidates are surveyed, not selected; extend existing facilities only
+when concrete consumer benefit justifies integration. Full C/non-ML parity and
+production/release qualification remain unfinished.
 
 ## Completed five-campaign authorization — C204–208 / larch236–240
 

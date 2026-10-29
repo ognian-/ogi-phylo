@@ -81,6 +81,18 @@ checkpoint bytes; its row scan17852091 dominates pattern work184739 with
 a whole-initializer sparse, BnB, dominance or search-scaling claim. Native and
 Newick output now share libogi's borrowed buffered byte transport; ownership,
 codecs, publication and explicit65552B buffer charge remain consumer contracts.
+[C210/App242](../ckit/CAMPAIGN-210.md) removes dense physical-leaf/site row scans.
+Current masks plus active-site/slot state share checked forward/undo transitions;
+copied ID snapshots use a small compiled fallible sorter before unchanged
+canonical payload interning and exact sparse classes. All row/name/payload-index
+scratch retires before class construction. Seedtree preserves the same science
+and checkpoint bytes; source row work260944 (reload362472), row_scan0 and exact
+state/index charge269159B are measured separately from adaptive capacities and
+whole-owner peaks. Initial O(sites) setup and sorting remain explicit; this does
+not establish whole-pipeline linearity or BnB. Fixed-witness checkpoint work is
+now dominated by verification11912520/12743544 metered units. The D1 identity
+control supplies no search-scaling evidence. Loader internal work/cancellation,
+coherent profile pruning/dominance and general nested charts remain open.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored

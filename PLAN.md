@@ -2,29 +2,37 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**1/10 actual completions: C209/App241 COMPLETE.**
-[Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json),
-[scope](../ckit/CAMPAIGN-209.md) and [actual checkpoint](../ogi-phylo-results/campaign209-larch241.etk18g41/run1-completion-checkpoint.json).
-Old completions remain closed history. Successors follow verified results;
-exactly10 new completions then documents/audit/COMPLETE/STOP, no eleventh.
-Global4 compiler jobs, serial profiles/CTest1, source-first local commits/no push,
-and exact user/larch2 preservation remain required.
+**2/10 actual completions: C209–210 / App241–242 COMPLETE.**
+[Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
+Successors follow implemented, independently reviewed and verified predecessors;
+old series remain closed history. Exactly10 new completions then final documents,
+clean/source/history/link/native-idle/preservation audit, COMPLETE and STOP; no11.
+Global4 compiler jobs, serial profiles including runtime, CTest1, source-first
+local commits/no push and exact user/larch2 preservation remain required.
 
-App241 constructs exact reference-aware site classes from sparse payload
-columns, with full equality on collisions and stable IDs/weights/site maps.
-Initialization phases now have separate work/scratch counters. Dense logical
-oracles and downstream queries/checkpoints qualify; row reconstruction/scoring
-remain unchanged. Seedtree confirms TOTAL1640/UA1,1110classes and identical
-checkpoint bytes. Row scan17,852,091 dominates pattern work184,739; helper scratch
-1,095,333B. This identifies remaining preparation cost without a timing or whole-
-initializer complexity claim. BnB, dominance, nested charts and non-ML parity
-remain unfinished; follow [RS direction](RS-DIRECTION.md).
+| New run | Shared scope | Actual completion |
+| --- | --- | --- |
+| 1 | [C209/App241](../ckit/CAMPAIGN-209.md) | [checkpoint](../ogi-phylo-results/campaign209-larch241.etk18g41/run1-completion-checkpoint.json) |
+| 2 | [C210/App242](../ckit/CAMPAIGN-210.md) | [checkpoint](../ogi-phylo-results/campaign210-larch242.ed9wuq0x/run2-completion-checkpoint.json) |
 
-Shared libogi `f979e8f`/tests`9011d06` extracts borrowed synchronous buffered
-byte output into optional `ogi::io`. Native/Newick retain codecs, ownership,
-errors/publication and65552B buffer charge. Standalone R/A/U units and consumer
-28-test profiles pass with actual archive instrumentation verified.
-[Contract/results](../libogi/BUFFERED-IO-RESULTS.md); no release gate is inferred.
+App242 replaces physical-leaf/site row scanning with current masks, active
+sites and a slot sidecar. Shared forward/undo transitions preserve inheritance,
+backmutations and ambiguous/missing masks. Bounded copied-ID snapshots reuse a
+small compiled RS-private fallible sorter and canonical row interning; exact
+App241 classes retain IDs/weights/maps. All row/index scratch retires before
+class construction. Initial state setup remains O(sites); updates, sorting,
+copies, adaptive capacities and whole-owner peaks remain explicit.
+Seedtree row_scan0, row_prepare260944 (reload362472), state charge269159B,
+active1040B/snapshot632B; these individual charges are not phase peaks.
+The verified fixed checkpoint still spends11912520/12743544 metered units in
+verification. BnB, profile dominance, nested charts, loader mid-call metering
+and non-ML parity remain unfinished. Follow [RS direction](../ogi-phylo/RS-DIRECTION.md).
+
+Libogi's [borrowed buffered output](../libogi/BUFFERED-IO-RESULTS.md) remains the
+shared native/Newick foundation established in Run1. Further fallible formatting/
+append candidates are surveyed, not selected; extend existing facilities only
+when concrete consumer benefit justifies integration. Full C/non-ML parity and
+production/release qualification remain unfinished.
 
 ## Completed five-campaign authorization — C204–208 / larch236–240
 
