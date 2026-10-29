@@ -2,26 +2,74 @@
 
 ## Current five-campaign authorization — C194–198 / larch226–230
 
-**1/5 complete; Run2 is underway.** Root recorded actual Run1 at
-[2026-10-29 05:31:58 UTC](../ogi-phylo-results/campaign194-larch226.aXjQQeVI/run1-completion-checkpoint.json).
-The [new series state](../ogi-phylo-results/five194-state.json) counts actual
-completions; [the previous state](../ogi-phylo-results/ten184-state.json) remains
-10/10 complete. Choose each later scope after the preceding actual result and
-stop after exactly five completions. No sixth campaign is selected or authorized.
+**2/5 complete; Run3 is planned and started.** Root recorded actual Run2 at
+[2026-10-29 06:11:23 UTC](../ogi-phylo-results/campaign195-larch227.jja_5efx/run2-completion-checkpoint.json).
+This recovery reconciles the stale 1/5 fronts with the later
+[actual-completion state](../ogi-phylo-results/five194-state.json); it counts no
+new completion. Qualified heads were shared `90c8e00`, C `70f004a`, App
+`9ec1b36` and libogi `cd0b04f`, with all four repositories clean and native idle.
+The [previous series](../ogi-phylo-results/ten184-state.json) remains 10/10
+complete. Finish exactly three remaining campaigns, selecting each later scope
+from the preceding actual result; stop at five total. No sixth is authorized.
 
-### Run2 — C195 / larch227: planned and started
+### Run3 — C196 / larch228: planned and started
 
-[Campaign scope](../ckit/CAMPAIGN-195.md) and
-[evidence directory](../ogi-phylo-results/campaign195-larch227.jja_5efx).
-C195 adds bounded shared MIR `address_slice` and fixed-int alias-array record
-members for stores/updates, decay and `sizeof`, with subobject bounds. Array-member
-initializer/copy banks remain deferred. App227 exposes existing retained initial-
-preparation/maintenance counters in checkpoint responses, without API/grammar/
-storage/policy changes. It measures the existing hybrid policy on 20C with a
-60-second soft budget and a four-worker seed-tree cache-off control, plus App
-compatibility with the shared MIR change.
-Root coordinates C2/App2, CTest1 and serial profiles; timed runs follow compiler
-drain. Documentation does not gate implementation.
+[Campaign scope](../ckit/CAMPAIGN-196.md) and
+[evidence directory](../ogi-phylo-results/campaign196-larch228.hxynzqo5).
+C196 targets array-bearing record
+copy and copy-initialization through a small shared typed-storage helper,
+reusing existing nominal compatibility, object storage and bounded member views.
+Array-member braced initialization remains deferred. App228 targets parallel
+final-checkpoint Fitch verification through the existing executor, with explicit
+graph, verification and score budgets. Preserve exact TOTAL/UA, leaf states,
+owned output and source retirement, along with the serial path and honest
+failure/budget distinctions. Qualification uses focused executing C slices and
+tiny synthetic App controls; these plans claim no implementation, pass or timing
+benefit yet. Root coordinates C2/App2, CTest1 and serial profiles, and drains
+native work before any reserved timed or high-memory run.
+
+### Run2 — C195 / larch227: complete
+
+[Campaign scope](../ckit/CAMPAIGN-195.md),
+[completion checkpoint](../ogi-phylo-results/campaign195-larch227.jja_5efx/run2-completion-checkpoint.json)
+and [evidence directory](../ogi-phylo-results/campaign195-larch227.jja_5efx).
+C195 executes fixed unqualified int alias-array record members through bounded
+MIR `address_slice` views. Stores, updates, decay, `sizeof`, adjacent-member
+isolation, branch views, lifetime/uninitialized faults and live extent/layout
+repair agree with fresh workers 1/4. Shared addresses grow from 12 to 20 B for
+lower/upper bounds; instruction and slot capacities remain unchanged. Array-
+bearing record initialization/copy remained deferred at this checkpoint.
+[C result](../ogi-phylo-results/campaign195-larch227.jja_5efx/c-result.json):
+shared Release7/ASan4/UBSan4 and C Release10/ASan2/UBSan2 pass FIRST, with 118
+actual CLI checks. No failures or source repairs. Builds total 58.774 s / 28 C
+and 21 shared TUs; peak build-child RSS is 169520 KiB. Six warnings are retained.
+
+App227 exposes 14 existing retained preparation/maintenance counters in checkpoint
+responses, without API, grammar, storage or optimizer-policy changes.
+[App result](../ogi-phylo-results/campaign195-larch227.jja_5efx/app-result.json):
+six Release compatibility tests and the affected grouped response test pass
+FIRST; earlier App226 Release8/ASan2 evidence is retained separately. One production
+TU takes 14.616 s; measured commands total 30.333 s / 7 TUs, peak RSS 155036 KiB,
+with no warnings or failures. Shared MIR sanitizers belong to C qualification;
+App does not include or link that optional MIR.
+
+[Historical host measurement receipt](../ogi-phylo-results/campaign195-larch227.jja_5efx/host-measurement-receipt.json):
+the 20C observation scores 71392 pairs plus 32 invalid across 279 joined packets
+and accepts one strict move, 158600→158598 / UA 0. Scan/process times are
+60.241/93.133 s, peak RSS 2382844 KiB; initial cache is 16 rows / 10476672 B.
+The 8392274 B owned PB passes recorded native verification and SOURCE-free
+save/reload. The soft budget ends an incomplete neighborhood; convergence is
+false. The optional additional independent 20C host genome/Fitch audit was
+NOT PERFORMED after automatic approval review stopped it; no retry occurred.
+The receipt checks recorded native results and filesystem SHA integrity and
+does not claim that missing host audit.
+
+The historical four-worker seed-tree rows0 control accepts four moves to
+1625 / UA 1 and produces the same 73851 B PB as the earlier independently
+audited rows16 endpoint. It scores 18718 pairs plus 2692 invalid; process time
+is 2.647 s and peak RSS 13468 KiB. Commit-limit stop is not convergence or budget
+exhaustion. Rows0 and prior rows16 used different App binaries, so these receipts
+establish no matched timing comparison, broad speedup or biological gain.
 
 ### Run1 — C194 / larch226: complete
 
