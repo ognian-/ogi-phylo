@@ -100,23 +100,19 @@ bool root_completion::finish(uint64_t verified_seed,rs_envelope_detail::meter& w
   return finished;
 }
 
-bool root_completion::complete(uint64_t processed,uint64_t conditioned,uint64_t verified_ub,uint64_t& lower,bool& cut,
-    rs_envelope_detail::meter& work,rs_joint_metrics& report) noexcept {
-  cut=false;lower=conditioned;
+bool root_completion::assess(uint64_t processed,uint64_t conditioned,uint64_t verified_ub,completion_assessment& result,
+    rs_envelope_detail::meter& work) const noexcept {
+  result={};result.lower=conditioned;
   if(!work.take())return false;
   if(!ready_||!processed||processed>=classes_||processed%width_)
     return fail(work.err,errc::invalid_graph,processed,"RS completion check needs a proper processed tile prefix");
   const auto tile=processed/width_;
   if(prefix_[size_t(tile)]>prefix_[size_t(tiles_)])return fail(work.err,errc::invalid_graph,tile,"RS completion prefix is not monotone");
   const auto tail=prefix_[size_t(tiles_)]-prefix_[size_t(tile)];
-  if(!checked_add(conditioned,tail,lower))return fail(work.err,errc::overflow,processed,"RS completion bound overflows");
+  if(!checked_add(conditioned,tail,result.lower))return fail(work.err,errc::overflow,processed,"RS completion bound overflows");
   if(!work.take(0))return false;
-  if(lower<verified_ub)return true;
-  uint64_t classes{},tiles{};
-  if(!checked_add(report.bound_skipped_classes,classes_-processed,classes)||
-     !checked_add(report.bound_skipped_tiles,tiles_-tile,tiles))
-    return fail(work.err,errc::overflow,processed,"RS completion skipped counters overflow");
-  report.bound_skipped_classes=classes;report.bound_skipped_tiles=tiles;++report.bound_early_completions;cut=true;
+  if(result.lower<verified_ub)return true;
+  result.skipped_classes=classes_-processed;result.skipped_tiles=tiles_-tile;result.nonimproving=true;
   return true;
 }
 } // namespace ogi_phylo::rs_joint_detail

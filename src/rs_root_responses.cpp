@@ -1,5 +1,5 @@
 #include "rs_root_responses.hpp"
-#include "rs_sort_internal.hpp"
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo::rs_joint_detail {
 bool root_responses::prepare(const rs_envelope_detail::query& grammar,const rs_envelope_detail::node& root,
@@ -25,12 +25,12 @@ bool root_responses::prepare(const rs_envelope_detail::query& grammar,const rs_e
         return fail(work.err,errc::overflow,at,"RS root response copy counter overflows");
       ids_[size_t(at)]=id;memory_.note_copy(sizeof(uint64_t));
     }
-    const auto compare=[](void* context,uint64_t a,uint64_t b,int& order,error&) noexcept {
+    const auto compare=[](void* context,uint64_t a,uint64_t b,int& order) noexcept {
       auto& meter=*static_cast<rs_envelope_detail::meter*>(context);
       if(!meter.take())return false;
       order=a<b?-1:a>b?1:0;return true;
     };
-    if(!rs_sort_detail::sort_ids(ids_.data(),ids_.size(),compare,&work,work.err))return false;
+    if(!ogi::fallible_sort_u64(ids_.data(),ids_.size(),compare,&work))return false;
     size_t unique{};
     for(size_t at=0;at<ids_.size();++at){
       if(!work.take())return false;

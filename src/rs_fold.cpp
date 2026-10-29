@@ -1,5 +1,5 @@
 #include "rs_fold_internal.hpp"
-#include "rs_sort_internal.hpp"
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -10,7 +10,6 @@ bool consume(rs_limits limits,rs_fold_metrics& report,uint64_t count,error& err)
 rs_status failure_status(const error& err) noexcept {
   return err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
 }
-using rs_sort_detail::sort_ids;
 }
 rs_fold::~rs_fold(){
   auto* owner=storage_;storage_=nullptr;release_backing(owner);
@@ -79,15 +78,15 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_limi
     const auto leaf_count=storage_->observations_.leaves_.size();
     if(!storage_->canonical_to_observation_.resize(leaf_count,err)||!storage_->nodes_.reserve(leaf_count,err))return false;
     for(size_t i=0;i<leaf_count;++i)storage_->canonical_to_observation_[i]=i;
-    struct name_order {rs_fold* owner;rs_limits limits;rs_fold_metrics* report;} names{this,limits,&report};
-    const auto compare_names=[](void* opaque,uint64_t left,uint64_t right,int& order,error& problem) noexcept {
+    struct name_order {rs_fold* owner;rs_limits limits;rs_fold_metrics* report;error* problem;} names{this,limits,&report,&err};
+    const auto compare_names=[](void* opaque,uint64_t left,uint64_t right,int& order) noexcept {
       auto& input=*static_cast<name_order*>(opaque);const auto a=input.owner->storage_->observations_.name(left),b=input.owner->storage_->observations_.name(right);
       const auto common=a.size<b.size?a.size:b.size;order=0;
-      for(size_t i=0;i<common;++i){if(!consume(input.limits,*input.report,1,problem))return false;
+      for(size_t i=0;i<common;++i){if(!consume(input.limits,*input.report,1,*input.problem))return false;
         if(a.data[i]!=b.data[i]){order=a.data[i]<b.data[i]?-1:1;return true;}}
       order=a.size<b.size?-1:a.size>b.size?1:0;return true;
     };
-    if(!sort_ids(storage_->canonical_to_observation_.data(),leaf_count,compare_names,&names,err))return false;
+    if(!ogi::fallible_sort_u64(storage_->canonical_to_observation_.data(),leaf_count,compare_names,&names))return false;
     buffer<uint64_t> observation_to_canonical{*storage_->memory_,true},first_leaf{*storage_->memory_,true},source_forms{*storage_->memory_,true};
     buffer<leaf_set_handle> source_clades{*storage_->memory_,true};
     const auto source_nodes=storage_->observations_.nodes_.size();
@@ -126,14 +125,14 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_limi
     if(!ordered_children.resize(storage_->observations_.children_.size(),err))return false;
     for(size_t i=0;i<ordered_children.size();++i)ordered_children[i]=storage_->observations_.children_[i];
     storage_->memory_->note_copy(ordered_children.size()*sizeof(uint64_t));
-    struct clade_order {leaf_set_store* store;buffer<leaf_set_handle>* keys;rs_limits limits;rs_fold_metrics* report;}
-      source_order{&storage_->clades_,&source_clades,limits,&report};
-    const auto compare_clades=[](void* opaque,uint64_t left,uint64_t right,int& order,error& problem) noexcept {
-      auto& input=*static_cast<clade_order*>(opaque);if(!consume(input.limits,*input.report,1,problem))return false;
+    struct clade_order {leaf_set_store* store;buffer<leaf_set_handle>* keys;rs_limits limits;rs_fold_metrics* report;error* problem;}
+      source_order{&storage_->clades_,&source_clades,limits,&report,&err};
+    const auto compare_clades=[](void* opaque,uint64_t left,uint64_t right,int& order) noexcept {
+      auto& input=*static_cast<clade_order*>(opaque);if(!consume(input.limits,*input.report,1,*input.problem))return false;
       order=input.store->compare((*input.keys)[size_t(left)],(*input.keys)[size_t(right)]);return true;
     };
     for(size_t i=0;i<source_nodes;++i){const auto& input=storage_->observations_.nodes_[i];
-      if(input.children_count>1&&!sort_ids(ordered_children.data()+size_t(input.children_begin),size_t(input.children_count),compare_clades,&source_order,err))return false;}
+      if(input.children_count>1&&!ogi::fallible_sort_u64(ordered_children.data()+size_t(input.children_begin),size_t(input.children_count),compare_clades,&source_order))return false;}
     const auto combine=[&](uint64_t left,uint64_t right,uint64_t& output) noexcept {
       if(!consume(limits,report,1,err))return false;
       const auto left_key=storage_->nodes_[size_t(left)].clade,right_key=storage_->nodes_[size_t(right)].clade;leaf_set_handle key{};bool overlap{};
@@ -146,9 +145,9 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_limi
       output=storage_->nodes_.size();return storage_->nodes_.push({key,partition_id,1,__UINT64_MAX__},err);
     };
     buffer<uint64_t> child_forms{*storage_->memory_,true};
-    struct form_order {rs_fold* owner;rs_limits limits;rs_fold_metrics* report;} form_context{this,limits,&report};
-    const auto compare_forms=[](void* opaque,uint64_t left,uint64_t right,int& order,error& problem) noexcept {
-      auto& input=*static_cast<form_order*>(opaque);if(!consume(input.limits,*input.report,1,problem))return false;
+    struct form_order {rs_fold* owner;rs_limits limits;rs_fold_metrics* report;error* problem;} form_context{this,limits,&report,&err};
+    const auto compare_forms=[](void* opaque,uint64_t left,uint64_t right,int& order) noexcept {
+      auto& input=*static_cast<form_order*>(opaque);if(!consume(input.limits,*input.report,1,*input.problem))return false;
       order=input.owner->storage_->clades_.compare(input.owner->storage_->nodes_[size_t(left)].clade,input.owner->storage_->nodes_[size_t(right)].clade);return true;
     };
     const auto emit_form=[&](uint64_t source_id) noexcept {
@@ -157,7 +156,7 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_limi
       if(input.names){
         for(uint64_t i=0;i<input.names;++i){
           if(!consume(limits,report,1,err)||!child_forms.push(observation_to_canonical[size_t(first_leaf[size_t(source_id)]+i)],err))return false;}
-        if(!sort_ids(child_forms.data(),child_forms.size(),compare_forms,&form_context,err))return false;
+        if(!ogi::fallible_sort_u64(child_forms.data(),child_forms.size(),compare_forms,&form_context))return false;
         if(input.names>1)++report.condensed_stars;
       }else{
         for(uint64_t i=0;i<input.children_count;++i){

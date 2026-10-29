@@ -194,18 +194,28 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
           const auto& slot=profiles.slots[size_t(product.profile_begin+s)];
           return profiles.survivors[size_t(slot.retained_begin+choice)];
         };
+        enum class evaluation_kind {failure,full,bound_proof,nonimproving};
+        struct evaluation_result {
+          evaluation_kind kind{evaluation_kind::failure};
+          uint64_t total{},ua{},processed{},skipped_classes{},skipped_tiles{};
+        };
         // Selected children stay fixed across ALL classes. Remaining slots
         // relax their choice separately for each class/root state. Attached M
         // already includes the child edge; the fixed-reference UA is added once.
-        const auto evaluate=[&](const product& product,uint64_t depth,bool bound,uint64_t& total,uint64_t& ua_total,bool seed_pass=false) noexcept {
-          total=ua_total=0;const auto begin=report.work,completion_begin=report.completion_prepare_work;
+        const auto evaluate=[&](const product& product,uint64_t depth,bool bound,bool seed_pass=false,uint64_t raw=__UINT64_MAX__) noexcept -> evaluation_result {
+          evaluation_result result{evaluation_kind::full};auto& total=result.total;auto& ua_total=result.ua;
+          const auto begin=report.work,completion_begin=report.completion_prepare_work;
+          const bool candidate=!bound&&!seed_pass&&limits.candidate_completion&&complete_bounds;
           const bool evaluated=[&]() noexcept {
             if(!work.take())return false;
+            if(candidate&&(!report.completion_ready||raw==__UINT64_MAX__||raw<=winning_derivation))
+              return fail(err,errc::invalid_graph,raw,"RS candidate completion needs a later raw ordinal and verified summary");
             if(bound)++report.bound_passes;
             for(uint64_t first=0;first<report.classes;){
               const auto left=report.classes-first,count=left<width?left:width;
               if(!root_tile(first,count))return false;
               if(bound&&complete_bounds)++report.bound_completion_tiles;
+              if(candidate)++report.candidate_completion_tiles;
               if(seed_pass&&complete_bounds&&!completion.collect_seed_tile(grammar,observed,first,count,width,plane,work,report))return false;
               for(uint64_t column=0;column<count;++column){
                 if(!work.take())return false;
@@ -242,17 +252,33 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
               }
               first+=count;
               if(!bound&&first>report.classes_completed)report.classes_completed=first;
-              if(bound&&complete_bounds&&first<report.classes){
-                uint64_t completed{};bool cut{};
-                if(!completion.complete(first,total,best_score,completed,cut,work,report))return false;
-                if(cut){total=completed;return work.take(0);}
+              if(((bound&&complete_bounds)||candidate)&&first<report.classes){
+                rs_joint_detail::completion_assessment assessment{};
+                if(!completion.assess(first,total,best_score,assessment,work))return false;
+                if(candidate)++report.candidate_checks;
+                if(assessment.nonimproving){
+                  if(bound){
+                    uint64_t classes{},tiles{};
+                    if(!checked_add(report.bound_skipped_classes,assessment.skipped_classes,classes)||
+                       !checked_add(report.bound_skipped_tiles,assessment.skipped_tiles,tiles))
+                      return fail(err,errc::overflow,first,"RS bound completion counters overflow");
+                    report.bound_skipped_classes=classes;report.bound_skipped_tiles=tiles;
+                    ++report.bound_early_completions;result.kind=evaluation_kind::bound_proof;total=assessment.lower;ua_total=0;
+                  }else{
+                    result.kind=evaluation_kind::nonimproving;result.processed=first;
+                    result.skipped_classes=assessment.skipped_classes;result.skipped_tiles=assessment.skipped_tiles;
+                    total=ua_total=0;
+                  }
+                  return work.take(0);
+                }
               }
             }
             return work.take(0);
           }();
           if(bound)report.bound_work+=report.work-begin;
           else report.leaf_work+=(report.work-begin)-(report.completion_prepare_work-completion_begin);
-          return evaluated;
+          if(!evaluated)return {};
+          return result;
         };
         // Only seed/strict improvements are materialized. This independently
         // checked feasible UB is never lowered from the relaxation itself.
@@ -287,13 +313,16 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
           if(!verified||!work.take(0))return false;
           ++report.incumbents_verified;return true;
         };
-        uint64_t seed{},total{},ua{};
+        uint64_t seed{};
         const auto& first_product=products[0];
-        if(!decode(first_product,0,seed)||!evaluate(first_product,first_product.slot_count,false,total,ua,true))return false;
+        if(!decode(first_product,0,seed))return false;
+        const auto initial=evaluate(first_product,first_product.slot_count,false,true);
+        if(initial.kind==evaluation_kind::failure)return false;
+        if(initial.kind!=evaluation_kind::full)return fail(err,errc::invalid_graph,seed,"RS seed did not complete its score");
         ++report.derivations_scored;report.seed_derivations=1;report.seed_derivation=seed;
-        if(!verify_incumbent(first_product,seed,total,ua))return false;
-        if(complete_bounds&&!completion.finish(total,work,report))return false;
-        have_best=true;winning_derivation=seed;best_score=total;best_ua=ua;
+        if(!verify_incumbent(first_product,seed,initial.total,initial.ua))return false;
+        if(complete_bounds&&!completion.finish(initial.total,work,report))return false;
+        have_best=true;winning_derivation=seed;best_score=initial.total;best_ua=initial.ua;
         struct frame {uint64_t depth{},next{},first{},span{};bool entered{},contains_seed{};};
         buffer<frame> stack{query,true};
         if(max_slots==__SIZE_MAX__)return fail(err,errc::overflow,0,"RS prefix stack span overflows");
@@ -311,19 +340,37 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
                 // The independently checked first survivor was covered once.
                 if(!current.contains_seed){
                   uint64_t raw{};
-                  if(!decode(product,current.first,raw)||!evaluate(product,current.depth,false,total,ua))return false;
-                  ++report.derivations_scored;
-                  if(total<best_score){
-                    if(!verify_incumbent(product,raw,total,ua))return false;
-                    winning_derivation=raw;best_score=total;best_ua=ua;
+                  if(!decode(product,current.first,raw))return false;
+                  const auto evaluated=evaluate(product,current.depth,false,false,raw);
+                  if(evaluated.kind==evaluation_kind::failure)return false;
+                  if(evaluated.kind==evaluation_kind::nonimproving){
+                    uint64_t rejected{},processed{},classes{},tiles{},pruned{};
+                    if(!checked_add(report.candidate_rejected,1,rejected)||
+                       !checked_add(report.candidate_rejected_class_cells,evaluated.processed,processed)||
+                       !checked_add(report.candidate_skipped_classes,evaluated.skipped_classes,classes)||
+                       !checked_add(report.candidate_skipped_tiles,evaluated.skipped_tiles,tiles)||
+                       !checked_add(report.derivations_pruned,1,pruned))
+                      return fail(err,errc::overflow,raw,"RS rejected candidate counters overflow");
+                    report.candidate_rejected=rejected;report.candidate_rejected_class_cells=processed;
+                    report.candidate_skipped_classes=classes;report.candidate_skipped_tiles=tiles;report.derivations_pruned=pruned;
+                  }else if(evaluated.kind==evaluation_kind::full){
+                    ++report.derivations_scored;
+                    if(evaluated.total<best_score){
+                      if(!verify_incumbent(product,raw,evaluated.total,evaluated.ua))return false;
+                      winning_derivation=raw;best_score=evaluated.total;best_ua=evaluated.ua;
+                    }
+                  }else{
+                    return fail(err,errc::invalid_graph,raw,"RS candidate returned a bound outcome");
                   }
                 }
                 stack.pop();continue;
               }
               ++report.prefixes_visited;if(current.depth>report.max_prefix_depth)report.max_prefix_depth=current.depth;
-              uint64_t lower{},unused_ua{};
-              if(!evaluate(product,current.depth,true,lower,unused_ua))return false;
-              if(lower>=best_score){
+              const auto evaluated=evaluate(product,current.depth,true);
+              if(evaluated.kind==evaluation_kind::failure)return false;
+              if(evaluated.kind!=evaluation_kind::full&&evaluated.kind!=evaluation_kind::bound_proof)
+                return fail(err,errc::invalid_graph,current.first,"RS proper prefix returned a candidate outcome");
+              if(evaluated.total>=best_score){
                 const auto uncovered=current.span-uint64_t(current.contains_seed);
                 if(uncovered){
                   ++report.prefixes_pruned;

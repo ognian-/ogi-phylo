@@ -2,6 +2,10 @@
 #include "rs_envelope_internal.hpp"
 
 namespace ogi_phylo::rs_joint_detail {
+struct completion_assessment {
+  uint64_t lower{},skipped_classes{},skipped_tiles{};
+  bool nonimproving{};
+};
 // One weighted prefix sum per GLOBAL CLASS TILE, not a display frontier.
 // Seed collection reduces ALL original root partitions/alternatives using
 // only valid root-child M rows; cached root/inside rows are never read.
@@ -17,7 +21,9 @@ class root_completion {
                          uint64_t stride,const buffer<rs_envelope_detail::message>&,
                          rs_envelope_detail::meter&,rs_joint_metrics&) noexcept;
   bool finish(uint64_t verified_seed,rs_envelope_detail::meter&,rs_joint_metrics&) noexcept;
-  bool complete(uint64_t processed,uint64_t conditioned,uint64_t verified_ub,uint64_t& lower,bool& cut,
-                rs_envelope_detail::meter&,rs_joint_metrics&) noexcept;
+  // Metered mathematical assessment only; the caller owns proper-bound versus
+  // candidate coverage/counters. This is not a partial score or witness UA.
+  bool assess(uint64_t processed,uint64_t conditioned,uint64_t verified_ub,completion_assessment&,
+              rs_envelope_detail::meter&) const noexcept;
 };
 } // namespace ogi_phylo::rs_joint_detail

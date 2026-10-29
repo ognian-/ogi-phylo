@@ -1,5 +1,5 @@
 #include <ogi_phylo/rs_tree.hpp>
-#include "rs_sort_internal.hpp"
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -190,11 +190,11 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
         if(active_sites.size()>report.row_peak_active)report.row_peak_active=active_sites.size();
         return true;
       };
-      struct row_sort_context {rs_limits limits;rs_score_metrics* report;};
-      row_sort_context sorting{limits,&report};
-      const auto compare_sites=[](void* raw,uint64_t a,uint64_t b,int& order,error& problem) noexcept {
+      struct row_sort_context {rs_limits limits;rs_score_metrics* report;error* problem;};
+      row_sort_context sorting{limits,&report,&err};
+      const auto compare_sites=[](void* raw,uint64_t a,uint64_t b,int& order) noexcept {
         auto& context=*static_cast<row_sort_context*>(raw);
-        if(!consume(context.limits,*context.report,1,problem))return false;
+        if(!consume(context.limits,*context.report,1,*context.problem))return false;
         ++context.report->row_sort_comparisons;order=a<b?-1:a>b?1:0;return true;
       };
       const auto enter=[&](uint64_t node_id) noexcept {
@@ -226,7 +226,7 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
             return fail(err,errc::invalid_graph,site,"RS terminal active site is invalid");
           ordered[i]=site;++report.row_active_entries;memory_->note_copy(sizeof(uint64_t));
         }
-        if(!rs_sort_detail::sort_ids(ordered.data(),ordered.size(),compare_sites,&sorting,err))return false;
+        if(!ogi::fallible_sort_u64(ordered.data(),ordered.size(),compare_sites,&sorting))return false;
         uint64_t hash=hash_seed;
         for(const auto site:ordered){
           if(!consume(limits,report,1,err))return false;

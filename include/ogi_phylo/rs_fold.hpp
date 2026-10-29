@@ -96,7 +96,9 @@ struct rs_joint_limits {
   // count; requests above64 clamp to64, and a smaller batch must be positive.
   // BnB uses that batch path when disabled or only one survivor remains.
   // bound_completion uses a full-raw class-tile tail bound built by the seed.
-  uint64_t batch_derivations{64};bool reduce_profiles{true},branch_and_bound{true},bound_completion{true};
+  // candidate_completion uses that sealed summary only for later nonseed
+  // candidates; seed and possible improvements still finish all classes.
+  uint64_t batch_derivations{64};bool reduce_profiles{true},branch_and_bound{true},bound_completion{true},candidate_completion{true};
   // ROOT-child unweighted response retention policy, not a problem class cap.
   // Keep a whole-tile class prefix within this many message cells;0 is direct.
   uint64_t response_cache_cells{65536};
@@ -125,9 +127,10 @@ struct rs_joint_metrics {
   // apply once on entry; partial prunes require a retained span greater than1.
   uint64_t batches{},batch_capacity{};
   uint64_t derivations_pruned{},prefixes_visited{},prefixes_pruned{},partial_prefixes_pruned{},max_prefix_depth{};
-  // BnB-only phase work includes admitted failure prefixes. Every complete
-  // leaf (including the seed) contributes classes to class_derivation_cells;
-  // bound cells remain separate. Complete scored+pruned=retained_derivations.
+  // BnB-only phase work includes admitted failure prefixes. Every fully scored
+  // leaf (including seed) contributes classes to class_derivation_cells;
+  // partial candidate proof cells also count, proper bound cells stay separate.
+  // Complete scored+aggregate pruned=retained_derivations.
   uint64_t bound_passes{},bound_class_cells{},bound_work{},leaf_work{};
   // Seed is kernel-scored once, independently checked, then skipped in DFS.
   // Every strict improvement is independently checked before lowering UB.
@@ -149,11 +152,20 @@ struct rs_joint_metrics {
   // separate from coherent leaf_work; all fields stay0 when disabled/bypassed.
   uint64_t completion_capacity_tiles{},completion_capacity_bytes{},completion_classes{},completion_tiles{};
   uint64_t completion_prepare_work{},completion_lower_bound{};
-  // Only proper bounds may stop after at least one complete class tile.
+  // Proper bounds may stop after at least one complete class tile.
   // Completed bound_class_cells+bound_skipped_classes=classes*bound_passes.
   // bound_completion_tiles counts successful root_tile retrievals on enabled
   // bounds, including tiles whose subsequent cost loop fails partway through.
   uint64_t bound_completion_tiles{},bound_early_completions{},bound_skipped_classes{},bound_skipped_tiles{};
+  // Only nonseed candidates later than the verified winner may prove
+  // nonimprovement. No partial TOTAL/UA is a score. candidate_rejected is a
+  // subset of aggregate derivations_pruned. Complete class_derivation_cells =
+  // classes*full scored + candidate_rejected_class_cells; rejected processed
+  // cells + skipped classes = classes*candidate_rejected. Tiles count successful
+  // root_tile loads (even if a later loop fails); checks count successful
+  // metered tail assessments. Disabled/bypassed candidate fields stay zero.
+  uint64_t candidate_rejected{},candidate_completion_tiles{},candidate_checks{};
+  uint64_t candidate_rejected_class_cells{},candidate_skipped_classes{},candidate_skipped_tiles{};
   // Tiles/node cells count ACTUAL full-kernel calls; response_requests/hits
   // distinguish logical root-only replay when caching is enabled. Scoring's
   // classes_completed is a distinct class prefix, not a sum over replays.
