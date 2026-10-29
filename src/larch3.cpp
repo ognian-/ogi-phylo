@@ -4524,6 +4524,28 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
       }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_envelopes) {
+      rs_fold_handle fold{};resident_rs_envelopes_report report{};
+      if(!workspace.lookup_rs_fold(names[0],fold,err)||!workspace.rs_envelopes(fold,{},report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_envelopes %s status=complete scope=full_grammar_per_class_relaxation",names[0]);
+        const auto& result=report.analysis;
+        const response_number fields[]{
+          {"relaxed_total",result.relaxed_total},{"inside_relaxation",result.inside_relaxation},
+          {"reference_closure_adjustment",result.reference_closure_adjustment},
+          {"classes",result.classes},{"classes_completed",result.classes_completed},{"sites",result.sites},
+          {"logical_leaves",result.logical_leaves},{"reachable_forms",result.reachable_forms},
+          {"partitions",result.partitions},{"slots",result.slots},{"alternatives",result.alternatives},
+          {"work",result.work},{"tiles",result.tiles},{"max_tile_classes",result.max_tile_classes},
+          {"node_class_cells",result.node_class_cells},{"memo_hits",result.memo_hits},{"memo_probes",result.memo_probes},
+          {"reserved_bytes",report.reserved_bytes},{"query_limit_bytes",report.query.limit_bytes},
+          {"query_current_bytes",report.query.current_bytes},{"query_peak_bytes",report.query.peak_bytes},
+          {"query_scratch_peak_bytes",report.query.scratch_peak_bytes},{"query_allocations",report.query.allocations},
+          {"query_tracked_copy_bytes",report.query.tracked_copy_bytes},{"completed",report.completed},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
+      }
     } else if (kind == command_kind::stats) {
       if (!workspace.lookup(names[0], handle, err) || !workspace.inspect(handle, stats, err)) return failed();
       ++impl_->committed;
@@ -5977,6 +5999,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
         "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
         "rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
+        "rs_envelopes(FOLD); bounded per-class relaxation over every grammar choice.\n"
         "load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM); strings quoted or existing path constants.\n"
         "Text imports publish raw independently owned TREEs; fitch(PREFIX,TREE) assigns ancestors explicitly. Native strict concrete/VCF profiles apply.\n"
         "Newick saves an explicit TREE topology with quoted primary leaf names; UA/internal labels, aliases, weights and genomes are omitted.\n"

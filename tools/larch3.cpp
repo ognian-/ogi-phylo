@@ -52,6 +52,7 @@ void usage(FILE* out) {
     "  rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
     "  rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
     "  rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
+    "  rs_envelopes(FOLD); bounded per-class relaxation over every grammar choice.\n"
     "  load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM);\n"
     "  Text imports use quoted/existing path constants and fresh private output limits; explicit fitch assigns raw TREE ancestors.\n"
     "  sample_batch(PREFIX,DAG,SEED,START,COUNT);\n"

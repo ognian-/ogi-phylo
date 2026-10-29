@@ -2,6 +2,7 @@
 
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi_phylo/leaf_set.hpp>
+#include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
 // A node FORM has a clade key and an explicit OR of partitions. A partition
@@ -65,6 +66,24 @@ struct rs_union_metrics {
   uint64_t root_partitions{},root_slots{},root_alternatives{},direct_parents{},parent_depth{};
   bool prepared{},shared_fast_path{};
 };
+inline constexpr uint64_t rs_envelope_infinity=__UINT64_MAX__;
+struct rs_envelope_limits {
+  rs_limits work{};uint64_t max_classes{1000000},tile_classes{16};
+  ogi::stop_token cancellation{};
+  bool retain_rows{true};
+};
+struct rs_envelope_row {
+  uint64_t class_id{},representative_site{},weight{};uint8_t reference{};
+  uint64_t inside[4]{},message[4]{};
+};
+struct rs_envelope_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t classes{},classes_completed{},sites{},logical_leaves{};
+  uint64_t reachable_forms{},partitions{},slots{},alternatives{},memo_hits{},memo_probes{};
+  uint64_t work{},tiles{},max_tile_classes{},node_class_cells{};
+  uint64_t relaxed_total{},inside_relaxation{},reference_closure_adjustment{};
+  bool completed{},cancelled{},rows_retained{};
+};
 
 // Owned canonical fixed-fold carrier over original raw TREE observations.
 // Logical ranks use byte-exact full-name order. Expand each condensed source
@@ -118,6 +137,11 @@ class rs_fold {
   // retain/release and construction remain serial.
   bool compatible_with(const rs_fold&,memory_budget& scratch,rs_limits,rs_compat_metrics&,error&) const noexcept;
   bool score(rs_limits,rs_score_metrics&,error&,memory_budget* scratch=nullptr) const noexcept;
+  // Full grammar per-class relaxation, not a joint optimum/witness. Raw I,
+  // across-edge M and fixed-reference closure once. Query owns copied root
+  // rows and outlives them; failure preserves rows and publishes no totals.
+  bool envelopes(memory_budget& query,rs_envelope_limits,buffer<rs_envelope_row>&,
+                 rs_envelope_metrics&,error&) const noexcept;
   bool usable() const noexcept;
   uint64_t root() const noexcept;
   const rs_fold_metrics& metrics() const noexcept;

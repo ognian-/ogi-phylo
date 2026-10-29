@@ -245,4 +245,45 @@ bool workspace::union_rs_folds(const char* destination,rs_fold_handle left_handl
   }
   return true;
 }
+bool workspace::rs_envelopes(rs_fold_handle handle,rs_envelope_limits limits,
+    resident_rs_envelopes_report& report,error& err) noexcept {
+  report={};report.source=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_classes>options_.max_active_sites)limits.max_classes=options_.max_active_sites;
+  if(limits.tile_classes>options_.tile_sites)limits.tile_classes=options_.tile_sites;
+  limits.retain_rows=false;
+  const auto* source=rs_fold_view(handle,err);if(!source)return false;
+  if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS envelopes need a positive query limit");
+  if(!checked_add(reserved_bytes(),options_.score_bytes,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS envelope query reservation overflows");
+  if(!admission(options_.score_bytes,false,err))return false;
+  memory_budget query{options_.score_bytes};
+  // These zero-allocation registrations forward stop requests, never rows.
+  ogi::stop_source cancellation{};
+  const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,request_stop};
+  ogi::stop_callback workspace_stop{options_.cancellation,request_stop};
+  limits.cancellation=cancellation.get_token();
+  const bool completed=[&]() noexcept {
+    report.attempted=true;
+    if(cancellation.stop_requested()){
+      report.analysis.status=rs_status::incomplete;report.analysis.cancelled=true;
+      return fail(err,errc::resource_limit,0,"RS envelope query cancelled at a synchronous boundary");
+    }
+    buffer<rs_envelope_row> rows{query,true};
+    if(!source->envelopes(query,limits,rows,report.analysis,err))return false;
+    if(cancellation.stop_requested()){
+      report.analysis.status=rs_status::incomplete;report.analysis.completed=false;report.analysis.cancelled=true;
+      report.analysis.relaxed_total=0;report.analysis.inside_relaxation=0;report.analysis.reference_closure_adjustment=0;
+      return fail(err,errc::resource_limit,0,"RS envelope query cancelled before aggregate publication");
+    }
+    return true;
+  }();
+  if(!completed){
+    report.analysis.completed=false;report.analysis.relaxed_total=0;
+    report.analysis.inside_relaxation=0;report.analysis.reference_closure_adjustment=0;
+  }
+  report.query=budget_metrics(query);report.completed=completed;report.cancelled=report.analysis.cancelled;
+  return completed;
+}
 } // namespace ogi_phylo::larch3

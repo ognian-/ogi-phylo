@@ -217,6 +217,13 @@ struct resident_rs_union_report {
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
+struct resident_rs_envelopes_report {
+  rs_fold_handle source{};
+  rs_envelope_metrics analysis{};
+  resident_sample_budget query{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},completed{},cancelled{};
+};
 struct resident_sample_job_report {
   uint64_t id{};
   sampling_job_status status{sampling_job_status::pending};
@@ -2430,6 +2437,10 @@ class workspace {
   // and synchronous compatibility scratch have separate private limits.
   bool union_rs_folds(const char* destination,rs_fold_handle left,rs_fold_handle right,
                       rs_union_limits,rs_fold_handle&,resident_rs_union_report&,error&) noexcept;
+  // Full-grammar per-class relaxation over a typed immutable fold. Query rows
+  // and scratch retire before return; only a complete aggregate is published.
+  // This is neither a feasible witness score nor a joint grammar optimum.
+  bool rs_envelopes(rs_fold_handle,rs_envelope_limits,resident_rs_envelopes_report&,error&) noexcept;
   // Explicit finite completed-packet best checkpoint on an actual SPR-eligible
   // loaded/sampled/Fitch/imported TREE. Source stays immutable; fragments defer.
   // Reserve controller, each lane WORK/SCORE, private MAIN and OUTPUT limits
