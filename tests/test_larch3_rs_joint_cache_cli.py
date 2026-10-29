@@ -63,7 +63,7 @@ class RsJointCacheCli(unittest.TestCase):
                                      (16, 3, 1, 5, 7, 4, 4))
                     self.assertEqual(int(row["derivations_scored"]) + int(row["derivations_pruned"]), 4)
                     self.assertEqual(int(row["class_derivation_cells"]), 5 * int(row["derivations_scored"]))
-                    self.assertEqual(int(row["bound_class_cells"]), 5 * int(row["bound_passes"]))
+                    self.assertEqual(int(row["bound_class_cells"]) + int(row["bound_skipped_classes"]), 5 * int(row["bound_passes"]))
                     self.assertEqual((row["response_forms"], row["response_capacity_cells"], row["response_capacity_bytes"]),
                                      ("4", "20", "384"))
                     self.assertEqual(row["query_current_bytes"], "0")

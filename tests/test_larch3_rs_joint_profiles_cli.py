@@ -123,6 +123,8 @@ class RsJointProfilesCli(unittest.TestCase):
         self.assertEqual(int(row["classes_completed"]), expected["classes"])
         self.assertEqual(int(row["max_tile_classes"]), min(expected["classes"], tile))
         assert_default_response_cache(self, row, root_passes(row), occurrences=expected["alternatives"])
+        if row["completion_ready"] == "1":
+            self.assertEqual(int(row["completion_lower_bound"]), expected["relaxed"])
         self.assertEqual((row["query_current_bytes"], row["verified_total"], row["verified_ua"]),
                          ("0", str(expected["total"]), str(expected["ua"])))
 

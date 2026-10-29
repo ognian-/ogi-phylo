@@ -48,17 +48,55 @@ RESPONSE_FIELDS = (
 )
 
 
+COMPLETION_FIELDS = (
+    "completion_capacity_tiles", "completion_capacity_bytes", "completion_classes", "completion_tiles",
+    "completion_prepare_work", "completion_lower_bound", "completion_ready", "bound_completion_tiles",
+    "bound_early_completions", "bound_skipped_classes", "bound_skipped_tiles",
+)
+
+
 def root_passes(row):
+    """Nominal class passes; proper bounds can consume only a tile prefix."""
     profiles = 1 + int(row["profile_equality_passes"]) if int(row["profile_alternatives"]) else 0
     scoring = (int(row["bound_passes"]) + int(row["derivations_scored"])
                if row["branched"] == "1" else int(row["batches"]))
     return profiles + scoring
 
 
+def assert_bound_completion(test, row):
+    classes, width = (int(row[key]) for key in ("classes", "max_tile_classes"))
+    tiles = (classes + width - 1) // width
+    bounds = int(row["bound_passes"])
+    test.assertEqual(int(row["bound_class_cells"]) + int(row["bound_skipped_classes"]), classes * bounds)
+    if row["branched"] == "0":
+        for field in COMPLETION_FIELDS:
+            test.assertEqual(row[field], "0", field)
+        return
+    test.assertEqual(row["completion_ready"], "1")
+    test.assertEqual(int(row["completion_capacity_tiles"]), tiles)
+    test.assertEqual(int(row["completion_capacity_bytes"]), (tiles + 1) * 8 + 16)
+    test.assertEqual(int(row["completion_classes"]), classes)
+    test.assertEqual(int(row["completion_tiles"]), tiles)
+    test.assertGreater(int(row["completion_prepare_work"]), 0)
+    test.assertLessEqual(int(row["completion_lower_bound"]), int(row["total"]))
+    actual = int(row["bound_completion_tiles"])
+    test.assertGreaterEqual(actual, bounds)
+    test.assertEqual(actual + int(row["bound_skipped_tiles"]), bounds * tiles)
+    early = int(row["bound_early_completions"])
+    test.assertLessEqual(early, bounds)
+    test.assertGreaterEqual(int(row["bound_skipped_classes"]), early)
+    test.assertGreaterEqual(int(row["bound_skipped_tiles"]), early)
+    test.assertEqual(bool(early), bool(int(row["bound_skipped_classes"])))
+
+
 def assert_default_response_cache(test, row, passes, occurrences=None):
     """These bounded CLI fixtures fit the default cache's complete class prefix."""
     classes, width, nodes = (int(row[key]) for key in ("classes", "max_tile_classes", "reachable_forms"))
     tiles = (classes + width - 1) // width
+    assert_bound_completion(test, row)
+    full_passes = passes - int(row["bound_passes"])
+    requests = tiles * full_passes + int(row["bound_completion_tiles"])
+    consumed = classes * full_passes + int(row["bound_class_cells"])
     if int(row["derivations"]) == 1:
         for field in RESPONSE_FIELDS:
             test.assertEqual(row[field], "0", field)
@@ -71,13 +109,13 @@ def assert_default_response_cache(test, row, passes, occurrences=None):
     test.assertLessEqual(cells, 65536)
     test.assertEqual(int(row["response_cached_classes"]), classes)
     test.assertEqual(int(row["response_capacity_cells"]), cells)
-    test.assertEqual(int(row["response_requests"]), tiles * passes)
-    test.assertEqual(int(row["response_hit_tiles"]), tiles * (passes - 1))
+    test.assertEqual(int(row["response_requests"]), requests)
+    test.assertEqual(int(row["response_hit_tiles"]), requests - tiles)
     test.assertEqual(int(row["response_fill_cells"]), cells)
-    test.assertEqual(int(row["response_restore_cells"]), cells * (passes - 1))
+    test.assertEqual(int(row["response_restore_cells"]), forms * (consumed - classes))
     # Native message records and allocation headers are 16 bytes on this LP64
     # fixture platform; IDs retain their original occurrence-sized capacity.
-    id_bytes = int(row["response_copy_bytes"]) - 16 * cells * passes
+    id_bytes = int(row["response_copy_bytes"]) - 16 * forms * consumed
     test.assertGreaterEqual(id_bytes, forms * 8)
     test.assertEqual(id_bytes % 8, 0)
     if occurrences is not None:
