@@ -4415,13 +4415,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"auxiliary_nodes",report.auxiliary_nodes},{"prepare_work",report.work},
           {"observation_entries",report.observations.observation_entries},{"prepared",report.prepared}
         };
-        if(written>=0&&!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))written=-1;
+        if(written>=0&&!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false))written=-1;
         if(written>=0&&report.root_union){
           const response_number root_fields[]{
             {"root_partitions",report.root_partitions},{"root_slots",report.root_slots},{"root_alternatives",report.root_alternatives},
             {"direct_parents",report.direct_parents},{"parent_depth",report.parent_depth}
           };
-          if(!response_numbers(output,root_fields,sizeof(root_fields)/sizeof(*root_fields)))written=-1;
+          if(!response_numbers(output,root_fields,sizeof(root_fields)/sizeof(*root_fields),false))written=-1;
         }
         if(written>=0&&fputc('\n',output)==EOF)written=-1;
       }
