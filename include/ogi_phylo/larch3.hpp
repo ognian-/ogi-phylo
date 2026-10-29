@@ -135,6 +135,8 @@ struct workspace_graph_row {
   object_kind kind{};
   uint64_t nodes{}, edges{}, mutations{}, load_number{};
   bool private_budget{};
+  // Fold rows observe a shared backing budget. Row values are not additive;
+  // snapshot totals count each holder once, even without a named source slot.
   uint64_t private_owned_bytes{}, private_reserved_bytes{};
 };
 struct workspace_run_row {
@@ -193,6 +195,19 @@ struct resident_rs_fold_report {
   resident_sample_budget output{};
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
+};
+struct resident_rs_share_report {
+  rs_fold_handle source{},result{};
+  resident_sample_budget backing{};
+  uint64_t backing_references{},reserved_bytes{},total_ns{};
+  bool shared{},published{},cancelled{};
+};
+struct resident_rs_compat_report {
+  rs_fold_handle left{},right{};
+  rs_compat_metrics comparison{};
+  resident_sample_budget score{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},completed{},cancelled{};
 };
 struct resident_sample_job_report {
   uint64_t id{};
@@ -2024,12 +2039,20 @@ struct resident_text_import_report {
   bool attempted{},completed{},published{};
 };
 class workspace {
+  // One concrete budget owner per newly built immutable RS backing. Aliases
+  // reuse its budget; holders outlive named slots and are counted once.
+  struct rs_budget_holder {
+    memory_budget budget;
+    rs_budget_holder* next{};
+    explicit rs_budget_holder(uint64_t bytes,rs_budget_holder* tail) noexcept:budget{bytes},next{tail}{}
+  };
   struct entry {
     char name[64]{}; graph* value{}; uint64_t generation{1}, load_number{};
     rs_fold* fold{};
     object_kind kind{};
     // Null means main budget; batch samples and finished/Fitch results retain
-    // independently owned private budgets.
+    // independently owned private budgets. Fold slots alias an rs_budget_holder
+    // budget and never destroy it directly.
     memory_budget* private_budget{};
     bool occupied() const noexcept {return value||fold;}
   };
@@ -2040,6 +2063,8 @@ class workspace {
   memory_budget* memory_{};
   workspace_options options_{};
   entry objects_[16]{};
+  rs_budget_holder* rs_budgets_{};
+  void reclaim_rs_budgets() noexcept;
   run_owner* run_{};
   uint64_t run_generation_{1};
   merger_owner* merger_{};
@@ -2384,6 +2409,14 @@ class workspace {
   bool drop_rs_fold(rs_fold_handle,error&) noexcept;
   bool inspect_rs_fold(rs_fold_handle,rs_fold_metrics&,error&) const noexcept;
   bool rs_score(rs_fold_handle,rs_limits,resident_rs_score_report&,error&) noexcept;
+  // O(1) payload share, with one extra named wrapper and no new private
+  // reservation; ordinary slot/budget accounting still runs. A native alias
+  // from a borrowed view remains bounded
+  // by this workspace's lifetime, including after its named source retires.
+  bool share_rs_fold(const char* destination,rs_fold_handle source,rs_fold_handle&,
+                     resident_rs_share_report&,error&) noexcept;
+  bool compatible_rs_folds(rs_fold_handle left,rs_fold_handle right,rs_limits,
+                           resident_rs_compat_report&,error&) noexcept;
   // Explicit finite completed-packet best checkpoint on an actual SPR-eligible
   // loaded/sampled/Fitch/imported TREE. Source stays immutable; fragments defer.
   // Reserve controller, each lane WORK/SCORE, private MAIN and OUTPUT limits

@@ -1,6 +1,14 @@
 #include <ogi_phylo/rs_fold.hpp>
 
 namespace ogi_phylo {
+struct rs_fold::backing {
+  uint64_t references_{1};memory_budget* memory_{};
+  rs_tree observations_{};storage_pool pool_{};leaf_set_store clades_{};
+  buffer<rs_fold_node> nodes_{};buffer<rs_fold_partition> partitions_{};
+  buffer<rs_fold_slot> slots_{};buffer<uint64_t> alternatives_{},canonical_to_observation_{};
+  uint64_t root_{__UINT64_MAX__};rs_fold_metrics metrics_{};
+  rs_resolution policy_{rs_resolution::canonical_left_comb};bool ready_{},force_collisions_{};
+};
 namespace {
 bool consume(rs_limits limits,rs_fold_metrics& report,uint64_t count,error& err) noexcept {
   if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS fold work limit reached");
@@ -26,110 +34,140 @@ bool sort_ids(uint64_t* values,size_t count,compare_ids compare,void* context,er
   return true;
 }
 }
-const rs_fold_node* rs_fold::node(uint64_t id) const noexcept{return ready_&&id<nodes_.size()?&nodes_[size_t(id)]:nullptr;}
-const rs_fold_partition* rs_fold::partition(uint64_t id) const noexcept{return ready_&&id<partitions_.size()?&partitions_[size_t(id)]:nullptr;}
-const rs_fold_slot* rs_fold::slot(uint64_t id) const noexcept{return ready_&&id<slots_.size()?&slots_[size_t(id)]:nullptr;}
-uint64_t rs_fold::alternative(uint64_t id) const noexcept{return ready_&&id<alternatives_.size()?alternatives_[size_t(id)]:__UINT64_MAX__;}
+rs_fold::~rs_fold(){
+  if(!storage_)return;
+  auto* owner=storage_;storage_=nullptr;
+  if(--owner->references_)return;
+  auto* memory=owner->memory_;owner->~backing();memory->deallocate(owner);
+}
+bool rs_fold::usable() const noexcept{return storage_&&storage_->ready_;}
+uint64_t rs_fold::root() const noexcept{return usable()?storage_->root_:__UINT64_MAX__;}
+const rs_fold_metrics& rs_fold::metrics() const noexcept{return storage_?storage_->metrics_:unavailable_metrics_;}
+const rs_tree& rs_fold::observations() const noexcept{return storage_?storage_->observations_:unavailable_observations_;}
+uint64_t rs_fold::node_count() const noexcept{return usable()?storage_->nodes_.size():0;}
+uint64_t rs_fold::partition_count() const noexcept{return usable()?storage_->partitions_.size():0;}
+uint64_t rs_fold::slot_count() const noexcept{return usable()?storage_->slots_.size():0;}
+uint64_t rs_fold::alternative_count() const noexcept{return usable()?storage_->alternatives_.size():0;}
+bool rs_fold::shares_backing(const rs_fold& other) const noexcept{return usable()&&other.usable()&&storage_==other.storage_;}
+uint64_t rs_fold::reference_count() const noexcept{return usable()?storage_->references_:0;}
+bool rs_fold::share_from(const rs_fold& source,error& err) noexcept {
+  if(attempted_)return fail(err,errc::invalid_graph,0,"RS fold owner initialized twice");
+  attempted_=true;
+  if(!source.usable())return fail(err,errc::invalid_graph,0,"RS shared source is not ready");
+  if(source.storage_->references_==__UINT64_MAX__)return fail(err,errc::overflow,0,"RS immutable backing reference count overflows");
+  ++source.storage_->references_;storage_=source.storage_;return true;
+}
+const rs_fold_node* rs_fold::node(uint64_t id) const noexcept{return usable()&&id<storage_->nodes_.size()?&storage_->nodes_[size_t(id)]:nullptr;}
+const rs_fold_partition* rs_fold::partition(uint64_t id) const noexcept{return usable()&&id<storage_->partitions_.size()?&storage_->partitions_[size_t(id)]:nullptr;}
+const rs_fold_slot* rs_fold::slot(uint64_t id) const noexcept{return usable()&&id<storage_->slots_.size()?&storage_->slots_[size_t(id)]:nullptr;}
+uint64_t rs_fold::alternative(uint64_t id) const noexcept{return usable()&&id<storage_->alternatives_.size()?storage_->alternatives_[size_t(id)]:__UINT64_MAX__;}
 byte_view rs_fold::name(uint64_t rank) const noexcept {
-  return ready_&&rank<canonical_to_observation_.size()?observations_.name(canonical_to_observation_[size_t(rank)]):byte_view{};
+  return usable()&&rank<storage_->canonical_to_observation_.size()?storage_->observations_.name(storage_->canonical_to_observation_[size_t(rank)]):byte_view{};
 }
 bool rs_fold::mask(uint64_t rank,uint64_t site,uint8_t& out,error& err) const noexcept {
-  if(!ready_||rank>=canonical_to_observation_.size())return fail(err,errc::invalid_graph,rank,"RS fold logical leaf index is invalid");
-  return observations_.mask(canonical_to_observation_[size_t(rank)],site,out,err);
+  if(!usable()||rank>=storage_->canonical_to_observation_.size())return fail(err,errc::invalid_graph,rank,"RS fold logical leaf index is invalid");
+  return storage_->observations_.mask(storage_->canonical_to_observation_[size_t(rank)],site,out,err);
 }
 leaf_set_cursor rs_fold::begin_clade(uint64_t form) const noexcept {
-  return ready_&&form<nodes_.size()?clades_.begin(nodes_[size_t(form)].clade):leaf_set_cursor{};
+  return usable()&&form<storage_->nodes_.size()?storage_->clades_.begin(storage_->nodes_[size_t(form)].clade):leaf_set_cursor{};
 }
-bool rs_fold::next_clade(leaf_set_cursor& cursor,uint64_t& rank) const noexcept{return ready_&&clades_.next(cursor,rank);}
+bool rs_fold::next_clade(leaf_set_cursor& cursor,uint64_t& rank) const noexcept{return usable()&&storage_->clades_.next(cursor,rank);}
 
 bool rs_fold::initialize(const graph& source,const load_options& options,rs_limits limits,rs_fold_metrics& report,error& err) noexcept {
   report={};if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS fold initialized twice");}
   attempted_=true;
+  if(!options.memory||options.memory==source.memory){report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS fold needs a distinct private backing budget");}
+  // The control record itself keeps this private budget nonempty until the
+  // final serial release, including when every named source slot has retired.
+  auto* allocation=options.memory->allocate(sizeof(backing),err);
+  if(!allocation){report.status=failure_status(err);return false;}
+  storage_=::new(allocation) backing{};storage_->memory_=options.memory;storage_->force_collisions_=options.force_hash_collisions;
   const bool completed=[&]() noexcept {
-    if(!observations_.initialize(source,options,limits,report.observations,err)){report.work=report.observations.work;return false;}
-    report.work=report.observations.work;memory_=options.memory;
-    nodes_=buffer<rs_fold_node>{*memory_};partitions_=buffer<rs_fold_partition>{*memory_};
-    slots_=buffer<rs_fold_slot>{*memory_};alternatives_=buffer<uint64_t>{*memory_};
-    canonical_to_observation_=buffer<uint64_t>{*memory_};
-    if(!pool_.initialize(*memory_,options.storage,err)||!clades_.initialize(*memory_,pool_,err,options.force_hash_collisions))return false;
-    const auto leaf_count=observations_.leaves_.size();
-    if(!canonical_to_observation_.resize(leaf_count,err)||!nodes_.reserve(leaf_count,err))return false;
-    for(size_t i=0;i<leaf_count;++i)canonical_to_observation_[i]=i;
+    if(!storage_->observations_.initialize(source,options,limits,report.observations,err)){report.work=report.observations.work;return false;}
+    report.work=report.observations.work;storage_->memory_=options.memory;
+    storage_->nodes_=buffer<rs_fold_node>{*storage_->memory_};storage_->partitions_=buffer<rs_fold_partition>{*storage_->memory_};
+    storage_->slots_=buffer<rs_fold_slot>{*storage_->memory_};storage_->alternatives_=buffer<uint64_t>{*storage_->memory_};
+    storage_->canonical_to_observation_=buffer<uint64_t>{*storage_->memory_};
+    if(!storage_->pool_.initialize(*storage_->memory_,options.storage,err)||!storage_->clades_.initialize(*storage_->memory_,storage_->pool_,err,options.force_hash_collisions))return false;
+    const auto leaf_count=storage_->observations_.leaves_.size();
+    if(!storage_->canonical_to_observation_.resize(leaf_count,err)||!storage_->nodes_.reserve(leaf_count,err))return false;
+    for(size_t i=0;i<leaf_count;++i)storage_->canonical_to_observation_[i]=i;
     struct name_order {rs_fold* owner;rs_limits limits;rs_fold_metrics* report;} names{this,limits,&report};
     const auto compare_names=[](void* opaque,uint64_t left,uint64_t right,int& order,error& problem) noexcept {
-      auto& input=*static_cast<name_order*>(opaque);const auto a=input.owner->observations_.name(left),b=input.owner->observations_.name(right);
+      auto& input=*static_cast<name_order*>(opaque);const auto a=input.owner->storage_->observations_.name(left),b=input.owner->storage_->observations_.name(right);
       const auto common=a.size<b.size?a.size:b.size;order=0;
       for(size_t i=0;i<common;++i){if(!consume(input.limits,*input.report,1,problem))return false;
         if(a.data[i]!=b.data[i]){order=a.data[i]<b.data[i]?-1:1;return true;}}
       order=a.size<b.size?-1:a.size>b.size?1:0;return true;
     };
-    if(!sort_ids(canonical_to_observation_.data(),leaf_count,compare_names,&names,err))return false;
-    buffer<uint64_t> observation_to_canonical{*memory_,true},first_leaf{*memory_,true},source_forms{*memory_,true};
-    buffer<leaf_set_handle> source_clades{*memory_,true};
-    const auto source_nodes=observations_.nodes_.size();
+    if(!sort_ids(storage_->canonical_to_observation_.data(),leaf_count,compare_names,&names,err))return false;
+    buffer<uint64_t> observation_to_canonical{*storage_->memory_,true},first_leaf{*storage_->memory_,true},source_forms{*storage_->memory_,true};
+    buffer<leaf_set_handle> source_clades{*storage_->memory_,true};
+    const auto source_nodes=storage_->observations_.nodes_.size();
     if(!observation_to_canonical.resize(leaf_count,err)||!first_leaf.resize(source_nodes,err)||
        !source_forms.resize(source_nodes,err)||!source_clades.resize(source_nodes,err))return false;
     for(size_t i=0;i<source_nodes;++i){first_leaf[i]=__UINT64_MAX__;source_forms[i]=__UINT64_MAX__;}
     for(size_t rank=0;rank<leaf_count;++rank){
       if(!consume(limits,report,1,err))return false;
-      const auto observation=canonical_to_observation_[rank];observation_to_canonical[size_t(observation)]=rank;
-      leaf_set_handle key{};if(!clades_.singleton(rank,key,err)||!nodes_.push({key,0,0,rank},err))return false;
+      const auto observation=storage_->canonical_to_observation_[rank];observation_to_canonical[size_t(observation)]=rank;
+      leaf_set_handle key{};if(!storage_->clades_.singleton(rank,key,err)||!storage_->nodes_.push({key,0,0,rank},err))return false;
     }
-    for(size_t i=0;i<leaf_count;++i){const auto id=observations_.leaves_[i].node;
+    for(size_t i=0;i<leaf_count;++i){const auto id=storage_->observations_.leaves_[i].node;
       if(first_leaf[size_t(id)]==__UINT64_MAX__)first_leaf[size_t(id)]=i;}
-    for(const auto physical:observations_.physical_){
-      leaf_set_handle key{};const auto& input=observations_.nodes_[size_t(physical)];
+    for(const auto physical:storage_->observations_.physical_){
+      leaf_set_handle key{};const auto& input=storage_->observations_.nodes_[size_t(physical)];
       for(uint64_t i=0;i<input.names;++i){
         if(!consume(limits,report,1,err))return false;
         const auto rank=observation_to_canonical[size_t(first_leaf[size_t(physical)]+i)];leaf_set_handle joined{};bool overlap{};
-        if(!clades_.unite(key,nodes_[size_t(rank)].clade,joined,overlap,err))return false;
+        if(!storage_->clades_.unite(key,storage_->nodes_[size_t(rank)].clade,joined,overlap,err))return false;
         if(overlap)return fail(err,errc::invalid_graph,physical,"RS condensed logical clade overlaps");
         key=joined;
       }source_clades[size_t(physical)]=key;
     }
-    for(size_t ordinal=observations_.topological_.size();ordinal-- >0;){
-      const auto id=observations_.topological_[ordinal];if(id==observations_.ua_)continue;
-      const auto& input=observations_.nodes_[size_t(id)];if(input.names)continue;
+    for(size_t ordinal=storage_->observations_.topological_.size();ordinal-- >0;){
+      const auto id=storage_->observations_.topological_[ordinal];if(id==storage_->observations_.ua_)continue;
+      const auto& input=storage_->observations_.nodes_[size_t(id)];if(input.names)continue;
       leaf_set_handle key{};for(uint64_t i=0;i<input.children_count;++i){
         if(!consume(limits,report,1,err))return false;
-        const auto child=observations_.children_[size_t(input.children_begin+i)];leaf_set_handle joined{};bool overlap{};
-        if(!clades_.unite(key,source_clades[size_t(child)],joined,overlap,err))return false;
+        const auto child=storage_->observations_.children_[size_t(input.children_begin+i)];leaf_set_handle joined{};bool overlap{};
+        if(!storage_->clades_.unite(key,source_clades[size_t(child)],joined,overlap,err))return false;
         if(overlap)return fail(err,errc::invalid_graph,id,"RS source child slots overlap");
         key=joined;
       }source_clades[size_t(id)]=key;
     }
-    buffer<uint64_t> ordered_children{*memory_,true};
-    if(!ordered_children.resize(observations_.children_.size(),err))return false;
-    for(size_t i=0;i<ordered_children.size();++i)ordered_children[i]=observations_.children_[i];
-    memory_->note_copy(ordered_children.size()*sizeof(uint64_t));
+    buffer<uint64_t> ordered_children{*storage_->memory_,true};
+    if(!ordered_children.resize(storage_->observations_.children_.size(),err))return false;
+    for(size_t i=0;i<ordered_children.size();++i)ordered_children[i]=storage_->observations_.children_[i];
+    storage_->memory_->note_copy(ordered_children.size()*sizeof(uint64_t));
     struct clade_order {leaf_set_store* store;buffer<leaf_set_handle>* keys;rs_limits limits;rs_fold_metrics* report;}
-      source_order{&clades_,&source_clades,limits,&report};
+      source_order{&storage_->clades_,&source_clades,limits,&report};
     const auto compare_clades=[](void* opaque,uint64_t left,uint64_t right,int& order,error& problem) noexcept {
       auto& input=*static_cast<clade_order*>(opaque);if(!consume(input.limits,*input.report,1,problem))return false;
       order=input.store->compare((*input.keys)[size_t(left)],(*input.keys)[size_t(right)]);return true;
     };
-    for(size_t i=0;i<source_nodes;++i){const auto& input=observations_.nodes_[i];
+    for(size_t i=0;i<source_nodes;++i){const auto& input=storage_->observations_.nodes_[i];
       if(input.children_count>1&&!sort_ids(ordered_children.data()+size_t(input.children_begin),size_t(input.children_count),compare_clades,&source_order,err))return false;}
     const auto combine=[&](uint64_t left,uint64_t right,uint64_t& output) noexcept {
       if(!consume(limits,report,1,err))return false;
-      const auto left_key=nodes_[size_t(left)].clade,right_key=nodes_[size_t(right)].clade;leaf_set_handle key{};bool overlap{};
-      if(!clades_.unite(left_key,right_key,key,overlap,err))return false;
+      const auto left_key=storage_->nodes_[size_t(left)].clade,right_key=storage_->nodes_[size_t(right)].clade;leaf_set_handle key{};bool overlap{};
+      if(!storage_->clades_.unite(left_key,right_key,key,overlap,err))return false;
       if(overlap)return fail(err,errc::invalid_graph,left,"RS normalized slots overlap");
-      const auto partition_id=partitions_.size(),slots_begin=slots_.size(),alternatives_begin=alternatives_.size();
-      if(!alternatives_.push(left,err)||!alternatives_.push(right,err)||
-         !slots_.push({left_key,alternatives_begin,1},err)||!slots_.push({right_key,alternatives_begin+1,1},err)||
-         !partitions_.push({slots_begin,2},err))return false;
-      output=nodes_.size();return nodes_.push({key,partition_id,1,__UINT64_MAX__},err);
+      const auto partition_id=storage_->partitions_.size(),slots_begin=storage_->slots_.size(),alternatives_begin=storage_->alternatives_.size();
+      if(!storage_->alternatives_.push(left,err)||!storage_->alternatives_.push(right,err)||
+         !storage_->slots_.push({left_key,alternatives_begin,1},err)||!storage_->slots_.push({right_key,alternatives_begin+1,1},err)||
+         !storage_->partitions_.push({slots_begin,2},err))return false;
+      output=storage_->nodes_.size();return storage_->nodes_.push({key,partition_id,1,__UINT64_MAX__},err);
     };
-    buffer<uint64_t> child_forms{*memory_,true};
+    buffer<uint64_t> child_forms{*storage_->memory_,true};
     struct form_order {rs_fold* owner;rs_limits limits;rs_fold_metrics* report;} form_context{this,limits,&report};
     const auto compare_forms=[](void* opaque,uint64_t left,uint64_t right,int& order,error& problem) noexcept {
       auto& input=*static_cast<form_order*>(opaque);if(!consume(input.limits,*input.report,1,problem))return false;
-      order=input.owner->clades_.compare(input.owner->nodes_[size_t(left)].clade,input.owner->nodes_[size_t(right)].clade);return true;
+      order=input.owner->storage_->clades_.compare(input.owner->storage_->nodes_[size_t(left)].clade,input.owner->storage_->nodes_[size_t(right)].clade);return true;
     };
     const auto emit_form=[&](uint64_t source_id) noexcept {
       if(!consume(limits,report,1,err))return false;
-      const auto& input=observations_.nodes_[size_t(source_id)];child_forms.clear();
+      const auto& input=storage_->observations_.nodes_[size_t(source_id)];child_forms.clear();
       if(input.names){
         for(uint64_t i=0;i<input.names;++i){
           if(!consume(limits,report,1,err)||!child_forms.push(observation_to_canonical[size_t(first_leaf[size_t(source_id)]+i)],err))return false;}
@@ -146,56 +184,146 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_limi
       auto result=child_forms[0];
       for(size_t i=1;i<child_forms.size();++i)if(!combine(result,child_forms[i],result))return false;
       if(child_forms.size()>2)report.auxiliary_nodes+=child_forms.size()-2;
-      if(!clades_.exact_equal(nodes_[size_t(result)].clade,source_clades[size_t(source_id)]))
+      if(!storage_->clades_.exact_equal(storage_->nodes_[size_t(result)].clade,source_clades[size_t(source_id)]))
         return fail(err,errc::invalid_graph,source_id,"RS normalized form changed its logical clade");
       source_forms[size_t(source_id)]=result;return true;
     };
-    struct frame {uint64_t node{},next{};};buffer<frame> stack{*memory_,true};
-    if(!stack.push({observations_.root_,0},err))return false;
+    struct frame {uint64_t node{},next{};};buffer<frame> stack{*storage_->memory_,true};
+    if(!stack.push({storage_->observations_.root_,0},err))return false;
     while(!stack.empty()){
-      auto& active=stack[stack.size()-1];const auto& input=observations_.nodes_[size_t(active.node)];
+      auto& active=stack[stack.size()-1];const auto& input=storage_->observations_.nodes_[size_t(active.node)];
       if(active.next<input.children_count){
         if(!consume(limits,report,1,err))return false;
         const auto child=ordered_children[size_t(input.children_begin+active.next++)];if(!stack.push({child,0},err))return false;
       }else {if(!emit_form(active.node))return false;stack.pop();}
     }
-    root_=source_forms[size_t(observations_.root_)];
-    if(root_>=nodes_.size()||nodes_[size_t(root_)].clade.count!=leaf_count)
-      return fail(err,errc::invalid_graph,root_,"RS normalized root does not cover the logical leaf universe");
-    ready_=true;return true;
+    storage_->root_=source_forms[size_t(storage_->observations_.root_)];
+    if(storage_->root_>=storage_->nodes_.size()||storage_->nodes_[size_t(storage_->root_)].clade.count!=leaf_count)
+      return fail(err,errc::invalid_graph,storage_->root_,"RS normalized root does not cover the logical leaf universe");
+    storage_->ready_=true;return true;
   }();
-  report.nodes=nodes_.size();report.partitions=partitions_.size();report.slots=slots_.size();report.alternatives=alternatives_.size();
-  report.logical_leaves=observations_.leaf_count();report.classes=observations_.class_count();report.prepared=completed;
-  report.status=completed?rs_status::ready:failure_status(err);metrics_=report;return completed;
+  report.nodes=storage_->nodes_.size();report.partitions=storage_->partitions_.size();report.slots=storage_->slots_.size();report.alternatives=storage_->alternatives_.size();
+  report.logical_leaves=storage_->observations_.leaf_count();report.classes=storage_->observations_.class_count();report.prepared=completed;
+  report.status=completed?rs_status::ready:failure_status(err);storage_->metrics_=report;return completed;
+}
+bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_limits limits,rs_compat_metrics& report,error& err) const noexcept {
+  report={};
+  if(!usable()||!other.usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS compatibility needs two ready folds");}
+  if(&scratch==storage_->memory_||&scratch==other.storage_->memory_){report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS compatibility needs distinct private query scratch");}
+  const auto take=[&](uint64_t count) noexcept {
+    if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS compatibility work limit reached");
+    report.work+=count;return true;
+  };
+  const auto different=[&](rs_compatibility reason) noexcept {report.reason=reason;report.compatible=false;return true;};
+  const bool completed=[&]() noexcept {
+    if(!take(1))return false;
+    if(storage_==other.storage_){report.compatible=true;report.reason=rs_compatibility::compatible;return true;}
+    if(storage_->policy_!=other.storage_->policy_)return different(rs_compatibility::policy);
+    const auto& left=storage_->observations_;const auto& right=other.storage_->observations_;
+    const auto left_reference=left.reference_identity(),right_reference=right.reference_identity();
+    if(left_reference.size!=right_reference.size)return different(rs_compatibility::reference_identity);
+    for(size_t i=0;i<left_reference.size;++i){
+      if(!take(1))return false;
+      ++report.reference_identity_bytes;
+      if(left_reference.data[i]!=right_reference.data[i])return different(rs_compatibility::reference_identity);
+    }
+    if(left.reference_.size()!=right.reference_.size())return different(rs_compatibility::reference_states);
+    for(size_t i=0;i<left.reference_.size();++i){
+      if(!take(1))return false;
+      ++report.reference_sites;
+      if(left.reference_[i]!=right.reference_[i])return different(rs_compatibility::reference_states);
+    }
+    if(storage_->canonical_to_observation_.size()!=other.storage_->canonical_to_observation_.size())return different(rs_compatibility::leaf_names);
+    struct payload_pair {uint64_t left{__UINT64_MAX__},right{__UINT64_MAX__};};
+    buffer<payload_pair> cache{scratch,true};size_t pairs{};
+    const bool collisions=storage_->force_collisions_||other.storage_->force_collisions_;
+    const auto pair_hash=[&](uint64_t a,uint64_t b) noexcept -> uint64_t {
+      if(collisions)return uint64_t{1};
+      auto value=a+0x9e3779b97f4a7c15ULL;value=(value^(value>>30))*0xbf58476d1ce4e5b9ULL;
+      value^=b+0x94d049bb133111ebULL+(value<<6)+(value>>2);return value^(value>>27);
+    };
+    const auto grow=[&]() noexcept {
+      if(cache.size()>__SIZE_MAX__/2)return fail(err,errc::overflow,0,"RS compatibility cache capacity overflows");
+      const auto capacity=cache.empty()?size_t{16}:cache.size()*2;buffer<payload_pair> next{scratch,true};
+      if(!next.resize(capacity,err))return false;
+      for(const auto& pair:cache){
+        if(!take(1))return false;
+        if(pair.left==__UINT64_MAX__)continue;
+        auto slot=size_t(pair_hash(pair.left,pair.right))&(capacity-1);
+        while(next[slot].left!=__UINT64_MAX__){if(!take(1))return false;
+        ++report.cache_probes;slot=(slot+1)&(capacity-1);}
+        if(!take(1))return false;
+        ++report.cache_probes;next[slot]=pair;
+      }
+      cache=static_cast<buffer<payload_pair>&&>(next);return true;
+    };
+    for(size_t rank=0;rank<storage_->canonical_to_observation_.size();++rank){
+      if(!take(1))return false;
+      ++report.names_checked;
+      const auto a=name(rank),b=other.name(rank);
+      if(a.size!=b.size)return different(rs_compatibility::leaf_names);
+      for(size_t i=0;i<a.size;++i){if(!take(1))return false;if(a.data[i]!=b.data[i])return different(rs_compatibility::leaf_names);}
+      const auto lp=left.leaves_[size_t(storage_->canonical_to_observation_[rank])].payload;
+      const auto rp=right.leaves_[size_t(other.storage_->canonical_to_observation_[rank])].payload;
+      if(cache.empty()||pairs>=cache.size()/2)if(!grow())return false;
+      auto slot=size_t(pair_hash(lp,rp))&(cache.size()-1);bool hit{};
+      while(cache[slot].left!=__UINT64_MAX__){
+        if(!take(1))return false;
+        ++report.cache_probes;
+        if(cache[slot].left==lp&&cache[slot].right==rp){hit=true;break;}
+        slot=(slot+1)&(cache.size()-1);
+      }
+      if(hit){++report.cache_hits;continue;}
+      if(!take(1))return false;
+      ++report.cache_probes;++report.payload_pairs;
+      const auto& lrow=left.payloads_[size_t(lp)];const auto& rrow=right.payloads_[size_t(rp)];
+      if(lrow.count!=rrow.count)return different(rs_compatibility::masks);
+      for(uint64_t i=0;i<lrow.count;++i){
+        if(!take(1))return false;
+        ++report.entries_checked;
+        const auto& lentry=left.entries_[size_t(lrow.begin+i)];const auto& rentry=right.entries_[size_t(rrow.begin+i)];
+        if(lentry.site!=rentry.site||lentry.mask!=rentry.mask)return different(rs_compatibility::masks);
+      }
+      // Ordered IDs belong to these exact two immutable backings. Insert only
+      // after full equality; no cache or source pointer survives this call.
+      cache[slot]={lp,rp};++pairs;
+    }
+    report.compatible=true;report.reason=rs_compatibility::compatible;return true;
+  }();
+  report.completed=completed;report.status=completed?rs_status::complete:failure_status(err);
+  if(!completed){report.compatible=false;report.reason=rs_compatibility::unknown;}
+  return completed;
 }
 bool rs_fold::score(rs_limits limits,rs_score_metrics& report,error& err,memory_budget* scratch) const noexcept {
-  report={};report.resolution=rs_resolution::canonical_left_comb;report.prepared=ready_;
-  report.nodes=nodes_.size();report.edges=alternatives_.size();report.logical_leaves=observations_.leaf_count();
-  report.physical_leaves=observations_.physical_leaf_count();report.payloads=observations_.payload_count();
-  report.sites=observations_.site_count();report.classes=observations_.class_count();report.observation_entries=metrics_.observations.observation_entries;
-  if(!ready_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS fold is not ready");}
+  report={};report.resolution=rs_resolution::canonical_left_comb;
+  if(!usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS fold is not ready");}
+  report.prepared=true;
+  report.nodes=storage_->nodes_.size();report.edges=storage_->alternatives_.size();report.logical_leaves=storage_->observations_.leaf_count();
+  report.physical_leaves=storage_->observations_.physical_leaf_count();report.payloads=storage_->observations_.payload_count();
+  report.sites=storage_->observations_.site_count();report.classes=storage_->observations_.class_count();report.observation_entries=storage_->metrics_.observations.observation_entries;
   const auto take=[&](uint64_t count) noexcept {
     if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS fold score work limit reached");
     report.work+=count;return true;
   };
   struct message {uint64_t baseline{};uint8_t states{};};
   const bool completed=[&]() noexcept {
-    buffer<message> messages{scratch?*scratch:*memory_,true};if(!messages.resize(nodes_.size(),err))return false;
-    for(uint64_t cls=0;cls<observations_.class_count();++cls){const auto& site_class=*observations_.class_info(cls);
-      for(size_t id=0;id<nodes_.size();++id){const auto& form=nodes_[id];auto& output=messages[id];
+    buffer<message> messages{scratch?*scratch:*storage_->memory_,true};if(!messages.resize(storage_->nodes_.size(),err))return false;
+    for(uint64_t cls=0;cls<storage_->observations_.class_count();++cls){const auto& site_class=*storage_->observations_.class_info(cls);
+      for(size_t id=0;id<storage_->nodes_.size();++id){const auto& form=storage_->nodes_[id];auto& output=messages[id];
         if(form.logical_leaf!=__UINT64_MAX__){
           if(!take(1))return false;
           uint8_t observed{};
-          if(!observations_.mask(canonical_to_observation_[size_t(form.logical_leaf)],site_class.representative_site,observed,err))return false;
+          if(!storage_->observations_.mask(storage_->canonical_to_observation_[size_t(form.logical_leaf)],site_class.representative_site,observed,err))return false;
           output={0,observed};continue;
         }
         if(form.partition_count!=1)return fail(err,errc::unsupported,id,"RS fixed-fold score does not optimize alternative partitions");
-        const auto& partition=partitions_[size_t(form.partitions_begin)];uint64_t inside[4]{};
+        const auto& partition=storage_->partitions_[size_t(form.partitions_begin)];uint64_t inside[4]{};
         for(unsigned state=0;state<4;++state)for(uint64_t s=0;s<partition.slot_count;++s){
           if(!take(1))return false;
-          const auto& slot=slots_[size_t(partition.slots_begin+s)];
+          const auto& slot=storage_->slots_[size_t(partition.slots_begin+s)];
           if(slot.alternative_count!=1)return fail(err,errc::unsupported,id,"RS fixed-fold score does not optimize slot alternatives");
-          const auto child=alternatives_[size_t(slot.alternatives_begin)];
+          const auto child=storage_->alternatives_[size_t(slot.alternatives_begin)];
           if(child>=id)return fail(err,errc::invalid_graph,id,"RS fold is not in child-before-parent order");
           const auto& part=messages[size_t(child)];uint64_t cost{};
           if(!checked_add(part.baseline,uint64_t(!(part.states&(1u<<state))),cost)||!checked_add(inside[state],cost,inside[state]))return fail(err,errc::overflow,id,"RS normalized inside cost overflows");
@@ -204,7 +332,7 @@ bool rs_fold::score(rs_limits limits,rs_score_metrics& report,error& err,memory_
         uint8_t states{};for(unsigned state=0;state<4;++state)if(inside[state]==minimum)states|=uint8_t(1u<<state);output={minimum,states};
       }
       if(!take(1))return false;
-      const auto& root=messages[size_t(root_)];
+      const auto& root=messages[size_t(storage_->root_)];
       const uint64_t ua=!(root.states&(1u<<site_class.reference));uint64_t score{},weighted{},weighted_ua{};
       if(!checked_add(root.baseline,ua,score)||!checked_mul(score,site_class.weight,weighted)||!checked_mul(ua,site_class.weight,weighted_ua)||
          !checked_add(report.score,weighted,report.score)||!checked_add(report.ua_score,weighted_ua,report.ua_score))return fail(err,errc::overflow,site_class.representative_site,"RS normalized weighted score overflows");

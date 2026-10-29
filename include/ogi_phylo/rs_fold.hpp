@@ -20,6 +20,13 @@ struct rs_fold_metrics {
   uint64_t contracted_unaries{},condensed_stars{},auxiliary_nodes{},work{};
   bool prepared{};
 };
+enum class rs_compatibility : uint8_t { unknown, compatible, reference_identity, reference_states, leaf_names, masks, policy };
+struct rs_compat_metrics {
+  rs_status status{rs_status::unavailable};
+  rs_compatibility reason{rs_compatibility::unknown};
+  uint64_t work{},names_checked{},payload_pairs{},entries_checked{},reference_sites{},reference_identity_bytes{},cache_hits{},cache_probes{};
+  bool completed{},compatible{};
+};
 
 // Owned canonical fixed-fold carrier over original raw TREE observations.
 // Logical ranks use byte-exact full-name order. Expand each condensed source
@@ -37,31 +44,38 @@ struct rs_fold_metrics {
 // successful initialization. The private budget outlives this owner and scores
 // are serial operations on that budget.
 class rs_fold {
-  memory_budget* memory_{};
-  rs_tree observations_{};
-  storage_pool pool_{};
-  leaf_set_store clades_{};
-  buffer<rs_fold_node> nodes_{};
-  buffer<rs_fold_partition> partitions_{};
-  buffer<rs_fold_slot> slots_{};
-  buffer<uint64_t> alternatives_{},canonical_to_observation_{};
-  uint64_t root_{__UINT64_MAX__};
-  rs_fold_metrics metrics_{};
-  bool attempted_{},ready_{};
+  struct backing;
+  backing* storage_{};
+  // Empty accessors keep safe unavailable records without dynamic singletons;
+  // these default objects allocate no payload.
+  rs_tree unavailable_observations_{};
+  rs_fold_metrics unavailable_metrics_{};
+  bool attempted_{};
  public:
   rs_fold() noexcept=default;
+  ~rs_fold();
   rs_fold(const rs_fold&)=delete;
   rs_fold& operator=(const rs_fold&)=delete;
   bool initialize(const graph&,const load_options&,rs_limits,rs_fold_metrics&,error&) noexcept;
+  // O(1), no payload copy. Native backing budget outlives ALL aliases. Retain
+  // and release are serial; scores can use independent private scratch.
+  // A share from a borrowed workspace view stays workspace-lifetime bounded,
+  // although the original named source slot may retire.
+  bool share_from(const rs_fold&,error&) noexcept;
+  bool shares_backing(const rs_fold&) const noexcept;
+  uint64_t reference_count() const noexcept;
+  // Exact canonical name/reference/mask/policy comparison, independent of
+  // topology/class IDs. Query-local cache hashes never establish equality.
+  bool compatible_with(const rs_fold&,memory_budget& scratch,rs_limits,rs_compat_metrics&,error&) const noexcept;
   bool score(rs_limits,rs_score_metrics&,error&,memory_budget* scratch=nullptr) const noexcept;
-  bool usable() const noexcept{return ready_;}
-  uint64_t root() const noexcept{return ready_?root_:__UINT64_MAX__;}
-  const rs_fold_metrics& metrics() const noexcept{return metrics_;}
-  const rs_tree& observations() const noexcept{return observations_;}
-  uint64_t node_count() const noexcept{return ready_?nodes_.size():0;}
-  uint64_t partition_count() const noexcept{return ready_?partitions_.size():0;}
-  uint64_t slot_count() const noexcept{return ready_?slots_.size():0;}
-  uint64_t alternative_count() const noexcept{return ready_?alternatives_.size():0;}
+  bool usable() const noexcept;
+  uint64_t root() const noexcept;
+  const rs_fold_metrics& metrics() const noexcept;
+  const rs_tree& observations() const noexcept;
+  uint64_t node_count() const noexcept;
+  uint64_t partition_count() const noexcept;
+  uint64_t slot_count() const noexcept;
+  uint64_t alternative_count() const noexcept;
   const rs_fold_node* node(uint64_t) const noexcept;
   const rs_fold_partition* partition(uint64_t) const noexcept;
   const rs_fold_slot* slot(uint64_t) const noexcept;

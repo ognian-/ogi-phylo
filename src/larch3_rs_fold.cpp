@@ -16,6 +16,15 @@ resident_sample_budget budget_metrics(const memory_budget& budget) noexcept {
 struct timer {uint64_t& out;uint64_t start{clock_ns()};~timer(){out=clock_ns()-start;}};
 }
 
+void workspace::reclaim_rs_budgets() noexcept {
+  auto** link=&rs_budgets_;
+  while(*link){
+    auto* holder=*link;
+    if(holder->budget.current()){link=&holder->next;continue;}
+    *link=holder->next;holder->~rs_budget_holder();memory_->deallocate(holder);
+  }
+}
+
 bool workspace::lookup_rs_fold(const char* name,rs_fold_handle& result,error& err) const noexcept {
   if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS fold name (identifier, at most 63 bytes)");
   for(uint32_t i=0;i<16;++i)if(objects_[i].occupied()&&!strcmp(objects_[i].name,name)){
@@ -39,13 +48,15 @@ bool workspace::drop_rs_fold(rs_fold_handle handle,error& err) noexcept {
   if(!rs_fold_view(handle,err))return false;
   auto& object=objects_[handle.slot];
   object.fold->~rs_fold();memory_->deallocate(object.fold);object.fold=nullptr;
-  if(object.private_budget){object.private_budget->~memory_budget();memory_->deallocate(object.private_budget);object.private_budget=nullptr;}
+  object.private_budget=nullptr;
   object.name[0]=0;object.load_number=0;object.kind=object_kind::loaded_dag;
-  object.generation=detail::next_graph_generation(object.generation);return true;
+  object.generation=detail::next_graph_generation(object.generation);
+  reclaim_rs_budgets();return true;
 }
 bool workspace::create_rs_fold(const char* destination,object_handle source_handle,rs_limits limits,
     rs_fold_handle& result,resident_rs_fold_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};
+  reclaim_rs_budgets();
   if(limits.max_work>options_.max_node_site_work)limits.max_work=options_.max_node_site_work;
   uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
   const auto* source=graph_view(source_handle,err);if(!source)return false;
@@ -59,8 +70,9 @@ bool workspace::create_rs_fold(const char* destination,object_handle source_hand
   if(!admission(options_.output_bytes,false,err))return false;
   memory_budget* output{};rs_fold* value{};
   const bool prepared=[&]() noexcept {
-    auto* budget_allocation=memory_->allocate(sizeof(memory_budget),err);if(!budget_allocation)return false;
-    output=::new(budget_allocation) memory_budget{options_.output_bytes};
+    auto* budget_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!budget_allocation)return false;
+    auto* holder=::new(budget_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};
+    rs_budgets_=holder;output=&holder->budget;
     auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
     value=::new(allocation) rs_fold{};report.attempted=true;
     if(options_.cancellation.stop_requested()){
@@ -79,7 +91,7 @@ bool workspace::create_rs_fold(const char* destination,object_handle source_hand
   if(output)report.output=budget_metrics(*output);
   if(!prepared){
     if(value){value->~rs_fold();memory_->deallocate(value);}
-    if(output){output->~memory_budget();memory_->deallocate(output);}
+    reclaim_rs_budgets();
     report.output.current_bytes=0;return false;
   }
   auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
@@ -88,6 +100,7 @@ bool workspace::create_rs_fold(const char* destination,object_handle source_hand
 }
 bool workspace::rs_score(rs_fold_handle handle,rs_limits limits,resident_rs_score_report& report,error& err) noexcept {
   report={};report.fold=handle;timer elapsed{report.total_ns};
+  reclaim_rs_budgets();
   report.scoring.resolution=rs_resolution::canonical_left_comb;
   if(limits.max_work>options_.max_node_site_work)limits.max_work=options_.max_node_site_work;
   const auto* source=rs_fold_view(handle,err);if(!source)return false;
@@ -103,6 +116,60 @@ bool workspace::rs_score(rs_fold_handle handle,rs_limits limits,resident_rs_scor
       return fail(err,errc::resource_limit,0,"RS fold scoring cancelled at a synchronous boundary");
     }
     return source->score(limits,report.scoring,err,&query);
+  }();
+  report.score=budget_metrics(query);report.completed=completed;return completed;
+}
+bool workspace::share_rs_fold(const char* destination,rs_fold_handle source_handle,rs_fold_handle& result,
+    resident_rs_share_report& report,error& err) noexcept {
+  report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
+  auto* backing=objects_[source_handle.slot].private_budget;
+  if(!backing)return fail(err,errc::invalid_graph,0,"RS source has no backing budget holder");
+  report.reserved_bytes=reserved_bytes();
+  if(!admission(0,false,err))return false;
+  rs_fold* value{};
+  const bool shared=[&]() noexcept {
+    if(options_.cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,0,"RS share cancelled at a synchronous boundary");
+    }
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    if(!value->share_from(*source,err))return false;
+    report.shared=true;
+    if(options_.cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,0,"RS share cancelled before publication");
+    }
+    return true;
+  }();
+  if(!shared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    report.backing=budget_metrics(*backing);report.backing_references=source->reference_count();
+    reclaim_rs_budgets();return false;
+  }
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=backing;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=true;
+  report.backing=budget_metrics(*backing);report.backing_references=value->reference_count();return true;
+}
+bool workspace::compatible_rs_folds(rs_fold_handle left_handle,rs_fold_handle right_handle,rs_limits limits,
+    resident_rs_compat_report& report,error& err) noexcept {
+  report={};report.left=left_handle;report.right=right_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(limits.max_work>options_.max_node_site_work)limits.max_work=options_.max_node_site_work;
+  const auto* left=rs_fold_view(left_handle,err);if(!left)return false;
+  const auto* right=rs_fold_view(right_handle,err);if(!right)return false;
+  if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS compatibility needs a positive query limit");
+  if(!checked_add(reserved_bytes(),options_.score_bytes,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS compatibility reservation overflows");
+  if(!admission(options_.score_bytes,false,err))return false;
+  memory_budget query{options_.score_bytes};
+  const bool completed=[&]() noexcept {
+    report.attempted=true;
+    if(options_.cancellation.stop_requested()){
+      report.cancelled=true;report.comparison.status=rs_status::incomplete;
+      return fail(err,errc::resource_limit,0,"RS compatibility cancelled at a synchronous boundary");
+    }
+    return left->compatible_with(*right,query,limits,report.comparison,err);
   }();
   report.score=budget_metrics(query);report.completed=completed;return completed;
 }

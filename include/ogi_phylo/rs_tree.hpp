@@ -61,7 +61,7 @@ class rs_tree {
   buffer<mask_entry> entries_{};
   buffer<observation_payload> payloads_{};
   buffer<logical_leaf> leaves_{};
-  buffer<uint8_t> names_{}, reference_{};
+  buffer<uint8_t> names_{}, reference_{},reference_identity_{};
   buffer<rs_site_class> classes_{};
   uint64_t root_{}, ua_{}, edges_{};
   bool attempted_{}, ready_{};
@@ -81,6 +81,9 @@ class rs_tree {
   uint64_t site_count() const noexcept { return ready_ ? reference_.size() : 0; }
   uint64_t class_count() const noexcept { return ready_ ? classes_.size() : 0; }
   byte_view name(uint64_t logical_leaf) const noexcept;
+  // Opaque original reference ID, byte-exact for compatibility. Empty differs
+  // from nonempty; linear sites remain 1..site_count in that reference.
+  byte_view reference_identity() const noexcept;
   uint64_t payload_id(uint64_t logical_leaf) const noexcept;
   bool mask(uint64_t logical_leaf, uint64_t one_based_site, uint8_t&, error&) const noexcept;
   uint64_t site_class(uint64_t one_based_site) const noexcept;

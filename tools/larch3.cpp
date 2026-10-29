@@ -50,6 +50,7 @@ void usage(FILE* out) {
     "                       index uses SCORE; native fanout is independent; descent stays full\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); rs_score(TREE_OR_FOLD); sample(TREE,DAG,SEED,ID);\n"
     "  rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
+    "  rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
     "  load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM);\n"
     "  Text imports use quoted/existing path constants and fresh private output limits; explicit fitch assigns raw TREE ancestors.\n"
     "  sample_batch(PREFIX,DAG,SEED,START,COUNT);\n"

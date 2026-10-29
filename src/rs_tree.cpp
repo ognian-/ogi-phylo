@@ -46,6 +46,9 @@ byte_view rs_tree::name(uint64_t leaf) const noexcept {
   if(!ready_||leaf>=leaves_.size())return {};
   const auto text=leaves_[size_t(leaf)].name;return {names_.data()+size_t(text.offset),size_t(text.size)};
 }
+byte_view rs_tree::reference_identity() const noexcept {
+  return ready_?byte_view{reference_identity_.data(),reference_identity_.size()}:byte_view{};
+}
 uint64_t rs_tree::payload_id(uint64_t leaf) const noexcept {
   return ready_&&leaf<leaves_.size()?leaves_[size_t(leaf)].payload:__UINT64_MAX__;
 }
@@ -80,7 +83,14 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
     nodes_=buffer<tree_node>{*memory_};children_=buffer<uint64_t>{*memory_};topological_=buffer<uint64_t>{*memory_};
     physical_=buffer<uint64_t>{*memory_};site_classes_=buffer<uint64_t>{*memory_};entries_=buffer<mask_entry>{*memory_};
     payloads_=buffer<observation_payload>{*memory_};leaves_=buffer<logical_leaf>{*memory_};
-    names_=buffer<uint8_t>{*memory_};reference_=buffer<uint8_t>{*memory_};classes_=buffer<rs_site_class>{*memory_};
+    names_=buffer<uint8_t>{*memory_};reference_=buffer<uint8_t>{*memory_};reference_identity_=buffer<uint8_t>{*memory_};classes_=buffer<rs_site_class>{*memory_};
+    if(source.reference_id.size>__SIZE_MAX__)return fail(err,errc::overflow,0,"RS reference identity span overflows");
+    if(!reference_identity_.resize(size_t(source.reference_id.size),err))return false;
+    for(uint64_t i=0;i<source.reference_id.size;++i){
+      if(!consume(limits,report,1,err))return false;
+      reference_identity_[size_t(i)]=source.strings[source.reference_id.offset+i];
+    }
+    memory_->note_copy(source.reference_id.size);
     if(!nodes_.resize(size_t(source.nodes.size()),err)||!children_.reserve(size_t(source.edges.size()),err)||
        !topological_.resize(size_t(source.nodes.size()),err)||!reference_.resize(size_t(source.reference_sequence.size),err)||
        !site_classes_.resize(size_t(source.reference_sequence.size),err))return false;

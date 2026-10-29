@@ -4202,6 +4202,18 @@ const char* kind_name(object_kind kind) noexcept {
   }
   return "invalid";
 }
+const char* rs_compatibility_name(rs_compatibility reason) noexcept {
+  switch(reason){
+    case rs_compatibility::unknown:return "unknown";
+    case rs_compatibility::compatible:return "compatible";
+    case rs_compatibility::reference_identity:return "reference_identity";
+    case rs_compatibility::reference_states:return "reference_states";
+    case rs_compatibility::leaf_names:return "leaf_names";
+    case rs_compatibility::masks:return "masks";
+    case rs_compatibility::policy:return "policy";
+  }
+  return "invalid";
+}
 }
 
 struct command_frontend::implementation {
@@ -4300,7 +4312,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     auto expected = shape(kind);
     const auto query=kind==command_kind::stats?grammar_detail::object_query(value.words[grammar_detail::object_query_word]):
       grammar_detail::object_query::inventory;
-    if(query==grammar_detail::object_query::rs_fold)expected.names=2;
+    if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_share||
+        query==grammar_detail::object_query::rs_compatible)expected.names=2;
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
@@ -4408,6 +4421,43 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         names[0],fold.slot,static_cast<unsigned long long>(fold.generation),
         static_cast<unsigned long long>(workspace.object_count()),static_cast<unsigned long long>(workspace.load_count()),
         static_cast<unsigned long long>(workspace.owned_bytes()),static_cast<unsigned long long>(workspace.reserved_bytes()));
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_share) {
+      rs_fold_handle source_fold{},fold{};resident_rs_share_report report{};
+      if(!workspace.lookup_rs_fold(names[1],source_fold,err)||
+          !workspace.share_rs_fold(names[0],source_fold,fold,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_share %s status=ready shared=%u handle=%u:%llu",names[0],unsigned(report.shared),
+          fold.slot,static_cast<unsigned long long>(fold.generation));
+        const response_number fields[]{
+          {"published",report.published},{"backing_references",report.backing_references},
+          {"reserved_bytes",report.reserved_bytes},{"backing_limit_bytes",report.backing.limit_bytes},
+          {"backing_current_bytes",report.backing.current_bytes},{"backing_peak_bytes",report.backing.peak_bytes},
+          {"backing_scratch_peak_bytes",report.backing.scratch_peak_bytes},{"backing_allocations",report.backing.allocations},
+          {"backing_tracked_copy_bytes",report.backing.tracked_copy_bytes},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_compatible) {
+      rs_fold_handle left{},right{};resident_rs_compat_report report{};
+      if(!workspace.lookup_rs_fold(names[0],left,err)||!workspace.lookup_rs_fold(names[1],right,err)||
+          !workspace.compatible_rs_folds(left,right,{},report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        const auto& result=report.comparison;
+        written=fprintf(output,"rs_compatible %s %s status=%s reason=%s",names[0],names[1],
+          result.compatible?"compatible":"mismatch",rs_compatibility_name(result.reason));
+        const response_number fields[]{
+          {"compatible",result.compatible},{"completed",result.completed},{"work",result.work},
+          {"names_checked",result.names_checked},{"payload_pairs",result.payload_pairs},{"entries_checked",result.entries_checked},
+          {"reference_sites",result.reference_sites},{"reference_identity_bytes",result.reference_identity_bytes},
+          {"reserved_bytes",report.reserved_bytes},{"score_limit_bytes",report.score.limit_bytes},
+          {"score_current_bytes",report.score.current_bytes},{"score_peak_bytes",report.score.peak_bytes},
+          {"score_scratch_peak_bytes",report.score.scratch_peak_bytes},{"score_allocations",report.score.allocations},
+          {"score_tracked_copy_bytes",report.score.tracked_copy_bytes},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
+      }
     } else if (kind == command_kind::stats&&query==grammar_detail::object_query::rs_score) {
       resident_rs_score_report report{};
       error lookup_error{};
@@ -5886,6 +5936,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (output) written = fprintf(output,
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE_OR_FOLD); sample(TREE, DAG, SEED, ID);\n"
         "rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
+        "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
         "load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM); strings quoted or existing path constants.\n"
         "Text imports publish raw independently owned TREEs; fitch(PREFIX,TREE) assigns ancestors explicitly. Native strict concrete/VCF profiles apply.\n"
         "Newick saves an explicit TREE topology with quoted primary leaf names; UA/internal labels, aliases, weights and genomes are omitted.\n"

@@ -1104,12 +1104,14 @@ void workspace::clear() noexcept {
   for (auto& object : objects_) {
     if (object.value) { object.value->~graph(); memory_->deallocate(object.value); object.value = nullptr; }
     if (object.fold) { object.fold->~rs_fold(); memory_->deallocate(object.fold); object.fold = nullptr; }
-    if (object.private_budget) {
+    if (object.private_budget && object.kind != object_kind::rs_fold) {
       object.private_budget->~memory_budget(); memory_->deallocate(object.private_budget); object.private_budget = nullptr;
     }
+    object.private_budget = nullptr;
     object.name[0] = 0; object.load_number = 0; object.kind = object_kind::loaded_dag;
     object.generation = detail::next_graph_generation(object.generation);
   }
+  reclaim_rs_budgets();
 }
 uint64_t workspace::object_count() const noexcept {
   uint64_t count{}; for (const auto& object : objects_) if (object.occupied()) ++count; return count;
@@ -1145,7 +1147,9 @@ const graph* workspace::graph_view(object_handle handle, error& err) const noexc
 }
 uint64_t workspace::reserved_bytes() const noexcept {
   uint64_t result = memory_->limit();
-  for (const auto& object : objects_) if (object.private_budget && !add(result, object.private_budget->limit())) return __UINT64_MAX__;
+  for (const auto& object : objects_) if (object.value && object.private_budget && !add(result, object.private_budget->limit())) return __UINT64_MAX__;
+  for (const auto* holder = rs_budgets_; holder; holder = holder->next)
+    if (!add(result, holder->budget.limit())) return __UINT64_MAX__;
   if (run_ && !add(result, run_->reservation)) return __UINT64_MAX__;
   if (!add(result, merger_reserved_bytes())) return __UINT64_MAX__;
   return result;
@@ -1159,7 +1163,9 @@ bool workspace::admission(uint64_t extra, bool replacing_run, error& err) const 
 }
 uint64_t workspace::owned_bytes() const noexcept {
   uint64_t result = memory_->current();
-  for (const auto& object : objects_) if (object.private_budget && !add(result, object.private_budget->current())) return __UINT64_MAX__;
+  for (const auto& object : objects_) if (object.value && object.private_budget && !add(result, object.private_budget->current())) return __UINT64_MAX__;
+  for (const auto* holder = rs_budgets_; holder; holder = holder->next)
+    if (!add(result, holder->budget.current())) return __UINT64_MAX__;
   if (run_) {
     const auto m = run_->session.metrics(); const auto* source = run_->session.source();
     // The session includes its borrowed source budget. It has already been
@@ -1172,7 +1178,9 @@ uint64_t workspace::owned_bytes() const noexcept {
 }
 uint64_t workspace::owned_peak_bytes() const noexcept {
   uint64_t result = memory_->peak();
-  for (const auto& object : objects_) if (object.private_budget && !add(result, object.private_budget->peak())) return __UINT64_MAX__;
+  for (const auto& object : objects_) if (object.value && object.private_budget && !add(result, object.private_budget->peak())) return __UINT64_MAX__;
+  for (const auto* holder = rs_budgets_; holder; holder = holder->next)
+    if (!add(result, holder->budget.peak())) return __UINT64_MAX__;
   if (run_) {
     const auto metrics = run_->session.metrics(); const auto* source = run_->session.source();
     const auto source_peak = source && source->memory ? source->memory->peak() : 0;
@@ -1202,10 +1210,15 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
     row.private_budget = object.private_budget != nullptr;
     if (object.private_budget) {
       row.private_owned_bytes = object.private_budget->current(); row.private_reserved_bytes = object.private_budget->limit();
-      if (!add(snapshot.private_owned_bytes, row.private_owned_bytes) || !add(snapshot.private_reserved_bytes, row.private_reserved_bytes))
+      if (object.value && (!add(snapshot.private_owned_bytes, row.private_owned_bytes) || !add(snapshot.private_reserved_bytes, row.private_reserved_bytes)))
         return fail(err, errc::overflow, 0, "workspace private inventory accounting overflow");
     }
   }
+  // Immutable RS backing budgets are unique owners, independent of how many
+  // named aliases currently refer to them (including no named source slot).
+  for (const auto* holder = rs_budgets_; holder; holder = holder->next)
+    if (!add(snapshot.private_owned_bytes, holder->budget.current()) || !add(snapshot.private_reserved_bytes, holder->budget.limit()))
+      return fail(err, errc::overflow, 0, "workspace RS backing inventory accounting overflow");
   if (run_) {
     const auto* source = run_->session.source();
     if (!source || !source->memory || run_->source.owner != this || run_->source.slot >= 16 ||
@@ -1391,6 +1404,7 @@ bool workspace::drop_graph(object_handle handle, error& err) noexcept {
   }
   object.name[0] = 0; object.load_number = 0; object.kind = object_kind::loaded_dag;
   object.generation = detail::next_graph_generation(object.generation);
+  reclaim_rs_budgets();
   return true;
 }
 bool workspace::sample(const char* name, object_handle source_handle, uint64_t seed, uint64_t logical_id,
