@@ -127,6 +127,23 @@ replay/verification cost; output46453B includes the unchanged53B baseline.
 Seedtree D1 science/checkpoint bytes remain exact with BnB fields0. Finite ROOT
 pruning is verified; broader response reuse/dominance, general nested charts,
 search scaling, RS families/SPR and remaining parity remain unfinished.
+[C213/App245](../ckit/CAMPAIGN-213.md) verifies bounded query-local exact
+ROOT-child response reuse. Cache original unweighted attached (m,S) by UNIQUE
+qualified FORM/query-node ID over a whole-tile global-class prefix. The65536-cell
+policy bounds retention; uncached tail classes still run fully. Positive policies
+may fit zero tiles; actual allocation/work/cancel failures remain Incomplete.
+RawD1/cap0 bypass allocation. Only root-child rows are valid on a hit; full
+envelopes and independent incumbent/final scorers stay uncached. Retire cache
+with search scratch. Preserve tiles/node cells as actual full-kernel work;
+separate logical requests/hits, admitted record-copy/work and physical capacity
+(including ID capacity/headers). No display matrix or persistent authority grows.
+C5/W2/U4 exact OFF/partial/full keeps all decisions while node cells fall
+630→420→105, work4841→3928→2472, query7353→7545→7737B (cache192/384B).
+A real597-leaf/1110-class ROOT family has raw4→retained1 through profiles,
+raw2 witness1623/UA1 matching the better archived endpoint and BnB0. Its4440cells/
+71104B serve140hits of210requests after70 kernels; independent checkpoint/fresh
+reload/ownership pass. D1 bytes remain exact with cache fields0. Broader charts,
+families/SPR, parity and loader work/mid-call cancellation remain unfinished.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored

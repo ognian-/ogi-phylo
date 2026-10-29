@@ -2,8 +2,9 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**4/10 actual completions: C209–212 / App241–244 COMPLETE.**
-[Latest Run4 scope and result](../ckit/CAMPAIGN-212.md).
+**5/10 actual completions: C209–213 / App241–245 COMPLETE (half of ten).**
+[Latest Run5 scope and result](../ckit/CAMPAIGN-213.md).
+[Prior Run4 scope and result](../ckit/CAMPAIGN-212.md).
 [Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
 Select every successor from its implemented, independently reviewed and verified
 predecessor. Old series stay closed. Exactly10 new completions then final
@@ -18,8 +19,24 @@ user/larch2 preservation remain required.
 | 2 | [C210/App242](../ckit/CAMPAIGN-210.md) | [checkpoint](../ogi-phylo-results/campaign210-larch242.ed9wuq0x/run2-completion-checkpoint.json) |
 | 3 | [C211/App243](../ckit/CAMPAIGN-211.md) | [checkpoint](../ogi-phylo-results/campaign211-larch243.ywjyisca/run3-completion-checkpoint.json) |
 | 4 | [C212/App244](../ckit/CAMPAIGN-212.md) | [checkpoint](../ogi-phylo-results/campaign212-larch244.cmra_lk2/run4-completion-checkpoint.json) |
+| 5 | [C213/App245](../ckit/CAMPAIGN-213.md) | [checkpoint](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/run5-completion-checkpoint.json) |
 
-### Latest verified Run4 — C212 / App244
+### Latest verified Run5 — C213 / App245
+
+App245 reuses exact unweighted attached (m,S) for unique qualified ROOT-child
+FORM IDs over a bounded whole-tile global-class prefix. The65536-cell policy
+(default;0 disables reuse) limits retention; uncached classes still run fully.
+A positive policy may fit zero tiles; actual allocation/work/cancel failure stays
+Incomplete. Only root-child plane rows are valid on hits. Full-grammar envelopes
+and independent incumbent/final scorers remain unchanged. All cache/search scratch
+retires before final output. Actual kernel tiles/node cells are separate from
+logical requests/hits/copy work and physical capacity. No display matrix or
+persistent authority grows; broader charts/dominance and parity remain unfinished.
+
+Production/release qualification remains deferred. Exactly10 actual completions
+then STOP feature/native/successor work, final documents/audit and COMPLETE; no11.
+
+### Prior verified Run4 — C212 / App244
 
 App244 implements admissible prefix BnB for current ROOT products with fixed
 descendants. Fixed prefix choices stay coherent across all classes; remaining

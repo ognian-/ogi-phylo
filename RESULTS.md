@@ -2,8 +2,9 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**4/10 actual completions: C209–212 / App241–244 COMPLETE.**
-[Latest Run4 scope and result](../ckit/CAMPAIGN-212.md).
+**5/10 actual completions: C209–213 / App241–245 COMPLETE (half of ten).**
+[Latest Run5 scope and result](../ckit/CAMPAIGN-213.md).
+[Prior Run4 scope and result](../ckit/CAMPAIGN-212.md).
 [Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
 Select every successor from its implemented, independently reviewed and verified
 predecessor. Old series stay closed. Exactly10 new completions then final
@@ -18,8 +19,56 @@ user/larch2 preservation remain required.
 | 2 | [C210/App242](../ckit/CAMPAIGN-210.md) | [checkpoint](../ogi-phylo-results/campaign210-larch242.ed9wuq0x/run2-completion-checkpoint.json) |
 | 3 | [C211/App243](../ckit/CAMPAIGN-211.md) | [checkpoint](../ogi-phylo-results/campaign211-larch243.ywjyisca/run3-completion-checkpoint.json) |
 | 4 | [C212/App244](../ckit/CAMPAIGN-212.md) | [checkpoint](../ogi-phylo-results/campaign212-larch244.cmra_lk2/run4-completion-checkpoint.json) |
+| 5 | [C213/App245](../ckit/CAMPAIGN-213.md) | [checkpoint](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/run5-completion-checkpoint.json) |
 
-### Latest verified Run4 — C212 / App244
+### Latest verified Run5 — C213 / App245
+
+App245 reuses exact unweighted attached (m,S) for unique qualified ROOT-child
+FORM IDs over a bounded whole-tile global-class prefix. The65536-cell policy
+(default;0 disables reuse) limits retention; uncached classes still run fully.
+A positive policy may fit zero tiles; actual allocation/work/cancel failure stays
+Incomplete. Only root-child plane rows are valid on hits. Full-grammar envelopes
+and independent incumbent/final scorers remain unchanged. All cache/search scratch
+retires before final output. Actual kernel tiles/node cells are separate from
+logical requests/hits/copy work and physical capacity. No display matrix or
+persistent authority grows; broader charts/dominance and parity remain unfinished.
+
+[App result](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/app-result.json): source `13df539`/original tests `8c753b8`
+qualify FIRST R36/A36/U36;18 new CLI calls,195 across four affected CLI suites.
+Exact OFF/partial/full class boundaries, qualified FORM identity, independent
+science/decision equality, partial fill/restore and value-allocation failure,
+byte/work/cancel/no-fallback and retired checkpoint controls pass. Release rows:
+
+| Cell cap | Cached classes | Kernel tiles | Node/class cells | Work | Query peak B |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 18 | 630 | 4841 | 7353 |
+| 8 | 2 | 13 | 420 | 3928 | 7545 |
+| 20 | 5 | 3 | 105 | 2472 | 7737 |
+
+All keep raw4/retained4/scored2/pruned2 and the same16/UA3 winner. Cache capacity
+adds192/384B. These are within-Release work/byte measurements, not CPU timing
+comparisons. The original comparator warning and source bytes remain archived;
+a newline-only1TU repair precedes source-first commit. No runtime failures or
+test repairs. Ten commands334.007s/187TUs, peak build RSS324524KiB;24 actual strict
+flag/object cases, linked I/O epochs and15 committed-current paths held.
+[Costs](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/root-cost-observations.json).
+
+[D1](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/seedtree-checkpoint-receipt.json) keeps1640/UA1/1110classes and
+identical279391B/SHAff2ffe… checkpoint; all11 cache fields/BnB phases remain0.
+[Real ROOT family](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/seedtree-choice-receipt.json) checks compatibility
+and union before optimization. Endpoints1640/1 and1623/1 yield raw4→retained1
+through complete profiles, selectedraw2 at1623/UA1 and BnB0. Cache U4/C1110 uses
+4440cells/71104B, computes70 kernels and serves140hits among210requests;
+2,647,350 actual node/class cells, work19,368,867, query peak1,161,768B. Source
+handles retire before independent score/checkpoint. The new279391B witness
+(SHA16f6ce8a…) reloads1623/1 and all owners drain. It matches the better archived
+endpoint; no new improvement, real-data BnB, real OFF baseline or timing is claimed.
+Loader work/mid-call cancellation remain limits.
+
+Production/release qualification remains deferred. Exactly10 actual completions
+then STOP feature/native/successor work, final documents/audit and COMPLETE; no11.
+
+### Prior verified Run4 — C212 / App244
 
 App244 implements admissible prefix BnB for current ROOT products with fixed
 descendants. Fixed prefix choices stay coherent across all classes; remaining
