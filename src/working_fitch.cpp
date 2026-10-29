@@ -700,10 +700,10 @@ bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,c
       if(cached!=value){cached=value;++observed.parent_writes;}
     };
     parent(move.src);parent(move.dst);parent(move.bridge_child);parent(move.new_parent);
-    // All dirty masks and the reused dense row now describe the promoted
-    // topology. Reuse ONLY the evicted physical plane; surviving logical
-    // slots may have moved without moving their underlying support counts.
-    if(freed_plane!=spr_no_id){
+    // Selection and rebuild both use the completed promoted topology. Every
+    // replacement stays in its original physical plane; other slots may have
+    // moved logically without moving their underlying support counts.
+    const auto replacement=[&]() noexcept {
       uint64_t selected=spr_no_id,degree{};
       for(size_t candidate=0;candidate<order_.size();++candidate){
         const auto id=order_[candidate];const auto& node=tree.node_at(id);
@@ -715,12 +715,14 @@ bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,c
           selected=candidate;degree=node.child_count;
         }
       }
-      if(selected!=spr_no_id){
+      return selected;
+    };
+    const auto fill=[&](uint64_t plane,uint64_t selected) noexcept {
+        const auto degree=tree.node_at(order_[size_t(selected)]).child_count;
         const auto sites=sites_.size();uint64_t plane_entries{},offset{};
-        if(!checked_mul(sites,4,plane_entries)||!checked_mul(freed_plane,plane_entries,offset)||
-           offset>support_cache_.size()||plane_entries>support_cache_.size()-offset||
-           support_rows_.size()==support_rows_.capacity())
-          return fail(err,errc::invalid_graph,freed_plane,"scan Fitch refill exceeds its retained support plane");
+        if(!checked_mul(sites,4,plane_entries)||!checked_mul(plane,plane_entries,offset)||
+           offset>support_cache_.size()||plane_entries>support_cache_.size()-offset)
+          return fail(err,errc::invalid_graph,plane,"scan Fitch refill exceeds its retained support plane");
         const auto id=order_[size_t(selected)];
         for(size_t site=0;site<sites;++site){
           uint64_t support[4]{},children{};
@@ -739,9 +741,27 @@ bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,c
           memory_.note_copy(sizeof support);
           if(!increase(work.support_cache_build_cells,1,err)||!increase(observed.support_cache_write_cells,1,err))return false;
         }
+        return true;
+    };
+    if(freed_plane!=spr_no_id){
+      const auto selected=replacement();
+      if(selected!=spr_no_id){
+        if(support_rows_.size()==support_rows_.capacity())
+          return fail(err,errc::invalid_graph,freed_plane,"scan Fitch refill has no retained metadata slot");
+        if(!fill(freed_plane,selected))return false;
         support_planes_[support_rows_.size()]=uint8_t(freed_plane);
         if(!support_rows_.push(selected,err))return false; // Freed metadata capacity only.
       }
+    }
+    // A row that falls below the original admission threshold need not wait
+    // for suppression to give useful coverage to an uncached expensive node.
+    // Keep it when no such node exists, and never retune admitted degree>=4.
+    for(size_t slot=0;slot<support_rows_.size();++slot){
+      const auto id=order_[size_t(support_rows_[slot])];
+      const auto& node=tree.node_at(id);if(!node.active||node.child_count>=4)continue;
+      const auto selected=replacement();if(selected==spr_no_id)continue;
+      if(!fill(support_planes_[slot],selected))return false;
+      support_rows_[slot]=selected;++observed.support_cache_evicted_rows;
     }
     score_=score;ua_score_=ua;err={};return true;
   }();
