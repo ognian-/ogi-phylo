@@ -86,18 +86,25 @@ void science(unsigned variant,unsigned workers){memory_budget source_memory{16*m
   }
   CHECK(frozen.unchanged(source));
 }
-bool detached(const graph& g,const rt::model& model,bool ids=true){uint64_t score{},ua{},dense{},map[rt::capacity]{};int32_t assigned[rt::capacity][3]{};
-  if(!model.score(score,ua,assigned)||score!=3||ua||g.nodes.size()!=model.count||g.edges.size()+1!=model.count||g.mutations.size()!=score||g.alleles.size()!=score||g.samples.size()!=14)return false;
+bool source_payload(const fitch_test::frozen& before,const graph& source){bool same=before.count==fitch_test::frozen::size(source);
+  if(same)before.transfer(source,nullptr,same);return same&&!memcmp(&before.metrics,&source.metrics,sizeof before.metrics)&&
+    !memcmp(&before.genomes,&source.genome_storage.metrics(),sizeof before.genomes);}
+bool detached(const graph& g,const rt::model& model,bool decoded_pb=false){uint64_t score{},ua{},dense{},map[rt::capacity]{};int32_t assigned[rt::capacity][3]{};
+  if(!model.score(score,ua,assigned)||score!=3||ua||g.nodes.size()!=model.count||g.edges.size()+1!=model.count||g.mutations.size()!=score||g.alleles.size()!=score||g.samples.size()!=14||
+      g.reference_sequence.size!=3||g.reference_id.size||g.newick.size)return false;
+  for(unsigned p=0;p<3;++p)if(g.strings[g.reference_sequence.offset+p]!='A')return false;
   for(uint64_t n=0;n<model.slots;++n)if(model.nodes[n].active){map[n]=dense;const auto& node=g.nodes[dense];
-    if(node.kind!=model.nodes[n].kind||(ids&&node.source_id!=int64_t(n)))return false;
+    if(node.kind!=model.nodes[n].kind||(!decoded_pb&&node.source_id!=int64_t(n)))return false;
     for(unsigned p=0;p<3;++p)if(fitch_test::base(g,dense,int32_t(p+1))!=assigned[n][p])return false;
     if(n>=4&&n<18){if(node.sample_count!=1||!node.compat_sample_present)return false;const auto name=g.samples[node.samples_begin];
       if(name.size!=1||g.strings[name.offset]!=uint8_t('a'+n-4)||!fitch_test::same_text(g,name,g,node.compat_sample))return false;
     }else if(node.sample_count||node.compat_sample_present)return false;++dense;}
   uint64_t edge{};for(uint64_t n=0;n<model.slots;++n)if(model.nodes[n].active)for(uint64_t c=0;c<model.nodes[n].degree;++c){const auto child=model.nodes[n].children[c],old=model.nodes[child].incoming;const auto& out=g.edges[edge++];
-    if(out.parent!=map[n]||out.child!=map[child]||out.clade!=c||(ids&&out.source_id!=int64_t(old))||memcmp(&out.weight,&model.edges[old].weight,4))return false;uint64_t changes{};
+    if(out.parent!=map[n]||out.child!=map[child]||out.clade!=c||(!decoded_pb&&out.source_id!=int64_t(old))||memcmp(&out.weight,&model.edges[old].weight,4))return false;uint64_t changes{};
     for(unsigned p=0;p<3;++p)if(assigned[n][p]!=assigned[child][p]){if(changes>=out.mutation_count)return false;const auto& mutation=g.mutations[out.mutation_begin+changes++];
-      if(mutation.position!=int32_t(p+1)||mutation.parent!=assigned[n][p]||!mutation.has_reference||mutation.reference||mutation.allele_count!=1||g.alleles[mutation.alleles_begin]!=assigned[child][p]||mutation.chromosome.size)return false;}
+      // Native PB omits the explicit reference flag; decoded mutations retain
+      // the same exact transition and genomes with has_reference=false.
+      if(mutation.position!=int32_t(p+1)||mutation.parent!=assigned[n][p]||mutation.has_reference==decoded_pb||mutation.reference||mutation.allele_count!=1||g.alleles[mutation.alleles_begin]!=assigned[child][p]||mutation.chromosome.size)return false;}
     if(changes!=out.mutation_count)return false;}
   return edge==g.edges.size();
 }
@@ -115,13 +122,16 @@ void resident(const char* path,const char* directory,unsigned workers){memory_bu
       c.cache_preparation.support_cache_rows==2&&c.cache_preparation.support_cache_bytes==208&&c.cache_preparation.support_cache_plan_pairs==5&&
       c.cache_preparation.support_cache_plan_weight==32&&c.cache_maintenance.support_cache_old_mask_bytes&&c.cache_maintenance.support_cache_write_cells&&
       !c.cache_maintenance.support_cache_evicted_rows&&!report.controller.current_bytes&&!report.main_working.current_bytes);
-    const auto* output=workspace.graph_view(out,e);REQUIRE(output);CHECK(rt::exact_output(*input,expected,*output)&&frozen.unchanged(*input));
+    // Loaded graphs share MAIN with workspace bookkeeping. Publication changes
+    // that budget's history while these source bytes and source metrics stay fixed.
+    const auto* output=workspace.graph_view(out,e);REQUIRE(output);CHECK(rt::exact_output(*input,expected,*output));CHECK(source_payload(frozen,*input));
     for(unsigned i=0;i<workers;++i)CHECK(!report.lane_working[i].current_bytes&&!report.lane_scoring[i].current_bytes);
     REQUIRE(workspace.drop_graph(source,e));output=workspace.graph_view(out,e);REQUIRE(output);CHECK(detached(*output,expected)&&
       validate_semantics(*output,hc::options(&scratch,output),e)&&validate_semantics_dense(*output,hc::options(&scratch,output),e));
     char saved[512]{};snprintf(saved,sizeof saved,"%s/owned-%u.pb",directory,workers);native_save_metrics encoded{};larch3::object_handle reloaded{};
     REQUIRE(workspace.save_graph(out,saved,writer,e,encoded)&&workspace.load("reloaded",saved,reloaded,e)&&workspace.drop_graph(out,e));
-    const auto* roundtrip=workspace.graph_view(reloaded,e);REQUIRE(roundtrip);CHECK(detached(*roundtrip,expected,false)&&encoded.bytes_written==encoded.encoded_bytes);
+    const auto* roundtrip=workspace.graph_view(reloaded,e);REQUIRE(roundtrip);CHECK(detached(*roundtrip,expected,true));CHECK(encoded.bytes_written==encoded.encoded_bytes);
+    CHECK(validate_semantics(*roundtrip,hc::options(&scratch,roundtrip),e)&&validate_semantics_dense(*roundtrip,hc::options(&scratch,roundtrip),e));
     REQUIRE(workspace.drop_graph(reloaded,e));CHECK(!unlink(saved));
   }CHECK(!main.current()&&!scratch.current()&&!writer.current());
 }
