@@ -20,6 +20,39 @@ struct lane_memory {
   memory_budget work,score;
   lane_memory(uint64_t working,uint64_t scoring) noexcept:work{working},score{scoring}{}
 };
+struct final_lanes {
+  memory_budget& controller;resident_spr_checkpoint_report& report;
+  memory_budget* extra{};size_t constructed{};
+  fitch_generate_lane generation[64]{};
+  fitch_verify_lane verification[64]{};
+  static void sum(uint64_t& total,uint64_t value) noexcept {
+    if(!checked_add(total,value,total))total=__UINT64_MAX__;
+  }
+  bool initialize(lane_memory* scan,uint32_t workers,size_t count,uint64_t limit,error& err) noexcept {
+    const size_t additional=count>workers?count-workers:0;
+    if(additional){
+      extra=static_cast<memory_budget*>(controller.allocate(additional*sizeof(memory_budget),err));
+      if(!extra)return false;
+      for(;constructed<additional;++constructed)::new(static_cast<void*>(extra+constructed))memory_budget{limit};
+    }
+    for(size_t i=0;i<count;++i){
+      auto* budget=i<workers?&scan[i].score:extra+i-workers;
+      if(budget->current())return fail(err,errc::invalid_graph,i,"SPR checkpoint final SCORE root is not drained");
+      generation[i].memory=budget;verification[i].memory=budget;
+    }
+    return true;
+  }
+  ~final_lanes(){
+    for(size_t i=0;i<constructed;++i){
+      const auto value=metrics(extra[i]);auto& total=report.extra_scoring;
+      sum(total.limit_bytes,value.limit_bytes);sum(total.current_bytes,value.current_bytes);
+      sum(total.peak_bytes,value.peak_bytes);sum(total.scratch_peak_bytes,value.scratch_peak_bytes);
+      sum(total.allocations,value.allocations);sum(total.tracked_copy_bytes,value.tracked_copy_bytes);
+      extra[i].~memory_budget();
+    }
+    controller.deallocate(extra);
+  }
+};
 struct private_output {
   memory_budget& main;resident_spr_checkpoint_report& report;
   memory_budget* budget{};graph* value{};
@@ -75,17 +108,26 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
      (options_.radius_scoring!=working_fitch_scoring::full_tree&&
       options_.radius_scoring!=working_fitch_scoring::affected_ancestors))
     return fail(err,errc::resource_limit,0,"invalid SPR checkpoint worker/storage/scoring plan");
+  if(!options_.fitch_generate_lanes||options_.fitch_generate_lanes>64||
+     !options_.fitch_verify_lanes||options_.fitch_verify_lanes>64||
+     (options_.fitch_generate_lanes>1&&options_.emission!=fitch_emission::transition_journal))
+    return fail(err,errc::invalid_graph,0,"invalid SPR checkpoint final Fitch lane/emission plan");
+  const auto final_count=options_.fitch_generate_lanes>options_.fitch_verify_lanes
+    ?options_.fitch_generate_lanes:options_.fitch_verify_lanes;
+  report.extra_score_lanes=final_count>options_.workers?final_count-options_.workers:0;
   uint64_t leaves{};
   for(uint64_t i=0;i<source->nodes.size();++i)leaves+=source->nodes[i].kind==node_kind::leaf;
   if(source->nodes.size()>options_.max_search_nodes||source->edges.size()>options_.max_edges||
      leaves>options_.max_search_leaves)
     return fail(err,errc::resource_limit,0,"SPR checkpoint source exceeds search bounds");
   workspace_snapshot inventory{};if(!list_objects(inventory,err))return false;
-  uint64_t lane_limit{},lanes_limit{},reservation{};
+  uint64_t lane_limit{},lanes_limit{},extra_limit{},reservation{};
   if(!checked_add(options_.working_bytes,options_.score_bytes,lane_limit)||
      !checked_mul(lane_limit,options_.workers,lanes_limit)||
      !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation)||
      !checked_add(reservation,lanes_limit,reservation)||
+     !checked_mul(report.extra_score_lanes,options_.score_bytes,extra_limit)||
+     !checked_add(reservation,extra_limit,reservation)||
      !checked_add(reservation,options_.working_bytes,reservation)||
      !checked_add(reservation,options_.output_bytes,reservation))
     return fail(err,errc::overflow,0,"SPR checkpoint aggregate reservation overflows");
@@ -105,7 +147,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     for(uint32_t i=0;i<options_.workers;++i)
       lanes[i]={.working=&workers[i],.working_memory=&memories[i].work,.memory=&memories[i].score};
     sampling_executor executor{};
-    if(!executor.initialize(options_.workers,{.memory=&controller,.workers=options_.workers,
+    const auto capacity=final_count>options_.workers?final_count:options_.workers;
+    if(!executor.initialize(size_t(capacity),{.memory=&controller,.workers=options_.workers,
          .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation},err))return false;
     buffer<radius_spr_candidate> candidates{controller};
     if(!candidates.resize(size_t(operation.packet_pairs),err))return false;
@@ -157,9 +200,25 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     graph projection{};working_fitch_job fit{};fit.input=&main;fit.memory=staged.budget;
     fit.options=graph_options(staged.budget,*source,options_);fit.algorithm=job.algorithm;
     fit.mode=working_fitch_mode::compact_snapshot;fit.projection=&projection;fit.output=staged.value;
-    const bool verified=run_working_fitch(fit);
+    bool verified{};
+    if(final_count>1){
+      final_lanes final{controller,report};
+      if(!final.initialize(memories,options_.workers,size_t(final_count),options_.score_bytes,err))return false;
+      sampling_spr_batch_metrics assignment{};
+      verified=options_.fitch_generate_lanes>1
+        ?executor.run_working_fitch(&fit,1,final.generation,size_t(options_.fitch_generate_lanes),
+          final.verification,size_t(options_.fitch_verify_lanes),assignment,err)
+        :executor.run_working_fitch(&fit,1,final.verification,size_t(options_.fitch_verify_lanes),assignment,err);
+    }else verified=run_working_fitch(fit);
     report.projection=fit.compact;report.assignment=fit.reassignment;report.verification=fit.validation;
-    if(!verified){err=fit.problem;return false;}
+    report.parallel_generation=fit.parallel_generation;report.parallel_verification=fit.parallel_verification;
+    report.cancelled|=fit.status==sampling_job_status::cancelled||
+      fit.parallel_generation.cancelled||fit.parallel_verification.cancelled||options_.cancellation.stop_requested();
+    if(!verified){
+      if(fit.problem.code!=errc::none)err=fit.problem;
+      else if(err.code==errc::none)fail(err,errc::invalid_graph,0,"SPR checkpoint final Fitch query rejected");
+      return false;
+    }
     const auto expected_score=operation.max_commits>1?report.retained.score:best.score;
     const auto expected_ua=operation.max_commits>1?report.retained.ua_score:best.ua_score;
     if(fit.score!=expected_score||fit.ua_score!=expected_ua||fit.score>=report.baseline_score)

@@ -274,6 +274,10 @@ struct resident_spr_checkpoint_report {
   fitch_metrics assignment{};
   fitch_validation_metrics verification{};
   resident_sample_budget controller{},main_working{},output{},lane_working[4]{},lane_scoring[4]{};
+  sampling_fitch_generation_metrics parallel_generation{};
+  sampling_fitch_verification_metrics parallel_verification{};
+  uint64_t extra_score_lanes{};
+  resident_sample_budget extra_scoring{}; // Sum over additional final SCORE owners.
 };
 struct resident_record_trim_report {
   object_handle source{};
@@ -2356,6 +2360,9 @@ class workspace {
   // require index scoring. Report actual selected rows/read/copy cost separately.
   // max_scan_ns is soft at packet boundaries and excludes independent replay/
   // verification. A zero packet limit requires a positive soft budget.
+  // Final assignment honors workspace G/V lanes (1..64); 1/1 retains serial.
+  // G>1 requires transition_journal. Fully joined phases reuse SCORE roots;
+  // lanes above workers reserve additional score_bytes limits before scanning.
   bool spr_checkpoint(const char* destination,object_handle source,const spr_checkpoint_options&,
                       object_handle& result,resident_spr_checkpoint_report&,error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
