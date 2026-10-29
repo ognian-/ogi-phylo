@@ -681,7 +681,9 @@ bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,c
     if(score!=expected_score||ua!=expected_ua)
       return fail(err,errc::invalid_graph,move.new_parent,"scan Fitch promoted TOTAL/UA differs from MAIN");
     const auto row=move.suppressed?dense_[size_t(move.old_parent)]-1:uint64_t(nodes);
+    uint64_t freed_plane=spr_no_id;
     if(move.suppressed)for(size_t slot=0;slot<support_rows_.size();++slot)if(support_rows_[slot]==row){
+      freed_plane=support_planes_[slot];
       const auto last=support_rows_.size()-1;support_rows_[slot]=support_rows_[last];support_planes_[slot]=support_planes_[last];
       if(!support_rows_.resize(last,err))return false;
       ++observed.support_cache_evicted_rows;break;
@@ -698,6 +700,49 @@ bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,c
       if(cached!=value){cached=value;++observed.parent_writes;}
     };
     parent(move.src);parent(move.dst);parent(move.bridge_child);parent(move.new_parent);
+    // All dirty masks and the reused dense row now describe the promoted
+    // topology. Reuse ONLY the evicted physical plane; surviving logical
+    // slots may have moved without moving their underlying support counts.
+    if(freed_plane!=spr_no_id){
+      uint64_t selected=spr_no_id,degree{};
+      for(size_t candidate=0;candidate<order_.size();++candidate){
+        const auto id=order_[candidate];const auto& node=tree.node_at(id);
+        if(!node.active||node.kind==node_kind::leaf||node.child_count<4)continue;
+        bool cached{};for(const auto row:support_rows_)cached|=row==candidate;
+        if(cached)continue;
+        if(selected==spr_no_id||node.child_count>degree||
+           (node.child_count==degree&&id<order_[size_t(selected)])){
+          selected=candidate;degree=node.child_count;
+        }
+      }
+      if(selected!=spr_no_id){
+        const auto sites=sites_.size();uint64_t plane_entries{},offset{};
+        if(!checked_mul(sites,4,plane_entries)||!checked_mul(freed_plane,plane_entries,offset)||
+           offset>support_cache_.size()||plane_entries>support_cache_.size()-offset||
+           support_rows_.size()==support_rows_.capacity())
+          return fail(err,errc::invalid_graph,freed_plane,"scan Fitch refill exceeds its retained support plane");
+        const auto id=order_[size_t(selected)];
+        for(size_t site=0;site<sites;++site){
+          uint64_t support[4]{},children{};
+          for(auto edge=tree.node_at(id).first_child;edge!=spr_no_id;edge=tree.edge_at(edge).next){
+            if(edge>=tree.edge_slots()||++children>degree||!tree.edge_at(edge).active||tree.edge_at(edge).parent!=id)
+              return fail(err,errc::invalid_graph,edge,"scan Fitch refill child adjacency is invalid");
+            const auto child=tree.edge_at(edge).child;
+            if(child>=dense_.size()||!dense_[size_t(child)]||!tree.node_at(child).active)
+              return fail(err,errc::invalid_graph,child,"scan Fitch refill child has no promoted mask");
+            const auto mask=masks_[(size_t(dense_[size_t(child)]-1)*sites)+site];
+            if(!increase(work.edge_site_cells,1,err))return false;
+            for(unsigned base=0;base<4;++base)support[base]+=uint64_t((mask&(1U<<base))!=0);
+          }
+          if(children!=degree)return fail(err,errc::invalid_graph,id,"scan Fitch refill degree differs");
+          memcpy(support_cache_.data()+size_t(offset)+site*4,support,sizeof support);
+          memory_.note_copy(sizeof support);
+          if(!increase(work.support_cache_build_cells,1,err)||!increase(observed.support_cache_write_cells,1,err))return false;
+        }
+        support_planes_[support_rows_.size()]=uint8_t(freed_plane);
+        if(!support_rows_.push(selected,err))return false; // Freed metadata capacity only.
+      }
+    }
     score_=score;ua_score_=ua;err={};return true;
   }();
   if(!okay)ready_=false;
