@@ -1,42 +1,58 @@
 # ogi-phylo / larch3 development plan
 
-## Current five-campaign authorization — C194–198 / larch226–230
+## Completed five-campaign authorization — C194–198 / larch226–230
 
-**4/5 complete; final Run5 is planned and started.** Root recorded actual Run4 at
-[2026-10-29 07:48:35 UTC](../ogi-phylo-results/campaign197-larch229.owlfhf1i/run4-completion-checkpoint.json).
-The [actual-completion state](../ogi-phylo-results/five194-state.json) preserves
-the three earlier completions and counts Run4 once. Qualified heads were shared
-`c758868`, C `a57422a`, App `5122f0e` and libogi `cd0b04f`, with all four
-repositories clean and native idle. The
-[previous series](../ogi-phylo-results/ten184-state.json) remains 10/10 complete.
-Finish this final campaign, complete the documents and proportionate audit,
-then stop at five total. No sixth campaign is selected, prepared or authorized.
+**5/5 COMPLETE; feature/native campaign work has stopped.** Root recorded the
+fifth actual completion at
+[2026-10-29 07:55:55 UTC](../ogi-phylo-results/campaign198-larch230.c5tpca7u/run5-completion-checkpoint.json).
+The [actual-completion state](../ogi-phylo-results/five194-state.json) counts
+exactly C194–198 / App226–230 once each. Qualified heads were shared `482b378`,
+C `1ff57f1`, App `8189c89` and libogi `cd0b04f`, with all four repositories
+clean and native idle. These final documentation commits descend from that
+checkpoint. The proportionate final source/history/link/clean/native-idle audit
+is separate from the actual-completion checkpoints. The
+[previous series](../ogi-phylo-results/ten184-state.json) remains historical
+10/10 complete and contributes no count here. No sixth campaign is selected,
+prepared, started or authorized.
 
-### Final Run5 — C198 / larch230: planned and started
+### Final Run5 — C198 / larch230: complete
 
-[Campaign scope](../ckit/CAMPAIGN-198.md) and
-[evidence directory](../ogi-phylo-results/campaign198-larch230.c5tpca7u).
-C198 targets one checked positive literal array suffix in a direct record member
-such as `struct P { int a[2]; };`, using the existing suffix matcher and authored
-bound policy. Capture each member's private extent and intern the canonical
-array type at record completion; reuse existing layout, bounded views, nested
-initialization and copies. Verify direct/alias equivalence, separate comma-
-declarator extents, adjacent bounds and live extent changes. Incomplete/VM/
-multidimensional/general-ICE/grouped pointer member forms and wider/qualified
-aggregate execution remain open.
+[Campaign scope](../ckit/CAMPAIGN-198.md),
+[completion checkpoint](../ogi-phylo-results/campaign198-larch230.c5tpca7u/run5-completion-checkpoint.json)
+and [evidence directory](../ogi-phylo-results/campaign198-larch230.c5tpca7u).
+C198 executes one checked positive literal array suffix in direct record members,
+including `struct P { int a[2]; };`, through the existing suffix matcher and
+authored bound policy. Per-member extents intern canonical array types and reuse
+the existing layout, bounded views, explicit nested initialization and copy paths.
+Direct/alias exact MIR/layout, separate comma-declarator extents, canonical row-
+pointer interoperability, adjacent bounds, initialization-bit independence and
+live extent/member-bank withdrawal/repair agree with fresh workers 1/4.
+[C result](../ogi-phylo-results/campaign198-larch230.c5tpca7u/c-result.json):
+Release12/ASan6/UBSan6 pass FIRST, with 480 actual CLI checks. Production takes
+18.146 s / 4 TUs; commands total 81.072 s / 29 TUs, peak build RSS 170780 KiB,
+with six preexisting warnings and no failures. The private member representation
+grows by 4 B for extent; shared schemas, operand capacities and runtime paths
+remain unchanged. General ICE, incomplete/VM/multidimensional/grouped pointer
+member forms and wider/qualified/nested aggregate execution remain unfinished.
 
-App230 targets the remaining delay in later-scoring cache coverage: a cached
-active clade can drop below the original degree4 admission threshold while a
-higher-degree uncached clade waits for its physical plane. Replace such rows
-when an eligible uncached node exists; preserve high-degree rows and retain
-low-degree rows when no replacement exists. Reuse one small selection/rebuild
-helper, the same planes, logical count, allocation and budgets. Verify later
-queries against independent synthetic models/full Fitch, deterministic ordering,
-plane integrity, fallback and source-free owned output/cleanup.
-These plans claim no implementation, pass or timing benefit yet. Root owns
-C2/App2, serial profiles within each track and CTest1 globally; drain native work
-before reserved measurements. No new real-data run is required. After this
-campaign qualifies, record the fifth completion once, audit and stop.
+App230 replaces an active cached row as soon as its degree drops below four
+when an eligible uncached internal node exists, using one private selection/
+rebuild helper and the same physical planes, payload, capacity and budgets.
+Valid high-degree rows and no-candidate rows are preserved.
+[App result](../ogi-phylo-results/campaign198-larch230.c5tpca7u/app-result.json):
+Release6/ASan2 pass FIRST. Every valid pair after each promotion agrees with
+independent models/full Fitch and fresh chosen-row plans, including degree/ID
+alternatives, nonzero UA, fallback, the same 208 B payload and source-free owned
+output. First degree4→3 replacement records build3/write9/evict1; later suppression
+does not double-count that eviction. Existing `support_cache_evicted_rows` now
+includes proactive logical replacements when they occur, as well as suppression
+removals. Production takes 4.064 s / 1 TU; commands total 18.452 s / 6 TUs,
+peak build RSS 111324 KiB, with no warnings or failures. Final `larch3` and
+`ogi-phylo` CLIs relink from the final library with zero additional TUs.
+No new real-data measurement, timing speedup or biological gain is claimed.
+The earlier optional 20C host audit remains unperformed; no retry or bypass
+occurred. Full C coverage, non-ML/NN parity and release qualification remain
+unfinished. All campaign commits stay local; no push.
 
 ### Run4 — C197 / larch229: complete
 
