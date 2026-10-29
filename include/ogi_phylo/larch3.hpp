@@ -233,6 +233,15 @@ struct resident_rs_context_report {
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},completed{},cancelled{};
 };
+struct resident_rs_context_envelopes_report {
+  rs_fold_handle carrier{},grammar{};
+  uint64_t cut{},root_partition{},root_slot{};
+  rs_context_metrics preparation{};
+  rs_context_envelope_metrics analysis{};
+  resident_sample_budget output{},query{};
+  uint64_t work{},reserved_bytes{},total_ns{};
+  bool attempted{},completed{},cancelled{};
+};
 struct resident_sample_job_report {
   uint64_t id{};
   sampling_job_status status{sampling_job_status::pending};
@@ -2454,6 +2463,11 @@ class workspace {
   // allowed. The temporary owned response and private scratch retire before
   // return. Only complete fixed-carrier/identity aggregates are returned.
   bool rs_context(rs_fold_handle,uint64_t cut,rs_context_limits,resident_rs_context_report&,error&) noexcept;
+  // Context preparation and the selected ROOT-slot class relaxation share one
+  // work cap. Results contain aggregates only, never an adopted witness.
+  bool rs_context_envelopes(rs_fold_handle carrier,uint64_t cut,rs_fold_handle grammar,
+      uint64_t root_partition,uint64_t root_slot,rs_envelope_limits,
+      resident_rs_context_envelopes_report&,error&) noexcept;
   // Explicit finite completed-packet best checkpoint on an actual SPR-eligible
   // loaded/sampled/Fitch/imported TREE. Source stays immutable; fragments defer.
   // Reserve controller, each lane WORK/SCORE, private MAIN and OUTPUT limits

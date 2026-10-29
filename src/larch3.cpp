@@ -922,7 +922,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   if (expression_status != ckit::grammar::status::no_match) {
     if (expression_status != ckit::grammar::status::matched) {
       delta.fail(expression_status == ckit::grammar::status::native_error
-        ? grammar_detail::expression_command_signature(expression.kind)
+        ? grammar_detail::expression_command_signature(expression.kind,expression.query)
         : "expression command syntax grammar configuration failure",expression.problem);
       return;
     }
@@ -2707,7 +2707,8 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       kind == command_kind::extract || kind == command_kind::extract_many) {
     resolve_expression_command(context,delta); return;
   }
-  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context)){
+  if(kind==command_kind::stats&&(value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context_envelopes))){
     resolve_expression_command(context,delta,grammar_detail::rs_context_semantics());return;
   }
   if (kind == command_kind::help || kind == command_kind::quit || kind == command_kind::objects ||
@@ -4322,6 +4323,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         query==grammar_detail::object_query::rs_compatible)expected.names=2;
     if(query==grammar_detail::object_query::rs_union)expected.names=3;
     if(query==grammar_detail::object_query::rs_context)expected.numbers=1;
+    if(query==grammar_detail::object_query::rs_context_envelopes){expected.names=2;expected.numbers=3;}
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
@@ -4568,6 +4570,35 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"logical_leaves",result.logical_leaves},{"outside_excludes_part",1},{"outside_excludes_edge",1},{"incoming_includes_edge",1},
           {"work",result.work},{"tiles",result.tiles},{"max_tile_classes",result.max_tile_classes},
           {"node_class_cells",result.node_class_cells},{"outside_steps",result.outside_steps},{"prepared",result.prepared},
+          {"reserved_bytes",report.reserved_bytes},{"output_limit_bytes",report.output.limit_bytes},
+          {"output_current_bytes",report.output.current_bytes},{"output_peak_bytes",report.output.peak_bytes},
+          {"output_scratch_peak_bytes",report.output.scratch_peak_bytes},{"output_allocations",report.output.allocations},
+          {"output_tracked_copy_bytes",report.output.tracked_copy_bytes},{"query_limit_bytes",report.query.limit_bytes},
+          {"query_current_bytes",report.query.current_bytes},{"query_peak_bytes",report.query.peak_bytes},
+          {"query_scratch_peak_bytes",report.query.scratch_peak_bytes},{"query_allocations",report.query.allocations},
+          {"query_tracked_copy_bytes",report.query.tracked_copy_bytes},{"completed",report.completed},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_context_envelopes) {
+      rs_fold_handle carrier{},grammar{};resident_rs_context_envelopes_report report{};
+      if(!workspace.lookup_rs_fold(names[0],carrier,err)||!workspace.lookup_rs_fold(names[1],grammar,err)||
+          !workspace.rs_context_envelopes(carrier,numbers[0],grammar,numbers[1],numbers[2],{},report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_context_envelopes %s %s status=complete scope=context_per_class_relaxation domain=selected_root_slot",names[0],names[1]);
+        const auto& result=report.analysis;
+        const response_number fields[]{
+          {"contextual_relaxation",result.contextual_relaxation},{"inside_relaxation",result.inside_relaxation},
+          {"context_adjustment",result.context_adjustment},{"cut",report.cut},
+          {"root_partition",result.root_partition},{"root_slot",result.root_slot},{"listed_alternatives",result.listed_alternatives},
+          {"part_leaves",result.part_leaves},{"classes",result.classes},{"classes_completed",result.classes_completed},
+          {"sites",result.sites},{"logical_leaves",result.logical_leaves},{"reachable_forms",result.reachable_forms},
+          {"partitions",result.partitions},{"slots",result.slots},{"alternatives",result.alternatives},
+          {"work",report.work},{"preparation_work",report.preparation.work},{"analysis_work",result.work},
+          {"tiles",result.tiles},{"max_tile_classes",result.max_tile_classes},{"node_class_cells",result.node_class_cells},
+          {"memo_hits",result.memo_hits},{"memo_probes",result.memo_probes},{"compatible",result.compatibility.compatible},
+          {"compatibility_completed",result.compatibility.completed},{"rows_retained",result.rows_retained},
           {"reserved_bytes",report.reserved_bytes},{"output_limit_bytes",report.output.limit_bytes},
           {"output_current_bytes",report.output.current_bytes},{"output_peak_bytes",report.output.peak_bytes},
           {"output_scratch_peak_bytes",report.output.scratch_peak_bytes},{"output_allocations",report.output.allocations},
@@ -6033,6 +6064,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
         "rs_envelopes(FOLD); bounded per-class relaxation over every grammar choice.\n"
         "rs_context(FOLD,CUT); fixed-carrier context at a local fold node ID; CUT accepts checked integer expressions.\n"
+        "rs_context_envelopes(CARRIER,CUT,GRAMMAR,PARTITION,SLOT); contextual per-class relaxation over a selected root slot.\n"
+        "PARTITION and SLOT are zero-based selectors at GRAMMAR's root; CUT is a local CARRIER fold node ID.\n"
         "Context O excludes the cut part and edge; D includes the edge at the cut state; fixed root closure counts UA once.\n"
         "load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM); strings quoted or existing path constants.\n"
         "Text imports publish raw independently owned TREEs; fitch(PREFIX,TREE) assigns ancestors explicitly. Native strict concrete/VCF profiles apply.\n"

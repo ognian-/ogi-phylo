@@ -77,6 +77,7 @@ constexpr atom rs_compatible_keyword{atom_kind::literal, {"rs_compatible", 13}};
 constexpr atom rs_union_keyword{atom_kind::literal, {"rs_union", 8}};
 constexpr atom rs_envelopes_keyword{atom_kind::literal, {"rs_envelopes", 12}};
 constexpr atom rs_context_keyword{atom_kind::literal, {"rs_context", 10}};
+constexpr atom rs_context_envelopes_keyword{atom_kind::literal, {"rs_context_envelopes", 20}};
 constexpr atom save_keyword{atom_kind::literal, {"save", 4}};
 constexpr atom drop_keyword{atom_kind::literal, {"drop", 4}};
 constexpr atom validate_keyword{atom_kind::literal, {"validate", 8}};
@@ -306,6 +307,8 @@ constexpr atom sample_batch_arguments[]{sample_batch_keyword,opening,range_name0
   comma,expression0,comma,expression1,comma,expression2,closing};
 constexpr atom extract_arguments[]{extract_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
 constexpr atom rs_context_arguments[]{rs_context_keyword,opening,range_name0,comma,expression0,closing};
+constexpr atom rs_context_envelopes_arguments[]{rs_context_envelopes_keyword,opening,range_name0,comma,expression0,
+  comma,range_name1,comma,expression1,comma,expression2,closing};
 constexpr atom extract_many_one[]{extract_many_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
 constexpr atom extract_many_two[]{extract_many_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
@@ -325,25 +328,31 @@ constexpr production extract_many_alternatives[]{
   {uint32_t(extract_many_kind),uint64_t{1}<<(extract_many_kind-1),extract_many_four,14}
 };
 constexpr production rs_context_alternatives[]{
-  {uint32_t(stats_kind),uint64_t{1}<<(stats_kind-1),rs_context_arguments,6}
+  {uint32_t(object_query::rs_context),uint64_t{1}<<(stats_kind-1),rs_context_arguments,6}
+};
+constexpr production rs_context_envelopes_alternatives[]{
+  {uint32_t(object_query::rs_context_envelopes),uint64_t{1}<<(stats_kind-1),rs_context_envelopes_arguments,12}
 };
 struct expression_operation {
-  uint64_t kind; syntax_description syntax; char const* signature;
+  uint32_t syntax_id;uint64_t kind; syntax_description syntax; char const* signature;
   uint8_t names{2};object_query query{};
 };
 constexpr expression_operation expression_operations[]{
-  {sample_kind,{fixed_expression_alternatives,3,true},"expected sample(TREE, DAG, SEED, ID)"},
-  {sample_batch_kind,{fixed_expression_alternatives,3,true},"expected sample_batch(PREFIX, DAG, SEED, START, COUNT)"},
-  {extract_kind,{fixed_expression_alternatives,3,true},"expected extract(DEST, TREE, NODE)"},
-  {extract_many_kind,{extract_many_alternatives,4,true},"expected extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]])"},
-  {stats_kind,{rs_context_alternatives,1,true},"expected rs_context(FOLD, CUT)",1,object_query::rs_context}
+  {uint32_t(sample_kind),sample_kind,{fixed_expression_alternatives,3,true},"expected sample(TREE, DAG, SEED, ID)"},
+  {uint32_t(sample_batch_kind),sample_batch_kind,{fixed_expression_alternatives,3,true},"expected sample_batch(PREFIX, DAG, SEED, START, COUNT)"},
+  {uint32_t(extract_kind),extract_kind,{fixed_expression_alternatives,3,true},"expected extract(DEST, TREE, NODE)"},
+  {uint32_t(extract_many_kind),extract_many_kind,{extract_many_alternatives,4,true},"expected extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]])"},
+  {uint32_t(object_query::rs_context),stats_kind,{rs_context_alternatives,1,true},"expected rs_context(FOLD, CUT)",1,object_query::rs_context},
+  {uint32_t(object_query::rs_context_envelopes),stats_kind,{rs_context_envelopes_alternatives,1,true},
+    "expected rs_context_envelopes(CARRIER, CUT, GRAMMAR, PARTITION, SLOT)",2,object_query::rs_context_envelopes}
 };
 constexpr production expression_prefix[]{
   {uint32_t(sample_kind),0,sample_arguments,1}, {uint32_t(sample_batch_kind),0,sample_batch_arguments,1},
   {uint32_t(extract_kind),0,extract_arguments,1}, {uint32_t(extract_many_kind),0,extract_many_one,1},
-  {uint32_t(stats_kind),0,rs_context_arguments,1}
+  {uint32_t(object_query::rs_context),0,rs_context_arguments,1},
+  {uint32_t(object_query::rs_context_envelopes),0,rs_context_envelopes_arguments,1}
 };
-constexpr syntax_description expression_keywords{expression_prefix,5,false};
+constexpr syntax_description expression_keywords{expression_prefix,6,false};
 constexpr atom spr_keyword{atom_kind::literal,{"spr",3}};
 constexpr atom begin_keyword{atom_kind::literal,{"begin",5}};
 constexpr atom clades_keyword{atom_kind::literal,{"clades",6}};
@@ -1998,7 +2007,7 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,
   if (prefix.count != 1) return status::invalid;
   const expression_operation* operation{};
   for (const auto& candidate : expression_operations)
-    if (candidate.kind == prefix.matches[0].id) { operation = &candidate; break; }
+    if (candidate.syntax_id == prefix.matches[0].id) { operation = &candidate; break; }
   if (!operation) return status::invalid;
   output = {}; output.kind = operation->kind; output.query=operation->query;output.problem = context.subject().source;
   original_arguments arguments{};
@@ -2011,10 +2020,10 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,
   syntax_matches matches{};
   const auto result = match(operation->syntax,stream,0,stream.count,matches,{argument_role,&input,2});
   if (result == status::matched) {
-    if (matches.count != 1 || matches.matches[0].id != operation->kind) return status::invalid;
+    if (matches.count != 1 || matches.matches[0].id != operation->syntax_id) return status::invalid;
     const auto& selected = matches.matches[0];
     expression_command_syntax prepared{};
-    prepared.kind = selected.id; prepared.candidates = selected.candidates; prepared.arguments = arguments;
+    prepared.kind = operation->kind; prepared.candidates = selected.candidates; prepared.arguments = arguments;
     prepared.name_count=operation->names;prepared.query=operation->query;
     const auto capture_range=[&](size_t i,token_range& range) noexcept ->bool {
       const auto& capture=selected.captures[i];
@@ -2039,7 +2048,9 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,
   if (checked == status::invalid || checked == status::exhausted) return checked;
   if (checked == status::matched) {
     for (size_t i = 0; i < operation->names; ++i) {
-      const auto& range = arguments.ranges[i];
+      const auto& capture=diagnostic.matches[0].captures[i];
+      if(!capture.present||capture.end!=capture.begin+1||capture.begin<2||capture.begin%2)return status::invalid;
+      const auto& range = arguments.ranges[(capture.begin-2)/2];
       if (range.end != range.begin+1 || context.token_at(range.begin).kind != ckit::token_kind::identifier) {
         output.problem = {context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end}; break;
       }
@@ -2048,9 +2059,9 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,
   return status::native_error;
 }
 
-char const* expression_command_signature(uint64_t kind) noexcept {
+char const* expression_command_signature(uint64_t kind,object_query query) noexcept {
   for (const auto& operation : expression_operations)
-    if (operation.kind == kind) return operation.signature;
+    if (operation.kind == kind&&operation.query==query) return operation.signature;
   return "unknown expression command grammar operation";
 }
 
@@ -2393,6 +2404,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_union:return "expected rs_union(DEST, LEFT, RIGHT)";
     case object_query::rs_envelopes:return "expected rs_envelopes(FOLD)";
     case object_query::rs_context:return "expected rs_context(FOLD, CUT)";
+    case object_query::rs_context_envelopes:return "expected rs_context_envelopes(CARRIER, CUT, GRAMMAR, PARTITION, SLOT)";
     case object_query::inventory:break;
   }
   switch (kind) {

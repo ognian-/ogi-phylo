@@ -1,15 +1,10 @@
 #include <ogi_phylo/rs_context.hpp>
 #include "rs_fold_internal.hpp"
 #include "rs_context_internal.hpp"
+#include "rs_context_owner.hpp"
 
 namespace ogi_phylo {
 using namespace rs_context_detail;
-struct rs_context::state {
-  memory_budget* memory{};rs_fold carrier{};
-  buffer<rs_context_row> rows{};buffer<uint64_t> members{};
-  rs_context_metrics metrics{};bool ready{};
-  explicit state(memory_budget& owner) noexcept:memory{&owner},rows{owner},members{owner}{}
-};
 namespace {
 constexpr uint64_t none=__UINT64_MAX__,infinity=rs_envelope_infinity;
 rs_status failure_status(const error& err) noexcept {
@@ -145,6 +140,7 @@ bool rs_context::score_fixed_candidate(const rs_fold& candidate,uint64_t cut,mem
     const rs_limits compatibility_limits{limits.work.max_work-report.work};
     const auto compatible=carrier.compatible_with(candidate,query,compatibility_limits,report.compatibility,err);
     report.work+=report.compatibility.work;
+    if(limits.cancellation.stop_requested())report.cancelled=true;
     if(!compatible||!work.take(0))return false;
     if(!report.compatibility.compatible)return fail(err,errc::unsupported,cut,"RS candidate observation domain differs from carrier");
     // Compile only this candidate part. The whole candidate outside is never

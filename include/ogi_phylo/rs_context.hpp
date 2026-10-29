@@ -27,6 +27,23 @@ struct rs_context_score_metrics {
   uint64_t tiles{},max_tile_classes{},node_class_cells{},contextual_total{};
   bool completed{},cancelled{};
 };
+struct rs_context_envelope_row {
+  uint64_t class_id{},representative_site{},weight{};uint8_t reference{};
+  // Pointwise minima across the selected part language. contextual_cost joins
+  // raw inside with frozen D; message is the separate unit-edge transform.
+  uint64_t inside[4]{},message[4]{},contextual_cost{};
+};
+struct rs_context_envelope_metrics {
+  rs_status status{rs_status::unavailable};rs_compat_metrics compatibility{};
+  uint64_t root_partition{},root_slot{},listed_alternatives{},part_leaves{};
+  uint64_t classes{},classes_completed{},sites{},logical_leaves{};
+  uint64_t reachable_forms{},partitions{},slots{},alternatives{},memo_hits{},memo_probes{};
+  uint64_t work{},tiles{},max_tile_classes{},node_class_cells{};
+  // Weighted per-class lower bound, weighted min_a I, and their difference.
+  // The adjustment includes the frozen outside and is not witness UA.
+  uint64_t contextual_relaxation{},inside_relaxation{},context_adjustment{};
+  bool completed{},cancelled{},rows_retained{};
+};
 // Owned one-cut response, pinned fixed carrier and original global classes.
 // Outside internal labels are free. Root-cut O is0 at reference/INF elsewhere;
 // otherwise O includes UA/siblings and D(a)=min_t(O(t)+[a!=t]). Output and all
@@ -50,8 +67,20 @@ class rs_context {
   // only its selected same-logical-clade subtree contributes. Candidate
   // outside topology is ignored. All global classes/weights remain in scope.
   // contextual_total is exact for this fixed splice, with no witness-UA claim.
+  // Compatibility is work-bounded; cancellation is observed around that pass.
   bool score_fixed_candidate(const rs_fold&,uint64_t candidate_cut,memory_budget& query,
                              rs_context_limits,rs_context_score_metrics&,error&) const noexcept;
+  // Only the listed alternatives of this candidate ROOT partition/slot form
+  // the part language. Their descendants preserve OR partitions/AND slots/OR
+  // listed alternatives. Exact compatible observations and the same logical
+  // clade are required. Per-class minima joined with frozen D are a relaxation,
+  // never a joint optimum or witness UA. Failure preserves caller rows and
+  // clears totals; success copies self-contained rows when retain_rows=true.
+  // All phases share one work cap; compatibility observes cancellation at
+  // its synchronous boundaries. Returned rows borrow no candidate backing.
+  bool envelopes_candidate_slot(const rs_fold&,uint64_t root_partition,uint64_t root_slot,
+      memory_budget& query,rs_envelope_limits,buffer<rs_context_envelope_row>&,
+      rs_context_envelope_metrics&,error&) const noexcept;
   bool usable() const noexcept;
   uint64_t row_count() const noexcept;
   const rs_context_row* row(uint64_t) const noexcept;

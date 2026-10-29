@@ -5,6 +5,7 @@
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
+namespace rs_envelope_detail {struct query;struct meter;struct message;struct cost_row;}
 // A node FORM has a clade key and an explicit OR of partitions. A partition
 // takes every slot; a slot chooses only from its listed same-clade forms.
 // Equal clade keys never imply permission to use every form for that clade.
@@ -104,6 +105,13 @@ struct rs_envelope_metrics {
 // are serial operations on that budget.
 class rs_fold {
   friend class rs_context;
+  bool envelope_slot_roots(uint64_t,uint64_t,rs_envelope_detail::query&,buffer<rs_form_ref>&,
+                          uint64_t& slot_leaves,rs_envelope_detail::meter&) const noexcept;
+  bool prepare_envelope_query(const rs_form_ref*,size_t,rs_envelope_detail::query&,
+                             rs_envelope_detail::meter&) const noexcept;
+  bool envelope_tile(const rs_tree& global_classes,const rs_envelope_detail::query&,
+      uint64_t first_class,uint64_t count,uint64_t stride,buffer<rs_envelope_detail::message>&,
+      buffer<rs_envelope_detail::cost_row>&,rs_envelope_detail::meter&,uint64_t& node_class_cells) const noexcept;
   struct backing;
   static void release_backing(backing*) noexcept;
   bool fixed_storage() const noexcept;
