@@ -2,31 +2,68 @@
 
 ## Current five-campaign authorization — C194–198 / larch226–230
 
-**2/5 complete; Run3 is planned and started.** Root recorded actual Run2 at
-[2026-10-29 06:11:23 UTC](../ogi-phylo-results/campaign195-larch227.jja_5efx/run2-completion-checkpoint.json).
-This recovery reconciles the stale 1/5 fronts with the later
-[actual-completion state](../ogi-phylo-results/five194-state.json); it counts no
-new completion. Qualified heads were shared `90c8e00`, C `70f004a`, App
-`9ec1b36` and libogi `cd0b04f`, with all four repositories clean and native idle.
-The [previous series](../ogi-phylo-results/ten184-state.json) remains 10/10
-complete. Finish exactly three remaining campaigns, selecting each later scope
-from the preceding actual result; stop at five total. No sixth is authorized.
+**3/5 complete; Run4 is planned and started.** Root recorded actual Run3 at
+[2026-10-29 07:26:07 UTC](../ogi-phylo-results/campaign196-larch228.hxynzqo5/run3-completion-checkpoint.json).
+The [actual-completion state](../ogi-phylo-results/five194-state.json) preserves
+the two earlier completions and counts Run3 once. Qualified heads were shared
+`5ce2658`, C `4dbe1f7`, App `2e0ff2a` and libogi `cd0b04f`, with all four
+repositories clean and native idle. The
+[previous series](../ogi-phylo-results/ten184-state.json) remains 10/10 complete.
+Finish exactly two remaining campaigns, selecting the final scope from Run4's
+actual result; stop at five total. No sixth is authorized.
 
-### Run3 — C196 / larch228: planned and started
+### Run4 — C197 / larch229: planned and started
 
-[Campaign scope](../ckit/CAMPAIGN-196.md) and
-[evidence directory](../ogi-phylo-results/campaign196-larch228.hxynzqo5).
-C196 targets array-bearing record
-copy and copy-initialization through a small shared typed-storage helper,
-reusing existing nominal compatibility, object storage and bounded member views.
-Array-member braced initialization remains deferred. App228 targets parallel
-final-checkpoint Fitch verification through the existing executor, with explicit
-graph, verification and score budgets. Preserve exact TOTAL/UA, leaf states,
-owned output and source retirement, along with the serial path and honest
-failure/budget distinctions. Qualification uses focused executing C slices and
-tiny synthetic App controls; these plans claim no implementation, pass or timing
-benefit yet. Root coordinates C2/App2, CTest1 and serial profiles, and drains
-native work before any reserved timed or high-memory run.
+[Campaign scope](../ckit/CAMPAIGN-197.md) and
+[evidence directory](../ogi-phylo-results/campaign197-larch229.owlfhf1i).
+C197 targets explicit nested braces for fixed-int alias-array record members
+through existing initializer frames and typed member-storage geometry. Outer
+positional/member-designated selection, empty/partial lists, omitted zeroing,
+source order and live member-bank changes need executing source-to-MIR checks.
+Brace elision, designator chains, wider/qualified/nested aggregates and ABI
+transport remain open.
+
+App229 targets the later-scoring cache gap found after App228: promotion evicts
+a suppressed cached row but leaves its physical plane unused. Refill an existing
+plane from an active uncached internal node in deterministic degree/runtime-ID
+order, using post-promotion masks and existing capacity/SCORE limits. Verify
+later queries against independent synthetic models and full Fitch, preserving
+TOTAL/UA, source immutability, owned output/source retirement and honest stops.
+These plans claim no implementation, pass or timing benefit yet. Root owns
+C2/App2, serial profiles within each track and CTest1 globally; drain native work
+before reserved measurements. No new real-data run is required.
+
+### Run3 — C196 / larch228: complete
+
+[Campaign scope](../ckit/CAMPAIGN-196.md),
+[completion checkpoint](../ogi-phylo-results/campaign196-larch228.hxynzqo5/run3-completion-checkpoint.json)
+and [evidence directory](../ogi-phylo-results/campaign196-larch228.hxynzqo5).
+C196 executes same-nominal array-bearing record assignment and copy-initialization
+through one shared typed member-storage check and existing MIR copy operations.
+Independent bytes/initialization bits, bounds, lifetime faults and live repair
+agree with fresh workers 1/4. Array-member braces remain deferred at this checkpoint;
+no shared MIR change.
+[C result](../ogi-phylo-results/campaign196-larch228.hxynzqo5/c-result.json):
+Release11/ASan2/UBSan2 pass FIRST, with 202 actual CLI checks. Production takes
+8.945 s; commands total 35.396 s / 8 TUs, peak build RSS 114192 KiB, no warnings
+or source/test failures. ASan CTest1 overlapped the following UBSan C2 build by
+about 4.3 s; no global compiler/CTest limit was exceeded. The overlap remains
+recorded, both profiles joined, and later same-track profiles are serialized.
+
+App228 runs final checkpoint graph assignment and verification through the
+existing executor with checked extra-only admission, reusing drained scan SCORE
+owners. The serial default remains available.
+[App result](../ogi-phylo-results/campaign196-larch228.hxynzqo5/app-result.json):
+Release7/ASan3 pass FIRST; workers 1/4 and G/V lanes 1/4/8 preserve exact
+TOTAL 7 / UA 1, retained 6→3, source retirement/save/reload, and budget/guard
+cleanup in tiny synthetic controls. Root and independent source/test review pass.
+Production takes 37.686 s / 23 TUs. Measured commands total 183.281 s / 108 compile
+attempts, of which 57 complete; peak completed-build RSS is 268376 KiB. A stopped
+stale-build-directory attempt accounts for 51 attempts and two preexisting
+warnings; terminated-child RSS is incomplete. It is retained as an orchestration
+failure, with no source repair or test failure. No new real-data measurement,
+speedup or biological gain is claimed. The earlier optional 20C host audit remains
+unperformed; no retry or bypass occurred.
 
 ### Run2 — C195 / larch227: complete
 
