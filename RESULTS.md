@@ -2,8 +2,9 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**5/10 actual completions: C209–213 / App241–245 COMPLETE (half of ten).**
-[Latest Run5 scope and result](../ckit/CAMPAIGN-213.md).
+**6/10 actual completions: C209–214 / App241–246 COMPLETE.**
+[Latest Run6 scope and result](../ckit/CAMPAIGN-214.md).
+[Prior Run5 scope and result](../ckit/CAMPAIGN-213.md).
 [Prior Run4 scope and result](../ckit/CAMPAIGN-212.md).
 [Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
 Select every successor from its implemented, independently reviewed and verified
@@ -20,8 +21,55 @@ user/larch2 preservation remain required.
 | 3 | [C211/App243](../ckit/CAMPAIGN-211.md) | [checkpoint](../ogi-phylo-results/campaign211-larch243.ywjyisca/run3-completion-checkpoint.json) |
 | 4 | [C212/App244](../ckit/CAMPAIGN-212.md) | [checkpoint](../ogi-phylo-results/campaign212-larch244.cmra_lk2/run4-completion-checkpoint.json) |
 | 5 | [C213/App245](../ckit/CAMPAIGN-213.md) | [checkpoint](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/run5-completion-checkpoint.json) |
+| 6 | [C214/App246](../ckit/CAMPAIGN-214.md) | [checkpoint](../ogi-phylo-results/campaign214-larch246.4bgbht1p/run6-completion-checkpoint.json) |
 
-### Latest verified Run5 — C213 / App245
+### Latest verified Run6 — C214 / App246
+
+App246 adds ROOT-only early completion of proper prefix bounds. During the
+already-full independently verified BnB seed pass, an exact O(class_tiles) prefix
+vector records weighted FULL RAW grammar lower bounds from valid root-child M,
+all original partitions/alternatives and reference UA once. After at least one
+processed bound tile, conditioned cost plus the unpruned raw tail may prune only
+at the verified incumbent. Otherwise evaluation continues fully. Public envelopes,
+profiles/equality, seed/coherent leaves and all independent scorers remain full.
+D1, profile-retained1, BnB-OFF and completion-OFF bypass setup and all new metrics.
+Partial warmup or resource failure is Incomplete; a valid local proof does not
+complete a censored overall search. Actual consumed/skipped work and summary
+capacity are separate, and all search scratch retires before final output.
+Nested charts, broader dominance, unfinished parity and release qualification
+remain outside this bounded advance.
+
+[App result](../ogi-phylo-results/campaign214-larch246.4bgbht1p/app-result.json): source `e2cc96a`, original tests
+`5a3294f`; FIRST R38/A38/U38. New CLI18 and213 across five affected suites pass.
+Weighted/reference-sensitive classes, all original alternatives/partitions,
+short tiles, cache modes, failed warmup, exact byte/work/cancel fences and
+source-retired checkpoints qualify. Release C5/W1 measurements:
+
+| Cache cells | Completion | Bound classes | Skipped classes | Kernel cells | Kernels | Work | Query peak B |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 | 0 | 15 | 0 | 609 | 29 | 4932 | 7113 |
+| 4 | 1 | 11 | 4 | 525 | 25 | 4572 | 7177 |
+| 20 | 0 | 15 | 0 | 105 | 5 | 2588 | 7369 |
+| 20 | 1 | 11 | 4 | 105 | 5 | 2624 | 7433 |
+
+All keep raw4/retained4/scored3/pruned1, the same7/UA2 winner and raw global
+LB6<joint7. Summary capacity is64B. Partial caching saves84 node/class cells and
+four uncached kernels; full caching has36 extra work units from preparation.
+These are actual within-Release work/byte observations, with no timing-win gate.
+
+[Costs](../ogi-phylo-results/campaign214-larch246.4bgbht1p/root-cost-observations.json) preserve all native commands and failures;
+[D1](../ogi-phylo-results/campaign214-larch246.4bgbht1p/seedtree-checkpoint-receipt.json) keeps1640/UA1/1110classes and
+identical279391B checkpoint bytes. [Real ROOT control](../ogi-phylo-results/campaign214-larch246.4bgbht1p/seedtree-choice-receipt.json)
+keeps raw4→retained1, source-retired witness1623/UA1, independent checkpoint and
+fresh reload; it matches the better archived endpoint. All ten new completion
+counters and readiness stay0 on both bypasses. This supplies no real-data early
+pruning, new biological improvement, OFF timing baseline or scaling claim.
+Loader work/mid-call cancellation remain limits.
+
+Production/release qualification remains deferred. Exactly10 actual completions
+then STOP feature/native/successor work, final documents/audit and COMPLETE; no11.
+
+### Prior verified Run5 — C213 / App245
 
 App245 reuses exact unweighted attached (m,S) for unique qualified ROOT-child
 FORM IDs over a bounded whole-tile global-class prefix. The65536-cell policy

@@ -2,8 +2,9 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**5/10 actual completions: C209–213 / App241–245 COMPLETE (half of ten).**
-[Latest Run5 scope and result](../ckit/CAMPAIGN-213.md).
+**6/10 actual completions: C209–214 / App241–246 COMPLETE.**
+[Latest Run6 scope and result](../ckit/CAMPAIGN-214.md).
+[Prior Run5 scope and result](../ckit/CAMPAIGN-213.md).
 [Prior Run4 scope and result](../ckit/CAMPAIGN-212.md).
 [Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
 Select every successor from its implemented, independently reviewed and verified
@@ -20,8 +21,28 @@ user/larch2 preservation remain required.
 | 3 | [C211/App243](../ckit/CAMPAIGN-211.md) | [checkpoint](../ogi-phylo-results/campaign211-larch243.ywjyisca/run3-completion-checkpoint.json) |
 | 4 | [C212/App244](../ckit/CAMPAIGN-212.md) | [checkpoint](../ogi-phylo-results/campaign212-larch244.cmra_lk2/run4-completion-checkpoint.json) |
 | 5 | [C213/App245](../ckit/CAMPAIGN-213.md) | [checkpoint](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/run5-completion-checkpoint.json) |
+| 6 | [C214/App246](../ckit/CAMPAIGN-214.md) | [checkpoint](../ogi-phylo-results/campaign214-larch246.4bgbht1p/run6-completion-checkpoint.json) |
 
-### Latest verified Run5 — C213 / App245
+### Latest verified Run6 — C214 / App246
+
+App246 adds ROOT-only early completion of proper prefix bounds. During the
+already-full independently verified BnB seed pass, an exact O(class_tiles) prefix
+vector records weighted FULL RAW grammar lower bounds from valid root-child M,
+all original partitions/alternatives and reference UA once. After at least one
+processed bound tile, conditioned cost plus the unpruned raw tail may prune only
+at the verified incumbent. Otherwise evaluation continues fully. Public envelopes,
+profiles/equality, seed/coherent leaves and all independent scorers remain full.
+D1, profile-retained1, BnB-OFF and completion-OFF bypass setup and all new metrics.
+Partial warmup or resource failure is Incomplete; a valid local proof does not
+complete a censored overall search. Actual consumed/skipped work and summary
+capacity are separate, and all search scratch retires before final output.
+Nested charts, broader dominance, unfinished parity and release qualification
+remain outside this bounded advance.
+
+Production/release qualification remains deferred. Exactly10 actual completions
+then STOP feature/native/successor work, final documents/audit and COMPLETE; no11.
+
+### Prior verified Run5 — C213 / App245
 
 App245 reuses exact unweighted attached (m,S) for unique qualified ROOT-child
 FORM IDs over a bounded whole-tile global-class prefix. The65536-cell policy

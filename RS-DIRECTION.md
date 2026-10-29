@@ -144,6 +144,20 @@ raw2 witness1623/UA1 matching the better archived endpoint and BnB0. Its4440cell
 71104B serve140hits of210requests after70 kernels; independent checkpoint/fresh
 reload/ownership pass. D1 bytes remain exact with cache fields0. Broader charts,
 families/SPR, parity and loader work/mid-call cancellation remain unfinished.
+[C214/App246](../ckit/CAMPAIGN-214.md) verifies early completion of ROOT
+proper-prefix bounds with one exact O(class_tiles) weighted FULL RAW lower-bound
+prefix vector. Collect only during the already-full verified seed pass from valid
+root-child M over all original partitions/alternatives, with reference UA once.
+After at least one proper-bound tile, conditioned cost plus the unpruned raw tail
+may prune at the independently verified incumbent; otherwise continue fully.
+Never truncate public envelopes, profiles/equality, coherent leaves or scorers.
+Resource censors remain Incomplete even after a valid local proof. D1/retained1/
+BnB-OFF/completion-OFF bypass every new setup/metric. C5/W1 strict-gap tests keep
+raw4/retained4/scored3/pruned1 and7/UA2 with globalLB6: bound classes15→11,
+partial-cache kernel cells609→525/kernels29→25/work4932→4572 for64B. Full cache
+keeps105cells/5kernels and adds36 preparation work units. All real D1/retained1
+completion metrics stay0; owned checkpoint/fresh reload/observations remain exact.
+No real-data early pruning, timing win or new biological improvement is claimed.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored
