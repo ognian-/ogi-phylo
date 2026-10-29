@@ -55,7 +55,8 @@ const char* row(const char* text,const char* name){char tag[96]{};snprintf(tag,s
 bool number(const char* line,const char* key,uint64_t& actual){if(!line)return false;const auto* finish=strchr(line,'\n');if(!finish)finish=line+strlen(line);char needle[96]{};snprintf(needle,sizeof needle," %s=",key);
   const auto* at=strstr(line,needle);if(!at||at>=finish)return false;char* end{};actual=strtoull(at+strlen(needle),&end,10);return end>at+strlen(needle)&&end<=finish&&(*end==' '||*end=='\n'||!*end);}
 bool field(const char* line,const char* key,uint64_t expected){uint64_t actual{};return number(line,key,actual)&&actual==expected;}
-void resident(const char* path,const char* directory){memory_budget main{64*mib},parse{16*mib},scratch{16*mib},writer{8*mib};error e{};auto settings=larch3_test::options(storage_backend::cdra,4);settings.radius_scoring=working_fitch_scoring::affected_ancestors;
+void resident(const char* path,const char* directory,bool parallel=false){memory_budget main{64*mib},parse{16*mib},scratch{16*mib},writer{8*mib};error e{};auto settings=larch3_test::options(storage_backend::cdra,4);settings.radius_scoring=working_fitch_scoring::affected_ancestors;
+  if(parallel){settings.fitch_generate_lanes=settings.fitch_verify_lanes=4;settings.emission=fitch_emission::transition_journal;}
   {larch3::workspace workspace{main,settings};larch3::command_frontend front{parse};larch3::object_handle source{},outputs[4]{};REQUIRE(workspace.load("source",path,source,e));const auto* input=workspace.graph_view(source,e);REQUIRE(input);fitch_test::frozen frozen{*input};
     {larch3::object_handle untouched=source;larch3::resident_spr_checkpoint_report r{};REQUIRE(workspace.spr_checkpoint("early",source,{2,128,35,1,1,1,3},untouched,r,e));
       CHECK(r.retained.budget_exhausted&&!r.retained.score_known&&!r.retained.committed_moves&&!r.published&&!r.verified&&!r.improved&&untouched.slot==source.slot&&untouched.generation==source.generation&&
@@ -65,6 +66,9 @@ void resident(const char* path,const char* directory){memory_budget main{64*mib}
     REQUIRE(!fflush(response)&&!fseek(response,0,SEEK_SET));char bytes[32768]{};const auto count=fread(bytes,1,sizeof(bytes)-1,response);CHECK(!ferror(response)&&count<sizeof(bytes)-1);CHECK(!fclose(response));CHECK(dispatched.committed_commands==4);
     constexpr const char* names[]{"zero","huge","full","flat"};constexpr uint64_t commits[]{2,2,3,1},scores[]{4,4,3,5},limits[]{3,3,4,1};rt::model expected[4]{};
     for(unsigned i=0;i<4;++i){const auto* line=row(bytes,names[i]);CHECK(field(line,"max_commits",limits[i])&&field(line,"score",scores[i])&&field(line,"ua_score",0)&&field(line,"verified_score",scores[i])&&field(line,"published",1));
+      CHECK(field(line,"final_generation_lanes",parallel?4:0)&&field(line,"final_generation_completed",parallel)&&
+        field(line,"final_verification_lanes",parallel?4:0)&&field(line,"final_verification_completed",parallel)&&
+        field(line,"final_extra_score_lanes",0)&&field(line,"final_extra_scoring_current_bytes",0));
       if(i<3)CHECK(field(line,"score_known",1)&&field(line,"retained_scans",i==2?4:3)&&field(line,"committed_moves",commits[i])&&field(line,"converged",i==2)&&field(line,"prefix_no_improvement",i!=2)&&
         field(line,"budget_exhausted",0)&&field(line,"commit_limit_reached",0)&&field(line,"max_scan_ns",i?huge_ns:0));
       if(i<3){uint64_t prepared{},planned{},total{};const uint64_t promotions=i==2?3:2;
@@ -88,5 +92,5 @@ void resident(const char* path,const char* directory){memory_budget main{64*mib}
   }CHECK(!main.current()&&!parse.current()&&!scratch.current()&&!writer.current());}
 } // namespace
 int main(){native();char directory[]="/tmp/ogi-grouped-prefix-XXXXXX";if(!mkdtemp(directory))return 1;char path[512]{};snprintf(path,sizeof path,"%s/source.pb",directory);{memory_budget memory{16*mib},writer{8*mib};graph source{};error e{};
-    if(!fc::emit(fixture(),source,options(&memory),e)||!save_native(source,path,writer,e))return 1;}resident(path,directory);CHECK(!unlink(path)&&!rmdir(directory));
+    if(!fc::emit(fixture(),source,options(&memory),e)||!save_native(source,path,writer,e))return 1;}resident(path,directory);resident(path,directory,true);CHECK(!unlink(path)&&!rmdir(directory));
   if(!failures)puts("grouped retained scan options preserve finite controls, soft total-budget truth and independently verified source-free endpoints");return failures?1:0;}
