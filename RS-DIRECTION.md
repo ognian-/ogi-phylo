@@ -52,6 +52,14 @@ subtree responses and scalar per-derivation TOTAL/UA select one coherent display
 one fixed topology is materialized with a direct original-observation pin and
 independently rescored before scoped optimality. Every resource censor remains
 Incomplete. This is not a general nested chart or dominance implementation.
+[C207/App239](../ckit/CAMPAIGN-207.md) extends the verified bounded joint/witness
+seam to explicit identity plus one ROOT slot's listed fixed alternatives. Shared
+raw-I/tiled messages accumulate coherent candidate TOTAL; a shared emitter splices
+only the winner and pins carrier original observations. Full fixed rescoring
+verifies TOTAL and supplies witness UA. Identity wins TOTAL ties; selected
+descendants must be fixed. Context preparation retains O(classes) rows and all
+phases share bounded work. This is a scoped finite-domain optimizer, not a nested
+chart, general family search or SPR implementation.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored
@@ -349,7 +357,7 @@ or automatic completion count. Integrate a usable scripted slice at each stage.
 | 7 Accumulation and resume | Grammar-enriching loop, adoption, scoped sweeps, durable fold/witness resume | Union monotonicity, cross-graft recombination, censor separation and deterministic replay |
 | 8 Measured scaling | Seedtree end-to-end work and partitioned/budgeted 20C paths; profile-driven improvements | Exact same-policy controls, actual wall/CPU/RSS/work/copies, and useful verified checkpoints |
 
-Continue from the first unfinished bounded slice after verified App238, keeping
+Continue from the first unfinished bounded slice after verified App239, keeping
 the verified observation, fixed/root-union and inside-envelope slices intact.
 Use generated oracle cases before wider data work.
 Required reusable foundations may be developed alongside their first real

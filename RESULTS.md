@@ -2,47 +2,34 @@
 
 ## Current five-campaign authorization — C204–208 / larch236–240
 
-**3/5 actual completions: C204–206 / App236–238.**
+**4/5 actual completions: C204–207 / App236–239.**
 The [fresh ledger](../ogi-phylo-results/five204-state.json) counts only this series.
-[Run3 checkpoint](../ogi-phylo-results/campaign206-larch238.v1_du6p1/run3-completion-checkpoint.json) records both tracks
-qualified, native idle and protected larch2 bytes unchanged. Document/audit
-closure follows the state. [Latest completed scope](../ckit/CAMPAIGN-206.md);
-[Run1](../ckit/CAMPAIGN-204.md) and [Run2](../ckit/CAMPAIGN-205.md) remain one
-completion each. Older closed series contribute no count.
+[Run4 checkpoint](../ogi-phylo-results/campaign207-larch239.yc00m7wb/run4-completion-checkpoint.json) records both tracks
+qualified, native idle and protected larch2 bytes unchanged. Document/clean/audit
+closure follows the state. [Latest shared scope](../ckit/CAMPAIGN-207.md);
+[Run1](../ckit/CAMPAIGN-204.md), [Run2](../ckit/CAMPAIGN-205.md) and
+[Run3](../ckit/CAMPAIGN-206.md) remain one completion each. Older series add none.
 
-App238 production `6e0305c`, tests `80d7884`: runtime FIRST **R14/A14/U14**.
-Independent full-assignment/derivation oracles verify bound7 below joint9;
-mixed root products[19,21,16,21] select16/UA2, absent from both parents.
-Nine derivations/four unique trees remain distinct; TOTAL ties retain first
-UA1 even when a later tie hasUA0. Crossing partitions, singleton/leaf/ambiguity,
-reference/weights, collisions, all caps, source retirement/reoptimization and
-further witness score/compatibility/envelopes/context/union hold.
-[Independent math](../ogi-phylo-results/campaign206-larch238.v1_du6p1/joint-independent-math.json).
+App239 source `503c70a`, tests `6cf1d07`: runtime FIRST **R17/A17/U17**.
+Independent full-splice/state oracles verify coherent joint9 versus class bound7,
+mixed-product16/UA2, identity TOTAL ties and duplicate order. Candidate-own outside
+scores do not enter the domain. Source-retired witnesses retain original
+observations and pass full fixed TOTAL/UA scoring; censors publish no witness.
+[Independent math](../ogi-phylo-results/campaign207-larch239.yc00m7wb/context-joint-independent-math.json).
+Production first build:45.018s/40TUs/167752KiB peak child RSS. Actual commands total226.109s/153TUs; peak build RSS311128KiB.
+All actual build/runtime commands pass first, with zero warnings.
+[Source epoch](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-source-first.json), [test manifest](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-tests-manifest.json)
+and [full result](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-result.json) retain costs, input hashes/flags and checks.
+Preparation keeps O(classes) rows; candidate search keeps scalar totals and tiled
+DAG scratch. This finite identity-plus-listed-fixed domain gives no general
+nested-choice/neighborhood/convergence or timing/biological/scalability claim.
 
-Production:43.263s/37TUs/162964KiB peak child RSS, zero warnings. Prequalification
-review added only failure prepared-flag clearing to honor the unchanged oracle;
-one TU rebuilt in1.010s/85860KiB/zero warnings. Effective-cap test assertions use
-min(caller,workspace); no actual App native failure occurred.
-Release test build:23.811s/11TUs/101568KiB; ASan driver/tests:
-30.112/27.177s,37/11TUs,306260/108984KiB; UBSan:
-37.737/32.210s,37/11TUs,286656/114740KiB. Runtime walls:.749/3.153/2.227s.
-All11 C++ hashes, production/test CMake hashes and actual profile flags held
-under independent review. [Full receipt](../ogi-phylo-results/campaign206-larch238.v1_du6p1/app-result.json).
-
-[Real seedtree control](../ogi-phylo-results/campaign206-larch238.v1_du6p1/seedtree-identity-receipt.json):597 logical leaves,
-29903 sites,1110 classes,1193 normalized forms. One root derivation verifies
-TOTAL1640/UA1 before/after optimization and after retiring the named source;
-full domain compatibility passes and final private bytes return to zero.
-Root reserved this run after native work drained: .466s,14480KiB peak RSS.
-This is a canonical-left-comb identity/lifetime control, without a biological
-improvement or neighborhood/convergence claim. The converted input is reused
-by exact hash; no new larch2 comparison or rejected20C audit retry occurred.
-
-Root owns max4 compiler jobs, serial profiles per track and CTest1 globally.
-Preserve user/larch2 bytes; use libogi in shipped C++, commit locally, no push.
-Full C, non-ML parity and release remain unfinished. Choose successors from
-verified results; exactly five completions, then documents/audits/goal
-complete/STOP, no sixth.
+Root owns max4 compiler jobs and CTest1 globally; subsequent profiles are serial.
+One C UBSan-build/ASan-runtime overlap is [recorded](../ogi-phylo-results/campaign207-larch239.yc00m7wb/profile-coordination-note.json);
+max4/CTest1 held and no timing comparison is inferred. Preserve user/larch2 bytes;
+use libogi in shipped C++, local commits, no push. Full C, non-ML parity and
+release remain unfinished. Exactly one actual completion remains; select its
+scope from verified results, then documents/audits/goal complete/STOP, no sixth.
 
 ## Completed five-campaign authorization — C199–203 / larch231–235
 

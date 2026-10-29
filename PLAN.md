@@ -2,39 +2,37 @@
 
 ## Current five-campaign authorization — C204–208 / larch236–240
 
-**3/5 actual completions: C204–206 / App236–238.**
+**4/5 actual completions: C204–207 / App236–239.**
 The [fresh ledger](../ogi-phylo-results/five204-state.json) counts only this series.
-[Run3 checkpoint](../ogi-phylo-results/campaign206-larch238.v1_du6p1/run3-completion-checkpoint.json) records both tracks
-qualified, native idle and protected larch2 bytes unchanged. Document/audit
-closure follows the state. [Latest completed scope](../ckit/CAMPAIGN-206.md);
-[Run1](../ckit/CAMPAIGN-204.md) and [Run2](../ckit/CAMPAIGN-205.md) remain one
-completion each. Older closed series contribute no count.
+[Run4 checkpoint](../ogi-phylo-results/campaign207-larch239.yc00m7wb/run4-completion-checkpoint.json) records both tracks
+qualified, native idle and protected larch2 bytes unchanged. Document/clean/audit
+closure follows the state. [Latest shared scope](../ckit/CAMPAIGN-207.md);
+[Run1](../ckit/CAMPAIGN-204.md), [Run2](../ckit/CAMPAIGN-205.md) and
+[Run3](../ckit/CAMPAIGN-206.md) remain one completion each. Older series add none.
 
-App238 production `6e0305c`, tests `80d7884`, implement bounded exact joint
-choice over CURRENT root partition OR/slot-alternative products. All descendants
-must be fixed, otherwise Unsupported. Qualified preparation/tiled subtree
-messages are shared; scalar TOTAL/UA accumulators cover admitted derivations
-across every weighted class. No eager tuple/class-by-display matrix. Ties retain
-the first canonical TOTAL optimum; UA is an exact diagnostic, not a second
-optimization criterion. Counts are derivations, not unique displays/all optima.
+App239 source `503c70a`:
+The exact domain is identity ordinal0 plus one selected candidate ROOT slot's
+listed fixed alternatives, including duplicates. TOTAL-only first ties preserve
+identity; candidate outside/unselected partitions are excluded. Carrier-global
+classes/frozen D and shared compiled raw-I/tiled messages accumulate scalar
+coherent TOTAL per candidate. No candidate-by-all-classes matrix or carrier clone
+per candidate. A shared selected-tree emitter splices only the winner once;
+the fixed output pins CARRIER original observations at depth1, without genome
+copies. Full fixed rescoring verifies TOTAL and supplies witness UA.
+`rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT)` uses existing slots/kind.
+Context preparation still owns O(classes) rows. Combined work, distinct temporary
+context/final-output/query budgets and both stops govern publication. Selected
+descendants must be fixed or Unsupported. General nested charts/families/SPR/
+export and remaining parity stay unfinished.
+[Source epoch](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-source-first.json), [qualification](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-result.json),
+[RS direction](RS-DIRECTION.md). No final-campaign scope is selected here.
 
-Only the winner topology/local clades are materialized, with actual member
-volume metered. The ordinary fixed result directly pins the original observation
-owner, depth1, with zero genome copies. Independent fixed TOTAL/UA rescoring and
-final cancellation checks precede success. All phases share the work cap;
-every censor leaves output unavailable and scientific success flags/totals clear.
-Authored `rs_optimize(DEST,GRAMMAR)` uses existing fold slots/kind. Budget/workspace
-owners still outlive native aliases.
-
-[RS-DIRECTION.md](RS-DIRECTION.md) continues from this early bounded Stage4
-root-product/witness slice. General nested charts, dominance, deeper union,
-part families/context search, resume/export and remaining parity stay unfinished.
-
-Root owns max4 compiler jobs, serial profiles per track and CTest1 globally.
-Preserve user/larch2 bytes; use libogi in shipped C++, commit locally, no push.
-Full C, non-ML parity and release remain unfinished. Choose successors from
-verified results; exactly five completions, then documents/audits/goal
-complete/STOP, no sixth.
+Root owns max4 compiler jobs and CTest1 globally; subsequent profiles are serial.
+One C UBSan-build/ASan-runtime overlap is [recorded](../ogi-phylo-results/campaign207-larch239.yc00m7wb/profile-coordination-note.json);
+max4/CTest1 held and no timing comparison is inferred. Preserve user/larch2 bytes;
+use libogi in shipped C++, local commits, no push. Full C, non-ML parity and
+release remain unfinished. Exactly one actual completion remains; select its
+scope from verified results, then documents/audits/goal complete/STOP, no sixth.
 
 ## Completed five-campaign authorization — C199–203 / larch231–235
 
