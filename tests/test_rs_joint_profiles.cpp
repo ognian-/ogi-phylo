@@ -151,7 +151,7 @@ void phase_censors_are_never_witnesses(){
   }CHECK(!a_memory.current()&&!b_memory.current()&&!u_memory.current()&&!out.current()&&!query.current());
 }
 void bounded_batches_without_product_sized_storage(){
-  stage="4096 raw products with bounded scalar batches";memory_budget a_memory{16*mib},b_memory{16*mib},construction{16*mib},out{16*mib};memory_budget owners[63]{};
+  stage="4096 raw products with bounded scalar batches";memory_budget a_memory{16*mib},b_memory{16*mib},construction{16*mib},out{16*mib};memory_budget owners[63];
   {const auto data=jf::observations(jf::scenario::tie);rs_fold a{},b{},chain[63]{};fixed(a,a_memory,left_right,data,true);fixed(b,b_memory,alternate,data,true);unite(chain[0],owners[0],a,b,construction,true);
     for(unsigned i=1;i<63;++i)unite(chain[i],owners[i],chain[i-1],a,construction,true);
     const auto& grammar=chain[62];const bool reductions[]{false,true};const uint64_t batches[]{1,1000};
