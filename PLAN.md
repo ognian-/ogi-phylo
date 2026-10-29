@@ -2,33 +2,38 @@
 
 ## Current five-campaign authorization — C204–208 / larch236–240
 
-**2/5 actual completions: C204/App236 and C205/App237.**
+**3/5 actual completions: C204–206 / App236–238.**
 The [fresh ledger](../ogi-phylo-results/five204-state.json) counts only this series.
-[Run2 checkpoint](../ogi-phylo-results/campaign205-larch237.fd51ezrr/run2-completion-checkpoint.json) records both tracks
-qualified, native idle and exact protected larch2 bytes. Document/audit closure
-follows the state. [Latest shared scope](../ckit/CAMPAIGN-205.md);
-[previous new campaign](../ckit/CAMPAIGN-204.md) remains one historical completion
-within this series. Older closed series contribute no count.
+[Run3 checkpoint](../ogi-phylo-results/campaign206-larch238.v1_du6p1/run3-completion-checkpoint.json) records both tracks
+qualified, native idle and protected larch2 bytes unchanged. Document/audit
+closure follows the state. [Latest completed scope](../ckit/CAMPAIGN-206.md);
+[Run1](../ckit/CAMPAIGN-204.md) and [Run2](../ckit/CAMPAIGN-205.md) remain one
+completion each. Older closed series contribute no count.
 
-App237 production `b00cf93`, tests `ff183ac`, implement contextual
-per-class envelopes for one explicitly selected candidate ROOT partition/slot.
-Exact global domain and clade bind its listed language to App236's pinned carrier
-cut. One shared compiled reachable-DAG/tiled I/M kernel serves old whole-grammar
-envelopes and the new slot query, preserving partition OR/slot AND/listed OR.
+App238 production `6e0305c`, tests `80d7884`, implement bounded exact joint
+choice over CURRENT root partition OR/slot-alternative products. All descendants
+must be fixed, otherwise Unsupported. Qualified preparation/tiled subtree
+messages are shared; scalar TOTAL/UA accumulators cover admitted derivations
+across every weighted class. No eager tuple/class-by-display matrix. Ties retain
+the first canonical TOTAL optimum; UA is an exact diagnostic, not a second
+optimization criterion. Counts are derivations, not unique displays/all optima.
 
-Join raw I with frozen D once, using carrier-global classes/weights. Optional
-candidate rows publish atomically; aggregate analysis adds none, while preparation
-still owns its O(classes) context rows. Authored
-`rs_context_envelopes(CARRIER,CUT,GRAMMAR,PARTITION,SLOT)` is transient; combined
-preparation/candidate work, both stop tokens and private budgets are bounded.
-These are relaxation bounds, not joint optima or witness UA. Follow
-[RS-DIRECTION.md](RS-DIRECTION.md) toward joint choices and owned verified
-witnesses; deeper union/general charts and later stages remain unfinished.
+Only the winner topology/local clades are materialized, with actual member
+volume metered. The ordinary fixed result directly pins the original observation
+owner, depth1, with zero genome copies. Independent fixed TOTAL/UA rescoring and
+final cancellation checks precede success. All phases share the work cap;
+every censor leaves output unavailable and scientific success flags/totals clear.
+Authored `rs_optimize(DEST,GRAMMAR)` uses existing fold slots/kind. Budget/workspace
+owners still outlive native aliases.
+
+[RS-DIRECTION.md](RS-DIRECTION.md) continues from this early bounded Stage4
+root-product/witness slice. General nested charts, dominance, deeper union,
+part families/context search, resume/export and remaining parity stay unfinished.
 
 Root owns max4 compiler jobs, serial profiles per track and CTest1 globally.
 Preserve user/larch2 bytes; use libogi in shipped C++, commit locally, no push.
-Full C, non-ML parity and release remain unfinished. Choose each successor from
-verified results; exactly five actual completions, then documents/audits/goal
+Full C, non-ML parity and release remain unfinished. Choose successors from
+verified results; exactly five completions, then documents/audits/goal
 complete/STOP, no sixth.
 
 ## Completed five-campaign authorization — C199–203 / larch231–235
