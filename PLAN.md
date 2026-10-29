@@ -1,21 +1,56 @@
 # ogi-phylo / larch3 development plan
 
-## Current five-campaign authorization — C199–203 / larch231–235
+## Completed five-campaign authorization — C199–203 / larch231–235
 
-**4/5 complete; C202 / larch234 is complete.** Root counted Run4 once at
-[2026-10-29 12:36:28 UTC](../ogi-phylo-results/campaign202-larch234.4oiizob_/run4-completion-checkpoint.json).
-The [series state](../ogi-phylo-results/five199-state.json) preserves the four
-actual completions; older series contribute no count.
-[Run3 closure](../ogi-phylo-results/campaign201-larch233.0mfd2ngc/documentation-closure.json)
-and its [audit](../ogi-phylo-results/campaign201-larch233.0mfd2ngc/run3-closure-audit.json)
-precede the [clean/idle Run4 baseline](../ogi-phylo-results/campaign202-larch234.4oiizob_/preservation-baseline.json),
-with larch2 hashes unchanged. Select the final scope from Run4's actual verified
-result; finish exactly one remaining campaign, stop at five, no sixth. The Run4
-checkpoint records native idle/exact larch2 hashes and pending document closure.
+**5/5 COMPLETE; feature/native campaign work has STOPPED.** Root counted the
+fifth actual completion once at
+[2026-10-29 13:02:31 UTC](../ogi-phylo-results/campaign203-larch235.sln2h8sy/run5-completion-checkpoint.json).
+[Series state](../ogi-phylo-results/five199-state.json) records exactly C199–203 /
+App231–235; older series contribute no count. Source/tests are committed and
+qualified, native work is idle and both dirty larch2 files retain exact hashes.
+The checkpoint records the initial document/clean/audit closure as pending;
+follow the series state for final closure and audit status. No successor scope
+or sixth campaign is prepared or authorized. Feature work remains stopped.
 
-### Final Run5 — C203 / larch235: being selected
+### FINAL Run5 — C203 / larch235: complete
 
-No specific final scope, implementation or pass is claimed here.
+[Campaign scope](../ckit/CAMPAIGN-203.md),
+[selected-scope record](../ogi-phylo-results/campaign203-larch235.sln2h8sy/selected-scope.json)
+and [evidence directory](../ogi-phylo-results/campaign203-larch235.sln2h8sy).
+C203 verifies real LOCAL-enum values for designator ICE and direct local-array
+bounds through a bounded lexical value prefix keyed by existing shape IDs and
+the same authored enum/value/ICE rules. Preserve scope, source ordinals, binder
+verification, VM/VLA/NAME distinctions and owned sizeof-call cleanup.
+
+App235 verifies initial Stage 3 FULL-declared-grammar per-class I/M envelopes:
+prepare the owner-qualified DAG once, tile four-state responses and apply the
+original reference closure once. Typed `relaxed_total`, `inside_relaxation` and
+`reference_closure_adjustment` describe a weighted relaxation lower bound,
+not a joint optimum or feasible-witness UA. The concrete buffer API has no
+callbacks: Incomplete preserves output rows and publishes none of the three
+totals. Native copied rows default to retained; the workspace aggregate sets
+`retain_rows=false` to avoid O(classes) root-row storage, without a persistent kind.
+
+[C result](../ogi-phylo-results/campaign203-larch235.sln2h8sy/c-result.json):
+held source `ae03d6a` / tests `b2b446e` qualify Release15 final (13 first plus
+two affected fixture-only passes), ASan12/UBSan12 FIRST, 300 new CLI checks and
+282 old designator controls. Production takes 18.940 s; helper commands total
+128.839 s / 31 TUs, peak build RSS 171156 KiB, six preexisting warnings. Original
+resource_limit failures came from a nine-token macro fixture exceeding the old
+cap. Seven body tokens plus `ITEMS+2` preserve the exact expanded program, N=3,
+MIR/geometry and count100; production/capacity held and failed logs remain.
+
+[App result](../ogi-phylo-results/campaign203-larch235.sln2h8sy/app-result.json):
+held source `513f55a` / tests `616bbbf` qualify Release11/ASan9/UBSan9 FIRST.
+Production takes 39.690 s; helper commands total 181.255 s / 117 TUs, peak build
+RSS 290620 KiB, no warnings. Ten actual input hashes held and the full native
+CMake test delta is committed. Controls include 60 single-leaf raw-I/finite-M
+cases, strict relaxation7<joint9, 21/31 reachable forms and tiles1/2/16.
+Initial Stage 3 inside envelopes are verified over the full declared grammar,
+not a joint optimum or witness UA. Outside/context, joint chart/witness,
+deeper union, export/resume and scaling remain unfinished. Full C, non-ML/NN
+parity and release qualification remain unfinished; no new real-data, timing,
+biological or scalability win is claimed. Prior audit limits remain in force.
 
 ### Run4 — C202 / larch234: complete
 
@@ -233,10 +268,12 @@ authored lifecycle/scoring. App233 verifies immutable backing, constant-time
 sharing and exact bounded domain compatibility. App234 verifies bounded ROOT-
 only union with implicit slot products and no deeper/global-clade closure.
 Serial refcounts, alias/budget lifetimes, pairwise matching and depth64 remain
-explicit limits. Remaining Stage 1 limits, deeper union, choice scoring/chart,
-and stages 3–8 remain planned. Advance useful scripted
-vertical slices through authored syntax/semantic rules and small compiled
-kernels, with explicit ownership, budgets and deterministic parallelism.
+explicit limits. App235 verifies initial Stage 3 full-declared-grammar per-class
+inside envelopes and weighted relaxations, not joint optima or witness UA.
+Remaining Stage 1 limits, deeper union, outside/context, joint chart/witness and
+stages 4–8 remain planned. This five-campaign authorization is closed; no further
+feature scope is prepared. Ownership, budgets and deterministic execution remain
+requirements for separately authorized work.
 
 RS now progresses alongside unfinished non-ML/NN parity; it is the explicit
 exception to earlier blanket deferral of novel algorithms. Other parity priorities

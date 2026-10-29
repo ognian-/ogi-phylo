@@ -33,9 +33,13 @@ ROOT-only union with distinct partition alternatives and matching-partition
 slot alternatives/products, without deeper/global-clade closure. Pairwise
 matching and retained depth64 remain explicit limits. Refcounts are serial, native external
 budgets outlive aliases and borrowed workspace aliases remain workspace-bounded.
-Remaining Stage 1
-adapter/serialization limits, deeper Stage 2 union, choice scoring/chart
-and stages 3–8 remain **planned**. Existing graph, merge, Fitch, anchored
+[C203/App235](../ckit/CAMPAIGN-203.md) implements and verifies initial Stage 3
+full-declared-grammar per-class I/M inside envelopes and weighted relaxation
+lower bounds, with reference closure once. These are not joint optima or witness
+UA; the concrete copied-row buffer API is atomic and query-budget-lifetime-bound.
+Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, remaining
+Stage 3 outside/context, joint choice scoring/chart and stages 4–8 remain
+**planned**. Existing graph, merge, Fitch, anchored
 extraction, SPR and executor facilities are reusable foundations, not an
 implemented RS chart or certificate. The C194–198/App226–230
 authorization is complete and remains closed. This direction itself changes no
