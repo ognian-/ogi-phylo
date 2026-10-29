@@ -25,7 +25,7 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
     if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"RS joint tile width must be positive");
     if(!limits.batch_derivations)return fail(err,errc::invalid_graph,0,"RS joint batch width must be positive");
     if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"RS joint class limit reached");
-    // Search scratch retires before the one materialization and verification.
+    // Search scratch retires before final witness materialization/verification.
     const bool searched=[&]() noexcept {
       rs_envelope_detail::query grammar{query};const auto root=source.root_form();
       const bool prepared=source.prepare_envelope_query(&root,1,grammar,work);
@@ -165,12 +165,173 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
           return fail(err,errc::invalid_graph,index,"RS retained tuple is outside the raw product");
         return true;
       };
+      bool have_best{};
+      if(limits.branch_and_bound&&report.retained_derivations>1){
+        report.branched=true;
+        const auto radix=[&](const product& product,uint64_t s) noexcept {
+          return reduce?profiles.slots[size_t(product.profile_begin+s)].retained_count:
+            grammar.slots[size_t(product.slots_begin+s)].child_count;
+        };
+        const auto original=[&](const product& product,uint64_t s,uint64_t choice) noexcept {
+          if(!reduce)return choice;
+          const auto& slot=profiles.slots[size_t(product.profile_begin+s)];
+          return profiles.survivors[size_t(slot.retained_begin+choice)];
+        };
+        // Selected children stay fixed across ALL classes. Remaining slots
+        // relax their choice separately for each class/root state. Attached M
+        // already includes the child edge; the fixed-reference UA is added once.
+        const auto evaluate=[&](const product& product,uint64_t depth,bool bound,uint64_t& total,uint64_t& ua_total) noexcept {
+          total=ua_total=0;const auto begin=report.work;
+          const bool evaluated=[&]() noexcept {
+            if(!work.take())return false;
+            if(bound)++report.bound_passes;
+            for(uint64_t first=0;first<report.classes;){
+              const auto left=report.classes-first,count=left<width?left:width;
+              if(!tile(first,count))return false;
+              for(uint64_t column=0;column<count;++column){
+                if(!work.take())return false;
+                if(bound)++report.bound_class_cells;else ++report.class_derivation_cells;
+                const auto* cls=observed.class_info(first+column);
+                if(!cls||cls->reference>3||!cls->weight)
+                  return fail(err,errc::invalid_graph,first+column,"RS prefix class mapping is invalid");
+                uint64_t costs[4]{};
+                for(unsigned a=0;a<4;++a)for(uint64_t s=0;s<product.slot_count;++s){
+                  const auto& slot=grammar.slots[size_t(product.slots_begin+s)];uint64_t minimum=rs_envelope_infinity;
+                  const auto alternatives=s<depth?uint64_t{1}:radix(product,s);
+                  for(uint64_t k=0;k<alternatives;++k){
+                    if(!work.take())return false;
+                    const auto selected=s<depth?choices[size_t(s)]:original(product,s,k);
+                    if(selected>=slot.child_count)return fail(err,errc::invalid_graph,s,"RS prefix alternative is invalid");
+                    const auto child=grammar.children[size_t(slot.children_begin+selected)];
+                    const auto& value=plane[size_t(child*width+column)];uint64_t response{};
+                    if(!value.states||value.states>15||value.minimum==rs_envelope_infinity||
+                       !checked_add(value.minimum,uint64_t(!(value.states&(1u<<a))),response)||response==rs_envelope_infinity)
+                      return fail(err,errc::overflow,first+column,"RS prefix attached response overflows");
+                    if(response<minimum)minimum=response;
+                  }
+                  if(minimum==rs_envelope_infinity||!checked_add(costs[a],minimum,costs[a])||costs[a]==rs_envelope_infinity)
+                    return fail(err,errc::overflow,first+column,"RS prefix finite cost overflows");
+                }
+                auto minimum=costs[0];for(unsigned a=1;a<4;++a)if(costs[a]<minimum)minimum=costs[a];
+                const auto ua=uint64_t(costs[cls->reference]!=minimum);uint64_t score{},weighted{},weighted_ua{};
+                // For integer costs, min_a(cost[a]+[a!=reference]) equals
+                // min(cost)+[reference is not a minimizer], including bounds.
+                if(!checked_add(minimum,ua,score)||score==rs_envelope_infinity||
+                   !checked_mul(score,cls->weight,weighted)||!checked_add(total,weighted,total)||
+                   !checked_mul(ua,cls->weight,weighted_ua)||!checked_add(ua_total,weighted_ua,ua_total))
+                  return fail(err,errc::overflow,first+column,"RS prefix weighted cost overflows");
+              }
+              first+=count;
+              if(!bound&&first>report.classes_completed)report.classes_completed=first;
+            }
+            return work.take(0);
+          }();
+          if(bound)report.bound_work+=report.work-begin;else report.leaf_work+=report.work-begin;
+          return evaluated;
+        };
+        // Only seed/strict improvements are materialized. This independently
+        // checked feasible UB is never lowered from the relaxation itself.
+        const auto verify_incumbent=[&](const product& product,uint64_t raw,uint64_t total,uint64_t ua) noexcept {
+          const auto begin=report.work,baseline=output.memory->current();rs_joint_metrics staged{};
+          const bool verified=[&]() noexcept {
+            if(!work.take())return false;
+            ++report.incumbent_attempts;
+            if(!winner.resize(size_t(product.slot_count),err))return false;
+            for(uint64_t s=0;s<product.slot_count;++s){
+              if(!work.take())return false;
+              winner[size_t(s)]=choices[size_t(s)];query.note_copy(sizeof(uint64_t));
+            }
+            rs_fold temporary{};
+            if(!temporary.materialize_root_choice(source,product.partition,winner,output,query,work,staged,err)||!work.take(0))return false;
+            rs_score_metrics verification{};
+            const bool scored=temporary.score({limits.work.max_work-report.work},verification,err,&query);
+            report.work+=verification.work;report.incumbent_score_work+=verification.work;
+            if(!scored||!work.take(0))return false;
+            if(verification.score!=total||verification.ua_score!=ua)
+              return fail(err,errc::invalid_graph,raw,"RS prefix incumbent TOTAL/UA verification disagrees");
+            return true;
+          }();
+          report.incumbent_work+=report.work-begin;
+          if(!checked_add(report.incumbent_materialized_nodes,staged.materialized_nodes,report.incumbent_materialized_nodes)||
+             !checked_add(report.incumbent_topology_copy_bytes,staged.topology_copy_bytes,report.incumbent_topology_copy_bytes))
+            return fail(err,errc::overflow,raw,"RS incumbent accounting overflows");
+          // The temporary owner has died on both success and failure. Existing
+          // unrelated allocations in the private output budget remain intact.
+          if(output.memory->current()!=baseline)
+            return fail(err,errc::invalid_graph,raw,"RS temporary incumbent did not retire its owned storage");
+          if(!verified||!work.take(0))return false;
+          ++report.incumbents_verified;return true;
+        };
+        uint64_t seed{},total{},ua{};
+        const auto& first_product=products[0];
+        if(!decode(first_product,0,seed)||!evaluate(first_product,first_product.slot_count,false,total,ua))return false;
+        ++report.derivations_scored;report.seed_derivations=1;report.seed_derivation=seed;
+        if(!verify_incumbent(first_product,seed,total,ua))return false;
+        have_best=true;winning_derivation=seed;best_score=total;best_ua=ua;
+        struct frame {uint64_t depth{},next{},first{},span{};bool entered{},contains_seed{};};
+        buffer<frame> stack{query,true};
+        if(max_slots==__SIZE_MAX__)return fail(err,errc::overflow,0,"RS prefix stack span overflows");
+        if(!stack.reserve(size_t(max_slots+1),err))return false;
+        for(size_t p=0;p<products.size();++p){
+          if(!work.take())return false;
+          const auto& product=products[p];
+          if(!stack.push({0,0,0,product.retained_count,false,p==0},err))return false;
+          query.note_copy(sizeof(frame));
+          while(!stack.empty()){
+            auto& current=stack[stack.size()-1];
+            if(!current.entered){
+              if(!work.take())return false;
+              if(current.depth==product.slot_count){
+                // The independently checked first survivor was covered once.
+                if(!current.contains_seed){
+                  uint64_t raw{};
+                  if(!decode(product,current.first,raw)||!evaluate(product,current.depth,false,total,ua))return false;
+                  ++report.derivations_scored;
+                  if(total<best_score){
+                    if(!verify_incumbent(product,raw,total,ua))return false;
+                    winning_derivation=raw;best_score=total;best_ua=ua;
+                  }
+                }
+                stack.pop();continue;
+              }
+              ++report.prefixes_visited;if(current.depth>report.max_prefix_depth)report.max_prefix_depth=current.depth;
+              uint64_t lower{},unused_ua{};
+              if(!evaluate(product,current.depth,true,lower,unused_ua))return false;
+              if(lower>=best_score){
+                const auto uncovered=current.span-uint64_t(current.contains_seed);
+                if(uncovered){
+                  ++report.prefixes_pruned;
+                  if(current.span>1)++report.partial_prefixes_pruned;
+                  if(!checked_add(report.derivations_pruned,uncovered,report.derivations_pruned))
+                    return fail(err,errc::overflow,p,"RS prefix covered span overflows");
+                }
+                stack.pop();continue;
+              }
+              current.entered=true;
+            }
+            const auto count=radix(product,current.depth);
+            if(!count)return fail(err,errc::invalid_graph,p,"RS prefix slot is empty");
+            if(current.next==count){stack.pop();continue;}
+            if(!work.take())return false;
+            const auto selected=current.next++,span=current.span/count;uint64_t offset{},first{};
+            if(!span||current.span%count||!checked_mul(selected,span,offset)||!checked_add(current.first,offset,first))
+              return fail(err,errc::invalid_graph,p,"RS prefix child span is invalid");
+            choices[size_t(current.depth)]=original(product,current.depth,selected);
+            const frame child{current.depth+1,0,first,span,false,current.contains_seed&&selected==0};
+            if(!stack.push(child,err))return false;
+            query.note_copy(sizeof(frame));
+          }
+        }
+        uint64_t covered{};
+        if(!checked_add(report.derivations_scored,report.derivations_pruned,covered)||covered!=report.retained_derivations)
+          return fail(err,errc::invalid_graph,covered,"RS prefix search did not cover the retained product");
+      }else{
       struct candidate {uint64_t product{},index{},raw{},total{},ua{};};
       buffer<candidate> batch{query,true};
       report.batch_capacity=limits.batch_derivations<64?limits.batch_derivations:64;
       if(report.retained_derivations<report.batch_capacity)report.batch_capacity=report.retained_derivations;
       if(!report.batch_capacity||!batch.reserve(size_t(report.batch_capacity),err))return false;
-      size_t next_product{};uint64_t next_index{};bool have_best{};
+      size_t next_product{};uint64_t next_index{};
       while(next_product<products.size()){
         batch.clear();
         while(batch.size()<report.batch_capacity&&next_product<products.size()){
@@ -229,6 +390,7 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
           ++report.derivations_scored;
           if(!have_best||aggregate.total<best_score){have_best=true;winning_derivation=aggregate.raw;best_score=aggregate.total;best_ua=aggregate.ua;}
         }
+      }
       }
       if(!have_best)return fail(err,errc::invalid_graph,0,"RS joint search found no complete derivation");
       for(const auto& product:products){
