@@ -68,6 +68,9 @@ void eviction_keeps_the_remaining_physical_plane(){memory_budget sm{16*mib},wm{1
       CHECK(promotion.support_cache_evicted_rows==uint64_t(step==4)&&!promotion.work.support_cache_build_cells&&index.retained_payload_bytes()==held);
       working_fitch_index_metrics baseline{};REQUIRE(index.baseline(work,a,working_fitch_leaf_access::point,baseline,e));
       CHECK(index.baseline_score()==3&&index.baseline_ua_score()==3&&baseline.support_cache_rows==(step<4?2u:1u)&&baseline.support_cache_bytes==208);
+      // The other high-degree clade is already cached: keep these lower-degree
+      // rows until suppression when no uncached replacement is eligible.
+      if(step==2||step==3)CHECK(work.node_at(2).active&&work.node_at(2).child_count==5-step&&baseline.support_cache_rows==2);
     }
     index.release();CHECK(!score_memory.current()&&!score_memory.scratch_current()&&frozen.unchanged(source));
   }

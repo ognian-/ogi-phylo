@@ -90,22 +90,56 @@ void nested_promotions(){memory_budget source_memory{16*mib},working{16*mib},ful
   REQUIRE(tree.begin_trial(6,9,move,token,e));for(unsigned i=0;i<2;++i){uint64_t actual{},actual_ua{};working_fitch_index_metrics q{};REQUIRE(indices[i]->score_trial(tree,move,algorithm(i),q,actual,actual_ua,e));CHECK(actual==score&&actual_ua==ua);}
   REQUIRE(tree.rollback_scratch_trial(token,e));control.release();cached.release();CHECK(!cache[0].current()&&!cache[1].current()&&frozen.unchanged(source));
 }
-// Cached clade2 loses its first logical row while cached root1 survives in
-// physical plane1. The replacements distinguish degree priority from ID ties.
+// Cached clade2 falls below the admission degree while cached root1 survives
+// in physical plane1. The alternatives distinguish degree priority from ID ties.
 fc::model refill_fixture(bool larger){fc::model m{};m.state[0][2]=3;fc::add(m,0,1,0,-0.0f);unsigned leaf=6;
   const unsigned degrees[]{4,larger?5u:6u,6,2};
   for(unsigned c=0;c<4;++c){fc::add(m,1,2+c,c,float(2+c));for(unsigned i=0;i<degrees[c];++i,++leaf){
       m.name[leaf]=uint8_t('a'+leaf-6);m.state[leaf][0]=uint8_t(leaf%4);m.state[leaf][1]=1;m.state[leaf][2]=2;fc::add(m,2+c,leaf,i,float(leaf));}}
   m.nodes=leaf;return m;}
+void future_queries(const graph& source,working_tree& tree,const rt::model& model,const fitch_test::frozen& frozen,
+    working_fitch_detail::scan_index& index,working_fitch_detail::scan_index::query_lane& lane,
+    uint64_t payload,uint64_t chosen_id,uint64_t alternate_id){memory_budget full_memory{8*mib},rebuilt_memory{8*mib},alternate_memory{8*mib};error e{};
+  const auto a=algorithm(2);const uint64_t wanted[]{1,chosen_id},other[]{1,alternate_id};
+  working_fitch_detail::support_row_plan chosen{wanted,2},rejected{other,2};
+  working_fitch_detail::scan_index rebuilt{rebuilt_memory},alternate{alternate_memory};working_fitch_index_metrics rp{},ap{};
+  REQUIRE(rebuilt.prepare(tree,a,working_fitch_leaf_access::stream,rp,e,&chosen)&&alternate.prepare(tree,a,working_fitch_leaf_access::stream,ap,e,&rejected));
+  uint64_t queries{};bool distinguish{};
+  for(uint64_t src=0;src<model.slots;++src)for(uint64_t dst=0;dst<model.slots;++dst)if(model.valid(src,dst)){
+    auto expected=model;expected.apply(src,dst);int32_t assigned[rt::capacity][3]{};uint64_t score{},ua{};REQUIRE(expected.score(score,ua,assigned));
+    spr_result move{};spr_trial_token token{};REQUIRE(tree.begin_trial(src,dst,move,token,e));working_fitch_metrics full{};
+    REQUIRE(score_working_tree(tree,full_memory,algorithm(),working_fitch_leaf_access::stream,full,e));
+    uint64_t actual{},actual_ua{},fresh_score{},fresh_ua{},alternate_score{},alternate_ua{};working_fitch_index_metrics q{},r{},s{};
+    REQUIRE(lane.score_trial(tree,move,a,q,actual,actual_ua,e)&&rebuilt.score_trial(tree,move,a,r,fresh_score,fresh_ua,e)&&
+      alternate.score_trial(tree,move,a,s,alternate_score,alternate_ua,e));
+    CHECK(actual==score&&actual_ua==ua&&fresh_score==score&&fresh_ua==ua&&alternate_score==score&&alternate_ua==ua&&full.score==score&&full.ua_score==ua);
+    CHECK(q.edge_site_cells==r.edge_site_cells&&q.support_cache_query_cells==r.support_cache_query_cells&&q.support_cache_delta_cells==r.support_cache_delta_cells);
+    distinguish|=q.edge_site_cells!=s.edge_site_cells||q.support_cache_query_cells!=s.support_cache_query_cells;
+    REQUIRE(tree.rollback_scratch_trial(token,e));++queries;CHECK(index.retained_payload_bytes()==payload&&frozen.unchanged(source));
+  }
+  CHECK(queries>200&&distinguish);rebuilt.release();alternate.release();
+  CHECK(!rebuilt_memory.current()&&!alternate_memory.current()&&!full_memory.current());
+}
 void refilled_candidates(bool larger){memory_budget output_memory{16*mib};graph output{};rt::model model{};error e{};uint64_t final_score{},final_ua{};
-  {memory_budget source_memory{16*mib},working{16*mib},full_memory{8*mib},retained{16*mib},rebuilt_memory{8*mib},alternate_memory{8*mib};graph source{};working_tree tree{};
-    REQUIRE(fc::emit(refill_fixture(larger),source,options(&source_memory),e)&&model.initialize(source)&&tree.initialize(source,options(&working,&source),e,{4}));
-    fitch_test::frozen frozen{source};working_fitch_detail::scan_index index{retained,4};working_fitch_detail::scan_index::query_lane lane{};
+  {memory_budget source_memory{16*mib},working{16*mib},full_memory{8*mib},retained{16*mib};graph source{};working_tree tree{};
+    REQUIRE(fc::emit(refill_fixture(larger),source,options(&source_memory),e)&&model.initialize(source)&&tree.initialize(source,options(&working,&source),e,{5}));
+    fitch_test::frozen frozen{source};working_fitch_detail::scan_index index{retained,5};working_fitch_detail::scan_index::query_lane lane{};
     const uint64_t initial_ids[]{2,1};working_fitch_detail::support_row_plan initial{initial_ids,2};working_fitch_index_metrics prepared{};const auto a=algorithm(2);
     REQUIRE(index.prepare(tree,a,working_fitch_leaf_access::stream,prepared,e,&initial)&&index.bind_lane(tree,retained,lane,e));
     CHECK(prepared.support_cache_rows==2&&prepared.support_cache_bytes==208&&prepared.support_cache_build_cells==6);
     const auto payload=index.retained_payload_bytes(),initial_nodes=source.nodes.size();
-    const uint64_t moves[3][2]{{6,7},{8,9},{initial_nodes,10}};
+    // An unrelated binary suppression keeps both cached rows at degree4.
+    // Their planes remain selected even with higher-degree uncached nodes.
+    {auto expected=model;REQUIRE(expected.valid(initial_nodes-2,10));expected.apply(initial_nodes-2,10);
+      int32_t assigned[rt::capacity][3]{};uint64_t score{},ua{};REQUIRE(expected.score(score,ua,assigned));
+      spr_result move{};spr_trial_token token{};REQUIRE(tree.begin_trial(initial_nodes-2,10,move,token,e));uint64_t actual{},actual_ua{};working_fitch_index_metrics q{};
+      REQUIRE(lane.score_trial(tree,move,a,q,actual,actual_ua,e));CHECK(actual==score&&actual_ua==ua);
+      lane.retire_binding();working_fitch_index_promotion_metrics promoted{};REQUIRE(index.promote_trial(tree,move,a,score,ua,promoted,e,&lane)&&tree.commit_trial(token,e));model=expected;
+      CHECK(!promoted.support_cache_evicted_rows&&!promoted.work.support_cache_build_cells&&index.retained_payload_bytes()==payload&&
+        tree.node_at(2).child_count==4&&tree.node_at(1).child_count==4);
+      REQUIRE(index.bind_lane(tree,retained,lane,e));const auto before=failures;
+      future_queries(source,tree,model,frozen,index,lane,payload,2,larger?4:3);REQUIRE(failures==before);}
+    const uint64_t moves[3][2]{{6,7},{8,9},{initial_nodes+1,10}};
     for(unsigned step=0;step<3;++step){auto expected=model;REQUIRE(expected.valid(moves[step][0],moves[step][1]));const auto recipe=expected.apply(moves[step][0],moves[step][1]);
       int32_t assigned[rt::capacity][3]{};uint64_t score{},ua{};REQUIRE(expected.score(score,ua,assigned));CHECK(ua>0&&recipe.suppressed==(step==2));
       spr_result move{};spr_trial_token token{};REQUIRE(tree.begin_trial(moves[step][0],moves[step][1],move,token,e));working_fitch_metrics full{};
@@ -113,33 +147,15 @@ void refilled_candidates(bool larger){memory_budget output_memory{16*mib};graph 
       REQUIRE(lane.score_trial(tree,move,a,q,actual,actual_ua,e));CHECK(actual==score&&actual_ua==ua&&full.score==score&&full.ua_score==ua);
       lane.retire_binding();const auto allocations=retained.allocation_count();working_fitch_index_promotion_metrics promoted{};
       REQUIRE(index.promote_trial(tree,move,a,score,ua,promoted,e,&lane)&&tree.commit_trial(token,e));model=expected;
-      CHECK(index.retained_payload_bytes()==payload&&promoted.support_cache_evicted_rows==uint64_t(step==2));
-      if(step==2)CHECK(promoted.work.support_cache_build_cells==3&&promoted.support_cache_write_cells==6&&retained.allocation_count()==allocations);
-      else CHECK(!promoted.work.support_cache_build_cells);
+      CHECK(index.retained_payload_bytes()==payload&&promoted.support_cache_evicted_rows==uint64_t(step==0));
+      if(!step)CHECK(promoted.work.support_cache_build_cells==3&&promoted.support_cache_write_cells==9);
+      else {CHECK(!promoted.work.support_cache_build_cells);if(step==1)CHECK(retained.allocation_count()==allocations);}
       working_fitch_index_metrics baseline{};REQUIRE(index.baseline(tree,a,working_fitch_leaf_access::stream,baseline,e)&&index.bind_lane(tree,retained,lane,e));
       CHECK(index.baseline_score()==score&&index.baseline_ua_score()==ua&&baseline.support_cache_rows==2&&baseline.support_cache_bytes==208&&frozen.unchanged(source));
+      const auto before=failures;
+      future_queries(source,tree,model,frozen,index,lane,payload,larger?4:3,larger?3:4);REQUIRE(failures==before);
     }
-    // Fresh explicit row choices independently identify the policy winner;
-    // the surviving root plane must still hold its promoted support too.
-    const uint64_t wanted[]{1,larger?4u:3u},other[]{1,larger?3u:4u};
-    working_fitch_detail::support_row_plan chosen{wanted,2},rejected{other,2};
-    working_fitch_detail::scan_index rebuilt{rebuilt_memory},alternate{alternate_memory};working_fitch_index_metrics rp{},ap{};
-    REQUIRE(rebuilt.prepare(tree,a,working_fitch_leaf_access::stream,rp,e,&chosen)&&alternate.prepare(tree,a,working_fitch_leaf_access::stream,ap,e,&rejected));
-    uint64_t queries{};bool distinguish{};
-    for(uint64_t src=0;src<model.slots;++src)for(uint64_t dst=0;dst<model.slots;++dst)if(model.valid(src,dst)){
-      auto expected=model;expected.apply(src,dst);int32_t assigned[rt::capacity][3]{};uint64_t score{},ua{};REQUIRE(expected.score(score,ua,assigned));
-      spr_result move{};spr_trial_token token{};REQUIRE(tree.begin_trial(src,dst,move,token,e));working_fitch_metrics full{};
-      REQUIRE(score_working_tree(tree,full_memory,algorithm(),working_fitch_leaf_access::stream,full,e));
-      uint64_t actual{},actual_ua{},fresh_score{},fresh_ua{},alternate_score{},alternate_ua{};working_fitch_index_metrics q{},r{},s{};
-      REQUIRE(lane.score_trial(tree,move,a,q,actual,actual_ua,e)&&rebuilt.score_trial(tree,move,a,r,fresh_score,fresh_ua,e)&&
-        alternate.score_trial(tree,move,a,s,alternate_score,alternate_ua,e));
-      CHECK(actual==score&&actual_ua==ua&&fresh_score==score&&fresh_ua==ua&&alternate_score==score&&alternate_ua==ua&&full.score==score&&full.ua_score==ua);
-      CHECK(q.edge_site_cells==r.edge_site_cells&&q.support_cache_query_cells==r.support_cache_query_cells&&q.support_cache_delta_cells==r.support_cache_delta_cells);
-      distinguish|=q.edge_site_cells!=s.edge_site_cells||q.support_cache_query_cells!=s.support_cache_query_cells;
-      REQUIRE(tree.rollback_scratch_trial(token,e));++queries;CHECK(index.retained_payload_bytes()==payload&&frozen.unchanged(source));
-    }
-    CHECK(queries>200&&distinguish);lane={};index.release();rebuilt.release();alternate.release();
-    CHECK(!retained.current()&&!rebuilt_memory.current()&&!alternate_memory.current()&&!full_memory.current());
+    lane={};index.release();CHECK(!retained.current());
     int32_t assigned[rt::capacity][3]{};REQUIRE(model.score(final_score,final_ua,assigned)&&fresh(tree,source,output,output_memory,final_score,final_ua));
     CHECK(final_ua>0&&rt::exact_output(source,model,output)&&frozen.unchanged(source));
   }
