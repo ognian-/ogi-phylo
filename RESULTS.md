@@ -2,7 +2,8 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**3/10 actual completions: C209–211 / App241–243 COMPLETE.**
+**4/10 actual completions: C209–212 / App241–244 COMPLETE.**
+[Latest Run4 scope and result](../ckit/CAMPAIGN-212.md).
 [Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
 Select every successor from its implemented, independently reviewed and verified
 predecessor. Old series stay closed. Exactly10 new completions then final
@@ -16,6 +17,44 @@ user/larch2 preservation remain required.
 | 1 | [C209/App241](../ckit/CAMPAIGN-209.md) | [checkpoint](../ogi-phylo-results/campaign209-larch241.etk18g41/run1-completion-checkpoint.json) |
 | 2 | [C210/App242](../ckit/CAMPAIGN-210.md) | [checkpoint](../ogi-phylo-results/campaign210-larch242.ed9wuq0x/run2-completion-checkpoint.json) |
 | 3 | [C211/App243](../ckit/CAMPAIGN-211.md) | [checkpoint](../ogi-phylo-results/campaign211-larch243.ywjyisca/run3-completion-checkpoint.json) |
+| 4 | [C212/App244](../ckit/CAMPAIGN-212.md) | [checkpoint](../ogi-phylo-results/campaign212-larch244.cmra_lk2/run4-completion-checkpoint.json) |
+
+### Latest verified Run4 — C212 / App244
+
+App244 implements admissible prefix BnB for current ROOT products with fixed
+descendants. Fixed prefix choices stay coherent across all classes; remaining
+slots relax per root state/class with UA once. Independently materialize and
+fixed-score the seed and EVERY strict improving incumbent before lowering UB.
+Temporary output restores its prior baseline; final output is checked again after
+search scratch retirement. Source order preserves TOTAL ties/original raw IDs.
+Completed scored+pruned=retained; full-grammar envelopes remain untouched and all
+resource censors stay Incomplete/unavailable. OFF uses bounded batches; D1 bypasses
+BnB. Broader reuse/dominance, nested charts and non-ML parity remain unfinished.
+
+[App result](../ogi-phylo-results/campaign212-larch244.cmra_lk2/app-result.json): source `a302e0a`/tests `7a0cd16`
+qualify FIRST R34/A34/U34,39 new CLI processes, no failures/repairs/warnings.
+Independent endpoint/raw-prefix oracles, weighted/reordered/generated masks,
+earlier-UA1 ties, retained seedraw2, full-grammar gap7<joint9, six logarithmic
+resource-phase cuts, exact/peak-1 budgets and nonzero53B output baseline pass.
+The four-display fixture has TOTAL3,2,3,2/UA0,0,1,0: seed3 improves to verified2,
+then a depth1 prefix prunes two unscored completions. Actual OFF/ON scored4/2,
+pruned0/2; work874/1573 and query5880/6985B expose replay/verification costs.
+Output peak46453B is unchanged, including53B baseline. This establishes scoped
+pruning; larger-domain search scaling remains unfinished. Production44.784s;
+nine commands334.373s/180TUs, peak build RSS326444KiB;21 strict flag cases/linked
+I/O archive epochs and11 committed/current paths held.
+
+[Reserved seedtree](../ogi-phylo-results/campaign212-larch244.cmra_lk2/seedtree-checkpoint-receipt.json) retains
+TOTAL1640/UA1/1110classes and byte-identical279391B checkpoint after source
+retirement and separate-process reload. Preparation dictionaries/D1 work12653449
+are unchanged; all profile/BnB phases0 and owners drain. Query peak546112B is
+reported without a causal timing claim. D1 proves identity/lifetime regression;
+generated choices establish pruning. Loader work/mid-call cancellation remain
+explicit limits. [Command costs](../ogi-phylo-results/campaign212-larch244.cmra_lk2/root-cost-observations.json).
+
+Full C, the full grammar migration and release qualification remain unfinished.
+
+### Prior verified Run3 — C211 / App243
 
 App243 production `ecd1181`, tests `a76f04e` plus warning `0fe15d7`
 and fixture repair `5c9d642`: Release32 distinct (30 initial +2 affected),

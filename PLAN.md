@@ -2,7 +2,8 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**3/10 actual completions: C209–211 / App241–243 COMPLETE.**
+**4/10 actual completions: C209–212 / App241–244 COMPLETE.**
+[Latest Run4 scope and result](../ckit/CAMPAIGN-212.md).
 [Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
 Select every successor from its implemented, independently reviewed and verified
 predecessor. Old series stay closed. Exactly10 new completions then final
@@ -16,6 +17,23 @@ user/larch2 preservation remain required.
 | 1 | [C209/App241](../ckit/CAMPAIGN-209.md) | [checkpoint](../ogi-phylo-results/campaign209-larch241.etk18g41/run1-completion-checkpoint.json) |
 | 2 | [C210/App242](../ckit/CAMPAIGN-210.md) | [checkpoint](../ogi-phylo-results/campaign210-larch242.ed9wuq0x/run2-completion-checkpoint.json) |
 | 3 | [C211/App243](../ckit/CAMPAIGN-211.md) | [checkpoint](../ogi-phylo-results/campaign211-larch243.ywjyisca/run3-completion-checkpoint.json) |
+| 4 | [C212/App244](../ckit/CAMPAIGN-212.md) | [checkpoint](../ogi-phylo-results/campaign212-larch244.cmra_lk2/run4-completion-checkpoint.json) |
+
+### Latest verified Run4 — C212 / App244
+
+App244 implements admissible prefix BnB for current ROOT products with fixed
+descendants. Fixed prefix choices stay coherent across all classes; remaining
+slots relax per root state/class with UA once. Independently materialize and
+fixed-score the seed and EVERY strict improving incumbent before lowering UB.
+Temporary output restores its prior baseline; final output is checked again after
+search scratch retirement. Source order preserves TOTAL ties/original raw IDs.
+Completed scored+pruned=retained; full-grammar envelopes remain untouched and all
+resource censors stay Incomplete/unavailable. OFF uses bounded batches; D1 bypasses
+BnB. Broader reuse/dominance, nested charts and non-ML parity remain unfinished.
+
+Full C, the full grammar migration and release qualification remain unfinished.
+
+### Prior verified Run3 — C211 / App243
 
 App243 reduces only ROOT partition/slot alternatives with identical COMPLETE
 all-class attachment masks. Minimum weighted baseline B wins, with earliest

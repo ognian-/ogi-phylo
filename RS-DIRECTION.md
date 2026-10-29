@@ -110,6 +110,23 @@ is an unchanged science/checkpoint regression with profile counters0, not search
 scaling evidence. This is exact response equivalence, not BnB, general chart,
 all-optimal topology counts or uniform sampling. Differing-profile dominance,
 admissible BnB and nested-chart work remain planned.
+[C212/App244](../ckit/CAMPAIGN-212.md) verifies prefix BnB for current ROOT
+products with fixed descendants. Fix the same prefix choices across all classes;
+relax only remaining slots per class/root state, with reference closure once.
+Independently materialize/full-score the seed and EVERY strict improving coherent
+leaf before lowering UB. Temporary ownership returns to its prior baseline;
+final output is checked again after search scratch retires. Source-order ties,
+original raw ordinals and completed scored+pruned=retained hold. Bound fresh proper
+prefixes once, excluding seed/scored leaves from pruned counts. Full-grammar
+envelopes stay untouched; every censor is Incomplete/unavailable. OFF retains
+bounded batches; D1 skips BnB. O(slots) DFS joins O(alternatives) metadata and the
+tiled plane, without product-sized lists/bitmaps or suffix matrices. The direct
+four-display fixture improves3→2 then prunes a depth1 prefix of two completions.
+Actual scored4→2/pruned0→2 accompanies work874→1573/query5880→6985B, exposing
+replay/verification cost; output46453B includes the unchanged53B baseline.
+Seedtree D1 science/checkpoint bytes remain exact with BnB fields0. Finite ROOT
+pruning is verified; broader response reuse/dominance, general nested charts,
+search scaling, RS families/SPR and remaining parity remain unfinished.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored
