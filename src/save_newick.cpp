@@ -1,4 +1,5 @@
 #include <ogi_phylo/save_newick.hpp>
+#include <ogi/io/buffered_fd_sink.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -101,34 +102,32 @@ bool preflight(const graph& g, const char* path, buffer<frame>& stack,
 class writer {
   int fd_{-1};
   buffer<uint8_t> data_;
-  size_t used_{};
+  ogi::io::buffered_fd_sink sink_{};
   error& err_;
   newick_save_metrics& metrics_;
+  void synchronize() noexcept {
+    const auto& actual=sink_.metrics();metrics_.encoded_bytes=actual.accepted_bytes;
+    metrics_.bytes_written=actual.bytes_written;metrics_.write_calls=actual.write_calls;
+  }
  public:
   writer(memory_budget& memory, error& err, newick_save_metrics& metrics) noexcept
     : data_{memory,true}, err_{err}, metrics_{metrics} {}
-  ~writer() { if (fd_ >= 0) close(fd_); }
+  ~writer() { synchronize();if (fd_ >= 0) close(fd_); }
   bool open(const char* path, memory_budget& memory, uint64_t initial_charge) noexcept {
     if (!data_.resize(65536, err_)) return false;
     metrics_.buffer_bytes = data_.size();
     metrics_.scratch_charge_bytes = memory.current() - initial_charge;
     fd_ = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    return fd_ >= 0 || fail(err_, errc::io, 0, "cannot exclusively create Newick output");
+    if(fd_<0)return fail(err_, errc::io, 0, "cannot exclusively create Newick output");
+    return !sink_.bind(fd_,{data_.data(),data_.size()})||
+      fail(err_,errc::invalid_graph,0,"Newick output buffer could not bind");
   }
   bool flush() noexcept {
-    size_t offset{};
-    while (offset < used_) {
-      ++metrics_.write_calls;
-      const auto count = ::write(fd_, data_.data() + offset, used_ - offset);
-      if (count < 0 && errno == EINTR) continue;
-      if (count <= 0) return fail(err_, errc::io, 0, "Newick output write failed");
-      offset += size_t(count); metrics_.bytes_written += uint64_t(count);
-    }
-    used_ = 0; return true;
+    const auto problem=sink_.flush();synchronize();
+    return !problem||fail(err_,errc::io,0,"Newick output write failed");
   }
   bool byte(uint8_t value) noexcept {
-    if (used_ == data_.size() && !flush()) return false;
-    data_[used_++] = value; ++metrics_.encoded_bytes; return true;
+    return !sink_.byte(value)||fail(err_,errc::io,0,"Newick output write failed");
   }
   bool label(const graph& g, text_ref name) noexcept {
     if (!byte('\'')) return false;

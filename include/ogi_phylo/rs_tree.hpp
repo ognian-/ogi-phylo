@@ -18,6 +18,8 @@ struct rs_limits {
   // source graph bounds and the private byte budget separately constrain them.
   // A mask lookup is one unit, excluding its bounded sparse binary-search
   // probes; this is an algorithm-work cap, not a hard CPU-instruction cap.
+  // Sparse class construction counts payload/entry, transpose, class-index
+  // probe and exact deviation-pair comparison cells under the same cap.
   uint64_t max_work{100000000};
 };
 struct rs_score_metrics {
@@ -26,11 +28,20 @@ struct rs_score_metrics {
   uint64_t nodes{}, edges{}, physical_leaves{}, logical_leaves{}, payloads{};
   // Scores are valid only when completed; failure clears both totals.
   uint64_t sites{}, classes{}, observation_entries{}, work{}, score{}, ua_score{};
+  // Initialization-only phase observations; score-only calls leave these zero.
+  // row_scan_work is the unchanged physical-leaf/site scan, not all payload work.
+  // pattern_entries counts unique-payload deviation records once; probes count
+  // every examined class-index bucket, comparisons count exact record pairs.
+  // pattern_scratch_bytes is incremental live helper scratch high-water,
+  // including allocation headers, not the whole observation owner's peak.
+  uint64_t row_scan_work{},pattern_work{},pattern_entries{},pattern_probes{},
+           pattern_comparisons{},pattern_scratch_bytes{};
   bool prepared{}, completed{};
 };
 struct rs_site_class {
   uint64_t representative_site{}, weight{}, hash{};
   uint8_t reference{}; // A,C,G,T = 0,1,2,3; part of the exact class key.
+  // hash is diagnostic/private to this owner, not a persisted pattern identity.
 };
 
 // An owned, immutable observation seam for one fixed raw-observation TREE.
@@ -67,6 +78,7 @@ class rs_tree {
   bool attempted_{}, ready_{};
 
   uint8_t payload_mask(uint64_t, uint64_t) const noexcept;
+  bool prepare_site_classes(bool force_collisions,rs_limits,rs_score_metrics&,error&) noexcept;
   void summary(rs_score_metrics&) const noexcept;
  public:
   rs_tree() noexcept = default;

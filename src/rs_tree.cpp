@@ -115,10 +115,10 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
       if(state<0)return fail(err,errc::unsupported,site+1,"RS reference must contain only unambiguous A/C/G/T");
       reference_[site]=uint8_t(state);
     }
-    size_t name_capacity{},payload_capacity{},class_capacity{};
-    if(!index_size(names_count,name_capacity,err)||!index_size(physical_count,payload_capacity,err)||!index_size(reference_.size(),class_capacity,err))return false;
-    buffer<uint64_t> name_index{*memory_,true},payload_index{*memory_,true},class_index{*memory_,true};
-    if(!name_index.resize(name_capacity,err)||!payload_index.resize(payload_capacity,err)||!class_index.resize(class_capacity,err))return false;
+    size_t name_capacity{},payload_capacity{};
+    if(!index_size(names_count,name_capacity,err)||!index_size(physical_count,payload_capacity,err))return false;
+    buffer<uint64_t> name_index{*memory_,true},payload_index{*memory_,true};
+    if(!name_index.resize(name_capacity,err)||!payload_index.resize(payload_capacity,err))return false;
     const auto add_name=[&](uint64_t node_id,text_ref input) noexcept {
       if(!valid_text(source,input)||!input.size)return fail(err,errc::invalid_graph,node_id,"RS sample names must be nonempty");
       uint64_t hash=hash_seed;
@@ -180,6 +180,7 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
       row.clear();uint64_t hash=hash_seed;
       for(size_t i=0;i<current.size();++i){
         if(!consume(limits,report,1,err))return false;
+        ++report.row_scan_work;
         if(current[i]==uint8_t(1u<<reference_[i]))continue;
         if(!row.push({i+1,current[i]},err))return false;
         hash=hash_byte(hash_number(hash,i+1),current[i]);
@@ -217,29 +218,7 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
           const auto entry=undo[undo.size()-1];current[size_t(entry.site)]=entry.mask;undo.pop();}stack.pop();}
     }
     for(auto& leaf:leaves_)leaf.payload=nodes_[size_t(leaf.node)].payload;
-    // Exact original-site membership and one representative per class avoid
-    // retaining a dense logical-leaf-by-site matrix. Reference is in the key.
-    for(uint64_t site=1;site<=reference_.size();++site){
-      const auto reference=reference_[size_t(site-1)];uint64_t hash=hash_byte(hash_seed,reference);
-      for(const auto& leaf:leaves_){if(!consume(limits,report,1,err))return false;hash=hash_byte(hash,payload_mask(leaf.payload,site));}
-      if(options.force_hash_collisions)hash=1;
-      size_t slot=size_t(hash)&(class_index.size()-1);uint64_t class_id=__UINT64_MAX__;
-      while(class_index[slot]){
-        if(!consume(limits,report,1,err))return false;
-        const auto id=class_index[slot]-1;const auto& candidate=classes_[size_t(id)];
-        if(candidate.hash==hash&&candidate.reference==reference){
-          bool equal=true;for(const auto& leaf:leaves_){
-            if(!consume(limits,report,2,err))return false;
-            if(payload_mask(leaf.payload,site)!=payload_mask(leaf.payload,candidate.representative_site)){equal=false;break;}
-          }
-          if(equal){class_id=id;break;}
-        }
-        slot=(slot+1)&(class_index.size()-1);
-      }
-      if(class_id==__UINT64_MAX__){class_id=classes_.size();if(!classes_.push({site,0,hash,reference},err))return false;class_index[slot]=class_id+1;}
-      if(!consume(limits,report,1,err))return false;
-      ++classes_[size_t(class_id)].weight;site_classes_[size_t(site-1)]=class_id;
-    }
+    if(!prepare_site_classes(options.force_hash_collisions,limits,report,err))return false;
     ready_=true;
     return true;
   }();
