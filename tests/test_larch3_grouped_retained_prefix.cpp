@@ -52,8 +52,9 @@ bool detached(const graph& g,const rt::model& model,uint64_t expected,bool ids=t
       if(mutation.position!=int32_t(p+1)||mutation.parent!=assigned[n][p]||mutation.allele_count!=1||g.alleles[mutation.alleles_begin]!=assigned[child][p])return false;}if(changes!=out.mutation_count)return false;
   }return edge==g.edges.size();}
 const char* row(const char* text,const char* name){char tag[96]{};snprintf(tag,sizeof tag,"spr_checkpoint %s ",name);return strstr(text,tag);}
-bool field(const char* line,const char* key,uint64_t expected){if(!line)return false;const auto* finish=strchr(line,'\n');if(!finish)finish=line+strlen(line);char needle[96]{};snprintf(needle,sizeof needle," %s=",key);
-  const auto* at=strstr(line,needle);if(!at||at>=finish)return false;char* end{};const auto actual=strtoull(at+strlen(needle),&end,10);return end>at+strlen(needle)&&end<=finish&&(*end==' '||*end=='\n'||!*end)&&actual==expected;}
+bool number(const char* line,const char* key,uint64_t& actual){if(!line)return false;const auto* finish=strchr(line,'\n');if(!finish)finish=line+strlen(line);char needle[96]{};snprintf(needle,sizeof needle," %s=",key);
+  const auto* at=strstr(line,needle);if(!at||at>=finish)return false;char* end{};actual=strtoull(at+strlen(needle),&end,10);return end>at+strlen(needle)&&end<=finish&&(*end==' '||*end=='\n'||!*end);}
+bool field(const char* line,const char* key,uint64_t expected){uint64_t actual{};return number(line,key,actual)&&actual==expected;}
 void resident(const char* path,const char* directory){memory_budget main{64*mib},parse{16*mib},scratch{16*mib},writer{8*mib};error e{};auto settings=larch3_test::options(storage_backend::cdra,4);settings.radius_scoring=working_fitch_scoring::affected_ancestors;
   {larch3::workspace workspace{main,settings};larch3::command_frontend front{parse};larch3::object_handle source{},outputs[4]{};REQUIRE(workspace.load("source",path,source,e));const auto* input=workspace.graph_view(source,e);REQUIRE(input);fitch_test::frozen frozen{*input};
     {larch3::object_handle untouched=source;larch3::resident_spr_checkpoint_report r{};REQUIRE(workspace.spr_checkpoint("early",source,{2,128,35,1,1,1,3},untouched,r,e));
@@ -66,6 +67,20 @@ void resident(const char* path,const char* directory){memory_budget main{64*mib}
     for(unsigned i=0;i<4;++i){const auto* line=row(bytes,names[i]);CHECK(field(line,"max_commits",limits[i])&&field(line,"score",scores[i])&&field(line,"ua_score",0)&&field(line,"verified_score",scores[i])&&field(line,"published",1));
       if(i<3)CHECK(field(line,"score_known",1)&&field(line,"retained_scans",i==2?4:3)&&field(line,"committed_moves",commits[i])&&field(line,"converged",i==2)&&field(line,"prefix_no_improvement",i!=2)&&
         field(line,"budget_exhausted",0)&&field(line,"commit_limit_reached",0)&&field(line,"max_scan_ns",i?huge_ns:0));
+      if(i<3){uint64_t prepared{},planned{},total{};const uint64_t promotions=i==2?3:2;
+        CHECK(field(line,"retained_initial_cache_rows",1)&&field(line,"retained_initial_cache_bytes",40)&&field(line,"retained_initial_cache_build_cells",1)&&
+          field(line,"retained_initial_cache_request_planned",1)&&field(line,"retained_initial_cache_plan_pairs",i==2?56:35)&&
+          field(line,"retained_initial_cache_plan_weight",i==2?448:280)&&field(line,"retained_initial_cache_plan_bytes",80)&&field(line,"retained_initial_cache_plan_entries",10)&&
+          field(line,"retained_initial_cache_plan_ancestor_visits",i==2?112:70)&&number(line,"retained_initial_cache_prepare_ns",prepared)&&number(line,"retained_initial_cache_plan_ns",planned)&&
+          number(line,"total_ns",total)&&prepared<=total&&planned<=total);
+        // Each promoted same-parent sibling pair removes two old one-site
+        // masks and writes the one retained support row; its degree stays>=4.
+        CHECK(field(line,"retained_cache_old_mask_bytes",2*promotions)&&field(line,"retained_cache_write_cells",promotions)&&field(line,"retained_cache_evicted_rows",0));
+      }else CHECK(field(line,"retained_initial_cache_rows",0)&&field(line,"retained_initial_cache_bytes",0)&&field(line,"retained_initial_cache_build_cells",0)&&
+        field(line,"retained_initial_cache_request_planned",0)&&field(line,"retained_initial_cache_plan_pairs",0)&&field(line,"retained_initial_cache_plan_weight",0)&&
+        field(line,"retained_initial_cache_prepare_ns",0)&&field(line,"retained_initial_cache_plan_ns",0)&&field(line,"retained_initial_cache_plan_bytes",0)&&
+        field(line,"retained_initial_cache_plan_entries",0)&&field(line,"retained_initial_cache_plan_ancestor_visits",0)&&field(line,"retained_cache_old_mask_bytes",0)&&
+        field(line,"retained_cache_write_cells",0)&&field(line,"retained_cache_evicted_rows",0));
       REQUIRE(workspace.lookup(names[i],outputs[i],e)&&endpoint(*input,expected[i],commits[i],scores[i]));const auto* output=workspace.graph_view(outputs[i],e);REQUIRE(output);CHECK(rt::exact_output(*input,expected[i],*output)&&payload(frozen,*input));}
     REQUIRE(workspace.drop_graph(source,e));for(unsigned i=0;i<4;++i){const auto* output=workspace.graph_view(outputs[i],e);REQUIRE(output);CHECK(detached(*output,expected[i],scores[i])&&
         validate_semantics(*output,options(&scratch,output),e)&&validate_semantics_dense(*output,options(&scratch,output),e));char saved[512]{};snprintf(saved,sizeof saved,"%s/owned-%u.pb",directory,i);native_save_metrics metrics{};
