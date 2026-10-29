@@ -2,21 +2,58 @@
 
 ## Current five-campaign authorization — C199–203 / larch231–235
 
-**2/5 complete; C200 / larch232 is complete.** Root counted Run2 once at
-[2026-10-29 11:24:11 UTC](../ogi-phylo-results/campaign200-larch232.wqvrg0j5/run2-completion-checkpoint.json).
-The [series state](../ogi-phylo-results/five199-state.json) preserves Run1 and
-counts only this fresh authorization; C194–198/App226–230 remains historical
-5/5 and contributes no completion here. Qualified heads are shared `0303d21`,
-C `3931ed1`, App `689f3dd` and libogi `d1dcd81`. The checkpoint records native
-idle and unchanged larch2 hashes, with living-document closure honestly pending.
-Choose each next bounded scope from the preceding implemented and verified
-result. Finish exactly three remaining actual campaigns; stop at five new
-completions, no sixth.
+**3/5 complete; C201 / larch233 is complete.** Root counted Run3 once at
+[2026-10-29 12:05:57 UTC](../ogi-phylo-results/campaign201-larch233.0mfd2ngc/run3-completion-checkpoint.json).
+The [series state](../ogi-phylo-results/five199-state.json) preserves the first
+two actual completions; older series contribute no count. Qualified heads are
+shared `1867e61`, C `13125d1`, App `2d29a88` and libogi `d1dcd81`.
+The checkpoint records native idle and exact larch2 preservation hashes, with
+living-document closure honestly pending. Select each later bounded scope
+from its predecessor's implemented and verified result. Finish exactly two
+remaining actual campaigns; stop at five new completions, no sixth.
 
-### Run3 — C201 / larch233: being selected
+### Run4 — C202 / larch234: being selected
 
-The next bounded scopes are being selected from Run2's verified result.
-No specific Run3 scope, implementation or pass is claimed here.
+The next bounded scopes are being selected from Run3's verified result.
+No specific Run4 scope, implementation or pass is claimed here.
+
+### Run3 — C201 / larch233: complete
+
+[Campaign scope and results](../ckit/CAMPAIGN-201.md) and
+[evidence directory](../ogi-phylo-results/campaign201-larch233.0mfd2ngc).
+C201 executes direct fixed-int member ICE through C200's authored engine,
+point dependencies and NAME guard. Current-tag size/pointer distinctions,
+member namespace, atomic publication and live repair agree with fresh workers
+1/4; twelve ICE forms and seven compositions yield literal-identical MIR/bytes.
+[C result](../ogi-phylo-results/campaign201-larch233.0mfd2ngc/c-result.json):
+source `20d57fe` held; tests `13125d1` qualify Release11/ASan8/UBSan8 FIRST,
+with 270 new CLI checks plus 402 existing record-array CLI controls. Production
+takes 18.391 s; helper commands total 114.578 s / 32 TUs, peak build RSS
+170788 KiB, six preexisting warnings and no failures. Private metadata adds
+4 B/member without parser/capacity/MIR/runtime growth; wider member forms remain
+unfinished.
+
+App233 verifies immutable backing, O(1) native sharing/`rs_share`, source-slot/
+graph retirement and unique budget-holder accounting. Exact bounded
+`rs_compatible` compares names, original reference identity/states, masks and
+policy independently of topology; incomplete reports unknown, not mismatch.
+[App result](../ogi-phylo-results/campaign201-larch233.0mfd2ngc/app-result.json):
+source `0924941` held; tests `2d29a88` qualify Release10/ASan7/UBSan7 FIRST.
+Source-free domains/scores, collisions, all 16 slots, stale/foreign handles and
+budget/cancel/failure controls pass, including chain/CDRA CLI workers 1/4.
+Production takes 44.422 s; helper commands total 168.621 s / 111 TUs, peak build
+RSS 284216 KiB, no warnings. The initial hash-lambda return-deduction compiler
+failure and narrow explicit-`uint64_t` repair remain recorded. Review corrected
+unknown-enum output and censored-test expectations before native tests; actual
+sanitizer flags and frozen sources are verified.
+
+Refcounts are serial; native external budgets must outlive aliases, and borrowed
+workspace aliases remain workspace-bounded. Actual union, choice scoring,
+envelopes/outside/chart, witness/export/resume and scaling remain planned.
+No new real-data/timing/biological win is claimed; prior audit limits remain.
+Full C, non-ML/NN parity and release qualification remain unfinished. Root owns
+four compiler jobs, serial per-track profiles and CTest1 globally; preserve
+user changes and both dirty larch2 files. Local commits only, no push.
 
 ### Run2 — C200 / larch232: complete
 
@@ -151,7 +188,10 @@ contracts, exact bounded charts, partitioned family bounds, context search and
 durable accumulated folds. App231 implements and verifies the initial Stage 1
 fixed native-tree observation/objective seam and authored score query. App232
 partially implements and verifies Stage 2's owned normalized fixed fold and
-authored lifecycle/scoring. Remaining Stage 1 limits, union/multiple choices
+authored lifecycle/scoring. App233 verifies immutable backing, constant-time
+sharing and exact bounded domain compatibility as precursors to safe union;
+actual union remains planned, with serial refcounts and explicit alias/budget
+lifetime limits. Remaining Stage 1 limits, union/multiple choices
 and their scorer/chart, and stages 3–8 remain planned. Advance useful scripted
 vertical slices through authored syntax/semantic rules and small compiled
 kernels, with explicit ownership, budgets and deterministic parallelism.

@@ -25,7 +25,12 @@ It uses the declared native multiway/free-star policy. The initial **Stage 2
 owned normalized fixed fold is partially implemented and verified** by
 [C200/App232](../ckit/CAMPAIGN-200.md), with explicit records, canonical left-comb
 resolution and authored lifecycle/scoring. It represents one selected display;
-the fixed-fold scorer rejects actual alternative grammars. Remaining Stage 1
+the fixed-fold scorer rejects actual alternative grammars. [C201/App233](../ckit/CAMPAIGN-201.md)
+implements and verifies immutable backing, constant-time fold sharing and exact
+bounded observation-domain compatibility as precursors to safe incremental
+union; actual union remains planned. Refcounts are serial, native external
+budgets outlive aliases and borrowed workspace aliases remain workspace-bounded.
+Remaining Stage 1
 adapter/serialization limits, Stage 2 union/multiple choices, their scorer/chart
 and stages 3–8 remain **planned**. Existing graph, merge, Fitch, anchored
 extraction, SPR and executor facilities are reusable foundations, not an
