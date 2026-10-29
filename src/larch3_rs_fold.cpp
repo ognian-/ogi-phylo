@@ -305,6 +305,87 @@ bool workspace::create_rs_optimized(const char* destination,rs_fold_handle sourc
   object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
   result={slot,object.generation,this};report.result=result;report.published=true;return true;
 }
+bool workspace::create_rs_context_optimized(const char* destination,rs_fold_handle carrier_handle,uint64_t cut,
+    rs_fold_handle grammar_handle,uint64_t root_partition,uint64_t root_slot,rs_joint_limits limits,
+    rs_fold_handle& result,resident_rs_context_optimize_report& report,error& err) noexcept {
+  report={};report.carrier=carrier_handle;report.grammar=grammar_handle;
+  report.cut=cut;report.root_partition=root_partition;report.root_slot=root_slot;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_classes>options_.max_active_sites)limits.max_classes=options_.max_active_sites;
+  if(limits.tile_classes>options_.tile_sites)limits.tile_classes=options_.tile_sites;
+  report.max_work=limits.work.max_work;report.max_classes=limits.max_classes;
+  report.tile_classes=limits.tile_classes;report.max_derivations=limits.max_derivations;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  const auto* carrier=rs_fold_view(carrier_handle,err);if(!carrier)return false;
+  const auto* grammar=rs_fold_view(grammar_handle,err);if(!grammar)return false;
+  if(!options_.output_bytes||!options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"RS contextual optimization needs positive output and query limits");
+  uint64_t extra{};
+  if(!checked_mul(options_.output_bytes,2,extra)||!checked_add(extra,options_.score_bytes,extra)||
+     !checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS contextual optimization reservation overflows");
+  if(!admission(extra,false,err))return false;
+  memory_budget context_output{options_.output_bytes},query{options_.score_bytes};
+  memory_budget* output{};rs_fold* value{};ogi::stop_source cancellation{};
+  const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,request_stop};
+  ogi::stop_callback workspace_stop{options_.cancellation,request_stop};
+  limits.cancellation=cancellation.get_token();
+  bool prepared=[&]() noexcept {
+    report.attempted=true;
+    if(cancellation.stop_requested()){
+      report.preparation.status=rs_status::incomplete;report.preparation.cancelled=true;
+      return fail(err,errc::resource_limit,0,"RS contextual optimization cancelled at a synchronous boundary");
+    }
+    ::ogi_phylo::rs_context response{};
+    const rs_context_limits preparation_limits{.work=limits.work,.max_classes=limits.max_classes,
+      .tile_classes=limits.tile_classes,.cancellation=limits.cancellation};
+    if(!response.initialize(*carrier,cut,context_output,query,preparation_limits,report.preparation,err))return false;
+    if(report.preparation.work>limits.work.max_work)
+      return fail(err,errc::resource_limit,report.preparation.work,"RS context preparation exhausted the command work limit");
+    auto* budget_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!budget_allocation)return false;
+    auto* holder=::new(budget_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};
+    rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    const load_options options{.memory=output,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    auto analysis_limits=limits;analysis_limits.work.max_work-=report.preparation.work;
+    if(!response.optimize_candidate_slot(*grammar,root_partition,root_slot,*value,options,query,
+        analysis_limits,report.optimization,err))return false;
+    if(cancellation.stop_requested()){
+      report.optimization.status=rs_status::incomplete;report.optimization.cancelled=true;
+      return fail(err,errc::resource_limit,0,"RS contextual optimization cancelled before publication");
+    }
+    return true;
+  }();
+  if(!checked_add(report.preparation.work,report.optimization.work,report.work)){
+    prepared=false;report.optimization.status=rs_status::invalid;
+    fail(err,errc::overflow,0,"RS contextual optimization work counter overflows");
+  }
+  report.context_output=budget_metrics(context_output);report.query=budget_metrics(query);
+  if(output)report.output=budget_metrics(*output);
+  report.cancelled=report.preparation.cancelled||report.optimization.cancelled;
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=0;
+    report.preparation.prepared=false;report.preparation.baseline_total=0;
+    report.preparation.baseline_ua=0;report.preparation.identity_total=0;
+    report.optimization.prepared=false;report.optimization.completed=false;
+    report.optimization.optimal=false;report.optimization.verified=false;
+    report.optimization.selected_identity=false;report.optimization.improved=false;
+    report.optimization.selected_candidate=__UINT64_MAX__;
+    report.optimization.baseline_total=0;report.optimization.score=0;report.optimization.ua_score=0;
+    report.optimization.verification.completed=false;
+    report.optimization.verification.score=0;report.optimization.verification.ua_score=0;
+    if(report.optimization.verification.prepared)report.optimization.verification.status=report.optimization.status;
+    return false;
+  }
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=true;return true;
+}
 bool workspace::rs_envelopes(rs_fold_handle handle,rs_envelope_limits limits,
     resident_rs_envelopes_report& report,error& err) noexcept {
   report={};report.source=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();

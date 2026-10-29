@@ -101,7 +101,7 @@ enum class object_path : uint64_t { none, quoted, named };
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
 // The stats family owns a bounded query selector; no 65th candidate bit.
-enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize };
+enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize };
 inline constexpr size_t object_query_word=13;
 // Existing LOAD kind, separate layout: dest1/2, optional source3/4, strings in
 // three (begin,end,owner) triples5..13, environment14 and selector15. Syntax
@@ -376,11 +376,14 @@ budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcep
 struct expression_command_syntax {
   uint64_t kind{}, candidates{}, name_count{}, number_count{};
   object_query query{};
-  ckit::grammar::token_range names[2]{}, expressions[4]{};
+  uint8_t number_word{6},count_word{5};
+  ckit::grammar::token_range names[3]{}, expressions[4]{};
   original_arguments arguments{};
   ckit::span problem{};
 };
-enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name };
+enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names };
+struct expression_policy {uint8_t names{},number_word{},count_word{};bool prefix{};};
+expression_policy expression_command_policy(expression_action) noexcept;
 enum class command_role : uint8_t { name, number };
 enum class remaining_action : uint16_t { spr, begin, clades, merge_clade, merge_clades, merge_clades_into };
 struct remaining_policy {

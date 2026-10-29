@@ -21,11 +21,11 @@ struct query {
   buffer<node> nodes;
   buffer<rs_fold_partition> partitions;
   buffer<slot> slots;
-  buffer<uint64_t> children,index,order,members;
+  buffer<uint64_t> children,index,order,members,seeds;
   counts metrics{};
   explicit query(memory_budget& owner) noexcept
     :memory{owner},nodes{owner,true},partitions{owner,true},slots{owner,true},
-     children{owner,true},index{owner,true},order{owner,true},members{owner,true}{}
+     children{owner,true},index{owner,true},order{owner,true},members{owner,true},seeds{owner,true}{}
 };
 struct message {uint64_t minimum{};uint8_t states{};};
 struct cost_row {uint64_t cost[4]{};};

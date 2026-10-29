@@ -44,6 +44,18 @@ struct rs_context_envelope_metrics {
   uint64_t contextual_relaxation{},inside_relaxation{},context_adjustment{};
   bool completed{},cancelled{},rows_retained{};
 };
+struct rs_context_joint_metrics {
+  rs_status status{rs_status::unavailable};rs_compat_metrics compatibility{};
+  uint64_t root_partition{},root_slot{},listed_alternatives{},candidates{},candidates_scored{};
+  uint64_t selected_candidate{__UINT64_MAX__},part_leaves{};
+  uint64_t classes{},classes_completed{},sites{},logical_leaves{};
+  uint64_t reachable_forms{},partitions{},slots{},alternatives{},memo_hits{},memo_probes{};
+  uint64_t work{},tiles{},max_tile_classes{},node_class_cells{},class_candidate_cells{};
+  uint64_t materialized_nodes{},materialized_partitions{},materialized_slots{},materialized_alternatives{};
+  uint64_t materialized_clade_members{},topology_copy_bytes{},baseline_total{},score{},ua_score{};
+  rs_score_metrics verification{};
+  bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{};
+};
 // Owned one-cut response, pinned fixed carrier and original global classes.
 // Outside internal labels are free. Root-cut O is0 at reference/INF elsewhere;
 // otherwise O includes UA/siblings and D(a)=min_t(O(t)+[a!=t]). Output and all
@@ -81,6 +93,15 @@ class rs_context {
   bool envelopes_candidate_slot(const rs_fold&,uint64_t root_partition,uint64_t root_slot,
       memory_budget& query,rs_envelope_limits,buffer<rs_context_envelope_row>&,
       rs_context_envelope_metrics&,error&) const noexcept;
+  // Exact domain: identity carrier part at ordinal0, then every LISTED fixed
+  // alternative of this candidate ROOT slot (duplicates retained). Ties use
+  // TOTAL only and retain the first ordinal. Materialize only the winner;
+  // pin CARRIER observations and obtain UA only from the full fixed rescore.
+  // All phases share the work cap. Every censor leaves destination unavailable
+  // and all scientific totals and completion flags withdrawn.
+  bool optimize_candidate_slot(const rs_fold&,uint64_t root_partition,uint64_t root_slot,
+      rs_fold& destination,const load_options& output,memory_budget& query,rs_joint_limits,
+      rs_context_joint_metrics&,error&) const noexcept;
   bool usable() const noexcept;
   uint64_t row_count() const noexcept;
   const rs_context_row* row(uint64_t) const noexcept;

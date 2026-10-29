@@ -6,6 +6,7 @@
 
 namespace ogi_phylo {
 namespace rs_envelope_detail {struct query;struct meter;struct message;struct cost_row;}
+namespace rs_materialize_detail {struct tree;}
 // A node FORM has a clade key and an explicit OR of partitions. A partition
 // takes every slot; a slot chooses only from its listed same-clade forms.
 // Equal clade keys never imply permission to use every form for that clade.
@@ -124,12 +125,23 @@ struct rs_joint_metrics {
 // are serial operations on that budget.
 class rs_fold {
   friend class rs_context;
+  bool emit_fixed_tree(const rs_fold& observation_source,const rs_materialize_detail::tree&,
+      const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,error&) noexcept;
   bool materialize_root_choice(const rs_fold&,uint64_t root_partition,const buffer<uint64_t>& alternatives,
       const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,error&) noexcept;
+  bool materialize_context_choice(const rs_fold& carrier,uint64_t cut,const rs_fold& candidate,
+      uint64_t root_partition,uint64_t root_slot,uint64_t selected_candidate,const load_options&,
+      memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,error&) noexcept;
   bool envelope_slot_roots(uint64_t,uint64_t,rs_envelope_detail::query&,buffer<rs_form_ref>&,
                           uint64_t& slot_leaves,rs_envelope_detail::meter&) const noexcept;
   bool prepare_envelope_query(const rs_form_ref*,size_t,rs_envelope_detail::query&,
                              rs_envelope_detail::meter&) const noexcept;
+  bool envelope_inside_row(const rs_tree& global_classes,const rs_envelope_detail::query&,
+      uint64_t node,uint64_t class_id,uint64_t column,uint64_t stride,
+      const buffer<rs_envelope_detail::message>&,rs_envelope_detail::cost_row&,
+      rs_envelope_detail::meter&) const noexcept;
+  bool validate_fixed_envelope(const rs_envelope_detail::query&,memory_budget& output,
+                               rs_envelope_detail::meter&) const noexcept;
   bool envelope_tile(const rs_tree& global_classes,const rs_envelope_detail::query&,
       uint64_t first_class,uint64_t count,uint64_t stride,buffer<rs_envelope_detail::message>&,
       buffer<rs_envelope_detail::cost_row>&,rs_envelope_detail::meter&,uint64_t& node_class_cells) const noexcept;

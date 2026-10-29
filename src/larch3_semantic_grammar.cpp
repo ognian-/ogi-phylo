@@ -38,17 +38,24 @@ constexpr clause expression_clauses[]{
 constexpr semantic_description expression_meaning{
   inputs,2,expression_clauses,7,command_key,ckit::fact_domain::semantic
 };
+constexpr expression_policy expression_policies[]{
+  {2,6,5,false},{2,6,5,true},{2,6,5,true},{1,6,5,false},
+  {3,uint8_t(rf_numeric_word),uint8_t(rf_numeric_count_word),false}
+};
 constexpr predicate rs_context_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_context)},
    {0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_context_envelopes)},
-   {0,5,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,0}}
+   {0,5,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_context_optimize)},
+   {0,rf_numeric_count_word,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,0}}
 };
 constexpr clause rs_context_clauses[]{
   {rs_context_matches[0],4,uint16_t(expression_action::one_name),0,{},false,true,0},
-  {rs_context_matches[1],4,uint16_t(expression_action::plain_names),0,{},false,true,0}
+  {rs_context_matches[1],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_context_matches[2],4,uint16_t(expression_action::three_names),0,{},false,true,0}
 };
-constexpr semantic_description rs_context_meaning{inputs,2,rs_context_clauses,2,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_context_meaning{inputs,2,rs_context_clauses,3,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
@@ -850,6 +857,9 @@ ckit::grammar::semantic_description const& remaining_command_semantics() noexcep
 
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept {
   return expression_meaning;
+}
+expression_policy expression_command_policy(expression_action action) noexcept {
+  const auto index=size_t(action);return index<sizeof(expression_policies)/sizeof(*expression_policies)?expression_policies[index]:expression_policy{};
 }
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept {return rs_context_meaning;}
 

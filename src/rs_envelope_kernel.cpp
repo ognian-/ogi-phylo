@@ -75,7 +75,7 @@ bool rs_fold::envelope_slot_roots(uint64_t p,uint64_t s,rs_envelope_detail::quer
 bool rs_fold::prepare_envelope_query(const rs_form_ref* roots,size_t root_count,
     rs_envelope_detail::query& data,rs_envelope_detail::meter& work) const noexcept {
   data.nodes.clear();data.partitions.clear();data.slots.clear();data.children.clear();
-  data.index.clear();data.order.clear();data.members.clear();data.metrics={};
+  data.index.clear();data.order.clear();data.members.clear();data.seeds.clear();data.metrics={};
   if(!work.take(0))return false;
   if(!usable()||!roots||!root_count)
     return fail(work.err,errc::invalid_graph,0,"RS envelope preparation needs roots in a ready fold");
@@ -124,6 +124,7 @@ bool rs_fold::prepare_envelope_query(const rs_form_ref* roots,size_t root_count,
   };
   for(size_t i=0;i<root_count;++i){uint64_t id{};
     if(!identify(roots[i],id))return false;
+    if(!work.take()||!data.seeds.push(id,work.err))return false;
     data.nodes[size_t(id)].output_root=true;}
   const auto seed_count=data.nodes.size();
   // All seed roots are inserted first. Only IDs and copied views survive memo
@@ -192,6 +193,82 @@ bool rs_fold::prepare_envelope_query(const rs_form_ref* roots,size_t root_count,
     return fail(work.err,errc::invalid_graph,0,"RS envelope reachable preparation is incomplete");
   return work.take(0);
 }
+bool rs_fold::validate_fixed_envelope(const rs_envelope_detail::query& data,memory_budget& output,
+    rs_envelope_detail::meter& work) const noexcept {
+  for(size_t id=0;id<data.nodes.size();++id){
+    if(!work.take())return false;
+    const auto& form=data.nodes[id];
+    if(&output==static_cast<const backing*>(form.ref.owner_)->memory_)
+      return fail(work.err,errc::invalid_graph,id,"RS fixed candidate output aliases a retained form owner");
+    if(form.logical_leaf==__UINT64_MAX__&&form.partition_count!=1)
+      return fail(work.err,errc::unsupported,id,"RS contextual joint alternatives must be fixed displays");
+    for(uint64_t p=0;p<form.partition_count;++p){
+      if(!work.take())return false;
+      rs_partition_ref pr{};rs_partition_view pv{};
+      if(!partition_at(form.ref,p,pr,work.err)||!partition_view(pr,pv,work.err))return false;
+      if(&output==static_cast<const backing*>(pr.owner_)->memory_)
+        return fail(work.err,errc::invalid_graph,id,"RS fixed candidate output aliases a retained partition owner");
+      for(uint64_t s=0;s<pv.slot_count;++s){
+        if(!work.take())return false;
+        rs_slot_ref sr{};rs_slot_view sv{};
+        if(!slot_at(pr,s,sr,work.err)||!slot_view(sr,sv,work.err))return false;
+        if(&output==static_cast<const backing*>(sr.owner_)->memory_)
+          return fail(work.err,errc::invalid_graph,id,"RS fixed candidate output aliases a retained slot owner");
+        if(sv.alternative_count!=1)
+          return fail(work.err,errc::unsupported,id,"RS contextual joint alternatives cannot contain descendant choices");
+      }
+    }
+  }
+  return work.take(0);
+}
+bool rs_fold::envelope_inside_row(const rs_tree& global_classes,const rs_envelope_detail::query& data,
+    uint64_t id,uint64_t class_id,uint64_t column,uint64_t stride,
+    const buffer<rs_envelope_detail::message>& plane,rs_envelope_detail::cost_row& inside,
+    rs_envelope_detail::meter& work) const noexcept {
+  constexpr uint64_t infinity=rs_envelope_infinity;
+  if(!work.take(0))return false;
+  uint64_t cells{};
+  if(!usable()||!global_classes.usable()||id>=data.nodes.size()||column>=stride||
+     class_id>=global_classes.class_count()||!checked_mul(data.nodes.size(),stride,cells)||cells>plane.size())
+    return fail(work.err,errc::invalid_graph,id,"RS envelope raw inside inputs are invalid");
+  const auto& form=data.nodes[size_t(id)];
+  const auto finite_sum=[&](uint64_t a,uint64_t b,uint64_t& out) noexcept {
+    if(a==infinity||b==infinity||!checked_add(a,b,out)||out==infinity)
+      return fail(work.err,errc::overflow,0,"RS envelope finite cost overflows");
+    return true;
+  };
+  const auto* cls=global_classes.class_info(class_id);
+  if(!cls)return fail(work.err,errc::invalid_graph,class_id,"RS envelope global class mapping is invalid");
+  for(unsigned state=0;state<4;++state)inside.cost[state]=infinity;
+  if(form.logical_leaf!=__UINT64_MAX__){
+    uint8_t allowed{};if(!mask(form.logical_leaf,cls->representative_site,allowed,work.err))return false;
+    if(!allowed||allowed>15)return fail(work.err,errc::invalid_graph,form.logical_leaf,"RS envelope observation mask is invalid");
+    for(unsigned state=0;state<4;++state)if(allowed&(1u<<state))inside.cost[state]=0;
+  }else{
+    for(uint64_t p=0;p<form.partition_count;++p){
+      const auto& part=data.partitions[size_t(form.partitions_begin+p)];
+      for(unsigned state=0;state<4;++state){
+        uint64_t cost{};
+        for(uint64_t s=0;s<part.slot_count;++s){
+          const auto& choices=data.slots[size_t(part.slots_begin+s)];uint64_t best=infinity;
+          for(uint64_t a=0;a<choices.child_count;++a){
+            if(!work.take())return false;
+            const auto child=data.children[size_t(choices.children_begin+a)];
+            if(child>=data.nodes.size())return fail(work.err,errc::invalid_graph,id,"RS envelope child index is invalid");
+            const auto& value=plane[size_t(child*stride+column)];uint64_t candidate{};
+            if(!value.states||value.states>15||value.minimum==infinity)
+              return fail(work.err,errc::invalid_graph,child,"RS envelope child message is unavailable");
+            if(!finite_sum(value.minimum,uint64_t(!(value.states&(1u<<state))),candidate))return false;
+            if(candidate<best)best=candidate;
+          }
+          if(!finite_sum(cost,best,cost))return false;
+        }
+        if(cost<inside.cost[state])inside.cost[state]=cost;
+      }
+    }
+  }
+  return true;
+}
 bool rs_fold::envelope_tile(const rs_tree& global_classes,const rs_envelope_detail::query& data,
     uint64_t first_class,uint64_t count,uint64_t stride,buffer<rs_envelope_detail::message>& plane,
     buffer<rs_envelope_detail::cost_row>& selected_inside,rs_envelope_detail::meter& work,
@@ -212,11 +289,6 @@ bool rs_fold::envelope_tile(const rs_tree& global_classes,const rs_envelope_deta
     if(!work.take())return false;
     for(unsigned state=0;state<4;++state)selected_inside[size_t(column)].cost[state]=infinity;
   }
-  const auto finite_sum=[&](uint64_t a,uint64_t b,uint64_t& out) noexcept {
-    if(a==infinity||b==infinity||!checked_add(a,b,out)||out==infinity)
-      return fail(work.err,errc::overflow,0,"RS envelope finite cost overflows");
-    return true;
-  };
   bool has_root{};
   for(const auto id:data.order){
     if(id>=data.nodes.size())return fail(work.err,errc::invalid_graph,id,"RS envelope postorder index is invalid");
@@ -225,36 +297,8 @@ bool rs_fold::envelope_tile(const rs_tree& global_classes,const rs_envelope_deta
       if(!work.take())return false;
       if(!checked_add(node_class_cells,1,node_class_cells))
         return fail(work.err,errc::overflow,id,"RS envelope cell counter overflows");
-      const auto class_id=first_class+column;const auto* cls=global_classes.class_info(class_id);
-      if(!cls)return fail(work.err,errc::invalid_graph,class_id,"RS envelope global class mapping is invalid");
-      rs_envelope_detail::cost_row inside{};for(unsigned state=0;state<4;++state)inside.cost[state]=infinity;
-      if(form.logical_leaf!=__UINT64_MAX__){
-        uint8_t allowed{};if(!mask(form.logical_leaf,cls->representative_site,allowed,work.err))return false;
-        if(!allowed||allowed>15)return fail(work.err,errc::invalid_graph,form.logical_leaf,"RS envelope observation mask is invalid");
-        for(unsigned state=0;state<4;++state)if(allowed&(1u<<state))inside.cost[state]=0;
-      }else{
-        for(uint64_t p=0;p<form.partition_count;++p){
-          const auto& part=data.partitions[size_t(form.partitions_begin+p)];
-          for(unsigned state=0;state<4;++state){
-            uint64_t cost{};
-            for(uint64_t s=0;s<part.slot_count;++s){
-              const auto& choices=data.slots[size_t(part.slots_begin+s)];uint64_t best=infinity;
-              for(uint64_t a=0;a<choices.child_count;++a){
-                if(!work.take())return false;
-                const auto child=data.children[size_t(choices.children_begin+a)];
-                if(child>=data.nodes.size())return fail(work.err,errc::invalid_graph,id,"RS envelope child index is invalid");
-                const auto& value=plane[size_t(child*stride+column)];uint64_t candidate{};
-                if(!value.states||value.states>15||value.minimum==infinity)
-                  return fail(work.err,errc::invalid_graph,child,"RS envelope child message is unavailable");
-                if(!finite_sum(value.minimum,uint64_t(!(value.states&(1u<<state))),candidate))return false;
-                if(candidate<best)best=candidate;
-              }
-              if(!finite_sum(cost,best,cost))return false;
-            }
-            if(cost<inside.cost[state])inside.cost[state]=cost;
-          }
-        }
-      }
+      rs_envelope_detail::cost_row inside{};
+      if(!envelope_inside_row(global_classes,data,id,first_class+column,column,stride,plane,inside,work))return false;
       auto minimum=inside.cost[0];for(unsigned state=1;state<4;++state)if(inside.cost[state]<minimum)minimum=inside.cost[state];
       if(minimum==infinity)return fail(work.err,errc::invalid_graph,id,"RS envelope form has no allowed state");
       uint8_t states{};for(unsigned state=0;state<4;++state)if(inside.cost[state]==minimum)states|=uint8_t(1u<<state);
