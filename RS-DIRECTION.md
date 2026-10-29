@@ -93,6 +93,23 @@ not establish whole-pipeline linearity or BnB. Fixed-witness checkpoint work is
 now dominated by verification11912520/12743544 metered units. The D1 identity
 control supplies no search-scaling evidence. Loader internal work/cancellation,
 coherent profile pruning/dominance and general nested charts remain open.
+[C211/App243](../ckit/CAMPAIGN-211.md) implements an optimizer-only ROOT-slot
+response-profile reduction and bounded product batches. For attached fixed
+children on the declared unit edge, complete masks S_j give
+`M_j(t)=m_j+[t not in S_j]`. Equal masks across ALL global classes therefore differ
+in every weighted completion only by `B=sum(weight_j*m_j)`: retain minimum B and
+the earliest ORIGINAL ordinal on ties. Full collision equality and raw-radix
+winner IDs are required; no cross-partition or differing-profile reduction is
+implied. Full-grammar per-class envelopes stay separate and unreduced.
+O(alternative occurrences) metadata plus one tiled plane and at most64 scalar
+candidates replace eager product totals, including exhaustive reduction-OFF mode.
+Generated raw4096 products measure query peaks30176B OFF/37752B ON against the
+old65536B totals block alone. OFF batch1 work2723446 versus batch64 work126838
+makes the repeated-tile tradeoff explicit; reduction ON work24092. Seedtree D1
+is an unchanged science/checkpoint regression with profile counters0, not search
+scaling evidence. This is exact response equivalence, not BnB, general chart,
+all-optimal topology counts or uniform sampling. Differing-profile dominance,
+admissible BnB and nested-chart work remain planned.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored

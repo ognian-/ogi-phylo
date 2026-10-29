@@ -2,37 +2,40 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**2/10 actual completions: C209–210 / App241–242 COMPLETE.**
+**3/10 actual completions: C209–211 / App241–243 COMPLETE.**
 [Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
-Successors follow implemented, independently reviewed and verified predecessors;
-old series remain closed history. Exactly10 new completions then final documents,
-clean/source/history/link/native-idle/preservation audit, COMPLETE and STOP; no11.
-Global4 compiler jobs, serial profiles including runtime, CTest1, source-first
-local commits/no push and exact user/larch2 preservation remain required.
+Select every successor from its implemented, independently reviewed and verified
+predecessor. Old series stay closed. Exactly10 new completions then final
+source/history/link/clean/native-idle/preservation audit, COMPLETE and STOP; no11.
+Root global4 compiler jobs, serial profiles including runtime, CTest1, drain before
+reserved data, reviewed compiled source-first local commits/no push and exact
+user/larch2 preservation remain required.
 
 | New run | Shared scope | Actual completion |
 | --- | --- | --- |
 | 1 | [C209/App241](../ckit/CAMPAIGN-209.md) | [checkpoint](../ogi-phylo-results/campaign209-larch241.etk18g41/run1-completion-checkpoint.json) |
 | 2 | [C210/App242](../ckit/CAMPAIGN-210.md) | [checkpoint](../ogi-phylo-results/campaign210-larch242.ed9wuq0x/run2-completion-checkpoint.json) |
+| 3 | [C211/App243](../ckit/CAMPAIGN-211.md) | [checkpoint](../ogi-phylo-results/campaign211-larch243.ywjyisca/run3-completion-checkpoint.json) |
 
-App242 replaces physical-leaf/site row scanning with current masks, active
-sites and a slot sidecar. Shared forward/undo transitions preserve inheritance,
-backmutations and ambiguous/missing masks. Bounded copied-ID snapshots reuse a
-small compiled RS-private fallible sorter and canonical row interning; exact
-App241 classes retain IDs/weights/maps. All row/index scratch retires before
-class construction. Initial state setup remains O(sites); updates, sorting,
-copies, adaptive capacities and whole-owner peaks remain explicit.
-Seedtree row_scan0, row_prepare260944 (reload362472), state charge269159B,
-active1040B/snapshot632B; these individual charges are not phase peaks.
-The verified fixed checkpoint still spends11912520/12743544 metered units in
-verification. BnB, profile dominance, nested charts, loader mid-call metering
-and non-ML parity remain unfinished. Follow [RS direction](../ogi-phylo/RS-DIRECTION.md).
+App243 reduces only ROOT partition/slot alternatives with identical COMPLETE
+all-class attachment masks. Minimum weighted baseline B wins, with earliest
+original ordinal on ties. Full collision equality, raw admission caps/canonical
+winner IDs, full-grammar envelopes and independent final TOTAL/UA checks hold.
+O(alternatives) profile metadata and one tiled plane replace eager product totals
+with at most64 scalar candidates, including reduction-OFF exhaustive controls.
+Replayed kernel work is explicit. Four original all-A topologies yield nine raw
+products but one retained/scored product. A legal4096-product two-leaf fixture
+measures query peaks30176B OFF/37752B ON, below the removed65536B totals block
+alone. OFF batch1 work2723446 versus batch64 work126838 exposes the CPU tradeoff;
+ON work24092. These are bounded generated-domain results, not BnB or real-data
+search scaling. Seedtree D1 retains1640/UA1 and identical checkpoint bytes while
+skipping every profile phase. Follow [RS direction](../ogi-phylo/RS-DIRECTION.md);
+differing-profile dominance, BnB, nested charts and non-ML parity remain unfinished.
 
 Libogi's [borrowed buffered output](../libogi/BUFFERED-IO-RESULTS.md) remains the
-shared native/Newick foundation established in Run1. Further fallible formatting/
-append candidates are surveyed, not selected; extend existing facilities only
-when concrete consumer benefit justifies integration. Full C/non-ML parity and
-production/release qualification remain unfinished.
+verified native/Newick foundation from Run1. Additional formatting/append
+candidates are deferred until concrete benefit justifies integration; language,
+MIR and scientific mechanisms stay in consumers. Release qualification is deferred.
 
 ## Completed five-campaign authorization — C204–208 / larch236–240
 
