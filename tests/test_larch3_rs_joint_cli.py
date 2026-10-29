@@ -69,10 +69,13 @@ class RsJointCli(unittest.TestCase):
                             expected = {"status": "complete", "scope": "current_root_product_exact", "domain": "derivations",
                                         "total": "9", "ua": "0", "verified_total": "9", "verified_ua": "0", "scoped_optimal": "1", "verified": "1",
                                         "verification_completed": "1", "completed": "1", "prepared": "1", "published": "1", "classes": "2", "classes_completed": "2",
-                                        "sites": "7", "logical_leaves": "6", "root_partitions": "1", "derivations": "4", "derivations_scored": "4",
-                                        "selected_derivation": "2", "selected_partition": "0", "selected_slots": "2", "materialized_nodes": "11", "class_derivation_cells": "8", "query_current_bytes": "0"}
+                                        "sites": "7", "logical_leaves": "6", "root_partitions": "1", "derivations": "4", "retained_derivations": "2", "derivations_scored": "2",
+                                        "profile_alternatives": "4", "profile_groups": "3", "profile_removed": "1", "profile_hash_cells": "8",
+                                        "selected_derivation": "2", "selected_partition": "0", "selected_slots": "2", "materialized_nodes": "11", "class_derivation_cells": "4", "query_current_bytes": "0"}
                             self.assertEqual({key: row[key] for key in expected}, expected)
-                            self.assertEqual(row["tiles"], "2" if tile == "1" else "1")
+                            passes = int(row["batches"]) + 1 + int(row["profile_equality_passes"])
+                            self.assertEqual(int(row["tiles"]), (2 if tile == "1" else 1) * passes)
+                            self.assertEqual(int(row["node_class_cells"]), int(row["reachable_forms"]) * 2 * passes)
                             self.assertEqual((rows[1]["derivations"], rows[1]["total"]), ("1", "9"))
                             scores = self.rows(actual, "rs_score "); self.assertEqual([(r["total"], r["ua"]) for r in scores], [("9", "0"), ("9", "0")])
                             bounds = self.rows(actual, "rs_envelopes "); self.assertEqual([r["relaxed_total"] for r in bounds], ["7", "9"])
