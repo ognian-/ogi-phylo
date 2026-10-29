@@ -1,5 +1,33 @@
 # ogi-phylo / larch3 development plan
 
+## Current five-campaign authorization — C204–208 / larch236–240
+
+**1/5 actual completions: C204 / App236.** The [fresh ledger](../ogi-phylo-results/five204-state.json)
+counts only this authorization; older completed series remain historical.
+[Run1 checkpoint](../ogi-phylo-results/campaign204-larch236.6l48lo_n/run1-completion-checkpoint.json)
+records both tracks qualified, native idle and exact protected larch2 bytes.
+Documentation and final closure audit follow the ledger. Later scopes are selected
+from verified results, with no speculative five-scope assignment.
+
+App236 production `61a762b` and tests `8c173cf` implement and verify a
+native owned `rs_context`: O(1) pinned fixed carrier, selected root/internal/leaf
+cut, copied global-class raw O, edge-inclusive D and identity I rows. Exact fixed
+candidate-part joins use carrier classes/weights and ignore the candidate's
+outside topology. Identity TOTAL/UA matches the carrier; candidate contextual
+TOTAL makes no witness-UA claim.
+
+Authored `rs_context(FOLD,CUT)` is a transient aggregate query; no persistent
+workspace kind or legacy anchored-boundary change. Workspace/budget owners must
+outlive borrowed native aliases. Follow [RS-DIRECTION.md](RS-DIRECTION.md) from
+remaining grammar-part context/joint-chart work; fixed-only context is complete,
+while deeper union, joint choice scoring and later stages remain unfinished.
+
+Root owns max4 native compiler jobs, serial profiles per track and CTest1 globally.
+Preserve all user/larch2 changes; use libogi in shipped C++, commit locally, no push.
+Full C, non-ML parity and release qualification remain unfinished. Stop after
+exactly five new completions, finish documents/audits and mark the goal complete;
+no sixth.
+
 ## Completed five-campaign authorization — C199–203 / larch231–235
 
 **5/5 COMPLETE; feature/native campaign work has STOPPED.** Root counted the

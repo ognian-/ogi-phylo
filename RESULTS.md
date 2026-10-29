@@ -1,5 +1,41 @@
 # ogi-phylo campaign results
 
+## Current five-campaign authorization — C204–208 / larch236–240
+
+**1/5 actual completions: C204 / App236.** The [fresh ledger](../ogi-phylo-results/five204-state.json)
+counts only this authorization; older completed series remain historical.
+[Run1 checkpoint](../ogi-phylo-results/campaign204-larch236.6l48lo_n/run1-completion-checkpoint.json)
+records both tracks qualified, native idle and exact protected larch2 bytes.
+Documentation and final closure audit follow the ledger. Later scopes are selected
+from verified results, with no speculative five-scope assignment.
+
+App236 production `61a762b`, tests `8c173cf`: runtime FIRST **R15/A10/U10**.
+Independent endpoint-state and literal-splice oracles cover every cut,
+60 singleton cases, raw O versus edge D, global class keys, uniform parts,
+reference/ambiguity/missing masks and tiles. A candidate with own-outside
+TOTAL2/UA0 must score3 in the pinned carrier context; a better part scores2.
+Synthetic multi-class identity is TOTAL4/UA2. These are correctness fixtures,
+not a real-data improvement claim. Source retirement, sixteen typed aliases,
+both stop tokens and all byte/work/class/tile/admission limits are covered.
+
+[Source-first build](../ogi-phylo-results/campaign204-larch236.6l48lo_n/app-source-first.json): FIRST 43.173 s,
+32 TUs, peak child RSS162088 KiB, no warnings. First test build failed on fixture
+ADL lookup (14.623 s/7 TUs); helper-only rename then passed (17.590 s/8 TUs).
+[Preserved failure](../ogi-phylo-results/campaign204-larch236.6l48lo_n/app-failure-repair.json). ASan driver/test builds:
+29.048/20.522 s, 33/8 TUs, peak295220/109816 KiB; UBSan:
+35.498/24.541 s, 33/8 TUs, peak282400/120196 KiB. Runtime walls:
+1.379/3.301/2.205 s. Production hashes, test-only CMake delta and actual profile
+flags independently verified. [Full receipt](../ogi-phylo-results/campaign204-larch236.6l48lo_n/app-result.json).
+
+Fixed carriers/candidates only; no grammar optimum, candidate witness UA, SPR,
+new dataset run, timing win or biological win is claimed.
+
+Root owns max4 native compiler jobs, serial profiles per track and CTest1 globally.
+Preserve all user/larch2 changes; use libogi in shipped C++, commit locally, no push.
+Full C, non-ML parity and release qualification remain unfinished. Stop after
+exactly five new completions, finish documents/audits and mark the goal complete;
+no sixth.
+
 ## Completed five-campaign authorization — C199–203 / larch231–235
 
 **5/5 COMPLETE; feature/native campaign work has STOPPED.** Root counted the

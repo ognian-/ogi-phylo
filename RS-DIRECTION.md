@@ -37,8 +37,12 @@ budgets outlive aliases and borrowed workspace aliases remain workspace-bounded.
 full-declared-grammar per-class I/M inside envelopes and weighted relaxation
 lower bounds, with reference closure once. These are not joint optima or witness
 UA; the concrete copied-row buffer API is atomic and query-budget-lifetime-bound.
-Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, remaining
-Stage 3 outside/context, joint choice scoring/chart and stages 4–8 remain
+[C204/App236](../ckit/CAMPAIGN-204.md) implements and verifies owned fixed-carrier
+selected-cut outside/context O/D responses and exact fixed-candidate part joins,
+with independent endpoint/full-splice oracles and authored transient queries.
+This is fixed-only context, without a candidate witness-UA or grammar optimum.
+Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, grammar-part
+Stage 3 context, joint choice scoring/chart and stages 4–8 remain
 **planned**. Existing graph, merge, Fitch, anchored
 extraction, SPR and executor facilities are reusable foundations, not an
 implemented RS chart or certificate. The C194–198/App226–230
@@ -334,8 +338,9 @@ or automatic completion count. Integrate a usable scripted slice at each stage.
 | 7 Accumulation and resume | Grammar-enriching loop, adoption, scoped sweeps, durable fold/witness resume | Union monotonicity, cross-graft recombination, censor separation and deterministic replay |
 | 8 Measured scaling | Seedtree end-to-end work and partitioned/budgeted 20C paths; profile-driven improvements | Exact same-policy controls, actual wall/CPU/RSS/work/copies, and useful verified checkpoints |
 
-Start the first future RS campaign with a bounded Stage 1 vertical slice and
-the generated oracle cases, not a large dataset run or an all-components port.
+Continue from the first unfinished bounded slice after verified App236, keeping
+the verified observation, fixed/root-union and inside-envelope slices intact.
+Use generated oracle cases before wider data work.
 Required reusable foundations may be developed alongside their first real
 consumer. Keep parity gaps visible while RS progresses.
 
