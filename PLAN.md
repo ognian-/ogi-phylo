@@ -2,8 +2,9 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**6/10 actual completions: C209–214 / App241–246 COMPLETE.**
-[Latest Run6 scope and result](../ckit/CAMPAIGN-214.md).
+**7/10 actual completions: C209–215 / App241–247 COMPLETE.**
+[Latest Run7 scope and result](../ckit/CAMPAIGN-215.md).
+[Prior Run6 scope and result](../ckit/CAMPAIGN-214.md).
 [Prior Run5 scope and result](../ckit/CAMPAIGN-213.md).
 [Prior Run4 scope and result](../ckit/CAMPAIGN-212.md).
 [Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
@@ -22,8 +23,36 @@ user/larch2 preservation remain required.
 | 4 | [C212/App244](../ckit/CAMPAIGN-212.md) | [checkpoint](../ogi-phylo-results/campaign212-larch244.cmra_lk2/run4-completion-checkpoint.json) |
 | 5 | [C213/App245](../ckit/CAMPAIGN-213.md) | [checkpoint](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/run5-completion-checkpoint.json) |
 | 6 | [C214/App246](../ckit/CAMPAIGN-214.md) | [checkpoint](../ogi-phylo-results/campaign214-larch246.4bgbht1p/run6-completion-checkpoint.json) |
+| 7 | [C215/App247](../ckit/CAMPAIGN-215.md) | [checkpoint](../ogi-phylo-results/campaign215-larch247.03xg3cvj/run7-completion-checkpoint.json) |
 
-### Latest verified Run6 — C214 / App246
+### Latest verified Run7 — C215 / App247
+
+App247 rejects reached nonseed coherent ROOT candidates with exact processed
+cost plus the sealed FULL RAW remaining-class lower bound, only after a complete
+tile with a positive class tail and a later raw ordinal than the verified winner.
+One metered, counter-neutral assessment serves proper bounds and candidates;
+typed full-score/nonimprovement/failure outcomes prevent partial TOTAL/UA use.
+Seeds and every possible improver still complete all classes and independent
+materialization/scoring before UB changes. Preserve winner/source ties, verified
+incumbents, proper-prefix decisions, profiles/equality and full public envelopes.
+Candidate rejection is an explicit subset of aggregate pruning; actual processed/
+skipped classes, logical requests, kernels, copies and work stay separate. Reuse
+the existing summary/cache/plane with no new owned storage. Disabled/D1/retained1/
+BnB-OFF/summary-OFF paths bypass candidate work. Every real censor stays Incomplete,
+even after a valid local proof. Nested charts, broader dominance and parity remain
+unfinished.
+
+Libogi's [fallible u64 sorter](../libogi/FALLIBLE-SORT-RESULTS.md) now serves
+five calls in three compiled RS consumer families. The fixed inline function
+preserves exact heap comparison/swap/failure order; errors, work and cancellation
+stay in caller contexts. Core/common stay header-only with existing installation.
+Two private sorter files retire. Four contexts gain error pointers and affected
+Release text grows1192B; no zero-stack, code-size or timing saving is claimed.
+
+Production/release qualification remains deferred. Exactly10 actual completions
+then STOP feature/native/successor work, final documents/audit and COMPLETE; no11.
+
+### Prior verified Run6 — C214 / App246
 
 App246 adds ROOT-only early completion of proper prefix bounds. During the
 already-full independently verified BnB seed pass, an exact O(class_tiles) prefix

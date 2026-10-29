@@ -158,6 +158,18 @@ partial-cache kernel cells609→525/kernels29→25/work4932→4572 for64B. Full 
 keeps105cells/5kernels and adds36 preparation work units. All real D1/retained1
 completion metrics stay0; owned checkpoint/fresh reload/observations remain exact.
 No real-data early pruning, timing win or new biological improvement is claimed.
+[C215/App247](../ckit/CAMPAIGN-215.md) verifies early nonimprovement rejection
+for reached nonseed coherent ROOT candidates using the existing sealed FULL RAW
+tail summary. Require a later raw ordinal, a processed complete tile and positive
+class tail; never publish partial TOTAL/UA. Seed and every possible improver finish
+all classes and independent verification before UB changes. One neutral assessment
+serves bounds/candidates, with separate actual accounting and no new owned storage.
+Complete scored+aggregatepruned=retained; candidate rejection is an explicit subset.
+Exact C5 keeps7/UA2/raw2 and proper-bound cells11: full-score classes15→12,
+partial-cache kernel cells525→462/work4572→4236; full-cache kernels5/cells105 held,
+work2624→2585. Query/output peaks stay unchanged. Forced hash replay is accounted
+separately; real D1/retained1 candidate metrics remain0 and checkpoint bytes match.
+No real candidate pruning, timing win or new biological improvement is claimed.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored

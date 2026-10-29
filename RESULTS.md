@@ -2,8 +2,9 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**6/10 actual completions: C209–214 / App241–246 COMPLETE.**
-[Latest Run6 scope and result](../ckit/CAMPAIGN-214.md).
+**7/10 actual completions: C209–215 / App241–247 COMPLETE.**
+[Latest Run7 scope and result](../ckit/CAMPAIGN-215.md).
+[Prior Run6 scope and result](../ckit/CAMPAIGN-214.md).
 [Prior Run5 scope and result](../ckit/CAMPAIGN-213.md).
 [Prior Run4 scope and result](../ckit/CAMPAIGN-212.md).
 [Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json).
@@ -22,8 +23,77 @@ user/larch2 preservation remain required.
 | 4 | [C212/App244](../ckit/CAMPAIGN-212.md) | [checkpoint](../ogi-phylo-results/campaign212-larch244.cmra_lk2/run4-completion-checkpoint.json) |
 | 5 | [C213/App245](../ckit/CAMPAIGN-213.md) | [checkpoint](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/run5-completion-checkpoint.json) |
 | 6 | [C214/App246](../ckit/CAMPAIGN-214.md) | [checkpoint](../ogi-phylo-results/campaign214-larch246.4bgbht1p/run6-completion-checkpoint.json) |
+| 7 | [C215/App247](../ckit/CAMPAIGN-215.md) | [checkpoint](../ogi-phylo-results/campaign215-larch247.03xg3cvj/run7-completion-checkpoint.json) |
 
-### Latest verified Run6 — C214 / App246
+### Latest verified Run7 — C215 / App247
+
+App247 rejects reached nonseed coherent ROOT candidates with exact processed
+cost plus the sealed FULL RAW remaining-class lower bound, only after a complete
+tile with a positive class tail and a later raw ordinal than the verified winner.
+One metered, counter-neutral assessment serves proper bounds and candidates;
+typed full-score/nonimprovement/failure outcomes prevent partial TOTAL/UA use.
+Seeds and every possible improver still complete all classes and independent
+materialization/scoring before UB changes. Preserve winner/source ties, verified
+incumbents, proper-prefix decisions, profiles/equality and full public envelopes.
+Candidate rejection is an explicit subset of aggregate pruning; actual processed/
+skipped classes, logical requests, kernels, copies and work stay separate. Reuse
+the existing summary/cache/plane with no new owned storage. Disabled/D1/retained1/
+BnB-OFF/summary-OFF paths bypass candidate work. Every real censor stays Incomplete,
+even after a valid local proof. Nested charts, broader dominance and parity remain
+unfinished.
+
+Libogi's [fallible u64 sorter](../libogi/FALLIBLE-SORT-RESULTS.md) now serves
+five calls in three compiled RS consumer families. The fixed inline function
+preserves exact heap comparison/swap/failure order; errors, work and cancellation
+stay in caller contexts. Core/common stay header-only with existing installation.
+Two private sorter files retire. Four contexts gain error pointers and affected
+Release text grows1192B; no zero-stack, code-size or timing saving is claimed.
+
+[App result](../ogi-phylo-results/campaign215-larch247.03xg3cvj/app-result.json): source `fdaa576`, original tests
+`1dc404a`, narrow traffic repair `60a55be`. Release40 distinct is39 initial passes
+plus one affected native pass; A40/U40 pass FIRST. Original exit8 and expected
+diagnostic-probe exit8 are retained. Forced profile hash collisions add one full
+equality replay; a natural-hash absolute traffic assertion was wrongly applied to
+that mode. Exact natural counts, forced replay counts and universal deltas now
+qualify, with all other13 test files and production unchanged. New CLI18 and231
+across six affected suites pass. Actual natural-hash C5/W1 Release rows:
+
+| Cache cells | Candidate completion | Fully scored | Pruned | Candidate rejects | Class cells | Kernel cells | Kernels | Work | Query peak B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4 | 0 | 3 | 1 | 0 | 15 | 525 | 25 | 4572 | 7177 |
+| 4 | 1 | 2 | 2 | 1 | 12 | 462 | 22 | 4236 | 7177 |
+| 20 | 0 | 3 | 1 | 0 | 15 | 105 | 5 | 2624 | 7433 |
+| 20 | 1 | 2 | 2 | 1 | 12 | 105 | 5 | 2585 | 7433 |
+
+All keep7/UA2/raw2, raw4/retained4 and proper-bound cells11. The rejected candidate
+processes2 classes and skips3. Output peak46453B and query peaks are unchanged.
+Full caching saves logical replay work while keeping105 physical node/class cells.
+The source-only review corrected atomic publication of two bound counters before
+the first build; this is recorded separately from the test/runtime failures.
+[Costs](../ogi-phylo-results/campaign215-larch247.03xg3cvj/root-cost-observations.json) retain every actual command.
+
+[D1](../ogi-phylo-results/campaign215-larch247.03xg3cvj/seedtree-checkpoint-receipt.json) keeps1640/UA1/1110classes and
+identical279391B checkpoint bytes. [Real ROOT](../ogi-phylo-results/campaign215-larch247.03xg3cvj/seedtree-choice-receipt.json)
+keeps raw4→retained1 and source-retired1623/UA1 witness/checkpoint/fresh reload.
+All six candidate fields plus prior completion fields stay0 on these bypasses.
+The real witness matches the better archived endpoint; no real candidate-pruning,
+new biological improvement, real OFF timing baseline or scaling claim is made.
+Loader work/mid-call cancellation and full grammar persistence remain unfinished.
+
+[Sort result](../ogi-phylo-results/campaign215-larch247.03xg3cvj/sort-result.json): header `59440a8` and original unit
+`82ec15a` qualify FIRST R/A/U. The reference nine-ID run takes30 comparisons;
+each profile tests90 failure cuts. Release unit is
+strict; sanitizer units retain historical strict-OFF caches with actual sanitizer
+objects checked. All three App consumer profiles separately provide strict
+header/integration evidence. Three unit TUs have zero warnings. Exact affected
+object `.text` changes91604→92796B including retirement of the old638B sorter;
+installed header-only packaging and direct caller error/work policy remain local.
+See [library contract/results](../libogi/FALLIBLE-SORT-RESULTS.md).
+
+Production/release qualification remains deferred. Exactly10 actual completions
+then STOP feature/native/successor work, final documents/audit and COMPLETE; no11.
+
+### Prior verified Run6 — C214 / App246
 
 App246 adds ROOT-only early completion of proper prefix bounds. During the
 already-full independently verified BnB seed pass, an exact O(class_tiles) prefix
