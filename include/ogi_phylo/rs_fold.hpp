@@ -86,6 +86,25 @@ struct rs_envelope_metrics {
   bool completed{},cancelled{},rows_retained{};
 };
 
+struct rs_joint_limits {
+  // Admission cap for root derivations; no partial enumeration is an optimum.
+  rs_limits work{};uint64_t max_classes{1000000},tile_classes{16},max_derivations{100000};
+  ogi::stop_token cancellation{};
+};
+struct rs_joint_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t classes{},classes_completed{},sites{},logical_leaves{};
+  uint64_t reachable_forms{},partitions{},slots{},alternatives{},memo_hits{},memo_probes{};
+  uint64_t root_partitions{},derivations{},derivations_scored{};
+  uint64_t selected_partition{__UINT64_MAX__},selected_derivation{__UINT64_MAX__},selected_slots{};
+  uint64_t work{},tiles{},max_tile_classes{},node_class_cells{},class_derivation_cells{};
+  uint64_t materialized_nodes{},materialized_partitions{},materialized_slots{},materialized_alternatives{};
+  // Sum of selected child-clade input cardinalities and singleton members;
+  // actual explicit topology-record bytes, excluding backend growth copies.
+  uint64_t materialized_clade_members{},topology_copy_bytes{},score{},ua_score{};
+  rs_score_metrics verification{};
+  bool prepared{},completed{},optimal{},verified{},cancelled{};
+};
 // Owned canonical fixed-fold carrier over original raw TREE observations.
 // Logical ranks use byte-exact full-name order. Expand each condensed source
 // leaf into its independent-terminal free star, order disjoint slots by their
@@ -105,6 +124,8 @@ struct rs_envelope_metrics {
 // are serial operations on that budget.
 class rs_fold {
   friend class rs_context;
+  bool materialize_root_choice(const rs_fold&,uint64_t root_partition,const buffer<uint64_t>& alternatives,
+      const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,error&) noexcept;
   bool envelope_slot_roots(uint64_t,uint64_t,rs_envelope_detail::query&,buffer<rs_form_ref>&,
                           uint64_t& slot_leaves,rs_envelope_detail::meter&) const noexcept;
   bool prepare_envelope_query(const rs_form_ref*,size_t,rs_envelope_detail::query&,
@@ -137,6 +158,18 @@ class rs_fold {
   // A share from a borrowed workspace view stays workspace-lifetime bounded,
   // although the original named source slot may retire.
   bool share_from(const rs_fold&,error&) noexcept;
+  // Exact bounded search of the CURRENT root-partition/slot product language;
+  // every descendant must be fixed. Derivations may duplicate a topology.
+  // A complete result owns one fixed topology and pins only the original
+  // self-owning observation backing. Raw masks/classes/reference are retained.
+  // Optimal publishes only after independent fixed TOTAL/UA verification;
+  // every resource censor is incomplete and leaves this output unavailable.
+  // All phases, including materialization and verification, share one work
+  // cap. Fixed verification observes cancellation around its bounded pass.
+  // Output and original observation budgets outlive every witness alias;
+  // native failed owners release staged allocations/pins at destruction.
+  bool optimize_root_from(const rs_fold&,const load_options& output,memory_budget& query,
+                          rs_joint_limits,rs_joint_metrics&,error&) noexcept;
   bool shares_backing(const rs_fold&) const noexcept;
   uint64_t reference_count() const noexcept;
   // Exact canonical name/reference/mask/policy comparison, independent of

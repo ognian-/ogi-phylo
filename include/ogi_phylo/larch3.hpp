@@ -218,6 +218,14 @@ struct resident_rs_union_report {
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
+struct resident_rs_optimize_report {
+  rs_fold_handle source{},result{};
+  rs_joint_metrics optimization{};
+  resident_sample_budget output{},query{};
+  uint64_t max_work{},max_classes{},tile_classes{},max_derivations{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
+};
 struct resident_rs_envelopes_report {
   rs_fold_handle source{};
   rs_envelope_metrics analysis{};
@@ -2455,6 +2463,8 @@ class workspace {
   // and synchronous compatibility scratch have separate private limits.
   bool union_rs_folds(const char* destination,rs_fold_handle left,rs_fold_handle right,
                       rs_union_limits,rs_fold_handle&,resident_rs_union_report&,error&) noexcept;
+  bool create_rs_optimized(const char* destination,rs_fold_handle source,rs_joint_limits,
+      rs_fold_handle&,resident_rs_optimize_report&,error&) noexcept;
   // Full-grammar per-class relaxation over a typed immutable fold. Query rows
   // and scratch retire before return; only a complete aggregate is published.
   // This is neither a feasible witness score nor a joint grammar optimum.

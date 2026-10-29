@@ -52,6 +52,7 @@ void usage(FILE* out) {
     "  rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
     "  rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
     "  rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
+    "  rs_optimize(DEST,GRAMMAR); score current root derivations with fixed descendants and own the verified winner.\n"
     "  rs_envelopes(FOLD); bounded per-class relaxation over every grammar choice.\n"
     "  rs_context(FOLD,CUT); fixed-carrier context at a local fold node ID; CUT accepts checked integer expressions.\n"
     "  rs_context_envelopes(CARRIER,CUT,GRAMMAR,PARTITION,SLOT); contextual per-class relaxation over a selected root slot.\n"

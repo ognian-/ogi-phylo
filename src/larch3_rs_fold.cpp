@@ -245,6 +245,66 @@ bool workspace::union_rs_folds(const char* destination,rs_fold_handle left_handl
   }
   return true;
 }
+bool workspace::create_rs_optimized(const char* destination,rs_fold_handle source_handle,rs_joint_limits limits,
+    rs_fold_handle& result,resident_rs_optimize_report& report,error& err) noexcept {
+  report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_classes>options_.max_active_sites)limits.max_classes=options_.max_active_sites;
+  if(limits.tile_classes>options_.tile_sites)limits.tile_classes=options_.tile_sites;
+  report.max_work=limits.work.max_work;report.max_classes=limits.max_classes;
+  report.tile_classes=limits.tile_classes;report.max_derivations=limits.max_derivations;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
+  if(!options_.output_bytes||!options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"RS optimization needs positive output and query limits");
+  uint64_t extra{};
+  if(!checked_add(options_.output_bytes,options_.score_bytes,extra)||
+     !checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS optimization output/query reservation overflows");
+  if(!admission(extra,false,err))return false;
+  memory_budget query{options_.score_bytes};memory_budget* output{};rs_fold* value{};
+  ogi::stop_source cancellation{};
+  const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,request_stop};
+  ogi::stop_callback workspace_stop{options_.cancellation,request_stop};
+  limits.cancellation=cancellation.get_token();
+  const bool prepared=[&]() noexcept {
+    report.attempted=true;
+    if(cancellation.stop_requested()){
+      report.optimization.status=rs_status::incomplete;report.optimization.cancelled=true;
+      return fail(err,errc::resource_limit,0,"RS optimization cancelled at a synchronous boundary");
+    }
+    auto* budget_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!budget_allocation)return false;
+    auto* holder=::new(budget_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};
+    rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    const load_options options{.memory=output,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    if(!value->optimize_root_from(*source,options,query,limits,report.optimization,err))return false;
+    if(cancellation.stop_requested()){
+      report.optimization.status=rs_status::incomplete;report.optimization.cancelled=true;
+      return fail(err,errc::resource_limit,0,"RS optimization cancelled before publication");
+    }
+    return true;
+  }();
+  report.query=budget_metrics(query);if(output)report.output=budget_metrics(*output);
+  report.cancelled=report.optimization.cancelled;
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=0;
+    report.optimization.prepared=false;report.optimization.completed=false;
+    report.optimization.optimal=false;report.optimization.verified=false;
+    report.optimization.score=0;report.optimization.ua_score=0;
+    report.optimization.selected_partition=__UINT64_MAX__;report.optimization.selected_derivation=__UINT64_MAX__;
+    report.optimization.selected_slots=0;report.optimization.verification.completed=false;
+    report.optimization.verification.score=0;report.optimization.verification.ua_score=0;
+    return false;
+  }
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=true;return true;
+}
 bool workspace::rs_envelopes(rs_fold_handle handle,rs_envelope_limits limits,
     resident_rs_envelopes_report& report,error& err) noexcept {
   report={};report.source=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();

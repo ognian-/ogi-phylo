@@ -306,9 +306,10 @@ bool rs_fold::score(rs_limits limits,rs_score_metrics& report,error& err,memory_
   report.prepared=true;
   if(storage_->union_root_){report.status=rs_status::unsupported;
     return fail(err,errc::unsupported,0,"RS fixed-fold scorer does not optimize union grammar choices");}
-  report.nodes=storage_->nodes_.size();report.edges=storage_->alternatives_.size();report.logical_leaves=storage_->observations_.leaf_count();
-  report.physical_leaves=storage_->observations_.physical_leaf_count();report.payloads=storage_->observations_.payload_count();
-  report.sites=storage_->observations_.site_count();report.classes=storage_->observations_.class_count();report.observation_entries=storage_->metrics_.observations.observation_entries;
+  const auto& observed=observations();
+  report.nodes=storage_->nodes_.size();report.edges=storage_->alternatives_.size();report.logical_leaves=observed.leaf_count();
+  report.physical_leaves=observed.physical_leaf_count();report.payloads=observed.payload_count();
+  report.sites=observed.site_count();report.classes=observed.class_count();report.observation_entries=storage_->metrics_.observations.observation_entries;
   const auto take=[&](uint64_t count) noexcept {
     if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS fold score work limit reached");
     report.work+=count;return true;
@@ -316,13 +317,13 @@ bool rs_fold::score(rs_limits limits,rs_score_metrics& report,error& err,memory_
   struct message {uint64_t baseline{};uint8_t states{};};
   const bool completed=[&]() noexcept {
     buffer<message> messages{scratch?*scratch:*storage_->memory_,true};if(!messages.resize(storage_->nodes_.size(),err))return false;
-    for(uint64_t cls=0;cls<storage_->observations_.class_count();++cls){const auto& site_class=*storage_->observations_.class_info(cls);
+    for(uint64_t cls=0;cls<observed.class_count();++cls){const auto& site_class=*observed.class_info(cls);
       for(size_t id=0;id<storage_->nodes_.size();++id){const auto& form=storage_->nodes_[id];auto& output=messages[id];
         if(form.logical_leaf!=__UINT64_MAX__){
           if(!take(1))return false;
-          uint8_t observed{};
-          if(!storage_->observations_.mask(storage_->canonical_to_observation_[size_t(form.logical_leaf)],site_class.representative_site,observed,err))return false;
-          output={0,observed};continue;
+          uint8_t allowed{};
+          if(!mask(form.logical_leaf,site_class.representative_site,allowed,err))return false;
+          output={0,allowed};continue;
         }
         if(form.partition_count!=1)return fail(err,errc::unsupported,id,"RS fixed-fold score does not optimize alternative partitions");
         const auto& partition=storage_->partitions_[size_t(form.partitions_begin)];uint64_t inside[4]{};
