@@ -61,6 +61,29 @@ CANDIDATE_FIELDS = (
 )
 
 
+
+MINIMUM_FIELDS = ("root_message_reads", "root_state_joins", "raw_message_reads", "raw_state_joins")
+
+
+def assert_attached_minima(test, row):
+    """Actual BnB callers own all reads and four-state joins; bypasses do none."""
+    values = tuple(int(row[field]) for field in MINIMUM_FIELDS)
+    if row["branched"] == "0":
+        test.assertEqual(values, (0, 0, 0, 0))
+        return
+    root_reads, root_joins, raw_reads, raw_joins = values
+    test.assertGreater(root_joins, 0)
+    test.assertEqual(root_joins % 4, 0)
+    test.assertGreaterEqual(root_reads, root_joins // 4)
+    if row["completion_ready"] == "1":
+        test.assertGreater(raw_joins, 0)
+        test.assertEqual(raw_joins % 4, 0)
+        test.assertGreaterEqual(raw_reads, raw_joins // 4)
+    else:
+        test.assertEqual((raw_reads, raw_joins), (0, 0))
+    test.assertGreaterEqual(int(row["work"]), sum(values))
+
+
 def root_passes(row):
     """Nominal class passes; proper bounds can consume only a tile prefix."""
     profiles = 1 + int(row["profile_equality_passes"]) if int(row["profile_alternatives"]) else 0
@@ -100,6 +123,7 @@ def assert_default_response_cache(test, row, passes, occurrences=None):
     classes, width, nodes = (int(row[key]) for key in ("classes", "max_tile_classes", "reachable_forms"))
     tiles = (classes + width - 1) // width
     assert_bound_completion(test, row)
+    assert_attached_minima(test, row)
     rejected = int(row["candidate_rejected"])
     processed = int(row["candidate_rejected_class_cells"])
     skipped_tiles = int(row["candidate_skipped_tiles"])
