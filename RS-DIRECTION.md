@@ -21,10 +21,15 @@ targets; generate small exhaustive fixtures for correctness.
 The initial **Stage 1 fixed native-tree observation/objective seam is implemented
 and verified** by [C199/App231](../ckit/CAMPAIGN-199.md): owned original masks,
 reference-aware classes, per-site I/M scoring and an authored score query.
-It uses the declared native multiway/free-star policy; remaining Stage 1
-adapter/serialization limits and stages 2–8 remain **planned**. Existing graph,
-merge, Fitch, anchored extraction, SPR and executor facilities are reusable
-foundations, not an implemented RS chart or certificate. The C194–198/App226–230
+It uses the declared native multiway/free-star policy. The initial **Stage 2
+owned normalized fixed fold is partially implemented and verified** by
+[C200/App232](../ckit/CAMPAIGN-200.md), with explicit records, canonical left-comb
+resolution and authored lifecycle/scoring. It represents one selected display;
+the fixed-fold scorer rejects actual alternative grammars. Remaining Stage 1
+adapter/serialization limits, Stage 2 union/multiple choices, their scorer/chart
+and stages 3–8 remain **planned**. Existing graph, merge, Fitch, anchored
+extraction, SPR and executor facilities are reusable foundations, not an
+implemented RS chart or certificate. The C194–198/App226–230
 authorization is complete and remains closed. This direction itself changes no
 completion ledger or automatic continuation count. The [shared ckit plan](../ckit/PLAN.md)
 owns the separately authorized coordinated campaign scope.
@@ -134,11 +139,14 @@ annotations; distinguish auxiliary-node annotation from Fitch assignment of a
 selected witness. There is no requirement for one stored ancestral labeling to
 be simultaneously optimal for every display of a DAG.
 
-Contract a non-root unary form only with display-preserving propagation of all
-its alternatives. Never remove the fixed UA boundary. Normalize transparent
-unaries before clade interning can turn equal-clade links into self-cycles.
-Under the declared free-label unit-edge objective, contracting a free unary
-path preserves the score; re-read stored-label anchors after rewriting maps.
+Contract a free transparent unary form only with display-preserving propagation
+of all its alternatives. A free real-display root below the fixed UA boundary
+may also contract: the unit-edge M transform is idempotent, so removing that
+free root preserves its attachment response. Never contract or remove the fixed
+UA boundary. Normalize transparent unaries before clade interning can turn
+equal-clade links into self-cycles. Under the declared free-label unit-edge
+objective, contracting a free unary path preserves the score; re-read stored-label
+anchors after rewriting maps.
 
 ## Exact kernels and proof scope
 

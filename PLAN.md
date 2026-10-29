@@ -2,21 +2,82 @@
 
 ## Current five-campaign authorization — C199–203 / larch231–235
 
-**1/5 complete; C199 / larch231 is complete.** Root counted Run1 once at
-[2026-10-29 10:40:37 UTC](../ogi-phylo-results/campaign199-larch231.wyg85u61/run1-completion-checkpoint.json).
-The [new series state](../ogi-phylo-results/five199-state.json) counts only this
-fresh authorization; C194–198/App226–230 remains historical 5/5 and contributes
-no completion here. Qualified source/test heads are shared `16b81cf`, C
-`e137b08`, App `c5973e4` and libogi `d1dcd81`. The checkpoint records native
-idle and unchanged larch2 preservation hashes, while honestly retaining pending
-living-document closure. Choose each next bounded scope from the preceding
-implemented and verified result. Finish exactly four remaining actual campaigns;
-stop at five new completions, with no sixth.
+**2/5 complete; C200 / larch232 is complete.** Root counted Run2 once at
+[2026-10-29 11:24:11 UTC](../ogi-phylo-results/campaign200-larch232.wqvrg0j5/run2-completion-checkpoint.json).
+The [series state](../ogi-phylo-results/five199-state.json) preserves Run1 and
+counts only this fresh authorization; C194–198/App226–230 remains historical
+5/5 and contributes no completion here. Qualified heads are shared `0303d21`,
+C `3931ed1`, App `689f3dd` and libogi `d1dcd81`. The checkpoint records native
+idle and unchanged larch2 hashes, with living-document closure honestly pending.
+Choose each next bounded scope from the preceding implemented and verified
+result. Finish exactly three remaining actual campaigns; stop at five new
+completions, no sixth.
 
-### Run2 — C200 / larch232: being selected
+### Run3 — C201 / larch233: being selected
 
-The next bounded scopes are being selected from Run1's verified result.
-No specific Run2 scope, implementation or pass is claimed here.
+The next bounded scopes are being selected from Run2's verified result.
+No specific Run3 scope, implementation or pass is claimed here.
+
+### Run2 — C200 / larch232: complete
+
+[Campaign scope and results](../ckit/CAMPAIGN-200.md) and
+[evidence directory](../ogi-phylo-results/campaign200-larch232.wqvrg0j5).
+C200 executes FILE array and grouped pointer-to-array typedef ICE bounds through
+deferred ranges and the same authored expression/constant grammar. Point-in-
+source type/tag/enum prefix dependencies, privately staged earlier aliases,
+atomic whole-bank publication and live geometry/withdrawal/repair agree with
+fresh workers 1/4.
+[C result](../ogi-phylo-results/campaign200-larch232.wqvrg0j5/c-result.json):
+Release11 final passes comprise nine first passes and two affected passes after
+source repair; ASan7/UBSan7 pass FIRST, with 276 new CLI checks and 14 probes
+before plus 14 after repair. Production takes 28.763 s; helper commands total
+96.568 s plus 0.927 s of probes / 36 TUs, peak build RSS 170600 KiB, with six
+preexisting warnings. Private alias metadata grows by 4 B per possible name;
+shared schema/capacity/MIR/runtime do not grow.
+
+The first Release failure was 9/11 after two new tests expected a signed-addition
+diagnostic instead of the established signed-arithmetic-overflow text. After
+that test-text repair, a second failure and focused probes exposed a real
+NAME-constraint defect in initial production `981d290`: three invalid hidden/
+future-name cases were accepted, while raw lazy cases returned core_error.
+The nine-line source repair `1308f8a` applies the existing authored binding-read
+rule to every retained NAME before reductions. All five invalid variants,
+including raw lazy forms, now report undeclared_name for workers 1/4, and both
+valid controls pass. Original failures, false accepts, probe outputs and narrow
+two-test retries remain recorded; no residual raw-diagnostic limitation is
+claimed. FILE ICE support remains the supported 32-bit grammar; LOCAL/member/
+general direct bounds and FILE call-namespace integration remain future.
+
+App232 implements and verifies a partial Stage 2 owned canonical single-display
+label-free fixed fold with explicit clade/form/partition/slot/alternative records.
+Condensed expansion, free-unary contraction before interning and canonical
+left-comb resolution retain the full name/mask/reference universe. Free real
+display roots below UA may contract by the idempotent M transform; fixed UA is
+never contracted. Typed fold handles use the existing 16 workspace slots with
+authored create/score/stats/drop operations.
+[App result](../ogi-phylo-results/campaign200-larch232.wqvrg0j5/app-result.json):
+Release8/ASan5/UBSan5 pass FIRST, with 866 independent normalized-display oracle
+cases per profile. Canonical order, true normalized reingestion/idempotence,
+source-free observations, collisions, stale/foreign handles, graph-kind fences,
+budgets/cancellation and authored lifecycles pass across chain/CDRA and workers
+1/4. Production takes 55.008 s (29 initial TUs plus one affected field-order
+rebuild); actual commands total 166.682 s / 105 TUs, peak build RSS 277816 KiB,
+with no warnings.
+
+App review repaired the objects-field order before the source commit, preserving
+older fields and rebuilding only the affected source. Root's first test build
+requested an unknown target and compiled zero TUs; the corrected target list
+uses the actual fundamental/object tests. These events remain recorded, and no
+test failure is hidden. The fixed-fold scorer rejects actual alternative
+grammars: union, multiple choices/their scorer or chart, envelopes, outside
+responses, families, local search and witness export/persistence remain planned.
+Original unresolved observation topology remains owned and byte-budgeted beside
+normalized forms. Canonical resolution can change TOTAL/UA versus native
+multiway scoring; no invariance, timing win, biological gain or new real-data
+measurement is claimed. Prior audit limits remain in force, with no rejected
+audit retried. Full C, non-ML/NN parity and release qualification remain
+unfinished. Root retains four compiler jobs, per-track serial profiles and
+CTest1 globally; commits stay local, no push.
 
 ### Run1 — C199 / larch231: complete
 
@@ -88,10 +149,12 @@ The [RS implementation direction](RS-DIRECTION.md) governs the user-authorized
 clean-room RS workstream from 2026-10-29: corrected observation/message/grammar
 contracts, exact bounded charts, partitioned family bounds, context search and
 durable accumulated folds. App231 implements and verifies the initial Stage 1
-fixed native-tree observation/objective seam and authored score query. Remaining
-Stage 1 limits and stages 2–8 remain planned. Advance useful scripted vertical
-slices through authored syntax/semantic rules and small compiled kernels,
-with explicit ownership, budgets and deterministic parallelism.
+fixed native-tree observation/objective seam and authored score query. App232
+partially implements and verifies Stage 2's owned normalized fixed fold and
+authored lifecycle/scoring. Remaining Stage 1 limits, union/multiple choices
+and their scorer/chart, and stages 3–8 remain planned. Advance useful scripted
+vertical slices through authored syntax/semantic rules and small compiled
+kernels, with explicit ownership, budgets and deterministic parallelism.
 
 RS now progresses alongside unfinished non-ML/NN parity; it is the explicit
 exception to earlier blanket deferral of novel algorithms. Other parity priorities
