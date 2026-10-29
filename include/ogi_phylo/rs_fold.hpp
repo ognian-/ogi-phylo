@@ -16,9 +16,12 @@ struct rs_fold_slot {leaf_set_handle clade{};uint64_t alternatives_begin{},alter
 struct rs_fold_metrics {
   rs_status status{rs_status::unavailable};
   rs_score_metrics observations{};
+  // Local stored records, not a count of all reachable pinned ancestors.
   uint64_t nodes{},partitions{},slots{},alternatives{},logical_leaves{},classes{};
   uint64_t contracted_unaries{},condensed_stars{},auxiliary_nodes{},work{};
-  bool prepared{};
+  uint64_t direct_parents{},parent_depth{};
+  uint64_t root_partitions{},root_slots{},root_alternatives{};
+  bool prepared{},root_union{};
 };
 enum class rs_compatibility : uint8_t { unknown, compatible, reference_identity, reference_states, leaf_names, masks, policy };
 struct rs_compat_metrics {
@@ -26,6 +29,41 @@ struct rs_compat_metrics {
   rs_compatibility reason{rs_compatibility::unknown};
   uint64_t work{},names_checked{},payload_pairs{},entries_checked{},reference_sites{},reference_identity_bytes{},cache_hits{},cache_probes{};
   bool completed{},compatible{};
+};
+// Borrowed owner-qualified refs; their source backing must remain retained.
+class rs_form_ref {
+  const void* owner_{};uint64_t id_{__UINT64_MAX__};
+  rs_form_ref(const void* o,uint64_t i) noexcept:owner_{o},id_{i}{} friend class rs_fold;
+ public:rs_form_ref() noexcept=default;friend bool operator==(rs_form_ref,rs_form_ref) noexcept=default;
+};
+class rs_partition_ref {
+  const void* owner_{};uint64_t id_{__UINT64_MAX__};
+  rs_partition_ref(const void* o,uint64_t i) noexcept:owner_{o},id_{i}{} friend class rs_fold;
+ public:rs_partition_ref() noexcept=default;friend bool operator==(rs_partition_ref,rs_partition_ref) noexcept=default;
+};
+class rs_slot_ref {
+  const void* owner_{};uint64_t id_{__UINT64_MAX__};
+  rs_slot_ref(const void* o,uint64_t i) noexcept:owner_{o},id_{i}{} friend class rs_fold;
+ public:rs_slot_ref() noexcept=default;friend bool operator==(rs_slot_ref,rs_slot_ref) noexcept=default;
+};
+class rs_clade_ref {
+  const void* owner_{};leaf_set_handle key_{};
+  rs_clade_ref(const void* o,leaf_set_handle k) noexcept:owner_{o},key_{k}{} friend class rs_fold;
+ public:rs_clade_ref() noexcept=default;
+};
+class rs_clade_cursor {
+  const void* owner_{};leaf_set_cursor cursor_{};friend class rs_fold;
+ public:rs_clade_cursor() noexcept=default;
+};
+struct rs_form_view {rs_clade_ref clade{};uint64_t partition_count{},logical_leaf{__UINT64_MAX__};};
+struct rs_partition_view {uint64_t slot_count{};};
+struct rs_slot_view {rs_clade_ref clade{};uint64_t alternative_count{};};
+struct rs_union_limits {rs_limits work{};uint64_t max_depth{64};};
+struct rs_union_metrics {
+  rs_status status{rs_status::unavailable};rs_compat_metrics compatibility{};
+  uint64_t work{},local_nodes{},local_partitions{},local_slots{},local_alternatives{};
+  uint64_t root_partitions{},root_slots{},root_alternatives{},direct_parents{},parent_depth{};
+  bool prepared{},shared_fast_path{};
 };
 
 // Owned canonical fixed-fold carrier over original raw TREE observations.
@@ -37,14 +75,18 @@ struct rs_compat_metrics {
 // before emitting forms. The fixed reference UA is a separate retained closure
 // policy and is never contracted or introduced as a free form.
 //
-// Stage2 ingestion produces one partition and one alternative in each slot.
-// score() scores exactly that single display, rejecting genuine choices; it is
+// initialize() produces one partition and one alternative in each slot.
+// union_from() adds root-local choices over retained sources. Local array
+// accessors (root/count/node/partition/slot/alternative) are fixed-only; root
+// unions use qualified views. score() rejects union choices; it is
 // not a joint chart or an optimizer over grammar alternatives. No serialization
 // or ordinary graph merger semantics are changed. All sources may retire after
 // successful initialization. The private budget outlives this owner and scores
 // are serial operations on that budget.
 class rs_fold {
   struct backing;
+  static void release_backing(backing*) noexcept;
+  bool fixed_storage() const noexcept;
   backing* storage_{};
   // Empty accessors keep safe unavailable records without dynamic singletons;
   // these default objects allocate no payload.
@@ -57,6 +99,11 @@ class rs_fold {
   rs_fold(const rs_fold&)=delete;
   rs_fold& operator=(const rs_fold&)=delete;
   bool initialize(const graph&,const load_options&,rs_limits,rs_fold_metrics&,error&) noexcept;
+  // Root-local union only: distinct partitions remain OR; compatible root
+  // partitions merge slot alternatives. No enrichment inside child forms.
+  // Parents and their budgets outlive all descendants; depth is capped at64.
+  bool union_from(const rs_fold&,const rs_fold&,const load_options& output,memory_budget& query,
+                  rs_union_limits,rs_union_metrics&,error&) noexcept;
   // O(1), no payload copy. Native backing budget outlives ALL aliases. Retain
   // and release are serial; scores can use independent private scratch.
   // A share from a borrowed workspace view stays workspace-lifetime bounded,
@@ -66,6 +113,9 @@ class rs_fold {
   uint64_t reference_count() const noexcept;
   // Exact canonical name/reference/mask/policy comparison, independent of
   // topology/class IDs. Query-local cache hashes never establish equality.
+  // Scratch differs from both immediate owners and delegated observation
+  // owners. Other ancestor budgets are caller-owned lifetime obligations;
+  // retain/release and construction remain serial.
   bool compatible_with(const rs_fold&,memory_budget& scratch,rs_limits,rs_compat_metrics&,error&) const noexcept;
   bool score(rs_limits,rs_score_metrics&,error&,memory_budget* scratch=nullptr) const noexcept;
   bool usable() const noexcept;
@@ -76,6 +126,19 @@ class rs_fold {
   uint64_t partition_count() const noexcept;
   uint64_t slot_count() const noexcept;
   uint64_t alternative_count() const noexcept;
+  // Local-array controls below apply only to fixed folds. Union grammars use
+  // these by-value qualified views. Ref lifetime is borrowed, not checked by a
+  // registry; returned refs may inspect live pinned ancestors or other live
+  // native owners. Workspace ownership handles retain their separate checks.
+  rs_form_ref root_form() const noexcept;
+  bool form_view(rs_form_ref,rs_form_view&,error&) const noexcept;
+  bool partition_at(rs_form_ref,uint64_t,rs_partition_ref&,error&) const noexcept;
+  bool partition_view(rs_partition_ref,rs_partition_view&,error&) const noexcept;
+  bool slot_at(rs_partition_ref,uint64_t,rs_slot_ref&,error&) const noexcept;
+  bool slot_view(rs_slot_ref,rs_slot_view&,error&) const noexcept;
+  bool alternative_at(rs_slot_ref,uint64_t,rs_form_ref&,error&) const noexcept;
+  bool begin_clade(rs_clade_ref,rs_clade_cursor&,error&) const noexcept;
+  bool next_clade(rs_clade_cursor&,uint64_t&) const noexcept;
   const rs_fold_node* node(uint64_t) const noexcept;
   const rs_fold_partition* partition(uint64_t) const noexcept;
   const rs_fold_slot* slot(uint64_t) const noexcept;

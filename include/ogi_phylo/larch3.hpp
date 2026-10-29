@@ -128,8 +128,9 @@ struct resident_parallel_extraction_report {
   uint64_t source_current_bytes{}, controller_current_bytes{};
 };
 struct workspace_graph_row {
-  // Historical name: one tagged named-object row. Fold nodes/edges mean form
-  // and explicit-alternative counts; its handle cannot borrow a native graph.
+  // Historical name: one tagged named-object row. Fold nodes/edges are local
+  // stored form/alternative counts, not reachable displays or parent records;
+  // its handle cannot borrow a native graph.
   char name[64]{};
   object_handle handle{};
   object_kind kind{};
@@ -208,6 +209,13 @@ struct resident_rs_compat_report {
   resident_sample_budget score{};
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},completed{},cancelled{};
+};
+struct resident_rs_union_report {
+  rs_fold_handle left{},right{},result{};
+  rs_union_metrics preparation{};
+  resident_sample_budget output{},query{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
 };
 struct resident_sample_job_report {
   uint64_t id{};
@@ -2417,6 +2425,11 @@ class workspace {
                      resident_rs_share_report&,error&) noexcept;
   bool compatible_rs_folds(rs_fold_handle left,rs_fold_handle right,rs_limits,
                            resident_rs_compat_report&,error&) noexcept;
+  // Root partitions merge only when their canonical child clades agree.
+  // Unchanged subtrees retain their immutable parent backings; output records
+  // and synchronous compatibility scratch have separate private limits.
+  bool union_rs_folds(const char* destination,rs_fold_handle left,rs_fold_handle right,
+                      rs_union_limits,rs_fold_handle&,resident_rs_union_report&,error&) noexcept;
   // Explicit finite completed-packet best checkpoint on an actual SPR-eligible
   // loaded/sampled/Fitch/imported TREE. Source stays immutable; fragments defer.
   // Reserve controller, each lane WORK/SCORE, private MAIN and OUTPUT limits

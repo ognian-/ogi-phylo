@@ -1203,7 +1203,8 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
       row.nodes = object.value->nodes.size(); row.edges = object.value->edges.size();
       row.mutations = object.value->mutations.size();
     } else {
-      row.nodes = object.fold->node_count(); row.edges = object.fold->alternative_count();
+      const auto& fold = object.fold->metrics();
+      row.nodes = fold.nodes; row.edges = fold.alternatives;
       ++snapshot.fold_count;
     }
     row.load_number = object.load_number;

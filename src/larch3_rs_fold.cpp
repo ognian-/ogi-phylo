@@ -173,4 +173,76 @@ bool workspace::compatible_rs_folds(rs_fold_handle left_handle,rs_fold_handle ri
   }();
   report.score=budget_metrics(query);report.completed=completed;return completed;
 }
+bool workspace::union_rs_folds(const char* destination,rs_fold_handle left_handle,rs_fold_handle right_handle,
+    rs_union_limits limits,rs_fold_handle& result,resident_rs_union_report& report,error& err) noexcept {
+  report={};report.left=left_handle;report.right=right_handle;timer elapsed{report.total_ns};
+  reclaim_rs_budgets();
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  const auto* left=rs_fold_view(left_handle,err);if(!left)return false;
+  const auto* right=rs_fold_view(right_handle,err);if(!right)return false;
+  auto* left_budget=objects_[left_handle.slot].private_budget;
+  auto* right_budget=objects_[right_handle.slot].private_budget;
+  if(!left_budget||!right_budget)
+    return fail(err,errc::invalid_graph,0,"RS union sources need backing budget holders");
+  // Compatibility still runs for these candidates. Its successful fast path
+  // alone may omit a new output budget and retain the existing left backing.
+  const bool same_backing=left->shares_backing(*right);
+  const bool fast_candidate=same_backing||
+    (left->observations().leaf_count()==1&&right->observations().leaf_count()==1);
+  const uint64_t query_bytes=same_backing?0:options_.score_bytes;
+  if(!same_backing&&!query_bytes)return fail(err,errc::resource_limit,0,"RS union needs a positive query limit");
+  if(!fast_candidate&&!options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"RS union needs a positive private output limit");
+  uint64_t extra=query_bytes;
+  if(!fast_candidate&&!checked_add(extra,options_.output_bytes,extra))
+    return fail(err,errc::overflow,0,"RS union output/query reservation overflows");
+  if(!checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS union aggregate reservation overflows");
+  if(!admission(extra,false,err))return false;
+  memory_budget query{query_bytes};memory_budget* output{};rs_fold* value{};
+  const bool prepared=[&]() noexcept {
+    if(!fast_candidate){
+      auto* allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!allocation)return false;
+      auto* holder=::new(allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};
+      rs_budgets_=holder;output=&holder->budget;
+    }
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};report.attempted=true;
+    if(options_.cancellation.stop_requested()){
+      report.cancelled=true;report.preparation.status=rs_status::incomplete;
+      return fail(err,errc::resource_limit,0,"RS union cancelled at a synchronous boundary");
+    }
+    const load_options options{.memory=output,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    if(!value->union_from(*left,*right,options,query,limits,report.preparation,err))return false;
+    if(options_.cancellation.stop_requested()){
+      report.cancelled=true;report.preparation.status=rs_status::incomplete;
+      return fail(err,errc::resource_limit,0,"RS union cancelled before publication");
+    }
+    return true;
+  }();
+  report.query=budget_metrics(query);
+  if(output)report.output=budget_metrics(*output);
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=0;return false;
+  }
+  memory_budget* retained=value->shares_backing(*left)?left_budget:output;
+  if(!retained){
+    value->~rs_fold();memory_->deallocate(value);reclaim_rs_budgets();
+    report.output.current_bytes=0;
+    return fail(err,errc::invalid_graph,0,"RS union produced no owned backing budget");
+  }
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=retained;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=true;
+  // An unused provisional output holder is never a published reservation.
+  if(retained!=output){
+    reclaim_rs_budgets();report.output={};
+    if(!checked_add(reserved_bytes(),query_bytes,report.reserved_bytes))
+      report.reserved_bytes=__UINT64_MAX__;
+  }
+  return true;
+}
 } // namespace ogi_phylo::larch3

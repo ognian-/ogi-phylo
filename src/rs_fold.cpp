@@ -1,14 +1,6 @@
-#include <ogi_phylo/rs_fold.hpp>
+#include "rs_fold_internal.hpp"
 
 namespace ogi_phylo {
-struct rs_fold::backing {
-  uint64_t references_{1};memory_budget* memory_{};
-  rs_tree observations_{};storage_pool pool_{};leaf_set_store clades_{};
-  buffer<rs_fold_node> nodes_{};buffer<rs_fold_partition> partitions_{};
-  buffer<rs_fold_slot> slots_{};buffer<uint64_t> alternatives_{},canonical_to_observation_{};
-  uint64_t root_{__UINT64_MAX__};rs_fold_metrics metrics_{};
-  rs_resolution policy_{rs_resolution::canonical_left_comb};bool ready_{},force_collisions_{};
-};
 namespace {
 bool consume(rs_limits limits,rs_fold_metrics& report,uint64_t count,error& err) noexcept {
   if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS fold work limit reached");
@@ -35,19 +27,24 @@ bool sort_ids(uint64_t* values,size_t count,compare_ids compare,void* context,er
 }
 }
 rs_fold::~rs_fold(){
-  if(!storage_)return;
-  auto* owner=storage_;storage_=nullptr;
-  if(--owner->references_)return;
+  auto* owner=storage_;storage_=nullptr;release_backing(owner);
+}
+void rs_fold::release_backing(backing* owner) noexcept {
+  if(!owner||--owner->references_)return;
+  auto* left=owner->parents_[0];auto* right=owner->parents_[1];
   auto* memory=owner->memory_;owner->~backing();memory->deallocate(owner);
+  // Union construction caps retained depth at64, independent of caller caps.
+  release_backing(left);release_backing(right);
 }
 bool rs_fold::usable() const noexcept{return storage_&&storage_->ready_;}
-uint64_t rs_fold::root() const noexcept{return usable()?storage_->root_:__UINT64_MAX__;}
+bool rs_fold::fixed_storage() const noexcept{return usable()&&!storage_->union_root_;}
+uint64_t rs_fold::root() const noexcept{return fixed_storage()?storage_->root_:__UINT64_MAX__;}
 const rs_fold_metrics& rs_fold::metrics() const noexcept{return storage_?storage_->metrics_:unavailable_metrics_;}
-const rs_tree& rs_fold::observations() const noexcept{return storage_?storage_->observations_:unavailable_observations_;}
-uint64_t rs_fold::node_count() const noexcept{return usable()?storage_->nodes_.size():0;}
-uint64_t rs_fold::partition_count() const noexcept{return usable()?storage_->partitions_.size():0;}
-uint64_t rs_fold::slot_count() const noexcept{return usable()?storage_->slots_.size():0;}
-uint64_t rs_fold::alternative_count() const noexcept{return usable()?storage_->alternatives_.size():0;}
+const rs_tree& rs_fold::observations() const noexcept{return storage_&&storage_->observation_owner_?storage_->observation_owner_->observations_:unavailable_observations_;}
+uint64_t rs_fold::node_count() const noexcept{return fixed_storage()?storage_->nodes_.size():0;}
+uint64_t rs_fold::partition_count() const noexcept{return fixed_storage()?storage_->partitions_.size():0;}
+uint64_t rs_fold::slot_count() const noexcept{return fixed_storage()?storage_->slots_.size():0;}
+uint64_t rs_fold::alternative_count() const noexcept{return fixed_storage()?storage_->alternatives_.size():0;}
 bool rs_fold::shares_backing(const rs_fold& other) const noexcept{return usable()&&other.usable()&&storage_==other.storage_;}
 uint64_t rs_fold::reference_count() const noexcept{return usable()?storage_->references_:0;}
 bool rs_fold::share_from(const rs_fold& source,error& err) noexcept {
@@ -57,21 +54,24 @@ bool rs_fold::share_from(const rs_fold& source,error& err) noexcept {
   if(source.storage_->references_==__UINT64_MAX__)return fail(err,errc::overflow,0,"RS immutable backing reference count overflows");
   ++source.storage_->references_;storage_=source.storage_;return true;
 }
-const rs_fold_node* rs_fold::node(uint64_t id) const noexcept{return usable()&&id<storage_->nodes_.size()?&storage_->nodes_[size_t(id)]:nullptr;}
-const rs_fold_partition* rs_fold::partition(uint64_t id) const noexcept{return usable()&&id<storage_->partitions_.size()?&storage_->partitions_[size_t(id)]:nullptr;}
-const rs_fold_slot* rs_fold::slot(uint64_t id) const noexcept{return usable()&&id<storage_->slots_.size()?&storage_->slots_[size_t(id)]:nullptr;}
-uint64_t rs_fold::alternative(uint64_t id) const noexcept{return usable()&&id<storage_->alternatives_.size()?storage_->alternatives_[size_t(id)]:__UINT64_MAX__;}
+const rs_fold_node* rs_fold::node(uint64_t id) const noexcept{return fixed_storage()&&id<storage_->nodes_.size()?&storage_->nodes_[size_t(id)]:nullptr;}
+const rs_fold_partition* rs_fold::partition(uint64_t id) const noexcept{return fixed_storage()&&id<storage_->partitions_.size()?&storage_->partitions_[size_t(id)]:nullptr;}
+const rs_fold_slot* rs_fold::slot(uint64_t id) const noexcept{return fixed_storage()&&id<storage_->slots_.size()?&storage_->slots_[size_t(id)]:nullptr;}
+uint64_t rs_fold::alternative(uint64_t id) const noexcept{return fixed_storage()&&id<storage_->alternatives_.size()?storage_->alternatives_[size_t(id)]:__UINT64_MAX__;}
 byte_view rs_fold::name(uint64_t rank) const noexcept {
-  return usable()&&rank<storage_->canonical_to_observation_.size()?storage_->observations_.name(storage_->canonical_to_observation_[size_t(rank)]):byte_view{};
+  if(!usable())return {};
+  const auto* owner=storage_->observation_owner_;
+  return rank<owner->canonical_to_observation_.size()?owner->observations_.name(owner->canonical_to_observation_[size_t(rank)]):byte_view{};
 }
 bool rs_fold::mask(uint64_t rank,uint64_t site,uint8_t& out,error& err) const noexcept {
-  if(!usable()||rank>=storage_->canonical_to_observation_.size())return fail(err,errc::invalid_graph,rank,"RS fold logical leaf index is invalid");
-  return storage_->observations_.mask(storage_->canonical_to_observation_[size_t(rank)],site,out,err);
+  if(!usable()||rank>=storage_->observation_owner_->canonical_to_observation_.size())return fail(err,errc::invalid_graph,rank,"RS fold logical leaf index is invalid");
+  const auto* owner=storage_->observation_owner_;
+  return owner->observations_.mask(owner->canonical_to_observation_[size_t(rank)],site,out,err);
 }
 leaf_set_cursor rs_fold::begin_clade(uint64_t form) const noexcept {
-  return usable()&&form<storage_->nodes_.size()?storage_->clades_.begin(storage_->nodes_[size_t(form)].clade):leaf_set_cursor{};
+  return fixed_storage()&&form<storage_->nodes_.size()?storage_->clades_.begin(storage_->nodes_[size_t(form)].clade):leaf_set_cursor{};
 }
-bool rs_fold::next_clade(leaf_set_cursor& cursor,uint64_t& rank) const noexcept{return usable()&&storage_->clades_.next(cursor,rank);}
+bool rs_fold::next_clade(leaf_set_cursor& cursor,uint64_t& rank) const noexcept{return fixed_storage()&&storage_->clades_.next(cursor,rank);}
 
 bool rs_fold::initialize(const graph& source,const load_options& options,rs_limits limits,rs_fold_metrics& report,error& err) noexcept {
   report={};if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS fold initialized twice");}
@@ -82,7 +82,7 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_limi
   // final serial release, including when every named source slot has retired.
   auto* allocation=options.memory->allocate(sizeof(backing),err);
   if(!allocation){report.status=failure_status(err);return false;}
-  storage_=::new(allocation) backing{};storage_->memory_=options.memory;storage_->force_collisions_=options.force_hash_collisions;
+  storage_=::new(allocation) backing{};storage_->memory_=options.memory;storage_->observation_owner_=storage_;storage_->force_collisions_=options.force_hash_collisions;
   const bool completed=[&]() noexcept {
     if(!storage_->observations_.initialize(source,options,limits,report.observations,err)){report.work=report.observations.work;return false;}
     report.work=report.observations.work;storage_->memory_=options.memory;
@@ -204,12 +204,16 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_limi
   }();
   report.nodes=storage_->nodes_.size();report.partitions=storage_->partitions_.size();report.slots=storage_->slots_.size();report.alternatives=storage_->alternatives_.size();
   report.logical_leaves=storage_->observations_.leaf_count();report.classes=storage_->observations_.class_count();report.prepared=completed;
+  if(completed){const auto& root=storage_->nodes_[size_t(storage_->root_)];report.root_partitions=root.partition_count;
+    if(root.partition_count){const auto& part=storage_->partitions_[size_t(root.partitions_begin)];report.root_slots=part.slot_count;
+      for(uint64_t i=0;i<part.slot_count;++i)report.root_alternatives+=storage_->slots_[size_t(part.slots_begin+i)].alternative_count;}}
   report.status=completed?rs_status::ready:failure_status(err);storage_->metrics_=report;return completed;
 }
 bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_limits limits,rs_compat_metrics& report,error& err) const noexcept {
   report={};
   if(!usable()||!other.usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS compatibility needs two ready folds");}
-  if(&scratch==storage_->memory_||&scratch==other.storage_->memory_){report.status=rs_status::invalid;
+  if(&scratch==storage_->memory_||&scratch==other.storage_->memory_||
+     &scratch==storage_->observation_owner_->memory_||&scratch==other.storage_->observation_owner_->memory_){report.status=rs_status::invalid;
     return fail(err,errc::invalid_graph,0,"RS compatibility needs distinct private query scratch");}
   const auto take=[&](uint64_t count) noexcept {
     if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS compatibility work limit reached");
@@ -220,7 +224,8 @@ bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_lim
     if(!take(1))return false;
     if(storage_==other.storage_){report.compatible=true;report.reason=rs_compatibility::compatible;return true;}
     if(storage_->policy_!=other.storage_->policy_)return different(rs_compatibility::policy);
-    const auto& left=storage_->observations_;const auto& right=other.storage_->observations_;
+    const auto* left_owner=storage_->observation_owner_;const auto* right_owner=other.storage_->observation_owner_;
+    const auto& left=left_owner->observations_;const auto& right=right_owner->observations_;
     const auto left_reference=left.reference_identity(),right_reference=right.reference_identity();
     if(left_reference.size!=right_reference.size)return different(rs_compatibility::reference_identity);
     for(size_t i=0;i<left_reference.size;++i){
@@ -234,7 +239,7 @@ bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_lim
       ++report.reference_sites;
       if(left.reference_[i]!=right.reference_[i])return different(rs_compatibility::reference_states);
     }
-    if(storage_->canonical_to_observation_.size()!=other.storage_->canonical_to_observation_.size())return different(rs_compatibility::leaf_names);
+    if(left_owner->canonical_to_observation_.size()!=right_owner->canonical_to_observation_.size())return different(rs_compatibility::leaf_names);
     struct payload_pair {uint64_t left{__UINT64_MAX__},right{__UINT64_MAX__};};
     buffer<payload_pair> cache{scratch,true};size_t pairs{};
     const bool collisions=storage_->force_collisions_||other.storage_->force_collisions_;
@@ -258,14 +263,14 @@ bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_lim
       }
       cache=static_cast<buffer<payload_pair>&&>(next);return true;
     };
-    for(size_t rank=0;rank<storage_->canonical_to_observation_.size();++rank){
+    for(size_t rank=0;rank<left_owner->canonical_to_observation_.size();++rank){
       if(!take(1))return false;
       ++report.names_checked;
       const auto a=name(rank),b=other.name(rank);
       if(a.size!=b.size)return different(rs_compatibility::leaf_names);
       for(size_t i=0;i<a.size;++i){if(!take(1))return false;if(a.data[i]!=b.data[i])return different(rs_compatibility::leaf_names);}
-      const auto lp=left.leaves_[size_t(storage_->canonical_to_observation_[rank])].payload;
-      const auto rp=right.leaves_[size_t(other.storage_->canonical_to_observation_[rank])].payload;
+      const auto lp=left.leaves_[size_t(left_owner->canonical_to_observation_[rank])].payload;
+      const auto rp=right.leaves_[size_t(right_owner->canonical_to_observation_[rank])].payload;
       if(cache.empty()||pairs>=cache.size()/2)if(!grow())return false;
       auto slot=size_t(pair_hash(lp,rp))&(cache.size()-1);bool hit{};
       while(cache[slot].left!=__UINT64_MAX__){
@@ -299,6 +304,8 @@ bool rs_fold::score(rs_limits limits,rs_score_metrics& report,error& err,memory_
   report={};report.resolution=rs_resolution::canonical_left_comb;
   if(!usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS fold is not ready");}
   report.prepared=true;
+  if(storage_->union_root_){report.status=rs_status::unsupported;
+    return fail(err,errc::unsupported,0,"RS fixed-fold scorer does not optimize union grammar choices");}
   report.nodes=storage_->nodes_.size();report.edges=storage_->alternatives_.size();report.logical_leaves=storage_->observations_.leaf_count();
   report.physical_leaves=storage_->observations_.physical_leaf_count();report.payloads=storage_->observations_.payload_count();
   report.sites=storage_->observations_.site_count();report.classes=storage_->observations_.class_count();report.observation_entries=storage_->metrics_.observations.observation_entries;

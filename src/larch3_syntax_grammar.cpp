@@ -74,6 +74,7 @@ constexpr atom rs_fold_stats_keyword{atom_kind::literal, {"rs_fold_stats", 13}};
 constexpr atom rs_drop_keyword{atom_kind::literal, {"rs_drop", 7}};
 constexpr atom rs_share_keyword{atom_kind::literal, {"rs_share", 8}};
 constexpr atom rs_compatible_keyword{atom_kind::literal, {"rs_compatible", 13}};
+constexpr atom rs_union_keyword{atom_kind::literal, {"rs_union", 8}};
 constexpr atom save_keyword{atom_kind::literal, {"save", 4}};
 constexpr atom drop_keyword{atom_kind::literal, {"drop", 4}};
 constexpr atom validate_keyword{atom_kind::literal, {"validate", 8}};
@@ -86,6 +87,7 @@ constexpr atom rs_fold_stats_named[]{rs_fold_stats_keyword, opening, name, closi
 constexpr atom rs_drop_named[]{rs_drop_keyword, opening, name, closing};
 constexpr atom rs_share_named[]{rs_share_keyword, opening, name, comma, base_name, closing};
 constexpr atom rs_compatible_named[]{rs_compatible_keyword, opening, name, comma, base_name, closing};
+constexpr atom rs_union_named[]{rs_union_keyword, opening, name, comma, base_name, comma, fragment_name, closing};
 constexpr atom drop_named[]{drop_keyword, opening, name, closing};
 constexpr atom save_quoted[]{save_keyword, opening, name, comma, quoted, closing};
 constexpr atom save_named[]{save_keyword, opening, name, comma, alias_name, closing};
@@ -136,23 +138,26 @@ constexpr production rs_alternatives[]{
   {3,uint64_t{1}<<(stats_kind-1),rs_fold_stats_named,4},
   {4,uint64_t{1}<<(stats_kind-1),rs_drop_named,4},
   {5,uint64_t{1}<<(stats_kind-1),rs_share_named,6},
-  {6,uint64_t{1}<<(stats_kind-1),rs_compatible_named,6}
+  {6,uint64_t{1}<<(stats_kind-1),rs_compatible_named,6},
+  {7,uint64_t{1}<<(stats_kind-1),rs_union_named,8}
 };
-constexpr syntax_description rs_syntax{rs_alternatives,6,true};
+constexpr syntax_description rs_syntax{rs_alternatives,7,true};
 constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_score},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold},
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_fold_stats},
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_drop},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_share},
-  {stats_kind,2,object_path::none,save_format::native,object_query::rs_compatible}
+  {stats_kind,2,object_path::none,save_format::native,object_query::rs_compatible},
+  {stats_kind,3,object_path::none,save_format::native,object_query::rs_union}
 };
 constexpr production rs_prefix[]{
   {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
   {3,0,rs_fold_stats_named,1},{4,0,rs_drop_named,1},
-  {5,0,rs_share_named,1},{6,0,rs_compatible_named,1}
+  {5,0,rs_share_named,1},{6,0,rs_compatible_named,1},
+  {7,0,rs_union_named,1}
 };
-constexpr syntax_description rs_keywords{rs_prefix,6,false};
+constexpr syntax_description rs_keywords{rs_prefix,7,false};
 constexpr production object_prefix[]{
   {uint32_t(load_kind),0,load_quoted,1}, {uint32_t(stats_kind),0,stats_named,1},
   {uint32_t(save_kind),0,save_quoted,1}, {uint32_t(drop_kind),0,drop_named,1},
@@ -193,6 +198,7 @@ constexpr atom rs_fold_stats_bad[]{rs_fold_stats_keyword,opening,role0,closing};
 constexpr atom rs_drop_bad[]{rs_drop_keyword,opening,role0,closing};
 constexpr atom rs_share_bad[]{rs_share_keyword,opening,role0,comma,role1,closing};
 constexpr atom rs_compatible_bad[]{rs_compatible_keyword,opening,role0,comma,role1,closing};
+constexpr atom rs_union_bad[]{rs_union_keyword,opening,role0,comma,role1,comma,role2,closing};
 constexpr atom drop_bad[]{drop_keyword,opening,role0,closing};
 constexpr atom validate_bad1[]{validate_keyword,opening,role0,closing};
 constexpr atom validate_bad2[]{validate_keyword,opening,role0,comma,role1,closing};
@@ -207,9 +213,10 @@ constexpr syntax_description object_diagnostics{object_probes,8,true};
 constexpr production rs_probes[]{
   {0,0,rs_score_bad,4},{1,0,rs_fold_bad,6},
   {2,0,rs_fold_stats_bad,4},{3,0,rs_drop_bad,4},
-  {4,0,rs_share_bad,6},{5,0,rs_compatible_bad,6}
+  {4,0,rs_share_bad,6},{5,0,rs_compatible_bad,6},
+  {6,0,rs_union_bad,8}
 };
-constexpr syntax_description rs_diagnostics{rs_probes,6,true};
+constexpr syntax_description rs_diagnostics{rs_probes,7,true};
 constexpr atom help_keyword{atom_kind::literal,{"help",4}};
 constexpr atom quit_keyword{atom_kind::literal,{"quit",4}};
 constexpr atom objects_keyword{atom_kind::literal,{"objects",7}};
@@ -2363,6 +2370,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_drop:return "expected rs_drop(FOLD)";
     case object_query::rs_share:return "expected rs_share(DEST, FOLD)";
     case object_query::rs_compatible:return "expected rs_compatible(LEFT, RIGHT)";
+    case object_query::rs_union:return "expected rs_union(DEST, LEFT, RIGHT)";
     case object_query::inventory:break;
   }
   switch (kind) {

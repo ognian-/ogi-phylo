@@ -1010,7 +1010,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       syntax.words[1 + 2 * i] = token.source.begin - origin;
       syntax.words[2 + 2 * i] = token.source.end - origin;
     }
-    if (object.kind == grammar_detail::validate_kind)
+    if (object.kind == grammar_detail::validate_kind || object.query==grammar_detail::object_query::rs_union)
       syntax.words[list_name_count_word] = object.name_count;
     if (object.kind == grammar_detail::save_kind)
       syntax.words[save_format_word] = uint64_t(object.format);
@@ -4314,6 +4314,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       grammar_detail::object_query::inventory;
     if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_share||
         query==grammar_detail::object_query::rs_compatible)expected.names=2;
+    if(query==grammar_detail::object_query::rs_union)expected.names=3;
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
@@ -4402,16 +4403,27 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(!workspace.lookup_rs_fold(names[0],fold,err)||!workspace.inspect_rs_fold(fold,report,err))return failed();
       ++impl_->committed;
       if(output){
-        written=fprintf(output,"rs_fold_stats %s handle=%u:%llu policy=canonical_left_comb status=ready",names[0],fold.slot,
-          static_cast<unsigned long long>(fold.generation));
+        written=fprintf(output,"rs_fold_stats %s handle=%u:%llu policy=canonical_left_comb status=ready scope=%s",names[0],fold.slot,
+          static_cast<unsigned long long>(fold.generation),report.root_union?"root_union":"fixed_display");
         const response_number fields[]{
-          {"nodes",report.nodes},{"partitions",report.partitions},{"slots",report.slots},{"alternatives",report.alternatives},
+          {report.root_union?"local_nodes":"nodes",report.nodes},
+          {report.root_union?"local_partitions":"partitions",report.partitions},
+          {report.root_union?"local_slots":"slots",report.slots},
+          {report.root_union?"local_alternatives":"alternatives",report.alternatives},
           {"logical_leaves",report.logical_leaves},{"classes",report.classes},
           {"contracted_unaries",report.contracted_unaries},{"condensed_stars",report.condensed_stars},
           {"auxiliary_nodes",report.auxiliary_nodes},{"prepare_work",report.work},
           {"observation_entries",report.observations.observation_entries},{"prepared",report.prepared}
         };
-        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
+        if(written>=0&&!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))written=-1;
+        if(written>=0&&report.root_union){
+          const response_number root_fields[]{
+            {"root_partitions",report.root_partitions},{"root_slots",report.root_slots},{"root_alternatives",report.root_alternatives},
+            {"direct_parents",report.direct_parents},{"parent_depth",report.parent_depth}
+          };
+          if(!response_numbers(output,root_fields,sizeof(root_fields)/sizeof(*root_fields)))written=-1;
+        }
+        if(written>=0&&fputc('\n',output)==EOF)written=-1;
       }
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_drop) {
       rs_fold_handle fold{};
@@ -4455,6 +4467,33 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"score_current_bytes",report.score.current_bytes},{"score_peak_bytes",report.score.peak_bytes},
           {"score_scratch_peak_bytes",report.score.scratch_peak_bytes},{"score_allocations",report.score.allocations},
           {"score_tracked_copy_bytes",report.score.tracked_copy_bytes},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_union) {
+      rs_fold_handle left{},right{},fold{};resident_rs_union_report report{};
+      if(!workspace.lookup_rs_fold(names[1],left,err)||!workspace.lookup_rs_fold(names[2],right,err)||
+          !workspace.union_rs_folds(names[0],left,right,{},fold,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_union %s status=ready scope=root handle=%u:%llu",names[0],fold.slot,
+          static_cast<unsigned long long>(fold.generation));
+        const auto& result=report.preparation;
+        const response_number fields[]{
+          {"work",result.work},{"local_nodes",result.local_nodes},{"local_partitions",result.local_partitions},
+          {"local_slots",result.local_slots},{"local_alternatives",result.local_alternatives},
+          {"root_partitions",result.root_partitions},{"root_slots",result.root_slots},{"root_alternatives",result.root_alternatives},
+          {"direct_parents",result.direct_parents},{"parent_depth",result.parent_depth},
+          {"prepared",result.prepared},{"shared_fast_path",result.shared_fast_path},
+          {"compatible",result.compatibility.compatible},{"compatibility_completed",result.compatibility.completed},
+          {"compatibility_work",result.compatibility.work},{"reserved_bytes",report.reserved_bytes},
+          {"output_limit_bytes",report.output.limit_bytes},{"output_current_bytes",report.output.current_bytes},
+          {"output_peak_bytes",report.output.peak_bytes},{"output_scratch_peak_bytes",report.output.scratch_peak_bytes},
+          {"output_allocations",report.output.allocations},{"output_tracked_copy_bytes",report.output.tracked_copy_bytes},
+          {"query_limit_bytes",report.query.limit_bytes},{"query_current_bytes",report.query.current_bytes},
+          {"query_peak_bytes",report.query.peak_bytes},{"query_scratch_peak_bytes",report.query.scratch_peak_bytes},
+          {"query_allocations",report.query.allocations},{"query_tracked_copy_bytes",report.query.tracked_copy_bytes},
+          {"published",report.published},{"total_ns",report.total_ns}
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
       }
@@ -5937,6 +5976,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE_OR_FOLD); sample(TREE, DAG, SEED, ID);\n"
         "rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
         "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
+        "rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
         "load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM); strings quoted or existing path constants.\n"
         "Text imports publish raw independently owned TREEs; fitch(PREFIX,TREE) assigns ancestors explicitly. Native strict concrete/VCF profiles apply.\n"
         "Newick saves an explicit TREE topology with quoted primary leaf names; UA/internal labels, aliases, weights and genomes are omitted.\n"
