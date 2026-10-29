@@ -1,6 +1,7 @@
 #include "rs_fold_internal.hpp"
 #include "rs_envelope_internal.hpp"
 #include "rs_joint_profiles.hpp"
+#include "rs_root_responses.hpp"
 
 namespace ogi_phylo {
 bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& output,memory_budget& query,
@@ -95,10 +96,22 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
          !plane.resize(size_t(cells),err)||!inside.resize(size_t(width),err))return false;
       report.max_tile_classes=width;
       rs_joint_detail::profiles profiles{query};const bool reduce=limits.reduce_profiles&&has_choices;
-      const auto tile=[&](uint64_t first,uint64_t count) noexcept {
+      rs_joint_detail::root_responses responses{query};
+      const bool reuse=limits.response_cache_cells&&report.derivations>1;
+      if(reuse&&!responses.prepare(grammar,root_node,report.classes,width,limits.response_cache_cells,work,report))return false;
+      // On a cache hit ONLY declared root-child message rows are valid. The
+      // profile, prefix and nonleaf batch consumers below read only those rows;
+      // no root/other-node/selected_inside row is consumed. Root-leaf D1 bypasses.
+      const auto root_tile=[&](uint64_t first,uint64_t count) noexcept {
         if(!work.take())return false;
+        if(reuse){
+          ++report.response_requests;bool hit{};
+          if(!responses.restore(first,count,width,plane,hit,work,report))return false;
+          if(hit)return true;
+        }
         ++report.tiles;
-        return source.envelope_tile(observed,grammar,first,count,width,plane,inside,work,report.node_class_cells);
+        if(!source.envelope_tile(observed,grammar,first,count,width,plane,inside,work,report.node_class_cells))return false;
+        return !reuse||responses.remember(first,count,width,plane,work,report);
       };
       if(reduce){
         const auto begin=report.work;
@@ -106,7 +119,7 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
           if(!profiles.initialize(grammar,root_node,work,report))return false;
           for(uint64_t first=0;first<report.classes;){
             const auto remaining=report.classes-first,count=remaining<width?remaining:width;
-            if(!tile(first,count)||!profiles.hash_tile(observed,first,count,width,plane,work,report))return false;
+            if(!root_tile(first,count)||!profiles.hash_tile(observed,first,count,width,plane,work,report))return false;
             first+=count;
           }
           bool remaining{};
@@ -118,7 +131,7 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
               ++report.profile_equality_passes;
               for(uint64_t first=0;first<report.classes;){
                 const auto left=report.classes-first,count=left<width?left:width;
-                if(!tile(first,count)||!profiles.compare_tile(count,width,plane,work,report))return false;
+                if(!root_tile(first,count)||!profiles.compare_tile(count,width,plane,work,report))return false;
                 first+=count;
               }
             }
@@ -187,7 +200,7 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
             if(bound)++report.bound_passes;
             for(uint64_t first=0;first<report.classes;){
               const auto left=report.classes-first,count=left<width?left:width;
-              if(!tile(first,count))return false;
+              if(!root_tile(first,count))return false;
               for(uint64_t column=0;column<count;++column){
                 if(!work.take())return false;
                 if(bound)++report.bound_class_cells;else ++report.class_derivation_cells;
@@ -345,7 +358,7 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
         ++report.batches;
         for(uint64_t first=0;first<report.classes;){
           const auto remaining=report.classes-first,count=remaining<width?remaining:width;
-          if(!tile(first,count))return false;
+          if(!root_tile(first,count))return false;
           for(auto& aggregate:batch){
             if(!work.take())return false;
             const auto& product=products[size_t(aggregate.product)];uint64_t raw{};

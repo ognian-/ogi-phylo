@@ -96,6 +96,9 @@ struct rs_joint_limits {
   // count; requests above64 clamp to64, and a smaller batch must be positive.
   // BnB uses that batch path when disabled or only one survivor remains.
   uint64_t batch_derivations{64};bool reduce_profiles{true},branch_and_bound{true};
+  // ROOT-child unweighted response retention policy, not a problem class cap.
+  // Keep a whole-tile class prefix within this many message cells;0 is direct.
+  uint64_t response_cache_cells{65536};
   ogi::stop_token cancellation{};
 };
 struct rs_joint_metrics {
@@ -131,7 +134,16 @@ struct rs_joint_metrics {
   uint64_t seed_derivations{},seed_derivation{__UINT64_MAX__};
   uint64_t incumbent_attempts{},incumbents_verified{},incumbent_work{},incumbent_score_work{};
   uint64_t incumbent_materialized_nodes{},incumbent_topology_copy_bytes{};
-  // All replayed profile/bound/scoring tiles and node cells are counted. Scoring's
+  // Cache uses unique qualified FORM/query-node IDs, never clade/profile keys.
+  // Capacity bytes are the incremental helper allocation peak (including ID
+  // capacity and headers), not just response payload. Prepare/copy/work fields
+  // include admitted failed prefixes; copy bytes count the ID snapshot and M
+  // transfers, excluding sorting/compaction moves. Cap0/rawD1 stays all zero.
+  uint64_t response_forms{},response_cached_classes{},response_capacity_cells{},response_capacity_bytes{};
+  uint64_t response_prepare_work{},response_fill_cells{},response_restore_cells{},response_hit_tiles{};
+  uint64_t response_copy_bytes{},response_work{},response_requests{};
+  // Tiles/node cells count ACTUAL full-kernel calls; response_requests/hits
+  // distinguish logical root-only replay when caching is enabled. Scoring's
   // classes_completed is a distinct class prefix, not a sum over replays.
   uint64_t work{},tiles{},max_tile_classes{},node_class_cells{},class_derivation_cells{};
   uint64_t materialized_nodes{},materialized_partitions{},materialized_slots{},materialized_alternatives{};
