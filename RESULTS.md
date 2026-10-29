@@ -1,6 +1,32 @@
 # ogi-phylo campaign results
 
-## Current five-campaign authorization — C204–208 / larch236–240
+## Current ten-campaign authorization — C209–218 / App241–250
+
+**1/10 actual completions: C209/App241 COMPLETE.**
+[Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json),
+[scope](../ckit/CAMPAIGN-209.md) and [actual checkpoint](../ogi-phylo-results/campaign209-larch241.etk18g41/run1-completion-checkpoint.json).
+Old completions remain closed history. Successors follow verified results;
+exactly10 new completions then documents/audit/COMPLETE/STOP, no eleventh.
+Global4 compiler jobs, serial profiles/CTest1, source-first local commits/no push,
+and exact user/larch2 preservation remain required.
+
+App241 production `d0cdb90`, tests `8c98b1c`: Release28/ASan28/UBSan28
+FIRST PASS, all9 commands313.987s/189TUs, peak build RSS318756KiB, zero warnings.
+Dense independent logical-column oracles cover masks/reference/name/condensed/
+collision cases; resource and source-retirement controls hold. The reserved
+seedtree two-process control preserves TOTAL1640/UA1,1110classes/29903sites and
+exact279391B checkpoint SHA. Row scan17,852,091; sparse-pattern work184,739;
+entries20,697; helper scratch1,095,333B. These are metered phases, not timing or
+search-scaling claims. [Result](../ogi-phylo-results/campaign209-larch241.etk18g41/app-result.json),
+[data](../ogi-phylo-results/campaign209-larch241.etk18g41/seedtree-checkpoint-receipt.json).
+
+Shared libogi `f979e8f`/tests`9011d06` extracts borrowed synchronous buffered
+byte output into optional `ogi::io`. Native/Newick retain codecs, ownership,
+errors/publication and65552B buffer charge. Standalone R/A/U units and consumer
+28-test profiles pass with actual archive instrumentation verified.
+[Contract/results](../libogi/BUFFERED-IO-RESULTS.md); no release gate is inferred.
+
+## Completed five-campaign authorization — C204–208 / larch236–240
 
 **Exactly 5/5 ACTUAL COMPLETE: C204–208 / App236–240. Feature work STOPPED.**
 [Series state](../ogi-phylo-results/five204-state.json) records five unique new

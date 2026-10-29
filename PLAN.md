@@ -1,6 +1,32 @@
 # ogi-phylo / larch3 development plan
 
-## Current five-campaign authorization — C204–208 / larch236–240
+## Current ten-campaign authorization — C209–218 / App241–250
+
+**1/10 actual completions: C209/App241 COMPLETE.**
+[Ledger](../ogi-phylo-results/ten209-state.json), [steering](../ogi-phylo-results/ten209-direction.json),
+[scope](../ckit/CAMPAIGN-209.md) and [actual checkpoint](../ogi-phylo-results/campaign209-larch241.etk18g41/run1-completion-checkpoint.json).
+Old completions remain closed history. Successors follow verified results;
+exactly10 new completions then documents/audit/COMPLETE/STOP, no eleventh.
+Global4 compiler jobs, serial profiles/CTest1, source-first local commits/no push,
+and exact user/larch2 preservation remain required.
+
+App241 constructs exact reference-aware site classes from sparse payload
+columns, with full equality on collisions and stable IDs/weights/site maps.
+Initialization phases now have separate work/scratch counters. Dense logical
+oracles and downstream queries/checkpoints qualify; row reconstruction/scoring
+remain unchanged. Seedtree confirms TOTAL1640/UA1,1110classes and identical
+checkpoint bytes. Row scan17,852,091 dominates pattern work184,739; helper scratch
+1,095,333B. This identifies remaining preparation cost without a timing or whole-
+initializer complexity claim. BnB, dominance, nested charts and non-ML parity
+remain unfinished; follow [RS direction](RS-DIRECTION.md).
+
+Shared libogi `f979e8f`/tests`9011d06` extracts borrowed synchronous buffered
+byte output into optional `ogi::io`. Native/Newick retain codecs, ownership,
+errors/publication and65552B buffer charge. Standalone R/A/U units and consumer
+28-test profiles pass with actual archive instrumentation verified.
+[Contract/results](../libogi/BUFFERED-IO-RESULTS.md); no release gate is inferred.
+
+## Completed five-campaign authorization — C204–208 / larch236–240
 
 **Exactly 5/5 ACTUAL COMPLETE: C204–208 / App236–240. Feature work STOPPED.**
 [Series state](../ogi-phylo-results/five204-state.json) records five unique new

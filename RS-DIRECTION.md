@@ -66,10 +66,21 @@ and reference identity/states survive fresh independent reload, with exact
 observation/topology/TOTAL/UA verification before no-overwrite publication.
 This preserves a fixed witness, not the grammar or original ancestral labels;
 no fsync/crash-durability guarantee is claimed. Sparse row streaming avoids a
-leaf-by-site serializer lookup, while the existing reload/class adapter still
-has separately reported leaf-by-site/class cost. The whole checkpoint is not a
+leaf-by-site serializer lookup; at App240 the reload/class adapter retained
+separately reported leaf-by-site/class cost. The whole checkpoint is not a
 sparse-complexity implementation. Loader/finalize stops surround separately
 bounded calls; no mid-call cancellation/CPU bound is claimed.
+[C209/App241](../ckit/CAMPAIGN-209.md) replaces dense class construction with an
+exact sparse transpose keyed by reference state and ordered used-payload/mask
+deviations. Full collision equality preserves class IDs/weights/site maps;
+logical names stay independent even when payloads are shared. Separate work,
+probe/comparison and incremental scratch counters keep the remaining physical
+row scan visible. Seedtree preserves TOTAL1640/UA1/1110classes and identical
+checkpoint bytes; its row scan17852091 dominates pattern work184739 with
+1095333B helper scratch. This is verified class/preparation progress, without
+a whole-initializer sparse, BnB, dominance or search-scaling claim. Native and
+Newick output now share libogi's borrowed buffered byte transport; ownership,
+codecs, publication and explicit65552B buffer charge remain consumer contracts.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored
