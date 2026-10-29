@@ -1,0 +1,204 @@
+#include "rs_context_internal.hpp"
+
+namespace ogi_phylo::rs_context_detail {
+namespace {
+constexpr uint64_t none=__UINT64_MAX__,infinity=rs_envelope_infinity;
+uint64_t source_hash(uint64_t value) noexcept {
+  value=(value^(value>>30))*uint64_t{0xbf58476d1ce4e5b9ULL};
+  value=(value^(value>>27))*uint64_t{0x94d049bb133111ebULL};
+  return value^(value>>31);
+}
+bool grow_source_index(fixed_tree& tree,meter& work) noexcept {
+  const auto old=tree.members.size();
+  if(old>__SIZE_MAX__/2)return fail(work.err,errc::overflow,0,"RS context source index overflows");
+  const auto capacity=old?old*2:size_t{16};
+  if(!tree.members.resize(capacity,work.err))return false;
+  for(size_t i=0;i<old;++i){if(!work.take())return false;tree.members[i]=0;}
+  for(size_t id=0;id<tree.nodes.size();++id){
+    auto slot=size_t(source_hash(tree.nodes[id].source))&(capacity-1);
+    for(;;){if(!work.take())return false;
+      if(!tree.members[slot])break;
+      slot=(slot+1)&(capacity-1);
+    }
+    tree.members[slot]=id+1;
+  }
+  return true;
+}
+bool sort_members(buffer<uint64_t>& values,meter& work) noexcept {
+  const auto sift=[&](size_t root,size_t end) noexcept {
+    while(root<end/2){
+      size_t child=root*2+1;
+      if(child+1<end){if(!work.take())return false;if(values[child]<values[child+1])++child;}
+      if(!work.take())return false;
+      if(values[root]>=values[child])break;
+      if(!work.take())return false;
+      const auto saved=values[root];values[root]=values[child];values[child]=saved;root=child;
+    }
+    return true;
+  };
+  for(size_t i=values.size()/2;i-- >0;)if(!sift(i,values.size()))return false;
+  for(size_t end=values.size();end>1;--end){
+    if(!work.take())return false;
+    const auto saved=values[0];values[0]=values[end-1];values[end-1]=saved;
+    if(!sift(0,end-1))return false;
+  }
+  for(size_t i=1;i<values.size();++i){
+    if(!work.take())return false;
+    if(values[i-1]==values[i])return fail(work.err,errc::invalid_graph,i,"RS context fixed leaves repeat a canonical rank");
+  }
+  return true;
+}
+}
+
+bool meter::take(uint64_t count) noexcept {
+  if(limits.cancellation.stop_requested()){
+    cancelled=true;return fail(err,errc::resource_limit,work,"RS context cancelled");
+  }
+  if(work>limits.work.max_work||count>limits.work.max_work-work)
+    return fail(err,errc::resource_limit,work,"RS context work limit reached");
+  work+=count;return true;
+}
+bool sum_cost(uint64_t a,uint64_t b,uint64_t& out,error& err) noexcept {
+  if(a==infinity||b==infinity){out=infinity;return true;}
+  if(!checked_add(a,b,out)||out==infinity)
+    return fail(err,errc::overflow,0,"RS context finite cost overflows");
+  return true;
+}
+
+bool prepare_tree(const rs_fold& source,uint64_t root_source,uint64_t selected_cut,
+    fixed_tree& tree,meter& work) noexcept {
+  tree.nodes.clear();tree.children.clear();tree.members.clear();tree.cut=none;
+  if(!work.take(0))return false;
+  if(!source.usable())return fail(work.err,errc::invalid_graph,0,"RS context needs a ready fixed carrier");
+  if(source.metrics().root_union)return fail(work.err,errc::unsupported,0,"RS context requires a fixed display, not union choices");
+  const auto source_count=source.node_count();
+  if(root_source>=source_count||selected_cut>=source_count||selected_cut>root_source)
+    return fail(work.err,errc::invalid_graph,selected_cut,"RS context fixed subtree or cut is invalid");
+  if(!tree.nodes.push({root_source,none,none,0,0,root_source==selected_cut},work.err)||
+     !grow_source_index(tree,work))return false;
+  // During compilation members is a source-ID index rebuilt from stable node
+  // records. It never allocates a dense map of the full candidate carrier.
+  for(size_t id=0;id<tree.nodes.size();++id){
+    if(!work.take())return false;
+    auto current=tree.nodes[id];const auto* node=source.node(current.source);
+    if(!node)return fail(work.err,errc::invalid_graph,current.source,"RS context fixed form is invalid");
+    current.logical_leaf=node->logical_leaf;current.children_begin=tree.children.size();
+    if(current.source==selected_cut)tree.cut=id;
+    if(current.logical_leaf!=none){
+      if(node->partition_count||current.logical_leaf>=source.observations().leaf_count())
+        return fail(work.err,errc::invalid_graph,current.source,"RS context terminal metadata is invalid");
+    }else{
+      if(node->partition_count!=1)
+        return fail(work.err,errc::unsupported,current.source,"RS context inner form is not one fixed partition");
+      const auto* partition=source.partition(node->partitions_begin);
+      if(!partition||!partition->slot_count)
+        return fail(work.err,errc::invalid_graph,current.source,"RS context fixed partition is invalid");
+      for(uint64_t s=0;s<partition->slot_count;++s){
+        if(!work.take())return false;
+        uint64_t slot_id{};
+        if(!checked_add(partition->slots_begin,s,slot_id))
+          return fail(work.err,errc::overflow,current.source,"RS context fixed slot span overflows");
+        const auto* slot=source.slot(slot_id);
+        if(!slot||slot->alternative_count!=1)
+          return fail(work.err,errc::unsupported,current.source,"RS context slot is not one fixed alternative");
+        const auto child_source=source.alternative(slot->alternatives_begin);
+        if(child_source>=source_count||child_source>=current.source)
+          return fail(work.err,errc::invalid_graph,current.source,"RS context child is not before its parent");
+        if(tree.nodes.size()>=source_count)
+          return fail(work.err,errc::invalid_graph,child_source,"RS context fixed subtree exceeds its source");
+        if(tree.nodes.size()>=tree.members.size()/2&&!grow_source_index(tree,work))return false;
+        auto index=size_t(source_hash(child_source))&(tree.members.size()-1);
+        while(tree.members[index]){
+          if(!work.take())return false;
+          if(tree.nodes[size_t(tree.members[index]-1)].source==child_source)
+            return fail(work.err,errc::invalid_graph,child_source,"RS context fixed child has multiple incoming edges");
+          index=(index+1)&(tree.members.size()-1);
+        }
+        if(!work.take())return false;
+        const auto child=tree.nodes.size();
+        if(!tree.nodes.push({child_source,id,none,0,0,current.selected||child_source==selected_cut},work.err))return false;
+        tree.members[index]=child+1;
+        if(!tree.children.push(child,work.err))return false;
+      }
+    }
+    current.child_count=tree.children.size()-current.children_begin;tree.nodes[id]=current;
+  }
+  if(tree.cut==none)return fail(work.err,errc::invalid_graph,selected_cut,"RS context cut is outside its fixed subtree");
+  if(tree.children.size()!=tree.nodes.size()-1)
+    return fail(work.err,errc::invalid_graph,0,"RS context fixed subtree is not a tree");
+  tree.members.clear();
+  for(const auto& node:tree.nodes){
+    if(!work.take())return false;
+    if(node.selected&&node.logical_leaf!=none&&!tree.members.push(node.logical_leaf,work.err))return false;
+  }
+  if(tree.members.empty())return fail(work.err,errc::invalid_graph,selected_cut,"RS context selected clade has no leaves");
+  if(!sort_members(tree.members,work))return false;
+  const auto* selected=source.node(selected_cut);
+  if(!selected||tree.members.size()!=selected->clade.count)
+    return fail(work.err,errc::invalid_graph,selected_cut,"RS context selected leaves disagree with its clade");
+  return work.take(0);
+}
+
+bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
+    uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,
+    buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells) noexcept {
+  if(!work.take(0))return false;
+  if(!mask_owner.usable()||!global_classes.usable()||tree.nodes.empty()||tree.cut>=tree.nodes.size())
+    return fail(work.err,errc::invalid_graph,0,"RS context inside inputs are unavailable");
+  if(first_class>global_classes.class_count()||count>global_classes.class_count()-first_class||count>stride)
+    return fail(work.err,errc::invalid_graph,first_class,"RS context inside class span is invalid");
+  if(!count)return true;
+  uint64_t cells{};
+  if(!checked_mul(tree.nodes.size(),stride,cells)||cells>__SIZE_MAX__)
+    return fail(work.err,errc::overflow,0,"RS context inside plane span overflows");
+  if(plane.size()<cells||selected_inside.size()<stride)
+    return fail(work.err,errc::invalid_graph,0,"RS context inside buffers are too small");
+  // Breadth-first compilation gives every child a larger local index.
+  for(size_t id=tree.nodes.size();id-- >0;){
+    const auto& node=tree.nodes[id];
+    if(node.children_begin>tree.children.size()||node.child_count>tree.children.size()-node.children_begin)
+      return fail(work.err,errc::invalid_graph,node.source,"RS context inside child span is invalid");
+    if((node.logical_leaf!=none&&node.child_count)||(node.logical_leaf==none&&!node.child_count))
+      return fail(work.err,errc::invalid_graph,node.source,"RS context inside form kind is invalid");
+    for(uint64_t column=0;column<count;++column){
+      if(!work.take())return false;
+      if(!checked_add(node_class_cells,1,node_class_cells))
+        return fail(work.err,errc::overflow,node.source,"RS context inside cell counter overflows");
+      const auto class_id=first_class+column;const auto* cls=global_classes.class_info(class_id);
+      if(!cls)return fail(work.err,errc::invalid_graph,class_id,"RS context global class is invalid");
+      cost_row inside{};for(unsigned state=0;state<4;++state)inside.cost[state]=infinity;
+      if(node.logical_leaf!=none){
+        uint8_t allowed{};if(!mask_owner.mask(node.logical_leaf,cls->representative_site,allowed,work.err))return false;
+        if(!allowed||allowed>15)return fail(work.err,errc::invalid_graph,node.source,"RS context observation mask is invalid");
+        for(unsigned state=0;state<4;++state)if(allowed&(1u<<state))inside.cost[state]=0;
+      }else{
+        for(unsigned state=0;state<4;++state){
+          uint64_t cost{};
+          for(uint64_t c=0;c<node.child_count;++c){
+            if(!work.take())return false;
+            const auto child=tree.children[size_t(node.children_begin+c)];
+            if(child<=id||child>=tree.nodes.size())
+              return fail(work.err,errc::invalid_graph,node.source,"RS context inside child order is invalid");
+            const auto& part=plane[size_t(child*stride+column)];
+            if(!part.states||part.states>15||part.minimum==infinity)
+              return fail(work.err,errc::invalid_graph,node.source,"RS context child message is unavailable");
+            uint64_t response{};
+            if(!sum_cost(part.minimum,uint64_t(!(part.states&(1u<<state))),response,work.err)||
+               !sum_cost(cost,response,cost,work.err))return false;
+          }
+          inside.cost[state]=cost;
+        }
+      }
+      auto minimum=inside.cost[0];
+      for(unsigned state=1;state<4;++state)if(inside.cost[state]<minimum)minimum=inside.cost[state];
+      if(minimum==infinity)return fail(work.err,errc::invalid_graph,node.source,"RS context form has no allowed state");
+      uint8_t states{};
+      for(unsigned state=0;state<4;++state)if(inside.cost[state]==minimum)states|=uint8_t(1u<<state);
+      plane[size_t(id*stride+column)]={minimum,states};
+      if(id==tree.cut)selected_inside[size_t(column)]=inside;
+    }
+  }
+  return work.take(0);
+}
+
+} // namespace ogi_phylo::rs_context_detail

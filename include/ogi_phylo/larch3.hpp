@@ -3,6 +3,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi_phylo/rs_fold.hpp>
+#include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/save_newick.hpp>
@@ -221,6 +222,14 @@ struct resident_rs_envelopes_report {
   rs_fold_handle source{};
   rs_envelope_metrics analysis{};
   resident_sample_budget query{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},completed{},cancelled{};
+};
+struct resident_rs_context_report {
+  rs_fold_handle source{};
+  uint64_t cut{};
+  rs_context_metrics preparation{};
+  resident_sample_budget output{},query{};
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},completed{},cancelled{};
 };
@@ -2441,6 +2450,10 @@ class workspace {
   // and scratch retire before return; only a complete aggregate is published.
   // This is neither a feasible witness score nor a joint grammar optimum.
   bool rs_envelopes(rs_fold_handle,rs_envelope_limits,resident_rs_envelopes_report&,error&) noexcept;
+  // One canonical local cut in a fixed carrier; real root and leaves are
+  // allowed. The temporary owned response and private scratch retire before
+  // return. Only complete fixed-carrier/identity aggregates are returned.
+  bool rs_context(rs_fold_handle,uint64_t cut,rs_context_limits,resident_rs_context_report&,error&) noexcept;
   // Explicit finite completed-packet best checkpoint on an actual SPR-eligible
   // loaded/sampled/Fitch/imported TREE. Source stays immutable; fragments defer.
   // Reserve controller, each lane WORK/SCORE, private MAIN and OUTPUT limits

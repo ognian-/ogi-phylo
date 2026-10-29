@@ -103,6 +103,7 @@ struct rs_envelope_metrics {
 // successful initialization. The private budget outlives this owner and scores
 // are serial operations on that budget.
 class rs_fold {
+  friend class rs_context;
   struct backing;
   static void release_backing(backing*) noexcept;
   bool fixed_storage() const noexcept;

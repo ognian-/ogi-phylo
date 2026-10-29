@@ -927,8 +927,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       return;
     }
     ckit::fact_value syntax{}; syntax.words[0] = expression.kind;
+    if(expression.kind==grammar_detail::stats_kind)syntax.words[grammar_detail::object_query_word]=uint64_t(expression.query);
     const auto origin = context.subject().source.begin;
-    for (size_t i = 0; i < 2; ++i) {
+    for (size_t i = 0; i < expression.name_count; ++i) {
       const auto token = context.token_at(expression.names[i].begin);
       syntax.words[1+2*i] = token.source.begin-origin;
       syntax.words[2+2*i] = token.source.end-origin;
@@ -1245,7 +1246,7 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (!opaque || !inputs || count != 2 || action > uint16_t(expression_action::sample_batch) ||
+  if (!opaque || !inputs || count != 2 || action > uint16_t(expression_action::one_name) ||
       !value.words[numeric_count_word] || value.words[numeric_count_word] > 4) {
     diagnostics.fail("invalid expression command native grammar binding",context.subject().source); return failed();
   }
@@ -1256,7 +1257,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
   value.words[environment_word] = environment;
   const auto source = context.bytes();
   const auto mode = expression_action(action);
-  for (size_t i = 0; i < 2; ++i) {
+  const auto names=mode==expression_action::one_name?1u:2u;
+  for (size_t i = 0; i < names; ++i) {
     const auto begin = value.words[1+2*i], end = value.words[2+2*i];
     if (begin > end || end > source.size || end-begin > 63) {
       diagnostics.fail("object name exceeds 63 bytes"); return failed();
@@ -1264,7 +1266,7 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     const ckit::span use{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)};
     char name[64]{}; memcpy(name,source.data+size_t(begin),size_t(end-begin));
     if (!valid_name(name)) { diagnostics.fail("invalid object identifier",use); return failed(); }
-    if (mode != expression_action::plain_names && !i && end-begin > 61) {
+    if ((mode == expression_action::prefixed_names || mode==expression_action::sample_batch) && !i && end-begin > 61) {
       diagnostics.fail("PREFIX exceeds 61 bytes",use); return failed();
     }
   }
@@ -1284,7 +1286,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
   }
   return native_result::ready;
 }
-void resolve_expression_command(ckit::context& context, ckit::delta& delta) noexcept {
+void resolve_expression_command(ckit::context& context, ckit::delta& delta,
+    ckit::grammar::semantic_description const& semantics=grammar_detail::expression_command_semantics()) noexcept {
   predecessor_semantic_input native{};
   bool located{};
   for (size_t i = 0; i < context.owner().region_count(); ++i) {
@@ -1296,8 +1299,8 @@ void resolve_expression_command(ckit::context& context, ckit::delta& delta) noex
   const ckit::grammar::input_binding inputs[]{
     {context.subject().handle,true},{native.predecessor,bool(native.predecessor)}
   };
-  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_expression_command,&native,3};
-  const auto result = ckit::grammar::apply(grammar_detail::expression_command_semantics(),bindings,context,delta);
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_expression_command,&native,4};
+  const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
       result != ckit::grammar::status::native_error)
     delta.fail("expression command semantic grammar configuration failure",context.subject().source);
@@ -2703,6 +2706,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (kind == command_kind::sample || kind == command_kind::sample_batch ||
       kind == command_kind::extract || kind == command_kind::extract_many) {
     resolve_expression_command(context,delta); return;
+  }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context)){
+    resolve_expression_command(context,delta,grammar_detail::rs_context_semantics());return;
   }
   if (kind == command_kind::help || kind == command_kind::quit || kind == command_kind::objects ||
       kind == command_kind::advance || kind == command_kind::inspect || kind == command_kind::retire ||
@@ -4315,6 +4321,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_share||
         query==grammar_detail::object_query::rs_compatible)expected.names=2;
     if(query==grammar_detail::object_query::rs_union)expected.names=3;
+    if(query==grammar_detail::object_query::rs_context)expected.numbers=1;
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
@@ -4540,6 +4547,31 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"work",result.work},{"tiles",result.tiles},{"max_tile_classes",result.max_tile_classes},
           {"node_class_cells",result.node_class_cells},{"memo_hits",result.memo_hits},{"memo_probes",result.memo_probes},
           {"reserved_bytes",report.reserved_bytes},{"query_limit_bytes",report.query.limit_bytes},
+          {"query_current_bytes",report.query.current_bytes},{"query_peak_bytes",report.query.peak_bytes},
+          {"query_scratch_peak_bytes",report.query.scratch_peak_bytes},{"query_allocations",report.query.allocations},
+          {"query_tracked_copy_bytes",report.query.tracked_copy_bytes},{"completed",report.completed},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_context) {
+      rs_fold_handle fold{};resident_rs_context_report report{};
+      if(!workspace.lookup_rs_fold(names[0],fold,err)||!workspace.rs_context(fold,numbers[0],{},report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_context %s status=complete scope=fixed_carrier_context cut_domain=local_fold_node",names[0]);
+        const auto& result=report.preparation;
+        const response_number fields[]{
+          {"identity_total",result.identity_total},{"baseline_total",result.baseline_total},{"baseline_ua",result.baseline_ua},
+          {"cut",result.cut},{"parent",result.parent},{"root_cut",result.root_cut},
+          {"part_leaves",result.part_leaves},{"carrier_forms",result.carrier_forms},
+          {"classes",result.classes},{"classes_completed",result.classes_completed},{"sites",result.sites},
+          {"logical_leaves",result.logical_leaves},{"outside_excludes_part",1},{"outside_excludes_edge",1},{"incoming_includes_edge",1},
+          {"work",result.work},{"tiles",result.tiles},{"max_tile_classes",result.max_tile_classes},
+          {"node_class_cells",result.node_class_cells},{"outside_steps",result.outside_steps},{"prepared",result.prepared},
+          {"reserved_bytes",report.reserved_bytes},{"output_limit_bytes",report.output.limit_bytes},
+          {"output_current_bytes",report.output.current_bytes},{"output_peak_bytes",report.output.peak_bytes},
+          {"output_scratch_peak_bytes",report.output.scratch_peak_bytes},{"output_allocations",report.output.allocations},
+          {"output_tracked_copy_bytes",report.output.tracked_copy_bytes},{"query_limit_bytes",report.query.limit_bytes},
           {"query_current_bytes",report.query.current_bytes},{"query_peak_bytes",report.query.peak_bytes},
           {"query_scratch_peak_bytes",report.query.scratch_peak_bytes},{"query_allocations",report.query.allocations},
           {"query_tracked_copy_bytes",report.query.tracked_copy_bytes},{"completed",report.completed},{"total_ns",report.total_ns}
@@ -6000,6 +6032,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
         "rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
         "rs_envelopes(FOLD); bounded per-class relaxation over every grammar choice.\n"
+        "rs_context(FOLD,CUT); fixed-carrier context at a local fold node ID; CUT accepts checked integer expressions.\n"
+        "Context O excludes the cut part and edge; D includes the edge at the cut state; fixed root closure counts UA once.\n"
         "load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM); strings quoted or existing path constants.\n"
         "Text imports publish raw independently owned TREEs; fitch(PREFIX,TREE) assigns ancestors explicitly. Native strict concrete/VCF profiles apply.\n"
         "Newick saves an explicit TREE topology with quoted primary leaf names; UA/internal labels, aliases, weights and genomes are omitted.\n"

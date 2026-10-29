@@ -53,6 +53,8 @@ void usage(FILE* out) {
     "  rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
     "  rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
     "  rs_envelopes(FOLD); bounded per-class relaxation over every grammar choice.\n"
+    "  rs_context(FOLD,CUT); fixed-carrier context at a local fold node ID; CUT accepts checked integer expressions.\n"
+    "  Context O excludes the cut part and edge; D includes the edge at the cut state; fixed root closure counts UA once.\n"
     "  load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM);\n"
     "  Text imports use quoted/existing path constants and fresh private output limits; explicit fitch assigns raw TREE ancestors.\n"
     "  sample_batch(PREFIX,DAG,SEED,START,COUNT);\n"

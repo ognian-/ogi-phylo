@@ -1,0 +1,42 @@
+#pragma once
+
+#include <ogi_phylo/rs_context.hpp>
+
+namespace ogi_phylo::rs_context_detail {
+
+struct meter {
+  const rs_context_limits& limits;
+  uint64_t& work;
+  bool& cancelled;
+  error& err;
+  bool take(uint64_t count=1) noexcept;
+};
+struct fixed_node {
+  uint64_t source{},parent{__UINT64_MAX__},logical_leaf{__UINT64_MAX__};
+  uint64_t children_begin{},child_count{};
+  bool selected{};
+};
+struct fixed_tree {
+  buffer<fixed_node> nodes;
+  buffer<uint64_t> children,members;
+  uint64_t cut{__UINT64_MAX__};
+  explicit fixed_tree(memory_budget& memory) noexcept
+    :nodes{memory,true},children{memory,true},members{memory,true}{}
+};
+struct message {uint64_t minimum{};uint8_t states{};};
+struct cost_row {uint64_t cost[4]{};};
+
+// Natural infeasible-state infinity absorbs addition; finite costs may not
+// overflow into that reserved value.
+bool sum_cost(uint64_t,uint64_t,uint64_t&,error&) noexcept;
+// Parent-before-child local records for only the requested fixed subtree.
+// Members are the sorted canonical logical ranks below selected_cut.
+bool prepare_tree(const rs_fold&,uint64_t root_source,uint64_t selected_cut,
+                  fixed_tree&,meter&) noexcept;
+// Caller supplies nodes*stride messages and stride selected-inside rows.
+bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
+                 const fixed_tree&,uint64_t first_class,uint64_t count,uint64_t stride,
+                 buffer<message>&,buffer<cost_row>& selected_inside,meter&,
+                 uint64_t& node_class_cells) noexcept;
+
+} // namespace ogi_phylo::rs_context_detail

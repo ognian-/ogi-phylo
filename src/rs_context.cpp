@@ -1,0 +1,185 @@
+#include <ogi_phylo/rs_context.hpp>
+#include "rs_fold_internal.hpp"
+#include "rs_context_internal.hpp"
+
+namespace ogi_phylo {
+using namespace rs_context_detail;
+struct rs_context::state {
+  memory_budget* memory{};rs_fold carrier{};
+  buffer<rs_context_row> rows{};buffer<uint64_t> members{};
+  rs_context_metrics metrics{};bool ready{};
+  explicit state(memory_budget& owner) noexcept:memory{&owner},rows{owner},members{owner}{}
+};
+namespace {
+constexpr uint64_t none=__UINT64_MAX__,infinity=rs_envelope_infinity;
+rs_status failure_status(const error& err) noexcept {
+  return err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+}
+}
+rs_context::~rs_context(){if(data_){auto* memory=data_->memory;data_->~state();memory->deallocate(data_);}}
+bool rs_context::usable() const noexcept{return data_&&data_->ready;}
+uint64_t rs_context::row_count() const noexcept{return usable()?data_->rows.size():0;}
+const rs_context_row* rs_context::row(uint64_t id) const noexcept{return usable()&&id<data_->rows.size()?&data_->rows[id]:nullptr;}
+const rs_fold* rs_context::carrier_view(error& err) const noexcept {
+  if(!usable()){fail(err,errc::invalid_graph,0,"RS context is not ready");return nullptr;}return &data_->carrier;
+}
+bool rs_context::inspect(rs_context_metrics& report,error& err) const noexcept {
+  if(!usable())return fail(err,errc::invalid_graph,0,"RS context is not ready");
+  report=data_->metrics;return true;
+}
+bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& output,memory_budget& query,
+    rs_context_limits limits,rs_context_metrics& report,error& err) noexcept {
+  report={};report.cut=cut;
+  if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS context initialized twice");}
+  attempted_=true;
+  if(!carrier.usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS context needs a ready carrier");}
+  if(!carrier.fixed_storage()){report.status=rs_status::unsupported;return fail(err,errc::unsupported,0,"RS context needs a fixed carrier");}
+  if(&output==&query||&output==carrier.storage_->memory_||&query==carrier.storage_->memory_||
+     &output==carrier.storage_->observation_owner_->memory_||&query==carrier.storage_->observation_owner_->memory_){
+    report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS context needs distinct output and private query budgets");}
+  const auto& observed=carrier.observations();report.classes=observed.class_count();report.sites=observed.site_count();
+  report.logical_leaves=observed.leaf_count();meter work{limits,report.work,report.cancelled,err};
+  const bool completed=[&]() noexcept {
+    if(!work.take())return false;
+    if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"RS context tile width must be positive");
+    if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"RS context class limit reached");
+    if(cut>=carrier.node_count())return fail(err,errc::invalid_graph,cut,"RS context cut is outside the fixed carrier");
+    auto* allocation=output.allocate(sizeof(state),err);if(!allocation)return false;data_=::new(allocation) state{output};
+    fixed_tree tree{query};if(!prepare_tree(carrier,carrier.root(),cut,tree,work))return false;
+    report.carrier_forms=tree.nodes.size();report.part_leaves=tree.members.size();report.root_cut=tree.cut==0;
+    const auto parent=tree.nodes[size_t(tree.cut)].parent;report.parent=parent==none?none:tree.nodes[size_t(parent)].source;
+    if(!data_->members.resize(tree.members.size(),err))return false;
+    for(size_t i=0;i<tree.members.size();++i){if(!work.take())return false;data_->members[i]=tree.members[i];}
+    output.note_copy(tree.members.size()*sizeof(uint64_t));
+    buffer<uint64_t> path{query,true};
+    for(auto id=tree.cut;id!=none;id=tree.nodes[size_t(id)].parent){
+      if(!work.take()||!path.push(id,err))return false;
+      if(path.size()>tree.nodes.size())return fail(err,errc::invalid_graph,id,"RS context path contains a cycle");
+    }
+    const auto width=report.classes<limits.tile_classes?report.classes:limits.tile_classes;uint64_t cells{};
+    if(!width)return fail(err,errc::invalid_graph,0,"RS context observation domain has no classes");
+    if(!checked_mul(tree.nodes.size(),width,cells)||cells>__SIZE_MAX__||report.classes>__SIZE_MAX__||width>__SIZE_MAX__)
+      return fail(err,errc::overflow,0,"RS context tile or row span overflows");
+    buffer<message> plane{query,true};buffer<cost_row> selected{query,true};
+    if(!plane.resize(size_t(cells),err)||!selected.resize(size_t(width),err)||!data_->rows.resize(size_t(report.classes),err))return false;
+    report.max_tile_classes=width;uint64_t baseline_total{},baseline_ua{},identity_total{};
+    for(uint64_t first=0;first<report.classes;){
+      if(!work.take())return false;
+      ++report.tiles;const auto remaining=report.classes-first;const auto count=remaining<width?remaining:width;
+      if(!inside_tile(carrier,observed,tree,first,count,width,plane,selected,work,report.node_class_cells))return false;
+      for(uint64_t column=0;column<count;++column){
+        if(!work.take())return false;
+        const auto class_id=first+column;const auto* cls=observed.class_info(class_id);
+        if(!cls||cls->reference>3)return fail(err,errc::invalid_graph,class_id,"RS context class mapping is invalid");
+        rs_context_row row{};row.class_id=class_id;row.representative_site=cls->representative_site;
+        row.weight=cls->weight;row.reference=cls->reference;
+        for(unsigned a=0;a<4;++a)row.identity_inside[a]=selected[size_t(column)].cost[a];
+        const auto& root=plane[size_t(column)];const auto ua=uint64_t(!(root.states&(1u<<row.reference)));
+        uint64_t baseline{};if(!sum_cost(root.minimum,ua,baseline,err))return false;
+        if(report.root_cut){
+          for(unsigned a=0;a<4;++a){row.outside[a]=a==row.reference?0:infinity;row.incoming[a]=uint64_t(a!=row.reference);}
+        }else{
+          // H is the outside response conditioned at the current root. It
+          // includes the incoming edge. Removing the path child adds only
+          // sibling messages before transforming its cut edge exactly once.
+          uint64_t incoming[4]{};for(unsigned a=0;a<4;++a)incoming[a]=uint64_t(a!=row.reference);
+          for(size_t level=path.size()-1;level>0;--level){
+            if(!work.take())return false;
+            ++report.outside_steps;const auto parent_id=path[level],child_id=path[level-1];
+            const auto& current=tree.nodes[size_t(parent_id)];uint64_t outside[4]{};
+            for(unsigned t=0;t<4;++t){outside[t]=incoming[t];
+              for(uint64_t s=0;s<current.child_count;++s){
+                if(!work.take())return false;
+                const auto sibling=tree.children[size_t(current.children_begin+s)];if(sibling==child_id)continue;
+                const auto& value=plane[size_t(sibling*width+column)];uint64_t cost{};
+                if(!sum_cost(value.minimum,uint64_t(!(value.states&(1u<<t))),cost,err)||
+                   !sum_cost(outside[t],cost,outside[t],err))return false;
+              }
+            }
+            for(unsigned a=0;a<4;++a){incoming[a]=infinity;
+              for(unsigned t=0;t<4;++t){if(!work.take())return false;uint64_t cost{};
+                if(!sum_cost(outside[t],uint64_t(a!=t),cost,err))return false;
+                if(cost<incoming[a])incoming[a]=cost;
+              }
+            }
+            if(level==1)for(unsigned a=0;a<4;++a){row.outside[a]=outside[a];row.incoming[a]=incoming[a];}
+          }
+        }
+        uint64_t identity=infinity;
+        for(unsigned a=0;a<4;++a){if(!work.take())return false;uint64_t cost{};
+          if(!sum_cost(row.identity_inside[a],row.incoming[a],cost,err))return false;
+          if(cost<identity)identity=cost;
+        }
+        if(identity!=baseline)return fail(err,errc::invalid_graph,class_id,"RS context identity closure disagrees with carrier");
+        uint64_t weighted{},weighted_ua{},weighted_identity{};
+        if(!checked_mul(baseline,row.weight,weighted)||!checked_mul(ua,row.weight,weighted_ua)||
+           !checked_mul(identity,row.weight,weighted_identity)||!checked_add(baseline_total,weighted,baseline_total)||
+           !checked_add(baseline_ua,weighted_ua,baseline_ua)||!checked_add(identity_total,weighted_identity,identity_total))
+          return fail(err,errc::overflow,class_id,"RS context weighted identity cost overflows");
+        data_->rows[size_t(class_id)]=row;output.note_copy(sizeof(row));++report.classes_completed;
+      }
+      first+=count;
+    }
+    if(!work.take(0)||!data_->carrier.share_from(carrier,err))return false;
+    report.baseline_total=baseline_total;report.baseline_ua=baseline_ua;report.identity_total=identity_total;
+    return true;
+  }();
+  report.prepared=completed;report.status=completed?rs_status::ready:failure_status(err);
+  if(completed){data_->metrics=report;data_->ready=true;}return completed;
+}
+bool rs_context::score_fixed_candidate(const rs_fold& candidate,uint64_t cut,memory_budget& query,
+    rs_context_limits limits,rs_context_score_metrics& report,error& err) const noexcept {
+  report={};report.candidate_cut=cut;
+  if(!usable()||!candidate.usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS contextual score needs ready context and candidate");}
+  if(!candidate.fixed_storage()){report.status=rs_status::unsupported;return fail(err,errc::unsupported,0,"RS contextual score needs a fixed candidate");}
+  const auto& carrier=data_->carrier;
+  if(&query==data_->memory||&query==carrier.storage_->memory_||&query==carrier.storage_->observation_owner_->memory_||
+     &query==candidate.storage_->memory_||&query==candidate.storage_->observation_owner_->memory_){
+    report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS contextual score needs private query storage");}
+  report.classes=data_->rows.size();meter work{limits,report.work,report.cancelled,err};
+  const bool completed=[&]() noexcept {
+    if(!work.take())return false;
+    if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"RS contextual score tile width must be positive");
+    if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"RS contextual score class limit reached");
+    if(cut>=candidate.node_count())return fail(err,errc::invalid_graph,cut,"RS candidate cut is outside its fixed fold");
+    const rs_limits compatibility_limits{limits.work.max_work-report.work};
+    const auto compatible=carrier.compatible_with(candidate,query,compatibility_limits,report.compatibility,err);
+    report.work+=report.compatibility.work;
+    if(!compatible||!work.take(0))return false;
+    if(!report.compatibility.compatible)return fail(err,errc::unsupported,cut,"RS candidate observation domain differs from carrier");
+    // Compile only this candidate part. The whole candidate outside is never
+    // scored, and class IDs/representatives stay those of the pinned carrier.
+    fixed_tree part{query};if(!prepare_tree(candidate,cut,cut,part,work))return false;
+    report.part_forms=part.nodes.size();
+    if(part.members.size()!=data_->members.size())return fail(err,errc::unsupported,cut,"RS candidate cut has a different logical clade");
+    for(size_t i=0;i<part.members.size();++i){if(!work.take())return false;
+      if(part.members[i]!=data_->members[i])return fail(err,errc::unsupported,cut,"RS candidate cut has a different logical clade");}
+    const auto width=report.classes<limits.tile_classes?report.classes:limits.tile_classes;uint64_t cells{};
+    if(!width||!checked_mul(part.nodes.size(),width,cells)||cells>__SIZE_MAX__||width>__SIZE_MAX__)
+      return fail(err,errc::overflow,0,"RS contextual score tile span overflows");
+    buffer<message> plane{query,true};buffer<cost_row> selected{query,true};
+    if(!plane.resize(size_t(cells),err)||!selected.resize(size_t(width),err))return false;
+    report.max_tile_classes=width;uint64_t contextual_total{};
+    for(uint64_t first=0;first<report.classes;){
+      if(!work.take())return false;
+      ++report.tiles;const auto remaining=report.classes-first;const auto count=remaining<width?remaining:width;
+      if(!inside_tile(candidate,carrier.observations(),part,first,count,width,plane,selected,work,report.node_class_cells))return false;
+      for(uint64_t column=0;column<count;++column){
+        const auto class_id=first+column;const auto& row=data_->rows[size_t(class_id)];uint64_t best=infinity;
+        for(unsigned a=0;a<4;++a){if(!work.take())return false;uint64_t cost{};
+          if(!sum_cost(selected[size_t(column)].cost[a],row.incoming[a],cost,err))return false;
+          if(cost<best)best=cost;
+        }
+        if(best==infinity)return fail(err,errc::invalid_graph,class_id,"RS candidate has no feasible contextual state");
+        uint64_t weighted{};if(!checked_mul(best,row.weight,weighted)||!checked_add(contextual_total,weighted,contextual_total))
+          return fail(err,errc::overflow,class_id,"RS contextual weighted score overflows");
+        ++report.classes_completed;
+      }
+      first+=count;
+    }
+    if(!work.take(0))return false;
+    report.contextual_total=contextual_total;return true;
+  }();
+  report.completed=completed;report.status=completed?rs_status::complete:failure_status(err);return completed;
+}
+} // namespace ogi_phylo

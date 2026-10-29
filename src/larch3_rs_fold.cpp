@@ -286,4 +286,45 @@ bool workspace::rs_envelopes(rs_fold_handle handle,rs_envelope_limits limits,
   report.query=budget_metrics(query);report.completed=completed;report.cancelled=report.analysis.cancelled;
   return completed;
 }
+bool workspace::rs_context(rs_fold_handle handle,uint64_t cut,rs_context_limits limits,
+    resident_rs_context_report& report,error& err) noexcept {
+  report={};report.source=handle;report.cut=cut;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_classes>options_.max_active_sites)limits.max_classes=options_.max_active_sites;
+  if(limits.tile_classes>options_.tile_sites)limits.tile_classes=options_.tile_sites;
+  const auto* source=rs_fold_view(handle,err);if(!source)return false;
+  if(!options_.output_bytes||!options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"RS context needs positive output and query limits");
+  uint64_t extra{};
+  if(!checked_add(options_.output_bytes,options_.score_bytes,extra)||
+     !checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS context output/query reservation overflows");
+  if(!admission(extra,false,err))return false;
+  memory_budget output{options_.output_bytes},query{options_.score_bytes};
+  ogi::stop_source cancellation{};
+  const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,request_stop};
+  ogi::stop_callback workspace_stop{options_.cancellation,request_stop};
+  limits.cancellation=cancellation.get_token();
+  const bool completed=[&]() noexcept {
+    report.attempted=true;
+    if(cancellation.stop_requested()){
+      report.preparation.status=rs_status::incomplete;report.preparation.cancelled=true;
+      return fail(err,errc::resource_limit,0,"RS context cancelled at a synchronous boundary");
+    }
+    ::ogi_phylo::rs_context response{};
+    if(!response.initialize(*source,cut,output,query,limits,report.preparation,err))return false;
+    if(cancellation.stop_requested()){
+      report.preparation.status=rs_status::incomplete;report.preparation.cancelled=true;
+      return fail(err,errc::resource_limit,0,"RS context cancelled before aggregate publication");
+    }
+    return true;
+  }();
+  if(!completed){
+    report.preparation.prepared=false;report.preparation.baseline_total=0;
+    report.preparation.baseline_ua=0;report.preparation.identity_total=0;
+  }
+  report.output=budget_metrics(output);report.query=budget_metrics(query);
+  report.completed=completed;report.cancelled=report.preparation.cancelled;return completed;
+}
 } // namespace ogi_phylo::larch3
