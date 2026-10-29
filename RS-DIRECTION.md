@@ -18,12 +18,16 @@ on the continued existence of a `/tmp` file, original RS code, archived referenc
 trajectories or additional real datasets. Seedtree and 20C are the real-data
 targets; generate small exhaustive fixtures for correctness.
 
-All RS stages below are **planned**. Existing graph, merge, Fitch, anchored
-extraction, SPR and executor facilities are reusable foundations, not an
-implemented RS chart or certificate. The C194–198/App226–230 authorization is
-complete and remains closed. This direction does not start a new campaign,
-change its completion ledger or authorize an automatic continuation count.
-The [shared ckit plan](../ckit/PLAN.md) owns future coordinated campaign scope.
+The initial **Stage 1 fixed native-tree observation/objective seam is implemented
+and verified** by [C199/App231](../ckit/CAMPAIGN-199.md): owned original masks,
+reference-aware classes, per-site I/M scoring and an authored score query.
+It uses the declared native multiway/free-star policy; remaining Stage 1
+adapter/serialization limits and stages 2–8 remain **planned**. Existing graph,
+merge, Fitch, anchored extraction, SPR and executor facilities are reusable
+foundations, not an implemented RS chart or certificate. The C194–198/App226–230
+authorization is complete and remains closed. This direction itself changes no
+completion ledger or automatic continuation count. The [shared ckit plan](../ckit/PLAN.md)
+owns the separately authorized coordinated campaign scope.
 
 ## Observation and scoring contracts
 

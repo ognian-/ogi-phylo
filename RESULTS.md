@@ -1,8 +1,91 @@
 # ogi-phylo campaign results
 
+## Current five-campaign authorization — C199–203 / larch231–235
+
+**1/5 complete; C199 / larch231 is complete.** Root counted Run1 once at
+[2026-10-29 10:40:37 UTC](../ogi-phylo-results/campaign199-larch231.wyg85u61/run1-completion-checkpoint.json).
+The [new series state](../ogi-phylo-results/five199-state.json) counts only this
+fresh authorization; C194–198/App226–230 remains historical 5/5 and contributes
+no completion here. Qualified source/test heads are shared `16b81cf`, C
+`e137b08`, App `c5973e4` and libogi `d1dcd81`. The checkpoint records native
+idle and unchanged larch2 preservation hashes, while honestly retaining pending
+living-document closure. Choose each next bounded scope from the preceding
+implemented and verified result. Finish exactly four remaining actual campaigns;
+stop at five new completions, with no sixth.
+
+### Run2 — C200 / larch232: being selected
+
+The next bounded scopes are being selected from Run1's verified result.
+No specific Run2 scope, implementation or pass is claimed here.
+
+### Run1 — C199 / larch231: complete
+
+[Campaign scope and results](../ckit/CAMPAIGN-199.md) and
+[evidence directory](../ogi-phylo-results/campaign199-larch231.wyg85u61).
+C199 executes authored signed pointer movement `n+p`, `p-n`, `p-=n`, `--p`
+and `p--` through a small typed movement recipe and bounded signed-stride MIR
+`address_index`, without opcode, schema, address representation or capacity
+growth. Once-only effects, old/new values, row/member/VLA bounds, one-past/load
+distinctions, extreme displacements, generation faults and live repair agree
+with fresh workers 1/4.
+[C result](../ogi-phylo-results/campaign199-larch231.wyg85u61/c-result.json):
+Release12 final passes comprise 11 first passes and one affected native retry;
+ASan6/UBSan6 pass FIRST, with 198 new CLI checks. Production takes 19.720 s;
+commands total 68.693 s / 42 TUs, peak build RSS 170132 KiB, with six preexisting
+warnings. The original 9/10 Release failure and diagnostic selected/current
+identity 1/1→1/2 with actual10==expected10 remain recorded. A narrow test-only
+owner-retirement/current-owner repair fixes the stale-handle premise; production
+held and only the affected native test was retried. Coverage remains the current
+signed-int-promoted local int/fixed-row pointer profile; huge-base int64 addition
+prevention is source reasoning, while tests execute extreme products at small
+bases. Pointer difference/comparison/truth/null/void and other hard families
+remain open.
+
+App231 implements and verifies the initial
+[RS Stage 1 observation/objective seam](../ogi-phylo/RS-DIRECTION.md): owned raw
+allowed masks on a fixed native tree, full logical/condensed names with the
+declared original-attachment free star, reference-aware classes and per-site
+I/M scoring with one original fixed-reference UA closure. Authored
+`rs_score(NAME)` reports exact TOTAL/UA; stored labels and ordinary import/merge
+behavior remain separate.
+[App result](../ogi-phylo-results/campaign199-larch231.wyg85u61/app-result.json):
+Release8 final passes comprise seven first passes and one affected script-native
+retry; ASan3/UBSan3 pass FIRST with actual flags checked. Each profile runs 967
+direct exhaustive-state oracle cases, covering all 15×15 terminal-mask pairs
+against four references, inheritance, native star/comb and independent condensed
+endpoints. Reference classes/site weights, forced collisions, ownership/source
+retirement, budgets/censors, incremental scripts and synthetic native-wire CLI
+controls pass; the partial-sum censor regression has its affected core rerun.
+
+Original App failures remain recorded: a test-local `failed` variable shadowed
+the diagnostic helper and was renamed `denied`; a native scripting oracle
+expected committed count 0 instead of the existing cumulative 2. Those were
+test-only repairs, with production `5e44294` unchanged. Make's ASan multi-goal
+auto-reconfiguration refreshed new rules but missed an unfinished test goal;
+only unfinished test targets were built on retry. The qualified ASan32 and
+UBSan32 profiles have actual sanitizer flags; the unused misnamed44-ubsan
+cache had no sanitizer and is excluded. Production takes 40.253 s / 27 TUs;
+actual commands total 186.830 s / 147 TUs, peak build RSS 272524 KiB, with two
+preexisting warnings. UBSan refresh includes older cached dependencies, so this
+is actual command cost rather than a marginal feature-cost claim.
+
+This is a fixed native-tree scorer, with native multiway/free-star policy.
+Remaining Stage 1 adapter/serialization limits and RS folds, binary normalization,
+union, charts, outside responses, local search and witness/ensemble persistence
+remain planned. Native serialization loses condensed names; no RS roundtrip or
+export claim is made, and rewritten-label sources are rejected by provenance.
+Work units exclude prevalidation, allocator/zero fill and inner mask-search
+probes; byte/source bounds apply separately. No new real-data measurement,
+timing speedup or biological gain is claimed. Prior rejected/unperformed audits
+remain recorded and unperformed. Root owns four compiler jobs, per-track serial
+profiles and CTest1 globally; preserve user changes and both dirty larch2 files.
+Full C, non-ML/NN parity and release qualification remain unfinished. Commits
+stay local; no push.
+
 ## Completed five-campaign authorization — C194–198 / larch226–230
 
-**5/5 COMPLETE; feature/native campaign work has stopped.** Root recorded the
+**Historical series: 5/5 COMPLETE.** Its feature/native campaign work stopped.
+Root recorded the
 fifth actual completion at
 [2026-10-29 07:55:55 UTC](../ogi-phylo-results/campaign198-larch230.c5tpca7u/run5-completion-checkpoint.json).
 The [actual-completion state](../ogi-phylo-results/five194-state.json) counts
@@ -12,8 +95,8 @@ clean and native idle. These final documentation commits descend from that
 checkpoint. The proportionate final source/history/link/clean/native-idle audit
 is separate from the actual-completion checkpoints. The
 [previous series](../ogi-phylo-results/ten184-state.json) remains historical
-10/10 complete and contributes no count here. No sixth campaign is selected,
-prepared, started or authorized.
+10/10 complete and contributes no count to that closed series. No sixth campaign
+was selected, prepared, started or authorized under that earlier authorization.
 
 ### Final Run5 — C198 / larch230: complete
 
