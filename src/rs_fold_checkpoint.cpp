@@ -183,6 +183,7 @@ bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,r
       // Existing loader/finalization has its own byte/record limits. Its
       // internal work and cancellation are not covered by the RS meter.
       if(!load_native(input.view(),graph_options,loaded,err))return false;
+      if(!take(0,report.reload_work)||!finalize_graph(loaded,graph_options,err))return false;
       report.reload_nodes=loaded.nodes.size();report.reload_edges=loaded.edges.size();
       if(!take(0,report.reload_work))return false;
       rs_fold_metrics preparation{};
