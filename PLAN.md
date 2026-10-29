@@ -1,5 +1,22 @@
 # ogi-phylo / larch3 development plan
 
+## Current direction for future campaigns
+
+The [RS implementation direction](RS-DIRECTION.md) governs the user-authorized
+clean-room RS workstream from 2026-10-29: corrected observation/message/grammar
+contracts, exact bounded charts, partitioned family bounds, context search and
+durable accumulated folds. All RS stages are planned. Advance useful scripted
+vertical slices through authored syntax/semantic rules and small compiled
+kernels, with explicit ownership, budgets and deterministic parallelism.
+
+RS now progresses alongside unfinished non-ML/NN parity; it is the explicit
+exception to earlier blanket deferral of novel algorithms. Other parity priorities
+and the ML/NN exclusion remain unchanged. Seedtree and 20C plus generated
+exhaustive fixtures suffice; historical RS trajectories are not reproduction
+gates. The [shared plan](../ckit/PLAN.md) owns future coordinated scopes. This
+planning update starts no implementation campaign; the completed series below
+remains closed and its counts are unchanged.
+
 ## Completed five-campaign authorization — C194–198 / larch226–230
 
 **5/5 COMPLETE; feature/native campaign work has stopped.** Root recorded the
@@ -5549,12 +5566,12 @@ expansion would be NEW preservation semantics, not a demonstrated native-larch2
 parity gap; do not silently change taxa or merely remove the fragment rejection.
 UShER condensed samples already expand into separate runtime sibling leaves.
 
-**Novel optimization algorithms remain deferred until non-ML parity is reached,
-not cancelled.** Then proceed with the separately developed algorithms through
-concrete adapters. The prior five-campaign goal is complete. The new authorization
-below selects the first merging-first continuation; this roadmap alone is not
-an implementation claim. It supersedes earlier future-priority recommendations
-while preserving their historical results and architectural contracts.
+The [RS direction](RS-DIRECTION.md) is the user-authorized exception to the
+earlier novel-algorithm deferral and proceeds alongside this unfinished parity
+roadmap. Unrelated novel algorithms remain deferred. The authorization below
+records an earlier merging-first continuation; its results remain historical.
+Current direction appears at the top of this plan. These priorities do not
+constitute an implementation or parity-completion claim.
 
 ## Autonomous continuation
 

@@ -1,0 +1,353 @@
+# Larch3 RS implementation direction
+
+## Purpose and priority
+
+Direction agreed on 2026-10-29. Develop the RS line as a clean-room native
+larch3 capability: accumulate a grammar of tree displays, optimize free internal
+labels exactly within that grammar when resources permit, construct bounded
+partitioned families at scale, and enrich the grammar through context-aware
+local search. This is an explicitly authorized workstream alongside unfinished
+non-ML/NN larch2 parity. Necessary merging and optimizer infrastructure remain
+priorities; the other parity streams and exclusion of all ML/NN functionality
+remain in force. Unrelated novel algorithms remain deferred.
+
+The supplied RS guide establishes the direction. The corrected contracts below
+govern implementation; future campaigns must not restore its inconsistent
+formulas or certificate claims. This plan is self-contained and does not depend
+on the continued existence of a `/tmp` file, original RS code, archived reference
+trajectories or additional real datasets. Seedtree and 20C are the real-data
+targets; generate small exhaustive fixtures for correctness.
+
+All RS stages below are **planned**. Existing graph, merge, Fitch, anchored
+extraction, SPR and executor facilities are reusable foundations, not an
+implemented RS chart or certificate. The C194–198/App226–230 authorization is
+complete and remains closed. This direction does not start a new campaign,
+change its completion ledger or authorize an automatic continuation count.
+The [shared ckit plan](../ckit/PLAN.md) owns future coordinated campaign scope.
+
+## Observation and scoring contracts
+
+Leaf identity is the full name string. Reject duplicates and preserve the entire
+logical name universe, including every name on a condensed source leaf. Use
+shared immutable observations for identical strings rather than copying a full
+genome for each expanded name. Declare the adapter's identity semantics; do not
+silently change ordinary merger, sampling or import behavior.
+Sharing observations must not force distinct logical leaves to share a chosen
+state when their allowed masks contain several states.
+
+RS observations are nonempty masks over four states. A concrete observation is
+a singleton; an explicitly missing observation allows all four states. Reject
+unsupported alphabet/gap encodings explicitly. The full-tree RS UA is fixed to
+the original unambiguous reference. A future custom-UA mode requires a separate
+explicit objective and class-key component. An absent **edge** difference
+inherits the parent state. Absence
+means reference only in a fully reconstructed sparse genome. Obtain original
+allowed masks before any legacy first-allele projection; a concrete projection
+cannot recover discarded ambiguity. Mask support and its round trip must have
+an explicit adapter and independent verifier.
+Witnesses retain the original observation masks independently of their selected
+concrete labels. Export must preserve those observations, in the supported
+format or an explicitly owned bundle, or report unsupported serialization.
+Never silently narrow a mask to its first allele. Define deterministic state
+ties, initially parent inside the optimum mask, otherwise lowest state in the
+declared alphabet order.
+
+Stored ancestral labels and stored difference counts do not constrain the new
+free-label objective. Unit state changes are the objective; stored edge weights
+and occurrence counts remain metadata. Keep the stored-label best-display score
+separate from the RS objective. Preserve the original reference coordinates.
+
+For class j and a **fixed selected display**, distinguish inside cost I from
+the message M across the one incoming edge:
+
+```text
+I_leaf(a) = 0 if a belongs to the observed mask, otherwise infinity
+I_v(a)   = sum over children c of M_c(a)
+M_v(t)   = min over a of (I_v(a) + [a != t])
+TOTAL(T) = sum over classes j of w_j * M_root,j(reference_j)
+```
+
+Inside cost excludes the incoming edge and synthetic UA. A unit-edge message
+has the compact form `M(t) = m + [t not in S]`, where `m = min_a I(a)` and
+`S = argmin_a I(a)`. Raw I need not have that two-level form. Count the UA edge
+once at full-tree closure and report its contribution separately as UA. A
+fragment's synthetic fixed-genome boundary must not become a free internal
+node or a second attachment edge. Root conventions are explicit policies;
+never assume their differences are constant across topologies.
+
+A class key includes the logical leaf-mask column **and the reference/UA
+state**. Retain class weights, original-site membership and stable mappings
+between global and locally compressed classes. Classes uniform within a part
+still have a conditional attachment response; they are not automatically a
+scalar offset. Retain or exactly reconstruct every per-class baseline needed
+for bounds, materialization and verification; aggregate B alone loses that
+distribution. Use checked integer arithmetic and an explicit infinity value.
+
+For residual diagnostics, the topology-free per-class floor is the size of the
+smallest state set intersecting every observation mask, minus one. With four
+states, examine the nonempty state subsets directly. This reduces to `d - 1`
+for concrete observations. Define subtree residuals using inside costs that
+exclude the attachment edge; report boundary cost separately. Residuals guide
+diagnostics, not an unproven pruning rule or a promised locus-selection win.
+
+## Grammar and normalization contracts
+
+Use a separate label-free fold view over validated graph inputs. Preserve the
+existing ordinary graph/merge semantics and stored-genome identities. The
+scientific tree grammar is distinct from ckit's syntax and semantic grammars.
+
+The fold representation must preserve three choices:
+
+1. A clade can have alternative **partitions** into disjoint child clades.
+2. Within one partition, a display takes every child slot.
+3. Within each slot, it chooses one alternative for that slot's fixed clade.
+
+Different slots are independent, but different partitions are alternatives.
+For example, `{ab,c}` and `{a,bc}` are alternative splits, not four slots that
+can be chosen together. Each partition must cover its parent clade exactly,
+with disjoint children. Preserve products over slot choices without eagerly
+enumerating complete tuples. Validate reachability, acyclicity, observations
+and the exact leaf universe at the adapter boundary.
+
+Union preserves every display of both operands and permits the declared
+recombinations. Merge slot alternatives only within compatible partitions;
+retain alternative partitions as such. Inputs must have compatible names,
+observations, reference coordinates and objective policies. Unchanged subgraphs
+and observation payloads should be shared. Do not require a whole-carrier copy
+for each local addition.
+
+RS uses a declared deterministic binary resolution policy. Start with a left
+comb of slots in canonical leaf-set order; record that policy with the domain.
+This is a clean-room convention, not reproduction of historical wire order or
+optimization over all binary resolutions. Resolution can change free-label
+scores; make no invariance claim against an unresolved multifurcation. Native
+multiway scoring remains a separate useful control. For a DAG, arity means the
+number of slots in a selected partition, not its number of alternative edges.
+Build auxiliary clades over ordered slots while retaining slot products.
+
+Binary normalization is idempotent. Preserve leaf observations and valid graph
+annotations; distinguish auxiliary-node annotation from Fitch assignment of a
+selected witness. There is no requirement for one stored ancestral labeling to
+be simultaneously optimal for every display of a DAG.
+
+Contract a non-root unary form only with display-preserving propagation of all
+its alternatives. Never remove the fixed UA boundary. Normalize transparent
+unaries before clade interning can turn equal-clade links into self-cycles.
+Under the declared free-label unit-edge objective, contracting a free unary
+path preserves the score; re-read stored-label anchors after rewriting maps.
+
+## Exact kernels and proof scope
+
+Implement a simple independent scorer and exhaustive small-instance oracle
+before optimizing the chart. The oracle should enumerate legal displays and
+state assignments directly, rather than share the chart's reductions.
+
+Compute per-class response envelopes over the **full declared grammar** with
+a separate tiled dynamic program:
+
+```text
+I_v,j(a) = min over partitions p of v:
+             sum over slots s of p: min over child alternatives c in s M_c,j(a)
+M_v,j(t) = min over a of (I_v,j(a) + [a != t])
+```
+
+These minima deliberately relax topology coupling between classes. They are
+polynomial grammar passes, not the joint chart. Do not infer exact per-class
+minima from an upper-bound-pruned or aggregate-B-deduplicated chart frontier:
+such reductions can preserve the weighted optimum while losing a class minimum.
+
+The joint chart retains the cross-class coupling of each partial display.
+Use compact message masks, weighted baselines and stable witness backpointers.
+Deduplicate identical complete mask profiles by their total weighted baseline
+B, retaining a deterministic witness. Start with safe componentwise message
+dominance; prove stronger reductions before enabling them. Objective/witness
+exactness does not establish all-optimal-display counts or uniform sampling.
+
+At an internal clade, a factored class must retain its complete four-state
+conditional response and contribution through parent combination. Equal scalar
+cost at the global reference state is insufficient. A class can be removed
+from internal comparisons only with exact response reconstruction. At the
+completed root, the fixed UA closure may permit scalar factoring.
+
+Prune only with a demonstrated admissible completion bound. With nonnegative
+costs and complete inside accounting, zero is a sound initial bound on the
+unaccounted outside cost. Tighter bounds require an explicit inside/outside
+recurrence, including siblings, ancestor alternatives, class weights and UA
+without double counting. A bottom-up pass is not implicitly an outside bound.
+
+Use small typed outcomes with a domain handle/revision and ordinary metrics:
+
+- **Optimal:** completed exact search, objective and independently verified
+  feasible witness in the stated grammar.
+- **Refuted at bound:** completed admissible search proves no display at or
+  below that bound in the stated grammar.
+- **Incomplete:** time, memory, frontier, work or cancellation limit stopped
+  the search. Retain a separately verified best witness and any proven bound
+  with its scope; unknown work remains unknown.
+- **Invalid or unsupported input:** preserve the diagnostic and publish no
+  claimed result.
+
+Never treat an emptied beam, truncated frontier or cancelled stage as a
+refutation. A strict improvement probe uses `UB = incumbent - 1`, with checked
+underflow handling. A completed search at `incumbent + 1` that returns the
+incumbent is a non-improving optimum, not an empty-frontier refutation. A fixed
+`+50` retry is only a recorded diagnostic; it may still find no feasible display.
+Use a verified display from the actual grammar when a feasible UB is required.
+Do not build a new certificate registry, authority layer or proof-ledger system.
+
+## Partitioned families and context search
+
+Materialize one fixed carrier witness and score it independently. Keep the
+accumulated grammar separate from that carrier. At scale, obtaining a feasible
+carrier does not require a monolithic exact chart.
+
+Carve deterministic disjoint clades of the selected unresolved carrier before
+binary normalization. Count logical names, retain frozen leaves and publish
+the selected parts. Retain the selected unresolved display/view and its clade
+mapping before materializing a normalized carrier. If only a resolved carrier
+is available, explicitly carve that tree and record the different part domain;
+retain that provenance. Bands such as 30–1300 are configurable search policy,
+not correctness or scalability guarantees. Initially use closed-clade part
+grammars whose displays can replace that carrier clade. General induced-set
+restriction needs its own display-set contract before use; an intersection
+heuristic is not an extraction specification.
+
+Normalize the scaffold once under the same declared resolution policy used by
+the identity witness. Align global classes, masks and weights across every
+part and frozen scaffold leaf. Compose each full-grammar part envelope M at its
+parent without adding its attachment edge twice. A one-part whole-universe
+scaffold closes directly at UA. The per-class scaffold DP yields LB for exactly
+that fixed scaffold and declared part-grammar family, never unrestricted trees.
+
+Build U by substituting independently materialized part witnesses into that
+same scaffold in one owned construction, then rescore the full tree. Verify
+`LB <= U`. With fixed witness rows, the composed score must equal the joined
+tree's score. Adding alternatives to a fixed row domain cannot raise its exact
+per-state envelopes or this LB. Changing the scaffold, resolution or grammar
+restriction changes the domain and must be recorded. A tighter lower-bound
+method may raise LB only through a separately justified strengthening.
+
+Compute local-search outside responses by a rerooted DP on the fixed carrier,
+including UA and siblings. Use a typed boundary-response object with explicit
+observation/class/carrier revisions. Existing anchored extraction's fixed
+stored-parent genome is a different contract and must remain unchanged.
+If O_j(t) is the minimum outside cost with attachment-parent state t, excluding
+the part and its bounding edge, the exact candidate score is
+`sum_j w_j * min_(a,t)(I_candidate,j(a) + [a != t] + O_j(t))`.
+The outside cost includes the fixed UA and sibling observations. Combining
+inside and outside responses must equal a full-tree rescore on every small
+candidate oracle; do not rank candidates by standalone part cost.
+
+Start with uniformly drawn eligible clades and explicit deterministic seeds,
+move ordering, restart generation and tie rules. Exhaustive tiny-neighborhood
+controls accompany bounded multi-start SPR. A candidate's improvement is
+measured against the same carrier/context baseline; independently verify the
+full result before publication. Preserve source retirement and detached owned
+outputs through export/reload.
+
+The loop accumulates compatible grammars and verified local additions, probes
+that explicit union, and adopts a strictly better verified witness. Single-graft
+sweeps after a censored collective chart can find improvements or report their
+own limited no-improvement result; they cannot refute collective recombinations.
+An exact union cannot hide an improvement present in a sub-union. Keep the
+collective status unresolved when its chart is incomplete. Distinguish grammar
+optimality, sampled-round exhaustion, draw repetition, no eligible loci,
+configured round limits and actual complete-neighborhood exhaustion. Repeated
+draws and bounded sampled searches do not prove global convergence.
+
+## Ownership execution and scripting
+
+Use libogi facilities in shipped C++; libc/POSIX and ordinary host test tools
+remain permitted. Reuse existing storage, persistent leaf/genome sets, explicit
+budgets and the sampling executor. Keep scientific kernels out of libogi and
+language/MIR concepts out of the scientific fold representation. Develop a
+missing generic utility in its concrete consumer before considering upstreaming.
+
+Plan stable grammar records, immutable observation/class owners, frontier
+arenas and witness backpointers with explicit lifetimes. Account for hash tables,
+indexes, masks, temporary Cartesian products, queues, worker stacks, retained
+sources and overlapping old/new allocations. Use tiled/sparse work rather than
+an implicit full node-by-site matrix; expose actual work and copy costs. Avoid
+universal storage-backend changes or a speculative template/DSL framework.
+
+Parallel jobs share immutable inputs and have private scratch/frontiers. Reuse
+the existing executor rather than create one process/runtime per locus. Start
+with independent parts/loci and site tiles; add intra-chart parallelism only
+after the serial contract is correct and profiling identifies useful work.
+Publish by logical job order with stable ties and seeds so scheduling does not
+change the adopted trajectory. Join all borrowers before source release or
+output publication; retain a serial control.
+
+Expose each useful vertical slice through larch3's authored syntax and semantic
+rules, with small typed bindings to separately compiled kernels. Keep command
+parsing, dependency/invalidation rules, scientific storage and execution policy
+separate. Use workspace-owned typed handles for folds, witnesses and families;
+avoid huge public report headers and rebuild fanout. Configuration and result
+objects carry objective, domain, budget and stop scope explicitly. No alternate
+handwritten RS parser, process wrapper or ceremonial proof framework is needed.
+
+Record reproducibility with canonical structure/observation/policy identity and
+raw artifact digests. Choose and document clean-room RNG/hash/serialization
+rules; historical 16-hex values and old timing/trajectory figures are not gates.
+Persist the accumulated grammar and domain together with any carrier witness,
+budgets, seed schedule and actual outcome. Saving only a current tree loses the
+ensemble; resumption must not silently claim that lost grammar was retained.
+
+## Implementation sequence
+
+Select bounded useful scopes from preceding implemented and verified results.
+Each stage can span several campaigns; these rows assign no campaign numbers
+or automatic completion count. Integrate a usable scripted slice at each stage.
+
+| Stage | Deliverable | Evidence before wider use |
+| --- | --- | --- |
+| 1 Observation and objective seam | Mask-aware observation adapter, class keys, I/M scorer, explicit UA and a small scripted query | Tiny exhaustive state assignments; inheritance, ambiguity, root closure and reference-key cases |
+| 2 Fold representation | Immutable clades/alternative partitions/slots, union, canonical resolution and unary normalization | Exhaustive display inclusion, crossing partitions, slot products, name conservation and idempotence |
+| 3 Responses and context | Tiled per-class grammar envelopes and fixed-carrier outside responses | Full rescoring equality, uniform-part edge cases and complete grammar minima |
+| 4 Exact bounded chart | Joint frontier, proven reductions, witness materialization and typed limits | Exhaustive objective equality, strict-bound refutation, every limit path and source-free witness verification |
+| 5 Partitioned families | Closed-clade extraction, scaffold LB, one-pass identity U and scripts | Witness-row equality, LB<=U, domain monotonicity and consistent resolution |
+| 6 Bounded local search | Context-scored SPR, deterministic restarts, uniform locus draws and shared workers | Candidate/full-score equality, serial/parallel agreement and honest bounded outcomes |
+| 7 Accumulation and resume | Grammar-enriching loop, adoption, scoped sweeps, durable fold/witness resume | Union monotonicity, cross-graft recombination, censor separation and deterministic replay |
+| 8 Measured scaling | Seedtree end-to-end work and partitioned/budgeted 20C paths; profile-driven improvements | Exact same-policy controls, actual wall/CPU/RSS/work/copies, and useful verified checkpoints |
+
+Start the first future RS campaign with a bounded Stage 1 vertical slice and
+the generated oracle cases, not a large dataset run or an all-components port.
+Required reusable foundations may be developed alongside their first real
+consumer. Keep parity gaps visible while RS progresses.
+
+## Verification and campaign discipline
+
+Generate small exhaustive fixtures for slot products, crossing partitions,
+different binary resolutions, condensed names, edge inheritance, all allowed
+mask combinations, reference-sensitive classes, I/M conversion, internal
+factoring, per-class versus joint minima, strict-bound probes, every censor,
+scaffold substitution and collective recombination. Include counterexamples
+that would fail the superseded formulas. Keep an independent direct oracle.
+
+Use seedtree for accepted moves, fold growth, promotion, useful bounded
+checkpoints, owned output and source retirement. Use 20C for partitioning,
+memory/parallelism and explicitly budgeted profiling once the smaller contracts
+are verified. Leaf-count heuristics such as a 10k monolithic-chart cutoff are
+not memory plans; actual frontier/byte/work budgets govern admission. No new
+real dataset, original RS implementation or archived reproduction is required.
+Previously rejected or unperformed audits remain recorded; do not bypass them.
+
+Root coordinates at most four native compiler jobs globally, normally C2/App2,
+with profiles serialized within each track and CTest1 globally. Authors do not
+independently build. Drain native work before root-reserved timed/high-memory
+runs; do not overlap competing measurements. Preserve user changes, including
+the two existing uncommitted larch2 benchmark edits byte-for-byte. No new larch2
+comparison is compulsory. Use simple coordination, not a resource scheduler.
+
+Commit coherent reviewed production locally, run focused affected tests and
+sanitizers, and retain real failures with narrow repairs and affected retries.
+Watch compiler RSS, build time, coupling, fanout and ownership/copy costs as
+development feedback. Update the shared scope and consumer PLAN/RESULTS with
+planned, implemented, tested and measured status kept distinct. Keep bulky
+receipts in the existing non-git results directory. Push only if requested.
+
+Full C coverage, full non-ML/NN parity and production/release qualification
+remain unfinished until demonstrated. No forced timing win, biological gain,
+host tiebreaker or per-campaign full-conformance sweep is introduced. Future
+campaigns advance ckit/C through maintainable authored syntax/semantic rules
+and small compiled handlers while advancing the appropriate larch3 stage.
