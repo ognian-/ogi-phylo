@@ -91,14 +91,33 @@ struct rs_envelope_metrics {
 struct rs_joint_limits {
   // Admission cap for root derivations; no partial enumeration is an optimum.
   rs_limits work{};uint64_t max_classes{1000000},tile_classes{16},max_derivations{100000};
+  // ROOT-product-only controls (context candidate-slot scoring is unchanged).
+  // Store at most64 scalar candidates, independent of the admitted product
+  // count; requests above64 clamp to64, and a smaller batch must be positive.
+  uint64_t batch_derivations{64};bool reduce_profiles{true};
   ogi::stop_token cancellation{};
 };
 struct rs_joint_metrics {
   rs_status status{rs_status::unavailable};
   uint64_t classes{},classes_completed{},sites{},logical_leaves{};
   uint64_t reachable_forms{},partitions{},slots{},alternatives{},memo_hits{},memo_probes{};
-  uint64_t root_partitions{},derivations{},derivations_scored{};
+  // derivations and selected_derivation use the ORIGINAL listed radices.
+  // Retained products preserve original order; duplicates need not be trees.
+  uint64_t root_partitions{},derivations{},retained_derivations{},derivations_scored{};
   uint64_t selected_partition{__UINT64_MAX__},selected_derivation{__UINT64_MAX__},selected_slots{};
+  // Only alternative occurrences in multichoice ROOT slots participate.
+  // Equality compares the complete all-class mask profile, then keeps minimum
+  // weighted baseline (first original alternative on a tie). This optimizer
+  // reduction does not change full-grammar envelopes and is not BnB.
+  uint64_t profile_alternatives{},profile_groups{},profile_removed{};
+  // Hash cells visit every class of every participating alternative. Exact
+  // comparisons stop at a pair's first mismatch; each equality replay still
+  // covers ALL classes. profile_work includes helper setup and kernel replays,
+  // including admitted prefixes on failure; skipped profile phases stay zero.
+  uint64_t profile_hash_cells{},profile_comparisons{},profile_equality_passes{},profile_work{};
+  uint64_t batches{},batch_capacity{};
+  // All replayed profile/scoring tiles and node cells are counted. Scoring's
+  // classes_completed is a distinct class prefix, not a sum over replays.
   uint64_t work{},tiles{},max_tile_classes{},node_class_cells{},class_derivation_cells{};
   uint64_t materialized_nodes{},materialized_partitions{},materialized_slots{},materialized_alternatives{};
   // Sum of selected child-clade input cardinalities and singleton members;
