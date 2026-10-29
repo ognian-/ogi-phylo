@@ -65,7 +65,7 @@ void eviction_keeps_the_remaining_physical_plane(){memory_budget sm{16*mib},wm{1
       CHECK(move.new_parent==18+step&&move.suppressed==(step==4));uint64_t score{},ua{};working_fitch_index_metrics query{};
       REQUIRE(index.score_trial(work,move,a,query,score,ua,e));CHECK(score==3&&ua==3);
       working_fitch_index_promotion_metrics promotion{};REQUIRE(index.promote_trial(work,move,a,score,ua,promotion,e)&&work.commit_trial(token,e));
-      CHECK(promotion.support_cache_evicted_rows==uint64_t(step==4)&&index.retained_payload_bytes()==held);
+      CHECK(promotion.support_cache_evicted_rows==uint64_t(step==4)&&!promotion.work.support_cache_build_cells&&index.retained_payload_bytes()==held);
       working_fitch_index_metrics baseline{};REQUIRE(index.baseline(work,a,working_fitch_leaf_access::point,baseline,e));
       CHECK(index.baseline_score()==3&&index.baseline_ua_score()==3&&baseline.support_cache_rows==(step<4?2u:1u)&&baseline.support_cache_bytes==208);
     }
