@@ -118,7 +118,7 @@ class RsJointProfilesCli(unittest.TestCase):
                            ("profile_alternatives", "alternatives"), ("profile_groups", "groups"), ("profile_removed", "removed")):
             self.assertEqual(int(row[field]), expected[key], (field, row))
         self.assertEqual(int(row["derivations_scored"]) + int(row["derivations_pruned"]), expected["retained"])
-        self.assertEqual(int(row["class_derivation_cells"]), expected["classes"] * int(row["derivations_scored"]))
+        self.assertEqual(int(row["class_derivation_cells"]), expected["classes"] * int(row["derivations_scored"]) + int(row["candidate_rejected_class_cells"]))
         self.assertEqual(int(row["profile_hash_cells"]), expected["classes"] * expected["alternatives"])
         self.assertEqual(int(row["classes_completed"]), expected["classes"])
         self.assertEqual(int(row["max_tile_classes"]), min(expected["classes"], tile))

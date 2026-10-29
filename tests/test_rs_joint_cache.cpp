@@ -15,7 +15,7 @@ constexpr const char* second="(((a,c),b),((d,f),e))";
 ef::configuration multiclass(){ef::configuration out{};out.sites=7;const uint8_t references[]{0,1,0,2,3,1,3};const uint8_t columns[][6]{{1,2,1,2,1,2},{2,1,2,1,2,1},{2,2,1,1,1,1},{1,2,2,1,1,1},{1,2,1,2,1,2},{2,1,2,1,2,1},{1,2,1,2,1,2}};
   for(unsigned site=0;site<7;++site){out.reference[site]=references[site];for(unsigned leaf=0;leaf<6;++leaf)out.masks[leaf][site]=columns[site][leaf];}return out;
 }
-rs_joint_limits replay_limits(){rs_joint_limits out{};out.bound_completion=false;return out;}
+rs_joint_limits replay_limits(){rs_joint_limits out{};out.bound_completion=false;out.candidate_completion=false;return out;}
 void fixed(rs_fold& out,memory_budget& memory,const char* shape,const ef::configuration& data,bool collision){memory_budget raw{16*mib};graph input{};error err{};rs_fold_metrics report{};CHECK(cf::fixture(input,{.memory=&raw},err,shape,jf::direct_domain(data))&&out.initialize(input,{.memory=&memory,.force_hash_collisions=collision},{},report,err));}
 void unite(rs_fold& out,memory_budget& memory,const rs_fold& a,const rs_fold& b,memory_budget& query,bool collision){error err{};rs_union_metrics report{};CHECK(out.union_from(a,b,{.memory=&memory,.force_hash_collisions=collision},query,{},report,err)&&!query.current());}
 void zero_cache(const rs_joint_metrics& r){CHECK(!r.response_forms&&!r.response_cached_classes&&!r.response_capacity_cells&&!r.response_capacity_bytes&&!r.response_prepare_work&&!r.response_fill_cells&&!r.response_restore_cells&&!r.response_hit_tiles&&!r.response_copy_bytes&&!r.response_work&&!r.response_requests);}

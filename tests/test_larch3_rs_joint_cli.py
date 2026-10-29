@@ -55,6 +55,12 @@ COMPLETION_FIELDS = (
 )
 
 
+CANDIDATE_FIELDS = (
+    "candidate_rejected", "candidate_completion_tiles", "candidate_checks",
+    "candidate_rejected_class_cells", "candidate_skipped_classes", "candidate_skipped_tiles",
+)
+
+
 def root_passes(row):
     """Nominal class passes; proper bounds can consume only a tile prefix."""
     profiles = 1 + int(row["profile_equality_passes"]) if int(row["profile_alternatives"]) else 0
@@ -94,9 +100,26 @@ def assert_default_response_cache(test, row, passes, occurrences=None):
     classes, width, nodes = (int(row[key]) for key in ("classes", "max_tile_classes", "reachable_forms"))
     tiles = (classes + width - 1) // width
     assert_bound_completion(test, row)
+    rejected = int(row["candidate_rejected"])
+    processed = int(row["candidate_rejected_class_cells"])
+    skipped_tiles = int(row["candidate_skipped_tiles"])
+    test.assertEqual(int(row["class_derivation_cells"]), classes * int(row["derivations_scored"]) + processed)
+    test.assertEqual(processed + int(row["candidate_skipped_classes"]), classes * rejected)
+    test.assertLessEqual(rejected, int(row["derivations_pruned"]))
+    if row["branched"] == "0":
+        for field in CANDIDATE_FIELDS:
+            test.assertEqual(row[field], "0", field)
+    else:
+        eligible_full = int(row["derivations_scored"]) - 1
+        candidate_tiles = (eligible_full + rejected) * tiles - skipped_tiles
+        test.assertEqual(int(row["candidate_completion_tiles"]), candidate_tiles)
+        test.assertEqual(int(row["candidate_checks"]), candidate_tiles - eligible_full)
+        test.assertGreaterEqual(processed, rejected)
+        test.assertGreaterEqual(int(row["candidate_skipped_classes"]), rejected)
+        test.assertGreaterEqual(skipped_tiles, rejected)
     full_passes = passes - int(row["bound_passes"])
-    requests = tiles * full_passes + int(row["bound_completion_tiles"])
-    consumed = classes * full_passes + int(row["bound_class_cells"])
+    requests = tiles * full_passes + int(row["bound_completion_tiles"]) + rejected * tiles - skipped_tiles
+    consumed = classes * full_passes + int(row["bound_class_cells"]) + processed
     if int(row["derivations"]) == 1:
         for field in RESPONSE_FIELDS:
             test.assertEqual(row[field], "0", field)

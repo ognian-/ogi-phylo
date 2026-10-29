@@ -17,7 +17,7 @@ classes dense_classes(const ef::configuration& data){classes out{};
     if(selected==none){selected=out.count++;out.site[selected]=site;}++out.weight[selected];
   }return out;
 }
-rs_joint_limits batch_limits(){rs_joint_limits out{};out.branch_and_bound=false;out.response_cache_cells=0;out.bound_completion=false;return out;}
+rs_joint_limits batch_limits(){rs_joint_limits out{};out.branch_and_bound=false;out.response_cache_cells=0;out.bound_completion=false;out.candidate_completion=false;return out;}
 void fixed(rs_fold& out,memory_budget& owner,const char* shape,const ef::configuration& data,bool collision){
   memory_budget raw{16*mib};graph source{};rs_fold_metrics prepared{};error err{};
   CHECK(cf::fixture(source,{.memory=&raw},err,shape,jf::direct_domain(data))&&out.initialize(source,{.memory=&owner,.force_hash_collisions=collision},{},prepared,err));

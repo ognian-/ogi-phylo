@@ -12,7 +12,7 @@ const char* stage="setup";
 constexpr const char* first="(((a,b),c),((d,e),f))";
 constexpr const char* second="(((a,c),b),((d,f),e))";
 ef::configuration proper(unsigned repeats=1){auto out=jf::observations();out.sites=repeats;const uint8_t masks[]{1,2,1,2,1,2};for(unsigned site=0;site<repeats;++site)for(unsigned leaf=0;leaf<6;++leaf)out.masks[leaf][site]=masks[leaf];return out;}
-rs_joint_limits direct_limits(){rs_joint_limits out{};out.response_cache_cells=0;out.bound_completion=false;return out;}
+rs_joint_limits direct_limits(){rs_joint_limits out{};out.response_cache_cells=0;out.bound_completion=false;out.candidate_completion=false;return out;}
 void fixed(rs_fold& out,memory_budget& owner,const char* shape,const ef::configuration& data,bool collision){memory_budget raw{16*mib};graph graph{};error err{};rs_fold_metrics report{};CHECK(cf::fixture(graph,{.memory=&raw},err,shape,jf::direct_domain(data))&&out.initialize(graph,{.memory=&owner,.force_hash_collisions=collision},{},report,err));}
 void unite(rs_fold& out,memory_budget& owner,const rs_fold& a,const rs_fold& b,memory_budget& query,bool collision){error err{};rs_union_metrics report{};CHECK(out.union_from(a,b,{.memory=&owner,.force_hash_collisions=collision},query,{},report,err)&&!query.current());}
 struct classes {uint64_t count{},site[8]{},weight[8]{};};

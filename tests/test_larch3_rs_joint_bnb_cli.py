@@ -38,7 +38,7 @@ class RsJointBnbCli(unittest.TestCase):
         self.assertEqual(int(row["derivations_scored"]) + int(row["derivations_pruned"]), retained)
         self.assertEqual((row["batches"], row["batch_capacity"], row["query_current_bytes"]), ("0", "0", "0"))
         classes = int(row["classes"])
-        self.assertEqual(int(row["class_derivation_cells"]), classes * int(row["derivations_scored"]))
+        self.assertEqual(int(row["class_derivation_cells"]), classes * int(row["derivations_scored"]) + int(row["candidate_rejected_class_cells"]))
         self.assertEqual(int(row["bound_class_cells"]) + int(row["bound_skipped_classes"]), classes * int(row["bound_passes"]))
         assert_default_response_cache(self, row, root_passes(row), occurrences=occurrences)
         self.assertEqual(tuple(self.rows(actual, "objects ")[-1][key] for key in ("graphs", "folds", "private_owned_bytes")), ("0", "0", "0"))
