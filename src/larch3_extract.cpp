@@ -212,7 +212,7 @@ bool workspace::extract_clades_impl(const char* prefix, object_handle source_han
     if (!graph_slot(names[i], available, err)) { err.offset = i; return remember(i); }
     slots[i] = 16;
     for (uint32_t j = 0; j < 16; ++j)
-      if (!objects_[j].value && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
+      if (!objects_[j].occupied() && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
         slots[i] = j; reserved_slots[j] = true; break;
       }
     if (slots[i] == 16) {

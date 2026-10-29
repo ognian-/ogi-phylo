@@ -69,6 +69,9 @@ constexpr atom third_fragment_name{atom_kind::token_kind, {}, ckit::token_kind::
 constexpr atom load_keyword{atom_kind::literal, {"load", 4}};
 constexpr atom stats_keyword{atom_kind::literal, {"stats", 5}};
 constexpr atom rs_score_keyword{atom_kind::literal, {"rs_score", 8}};
+constexpr atom rs_fold_keyword{atom_kind::literal, {"rs_fold", 7}};
+constexpr atom rs_fold_stats_keyword{atom_kind::literal, {"rs_fold_stats", 13}};
+constexpr atom rs_drop_keyword{atom_kind::literal, {"rs_drop", 7}};
 constexpr atom save_keyword{atom_kind::literal, {"save", 4}};
 constexpr atom drop_keyword{atom_kind::literal, {"drop", 4}};
 constexpr atom validate_keyword{atom_kind::literal, {"validate", 8}};
@@ -76,6 +79,9 @@ constexpr atom load_quoted[]{load_keyword, opening, name, comma, quoted, closing
 constexpr atom load_named[]{load_keyword, opening, name, comma, alias_name, closing};
 constexpr atom stats_named[]{stats_keyword, opening, name, closing};
 constexpr atom rs_score_named[]{rs_score_keyword, opening, name, closing};
+constexpr atom rs_fold_named[]{rs_fold_keyword, opening, name, comma, base_name, closing};
+constexpr atom rs_fold_stats_named[]{rs_fold_stats_keyword, opening, name, closing};
+constexpr atom rs_drop_named[]{rs_drop_keyword, opening, name, closing};
 constexpr atom drop_named[]{drop_keyword, opening, name, closing};
 constexpr atom save_quoted[]{save_keyword, opening, name, comma, quoted, closing};
 constexpr atom save_named[]{save_keyword, opening, name, comma, alias_name, closing};
@@ -98,10 +104,9 @@ constexpr production object_alternatives[]{
   {7, uint64_t{1} << (validate_kind - 1), validate_one, 4},
   {8, uint64_t{1} << (validate_kind - 1), validate_two, 6},
   {9, uint64_t{1} << (validate_kind - 1), validate_three, 8},
-  {10, uint64_t{1} << (validate_kind - 1), validate_four, 10},
-  {13, uint64_t{1} << (stats_kind - 1), rs_score_named, 4}
+  {10, uint64_t{1} << (validate_kind - 1), validate_four, 10}
 };
-constexpr syntax_description object_syntax{object_alternatives, 9, true};
+constexpr syntax_description object_syntax{object_alternatives, 8, true};
 constexpr production save_alternatives[]{
   {5, uint64_t{1} << (save_kind - 1), save_quoted, 6},
   {6, uint64_t{1} << (save_kind - 1), save_named, 6},
@@ -117,16 +122,34 @@ constexpr object_signature object_signatures[]{
   {validate_kind,1,object_path::none}, {validate_kind,2,object_path::none},
   {validate_kind,3,object_path::none}, {validate_kind,4,object_path::none},
   {save_kind,1,object_path::quoted,save_format::newick},
-  {save_kind,1,object_path::named,save_format::newick},
-  {stats_kind,1,object_path::none,save_format::native,object_query::rs_score}
+  {save_kind,1,object_path::named,save_format::newick}
 };
+// RS is its own small authored family. Query selectors share STATS' existing
+// candidate bit and name-preparation leaves; no new command kind is required.
+constexpr production rs_alternatives[]{
+  {1,uint64_t{1}<<(stats_kind-1),rs_score_named,4},
+  {2,uint64_t{1}<<(stats_kind-1),rs_fold_named,6},
+  {3,uint64_t{1}<<(stats_kind-1),rs_fold_stats_named,4},
+  {4,uint64_t{1}<<(stats_kind-1),rs_drop_named,4}
+};
+constexpr syntax_description rs_syntax{rs_alternatives,4,true};
+constexpr object_signature rs_signatures[]{
+  {stats_kind,1,object_path::none,save_format::native,object_query::rs_score},
+  {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold},
+  {stats_kind,1,object_path::none,save_format::native,object_query::rs_fold_stats},
+  {stats_kind,1,object_path::none,save_format::native,object_query::rs_drop}
+};
+constexpr production rs_prefix[]{
+  {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
+  {3,0,rs_fold_stats_named,1},{4,0,rs_drop_named,1}
+};
+constexpr syntax_description rs_keywords{rs_prefix,4,false};
 constexpr production object_prefix[]{
   {uint32_t(load_kind),0,load_quoted,1}, {uint32_t(stats_kind),0,stats_named,1},
   {uint32_t(save_kind),0,save_quoted,1}, {uint32_t(drop_kind),0,drop_named,1},
-  {uint32_t(validate_kind),0,validate_one,1},
-  {65,0,rs_score_named,1} // Prefix ID only, not a command-kind/candidate bit.
+  {uint32_t(validate_kind),0,validate_one,1}
 };
-constexpr syntax_description object_keywords{object_prefix,6,false};
+constexpr syntax_description object_keywords{object_prefix,5,false};
 constexpr atom fasta_import_keyword{atom_kind::literal,{"load_fasta",10}};
 constexpr atom vcf_import_keyword{atom_kind::literal,{"apply_vcf",9}};
 constexpr atom import_string_quoted[]{quoted},import_string_named[]{alias_name};
@@ -156,6 +179,9 @@ constexpr atom load_bad[]{load_keyword,opening,role0,comma,role1,closing};
 constexpr atom save_bad[]{save_keyword,opening,role0,comma,role1,closing};
 constexpr atom stats_bad[]{stats_keyword,opening,role0,closing};
 constexpr atom rs_score_bad[]{rs_score_keyword,opening,role0,closing};
+constexpr atom rs_fold_bad[]{rs_fold_keyword,opening,role0,comma,role1,closing};
+constexpr atom rs_fold_stats_bad[]{rs_fold_stats_keyword,opening,role0,closing};
+constexpr atom rs_drop_bad[]{rs_drop_keyword,opening,role0,closing};
 constexpr atom drop_bad[]{drop_keyword,opening,role0,closing};
 constexpr atom validate_bad1[]{validate_keyword,opening,role0,closing};
 constexpr atom validate_bad2[]{validate_keyword,opening,role0,comma,role1,closing};
@@ -164,9 +190,14 @@ constexpr atom validate_bad4[]{validate_keyword,opening,role0,comma,role1,comma,
 constexpr production object_probes[]{
   {0,0,load_bad,6}, {4,0,save_bad,6}, {2,0,stats_bad,4}, {3,0,drop_bad,4},
   {6,0,validate_bad1,4}, {7,0,validate_bad2,6},
-  {8,0,validate_bad3,8}, {9,0,validate_bad4,10}, {12,0,rs_score_bad,4}
+  {8,0,validate_bad3,8}, {9,0,validate_bad4,10}
 };
-constexpr syntax_description object_diagnostics{object_probes,9,true};
+constexpr syntax_description object_diagnostics{object_probes,8,true};
+constexpr production rs_probes[]{
+  {0,0,rs_score_bad,4},{1,0,rs_fold_bad,6},
+  {2,0,rs_fold_stats_bad,4},{3,0,rs_drop_bad,4}
+};
+constexpr syntax_description rs_diagnostics{rs_probes,4,true};
 constexpr atom help_keyword{atom_kind::literal,{"help",4}};
 constexpr atom quit_keyword{atom_kind::literal,{"quit",4}};
 constexpr atom objects_keyword{atom_kind::literal,{"objects",7}};
@@ -2106,22 +2137,27 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
     if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
   const token_stream stream{&input,count,token_at};
   syntax_matches prefixes{};
-  const auto prefix = match(object_keywords,stream,0,count,prefixes);
+  auto prefix = match(object_keywords,stream,0,count,prefixes);
+  const bool rs = prefix == status::no_match;
+  if(rs)prefix=match(rs_keywords,stream,0,count,prefixes);
   if (prefix != status::matched) return prefix;
   if (prefixes.count != 1) return status::invalid;
   output = {};
-  output.kind = prefixes.matches[0].id;
-  if(output.kind==65){output.kind=stats_kind;output.query=object_query::rs_score;}
+  output.kind = rs ? stats_kind : prefixes.matches[0].id;
+  if(rs)output.query=object_query(prefixes.matches[0].id);
   output.problem = context.subject().source;
   syntax_matches matches{};
-  const auto& description = output.kind == save_kind ? save_syntax : object_syntax;
+  const auto& description = rs ? rs_syntax : output.kind == save_kind ? save_syntax : object_syntax;
+  const auto* signatures=rs ? rs_signatures : object_signatures;
+  const auto signature_count=rs ? sizeof(rs_signatures)/sizeof(*rs_signatures)
+                                : sizeof(object_signatures)/sizeof(*object_signatures);
   const auto result = match(description,stream,0,count,matches);
   if (result == status::matched) {
     if (matches.count != 1) return status::invalid;
     const auto& selected = matches.matches[0];
-    if (!selected.id || selected.id > sizeof(object_signatures)/sizeof(*object_signatures))
+    if (!selected.id || selected.id > signature_count)
       return status::invalid;
-    const auto& signature = object_signatures[selected.id - 1];
+    const auto& signature = signatures[selected.id - 1];
     object_command_syntax prepared{};
     prepared.kind = signature.kind;
     prepared.candidates = selected.candidates;
@@ -2147,12 +2183,13 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   if (!diagnostic_ranges(input,stream,locations)) return status::native_error;
   const token_stream diagnostic_stream{&locations,locations.count,diagnostic_token};
   syntax_matches probes{};
-  const auto diagnostic = match(object_diagnostics,diagnostic_stream,0,locations.count,probes,{any_role_token,nullptr,1});
+  const auto diagnostic = match(rs ? rs_diagnostics : object_diagnostics,
+    diagnostic_stream,0,locations.count,probes,{any_role_token,nullptr,1});
   if (diagnostic == status::invalid || diagnostic == status::exhausted) return diagnostic;
   if (diagnostic == status::matched && probes.count == 1) {
     const auto& probe = probes.matches[0];
-    if (probe.id >= sizeof(object_signatures)/sizeof(*object_signatures)) return status::invalid;
-    const auto& signature = object_signatures[probe.id];
+    if (probe.id >= signature_count) return status::invalid;
+    const auto& signature = signatures[probe.id];
     const auto roles = size_t(signature.names) + size_t(signature.path != object_path::none);
     for (size_t i = 0; i < roles; ++i) {
       const auto& capture = probe.captures[i];
@@ -2307,7 +2344,13 @@ char const* named_graph_command_signature(uint64_t kind) noexcept {
 }
 
 char const* object_command_signature(uint64_t kind,object_query query) noexcept {
-  if(kind==stats_kind&&query==object_query::rs_score)return "expected rs_score(NAME)";
+  if(kind==stats_kind)switch(query){
+    case object_query::rs_score:return "expected rs_score(NAME)";
+    case object_query::rs_fold:return "expected rs_fold(DEST, SOURCE)";
+    case object_query::rs_fold_stats:return "expected rs_fold_stats(FOLD)";
+    case object_query::rs_drop:return "expected rs_drop(FOLD)";
+    case object_query::inventory:break;
+  }
   switch (kind) {
     case load_kind: return "expected load(NAME, \"PATH\")";
     case stats_kind: return "expected stats(NAME)";

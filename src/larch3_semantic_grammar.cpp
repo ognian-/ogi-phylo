@@ -346,10 +346,6 @@ constexpr predicate object_stats[]{
   {0,0,__UINT64_MAX__,stats_kind}, {0,15,__UINT64_MAX__,0},
   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::inventory)}
 };
-constexpr predicate object_rs_score[]{
-  {0,0,__UINT64_MAX__,stats_kind}, {0,15,__UINT64_MAX__,0},
-  {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_score)}
-};
 constexpr predicate object_drop[]{
   {0,0,__UINT64_MAX__,drop_kind}, {0,15,__UINT64_MAX__,0}
 };
@@ -385,7 +381,6 @@ constexpr clause object_clauses[]{
   {object_load_quoted,2,uint16_t(object_action::input_quoted),0,{},false,true,0},
   {object_load_named,2,uint16_t(object_action::input_named),0,{},false,true,0},
   {object_stats,3,uint16_t(object_action::one_name),0,{},false,true,0},
-  {object_rs_score,3,uint16_t(object_action::one_name),0,{},false,true,0},
   {object_drop,2,uint16_t(object_action::one_name),0,{},false,true,0},
   {object_save_quoted,3,uint16_t(object_action::output_quoted),0,{},false,true,0},
   {object_save_named,3,uint16_t(object_action::output_named),0,{},false,true,0},
@@ -399,8 +394,25 @@ constexpr clause object_clauses[]{
 // Grammar owns kind, exact arity/path tag, input/output path policy and emit.
 // Six native leaves only prepare names/environment/anchored decoded paths.
 constexpr semantic_description object_meaning{
-  inputs,2,object_clauses,13,command_key,ckit::fact_domain::semantic
+  inputs,2,object_clauses,12,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate rs_matches[][3]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,0},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_score)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,0},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_fold)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,0},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_fold_stats)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,0},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_drop)}}
+};
+constexpr clause rs_clauses[]{
+  {rs_matches[0],3,uint16_t(object_action::one_name),0,{},false,true,0},
+  {rs_matches[1],3,uint16_t(object_action::fixed_two_names),0,{},false,true,0},
+  {rs_matches[2],3,uint16_t(object_action::one_name),0,{},false,true,0},
+  {rs_matches[3],3,uint16_t(object_action::one_name),0,{},false,true,0}
+};
+constexpr semantic_description rs_meaning{inputs,2,rs_clauses,4,command_key,ckit::fact_domain::semantic};
 constexpr predicate import_fasta_matches[]{
   {0,0,__UINT64_MAX__,load_kind},{0,15,__UINT64_MAX__,uint64_t(text_import_mode::fasta_newick)}
 };
@@ -850,6 +862,7 @@ budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcep
 ckit::grammar::semantic_description const& object_command_semantics() noexcept {
   return object_meaning;
 }
+ckit::grammar::semantic_description const& rs_command_semantics() noexcept {return rs_meaning;}
 ckit::grammar::semantic_description const& text_import_semantics() noexcept {return import_meaning;}
 
 ckit::grammar::semantic_description const& control_command_semantics() noexcept {

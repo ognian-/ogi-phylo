@@ -1103,6 +1103,7 @@ void workspace::clear() noexcept {
   if (run_generation_ != __UINT64_MAX__) ++run_generation_;
   for (auto& object : objects_) {
     if (object.value) { object.value->~graph(); memory_->deallocate(object.value); object.value = nullptr; }
+    if (object.fold) { object.fold->~rs_fold(); memory_->deallocate(object.fold); object.fold = nullptr; }
     if (object.private_budget) {
       object.private_budget->~memory_budget(); memory_->deallocate(object.private_budget); object.private_budget = nullptr;
     }
@@ -1111,7 +1112,7 @@ void workspace::clear() noexcept {
   }
 }
 uint64_t workspace::object_count() const noexcept {
-  uint64_t count{}; for (const auto& object : objects_) if (object.value) ++count; return count;
+  uint64_t count{}; for (const auto& object : objects_) if (object.occupied()) ++count; return count;
 }
 bool workspace::graph_slot(const char* name, uint32_t& slot, error& err) const noexcept {
   if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
@@ -1119,22 +1120,26 @@ bool workspace::graph_slot(const char* name, uint32_t& slot, error& err) const n
   if (merger_name() && !strcmp(merger_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained merger");
   slot = 16;
   for (uint32_t i = 0; i < 16; ++i) {
-    if (objects_[i].value && !strcmp(objects_[i].name, name))
+    if (objects_[i].occupied() && !strcmp(objects_[i].name, name))
       return fail(err, errc::invalid_graph, 0, "object name is occupied; replacement is not supported");
-    if (!objects_[i].value && detail::graph_generation_reusable(objects_[i].generation) && slot == 16) slot = i;
+    if (!objects_[i].occupied() && detail::graph_generation_reusable(objects_[i].generation) && slot == 16) slot = i;
   }
   return slot != 16 || fail(err, errc::resource_limit, 0, "workspace object limit (16) reached");
 }
 bool workspace::lookup(const char* name, object_handle& result, error& err) const noexcept {
   if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
-  for (uint32_t i = 0; i < 16; ++i) if (objects_[i].value && !strcmp(objects_[i].name, name)) {
+  for (uint32_t i = 0; i < 16; ++i) if (objects_[i].occupied() && !strcmp(objects_[i].name, name)) {
+    if (!objects_[i].value) return fail(err,errc::unsupported,0,"workspace object is an RS fold, not a graph");
     result = {i, objects_[i].generation, this}; return true;
   }
   return fail(err, errc::invalid_graph, 0, "unknown workspace object or wrong object kind");
 }
 const graph* workspace::graph_view(object_handle handle, error& err) const noexcept {
-  if (handle.owner != this || handle.slot >= 16 || !objects_[handle.slot].value || objects_[handle.slot].generation != handle.generation) {
+  if (handle.owner != this || handle.slot >= 16 || !objects_[handle.slot].occupied() || objects_[handle.slot].generation != handle.generation) {
     fail(err, errc::invalid_graph, 0, "invalid, foreign or stale workspace graph handle"); return nullptr;
+  }
+  if (!objects_[handle.slot].value) {
+    fail(err,errc::unsupported,0,"RS fold cannot be borrowed as a graph"); return nullptr;
   }
   return objects_[handle.slot].value;
 }
@@ -1182,12 +1187,18 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
   snapshot.aggregate_limit_bytes = options_.aggregate_bytes;
   snapshot.load_count = loads_; snapshot.inspection_count = inspections_;
   for (uint32_t i = 0; i < 16; ++i) {
-    const auto& object = objects_[i]; if (!object.value) continue;
+    const auto& object = objects_[i]; if (!object.occupied()) continue;
     auto& row = snapshot.graphs[snapshot.graph_count++];
     memcpy(row.name, object.name, strlen(object.name) + 1);
     row.handle = {i, object.generation, this}; row.kind = object.kind;
-    row.nodes = object.value->nodes.size(); row.edges = object.value->edges.size();
-    row.mutations = object.value->mutations.size(); row.load_number = object.load_number;
+    if (object.value) {
+      row.nodes = object.value->nodes.size(); row.edges = object.value->edges.size();
+      row.mutations = object.value->mutations.size();
+    } else {
+      row.nodes = object.fold->node_count(); row.edges = object.fold->alternative_count();
+      ++snapshot.fold_count;
+    }
+    row.load_number = object.load_number;
     row.private_budget = object.private_budget != nullptr;
     if (object.private_budget) {
       row.private_owned_bytes = object.private_budget->current(); row.private_reserved_bytes = object.private_budget->limit();
@@ -1456,7 +1467,7 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
     if (!graph_slot(names[i], available, err)) { err.offset = i; return false; }
     slots[i] = 16;
     for (uint32_t j = 0; j < 16; ++j)
-      if (!objects_[j].value && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
+      if (!objects_[j].occupied() && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
         slots[i] = j; reserved_slots[j] = true; break;
       }
     if (slots[i] == 16)
@@ -3106,7 +3117,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     if (!graph_slot(names[i], available, err)) { err.offset = i; return false; }
     slots[i] = 16;
     for (uint32_t j = 0; j < 16; ++j)
-      if (!objects_[j].value && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
+      if (!objects_[j].occupied() && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
         slots[i] = j; reserved_slots[j] = true; break;
       }
     if (slots[i] == 16)
@@ -4781,7 +4792,7 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
       return fail(err, errc::invalid_graph, i, "Fitch destination names must be distinct");
     slots[i] = 16;
     for (uint32_t j = 0; j < 16; ++j)
-      if (!objects_[j].value && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
+      if (!objects_[j].occupied() && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
         slots[i] = j; reserved_slots[j] = true; break;
       }
     if (slots[i] == 16) return fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for Fitch batch");
@@ -5148,8 +5159,8 @@ bool workspace::begin_run(const char* name, object_handle source_handle, const u
   if (merger_name() && !strcmp(merger_name(), name))
     return fail(err, errc::invalid_graph, 0, "search name is occupied by a retained merger");
   if (run_ && run_->phase != run_phase::finalized) return fail(err, errc::invalid_graph, 0, "active or failed search cannot be replaced; cleanup required");
-  for (const auto& object : objects_) if (object.value && !strcmp(object.name, name))
-    return fail(err, errc::invalid_graph, 0, "search name is occupied by a graph");
+  for (const auto& object : objects_) if (object.occupied() && !strcmp(object.name, name))
+    return fail(err, errc::invalid_graph, 0, object.fold?"search name is occupied by an RS fold":"search name is occupied by a graph");
   const auto* source = graph_view(source_handle, err); if (!source) return false;
   if (objects_[source_handle.slot].kind != object_kind::sampled_tree && objects_[source_handle.slot].kind != object_kind::fitch_tree && objects_[source_handle.slot].kind != object_kind::imported_tree)
     return fail(err, errc::invalid_graph, 0, "begin requires an independently owned eligible sampled/Fitch tree; sample first");

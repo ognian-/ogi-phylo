@@ -242,8 +242,8 @@ bool workspace::begin_merger(const char* name, object_handle base_handle, merger
   if (!valid_merger_name(name)) return fail(err, errc::malformed, 0, "invalid merger name (identifier, at most 63 bytes)");
   if (merger_) return fail(err, errc::invalid_graph, 0, "one retained merger is already present; retire it before beginning another");
   if (merger_generation_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "retained-merger generation exhausted");
-  for (const auto& object : objects_) if (object.value && !strcmp(object.name, name))
-    return fail(err, errc::invalid_graph, 0, "merger name is occupied by a graph");
+  for (const auto& object : objects_) if (object.occupied() && !strcmp(object.name, name))
+    return fail(err, errc::invalid_graph, 0, object.fold?"merger name is occupied by an RS fold":"merger name is occupied by a graph");
   run_handle existing{}; error ignored{};
   if (lookup_run(name, existing, ignored)) return fail(err, errc::invalid_graph, 0, "merger name is occupied by a retained search");
   const auto* base = graph_view(base_handle, err); if (!base) return false;

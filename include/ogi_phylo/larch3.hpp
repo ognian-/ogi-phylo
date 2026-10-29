@@ -2,6 +2,7 @@
 
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/rs_tree.hpp>
+#include <ogi_phylo/rs_fold.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/save_newick.hpp>
@@ -34,7 +35,8 @@ namespace ogi_phylo::larch3 {
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
 struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
-enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment, imported_tree };
+struct rs_fold_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
+enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment, imported_tree, rs_fold };
 struct object_stats {
   object_handle handle{};
   uint64_t nodes{}, edges{}, mutations{}, owned_bytes{}, load_number{};
@@ -126,6 +128,8 @@ struct resident_parallel_extraction_report {
   uint64_t source_current_bytes{}, controller_current_bytes{};
 };
 struct workspace_graph_row {
+  // Historical name: one tagged named-object row. Fold nodes/edges mean form
+  // and explicit-alternative counts; its handle cannot borrow a native graph.
   char name[64]{};
   object_handle handle{};
   object_kind kind{};
@@ -159,7 +163,9 @@ struct workspace_merger_row {
 };
 struct workspace_snapshot {
   workspace_graph_row graphs[16]{};
-  uint64_t graph_count{};
+  // Historical row count includes every occupied named slot. Subtract
+  // fold_count for the actual native-graph count; inspect row.kind before use.
+  uint64_t graph_count{},fold_count{};
   bool has_run{};
   workspace_run_row run{};
   bool has_merger{};
@@ -174,10 +180,19 @@ struct resident_sample_budget {
 };
 struct resident_rs_score_report {
   object_handle source{};
+  rs_fold_handle fold{};
   rs_score_metrics preparation{}, scoring{};
   resident_sample_budget score{};
   uint64_t reserved_bytes{}, total_ns{};
   bool attempted{}, completed{}, cancelled{};
+};
+struct resident_rs_fold_report {
+  object_handle source{};
+  rs_fold_handle result{};
+  rs_fold_metrics preparation{};
+  resident_sample_budget output{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
 };
 struct resident_sample_job_report {
   uint64_t id{};
@@ -2011,10 +2026,12 @@ struct resident_text_import_report {
 class workspace {
   struct entry {
     char name[64]{}; graph* value{}; uint64_t generation{1}, load_number{};
+    rs_fold* fold{};
     object_kind kind{};
     // Null means main budget; batch samples and finished/Fitch results retain
     // independently owned private budgets.
     memory_budget* private_budget{};
+    bool occupied() const noexcept {return value||fold;}
   };
   struct run_owner;
   struct merger_owner;
@@ -2175,7 +2192,7 @@ class workspace {
                       object_handle&,resident_text_import_report&,error&) noexcept;
   bool lookup(const char* name, object_handle&, error&) const noexcept;
   bool inspect(object_handle, object_stats&, error&) noexcept;
-  // Fixed-capacity copied inventory, ordered by occupied physical graph slot.
+  // Fixed-capacity copied inventory, ordered by occupied physical object slot.
   // Names/scalars own their values; handles remain workspace-local identities,
   // not ownership of graphs/run. Their targets can later retire independently.
   // Main budget actual/LIMIT appears ONCE in the summary, never attributed to
@@ -2358,6 +2375,15 @@ class workspace {
   // Direct original raw-observation TREE only, native-multiway policy. Private
   // observations and scratch retire before return; no witness/export claim.
   bool rs_score(object_handle source,rs_limits,resident_rs_score_report&,error&) noexcept;
+  // Typed scientific folds share the existing16 named slots and reservations.
+  // Graph-only APIs reject them; each successful fold owns all observations.
+  bool create_rs_fold(const char* destination,object_handle source,rs_limits,
+                      rs_fold_handle&,resident_rs_fold_report&,error&) noexcept;
+  bool lookup_rs_fold(const char*,rs_fold_handle&,error&) const noexcept;
+  const rs_fold* rs_fold_view(rs_fold_handle,error&) const noexcept;
+  bool drop_rs_fold(rs_fold_handle,error&) noexcept;
+  bool inspect_rs_fold(rs_fold_handle,rs_fold_metrics&,error&) const noexcept;
+  bool rs_score(rs_fold_handle,rs_limits,resident_rs_score_report&,error&) noexcept;
   // Explicit finite completed-packet best checkpoint on an actual SPR-eligible
   // loaded/sampled/Fitch/imported TREE. Source stays immutable; fragments defer.
   // Reserve controller, each lane WORK/SCORE, private MAIN and OUTPUT limits

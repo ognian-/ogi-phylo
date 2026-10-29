@@ -101,7 +101,7 @@ enum class object_path : uint64_t { none, quoted, named };
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
 // The stats family owns a bounded query selector; no 65th candidate bit.
-enum class object_query : uint64_t { inventory, rs_score };
+enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop };
 inline constexpr size_t object_query_word=13;
 // Existing LOAD kind, separate layout: dest1/2, optional source3/4, strings in
 // three (begin,end,owner) triples5..13, environment14 and selector15. Syntax
@@ -439,6 +439,7 @@ ckit::grammar::status recognize_object_command(ckit::context&, size_t begin,
     size_t end, object_command_syntax&) noexcept;
 char const* object_command_signature(uint64_t kind,object_query query=object_query::inventory) noexcept;
 ckit::grammar::semantic_description const& object_command_semantics() noexcept;
+ckit::grammar::semantic_description const& rs_command_semantics() noexcept;
 ckit::grammar::status recognize_control_command(ckit::context&, size_t begin,
     size_t end, object_command_syntax&) noexcept;
 char const* control_command_signature(uint64_t kind) noexcept;

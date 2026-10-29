@@ -68,7 +68,7 @@ bool workspace::sample_diverse_trees(const char* prefix,object_handle source_han
     uint32_t available{};if(!graph_slot(names[i],available,err)){err.offset=i;return false;}
     slots[i]=16;
     for(uint32_t j=0;j<16;++j)
-      if(!objects_[j].value&&!reserved_slots[j]&&detail::graph_generation_reusable(objects_[j].generation)){
+      if(!objects_[j].occupied()&&!reserved_slots[j]&&detail::graph_generation_reusable(objects_[j].generation)){
         slots[i]=j;reserved_slots[j]=true;break;
       }
     if(slots[i]==16)return fail(err,errc::resource_limit,i,"insufficient free workspace graph slots for diverse sampling");

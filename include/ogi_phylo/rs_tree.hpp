@@ -7,11 +7,13 @@ namespace ogi_phylo {
 enum class rs_status : uint8_t { unavailable, ready, complete, incomplete, invalid, unsupported };
 // Stage 1 scores the original multiway display. Canonical binary resolution
 // and alternative-display grammars are separate, later operations.
-enum class rs_resolution : uint8_t { native_multiway };
+enum class rs_resolution : uint8_t { native_multiway, canonical_left_comb };
 struct rs_limits {
   // Adapter/scorer inspected reference/name bytes, mutation/allele records,
   // logical mask lookups, hash probes/comparisons, traversal and DP child/state
-  // cells. Each call has its own cap. Allocation/zero-fill and the existing
+  // cells. Fold normalization also counts clade union/comparison and emitted
+  // form/slot visits as units, excluding the stores' internal radix probes.
+  // Each call has its own cap. Allocation/zero-fill and the existing
   // validate_semantics precondition pass are outside this kernel-work counter;
   // source graph bounds and the private byte budget separately constrain them.
   // A mask lookup is one unit, excluding its bounded sparse binary-search
@@ -48,6 +50,7 @@ struct rs_site_class {
 // are not supplied here; native serialization currently loses condensed names.
 // The private budget must outlive this owner; no source graph/view is retained.
 class rs_tree {
+  friend class rs_fold;
   struct tree_node { uint64_t children_begin{}, children_count{}, payload{__UINT64_MAX__}, names{}; };
   struct mask_entry { uint64_t site{}; uint8_t mask{}; };
   struct observation_payload { uint64_t begin{}, count{}, hash{}; };
