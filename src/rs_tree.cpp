@@ -1,4 +1,5 @@
 #include <ogi_phylo/rs_tree.hpp>
+#include "rs_sort_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -152,72 +153,131 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
         }
       }else if(!add_name(i,input.compat_sample))return false;
     }
-    struct frame {uint64_t node{},next{},undo_begin{};};
-    struct undo_entry {uint64_t site{};uint8_t mask{};};
-    buffer<frame> stack{*memory_,true};buffer<undo_entry> undo{*memory_,true};
-    buffer<uint8_t> current{*memory_,true};buffer<mask_entry> row{*memory_,true};
-    if(!consume(limits,report,reference_.size(),err)||!current.resize(reference_.size(),err))return false;
-    for(size_t i=0;i<current.size();++i)current[i]=uint8_t(1u<<reference_[i]);
-    const auto enter=[&](uint64_t node_id) noexcept {
-      if(!consume(limits,report,1,err))return false;
-      const auto undo_begin=undo.size();
-      if(node_id!=ua_){
-        const auto& incoming=source.edges[source.incoming[source.nodes[node_id].incoming_begin]];
-        for(uint64_t i=0;i<incoming.mutation_count;++i){
-          const auto& mutation=source.mutations[incoming.mutation_begin+i];
-          if(!consume(limits,report,1,err))return false;
-          if(!mutation.allele_count)return fail(err,errc::unsupported,incoming.mutation_begin+i,"RS empty allele list is not a missing observation");
-          uint8_t mask{};for(uint64_t a=0;a<mutation.allele_count;++a){
-            if(!consume(limits,report,1,err))return false;
-            mask|=uint8_t(1u<<source.alleles[mutation.alleles_begin+a]);}
-          const auto site=uint64_t(mutation.position-1);
-          if(!undo.push({site,current[size_t(site)]},err))return false;
-          current[size_t(site)]=mask;
+    const auto row_begin=report.work;
+    const bool rows_prepared=[&]() noexcept {
+      struct frame {uint64_t node{},next{},undo_begin{};};
+      struct undo_entry {uint64_t site{};uint8_t mask{};};
+      buffer<frame> stack{*memory_,true};buffer<undo_entry> undo{*memory_,true};
+      buffer<uint8_t> current{*memory_,true};
+      buffer<uint64_t> site_slots{*memory_,true},active_sites{*memory_,true},ordered{*memory_,true};
+      if(!consume(limits,report,reference_.size(),err))return false;
+      const auto state_begin=memory_->scratch_current();
+      const bool state_ready=current.resize(reference_.size(),err)&&site_slots.resize(reference_.size(),err);
+      report.row_state_bytes=memory_->scratch_current()-state_begin;
+      if(!state_ready)return false;
+      for(size_t i=0;i<current.size();++i)current[i]=uint8_t(1u<<reference_[i]);
+      // Sites are zero-based. Slots are one-based, reserving zero for absence.
+      // This same checked transition is used for forward events and undo.
+      const auto transition=[&](uint64_t site,uint8_t mask) noexcept {
+        if(!consume(limits,report,1,err))return false;
+        if(site>=current.size()||!mask||mask>15)
+          return fail(err,errc::invalid_graph,site,"RS row mask transition is invalid");
+        const auto slot=site_slots[size_t(site)];const auto reference=uint8_t(1u<<reference_[size_t(site)]);
+        if((slot&&(slot>active_sites.size()||active_sites[size_t(slot-1)]!=site||current[size_t(site)]==reference))||
+           (!slot&&current[size_t(site)]!=reference))
+          return fail(err,errc::invalid_graph,site,"RS active-site membership is inconsistent");
+        if(mask!=reference&&!slot){
+          const auto before=memory_->scratch_current();const bool inserted=active_sites.push(site,err);
+          report.row_active_bytes+=memory_->scratch_current()-before;
+          if(!inserted)return false;
+          site_slots[size_t(site)]=active_sites.size();
+        }else if(mask==reference&&slot){
+          const auto moved=active_sites[active_sites.size()-1];
+          active_sites[size_t(slot-1)]=moved;site_slots[size_t(moved)]=slot;
+          active_sites.pop();site_slots[size_t(site)]=0;
         }
-      }
-      if(!stack.push({node_id,0,undo_begin},err))return false;
-      if(!nodes_[size_t(node_id)].names)return true;
-      row.clear();uint64_t hash=hash_seed;
-      for(size_t i=0;i<current.size();++i){
+        current[size_t(site)]=mask;++report.row_state_updates;
+        if(active_sites.size()>report.row_peak_active)report.row_peak_active=active_sites.size();
+        return true;
+      };
+      struct row_sort_context {rs_limits limits;rs_score_metrics* report;};
+      row_sort_context sorting{limits,&report};
+      const auto compare_sites=[](void* raw,uint64_t a,uint64_t b,int& order,error& problem) noexcept {
+        auto& context=*static_cast<row_sort_context*>(raw);
+        if(!consume(context.limits,*context.report,1,problem))return false;
+        ++context.report->row_sort_comparisons;order=a<b?-1:a>b?1:0;return true;
+      };
+      const auto enter=[&](uint64_t node_id) noexcept {
         if(!consume(limits,report,1,err))return false;
-        ++report.row_scan_work;
-        if(current[i]==uint8_t(1u<<reference_[i]))continue;
-        if(!row.push({i+1,current[i]},err))return false;
-        hash=hash_byte(hash_number(hash,i+1),current[i]);
-      }
-      if(options.force_hash_collisions)hash=1;
-      size_t slot=size_t(hash)&(payload_index.size()-1);uint64_t payload=__UINT64_MAX__;
-      while(payload_index[slot]){
-        if(!consume(limits,report,1,err))return false;
-        const auto id=payload_index[slot]-1;const auto& candidate=payloads_[size_t(id)];
-        if(candidate.hash==hash&&candidate.count==row.size()){
-          bool equal=true;for(size_t i=0;i<row.size();++i){
+        const auto undo_begin=undo.size();
+        if(node_id!=ua_){
+          const auto& incoming=source.edges[source.incoming[source.nodes[node_id].incoming_begin]];
+          for(uint64_t i=0;i<incoming.mutation_count;++i){
+            const auto& mutation=source.mutations[incoming.mutation_begin+i];
             if(!consume(limits,report,1,err))return false;
-            const auto& entry=entries_[size_t(candidate.begin)+i];
-            if(entry.site!=row[i].site||entry.mask!=row[i].mask){equal=false;break;}
+            if(!mutation.allele_count)return fail(err,errc::unsupported,incoming.mutation_begin+i,"RS empty allele list is not a missing observation");
+            uint8_t mask{};for(uint64_t a=0;a<mutation.allele_count;++a){
+              if(!consume(limits,report,1,err))return false;
+              mask|=uint8_t(1u<<source.alleles[mutation.alleles_begin+a]);}
+            const auto site=uint64_t(mutation.position-1);
+            if(site>=current.size())return fail(err,errc::invalid_graph,site,"RS row event site is invalid");
+            if(!undo.push({site,current[size_t(site)]},err)||!transition(site,mask))return false;
           }
-          if(equal){payload=id;break;}
         }
-        slot=(slot+1)&(payload_index.size()-1);
+        if(!stack.push({node_id,0,undo_begin},err))return false;
+        if(!nodes_[size_t(node_id)].names)return true;
+        const auto before=memory_->scratch_current();const bool snapshot_ready=ordered.resize(active_sites.size(),err);
+        report.row_snapshot_bytes+=memory_->scratch_current()-before;
+        if(!snapshot_ready)return false;
+        for(size_t i=0;i<active_sites.size();++i){
+          if(!consume(limits,report,1,err))return false;
+          const auto site=active_sites[i];
+          if(site>=current.size()||site_slots[size_t(site)]!=i+1||current[size_t(site)]==uint8_t(1u<<reference_[size_t(site)]))
+            return fail(err,errc::invalid_graph,site,"RS terminal active site is invalid");
+          ordered[i]=site;++report.row_active_entries;memory_->note_copy(sizeof(uint64_t));
+        }
+        if(!rs_sort_detail::sort_ids(ordered.data(),ordered.size(),compare_sites,&sorting,err))return false;
+        uint64_t hash=hash_seed;
+        for(const auto site:ordered){
+          if(!consume(limits,report,1,err))return false;
+          hash=hash_byte(hash_number(hash,site+1),current[size_t(site)]);
+        }
+        if(options.force_hash_collisions)hash=1;
+        size_t slot=size_t(hash)&(payload_index.size()-1);uint64_t payload=__UINT64_MAX__;
+        while(payload_index[slot]){
+          if(!consume(limits,report,1,err))return false;
+          const auto id=payload_index[slot]-1;const auto& candidate=payloads_[size_t(id)];
+          if(candidate.hash==hash&&candidate.count==ordered.size()){
+            bool equal=true;for(size_t i=0;i<ordered.size();++i){
+              if(!consume(limits,report,1,err))return false;
+              const auto& entry=entries_[size_t(candidate.begin)+i];const auto site=ordered[i];
+              if(entry.site!=site+1||entry.mask!=current[size_t(site)]){equal=false;break;}
+            }
+            if(equal){payload=id;break;}
+          }
+          slot=(slot+1)&(payload_index.size()-1);
+        }
+        if(payload==__UINT64_MAX__){
+          payload=payloads_.size();const auto begin=entries_.size();
+          for(const auto site:ordered){
+            if(!consume(limits,report,1,err)||!entries_.push({site+1,current[size_t(site)]},err))return false;
+            memory_->note_copy(sizeof(mask_entry));
+          }
+          if(!payloads_.push({begin,ordered.size(),hash},err))return false;
+          payload_index[slot]=payload+1;
+        }
+        nodes_[size_t(node_id)].payload=payload;return true;
+      };
+      if(!enter(ua_))return false;
+      while(!stack.empty()){
+        auto& active=stack[stack.size()-1];const auto& node=nodes_[size_t(active.node)];
+        if(active.next<node.children_count){const auto child=children_[size_t(node.children_begin+active.next++)];if(!enter(child))return false;}
+        else {const auto mark=active.undo_begin;
+          while(undo.size()>mark){if(!consume(limits,report,1,err))return false;
+            const auto entry=undo[undo.size()-1];if(!transition(entry.site,entry.mask))return false;undo.pop();}stack.pop();}
       }
-      if(payload==__UINT64_MAX__){
-        payload=payloads_.size();const auto begin=entries_.size();
-        for(const auto& entry:row)if(!entries_.push(entry,err))return false;
-        memory_->note_copy(row.size()*sizeof(mask_entry));
-        if(!payloads_.push({begin,row.size(),hash},err))return false;
-        payload_index[slot]=payload+1;
+      if(!consume(limits,report,1,err))return false;
+      if(!active_sites.empty())return fail(err,errc::invalid_graph,0,"RS row traversal left active sites");
+      for(auto& leaf:leaves_){
+        if(!consume(limits,report,1,err))return false;
+        leaf.payload=nodes_[size_t(leaf.node)].payload;
       }
-      nodes_[size_t(node_id)].payload=payload;return true;
-    };
-    if(!enter(ua_))return false;
-    while(!stack.empty()){
-      auto& active=stack[stack.size()-1];const auto& node=nodes_[size_t(active.node)];
-      if(active.next<node.children_count){const auto child=children_[size_t(node.children_begin+active.next++)];if(!enter(child))return false;}
-      else {const auto mark=active.undo_begin;
-        while(undo.size()>mark){if(!consume(limits,report,1,err))return false;
-          const auto entry=undo[undo.size()-1];current[size_t(entry.site)]=entry.mask;undo.pop();}stack.pop();}
-    }
-    for(auto& leaf:leaves_)leaf.payload=nodes_[size_t(leaf.node)].payload;
+      return true;
+    }();
+    report.row_prepare_work=report.work-row_begin;
+    if(!rows_prepared)return false;
+    // Neither row traversal nor name/payload hash scratch overlaps the class pass.
+    name_index=buffer<uint64_t>{};payload_index=buffer<uint64_t>{};
     if(!prepare_site_classes(options.force_hash_collisions,limits,report,err))return false;
     ready_=true;
     return true;

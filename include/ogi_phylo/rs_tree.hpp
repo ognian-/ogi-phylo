@@ -20,6 +20,8 @@ struct rs_limits {
   // probes; this is an algorithm-work cap, not a hard CPU-instruction cap.
   // Sparse class construction counts payload/entry, transpose, class-index
   // probe and exact deviation-pair comparison cells under the same cap.
+  // Sparse row preparation counts state updates, snapshots and fallible sort
+  // comparisons; sorting's constant-size ID moves are not separate units.
   uint64_t max_work{100000000};
 };
 struct rs_score_metrics {
@@ -29,13 +31,23 @@ struct rs_score_metrics {
   // Scores are valid only when completed; failure clears both totals.
   uint64_t sites{}, classes{}, observation_entries{}, work{}, score{}, ua_score{};
   // Initialization-only phase observations; score-only calls leave these zero.
-  // row_scan_work is the unchanged physical-leaf/site scan, not all payload work.
+  // row_scan_work counts dense physical-leaf/site scan cells; sparse rows leave
+  // it zero. row_prepare_work includes current-reference setup, traversal,
+  // mutation/undo, active maintenance, snapshots/sort and payload interning.
+  // row_active_entries counts terminal deviations before payload dedup;
+  // row_state_updates counts successful forward/undo calls, including no-ops.
+  // The row byte fields record individual capacity charges observed during
+  // the phase, including headers, not phase peaks. All row scratch retires
+  // before classes; overall budget peaks include growth overlap/stack/undo.
   // pattern_entries counts unique-payload deviation records once; probes count
   // every examined class-index bucket, comparisons count exact record pairs.
   // pattern_scratch_bytes is incremental live helper scratch high-water,
   // including allocation headers, not the whole observation owner's peak.
   uint64_t row_scan_work{},pattern_work{},pattern_entries{},pattern_probes{},
            pattern_comparisons{},pattern_scratch_bytes{};
+  uint64_t row_prepare_work{},row_active_entries{},row_state_updates{},
+           row_sort_comparisons{},row_peak_active{},row_state_bytes{},
+           row_active_bytes{},row_snapshot_bytes{};
   bool prepared{}, completed{};
 };
 struct rs_site_class {

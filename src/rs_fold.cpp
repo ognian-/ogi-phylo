@@ -1,4 +1,5 @@
 #include "rs_fold_internal.hpp"
+#include "rs_sort_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -9,22 +10,7 @@ bool consume(rs_limits limits,rs_fold_metrics& report,uint64_t count,error& err)
 rs_status failure_status(const error& err) noexcept {
   return err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
 }
-using compare_ids=bool(*)(void*,uint64_t,uint64_t,int&,error&) noexcept;
-// Two bounded native consumers use this ordinary compiled heapsort. Records
-// remain fixed; only caller-owned integer IDs move.
-bool sort_ids(uint64_t* values,size_t count,compare_ids compare,void* context,error& err) noexcept {
-  const auto sift=[&](size_t start,size_t end) noexcept {
-    auto root=start;while(root<end/2){size_t child=root*2+1;int order{};
-      if(child+1<end){if(!compare(context,values[child],values[child+1],order,err))return false;if(order<0)++child;}
-      if(!compare(context,values[root],values[child],order,err))return false;
-      if(order>=0)break;
-      const auto tmp=values[root];values[root]=values[child];values[child]=tmp;root=child;
-    }return true;
-  };
-  for(size_t i=count/2;i-- >0;)if(!sift(i,count))return false;
-  for(size_t end=count;end>1;--end){const auto tmp=values[0];values[0]=values[end-1];values[end-1]=tmp;if(!sift(0,end-1))return false;}
-  return true;
-}
+using rs_sort_detail::sort_ids;
 }
 rs_fold::~rs_fold(){
   auto* owner=storage_;storage_=nullptr;release_backing(owner);
