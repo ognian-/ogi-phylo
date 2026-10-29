@@ -997,12 +997,13 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (object_status != ckit::grammar::status::matched) {
       delta.fail(object_status == ckit::grammar::status::native_error
         ? control ? grammar_detail::control_command_signature(object.kind)
-                  : grammar_detail::object_command_signature(object.kind)
+                  : grammar_detail::object_command_signature(object.kind,object.query)
         : "object command syntax grammar configuration failure", object.problem);
       return;
     }
     ckit::fact_value syntax{};
     syntax.words[0] = object.kind;
+    if(object.kind==grammar_detail::stats_kind)syntax.words[grammar_detail::object_query_word]=uint64_t(object.query);
     const auto origin = context.subject().source.begin;
     for (size_t i = 0; i < object.name_count; ++i) {
       const auto token = context.token_at(object.names[i].begin);
@@ -4355,6 +4356,25 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           !workspace.load(names[0], path, handle, err)) return failed();
       ++impl_->committed;
       if (output) written = fprintf(output, "loaded %s handle=%u:%llu loads=%llu\n", names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)workspace.load_count());
+    } else if (kind == command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_score)) {
+      resident_rs_score_report report{};
+      if(!workspace.lookup(names[0],handle,err)||!workspace.rs_score(handle,{},report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_score %s policy=native_multiway status=complete",names[0]);
+        const auto& result=report.scoring;
+        const response_number fields[]{
+          {"total",result.score},{"ua",result.ua_score},{"logical_leaves",result.logical_leaves},
+          {"physical_leaves",result.physical_leaves},{"payloads",result.payloads},{"sites",result.sites},
+          {"classes",result.classes},{"observation_entries",result.observation_entries},
+          {"prepare_work",report.preparation.work},{"score_work",result.work},
+          {"reserved_bytes",report.reserved_bytes},{"score_limit_bytes",report.score.limit_bytes},
+          {"score_current_bytes",report.score.current_bytes},{"score_peak_bytes",report.score.peak_bytes},
+          {"score_scratch_peak_bytes",report.score.scratch_peak_bytes},{"tracked_copy_bytes",report.score.tracked_copy_bytes},
+          {"completed",report.completed},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
+      }
     } else if (kind == command_kind::stats) {
       if (!workspace.lookup(names[0], handle, err) || !workspace.inspect(handle, stats, err)) return failed();
       ++impl_->committed;
@@ -5802,7 +5822,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     } else if (kind == command_kind::help) {
       ++impl_->committed;
       if (output) written = fprintf(output,
-        "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
+        "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE); sample(TREE, DAG, SEED, ID);\n"
         "load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM); strings quoted or existing path constants.\n"
         "Text imports publish raw independently owned TREEs; fitch(PREFIX,TREE) assigns ancestors explicitly. Native strict concrete/VCF profiles apply.\n"
         "Newick saves an explicit TREE topology with quoted primary leaf names; UA/internal labels, aliases, weights and genomes are omitted.\n"

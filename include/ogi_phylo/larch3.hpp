@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/graph.hpp>
+#include <ogi_phylo/rs_tree.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/save_newick.hpp>
@@ -170,6 +171,13 @@ struct workspace_snapshot {
 struct resident_sample_budget {
   uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
   uint64_t allocations{}, tracked_copy_bytes{};
+};
+struct resident_rs_score_report {
+  object_handle source{};
+  rs_score_metrics preparation{}, scoring{};
+  resident_sample_budget score{};
+  uint64_t reserved_bytes{}, total_ns{};
+  bool attempted{}, completed{}, cancelled{};
 };
 struct resident_sample_job_report {
   uint64_t id{};
@@ -2347,6 +2355,9 @@ class workspace {
   // Callbacks must not mutate/drop the workspace during this synchronous call.
   bool score_histogram(object_handle source,record_histogram_limits,record_histogram_consumer,
                        resident_record_histogram_report&,error&) noexcept;
+  // Direct original raw-observation TREE only, native-multiway policy. Private
+  // observations and scratch retire before return; no witness/export claim.
+  bool rs_score(object_handle source,rs_limits,resident_rs_score_report&,error&) noexcept;
   // Explicit finite completed-packet best checkpoint on an actual SPR-eligible
   // loaded/sampled/Fitch/imported TREE. Source stays immutable; fragments defer.
   // Reserve controller, each lane WORK/SCORE, private MAIN and OUTPUT limits

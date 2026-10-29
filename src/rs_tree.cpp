@@ -1,0 +1,277 @@
+#include <ogi_phylo/rs_tree.hpp>
+
+namespace ogi_phylo {
+namespace {
+constexpr uint64_t hash_seed=14695981039346656037ULL;
+uint64_t hash_byte(uint64_t hash,uint8_t value) noexcept {return (hash^value)*1099511628211ULL;}
+uint64_t hash_number(uint64_t hash,uint64_t value) noexcept {
+  for(unsigned i=0;i<8;++i){hash=hash_byte(hash,uint8_t(value));value>>=8;}return hash;
+}
+bool consume(rs_limits limits,rs_score_metrics& report,uint64_t count,error& err) noexcept {
+  if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS work limit reached");
+  report.work+=count;return true;
+}
+rs_status failure_status(const error& err) noexcept {
+  return err.code==errc::resource_limit?rs_status::incomplete:
+    err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+}
+bool index_size(uint64_t count,size_t& size,error& err) noexcept {
+  if(count>__SIZE_MAX__/2)return fail(err,errc::overflow,0,"RS hash index span overflows");
+  size=16;while(size<size_t(count)*2){
+    if(size>__SIZE_MAX__/2)return fail(err,errc::overflow,0,"RS hash index capacity overflows");
+    size*=2;
+  }return true;
+}
+int reference_state(uint8_t ch) noexcept {
+  switch(ch){case 'A':case 'a':return 0;case 'C':case 'c':return 1;
+    case 'G':case 'g':return 2;case 'T':case 't':return 3;default:return -1;}
+}
+bool valid_text(const graph& g,text_ref text) noexcept {
+  return text.offset<=g.strings.size()&&text.size<=g.strings.size()-text.offset;
+}
+}
+
+void rs_tree::summary(rs_score_metrics& report) const noexcept {
+  report.nodes=nodes_.size();report.edges=edges_;report.physical_leaves=physical_.size();
+  report.logical_leaves=leaves_.size();report.payloads=payloads_.size();
+  report.sites=reference_.size();report.classes=classes_.size();
+  report.observation_entries=entries_.size();report.prepared=ready_;
+}
+uint8_t rs_tree::payload_mask(uint64_t payload,uint64_t site) const noexcept {
+  const auto& row=payloads_[size_t(payload)];size_t low=size_t(row.begin),high=size_t(row.begin+row.count);
+  while(low<high){const auto middle=low+(high-low)/2;if(entries_[middle].site<site)low=middle+1;else high=middle;}
+  return low<size_t(row.begin+row.count)&&entries_[low].site==site?entries_[low].mask:uint8_t(1u<<reference_[size_t(site-1)]);
+}
+byte_view rs_tree::name(uint64_t leaf) const noexcept {
+  if(!ready_||leaf>=leaves_.size())return {};
+  const auto text=leaves_[size_t(leaf)].name;return {names_.data()+size_t(text.offset),size_t(text.size)};
+}
+uint64_t rs_tree::payload_id(uint64_t leaf) const noexcept {
+  return ready_&&leaf<leaves_.size()?leaves_[size_t(leaf)].payload:__UINT64_MAX__;
+}
+bool rs_tree::mask(uint64_t leaf,uint64_t site,uint8_t& result,error& err) const noexcept {
+  if(!ready_||leaf>=leaves_.size()||!site||site>reference_.size())return fail(err,errc::invalid_graph,site,"RS observation index is invalid");
+  result=payload_mask(leaves_[size_t(leaf)].payload,site);return true;
+}
+uint64_t rs_tree::site_class(uint64_t site) const noexcept {
+  return ready_&&site&&site<=site_classes_.size()?site_classes_[size_t(site-1)]:__UINT64_MAX__;
+}
+const rs_site_class* rs_tree::class_info(uint64_t id) const noexcept {
+  return ready_&&id<classes_.size()?&classes_[size_t(id)]:nullptr;
+}
+
+bool rs_tree::initialize(const graph& source,const load_options& options,rs_limits limits,rs_score_metrics& report,error& err) noexcept {
+  report={};if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS observation owner initialized twice");}
+  attempted_=true;
+  const bool success=[&]() noexcept {
+    if(!options.memory||options.memory==source.memory)return fail(err,errc::invalid_graph,0,"RS observation owner needs a distinct private budget");
+    if(options.root_boundary.storage||options.root_boundary.genome.id||options.root_boundary.genome.count)return fail(err,errc::unsupported,0,"RS Stage1 supports only the original reference UA");
+    if(!source.finalized||!source.memory||source.root>=source.nodes.size()||!valid_text(source,source.reference_sequence)||!source.reference_sequence.size)return fail(err,errc::invalid_graph,0,"RS needs a finalized observation tree with a reference");
+    if(source.nodes.size()>options.max_nodes||source.edges.size()>options.max_edges)return fail(err,errc::resource_limit,0,"RS source exceeds graph limits");
+    if(source.reference_sequence.size>__SIZE_MAX__)return fail(err,errc::overflow,0,"RS reference span overflows");
+    const auto& ua=source.nodes[source.root];
+    if(ua.kind!=node_kind::ua||ua.genome.id||ua.genome.count)return fail(err,errc::unsupported,source.root,"RS source UA must be the original reference");
+    if(ua.outgoing_count!=1)return fail(err,errc::unsupported,source.root,"RS Stage1 requires exactly one UA attachment child");
+    if(source.edges.size()+1!=source.nodes.size())return fail(err,errc::unsupported,0,"RS Stage1 requires a fixed tree, not a DAG");
+    for(uint64_t i=0;i<source.nodes.size();++i){if(!consume(limits,report,1,err))return false;
+      if(i!=source.root&&source.nodes[i].incoming_count!=1)return fail(err,errc::unsupported,i,"RS Stage1 requires one incoming edge per tree node");}
+    if(!validate_semantics(source,options,err))return false;
+    memory_=options.memory;
+    nodes_=buffer<tree_node>{*memory_};children_=buffer<uint64_t>{*memory_};topological_=buffer<uint64_t>{*memory_};
+    physical_=buffer<uint64_t>{*memory_};site_classes_=buffer<uint64_t>{*memory_};entries_=buffer<mask_entry>{*memory_};
+    payloads_=buffer<observation_payload>{*memory_};leaves_=buffer<logical_leaf>{*memory_};
+    names_=buffer<uint8_t>{*memory_};reference_=buffer<uint8_t>{*memory_};classes_=buffer<rs_site_class>{*memory_};
+    if(!nodes_.resize(size_t(source.nodes.size()),err)||!children_.reserve(size_t(source.edges.size()),err)||
+       !topological_.resize(size_t(source.nodes.size()),err)||!reference_.resize(size_t(source.reference_sequence.size),err)||
+       !site_classes_.resize(size_t(source.reference_sequence.size),err))return false;
+    ua_=source.root;edges_=source.edges.size();uint64_t names_count{},physical_count{};
+    for(size_t i=0;i<nodes_.size();++i){
+      const auto& input=source.nodes[i];auto& output=nodes_[i];topological_[i]=source.topological[i];
+      output.children_begin=children_.size();output.children_count=input.outgoing_count;
+      for(uint64_t child=0;child<input.outgoing_count;++child){
+        if(!consume(limits,report,1,err)||!children_.push(source.edges[source.outgoing[input.outgoing_begin+child]].child,err))return false;}
+      if(!input.outgoing_count&&i!=ua_){
+        output.names=input.sample_count?input.sample_count:uint64_t(input.compat_sample_present);
+        if(!output.names)return fail(err,errc::invalid_graph,i,"RS terminal has no logical sample name");
+        if(!checked_add(names_count,output.names,names_count)||!checked_add(physical_count,1,physical_count))return fail(err,errc::overflow,i,"RS logical leaf count overflows");
+      }
+    }
+    root_=children_[size_t(nodes_[size_t(ua_)].children_begin)];
+    if(names_count>__SIZE_MAX__)return fail(err,errc::overflow,0,"RS logical leaf span overflows");
+    if(!leaves_.reserve(size_t(names_count),err)||!physical_.reserve(size_t(physical_count),err))return false;
+    for(size_t site=0;site<reference_.size();++site){
+      if(!consume(limits,report,1,err))return false;
+      const auto state=reference_state(source.strings[source.reference_sequence.offset+site]);
+      if(state<0)return fail(err,errc::unsupported,site+1,"RS reference must contain only unambiguous A/C/G/T");
+      reference_[site]=uint8_t(state);
+    }
+    size_t name_capacity{},payload_capacity{},class_capacity{};
+    if(!index_size(names_count,name_capacity,err)||!index_size(physical_count,payload_capacity,err)||!index_size(reference_.size(),class_capacity,err))return false;
+    buffer<uint64_t> name_index{*memory_,true},payload_index{*memory_,true},class_index{*memory_,true};
+    if(!name_index.resize(name_capacity,err)||!payload_index.resize(payload_capacity,err)||!class_index.resize(class_capacity,err))return false;
+    const auto add_name=[&](uint64_t node_id,text_ref input) noexcept {
+      if(!valid_text(source,input)||!input.size)return fail(err,errc::invalid_graph,node_id,"RS sample names must be nonempty");
+      uint64_t hash=hash_seed;
+      for(uint64_t i=0;i<input.size;++i){if(!consume(limits,report,1,err))return false;hash=hash_byte(hash,source.strings[input.offset+i]);}
+      if(options.force_hash_collisions)hash=1;
+      size_t slot=size_t(hash)&(name_index.size()-1);
+      while(name_index[slot]){
+        if(!consume(limits,report,1,err))return false;
+        const auto& other=leaves_[size_t(name_index[slot]-1)].name;
+        if(other.size==input.size){
+          bool equal=true;for(uint64_t i=0;i<input.size;++i){
+            if(!consume(limits,report,1,err))return false;
+            if(names_[size_t(other.offset+i)]!=source.strings[input.offset+i]){equal=false;break;}
+          }
+          if(equal)return fail(err,errc::invalid_graph,node_id,"RS logical sample name is duplicated");
+        }
+        slot=(slot+1)&(name_index.size()-1);
+      }
+      const auto begin=names_.size();for(uint64_t i=0;i<input.size;++i)if(!names_.push(source.strings[input.offset+i],err))return false;
+      memory_->note_copy(input.size);
+      if(!leaves_.push({node_id,__UINT64_MAX__,{begin,input.size}},err))return false;
+      name_index[slot]=leaves_.size();return true;
+    };
+    for(size_t i=0;i<nodes_.size();++i)if(nodes_[i].names){
+      if(!physical_.push(i,err))return false;
+      const auto& input=source.nodes[i];
+      if(input.sample_count){
+        for(uint64_t name_id=0;name_id<input.sample_count;++name_id){
+          const auto text=source.samples[input.samples_begin+name_id];
+          if(!add_name(i,text))return false;
+        }
+      }else if(!add_name(i,input.compat_sample))return false;
+    }
+    struct frame {uint64_t node{},next{},undo_begin{};};
+    struct undo_entry {uint64_t site{};uint8_t mask{};};
+    buffer<frame> stack{*memory_,true};buffer<undo_entry> undo{*memory_,true};
+    buffer<uint8_t> current{*memory_,true};buffer<mask_entry> row{*memory_,true};
+    if(!consume(limits,report,reference_.size(),err)||!current.resize(reference_.size(),err))return false;
+    for(size_t i=0;i<current.size();++i)current[i]=uint8_t(1u<<reference_[i]);
+    const auto enter=[&](uint64_t node_id) noexcept {
+      if(!consume(limits,report,1,err))return false;
+      const auto undo_begin=undo.size();
+      if(node_id!=ua_){
+        const auto& incoming=source.edges[source.incoming[source.nodes[node_id].incoming_begin]];
+        for(uint64_t i=0;i<incoming.mutation_count;++i){
+          const auto& mutation=source.mutations[incoming.mutation_begin+i];
+          if(!consume(limits,report,1,err))return false;
+          if(!mutation.allele_count)return fail(err,errc::unsupported,incoming.mutation_begin+i,"RS empty allele list is not a missing observation");
+          uint8_t mask{};for(uint64_t a=0;a<mutation.allele_count;++a){
+            if(!consume(limits,report,1,err))return false;
+            mask|=uint8_t(1u<<source.alleles[mutation.alleles_begin+a]);}
+          const auto site=uint64_t(mutation.position-1);
+          if(!undo.push({site,current[size_t(site)]},err))return false;
+          current[size_t(site)]=mask;
+        }
+      }
+      if(!stack.push({node_id,0,undo_begin},err))return false;
+      if(!nodes_[size_t(node_id)].names)return true;
+      row.clear();uint64_t hash=hash_seed;
+      for(size_t i=0;i<current.size();++i){
+        if(!consume(limits,report,1,err))return false;
+        if(current[i]==uint8_t(1u<<reference_[i]))continue;
+        if(!row.push({i+1,current[i]},err))return false;
+        hash=hash_byte(hash_number(hash,i+1),current[i]);
+      }
+      if(options.force_hash_collisions)hash=1;
+      size_t slot=size_t(hash)&(payload_index.size()-1);uint64_t payload=__UINT64_MAX__;
+      while(payload_index[slot]){
+        if(!consume(limits,report,1,err))return false;
+        const auto id=payload_index[slot]-1;const auto& candidate=payloads_[size_t(id)];
+        if(candidate.hash==hash&&candidate.count==row.size()){
+          bool equal=true;for(size_t i=0;i<row.size();++i){
+            if(!consume(limits,report,1,err))return false;
+            const auto& entry=entries_[size_t(candidate.begin)+i];
+            if(entry.site!=row[i].site||entry.mask!=row[i].mask){equal=false;break;}
+          }
+          if(equal){payload=id;break;}
+        }
+        slot=(slot+1)&(payload_index.size()-1);
+      }
+      if(payload==__UINT64_MAX__){
+        payload=payloads_.size();const auto begin=entries_.size();
+        for(const auto& entry:row)if(!entries_.push(entry,err))return false;
+        memory_->note_copy(row.size()*sizeof(mask_entry));
+        if(!payloads_.push({begin,row.size(),hash},err))return false;
+        payload_index[slot]=payload+1;
+      }
+      nodes_[size_t(node_id)].payload=payload;return true;
+    };
+    if(!enter(ua_))return false;
+    while(!stack.empty()){
+      auto& active=stack[stack.size()-1];const auto& node=nodes_[size_t(active.node)];
+      if(active.next<node.children_count){const auto child=children_[size_t(node.children_begin+active.next++)];if(!enter(child))return false;}
+      else {const auto mark=active.undo_begin;
+        while(undo.size()>mark){if(!consume(limits,report,1,err))return false;
+          const auto entry=undo[undo.size()-1];current[size_t(entry.site)]=entry.mask;undo.pop();}stack.pop();}
+    }
+    for(auto& leaf:leaves_)leaf.payload=nodes_[size_t(leaf.node)].payload;
+    // Exact original-site membership and one representative per class avoid
+    // retaining a dense logical-leaf-by-site matrix. Reference is in the key.
+    for(uint64_t site=1;site<=reference_.size();++site){
+      const auto reference=reference_[size_t(site-1)];uint64_t hash=hash_byte(hash_seed,reference);
+      for(const auto& leaf:leaves_){if(!consume(limits,report,1,err))return false;hash=hash_byte(hash,payload_mask(leaf.payload,site));}
+      if(options.force_hash_collisions)hash=1;
+      size_t slot=size_t(hash)&(class_index.size()-1);uint64_t class_id=__UINT64_MAX__;
+      while(class_index[slot]){
+        if(!consume(limits,report,1,err))return false;
+        const auto id=class_index[slot]-1;const auto& candidate=classes_[size_t(id)];
+        if(candidate.hash==hash&&candidate.reference==reference){
+          bool equal=true;for(const auto& leaf:leaves_){
+            if(!consume(limits,report,2,err))return false;
+            if(payload_mask(leaf.payload,site)!=payload_mask(leaf.payload,candidate.representative_site)){equal=false;break;}
+          }
+          if(equal){class_id=id;break;}
+        }
+        slot=(slot+1)&(class_index.size()-1);
+      }
+      if(class_id==__UINT64_MAX__){class_id=classes_.size();if(!classes_.push({site,0,hash,reference},err))return false;class_index[slot]=class_id+1;}
+      if(!consume(limits,report,1,err))return false;
+      ++classes_[size_t(class_id)].weight;site_classes_[size_t(site-1)]=class_id;
+    }
+    ready_=true;
+    return true;
+  }();
+  summary(report);report.status=success?rs_status::ready:failure_status(err);return success;
+}
+bool rs_tree::score(rs_limits limits,rs_score_metrics& report,error& err) const noexcept {
+  report={};summary(report);
+  if(!ready_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS observation owner is not ready");}
+  struct message {uint64_t baseline{};uint8_t states{};};
+  const bool success=[&]() noexcept {
+    buffer<message> messages{*memory_,true};if(!messages.resize(nodes_.size(),err))return false;
+    for(const auto& site_class:classes_){
+      for(size_t ordinal=topological_.size();ordinal-- >0;){
+        const auto node_id=topological_[ordinal];if(node_id==ua_)continue;
+        const auto& node=nodes_[size_t(node_id)];auto& result=messages[size_t(node_id)];
+        if(node.names){
+          if(!consume(limits,report,1,err))return false;
+          // A condensed free star has M(t)=[t outside mask], for every k>=1
+          // independent terminals sharing that mask and one incoming edge.
+          result={0,payload_mask(node.payload,site_class.representative_site)};continue;
+        }
+        uint64_t inside[4]{};
+        for(unsigned state=0;state<4;++state)for(uint64_t child=0;child<node.children_count;++child){
+          if(!consume(limits,report,1,err))return false;
+          const auto& part=messages[size_t(children_[size_t(node.children_begin+child)])];uint64_t cost{};
+          if(!checked_add(part.baseline,uint64_t(!(part.states&(1u<<state))),cost)||!checked_add(inside[state],cost,inside[state]))return fail(err,errc::overflow,node_id,"RS inside cost overflows");
+        }
+        uint64_t minimum=inside[0];for(unsigned state=1;state<4;++state)if(inside[state]<minimum)minimum=inside[state];
+        uint8_t states{};for(unsigned state=0;state<4;++state)if(inside[state]==minimum)states|=uint8_t(1u<<state);
+        result={minimum,states};
+      }
+      const auto& root=messages[size_t(root_)];
+      if(!consume(limits,report,1,err))return false;
+      // Prefer reference inside argmin, otherwise its lowest state. UA is in
+      // TOTAL once and also reported for this deterministic assignment tie.
+      const uint64_t ua=!(root.states&(1u<<site_class.reference));uint64_t score{},weighted{},weighted_ua{};
+      if(!checked_add(root.baseline,ua,score)||!checked_mul(score,site_class.weight,weighted)||!checked_mul(ua,site_class.weight,weighted_ua)||
+         !checked_add(report.score,weighted,report.score)||!checked_add(report.ua_score,weighted_ua,report.ua_score))return fail(err,errc::overflow,site_class.representative_site,"RS weighted score overflows");
+    }
+    return true;
+  }();
+  if(!success){report.score=0;report.ua_score=0;}
+  report.completed=success;report.status=success?rs_status::complete:failure_status(err);return success;
+}
+} // namespace ogi_phylo

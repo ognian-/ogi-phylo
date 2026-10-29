@@ -100,6 +100,9 @@ enum class object_path : uint64_t { none, quoted, named };
 // SAVE alone uses word8 for this format tag; validate's name ranges own the
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
+// The stats family owns a bounded query selector; no 65th candidate bit.
+enum class object_query : uint64_t { inventory, rs_score };
+inline constexpr size_t object_query_word=13;
 // Existing LOAD kind, separate layout: dest1/2, optional source3/4, strings in
 // three (begin,end,owner) triples5..13, environment14 and selector15. Syntax
 // triples initially carry quoted/named tags, replaced by captured owner IDs.
@@ -121,6 +124,7 @@ struct object_command_syntax {
   ckit::grammar::token_range names[4]{}, path{};
   object_path path_form{};
   save_format format{};
+  object_query query{};
   ckit::span problem{};
 };
 struct named_graph_command_syntax {
@@ -433,7 +437,7 @@ bool recognize_constant(ckit::context&, ckit::delta&, size_t begin, size_t end,
 // A malformed role may carry a precise diagnostic span, never an accepted fact.
 ckit::grammar::status recognize_object_command(ckit::context&, size_t begin,
     size_t end, object_command_syntax&) noexcept;
-char const* object_command_signature(uint64_t kind) noexcept;
+char const* object_command_signature(uint64_t kind,object_query query=object_query::inventory) noexcept;
 ckit::grammar::semantic_description const& object_command_semantics() noexcept;
 ckit::grammar::status recognize_control_command(ckit::context&, size_t begin,
     size_t end, object_command_syntax&) noexcept;

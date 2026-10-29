@@ -1,0 +1,87 @@
+#pragma once
+
+#include <ogi_phylo/graph.hpp>
+
+namespace ogi_phylo {
+
+enum class rs_status : uint8_t { unavailable, ready, complete, incomplete, invalid, unsupported };
+// Stage 1 scores the original multiway display. Canonical binary resolution
+// and alternative-display grammars are separate, later operations.
+enum class rs_resolution : uint8_t { native_multiway };
+struct rs_limits {
+  // Adapter/scorer inspected reference/name bytes, mutation/allele records,
+  // logical mask lookups, hash probes/comparisons, traversal and DP child/state
+  // cells. Each call has its own cap. Allocation/zero-fill and the existing
+  // validate_semantics precondition pass are outside this kernel-work counter;
+  // source graph bounds and the private byte budget separately constrain them.
+  // A mask lookup is one unit, excluding its bounded sparse binary-search
+  // probes; this is an algorithm-work cap, not a hard CPU-instruction cap.
+  uint64_t max_work{100000000};
+};
+struct rs_score_metrics {
+  rs_status status{rs_status::unavailable};
+  rs_resolution resolution{rs_resolution::native_multiway};
+  uint64_t nodes{}, edges{}, physical_leaves{}, logical_leaves{}, payloads{};
+  // Scores are valid only when completed; failure clears both totals.
+  uint64_t sites{}, classes{}, observation_entries{}, work{}, score{}, ua_score{};
+  bool prepared{}, completed{};
+};
+struct rs_site_class {
+  uint64_t representative_site{}, weight{}, hash{};
+  uint8_t reference{}; // A,C,G,T = 0,1,2,3; part of the exact class key.
+};
+
+// An owned, immutable observation seam for one fixed raw-observation TREE.
+// Raw edge allele lists are authoritative: omission inherits the parent mask,
+// an explicit four-state list is missing, and an empty list is unsupported.
+// The caller must supply original observations, never a graph whose Fitch,
+// merge or import pipeline has already replaced them by chosen singleton labels.
+// Graph format alone cannot establish that provenance. initialize rejects DAGs,
+// every explicit root_boundary option, nonreference UA and anything other than
+// one UA attachment child. Reference A/C/G/T spelling is case insensitive.
+//
+// All complete sample names are copied. A condensed source leaf denotes a free
+// star at its original attachment, with independent logical terminal labels and
+// one shared immutable observation payload. The complete sample list takes
+// precedence over its compatibility view; that view is only a fallback when
+// the list is absent, never an additional logical leaf. Binary resolution, witnesses and serialization
+// are not supplied here; native serialization currently loses condensed names.
+// The private budget must outlive this owner; no source graph/view is retained.
+class rs_tree {
+  struct tree_node { uint64_t children_begin{}, children_count{}, payload{__UINT64_MAX__}, names{}; };
+  struct mask_entry { uint64_t site{}; uint8_t mask{}; };
+  struct observation_payload { uint64_t begin{}, count{}, hash{}; };
+  struct logical_leaf { uint64_t node{}, payload{}; text_ref name{}; };
+  memory_budget* memory_{};
+  buffer<tree_node> nodes_{};
+  buffer<uint64_t> children_{}, topological_{}, physical_{}, site_classes_{};
+  buffer<mask_entry> entries_{};
+  buffer<observation_payload> payloads_{};
+  buffer<logical_leaf> leaves_{};
+  buffer<uint8_t> names_{}, reference_{};
+  buffer<rs_site_class> classes_{};
+  uint64_t root_{}, ua_{}, edges_{};
+  bool attempted_{}, ready_{};
+
+  uint8_t payload_mask(uint64_t, uint64_t) const noexcept;
+  void summary(rs_score_metrics&) const noexcept;
+ public:
+  rs_tree() noexcept = default;
+  rs_tree(const rs_tree&) = delete;
+  rs_tree& operator=(const rs_tree&) = delete;
+  bool initialize(const graph&, const load_options&, rs_limits, rs_score_metrics&, error&) noexcept;
+  bool score(rs_limits, rs_score_metrics&, error&) const noexcept;
+  bool usable() const noexcept { return ready_; }
+  uint64_t leaf_count() const noexcept { return ready_ ? leaves_.size() : 0; }
+  uint64_t physical_leaf_count() const noexcept { return ready_ ? physical_.size() : 0; }
+  uint64_t payload_count() const noexcept { return ready_ ? payloads_.size() : 0; }
+  uint64_t site_count() const noexcept { return ready_ ? reference_.size() : 0; }
+  uint64_t class_count() const noexcept { return ready_ ? classes_.size() : 0; }
+  byte_view name(uint64_t logical_leaf) const noexcept;
+  uint64_t payload_id(uint64_t logical_leaf) const noexcept;
+  bool mask(uint64_t logical_leaf, uint64_t one_based_site, uint8_t&, error&) const noexcept;
+  uint64_t site_class(uint64_t one_based_site) const noexcept;
+  const rs_site_class* class_info(uint64_t) const noexcept;
+};
+
+} // namespace ogi_phylo
