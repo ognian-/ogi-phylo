@@ -4668,6 +4668,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"candidate_rejected",result.candidate_rejected},{"candidate_completion_tiles",result.candidate_completion_tiles},
           {"candidate_checks",result.candidate_checks},{"candidate_rejected_class_cells",result.candidate_rejected_class_cells},
           {"candidate_skipped_classes",result.candidate_skipped_classes},{"candidate_skipped_tiles",result.candidate_skipped_tiles},
+          {"root_message_reads",result.root_message_reads},{"root_state_joins",result.root_state_joins},
+          {"raw_message_reads",result.raw_message_reads},{"raw_state_joins",result.raw_state_joins},
           {"selected_partition",result.selected_partition},{"selected_derivation",result.selected_derivation},{"selected_slots",result.selected_slots},
           {"reachable_forms",result.reachable_forms},{"partitions",result.partitions},{"slots",result.slots},{"alternatives",result.alternatives},
           {"work",result.work},{"tiles",result.tiles},{"max_tile_classes",result.max_tile_classes},

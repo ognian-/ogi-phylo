@@ -3,6 +3,7 @@
 #include "rs_joint_profiles.hpp"
 #include "rs_root_responses.hpp"
 #include "rs_root_completion.hpp"
+#include "rs_attached_minimum.hpp"
 
 namespace ogi_phylo {
 bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& output,memory_budget& query,
@@ -224,22 +225,31 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
                 if(!cls||cls->reference>3||!cls->weight)
                   return fail(err,errc::invalid_graph,first+column,"RS prefix class mapping is invalid");
                 uint64_t costs[4]{};
-                for(unsigned a=0;a<4;++a)for(uint64_t s=0;s<product.slot_count;++s){
-                  const auto& slot=grammar.slots[size_t(product.slots_begin+s)];uint64_t minimum=rs_envelope_infinity;
+                for(uint64_t s=0;s<product.slot_count;++s){
+                  const auto& slot=grammar.slots[size_t(product.slots_begin+s)];
+                  rs_joint_detail::attached_minimum fold{};
                   const auto alternatives=s<depth?uint64_t{1}:radix(product,s);
                   for(uint64_t k=0;k<alternatives;++k){
                     if(!work.take())return false;
                     const auto selected=s<depth?choices[size_t(s)]:original(product,s,k);
                     if(selected>=slot.child_count)return fail(err,errc::invalid_graph,s,"RS prefix alternative is invalid");
                     const auto child=grammar.children[size_t(slot.children_begin+selected)];
-                    const auto& value=plane[size_t(child*width+column)];uint64_t response{};
-                    if(!value.states||value.states>15||value.minimum==rs_envelope_infinity||
-                       !checked_add(value.minimum,uint64_t(!(value.states&(1u<<a))),response)||response==rs_envelope_infinity)
-                      return fail(err,errc::overflow,first+column,"RS prefix attached response overflows");
-                    if(response<minimum)minimum=response;
+                    if(!child||child>=grammar.nodes.size())return fail(err,errc::invalid_graph,child,"RS prefix root child is invalid");
+                    const auto& value=plane[size_t(child*width+column)];
+                    ++report.root_message_reads;
+                    if(!fold.add(value,err,first+column))return false;
                   }
-                  if(minimum==rs_envelope_infinity||!checked_add(costs[a],minimum,costs[a])||costs[a]==rs_envelope_infinity)
-                    return fail(err,errc::overflow,first+column,"RS prefix finite cost overflows");
+                  rs_envelope_detail::message minimum{};
+                  if(!work.take(0)||!fold.finish(minimum,err,first+column))return false;
+                  // A slot response is a value relaxation, not a witness or
+                  // observed mask. The raw inside row still has four costs.
+                  for(unsigned a=0;a<4;++a){
+                    if(!work.take())return false;
+                    ++report.root_state_joins;uint64_t response{};
+                    if(!checked_add(minimum.minimum,uint64_t(!(minimum.states&(1u<<a))),response)||response==rs_envelope_infinity||
+                       !checked_add(costs[a],response,costs[a])||costs[a]==rs_envelope_infinity)
+                      return fail(err,errc::overflow,first+column,"RS prefix finite cost overflows");
+                  }
                 }
                 auto minimum=costs[0];for(unsigned a=1;a<4;++a)if(costs[a]<minimum)minimum=costs[a];
                 const auto ua=uint64_t(costs[cls->reference]!=minimum);uint64_t score{},weighted{},weighted_ua{};

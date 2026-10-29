@@ -166,6 +166,12 @@ struct rs_joint_metrics {
   // metered tail assessments. Disabled/bypassed candidate fields stay zero.
   uint64_t candidate_rejected{},candidate_completion_tiles{},candidate_checks{};
   uint64_t candidate_rejected_class_cells{},candidate_skipped_classes{},candidate_skipped_tiles{};
+  // Actual BnB only: one indexed attached-M observation, then four checked
+  // state joins per slot. Reads include invalid values after valid indexing;
+  // joins include overflow attempts. RAW additionally requires the seed
+  // summary. Each read/join charges one work unit; old combined four-state
+  // observation counts and their cap boundaries are not directly comparable.
+  uint64_t root_message_reads{},root_state_joins{},raw_message_reads{},raw_state_joins{};
   // Tiles/node cells count ACTUAL full-kernel calls; response_requests/hits
   // distinguish logical root-only replay when caching is enabled. Scoring's
   // classes_completed is a distinct class prefix, not a sum over replays.

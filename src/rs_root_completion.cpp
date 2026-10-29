@@ -1,4 +1,5 @@
 #include "rs_root_completion.hpp"
+#include "rs_attached_minimum.hpp"
 
 namespace ogi_phylo::rs_joint_detail {
 bool root_completion::prepare(uint64_t classes,uint64_t width,rs_envelope_detail::meter& work,rs_joint_metrics& report) noexcept {
@@ -47,28 +48,32 @@ bool root_completion::collect_seed_tile(const rs_envelope_detail::query& grammar
         const auto& part=grammar.partitions[size_t(root.partitions_begin+p)];
         if(!part.slot_count||part.slots_begin>grammar.slots.size()||part.slot_count>grammar.slots.size()-part.slots_begin)
           return fail(work.err,errc::invalid_graph,p,"RS completion raw partition is invalid");
-        for(unsigned state=0;state<4;++state){
-          uint64_t sum=uint64_t(state!=cls->reference);
-          for(uint64_t s=0;s<part.slot_count;++s){
-            const auto& slot=grammar.slots[size_t(part.slots_begin+s)];
-            if(!slot.child_count||slot.children_begin>grammar.children.size()||slot.child_count>grammar.children.size()-slot.children_begin)
-              return fail(work.err,errc::invalid_graph,s,"RS completion raw slot is invalid");
-            uint64_t best=rs_envelope_infinity;
-            for(uint64_t a=0;a<slot.child_count;++a){
-              if(!work.take())return false;
-              const auto child=grammar.children[size_t(slot.children_begin+a)];
-              if(!child||child>=grammar.nodes.size())return fail(work.err,errc::invalid_graph,child,"RS completion root child is invalid");
-              const auto& message=plane[size_t(child*stride+column)];uint64_t response{};
-              if(!message.states||message.states>15||message.minimum==rs_envelope_infinity||
-                 !checked_add(message.minimum,uint64_t(!(message.states&(1u<<state))),response)||response==rs_envelope_infinity)
-                return fail(work.err,errc::overflow,first+column,"RS completion raw response overflows");
-              if(response<best)best=response;
-            }
-            if(best==rs_envelope_infinity||!checked_add(sum,best,sum)||sum==rs_envelope_infinity)
+        uint64_t costs[4]{};
+        for(unsigned state=0;state<4;++state)costs[state]=uint64_t(state!=cls->reference);
+        for(uint64_t s=0;s<part.slot_count;++s){
+          const auto& slot=grammar.slots[size_t(part.slots_begin+s)];
+          if(!slot.child_count||slot.children_begin>grammar.children.size()||slot.child_count>grammar.children.size()-slot.children_begin)
+            return fail(work.err,errc::invalid_graph,s,"RS completion raw slot is invalid");
+          attached_minimum fold{};
+          for(uint64_t a=0;a<slot.child_count;++a){
+            if(!work.take())return false;
+            const auto child=grammar.children[size_t(slot.children_begin+a)];
+            if(!child||child>=grammar.nodes.size())return fail(work.err,errc::invalid_graph,child,"RS completion root child is invalid");
+            const auto& message=plane[size_t(child*stride+column)];
+            ++report.raw_message_reads;
+            if(!fold.add(message,work.err,first+column))return false;
+          }
+          rs_envelope_detail::message best{};
+          if(!work.take(0)||!fold.finish(best,work.err,first+column))return false;
+          for(unsigned state=0;state<4;++state){
+            if(!work.take())return false;
+            ++report.raw_state_joins;uint64_t response{};
+            if(!checked_add(best.minimum,uint64_t(!(best.states&(1u<<state))),response)||response==rs_envelope_infinity||
+               !checked_add(costs[state],response,costs[state])||costs[state]==rs_envelope_infinity)
               return fail(work.err,errc::overflow,first+column,"RS completion raw finite cost overflows");
           }
-          if(sum<minimum)minimum=sum;
         }
+        for(unsigned state=0;state<4;++state)if(costs[state]<minimum)minimum=costs[state];
       }
       uint64_t weighted{};
       if(minimum==rs_envelope_infinity||!checked_mul(minimum,cls->weight,weighted)||!checked_add(weighted_tile,weighted,weighted_tile))
