@@ -28,10 +28,13 @@ resolution and authored lifecycle/scoring. It represents one selected display;
 the fixed-fold scorer rejects actual alternative grammars. [C201/App233](../ckit/CAMPAIGN-201.md)
 implements and verifies immutable backing, constant-time fold sharing and exact
 bounded observation-domain compatibility as precursors to safe incremental
-union; actual union remains planned. Refcounts are serial, native external
+union. [C202/App234](../ckit/CAMPAIGN-202.md) implements and verifies bounded
+ROOT-only union with distinct partition alternatives and matching-partition
+slot alternatives/products, without deeper/global-clade closure. Pairwise
+matching and retained depth64 remain explicit limits. Refcounts are serial, native external
 budgets outlive aliases and borrowed workspace aliases remain workspace-bounded.
 Remaining Stage 1
-adapter/serialization limits, Stage 2 union/multiple choices, their scorer/chart
+adapter/serialization limits, deeper Stage 2 union, choice scoring/chart
 and stages 3–8 remain **planned**. Existing graph, merge, Fitch, anchored
 extraction, SPR and executor facilities are reusable foundations, not an
 implemented RS chart or certificate. The C194–198/App226–230

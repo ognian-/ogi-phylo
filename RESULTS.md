@@ -2,20 +2,61 @@
 
 ## Current five-campaign authorization — C199–203 / larch231–235
 
-**3/5 complete; C201 / larch233 is complete.** Root counted Run3 once at
-[2026-10-29 12:05:57 UTC](../ogi-phylo-results/campaign201-larch233.0mfd2ngc/run3-completion-checkpoint.json).
-The [series state](../ogi-phylo-results/five199-state.json) preserves the first
-two actual completions; older series contribute no count. Qualified heads are
-shared `1867e61`, C `13125d1`, App `2d29a88` and libogi `d1dcd81`.
-The checkpoint records native idle and exact larch2 preservation hashes, with
-living-document closure honestly pending. Select each later bounded scope
-from its predecessor's implemented and verified result. Finish exactly two
-remaining actual campaigns; stop at five new completions, no sixth.
+**4/5 complete; C202 / larch234 is complete.** Root counted Run4 once at
+[2026-10-29 12:36:28 UTC](../ogi-phylo-results/campaign202-larch234.4oiizob_/run4-completion-checkpoint.json).
+The [series state](../ogi-phylo-results/five199-state.json) preserves the four
+actual completions; older series contribute no count.
+[Run3 closure](../ogi-phylo-results/campaign201-larch233.0mfd2ngc/documentation-closure.json)
+and its [audit](../ogi-phylo-results/campaign201-larch233.0mfd2ngc/run3-closure-audit.json)
+precede the [clean/idle Run4 baseline](../ogi-phylo-results/campaign202-larch234.4oiizob_/preservation-baseline.json),
+with larch2 hashes unchanged. Select the final scope from Run4's actual verified
+result; finish exactly one remaining campaign, stop at five, no sixth. The Run4
+checkpoint records native idle/exact larch2 hashes and pending document closure.
 
-### Run4 — C202 / larch234: being selected
+### Final Run5 — C203 / larch235: being selected
 
-The next bounded scopes are being selected from Run3's verified result.
-No specific Run4 scope, implementation or pass is claimed here.
+No specific final scope, implementation or pass is claimed here.
+
+### Run4 — C202 / larch234: complete
+
+[Campaign scope](../ckit/CAMPAIGN-202.md),
+[selected-scope record](../ogi-phylo-results/campaign202-larch234.4oiizob_/selected-scope.json)
+and [evidence directory](../ogi-phylo-results/campaign202-larch234.4oiizob_).
+C202 executes forward-only one-level `[ICE]=value` designators for local fixed-int
+arrays and explicit member-array braces, with skipped-hole/tail zeroing.
+Reuse typed ICE admission and a small shared compiled optional-prefix seam;
+backward/duplicate/chained designators and local-enum index values remain
+unsupported initially.
+
+App234 verifies bounded actual ROOT union over pinned shared backings: distinct
+root partitions are alternatives; equal partitions union slot alternatives
+with products implicit. Source-qualified views retain source forms; the union
+owns only changed root records. The depth64 guard reports Incomplete; fixed scoring rejects actual
+choices. Deeper/global-clade closure and choice optimization remain planned.
+[Shared result](../ogi-phylo-results/campaign202-larch234.4oiizob_/shared-result.json):
+held source `8aa1387` / tests `9652215` qualify Release3/ASan3/UBSan3 FIRST;
+production 2.015 s, helper 8.205 s / 29 TUs, peak build RSS 64976 KiB, no warnings.
+[C result](../ogi-phylo-results/campaign202-larch234.4oiizob_/c-result.json):
+source `e835903` / tests `15cd7c3` qualify Release11/ASan9/UBSan9 FIRST, with
+282 new CLI checks. Production takes 18.924 s; helper commands total 107.704 s /
+37 TUs, peak build RSS 172272 KiB, six preexisting warnings and no failures.
+
+App initial source `a4ff45d` builds in 44.891 s / 34 TUs. Initial Release was
+10/11: the new union CLI exposed orphan root-stat fields after a default newline.
+Narrow two-line source repair `4efebf7` takes 13.398 s / 1 TU; only the two
+affected union/fixed-fold CLIs are retried and pass, with the initial epoch/
+failure retained and no oracle weakened.
+[App result](../ogi-phylo-results/campaign202-larch234.4oiizob_/app-result.json):
+final source `4efebf7` / tests `ce7825e` qualify Release11 final (nine unaffected
+first passes plus two affected post-repair), ASan10/UBSan10 FIRST. All 13 actual
+native input hashes held; the CMake test-registration delta is committed.
+Production totals 58.289 s; helper commands total 194.860 s / 130 TUs, peak build
+RSS 285924 KiB, no warnings. Root partition matching currently uses bounded
+pairwise search, worst-case O(Pleft×Pright×clade members), with no scalability/
+timing-win claim. The scope is ROOT-only with a depth64 guard and serial
+refcounts; native external budgets outlive aliases, and borrowed workspace
+aliases remain workspace-bounded. Root owns four compiler jobs, serial per-track profiles
+and CTest1 globally; no final Run5 scope is selected yet.
 
 ### Run3 — C201 / larch233: complete
 
