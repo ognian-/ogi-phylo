@@ -2,39 +2,41 @@
 
 ## Current five-campaign authorization — C204–208 / larch236–240
 
-**1/5 actual completions: C204 / App236.** The [fresh ledger](../ogi-phylo-results/five204-state.json)
-counts only this authorization; older completed series remain historical.
-[Run1 checkpoint](../ogi-phylo-results/campaign204-larch236.6l48lo_n/run1-completion-checkpoint.json)
-records both tracks qualified, native idle and exact protected larch2 bytes.
-Documentation and final closure audit follow the ledger. Later scopes are selected
-from verified results, with no speculative five-scope assignment.
+**2/5 actual completions: C204/App236 and C205/App237.**
+The [fresh ledger](../ogi-phylo-results/five204-state.json) counts only this series.
+[Run2 checkpoint](../ogi-phylo-results/campaign205-larch237.fd51ezrr/run2-completion-checkpoint.json) records both tracks
+qualified, native idle and exact protected larch2 bytes. Document/audit closure
+follows the state. [Latest shared scope](../ckit/CAMPAIGN-205.md);
+[previous new campaign](../ckit/CAMPAIGN-204.md) remains one historical completion
+within this series. Older closed series contribute no count.
 
-App236 production `61a762b`, tests `8c173cf`: runtime FIRST **R15/A10/U10**.
-Independent endpoint-state and literal-splice oracles cover every cut,
-60 singleton cases, raw O versus edge D, global class keys, uniform parts,
-reference/ambiguity/missing masks and tiles. A candidate with own-outside
-TOTAL2/UA0 must score3 in the pinned carrier context; a better part scores2.
-Synthetic multi-class identity is TOTAL4/UA2. These are correctness fixtures,
-not a real-data improvement claim. Source retirement, sixteen typed aliases,
-both stop tokens and all byte/work/class/tile/admission limits are covered.
+App237 production `b00cf93`, tests `ff183ac`: runtime FIRST **R13/A13/U13**.
+Independent selected-slot display/state and full-splice oracles verify contextual
+bound7 below shared joint9, singleton12/9 and candidate-outside whole2 versus
+pinned join3. Crossing partitions stay excluded; original class/reference/mask
+weights,60 leaf cases, raw I versus M, collisions, tiles, source retirement,
+sixteen aliases, both stops, whole-command caps and all atomic failures hold.
+[Independent math](../ogi-phylo-results/campaign205-larch237.fd51ezrr/context-slot-independent-math.json).
 
-[Source-first build](../ogi-phylo-results/campaign204-larch236.6l48lo_n/app-source-first.json): FIRST 43.173 s,
-32 TUs, peak child RSS162088 KiB, no warnings. First test build failed on fixture
-ADL lookup (14.623 s/7 TUs); helper-only rename then passed (17.590 s/8 TUs).
-[Preserved failure](../ogi-phylo-results/campaign204-larch236.6l48lo_n/app-failure-repair.json). ASan driver/test builds:
-29.048/20.522 s, 33/8 TUs, peak295220/109816 KiB; UBSan:
-35.498/24.541 s, 33/8 TUs, peak282400/120196 KiB. Runtime walls:
-1.379/3.301/2.205 s. Production hashes, test-only CMake delta and actual profile
-flags independently verified. [Full receipt](../ogi-phylo-results/campaign204-larch236.6l48lo_n/app-result.json).
+First production build PASS:44.461s/35TUs/165564KiB peak child RSS, five new
+misleading-indentation warnings. Formatting-only guard line splits then rebuilt
+one TU:1.435s/84952KiB/zero warnings before production commit.
+[Warning repair](../ogi-phylo-results/campaign205-larch237.fd51ezrr/app-warning-repair.json). Release test build:
+24.002s/9TUs/102532KiB; ASan driver/tests:30.242/23.969s,35/9TUs,
+297796/110256KiB; UBSan:37.134/28.219s,35/9TUs,283380/120188KiB.
+Runtime walls:1.245/4.207/2.468s. All15 C++ hashes, separate production/test CMake
+hashes and actual three-profile flags independently verified.
+[Full receipt](../ogi-phylo-results/campaign205-larch237.fd51ezrr/app-result.json).
 
-Fixed carriers/candidates only; no grammar optimum, candidate witness UA, SPR,
-new dataset run, timing win or biological win is claimed.
+Context preparation retains O(classes) output rows; aggregate candidate analysis
+adds no class rows. Explicit ROOT-slot relaxation only: no joint optimum,
+witness UA, new persistent kind or real-data/timing/biological win claim.
 
-Root owns max4 native compiler jobs, serial profiles per track and CTest1 globally.
-Preserve all user/larch2 changes; use libogi in shipped C++, commit locally, no push.
-Full C, non-ML parity and release qualification remain unfinished. Stop after
-exactly five new completions, finish documents/audits and mark the goal complete;
-no sixth.
+Root owns max4 compiler jobs, serial profiles per track and CTest1 globally.
+Preserve user/larch2 bytes; use libogi in shipped C++, commit locally, no push.
+Full C, non-ML parity and release remain unfinished. Choose each successor from
+verified results; exactly five actual completions, then documents/audits/goal
+complete/STOP, no sixth.
 
 ## Completed five-campaign authorization — C199–203 / larch231–235
 

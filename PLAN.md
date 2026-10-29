@@ -2,31 +2,34 @@
 
 ## Current five-campaign authorization — C204–208 / larch236–240
 
-**1/5 actual completions: C204 / App236.** The [fresh ledger](../ogi-phylo-results/five204-state.json)
-counts only this authorization; older completed series remain historical.
-[Run1 checkpoint](../ogi-phylo-results/campaign204-larch236.6l48lo_n/run1-completion-checkpoint.json)
-records both tracks qualified, native idle and exact protected larch2 bytes.
-Documentation and final closure audit follow the ledger. Later scopes are selected
-from verified results, with no speculative five-scope assignment.
+**2/5 actual completions: C204/App236 and C205/App237.**
+The [fresh ledger](../ogi-phylo-results/five204-state.json) counts only this series.
+[Run2 checkpoint](../ogi-phylo-results/campaign205-larch237.fd51ezrr/run2-completion-checkpoint.json) records both tracks
+qualified, native idle and exact protected larch2 bytes. Document/audit closure
+follows the state. [Latest shared scope](../ckit/CAMPAIGN-205.md);
+[previous new campaign](../ckit/CAMPAIGN-204.md) remains one historical completion
+within this series. Older closed series contribute no count.
 
-App236 production `61a762b` and tests `8c173cf` implement and verify a
-native owned `rs_context`: O(1) pinned fixed carrier, selected root/internal/leaf
-cut, copied global-class raw O, edge-inclusive D and identity I rows. Exact fixed
-candidate-part joins use carrier classes/weights and ignore the candidate's
-outside topology. Identity TOTAL/UA matches the carrier; candidate contextual
-TOTAL makes no witness-UA claim.
+App237 production `b00cf93`, tests `ff183ac`, implement contextual
+per-class envelopes for one explicitly selected candidate ROOT partition/slot.
+Exact global domain and clade bind its listed language to App236's pinned carrier
+cut. One shared compiled reachable-DAG/tiled I/M kernel serves old whole-grammar
+envelopes and the new slot query, preserving partition OR/slot AND/listed OR.
 
-Authored `rs_context(FOLD,CUT)` is a transient aggregate query; no persistent
-workspace kind or legacy anchored-boundary change. Workspace/budget owners must
-outlive borrowed native aliases. Follow [RS-DIRECTION.md](RS-DIRECTION.md) from
-remaining grammar-part context/joint-chart work; fixed-only context is complete,
-while deeper union, joint choice scoring and later stages remain unfinished.
+Join raw I with frozen D once, using carrier-global classes/weights. Optional
+candidate rows publish atomically; aggregate analysis adds none, while preparation
+still owns its O(classes) context rows. Authored
+`rs_context_envelopes(CARRIER,CUT,GRAMMAR,PARTITION,SLOT)` is transient; combined
+preparation/candidate work, both stop tokens and private budgets are bounded.
+These are relaxation bounds, not joint optima or witness UA. Follow
+[RS-DIRECTION.md](RS-DIRECTION.md) toward joint choices and owned verified
+witnesses; deeper union/general charts and later stages remain unfinished.
 
-Root owns max4 native compiler jobs, serial profiles per track and CTest1 globally.
-Preserve all user/larch2 changes; use libogi in shipped C++, commit locally, no push.
-Full C, non-ML parity and release qualification remain unfinished. Stop after
-exactly five new completions, finish documents/audits and mark the goal complete;
-no sixth.
+Root owns max4 compiler jobs, serial profiles per track and CTest1 globally.
+Preserve user/larch2 bytes; use libogi in shipped C++, commit locally, no push.
+Full C, non-ML parity and release remain unfinished. Choose each successor from
+verified results; exactly five actual completions, then documents/audits/goal
+complete/STOP, no sixth.
 
 ## Completed five-campaign authorization — C199–203 / larch231–235
 
