@@ -2,34 +2,56 @@
 
 ## Current five-campaign authorization — C204–208 / larch236–240
 
-**4/5 actual completions: C204–207 / App236–239.**
-The [fresh ledger](../ogi-phylo-results/five204-state.json) counts only this series.
-[Run4 checkpoint](../ogi-phylo-results/campaign207-larch239.yc00m7wb/run4-completion-checkpoint.json) records both tracks
-qualified, native idle and protected larch2 bytes unchanged. Document/clean/audit
-closure follows the state. [Latest shared scope](../ckit/CAMPAIGN-207.md);
-[Run1](../ckit/CAMPAIGN-204.md), [Run2](../ckit/CAMPAIGN-205.md) and
-[Run3](../ckit/CAMPAIGN-206.md) remain one completion each. Older series add none.
+**Exactly 5/5 ACTUAL COMPLETE: C204–208 / App236–240. Feature work STOPPED.**
+[Series state](../ogi-phylo-results/five204-state.json) records five unique new
+completions and feature STOP; older series contribute no count. The
+[fifth checkpoint](../ogi-phylo-results/campaign208-larch240.sdhct07a/run5-completion-checkpoint.json) records both tracks
+qualified, source/tests committed, native idle and protected larch2 bytes held.
+Document/final clean/audit closure follows the state; goal COMPLETE comes only
+after that closure. No sixth campaign, successor scope or successor preparation.
+[Final scope](../ckit/CAMPAIGN-208.md); prior completed scopes:
+[C204](../ckit/CAMPAIGN-204.md), [C205](../ckit/CAMPAIGN-205.md),
+[C206](../ckit/CAMPAIGN-206.md), [C207](../ckit/CAMPAIGN-207.md).
 
-App239 source `503c70a`, tests `6cf1d07`: runtime FIRST **R17/A17/U17**.
-Independent full-splice/state oracles verify coherent joint9 versus class bound7,
-mixed-product16/UA2, identity TOTAL ties and duplicate order. Candidate-own outside
-scores do not enter the domain. Source-retired witnesses retain original
-observations and pass full fixed TOTAL/UA scoring; censors publish no witness.
-[Independent math](../ogi-phylo-results/campaign207-larch239.yc00m7wb/context-joint-independent-math.json).
-Production first build:45.018s/40TUs/167752KiB peak child RSS. Actual commands total226.109s/153TUs; peak build RSS311128KiB.
-All actual build/runtime commands pass first, with zero warnings.
-[Source epoch](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-source-first.json), [test manifest](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-tests-manifest.json)
-and [full result](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-result.json) retain costs, input hashes/flags and checks.
-Preparation keeps O(classes) rows; candidate search keeps scalar totals and tiled
-DAG scratch. This finite identity-plus-listed-fixed domain gives no general
-nested-choice/neighborhood/convergence or timing/biological/scalability claim.
+App240 source `522569c` plus final held repair `5fb9ba1`, tests `e2bd440` qualify Release18 FINAL (17 initial passes +1 affected CLI pass), ASan18 FIRST, UBSan18 FIRST.
+The actual first test build failed on unavailable `table.data()` in a fixture;
+indexed byte stores preserve the exact names/content/oracles. The independent
+reload fixture's finalize step was retained. Production required an explicit
+`finalize_graph` after decode; that narrow repair compiled before first runtime.
+The first Release run passed17/18; the new CLI stream fixture hit an existing
+blank separator. It now skips only blank separators while retaining exact row
+order, NeedInput/once and committed-file checks; the affected CLI retry passed.
+[Failure/repair](../ogi-phylo-results/campaign208-larch240.sdhct07a/app-failure-repair.json) retains the actual failures and
+narrow repairs without calling the pre-runtime finding a runtime failure.
+Final attempts are authoritative in the [full result](../ogi-phylo-results/campaign208-larch240.sdhct07a/app-result.json).
+Actual commands total 276.864s / 175 TUs; peak build RSS 404612 KiB. All 13 commands, including failures/repairs, remain in the receipt.
+[Source epoch](../ogi-phylo-results/campaign208-larch240.sdhct07a/app-source-repair.json), [tests](../ogi-phylo-results/campaign208-larch240.sdhct07a/app-tests-manifest.json),
+[independent checkpoint evidence](../ogi-phylo-results/campaign208-larch240.sdhct07a/checkpoint-independent-math.json).
 
-Root owns max4 compiler jobs and CTest1 globally; subsequent profiles are serial.
-One C UBSan-build/ASan-runtime overlap is [recorded](../ogi-phylo-results/campaign207-larch239.yc00m7wb/profile-coordination-note.json);
-max4/CTest1 held and no timing comparison is inferred. Preserve user/larch2 bytes;
-use libogi in shipped C++, local commits, no push. Full C, non-ML parity and
-release remain unfinished. Exactly one actual completion remains; select its
-scope from verified results, then documents/audits/goal complete/STOP, no sixth.
+[Real seedtree checkpoint](../ogi-phylo-results/campaign208-larch240.sdhct07a/seedtree-checkpoint-receipt.json): PASS. logical leaves=597; sites=29903; classes=1110; forms=1193; encoded bytes=279391; source TOTAL=1640; source UA=1; reload TOTAL=1640; reload UA=1. Actual control wall 1.187s, peak RSS 16392 KiB.
+Independent reload/observation/topology/TOTAL/UA evidence and detailed writer/reload costs
+remain in that receipt; no biological, timing, scalability or neighborhood win is claimed.
+
+App240 checkpoints an ORDINARY FIXED RS witness through
+`rs_checkpoint(FOLD,PATH)`. Sparse original masks, complete logical names and
+reference identity/states survive a fresh independent graph/fold reload.
+Observation compatibility, fixed topology and full fixed TOTAL/UA are checked
+before atomic no-overwrite publication of an owned temporary sibling. It adds
+process persistence without fsync/crash-durability, stored-ancestral-label optimum
+or grammar-resume guarantees. Existing ordinary-save behavior remains covered.
+The serializer streams sparse rows; the existing reload adapter retains
+leaf-by-site/class work. The whole checkpoint has no sparse-complexity claim.
+Loader/finalize calls have separate byte/record/node/edge bounds and surrounding
+stop checks, without a mid-call CPU/cancellation bound. Writer/reload graph/
+reload fold/query budgets, combined metered phases and final publication remain
+explicit. General nested charts, families, RS SPR, grammar export/resume and
+remaining parity are unfinished.
+
+The authorized five campaigns are complete. Keep feature/native campaign work
+and successor preparation stopped. Final document/clean/audit closure is recorded
+in the series state; no sixth campaign is authorized.
+Full C, non-ML/NN larch2 parity, broader RS stages and release remain unfinished.
+No compulsory timing/biological win or full-conformance gate is inferred.
 
 ## Completed five-campaign authorization — C199–203 / larch231–235
 

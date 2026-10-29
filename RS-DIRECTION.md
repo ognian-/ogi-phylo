@@ -60,6 +60,16 @@ verifies TOTAL and supplies witness UA. Identity wins TOTAL ties; selected
 descendants must be fixed. Context preparation retains O(classes) rows and all
 phases share bounded work. This is a scoped finite-domain optimizer, not a nested
 chart, general family search or SPR implementation.
+[C208/App240](../ckit/CAMPAIGN-208.md) verifies process-persistent native
+checkpoints for ordinary fixed RS witnesses: original masks, full logical names
+and reference identity/states survive fresh independent reload, with exact
+observation/topology/TOTAL/UA verification before no-overwrite publication.
+This preserves a fixed witness, not the grammar or original ancestral labels;
+no fsync/crash-durability guarantee is claimed. Sparse row streaming avoids a
+leaf-by-site serializer lookup, while the existing reload/class adapter still
+has separately reported leaf-by-site/class cost. The whole checkpoint is not a
+sparse-complexity implementation. Loader/finalize stops surround separately
+bounded calls; no mid-call cancellation/CPU bound is claimed.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored
@@ -357,11 +367,10 @@ or automatic completion count. Integrate a usable scripted slice at each stage.
 | 7 Accumulation and resume | Grammar-enriching loop, adoption, scoped sweeps, durable fold/witness resume | Union monotonicity, cross-graft recombination, censor separation and deterministic replay |
 | 8 Measured scaling | Seedtree end-to-end work and partitioned/budgeted 20C paths; profile-driven improvements | Exact same-policy controls, actual wall/CPU/RSS/work/copies, and useful verified checkpoints |
 
-Continue from the first unfinished bounded slice after verified App239, keeping
-the verified observation, fixed/root-union and inside-envelope slices intact.
-Use generated oracle cases before wider data work.
-Required reusable foundations may be developed alongside their first real
-consumer. Keep parity gaps visible while RS progresses.
+App240 is the latest verified bounded slice. C204–208/App236–240 has exactly
+five actual completions; feature work and successor preparation are stopped.
+The remaining stage descriptions record unfinished direction and authorize
+no sixth campaign or successor scope.
 
 ## Verification and campaign discipline
 

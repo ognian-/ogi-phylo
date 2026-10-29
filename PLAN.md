@@ -2,37 +2,38 @@
 
 ## Current five-campaign authorization — C204–208 / larch236–240
 
-**4/5 actual completions: C204–207 / App236–239.**
-The [fresh ledger](../ogi-phylo-results/five204-state.json) counts only this series.
-[Run4 checkpoint](../ogi-phylo-results/campaign207-larch239.yc00m7wb/run4-completion-checkpoint.json) records both tracks
-qualified, native idle and protected larch2 bytes unchanged. Document/clean/audit
-closure follows the state. [Latest shared scope](../ckit/CAMPAIGN-207.md);
-[Run1](../ckit/CAMPAIGN-204.md), [Run2](../ckit/CAMPAIGN-205.md) and
-[Run3](../ckit/CAMPAIGN-206.md) remain one completion each. Older series add none.
+**Exactly 5/5 ACTUAL COMPLETE: C204–208 / App236–240. Feature work STOPPED.**
+[Series state](../ogi-phylo-results/five204-state.json) records five unique new
+completions and feature STOP; older series contribute no count. The
+[fifth checkpoint](../ogi-phylo-results/campaign208-larch240.sdhct07a/run5-completion-checkpoint.json) records both tracks
+qualified, source/tests committed, native idle and protected larch2 bytes held.
+Document/final clean/audit closure follows the state; goal COMPLETE comes only
+after that closure. No sixth campaign, successor scope or successor preparation.
+[Final scope](../ckit/CAMPAIGN-208.md); prior completed scopes:
+[C204](../ckit/CAMPAIGN-204.md), [C205](../ckit/CAMPAIGN-205.md),
+[C206](../ckit/CAMPAIGN-206.md), [C207](../ckit/CAMPAIGN-207.md).
 
-App239 source `503c70a`:
-The exact domain is identity ordinal0 plus one selected candidate ROOT slot's
-listed fixed alternatives, including duplicates. TOTAL-only first ties preserve
-identity; candidate outside/unselected partitions are excluded. Carrier-global
-classes/frozen D and shared compiled raw-I/tiled messages accumulate scalar
-coherent TOTAL per candidate. No candidate-by-all-classes matrix or carrier clone
-per candidate. A shared selected-tree emitter splices only the winner once;
-the fixed output pins CARRIER original observations at depth1, without genome
-copies. Full fixed rescoring verifies TOTAL and supplies witness UA.
-`rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT)` uses existing slots/kind.
-Context preparation still owns O(classes) rows. Combined work, distinct temporary
-context/final-output/query budgets and both stops govern publication. Selected
-descendants must be fixed or Unsupported. General nested charts/families/SPR/
-export and remaining parity stay unfinished.
-[Source epoch](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-source-first.json), [qualification](../ogi-phylo-results/campaign207-larch239.yc00m7wb/app-result.json),
-[RS direction](RS-DIRECTION.md). No final-campaign scope is selected here.
+App240 checkpoints an ORDINARY FIXED RS witness through
+`rs_checkpoint(FOLD,PATH)`. Sparse original masks, complete logical names and
+reference identity/states survive a fresh independent graph/fold reload.
+Observation compatibility, fixed topology and full fixed TOTAL/UA are checked
+before atomic no-overwrite publication of an owned temporary sibling. It adds
+process persistence without fsync/crash-durability, stored-ancestral-label optimum
+or grammar-resume guarantees. Existing ordinary-save behavior remains covered.
+The serializer streams sparse rows; the existing reload adapter retains
+leaf-by-site/class work. The whole checkpoint has no sparse-complexity claim.
+Loader/finalize calls have separate byte/record/node/edge bounds and surrounding
+stop checks, without a mid-call CPU/cancellation bound. Writer/reload graph/
+reload fold/query budgets, combined metered phases and final publication remain
+explicit. General nested charts, families, RS SPR, grammar export/resume and
+remaining parity are unfinished.
+[Final qualification](../ogi-phylo-results/campaign208-larch240.sdhct07a/app-result.json), [RS direction](RS-DIRECTION.md).
 
-Root owns max4 compiler jobs and CTest1 globally; subsequent profiles are serial.
-One C UBSan-build/ASan-runtime overlap is [recorded](../ogi-phylo-results/campaign207-larch239.yc00m7wb/profile-coordination-note.json);
-max4/CTest1 held and no timing comparison is inferred. Preserve user/larch2 bytes;
-use libogi in shipped C++, local commits, no push. Full C, non-ML parity and
-release remain unfinished. Exactly one actual completion remains; select its
-scope from verified results, then documents/audits/goal complete/STOP, no sixth.
+The authorized five campaigns are complete. Keep feature/native campaign work
+and successor preparation stopped. Final document/clean/audit closure is recorded
+in the series state; no sixth campaign is authorized.
+Full C, non-ML/NN larch2 parity, broader RS stages and release remain unfinished.
+No compulsory timing/biological win or full-conformance gate is inferred.
 
 ## Completed five-campaign authorization — C199–203 / larch231–235
 
