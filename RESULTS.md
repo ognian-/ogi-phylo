@@ -2,36 +2,80 @@
 
 ## Current five-campaign authorization — C194–198 / larch226–230
 
-**3/5 complete; Run4 is planned and started.** Root recorded actual Run3 at
-[2026-10-29 07:26:07 UTC](../ogi-phylo-results/campaign196-larch228.hxynzqo5/run3-completion-checkpoint.json).
+**4/5 complete; final Run5 is planned and started.** Root recorded actual Run4 at
+[2026-10-29 07:48:35 UTC](../ogi-phylo-results/campaign197-larch229.owlfhf1i/run4-completion-checkpoint.json).
 The [actual-completion state](../ogi-phylo-results/five194-state.json) preserves
-the two earlier completions and counts Run3 once. Qualified heads were shared
-`5ce2658`, C `4dbe1f7`, App `2e0ff2a` and libogi `cd0b04f`, with all four
+the three earlier completions and counts Run4 once. Qualified heads were shared
+`c758868`, C `a57422a`, App `5122f0e` and libogi `cd0b04f`, with all four
 repositories clean and native idle. The
 [previous series](../ogi-phylo-results/ten184-state.json) remains 10/10 complete.
-Finish exactly two remaining campaigns, selecting the final scope from Run4's
-actual result; stop at five total. No sixth is authorized.
+Finish this final campaign, complete the documents and proportionate audit,
+then stop at five total. No sixth campaign is selected, prepared or authorized.
 
-### Run4 — C197 / larch229: planned and started
+### Final Run5 — C198 / larch230: planned and started
 
-[Campaign scope](../ckit/CAMPAIGN-197.md) and
-[evidence directory](../ogi-phylo-results/campaign197-larch229.owlfhf1i).
-C197 targets explicit nested braces for fixed-int alias-array record members
-through existing initializer frames and typed member-storage geometry. Outer
-positional/member-designated selection, empty/partial lists, omitted zeroing,
-source order and live member-bank changes need executing source-to-MIR checks.
-Brace elision, designator chains, wider/qualified/nested aggregates and ABI
-transport remain open.
+[Campaign scope](../ckit/CAMPAIGN-198.md) and
+[evidence directory](../ogi-phylo-results/campaign198-larch230.c5tpca7u).
+C198 targets one checked positive literal array suffix in a direct record member
+such as `struct P { int a[2]; };`, using the existing suffix matcher and authored
+bound policy. Capture each member's private extent and intern the canonical
+array type at record completion; reuse existing layout, bounded views, nested
+initialization and copies. Verify direct/alias equivalence, separate comma-
+declarator extents, adjacent bounds and live extent changes. Incomplete/VM/
+multidimensional/general-ICE/grouped pointer member forms and wider/qualified
+aggregate execution remain open.
 
-App229 targets the later-scoring cache gap found after App228: promotion evicts
-a suppressed cached row but leaves its physical plane unused. Refill an existing
-plane from an active uncached internal node in deterministic degree/runtime-ID
-order, using post-promotion masks and existing capacity/SCORE limits. Verify
-later queries against independent synthetic models and full Fitch, preserving
-TOTAL/UA, source immutability, owned output/source retirement and honest stops.
+App230 targets the remaining delay in later-scoring cache coverage: a cached
+active clade can drop below the original degree4 admission threshold while a
+higher-degree uncached clade waits for its physical plane. Replace such rows
+when an eligible uncached node exists; preserve high-degree rows and retain
+low-degree rows when no replacement exists. Reuse one small selection/rebuild
+helper, the same planes, logical count, allocation and budgets. Verify later
+queries against independent synthetic models/full Fitch, deterministic ordering,
+plane integrity, fallback and source-free owned output/cleanup.
 These plans claim no implementation, pass or timing benefit yet. Root owns
 C2/App2, serial profiles within each track and CTest1 globally; drain native work
-before reserved measurements. No new real-data run is required.
+before reserved measurements. No new real-data run is required. After this
+campaign qualifies, record the fifth completion once, audit and stop.
+
+### Run4 — C197 / larch229: complete
+
+[Campaign scope](../ckit/CAMPAIGN-197.md),
+[completion checkpoint](../ogi-phylo-results/campaign197-larch229.owlfhf1i/run4-completion-checkpoint.json)
+and [evidence directory](../ogi-phylo-results/campaign197-larch229.owlfhf1i).
+C197 executes explicit nested braces for fixed-int alias-array members through
+authored initializer composition, a bounded frame and existing zero/store MIR.
+Outer positional/member-designated selection, empty/partial lists, omitted
+zeroing, source order, independent copies and live geometry are verified.
+Direct array member spelling remained deferred at this checkpoint.
+[C result](../ogi-phylo-results/campaign197-larch229.owlfhf1i/c-result.json):
+Release14 final passes comprise 11 first passes and three affected retry passes;
+ASan4/UBSan4 pass FIRST, with 282 completed array CLI checks across the profiles.
+Measured commands total 91.457 s / 35 TUs, peak build RSS 169608 KiB, with six
+preexisting warnings; two additional public-frontend probe TUs take 0.224 s.
+
+The first production attempt failed the existing alternative-capacity assertion,
+18>16. Narrow source repair `fe8c0fe` factors number/NAME/character heads into one
+lexical family, preserving macro token priority and existing shared limits.
+Older structural/count/dispatch and macro diagnostic/readiness test oracles also
+failed. Preserved C196 binaries and an old ASan public-frontend probe establish
+the historical unused-macro behavior, invocation/origin ranges and readiness
+stage; only affected tests were corrected and retried. Original logs, partial
+CLI failures, baseline/probe evidence and exact retry scope remain in the result.
+Production source held after `fe8c0fe`; passing retries do not erase failures.
+
+App229 refills an evicted suppressed support row in its retained physical plane
+after promotion, using active uncached degree/runtime-ID order and promoted masks.
+[App result](../ogi-phylo-results/campaign197-larch229.owlfhf1i/app-result.json):
+Release6/ASan2 pass FIRST. Two eviction fixtures check degree and runtime-ID
+selection through later-query read counts; every valid ordered candidate agrees
+with independent models/full Fitch, including nonzero UA. The 208 B support
+payload, warm no-allocation promotion, fallback and owned source-free controls
+hold. Production takes 4.042 s / 1 TU; commands total 21.526 s / 7 TUs, peak build
+RSS 112512 KiB, with no warnings or failures. Surviving low-degree cached rows
+still wait until suppression at this checkpoint. No new real-data measurement,
+speedup or biological gain is claimed; the earlier optional 20C host audit remains
+unperformed with no retry or bypass.
 
 ### Run3 — C196 / larch228: complete
 
