@@ -15,9 +15,11 @@ stop after exactly five completions. No sixth campaign is selected or authorized
 [evidence directory](../ogi-phylo-results/campaign195-larch227.jja_5efx).
 C195 adds bounded shared MIR `address_slice` and fixed-int alias-array record
 members for stores/updates, decay and `sizeof`, with subobject bounds. Array-member
-initializer/copy banks remain deferred. App227 measures the existing hybrid
-policy on 20C with a 60-second soft budget and a four-worker seed-tree cache-off
-control, plus App compatibility with the shared MIR change. No new cache policy.
+initializer/copy banks remain deferred. App227 exposes existing retained initial-
+preparation/maintenance counters in checkpoint responses, without API/grammar/
+storage/policy changes. It measures the existing hybrid policy on 20C with a
+60-second soft budget and a four-worker seed-tree cache-off control, plus App
+compatibility with the shared MIR change.
 Root coordinates C2/App2, CTest1 and serial profiles; timed runs follow compiler
 drain. Documentation does not gate implementation.
 
@@ -47,8 +49,8 @@ build peak 267304 KiB. No public schema or new cache-replanning mechanism.
 ### Real seed-tree accepted-move observation after Run1
 
 [Matched receipt](../ogi-phylo-results/campaign194-larch226.aXjQQeVI/seedtree/matched-host-receipt.json):
-actual seed-tree input, radius2/all-nodes, packet256, rows16 and at most four
-commits. Workers1/4 both accept four strict moves, 1642→1625 / UA1, score 18718
+actual seed-tree input, radius 2/all-nodes, packet 256, rows 16 and at most four
+commits. Workers 1/4 both accept four strict moves, 1642→1625 / UA 1, score 18718
 pairs plus 2692 invalid, and reuse/promote one index three times. Whole-process
 times are 5.8651/2.5777 s and peak RSS 13348/13352 KiB. SOURCE-free verification/
 reload and independent host checks preserve all 597 labelled leaf genomes and
