@@ -1,6 +1,35 @@
 # ogi-phylo / larch3 development plan
 
-## Current ten-campaign authorization — C184–193 / larch216–225
+## Current five-campaign authorization — C194–198 / larch226–230
+
+**0/5 complete; Run1 is underway.** This is a new authorization after the
+completed C184–193 / larch216–225 series. The
+[new series state](../ogi-phylo-results/five194-state.json) counts actual
+completions; [the previous state](../ogi-phylo-results/ten184-state.json) remains
+10/10 complete. Choose each later scope after the preceding actual result and
+stop after exactly five completions. No sixth campaign is selected or authorized.
+
+### Run1 — C194 / larch226: planned and started
+
+[Campaign scope](../ckit/CAMPAIGN-194.md) and
+[evidence directory](../ogi-phylo-results/campaign194-larch226.aXjQQeVI).
+C194 extends prefix/postfix `++` and `--` to supported scalar-int dereference,
+array-index and record-member lvalues through the existing typed-target helper
+and MIR operations. Check old/new values, once-only target evaluation, aliases,
+qualifiers, faults, lazy/sizeof suppression and live repair.
+
+App226 backfills unused bounded support-cache slots from the existing global
+ordering after packet-based selection. Preserve cache/payload budgets, exact
+candidate decisions and retained ownership; measure reads and real workload
+behavior without requiring a timing win or accepted move. Inspect actual
+seed-tree data for a smaller useful workload.
+
+Root coordinates C2/App2, CTest1 and serial profiles. Results, failures, affected
+retries and limits will be recorded after qualification. Full C coverage, full
+non-ML/NN larch2 parity and production qualification remain unfinished.
+Documentation does not gate implementation.
+
+## Completed ten-campaign authorization — C184–193 / larch216–225
 
 **10/10 COMPLETE.** Root recorded the tenth actual completion once at
 [2026-10-28 21:40:19 UTC](../ogi-phylo-results/campaign193-larch225.lbtw3lml/run10-completion-checkpoint.json).
