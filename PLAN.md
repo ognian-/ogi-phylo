@@ -2,32 +2,65 @@
 
 ## Current five-campaign authorization — C194–198 / larch226–230
 
-**0/5 complete; Run1 is underway.** This is a new authorization after the
-completed C184–193 / larch216–225 series. The
-[new series state](../ogi-phylo-results/five194-state.json) counts actual
+**1/5 complete; Run2 is underway.** Root recorded actual Run1 at
+[2026-10-29 05:31:58 UTC](../ogi-phylo-results/campaign194-larch226.aXjQQeVI/run1-completion-checkpoint.json).
+The [new series state](../ogi-phylo-results/five194-state.json) counts actual
 completions; [the previous state](../ogi-phylo-results/ten184-state.json) remains
 10/10 complete. Choose each later scope after the preceding actual result and
 stop after exactly five completions. No sixth campaign is selected or authorized.
 
-### Run1 — C194 / larch226: planned and started
+### Run2 — C195 / larch227: planned and started
 
-[Campaign scope](../ckit/CAMPAIGN-194.md) and
-[evidence directory](../ogi-phylo-results/campaign194-larch226.aXjQQeVI).
-C194 extends prefix/postfix `++` and `--` to supported scalar-int dereference,
-array-index and record-member lvalues through the existing typed-target helper
-and MIR operations. Check old/new values, once-only target evaluation, aliases,
-qualifiers, faults, lazy/sizeof suppression and live repair.
+[Campaign scope](../ckit/CAMPAIGN-195.md) and
+[evidence directory](../ogi-phylo-results/campaign195-larch227.jja_5efx).
+C195 adds bounded shared MIR `address_slice` and fixed-int alias-array record
+members for stores/updates, decay and `sizeof`, with subobject bounds. Array-member
+initializer/copy banks remain deferred. App227 measures the existing hybrid
+policy on 20C with a 60-second soft budget and a four-worker seed-tree cache-off
+control, plus App compatibility with the shared MIR change. No new cache policy.
+Root coordinates C2/App2, CTest1 and serial profiles; timed runs follow compiler
+drain. Documentation does not gate implementation.
 
-App226 backfills unused bounded support-cache slots from the existing global
-ordering after packet-based selection. Preserve cache/payload budgets, exact
-candidate decisions and retained ownership; measure reads and real workload
-behavior without requiring a timing win or accepted move. Inspect actual
-seed-tree data for a smaller useful workload.
+### Run1 — C194 / larch226: complete
 
-Root coordinates C2/App2, CTest1 and serial profiles. Results, failures, affected
-retries and limits will be recorded after qualification. Full C coverage, full
-non-ML/NN larch2 parity and production qualification remain unfinished.
-Documentation does not gate implementation.
+C194 executes scalar-int `*p`, `a[i]` and record-member prefix/postfix `++`/`--`
+through one private typed-target helper and existing MIR. Consumed old/new
+values, once-only targets, aliases, VLA/row elements, volatile effects, lazy/
+`sizeof` suppression, checked faults and live repair agree with fresh workers
+1/4. Pointer-valued memory, qualified fields and wider C coverage remain open.
+[C result](../ogi-phylo-results/campaign194-larch226.aXjQQeVI/c-result.json):
+Release9/ASan2/UBSan2 and 172 CLI checks all FIRST pass. A historical category-
+enum oracle was corrected before native; no native failures or retries.
+Production 8.845 s / 86084 KiB; total 33.566 s / 11 C TUs, build peak 114708 KiB.
+
+App226 preserves weighted preview selection, then fills spare support-cache
+slots with active internal degree>=4 nodes by descending degree/runtime-ID
+ascending, within the existing 16-row bound. Exact packet/full-Fitch/UA controls
+and retained 6→3/source-free PB pass; selection still runs once.
+[App result](../ogi-phylo-results/campaign194-larch226.aXjQQeVI/app-result.json):
+Release8 and ASan2 pass. The positive test's MAIN-history/PB-flag expectations
+needed test-only repair 15f10a2 and an affected retry; production source held.
+An fd1 launcher rejection and ASan target-registration miss each compiled zero
+TUs and remain recorded. Production 54.829 s; total 120.760 s / 78 TUs,
+build peak 267304 KiB. No public schema or new cache-replanning mechanism.
+
+### Real seed-tree accepted-move observation after Run1
+
+[Matched receipt](../ogi-phylo-results/campaign194-larch226.aXjQQeVI/seedtree/matched-host-receipt.json):
+actual seed-tree input, radius2/all-nodes, packet256, rows16 and at most four
+commits. Workers1/4 both accept four strict moves, 1642→1625 / UA1, score 18718
+pairs plus 2692 invalid, and reuse/promote one index three times. Whole-process
+times are 5.8651/2.5777 s and peak RSS 13348/13352 KiB. SOURCE-free verification/
+reload and independent host checks preserve all 597 labelled leaf genomes and
+the 29903-base reference; the 73851 B PB endpoints are byte-identical.
+The commit limit stops both runs; neither convergence nor budget exhaustion is
+claimed. This single matched observation establishes no general timing confidence
+or biological gain. The host-only initial row audit predicts 3 preview+13 spare
+rows; emitted aggregate reports do not expose selected row IDs.
+
+Full C coverage, full non-ML/NN larch2 parity and production qualification remain
+unfinished. No larch2 rerun occurred and its two dirty benchmark files remain
+untouched. Prior completed histories and original failures remain below.
 
 ## Completed ten-campaign authorization — C184–193 / larch216–225
 
