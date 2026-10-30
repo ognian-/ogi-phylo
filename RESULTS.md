@@ -12,7 +12,7 @@ independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-
 [Run3 checkpoint](../ogi-phylo-results/campaign231-larch263.0puof3a4/run3-completion-checkpoint.json) records3/15. [Run4 C232/App264](../ckit/CAMPAIGN-232.md) is independently qualified and ACTUAL COMPLETE.
 [Run4 checkpoint](../ogi-phylo-results/campaign232-larch264.bz934ljb/run4-completion-checkpoint.json) records4/15. [Run5 C233/App265](../ckit/CAMPAIGN-233.md) is independently qualified and ACTUAL COMPLETE.
 [Run5 checkpoint](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/run5-completion-checkpoint.json) records5/15. [Run6 C234/App266](../ckit/CAMPAIGN-234.md) is independently qualified and ACTUAL COMPLETE.
-[Run6 checkpoint](../ogi-phylo-results/campaign234-larch266.dn2uzl16/run6-completion-checkpoint.json) records6/15. [Run7 C235/App267](../ckit/CAMPAIGN-235.md) is independently qualified and ACTUAL COMPLETE. [Run7 completion checkpoint](../ogi-phylo-results/campaign235-larch267.xohhb0zo/run7-completion-checkpoint.json) records7/15. No successor scope is selected here; no fifteen-scope preassignment.
+[Run6 checkpoint](../ogi-phylo-results/campaign234-larch266.dn2uzl16/run6-completion-checkpoint.json) records6/15. [Run7 C235/App267](../ckit/CAMPAIGN-235.md) is independently qualified and ACTUAL COMPLETE. [Run7 completion checkpoint](../ogi-phylo-results/campaign235-larch267.xohhb0zo/run7-completion-checkpoint.json) records7/15. [Run8 C236/App268](../ckit/CAMPAIGN-236.md) is selected from fully closed Run7 and IN PROGRESS, not counted. No fifteen-scope preassignment.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
