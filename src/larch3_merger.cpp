@@ -246,6 +246,7 @@ bool workspace::begin_merger(const char* name, object_handle base_handle, merger
     return fail(err, errc::invalid_graph, 0, object.fold?"merger name is occupied by an RS fold":"merger name is occupied by a graph");
   run_handle existing{}; error ignored{};
   if (lookup_run(name, existing, ignored)) return fail(err, errc::invalid_graph, 0, "merger name is occupied by a retained search");
+  if (rs_part_bank_name() && !strcmp(rs_part_bank_name(),name)) return fail(err,errc::invalid_graph,0,"merger name is occupied by an RS part bank");
   const auto* base = graph_view(base_handle, err); if (!base) return false;
   if (objects_[base_handle.slot].kind == object_kind::anchored_fragment || !base->finalized ||
       !base->memory || base->root >= base->nodes.size())

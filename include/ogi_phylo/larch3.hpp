@@ -40,6 +40,7 @@ namespace ogi_phylo::larch3 {
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
 struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
 struct rs_fold_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
+struct rs_part_bank_handle { uint64_t generation{}; const workspace* owner{}; };
 enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment, imported_tree, rs_fold };
 struct object_stats {
   object_handle handle{};
@@ -168,6 +169,12 @@ struct workspace_merger_row {
   char name[64]{};
   merger_stats status{};
 };
+struct workspace_part_bank_row {
+  char name[64]{};
+  rs_part_bank_handle handle{};
+  uint64_t version{},anchor_cut{},donor_count{},slot_options[2]{},derivations{};
+  uint64_t owned_bytes{},reserved_bytes{};
+};
 struct workspace_snapshot {
   workspace_graph_row graphs[16]{};
   // Historical row count includes every occupied named slot. Subtract
@@ -177,6 +184,8 @@ struct workspace_snapshot {
   workspace_run_row run{};
   bool has_merger{};
   workspace_merger_row merger{};
+  bool has_part_bank{};
+  workspace_part_bank_row part_bank{};
   uint64_t main_owned_bytes{}, main_reserved_bytes{}, private_owned_bytes{}, private_reserved_bytes{};
   uint64_t run_owned_bytes{}, run_reserved_bytes{}, owned_bytes{}, reserved_bytes{}, aggregate_limit_bytes{};
   uint64_t load_count{}, inspection_count{};
@@ -280,6 +289,33 @@ struct resident_rs_part_joint_report {
   resident_sample_budget family{},output{},query{};
   uint64_t source_count{},part_leaves{},anchor_cut{__UINT64_MAX__},work{},selector_work{};
   uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
+};
+struct rs_part_bank_stats {
+  rs_part_bank_handle handle{};
+  uint64_t version{},anchor_cut{},donor_count{};
+  rs_part_family_metrics family{};
+  resident_sample_budget controller{};
+  // Controller only; the workspace counts unique pinned native backing
+  // holders separately, including shared observations after source retirement.
+  uint64_t owned_bytes{},reserved_bytes{};
+};
+struct resident_rs_part_bank_report {
+  rs_part_bank_handle bank{};
+  rs_fold_handle source{};
+  rs_part_bank_stats before{},after{};
+  rs_part_family_metrics preparation{};
+  resident_sample_budget controller{},query{};
+  uint64_t work{},selector_work{},max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  bool attempted{},completed{},published{},changed{},cancelled{};
+};
+struct resident_rs_part_bank_query_report {
+  rs_part_bank_handle bank{};
+  rs_fold_handle result{};
+  rs_part_bank_stats family{};
+  rs_part_joint_metrics optimization{};
+  resident_sample_budget output{},query{};
+  uint64_t work{},max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
 struct resident_rs_checkpoint_report {
@@ -2163,12 +2199,20 @@ class workspace {
   };
   struct run_owner;
   struct merger_owner;
+  struct rs_part_bank_owner;
   struct feedback_step;
   struct fitch_verification_group;
   memory_budget* memory_{};
   workspace_options options_{};
   entry objects_[16]{};
   rs_budget_holder* rs_budgets_{};
+  rs_part_bank_owner* part_bank_{};
+  uint64_t part_bank_generation_{1};
+  void clear_rs_part_bank() noexcept;
+  const char* rs_part_bank_name() const noexcept;
+  uint64_t rs_part_bank_reserved_bytes() const noexcept;
+  uint64_t rs_part_bank_owned_bytes() const noexcept;
+  uint64_t rs_part_bank_peak_bytes() const noexcept;
   void reclaim_rs_budgets() noexcept;
   bool create_rs_part_display_selected(const char*,rs_fold_handle,uint64_t,const byte_view*,
       rs_fold_handle,rs_fold_handle,uint64_t,uint64_t,rs_part_family_limits,
@@ -2567,6 +2611,21 @@ class workspace {
   bool create_rs_part_joint(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,
       const rs_fold_handle* sources,size_t source_count,rs_part_family_limits,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;
+  // One persistent frozen-context family, independent of the sixteen named
+  // graph/fold slots. Only begin resolves the current name/cardinality locator;
+  // all later work uses the pinned carrier and exact native context members.
+  // Adds rebuild under one controller limit with old and staged owners live
+  // together. Failure or a validated duplicate preserves version and domain.
+  // Sources may retire; returned outputs own topology and pin observations.
+  bool begin_rs_part_bank(const char*,rs_fold_handle,rs_part_anchor_selector,rs_part_family_limits,
+      rs_part_bank_handle&,resident_rs_part_bank_report&,error&) noexcept;
+  bool lookup_rs_part_bank(const char*,rs_part_bank_handle&,error&) const noexcept;
+  bool inspect_rs_part_bank(rs_part_bank_handle,rs_part_bank_stats&,error&) const noexcept;
+  bool add_rs_part_bank(rs_part_bank_handle,rs_fold_handle,rs_context_limits,
+      resident_rs_part_bank_report&,error&) noexcept;
+  bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_joint_limits,
+      rs_fold_handle&,resident_rs_part_bank_query_report&,error&) noexcept;
+  bool retire_rs_part_bank(rs_part_bank_handle,error&) noexcept;
   bool create_rs_context_optimized(const char* destination,rs_fold_handle carrier,uint64_t cut,
       rs_fold_handle grammar,uint64_t root_partition,uint64_t root_slot,rs_joint_limits,
       rs_fold_handle&,resident_rs_context_optimize_report&,error&) noexcept;

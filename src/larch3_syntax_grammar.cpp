@@ -83,6 +83,14 @@ constexpr atom rs_part_joint3_keyword{atom_kind::literal, {"rs_part_joint3", 14}
 constexpr atom rs_part_bnb_cached_early3_keyword{atom_kind::literal, {"rs_part_bnb_cached_early3", 25}};
 constexpr atom rs_part_bnb3_keyword{atom_kind::literal, {"rs_part_bnb3", 12}};
 constexpr atom rs_part_bnb_cached3_keyword{atom_kind::literal, {"rs_part_bnb_cached3", 19}};
+constexpr atom rs_part_bank_begin_keyword{atom_kind::literal, {"rs_part_bank_begin", 18}};
+constexpr atom rs_part_bank_add_keyword{atom_kind::literal, {"rs_part_bank_add", 16}};
+constexpr atom rs_part_bank_joint_keyword{atom_kind::literal, {"rs_part_bank_joint", 18}};
+constexpr atom rs_part_bank_bnb_keyword{atom_kind::literal, {"rs_part_bank_bnb", 16}};
+constexpr atom rs_part_bank_bnb_cached_keyword{atom_kind::literal, {"rs_part_bank_bnb_cached", 23}};
+constexpr atom rs_part_bank_bnb_cached_early_keyword{atom_kind::literal, {"rs_part_bank_bnb_cached_early", 29}};
+constexpr atom rs_part_bank_stats_keyword{atom_kind::literal, {"rs_part_bank_stats", 18}};
+constexpr atom rs_part_bank_retire_keyword{atom_kind::literal, {"rs_part_bank_retire", 19}};
 constexpr atom rs_fold_stats_keyword{atom_kind::literal, {"rs_fold_stats", 13}};
 constexpr atom rs_drop_keyword{atom_kind::literal, {"rs_drop", 7}};
 constexpr atom rs_share_keyword{atom_kind::literal, {"rs_share", 8}};
@@ -363,6 +371,14 @@ constexpr atom rs_part_bnb3_arguments[]{rs_part_bnb3_keyword,opening,range_name0
   comma,range_name2,comma,part_source1_name,comma,part_source2_name,closing};
 constexpr atom rs_part_bnb_cached3_arguments[]{rs_part_bnb_cached3_keyword,opening,range_name0,comma,range_name1,comma,part3_leaves_expression,
   comma,range_name2,comma,part_source1_name,comma,part_source2_name,closing};
+constexpr atom rs_part_bank_begin_arguments[]{rs_part_bank_begin_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
+constexpr atom rs_part_bank_add_arguments[]{rs_part_bank_add_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr atom rs_part_bank_joint_arguments[]{rs_part_bank_joint_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr atom rs_part_bank_bnb_arguments[]{rs_part_bank_bnb_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr atom rs_part_bank_bnb_cached_arguments[]{rs_part_bank_bnb_cached_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr atom rs_part_bank_bnb_cached_early_arguments[]{rs_part_bank_bnb_cached_early_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr atom rs_part_bank_stats_arguments[]{rs_part_bank_stats_keyword,opening,range_name0,closing};
+constexpr atom rs_part_bank_retire_arguments[]{rs_part_bank_retire_keyword,opening,range_name0,closing};
 constexpr atom sample_arguments[]{sample_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
 constexpr atom sample_batch_arguments[]{sample_batch_keyword,opening,range_name0,comma,range_name1,
@@ -443,6 +459,38 @@ constexpr production rs_part_bnb3_alternatives[]{
 constexpr production rs_part_bnb_cached3_alternatives[]{
   {rs_part_bnb_cached3_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bnb_cached3_arguments,14}
 };
+constexpr uint32_t rs_part_bank_begin_syntax_id=210;
+constexpr production rs_part_bank_begin_alternatives[]{
+  {rs_part_bank_begin_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_begin_arguments,8}
+};
+constexpr uint32_t rs_part_bank_add_syntax_id=211;
+constexpr production rs_part_bank_add_alternatives[]{
+  {rs_part_bank_add_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_add_arguments,6}
+};
+constexpr uint32_t rs_part_bank_joint_syntax_id=212;
+constexpr production rs_part_bank_joint_alternatives[]{
+  {rs_part_bank_joint_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_joint_arguments,6}
+};
+constexpr uint32_t rs_part_bank_bnb_syntax_id=213;
+constexpr production rs_part_bank_bnb_alternatives[]{
+  {rs_part_bank_bnb_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_bnb_arguments,6}
+};
+constexpr uint32_t rs_part_bank_bnb_cached_syntax_id=214;
+constexpr production rs_part_bank_bnb_cached_alternatives[]{
+  {rs_part_bank_bnb_cached_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_bnb_cached_arguments,6}
+};
+constexpr uint32_t rs_part_bank_bnb_cached_early_syntax_id=215;
+constexpr production rs_part_bank_bnb_cached_early_alternatives[]{
+  {rs_part_bank_bnb_cached_early_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_bnb_cached_early_arguments,6}
+};
+constexpr uint32_t rs_part_bank_stats_syntax_id=216;
+constexpr production rs_part_bank_stats_alternatives[]{
+  {rs_part_bank_stats_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_stats_arguments,4}
+};
+constexpr uint32_t rs_part_bank_retire_syntax_id=217;
+constexpr production rs_part_bank_retire_alternatives[]{
+  {rs_part_bank_retire_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_retire_arguments,4}
+};
 struct expression_operation {
   uint32_t syntax_id;uint64_t kind; syntax_description syntax; char const* signature;
   uint8_t names{2};object_query query{};
@@ -489,7 +537,23 @@ constexpr expression_operation expression_operations[]{
     5,uint8_t(part3_numeric_word),uint8_t(part_numeric_count_word)},
   {rs_part_bnb_cached3_syntax_id,stats_kind,{rs_part_bnb_cached3_alternatives,1,true},
     "expected rs_part_bnb_cached3(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, SOURCE2)",5,object_query::rs_part_bnb_cached3,
-    5,uint8_t(part3_numeric_word),uint8_t(part_numeric_count_word)}
+    5,uint8_t(part3_numeric_word),uint8_t(part_numeric_count_word)},
+  {rs_part_bank_begin_syntax_id,stats_kind,{rs_part_bank_begin_alternatives,1,true},
+    "expected rs_part_bank_begin(BANK, CARRIER, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))",2,object_query::rs_part_bank_begin},
+  {rs_part_bank_add_syntax_id,stats_kind,{rs_part_bank_add_alternatives,1,true},
+    "expected rs_part_bank_add(BANK, DONOR)",2,object_query::rs_part_bank_add},
+  {rs_part_bank_joint_syntax_id,stats_kind,{rs_part_bank_joint_alternatives,1,true},
+    "expected rs_part_bank_joint(DEST, BANK)",2,object_query::rs_part_bank_joint},
+  {rs_part_bank_bnb_syntax_id,stats_kind,{rs_part_bank_bnb_alternatives,1,true},
+    "expected rs_part_bank_bnb(DEST, BANK)",2,object_query::rs_part_bank_bnb},
+  {rs_part_bank_bnb_cached_syntax_id,stats_kind,{rs_part_bank_bnb_cached_alternatives,1,true},
+    "expected rs_part_bank_bnb_cached(DEST, BANK)",2,object_query::rs_part_bank_bnb_cached},
+  {rs_part_bank_bnb_cached_early_syntax_id,stats_kind,{rs_part_bank_bnb_cached_early_alternatives,1,true},
+    "expected rs_part_bank_bnb_cached_early(DEST, BANK)",2,object_query::rs_part_bank_bnb_cached_early},
+  {rs_part_bank_stats_syntax_id,stats_kind,{rs_part_bank_stats_alternatives,1,true},
+    "expected rs_part_bank_stats(BANK)",1,object_query::rs_part_bank_stats},
+  {rs_part_bank_retire_syntax_id,stats_kind,{rs_part_bank_retire_alternatives,1,true},
+    "expected rs_part_bank_retire(BANK)",1,object_query::rs_part_bank_retire}
 };
 constexpr production expression_base_prefix[]{
   {uint32_t(sample_kind),0,sample_arguments,1}, {uint32_t(sample_batch_kind),0,sample_batch_arguments,1},
@@ -512,13 +576,24 @@ constexpr production expression_part3_prefix[]{
   {rs_part_bnb3_syntax_id,0,rs_part_bnb3_arguments,1},
   {rs_part_bnb_cached3_syntax_id,0,rs_part_bnb_cached3_arguments,1}
 };
+constexpr production expression_bank_prefix[]{
+  {rs_part_bank_begin_syntax_id,0,rs_part_bank_begin_arguments,1},
+  {rs_part_bank_add_syntax_id,0,rs_part_bank_add_arguments,1},
+  {rs_part_bank_joint_syntax_id,0,rs_part_bank_joint_arguments,1},
+  {rs_part_bank_bnb_syntax_id,0,rs_part_bank_bnb_arguments,1},
+  {rs_part_bank_bnb_cached_syntax_id,0,rs_part_bank_bnb_cached_arguments,1},
+  {rs_part_bank_bnb_cached_early_syntax_id,0,rs_part_bank_bnb_cached_early_arguments,1},
+  {rs_part_bank_stats_syntax_id,0,rs_part_bank_stats_arguments,1},
+  {rs_part_bank_retire_syntax_id,0,rs_part_bank_retire_arguments,1}
+};
 // Local authored groups retain the existing per-description matcher limits.
 // Selection only routes a keyword; each operation's existing WHOLE grammar still
 // owns argument roles, source captures and diagnostics.
 constexpr syntax_description expression_keyword_groups[]{
   {expression_base_prefix,9,false},
   {expression_part_prefix,5,false},
-  {expression_part3_prefix,4,false}
+  {expression_part3_prefix,4,false},
+  {expression_bank_prefix,8,false}
 };
 status select_expression_operation(token_stream const& words,
     const expression_operation*& output) noexcept {
@@ -1556,7 +1631,21 @@ bool rs_part_query(object_query query) noexcept {
     case object_query::rs_part_bnb:case object_query::rs_part_bnb_cached:
     case object_query::rs_part_bnb_cached_early:case object_query::rs_part_joint3:
     case object_query::rs_part_bnb_cached_early3:case object_query::rs_part_bnb3:
-    case object_query::rs_part_bnb_cached3:return true;
+    case object_query::rs_part_bnb_cached3:case object_query::rs_part_bank_begin:return true;
+    default:return false;
+  }
+}
+bool rs_part_bank_query(object_query query) noexcept {
+  switch(query){
+    case object_query::rs_part_bank_begin:
+    case object_query::rs_part_bank_add:
+    case object_query::rs_part_bank_joint:
+    case object_query::rs_part_bank_bnb:
+    case object_query::rs_part_bank_bnb_cached:
+    case object_query::rs_part_bank_bnb_cached_early:
+    case object_query::rs_part_bank_stats:
+    case object_query::rs_part_bank_retire:
+      return true;
     default:return false;
   }
 }
@@ -2658,6 +2747,14 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bnb_cached_early3:return "expected rs_part_bnb_cached_early3(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, SOURCE2)";
     case object_query::rs_part_bnb3:return "expected rs_part_bnb3(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, SOURCE2)";
     case object_query::rs_part_bnb_cached3:return "expected rs_part_bnb_cached3(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, SOURCE2)";
+    case object_query::rs_part_bank_begin:return "expected rs_part_bank_begin(BANK, CARRIER, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
+    case object_query::rs_part_bank_add:return "expected rs_part_bank_add(BANK, DONOR)";
+    case object_query::rs_part_bank_joint:return "expected rs_part_bank_joint(DEST, BANK)";
+    case object_query::rs_part_bank_bnb:return "expected rs_part_bank_bnb(DEST, BANK)";
+    case object_query::rs_part_bank_bnb_cached:return "expected rs_part_bank_bnb_cached(DEST, BANK)";
+    case object_query::rs_part_bank_bnb_cached_early:return "expected rs_part_bank_bnb_cached_early(DEST, BANK)";
+    case object_query::rs_part_bank_stats:return "expected rs_part_bank_stats(BANK)";
+    case object_query::rs_part_bank_retire:return "expected rs_part_bank_retire(BANK)";
     case object_query::rs_fold_stats:return "expected rs_fold_stats(FOLD)";
     case object_query::rs_drop:return "expected rs_drop(FOLD)";
     case object_query::rs_share:return "expected rs_share(DEST, FOLD)";
