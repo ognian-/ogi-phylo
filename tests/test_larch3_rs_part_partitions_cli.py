@@ -351,8 +351,18 @@ class RsPartPartitionsCli(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="ogi-part-partition-strict-") as temporary:
             root = Path(temporary); paths = self.inputs(root, domain); forbidden = root / "strict-suffix.pb"
             for command in (mode + "3" for mode in MODES):
-                actual = self.invoke(prefix(paths) + f'{command}(winner,carrier,{ANCHOR},s0,s1,s0);rs_checkpoint(carrier,"{forbidden}");')
-                self.denied(actual, 9, forbidden, (command + " winner ",))
+                actual = self.invoke(prefix(paths) + f'{command}(winner,carrier,{ANCHOR},s0,s1,s0);'
+                                     'rs_drop(carrier);rs_drop(s0);rs_drop(s1);rs_score(winner);rs_drop(winner);objects;')
+                self.retired(actual)
+                row = self.row(actual, command + " winner ")
+                wanted = dict(sources_checked="3", pinned_sources="3", partition_count="2", derivations="5", selected_partition="1",
+                              selected_derivation="1", total="17", ua="2", verified_total="17", verified_ua="2",
+                              completed="1", verified="1", published="1", family_current_bytes="0", query_current_bytes="0")
+                self.assertEqual({key: row[key] for key in wanted}, wanted)
+                _, _, _, _, expected = oracle(domain, partitions(), "bnb" in command, command.endswith("early3"))
+                for key in ("candidates_scored", "covered_derivations", "pruned_prefixes"):
+                    self.assertEqual(int(row[key]), expected[key])
+                self.full_score(actual, "rs_score winner ", domain, (17, 2))
             actual = self.invoke(prefix(paths) + f'rs_part_display(winner,carrier,{ANCHOR},s0,s1,0,0);rs_checkpoint(carrier,"{forbidden}");')
             self.denied(actual, 9, forbidden, ("rs_part_display winner ",))
             setup = prefix(paths) + f'rs_part_bank_begin(bank,carrier,{ANCHOR});'
