@@ -372,12 +372,15 @@ bool rs_part_family::materialize_display(uint64_t left,uint64_t right,rs_fold& d
 bool rs_part_family::optimize(rs_fold& destination,const load_options& output,memory_budget& query,
     rs_part_joint_limits options,rs_part_joint_metrics& report,error& err) const noexcept {
   report={};report.bnb=options.bnb;report.cache_requested=options.cache_right;
+  report.bound_early_cut_requested=options.bound_early_cut;
   if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part joint output initialized twice");}
   const auto& limits=options.kernel;meter work{limits,report.work,report.cancelled,err};
   uint64_t selected_left{},selected_right{},upper{},upper_ua{};
   const bool completed=[&]() noexcept {
     if(!usable())return fail(err,errc::invalid_graph,0,"RS part joint family is unavailable");
     if(options.cache_right&&!options.bnb)return fail(err,errc::invalid_graph,0,"RS part RIGHT cache requires BnB");
+    if(options.bound_early_cut&&(!options.bnb||!options.cache_right))
+      return fail(err,errc::invalid_graph,0,"RS part early bound cutoff requires cached BnB");
     const auto* anchor=data_->source(0,err);if(!anchor)return false;
     const auto guard=[&](const rs_fold& source) noexcept {
       if(!output.memory||output.memory==&query||output.memory==data_->memory||&query==data_->memory||
@@ -482,6 +485,7 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
           const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
           if(!rs_context_detail::inside_tile(*anchor,anchor->observations(),cached_tree,first,columns,width,
               cached_messages,cached_raw,work,report.node_class_cells))return false;
+          if(options.bound_early_cut&&!add(report.bound_tiles,1,err))return false;
           for(uint64_t c=0;c<columns;++c){
             if(!work.take())return false;
             const auto* context=data_->context.row(first+c);const auto* cls=anchor->observations().class_info(first+c);
@@ -501,8 +505,22 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
             uint64_t weighted{};
             if(!checked_mul(best,cls->weight,weighted)||!checked_add(total,weighted,total))
               return fail(err,errc::overflow,first+c,"RS part cached weighted bound overflows");
+            if(options.bound_early_cut&&!add(report.bound_class_cells,1,err))return false;
           }
           first+=columns;
+          if(options.bound_early_cut&&first<report.classes){
+            if(!work.take()||!add(report.bound_checks,1,err))return false;
+            // Each uint64 cost/weight is nonnegative. The checked weighted
+            // subtotal plus zero for every remaining class is therefore an
+            // admissible bound for this same ALL-class prefix domain. UB is
+            // only the independent whole-seed/strict-incumbent score above.
+            if(total>=upper){
+              const auto skipped=report.classes-first,skipped_tiles=1+(skipped-1)/width;
+              if(!add(report.bound_early_cuts,1,err)||!add(report.bound_skipped_classes,skipped,err)||
+                 !add(report.bound_skipped_tiles,skipped_tiles,err))return false;
+              return work.take(0);
+            }
+          }
         }
         return work.take(0);
       };

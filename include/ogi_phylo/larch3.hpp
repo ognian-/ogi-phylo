@@ -2533,6 +2533,8 @@ class workspace {
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;
   // cache_right selects the explicit query-local cached BnB path; its checked
   // O(C) rows share existing query/work limits and never fall back on censor.
+  // bound_early_cut additionally permits proper tile-prefix pruning at the
+  // verified upper bound with a nonnegative remaining-class tail bound of0.
   bool create_rs_part_joint(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
       rs_fold_handle source0,rs_fold_handle source1,rs_part_family_limits,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;

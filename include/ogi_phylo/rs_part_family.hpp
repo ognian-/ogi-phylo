@@ -30,6 +30,9 @@ struct rs_part_joint_limits {
   bool bnb{};
   // Query-local all-class RIGHT attached-response minima; requires BnB.
   bool cache_right{};
+  // Proper tile-prefix bounds may stop at verified UB using a zero lower
+  // bound for all unconsumed classes. Requires BnB and the full RIGHT cache.
+  bool bound_early_cut{};
 };
 struct rs_part_joint_metrics {
   rs_status status{rs_status::unavailable};
@@ -47,6 +50,14 @@ struct rs_part_joint_metrics {
   uint64_t right_cache_rows{},right_cache_payload_bytes{},right_cache_charge_bytes{},right_cache_work{};
   uint64_t right_cache_tiles{},right_cache_node_class_cells{},right_topologies_prepared{},right_cache_options_completed{};
   uint64_t right_cache_response_updates{},right_cache_lookups{};
+  // Explicit early mode only: tiles count successful LEFT kernel loads,
+  // classes count completed weighted joins, including later failed bounds.
+  // Each proper tile-prefix check costs one work unit. Genuine early cuts
+  // skip at least one class/tile; all remaining nonnegative costs have LB0.
+  // On completed search, consumed+skipped=classes*bounds; tile counts sum
+  // to ceil(classes/tile_width)*bounds. These are diagnostics, never scores.
+  uint64_t bound_class_cells{},bound_tiles{},bound_checks{},bound_early_cuts{};
+  uint64_t bound_skipped_classes{},bound_skipped_tiles{},bound_tail_lower_bound{};
   uint64_t provisional_gains{},identity_verifications{},incumbents_verified{},identity_work{},incumbent_work{};
   // Temporary copy/work counters include failed attempts; node/class cells
   // count completed full verification sweeps only. Final costs are separate.
@@ -56,6 +67,7 @@ struct rs_part_joint_metrics {
   rs_part_display_metrics final_display{};
   bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{},bnb{};
   bool cache_requested{},cache_prepared{};
+  bool bound_early_cut_requested{};
 };
 // One proper-clade language with two ordered fixed child slots, bound to ONE
 // whole carrier's frozen outside D and full original observation domain.
@@ -95,6 +107,8 @@ class rs_part_family {
   // existing byte budgets; every censor withdraws destination and totals.
   // Optional RIGHT minima cover all classes in O(C) query storage, prepared
   // once across right options; uncached ON and OFF retain their old behavior.
+  // Explicit early mode may stop a proper class-tile prefix once its weighted
+  // LB reaches verified UB; remaining classes stay in scope with tail LB0.
   bool optimize(rs_fold& destination,const load_options&,memory_budget& query,rs_part_joint_limits,
       rs_part_joint_metrics&,error&) const noexcept;
 };
