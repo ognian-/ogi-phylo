@@ -33,7 +33,7 @@ inline data observations(bool early_order=false){
 // Every display has TOTAL3. Identity has UA1; the next three displays have
 // UA0 and the last has UA1, so a TOTAL-only stable tie must retain identity.
 inline data ua_tie(){data out{};out.sites=1;const uint8_t masks[]{1,1,1,2,1,2,2,3};for(unsigned leaf=0;leaf<8;++leaf)out.masks[leaf][0]=masks[leaf];return out;}
-inline uint64_t members(const tree& t,int id){const auto& n=t.nodes[unsigned(id)];return n.leaf>=0?uint64_t{1}<<unsigned(n.leaf):members(t,n.left)|members(t,n.right);}
+inline uint64_t members(const tree& t,int id){const auto& n=t.nodes[unsigned(id)];return n.leaf>=0?uint64_t{1}<<unsigned(n.leaf):rs_part_partitions_test::members(t,n.left)|rs_part_partitions_test::members(t,n.right);}
 inline bool fixture(graph& out,const load_options& options,error& err,const tree& t,const data& d,bool wire=false){return rs_part_family_test::fixture(out,options,err,t,d,wire);}
 struct class_table {unsigned count{},representative[8]{},weight[8]{},site_class[8]{};};
 inline class_table weighted_classes(const data& d){class_table out{};for(unsigned site=0;site<d.sites;++site){unsigned c{};for(;c<out.count;++c){const auto prior=out.representative[c];bool equal=d.reference[site]==d.reference[prior];for(unsigned leaf=0;leaf<8;++leaf)equal=equal&&d.masks[leaf][site]==d.masks[leaf][prior];if(equal)break;}if(c==out.count)out.representative[out.count++]=site;out.site_class[site]=c;++out.weight[c];}return out;}
@@ -51,7 +51,7 @@ inline void internal_vertices(const tree& t,int id,unsigned (&ids)[7],unsigned& 
 struct response {uint64_t raw[4]{none,none,none,none},attached[4]{none,none,none,none};};
 // Exhaust all states inside a literal child, then charge exactly one edge
 // to each possible attachment state.  No reference closure occurs here.
-inline response profile(const tree& t,int root,const data& d,unsigned site){response out{};unsigned ids[7]{},count{};internal_vertices(t,root,ids,count);const auto domain=members(t,root);
+inline response profile(const tree& t,int root,const data& d,unsigned site){response out{};unsigned ids[7]{},count{};internal_vertices(t,root,ids,count);const auto domain=rs_part_partitions_test::members(t,root);
   if(!count){for(unsigned a=0;a<4;++a)out.raw[a]=(d.masks[unsigned(t.nodes[unsigned(root)].leaf)][site]&(1u<<a))?0:none;}
   else for(uint64_t assignment=0;assignment<(uint64_t{1}<<(2*count));++assignment){uint8_t state[16]{};for(unsigned k=0;k<count;++k)state[ids[k]]=uint8_t((assignment>>(2*k))&3);uint64_t changes{};
     for(unsigned leaf=0;leaf<8;++leaf)if(domain&(uint64_t{1}<<unsigned(t.nodes[leaf].leaf)))changes+=!(d.masks[unsigned(t.nodes[leaf].leaf)][site]&(1u<<state[unsigned(t.nodes[leaf].parent)]));
