@@ -2,27 +2,27 @@
 
 ## Current authorization — C229–243 / App261–275
 
-**1/15 new actual completions; fifteen-campaign authorization active.**
+**2/15 new actual completions; fifteen-campaign authorization active.**
 Start after independently audited COMPLETE C228/App260. Older series remain
 closed history and are never recounted. Each campaign must advance BOTH Ckit/C
 and Larch3; choose its bounded useful scope from the preceding implemented,
 independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-229.md) is independently qualified and ACTUAL COMPLETE.
-[Checkpoint](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/run1-completion-checkpoint.json). [Run2 C230/App262](../ckit/CAMPAIGN-230.md) is selected from fully closed Run1
-and IN PROGRESS; not counted. No fifteen-scope preassignment.
+[Checkpoint](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/run1-completion-checkpoint.json). [Run2 C230/App262](../ckit/CAMPAIGN-230.md) is independently qualified and ACTUAL COMPLETE.
+[Run2 checkpoint](../ogi-phylo-results/campaign230-larch262.eq3u6xay/run2-completion-checkpoint.json) records2/15. No successor scope is selected here; no fifteen-scope preassignment.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json),
 [preservation baseline](../ogi-phylo-results/fifteen229-baseline.piru96ua/preservation-baseline.json).
 
-Larch3 prioritizes exact-anchor persistent donor accumulation, richer real
-seedtree families over all1110 patterns, family checkpoint/resume and one bounded
-topology-domain expansion at a time. Retain the verified1606/UA0 plateau; the
-old1611→1609 expectation is historical and never forced. Continue merging/optimizer
-parity and measured20C later-candidate cache work when useful. Ckit/C advances
-authored declarator/pointee mechanisms, qualified array objects/evaluated pointers,
-nested aggregates, correct evaluated VLA operations and actual atomic types/MIR
-as prerequisites permit. Adopt/extend concrete libogi utilities in the agreed
+Larch3 now retains one exact-anchor resident donor bank. Next frontiers include
+richer compatible real seedtree families over all1110 patterns, family
+serialization/resume and one bounded topology-domain expansion at a time. Retain
+the verified1606/UA0 plateau; the old1611→1609 expectation is historical and never
+forced. Continue merging/optimizer parity and measured20C later-candidate cache
+work when useful. Ckit/C continues broader declarators/compatibility, qualified
+objects/pointers, nested aggregates, correct evaluated VLA operations and actual
+atomic types/MIR as prerequisites permit. Adopt/extend concrete libogi utilities in the agreed
 order; no speculative framework or arbitrary quota increase. Full C, decoupled
 grammar migration, non-ML/NN parity and release qualification remain unfinished.
 
@@ -33,6 +33,17 @@ original reviewed tests commit before first runtime. Preserve failures/oracles,
 use narrow repairs/affected retries, preserve all user/larch2 bytes, local commits
 only/no push. Exactly15 actual new completions then STOP feature/native/successor
 work; no16. Finish documents/proportionate final audit and mark COMPLETE LAST.
+
+
+### Verified App262 frontier
+
+App262 adds one workspace-owned resident part-family bank: frozen carrier/context/member identity, ordered contributing donor shares and a prepared native family survive named source retirement. Begin resolves the current named selector once; each add stages a complete rebuild under one existing controller budget, then atomically publishes or preserves the prior version/domain/bytes. Validated no-growth donors retain version and first-contributor order. Eight authored operations preserve existing grammar/fact/slot quotas; eight production files change, with scientific kernels held. Independent9-leaf/7-anchor literal15-display controls cover four real growth rounds1x1→2x2→3x2→4x3→5x3, all four modes, ties/UA/frozen observations, retirement, failures/cancel/exact budgets and owned checkpoint/fresh reload. Original Release23 passed22; new native positive setup used five illegal hyphenated destination identifiers. Only those strings change to underscores; fixtures/oracles/limits/production stay held. Release qualifies22 original plus the affected pass; ASan23/UBSan23 passed first runtime attempts. All671 historical test/helper files stay held; new CLI90 calls/profile,270 across R/A/U. This is resident memory accumulation; family serialization/resume and broader topology/parity remain unfinished.
+
+Root-reserved actual seedtree controls preserve all597 names/masks, reference and1110 weighted patterns/29903 sites. Anchor361 grows1x1→2x2→3x2 then two validated noops (versions1,2,3,3,3); anchor488 grows1x1→1x2→1x3→1x4→1x5 (versions1–5). All four modes retain1606/UA0 in each declared frozen product. BnB scores1 and prunes3 prefixes/5 alternatives at361, versus1 prefix/4 alternatives at488; early cutoff skips6 classes only at361. Eight owned fixed witnesses survive source/bank retirement and pass independent full-observation/Fitch/frozen-shape audits plus fresh reload. Structural growth establishes neither response-profile diversity nor a score gain. No global optimum, resume or timing improvement is claimed.
+
+Native observations: 11 commands, 109 TU attempts, 0 warning lines and 277.448 summed command-seconds; peak build/runtime child RSS 326540/291860 KiB. These sums/RSS are per command, not elapsed campaign time, aggregate memory or a performance comparison. The separate10-process data workflow totals3.808881 wall/3.805771 CPU seconds, peak child RSS50148 KiB, including load/preparation/scoring/checkpoint/reloads.
+
+[result](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-result.json), [source-first epoch](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-source-first.json), [current tests](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-tests-manifest.json), [repair review](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-runtime-repair1-review.json), [actual-data receipt](../ogi-phylo-results/campaign230-larch262.eq3u6xay/seedtree-bank-receipt.json), [independent data review](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-data-review.json) and [independent native qualification](../ogi-phylo-results/campaign230-larch262.eq3u6xay/run2-native-qualification-audit.json).
 
 
 ### Verified App261 frontier

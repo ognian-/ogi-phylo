@@ -2,12 +2,12 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The fifteen-campaign batch is1/15 after independently qualified C229/App261,
+The fifteen-campaign batch is2/15 after independently qualified C229/App261 and C230/App262,
 starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
-recommended persistent exact-anchor donor accumulation, richer real-data families,
-family checkpoint/resume, bounded topology expansion, parity and measured cache
+resident exact-anchor donor accumulation, richer real-data families,
+family serialization/resume, bounded topology expansion, parity and measured cache
 frontiers. Retain the independently verified seedtree1606/UA0 plateau and complete
 1110-pattern domain. Earlier1611→1609 expectations and older STOP paragraphs
 below describe closed historical authorizations; this new authorization opens only
@@ -860,3 +860,23 @@ Native observations: 13 commands, 122 TU attempts, 0 warning lines and 269.313 s
 
 
 This removes cardinality ambiguity while retaining exact current member-set checks. Persistent donor accumulation, family checkpoint/resume and broader topology domains remain future frontiers; the name/count locator must never replace a retained exact member identity across topology changes.
+
+
+## Verified resident part-family bank — App262
+
+App262 adds one workspace-owned resident part-family bank: frozen carrier/context/member identity, ordered contributing donor shares and a prepared native family survive named source retirement. Begin resolves the current named selector once; each add stages a complete rebuild under one existing controller budget, then atomically publishes or preserves the prior version/domain/bytes. Validated no-growth donors retain version and first-contributor order. Eight authored operations preserve existing grammar/fact/slot quotas; eight production files change, with scientific kernels held. Independent9-leaf/7-anchor literal15-display controls cover four real growth rounds1x1→2x2→3x2→4x3→5x3, all four modes, ties/UA/frozen observations, retirement, failures/cancel/exact budgets and owned checkpoint/fresh reload. Original Release23 passed22; new native positive setup used five illegal hyphenated destination identifiers. Only those strings change to underscores; fixtures/oracles/limits/production stay held. Release qualifies22 original plus the affected pass; ASan23/UBSan23 passed first runtime attempts. All671 historical test/helper files stay held; new CLI90 calls/profile,270 across R/A/U. This is resident memory accumulation; family serialization/resume and broader topology/parity remain unfinished.
+
+Root-reserved actual seedtree controls preserve all597 names/masks, reference and1110 weighted patterns/29903 sites. Anchor361 grows1x1→2x2→3x2 then two validated noops (versions1,2,3,3,3); anchor488 grows1x1→1x2→1x3→1x4→1x5 (versions1–5). All four modes retain1606/UA0 in each declared frozen product. BnB scores1 and prunes3 prefixes/5 alternatives at361, versus1 prefix/4 alternatives at488; early cutoff skips6 classes only at361. Eight owned fixed witnesses survive source/bank retirement and pass independent full-observation/Fitch/frozen-shape audits plus fresh reload. Structural growth establishes neither response-profile diversity nor a score gain. No global optimum, resume or timing improvement is claimed.
+
+Native observations: 11 commands, 109 TU attempts, 0 warning lines and 277.448 summed command-seconds; peak build/runtime child RSS 326540/291860 KiB. These sums/RSS are per command, not elapsed campaign time, aggregate memory or a performance comparison. The separate10-process data workflow totals3.808881 wall/3.805771 CPU seconds, peak child RSS50148 KiB, including load/preparation/scoring/checkpoint/reloads.
+
+[result](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-result.json), [source-first epoch](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-source-first.json), [current tests](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-tests-manifest.json), [repair review](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-runtime-repair1-review.json), [actual-data receipt](../ogi-phylo-results/campaign230-larch262.eq3u6xay/seedtree-bank-receipt.json), [independent data review](../ogi-phylo-results/campaign230-larch262.eq3u6xay/app-data-review.json) and [independent native qualification](../ogi-phylo-results/campaign230-larch262.eq3u6xay/run2-native-qualification-audit.json).
+
+The bank retains an exact frozen context; it does not re-resolve a locator or rebase
+the carrier on later adds/queries. Controller and retained backing costs include
+full replacement preparation and old+staged overlap. Anchor488 BnB/cache query
+work exceeds exhaustive work; the [campaign result](../ckit/CAMPAIGN-230.md)
+records exact work, ownership/reservations and cleanup. Next family
+serialization/resume must preserve carrier/observation/policy/member identity,
+ordered options, continuation/seed state and fresh resumed-versus-uninterrupted
+equivalence. Fixed-witness checkpoint/reload does not establish that frontier.
