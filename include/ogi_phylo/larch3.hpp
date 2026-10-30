@@ -318,6 +318,18 @@ struct resident_rs_part_bank_query_report {
   uint64_t work{},max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
+struct resident_rs_part_bank_checkpoint_report {
+  rs_part_bank_stats before{},after{};
+  resident_sample_budget writer{},reload_graph{},reload_fold{},query{};
+  uint64_t work{},max_work{},max_output_bytes{},mapped_bytes{},wire_bytes{},reserved_bytes{},total_ns{};
+  bool attempted{},completed{},published{},cancelled{},temp_created{},temp_cleaned{};
+};
+struct resident_rs_part_bank_restore_report {
+  rs_part_bank_stats before{},after{};
+  resident_sample_budget controller{},backing{},reload_graph{},query{};
+  uint64_t work{},max_work{},max_output_bytes{},mapped_bytes{},wire_bytes{},reserved_bytes{},total_ns{};
+  bool attempted{},completed{},published{},cancelled{};
+};
 struct resident_rs_checkpoint_report {
   rs_fold_handle source{};
   rs_checkpoint_metrics checkpoint{};
@@ -2626,6 +2638,14 @@ class workspace {
   bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_bank_query_report&,error&) noexcept;
   bool retire_rs_part_bank(rs_part_bank_handle,error&) noexcept;
+  // Concrete version1 bank persistence BETWEEN synchronous operations. This
+  // retains the complete frozen carrier and ordered contributing donors; it
+  // does not resume an in-flight search. Output publication never replaces a
+  // caller file. Restore stages privately and publishes one fresh bank handle.
+  bool checkpoint_rs_part_bank(rs_part_bank_handle,const char*,rs_checkpoint_limits,
+      resident_rs_part_bank_checkpoint_report&,error&) noexcept;
+  bool restore_rs_part_bank(const char*,const char*,rs_checkpoint_limits,
+      rs_part_bank_handle&,resident_rs_part_bank_restore_report&,error&) noexcept;
   bool create_rs_context_optimized(const char* destination,rs_fold_handle carrier,uint64_t cut,
       rs_fold_handle grammar,uint64_t root_partition,uint64_t root_slot,rs_joint_limits,
       rs_fold_handle&,resident_rs_context_optimize_report&,error&) noexcept;

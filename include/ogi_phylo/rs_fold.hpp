@@ -264,6 +264,14 @@ class rs_fold {
   rs_fold& operator=(const rs_fold&)=delete;
   bool initialize(const graph&,const load_options&,rs_limits,rs_fold_metrics&,error&) noexcept;
   bool initialize(const graph&,const load_options&,rs_normalization,rs_limits,rs_fold_metrics&,error&) noexcept;
+  // Checkpoint-only reconstruction of an already resolved native binary tree.
+  // Rejects unary/multiway descendants and condensed terminals, then retains
+  // the validated saved construction provenance (including explicit_binary).
+  // No arbitrary graph normalization selector or mutable metadata is exposed.
+  // Structural checks and initialization share this work cap. A failed first
+  // attempt leaves the owner unavailable and destructible; its budget outlives it.
+  bool initialize_checkpoint(const graph&,const load_options&,rs_normalization,
+                             rs_limits,rs_fold_metrics&,error&) noexcept;
   // Root-local union only: distinct partitions remain OR; compatible root
   // partitions merge slot alternatives. No enrichment inside child forms.
   // Parents and their budgets outlive all descendants; depth is capped at64.

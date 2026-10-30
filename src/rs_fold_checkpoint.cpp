@@ -10,6 +10,58 @@ uint64_t checkpoint_varint(uint64_t value) noexcept {uint64_t size=1;while(value
 uint64_t checkpoint_scalar(uint64_t value) noexcept {return 1+checkpoint_varint(value);}
 unsigned mask_size(uint8_t mask) noexcept {unsigned count{};for(;mask;mask=uint8_t(mask&(mask-1)))++count;return count;}
 }
+bool rs_fold::initialize_checkpoint(const graph& source,const load_options& options,
+    rs_normalization saved,rs_limits limits,rs_fold_metrics& report,error& err) noexcept {
+  report={};report.normalization=saved;
+  if(attempted_){report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS checkpoint fold initialized twice");}
+  const auto reject=[&](errc code,uint64_t at,const char* message) noexcept {
+    attempted_=true;report.status=code==errc::resource_limit?rs_status::incomplete:
+      code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    return fail(err,code,at,message);
+  };
+  if(saved!=rs_normalization::lexical_left_comb&&saved!=rs_normalization::input_order_left_comb&&
+     saved!=rs_normalization::explicit_binary)
+    return reject(errc::unsupported,0,"RS checkpoint normalization provenance is unsupported");
+  if(!source.finalized||!source.memory||source.format!=source_format::native||
+     source.nodes.size()<2||source.root>=source.nodes.size())
+    return reject(errc::invalid_graph,0,"RS checkpoint needs a finalized native tree");
+  if(source.nodes.size()>options.max_nodes||source.edges.size()>options.max_edges)
+    return reject(errc::resource_limit,0,"RS checkpoint tree exceeds graph limits");
+  const auto& ua=source.nodes[source.root];
+  if(ua.kind!=node_kind::ua||ua.incoming_count||ua.outgoing_count!=1||
+     source.edges.size()!=source.nodes.size()-1)
+    return reject(errc::unsupported,source.root,"RS checkpoint needs one reference UA and a fixed tree");
+  for(uint64_t i=0;i<source.nodes.size();++i){
+    if(report.work==limits.max_work)
+      return reject(errc::resource_limit,report.work,"RS checkpoint topology work limit reached");
+    ++report.work;
+    const auto& input=source.nodes[i];
+    if(i==source.root)continue;
+    if(input.kind==node_kind::ua||input.incoming_count!=1)
+      return reject(errc::unsupported,i,"RS checkpoint needs one incoming edge per tree node");
+    if(input.outgoing_count){
+      if(input.outgoing_count!=2||input.sample_count||input.compat_sample_present)
+        return reject(errc::unsupported,i,"RS checkpoint descendants must be resolved binary nodes");
+    }else if((input.sample_count?input.sample_count:uint64_t(input.compat_sample_present))!=1)
+      return reject(errc::unsupported,i,"RS checkpoint terminals need one complete logical name");
+  }
+  const auto structural_work=report.work;
+  // Wire child order is the resolved topology; the saved tag describes its
+  // construction history and must not cause lexical reordering on restore.
+  const bool initialized=initialize(source,options,rs_normalization::input_order_left_comb,
+    {limits.max_work-structural_work},report,err);
+  report.work+=structural_work;report.normalization=saved;
+  if(!initialized)return false;
+  // Ordinary initialization has now validated observations, adjacency and the
+  // reference boundary. These input shapes cannot require combing, contraction
+  // or terminal expansion, so provenance restoration changes no topology.
+  if(storage_->nodes_.size()!=source.nodes.size()-1){
+    storage_->ready_=false;report.prepared=false;report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS checkpoint changed its resolved binary topology size");
+  }
+  storage_->metrics_=report;return true;
+}
 bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,rs_checkpoint_limits limits,
     rs_checkpoint_metrics& report,error& err) const noexcept {
   report={};report.attempted=true;

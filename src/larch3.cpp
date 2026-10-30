@@ -2829,7 +2829,11 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     const auto imported=kind==command_kind::load&&(selector==uint64_t(grammar_detail::text_import_mode::fasta_newick)||
       selector==uint64_t(grammar_detail::text_import_mode::vcf));
     const auto rs=kind==command_kind::stats&&value.words[grammar_detail::object_query_word];
+    const auto bank_file=kind==command_kind::stats&&
+      (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint)||
+       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_restore));
     resolve_object_command(context,delta,imported?grammar_detail::text_import_semantics():
+      bank_file?grammar_detail::rs_part_bank_file_semantics():
       rs?grammar_detail::rs_command_semantics():grammar_detail::object_command_semantics()); return;
   }
   if (kind == command_kind::merge || kind == command_kind::fitch || kind == command_kind::merge_prepared ||
@@ -2884,6 +2888,23 @@ bool part_bank_response_status(FILE* output,const rs_part_bank_stats& bank,bool 
     {"owned_bytes",bank.owned_bytes},{"reserved_bytes",reservation==__UINT64_MAX__?bank.reserved_bytes:reservation}
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),newline);
+}
+bool part_bank_response_file_budget(FILE* output,const resident_sample_budget& budget,const char* name) noexcept {
+  return fprintf(output," %s_limit_bytes=%llu %s_current_bytes=%llu %s_peak_bytes=%llu %s_scratch_peak_bytes=%llu %s_allocations=%llu %s_tracked_copy_bytes=%llu",
+    name,(unsigned long long)budget.limit_bytes,name,(unsigned long long)budget.current_bytes,
+    name,(unsigned long long)budget.peak_bytes,name,(unsigned long long)budget.scratch_peak_bytes,
+    name,(unsigned long long)budget.allocations,name,(unsigned long long)budget.tracked_copy_bytes)>=0;
+}
+template<class Report> bool part_bank_response_file(FILE* output,const Report& report) noexcept {
+  const response_number fields[]{
+    {"before_version",report.before.version},{"work",report.work},{"max_work",report.max_work},
+    {"max_output_bytes",report.max_output_bytes},{"mapped_bytes",report.mapped_bytes},{"wire_bytes",report.wire_bytes},
+    {"loader_work_metered",0},{"loader_midcall_cancellation",0},
+    {"attempted",report.attempted},{"completed",report.completed},{"published",report.published},
+    {"cancelled",report.cancelled},{"total_ns",report.total_ns}
+  };
+  return part_bank_response_status(output,report.after,false,report.reserved_bytes)&&
+    response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
 }
 bool part_bank_response_update(FILE* output,const resident_rs_part_bank_report& report) noexcept {
   const auto& family=report.preparation;const auto& query=report.query;
@@ -5257,6 +5278,34 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_checkpoint) {
+      rs_part_bank_handle bank_handle{};resident_rs_part_bank_checkpoint_report report{};
+      if(!decode_owned_path(impl_->graph,value,path,err,false)||!workspace.lookup_rs_part_bank(names[0],bank_handle,err)||
+          !workspace.checkpoint_rs_part_bank(bank_handle,path,{},report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_part_bank_checkpoint %s status=complete scope=part_family_process_persistent format=larch3_part_bank_v1 between_operations=1",names[0]);
+        const response_number fields[]{{"temporary_created",report.temp_created},{"temporary_cleaned",report.temp_cleaned}};
+        if(written>=0&&(!part_bank_response_file(output,report)||
+            !part_bank_response_file_budget(output,report.writer,"writer")||
+            !part_bank_response_file_budget(output,report.reload_graph,"reload_graph")||
+            !part_bank_response_file_budget(output,report.reload_fold,"reload_fold")||
+            !part_bank_response_file_budget(output,report.query,"query")||
+            !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))))written=-1;
+      }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_restore) {
+      rs_part_bank_handle bank_handle{};resident_rs_part_bank_restore_report report{};
+      if(!decode_owned_path(impl_->graph,value,path,err,false)||
+          !workspace.restore_rs_part_bank(names[0],path,{},bank_handle,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_part_bank_restore %s status=ready scope=part_family_process_persistent format=larch3_part_bank_v1 between_operations=1",names[0]);
+        if(written>=0&&(!part_bank_response_file(output,report)||
+            !part_bank_response_file_budget(output,report.controller,"restore_controller")||
+            !part_bank_response_file_budget(output,report.backing,"backing")||
+            !part_bank_response_file_budget(output,report.reload_graph,"reload_graph")||
+            !part_bank_response_file_budget(output,report.query,"query")||fputc('\n',output)==EOF))written=-1;
+      }
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_checkpoint) {
       rs_fold_handle fold{};resident_rs_checkpoint_report report{};
       if(!decode_owned_path(impl_->graph,value,path,err,false)||!workspace.lookup_rs_fold(names[0],fold,err)||
@@ -6783,6 +6832,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bank_joint(DEST,BANK); rs_part_bank_bnb(DEST,BANK); exact accumulated-family search, with optional admissible prefix pruning.\n"
         "rs_part_bank_bnb_cached(DEST,BANK); rs_part_bank_bnb_cached_early(DEST,BANK); cached BnB, optionally with tile-prefix cutoff.\n"
         "rs_part_bank_stats(BANK); inspect retained family/version/budgets. rs_part_bank_retire(BANK); release the bank.\n"
+        "rs_part_bank_checkpoint(BANK,\"PATH\"); exclusively save the frozen carrier and ordered family donors between operations.\n"
+        "rs_part_bank_restore(BANK,\"PATH\"); restore that family in a fresh bank and continue adds; completed searches are queried again.\n"
         "rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
         "rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
         "Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"

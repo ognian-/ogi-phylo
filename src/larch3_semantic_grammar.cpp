@@ -523,6 +523,27 @@ constexpr clause rs_clauses[]{
   {rs_matches[12],3,uint16_t(object_action::fixed_two_names),0,{},false,true,0}
 };
 constexpr semantic_description rs_meaning{inputs,2,rs_clauses,13,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_part_bank_file_matches[][3]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_restore)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_restore)}}
+};
+// Reuse the checked path leaves without enlarging the existing RS clause bank.
+// Restore uses the same non-dash file-path domain as checkpoint publication.
+constexpr clause rs_part_bank_file_clauses[]{
+  {rs_part_bank_file_matches[0],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {rs_part_bank_file_matches[1],3,uint16_t(object_action::output_named),0,{},false,true,0},
+  {rs_part_bank_file_matches[2],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {rs_part_bank_file_matches[3],3,uint16_t(object_action::output_named),0,{},false,true,0}
+};
+constexpr semantic_description rs_part_bank_file_meaning{
+  inputs,2,rs_part_bank_file_clauses,4,command_key,ckit::fact_domain::semantic
+};
 constexpr predicate import_fasta_matches[]{
   {0,0,__UINT64_MAX__,load_kind},{0,15,__UINT64_MAX__,uint64_t(text_import_mode::fasta_newick)}
 };
@@ -978,6 +999,7 @@ ckit::grammar::semantic_description const& object_command_semantics() noexcept {
   return object_meaning;
 }
 ckit::grammar::semantic_description const& rs_command_semantics() noexcept {return rs_meaning;}
+ckit::grammar::semantic_description const& rs_part_bank_file_semantics() noexcept {return rs_part_bank_file_meaning;}
 ckit::grammar::semantic_description const& text_import_semantics() noexcept {return import_meaning;}
 
 ckit::grammar::semantic_description const& control_command_semantics() noexcept {

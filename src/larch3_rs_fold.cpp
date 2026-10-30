@@ -1,6 +1,12 @@
 #include <ogi_phylo/larch3.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "native_writer_internal.hpp"
+#include "owned_native_file_internal.hpp"
+#include <ogi_phylo/input.hpp>
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -111,6 +117,27 @@ struct workspace::rs_part_bank_owner {
   void destroy(version* value) noexcept {
     if(value){value->~version();controller.deallocate(value);}
   }
+  bool prepare(version& staged,rs_context_limits kernel,memory_budget& query,
+      resident_rs_part_bank_report& report,error& err) noexcept {
+    buffer<const rs_fold*> sources{query,true};
+    for(const auto* donor:staged.donors){
+      if(!bank_work(kernel,report.work,report.cancelled,err)||!sources.push(donor,err))return false;
+      query.note_copy(sizeof(rs_fold*));
+    }
+    auto construction=limits;construction.kernel=kernel;
+    construction.kernel.work.max_work=kernel.work.max_work-report.work;
+    const bool built=staged.family.initialize(staged.carrier,staged.cut,sources.data(),sources.size(),controller,query,
+      construction,report.preparation,err);
+    if(!checked_add(report.work,report.preparation.work,report.work))
+      return fail(err,errc::overflow,0,"RS part bank construction work overflows");
+    if(report.work>kernel.work.max_work)return fail(err,errc::overflow,0,"RS part bank exceeded work cap");
+    if(!built)return false;
+    staged.metrics=report.preparation;
+    if(kernel.cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS part bank cancelled before publication");
+    }
+    return true;
+  }
   bool stage(const rs_fold& carrier,const version* previous,const rs_fold* incoming,uint64_t cut,
       rs_context_limits kernel,memory_budget& query,version*& staged,resident_rs_part_bank_report& report,error& err) noexcept {
     auto* allocation=controller.allocate(sizeof(version),err);if(!allocation)return false;
@@ -127,24 +154,7 @@ struct workspace::rs_part_bank_owner {
     };
     if(previous)for(const auto* donor:previous->donors)if(!pin(*donor))return false;
     if(incoming&&!pin(*incoming))return false;
-    buffer<const rs_fold*> sources{query,true};
-    for(const auto* donor:staged->donors){
-      if(!bank_work(kernel,report.work,report.cancelled,err)||!sources.push(donor,err))return false;
-      query.note_copy(sizeof(rs_fold*));
-    }
-    auto construction=limits;construction.kernel=kernel;
-    construction.kernel.work.max_work=kernel.work.max_work-report.work;
-    const bool built=staged->family.initialize(staged->carrier,cut,sources.data(),sources.size(),controller,query,
-      construction,report.preparation,err);
-    if(!checked_add(report.work,report.preparation.work,report.work))
-      return fail(err,errc::overflow,0,"RS part bank construction work overflows");
-    if(report.work>kernel.work.max_work)return fail(err,errc::overflow,0,"RS part bank exceeded work cap");
-    if(!built)return false;
-    staged->metrics=report.preparation;
-    if(kernel.cancellation.stop_requested()){
-      report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS part bank cancelled before publication");
-    }
-    return true;
+    return prepare(*staged,kernel,query,report,err);
   }
 };
 
@@ -317,6 +327,426 @@ bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_h
   auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
   object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
   result={slot,object.generation,this};report.result=result;report.published=true;return true;
+}
+
+namespace {
+// This is a local bank codec, not a native graph schema. Fixed-width little
+// endian fields make every length/count checked before it becomes a subview.
+constexpr uint8_t bank_magic[8]{'L','3','P','B','A','N','K',0};
+constexpr uint8_t bank_end[8]{'L','3','P','B','E','N','D',0};
+constexpr uint64_t bank_policy=1; // Fixed binary objective, one reference UA.
+struct bank_meter {
+  rs_checkpoint_limits limits;uint64_t& work;bool& cancelled;error& err;
+  bool take(uint64_t count=1) noexcept {
+    if(limits.cancellation.stop_requested()){
+      cancelled=true;return fail(err,errc::resource_limit,work,"RS part bank persistence cancelled");
+    }
+    if(work>limits.work.max_work||count>limits.work.max_work-work)
+      return fail(err,errc::resource_limit,work,"RS part bank persistence work limit reached");
+    work+=count;return true;
+  }
+};
+struct bank_reader {
+  byte_view input;size_t at{};bank_meter& meter;
+  bool raw(uint64_t size,byte_view& out,bool charge=true) noexcept {
+    if(size>input.size-at)return fail(meter.err,errc::malformed,at,"truncated RS part bank record");
+    if(charge&&!meter.take(size))return false;
+    out={input.data+at,size_t(size),input.offset+at};at+=size_t(size);return true;
+  }
+  bool integer(uint64_t& value) noexcept {
+    byte_view bytes{};if(!meter.take()||!raw(8,bytes,false))return false;
+    value=0;for(unsigned i=0;i<8;++i)value|=uint64_t(bytes.data[i])<<(8*i);return true;
+  }
+  bool literal(const uint8_t (&expected)[8]) noexcept {
+    byte_view actual{};if(!raw(8,actual))return false;
+    return !memcmp(actual.data,expected,8)||fail(meter.err,errc::malformed,at-8,"invalid RS part bank marker");
+  }
+};
+struct bank_metadata {
+  uint64_t value[17]{};byte_view members[3]{};uint64_t counts[3]{};
+  byte_view payloads[65]{};rs_normalization normalization[65]{};
+};
+bool read_bank(byte_view input,rs_checkpoint_limits limits,bank_metadata& out,bank_meter& meter,bool restore=false) noexcept {
+  bank_reader reader{input,0,meter};
+  if(!reader.literal(bank_magic))return false;
+  for(unsigned i=0;i<17;++i){
+    if(!reader.integer(out.value[i]))return false;
+    if(restore&&i==7&&out.value[i]){
+      // The16 metered prefix units needed to learn this cap remain visible
+      // even when a malformed/tiny saved cap censors immediately. Never read
+      // any member body after learning that the effective cap is exhausted.
+      if(meter.limits.work.max_work>out.value[i])meter.limits.work.max_work=out.value[i];
+      if(!meter.take(0))return false;
+    }
+  }
+  const auto* v=out.value;const rs_part_family_limits ceilings{};
+  if(v[0]!=1)return fail(meter.err,errc::unsupported,v[0],"unsupported RS part bank format version");
+  if(v[1]!=bank_policy)return fail(meter.err,errc::unsupported,v[1],"unsupported RS part bank policy");
+  if(v[3]>ceilings.max_sources||v[4]>ceilings.max_sources||v[3]>v[4]||!v[5]||v[5]>ceilings.max_options||
+     !v[6]||v[6]>ceilings.max_derivations||!v[7]||!v[8]||!v[9]||!v[10]||!v[11]||!v[12]||
+     !v[13]||!v[14]||v[13]>v[5]||v[14]>v[5])
+    return fail(meter.err,errc::resource_limit,0,"RS part bank saved ceilings or counts are unsupported");
+  uint64_t product{};
+  if(v[2]!=v[3]+1||!checked_mul(v[13],v[14],product)||product>v[6])
+    return fail(meter.err,errc::malformed,0,"RS part bank version or product is inconsistent");
+  for(unsigned group=0;group<3;++group){
+    if(!reader.integer(out.counts[group]))return false;
+    if(!out.counts[group]||out.counts[group]>v[10])
+      return fail(meter.err,errc::malformed,reader.at,"RS part bank member count is invalid");
+    const auto begin=reader.at;
+    for(uint64_t i=0;i<out.counts[group];++i){uint64_t size{};byte_view name{};
+      if(!reader.integer(size))return false;
+      if(!size||size>limits.max_record_bytes)return fail(meter.err,errc::resource_limit,reader.at,"RS part bank name limit reached");
+      if(!reader.raw(size,name))return false;
+    }
+    out.members[group]={input.data+begin,reader.at-begin,input.offset+begin};
+  }
+  uint64_t child_total{};
+  if(!checked_add(out.counts[1],out.counts[2],child_total)||child_total!=out.counts[0]||out.counts[0]>=v[10])
+    return fail(meter.err,errc::malformed,0,"RS part bank proper anchor members are inconsistent");
+  for(uint64_t i=0;i<=v[3];++i){uint64_t ordinal{},normalization{},policy{},size{};
+    if(!reader.integer(ordinal)||!reader.integer(normalization)||!reader.integer(policy)||!reader.integer(size))return false;
+    if(ordinal!=i)return fail(meter.err,errc::malformed,ordinal,"RS part bank source order is invalid");
+    if(normalization>uint64_t(rs_normalization::explicit_binary)||policy!=bank_policy)
+      return fail(meter.err,errc::unsupported,normalization,"RS part bank source provenance or policy is unsupported");
+    if(!size||size>limits.max_output_bytes)return fail(meter.err,errc::resource_limit,size,"RS part bank source byte limit reached");
+    out.normalization[i]=rs_normalization(normalization);
+    // The existing native loader owns its byte/record pass. Observe stop at
+    // its synchronous boundaries; do not claim that pass as RS kernel work.
+    if(!meter.take()||!reader.raw(size,out.payloads[i],false))return false;
+  }
+  if(!reader.literal(bank_end))return false;
+  return reader.at==input.size||fail(meter.err,errc::malformed,reader.at,"trailing RS part bank bytes");
+}
+bool fixed_children(const rs_fold& source,uint64_t cut,uint64_t (&children)[2],error& err) noexcept {
+  const auto* node=source.node(cut);
+  if(!node||node->logical_leaf!=__UINT64_MAX__||node->partition_count!=1)
+    return fail(err,errc::malformed,cut,"RS part bank anchor is not fixed internal binary");
+  const auto* part=source.partition(node->partitions_begin);
+  if(!part||part->slot_count!=2)return fail(err,errc::malformed,cut,"RS part bank anchor child order is invalid");
+  for(unsigned s=0;s<2;++s){const auto* slot=source.slot(part->slots_begin+s);
+    if(!slot||slot->alternative_count!=1)return fail(err,errc::malformed,cut,"RS part bank anchor child is not fixed");
+    children[s]=source.alternative(slot->alternatives_begin);
+    if(children[s]>=cut)return fail(err,errc::malformed,cut,"RS part bank anchor child index is invalid");
+  }
+  return true;
+}
+bool equal_members(const rs_fold& carrier,uint64_t cut,byte_view saved,uint64_t count,bank_meter& meter,bool& equal) noexcept {
+  equal=false;if(!meter.take())return false;
+  const auto* node=carrier.node(cut);if(!node||node->clade.count!=count)return true;
+  bank_reader reader{saved,0,meter};auto members=carrier.begin_clade(cut);uint64_t rank{};
+  for(uint64_t i=0;i<count;++i){uint64_t length{};byte_view name{};
+    if(!reader.integer(length)||!reader.raw(length,name))return false;
+    if(!carrier.next_clade(members,rank))return fail(meter.err,errc::invalid_graph,cut,"RS part bank carrier member count changed");
+    const auto actual=carrier.name(rank);
+    if(actual.size!=name.size)return true;
+    for(size_t n=0;n<name.size;++n){if(!meter.take())return false;if(name.data[n]!=actual.data[n])return true;}
+  }
+  if(carrier.next_clade(members,rank))return fail(meter.err,errc::invalid_graph,cut,"RS part bank carrier has extra members");
+  equal=reader.at==saved.size;return true;
+}
+bool bank_output_integer(native_detail::writer& writer,uint64_t value,bank_meter& meter) noexcept {
+  if(!meter.take())return false;
+  for(unsigned i=0;i<8;++i)if(!writer.byte(uint8_t(value>>(8*i))))return false;
+  return true;
+}
+bool bank_output_raw(native_detail::writer& writer,byte_view bytes,bank_meter& meter) noexcept {
+  for(size_t at=0;at<bytes.size;){const auto left=bytes.size-at;const auto count=left<65536?left:size_t{65536};
+    if(!meter.take(count)||!writer.raw({bytes.data+at,count,bytes.offset+at}))return false;
+    at+=count;}
+  return true;
+}
+// A private0700 directory contains one known verified PB at a time. Cleanup
+// checks identities and never scans/removes unknown directory entries.
+class bank_scratch {
+  memory_budget& memory_;buffer<char> directory_,path_;uint64_t device_{},inode_{},file_device_{},file_inode_{};
+  bool directory_owned_{},file_owned_{};
+ public:
+  explicit bank_scratch(memory_budget& memory) noexcept:memory_{memory},directory_{memory,true},path_{memory,true}{}
+  ~bank_scratch(){error ignored{};(void)clear_file(ignored);(void)finish(ignored);}
+  const char* path() const noexcept{return path_.data();}
+  bool create(const char* destination,error& err) noexcept {
+    size_t size{};while(size<4096&&destination[size])++size;
+    if(size==4096)return fail(err,errc::resource_limit,0,"RS part bank path exceeds4095 bytes");
+    constexpr char suffix[]=".bank.XXXXXX";constexpr char child[]="/source.pb";
+    if(!directory_.resize(size+sizeof suffix,err)||!path_.resize(size+sizeof suffix+sizeof child,err))return false;
+    memcpy(directory_.data(),destination,size);memcpy(directory_.data()+size,suffix,sizeof suffix);
+    memory_.note_copy(size+sizeof suffix);
+    if(!mkdtemp(directory_.data()))return fail(err,errc::io,0,"cannot create private RS part bank scratch directory");
+    struct stat status{};if(lstat(directory_.data(),&status)<0||!S_ISDIR(status.st_mode))
+      return fail(err,errc::io,0,"cannot inspect RS part bank scratch directory");
+    device_=uint64_t(status.st_dev);inode_=uint64_t(status.st_ino);directory_owned_=true;
+    const auto length=strlen(directory_.data());memcpy(path_.data(),directory_.data(),length);memcpy(path_.data()+length,child,sizeof child);
+    memory_.note_copy(length+sizeof child);return true;
+  }
+  bool remember_file(error& err) noexcept {
+    struct stat status{};if(lstat(path(),&status)<0||!S_ISREG(status.st_mode))
+      return fail(err,errc::io,0,"cannot inspect owned RS part bank payload");
+    file_device_=uint64_t(status.st_dev);file_inode_=uint64_t(status.st_ino);file_owned_=true;return true;
+  }
+  bool clear_file(error& err) noexcept {
+    if(!file_owned_)return true;
+    struct stat status{};
+    if(lstat(path(),&status)<0||uint64_t(status.st_dev)!=file_device_||uint64_t(status.st_ino)!=file_inode_)
+      return fail(err,errc::io,0,"RS part bank payload ownership changed");
+    if(unlink(path())<0)return fail(err,errc::io,0,"cannot remove owned RS part bank payload");
+    file_owned_=false;return true;
+  }
+  bool finish(error& err) noexcept {
+    if(!directory_owned_)return true;
+    if(file_owned_)return false;
+    struct stat status{};
+    if(lstat(directory_.data(),&status)<0||uint64_t(status.st_dev)!=device_||uint64_t(status.st_ino)!=inode_)
+      return fail(err,errc::io,0,"RS part bank scratch directory ownership changed");
+    if(rmdir(directory_.data())<0)return fail(err,errc::io,0,"cannot remove owned RS part bank scratch directory");
+    directory_owned_=false;return true;
+  }
+};
+void clamp_bank_checkpoint(rs_checkpoint_limits& limits,const workspace_options& options) noexcept {
+  if(limits.work.max_work>options.max_node_site_work)limits.work.max_work=options.max_node_site_work;
+  if(limits.max_output_bytes>options.input.max_input_bytes)limits.max_output_bytes=options.input.max_input_bytes;
+  if(limits.max_nodes>options.max_nodes)limits.max_nodes=options.max_nodes;
+  if(limits.max_edges>options.max_edges)limits.max_edges=options.max_edges;
+  limits.storage=options.storage;
+}
+}
+
+bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* path,rs_checkpoint_limits limits,
+    resident_rs_part_bank_checkpoint_report& report,error& err) noexcept {
+  report={};timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(!inspect_rs_part_bank(handle,report.before,err))return false;
+  report.after=report.before;
+  clamp_bank_checkpoint(limits,options_);report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
+  if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS part bank checkpoint needs a file path");
+  if(!options_.working_bytes||!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS part bank checkpoint needs reload/query budgets");
+  // The outer stream and the nested verified native writer coexist. Each
+  // keeps the unchanged native64KiB buffer; this is their actual sum.
+  constexpr uint64_t writer_bytes=2*native_detail::writer_budget_bytes;
+  uint64_t extra{};
+  if(!checked_mul(options_.working_bytes,2,extra)||!checked_add(extra,options_.score_bytes,extra)||
+     !checked_add(extra,writer_bytes,extra)||!checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS part bank checkpoint reservations overflow");
+  if(!admission(extra,false,err))return false;
+  memory_budget writer_memory{writer_bytes},reload_graph{options_.working_bytes},reload_fold{options_.working_bytes},query{options_.score_bytes};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();bank_meter meter{limits,report.work,report.cancelled,err};report.attempted=true;
+  const auto& owner=*part_bank_;const auto& active=*owner.active;
+  const uint64_t values[]{1,bank_policy,active.number,uint64_t(active.donors.size()),owner.limits.max_sources,
+    owner.limits.max_options,owner.limits.max_derivations,owner.limits.kernel.work.max_work,
+    owner.limits.kernel.max_classes,owner.limits.kernel.tile_classes,active.metrics.logical_leaves,
+    active.metrics.sites,active.metrics.classes,active.metrics.slot_options[0],active.metrics.slot_options[1],
+    active.metrics.seed_score,active.metrics.seed_ua_score};
+  buffer<char> temporary_path{query,true};
+  bool completed=[&]() noexcept {
+    if(!meter.take(0))return false;
+    size_t path_size{};while(path_size<4096&&path[path_size])++path_size;
+    if(path_size==4096)return fail(err,errc::resource_limit,0,"RS part bank path exceeds4095 bytes");
+    if(!temporary_path.resize(path_size+sizeof ".tmp.XXXXXX",err))return false;
+    bank_scratch scratch{query};native_detail::owned_native_file file{query};native_save_metrics wire{};
+    const bool written=[&]() noexcept {
+      native_detail::writer writer{writer_memory,err,wire};
+      if(!writer.prepare()||!scratch.create(path,err)||!file.create(path,err))return false;
+      report.temp_created=true;const auto temporary=file.path();const auto length=strlen(temporary);
+      memcpy(temporary_path.data(),temporary,length+1);query.note_copy(length+1);
+      if(!writer.attach(file.release_descriptor()))return false;
+      const auto room=[&](uint64_t bytes) noexcept {
+        if(bytes>limits.max_output_bytes-report.wire_bytes)return fail(err,errc::resource_limit,report.wire_bytes,"RS part bank output byte limit reached");
+        report.wire_bytes+=bytes;return true;
+      };
+      const auto integer=[&](uint64_t value) noexcept {return room(8)&&bank_output_integer(writer,value,meter);};
+      const auto raw=[&](byte_view bytes) noexcept {return room(bytes.size)&&bank_output_raw(writer,bytes,meter);};
+      if(!raw({bank_magic,8,0}))return false;
+      for(const auto value:values)if(!integer(value))return false;
+      uint64_t children[2]{};if(!fixed_children(active.carrier,active.cut,children,err))return false;
+      const uint64_t cuts[]{active.cut,children[0],children[1]};
+      for(const auto cut:cuts){
+        if(!integer(active.carrier.node(cut)->clade.count))return false;
+        auto members=active.carrier.begin_clade(cut);uint64_t rank{},count{};
+        while(active.carrier.next_clade(members,rank)){
+          const auto name=active.carrier.name(rank);++count;
+          if(!integer(name.size)||!raw(name))return false;
+        }
+        if(count!=active.carrier.node(cut)->clade.count)return fail(err,errc::invalid_graph,cut,"RS part bank member traversal is incomplete");
+      }
+      uint64_t total_nodes{},total_edges{};
+      for(size_t i=0;i<=active.donors.size();++i){
+        if(!meter.take(0))return false;
+        const auto& source=i?*active.donors[i-1]:active.carrier;
+        // Reserve the frame and end marker BEFORE the nested writer creates
+        // any payload; the total file limit covers every contributing source.
+        if(report.wire_bytes>limits.max_output_bytes||limits.max_output_bytes-report.wire_bytes<=40)
+          return fail(err,errc::resource_limit,report.wire_bytes,"RS part bank payload byte limit reached");
+        auto native_limits=limits;native_limits.work.max_work-=report.work;
+        native_limits.max_output_bytes=limits.max_output_bytes-report.wire_bytes-40;
+        native_limits.max_nodes-=total_nodes;native_limits.max_edges-=total_edges;
+        rs_checkpoint_metrics native{};
+        const bool saved=source.checkpoint_native(scratch.path(),{&writer_memory,&reload_graph,&reload_fold,&query},native_limits,native,err);
+        if(!checked_add(report.work,native.work,report.work))return fail(err,errc::overflow,0,"RS part bank checkpoint work overflows");
+        report.cancelled=report.cancelled||native.cancelled;
+        if(!saved||!scratch.remember_file(err)||!meter.take(0))return false;
+        if(!checked_add(total_nodes,native.nodes,total_nodes)||!checked_add(total_edges,native.edges,total_edges)||
+           total_nodes>limits.max_nodes||total_edges>limits.max_edges)
+          return fail(err,errc::resource_limit,0,"RS part bank aggregate topology limit reached");
+        if(!checked_add(report.mapped_bytes,native.mapped_bytes,report.mapped_bytes))return fail(err,errc::overflow,0,"RS part bank mapping sum overflows");
+        {
+          input_source input{};const input_limits bounds{.max_input_bytes=native_limits.max_output_bytes,.max_spool_bytes=native_limits.max_output_bytes};
+          if(!input.open(scratch.path(),bounds,query,err))return false;
+          if(!checked_add(report.mapped_bytes,input.metrics().mapped_bytes,report.mapped_bytes))return fail(err,errc::overflow,0,"RS part bank mapping sum overflows");
+          if(!integer(i)||!integer(uint64_t(source.metrics().normalization))||!integer(bank_policy)||!integer(input.view().size)||!raw(input.view()))return false;
+        }
+        if(!scratch.clear_file(err))return false;
+      }
+      return raw({bank_end,8,0})&&writer.finish();
+    }();
+    if(!written||!meter.take(0))return false;
+    if(wire.encoded_bytes!=report.wire_bytes||wire.bytes_written!=report.wire_bytes)
+      return fail(err,errc::invalid_graph,report.wire_bytes,"RS part bank byte plan disagrees with writer");
+    // Re-open the complete outer file before publication. Native PB sections
+    // have already passed their source/observation/topology/full-score checks.
+    {
+      input_source input{};const input_limits bounds{.max_input_bytes=limits.max_output_bytes,.max_spool_bytes=limits.max_output_bytes};
+      if(!input.open(file.path(),bounds,query,err))return false;
+      if(!checked_add(report.mapped_bytes,input.metrics().mapped_bytes,report.mapped_bytes))return fail(err,errc::overflow,0,"RS part bank mapping sum overflows");
+      bank_metadata encoded{};if(!read_bank(input.view(),limits,encoded,meter))return false;
+      if(memcmp(encoded.value,values,sizeof values))return fail(err,errc::invalid_graph,0,"RS part bank metadata changed during encoding");
+      uint64_t children[2]{};if(!fixed_children(active.carrier,active.cut,children,err))return false;
+      const uint64_t cuts[]{active.cut,children[0],children[1]};
+      for(unsigned group=0;group<3;++group){bool equal{};
+        if(!equal_members(active.carrier,cuts[group],encoded.members[group],encoded.counts[group],meter,equal))return false;
+        if(!equal)return fail(err,errc::invalid_graph,group,"RS part bank encoded member identity changed");
+      }
+    }
+    if(!scratch.finish(err)||!meter.take(0)||!file.publish_no_replace(err))return false;
+    report.published=true;return true;
+  }();
+  // file's destructor has now retired its call-owned temporary. A replaced
+  // unrelated pathname is never removed and is reported conservatively.
+  struct stat remaining{};report.temp_cleaned=!report.temp_created||
+    (temporary_path.size()&&lstat(temporary_path.data(),&remaining)<0&&errno==ENOENT);
+  temporary_path=buffer<char>{query,true};
+  report.writer=budget_metrics(writer_memory);report.reload_graph=budget_metrics(reload_graph);
+  report.reload_fold=budget_metrics(reload_fold);report.query=budget_metrics(query);
+  report.completed=completed;return completed;
+}
+
+bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkpoint_limits limits,
+    rs_part_bank_handle& result,resident_rs_part_bank_restore_report& report,error& err) noexcept {
+  report={};timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS part bank name");
+  if(part_bank_)return fail(err,errc::invalid_graph,0,"one RS part bank is already present; retire it first");
+  if(part_bank_generation_==__UINT64_MAX__)return fail(err,errc::overflow,0,"RS part bank generation exhausted");
+  for(const auto& object:objects_)if(object.occupied()&&!strcmp(object.name,name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an object");
+  run_handle run{};error ignored{};
+  if(lookup_run(name,run,ignored))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a retained search");
+  if(merger_name()&&!strcmp(merger_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a retained merger");
+  if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS part bank restore needs a file path");
+  clamp_bank_checkpoint(limits,options_);report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
+  if(!options_.working_bytes||!options_.score_bytes||!options_.controller_bytes)
+    return fail(err,errc::resource_limit,0,"RS part bank restore needs positive backing/controller/query budgets");
+  uint64_t extra{};
+  if(!checked_mul(options_.working_bytes,2,extra)||!checked_add(extra,options_.controller_bytes,extra)||
+     !checked_add(extra,options_.score_bytes,extra)||!checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS part bank restore reservations overflow");
+  if(!admission(extra,false,err))return false;
+  memory_budget reload_graph{options_.working_bytes},query{options_.score_bytes};
+  rs_part_bank_owner* owner{};rs_part_bank_owner::version* staged{};rs_budget_holder* backing{};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();bank_meter meter{limits,report.work,report.cancelled,err};report.attempted=true;
+  const bool completed=[&]() noexcept {
+    if(!meter.take(0))return false;
+    input_source input{};const input_limits bounds{.max_input_bytes=limits.max_output_bytes,.max_spool_bytes=limits.max_output_bytes};
+    if(!input.open(path,bounds,query,err))return false;
+    report.mapped_bytes=input.metrics().mapped_bytes;report.wire_bytes=input.view().size;
+    bank_metadata encoded{};const bool decoded=read_bank(input.view(),limits,encoded,meter,true);
+    limits.work=meter.limits.work;report.max_work=limits.work.max_work;
+    if(!decoded)return false;
+    const auto* v=encoded.value;
+    // Metadata remains exact; execution uses the narrower current and saved
+    // caps. Tile width is an execution choice, while ALL saved classes stay
+    // in scope. A larger saved work ceiling alone is not malformed.
+    if(v[12]>v[8]||v[12]>options_.max_active_sites||!options_.tile_sites)
+      return fail(err,errc::resource_limit,0,"RS part bank complete class domain exceeds this workspace");
+    if(!meter.take(0))return false;
+    auto* owner_allocation=memory_->allocate(sizeof(rs_part_bank_owner),err);if(!owner_allocation)return false;
+    owner=::new(owner_allocation) rs_part_bank_owner{options_.controller_bytes};
+    owner->limits={{.work={v[7]},.max_classes=v[8],.tile_classes=v[9]},v[4],v[5],v[6]};
+    auto* holder_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder_allocation)return false;
+    // One actual immutable backing owner for this complete restored bank. Its
+    // existing working_bytes ceiling bounds ALL source observations/topology.
+    backing=::new(holder_allocation) rs_budget_holder{options_.working_bytes,nullptr};
+    auto* allocation=owner->controller.allocate(sizeof(rs_part_bank_owner::version),err);if(!allocation)return false;
+    staged=::new(allocation) rs_part_bank_owner::version{owner->controller};staged->number=v[2];
+    uint64_t total_nodes{},total_edges{};
+    for(uint64_t i=0;i<=v[3];++i){
+      if(!meter.take())return false;
+      rs_fold* destination=&staged->carrier;
+      if(i){auto* donor_allocation=owner->controller.allocate(sizeof(rs_fold),err);if(!donor_allocation)return false;
+        destination=::new(donor_allocation) rs_fold{};
+        if(!staged->donors.push(destination,err)){destination->~rs_fold();owner->controller.deallocate(destination);return false;}
+        owner->controller.note_copy(sizeof(rs_fold*));
+      }
+      graph loaded{};const load_options graph_options{.memory=&reload_graph,.storage=limits.storage,.workers=1,
+        .max_record_bytes=limits.max_record_bytes,.max_nodes=limits.max_nodes-total_nodes,.max_edges=limits.max_edges-total_edges};
+      if(!load_native(encoded.payloads[i],graph_options,loaded,err)||!meter.take(0)||
+         !finalize_graph(loaded,graph_options,err)||!meter.take(0))return false;
+      if(!checked_add(total_nodes,loaded.nodes.size(),total_nodes)||!checked_add(total_edges,loaded.edges.size(),total_edges)||
+         total_nodes>limits.max_nodes||total_edges>limits.max_edges)
+        return fail(err,errc::resource_limit,0,"RS part bank aggregate topology limit reached");
+      const load_options fold_options{.memory=&backing->budget,.storage=limits.storage,.workers=1,
+        .max_record_bytes=limits.max_record_bytes,.max_nodes=limits.max_nodes,.max_edges=limits.max_edges};
+      rs_fold_metrics preparation{};
+      const bool prepared=destination->initialize_checkpoint(loaded,fold_options,encoded.normalization[i],
+        {limits.work.max_work-report.work},preparation,err);
+      if(!checked_add(report.work,preparation.work,report.work))return fail(err,errc::overflow,0,"RS part bank restore work overflows");
+      if(!prepared||!meter.take(0))return false;
+      if(destination->observations().leaf_count()!=v[10]||destination->observations().site_count()!=v[11]||
+         destination->observations().class_count()!=v[12])return fail(err,errc::malformed,i,"RS part bank source observation counts differ");
+    }
+    staged->cut=__UINT64_MAX__;
+    for(uint64_t cut=0;cut<staged->carrier.node_count();++cut){
+      if(!meter.take())return false;
+      if(cut==staged->carrier.root())continue;
+      bool equal{};
+      if(!equal_members(staged->carrier,cut,encoded.members[0],encoded.counts[0],meter,equal))return false;
+      if(equal){if(staged->cut!=__UINT64_MAX__)return fail(err,errc::malformed,cut,"RS part bank exact anchor is ambiguous");staged->cut=cut;}
+    }
+    if(staged->cut==__UINT64_MAX__)return fail(err,errc::malformed,0,"RS part bank exact anchor is absent");
+    uint64_t children[2]{};if(!fixed_children(staged->carrier,staged->cut,children,err))return false;
+    for(unsigned s=0;s<2;++s){bool equal{};
+      if(!equal_members(staged->carrier,children[s],encoded.members[s+1],encoded.counts[s+1],meter,equal))return false;
+      if(!equal)return fail(err,errc::malformed,s,"RS part bank ordered child members differ");
+    }
+    resident_rs_part_bank_report preparation{};preparation.work=report.work;
+    auto kernel=owner->limits.kernel;kernel.work=limits.work;kernel.cancellation=limits.cancellation;
+    if(kernel.max_classes>options_.max_active_sites)kernel.max_classes=options_.max_active_sites;
+    if(kernel.tile_classes>options_.tile_sites)kernel.tile_classes=options_.tile_sites;
+    const bool prepared=owner->prepare(*staged,kernel,query,preparation,err);
+    report.work=preparation.work;report.cancelled=report.cancelled||preparation.cancelled;
+    if(!prepared||!meter.take(0))return false;
+    const auto& family=staged->metrics;
+    if(family.slot_options[0]!=v[13]||family.slot_options[1]!=v[14]||family.seed_score!=v[15]||family.seed_ua_score!=v[16]||
+       family.pinned_sources!=v[3]+1||family.sources_checked!=v[3])
+      return fail(err,errc::malformed,0,"RS part bank reconstructed domain/version/source order differs");
+    // No named object, handle generation or retained budget list is mutated
+    // until the complete compatible family has passed every synchronous fence.
+    if(!meter.take(0))return false;
+    owner->active=staged;staged=nullptr;memcpy(owner->name,name,strlen(name)+1);
+    backing->next=rs_budgets_;rs_budgets_=backing;part_bank_=owner;
+    result={part_bank_generation_,this};(void)inspect_rs_part_bank(result,report.after,err);
+    report.published=true;return true;
+  }();
+  if(owner){
+    if(!completed)owner->destroy(staged);
+    report.controller=budget_metrics(owner->controller);
+    if(!completed){owner->~rs_part_bank_owner();memory_->deallocate(owner);}
+  }
+  if(backing){report.backing=budget_metrics(backing->budget);
+    if(!completed){backing->~rs_budget_holder();memory_->deallocate(backing);}
+  }
+  report.reload_graph=budget_metrics(reload_graph);report.query=budget_metrics(query);
+  report.completed=completed;return completed;
 }
 
 void workspace::reclaim_rs_budgets() noexcept {

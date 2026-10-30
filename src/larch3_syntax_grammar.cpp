@@ -91,6 +91,8 @@ constexpr atom rs_part_bank_bnb_cached_keyword{atom_kind::literal, {"rs_part_ban
 constexpr atom rs_part_bank_bnb_cached_early_keyword{atom_kind::literal, {"rs_part_bank_bnb_cached_early", 29}};
 constexpr atom rs_part_bank_stats_keyword{atom_kind::literal, {"rs_part_bank_stats", 18}};
 constexpr atom rs_part_bank_retire_keyword{atom_kind::literal, {"rs_part_bank_retire", 19}};
+constexpr atom rs_part_bank_checkpoint_keyword{atom_kind::literal, {"rs_part_bank_checkpoint", 23}};
+constexpr atom rs_part_bank_restore_keyword{atom_kind::literal, {"rs_part_bank_restore", 20}};
 constexpr atom rs_fold_stats_keyword{atom_kind::literal, {"rs_fold_stats", 13}};
 constexpr atom rs_drop_keyword{atom_kind::literal, {"rs_drop", 7}};
 constexpr atom rs_share_keyword{atom_kind::literal, {"rs_share", 8}};
@@ -121,6 +123,10 @@ constexpr atom rs_envelopes_named[]{rs_envelopes_keyword, opening, name, closing
 constexpr atom rs_optimize_named[]{rs_optimize_keyword, opening, name, comma, base_name, closing};
 constexpr atom rs_checkpoint_quoted[]{rs_checkpoint_keyword, opening, name, comma, quoted, closing};
 constexpr atom rs_checkpoint_named[]{rs_checkpoint_keyword, opening, name, comma, alias_name, closing};
+constexpr atom rs_part_bank_checkpoint_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,closing};
+constexpr atom rs_part_bank_checkpoint_named[]{rs_part_bank_checkpoint_keyword,opening,name,comma,alias_name,closing};
+constexpr atom rs_part_bank_restore_quoted[]{rs_part_bank_restore_keyword,opening,name,comma,quoted,closing};
+constexpr atom rs_part_bank_restore_named[]{rs_part_bank_restore_keyword,opening,name,comma,alias_name,closing};
 constexpr atom drop_named[]{drop_keyword, opening, name, closing};
 constexpr atom save_quoted[]{save_keyword, opening, name, comma, quoted, closing};
 constexpr atom save_named[]{save_keyword, opening, name, comma, alias_name, closing};
@@ -185,6 +191,13 @@ constexpr production rs_input_alternative{12,uint64_t{1}<<(stats_kind-1),rs_fold
 constexpr syntax_description rs_input_syntax{&rs_input_alternative,1,true};
 constexpr production rs_spr_alternative{13,uint64_t{1}<<(stats_kind-1),rs_spr_sweep_named,6};
 constexpr syntax_description rs_spr_syntax{&rs_spr_alternative,1,true};
+constexpr production rs_bank_file_alternatives[]{
+  {14,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_quoted,6},
+  {15,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_named,6},
+  {16,uint64_t{1}<<(stats_kind-1),rs_part_bank_restore_quoted,6},
+  {17,uint64_t{1}<<(stats_kind-1),rs_part_bank_restore_named,6}
+};
+constexpr syntax_description rs_bank_file_syntax{rs_bank_file_alternatives,4,true};
 constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_score},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold},
@@ -198,16 +211,21 @@ constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_checkpoint},
   {stats_kind,1,object_path::named,save_format::native,object_query::rs_checkpoint},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold_input},
-  {stats_kind,2,object_path::none,save_format::native,object_query::rs_spr_sweep}
+  {stats_kind,2,object_path::none,save_format::native,object_query::rs_spr_sweep},
+  {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_part_bank_checkpoint},
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_checkpoint},
+  {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_part_bank_restore},
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_restore}
 };
 constexpr production rs_prefix[]{
   {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
   {3,0,rs_fold_stats_named,1},{4,0,rs_drop_named,1},
   {5,0,rs_share_named,1},{6,0,rs_compatible_named,1},
   {7,0,rs_union_named,1},{8,0,rs_envelopes_named,1},{9,0,rs_optimize_named,1},
-  {10,0,rs_checkpoint_quoted,1},{12,0,rs_fold_input_named,1},{13,0,rs_spr_sweep_named,1}
+  {10,0,rs_checkpoint_quoted,1},{12,0,rs_fold_input_named,1},{13,0,rs_spr_sweep_named,1},
+  {14,0,rs_part_bank_checkpoint_quoted,1},{16,0,rs_part_bank_restore_quoted,1}
 };
-constexpr syntax_description rs_keywords{rs_prefix,12,false};
+constexpr syntax_description rs_keywords{rs_prefix,14,false};
 constexpr production object_prefix[]{
   {uint32_t(load_kind),0,load_quoted,1}, {uint32_t(stats_kind),0,stats_named,1},
   {uint32_t(save_kind),0,save_quoted,1}, {uint32_t(drop_kind),0,drop_named,1},
@@ -252,6 +270,8 @@ constexpr atom rs_union_bad[]{rs_union_keyword,opening,role0,comma,role1,comma,r
 constexpr atom rs_envelopes_bad[]{rs_envelopes_keyword,opening,role0,closing};
 constexpr atom rs_optimize_bad[]{rs_optimize_keyword,opening,role0,comma,role1,closing};
 constexpr atom rs_checkpoint_bad[]{rs_checkpoint_keyword,opening,role0,comma,role1,closing};
+constexpr atom rs_part_bank_checkpoint_bad[]{rs_part_bank_checkpoint_keyword,opening,role0,comma,role1,closing};
+constexpr atom rs_part_bank_restore_bad[]{rs_part_bank_restore_keyword,opening,role0,comma,role1,closing};
 constexpr atom drop_bad[]{drop_keyword,opening,role0,closing};
 constexpr atom validate_bad1[]{validate_keyword,opening,role0,closing};
 constexpr atom validate_bad2[]{validate_keyword,opening,role0,comma,role1,closing};
@@ -271,6 +291,10 @@ constexpr production rs_probes[]{
   {9,0,rs_checkpoint_bad,6}
 };
 constexpr syntax_description rs_diagnostics{rs_probes,10,true};
+constexpr production rs_bank_file_probes[]{
+  {13,0,rs_part_bank_checkpoint_bad,6},{15,0,rs_part_bank_restore_bad,6}
+};
+constexpr syntax_description rs_bank_file_diagnostics{rs_bank_file_probes,2,true};
 constexpr atom help_keyword{atom_kind::literal,{"help",4}};
 constexpr atom quit_keyword{atom_kind::literal,{"quit",4}};
 constexpr atom objects_keyword{atom_kind::literal,{"objects",7}};
@@ -2532,8 +2556,9 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   }
   output.problem = context.subject().source;
   syntax_matches matches{};
+  const bool bank_file=output.query==object_query::rs_part_bank_checkpoint||output.query==object_query::rs_part_bank_restore;
   const auto& description = rs ? (output.query==object_query::rs_fold_input?rs_input_syntax:
-                                 output.query==object_query::rs_spr_sweep?rs_spr_syntax:rs_syntax)
+                                 output.query==object_query::rs_spr_sweep?rs_spr_syntax:bank_file?rs_bank_file_syntax:rs_syntax)
                                : output.kind == save_kind ? save_syntax : object_syntax;
   const auto* signatures=rs ? rs_signatures : object_signatures;
   const auto signature_count=rs ? sizeof(rs_signatures)/sizeof(*rs_signatures)
@@ -2570,7 +2595,7 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   if (!diagnostic_ranges(input,stream,locations)) return status::native_error;
   const token_stream diagnostic_stream{&locations,locations.count,diagnostic_token};
   syntax_matches probes{};
-  const auto diagnostic = match(rs ? rs_diagnostics : object_diagnostics,
+  const auto diagnostic = match(rs ? (bank_file?rs_bank_file_diagnostics:rs_diagnostics) : object_diagnostics,
     diagnostic_stream,0,locations.count,probes,{any_role_token,nullptr,1});
   if (diagnostic == status::invalid || diagnostic == status::exhausted) return diagnostic;
   if (diagnostic == status::matched && probes.count == 1) {
@@ -2766,6 +2791,8 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_optimize:return "expected rs_optimize(DEST, GRAMMAR)";
     case object_query::rs_context_optimize:return "expected rs_context_optimize(DEST, CARRIER, CUT, GRAMMAR, PARTITION, SLOT)";
     case object_query::rs_checkpoint:return "expected rs_checkpoint(FOLD, \"PATH\")";
+    case object_query::rs_part_bank_checkpoint:return "expected rs_part_bank_checkpoint(BANK, \"PATH\")";
+    case object_query::rs_part_bank_restore:return "expected rs_part_bank_restore(BANK, \"PATH\")";
     case object_query::inventory:break;
   }
   switch (kind) {
