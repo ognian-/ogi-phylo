@@ -9,7 +9,7 @@ and Larch3; choose its bounded useful scope from the preceding implemented,
 independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-229.md) is independently qualified and ACTUAL COMPLETE.
 [Checkpoint](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/run1-completion-checkpoint.json). [Run2 C230/App262](../ckit/CAMPAIGN-230.md) is independently qualified and ACTUAL COMPLETE.
 [Run2 checkpoint](../ogi-phylo-results/campaign230-larch262.eq3u6xay/run2-completion-checkpoint.json) records2/15. [Run3 C231/App263](../ckit/CAMPAIGN-231.md) is independently qualified and ACTUAL COMPLETE.
-[Run3 checkpoint](../ogi-phylo-results/campaign231-larch263.0puof3a4/run3-completion-checkpoint.json) records3/15. No successor scope is selected here; no fifteen-scope preassignment.
+[Run3 checkpoint](../ogi-phylo-results/campaign231-larch263.0puof3a4/run3-completion-checkpoint.json) records3/15. [Run4 C232/App264](../ckit/CAMPAIGN-232.md) is selected from fully closed Run3 and IN PROGRESS, not counted. No fifteen-scope preassignment.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
