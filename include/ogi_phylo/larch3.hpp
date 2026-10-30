@@ -266,10 +266,10 @@ struct resident_rs_part_display_report {
   bool attempted{},published{},cancelled{};
 };
 struct resident_rs_part_joint_report {
-  rs_fold_handle carrier{},sources[2]{},result{};
+  rs_fold_handle carrier{},sources[3]{},result{};
   rs_part_family_metrics family_preparation{};rs_part_joint_metrics optimization{};
   resident_sample_budget family{},output{},query{};
-  uint64_t part_leaves{},anchor_cut{__UINT64_MAX__},work{},selector_work{};
+  uint64_t source_count{},part_leaves{},anchor_cut{__UINT64_MAX__},work{},selector_work{};
   uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
@@ -2537,6 +2537,11 @@ class workspace {
   // verified upper bound with a nonnegative remaining-class tail bound of0.
   bool create_rs_part_joint(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
       rs_fold_handle source0,rs_fold_handle source1,rs_part_family_limits,rs_part_joint_limits,
+      rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;
+  // A call-local ordered slice of exactly two or three donors. Source wrappers
+  // may retire after this call; the published fixed output owns its topology.
+  bool create_rs_part_joint(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
+      const rs_fold_handle* sources,size_t source_count,rs_part_family_limits,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;
   bool create_rs_context_optimized(const char* destination,rs_fold_handle carrier,uint64_t cut,
       rs_fold_handle grammar,uint64_t root_partition,uint64_t root_slot,rs_joint_limits,

@@ -328,7 +328,21 @@ bool workspace::create_rs_part_display(const char* destination,rs_fold_handle ca
 bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carrier_handle,uint64_t part_leaves,
     rs_fold_handle source0_handle,rs_fold_handle source1_handle,rs_part_family_limits family_limits,rs_part_joint_limits limits,
     rs_fold_handle& result,resident_rs_part_joint_report& report,error& err) noexcept {
-  report={};report.carrier=carrier_handle;report.sources[0]=source0_handle;report.sources[1]=source1_handle;report.part_leaves=part_leaves;
+  const rs_fold_handle sources[]{source0_handle,source1_handle};
+  return create_rs_part_joint(destination,carrier_handle,part_leaves,sources,2,family_limits,limits,result,report,err);
+}
+bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carrier_handle,uint64_t part_leaves,
+    const rs_fold_handle* source_handles,size_t source_count,rs_part_family_limits family_limits,rs_part_joint_limits limits,
+    rs_fold_handle& result,resident_rs_part_joint_report& report,error& err) noexcept {
+  const bool valid_sources=source_handles&&(source_count==2||source_count==3);
+  rs_fold_handle source_copy[3]{};
+  if(valid_sources)for(size_t i=0;i<source_count;++i)source_copy[i]=source_handles[i];
+  report={};report.carrier=carrier_handle;report.source_count=source_count;report.part_leaves=part_leaves;
+  if(!valid_sources){
+    report.optimization.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,source_count,"RS part joint requires exactly two or three donor handles");
+  }
+  for(size_t i=0;i<source_count;++i)report.sources[i]=source_copy[i];
   report.optimization.cache_requested=limits.cache_right;
   report.optimization.bound_early_cut_requested=limits.bound_early_cut;
   timer elapsed{report.total_ns};reclaim_rs_budgets();
@@ -347,8 +361,8 @@ bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carr
   report.max_work=kernel.work.max_work;report.max_classes=kernel.max_classes;report.tile_classes=kernel.tile_classes;
   uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
   const auto* carrier=rs_fold_view(carrier_handle,err);if(!carrier)return false;
-  const rs_fold* sources[2]{rs_fold_view(source0_handle,err),nullptr};if(!sources[0])return false;
-  sources[1]=rs_fold_view(source1_handle,err);if(!sources[1])return false;
+  const rs_fold* sources[3]{};
+  for(size_t i=0;i<source_count;++i){sources[i]=rs_fold_view(source_copy[i],err);if(!sources[i])return false;}
   if(!part_leaves||carrier->metrics().root_union)return fail(err,errc::unsupported,part_leaves,"RS part joint requires a positive proper-clade size and fixed carrier");
   ogi::stop_source cancellation{};
   const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
@@ -376,7 +390,7 @@ bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carr
     auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
     value=::new(allocation) rs_fold{};
     rs_part_family family{};family_limits.kernel=kernel;family_limits.kernel.work.max_work=kernel.work.max_work-report.work;
-    const bool built=family.initialize(*carrier,report.anchor_cut,sources,2,family_memory,query,family_limits,report.family_preparation,err);
+    const bool built=family.initialize(*carrier,report.anchor_cut,sources,source_count,family_memory,query,family_limits,report.family_preparation,err);
     if(!checked_add(report.work,report.family_preparation.work,report.work))return fail(err,errc::overflow,0,"RS part joint command work overflows");
     if(report.work>kernel.work.max_work)return fail(err,errc::overflow,0,"RS part joint construction exceeded command work cap");
     if(!built)return false;

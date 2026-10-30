@@ -934,8 +934,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     return;
   }
   grammar_detail::expression_command_syntax expression{};
-  ckit::grammar::token_range expression_names[4]{};
-  const auto expression_status = grammar_detail::recognize_expression_command(context,begin,end,expression,expression_names,4);
+  ckit::grammar::token_range expression_names[5]{};
+  const auto expression_status = grammar_detail::recognize_expression_command(context,begin,end,expression,expression_names,5);
   if (expression_status != ckit::grammar::status::no_match) {
     if (expression_status != ckit::grammar::status::matched) {
       delta.fail(expression_status == ckit::grammar::status::native_error
@@ -1263,7 +1263,7 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (!opaque || !inputs || count != 2 || action > uint16_t(expression_action::four_names)) {
+  if (!opaque || !inputs || count != 2 || action > uint16_t(expression_action::five_names)) {
     diagnostics.fail("invalid expression command native grammar binding",context.subject().source); return failed();
   }
   const auto mode = expression_action(action);
@@ -1320,7 +1320,7 @@ void resolve_expression_command(ckit::context& context, ckit::delta& delta,
     {context.subject().handle,true},{native.predecessor,bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_expression_command,&native,
-    uint16_t(grammar_detail::expression_action::four_names)+1};
+    uint16_t(grammar_detail::expression_action::five_names)+1};
   const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
       result != ckit::grammar::status::native_error)
@@ -2737,7 +2737,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_joint)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached)||
-      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached_early))){
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached_early)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_joint3)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached_early3))){
     resolve_expression_command(context,delta,grammar_detail::rs_context_semantics());return;
   }
   if (kind == command_kind::help || kind == command_kind::quit || kind == command_kind::objects ||
@@ -4348,6 +4350,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     auto expected = shape(kind);
     const auto query=kind==command_kind::stats?grammar_detail::object_query(value.words[grammar_detail::object_query_word]):
       grammar_detail::object_query::inventory;
+    const bool part3=query==grammar_detail::object_query::rs_part_joint3||query==grammar_detail::object_query::rs_part_bnb_cached_early3;
     if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_fold_input||query==grammar_detail::object_query::rs_share||
         query==grammar_detail::object_query::rs_compatible||query==grammar_detail::object_query::rs_optimize||
         query==grammar_detail::object_query::rs_spr_sweep)expected.names=2;
@@ -4360,6 +4363,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_part_display){expected.names=4;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
        query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early){expected.names=4;expected.numbers=1;}
+    if(part3){expected.names=5;expected.numbers=1;}
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
@@ -4378,7 +4382,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       expected.numbers = uint8_t(expected.names - 2);
     for (size_t i = 0; i < expected.names; ++i)
       memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
-    const auto* numbers = value.words + ((query==grammar_detail::object_query::rs_part_display||
+    const auto* numbers = value.words + (part3?grammar_detail::part3_numeric_word:(query==grammar_detail::object_query::rs_part_display||
       query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
       query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early)?grammar_detail::part_numeric_word:
       reference_rf||query==grammar_detail::object_query::rs_context_optimize?grammar_detail::rf_numeric_word:first_number_word(kind));
@@ -4704,20 +4708,22 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
-    } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
+    } else if (kind==command_kind::stats&&(part3||query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
         query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early)) {
-      rs_fold_handle carrier{},source0{},source1{},fold{};resident_rs_part_joint_report report{};
+      rs_fold_handle carrier{},sources[3]{},fold{};resident_rs_part_joint_report report{};
       rs_part_family_limits family_limits{};rs_part_joint_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;
-      limits.bound_early_cut=query==grammar_detail::object_query::rs_part_bnb_cached_early;
+      limits.bound_early_cut=query==grammar_detail::object_query::rs_part_bnb_cached_early||query==grammar_detail::object_query::rs_part_bnb_cached_early3;
       limits.cache_right=query==grammar_detail::object_query::rs_part_bnb_cached||limits.bound_early_cut;
       limits.bnb=query==grammar_detail::object_query::rs_part_bnb||limits.cache_right;
-      if(!workspace.lookup_rs_fold(names[1],carrier,err)||!workspace.lookup_rs_fold(names[2],source0,err)||
-         !workspace.lookup_rs_fold(names[3],source1,err)||
-         !workspace.create_rs_part_joint(names[0],carrier,numbers[0],source0,source1,family_limits,limits,fold,report,err))return failed();
+      const size_t source_count=part3?3:2;
+      if(!workspace.lookup_rs_fold(names[1],carrier,err))return failed();
+      for(size_t i=0;i<source_count;++i)if(!workspace.lookup_rs_fold(names[i+2],sources[i],err))return failed();
+      if(!workspace.create_rs_part_joint(names[0],carrier,numbers[0],sources,source_count,family_limits,limits,fold,report,err))return failed();
       ++impl_->committed;
       if(output){
         const auto& family=report.family_preparation;const auto& joint=report.optimization;const auto& display=joint.final_display;
         written=fprintf(output,"%s %s status=complete scope=frozen_context_two_slot_family handle=%u:%llu",
+          part3?(limits.bound_early_cut?"rs_part_bnb_cached_early3":"rs_part_joint3"):
           limits.bound_early_cut?"rs_part_bnb_cached_early":limits.cache_right?"rs_part_bnb_cached":limits.bnb?"rs_part_bnb":"rs_part_joint",names[0],fold.slot,static_cast<unsigned long long>(fold.generation));
         const response_number fields[]{
           {"total",joint.score},{"ua",joint.ua_score},{"verified_total",display.verification.score},{"verified_ua",display.verification.ua_score},
@@ -4770,6 +4776,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             {"bound_tail_lower_bound",joint.bound_tail_lower_bound}
           };
           if(!response_numbers(output,early_fields,sizeof(early_fields)/sizeof(*early_fields),false))written=-1;
+        }
+        if(written>=0&&part3){
+          const response_number source_fields[]{{"source_count",report.source_count}};
+          if(!response_numbers(output,source_fields,1,false))written=-1;
         }
         if(written>=0&&fputc('\n',output)==EOF)written=-1;
       }
@@ -6512,6 +6522,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bnb(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); same search with admissible left-prefix pruning.\n"
         "rs_part_bnb_cached(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); BnB with query-local all-class RIGHT response minima.\n"
         "rs_part_bnb_cached_early(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); cached BnB tile-prefix cutoff with remaining-pattern tail bound0.\n"
+        "rs_part_joint3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); exact coherent three-donor two-slot family search.\n"
+        "rs_part_bnb_cached_early3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); three-donor cached BnB with tile-prefix cutoff.\n"
         "rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
         "rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
         "Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"

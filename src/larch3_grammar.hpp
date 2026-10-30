@@ -101,11 +101,14 @@ enum class object_path : uint64_t { none, quoted, named };
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
 // The stats family owns a bounded query selector; no 65th candidate bit.
-enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early };
+enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3 };
 inline constexpr size_t object_query_word=13;
 // Four-name part layout: names1..8, numbers9..11/count12,
 // query13/environment14/tag15. Existing sixteen-word fact stays unchanged.
 inline constexpr size_t part_numeric_word=9,part_numeric_count_word=12;
+// Five-name three-donor layout: names1..10, number11/count12; the query,
+// environment and tag remain13..15 in the same sixteen-word fact.
+inline constexpr size_t part3_numeric_word=11;
 // Existing LOAD kind, separate layout: dest1/2, optional source3/4, strings in
 // three (begin,end,owner) triples5..13, environment14 and selector15. Syntax
 // triples initially carry quoted/named tags, replaced by captured owner IDs.
@@ -384,7 +387,7 @@ struct expression_command_syntax {
   original_arguments arguments{};
   ckit::span problem{};
 };
-enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names, four_names };
+enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names, four_names, five_names };
 struct expression_policy {uint8_t names{},number_word{},count_word{};bool prefix{};};
 expression_policy expression_command_policy(expression_action) noexcept;
 enum class command_role : uint8_t { name, number };
