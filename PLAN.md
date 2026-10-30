@@ -2,8 +2,9 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**7/10 actual completions: C209–215 / App241–247 COMPLETE.**
-[Latest Run7 scope and result](../ckit/CAMPAIGN-215.md).
+**8/10 actual completions: C209–216 / App241–248 COMPLETE.**
+[Latest Run8 scope and result](../ckit/CAMPAIGN-216.md).
+[Prior Run7 scope and result](../ckit/CAMPAIGN-215.md).
 [Prior Run6 scope and result](../ckit/CAMPAIGN-214.md).
 [Prior Run5 scope and result](../ckit/CAMPAIGN-213.md).
 [Prior Run4 scope and result](../ckit/CAMPAIGN-212.md).
@@ -24,8 +25,36 @@ user/larch2 preservation remain required.
 | 5 | [C213/App245](../ckit/CAMPAIGN-213.md) | [checkpoint](../ogi-phylo-results/campaign213-larch245.wjmk2nyl/run5-completion-checkpoint.json) |
 | 6 | [C214/App246](../ckit/CAMPAIGN-214.md) | [checkpoint](../ogi-phylo-results/campaign214-larch246.4bgbht1p/run6-completion-checkpoint.json) |
 | 7 | [C215/App247](../ckit/CAMPAIGN-215.md) | [checkpoint](../ogi-phylo-results/campaign215-larch247.03xg3cvj/run7-completion-checkpoint.json) |
+| 8 | [C216/App248](../ckit/CAMPAIGN-216.md) | [checkpoint](../ogi-phylo-results/campaign216-larch248.wbnp795s/run8-completion-checkpoint.json) |
 
-### Latest verified Run7 — C215 / App247
+### Latest verified Run8 — C216 / App248
+
+App248 shares a private compiled minimum of ATTACHED unit-edge M responses
+between actual BnB ROOT evaluation and the FULL RAW seed summary. Read each slot
+input once, retain its minimum baseline and union only masks at that baseline,
+then execute all four checked parent-state joins. Every original input must have
+four finite responses, including losing inputs after a full union mask; INF-1 is
+valid only with mask15. No early stop at mask15 or baseline0. Failed adds preserve
+local state. ROOT retains selected-singleton or remaining-survivor policy; RAW
+keeps every original alternative and partition. Raw I, observed/public masks,
+witnesses, profiles, strict TOTAL/source ties, reference UA, weights, full envelopes,
+proper-prefix/candidate proofs and independent incumbent/final scorers stay exact.
+The helper owns O(1) scalar state, with no heap/cache/display matrix. Callers own
+work/cancellation and separate ROOT/RAW read/join counters. New work units and
+failure prefixes are not directly comparable with the former state-major loops;
+singleton reads can add overhead, with no CPU/timing/capability win inferred.
+D1/retained1/BnB-OFF bypass both groups; summary-OFF bypasses RAW only. Search
+scratch still retires before final output. Nested charts, broader dominance and
+remaining non-ML parity stay unfinished.
+
+Libogi's shipped buffered output and fallible u64 sorter stay unchanged.
+The attached-response helper is scientific consumer code, not a new generic
+library extraction or public framework.
+
+Production/release qualification remains deferred. Exactly10 actual completions
+then STOP feature/native/successor work, final documents/audit and COMPLETE; no11.
+
+### Prior verified Run7 — C215 / App247
 
 App247 rejects reached nonseed coherent ROOT candidates with exact processed
 cost plus the sealed FULL RAW remaining-class lower bound, only after a complete

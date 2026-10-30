@@ -170,6 +170,20 @@ partial-cache kernel cells525→462/work4572→4236; full-cache kernels5/cells10
 work2624→2585. Query/output peaks stay unchanged. Forced hash replay is accounted
 separately; real D1/retained1 candidate metrics remain0 and checkpoint bytes match.
 No real candidate pruning, timing win or new biological improvement is claimed.
+[C216/App248](../ckit/CAMPAIGN-216.md) shares a private compiled attached-M
+minimum between actual BnB ROOT and the FULL RAW seed summary. One input read
+per alternative plus four checked parent joins per slot preserves all four response
+values; union masks only at the minimum baseline. Validate every finite input,
+including losing inputs after union15; keep raw I/public masks/witnesses separate.
+Selected/survivor ROOT policy and all-original RAW policy remain distinct; all four
+join, UA, partition and weight checks stay. Generated C5 keeps7/UA2/raw2, original
+coverage/proofs/cache traffic and memory with ROOT62reads/184joins and RAW20/40
+at tile1; tile2 ROOT65/192. Wide actual BnB keeps4096 raw/retained products and
+129forms, scores1/prunes4095 with ROOT130/16, RAW128/8 and no new heap matrix.
+Separate counters/work units are actual operations, with singleton overhead and
+no old-work-cap, CPU/timing or scalability inference. D1/retained1/BnB-OFF bypass
+both groups, summary-OFF only RAW; independent full scorers and retired checkpoint
+contracts remain unchanged. No new generic extraction is selected.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored
