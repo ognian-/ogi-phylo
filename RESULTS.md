@@ -2,12 +2,12 @@
 
 ## Current authorization — C219–228 / App251–260
 
-**6/10 new actual completions; goal active.**
-[Run6 C224/App256](../ckit/CAMPAIGN-224.md) is independently qualified and actually completed.
+**7/10 new actual completions; goal active.**
+[Run7 C225/App257](../ckit/CAMPAIGN-225.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. [Run7 C225/App257](../ckit/CAMPAIGN-225.md)
-is selected from independently closed Run6 and IN PROGRESS; it is not counted.
+reviewed and verified predecessor. Run7 follows independently closed Run6;
+no successor is selected before current documentation and audit closure.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -20,7 +20,7 @@ is selected from independently closed Run6 and IN PROGRESS; it is not counted.
 | 4 | [C222/App254](../ckit/CAMPAIGN-222.md) | [checkpoint](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/run4-completion-checkpoint.json) |
 | 5 | [C223/App255](../ckit/CAMPAIGN-223.md) | [checkpoint](../ogi-phylo-results/campaign223-larch255.ct88bnzi/run5-completion-checkpoint.json) |
 | 6 | [C224/App256](../ckit/CAMPAIGN-224.md) | [checkpoint](../ogi-phylo-results/campaign224-larch256.nsgpcdf1/run6-completion-checkpoint.json) |
-| 7 | [C225/App257](../ckit/CAMPAIGN-225.md) | IN PROGRESS; not counted |
+| 7 | [C225/App257](../ckit/CAMPAIGN-225.md) | [checkpoint](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/run7-completion-checkpoint.json) |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
 mechanisms. Full C and decoupled grammar migration remain unfinished. Existing
@@ -38,7 +38,71 @@ Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
 native drain before reserved data, reviewed source-first local commits/no push,
 original reviewed tests before first runtime and exact user/larch2 preservation.
 Exactly10 new actual completions then final documentation/audit and STOP; no11.
-The goal remains active after Run6 and is never terminal COMPLETE at6/10.
+The goal remains active after Run7 and is never terminal COMPLETE at7/10.
+
+### Verified App257 frontier
+
+App257 adds explicit `rs_part_bnb_cached(DEST,CARRIER,PART_LEAVES,S0,S1)` beside exhaustive `rs_part_joint` and uncached `rs_part_bnb`. Native `cache_right` defaults false and rejects use without BnB. After independent full seed verification, cached mode computes four attached RIGHT-response minima for every global class, preparing each RIGHT topology once outside tiles. One existing compiled-tree/message tile is reused for RIGHT extraction and LEFT prefixes. Each prefix retains the same all-class weighted lower bound `sum_c w_c min_a(M_left(a) + min_RIGHT M_right(a) + D(a))`; frozen edge/reference closure enters once. Ordered coherent tuples, first TOTAL ties, UA metadata and independent strict-gain/final whole-output verification remain unchanged.
+
+Cache payload is `32*C` bytes; the reported actual allocation charge includes its header. Existing query/work/cancellation limits charge allocation, growth and candidate-verification overlap; there is no fallback, capacity increase, persistent family cache or node-by-all-class message plane. Cache/tree/tile scratch retires before final owned output. Reports expose allocated rows/payload/charge, extraction work/tiles/cells/topologies, response comparisons/lookups and actual cumulative query allocations/copies/peaks. Generic resize zero-fill follows existing `rs_limits`; explicit infinity initialization and response operations are metered.
+
+Independent tiny controls retain the six coherent TOTALs `[20,22,22,20,22,22]`, proper-prefix bounds `[20,20,22]`, and a reordered seed22 with ordinal1 verified20 before its later tie. Identity BnB scores1/covers5/prunes3 prefixes; strict-gain BnB scores2/covers4/prunes2 and independently verifies one improvement. All modes return20/UA2. Natural width1 measurements:
+
+| Seed case | Mode | Work | Query peak bytes |
+| --- | --- | ---: | ---: |
+| 20 | OFF | 3036 | 2411 |
+| 20 | Uncached ON | 3836 | 2459 |
+| 20 | Cached ON | 2266 | 2411 |
+| 22, strict gain | OFF | 3946 | 2411 |
+| 22, strict gain | Uncached ON | 5091 | 2459 |
+| 22, strict gain | Cached ON | 3521 | 3835 |
+
+The C6 cache charges192+16=208 bytes, prepares2 RIGHT topologies, evaluates60 extraction node/class cells and48 responses, and reads72 cached states across prefixes. Extraction work392 is separate from bound work567. The strict cached query peak exceeds uncached because cache/workspace overlaps candidate work; these controls establish no general memory, allocation, timing or score improvement.
+
+Counterexamples and fences remain explicit: the raw class relaxation18 is not a coherent20 display; a TOTAL4 tie retains identity UA1 despite later UA0 choices; cached query limits can censor while uncached fits. Tests cover weighted/short tails, widths1/uneven/full, reference-split C8, exact/minus1 cache/work/query/output limits, partial extraction and strict verification, cancellation, nonzero temporary-output baseline restoration, and source/family retirement followed by owned checkpoint/fresh reload. Censors withdraw destination/scientific totals/completion. Exactness covers only the declared frozen two-slot family; accumulation/resume, global optimum, full non-ML parity and release qualification remain unfinished.
+
+Source commit: `1da127bdde1e95349154b9f8900eb802e9dcf911`. Original reviewed test commit: `2f3b351339029578db7dd20b4a559bec37105103`. Eight reviewed production files compiled source-first (29 translation units, zero warnings); the original 28-file selected test epoch committed before first runtime. Release/ASan/UBSan each passed all12 affected tests on the first attempt:36 test passes and144 new CLI invocations total. There were no actual App failed commands, runtime retries or source/test repairs; retained658 old test files remained byte-held. Earlier corrections affected archived test-plan metadata only.
+
+Native command cost:10 commands,105 translation-unit compilation attempts, zero warning lines,191.188450588 summed command wall seconds, maximum build RSS316792 KiB and runtime RSS59672 KiB. RSS is the per-command `wait4` child/descendant maximum; these values are not aggregate live compiler memory or product latency.
+
+[Native qualification](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/app-qualified-pre-data.json) and [native audit](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/app-native-epoch-audit.json).
+
+The [reserved full-pattern triplet](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/seedtree-part-cache-receipt.json)
+and [independent review](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/app-data-review.json) validate exhaustive OFF,
+uncached BnB and cached BnB on the same proper 361-leaf, 311/50-child 3×2 family.
+All 597 original names/masks, reference, 1,110 positive weighted patterns and
+29,903 sites remain in scope. Each mode completes the declared six-derivation
+domain at tuple 00, TOTAL 1606/UA0, matching the prior independent six-display
+minimum and preserving the genuinely lower fresh SPR plateau. Both BnB modes
+score one candidate and cover five through three full-pattern prefix bounds and
+three prunes; no strict gain occurs. This is bounded-family exactness, not a global
+tree or grammar optimum.
+
+| Mode | Counted work | Query allocations | Tracked query copies (B) | Query peak (B) |
+| --- | ---: | ---: | ---: | ---: |
+| Exhaustive OFF | 48,958,207 | 356 | 953,936 | 453,600 |
+| Uncached BnB | 43,247,356 | 5,704 | 4,208,208 | 453,600 |
+| Cached BnB | 40,411,100 | 192 | 647,504 | 453,600 |
+
+The cache holds 1,110 four-state rows: 35,520 payload bytes and 35,536 actual
+charged bytes. It prepares two RIGHT topologies, processes 140 extraction tiles /
+219,780 node-class cells, performs 8,880 response updates and 13,320 lookups,
+and counts 1,106,494 extraction work. Total cached work falls by 2,836,256,
+allocations by 5,512 and tracked copies by 3,560,704 B versus uncached BnB.
+The query peak is unchanged. These are workload-specific observations; the tiny
+strict-gain control still demonstrates a higher cached memory peak.
+
+Whole-producer wall observations are 0.435188 / 0.409032 / 0.396287 s and child RSS
+41,228 / 41,240 / 41,244 KiB for OFF / uncached / cached. No isolated-kernel or
+timing-win claim follows. All three source fold handles retire before final
+score/checkpoint; independent host scores and exact frozen-scaffold/selected-child
+traversals agree. Three byte-identical 279,391 B checkpoints match the retained
+seed SHA f778843f7ddd628c53b5d6ce8df2bd4bdf151d5d1fec6ddd1bed77de82b8669f.
+Three fresh raw/input-fold reloads pass. Query scratch returns to zero; the output
+retains its legitimate original observation owner until retirement. Fixed
+checkpoints still do not persist alternative grammar. Accumulation/resume,
+full non-ML parity and production/release qualification remain unfinished.
+
 
 ### Verified App256 frontier
 

@@ -740,3 +740,44 @@ Fixed checkpoints do not persist the alternative grammar. Full non-ML/NN parity,
 accumulation/resume and production/release remain unfinished.
 
 Next scopes must follow measured work/copy/ownership and domain limits from this result; no successor is selected before Run6 closure.
+
+
+## Verified query-local RIGHT response cache — App257
+
+The [reserved full-pattern triplet](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/seedtree-part-cache-receipt.json)
+and [independent review](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/app-data-review.json) validate exhaustive OFF,
+uncached BnB and cached BnB on the same proper 361-leaf, 311/50-child 3×2 family.
+All 597 original names/masks, reference, 1,110 positive weighted patterns and
+29,903 sites remain in scope. Each mode completes the declared six-derivation
+domain at tuple 00, TOTAL 1606/UA0, matching the prior independent six-display
+minimum and preserving the genuinely lower fresh SPR plateau. Both BnB modes
+score one candidate and cover five through three full-pattern prefix bounds and
+three prunes; no strict gain occurs. This is bounded-family exactness, not a global
+tree or grammar optimum.
+
+| Mode | Counted work | Query allocations | Tracked query copies (B) | Query peak (B) |
+| --- | ---: | ---: | ---: | ---: |
+| Exhaustive OFF | 48,958,207 | 356 | 953,936 | 453,600 |
+| Uncached BnB | 43,247,356 | 5,704 | 4,208,208 | 453,600 |
+| Cached BnB | 40,411,100 | 192 | 647,504 | 453,600 |
+
+The cache holds 1,110 four-state rows: 35,520 payload bytes and 35,536 actual
+charged bytes. It prepares two RIGHT topologies, processes 140 extraction tiles /
+219,780 node-class cells, performs 8,880 response updates and 13,320 lookups,
+and counts 1,106,494 extraction work. Total cached work falls by 2,836,256,
+allocations by 5,512 and tracked copies by 3,560,704 B versus uncached BnB.
+The query peak is unchanged. These are workload-specific observations; the tiny
+strict-gain control still demonstrates a higher cached memory peak.
+
+Whole-producer wall observations are 0.435188 / 0.409032 / 0.396287 s and child RSS
+41,228 / 41,240 / 41,244 KiB for OFF / uncached / cached. No isolated-kernel or
+timing-win claim follows. All three source fold handles retire before final
+score/checkpoint; independent host scores and exact frozen-scaffold/selected-child
+traversals agree. Three byte-identical 279,391 B checkpoints match the retained
+seed SHA f778843f7ddd628c53b5d6ce8df2bd4bdf151d5d1fec6ddd1bed77de82b8669f.
+Three fresh raw/input-fold reloads pass. Query scratch returns to zero; the output
+retains its legitimate original observation owner until retirement. Fixed
+checkpoints still do not persist alternative grammar. Accumulation/resume,
+full non-ML parity and production/release qualification remain unfinished.
+
+Continue from these measured work/copy and ownership costs. Persistent alternative grammar accumulation and resume remain unfinished; no successor is selected before Run7 closure.
