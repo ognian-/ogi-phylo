@@ -2,7 +2,7 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The fifteen-campaign batch is8/15 after independently qualified C229/App261 through C236/App268,
+The fifteen-campaign batch is9/15 after independently qualified C229/App261 through C237/App269,
 starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
@@ -14,6 +14,26 @@ below describe closed historical authorizations; this new authorization opens on
 C229–243/App261–275. Scientific contracts remain binding. Exact15 actual new
 both-track completions then STOP/no16, final documentation/audit and COMPLETE LAST.
 
+
+## Verified saved partitioned families — App269
+
+App269 adds concrete format2 checkpoint/reload/add continuation for resident partitioned donor families between synchronous operations. It preserves partitioned intent even for identity-only banks, ordered contributors, limits/version and every authoritative partition row, then reconstructs and compares the full frozen domain and verified seed before publishing a fresh handle. Default strict banks retain format1 and the separate objective bank_policy=1 tag. Owned staging, bounded saved/current resources, rollback, exclusive publication and source/bank retirement remain checked. This saves a concrete family; general grammar persistence, caches, query metrics and in-flight search continuation remain unfinished.
+
+Final qualification is 29 tests/profile: release: 29 qualified results; asan: 29 qualified results; ubsan: 29 qualified results. Qualified new CLI runs report release=82, asan=82, ubsan=82 calls. Original failures and all reviewed repairs remain in the linked raw history and cost ledger.
+
+Historical preservation: 2 files advance with their approved programs retained; 690 of 692 baseline files stay byte-held. 4 new files make the next baseline 696.
+
+Source-first 760d5f95, original tests b8abbcda, current tests b8abbcda. [source epoch](../ogi-phylo-results/campaign237-larch269.mwp32yve/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign237-larch269.mwp32yve/app-tests-manifest.json), [original reviewed tests](../ogi-phylo-results/campaign237-larch269.mwp32yve/app-tests-manifest.json).
+
+Both scientific controller attempts remain preserved as FAIL. The first expected checkpoint cap1e12 instead of the existing native100m cap after one native producer exited0 and published eight owned outputs. Repair1 then reached 18 successful native rows with 16 owned outputs and fresh reloads before its comparison incorrectly required fresh opaque handle generations to match; scientific, search, cache, work and query/output resource fields already agreed. These were controller checks, not production/test/native-child failures. The reviewed repair2 retains 18 exact raw rows and executes 18 new children, giving 36 unique native rows and 32 owned outputs, including 16 retained outputs. Native execution accounting is 1 initial +17 new repair1 +18 new repair2, charged once. [first cap-mismatch attempt](../ogi-phylo-results/campaign237-larch269.mwp32yve/seedtree-partitioned-checkpoint-receipt.json), [second opaque-handle comparison attempt](../ogi-phylo-results/campaign237-larch269.mwp32yve/seedtree-partitioned-checkpoint-receipt-repair1.json), [first immutable science archive](../ogi-phylo-results/campaign237-larch269.mwp32yve/science-repair1-original.json), [second immutable science archive](../ogi-phylo-results/campaign237-larch269.mwp32yve/science-repair2-original.json).
+
+The final selected data receipt completes 36 native children: 4 uninterrupted producers/fresh-restore resumers and 32 fresh owned-tree reloads. All4 modes compare resumed and uninterrupted D4/D5 families after source retirement, saved-bank reconstruction, continued adds and bank retirement. 532 leaves: D4=4 displays, D5=5 displays; 462 leaves: D4=4 displays, D5=5 displays. Full original observations/reference, frozen outside, exact materialized topology and owned-output lifetimes remain independently checked.
+
+The qualified data pass has separate HOST coherent scoring: 10 D5 displays are independently fully scored over 1110 positive-weight classes/29903 sites/597 names, using 13242300 node-class cells and 14.626946506090462 host wall-seconds. D4 scores are the verified subset, not another scoring run. Embedded saved-source HOST audits remain separately recorded in the receipt. These controls establish concrete saved-family continuation; they do not claim a new SPR plateau, global optimum, biological gain or isolated timing win. The original failed controller attempt had already fully scored 10 coherent D5 displays in 15.49717709608376 HOST wall-seconds; repair1 independently repeated 10 in 14.676266465801746 HOST wall-seconds. The qualified repair2 pass above performs its own ten. Across all three attempts there are 30 actual coherent display computations; all three HOST cost blocks remain separate from native wait4 totals.
+
+[Run9 completion checkpoint](../ogi-phylo-results/campaign237-larch269.mwp32yve/run9-completion-checkpoint.json), [final native qualification](../ogi-phylo-results/campaign237-larch269.mwp32yve/root-native-audit.json), [actual costs including failures and retries](../ogi-phylo-results/campaign237-larch269.mwp32yve/root-cost-observations.json), [new saved-family data](../ogi-phylo-results/campaign237-larch269.mwp32yve/seedtree-partitioned-checkpoint-receipt-repair2.json), [independent data review](../ogi-phylo-results/campaign237-larch269.mwp32yve/app-data-review.json).
+
+No successor scope is selected here.
 
 ## Verified resident partitioned banks — App268
 

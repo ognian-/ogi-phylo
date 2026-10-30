@@ -2,7 +2,7 @@
 
 ## Current authorization — C229–243 / App261–275
 
-**8/15 new actual completions; fifteen-campaign authorization active.**
+**9/15 new actual completions; fifteen-campaign authorization active.**
 Start after independently audited COMPLETE C228/App260. Older series remain
 closed history and are never recounted. Each campaign must advance BOTH Ckit/C
 and Larch3; choose its bounded useful scope from the preceding implemented,
@@ -12,26 +12,25 @@ independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-
 [Run3 checkpoint](../ogi-phylo-results/campaign231-larch263.0puof3a4/run3-completion-checkpoint.json) records3/15. [Run4 C232/App264](../ckit/CAMPAIGN-232.md) is independently qualified and ACTUAL COMPLETE.
 [Run4 checkpoint](../ogi-phylo-results/campaign232-larch264.bz934ljb/run4-completion-checkpoint.json) records4/15. [Run5 C233/App265](../ckit/CAMPAIGN-233.md) is independently qualified and ACTUAL COMPLETE.
 [Run5 checkpoint](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/run5-completion-checkpoint.json) records5/15. [Run6 C234/App266](../ckit/CAMPAIGN-234.md) is independently qualified and ACTUAL COMPLETE.
-[Run6 checkpoint](../ogi-phylo-results/campaign234-larch266.dn2uzl16/run6-completion-checkpoint.json) records6/15. [Run7 C235/App267](../ckit/CAMPAIGN-235.md) is independently qualified and ACTUAL COMPLETE. [Run7 completion checkpoint](../ogi-phylo-results/campaign235-larch267.xohhb0zo/run7-completion-checkpoint.json) records7/15. [Run8 C236/App268](../ckit/CAMPAIGN-236.md) is independently qualified and ACTUAL COMPLETE. [Run8 completion checkpoint](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/run8-completion-checkpoint.json) records8/15. [Run9 C237/App269](../ckit/CAMPAIGN-237.md) is selected from fully closed Run8 and IN PROGRESS, not counted. No fifteen-scope preassignment.
+[Run6 checkpoint](../ogi-phylo-results/campaign234-larch266.dn2uzl16/run6-completion-checkpoint.json) records6/15. [Run7 C235/App267](../ckit/CAMPAIGN-235.md) is independently qualified and ACTUAL COMPLETE. [Run7 completion checkpoint](../ogi-phylo-results/campaign235-larch267.xohhb0zo/run7-completion-checkpoint.json) records7/15. [Run8 C236/App268](../ckit/CAMPAIGN-236.md) is independently qualified and ACTUAL COMPLETE. [Run8 completion checkpoint](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/run8-completion-checkpoint.json) records8/15. [Run9 C237/App269](../ckit/CAMPAIGN-237.md) is independently qualified and ACTUAL COMPLETE. [Run9 completion checkpoint](../ogi-phylo-results/campaign237-larch269.mwp32yve/run9-completion-checkpoint.json) records9/15. No successor scope is selected here; no fifteen-scope preassignment.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json),
 [preservation baseline](../ogi-phylo-results/fifteen229-baseline.piru96ua/preservation-baseline.json).
 
-Larch3 supports explicit resident partitioned donor banks alongside default strict
-exact-anchor resident/saved banks and bounded call-local alternative partitions.
-Partitioned banks retain ordered donors across source retirement; partitioned
-checkpointing is explicitly unsupported, and version1 strict persistence stays held.
-Ckit/C supports addresses of complete flat child records through checked named-LOCAL
-member paths and existing exact-compatible pointer/member/dereference copies with
-inherited C/V/CV, current completion, sliced bounds, masks and lifetime checks.
-Nested pointees, indirect nested-parent paths, pointer arithmetic/cells/ABI, broader
-VM/VLA coverage and actual atomics remain unfinished. The complete original
-scientific domain and verified1606/UA0 SPR plateau remain references; no general
-saved partition-family/search continuation is claimed. Libogi strict decimal
-parsing serves both shipped CLIs; its121 tests are held closed history here.
-Full C/grammar migration, non-ML/NN parity and release qualification remain unfinished.
+Larch3 supports resident partitioned donor banks and concrete format2 saved-family
+checkpoint/reload/add continuation between synchronous operations. Default strict
+banks retain format1, the unchanged objective policy and their held scientific
+contracts. General grammar persistence and in-flight search continuation remain
+unfinished. Ckit/C supports checked named-LOCAL whole/subrecord copies, flat or
+nested selected record addresses and compatible pointer transport of whole nested
+records, with current completion, C/V/CV, representation masks and sliced lifetimes.
+Indirect nested member paths, pointer arithmetic/cells/ABI, broader VM/VLA coverage
+and actual atomics remain unfinished. The complete original scientific domain and
+verified 1606/UA0 SPR plateau remain references. Libogi strict decimal parsing serves
+both shipped CLIs; its 121 tests are held closed history here. Full C/grammar
+migration, non-ML/NN parity and release qualification remain unfinished.
 
 Root coordinates max4 compiler jobs globally (normallyC2+App2); authors do not
 build independently. Profiles include runtime serially, CTest1 globally, native
@@ -40,6 +39,24 @@ original reviewed tests commit before first runtime. Preserve failures/oracles,
 use narrow repairs/affected retries, preserve all user/larch2 bytes, local commits
 only/no push. Exactly15 actual new completions then STOP feature/native/successor
 work; no16. Finish documents/proportionate final audit and mark COMPLETE LAST.
+
+### Verified C237 / App269 frontier
+
+App269 adds concrete format2 checkpoint/reload/add continuation for resident partitioned donor families between synchronous operations. It preserves partitioned intent even for identity-only banks, ordered contributors, limits/version and every authoritative partition row, then reconstructs and compares the full frozen domain and verified seed before publishing a fresh handle. Default strict banks retain format1 and the separate objective bank_policy=1 tag. Owned staging, bounded saved/current resources, rollback, exclusive publication and source/bank retirement remain checked. This saves a concrete family; general grammar persistence, caches, query metrics and in-flight search continuation remain unfinished.
+
+Final qualification is 29 tests/profile: release: 29 qualified results; asan: 29 qualified results; ubsan: 29 qualified results. Qualified new CLI runs report release=82, asan=82, ubsan=82 calls. Original failures and all reviewed repairs remain in the linked raw history and cost ledger.
+
+Historical preservation: 2 files advance with their approved programs retained; 690 of 692 baseline files stay byte-held. 4 new files make the next baseline 696.
+
+Source-first 760d5f95, original tests b8abbcda, current tests b8abbcda. [source epoch](../ogi-phylo-results/campaign237-larch269.mwp32yve/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign237-larch269.mwp32yve/app-tests-manifest.json), [original reviewed tests](../ogi-phylo-results/campaign237-larch269.mwp32yve/app-tests-manifest.json).
+
+Both scientific controller attempts remain preserved as FAIL. The first expected checkpoint cap1e12 instead of the existing native100m cap after one native producer exited0 and published eight owned outputs. Repair1 then reached 18 successful native rows with 16 owned outputs and fresh reloads before its comparison incorrectly required fresh opaque handle generations to match; scientific, search, cache, work and query/output resource fields already agreed. These were controller checks, not production/test/native-child failures. The reviewed repair2 retains 18 exact raw rows and executes 18 new children, giving 36 unique native rows and 32 owned outputs, including 16 retained outputs. Native execution accounting is 1 initial +17 new repair1 +18 new repair2, charged once. [first cap-mismatch attempt](../ogi-phylo-results/campaign237-larch269.mwp32yve/seedtree-partitioned-checkpoint-receipt.json), [second opaque-handle comparison attempt](../ogi-phylo-results/campaign237-larch269.mwp32yve/seedtree-partitioned-checkpoint-receipt-repair1.json), [first immutable science archive](../ogi-phylo-results/campaign237-larch269.mwp32yve/science-repair1-original.json), [second immutable science archive](../ogi-phylo-results/campaign237-larch269.mwp32yve/science-repair2-original.json).
+
+The final selected data receipt completes 36 native children: 4 uninterrupted producers/fresh-restore resumers and 32 fresh owned-tree reloads. All4 modes compare resumed and uninterrupted D4/D5 families after source retirement, saved-bank reconstruction, continued adds and bank retirement. 532 leaves: D4=4 displays, D5=5 displays; 462 leaves: D4=4 displays, D5=5 displays. Full original observations/reference, frozen outside, exact materialized topology and owned-output lifetimes remain independently checked.
+
+The qualified data pass has separate HOST coherent scoring: 10 D5 displays are independently fully scored over 1110 positive-weight classes/29903 sites/597 names, using 13242300 node-class cells and 14.626946506090462 host wall-seconds. D4 scores are the verified subset, not another scoring run. Embedded saved-source HOST audits remain separately recorded in the receipt. These controls establish concrete saved-family continuation; they do not claim a new SPR plateau, global optimum, biological gain or isolated timing win. The original failed controller attempt had already fully scored 10 coherent D5 displays in 15.49717709608376 HOST wall-seconds; repair1 independently repeated 10 in 14.676266465801746 HOST wall-seconds. The qualified repair2 pass above performs its own ten. Across all three attempts there are 30 actual coherent display computations; all three HOST cost blocks remain separate from native wait4 totals.
+
+[Run9 completion checkpoint](../ogi-phylo-results/campaign237-larch269.mwp32yve/run9-completion-checkpoint.json), [final native qualification](../ogi-phylo-results/campaign237-larch269.mwp32yve/root-native-audit.json), [actual costs including failures and retries](../ogi-phylo-results/campaign237-larch269.mwp32yve/root-cost-observations.json), [new saved-family data](../ogi-phylo-results/campaign237-larch269.mwp32yve/seedtree-partitioned-checkpoint-receipt-repair2.json), [independent data review](../ogi-phylo-results/campaign237-larch269.mwp32yve/app-data-review.json).
 
 ### Verified C236 / App268 frontier
 
