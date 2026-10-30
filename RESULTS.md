@@ -2,28 +2,50 @@
 
 ## Current authorization — C219–228 / App251–260
 
-**0/10 new actual completions; goal active.** The verified C218/App250 frontier
-is the starting point. Each new campaign must advance both tracks, and each next
-scope is selected from the preceding implemented, reviewed and verified result.
-[New ledger](../ogi-phylo-results/ten219-state.json),
+**1/10 new actual completions; goal active.**
+[Run1 C219/App251](../ckit/CAMPAIGN-219.md) is independently qualified and actually completed.
+The verified C218/App250 frontier remains the starting point; older work is not
+recounted. Select each next bounded scope from its implemented, independently
+reviewed and verified predecessor. Run2 is not selected by this result.
+[Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
 
-Ckit/C follows the dependency-guided difficult families with authored syntax and
-semantic rules and small compiled mechanisms. Concrete reusable utilities should
-extend libogi's existing facilities. Larch3 follows RS-DIRECTION: pin the real
-seedtree input/objective, reach a complete legal SPR no-improver sweep, then run
-active admissible BnB over all weighted reference-aware patterns and a compatible
-SPR-enriched family. User-reported targets are SPR1611 then BnB1609; these remain
-unreproduced here. Earlier1640/1623 controls do not establish that trajectory.
-Every incumbent needs independent owned full scoring; resource stops remain
-incomplete, and a witness is distinct from an exact scoped optimum.
+| New run | Shared scope | Actual completion |
+| --- | --- | --- |
+| 1 | [C219/App251](../ckit/CAMPAIGN-219.md) | [checkpoint](../ogi-phylo-results/campaign219-larch251.rmdf24au/run1-completion-checkpoint.json) |
+
+Ckit/C follows authored syntax/semantic rules and small compiled current-source
+mechanisms. Full C and decoupled grammar migration remain unfinished. Libogi's
+existing borrowed output/sort foundations remain held; no generic extraction is
+counted in Run1. Larch3 keeps the original full-name observations/reference and
+all weighted reference-aware patterns. Declared comb normalization is now explicit;
+it is not SPR plateau or active enriched-family BnB. The user's SPR1611/BnB1609
+trajectory remains unreproduced; preserve genuinely better results without forcing
+scores, changing observations or adding offsets.
 
 Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
-native drain before reserved data, source-first local commits/no push, original
-reviewed tests before first runtime and byte-exact user/larch2 preservation.
+native drain before reserved data, reviewed source-first local commits/no push,
+original reviewed tests before first runtime and exact user/larch2 preservation.
 Exactly10 new actual completions then final documentation/audit and STOP; no11.
-The previous series below stays closed; its STOP applies to that authorization.
+The goal remains active after Run1 and is never terminal COMPLETE at1/10.
+
+### Verified App251 frontier
+
+Authored rs_fold_input preserves finalized child and complete name-list order;
+rs_fold retains lexical full-name-clade order. Construction provenance stays
+separate from observation compatibility. Binary checkpoints preserve all597 full
+names/original masks/reference after source retirement. All1110 positive-weight
+patterns cover29903 sites; eight reserved processes verify four owned checkpoints
+and independent scores/fresh reloads. No grammar-resume capability is claimed.
+
+[App result](../ogi-phylo-results/campaign219-larch251.rmdf24au/app-result.json),
+[independent review](../ogi-phylo-results/campaign219-larch251.rmdf24au/app-independent-review.json) and
+[real controls](../ogi-phylo-results/campaign219-larch251.rmdf24au/seedtree-policy-receipt.json) record Release49 as27 initial
+passes plus22 affected repaired passes; ASan49/UBSan49 pass first runtime. The
+preserved66-atom configuration failure is repaired with separate60/6-atom authored
+families, holding64-atom admission and all tests. Final source6d5fab2/tests d626e22
+are committed. SPR1611/BnB1609 remain unresolved; normalization is not search.
 
 ## Closed previous authorization — C209–218 / App241–250
 

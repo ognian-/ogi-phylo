@@ -18,6 +18,36 @@ on the continued existence of a `/tmp` file, original RS code, archived referenc
 trajectories or additional real datasets. Seedtree and 20C are the real-data
 targets; generate small exhaustive fixtures for correctness.
 
+The C219–228/App251–260 authorization gives the full-pattern seedtree path
+priority. Pin the original named observations/reference and the declared binary
+normalization, then run accepted SPR to a fresh complete legal no-improver sweep.
+The user's expected plateau is TOTAL1611, followed by active admissible BnB to
+TOTAL1609 in a compatible SPR-enriched grammar. Preserve genuinely better actual
+scores; these are reproduction targets, not values to force. Use every weighted
+reference-aware pattern, with sound bounds covering the complete remaining tail.
+Retained alternatives must form a real nontrivial domain with actual branches,
+bounds and pruning, alongside equivalent-domain exhaustive/independent controls.
+Independently materialize/full-score every incumbent before lowering an upper
+bound. Report a feasible witness separately from completed exact scoped search.
+
+The guide's left comb follows input child order; the shipped default instead
+sorts source children by lexical full-name clades before combing. These are
+different declared resolutions, not a constant score offset. [C219/App251](../ckit/CAMPAIGN-219.md)
+implements and qualifies explicit input-order construction while preserving the
+default. All1110 weighted patterns/29903 sites give original lexical1640/UA1
+versus input1637/UA1; the four-move endpoint is1623/UA1 under both. Owned
+checkpoints and fresh reloads preserve597 names/original masks/reference. The
+normalization difference3 is not SPR progress or a uniform offset; plateau1611
+and active enriched-family BnB1609 remain unresolved. Construction provenance
+must not invent observation
+incompatibility between otherwise compatible explicit binary forms. Fixed
+checkpoints already preserve the resolved topology. Existing1640/1623 controls
+stopped after four accepted moves and do not establish a plateau or active BnB.
+Radius/patience/commit/work/time stops remain bounded or incomplete; none is a
+complete-neighborhood no-improver certificate. See the
+[current direction](../ogi-phylo-results/ten219-direction.json) and
+[pinned provenance](../ogi-phylo-results/ten219-baseline.u2nby37d/seedtree-provenance.json).
+
 The initial **Stage 1 fixed native-tree observation/objective seam is implemented
 and verified** by [C199/App231](../ckit/CAMPAIGN-199.md): owned original masks,
 reference-aware classes, per-site I/M scoring and an authored score query.
