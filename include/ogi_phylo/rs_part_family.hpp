@@ -17,8 +17,8 @@ struct rs_part_family_metrics {
   rs_context_metrics context{};rs_score_metrics seed_verification{};
   uint64_t anchor_cut{},part_leaves{},slot_leaves[2]{},slot_options[2]{},derivations{};
   // Legacy slot fields describe partition0. The bounded partitioned entry
-  // point admits at most carrier+two donors; strict families have only p0.
-  uint64_t partition_count{};rs_part_partition_metrics partition[3]{};
+  // point admits at most carrier+three donors; strict families have only p0.
+  uint64_t partition_count{};rs_part_partition_metrics partition[4]{};
   uint64_t classes{},sites{},logical_leaves{},sources_checked{},pinned_sources{};
   // Explicit new option/pin-pointer snapshots only. Frozen-context member/row
   // copies and buffer growth remain in the family budget's tracked copies.
@@ -108,7 +108,7 @@ class rs_part_family {
   rs_part_family& operator=(const rs_part_family&)=delete;
   bool initialize(const rs_fold& anchor,uint64_t anchor_cut,const rs_fold* const* sources,size_t source_count,
       memory_budget& family,memory_budget& query,rs_part_family_limits,rs_part_family_metrics&,error&) noexcept;
-  // Opt-in call-local domain: at most two donors. Exact ordered child-member
+  // Opt-in call-local domain: at most three donors. Exact ordered child-member
   // matches union slot options; different partitions remain alternatives.
   // initialize() retains its strict original ordered-child membership fence.
   bool initialize_partitioned(const rs_fold& anchor,uint64_t anchor_cut,const rs_fold* const* sources,size_t source_count,

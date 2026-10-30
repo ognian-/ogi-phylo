@@ -45,7 +45,7 @@ bool response(const rs_context_detail::message& m,unsigned a,uint64_t& out,error
 }
 struct rs_part_family::state {
   memory_budget* memory{};rs_context context{};
-  buffer<rs_fold*> pins;part_partition first;part_partition* other[2]{};
+  buffer<rs_fold*> pins;part_partition first;part_partition* other[3]{};
   uint64_t partition_count{1};
   rs_part_family_metrics metrics{};bool ready{};
   explicit state(memory_budget& owner) noexcept
@@ -115,7 +115,7 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
     if(!limits.kernel.tile_classes||!limits.max_options||(!sources&&source_count))
       return fail(err,errc::invalid_graph,source_count,"RS part source/options/tile request is invalid");
     if(source_count>limits.max_sources)return fail(err,errc::resource_limit,source_count,"RS part source limit reached");
-    if(partitioned&&source_count>2)return fail(err,errc::unsupported,source_count,"RS partitioned part admits at most two donors");
+    if(partitioned&&source_count>3)return fail(err,errc::unsupported,source_count,"RS partitioned part admits at most three donors");
     if(cut>=anchor.node_count()||cut==anchor.root())return fail(err,errc::unsupported,cut,"RS part anchor must be a proper internal clade");
     uint64_t anchor_children[2]{};if(!children(anchor,cut,anchor_children,work))return false;
     for(size_t i=0;i<source_count;++i){
@@ -242,7 +242,7 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
         if(derivations>limits.max_derivations)return fail(err,errc::resource_limit,derivations,"RS part derivation limit reached");
         if(fresh[0]||fresh[1]){
           if(!part){
-            if(data_->partition_count>=3)return fail(err,errc::unsupported,data_->partition_count,"RS part partition limit reached");
+            if(data_->partition_count>=4)return fail(err,errc::unsupported,data_->partition_count,"RS part partition limit reached");
             auto* allocation=family.allocate(sizeof(part_partition),err);if(!allocation)return false;
             part=::new(allocation) part_partition{family};
             data_->other[data_->partition_count-1]=part;selected_partition=data_->partition_count++;

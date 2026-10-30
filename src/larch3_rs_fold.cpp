@@ -1136,11 +1136,10 @@ bool workspace::create_rs_part_joint_selected(const char* destination,rs_fold_ha
     auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
     value=::new(allocation) rs_fold{};
     rs_part_family family{};family_limits.kernel=kernel;family_limits.kernel.work.max_work=kernel.work.max_work-report.work;
-    // Only the two-donor call-local path opts into alternative root
-    // partitions. Three-donor calls and resident/persisted banks stay strict.
-    const bool built=source_count==2?
-      family.initialize_partitioned(*carrier,report.anchor_cut,sources,source_count,family_memory,query,family_limits,report.family_preparation,err):
-      family.initialize(*carrier,report.anchor_cut,sources,source_count,family_memory,query,family_limits,report.family_preparation,err);
+    // Both bounded call-local donor counts admit alternative root partitions.
+    // Resident/persisted banks retain strict ordered child membership.
+    const bool built=family.initialize_partitioned(*carrier,report.anchor_cut,sources,source_count,
+        family_memory,query,family_limits,report.family_preparation,err);
     if(!checked_add(report.work,report.family_preparation.work,report.work))return fail(err,errc::overflow,0,"RS part joint command work overflows");
     if(report.work>kernel.work.max_work)return fail(err,errc::overflow,0,"RS part joint construction exceeded command work cap");
     if(!built)return false;
