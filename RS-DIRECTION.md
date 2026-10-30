@@ -48,6 +48,20 @@ complete-neighborhood no-improver certificate. See the
 [current direction](../ogi-phylo-results/ten219-direction.json) and
 [pinned provenance](../ogi-phylo-results/ten219-baseline.u2nby37d/seedtree-provenance.json).
 
+[C220/App252](../ckit/CAMPAIGN-220.md) implements one exhaustive rooted-binary
+SPR sweep with cut-recomputed residual messages and every legal target, including
+the virtual-UA stem. All1192cuts/1,376,836move pairs and1110weighted patterns/29903
+sites complete on the pinned original input-order carrier:1637/UA1 to1629/UA1.
+The source-retired owned checkpoint preserves all597 original names/masks/reference;
+independent host scoring and fresh native reload agree. Query peak1,614,864B and
+23,179,325,164work are measured; whole producer153.135s/33988KiB is not an isolated
+kernel benchmark. Provisional exhaustive ranks are not pruning incumbents; full
+seed/terminal winner/final owned output are independently verified. No UB/BnB is
+used in this first sweep. The1629 result needs repeated accepted descent and a
+fresh complete no-improver sweep;1611/1609 remain unresolved targets. Retain useful
+compatible alternatives for later grammar enrichment rather than treating a fixed
+checkpoint as a resumed grammar. [Actual evidence](../ogi-phylo-results/campaign220-larch252._3c1jauk/seedtree-spr-sweep-receipt.json).
+
 The initial **Stage 1 fixed native-tree observation/objective seam is implemented
 and verified** by [C199/App231](../ckit/CAMPAIGN-199.md): owned original masks,
 reference-aware classes, per-site I/M scoring and an authored score query.

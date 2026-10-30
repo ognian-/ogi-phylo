@@ -2,12 +2,12 @@
 
 ## Current authorization — C219–228 / App251–260
 
-**1/10 new actual completions; goal active.**
-[Run1 C219/App251](../ckit/CAMPAIGN-219.md) is independently qualified and actually completed.
+**2/10 new actual completions; goal active.**
+[Run2 C220/App252](../ckit/CAMPAIGN-220.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. [Run2 C220/App252](../ckit/CAMPAIGN-220.md)
-is selected from closed Run1 and IN PROGRESS; it is not counted as complete.
+reviewed and verified predecessor. Run2 follows closed Run1; no successor is
+selected before current documentation and audit closure.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -15,22 +15,57 @@ is selected from closed Run1 and IN PROGRESS; it is not counted as complete.
 | New run | Shared scope | Actual completion |
 | --- | --- | --- |
 | 1 | [C219/App251](../ckit/CAMPAIGN-219.md) | [checkpoint](../ogi-phylo-results/campaign219-larch251.rmdf24au/run1-completion-checkpoint.json) |
-| 2 | [C220/App252](../ckit/CAMPAIGN-220.md) | IN PROGRESS; not counted |
+| 2 | [C220/App252](../ckit/CAMPAIGN-220.md) | [checkpoint](../ogi-phylo-results/campaign220-larch252._3c1jauk/run2-completion-checkpoint.json) |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
-mechanisms. Full C and decoupled grammar migration remain unfinished. Libogi's
-existing borrowed output/sort foundations remain held; no generic extraction is
-counted in Run1. Larch3 keeps the original full-name observations/reference and
-all weighted reference-aware patterns. Declared comb normalization is now explicit;
-it is not SPR plateau or active enriched-family BnB. The user's SPR1611/BnB1609
-trajectory remains unreproduced; preserve genuinely better results without forcing
-scores, changing observations or adding offsets.
+mechanisms. Full C and decoupled grammar migration remain unfinished. Existing
+libogi buffered output now also serves sampling provenance maps; encoding,
+publication and scientific schema stay local. No new generic primitive is counted.
+Larch3 preserves all original names/masks/reference and1110 positive weighted
+patterns/29903 sites. The first full legal SPR sweep accepts1637to1629/UA1;
+it is one improving move, without a postmove plateau or active enriched-family
+BnB. SPR1611/BnB1609 remain reproduction targets; preserve genuinely better scores
+without forcing values, changing observations or adding offsets.
 
 Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
 native drain before reserved data, reviewed source-first local commits/no push,
 original reviewed tests before first runtime and exact user/larch2 preservation.
 Exactly10 new actual completions then final documentation/audit and STOP; no11.
-The goal remains active after Run1 and is never terminal COMPLETE at1/10.
+The goal remains active after Run2 and is never terminal COMPLETE at2/10.
+
+### Verified App252 frontier
+
+Authored rs_spr_sweep scans every proper nonroot cut and legal residual edge,
+including ancestor and virtual-UA placements, with recomputed residual directional
+messages. All weighted classes contribute to one coherent candidate TOTAL; no UB
+or pruning is used. Provisional ranks are not incumbents. Full seed, temporary
+terminal winner and final owned output are independently scored before publication.
+An improving sweep is one accepted move; only a fresh complete no-improver sweep
+can establish this declared rooted-binary plateau. Resource censors stay Incomplete.
+
+[App result](../ogi-phylo-results/campaign220-larch252._3c1jauk/app-result.json),
+[independent review](../ogi-phylo-results/campaign220-larch252._3c1jauk/app-independent-review.json) and
+[reserved real sweep](../ogi-phylo-results/campaign220-larch252._3c1jauk/seedtree-spr-sweep-receipt.json)
+record1192 cuts/1,376,836 move pairs across1110 positive patterns/29903 sites:
+1637/UA1 to1629/UA1. All597 original names/masks/reference survive source retirement,
+279391-byte owned checkpoint, independent host scoring and fresh native reload.
+Actual work23,179,325,164, query peak1,614,864B and output peak339320B are charged;
+whole producer153.135s/33988KiB and reload0.0624s are not isolated kernel timings.
+No plateau, BnB, target reproduction or timing/biological win is claimed.
+
+Original Release54 passes; the later explicit CLI-ceiling refinement has one
+focused CLI pass with53 unaffected passes held. ASan54/UBSan54 pass first runtime.
+Source6657434 then db2dbd2 and original tests0d92c40 then ad94c88 are committed.
+Native API100B default stays; advertised CLI1T is honored, while actual work fits
+100B. Native qualification costs12 commands/532.481s summed wall/248 compile
+attempts/zero warnings; per-child build peak338648KiB is not aggregate RSS.
+Sampling map output now adopts existing libogi buffered_fd_sink, preserving local
+encoding,65552B charge, explicit finish/close/errors and partial-file policy;
+independent rollover/short-write controls pass. No new generic primitive is claimed.
+
+Repeated SPR descent/fresh plateau and compatible retained alternatives with active
+enriched-family BnB remain next scientific gaps; fullC/non-ML parity/release remain
+unfinished. The1629 witness is the new continuation point, not a1611 plateau.
 
 ### Verified App251 frontier
 
