@@ -7,7 +7,8 @@ Start after independently audited COMPLETE C228/App260. Older series remain
 closed history and are never recounted. Each campaign must advance BOTH Ckit/C
 and Larch3; choose its bounded useful scope from the preceding implemented,
 independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-229.md) is independently qualified and ACTUAL COMPLETE.
-[Checkpoint](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/run1-completion-checkpoint.json). The next scope is not yet selected; no fifteen-scope preassignment.
+[Checkpoint](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/run1-completion-checkpoint.json). [Run2 C230/App262](../ckit/CAMPAIGN-230.md) is selected from fully closed Run1
+and IN PROGRESS; not counted. No fifteen-scope preassignment.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
