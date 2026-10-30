@@ -652,3 +652,38 @@ Topology variation is not response-profile or BnB traction; branch/bound/prune
 behavior and equivalent-domain full-pattern controls still require execution.
 Use the actual1606/UA0 checkpoint as the verified upper bound. No successor is
 selected before Run4 closure. [Metadata-only evidence](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/app-post-plateau-factorability.json).
+
+
+## Verified bounded part/context bridge — App255
+
+A bounded proper-anchor family now retains ordered fixed child alternatives
+under a fresh current scaffold. Fixed tuple scoring joins both attached child
+messages with frozen D and one reference closure; owned whole materialization
+receives independent full TOTAL/UA verification. Persistent state is O(C) context
+rows plus pinned source/options; query responses are tiled, without a partN*C
+message plane. The authored rs_part_display command exposes this compiled seam.
+The native weighted oracle has six coherent scores20/22, versus per-class
+relaxation18, so relaxed rows cannot be published as one display. Construction,
+scoring and materialization are implemented; native joint optimization and active
+branch/bound/prune behavior remain unfinished. No successor is selected before
+Run5 closure.
+
+The [reserved full-pattern control](../ogi-phylo-results/campaign223-larch255.ct88bnzi/seedtree-part-family-receipt.json)
+and [independent data review](../ogi-phylo-results/campaign223-larch255.ct88bnzi/app-data-review.json) validate all six fixed
+displays on the actual1606/UA0 plateau scaffold: L0/R0=1606/UA0, L0/R1=1608/UA0, L1/R0=1619/UA0, L1/R1=1621/UA0, L2/R0=1611/UA0, L2/R1=1613/UA0.
+Every display retains all597 original names/masks/reference,1110 positive weighted
+classes and29903 sites. Direct ordered-shape comparison checks the frozen outside
+and chosen311/50-leaf children; independent host scores and six fresh raw/fold
+reloads agree after source retirement. All six owned checkpoints are retained.
+
+The exhaustive minimum is1606 in ONLY this frozen-context3x2
+domain. This is an external six-display control, not native joint search or BnB.
+The actual1606/UA0 upper bound is preserved unless a strictly lower verified
+candidate exists. The producer and six fresh reloads use1.548s
+summed child wall time, with maximum child RSS41748KiB;
+these include load/preparation/scoring/checkpoint costs and establish no timing
+win. Each command records about22.97M total work, query peak453600B, family
+peak149408B and output peak339320B. Logical source-option copies96B exclude
+context copies; tracked family/output copies are145064/283624B. One8MiB source
+observation owner remains after source-handle retirement and retires with outputs.
+Full non-ML/NN parity and production/release qualification remain unfinished.

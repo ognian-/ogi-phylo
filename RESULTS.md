@@ -2,12 +2,12 @@
 
 ## Current authorization — C219–228 / App251–260
 
-**4/10 new actual completions; goal active.**
-[Run4 C222/App254](../ckit/CAMPAIGN-222.md) is independently qualified and actually completed.
+**5/10 new actual completions; goal active.**
+[Run5 C223/App255](../ckit/CAMPAIGN-223.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. [Run5 C223/App255](../ckit/CAMPAIGN-223.md)
-is selected from independently closed Run4 and IN PROGRESS; it is not counted.
+reviewed and verified predecessor. Run5 follows independently closed Run4;
+no successor is selected before current documentation and audit closure.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -18,7 +18,7 @@ is selected from independently closed Run4 and IN PROGRESS; it is not counted.
 | 2 | [C220/App252](../ckit/CAMPAIGN-220.md) | [checkpoint](../ogi-phylo-results/campaign220-larch252._3c1jauk/run2-completion-checkpoint.json) |
 | 3 | [C221/App253](../ckit/CAMPAIGN-221.md) | [checkpoint](../ogi-phylo-results/campaign221-larch253.1p57076c/run3-completion-checkpoint.json) |
 | 4 | [C222/App254](../ckit/CAMPAIGN-222.md) | [checkpoint](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/run4-completion-checkpoint.json) |
-| 5 | [C223/App255](../ckit/CAMPAIGN-223.md) | IN PROGRESS; not counted |
+| 5 | [C223/App255](../ckit/CAMPAIGN-223.md) | [checkpoint](../ogi-phylo-results/campaign223-larch255.ct88bnzi/run5-completion-checkpoint.json) |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
 mechanisms. Full C and decoupled grammar migration remain unfinished. Existing
@@ -36,7 +36,40 @@ Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
 native drain before reserved data, reviewed source-first local commits/no push,
 original reviewed tests before first runtime and exact user/larch2 preservation.
 Exactly10 new actual completions then final documentation/audit and STOP; no11.
-The goal remains active after Run4 and is never terminal COMPLETE at4/10.
+The goal remains active after Run5 and is never terminal COMPLETE at5/10.
+
+### Verified App255 frontier
+
+App255 adds bounded `rs_part_family` construction, `score_display(L,R)` and owned whole-scaffold `materialize_display(L,R)`, exposed through `rs_part_display(DEST,CARRIER,PART_LEAVES,S0,S1,L,R)`. A proper native anchor retains two ordered child-option lists, current-first exact ordered-shape deduplication and the original whole observation domain. Each fixed tuple joins both attached child messages with the current scaffold's frozen D exactly once. Contextual scoring supplies TOTAL; independent whole-output scoring supplies verified TOTAL/UA. This slice does not implement family optimization or BnB.
+
+The independent eight-leaf assignment oracle checks all six 3×2 displays: TOTAL `[20,22,22,20,22,22]`, UA2 throughout, versus the incoherent per-class relaxation18. Different donor outside topologies are ignored; changing the current outside lowers each TOTAL by1 and UA to1. Tests cover wire/native IDs, ordered growth/permutation/deduplication, full-domain rejection even for unused duplicates, exact work/byte limits and cancellation, partial materialization/verification rollback, nonzero budget baselines and displaced-owner retirement. A current topology distinct from its original observation owner yields an owned unlisted display19/UA1 that survives all family/donor/current wrappers and passes whole-checkpoint verification and fresh-process controls. All653 old tracked tests remain byte-exact.
+
+Release qualification is composed from56 original passes plus the sole affected CLI retry; the preserved initial failure was an invalid EOF-semicolon test premise, repaired by changing one negative string to omit a separator between statements. ASan57 and UBSan57 passed on their first runtimes. Separate reviewed pre-runtime source repairs corrected the actual action-binding count and propagated an already-recorded nested cancellation flag; original epochs remain archived.
+
+App native commands:13, summed wall498.287s,245 compilation attempts, zero warnings; peak build/runtime RSS360508/404624KiB. The measured fixed display used341 scoring work,909 including materialization/verification, query peak2987B and output peak46477B. These are bounded affected checks, without a timing-win or release/parity claim.
+
+The [reserved full-pattern control](../ogi-phylo-results/campaign223-larch255.ct88bnzi/seedtree-part-family-receipt.json)
+and [independent data review](../ogi-phylo-results/campaign223-larch255.ct88bnzi/app-data-review.json) validate all six fixed
+displays on the actual1606/UA0 plateau scaffold: L0/R0=1606/UA0, L0/R1=1608/UA0, L1/R0=1619/UA0, L1/R1=1621/UA0, L2/R0=1611/UA0, L2/R1=1613/UA0.
+Every display retains all597 original names/masks/reference,1110 positive weighted
+classes and29903 sites. Direct ordered-shape comparison checks the frozen outside
+and chosen311/50-leaf children; independent host scores and six fresh raw/fold
+reloads agree after source retirement. All six owned checkpoints are retained.
+
+The exhaustive minimum is1606 in ONLY this frozen-context3x2
+domain. This is an external six-display control, not native joint search or BnB.
+The actual1606/UA0 upper bound is preserved unless a strictly lower verified
+candidate exists. The producer and six fresh reloads use1.548s
+summed child wall time, with maximum child RSS41748KiB;
+these include load/preparation/scoring/checkpoint costs and establish no timing
+win. Each command records about22.97M total work, query peak453600B, family
+peak149408B and output peak339320B. Logical source-option copies96B exclude
+context copies; tracked family/output copies are145064/283624B. One8MiB source
+observation owner remains after source-handle retirement and retires with outputs.
+Full non-ML/NN parity and production/release qualification remain unfinished.
+
+[Native result](../ogi-phylo-results/campaign223-larch255.ct88bnzi/app-qualified-pre-data.json) and [native audit](../ogi-phylo-results/campaign223-larch255.ct88bnzi/app-native-epoch-audit.json).
+
 
 ### Verified App254 frontier
 
