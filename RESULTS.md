@@ -2,8 +2,10 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**9/10 actual completions: C209–217 / App241–249 COMPLETE.**
-[Latest Run9 scope and result](../ckit/CAMPAIGN-217.md).
+**10/10 actual completions: C209–218 / App241–250 COMPLETE.**
+[Final Run10 scope and result](../ckit/CAMPAIGN-218.md).
+**Feature/native/successor work STOPPED; no eleventh campaign is authorized.**
+[Prior Run9 scope and result](../ckit/CAMPAIGN-217.md).
 [Prior Run8 scope and result](../ckit/CAMPAIGN-216.md).
 [Prior Run7 scope and result](../ckit/CAMPAIGN-215.md).
 [Prior Run6 scope and result](../ckit/CAMPAIGN-214.md).
@@ -28,8 +30,87 @@ user/larch2 preservation remain required.
 | 7 | [C215/App247](../ckit/CAMPAIGN-215.md) | [checkpoint](../ogi-phylo-results/campaign215-larch247.03xg3cvj/run7-completion-checkpoint.json) |
 | 8 | [C216/App248](../ckit/CAMPAIGN-216.md) | [checkpoint](../ogi-phylo-results/campaign216-larch248.wbnp795s/run8-completion-checkpoint.json) |
 | 9 | [C217/App249](../ckit/CAMPAIGN-217.md) | [checkpoint](../ogi-phylo-results/campaign217-larch249.o33bv5f9/run9-completion-checkpoint.json) |
+| 10 | [C218/App250](../ckit/CAMPAIGN-218.md) | [checkpoint](../ogi-phylo-results/campaign218-larch250.buom6gyq/run10-completion-checkpoint.json) |
 
-### Latest verified Run9 — C217 / App249
+### Final verified Run10 — C218 / App250
+
+App250 bounds the existing one-cut contextual domain: identity ordinal0 followed
+by every LISTED fixed alternative of one selected candidate ROOT slot. Raw admission,
+fixed/clade/observation compatibility and all candidate limits precede pruning.
+Independently full-score the pinned identity and match context TOTAL/UA; it is a
+feasible incumbent. Evaluate source-ordered scalar batches<=64 with RAW I plus
+incoming D, which already contains the cut edge and fixed-reference UA once.
+Natural infeasible infinity and checked finite joins/weights remain; ROOT attached-M
+caches/minima never substitute for raw I. After a complete positive tile and positive
+class tail, subtotal>=verified UB proves a later candidate cannot strictly improve
+because remaining costs are nonnegative. A rejected subtotal is never a score.
+Only full strict improvements are temporarily spliced/full-scored before UB lowers;
+terminal batch processing follows original order, so delayed updates only reduce
+pruning. Final output is independently checked for saved whole-witness TOTAL AND UA.
+Complete scored(including identity)+rejected equals raw admitted candidates; actual
+listed class cells equal C*(scored-1)+rejected processed, and processed+skipped=C*
+rejected. classes_completed is max actual candidate prefix, which can be<C after
+all listed candidates are certified nonimproving. Kernel replays, per-record tiles/
+checks, batch bytes and identity/improver/final verification costs remain separate.
+Remove all-candidate totals in favor of charged bounded records; retain O(A) roots/
+metadata, O(C) context rows and node*tile planes. Batch replays and independent
+verification can add work; no unconditional memory/kernel/timing saving is claimed.
+Temporary owners overlap live search scratch and must restore the exact pre-temp
+output baseline before UB changes. Scratch retires before final output. Every raw/
+class/work/byte/cancel/overflow censor stays Incomplete/unavailable, even after a
+valid local rejection. Completed identity selection means no strict improvement
+only in this finite listed domain, not no-winner or neighborhood convergence.
+
+Libogi's borrowed buffered output and repaired fallible u64 sorter remain held
+foundations. No new generic utility, header/component extraction or library run is
+counted in this final campaign; contextual scientific mechanisms stay local.
+
+[App result](../ogi-phylo-results/campaign218-larch250.buom6gyq/app-result.json): source `3f7f4ef`,
+original/final tests retained in [the manifest](../ogi-phylo-results/campaign218-larch250.buom6gyq/app-tests-manifest.json) and
+[independent qualification](../ogi-phylo-results/campaign218-larch250.buom6gyq/app-independent-review.json).
+RELEASE47 FIRST PASS; ASAN47 FIRST PASS; UBSAN47 FIRST PASS.
+The qualified default-ON three-class CLI identity case has three raw candidates,
+all full-splice TOTAL1/UA0. Both listed candidates reject after the first tile with
+positive zero-cost tail: width1/2 gives max actual prefix1/2, scored1/rejected2,
+listed class cells2/4, processed2/4, skipped4/2 and one actual kernel tile. The
+identity is feasible/independently verified; full contextual envelopes remain1.
+Source-retired checkpoint and fresh reload keep TOTAL1/UA0. The late-only case
+keeps identity/listed-duplicate2/UA0 and last listed1/UA0; both listed candidates
+finish all3classes, scored3/rejected0/classcells6 with one verified strict-improver
+temporary. Width1/2 gives kernel tiles3/2 and per-record tiles6/4/checks4/2.
+Native completion-OFF uses the same bounded engine; batch1/2/64/clamp/>64 controls,
+identity/raw-cap/UA ties, exact raw-I-vs-M/natural-infinity/weight guards and nonzero
+baseline/temp-failure/query/work censors qualify separately. Existing authored
+command syntax and workspace publication/cleanup remain unchanged.
+
+Actual qualified Release contextual rows (current units):
+
+```text
+context_bounded mode=0 raw=3 scored=1 rejected=2 class_cells=2 skipped=4 batches=1 capacity=2 kernel_tiles=1 selected=0 total=1 ua=0 identity_verified=1 incumbent_verified=0 work=832 query_peak_bytes=2944
+context_bounded mode=1 raw=3 scored=3 rejected=0 class_cells=6 skipped=0 batches=1 capacity=2 kernel_tiles=3 selected=2 total=1 ua=0 identity_verified=1 incumbent_verified=1 work=1259 query_peak_bytes=4297
+context_bounded mode=2 raw=3 scored=3 rejected=0 class_cells=4 skipped=0 batches=1 capacity=2 kernel_tiles=2 selected=1 total=2 ua=0 identity_verified=1 incumbent_verified=1 work=1046 query_peak_bytes=4297
+context_pressure completion=0 candidates=66 capacity=64 record_bytes=1552 batches=2 scored=66 rejected=0 class_cells=195 kernel_tiles=6 kernel_cells=390 work=7529 query_peak_bytes=17608
+context_pressure completion=1 candidates=66 capacity=64 record_bytes=1552 batches=2 scored=1 rejected=65 class_cells=65 kernel_tiles=2 kernel_cells=130 work=6546 query_peak_bytes=17608
+```
+
+[Real control qualification](../ogi-phylo-results/campaign218-larch250.buom6gyq/app-independent-review.json) identifies the
+exercised real domains, exact TOTAL/UA/full names/reference/leaf observations,
+source-retired owned checkpoints/fresh reload and actual work/probe drift.
+Generated bounded contexts establish this feature; ROOT/D1 regression controls
+are not evidence of new real contextual pruning, biological improvement, timing
+or scalability. No unchanged-work claim is inferred from matching artifact bytes.
+
+Actual 9 commands sum401.485s/210TUs; peak build RSS331844KiB, 0 warning lines. No nonzero command in this selected track ledger. [Costs](../ogi-phylo-results/campaign218-larch250.buom6gyq/root-cost-observations.json) retain all actual commands; wall sums are not campaign elapsed time, aggregate RSS or performance comparisons.
+
+Exactly ten new coordinated campaigns are delivered. Feature, native and
+successor work are STOPPED; no eleventh campaign/scout/preparation is authorized.
+Terminal work is limited to documents and proportionate source/history/link/clean/
+native-idle/user-preservation closure; goal COMPLETE is the last action after audit PASS.
+Full C, decoupled grammar migration, remaining non-ML parity and production/release
+qualification remain unfinished and are not claimed by this closed authorization.
+
+
+### Prior verified Run9 — C217 / App249
 
 App249 adds optimizer-only componentwise ATTACHED-M dominance after complete
 profile equivalence within one existing ROOT partition/slot. One fixed EARLIER

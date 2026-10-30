@@ -199,6 +199,30 @@ Generated public seven-source raw49→equality7→final2 keeps TOTAL1/UA0/raw0,
 removes5 alternatives and scores1/prunes1 of the final domain. Equality-only
 scores1/prunes6. Work rises7694→7885 while query peak17745B stays held;
 this is exact reduction with191 units of overhead, not a work/timing win.
+[C218/App250](../ckit/CAMPAIGN-218.md) bounds the existing contextual identity+
+listed fixed-part domain with scalar batches<=64 and verified-incumbent early
+nonimprovement completion. RAW I joins incoming D with cut edge/fixed UA once;
+ROOT attached-M minima/caches are not used. Identity is independently full-scored;
+only full source-ordered strict improvers may lower UB after temporary whole-witness
+verification. A positive complete tile plus subtotal>=verifiedUB resolves only its
+later nonimproving candidate when a positive nonnegative class tail remains.
+Retain raw candidates, scored(identity once)+rejected coverage, processed+skipped
+class accounting, max actual prefix, actual replays and seed/improver/final costs.
+Bounded totals do not remove O(A) metadata/O(C) rows or guarantee lower memory,
+kernel work or runtime. Temporary output restores its preexisting baseline and
+search scratch retires before independently verified final output. Resource/cancellation censors remain
+Incomplete; invalid/unsupported/numeric failures retain unavailable statuses.
+Identity selection is feasible scoped completion, not no-winner or
+neighborhood convergence. OFF/batch controls, full-splice/endpoint oracles and
+source-retired ownership/checkpoints qualify in the terminal campaign.
+The public66-candidate control retains64 charged records (1552B): completion
+OFF→ON keeps the same winner/TOTAL/UA and query peak17608B while candidate/class
+cells195→65, kernel cells390→130 and current work7529→6546. This synthetic
+control demonstrates bounded capacity and actual skipped work, without a real-data
+contextual-pruning, unconditional peak-memory or wall-time claim.
+The C209–218/App241–250 ten-campaign authorization is complete; feature/native/
+successor work is STOPPED. Future parity/direction prose below is not authorization
+for an eleventh campaign.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored

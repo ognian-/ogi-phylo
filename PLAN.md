@@ -2,8 +2,10 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**9/10 actual completions: C209–217 / App241–249 COMPLETE.**
-[Latest Run9 scope and result](../ckit/CAMPAIGN-217.md).
+**10/10 actual completions: C209–218 / App241–250 COMPLETE.**
+[Final Run10 scope and result](../ckit/CAMPAIGN-218.md).
+**Feature/native/successor work STOPPED; no eleventh campaign is authorized.**
+[Prior Run9 scope and result](../ckit/CAMPAIGN-217.md).
 [Prior Run8 scope and result](../ckit/CAMPAIGN-216.md).
 [Prior Run7 scope and result](../ckit/CAMPAIGN-215.md).
 [Prior Run6 scope and result](../ckit/CAMPAIGN-214.md).
@@ -28,8 +30,50 @@ user/larch2 preservation remain required.
 | 7 | [C215/App247](../ckit/CAMPAIGN-215.md) | [checkpoint](../ogi-phylo-results/campaign215-larch247.03xg3cvj/run7-completion-checkpoint.json) |
 | 8 | [C216/App248](../ckit/CAMPAIGN-216.md) | [checkpoint](../ogi-phylo-results/campaign216-larch248.wbnp795s/run8-completion-checkpoint.json) |
 | 9 | [C217/App249](../ckit/CAMPAIGN-217.md) | [checkpoint](../ogi-phylo-results/campaign217-larch249.o33bv5f9/run9-completion-checkpoint.json) |
+| 10 | [C218/App250](../ckit/CAMPAIGN-218.md) | [checkpoint](../ogi-phylo-results/campaign218-larch250.buom6gyq/run10-completion-checkpoint.json) |
 
-### Latest verified Run9 — C217 / App249
+### Final verified Run10 — C218 / App250
+
+App250 bounds the existing one-cut contextual domain: identity ordinal0 followed
+by every LISTED fixed alternative of one selected candidate ROOT slot. Raw admission,
+fixed/clade/observation compatibility and all candidate limits precede pruning.
+Independently full-score the pinned identity and match context TOTAL/UA; it is a
+feasible incumbent. Evaluate source-ordered scalar batches<=64 with RAW I plus
+incoming D, which already contains the cut edge and fixed-reference UA once.
+Natural infeasible infinity and checked finite joins/weights remain; ROOT attached-M
+caches/minima never substitute for raw I. After a complete positive tile and positive
+class tail, subtotal>=verified UB proves a later candidate cannot strictly improve
+because remaining costs are nonnegative. A rejected subtotal is never a score.
+Only full strict improvements are temporarily spliced/full-scored before UB lowers;
+terminal batch processing follows original order, so delayed updates only reduce
+pruning. Final output is independently checked for saved whole-witness TOTAL AND UA.
+Complete scored(including identity)+rejected equals raw admitted candidates; actual
+listed class cells equal C*(scored-1)+rejected processed, and processed+skipped=C*
+rejected. classes_completed is max actual candidate prefix, which can be<C after
+all listed candidates are certified nonimproving. Kernel replays, per-record tiles/
+checks, batch bytes and identity/improver/final verification costs remain separate.
+Remove all-candidate totals in favor of charged bounded records; retain O(A) roots/
+metadata, O(C) context rows and node*tile planes. Batch replays and independent
+verification can add work; no unconditional memory/kernel/timing saving is claimed.
+Temporary owners overlap live search scratch and must restore the exact pre-temp
+output baseline before UB changes. Scratch retires before final output. Every raw/
+class/work/byte/cancel/overflow censor stays Incomplete/unavailable, even after a
+valid local rejection. Completed identity selection means no strict improvement
+only in this finite listed domain, not no-winner or neighborhood convergence.
+
+Libogi's borrowed buffered output and repaired fallible u64 sorter remain held
+foundations. No new generic utility, header/component extraction or library run is
+counted in this final campaign; contextual scientific mechanisms stay local.
+
+Exactly ten new coordinated campaigns are delivered. Feature, native and
+successor work are STOPPED; no eleventh campaign/scout/preparation is authorized.
+Terminal work is limited to documents and proportionate source/history/link/clean/
+native-idle/user-preservation closure; goal COMPLETE is the last action after audit PASS.
+Full C, decoupled grammar migration, remaining non-ML parity and production/release
+qualification remain unfinished and are not claimed by this closed authorization.
+
+
+### Prior verified Run9 — C217 / App249
 
 App249 adds optimizer-only componentwise ATTACHED-M dominance after complete
 profile equivalence within one existing ROOT partition/slot. One fixed EARLIER
