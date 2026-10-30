@@ -2,7 +2,7 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The fifteen-campaign batch is3/15 after independently qualified C229/App261, C230/App262 and C231/App263,
+The fifteen-campaign batch is4/15 after independently qualified C229/App261 through C232/App264,
 starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
@@ -905,3 +905,18 @@ minima; it rebuilds privately before publication. Mandatory prefix work and
 loader/finalization bounds remain disclosed separately. This supports continued
 family addition between synchronous operations; it does not resume an in-flight
 search frontier or establish a general grammar continuation/global optimum.
+
+
+## Verified shared checkpoint publication — App264
+
+App264 lifts exclusive sibling-temporary publication into compiled libogi ogi::io::owned_temporary_file and keeps a thin owned_native_file adapter for fixed-tree and accumulated-bank checkpoints. Generic code borrows stable caller-owned destination/template storage and owns exclusive creation, descriptor transfer, inode-checked cleanup and no-replace link publication. Caller finish/close precedes publish; successful link commits even if later temporary cleanup fails. Unknown identity cleanup stays conservative and replaced foreign inodes remain untouched. POSIX use requires stable distinct path storage and coordinated nonconcurrent pathname mutation; inode checks do not promise race-proof publication. Fallible path allocation/copy accounting,4095-byte policy, errors and codecs remain in the adapter. No allocation framework/templates/archive/scientific schema are added. Both checkpoint consumer implementations and37 scientific files remain byte-held.
+
+Standalone Release configuration first failed when Ninja module scanning broke the actual reflection probe. Reviewed SCAN_FOR_MODULES=OFF and clearing only the failed cached probe permit a real successful probe, with no preseeded bypass; sanitizer configurations use the same explicit OFF policy and actual probes. The first standalone test build then exposed libc stdint macros from the new public header before held libogi declarations. A minimal reviewed magic/cstdint.hpp/private-type/cast repair changes two production files after that failed build, before first runtime; all25 test-map files remain held. Original source-first, setup failures, compile failure and current repair/dependency epochs are preserved separately.
+
+Focused controls exercise19 generic and6 adapter groups, syscall faults, descriptor/CLOEXEC/lifecycle, foreign inodes, existing file/directory/symlink destinations, exact budgets/charges, post-link cleanup and both checkpoint consumers’ full-score/fresh restore/reload behavior. All118 historical Libogi and676 App test/helper files stay held; no new CLI programs. App6+Libogi2 pass on their first runtime attempts in Release/ASan/UBSan:8 selected tests/profile,24 final profile/test pairs and24 actual attempts. The combined count includes Libogi2.
+
+Combined App/Libogi native observations:21 commands,33 TU attempts,0 warning lines and59.905 summed command-seconds; peak build/runtime child RSS143084/122660 KiB. Failed standalone configuration and header-composition build attempts are included. Command sums are not elapsed campaign time; RSS is per command, not aggregate memory or a performance comparison. CPU and allocation/copy savings were not measured.
+
+No new scientific data or topology domain is required or measured for this utility scope. Run3’s independently verified597-name/1110-pattern/29903-site seedtree1606/UA0 and saved-family continuation in3x2/1x5 domains remain retained history. This utility extraction makes no timing/allocation-saving, global-optimum or parity-completion claim.
+
+[result](../ogi-phylo-results/campaign232-larch264.bz934ljb/app-result.json), [original generic source-first](../ogi-phylo-results/campaign232-larch264.bz934ljb/libogi-source-first.json), [current generic production](../ogi-phylo-results/campaign232-larch264.bz934ljb/libogi-current-production.json), [current App/dependency binding](../ogi-phylo-results/campaign232-larch264.bz934ljb/app-current-production.json), [configure repair review](../ogi-phylo-results/campaign232-larch264.bz934ljb/libogi-configure-repair1-review.json), [header repair review](../ogi-phylo-results/campaign232-larch264.bz934ljb/libogi-source-compile-repair1-review.json), [test review](../ogi-phylo-results/campaign232-larch264.bz934ljb/app-test-review.json) and [independent native qualification](../ogi-phylo-results/campaign232-larch264.bz934ljb/run4-native-qualification-audit.json).
