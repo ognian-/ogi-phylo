@@ -89,7 +89,7 @@ def root_passes(row):
     profiles = 1 + int(row["profile_equality_passes"]) if int(row["profile_alternatives"]) else 0
     scoring = (int(row["bound_passes"]) + int(row["derivations_scored"])
                if row["branched"] == "1" else int(row["batches"]))
-    return profiles + scoring
+    return profiles + int(row["dominance_passes"]) + scoring
 
 
 def assert_bound_completion(test, row):
@@ -118,12 +118,39 @@ def assert_bound_completion(test, row):
     test.assertEqual(bool(early), bool(int(row["bound_skipped_classes"])))
 
 
+DOMINANCE_FIELDS = ("dominance_passes", "dominance_tiles", "dominance_pairs",
+                    "dominance_class_cells", "dominance_removed", "dominance_work")
+
+
+def assert_dominance(test, row):
+    raw, profile, retained = (int(row[key]) for key in
+                              ("derivations", "profile_retained_derivations", "retained_derivations"))
+    test.assertLessEqual(retained, profile)
+    test.assertLessEqual(profile, raw)
+    test.assertGreaterEqual(retained, 1)
+    passes, tiles, pairs, cells, removed, work = (int(row[key]) for key in DOMINANCE_FIELDS)
+    if not passes:
+        test.assertEqual((tiles, pairs, cells, removed, work), (0, 0, 0, 0, 0))
+    else:
+        classes, width = (int(row[key]) for key in ("classes", "max_tile_classes"))
+        test.assertEqual(tiles, passes * ((classes + width - 1) // width))
+        test.assertGreater(pairs, 0)
+        test.assertGreaterEqual(cells, pairs)
+        test.assertGreater(work, 0)
+        test.assertGreaterEqual(int(row["work"]), work)
+    test.assertEqual(bool(removed), retained < profile)
+    if not int(row["profile_alternatives"]):
+        test.assertEqual(profile, raw)
+        test.assertEqual(tuple(row[key] for key in DOMINANCE_FIELDS), ("0",) * len(DOMINANCE_FIELDS))
+
+
 def assert_default_response_cache(test, row, passes, occurrences=None):
     """These bounded CLI fixtures fit the default cache's complete class prefix."""
     classes, width, nodes = (int(row[key]) for key in ("classes", "max_tile_classes", "reachable_forms"))
     tiles = (classes + width - 1) // width
     assert_bound_completion(test, row)
     assert_attached_minima(test, row)
+    assert_dominance(test, row)
     rejected = int(row["candidate_rejected"])
     processed = int(row["candidate_rejected_class_cells"])
     skipped_tiles = int(row["candidate_skipped_tiles"])

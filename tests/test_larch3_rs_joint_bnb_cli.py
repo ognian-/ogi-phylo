@@ -33,10 +33,11 @@ class RsJointBnbCli(unittest.TestCase):
 
     def complete(self, actual, total, ua, ordinal, retained, occurrences=4):
         row = self.rows(actual, "rs_optimize ")[0]
-        self.assertEqual(tuple(row[key] for key in ("status", "completed", "verified", "published", "scoped_optimal", "branched")), ("complete", "1", "1", "1", "1", "1"))
+        self.assertEqual(tuple(row[key] for key in ("status", "completed", "verified", "published", "scoped_optimal", "branched")), ("complete", "1", "1", "1", "1", "1" if retained > 1 else "0"))
         self.assertEqual(tuple(int(row[key]) for key in ("total", "ua", "selected_derivation", "retained_derivations")), (total, ua, ordinal, retained))
         self.assertEqual(int(row["derivations_scored"]) + int(row["derivations_pruned"]), retained)
-        self.assertEqual((row["batches"], row["batch_capacity"], row["query_current_bytes"]), ("0", "0", "0"))
+        self.assertEqual((row["batches"], row["batch_capacity"], row["query_current_bytes"]),
+                         ("0", "0", "0") if retained > 1 else ("1", "1", "0"))
         classes = int(row["classes"])
         self.assertEqual(int(row["class_derivation_cells"]), classes * int(row["derivations_scored"]) + int(row["candidate_rejected_class_cells"]))
         self.assertEqual(int(row["bound_class_cells"]) + int(row["bound_skipped_classes"]), classes * int(row["bound_passes"]))
@@ -79,8 +80,9 @@ class RsJointBnbCli(unittest.TestCase):
             a.write_bytes(encoded((LEFT1, RIGHT_B), reference, masks)); b.write_bytes(encoded((LEFT0, RIGHT_A), reference, masks))
             for tile in (1, 4):
                 actual = self.invoke(prefix(a, b) + 'rs_optimize(winner,grammar);rs_drop(grammar);rs_score(winner);rs_drop(winner);objects;', ("--tile-sites", str(tile)))
-                self.successful(actual); row = self.complete(actual, 2, 0, 0, 4)
-                self.assertEqual(tuple(row[key] for key in ("derivations_scored", "derivations_pruned", "prefixes_visited", "incumbents_verified", "seed_derivation")), ("1", "3", "1", "1", "0"))
+                self.successful(actual); row = self.complete(actual, 2, 0, 0, 1)
+                self.assertEqual(tuple(row[key] for key in ("profile_retained_derivations", "dominance_removed", "derivations_scored", "derivations_pruned", "prefixes_visited", "incumbents_verified", "seed_derivations")),
+                                 ("4", "2", "1", "0", "0", "0", "0"))
 
     def test_gap_earlier_UA1_and_positive_retained_seed(self):
         with tempfile.TemporaryDirectory(prefix="ogi-bnb-controls-") as temporary:
@@ -88,7 +90,7 @@ class RsJointBnbCli(unittest.TestCase):
             for mode, total, ua, ordinal in (("gap", 9, 0, 2), ("ua_tie", 3, 1, 0)):
                 a.write_bytes(old_fixture(mode=mode)); b.write_bytes(old_fixture(True, mode))
                 actual = self.invoke(prefix(a, b) + 'rs_envelopes(grammar);rs_optimize(winner,grammar);rs_drop(grammar);rs_score(winner);rs_drop(winner);objects;')
-                self.successful(actual); row = self.complete(actual, total, ua, ordinal, 2)
+                self.successful(actual); row = self.complete(actual, total, ua, ordinal, 2 if mode == "gap" else 1)
                 self.assertEqual(row["derivations"], "4")
                 self.assertEqual(int(self.rows(actual, "rs_envelopes ")[0]["relaxed_total"]), 7 if mode == "gap" else 3)
             reference, masks = quartet_data(1, 2)

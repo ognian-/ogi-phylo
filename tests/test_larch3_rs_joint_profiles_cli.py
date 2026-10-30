@@ -51,28 +51,44 @@ def objective(tree, reference, rows):
 def oracle(left, right, reference, rows):
     columns = [(ref, tuple(row[site] for row in rows)) for site, ref in enumerate(reference)]
     classes = list(dict.fromkeys(columns)); weights = [columns.count(key) for key in classes]
-    groups, retained = 0, 1
+    groups, profile_retained, retained, dominance_removed = 0, 1, 1, 0
+    survivors = []
     for choices in (left, right):
         profiles = []
         for tree in choices:
-            baseline, masks = 0, []
+            baseline, masks, attached = 0, [], []
             for (_, column), weight in zip(classes, weights):
                 values = inside(tree, column); minimum = min(values)
                 masks.append(sum(1 << state for state, cost in enumerate(values) if cost == minimum))
                 baseline += weight * minimum
-            profiles.append((tuple(masks), baseline))
+                # Attach the child endpoint to EACH parent state explicitly.
+                # Comparing raw inside rows would prove a different relation.
+                attached.append(tuple(min(cost + (parent != child) for child, cost in enumerate(values))
+                                      for parent in range(4)))
+            profiles.append((tuple(masks), baseline, attached))
         selected = {}
-        for ordinal, (mask, baseline) in enumerate(profiles):
+        for ordinal, (mask, baseline, _) in enumerate(profiles):
             if mask not in selected or baseline < selected[mask][0]:
                 selected[mask] = baseline, ordinal
-        groups += len(selected); retained *= len(selected)
+        equal = sorted(value[1] for value in selected.values()); kept = []
+        for ordinal in equal:
+            # Literal four-state/class inequality, with one fixed earlier
+            # alternative across all classes. No minimum/subset shortcut.
+            if any(all(a <= b for left_row, right_row in zip(profiles[earlier][2], profiles[ordinal][2])
+                       for a, b in zip(left_row, right_row)) for earlier in kept):
+                dominance_removed += 1
+            else:
+                kept.append(ordinal)
+        groups += len(selected); profile_retained *= len(selected); retained *= len(kept)
+        survivors.append(tuple(kept))
     scores = [objective((a, b), reference, rows) for a in left for b in right]
     ordinal = min(range(len(scores)), key=lambda index: scores[index][0])
     relaxed = sum(min(objective((a, b), ref, [[row[site]] for row in rows])[0]
                       for a in left for b in right) for site, ref in enumerate(reference))
     return {"total": scores[ordinal][0], "ua": scores[ordinal][1], "ordinal": ordinal,
             "classes": len(classes), "sites": len(reference), "raw": len(scores),
-            "retained": retained, "alternatives": len(left) + len(right),
+            "retained": retained, "profile_retained": profile_retained, "dominance_removed": dominance_removed,
+            "survivors": tuple(survivors), "alternatives": len(left) + len(right),
             "groups": groups, "removed": len(left) + len(right) - groups, "relaxed": relaxed,
             "raw_scores": scores}
 
@@ -115,6 +131,7 @@ class RsJointProfilesCli(unittest.TestCase):
         for field, key in (("total", "total"), ("ua", "ua"), ("selected_derivation", "ordinal"),
                            ("classes", "classes"), ("sites", "sites"), ("derivations", "raw"),
                            ("retained_derivations", "retained"),
+                           ("profile_retained_derivations", "profile_retained"), ("dominance_removed", "dominance_removed"),
                            ("profile_alternatives", "alternatives"), ("profile_groups", "groups"), ("profile_removed", "removed")):
             self.assertEqual(int(row[field]), expected[key], (field, row))
         self.assertEqual(int(row["derivations_scored"]) + int(row["derivations_pruned"]), expected["retained"])

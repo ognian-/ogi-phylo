@@ -32,12 +32,12 @@ class RsJointMinimaCli(unittest.TestCase):
     def test_actual_root_and_full_raw_reads_joins_keep_science_and_retired_checkpoint(self):
         reference, masks = strong_data(); expected = oracle(LEFT, RIGHT, reference, masks)
         self.assertEqual(expected["raw_scores"], [(8, 2), (9, 2), (7, 2), (8, 2)])
-        self.assertEqual((expected["classes"], expected["retained"], expected["ordinal"], expected["relaxed"]), (5, 4, 2, 6))
+        self.assertEqual((expected["classes"], expected["retained"], expected["ordinal"], expected["relaxed"]), (5, 2, 2, 6))
         with tempfile.TemporaryDirectory(prefix="ogi-attached-minima-cli-") as temporary:
             root = Path(temporary); a, b = root / "a.pb", root / "b.pb"
             a.write_bytes(encoded((LEFT[0], RIGHT[0]), reference, masks))
             b.write_bytes(encoded((LEFT[1], RIGHT[1]), reference, masks))
-            for tile, bound_cells, reads, joins, requests in ((1, 11, 62, 184, 28), (2, 12, 65, 192, 17)):
+            for tile, bound_cells, reads, joins, requests in ((1, 11, 47, 168, 31), (2, 12, 49, 176, 19)):
                 with self.subTest(tile=tile):
                     output = root / f"winner-{tile}.pb"; flags = ("--tile-sites", str(tile))
                     actual = self.invoke(prefix(a, b) + 'rs_envelopes(grammar);rs_optimize(winner,grammar);'
@@ -45,17 +45,17 @@ class RsJointMinimaCli(unittest.TestCase):
                     self.successful_and_retired(actual); row = self.rows(actual, "rs_optimize ")[0]
                     trace = {"status": "complete", "completed": "1", "verified": "1", "published": "1", "scoped_optimal": "1",
                              "branched": "1", "total": "7", "ua": "2", "verified_total": "7", "verified_ua": "2",
-                             "selected_derivation": "2", "derivations": "4", "retained_derivations": "4", "derivations_scored": "2",
-                             "derivations_pruned": "2", "class_derivation_cells": "12", "seed_derivation": "0", "incumbents_verified": "2",
-                             "prefixes_visited": "3", "prefixes_pruned": "1", "partial_prefixes_pruned": "1", "bound_passes": "3",
-                             "candidate_rejected": "1", "candidate_rejected_class_cells": "2", "candidate_skipped_classes": "3",
+                             "selected_derivation": "2", "derivations": "4", "profile_retained_derivations": "4", "retained_derivations": "2", "dominance_removed": "1", "derivations_scored": "2",
+                             "derivations_pruned": "0", "class_derivation_cells": "10", "seed_derivation": "0", "incumbents_verified": "2",
+                             "prefixes_visited": "3", "prefixes_pruned": "0", "partial_prefixes_pruned": "0", "bound_passes": "3",
+                             "candidate_rejected": "0", "candidate_rejected_class_cells": "0", "candidate_skipped_classes": "0",
                              "completion_lower_bound": "6", "completion_ready": "1", "query_current_bytes": "0"}
                     self.assertEqual({key: row[key] for key in trace}, trace)
                     self.assertEqual(tuple(int(row[key]) for key in MINIMUM_FIELDS), (reads, joins, 20, 40))
                     self.assertEqual(int(row["bound_class_cells"]), bound_cells)
                     # Two slots and four parent states for every actually read
                     # coherent/bound class, independent of tile width/cache hits.
-                    self.assertEqual(joins, 4 * 2 * (12 + bound_cells))
+                    self.assertEqual(joins, 4 * 2 * (10 + bound_cells))
                     self.assertEqual(int(row["response_requests"]), requests)
                     assert_default_response_cache(self, row, root_passes(row), occurrences=4)
                     self.assertEqual((row["response_forms"], row["response_capacity_cells"], row["response_capacity_bytes"]), ("4", "20", "384"))

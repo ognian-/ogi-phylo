@@ -50,7 +50,7 @@ class RsJointCompletionCli(unittest.TestCase):
     def test_strong_multiclass_early_bound_and_source_retired_fresh_checkpoint(self):
         reference, masks = strong_data(); expected = oracle(LEFT, RIGHT, reference, masks)
         self.assertEqual(expected["raw_scores"], [(8, 2), (9, 2), (7, 2), (8, 2)])
-        self.assertEqual((expected["classes"], expected["retained"], expected["ordinal"], expected["relaxed"]), (5, 4, 2, 6))
+        self.assertEqual((expected["classes"], expected["retained"], expected["ordinal"], expected["relaxed"]), (5, 2, 2, 6))
         raw, conditioned = independent_class_bounds(reference, masks)
         self.assertEqual((raw, conditioned), ([2, 1, 1, 1, 1], [4, 1, 1, 1, 1]))
         self.assertEqual(conditioned[0] + sum(raw[1:]), 8)
@@ -58,7 +58,7 @@ class RsJointCompletionCli(unittest.TestCase):
             root = Path(temporary); a, b = root / "a.pb", root / "b.pb"
             a.write_bytes(encoded((LEFT[0], RIGHT[0]), reference, masks))
             b.write_bytes(encoded((LEFT[1], RIGHT[1]), reference, masks))
-            for tile, bound_cells, skipped_classes, bound_tiles, skipped_tiles, candidate_tiles, candidate_checks, candidate_skipped in ((1, 11, 4, 11, 4, 7, 6, 3), (2, 12, 3, 7, 2, 4, 3, 2)):
+            for tile, bound_cells, skipped_classes, bound_tiles, skipped_tiles, candidate_tiles, candidate_checks, candidate_skipped in ((1, 11, 4, 11, 4, 5, 4, 0), (2, 12, 3, 7, 2, 3, 2, 0)):
                 with self.subTest(tile=tile):
                     output = root / f"winner-{tile}.pb"; flags = ("--tile-sites", str(tile))
                     actual = self.invoke(prefix(a, b) + 'rs_envelopes(grammar);rs_optimize(winner,grammar);'
@@ -67,16 +67,16 @@ class RsJointCompletionCli(unittest.TestCase):
                     rows = self.rows(actual, "rs_optimize "); self.assertEqual(len(rows), 1); row = rows[0]
                     self.assertEqual(tuple(row[key] for key in ("status", "completed", "verified", "published", "scoped_optimal", "completion_ready")),
                                      ("complete", "1", "1", "1", "1", "1"))
-                    trace = {"total": "7", "ua": "2", "selected_derivation": "2", "derivations": "4", "retained_derivations": "4",
-                             "derivations_scored": "2", "derivations_pruned": "2", "prefixes_visited": "3", "prefixes_pruned": "1",
-                             "partial_prefixes_pruned": "1", "max_prefix_depth": "1", "bound_passes": "3", "seed_derivations": "1",
+                    trace = {"total": "7", "ua": "2", "selected_derivation": "2", "derivations": "4", "profile_retained_derivations": "4", "retained_derivations": "2", "dominance_removed": "1",
+                             "derivations_scored": "2", "derivations_pruned": "0", "prefixes_visited": "3", "prefixes_pruned": "0",
+                             "partial_prefixes_pruned": "0", "max_prefix_depth": "1", "bound_passes": "3", "seed_derivations": "1",
                              "seed_derivation": "0", "incumbent_attempts": "2", "incumbents_verified": "2", "incumbent_materialized_nodes": "22",
                              "completion_lower_bound": "6", "completion_classes": "5", "bound_early_completions": "1", "query_current_bytes": "0",
-                             "candidate_rejected": "1", "candidate_rejected_class_cells": "2", "candidate_skipped_classes": "3"}
+                             "candidate_rejected": "0", "candidate_rejected_class_cells": "0", "candidate_skipped_classes": "0"}
                     self.assertEqual({key: row[key] for key in trace}, trace)
                     self.assertEqual(tuple(int(row[key]) for key in ("bound_class_cells", "bound_skipped_classes", "bound_completion_tiles", "bound_skipped_tiles")),
                                      (bound_cells, skipped_classes, bound_tiles, skipped_tiles))
-                    self.assertEqual(int(row["class_derivation_cells"]), 12)
+                    self.assertEqual(int(row["class_derivation_cells"]), 10)
                     self.assertEqual(tuple(int(row[key]) for key in ("candidate_completion_tiles", "candidate_checks", "candidate_skipped_tiles")),
                                      (candidate_tiles, candidate_checks, candidate_skipped))
                     self.assertEqual(int(row["incumbent_topology_copy_bytes"]), 2 * int(row["topology_copy_bytes"]))

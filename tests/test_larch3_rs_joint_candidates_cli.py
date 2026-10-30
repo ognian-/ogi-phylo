@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reached-candidate tail proofs, full strict improvers and owned witnesses."""
+"""Default dominance before candidate tails, strict improvers and owned witnesses."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -37,7 +37,7 @@ class RsJointCandidatesCli(unittest.TestCase):
                                for key in ("graphs", "folds", "private_owned_bytes", "private_reserved_bytes")),
                          ("0", "0", "0", "0"))
 
-    def test_nonimproving_candidate_skips_tail_after_verified_improvement_and_reloads(self):
+    def test_dominance_removes_later_candidate_after_raw_proof_and_reloads(self):
         reference, masks = strong_data(); expected = oracle(LEFT, RIGHT, reference, masks)
         self.assertEqual(expected["raw_scores"], [(8, 2), (9, 2), (7, 2), (8, 2)])
         rows = independent_rows(reference, masks)
@@ -51,7 +51,7 @@ class RsJointCandidatesCli(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="ogi-candidate-proof-cli-") as temporary:
             root = Path(temporary); a, b = root / "a.pb", root / "b.pb"
             a.write_bytes(encoded((LEFT[0], RIGHT[0]), reference, masks)); b.write_bytes(encoded((LEFT[1], RIGHT[1]), reference, masks))
-            for tile, candidate_tiles, checks, skipped_tiles, requests in ((1, 7, 6, 3, 28), (2, 4, 3, 2, 17)):
+            for tile, candidate_tiles, checks, skipped_tiles, requests in ((1, 5, 4, 0, 31), (2, 3, 2, 0, 19)):
                 with self.subTest(tile=tile):
                     output = root / f"winner-{tile}.pb"; flags = ("--tile-sites", str(tile))
                     actual = self.invoke(prefix(a, b) + 'rs_envelopes(grammar);rs_optimize(winner,grammar);'
@@ -59,10 +59,10 @@ class RsJointCandidatesCli(unittest.TestCase):
                     self.successful_and_retired(actual); row = self.rows(actual, "rs_optimize ")[0]
                     trace = {"status": "complete", "completed": "1", "verified": "1", "published": "1", "scoped_optimal": "1",
                              "total": "7", "ua": "2", "verified_total": "7", "verified_ua": "2", "selected_derivation": "2",
-                             "derivations": "4", "retained_derivations": "4", "derivations_scored": "2", "derivations_pruned": "2",
-                             "candidate_rejected": "1", "candidate_rejected_class_cells": "2", "candidate_skipped_classes": "3",
-                             "class_derivation_cells": "12", "seed_derivation": "0", "seed_derivations": "1", "incumbents_verified": "2",
-                             "prefixes_visited": "3", "prefixes_pruned": "1", "partial_prefixes_pruned": "1", "bound_passes": "3",
+                             "derivations": "4", "profile_retained_derivations": "4", "retained_derivations": "2", "dominance_removed": "1", "derivations_scored": "2", "derivations_pruned": "0",
+                             "candidate_rejected": "0", "candidate_rejected_class_cells": "0", "candidate_skipped_classes": "0",
+                             "class_derivation_cells": "10", "seed_derivation": "0", "seed_derivations": "1", "incumbents_verified": "2",
+                             "prefixes_visited": "3", "prefixes_pruned": "0", "partial_prefixes_pruned": "0", "bound_passes": "3",
                              "completion_lower_bound": "6", "completion_ready": "1", "query_current_bytes": "0"}
                     self.assertEqual({key: row[key] for key in trace}, trace)
                     self.assertEqual(tuple(int(row[key]) for key in ("candidate_completion_tiles", "candidate_checks", "candidate_skipped_tiles", "response_requests")),
