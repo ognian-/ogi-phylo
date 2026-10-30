@@ -208,6 +208,7 @@ bool rs_part_family::initialize(const rs_fold& anchor,uint64_t cut,const rs_fold
       return fail(err,errc::resource_limit,report.derivations,"RS part derivation limit reached");
     return work.take(0);
   }();
+  report.cancelled=report.cancelled||report.context.cancelled;
   report.status=prepared?rs_status::ready:part_failure(err);report.prepared=prepared;
   if(prepared){data_->metrics=report;data_->ready=true;}
   return prepared;

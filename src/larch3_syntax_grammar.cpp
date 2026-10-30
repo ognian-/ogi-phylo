@@ -74,6 +74,7 @@ constexpr atom rs_fold_input_keyword{atom_kind::literal, {"rs_fold_input", 13}};
 constexpr atom rs_spr_sweep_keyword{atom_kind::literal, {"rs_spr_sweep", 12}};
 constexpr atom rs_spr_descent_keyword{atom_kind::literal, {"rs_spr_descent", 14}};
 constexpr atom rs_spr_descent_reuse_keyword{atom_kind::literal, {"rs_spr_descent_reuse", 20}};
+constexpr atom rs_part_display_keyword{atom_kind::literal, {"rs_part_display", 15}};
 constexpr atom rs_fold_stats_keyword{atom_kind::literal, {"rs_fold_stats", 13}};
 constexpr atom rs_drop_keyword{atom_kind::literal, {"rs_drop", 7}};
 constexpr atom rs_share_keyword{atom_kind::literal, {"rs_share", 8}};
@@ -332,6 +333,10 @@ constexpr atom expression0{atom_kind::native_terminal,{}, {},1,2};
 constexpr atom expression1{atom_kind::native_terminal,{}, {},1,3};
 constexpr atom expression2{atom_kind::native_terminal,{}, {},1,4};
 constexpr atom expression3{atom_kind::native_terminal,{}, {},1,5};
+constexpr atom part_source1_name{atom_kind::native_terminal,{}, {},0,3};
+constexpr atom part_right_expression{atom_kind::native_terminal,{}, {},1,6};
+constexpr atom rs_part_arguments[]{rs_part_display_keyword,opening,range_name0,comma,range_name1,comma,expression2,
+  comma,range_name2,comma,part_source1_name,comma,expression3,comma,part_right_expression,closing};
 constexpr atom sample_arguments[]{sample_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
 constexpr atom sample_batch_arguments[]{sample_batch_keyword,opening,range_name0,comma,range_name1,
@@ -379,6 +384,10 @@ constexpr uint32_t rs_spr_reuse_syntax_id=200;
 constexpr production rs_spr_reuse_alternatives[]{
   {rs_spr_reuse_syntax_id,uint64_t{1}<<(stats_kind-1),rs_spr_reuse_arguments,10}
 };
+constexpr uint32_t rs_part_syntax_id=201;
+constexpr production rs_part_alternatives[]{
+  {rs_part_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_arguments,16}
+};
 struct expression_operation {
   uint32_t syntax_id;uint64_t kind; syntax_description syntax; char const* signature;
   uint8_t names{2};object_query query{};
@@ -398,7 +407,10 @@ constexpr expression_operation expression_operations[]{
   {uint32_t(object_query::rs_spr_descent),stats_kind,{rs_spr_descent_alternatives,1,true},
     "expected rs_spr_descent(DEST, CARRIER, MAX_SWEEPS)",2,object_query::rs_spr_descent},
   {rs_spr_reuse_syntax_id,stats_kind,{rs_spr_reuse_alternatives,1,true},
-    "expected rs_spr_descent_reuse(DEST, CARRIER, MAX_SWEEPS, CUT_BATCH)",2,object_query::rs_spr_descent_reuse}
+    "expected rs_spr_descent_reuse(DEST, CARRIER, MAX_SWEEPS, CUT_BATCH)",2,object_query::rs_spr_descent_reuse},
+  {rs_part_syntax_id,stats_kind,{rs_part_alternatives,1,true},
+    "expected rs_part_display(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, LEFT, RIGHT)",4,object_query::rs_part_display,
+    4,uint8_t(part_numeric_word),uint8_t(part_numeric_count_word)}
 };
 constexpr production expression_prefix[]{
   {uint32_t(sample_kind),0,sample_arguments,1}, {uint32_t(sample_batch_kind),0,sample_batch_arguments,1},
@@ -407,9 +419,9 @@ constexpr production expression_prefix[]{
   {uint32_t(object_query::rs_context_envelopes),0,rs_context_envelopes_arguments,1},
   {uint32_t(object_query::rs_context_optimize),0,rs_context_optimize_arguments,1},
   {uint32_t(object_query::rs_spr_descent),0,rs_spr_descent_arguments,1},
-  {rs_spr_reuse_syntax_id,0,rs_spr_reuse_arguments,1}
+  {rs_spr_reuse_syntax_id,0,rs_spr_reuse_arguments,1},{rs_part_syntax_id,0,rs_part_arguments,1}
 };
-constexpr syntax_description expression_keywords{expression_prefix,9,false};
+constexpr syntax_description expression_keywords{expression_prefix,10,false};
 constexpr atom spr_keyword{atom_kind::literal,{"spr",3}};
 constexpr atom begin_keyword{atom_kind::literal,{"begin",5}};
 constexpr atom clades_keyword{atom_kind::literal,{"clades",6}};
@@ -2053,6 +2065,10 @@ char const* anneal_literal_signature() noexcept {
 
 ckit::grammar::status recognize_expression_command(ckit::context& context,
     size_t begin, size_t end, expression_command_syntax& output) noexcept {
+  return recognize_expression_command(context,begin,end,output,output.names,3);
+}
+ckit::grammar::status recognize_expression_command(ckit::context& context,size_t begin,size_t end,
+    expression_command_syntax& output,token_range* names,size_t capacity) noexcept {
   lexical_input lexical{&context,begin,end};
   size_t count{};
   for (size_t i = begin; i < end; ++i)
@@ -2066,6 +2082,7 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,
   for (const auto& candidate : expression_operations)
     if (candidate.syntax_id == prefix.matches[0].id) { operation = &candidate; break; }
   if (!operation) return status::invalid;
+  if(!names||operation->names>capacity)return status::invalid;
   output = {}; output.kind = operation->kind; output.query=operation->query;output.problem = context.subject().source;
   original_arguments arguments{};
   const auto composed = compose_original_arguments(context,begin,end,arguments);
@@ -2089,8 +2106,10 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,
       if (capture.end != capture.begin+1 || capture.begin < 2 || capture.begin%2) return false;
       range=arguments.ranges[(capture.begin-2)/2];return true;
     };
-    for(size_t i=0;i<prepared.name_count;++i)
-      if(!capture_range(i,prepared.names[i]))return status::invalid;
+    for(size_t i=0;i<prepared.name_count;++i){
+      if(!capture_range(i,names[i]))return status::invalid;
+      if(i<3)prepared.names[i]=names[i];
+    }
     for(size_t i=0;i<4&&selected.captures[operation->capture_base+i].present;++i){
       if(!capture_range(operation->capture_base+i,prepared.expressions[prepared.number_count]))return status::invalid;
       ++prepared.number_count;
@@ -2465,6 +2484,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_spr_sweep:return "expected rs_spr_sweep(DEST, CARRIER)";
     case object_query::rs_spr_descent:return "expected rs_spr_descent(DEST, CARRIER, MAX_SWEEPS)";
     case object_query::rs_spr_descent_reuse:return "expected rs_spr_descent_reuse(DEST, CARRIER, MAX_SWEEPS, CUT_BATCH)";
+    case object_query::rs_part_display:return "expected rs_part_display(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, LEFT, RIGHT)";
     case object_query::rs_fold_stats:return "expected rs_fold_stats(FOLD)";
     case object_query::rs_drop:return "expected rs_drop(FOLD)";
     case object_query::rs_share:return "expected rs_share(DEST, FOLD)";

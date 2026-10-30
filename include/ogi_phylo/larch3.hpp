@@ -5,6 +5,7 @@
 #include <ogi_phylo/rs_fold.hpp>
 #include <ogi_phylo/rs_spr.hpp>
 #include <ogi_phylo/rs_context.hpp>
+#include <ogi_phylo/rs_part_family.hpp>
 #include <ogi_phylo/rs_checkpoint.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
@@ -254,6 +255,14 @@ struct resident_rs_context_optimize_report {
   resident_sample_budget context_output{},output{},query{};
   uint64_t max_work{},max_classes{},tile_classes{},max_derivations{};
   uint64_t work{},reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
+};
+struct resident_rs_part_display_report {
+  rs_fold_handle carrier{},sources[2]{},result{};
+  rs_part_family_metrics family_preparation{};rs_part_display_metrics display{};
+  resident_sample_budget family{},output{},query{};
+  uint64_t part_leaves{},anchor_cut{__UINT64_MAX__},work{},selector_work{};
+  uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
 struct resident_rs_checkpoint_report {
@@ -2511,6 +2520,9 @@ class workspace {
   // report.descent distinguishes incomplete resource stops from completion.
   bool create_rs_spr_descent(const char* destination,rs_fold_handle source,rs_spr_descent_limits,
       rs_fold_handle&,resident_rs_spr_descent_report&,error&) noexcept;
+  bool create_rs_part_display(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
+      rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
+      rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;
   bool create_rs_context_optimized(const char* destination,rs_fold_handle carrier,uint64_t cut,
       rs_fold_handle grammar,uint64_t root_partition,uint64_t root_slot,rs_joint_limits,
       rs_fold_handle&,resident_rs_context_optimize_report&,error&) noexcept;
