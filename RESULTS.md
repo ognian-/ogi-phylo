@@ -6,7 +6,8 @@
 [Run1 C219/App251](../ckit/CAMPAIGN-219.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. Run2 is not selected by this result.
+reviewed and verified predecessor. [Run2 C220/App252](../ckit/CAMPAIGN-220.md)
+is selected from closed Run1 and IN PROGRESS; it is not counted as complete.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -14,6 +15,7 @@ reviewed and verified predecessor. Run2 is not selected by this result.
 | New run | Shared scope | Actual completion |
 | --- | --- | --- |
 | 1 | [C219/App251](../ckit/CAMPAIGN-219.md) | [checkpoint](../ogi-phylo-results/campaign219-larch251.rmdf24au/run1-completion-checkpoint.json) |
+| 2 | [C220/App252](../ckit/CAMPAIGN-220.md) | IN PROGRESS; not counted |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
 mechanisms. Full C and decoupled grammar migration remain unfinished. Libogi's
