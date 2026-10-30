@@ -1,6 +1,40 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C219–228 / App251–260
+## Current authorization — C229–243 / App261–275
+
+**0/15 new actual completions; fifteen-campaign authorization active.**
+Start after independently audited COMPLETE C228/App260. Older series remain
+closed history and are never recounted. Each campaign must advance BOTH Ckit/C
+and Larch3; choose its bounded useful scope from the preceding implemented,
+independently reviewed and verified result. C229/App261 is the first next pair;
+its implementation scope has not yet been selected. No fifteen-scope preassignment.
+
+[Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
+[ledger](../ogi-phylo-results/fifteen229-state.json),
+[detailed contracts](../ogi-phylo-results/fifteen229-direction.json),
+[preservation baseline](../ogi-phylo-results/fifteen229-baseline.piru96ua/preservation-baseline.json).
+
+Larch3 prioritizes exact-anchor persistent donor accumulation, richer real
+seedtree families over all1110 patterns, family checkpoint/resume and one bounded
+topology-domain expansion at a time. Retain the verified1606/UA0 plateau; the
+old1611→1609 expectation is historical and never forced. Continue merging/optimizer
+parity and measured20C later-candidate cache work when useful. Ckit/C advances
+authored declarator/pointee mechanisms, qualified array objects/evaluated pointers,
+nested aggregates, correct evaluated VLA operations and actual atomic types/MIR
+as prerequisites permit. Adopt/extend concrete libogi utilities in the agreed
+order; no speculative framework or arbitrary quota increase. Full C, decoupled
+grammar migration, non-ML/NN parity and release qualification remain unfinished.
+
+Root coordinates max4 compiler jobs globally (normallyC2+App2); authors do not
+build independently. Profiles include runtime serially, CTest1 globally, native
+drain before root-reserved data. Reviewed compiled production is source-first;
+original reviewed tests commit before first runtime. Preserve failures/oracles,
+use narrow repairs/affected retries, preserve all user/larch2 bytes, local commits
+only/no push. Exactly15 actual new completions then STOP feature/native/successor
+work; no16. Finish documents/proportionate final audit and mark COMPLETE LAST.
+
+
+## Completed authorization — C219–228 / App251–260
 
 **10/10 new actual completions; authorized campaign work finished.**
 [Run10 C228/App260](../ckit/CAMPAIGN-228.md) is independently qualified and actually completed.

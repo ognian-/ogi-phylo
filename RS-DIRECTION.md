@@ -1,5 +1,19 @@
 # Larch3 RS implementation direction
 
+## Current finite authorization — C229–243 / App261–275
+
+The newly authorized fifteen-campaign batch starts0/15 after audited C228/App260.
+Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
+[detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
+recommended persistent exact-anchor donor accumulation, richer real-data families,
+family checkpoint/resume, bounded topology expansion, parity and measured cache
+frontiers. Retain the independently verified seedtree1606/UA0 plateau and complete
+1110-pattern domain. Earlier1611→1609 expectations and older STOP paragraphs
+below describe closed historical authorizations; this new authorization opens only
+C229–243/App261–275. Scientific contracts remain binding. Exact15 actual new
+both-track completions then STOP/no16, final documentation/audit and COMPLETE LAST.
+
+
 ## Purpose and priority
 
 Direction agreed on 2026-10-29. Develop the RS line as a clean-room native
