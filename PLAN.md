@@ -2,12 +2,12 @@
 
 ## Current authorization — C219–228 / App251–260
 
-**7/10 new actual completions; goal active.**
-[Run7 C225/App257](../ckit/CAMPAIGN-225.md) is independently qualified and actually completed.
+**8/10 new actual completions; goal active.**
+[Run8 C226/App258](../ckit/CAMPAIGN-226.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. [Run8 C226/App258](../ckit/CAMPAIGN-226.md)
-is selected from independently closed Run7 and IN PROGRESS; it is not counted.
+reviewed and verified predecessor. Run8 follows independently closed Run7;
+no successor is selected before current documentation and audit closure.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -21,7 +21,7 @@ is selected from independently closed Run7 and IN PROGRESS; it is not counted.
 | 5 | [C223/App255](../ckit/CAMPAIGN-223.md) | [checkpoint](../ogi-phylo-results/campaign223-larch255.ct88bnzi/run5-completion-checkpoint.json) |
 | 6 | [C224/App256](../ckit/CAMPAIGN-224.md) | [checkpoint](../ogi-phylo-results/campaign224-larch256.nsgpcdf1/run6-completion-checkpoint.json) |
 | 7 | [C225/App257](../ckit/CAMPAIGN-225.md) | [checkpoint](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/run7-completion-checkpoint.json) |
-| 8 | [C226/App258](../ckit/CAMPAIGN-226.md) | IN PROGRESS; not counted |
+| 8 | [C226/App258](../ckit/CAMPAIGN-226.md) | [checkpoint](../ogi-phylo-results/campaign226-larch258.pnj7hlml/run8-completion-checkpoint.json) |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
 mechanisms. Full C and decoupled grammar migration remain unfinished. Existing
@@ -39,7 +39,20 @@ Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
 native drain before reserved data, reviewed source-first local commits/no push,
 original reviewed tests before first runtime and exact user/larch2 preservation.
 Exactly10 new actual completions then final documentation/audit and STOP; no11.
-The goal remains active after Run7 and is never terminal COMPLETE at7/10.
+The goal remains active after Run8 and is never terminal COMPLETE at8/10.
+
+### Verified App258 frontier
+
+App258 adds explicit rs_part_bnb_cached_early and a default-false bound_early_cut option requiring cached BnB. After a completed proper tile boundary, the checked weighted partial lower bound may prune when it reaches the latest independently verified upper bound. Every unprocessed pattern has admissible remaining cost lower bound zero. The complete weighted pattern domain and full RIGHT-cache extraction remain intact; this is early bound termination, not subsampling. Old OFF, uncached and full-cached code/work and CLI rows remain held.
+
+Counters report actual consumed/skipped bound classes and tiles, genuine early cuts and tail lower bound0; each proper boundary check costs one work unit. Independent six-display controls retain strict22→20 and updated-incumbent17→15, late weighted classes below the incumbent, uneven/full tiles, first TOTAL ties with differing UA, zero seed, work/byte/cancel censors, nonzero output baselines, source retirement and owned checkpoint/fresh reload. Seed, strict incumbent and final whole-output verification remain mandatory.
+
+Reviewed source426b2f27 compiled29 translation units with zero warnings before original tests785fbe56. Release4/ASan4/UBSan4 passed on first attempts; the new CLI completed150 invocations. All660 old combined test/helper files (7 under test/,653 under tests/) remain byte-identical. Native qualification audited93 objects and9,127 dependency entries with actual instrumentation flags. This campaign makes no new real-data measurement or score/timing claim; App257's independently verified full-pattern seedtree result1606/UA0 remains retained history. Exactness covers only the declared frozen-context family; alternative grammar accumulation/resume, full non-ML parity and release remain unfinished.
+
+Native costs: 9 commands, 93 TU attempts, 0 warning lines, 139.579 summed command-seconds; peak build/runtime child RSS 315840/39916 KiB. These are per-command observations, not aggregate memory or a speed claim.
+
+[Result](../ogi-phylo-results/campaign226-larch258.pnj7hlml/app-result.json), [independent review](../ogi-phylo-results/campaign226-larch258.pnj7hlml/app-independent-review.json) and [native audit](../ogi-phylo-results/campaign226-larch258.pnj7hlml/app-native-epoch-audit.json).
+
 
 ### Verified App257 frontier
 

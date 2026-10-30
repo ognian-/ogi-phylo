@@ -781,3 +781,19 @@ checkpoints still do not persist alternative grammar. Accumulation/resume,
 full non-ML parity and production/release qualification remain unfinished.
 
 Continue from these measured work/copy and ownership costs. Persistent alternative grammar accumulation and resume remain unfinished; no successor is selected before Run7 closure.
+
+
+## Verified tile-prefix lower bound cutoff — App258
+
+App258 adds explicit rs_part_bnb_cached_early and a default-false bound_early_cut option requiring cached BnB. After a completed proper tile boundary, the checked weighted partial lower bound may prune when it reaches the latest independently verified upper bound. Every unprocessed pattern has admissible remaining cost lower bound zero. The complete weighted pattern domain and full RIGHT-cache extraction remain intact; this is early bound termination, not subsampling. Old OFF, uncached and full-cached code/work and CLI rows remain held.
+
+Counters report actual consumed/skipped bound classes and tiles, genuine early cuts and tail lower bound0; each proper boundary check costs one work unit. Independent six-display controls retain strict22→20 and updated-incumbent17→15, late weighted classes below the incumbent, uneven/full tiles, first TOTAL ties with differing UA, zero seed, work/byte/cancel censors, nonzero output baselines, source retirement and owned checkpoint/fresh reload. Seed, strict incumbent and final whole-output verification remain mandatory.
+
+Reviewed source426b2f27 compiled29 translation units with zero warnings before original tests785fbe56. Release4/ASan4/UBSan4 passed on first attempts; the new CLI completed150 invocations. All660 old combined test/helper files (7 under test/,653 under tests/) remain byte-identical. Native qualification audited93 objects and9,127 dependency entries with actual instrumentation flags. This campaign makes no new real-data measurement or score/timing claim; App257's independently verified full-pattern seedtree result1606/UA0 remains retained history. Exactness covers only the declared frozen-context family; alternative grammar accumulation/resume, full non-ML parity and release remain unfinished.
+
+Native costs: 9 commands, 93 TU attempts, 0 warning lines, 139.579 summed command-seconds; peak build/runtime child RSS 315840/39916 KiB. These are per-command observations, not aggregate memory or a speed claim.
+
+[Result](../ogi-phylo-results/campaign226-larch258.pnj7hlml/app-result.json), [independent review](../ogi-phylo-results/campaign226-larch258.pnj7hlml/app-independent-review.json) and [native audit](../ogi-phylo-results/campaign226-larch258.pnj7hlml/app-native-epoch-audit.json).
+
+
+Continue from this verified bound/work interface and existing measured source/cache costs. No successor is selected before Run8 closure.
