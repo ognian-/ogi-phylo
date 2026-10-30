@@ -163,7 +163,7 @@ class RsPartJointCli(unittest.TestCase):
         if not bnb:
             scored, covered, bounds, pruned = domain, 0, 0, 0
         elif domain == 1:
-            scored, covered, bounds, pruned = 1, 0, 1, 1
+            scored, covered, bounds, pruned = 1, 0, 0, 0
         elif gain:
             scored, covered, bounds, pruned = 2, 4, 3, 2
         else:
@@ -173,7 +173,7 @@ class RsPartJointCli(unittest.TestCase):
                   "part_leaves": "6", "left_leaves": "3", "right_leaves": "3", "left_options": str(options[0]),
                   "right_options": str(options[1]), "derivations": str(domain), "left_choice": str(ordinal // options[1]),
                   "right_choice": str(ordinal % options[1]), "selected_derivation": str(ordinal), "bnb": str(int(bnb)),
-                  "candidates_scored": str(scored), "covered_derivations": str(covered), "left_branches": str(options[0]),
+                  "candidates_scored": str(scored), "covered_derivations": str(covered), "left_branches": str(0 if bnb and domain == 1 else options[0]),
                   "right_branches": str(scored - 1), "bounds": str(bounds), "pruned_prefixes": str(pruned),
                   "identity_verifications": "1", "incumbents_verified": str(gain), "provisional_gains": str(gain),
                   "temporary_restorations": str(gain), "output_baseline_bytes": "0", "selected_identity": str(int(ordinal == 0)),
@@ -190,7 +190,7 @@ class RsPartJointCli(unittest.TestCase):
         self.assertLessEqual(int(row["work"]), cap)
         self.assertGreater(int(row["identity_work"]), 0)
         self.assertEqual(bool(int(row["score_work"])), scored > 1)
-        self.assertEqual(bool(int(row["bound_work"])), bnb)
+        self.assertEqual(bool(int(row["bound_work"])), bool(bounds))
         self.assertGreaterEqual(int(row["final_work"]), int(row["verification_work"]))
         self.assertGreater(int(row["verification_work"]), 0)
         self.assertEqual(int(row["incumbent_node_class_cells"]), gain * 15 * 6)

@@ -84,6 +84,9 @@ def oracle(domain, groups, bounded=False, early=False, width=1):
                 contributions.append(min(score(tree, ref, tuple((mask,) for mask in column))[0]
                                          for tree in alternatives) * weight)
             bound_rows.append(tuple(contributions))
+            # Original p0 is already independently full-scored on entry.
+            if bounded and p == 0 and len(partition) == len(alternatives) == 1:
+                continue
             lower = 0
             if bounded:
                 for start in range(0, len(classes), width):
@@ -204,7 +207,8 @@ class RsPartPartitionsCli(unittest.TestCase):
         self.assertEqual(int(row["candidates_scored"]) + int(row["covered_derivations"]), len(values))
         for key in ("provisional_gains", "incumbents_verified", "temporary_restorations"):
             self.assertEqual(int(row[key]), prediction["gains"])
-        prefixes = sum(map(len, groups))
+        searched_groups = groups[1:] if bounded and len(groups[0]) == len(groups[0][0]) == 1 else groups
+        prefixes = sum(map(len, searched_groups))
         self.assertEqual((int(row["left_branches"]), int(row["bounds"])), (prefixes, prefixes if bounded else 0))
         if early:
             fields = ("bound_class_cells", "bound_tiles", "bound_checks", "bound_early_cuts",
@@ -214,10 +218,10 @@ class RsPartPartitionsCli(unittest.TestCase):
             self.assertEqual(int(row["bound_class_cells"]) + int(row["bound_skipped_classes"]), prefixes * len(classes))
             self.assertEqual(int(row["bound_tiles"]) + int(row["bound_skipped_tiles"]), prefixes * ((len(classes) + width - 1) // width))
         if cached:
-            right_options = sum(len(partition[0]) for partition in groups)
+            right_options = sum(len(partition[0]) for partition in searched_groups)
             cache = dict(cache_requested=1, cache_prepared=1, right_cache_rows=len(classes),
                          right_cache_payload_bytes=32 * len(classes), right_cache_charge_bytes=16 + 32 * len(classes),
-                         right_cache_partitions_prepared=len(groups), right_topologies_prepared=right_options,
+                         right_cache_partitions_prepared=len(searched_groups), right_topologies_prepared=right_options,
                          right_cache_options_completed=right_options, right_cache_response_updates=4 * len(classes) * right_options,
                          right_cache_node_class_cells=5 * len(classes) * right_options,
                          right_cache_tiles=right_options * ((len(classes) + width - 1) // width),

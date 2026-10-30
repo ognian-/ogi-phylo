@@ -89,6 +89,8 @@ class RsPartAuthoredModesCli(unittest.TestCase):
         total, ua = scores[selected]
         row = self.row(actual, command + " winner ")
         count = len(left) * len(right)
+        prefixes = 0 if bnb and count == 1 else len(left)
+        cache_prepared = cached and count != 1
         wanted = dict(status="complete", scope="frozen_context_two_slot_family", total=str(total), ua=str(ua),
                       verified_total=str(total), verified_ua=str(ua), seed_total=str(scores[0][0]), seed_ua=str(scores[0][1]),
                       seed_verified="1", part_leaves="7", left_leaves="4", right_leaves="3",
@@ -110,14 +112,14 @@ class RsPartAuthoredModesCli(unittest.TestCase):
         if bnb:
             for key in ("candidates_scored", "covered_derivations", "pruned_prefixes"):
                 self.assertEqual(int(row[key]), expected[key], key)
-            self.assertEqual((int(row["bounds"]), int(row["left_branches"])), (len(left), len(left)))
+            self.assertEqual((int(row["bounds"]), int(row["left_branches"])), (prefixes, prefixes))
         else:
             self.assertEqual((row["candidates_scored"], row["covered_derivations"], row["bounds"]), (str(count), "0", "0"))
         gains = expected["gains"] if bnb else sum(
             scores[i][0] < min(score[0] for score in scores[:i]) for i in range(1, len(scores)))
         for key in ("incumbents_verified", "provisional_gains", "temporary_restorations"):
             self.assertEqual(int(row[key]), gains, key)
-        if cached:
+        if cache_prepared:
             tiles = (len(classes) + width - 1) // width
             cache = dict(cache_requested=1, cache_prepared=1, right_cache_rows=len(classes),
                          right_cache_payload_bytes=32 * len(classes), right_cache_charge_bytes=32 * len(classes) + 16,
@@ -129,12 +131,12 @@ class RsPartAuthoredModesCli(unittest.TestCase):
             self.assertGreater(int(row["right_cache_work"]), 0)
             self.assertLessEqual(int(row["right_cache_charge_bytes"]), int(row["query_scratch_peak_bytes"]))
         else:
-            self.assertEqual([row[key] for key in CACHE_FIELDS], ["0"] * len(CACHE_FIELDS))
+            self.assertEqual([row[key] for key in CACHE_FIELDS], [str(int(cached))] + ["0"] * (len(CACHE_FIELDS) - 1))
         if cutting:
             self.assertEqual((row["bound_early_cut_requested"], row["bound_tail_lower_bound"]), ("1", "0"))
             for key in ("bound_class_cells", "bound_tiles", "bound_checks", "bound_early_cuts", "bound_skipped_classes", "bound_skipped_tiles"):
                 self.assertEqual(int(row[key]), early[key], key)
-            self.assertEqual(int(row["bound_class_cells"]) + int(row["bound_skipped_classes"]), len(left) * len(classes))
+            self.assertEqual(int(row["bound_class_cells"]) + int(row["bound_skipped_classes"]), prefixes * len(classes))
         else:
             self.assertNotIn("bound_early_cut_requested", row)
         self.assertEqual(int(row["candidates_scored"]) + int(row["covered_derivations"]), count)

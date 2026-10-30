@@ -123,7 +123,8 @@ def oracle(domain, left=(0, 1, 2, 3, 4), right=(0, 1, 2), width=1, early=False):
     expected = dict(bound_class_cells=0, bound_tiles=0, bound_checks=0, bound_early_cuts=0,
                     bound_skipped_classes=0, candidates_scored=1, covered_derivations=0,
                     pruned_prefixes=0, gains=0)
-    for a in range(len(left)):
+    prefixes = 0 if len(left) == len(right) == 1 else len(left)
+    for a in range(prefixes):
         lower = first = 0
         while first < len(classes):
             end = min(first + width, len(classes))
@@ -151,7 +152,7 @@ def oracle(domain, left=(0, 1, 2, 3, 4), right=(0, 1, 2), width=1, early=False):
             if values[a * len(right) + b][0] < upper:
                 upper = values[a * len(right) + b][0]
                 expected["gains"] += 1
-    expected["bound_skipped_tiles"] = len(left) * ((len(classes) + width - 1) // width) - expected["bound_tiles"]
+    expected["bound_skipped_tiles"] = prefixes * ((len(classes) + width - 1) // width) - expected["bound_tiles"]
     return values, selected, classes, expected
 
 
@@ -226,17 +227,18 @@ class RsPartBankCli(unittest.TestCase):
         self.assertEqual({key: row[key] for key in wanted}, wanted)
         self.assertEqual(int(row["tile_classes"]), width)
         count = len(left) * len(right)
+        prefixes = 0 if count == 1 else len(left)
         self.assertEqual(int(row["candidates_scored"]) + int(row["covered_derivations"]), count)
         if command == MODES[0]:
             self.assertEqual((row["bnb"], row["candidates_scored"], row["bounds"], row["covered_derivations"]), ("0", str(count), "0", "0"))
         else:
-            self.assertEqual((row["bnb"], row["bounds"], row["left_branches"]), ("1", str(len(left)), str(len(left))))
+            self.assertEqual((row["bnb"], row["bounds"], row["left_branches"]), ("1", str(prefixes), str(prefixes)))
             for key in ("candidates_scored", "covered_derivations", "pruned_prefixes"):
                 self.assertEqual(int(row[key]), expected[key], (key, domain, left, right, width))
             for key in ("incumbents_verified", "provisional_gains", "temporary_restorations"):
                 self.assertEqual(int(row[key]), expected["gains"])
         if command in MODES[2:]:
-            self.assertEqual((row["cache_requested"], row["cache_prepared"], row["right_topologies_prepared"]), ("1", "1", str(len(right))))
+            self.assertEqual((row["cache_requested"], row["cache_prepared"], row["right_topologies_prepared"]), ("1", str(int(count != 1)), str(len(right) if count != 1 else 0)))
         if command == MODES[3]:
             for key in ("bound_class_cells", "bound_tiles", "bound_checks", "bound_early_cuts", "bound_skipped_classes", "bound_skipped_tiles"):
                 self.assertEqual(int(row[key]), expected[key], key)

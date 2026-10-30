@@ -41,7 +41,7 @@ inline truth enumerate(const data& d,unsigned permutation=0){
 struct prediction {uint64_t scored{1},covered{},pruned{},gains{},cells{},tiles{},checks{},early{},skipped{},skipped_tiles{};};
 inline prediction predict(const truth& t,unsigned width,bool bounded,bool early){
   prediction out{};auto upper=t.values[0].total;
-  for(unsigned p=0;p<4;++p){uint64_t lower{};
+  for(unsigned p=0;p<4;++p){if(bounded&&!p)continue;uint64_t lower{};
     if(bounded)for(unsigned start=0;start<t.classes.count;start+=width){const auto end=start+width<t.classes.count?start+width:t.classes.count;++out.tiles;
       for(unsigned c=start;c<end;++c){lower+=t.cell[p][c];++out.cells;}
       if(early&&end<t.classes.count){++out.checks;if(lower>=upper){++out.early;out.skipped+=t.classes.count-end;break;}}
@@ -49,7 +49,7 @@ inline prediction predict(const truth& t,unsigned width,bool bounded,bool early)
     if(bounded&&lower>=upper){++out.pruned;out.covered+=p!=0;continue;}
     if(p){++out.scored;if(t.values[p].total<upper){upper=t.values[p].total;++out.gains;}}
   }
-  out.skipped_tiles=bounded?4*((t.classes.count+width-1)/width)-out.tiles:0;
+  out.skipped_tiles=bounded?3*((t.classes.count+width-1)/width)-out.tiles:0;
   return out;
 }
 } // namespace rs_part_four_partitions_test

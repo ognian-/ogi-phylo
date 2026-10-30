@@ -58,7 +58,8 @@ def oracle(domain, left=(0, 1, 2, 3), right=(0, 1, 2), width=1):
     selected = min(range(len(scores)), key=lambda i: scores[i][0]); upper = scores[0][0]
     e = dict(bound_class_cells=0, bound_tiles=0, bound_checks=0, bound_early_cuts=0,
              bound_skipped_classes=0, candidates_scored=1, covered_derivations=0, pruned_prefixes=0, gains=0)
-    for a in range(len(left)):
+    prefixes = 0 if len(left) == len(right) == 1 else len(left)
+    for a in range(prefixes):
         lower = first = 0
         while first < len(classes):
             end = min(first + width, len(classes)); e["bound_tiles"] += 1
@@ -79,7 +80,7 @@ def oracle(domain, left=(0, 1, 2, 3), right=(0, 1, 2), width=1):
             e["candidates_scored"] += 1
             if scores[a * len(right) + b][0] < upper:
                 upper = scores[a * len(right) + b][0]; e["gains"] += 1
-    e["bound_skipped_tiles"] = len(left) * ((len(classes) + width - 1) // width) - e["bound_tiles"]
+    e["bound_skipped_tiles"] = prefixes * ((len(classes) + width - 1) // width) - e["bound_tiles"]
     return scores, selected, classes, e
 
 def prefix(paths):

@@ -128,7 +128,8 @@ class RsPartFourPartitionsCli(unittest.TestCase):
         self.assertEqual(int(row["candidates_scored"]) + int(row["covered_derivations"]), len(values))
         for key in ("incumbents_verified", "provisional_gains", "temporary_restorations"):
             self.assertEqual(int(row[key]), expected["gains"])
-        branches = sum(map(len, partitions))
+        searched_partitions = partitions[1:] if bounded and len(partitions[0]) == len(partitions[0][0]) == 1 else partitions
+        branches = sum(map(len, searched_partitions))
         self.assertEqual((int(row["left_branches"]), int(row["bounds"])), (branches, branches if bounded else 0))
         if early:
             fields = ("bound_class_cells", "bound_tiles", "bound_checks", "bound_early_cuts",
@@ -138,10 +139,10 @@ class RsPartFourPartitionsCli(unittest.TestCase):
             self.assertEqual(int(row["bound_class_cells"]) + int(row["bound_skipped_classes"]), branches * len(classes))
             self.assertEqual(int(row["bound_tiles"]) + int(row["bound_skipped_tiles"]), branches * ((len(classes) + width - 1) // width))
         if cached:
-            right_options = sum(len(choices[0]) for choices in partitions)
+            right_options = sum(len(choices[0]) for choices in searched_partitions)
             cache = dict(cache_requested=1, cache_prepared=1, right_cache_rows=len(classes),
                          right_cache_payload_bytes=32 * len(classes), right_cache_charge_bytes=16 + 32 * len(classes),
-                         right_cache_partitions_prepared=len(partitions), right_topologies_prepared=right_options,
+                         right_cache_partitions_prepared=len(searched_partitions), right_topologies_prepared=right_options,
                          right_cache_options_completed=right_options, right_cache_response_updates=4 * len(classes) * right_options,
                          right_cache_node_class_cells=right_nodes * len(classes) * right_options,
                          right_cache_tiles=right_options * ((len(classes) + width - 1) // width),

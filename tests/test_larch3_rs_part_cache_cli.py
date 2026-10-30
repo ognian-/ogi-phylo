@@ -168,15 +168,16 @@ class RsPartCacheCli(unittest.TestCase):
 
     def joint_row(self, actual, command, seed, total, ua, ordinal, options=(3, 2), classes=6, sites=8, tile=4, cap=WORK):
         row = self.row(actual, command + " winner "); bnb = command != MODES[0]; cached = command == MODES[2]
-        domain = options[0] * options[1]; gain = int(total < seed); bounds = options[0] if bnb else 0
+        domain = options[0] * options[1]; gain = int(total < seed); traversed = not (bnb and domain == 1)
+        bounds = options[0] if bnb and traversed else 0
         scored = domain if not bnb else 2 if gain else 1; covered = domain - scored
-        pruned = (options[0] - gain) if bnb else 0
+        pruned = (options[0] - gain) if bnb and traversed else 0
         wanted = {"status": "complete", "scope": "frozen_context_two_slot_family", "total": str(total), "ua": str(ua),
                   "verified_total": str(total), "verified_ua": str(ua), "seed_total": str(seed), "seed_ua": str(ua), "seed_verified": "1",
                   "part_leaves": "6", "left_options": str(options[0]), "right_options": str(options[1]), "derivations": str(domain),
                   "left_choice": str(ordinal // options[1]), "right_choice": str(ordinal % options[1]), "selected_derivation": str(ordinal),
                   "bnb": str(int(bnb)), "candidates_scored": str(scored), "covered_derivations": str(covered),
-                  "left_branches": str(options[0]), "right_branches": str(scored - 1), "bounds": str(bounds), "pruned_prefixes": str(pruned),
+                  "left_branches": str(options[0] if traversed else 0), "right_branches": str(scored - 1), "bounds": str(bounds), "pruned_prefixes": str(pruned),
                   "identity_verifications": "1", "incumbents_verified": str(gain), "provisional_gains": str(gain),
                   "temporary_restorations": str(gain), "output_baseline_bytes": "0", "selected_identity": str(int(ordinal == 0)), "improved": str(gain),
                   "prepared": "1", "optimal": "1", "materialized": "1", "verified": "1", "completed": "1", "published": "1",
@@ -186,7 +187,7 @@ class RsPartCacheCli(unittest.TestCase):
                   "max_work": str(cap), "tile_classes": str(tile), "family_current_bytes": "0", "query_current_bytes": "0"}
         self.assertEqual({key: row[key] for key in wanted}, wanted)
         width = min(classes, tile); tiles = (classes + width - 1) // width
-        if cached:
+        if cached and traversed:
             cache = {"cache_requested": 1, "cache_prepared": 1, "right_cache_rows": classes,
                      "right_cache_payload_bytes": classes * 32, "right_cache_charge_bytes": classes * 32 + 16,
                      "right_cache_tiles": options[1] * tiles, "right_cache_node_class_cells": options[1] * 5 * classes,
@@ -196,14 +197,14 @@ class RsPartCacheCli(unittest.TestCase):
             self.assertGreater(int(row["right_cache_work"]), 0)
             self.assertLessEqual(int(row["right_cache_charge_bytes"]), int(row["query_scratch_peak_bytes"]))
         else:
-            self.assertEqual([row[key] for key in CACHE_FIELDS], ["0"] * len(CACHE_FIELDS))
+            self.assertEqual([row[key] for key in CACHE_FIELDS], [str(int(cached))] + ["0"] * (len(CACHE_FIELDS) - 1))
         # Generic tiled counters include extraction; cache counters are its
         # subsets. Count full classes in every actual pass, including tails.
-        fill = options[1] if cached else 0
+        fill = options[1] if cached and traversed else 0
         cells = classes * ((scored - 1 + gain) * 10 + (bounds * 5 + fill * 5 if cached else bounds * (5 + options[1] * 5)))
         self.assertEqual(int(row["node_class_cells"]), cells)
         self.assertEqual(int(row["tiles"]), (scored - 1 + gain + bounds + fill) * tiles)
-        self.assertEqual(int(row["max_tile_classes"]), width)
+        self.assertEqual(int(row["max_tile_classes"]), width if traversed else 0)
         self.assertEqual(scored + covered, domain)
         self.assertEqual(int(row["work"]), sum(int(row[key]) for key in ("selector_work", "family_work", "optimization_work")))
         self.assertLessEqual(int(row["work"]), cap)
@@ -217,7 +218,7 @@ class RsPartCacheCli(unittest.TestCase):
         self.assertGreater(int(row["verification_work"]), 0)
         self.assertGreater(int(row["identity_work"]), 0)
         self.assertEqual(bool(int(row["score_work"])), scored > 1)
-        self.assertEqual(bool(int(row["bound_work"])), bnb)
+        self.assertEqual(bool(int(row["bound_work"])), bool(bounds))
         for budget, limit in (("family", 32 << 20), ("output", 32 << 20), ("query", 8 << 20)):
             self.assertEqual(int(row[budget + "_limit_bytes"]), limit)
             self.assertGreater(int(row[budget + "_peak_bytes"]), 0)

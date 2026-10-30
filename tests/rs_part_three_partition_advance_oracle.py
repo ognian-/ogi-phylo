@@ -35,12 +35,12 @@ def assert_three_leaf_partition_call(test, actual, command, domain, checkpoint,
                   prepared="1", optimal="1", verified="1", materialized="1", completed="1", published="1",
                   identity_verifications="1", incumbents_verified="2", provisional_gains="2",
                   temporary_restorations="2", candidates_scored="3", covered_derivations="0",
-                  partition_branches="3", left_branches="3", right_branches="2",
+                  partition_branches="3", left_branches="2" if "bnb" in command else "3", right_branches="2",
                   family_current_bytes="0", query_current_bytes="0", verification_nodes="17",
                   verification_classes="26", verification_completed="1", materialized_nodes="17")
     bounded = "bnb" in command
-    wanted.update(bnb=str(int(bounded)), bounds="3" if bounded else "0",
-                  pruned_prefixes="1" if bounded else "0")
+    wanted.update(bnb=str(int(bounded)), bounds="2" if bounded else "0",
+                  pruned_prefixes="0")
     for partition, sizes in enumerate(((2, 1), (2, 1), (1, 2))):
         wanted.update({f"partition{partition}_left_leaves": str(sizes[0]),
                        f"partition{partition}_right_leaves": str(sizes[1]),
@@ -52,12 +52,12 @@ def assert_three_leaf_partition_call(test, actual, command, domain, checkpoint,
                                           ("selector_work", "family_work", "optimization_work")))
     test.assertLessEqual(int(row["work"]), int(row["max_work"]))
     if "cached" in command:
-        cache = dict(cache_requested=1, cache_prepared=1, right_cache_partitions_prepared=3,
-                     right_topologies_prepared=3, right_cache_options_completed=3,
+        cache = dict(cache_requested=1, cache_prepared=1, right_cache_partitions_prepared=2,
+                     right_topologies_prepared=2, right_cache_options_completed=2,
                      right_cache_rows=26, right_cache_payload_bytes=32 * 26,
-                     right_cache_charge_bytes=16 + 32 * 26, right_cache_tiles=3 * 26,
-                     right_cache_node_class_cells=5 * 26, right_cache_response_updates=12 * 26,
-                     right_cache_lookups=12 * 26)
+                     right_cache_charge_bytes=16 + 32 * 26, right_cache_tiles=2 * 26,
+                     right_cache_node_class_cells=4 * 26, right_cache_response_updates=8 * 26,
+                     right_cache_lookups=8 * 26)
         test.assertEqual({key: int(row[key]) for key in cache}, cache)
     # The unchanged trailing command must now execute, and must checkpoint the
     # original carrier, with its exact original observations and topology.
