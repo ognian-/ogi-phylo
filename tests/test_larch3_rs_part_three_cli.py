@@ -117,8 +117,10 @@ class RsPartThreeCli(unittest.TestCase):
                            'rs_drop(carrier);rs_drop(s0);rs_drop(s1);rs_drop(s2);rs_score(winner);' + saved +
                            'rs_drop(winner);objects;', flags)
     def scientific(self, actual, command, domain, left=(0, 1, 2, 3), right=(0, 1, 2), width=1):
+        width = min(width, 16)  # Workspace clamps its existing kernel default down to the CLI cap.
         scores, selected, classes, expected = oracle(domain, left, right, width); total, ua = scores[selected]
         row = self.row(actual, command + " winner "); count = len(left) * len(right)
+        self.assertEqual(int(row["tile_classes"]), width)
         wanted = dict(status="complete", scope="frozen_context_two_slot_family", total=str(total), ua=str(ua),
                       verified_total=str(total), verified_ua=str(ua), seed_total=str(scores[0][0]), seed_ua=str(scores[0][1]),
                       seed_verified="1", part_leaves="7", left_leaves="4", right_leaves="3", left_options=str(len(left)),
