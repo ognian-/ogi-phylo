@@ -19,7 +19,7 @@ CALL_MATRIX = {
     "five_displays_both_contributor_orders_owned_and_fresh": 10,
     "first_total_tie_keeps_original_ua_owned_and_fresh": 5,
     "explicit_mode_syntax_negatives": 8,
-    "partition_checkpoint_unsupported_even_singleton": 6,
+    "partition_checkpoint_version_two_or_foreign_no_replace": 6,
     "every_source_full_domain_compatibility": 5,
     "strict_default_and_format_one_stay_strict": 3,
 }
@@ -250,7 +250,7 @@ class RsPartBankPartitionedCli(unittest.TestCase):
                 self.denied(actual, forbidden)
                 self.assertEqual(self.rows(actual, "rs_part_bank_begin bank "), [])
 
-    def test_partitioned_checkpoint_is_unsupported_before_files_even_identity_only(self):
+    def test_partitioned_checkpoint_version_two_or_foreign_no_replace(self):
         with tempfile.TemporaryDirectory(prefix="ogi-bank-partitioned-unsaved-") as temporary:
             root = Path(temporary); paths = self.inputs(root, old.data(), literal.four_sources())
             for donors in (0, 1, 3):
@@ -264,14 +264,32 @@ class RsPartBankPartitionedCli(unittest.TestCase):
                         script += old.load(paths[source], "donor") + "rs_part_bank_add(bank,donor);rs_drop(donor);"
                     script += f'rs_part_bank_stats(bank);objects;rs_part_bank_checkpoint(bank,"{path}");'
                     actual = self.invoke(script)
-                    self.denied(actual, diagnostic="RS partitioned part bank checkpoint is not supported")
-                    self.assertEqual(self.rows(actual, "rs_part_bank_checkpoint bank "), [])
-                    self.assertEqual(path.read_bytes() if path.exists() else None, before)
+                    if foreign:
+                        self.denied(actual)
+                        self.assertEqual(self.rows(actual, "rs_part_bank_checkpoint bank "), [])
+                        self.assertEqual(path.read_bytes(), before)
+                    else:
+                        self.success(actual)
+                        checkpoint = self.row(actual, "rs_part_bank_checkpoint bank ")
+                        self.assertEqual(tuple(checkpoint[key] for key in
+                                               ("status", "format", "topology_mode", "between_operations",
+                                                "completed", "published", "temporary_created", "temporary_cleaned")),
+                                         ("complete", "larch3_part_bank_v2", "partitioned", "1", "1", "1", "1", "1"))
+                        self.assertEqual(tuple(checkpoint[key] for key in
+                                               ("query_current_bytes", "writer_current_bytes",
+                                                "reload_graph_current_bytes", "reload_fold_current_bytes")), ("0",) * 4)
+                        self.assertEqual(int(checkpoint["wire_bytes"]), path.stat().st_size)
+                        self.assertGreater(int(checkpoint["work"]), 0)
+                        from rs_part_bank_v2_oracle import verify_saved
+                        verify_saved(self, path, old.data(), literal.four_sources()[:donors + 1])
                     self.assertEqual(list(root.glob(path.name + ".tmp.*")), [])
                     row = self.row(actual, "objects ")
                     self.assertEqual((row["graphs"], row["folds"], row["has_part_bank"]), ("0", "0", "1"))
                     declared = literal.family(literal.four_sources()[:donors + 1])
                     self.bank_fields(self.row(actual, "rs_part_bank_stats bank "), old.data(), declared, donors + 1, donors)
+                    if not foreign:
+                        self.bank_fields(self.row(actual, "rs_part_bank_checkpoint bank "),
+                                         old.data(), declared, donors + 1, donors)
 
     def test_every_source_preserves_complete_observation_and_member_domain(self):
         with tempfile.TemporaryDirectory(prefix="ogi-bank-partitioned-invalid-") as temporary:
