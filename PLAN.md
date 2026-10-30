@@ -2,12 +2,12 @@
 
 ## Current authorization — C219–228 / App251–260
 
-**5/10 new actual completions; goal active.**
-[Run5 C223/App255](../ckit/CAMPAIGN-223.md) is independently qualified and actually completed.
+**6/10 new actual completions; goal active.**
+[Run6 C224/App256](../ckit/CAMPAIGN-224.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. [Run6 C224/App256](../ckit/CAMPAIGN-224.md)
-is selected from independently closed Run5 and IN PROGRESS; it is not counted.
+reviewed and verified predecessor. Run6 follows independently closed Run5;
+no successor is selected before current documentation and audit closure.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -19,25 +19,76 @@ is selected from independently closed Run5 and IN PROGRESS; it is not counted.
 | 3 | [C221/App253](../ckit/CAMPAIGN-221.md) | [checkpoint](../ogi-phylo-results/campaign221-larch253.1p57076c/run3-completion-checkpoint.json) |
 | 4 | [C222/App254](../ckit/CAMPAIGN-222.md) | [checkpoint](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/run4-completion-checkpoint.json) |
 | 5 | [C223/App255](../ckit/CAMPAIGN-223.md) | [checkpoint](../ogi-phylo-results/campaign223-larch255.ct88bnzi/run5-completion-checkpoint.json) |
-| 6 | [C224/App256](../ckit/CAMPAIGN-224.md) | IN PROGRESS; not counted |
+| 6 | [C224/App256](../ckit/CAMPAIGN-224.md) | [checkpoint](../ogi-phylo-results/campaign224-larch256.nsgpcdf1/run6-completion-checkpoint.json) |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
 mechanisms. Full C and decoupled grammar migration remain unfinished. Existing
 libogi buffered output now also serves sampling provenance maps; encoding,
 publication and scientific schema stay local. No new generic primitive is counted.
-Larch3 preserves all original names/masks/reference and1110positive weighted
-patterns/29903sites. Matched complete OFF/ON controls accept1617to1615/UA1;
-continued descent reaches1606/UA0 with a fresh complete no-improver plateau.
-Retained checkpoints are independently verified. Active enriched-family BnB
-remains unfinished; its verified upper bound must use the actual1606/UA0
-incumbent. Reported1611/1609 targets never override better actual scores or justify
-changing observations or adding offsets.
+Larch3 preserves all original597 names/masks/reference and1110positive weighted
+patterns/29903sites. Fresh complete SPR plateau1606/UA0 is retained. The bounded
+proper-anchor3x2 family now has native coherent joint/BnB search and equivalent
+exhaustive control over every pattern, with independently verified owned outputs.
+Its domain is explicit; broader grammar accumulation/resume remain unfinished.
+Reported1611/1609 targets never override better actual scores or justify changing
+observations or adding offsets.
 
 Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
 native drain before reserved data, reviewed source-first local commits/no push,
 original reviewed tests before first runtime and exact user/larch2 preservation.
 Exactly10 new actual completions then final documentation/audit and STOP; no11.
-The goal remains active after Run5 and is never terminal COMPLETE at5/10.
+The goal remains active after Run6 and is never terminal COMPLETE at6/10.
+
+### Verified App256 frontier
+
+App256 adds exact native `rs_part_family::optimize` and authored `rs_part_joint`/`rs_part_bnb` over the same ordered two-slot Cartesian domain. The whole seed is independently scored before pruning. Each left-prefix bound covers every weighted class and every original right completion, joining attached child messages with frozen current D exactly once. Every strict TOTAL gain is independently materialized/full-scored before UB/UA changes; final owned output receives a separate full verification. First TOTAL ties retain their source ordinal and UA metadata.
+
+The independent eight-leaf six-display oracle remains `[20,22,22,20,22,22]`/UA2 with relaxation18 and distinct, cross-class-opposed profiles. Proper-prefix bounds20/20/22 demonstrate pruning beyond equality collapse: seed20 BnB scores1/covers5 through3 pruned prefixes. Reordered seed22 reaches independently verified20: BnB scores2/covers4 through2 pruned prefixes, with1 verified strict incumbent. Exhaustive OFF visits all6 and selects the same whole topology/TOTAL/UA. This certifies only the declared frozen-context3×2 domain.
+
+Tests cover differing-UA TOTAL ties, verified zero versus pre-seed failure, short tiles, forced collisions, exact cumulative work/byte limits, cancellation and private-budget guards. Five bounded phase fences verify partial temporary emission, failed full verification and local-proof/global-incomplete distinctions. All scientific/selection fields withdraw on censor. Current topology/original-observation-owner separation, exact nonzero budget restoration, source retirement and owned whole checkpoints/fresh reloads pass.
+
+R10/A10/U10 all passed first runtime;183 new CLI calls completed and all656 old test files stayed byte-exact. Native commands10, summed wall178.0316s,103 compilation attempts;3 initial indentation warnings were repaired with only3 newlines, followed by1TU/zero warnings. No App command failed. BnB work increased:3836 versus OFF3036 for identity,5091 versus3946 for the strict gain; no speed win is claimed.
+
+The [reserved matched control](../ogi-phylo-results/campaign224-larch256.nsgpcdf1/seedtree-part-joint-receipt.json)
+and [independent data review](../ogi-phylo-results/campaign224-larch256.nsgpcdf1/app-data-review.json) validate exhaustive OFF
+and BnB ON on the same proper361-leaf311/50-child3x2 family, with the fresh1606/UA0
+plateau scaffold fixed outside. Both select tuple00/TOTAL1606/UA0, matching the
+prior independently scored six-display minimum. All597 original names/masks,
+reference,1110 positive weighted classes and29903 sites remain in scope.
+
+OFF scores6 derivations; ON scores1
+and covers5 by pruning3 prefixes,
+with3 left branches/0 right branches/
+3 full-pattern bounds. These are actual branch/bound/prune counters,
+not equality collapse. The identity is fully scored before pruning; a bound is
+never a materialized witness. Completed search certifies ONLY this frozen-context
+six-derivation domain, not a global tree or grammar optimum. No strict gain occurs;
+the actual1606 upper bound remains.
+
+Reported cumulative work is48958207 OFF/43247356 ON. Query peaks are
+453600/453600B. Producer wall time is
+0.442325/0.422305s and child
+RSS40560/40744KiB. These
+whole-workflow observations include load, construction, search, full scoring and
+checkpoint operations; no isolated-kernel or timing-win claim follows.
+Query allocations increase356to5704 and
+tracked query copies953936to4208208B.
+The current bound path rebuilds right topology/messages for each left prefix and
+tile. This is measured implementation friction; reduced work alone establishes
+no allocation/copy saving.
+
+All source fold handles retire before final output scores/checkpoints. Independent
+host TOTAL/UA, exact frozen-scaffold/selected-child traversal, full observations
+and two fresh raw/input-fold reloads agree. The two byte-identical279391B owned
+checkpoints also match the retained seed SHA
+f778843f7ddd628c53b5d6ce8df2bd4bdf151d5d1fec6ddd1bed77de82b8669f.
+One8MiB original observation-owner reservation remains with the output after source
+retirement, then retires with it; legitimate root metadata/reservation remains.
+Fixed checkpoints do not persist the alternative grammar. Full non-ML/NN parity,
+accumulation/resume and production/release remain unfinished.
+
+[Native qualification](../ogi-phylo-results/campaign224-larch256.nsgpcdf1/app-qualified-pre-data.json) and [native audit](../ogi-phylo-results/campaign224-larch256.nsgpcdf1/app-native-epoch-audit.json).
+
 
 ### Verified App255 frontier
 

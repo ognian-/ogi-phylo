@@ -687,3 +687,56 @@ peak149408B and output peak339320B. Logical source-option copies96B exclude
 context copies; tracked family/output copies are145064/283624B. One8MiB source
 observation owner remains after source-handle retirement and retires with outputs.
 Full non-ML/NN parity and production/release qualification remain unfinished.
+
+
+## Verified bounded part-family joint and BnB — App256
+
+The proper-anchor family now offers exact native exhaustive and admissible BnB
+search through authored rs_part_joint/rs_part_bnb commands. Left-prefix bounds
+relax only remaining right choices across ALL weighted patterns; frozen D closes
+the reference once. Seed and every strict improving provisional tuple receive
+independent whole-output verification before UB changes. Search scratch and
+temporary output owners retire before final owned publication. Exact TOTAL ties,
+work/byte/cancel stops and scientific withdrawal remain explicit. The tiny
+independent fixture proves real prefix pruning with distinct profiles; its current
+ON path performs more work than OFF. Profile deduplication is not counted as BnB.
+
+The [reserved matched control](../ogi-phylo-results/campaign224-larch256.nsgpcdf1/seedtree-part-joint-receipt.json)
+and [independent data review](../ogi-phylo-results/campaign224-larch256.nsgpcdf1/app-data-review.json) validate exhaustive OFF
+and BnB ON on the same proper361-leaf311/50-child3x2 family, with the fresh1606/UA0
+plateau scaffold fixed outside. Both select tuple00/TOTAL1606/UA0, matching the
+prior independently scored six-display minimum. All597 original names/masks,
+reference,1110 positive weighted classes and29903 sites remain in scope.
+
+OFF scores6 derivations; ON scores1
+and covers5 by pruning3 prefixes,
+with3 left branches/0 right branches/
+3 full-pattern bounds. These are actual branch/bound/prune counters,
+not equality collapse. The identity is fully scored before pruning; a bound is
+never a materialized witness. Completed search certifies ONLY this frozen-context
+six-derivation domain, not a global tree or grammar optimum. No strict gain occurs;
+the actual1606 upper bound remains.
+
+Reported cumulative work is48958207 OFF/43247356 ON. Query peaks are
+453600/453600B. Producer wall time is
+0.442325/0.422305s and child
+RSS40560/40744KiB. These
+whole-workflow observations include load, construction, search, full scoring and
+checkpoint operations; no isolated-kernel or timing-win claim follows.
+Query allocations increase356to5704 and
+tracked query copies953936to4208208B.
+The current bound path rebuilds right topology/messages for each left prefix and
+tile. This is measured implementation friction; reduced work alone establishes
+no allocation/copy saving.
+
+All source fold handles retire before final output scores/checkpoints. Independent
+host TOTAL/UA, exact frozen-scaffold/selected-child traversal, full observations
+and two fresh raw/input-fold reloads agree. The two byte-identical279391B owned
+checkpoints also match the retained seed SHA
+f778843f7ddd628c53b5d6ce8df2bd4bdf151d5d1fec6ddd1bed77de82b8669f.
+One8MiB original observation-owner reservation remains with the output after source
+retirement, then retires with it; legitimate root metadata/reservation remains.
+Fixed checkpoints do not persist the alternative grammar. Full non-ML/NN parity,
+accumulation/resume and production/release remain unfinished.
+
+Next scopes must follow measured work/copy/ownership and domain limits from this result; no successor is selected before Run6 closure.
