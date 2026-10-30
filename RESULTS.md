@@ -6,8 +6,8 @@
 Start after independently audited COMPLETE C228/App260. Older series remain
 closed history and are never recounted. Each campaign must advance BOTH Ckit/C
 and Larch3; choose its bounded useful scope from the preceding implemented,
-independently reviewed and verified result. C229/App261 is the first next pair;
-its implementation scope has not yet been selected. No fifteen-scope preassignment.
+independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-229.md) is selected from C228/App260
+and IN PROGRESS; it is not counted. No fifteen-scope preassignment.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
