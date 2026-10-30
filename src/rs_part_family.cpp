@@ -369,4 +369,183 @@ bool rs_part_family::materialize_display(uint64_t left,uint64_t right,rs_fold& d
   }
   return completed;
 }
+bool rs_part_family::optimize(rs_fold& destination,const load_options& output,memory_budget& query,
+    rs_part_joint_limits options,rs_part_joint_metrics& report,error& err) const noexcept {
+  report={};report.bnb=options.bnb;
+  if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part joint output initialized twice");}
+  const auto& limits=options.kernel;meter work{limits,report.work,report.cancelled,err};
+  uint64_t selected_left{},selected_right{},upper{},upper_ua{};
+  const bool completed=[&]() noexcept {
+    if(!usable())return fail(err,errc::invalid_graph,0,"RS part joint family is unavailable");
+    const auto* anchor=data_->source(0,err);if(!anchor)return false;
+    const auto guard=[&](const rs_fold& source) noexcept {
+      if(!output.memory||output.memory==&query||output.memory==data_->memory||&query==data_->memory||
+         output.memory==source.storage_->memory_||&query==source.storage_->memory_||
+         output.memory==source.storage_->observation_owner_->memory_||&query==source.storage_->observation_owner_->memory_)
+        return fail(err,errc::invalid_graph,0,"RS part joint needs distinct private output/query budgets");
+      return true;
+    };
+    if(!work.take()||!guard(*anchor))return false;
+    for(const auto* pin:data_->pins)if(!work.take()||!guard(*pin))return false;
+    if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"RS part joint tile width must be positive");
+    if(output.root_boundary.storage||output.root_boundary.genome.id||output.root_boundary.genome.count)
+      return fail(err,errc::unsupported,0,"RS part joint retains original fixed reference UA");
+    report.classes=data_->metrics.classes;report.sites=data_->metrics.sites;report.logical_leaves=data_->metrics.logical_leaves;
+    report.part_leaves=data_->metrics.part_leaves;report.derivations=data_->metrics.derivations;
+    if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"RS part joint class limit reached");
+    report.output_baseline_bytes=output.memory->current();
+    // Initialization's verification is not a free upper bound for this call.
+    // Independently rescore the entire pinned carrier within this work cap.
+    const bool seeded=anchor->score({limits.work.max_work-report.work},report.identity_verification,err,&query);
+    report.identity_work=report.identity_verification.work;
+    if(!add(report.work,report.identity_work,err)||!seeded||!work.take(0))return false;
+    if(report.identity_verification.score!=data_->metrics.seed_score||report.identity_verification.ua_score!=data_->metrics.seed_ua_score)
+      return fail(err,errc::invalid_graph,0,"RS part joint identity differs from frozen context");
+    report.identity_verifications=1;report.candidates_scored=1;report.prepared=true;
+    upper=report.identity_verification.score;upper_ua=report.identity_verification.ua_score;
+    report.baseline_total=upper;
+    const auto consume=[&](const rs_part_display_metrics& scored,uint64_t& phase) noexcept {
+      if(!add(report.work,scored.work,err)||!add(phase,scored.work,err)||!add(report.tiles,scored.tiles,err)||
+         !add(report.node_class_cells,scored.node_class_cells,err))return false;
+      if(scored.max_tile_classes>report.max_tile_classes)report.max_tile_classes=scored.max_tile_classes;
+      report.cancelled=report.cancelled||scored.cancelled;
+      return work.take(0);
+    };
+    // Every bound's topology/message buffers retire here, before final output.
+    const bool searched=[&]() noexcept {
+      const auto prefix_bound=[&](uint64_t left,uint64_t& total) noexcept {
+        total=0;const auto a=data_->options[0][size_t(left)];const auto* ls=data_->source(a.source,err);if(!ls)return false;
+        rs_context_detail::fixed_tree lt{query};
+        if(!rs_context_detail::prepare_tree(*ls,a.node,a.node,lt,work))return false;
+        const auto width=report.classes<limits.tile_classes?report.classes:limits.tile_classes;uint64_t cells{};
+        if(!width||!checked_mul(lt.nodes.size(),width,cells)||cells>__SIZE_MAX__||width>__SIZE_MAX__)
+          return fail(err,errc::overflow,0,"RS part bound tile span overflows");
+        buffer<rs_context_detail::message> lm{query,true},rm{query,true};
+        buffer<rs_context_detail::cost_row> raw{query,true},right_min{query,true};
+        if(!lm.resize(size_t(cells),err)||!raw.resize(size_t(width),err)||!right_min.resize(size_t(width),err))return false;
+        if(width>report.max_tile_classes)report.max_tile_classes=width;
+        for(uint64_t first=0;first<report.classes;){
+          if(!work.take()||!add(report.tiles,1,err))return false;
+          const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
+          if(!rs_context_detail::inside_tile(*anchor,anchor->observations(),lt,first,columns,width,lm,raw,work,report.node_class_cells))return false;
+          for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
+            if(!work.take())return false;right_min[size_t(c)].cost[state]=none;
+          }
+          for(const auto& b:data_->options[1]){
+            if(!work.take())return false;
+            const auto* rs=data_->source(b.source,err);if(!rs)return false;
+            rs_context_detail::fixed_tree rt{query};
+            if(!rs_context_detail::prepare_tree(*rs,b.node,b.node,rt,work))return false;
+            if(!checked_mul(rt.nodes.size(),width,cells)||cells>__SIZE_MAX__)
+              return fail(err,errc::overflow,0,"RS part right bound tile span overflows");
+            if(!rm.resize(size_t(cells),err)||!rs_context_detail::inside_tile(*anchor,anchor->observations(),rt,
+                first,columns,width,rm,raw,work,report.node_class_cells))return false;
+            for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
+              if(!work.take())return false;uint64_t value{};
+              if(!response(rm[size_t(c)],state,value,err))return false;
+              auto& minimum=right_min[size_t(c)].cost[state];if(value<minimum)minimum=value;
+            }
+          }
+          for(uint64_t c=0;c<columns;++c){
+            if(!work.take())return false;
+            const auto* context=data_->context.row(first+c);const auto* cls=anchor->observations().class_info(first+c);
+            if(!context||!cls||context->class_id!=first+c||context->representative_site!=cls->representative_site||
+               context->weight!=cls->weight||context->reference!=cls->reference)
+              return fail(err,errc::invalid_graph,first+c,"RS part bound context/class binding differs");
+            auto best=none;
+            for(unsigned state=0;state<4;++state){
+              if(!work.take())return false;uint64_t value{},sum{};
+              if(!response(lm[size_t(c)],state,value,err)||
+                 !rs_context_detail::sum_cost(value,right_min[size_t(c)].cost[state],sum,err)||
+                 !rs_context_detail::sum_cost(sum,context->incoming[state],sum,err))return false;
+              if(sum<best)best=sum;
+            }
+            if(best==none)return fail(err,errc::invalid_graph,first+c,"RS part bound has no feasible state");
+            uint64_t weighted{};
+            if(!checked_mul(best,cls->weight,weighted)||!checked_add(total,weighted,total))
+              return fail(err,errc::overflow,first+c,"RS part weighted bound overflows");
+          }
+          first+=columns;
+        }
+        return work.take(0);
+      };
+      for(uint64_t left=0;left<data_->options[0].size();++left){
+        if(!work.take()||!add(report.left_branches,1,err))return false;
+        if(options.bnb){
+          const auto before=report.work;uint64_t lower{};
+          if(!add(report.bounds,1,err))return false;
+          const bool bounded=prefix_bound(left,lower);
+          if(!add(report.bound_work,report.work-before,err)||!bounded)return false;
+          if(lower>=upper){
+            if(!add(report.pruned_prefixes,1,err)||
+               !add(report.covered_derivations,data_->options[1].size()-uint64_t(left==0),err))return false;
+            continue;
+          }
+        }
+        for(uint64_t right=0;right<data_->options[1].size();++right){
+          if(!left&&!right)continue;
+          if(!work.take()||!add(report.right_branches,1,err))return false;
+          rs_part_display_metrics scored{};auto remaining=limits;remaining.work.max_work=limits.work.max_work-report.work;
+          const bool exact=score_display(left,right,query,remaining,scored,err);
+          if(!consume(scored,report.score_work)||!exact)return false;
+          if(!add(report.candidates_scored,1,err))return false;
+          if(scored.contextual_total>=upper)continue;
+          if(!add(report.provisional_gains,1,err))return false;
+          rs_part_display_metrics verified{};bool valid{},accounted{};
+          {
+            rs_fold temporary{};remaining.work.max_work=limits.work.max_work-report.work;
+            valid=materialize_display(left,right,temporary,output,query,remaining,verified,err);
+            accounted=consume(verified,report.incumbent_work);
+          }
+          // The exact possibly nonzero baseline must be restored BEFORE UB/UA.
+          if(output.memory->current()!=report.output_baseline_bytes)
+            return fail(err,errc::invalid_graph,0,"RS part provisional output did not restore its budget baseline");
+          if(!add(report.temporary_restorations,1,err)||
+             !add(report.incumbent_score_work,verified.verification.work,err)||
+             !add(report.incumbent_materialized_nodes,verified.materialized_nodes,err)||
+             !add(report.incumbent_topology_copy_bytes,verified.topology_copy_bytes,err))return false;
+          uint64_t cells{};
+          if(verified.verification.completed){
+            if(!checked_mul(verified.verification.nodes,verified.verification.classes,cells))
+              return fail(err,errc::overflow,0,"RS part verification cells overflow");
+            if(!add(report.incumbent_node_class_cells,cells,err))return false;
+          }
+          if(!accounted||!valid)return false;
+          if(verified.score!=scored.contextual_total)return fail(err,errc::invalid_graph,0,"RS part provisional TOTAL differs");
+          if(!add(report.incumbents_verified,1,err))return false;
+          upper=verified.score;upper_ua=verified.ua_score;selected_left=left;selected_right=right;
+        }
+      }
+      return work.take(0);
+    }();
+    if(!searched)return false;
+    uint64_t accounted{};
+    if(!checked_add(report.candidates_scored,report.covered_derivations,accounted)||accounted!=report.derivations)
+      return fail(err,errc::invalid_graph,accounted,"RS part search did not cover its exact declared domain");
+    auto remaining=limits;remaining.work.max_work=limits.work.max_work-report.work;
+    const bool emitted=materialize_display(selected_left,selected_right,destination,output,query,remaining,report.final_display,err);
+    if(!add(report.work,report.final_display.work,err)||!emitted||!work.take(0))return false;
+    if(report.final_display.score!=upper||report.final_display.ua_score!=upper_ua)
+      return fail(err,errc::invalid_graph,report.final_display.derivation,"RS part final TOTAL/UA differs from verified incumbent");
+    report.choices[0]=selected_left;report.choices[1]=selected_right;report.selected_derivation=report.final_display.derivation;
+    report.score=upper;report.ua_score=upper_ua;report.selected_identity=!selected_left&&!selected_right;
+    report.improved=upper<report.baseline_total;return true;
+  }();
+  report.status=completed?rs_status::complete:part_failure(err);
+  report.completed=report.optimal=report.verified=completed;
+  report.cancelled=report.cancelled||report.final_display.cancelled;
+  if(!completed){
+    destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+    report.baseline_total=report.score=report.ua_score=0;report.selected_derivation=none;report.choices[0]=report.choices[1]=0;
+    report.selected_identity=report.improved=false;
+    report.identity_verification.completed=false;report.identity_verification.score=report.identity_verification.ua_score=0;
+    if(report.identity_verification.prepared)report.identity_verification.status=report.status;
+    report.final_display.completed=report.final_display.materialized=report.final_display.verified=false;
+    report.final_display.contextual_total=report.final_display.score=report.final_display.ua_score=0;
+    report.final_display.verification.completed=false;report.final_display.verification.score=report.final_display.verification.ua_score=0;
+    if(report.final_display.verification.prepared)report.final_display.verification.status=report.status;
+    report.final_display.status=report.status;
+  }
+  return completed;
+}
 } // namespace ogi_phylo

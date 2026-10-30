@@ -101,9 +101,9 @@ enum class object_path : uint64_t { none, quoted, named };
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
 // The stats family owns a bounded query selector; no 65th candidate bit.
-enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display };
+enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb };
 inline constexpr size_t object_query_word=13;
-// Four-name part-display layout: names1..8, numbers9..11/count12,
+// Four-name part layout: names1..8, numbers9..11/count12,
 // query13/environment14/tag15. Existing sixteen-word fact stays unchanged.
 inline constexpr size_t part_numeric_word=9,part_numeric_count_word=12;
 // Existing LOAD kind, separate layout: dest1/2, optional source3/4, strings in

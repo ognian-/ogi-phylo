@@ -25,6 +25,28 @@ struct rs_part_display_metrics {
   rs_score_metrics verification{};
   bool completed{},materialized{},verified{},cancelled{};
 };
+struct rs_part_joint_limits {
+  rs_context_limits kernel{};
+  bool bnb{};
+};
+struct rs_part_joint_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t choices[2]{},selected_derivation{__UINT64_MAX__},derivations{};
+  uint64_t classes{},sites{},logical_leaves{},part_leaves{};
+  // Identity ordinal0 is scored once; scored+covered=derivations on completion.
+  // A visited left prefix branches over its original ordered right options.
+  // Bounds cover ALL weighted classes/right completions and are never scores.
+  uint64_t candidates_scored{},left_branches{},right_branches{},bounds{},pruned_prefixes{},covered_derivations{};
+  uint64_t work{},score_work{},bound_work{},tiles{},max_tile_classes{},node_class_cells{};
+  uint64_t provisional_gains{},identity_verifications{},incumbents_verified{},identity_work{},incumbent_work{};
+  // Temporary copy/work counters include failed attempts; node/class cells
+  // count completed full verification sweeps only. Final costs are separate.
+  uint64_t incumbent_score_work{},incumbent_node_class_cells{},incumbent_materialized_nodes{},incumbent_topology_copy_bytes{};
+  uint64_t output_baseline_bytes{},temporary_restorations{},baseline_total{},score{},ua_score{};
+  rs_score_metrics identity_verification{};
+  rs_part_display_metrics final_display{};
+  bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{},bnb{};
+};
 // One proper-clade language with two ordered fixed child slots, bound to ONE
 // whole carrier's frozen outside D and full original observation domain.
 // This is not a partial rs_fold. Anchor choices are first; exact ordered fixed
@@ -55,5 +77,13 @@ class rs_part_family {
   // verify TOTAL/obtain UA. Result pins observations, not family/option history.
   bool materialize_display(uint64_t left,uint64_t right,rs_fold& destination,const load_options&,
       memory_budget& query,rs_context_limits,rs_part_display_metrics&,error&) const noexcept;
+  // Exact row-major product over these two fixed ordered slots. Seed and each
+  // strict TOTAL gain are fully verified before updating the bound/UA. BnB
+  // joins a tiled all-right relaxation with frozen D once at each left prefix;
+  // OFF visits the identical domain/order without bound pruning. First TOTAL
+  // ties persist. All repeated operations share this supplied work cap and
+  // existing byte budgets; every censor withdraws destination and totals.
+  bool optimize(rs_fold& destination,const load_options&,memory_budget& query,rs_part_joint_limits,
+      rs_part_joint_metrics&,error&) const noexcept;
 };
 } // namespace ogi_phylo

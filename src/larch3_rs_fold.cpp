@@ -325,6 +325,83 @@ bool workspace::create_rs_part_display(const char* destination,rs_fold_handle ca
   result={slot,object.generation,this};report.result=result;report.published=true;return true;
 }
 
+bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carrier_handle,uint64_t part_leaves,
+    rs_fold_handle source0_handle,rs_fold_handle source1_handle,rs_part_family_limits family_limits,rs_part_joint_limits limits,
+    rs_fold_handle& result,resident_rs_part_joint_report& report,error& err) noexcept {
+  report={};report.carrier=carrier_handle;report.sources[0]=source0_handle;report.sources[1]=source1_handle;report.part_leaves=part_leaves;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();
+  auto& kernel=limits.kernel;
+  if(kernel.work.max_work>options_.max_node_site_work)kernel.work.max_work=options_.max_node_site_work;
+  if(kernel.max_classes>options_.max_active_sites)kernel.max_classes=options_.max_active_sites;
+  if(kernel.tile_classes>options_.tile_sites)kernel.tile_classes=options_.tile_sites;
+  report.max_work=kernel.work.max_work;report.max_classes=kernel.max_classes;report.tile_classes=kernel.tile_classes;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  const auto* carrier=rs_fold_view(carrier_handle,err);if(!carrier)return false;
+  const rs_fold* sources[2]{rs_fold_view(source0_handle,err),nullptr};if(!sources[0])return false;
+  sources[1]=rs_fold_view(source1_handle,err);if(!sources[1])return false;
+  if(!part_leaves||carrier->metrics().root_union)return fail(err,errc::unsupported,part_leaves,"RS part joint requires a positive proper-clade size and fixed carrier");
+  ogi::stop_source cancellation{};
+  const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,request_stop};ogi::stop_callback workspace_stop{options_.cancellation,request_stop};
+  kernel.cancellation=cancellation.get_token();report.attempted=true;
+  for(uint64_t id=0;id<carrier->node_count();++id){
+    if(cancellation.stop_requested()){report.cancelled=true;return fail(err,errc::resource_limit,id,"RS part joint selector cancelled");}
+    if(report.work==kernel.work.max_work)return fail(err,errc::resource_limit,report.work,"RS part joint selector work limit reached");
+    ++report.work;++report.selector_work;const auto* node=carrier->node(id);
+    if(id==carrier->root()||node->logical_leaf!=__UINT64_MAX__||node->clade.count!=part_leaves)continue;
+    if(report.anchor_cut!=__UINT64_MAX__)return fail(err,errc::unsupported,part_leaves,"RS part cardinality selector is ambiguous");
+    report.anchor_cut=id;
+  }
+  if(report.anchor_cut==__UINT64_MAX__)return fail(err,errc::unsupported,part_leaves,"RS part cardinality selector has no proper internal clade");
+  if(!options_.controller_bytes||!options_.output_bytes||!options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"RS part joint needs positive family/output/query budgets");
+  uint64_t extra{};
+  if(!checked_add(options_.controller_bytes,options_.output_bytes,extra)||!checked_add(extra,options_.score_bytes,extra)||
+     !checked_add(reserved_bytes(),extra,report.reserved_bytes))return fail(err,errc::overflow,0,"RS part joint reservations overflow");
+  if(!admission(extra,false,err))return false;
+  memory_budget family_memory{options_.controller_bytes},query{options_.score_bytes};memory_budget* output{};rs_fold* value{};
+  const bool prepared=[&]() noexcept {
+    auto* budget_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!budget_allocation)return false;
+    auto* holder=::new(budget_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    rs_part_family family{};family_limits.kernel=kernel;family_limits.kernel.work.max_work=kernel.work.max_work-report.work;
+    const bool built=family.initialize(*carrier,report.anchor_cut,sources,2,family_memory,query,family_limits,report.family_preparation,err);
+    if(!checked_add(report.work,report.family_preparation.work,report.work))return fail(err,errc::overflow,0,"RS part joint command work overflows");
+    if(report.work>kernel.work.max_work)return fail(err,errc::overflow,0,"RS part joint construction exceeded command work cap");
+    if(!built)return false;
+    limits.kernel.work.max_work=kernel.work.max_work-report.work;
+    const load_options out{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    const bool optimized=family.optimize(*value,out,query,limits,report.optimization,err);
+    if(!checked_add(report.work,report.optimization.work,report.work))return fail(err,errc::overflow,0,"RS part joint command work overflows");
+    if(report.work>report.max_work)return fail(err,errc::overflow,0,"RS part joint exceeded command work cap");
+    if(!optimized)return false;
+    if(cancellation.stop_requested())return fail(err,errc::resource_limit,report.work,"RS part joint cancelled before publication");
+    return true;
+  }();
+  report.family=budget_metrics(family_memory);report.query=budget_metrics(query);if(output)report.output=budget_metrics(*output);
+  report.cancelled=report.cancelled||cancellation.stop_requested()||report.family_preparation.cancelled||report.optimization.cancelled;
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=0;auto& optimization=report.optimization;
+    optimization.completed=optimization.optimal=optimization.verified=optimization.selected_identity=optimization.improved=false;
+    optimization.baseline_total=optimization.score=optimization.ua_score=0;optimization.selected_derivation=__UINT64_MAX__;
+    optimization.choices[0]=optimization.choices[1]=0;
+    optimization.identity_verification.completed=false;optimization.identity_verification.score=optimization.identity_verification.ua_score=0;
+    auto& display=optimization.final_display;display.completed=display.materialized=display.verified=false;
+    display.contextual_total=display.score=display.ua_score=0;display.verification.completed=false;
+    display.verification.score=display.verification.ua_score=0;
+    if(err.code==errc::resource_limit){optimization.status=rs_status::incomplete;optimization.cancelled=report.cancelled;}
+    if(optimization.identity_verification.prepared)optimization.identity_verification.status=optimization.status;
+    display.status=optimization.status;
+    if(display.verification.prepared)display.verification.status=optimization.status;
+    return false;
+  }
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=true;return true;
+}
+
 bool workspace::create_rs_spr_descent(const char* destination,rs_fold_handle source_handle,rs_spr_descent_limits limits,
     rs_fold_handle& result,resident_rs_spr_descent_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();

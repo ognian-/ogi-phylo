@@ -2733,7 +2733,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context_optimize)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_descent)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_descent_reuse)||
-      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_display))){
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_display)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_joint)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb))){
     resolve_expression_command(context,delta,grammar_detail::rs_context_semantics());return;
   }
   if (kind == command_kind::help || kind == command_kind::quit || kind == command_kind::objects ||
@@ -4354,6 +4356,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_spr_descent){expected.names=2;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_spr_descent_reuse){expected.names=2;expected.numbers=2;}
     if(query==grammar_detail::object_query::rs_part_display){expected.names=4;expected.numbers=3;}
+    if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb){expected.names=4;expected.numbers=1;}
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
@@ -4372,7 +4375,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       expected.numbers = uint8_t(expected.names - 2);
     for (size_t i = 0; i < expected.names; ++i)
       memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
-    const auto* numbers = value.words + (query==grammar_detail::object_query::rs_part_display?grammar_detail::part_numeric_word:
+    const auto* numbers = value.words + ((query==grammar_detail::object_query::rs_part_display||
+      query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb)?grammar_detail::part_numeric_word:
       reference_rf||query==grammar_detail::object_query::rs_context_optimize?grammar_detail::rf_numeric_word:first_number_word(kind));
     object_handle handle{}, source_handle{}; object_stats stats{}; run_handle run{}; run_stats run_stats{}; int written{};
     merger_handle cursor_merger{}; resident_merger_random_status_report random_cursor{};
@@ -4685,6 +4689,56 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"verification_completed",display.verification.completed},{"materialized_nodes",display.materialized_nodes},
           {"materialized_clade_members",display.materialized_clade_members},{"topology_copy_bytes",display.topology_copy_bytes},
           {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},
+          {"family_limit_bytes",report.family.limit_bytes},{"family_current_bytes",report.family.current_bytes},
+          {"family_peak_bytes",report.family.peak_bytes},{"family_allocations",report.family.allocations},{"family_tracked_copy_bytes",report.family.tracked_copy_bytes},
+          {"output_limit_bytes",report.output.limit_bytes},{"output_current_bytes",report.output.current_bytes},
+          {"output_peak_bytes",report.output.peak_bytes},{"output_allocations",report.output.allocations},{"output_tracked_copy_bytes",report.output.tracked_copy_bytes},
+          {"query_limit_bytes",report.query.limit_bytes},{"query_current_bytes",report.query.current_bytes},
+          {"query_peak_bytes",report.query.peak_bytes},{"query_scratch_peak_bytes",report.query.scratch_peak_bytes},
+          {"query_allocations",report.query.allocations},{"query_tracked_copy_bytes",report.query.tracked_copy_bytes},
+          {"reserved_bytes",report.reserved_bytes},{"published",report.published},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb)) {
+      rs_fold_handle carrier{},source0{},source1{},fold{};resident_rs_part_joint_report report{};
+      rs_part_family_limits family_limits{};rs_part_joint_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;
+      limits.bnb=query==grammar_detail::object_query::rs_part_bnb;
+      if(!workspace.lookup_rs_fold(names[1],carrier,err)||!workspace.lookup_rs_fold(names[2],source0,err)||
+         !workspace.lookup_rs_fold(names[3],source1,err)||
+         !workspace.create_rs_part_joint(names[0],carrier,numbers[0],source0,source1,family_limits,limits,fold,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        const auto& family=report.family_preparation;const auto& joint=report.optimization;const auto& display=joint.final_display;
+        written=fprintf(output,"%s %s status=complete scope=frozen_context_two_slot_family handle=%u:%llu",
+          limits.bnb?"rs_part_bnb":"rs_part_joint",names[0],fold.slot,static_cast<unsigned long long>(fold.generation));
+        const response_number fields[]{
+          {"total",joint.score},{"ua",joint.ua_score},{"verified_total",display.verification.score},{"verified_ua",display.verification.ua_score},
+          {"seed_total",joint.baseline_total},{"seed_ua",joint.identity_verification.ua_score},{"seed_verified",joint.identity_verifications==1},
+          {"anchor_cut",report.anchor_cut},{"part_leaves",family.part_leaves},{"left_leaves",family.slot_leaves[0]},{"right_leaves",family.slot_leaves[1]},
+          {"left_options",family.slot_options[0]},{"right_options",family.slot_options[1]},{"derivations",joint.derivations},
+          {"left_choice",joint.choices[0]},{"right_choice",joint.choices[1]},{"selected_derivation",joint.selected_derivation},{"bnb",joint.bnb},
+          {"candidates_scored",joint.candidates_scored},{"left_branches",joint.left_branches},{"right_branches",joint.right_branches},
+          {"bounds",joint.bounds},{"pruned_prefixes",joint.pruned_prefixes},{"covered_derivations",joint.covered_derivations},
+          {"identity_verifications",joint.identity_verifications},{"incumbents_verified",joint.incumbents_verified},
+          {"provisional_gains",joint.provisional_gains},{"temporary_restorations",joint.temporary_restorations},
+          {"output_baseline_bytes",joint.output_baseline_bytes},{"selected_identity",joint.selected_identity},{"improved",joint.improved},
+          {"prepared",joint.prepared},{"optimal",joint.optimal},{"materialized",display.materialized},{"verified",joint.verified},{"completed",joint.completed},
+          {"classes",joint.classes},{"sites",joint.sites},{"logical_leaves",joint.logical_leaves},
+          {"sources_checked",family.sources_checked},{"pinned_sources",family.pinned_sources},{"family_prepared",family.prepared},
+          {"context_identity_total",family.context.identity_total},{"context_baseline_total",family.context.baseline_total},
+          {"context_baseline_ua",family.context.baseline_ua},{"context_classes_completed",family.context.classes_completed},
+          {"work",report.work},{"selector_work",report.selector_work},{"family_work",family.work},{"optimization_work",joint.work},
+          {"family_context_work",family.context_work},{"family_compatibility_work",family.compatibility_work},{"family_dedup_work",family.dedup_work},
+          {"source_copy_bytes",family.source_copy_bytes},{"identity_work",joint.identity_work},{"score_work",joint.score_work},{"bound_work",joint.bound_work},
+          {"incumbent_work",joint.incumbent_work},{"incumbent_score_work",joint.incumbent_score_work},
+          {"incumbent_node_class_cells",joint.incumbent_node_class_cells},{"incumbent_materialized_nodes",joint.incumbent_materialized_nodes},
+          {"incumbent_topology_copy_bytes",joint.incumbent_topology_copy_bytes},{"final_work",display.work},
+          {"tiles",joint.tiles},{"max_tile_classes",joint.max_tile_classes},{"node_class_cells",joint.node_class_cells},
+          {"verification_nodes",display.verification.nodes},{"verification_classes",display.verification.classes},
+          {"verification_work",display.verification.work},{"verification_completed",display.verification.completed},
+          {"materialized_nodes",display.materialized_nodes},{"materialized_clade_members",display.materialized_clade_members},
+          {"topology_copy_bytes",display.topology_copy_bytes},{"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},
           {"family_limit_bytes",report.family.limit_bytes},{"family_current_bytes",report.family.current_bytes},
           {"family_peak_bytes",report.family.peak_bytes},{"family_allocations",report.family.allocations},{"family_tracked_copy_bytes",report.family.tracked_copy_bytes},
           {"output_limit_bytes",report.output.limit_bytes},{"output_current_bytes",report.output.current_bytes},
@@ -6431,6 +6485,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_spr_descent(DEST,CARRIER,MAX_SWEEPS); bounded full legal descent; retain verified progress on an incomplete stop.\n"
         "rs_spr_descent_reuse(DEST,CARRIER,MAX_SWEEPS,CUT_BATCH); opt-in inside reuse with batches of 1..64 cuts.\n"
         "rs_part_display(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,LEFT,RIGHT); materialize one fixed two-slot family tuple in the carrier context.\n"
+        "rs_part_joint(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); exact coherent two-slot family search.\n"
+        "rs_part_bnb(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); same search with admissible left-prefix pruning.\n"
         "rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
         "rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
         "Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"
