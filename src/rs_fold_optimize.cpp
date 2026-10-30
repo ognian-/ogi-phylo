@@ -115,6 +115,21 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
         if(!source.envelope_tile(observed,grammar,first,count,width,plane,inside,work,report.node_class_cells))return false;
         return !reuse||responses.remember(first,count,width,plane,work,report);
       };
+      const auto count_retained_products=[&](uint64_t& total) noexcept {
+        total=0;
+        for(auto& product:products){
+          if(!work.take())return false;
+          product.retained_count=1;
+          for(uint64_t s=0;s<product.slot_count;++s){
+            if(!work.take())return false;
+            const auto radix=profiles.slots[size_t(product.profile_begin+s)].retained_count;
+            if(!radix||!checked_mul(product.retained_count,radix,product.retained_count)||product.retained_count>product.count)
+              return fail(err,errc::invalid_graph,s,"RS retained product span is invalid");
+          }
+          if(!checked_add(total,product.retained_count,total))return fail(err,errc::overflow,0,"RS retained derivation span overflows");
+        }
+        return work.take(0);
+      };
       if(reduce){
         const auto begin=report.work;
         const bool reduced=[&]() noexcept {
@@ -139,26 +154,44 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
             }
             if(!profiles.end_equality(remaining,work,report))return false;
           }while(remaining);
-          return profiles.finish(work,report);
+          return count_retained_products(report.profile_retained_derivations);
         }();
         report.profile_work=report.work-begin;
         if(!reduced)return false;
-        for(auto& product:products){
-          if(!work.take())return false;
-          product.retained_count=1;
-          for(uint64_t s=0;s<product.slot_count;++s){
-            if(!work.take())return false;
-            const auto radix=profiles.slots[size_t(product.profile_begin+s)].retained_count;
-            if(!radix||!checked_mul(product.retained_count,radix,product.retained_count)||product.retained_count>product.count)
-              return fail(err,errc::invalid_graph,s,"RS retained product span is invalid");
-          }
+        if(limits.reduce_dominated&&profiles.dominance_possible()){
+          const auto dominance_begin=report.work;
+          const bool dominated=[&]() noexcept {
+            for(;;){
+              bool compare{};
+              if(!profiles.begin_dominance(report.classes,compare,work,report))return false;
+              if(!compare)break;
+              for(uint64_t first=0;first<report.classes;){
+                const auto left=report.classes-first,count=left<width?left:width;
+                if(!root_tile(first,count))return false;
+                ++report.dominance_tiles;
+                if(!profiles.dominance_tile(first,count,width,plane,work,report))return false;
+                first+=count;
+              }
+              if(!profiles.end_dominance(work,report))return false;
+            }
+            uint64_t retained{};
+            if(report.dominance_removed&&!count_retained_products(retained))return false;
+            return work.take(0);
+          }();
+          report.dominance_work=report.work-dominance_begin;
+          if(!dominated)return false;
         }
+        const auto finish_begin=report.work;
+        const bool finished=profiles.finish(work,report);
+        report.profile_work+=report.work-finish_begin;
+        if(!finished)return false;
       }
       for(const auto& product:products){
         if(!work.take())return false;
         if(!checked_add(report.retained_derivations,product.retained_count,report.retained_derivations))
           return fail(err,errc::overflow,0,"RS retained derivation span overflows");
       }
+      if(!reduce)report.profile_retained_derivations=report.retained_derivations;
       // Decode a retained tuple directly into ORIGINAL slot ordinals and its
       // raw mixed-radix ID. Survivors are stored in ascending original order.
       const auto decode=[&](const product& product,uint64_t index,uint64_t& raw) noexcept {

@@ -98,7 +98,9 @@ struct rs_joint_limits {
   // bound_completion uses a full-raw class-tile tail bound built by the seed.
   // candidate_completion uses that sealed summary only for later nonseed
   // candidates; seed and possible improvements still finish all classes.
-  uint64_t batch_derivations{64};bool reduce_profiles{true},branch_and_bound{true},bound_completion{true},candidate_completion{true};
+  // reduce_dominated additionally removes later original slot alternatives
+  // componentwise dominated by an earlier survivor; requires reduce_profiles.
+  uint64_t batch_derivations{64};bool reduce_profiles{true},reduce_dominated{true},branch_and_bound{true},bound_completion{true},candidate_completion{true};
   // ROOT-child unweighted response retention policy, not a problem class cap.
   // Keep a whole-tile class prefix within this many message cells;0 is direct.
   uint64_t response_cache_cells{65536};
@@ -110,7 +112,9 @@ struct rs_joint_metrics {
   uint64_t reachable_forms{},partitions{},slots{},alternatives{},memo_hits{},memo_probes{};
   // derivations and selected_derivation use the ORIGINAL listed radices.
   // Retained products preserve original order; duplicates need not be trees.
-  uint64_t root_partitions{},derivations{},retained_derivations{},derivations_scored{};
+  // profile_retained_derivations precedes componentwise dominance; it equals
+  // raw derivations when profile reduction is disabled. Retained is final.
+  uint64_t root_partitions{},derivations{},profile_retained_derivations{},retained_derivations{},derivations_scored{};
   uint64_t selected_partition{__UINT64_MAX__},selected_derivation{__UINT64_MAX__},selected_slots{};
   // Only alternative occurrences in multichoice ROOT slots participate.
   // Equality compares the complete all-class mask profile, then keeps minimum
@@ -122,6 +126,13 @@ struct rs_joint_metrics {
   // covers ALL classes. profile_work includes helper setup and kernel replays,
   // including admitted prefixes on failure; skipped profile phases stay zero.
   uint64_t profile_hash_cells{},profile_comparisons{},profile_equality_passes{},profile_work{};
+  // Same-slot EARLIER original survivors alone may dominate later choices.
+  // Pairs are admitted attempts; cells stop at their first counterexample.
+  // Passes start only with a pair; tiles count successful root_tile loads,
+  // even when a subsequent comparison fails. Removed counts alternatives,
+  // never BnB pruned leaves. Work includes phase scans/replays/recount and
+  // admitted failure prefixes. No partial all-class comparison removes a row.
+  uint64_t dominance_passes{},dominance_pairs{},dominance_class_cells{},dominance_tiles{},dominance_removed{},dominance_work{};
   // Batches are the exhaustive/fixed-one path. BnB uses one scalar leaf and
   // one DFS path; prefix visit/depth counters exclude complete leaves. Bounds
   // apply once on entry; partial prunes require a retained span greater than1.
