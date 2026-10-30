@@ -2,12 +2,12 @@
 
 ## Current authorization — C219–228 / App251–260
 
-**2/10 new actual completions; goal active.**
-[Run2 C220/App252](../ckit/CAMPAIGN-220.md) is independently qualified and actually completed.
+**3/10 new actual completions; goal active.**
+[Run3 C221/App253](../ckit/CAMPAIGN-221.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. [Run3 C221/App253](../ckit/CAMPAIGN-221.md)
-is selected from independently closed Run2 and IN PROGRESS; it is not counted.
+reviewed and verified predecessor. Run3 follows independently closed Run2;
+no successor is selected before current documentation and audit closure.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -16,23 +16,67 @@ is selected from independently closed Run2 and IN PROGRESS; it is not counted.
 | --- | --- | --- |
 | 1 | [C219/App251](../ckit/CAMPAIGN-219.md) | [checkpoint](../ogi-phylo-results/campaign219-larch251.rmdf24au/run1-completion-checkpoint.json) |
 | 2 | [C220/App252](../ckit/CAMPAIGN-220.md) | [checkpoint](../ogi-phylo-results/campaign220-larch252._3c1jauk/run2-completion-checkpoint.json) |
-| 3 | [C221/App253](../ckit/CAMPAIGN-221.md) | IN PROGRESS; not counted |
+| 3 | [C221/App253](../ckit/CAMPAIGN-221.md) | [checkpoint](../ogi-phylo-results/campaign221-larch253.1p57076c/run3-completion-checkpoint.json) |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
 mechanisms. Full C and decoupled grammar migration remain unfinished. Existing
 libogi buffered output now also serves sampling provenance maps; encoding,
 publication and scientific schema stay local. No new generic primitive is counted.
 Larch3 preserves all original names/masks/reference and1110 positive weighted
-patterns/29903 sites. The first full legal SPR sweep accepts1637to1629/UA1;
-it is one improving move, without a postmove plateau or active enriched-family
-BnB. SPR1611/BnB1609 remain reproduction targets; preserve genuinely better scores
-without forcing values, changing observations or adding offsets.
+patterns/29903 sites. One full sweep accepts1637to1629/UA1, then four complete
+accepted sweeps reach1617/UA1. Search stops at its four-sweep bound with a verified
+retained checkpoint; no fresh1617 plateau or active enriched-family BnB is claimed.
+SPR1611/BnB1609 remain targets; preserve genuinely better scores without forcing
+values, changing observations or adding offsets.
 
 Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
 native drain before reserved data, reviewed source-first local commits/no push,
 original reviewed tests before first runtime and exact user/larch2 preservation.
 Exactly10 new actual completions then final documentation/audit and STOP; no11.
-The goal remains active after Run2 and is never terminal COMPLETE at2/10.
+The goal remains active after Run3 and is never terminal COMPLETE at3/10.
+
+### Verified App253 frontier
+
+Authored rs_spr_descent(DEST,CARRIER,MAX_SWEEPS) wraps the unchanged exact sweep
+with one cumulative work ceiling, including failed prefixes and independent
+verification. Two persistent output budgets alternate fresh current/next owners;
+a verified strict improvement transfers before displaced storage retires. Original
+observation ownership stays directly pinned, with its fixed source baseline.
+No history chain, public reset/session framework or new budget layer is added.
+
+Typed retained_incomplete preserves the last fully verified seed/incumbent on
+work/sweep/byte/cancel stops. Unexpected invalid/verification failure remains a
+failure. Only a fresh complete unchanged sweep certifies plateau; no_eligible is
+separate. A six-leaf weighted/ambiguous fixture independently verifies7/UA1 to5/UA1
+to4/UA1 and a fresh plateau, matching manual sweeps, owner reuse, exact cumulative
+work, nonzero budget baselines, source-retired checkpoints and fresh reloads.
+
+[Native reviews](../ogi-phylo-results/campaign221-larch253.1p57076c/app-test-review.json) and
+[actual epoch/flags audit](../ogi-phylo-results/campaign221-larch253.1p57076c/app-native-epoch-audit.json)
+record Release53 as52 original passes plus one affected CLI repair, and
+ASan53/UBSan53 FIRST passes. The preserved fixture assumed six named leaves meant
+six unique payloads; the correction derives four interned rows/nine stored
+deviations while preserving all six names/masks, scores and27 CLI cases.
+Sourcecdcc72b and original tests2e26d74 preceded runtime; final fixture9163936
+preceded the sole affected retry. No production repair or kernel change occurred.
+
+[Actual full-pattern continuation](../ogi-phylo-results/campaign221-larch253.1p57076c/seedtree-spr-descent-receipt.json)
+and [independent data review](../ogi-phylo-results/campaign221-larch253.1p57076c/app-data-review.json)
+validate four full sweeps/four strict gains1629to1617/UA1 over all597 original
+names/masks/reference,1110 positive patterns/29903sites. All4768cuts/5,511,258moves/
+6,117,496,380target cells complete; cumulativework92,766,735,678. Workflow PASS
+validates the source-retired279391B owned checkpoint/full host-native scores/fresh
+reload. SEARCH remains INCOMPLETE at sweep_limit4, with completed0/plateau0;
+no fresh1617 no-improver certificate, BnB or target reproduction is claimed.
+
+Both output peaks339320B/query1,614,864B are charged. Whole producer623.756s/
+623.732CPU/33992KiB and reload0.06294s include surrounding work, not isolated-kernel
+benchmarks or speed wins. Graph/fold/private/run owners/reservations retire;
+192Bmainmetadata/128MiBrootreservation remain. Actual92.77B fits native100B default;
+explicit1T flag honor is not an insufficiency claim. Native qualification costs
+10commands/434.247s summed wall/231compile attempts/zero warnings; peak build RSS
+348836KiB is per child, not aggregate. Continuefrom1617/UA1; SPR1611/BnB1609 remain
+unresolved without forced scores, timing or biological wins.
 
 ### Verified App252 frontier
 

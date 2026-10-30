@@ -62,6 +62,23 @@ fresh complete no-improver sweep;1611/1609 remain unresolved targets. Retain use
 compatible alternatives for later grammar enrichment rather than treating a fixed
 checkpoint as a resumed grammar. [Actual evidence](../ogi-phylo-results/campaign220-larch252._3c1jauk/seedtree-spr-sweep-receipt.json).
 
+[C221/App253](../ckit/CAMPAIGN-221.md) adds a native bounded descent around that
+unchanged complete-neighborhood sweep. One cumulative work ceiling includes
+verification and failed prefixes; two persistent output owners alternate without
+an intermediate-owner history. Typed retained_incomplete preserves a fully verified
+checkpoint on resource/sweep/cancel stops; it never implies plateau. Only a fresh
+complete no-improver sweep certifies the current neighborhood. Native/CLI tests
+qualify repeated gains, fresh plateau, known-zero/noeligible and retained stops.
+The root-reserved MAX4 continuation validates four full-pattern sweeps/four strict
+improvements1629to1617/UA1:4768cuts/5,511,258moves/all1110patterns/29903sites.
+Owned279391B checkpoint, all597 original names/masks/reference, independent host/
+native score and fresh reload agree. SEARCH remains INCOMPLETE at the step bound;
+1617 still needs continued descent/fresh no-improver sweep. Workflow PASS validates
+the retained checkpoint, not plateau or scoped optimality. Actual92,766,735,678work,
+two339320B output peaks/query1,614,864B and whole producer623.756s/33992KiB are
+measured without a speed claim. Retain this fixed witness as the continuation;
+it does not resume a grammar. SPR1611/BnB1609 remain unresolved. [Actual evidence](../ogi-phylo-results/campaign221-larch253.1p57076c/seedtree-spr-descent-receipt.json).
+
 The initial **Stage 1 fixed native-tree observation/objective seam is implemented
 and verified** by [C199/App231](../ckit/CAMPAIGN-199.md): owned original masks,
 reference-aware classes, per-site I/M scoring and an authored score query.
