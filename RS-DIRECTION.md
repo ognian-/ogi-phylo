@@ -85,10 +85,14 @@ parent, and fresh residual incoming-D messages for every cut. B<=64 coherent
 scalar target rows preserve whole-pattern ranking and source ties with
 O(N*tile+B*N) storage. The old direct loop remains the OFF control. Native
 Release55/ASan55/UBSan55 pass; the pressure fixture measures inside-cell reduction
-while query bytes increase, without a timing-win requirement. The matched
-full-pattern comparison from the owned1617 checkpoint and bounded continuation
-are pending. This software qualification establishes no new real score, plateau,
-retained alternative family or active BnB. [Native review](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/app-independent-review.json).
+while query bytes increase, without a timing-win requirement. The full-pattern matched controls from1617 agree on1615/UA1, tuple988/1072 and
+byte-identical owned checkpoints. Reused continuation reaches1606/UA0 with
+a fresh complete no-improver plateau. All597 original named masks/reference/1110patterns/29903sites,
+independent scores, source retirement and fresh reload agree. Inside work and
+query bytes decrease, whole measured time is effectively unchanged; no timing
+win is claimed. A fixed checkpoint still does not persist a grammar, and active
+enriched-family BnB remains unfinished; retain actual1606/UA0 as its verified
+upper bound. [Actual continuation](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/seedtree-reuse-continuation-receipt.json). [Native review](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/app-independent-review.json).
 
 The initial **Stage 1 fixed native-tree observation/objective seam is implemented
 and verified** by [C199/App231](../ckit/CAMPAIGN-199.md): owned original masks,
@@ -633,3 +637,18 @@ remain unfinished until demonstrated. No forced timing win, biological gain,
 host tiebreaker or per-campaign full-conformance sweep is introduced. Future
 campaigns advance ckit/C through maintainable authored syntax/semantic rules
 and small compiled handlers while advancing the appropriate larch3 stage.
+
+
+## Post-plateau structural frontier
+
+The five retained witnesses do not supply two varying ROOT slots: the older
+compatible ROOT group varies4x1; the1606 plateau has a different partition and
+only1x1. ROOT-only union cannot invent a new cross-slot combination there.
+Exact full-name topology inspection identifies a common361-leaf clade at plateau
+depth8 with3x2 child alternatives: six possible topological combinations versus
+three listed tuples. Existing ROOT-only construction/search needs a bounded
+context/scaffold or deeper-clade bridge to use these alternatives coherently.
+Topology variation is not response-profile or BnB traction; branch/bound/prune
+behavior and equivalent-domain full-pattern controls still require execution.
+Use the actual1606/UA0 checkpoint as the verified upper bound. No successor is
+selected before Run4 closure. [Metadata-only evidence](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/app-post-plateau-factorability.json).

@@ -2,12 +2,12 @@
 
 ## Current authorization — C219–228 / App251–260
 
-**3/10 new actual completions; goal active.**
-[Run3 C221/App253](../ckit/CAMPAIGN-221.md) is independently qualified and actually completed.
+**4/10 new actual completions; goal active.**
+[Run4 C222/App254](../ckit/CAMPAIGN-222.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. [Run4 C222/App254](../ckit/CAMPAIGN-222.md)
-is selected from independently closed Run3 and IN PROGRESS; it is not counted.
+reviewed and verified predecessor. Run4 follows independently closed Run3;
+no successor is selected before current documentation and audit closure.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -17,26 +17,27 @@ is selected from independently closed Run3 and IN PROGRESS; it is not counted.
 | 1 | [C219/App251](../ckit/CAMPAIGN-219.md) | [checkpoint](../ogi-phylo-results/campaign219-larch251.rmdf24au/run1-completion-checkpoint.json) |
 | 2 | [C220/App252](../ckit/CAMPAIGN-220.md) | [checkpoint](../ogi-phylo-results/campaign220-larch252._3c1jauk/run2-completion-checkpoint.json) |
 | 3 | [C221/App253](../ckit/CAMPAIGN-221.md) | [checkpoint](../ogi-phylo-results/campaign221-larch253.1p57076c/run3-completion-checkpoint.json) |
-| 4 | [C222/App254](../ckit/CAMPAIGN-222.md) | IN PROGRESS; not counted |
+| 4 | [C222/App254](../ckit/CAMPAIGN-222.md) | [checkpoint](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/run4-completion-checkpoint.json) |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
 mechanisms. Full C and decoupled grammar migration remain unfinished. Existing
 libogi buffered output now also serves sampling provenance maps; encoding,
 publication and scientific schema stay local. No new generic primitive is counted.
-Larch3 preserves all original names/masks/reference and1110 positive weighted
-patterns/29903 sites. One full sweep accepts1637to1629/UA1, then four complete
-accepted sweeps reach1617/UA1. Search stops at its four-sweep bound with a verified
-retained checkpoint; no fresh1617 plateau or active enriched-family BnB is claimed.
-SPR1611/BnB1609 remain targets; preserve genuinely better scores without forcing
-values, changing observations or adding offsets.
+Larch3 preserves all original names/masks/reference and1110positive weighted
+patterns/29903sites. Matched complete OFF/ON controls accept1617to1615/UA1;
+continued descent reaches1606/UA0 with a fresh complete no-improver plateau.
+Retained checkpoints are independently verified. Active enriched-family BnB
+remains unfinished; its verified upper bound must use the actual1606/UA0
+incumbent. Reported1611/1609 targets never override better actual scores or justify
+changing observations or adding offsets.
 
 Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
 native drain before reserved data, reviewed source-first local commits/no push,
 original reviewed tests before first runtime and exact user/larch2 preservation.
 Exactly10 new actual completions then final documentation/audit and STOP; no11.
-The goal remains active after Run3 and is never terminal COMPLETE at3/10.
+The goal remains active after Run4 and is never terminal COMPLETE at4/10.
 
-### Verified App254 native frontier — real controls pending
+### Verified App254 frontier
 
 App254 adds opt-in cut-batch SPR inside-message reuse. For each class tile and batch, one frozen whole-carrier M plane supplies pruned and unaffected residual responses; only ancestors above the suppressed parent are patched. Residual incoming D is rebuilt for every cut. With B≤64, query storage is O(N·tile+B·N). Complete-class batch ranking preserves original source ties, TOTAL/UA, original observations, owned checkpoints and retained-descent semantics. The direct OFF loop and prior regression oracles remain unchanged; every authored fixture pattern is processed.
 
@@ -44,7 +45,30 @@ In the 34-leaf, 257-pattern pressure fixture, OFF→ON64 reduced actual inside c
 
 Release, ASan and UBSan each passed 55/55 tests on the first runtime attempt, with independent native/counter/ownership audits. Qualification receipts record 11 commands, 300.787 seconds summed command wall time, 133 translation-unit compile attempts and zero warning lines. The original test compile failure—a local boolean shadowing the assertion helper—is preserved; an identifier-only correction held every predicate and oracle. An ASan Make invocation also used a stale target list after CMake regeneration; only the missing target was rebuilt from refreshed metadata, without source changes. Source: `393bea2`; original tests: `c5293d8`; final tests: `5b94515`.
 
-Status remains **QUALIFIED_PENDING_REAL_DATA**. The matched 597-name, 1,110-pattern, 29,903-site comparison and continuation are pending; no real-data score, plateau or campaign completion is claimed.
+[Full-pattern matched control](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/seedtree-reuse-matched-receipt.json)
+and [independent matched review](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/app-matched-data-review.json)
+validate OFF/ON from the same1617/UA1 checkpoint: both choose cut988/target1072,
+reach1615/UA1, and emit byte-identical279391B checkpoints. Each completes1192cuts/
+1,378,326moves over all1110positive patterns/29903sites and all597 original named
+masks/reference. These equivalent controls count as one accepted search step.
+
+Inside cells decrease1,575,835,920to241,881,210 and query peak1,614,864to1,245,824B;
+work23,201,849,176to21,510,772,184. Reuse records5,429,535,448B structural copies.
+Whole producer154.915sOFF/154.538sON includes load/preparation/scoring/checkpoint;
+these single observations establish no timing win. Both initial MAX1 searches
+remain incomplete despite fully validated endpoints.
+
+[Bounded continuation](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/seedtree-reuse-continuation-receipt.json)
+from verified1615/UA1 reaches1606/UA0: 8 full sweeps,
+7 strict improvements, 9536 completed cuts,
+11050436 moves and 12265983960 target-class cells. Outcome:
+a fresh complete no-improver plateau; work172198731922 under the root-selected16-sweep/1T bound.
+Independent native scores before adoption, full host endpoint scoring, original
+observations, source-retired owned checkpoint and fresh raw/input-fold reload
+agree. Output artifact SHAf778843f7ddd628c53b5d6ce8df2bd4bdf151d5d1fec6ddd1bed77de82b8669f is retained.
+Query peak1245824B; producer1259.158s/
+38260KiB measures the whole workflow. No isolated-kernel,
+global-optimality or active-BnB claim follows. [Final data review](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/app-data-review.json).
 
 ### Verified App253 frontier
 
