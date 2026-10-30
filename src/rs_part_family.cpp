@@ -1,0 +1,371 @@
+#include <ogi_phylo/rs_part_family.hpp>
+#include "rs_fold_internal.hpp"
+#include "rs_context_internal.hpp"
+#include "rs_envelope_internal.hpp"
+#include "rs_materialize_internal.hpp"
+
+namespace ogi_phylo {
+namespace {
+constexpr uint64_t none=__UINT64_MAX__;
+using rs_context_detail::meter;
+struct part_option {uint64_t source{},node{};};
+rs_status part_failure(const error& err) noexcept {
+  return err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+}
+bool add(uint64_t& out,uint64_t value,error& err) noexcept {
+  uint64_t next{};
+  if(!checked_add(out,value,next))return fail(err,errc::overflow,0,"RS part-family counter overflows");
+  out=next;return true;
+}
+bool children(const rs_fold& source,uint64_t id,uint64_t (&out)[2],meter& work) noexcept {
+  if(!work.take())return false;
+  const auto* node=source.node(id);
+  if(!node||node->logical_leaf!=none||node->partition_count!=1)
+    return fail(work.err,errc::unsupported,id,"RS part needs one fixed binary internal form");
+  const auto* partition=source.partition(node->partitions_begin);
+  if(!partition||partition->slot_count!=2)return fail(work.err,errc::unsupported,id,"RS part needs two ordered child slots");
+  for(unsigned s=0;s<2;++s){
+    if(!work.take())return false;
+    const auto* slot=source.slot(partition->slots_begin+s);
+    if(!slot||slot->alternative_count!=1)return fail(work.err,errc::unsupported,id,"RS part source has child choices");
+    out[s]=source.alternative(slot->alternatives_begin);
+    if(out[s]>=id||!source.node(out[s]))return fail(work.err,errc::invalid_graph,id,"RS part child order is invalid");
+  }
+  return true;
+}
+bool response(const rs_context_detail::message& m,unsigned a,uint64_t& out,error& err) noexcept {
+  if(!m.states||m.states>15||m.minimum==none)return fail(err,errc::invalid_graph,0,"RS part attached message is invalid");
+  return rs_context_detail::sum_cost(m.minimum,uint64_t(!(m.states&(1u<<a))),out,err);
+}
+}
+struct rs_part_family::state {
+  memory_budget* memory{};rs_context context{};
+  buffer<rs_fold*> pins;buffer<part_option> options[2];
+  rs_part_family_metrics metrics{};bool ready{};
+  explicit state(memory_budget& owner) noexcept
+    :memory{&owner},pins{owner},options{buffer<part_option>{owner},buffer<part_option>{owner}}{}
+  ~state(){options[0].clear();options[1].clear();for(auto* pin:pins){pin->~rs_fold();memory->deallocate(pin);}}
+  const rs_fold* source(uint64_t index,error& err) const noexcept {
+    if(!index)return context.carrier_view(err);
+    if(index>pins.size()){fail(err,errc::invalid_graph,index,"RS part source pin is unavailable");return nullptr;}
+    return pins[size_t(index-1)];
+  }
+};
+rs_part_family::~rs_part_family(){if(data_){auto* memory=data_->memory;data_->~state();memory->deallocate(data_);}}
+bool rs_part_family::usable() const noexcept{return data_&&data_->ready;}
+bool rs_part_family::inspect(rs_part_family_metrics& report,error& err) const noexcept {
+  if(!usable())return fail(err,errc::invalid_graph,0,"RS part family is unavailable");
+  report=data_->metrics;return true;
+}
+bool rs_part_family::initialize(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
+    memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,error& err) noexcept {
+  report={};report.anchor_cut=cut;
+  if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family initialized twice");}
+  attempted_=true;
+  if(!anchor.fixed_storage()){report.status=rs_status::unsupported;return fail(err,errc::unsupported,0,"RS part needs one fixed carrier");}
+  const auto guard=[&](const rs_fold& source) noexcept {
+    if(!source.fixed_storage())return fail(err,errc::unsupported,0,"RS part donor must be fixed");
+    if(&family==&query||&family==source.storage_->memory_||&query==source.storage_->memory_||
+       &family==source.storage_->observation_owner_->memory_||&query==source.storage_->observation_owner_->memory_)
+      return fail(err,errc::invalid_graph,0,"RS part family/query aliases a source budget");
+    return true;
+  };
+  report.classes=anchor.observations().class_count();report.sites=anchor.observations().site_count();
+  report.logical_leaves=anchor.observations().leaf_count();meter work{limits.kernel,report.work,report.cancelled,err};
+  const bool prepared=[&]() noexcept {
+    if(!work.take())return false;
+    if(!guard(anchor))return false;
+    if(!limits.kernel.tile_classes||!limits.max_options||(!sources&&source_count))
+      return fail(err,errc::invalid_graph,source_count,"RS part source/options/tile request is invalid");
+    if(source_count>limits.max_sources)return fail(err,errc::resource_limit,source_count,"RS part source limit reached");
+    if(cut>=anchor.node_count()||cut==anchor.root())return fail(err,errc::unsupported,cut,"RS part anchor must be a proper internal clade");
+    uint64_t anchor_children[2]{};if(!children(anchor,cut,anchor_children,work))return false;
+    for(size_t i=0;i<source_count;++i){
+      if(!work.take())return false;
+      if(!sources[i])return fail(err,errc::invalid_graph,i,"RS part donor is null");
+      if(!guard(*sources[i]))return false;
+    }
+    auto* allocation=family.allocate(sizeof(state),err);
+    if(!allocation)return false;
+    data_=::new(allocation) state{family};
+    auto context_limits=limits.kernel;context_limits.work.max_work=limits.kernel.work.max_work-report.work;
+    const bool context=data_->context.initialize(anchor,cut,family,query,context_limits,report.context,err);
+    if(!add(report.work,report.context.work,err))return false;
+    report.context_work=report.context.work;
+    if(!context||!work.take(0))return false;
+    report.part_leaves=report.context.part_leaves;report.pinned_sources=1;
+    const bool seeded=anchor.score({limits.kernel.work.max_work-report.work},report.seed_verification,err,&query);
+    if(!add(report.work,report.seed_verification.work,err)||!seeded||!work.take(0))return false;
+    if(report.seed_verification.score!=report.context.identity_total||report.seed_verification.ua_score!=report.context.baseline_ua)
+      return fail(err,errc::invalid_graph,cut,"RS part seed/context TOTAL/UA disagree");
+    report.seed_score=report.seed_verification.score;report.seed_ua_score=report.seed_verification.ua_score;report.seed_verified=true;
+    const auto copy=[&](uint64_t bytes) noexcept {
+      if(!add(report.source_copy_bytes,bytes,err))return false;
+      family.note_copy(bytes);return true;
+    };
+    for(unsigned s=0;s<2;++s){
+      if(!work.take()||!data_->options[s].push({0,anchor_children[s]},err)||!copy(sizeof(part_option)))return false;
+      report.slot_leaves[s]=anchor.node(anchor_children[s])->clade.count;report.slot_options[s]=1;
+    }
+    const auto same_clade=[&](const rs_fold& a,uint64_t na,const rs_fold& b,uint64_t nb,bool& equal) noexcept {
+      equal=false;
+      if(!work.take())return false;
+      const auto* x=a.node(na);const auto* y=b.node(nb);
+      if(!x||!y)return fail(err,errc::invalid_graph,0,"RS part clade source is invalid");
+      if(x->clade.count!=y->clade.count)return true;
+      auto ac=a.storage_->clades_.begin(x->clade),bc=b.storage_->clades_.begin(y->clade);
+      uint64_t seen{};
+      for(;;){
+        if(!work.take())return false;
+        uint64_t av{},bv{};
+        const auto ar=a.storage_->clades_.next(ac,av),br=b.storage_->clades_.next(bc,bv);
+        if(ar!=br)return true;
+        if(!ar){if(seen!=x->clade.count)return fail(err,errc::invalid_graph,na,"RS part clade member count is invalid");equal=true;return true;}
+        if(av!=bv)return true;
+        ++seen;
+      }
+    };
+    const auto same_shape=[&](const rs_fold& a,uint64_t na,const rs_fold& b,uint64_t nb,bool& equal) noexcept {
+      struct pair {uint64_t a{},b{};};buffer<pair> pending{query,true};equal=false;
+      if(!pending.push({na,nb},err))return false;
+      while(!pending.empty()){
+        if(!work.take())return false;
+        const auto p=pending[pending.size()-1];pending.pop();
+        const auto* x=a.node(p.a);const auto* y=b.node(p.b);
+        if(!x||!y)return fail(err,errc::invalid_graph,0,"RS part shape source is invalid");
+        if(x->logical_leaf!=none||y->logical_leaf!=none){if(x->logical_leaf!=y->logical_leaf)return true;continue;}
+        uint64_t xc[2]{},yc[2]{};if(!children(a,p.a,xc,work)||!children(b,p.b,yc,work))return false;
+        for(unsigned s=0;s<2;++s)if(!pending.push({xc[s],yc[s]},err))return false;
+      }
+      equal=true;return work.take(0);
+    };
+    for(size_t i=0;i<source_count;++i){
+      if(!work.take()||!add(report.sources_checked,1,err))return false;
+      const auto& source=*sources[i];rs_compat_metrics compatibility{};
+      const bool compatible=anchor.compatible_with(source,query,{limits.kernel.work.max_work-report.work},compatibility,err);
+      if(!add(report.work,compatibility.work,err)||!add(report.compatibility_work,compatibility.work,err))return false;
+      if(!compatible||!work.take(0))return false;
+      if(!compatibility.compatible)return fail(err,errc::unsupported,i,"RS part donor observations differ from the full carrier domain");
+      const auto dedup_begin=report.work;
+      const bool selected=[&]() noexcept {
+        uint64_t source_cut=none;
+        for(uint64_t id=0;id<source.node_count();++id){
+          if(!work.take())return false;
+          if(source.node(id)->clade.count!=report.part_leaves)continue;
+          bool equal{};if(!same_clade(anchor,cut,source,id,equal))return false;
+          if(!equal)continue;
+          if(source_cut!=none)return fail(err,errc::invalid_graph,id,"RS part donor clade is ambiguous");
+          source_cut=id;
+        }
+        if(source_cut==none)return fail(err,errc::unsupported,i,"RS part donor lacks the exact anchor clade");
+        uint64_t child[2]{};if(!children(source,source_cut,child,work))return false;
+        for(unsigned s=0;s<2;++s){
+          bool equal{};if(!same_clade(anchor,anchor_children[s],source,child[s],equal))return false;
+          if(!equal)return fail(err,errc::unsupported,s,"RS part donor ordered child clades differ");
+        }
+        {
+          rs_context_detail::fixed_tree tree{query};
+          if(!rs_context_detail::prepare_tree(source,source_cut,source_cut,tree,work))return false;
+          for(const auto& node:tree.nodes){
+            if(!work.take())return false;
+            if(node.logical_leaf==none&&node.child_count!=2)
+              return fail(err,errc::unsupported,node.source,"RS part donor descendants must be fixed binary forms");
+          }
+        }
+        bool fresh[2]{};
+        for(unsigned s=0;s<2;++s){
+          bool duplicate{};
+          for(const auto& option:data_->options[s]){
+            const auto* pinned=data_->source(option.source,err);if(!pinned)return false;
+            bool equal{};if(!same_shape(*pinned,option.node,source,child[s],equal))return false;
+            if(equal){duplicate=true;break;}
+          }
+          fresh[s]=!duplicate;
+          if(fresh[s]&&data_->options[s].size()>=limits.max_options)
+            return fail(err,errc::resource_limit,s,"RS part option limit reached");
+        }
+        uint64_t product{};
+        if(!checked_mul(data_->options[0].size()+uint64_t(fresh[0]),data_->options[1].size()+uint64_t(fresh[1]),product))
+          return fail(err,errc::overflow,i,"RS part derivation count overflows");
+        if(product>limits.max_derivations)return fail(err,errc::resource_limit,product,"RS part derivation limit reached");
+        if(fresh[0]||fresh[1]){
+          auto* allocation=family.allocate(sizeof(rs_fold),err);if(!allocation)return false;
+          auto* pin=::new(allocation) rs_fold{};
+          if(!pin->share_from(source,err)){pin->~rs_fold();family.deallocate(pin);return false;}
+          if(!data_->pins.push(pin,err)){pin->~rs_fold();family.deallocate(pin);return false;}
+          if(!copy(sizeof(rs_fold*)))return false;
+          report.pinned_sources=data_->pins.size()+1;
+          for(unsigned s=0;s<2;++s)if(fresh[s]){
+            if(!work.take()||!data_->options[s].push({data_->pins.size(),child[s]},err)||!copy(sizeof(part_option)))return false;
+            report.slot_options[s]=data_->options[s].size();
+          }
+        }
+        return work.take(0);
+      }();
+      if(!add(report.dedup_work,report.work-dedup_begin,err)||!selected)return false;
+    }
+    if(!checked_mul(report.slot_options[0],report.slot_options[1],report.derivations)||report.derivations>limits.max_derivations)
+      return fail(err,errc::resource_limit,report.derivations,"RS part derivation limit reached");
+    return work.take(0);
+  }();
+  report.status=prepared?rs_status::ready:part_failure(err);report.prepared=prepared;
+  if(prepared){data_->metrics=report;data_->ready=true;}
+  return prepared;
+}
+bool rs_part_family::score_display(uint64_t left,uint64_t right,memory_budget& query,rs_context_limits limits,
+    rs_part_display_metrics& report,error& err) const noexcept {
+  report={};report.choices[0]=left;report.choices[1]=right;
+  if(!usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family is unavailable");}
+  report.classes=data_->metrics.classes;report.sites=data_->metrics.sites;
+  report.logical_leaves=data_->metrics.logical_leaves;report.part_leaves=data_->metrics.part_leaves;
+  const auto* anchor=data_->source(0,err);if(!anchor){report.status=rs_status::invalid;return false;}
+  const auto guard=[&](const rs_fold& source) noexcept {
+    if(&query==data_->memory||&query==source.storage_->memory_||&query==source.storage_->observation_owner_->memory_)
+      return fail(err,errc::invalid_graph,0,"RS part display needs private query storage");
+    return true;
+  };
+  meter work{limits,report.work,report.cancelled,err};uint64_t total{};
+  const bool completed=[&]() noexcept {
+    if(!work.take()||!guard(*anchor))return false;
+    for(const auto* pin:data_->pins)if(!work.take()||!guard(*pin))return false;
+    if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"RS part tile width must be positive");
+    if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"RS part class limit reached");
+    if(left>=data_->options[0].size()||right>=data_->options[1].size())
+      return fail(err,errc::invalid_graph,0,"RS part display choice is outside its declared slot");
+    if(!checked_mul(left,data_->options[1].size(),report.derivation)||!checked_add(report.derivation,right,report.derivation))
+      return fail(err,errc::overflow,0,"RS part display ordinal overflows");
+    const auto a=data_->options[0][size_t(left)],b=data_->options[1][size_t(right)];
+    const auto* ls=data_->source(a.source,err);if(!ls)return false;
+    const auto* rs=data_->source(b.source,err);if(!rs)return false;
+    rs_context_detail::fixed_tree lt{query},rt{query};
+    if(!rs_context_detail::prepare_tree(*ls,a.node,a.node,lt,work)||
+       !rs_context_detail::prepare_tree(*rs,b.node,b.node,rt,work))return false;
+    const auto width=report.classes<limits.tile_classes?report.classes:limits.tile_classes;
+    uint64_t lc{},rc{};
+    if(!width||!checked_mul(lt.nodes.size(),width,lc)||!checked_mul(rt.nodes.size(),width,rc)||
+       lc>__SIZE_MAX__||rc>__SIZE_MAX__||width>__SIZE_MAX__)
+      return fail(err,errc::overflow,0,"RS part display tile span overflows");
+    buffer<rs_context_detail::message> lm{query,true},rm{query,true};buffer<rs_context_detail::cost_row> raw{query,true};
+    if(!lm.resize(size_t(lc),err)||!rm.resize(size_t(rc),err)||!raw.resize(size_t(width),err))return false;
+    report.max_tile_classes=width;
+    for(uint64_t first=0;first<report.classes;){
+      if(!work.take())return false;
+      ++report.tiles;const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
+      if(!rs_context_detail::inside_tile(*anchor,anchor->observations(),lt,first,columns,width,lm,raw,work,report.node_class_cells)||
+         !rs_context_detail::inside_tile(*anchor,anchor->observations(),rt,first,columns,width,rm,raw,work,report.node_class_cells))return false;
+      for(uint64_t c=0;c<columns;++c){
+        if(!work.take())return false;
+        const auto* context=data_->context.row(first+c);const auto* cls=anchor->observations().class_info(first+c);
+        if(!context||!cls||context->class_id!=first+c||context->representative_site!=cls->representative_site||
+           context->weight!=cls->weight||context->reference!=cls->reference)
+          return fail(err,errc::invalid_graph,first+c,"RS part context/class binding differs");
+        auto best=none;
+        for(unsigned state=0;state<4;++state){
+          if(!work.take())return false;
+          uint64_t x{},y{},sum{};
+          if(!response(lm[size_t(c)],state,x,err)||!response(rm[size_t(c)],state,y,err)||
+             !rs_context_detail::sum_cost(x,y,sum,err)||!rs_context_detail::sum_cost(sum,context->incoming[state],sum,err))return false;
+          if(sum<best)best=sum;
+        }
+        if(best==none)return fail(err,errc::invalid_graph,first+c,"RS part display has no feasible state");
+        uint64_t weighted{};
+        if(!checked_mul(best,cls->weight,weighted)||!checked_add(total,weighted,total))
+          return fail(err,errc::overflow,first+c,"RS part display weighted total overflows");
+      }
+      if(!work.take(0))return false;
+      first+=columns;report.classes_completed=first;
+    }
+    return work.take(0);
+  }();
+  report.status=completed?rs_status::complete:part_failure(err);report.completed=completed;
+  if(completed)report.contextual_total=total;
+  return completed;
+}
+bool rs_part_family::materialize_display(uint64_t left,uint64_t right,rs_fold& destination,const load_options& output,
+    memory_budget& query,rs_context_limits limits,rs_part_display_metrics& report,error& err) const noexcept {
+  report={};report.choices[0]=left;report.choices[1]=right;
+  if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part output initialized twice");}
+  destination.attempted_=true;
+  if(!usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family is unavailable");}
+  const auto* anchor=data_->source(0,err);if(!anchor){report.status=rs_status::invalid;return false;}
+  const auto guard=[&](const rs_fold& source) noexcept {
+    if(!output.memory||output.memory==&query||output.memory==data_->memory||output.memory==source.storage_->memory_||
+       output.memory==source.storage_->observation_owner_->memory_)
+      return fail(err,errc::invalid_graph,0,"RS part output needs a distinct private budget");
+    return true;
+  };
+  const bool completed=[&]() noexcept {
+    if(!guard(*anchor))return false;
+    for(const auto* pin:data_->pins)if(!guard(*pin))return false;
+    if(output.root_boundary.storage||output.root_boundary.genome.id||output.root_boundary.genome.count)
+      return fail(err,errc::unsupported,0,"RS part output retains the original fixed reference UA");
+    rs_part_display_metrics scored{};const bool exact=score_display(left,right,query,limits,scored,err);
+    report=scored;report.completed=false;
+    if(!exact)return false;
+    meter work{limits,report.work,report.cancelled,err};
+    rs_envelope_limits emit_limits{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,
+      .cancellation=limits.cancellation,.retain_rows=false};
+    rs_envelope_detail::meter emit_work{emit_limits,report.work,report.cancelled,err};
+    struct input {uint64_t source{},node{};};buffer<input> pending{query,true};rs_materialize_detail::tree selected{query};
+    uint64_t replacements{};
+    if(anchor->node_count()>output.max_nodes||anchor->node_count()-1>output.max_edges)
+      return fail(err,errc::resource_limit,anchor->node_count(),"RS part whole output record limit reached");
+    if(!work.take()||!pending.push({0,anchor->root()},err))return false;
+    query.note_copy(sizeof(input));
+    for(size_t id=0;id<pending.size();++id){
+      if(!work.take())return false;
+      const auto current=pending[id];const auto* source=data_->source(current.source,err);if(!source)return false;
+      const auto* node=source->node(current.node);if(!node)return fail(err,errc::invalid_graph,current.node,"RS part snapshot form is invalid");
+      rs_materialize_detail::node result{};result.logical_leaf=node->logical_leaf;result.children_begin=selected.children.size();
+      const bool replace=current.source==0&&current.node==data_->metrics.anchor_cut;
+      uint64_t child_count{};const rs_fold_partition* partition{};
+      if(replace){child_count=2;++replacements;}
+      else if(node->logical_leaf==none){
+        if(node->partition_count!=1)return fail(err,errc::unsupported,current.node,"RS part snapshot source is not fixed");
+        partition=source->partition(node->partitions_begin);
+        if(!partition||partition->slot_count<2)return fail(err,errc::invalid_graph,current.node,"RS part snapshot partition is invalid");
+        child_count=partition->slot_count;
+      }else if(node->partition_count)return fail(err,errc::invalid_graph,current.node,"RS part snapshot terminal has partitions");
+      for(uint64_t s=0;s<child_count;++s){
+        if(!work.take())return false;
+        input child{};
+        if(replace){const auto option=data_->options[s][size_t(report.choices[s])];child={option.source,option.node};}
+        else{
+          const auto* slot=source->slot(partition->slots_begin+s);
+          if(!slot||slot->alternative_count!=1)return fail(err,errc::unsupported,current.node,"RS part snapshot source has choices");
+          child={current.source,source->alternative(slot->alternatives_begin)};
+          if(child.node>=current.node)return fail(err,errc::invalid_graph,current.node,"RS part snapshot child order is invalid");
+        }
+        if(pending.size()>=anchor->node_count())return fail(err,errc::invalid_graph,pending.size(),"RS part snapshot exceeds the whole carrier");
+        const auto next=pending.size();
+        if(!pending.push(child,err)||!selected.children.push(next,err))return false;
+        query.note_copy(sizeof(input)+sizeof(uint64_t));
+      }
+      result.child_count=child_count;if(!selected.nodes.push(result,err))return false;
+    }
+    if(replacements!=1||selected.nodes.size()!=anchor->node_count())
+      return fail(err,errc::invalid_graph,replacements,"RS part snapshot did not replace one whole-clade anchor");
+    rs_joint_metrics staged{};
+    const bool emitted=destination.emit_fixed_tree(*anchor,selected,output,query,emit_work,staged,rs_normalization::explicit_binary,err);
+    report.materialized_nodes=staged.materialized_nodes;report.materialized_clade_members=staged.materialized_clade_members;
+    report.topology_copy_bytes=staged.topology_copy_bytes;
+    if(!emitted||!work.take(0))return false;
+    const bool verified=destination.score({limits.work.max_work-report.work},report.verification,err,&query);
+    if(!add(report.work,report.verification.work,err)||!verified||!work.take(0))return false;
+    if(report.verification.score!=report.contextual_total)
+      return fail(err,errc::invalid_graph,report.derivation,"RS part contextual/materialized TOTAL differs");
+    if(!left&&!right&&(report.verification.score!=data_->metrics.seed_score||report.verification.ua_score!=data_->metrics.seed_ua_score))
+      return fail(err,errc::invalid_graph,0,"RS part identity TOTAL/UA differs from the verified scaffold");
+    report.score=report.verification.score;report.ua_score=report.verification.ua_score;return true;
+  }();
+  report.status=completed?rs_status::complete:part_failure(err);
+  report.completed=report.materialized=report.verified=completed;
+  if(!completed){
+    rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+    report.contextual_total=report.score=report.ua_score=0;report.verification.completed=false;
+    report.verification.score=report.verification.ua_score=0;
+    if(report.verification.prepared)report.verification.status=report.status;
+  }
+  return completed;
+}
+} // namespace ogi_phylo

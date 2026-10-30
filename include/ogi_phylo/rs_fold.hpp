@@ -227,6 +227,7 @@ struct rs_joint_metrics {
 // are serial operations on that budget.
 class rs_fold {
   friend class rs_context;
+  friend class rs_part_family;
   bool emit_fixed_tree(const rs_fold& observation_source,const rs_materialize_detail::tree&,
       const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,rs_normalization,error&) noexcept;
   bool materialize_root_choice(const rs_fold&,uint64_t root_partition,const buffer<uint64_t>& alternatives,
