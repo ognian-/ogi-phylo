@@ -79,6 +79,17 @@ two339320B output peaks/query1,614,864B and whole producer623.756s/33992KiB are
 measured without a speed claim. Retain this fixed witness as the continuation;
 it does not resume a grammar. SPR1611/BnB1609 remain unresolved. [Actual evidence](../ogi-phylo-results/campaign221-larch253.1p57076c/seedtree-spr-descent-receipt.json).
 
+[C222/App254](../ckit/CAMPAIGN-222.md) qualifies opt-in bounded cut-batch reuse:
+one frozen whole-carrier inside-M tile per batch, patches only above the suppressed
+parent, and fresh residual incoming-D messages for every cut. B<=64 coherent
+scalar target rows preserve whole-pattern ranking and source ties with
+O(N*tile+B*N) storage. The old direct loop remains the OFF control. Native
+Release55/ASan55/UBSan55 pass; the pressure fixture measures inside-cell reduction
+while query bytes increase, without a timing-win requirement. The matched
+full-pattern comparison from the owned1617 checkpoint and bounded continuation
+are pending. This software qualification establishes no new real score, plateau,
+retained alternative family or active BnB. [Native review](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/app-independent-review.json).
+
 The initial **Stage 1 fixed native-tree observation/objective seam is implemented
 and verified** by [C199/App231](../ckit/CAMPAIGN-199.md): owned original masks,
 reference-aware classes, per-site I/M scoring and an authored score query.
