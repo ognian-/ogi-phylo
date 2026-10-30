@@ -237,7 +237,13 @@ class RsPartThreeCli(unittest.TestCase):
                 self.failure(actual, forbidden)
             for args in ("winner,missing,7,s0,s1,s2", "winner,carrier,7,s0,s1,missing", "carrier,carrier,7,s0,s1,s2",
                          "winner,carrier,0,s0,s1,s2", "winner,carrier,3,s0,s1,s2", "winner,carrier,9,s0,s1,s2"):
-                actual = self.invoke(prefix(paths) + f'{OFF}({args});rs_checkpoint(carrier,"{forbidden}");'); self.failure(actual, forbidden)
+                actual = self.invoke(prefix(paths) + f'{OFF}({args});rs_checkpoint(carrier,"{forbidden}");')
+                if args == "winner,carrier,3,s0,s1,s2":
+                    from rs_part_three_partition_advance_oracle import assert_three_leaf_partition_call
+                    assert_three_leaf_partition_call(self, actual, OFF, domain, forbidden,
+                                                     display, inside, wire_checkpoint, named)
+                else:
+                    self.failure(actual, forbidden)
             changed = [list(row) for row in domain[1]]; changed[0][0] = 2
             for pair in ((3, 2), (0, 0)):
                 bad = root / "incompatible-third.pb"; bad.write_bytes(encoded(display(*pair, donor=True), domain[0], changed))

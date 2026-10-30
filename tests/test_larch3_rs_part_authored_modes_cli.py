@@ -262,7 +262,12 @@ class RsPartAuthoredModesCli(unittest.TestCase):
                 for args in ("winner,missing,7,s0,s1,s2", "winner,carrier,7,s0,s1,missing", "carrier,carrier,7,s0,s1,s2",
                              "winner,carrier,0,s0,s1,s2", "winner,carrier,3,s0,s1,s2", "winner,carrier,9,s0,s1,s2"):
                     actual = self.invoke(prefix(paths) + f'{command}({args});rs_checkpoint(carrier,"{forbidden}");')
-                    self.failure(actual, forbidden)
+                    if args == "winner,carrier,3,s0,s1,s2":
+                        from rs_part_three_partition_advance_oracle import assert_three_leaf_partition_call
+                        assert_three_leaf_partition_call(self, actual, command, domain, forbidden,
+                                                         display, inside, wire_checkpoint, named)
+                    else:
+                        self.failure(actual, forbidden)
                 changed = [list(row) for row in domain[1]]
                 changed[0][0] = 2
                 for pair in ((3, 2), (0, 0)):
