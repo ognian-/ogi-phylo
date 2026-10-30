@@ -5333,7 +5333,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           !workspace.checkpoint_rs_part_bank(bank_handle,path,{},report,err))return failed();
       ++impl_->committed;
       if(output){
-        written=fprintf(output,"rs_part_bank_checkpoint %s status=complete scope=part_family_process_persistent format=larch3_part_bank_v1 between_operations=1",names[0]);
+        written=fprintf(output,"rs_part_bank_checkpoint %s status=complete scope=part_family_process_persistent format=%s between_operations=1",names[0],
+          report.before.mode==rs_part_bank_mode::partitioned?"larch3_part_bank_v2":"larch3_part_bank_v1");
         const response_number fields[]{{"temporary_created",report.temp_created},{"temporary_cleaned",report.temp_cleaned}};
         if(written>=0&&(!part_bank_response_file(output,workspace,report)||
             !part_bank_response_file_budget(output,report.writer,"writer")||
@@ -5348,7 +5349,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           !workspace.restore_rs_part_bank(names[0],path,{},bank_handle,report,err))return failed();
       ++impl_->committed;
       if(output){
-        written=fprintf(output,"rs_part_bank_restore %s status=ready scope=part_family_process_persistent format=larch3_part_bank_v1 between_operations=1",names[0]);
+        written=fprintf(output,"rs_part_bank_restore %s status=ready scope=part_family_process_persistent format=%s between_operations=1",names[0],
+          report.after.mode==rs_part_bank_mode::partitioned?"larch3_part_bank_v2":"larch3_part_bank_v1");
         if(written>=0&&(!part_bank_response_file(output,workspace,report)||
             !part_bank_response_file_budget(output,report.controller,"restore_controller")||
             !part_bank_response_file_budget(output,report.backing,"backing")||
@@ -6883,8 +6885,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bank_joint(DEST,BANK); rs_part_bank_bnb(DEST,BANK); exact accumulated-family search, with optional admissible prefix pruning.\n"
         "rs_part_bank_bnb_cached(DEST,BANK); rs_part_bank_bnb_cached_early(DEST,BANK); cached BnB, optionally with tile-prefix cutoff.\n"
         "rs_part_bank_stats(BANK); inspect all partition rows, family/version/budgets. rs_part_bank_retire(BANK); release the bank.\n"
-        "rs_part_bank_checkpoint(BANK,\"PATH\"); exclusively save a strict frozen carrier and ordered family donors between operations; partitioned mode is unsupported.\n"
-        "rs_part_bank_restore(BANK,\"PATH\"); restore that strict version1 family in a fresh bank and continue adds; completed searches are queried again.\n"
+        "rs_part_bank_checkpoint(BANK,\"PATH\"); exclusively save the frozen carrier and ordered donors; strict uses version1, partitioned version2.\n"
+        "rs_part_bank_restore(BANK,\"PATH\"); restore the saved topology mode and family, then continue adds; completed searches are queried again.\n"
         "rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
         "rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
         "Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"

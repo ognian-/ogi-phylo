@@ -2650,11 +2650,12 @@ class workspace {
   bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_bank_query_report&,error&) noexcept;
   bool retire_rs_part_bank(rs_part_bank_handle,error&) noexcept;
-  // Concrete version1 bank persistence BETWEEN synchronous operations. This
+  // Concrete bank persistence BETWEEN synchronous operations: strict uses
+  // version1 and partitioned version2, including an identity-only family. This
   // retains the complete frozen carrier and ordered contributing donors; it
   // does not resume an in-flight search. Output publication never replaces a
-  // caller file. Restore stages privately and publishes one fresh strict bank
-  // handle. Partitioned banks explicitly reject checkpointing before file work.
+  // caller file. Restore stages privately, verifies the complete family, and
+  // publishes one fresh handle retaining the saved topology mode.
   bool checkpoint_rs_part_bank(rs_part_bank_handle,const char*,rs_checkpoint_limits,
       resident_rs_part_bank_checkpoint_report&,error&) noexcept;
   bool restore_rs_part_bank(const char*,const char*,rs_checkpoint_limits,

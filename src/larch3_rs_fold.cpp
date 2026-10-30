@@ -355,6 +355,7 @@ namespace {
 constexpr uint8_t bank_magic[8]{'L','3','P','B','A','N','K',0};
 constexpr uint8_t bank_end[8]{'L','3','P','B','E','N','D',0};
 constexpr uint64_t bank_policy=1; // Fixed binary objective, one reference UA.
+constexpr uint64_t bank_partitioned_topology=1; // Separate from the objective.
 struct bank_meter {
   rs_checkpoint_limits limits;uint64_t& work;bool& cancelled;error& err;
   bool take(uint64_t count=1) noexcept {
@@ -385,7 +386,36 @@ struct bank_reader {
 struct bank_metadata {
   uint64_t value[17]{};byte_view members[3]{};uint64_t counts[3]{};
   byte_view payloads[65]{};rs_normalization normalization[65]{};
+  // Version1 has no extension. Version2 appends topology/count/total and
+  // six words per authoritative row before the unchanged member/source body.
+  // This subview lives only during the synchronous mapped-input validation.
+  rs_part_bank_mode mode{rs_part_bank_mode::strict};
+  uint64_t partition_count{},derivations{},anchor_leaves{};byte_view partition_rows{};
 };
+bool read_bank_partition(bank_reader& reader,rs_part_partition_metrics& row) noexcept {
+  return reader.integer(row.slot_leaves[0])&&reader.integer(row.slot_leaves[1])&&
+    reader.integer(row.slot_options[0])&&reader.integer(row.slot_options[1])&&
+    reader.integer(row.derivation_offset)&&reader.integer(row.derivations);
+}
+bool equal_bank_partition(const rs_part_partition_metrics& left,const rs_part_partition_metrics& right) noexcept {
+  return left.slot_leaves[0]==right.slot_leaves[0]&&left.slot_leaves[1]==right.slot_leaves[1]&&
+    left.slot_options[0]==right.slot_options[0]&&left.slot_options[1]==right.slot_options[1]&&
+    left.derivation_offset==right.derivation_offset&&left.derivations==right.derivations;
+}
+bool equal_bank_partitions(const rs_part_family& family,const rs_part_family_metrics& metrics,
+    const bank_metadata& encoded,bank_meter& meter) noexcept {
+  if(encoded.mode!=rs_part_bank_mode::partitioned)return true;
+  if(metrics.partition_count!=encoded.partition_count||metrics.derivations!=encoded.derivations)
+    return fail(meter.err,errc::malformed,0,"RS part bank reconstructed partition domain differs");
+  bank_reader reader{encoded.partition_rows,0,meter};
+  for(uint64_t partition=0;partition<encoded.partition_count;++partition){
+    rs_part_partition_metrics saved{},current{};
+    if(!read_bank_partition(reader,saved)||!family.inspect_partition(partition,current,meter.err))return false;
+    if(!equal_bank_partition(saved,current))
+      return fail(meter.err,errc::malformed,partition,"RS part bank reconstructed partition row differs");
+  }
+  return reader.at==reader.input.size||fail(meter.err,errc::malformed,reader.at,"RS part bank partition framing differs");
+}
 bool read_bank(byte_view input,rs_checkpoint_limits limits,bank_metadata& out,bank_meter& meter,bool restore=false) noexcept {
   bank_reader reader{input,0,meter};
   if(!reader.literal(bank_magic))return false;
@@ -400,7 +430,7 @@ bool read_bank(byte_view input,rs_checkpoint_limits limits,bank_metadata& out,ba
     }
   }
   const auto* v=out.value;const rs_part_family_limits ceilings{};
-  if(v[0]!=1)return fail(meter.err,errc::unsupported,v[0],"unsupported RS part bank format version");
+  if(v[0]!=1&&v[0]!=2)return fail(meter.err,errc::unsupported,v[0],"unsupported RS part bank format version");
   if(v[1]!=bank_policy)return fail(meter.err,errc::unsupported,v[1],"unsupported RS part bank policy");
   if(v[3]>ceilings.max_sources||v[4]>ceilings.max_sources||v[3]>v[4]||!v[5]||v[5]>ceilings.max_options||
      !v[6]||v[6]>ceilings.max_derivations||!v[7]||!v[8]||!v[9]||!v[10]||!v[11]||!v[12]||
@@ -409,6 +439,33 @@ bool read_bank(byte_view input,rs_checkpoint_limits limits,bank_metadata& out,ba
   uint64_t product{};
   if(v[2]!=v[3]+1||!checked_mul(v[13],v[14],product)||product>v[6])
     return fail(meter.err,errc::malformed,0,"RS part bank version or product is inconsistent");
+  if(v[0]==2){
+    uint64_t topology{};
+    if(!reader.integer(topology)||!reader.integer(out.partition_count)||!reader.integer(out.derivations))return false;
+    if(topology!=bank_partitioned_topology)
+      return fail(meter.err,errc::unsupported,topology,"unsupported RS part bank topology mode");
+    out.mode=rs_part_bank_mode::partitioned;
+    if(!out.partition_count||out.partition_count>v[3]+1||!out.derivations||out.derivations>v[6])
+      return fail(meter.err,errc::resource_limit,0,"RS part bank partition domain exceeds saved ceilings");
+    const auto begin=reader.at;uint64_t offset{};
+    for(uint64_t partition=0;partition<out.partition_count;++partition){
+      rs_part_partition_metrics row{};uint64_t leaves{},row_product{};
+      if(!read_bank_partition(reader,row))return false;
+      if(!row.slot_leaves[0]||!row.slot_leaves[1]||!checked_add(row.slot_leaves[0],row.slot_leaves[1],leaves)||leaves>=v[10]||
+         !row.slot_options[0]||!row.slot_options[1]||row.slot_options[0]>v[5]||row.slot_options[1]>v[5]||
+         !checked_mul(row.slot_options[0],row.slot_options[1],row_product)||row_product!=row.derivations||
+         row.derivation_offset!=offset||!checked_add(offset,row_product,offset)||offset>v[6])
+        return fail(meter.err,errc::malformed,partition,"RS part bank partition row is inconsistent");
+      if(!partition){
+        out.anchor_leaves=leaves;
+        if(row.slot_options[0]!=v[13]||row.slot_options[1]!=v[14])
+          return fail(meter.err,errc::malformed,0,"RS part bank identity partition options differ");
+      }else if(leaves!=out.anchor_leaves)
+        return fail(meter.err,errc::malformed,partition,"RS part bank partition leaf domain differs");
+    }
+    if(offset!=out.derivations)return fail(meter.err,errc::malformed,offset,"RS part bank partition products differ");
+    out.partition_rows={input.data+begin,reader.at-begin,input.offset+begin};
+  }
   for(unsigned group=0;group<3;++group){
     if(!reader.integer(out.counts[group]))return false;
     if(!out.counts[group]||out.counts[group]>v[10])
@@ -424,6 +481,8 @@ bool read_bank(byte_view input,rs_checkpoint_limits limits,bank_metadata& out,ba
   uint64_t child_total{};
   if(!checked_add(out.counts[1],out.counts[2],child_total)||child_total!=out.counts[0]||out.counts[0]>=v[10])
     return fail(meter.err,errc::malformed,0,"RS part bank proper anchor members are inconsistent");
+  if(out.mode==rs_part_bank_mode::partitioned&&out.anchor_leaves!=out.counts[0])
+    return fail(meter.err,errc::malformed,0,"RS part bank partition and anchor members differ");
   for(uint64_t i=0;i<=v[3];++i){uint64_t ordinal{},normalization{},policy{},size{};
     if(!reader.integer(ordinal)||!reader.integer(normalization)||!reader.integer(policy)||!reader.integer(size))return false;
     if(ordinal!=i)return fail(meter.err,errc::malformed,ordinal,"RS part bank source order is invalid");
@@ -536,8 +595,6 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
   report={};timer elapsed{report.total_ns};reclaim_rs_budgets();
   if(!inspect_rs_part_bank(handle,report.before,err))return false;
   report.after=report.before;
-  if(report.before.mode==rs_part_bank_mode::partitioned)
-    return fail(err,errc::unsupported,0,"RS partitioned part bank checkpoint is not supported");
   clamp_bank_checkpoint(limits,options_);report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
   if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS part bank checkpoint needs a file path");
   if(!options_.working_bytes||!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS part bank checkpoint needs reload/query budgets");
@@ -554,7 +611,8 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
   ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
   limits.cancellation=cancellation.get_token();bank_meter meter{limits,report.work,report.cancelled,err};report.attempted=true;
   const auto& owner=*part_bank_;const auto& active=*owner.active;
-  const uint64_t values[]{1,bank_policy,active.number,uint64_t(active.donors.size()),owner.limits.max_sources,
+  const uint64_t format=owner.mode==rs_part_bank_mode::partitioned?2:1;
+  const uint64_t values[]{format,bank_policy,active.number,uint64_t(active.donors.size()),owner.limits.max_sources,
     owner.limits.max_options,owner.limits.max_derivations,owner.limits.kernel.work.max_work,
     owner.limits.kernel.max_classes,owner.limits.kernel.tile_classes,active.metrics.logical_leaves,
     active.metrics.sites,active.metrics.classes,active.metrics.slot_options[0],active.metrics.slot_options[1],
@@ -580,6 +638,14 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
       const auto raw=[&](byte_view bytes) noexcept {return room(bytes.size)&&bank_output_raw(writer,bytes,meter);};
       if(!raw({bank_magic,8,0}))return false;
       for(const auto value:values)if(!integer(value))return false;
+      if(owner.mode==rs_part_bank_mode::partitioned){
+        if(!integer(bank_partitioned_topology)||!integer(active.metrics.partition_count)||!integer(active.metrics.derivations))return false;
+        for(uint64_t partition=0;partition<active.metrics.partition_count;++partition){
+          rs_part_partition_metrics row{};if(!active.family.inspect_partition(partition,row,err))return false;
+          if(!integer(row.slot_leaves[0])||!integer(row.slot_leaves[1])||!integer(row.slot_options[0])||
+             !integer(row.slot_options[1])||!integer(row.derivation_offset)||!integer(row.derivations))return false;
+        }
+      }
       uint64_t children[2]{};if(!fixed_children(active.carrier,active.cut,children,err))return false;
       const uint64_t cuts[]{active.cut,children[0],children[1]};
       for(const auto cut:cuts){
@@ -632,6 +698,8 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
       if(!checked_add(report.mapped_bytes,input.metrics().mapped_bytes,report.mapped_bytes))return fail(err,errc::overflow,0,"RS part bank mapping sum overflows");
       bank_metadata encoded{};if(!read_bank(input.view(),limits,encoded,meter))return false;
       if(memcmp(encoded.value,values,sizeof values))return fail(err,errc::invalid_graph,0,"RS part bank metadata changed during encoding");
+      if(encoded.mode!=owner.mode)return fail(err,errc::invalid_graph,0,"RS part bank topology mode changed during encoding");
+      if(!equal_bank_partitions(active.family,active.metrics,encoded,meter))return false;
       uint64_t children[2]{};if(!fixed_children(active.carrier,active.cut,children,err))return false;
       const uint64_t cuts[]{active.cut,children[0],children[1]};
       for(unsigned group=0;group<3;++group){bool equal{};
@@ -692,7 +760,7 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
       return fail(err,errc::resource_limit,0,"RS part bank complete class domain exceeds this workspace");
     if(!meter.take(0))return false;
     auto* owner_allocation=memory_->allocate(sizeof(rs_part_bank_owner),err);if(!owner_allocation)return false;
-    owner=::new(owner_allocation) rs_part_bank_owner{options_.controller_bytes};
+    owner=::new(owner_allocation) rs_part_bank_owner{options_.controller_bytes,encoded.mode};
     owner->limits={{.work={v[7]},.max_classes=v[8],.tile_classes=v[9]},v[4],v[5],v[6]};
     auto* holder_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder_allocation)return false;
     // One actual immutable backing owner for this complete restored bank. Its
@@ -751,6 +819,7 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
     if(family.slot_options[0]!=v[13]||family.slot_options[1]!=v[14]||family.seed_score!=v[15]||family.seed_ua_score!=v[16]||
        family.pinned_sources!=v[3]+1||family.sources_checked!=v[3])
       return fail(err,errc::malformed,0,"RS part bank reconstructed domain/version/source order differs");
+    if(!equal_bank_partitions(staged->family,family,encoded,meter))return false;
     // No named object, handle generation or retained budget list is mutated
     // until the complete compatible family has passed every synchronous fence.
     if(!meter.take(0))return false;
