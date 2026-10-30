@@ -429,7 +429,8 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
           const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
           if(!rs_context_detail::inside_tile(*anchor,anchor->observations(),lt,first,columns,width,lm,raw,work,report.node_class_cells))return false;
           for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
-            if(!work.take())return false;right_min[size_t(c)].cost[state]=none;
+            if(!work.take())return false;
+            right_min[size_t(c)].cost[state]=none;
           }
           for(const auto& b:data_->options[1]){
             if(!work.take())return false;
@@ -441,7 +442,8 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
             if(!rm.resize(size_t(cells),err)||!rs_context_detail::inside_tile(*anchor,anchor->observations(),rt,
                 first,columns,width,rm,raw,work,report.node_class_cells))return false;
             for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
-              if(!work.take())return false;uint64_t value{};
+              if(!work.take())return false;
+              uint64_t value{};
               if(!response(rm[size_t(c)],state,value,err))return false;
               auto& minimum=right_min[size_t(c)].cost[state];if(value<minimum)minimum=value;
             }
@@ -454,7 +456,8 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
               return fail(err,errc::invalid_graph,first+c,"RS part bound context/class binding differs");
             auto best=none;
             for(unsigned state=0;state<4;++state){
-              if(!work.take())return false;uint64_t value{},sum{};
+              if(!work.take())return false;
+              uint64_t value{},sum{};
               if(!response(lm[size_t(c)],state,value,err)||
                  !rs_context_detail::sum_cost(value,right_min[size_t(c)].cost[state],sum,err)||
                  !rs_context_detail::sum_cost(sum,context->incoming[state],sum,err))return false;
