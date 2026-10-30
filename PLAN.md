@@ -2,22 +2,24 @@
 
 ## Current authorization — C229–243 / App261–275
 
-**2/15 new actual completions; fifteen-campaign authorization active.**
+**3/15 new actual completions; fifteen-campaign authorization active.**
 Start after independently audited COMPLETE C228/App260. Older series remain
 closed history and are never recounted. Each campaign must advance BOTH Ckit/C
 and Larch3; choose its bounded useful scope from the preceding implemented,
 independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-229.md) is independently qualified and ACTUAL COMPLETE.
 [Checkpoint](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/run1-completion-checkpoint.json). [Run2 C230/App262](../ckit/CAMPAIGN-230.md) is independently qualified and ACTUAL COMPLETE.
-[Run2 checkpoint](../ogi-phylo-results/campaign230-larch262.eq3u6xay/run2-completion-checkpoint.json) records2/15. [Run3 C231/App263](../ckit/CAMPAIGN-231.md) is selected from fully closed Run2 and IN PROGRESS, not counted. No fifteen-scope preassignment.
+[Run2 checkpoint](../ogi-phylo-results/campaign230-larch262.eq3u6xay/run2-completion-checkpoint.json) records2/15. [Run3 C231/App263](../ckit/CAMPAIGN-231.md) is independently qualified and ACTUAL COMPLETE.
+[Run3 checkpoint](../ogi-phylo-results/campaign231-larch263.0puof3a4/run3-completion-checkpoint.json) records3/15. No successor scope is selected here; no fifteen-scope preassignment.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json),
 [preservation baseline](../ogi-phylo-results/fifteen229-baseline.piru96ua/preservation-baseline.json).
 
-Larch3 now retains one exact-anchor resident donor bank. Next frontiers include
-richer compatible real seedtree families over all1110 patterns, family
-serialization/resume and one bounded topology-domain expansion at a time. Retain
+Larch3 now checkpoints/restores one exact-anchor resident donor bank and resumes
+addition between synchronous operations. Existing priorities retain richer
+compatible real seedtree families over all1110 patterns and bounded topology
+domains; in-flight search/general grammar continuation remains unfinished. Retain
 the verified1606/UA0 plateau; the old1611→1609 expectation is historical and never
 forced. Continue merging/optimizer parity and measured20C later-candidate cache
 work when useful. Ckit/C continues broader declarators/compatibility, qualified
@@ -33,6 +35,28 @@ original reviewed tests commit before first runtime. Preserve failures/oracles,
 use narrow repairs/affected retries, preserve all user/larch2 bytes, local commits
 only/no push. Exactly15 actual new completions then STOP feature/native/successor
 work; no16. Finish documents/proportionate final audit and mark COMPLETE LAST.
+
+
+### Verified App263 frontier
+
+App263 checkpoints and restores the concrete accumulated part-family bank between synchronous operations, then continues adding donors. Version1 framing stores17 little-endian u64 header fields, exact anchor/ordered-child full member lists and ordered verified native PB source frames, retaining observations/reference/policy/provenance, content version and admitted ceilings. Restore resolves exact members on the restored carrier and privately rebuilds/validates the same family before publication with a fresh generation; raw cuts/locators are not durable identity. Failed framing/policy/member/cap/budget/work/cancel/namespace operations preserve prior state and retire private artifacts. Existing libogi fallible storage/budgets/buffered output are reused; grammar quotas and37 scientific files stay held, with a narrow two-file native checkpoint reconstruction bridge. Nine production files change. Independent literal15-display/cross-process controls cover continued contributing adds/noops, first-contributor ties, all four modes, wire framing/recheckpoint equality, resource boundaries and cleanup. All674 historical test/helper files stay held; new CLI66 calls/profile,198 across R/A/U. Release28/ASan28/UBSan28 passed their first runtime attempts; independent focused qualification passes.
+
+Original Release production compilation passed49 TU with six new misleading-indentation warnings. Before the source-first commit, independent review verified six line splits preserve every non-whitespace/token/string/comment byte; the affected1-TU recompile passed with0 warnings. Both source/compile epochs remain archived. This was formatting only.
+
+First data admission stopped before any native process, predata or data receipt: its guard compared an authored C list manifest with the native audit’s flat source map. Original controller/preflight/review and the host failure remain archived. Independent review approved the narrow guard repair using the audit-bound canonical c-source-first map/commit and raw receipts. Scientific inputs/budgets/workflow and production remained held; native qualification was reused without rerun before the fresh root reservation.
+
+Root-reserved actual seedtree controls retain all597 names/masks, reference and1110 weighted patterns/29903 sites. Both banks save format1/content-version2 after donor0. Fresh-process restore then continues the same contributing adds and validated noops as uninterrupted execution:361 ends version3/two donors/3x2 after two noops;488 ends version5/four donors/1x5. All four modes agree on exact domain, first1606/UA0 identity and ordered topology. Two saved bank prefixes and16 owned final witnesses pass full observation/reference/class/Fitch/root-UA/frozen-shape checks; all16 witnesses pass separate fresh reloads after source/bank retirement. This retains the plateau without a score-gain claim.
+
+Native observations: 10 commands, 196 TU attempts, 6 warning lines and 405.830 summed command-seconds; peak build/runtime child RSS 330296/292032 KiB. Command sums are not elapsed campaign time; RSS is per command, not aggregate memory or a performance comparison. Native CPU and allocation/copy savings were not measured.
+
+The separate20-child actual-data workflow totals7.680046837 wall/7.572076 CPU seconds (7.206439 user+0.365637 system), peak single-child RSS54656 KiB, including load/preparation/persistence/search/full scoring/checkpoint/reloads. Observed top-level RS command work sums1,208,376,911; this excludes unmetered bounded loader/finalization work. These are whole-workflow observations, not an isolated-query timing comparison.
+
+[result](../ogi-phylo-results/campaign231-larch263.0puof3a4/app-result.json), [source-first epoch](../ogi-phylo-results/campaign231-larch263.0puof3a4/app-source-first.json), [current tests](../ogi-phylo-results/campaign231-larch263.0puof3a4/app-tests-manifest.json), [source/format review](../ogi-phylo-results/campaign231-larch263.0puof3a4/app-source-review.json), [host admission failure](../ogi-phylo-results/campaign231-larch263.0puof3a4/seedtree-bank-resume-admission-failure1.json), [admission repair review](../ogi-phylo-results/campaign231-larch263.0puof3a4/data-admission-repair1-review.json), [actual-data receipt](../ogi-phylo-results/campaign231-larch263.0puof3a4/seedtree-bank-resume-receipt.json), [independent data review](../ogi-phylo-results/campaign231-larch263.0puof3a4/app-data-review.json) and [independent native qualification](../ogi-phylo-results/campaign231-larch263.0puof3a4/run3-native-qualification-audit.json).
+
+This resumes a saved family between synchronous operations. In-flight search
+frontiers, a general grammar continuation and broader topology/parity remain
+unfinished; no global optimum, incremental update, zero-copy or timing win is
+claimed.
 
 
 ### Verified App262 frontier
