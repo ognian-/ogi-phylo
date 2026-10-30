@@ -28,7 +28,7 @@ void observations(const rs_fold& fold,const f::data& d,const f::truth& t){
 }
 void inventory(const rs_part_family& family,const rs_part_family_metrics& r,const f::truth& t){
   error e{};CHECK(r.prepared&&r.seed_verified&&r.sources_checked==3&&r.pinned_sources==4&&r.partition_count==4&&r.derivations==4&&r.seed_score==t.values[0].total&&r.seed_ua_score==t.values[0].ua);
-  for(unsigned p=0;p<4;++p){rs_part_partition_metrics row{};CHECK(family.inspect_partition(p,row,e)&&row.slot_leaves[0]==2&&row.slot_leaves[1]==4&&row.slot_options[0]==1&&row.slot_options[1]==1&&row.derivation_offset==p&&row.derivations==1&&!memcmp(&row,&r.partition[p],sizeof row));
+  for(unsigned p=0;p<4;++p){rs_part_partition_metrics row{};CHECK(family.inspect_partition(p,row,e)&&row.slot_leaves[0]==2&&row.slot_leaves[1]==4&&row.slot_options[0]==1&&row.slot_options[1]==1&&row.derivation_offset==p&&row.derivations==1);if(!p)CHECK(row.slot_leaves[0]==r.slot_leaves[0]&&row.slot_leaves[1]==r.slot_leaves[1]&&row.slot_options[0]==r.slot_options[0]&&row.slot_options[1]==r.slot_options[1]);
     const auto tree=f::display(t.order[p]);for(unsigned side=0;side<2;++side){rs_part_option_view option{};CHECK(family.inspect_option(p,side,0,option,e)&&option.source&&members(*option.source,option.node)==f::members(tree,side?tree.nodes[12].right:tree.nodes[12].left));}}
   rs_part_partition_metrics row{};rs_part_option_view option{};CHECK(!family.inspect_partition(4,row,e)&&!family.inspect_option(3,0,1,option,e));
 }
@@ -69,7 +69,15 @@ void matrix(){
       if(!permutation){stage="exact preparation work bytes and physical source ceiling";const auto measured=prepare(carrier,donors,t);CHECK(measured.ok);rs_part_family_limits exact{};exact.max_sources=3;exact.max_options=1;exact.max_derivations=4;exact.kernel.work.max_work=measured.work;CHECK(prepare(carrier,donors,t,exact,measured.family_peak,measured.query_peak).ok);--exact.kernel.work.max_work;CHECK(!prepare(carrier,donors,t,exact).ok);CHECK(!prepare(carrier,donors,t,{},measured.family_peak-1).ok&&!prepare(carrier,donors,t,{},16*mib,measured.query_peak-1).ok);
         for(unsigned cap=0;cap<3;++cap){rs_part_family_limits l{};if(!cap)l.max_sources=2;if(cap==1)l.max_derivations=3;if(cap==2)l.kernel.max_classes=t.classes.count-1;CHECK(!prepare(carrier,donors,t,l).ok);}
         rs_part_family strict{};rs_part_family_metrics denied{};CHECK(!strict.initialize(carrier,12,donors,3,family_memory,query,{},denied,e)&&!strict.usable());
-        const rs_fold* four[]{&a,&b,&c,&a};rs_part_family too_many{};CHECK(!too_many.initialize_partitioned(carrier,12,four,4,family_memory,query,{},denied,e)&&!too_many.usable());
+        const auto before_four=family_memory.current();{
+          const rs_fold* four[]{&a,&b,&c,&a};rs_part_family admitted{};rs_part_family_metrics extra{};
+          CHECK(admitted.initialize_partitioned(carrier,12,four,4,family_memory,query,{},extra,e)&&admitted.usable()&&extra.prepared&&extra.seed_verified&&extra.sources_checked==4&&extra.pinned_sources==4&&extra.partition_count==4&&extra.derivations==4&&extra.seed_score==t.values[0].total&&extra.seed_ua_score==t.values[0].ua);
+          for(unsigned p=0;p<4;++p){rs_part_partition_metrics row{};rs_part_display_metrics scored{},made{};
+            CHECK(admitted.inspect_partition(p,row,e)&&row.slot_leaves[0]==2&&row.slot_leaves[1]==4&&row.slot_options[0]==1&&row.slot_options[1]==1&&row.derivation_offset==p&&row.derivations==1);
+            CHECK(admitted.score_display(p,0,0,query,{},scored,e)&&scored.completed&&scored.derivation==p&&scored.partition==p&&!scored.partition_derivation&&scored.contextual_total==t.values[p].total&&!query.current());
+            memory_budget output{16*mib};{rs_fold tree{};CHECK(admitted.materialize_display(p,0,0,tree,{.memory=&output},query,{},made,e)&&made.verified&&made.score==t.values[p].total&&made.ua_score==t.values[p].ua);topology(tree,tree.root(),f::display(t.order[p]),14);observations(tree,d,t);}CHECK(!output.current());
+          }
+        }CHECK(family_memory.current()==before_four&&!query.current());
       }
     }
   }CHECK(!source_memory.current()&&!family_memory.current()&&!query.current());
@@ -83,7 +91,7 @@ void first_total_ties(){
   for(unsigned left=0;left<2;++left)for(unsigned right=0;right<2;++right){const auto value=old::exhaustive(old::display(1,left,right),d);CHECK(value.total==3);if(!left||!right)CHECK(value.ua==0);}
   memory_budget sources{64*mib},family_memory{16*mib},query{16*mib},output{16*mib};
   {rs_fold carrier{},a{},b{};initialize(carrier,sources,old::display(0,0,0),d);initialize(a,sources,old::display(1,0,0,true),d);initialize(b,sources,old::display(1,1,1,true),d);const rs_fold* donors[]{&a,&b,&a};rs_part_family family{};rs_part_family_metrics built{};error e{};
-    CHECK(family.initialize_partitioned(carrier,12,donors,3,family_memory,query,{},built,e)&&built.sources_checked==3&&built.pinned_sources==3&&built.partition_count==2&&built.derivations==5&&built.partition[1].slot_options[0]==2&&built.partition[1].slot_options[1]==2);
+    CHECK(family.initialize_partitioned(carrier,12,donors,3,family_memory,query,{},built,e)&&built.sources_checked==3&&built.pinned_sources==3&&built.partition_count==2&&built.derivations==5);rs_part_partition_metrics alternate{};CHECK(family.inspect_partition(1,alternate,e)&&alternate.slot_options[0]==2&&alternate.slot_options[1]==2&&alternate.derivation_offset==1&&alternate.derivations==4);
     for(unsigned mode=0;mode<4;++mode){rs_part_joint_limits limits{};limits.bnb=mode>0;limits.cache_right=mode>1;limits.bound_early_cut=mode>2;limits.kernel.tile_classes=1;
       {rs_fold result{};rs_part_joint_metrics r{};CHECK(family.optimize(result,{.memory=&output},query,limits,r,e)&&r.completed&&r.verified&&r.selected_identity&&!r.selected_partition&&!r.selected_derivation&&!r.selected_partition_derivation&&r.score==identity.total&&r.ua_score==identity.ua&&!r.improved&&!r.provisional_gains&&r.candidates_scored+r.covered_derivations==5);topology(result,result.root(),old::display(0,0,0),14);}
       CHECK(!query.current()&&!output.current());}
