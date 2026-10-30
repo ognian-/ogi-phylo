@@ -11,6 +11,8 @@ namespace rs_envelope_detail {struct query;struct meter;struct message;struct co
 namespace rs_materialize_detail {struct tree;}
 struct rs_checkpoint_budgets;struct rs_checkpoint_limits;struct rs_checkpoint_metrics;
 struct rs_spr_limits;struct rs_spr_metrics;
+enum class rs_spr_descent_outcome : uint8_t;
+struct rs_spr_descent_limits;struct rs_spr_descent_metrics;
 // A node FORM has a clade key and an explicit OR of partitions. A partition
 // takes every slot; a slot chooses only from its listed same-clade forms.
 // Equal clade keys never imply permission to use every form for that clade.
@@ -296,6 +298,9 @@ class rs_fold {
   bool score(rs_limits,rs_score_metrics&,error&,memory_budget* scratch=nullptr) const noexcept;
   bool spr_sweep_from(const rs_fold&,const load_options&,memory_budget& query,
       rs_spr_limits,rs_spr_metrics&,error&) noexcept;
+  rs_spr_descent_outcome spr_descent_from(const rs_fold&,const load_options& primary,
+      memory_budget& alternate,memory_budget& query,rs_spr_descent_limits,
+      rs_spr_descent_metrics&,error&) noexcept;
   // Full grammar per-class relaxation, not a joint optimum/witness. Raw I,
   // across-edge M and fixed-reference closure once. Query owns copied root
   // rows and outlives them; failure preserves rows and publishes no totals.

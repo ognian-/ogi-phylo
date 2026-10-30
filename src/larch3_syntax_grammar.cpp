@@ -72,6 +72,7 @@ constexpr atom rs_score_keyword{atom_kind::literal, {"rs_score", 8}};
 constexpr atom rs_fold_keyword{atom_kind::literal, {"rs_fold", 7}};
 constexpr atom rs_fold_input_keyword{atom_kind::literal, {"rs_fold_input", 13}};
 constexpr atom rs_spr_sweep_keyword{atom_kind::literal, {"rs_spr_sweep", 12}};
+constexpr atom rs_spr_descent_keyword{atom_kind::literal, {"rs_spr_descent", 14}};
 constexpr atom rs_fold_stats_keyword{atom_kind::literal, {"rs_fold_stats", 13}};
 constexpr atom rs_drop_keyword{atom_kind::literal, {"rs_drop", 7}};
 constexpr atom rs_share_keyword{atom_kind::literal, {"rs_share", 8}};
@@ -336,6 +337,7 @@ constexpr atom sample_batch_arguments[]{sample_batch_keyword,opening,range_name0
   comma,expression0,comma,expression1,comma,expression2,closing};
 constexpr atom extract_arguments[]{extract_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
 constexpr atom rs_context_arguments[]{rs_context_keyword,opening,range_name0,comma,expression0,closing};
+constexpr atom rs_spr_descent_arguments[]{rs_spr_descent_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
 constexpr atom rs_context_envelopes_arguments[]{rs_context_envelopes_keyword,opening,range_name0,comma,expression0,
   comma,range_name1,comma,expression1,comma,expression2,closing};
 constexpr atom rs_context_optimize_arguments[]{rs_context_optimize_keyword,opening,range_name0,comma,range_name1,
@@ -367,6 +369,9 @@ constexpr production rs_context_envelopes_alternatives[]{
 constexpr production rs_context_optimize_alternatives[]{
   {uint32_t(object_query::rs_context_optimize),uint64_t{1}<<(stats_kind-1),rs_context_optimize_arguments,14}
 };
+constexpr production rs_spr_descent_alternatives[]{
+  {uint32_t(object_query::rs_spr_descent),uint64_t{1}<<(stats_kind-1),rs_spr_descent_arguments,8}
+};
 struct expression_operation {
   uint32_t syntax_id;uint64_t kind; syntax_description syntax; char const* signature;
   uint8_t names{2};object_query query{};
@@ -382,16 +387,19 @@ constexpr expression_operation expression_operations[]{
     "expected rs_context_envelopes(CARRIER, CUT, GRAMMAR, PARTITION, SLOT)",2,object_query::rs_context_envelopes},
   {uint32_t(object_query::rs_context_optimize),stats_kind,{rs_context_optimize_alternatives,1,true},
     "expected rs_context_optimize(DEST, CARRIER, CUT, GRAMMAR, PARTITION, SLOT)",3,object_query::rs_context_optimize,
-    3,uint8_t(rf_numeric_word),uint8_t(rf_numeric_count_word)}
+    3,uint8_t(rf_numeric_word),uint8_t(rf_numeric_count_word)},
+  {uint32_t(object_query::rs_spr_descent),stats_kind,{rs_spr_descent_alternatives,1,true},
+    "expected rs_spr_descent(DEST, CARRIER, MAX_SWEEPS)",2,object_query::rs_spr_descent}
 };
 constexpr production expression_prefix[]{
   {uint32_t(sample_kind),0,sample_arguments,1}, {uint32_t(sample_batch_kind),0,sample_batch_arguments,1},
   {uint32_t(extract_kind),0,extract_arguments,1}, {uint32_t(extract_many_kind),0,extract_many_one,1},
   {uint32_t(object_query::rs_context),0,rs_context_arguments,1},
   {uint32_t(object_query::rs_context_envelopes),0,rs_context_envelopes_arguments,1},
-  {uint32_t(object_query::rs_context_optimize),0,rs_context_optimize_arguments,1}
+  {uint32_t(object_query::rs_context_optimize),0,rs_context_optimize_arguments,1},
+  {uint32_t(object_query::rs_spr_descent),0,rs_spr_descent_arguments,1}
 };
-constexpr syntax_description expression_keywords{expression_prefix,7,false};
+constexpr syntax_description expression_keywords{expression_prefix,8,false};
 constexpr atom spr_keyword{atom_kind::literal,{"spr",3}};
 constexpr atom begin_keyword{atom_kind::literal,{"begin",5}};
 constexpr atom clades_keyword{atom_kind::literal,{"clades",6}};
@@ -2445,6 +2453,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_fold:return "expected rs_fold(DEST, SOURCE)";
     case object_query::rs_fold_input:return "expected rs_fold_input(DEST, SOURCE)";
     case object_query::rs_spr_sweep:return "expected rs_spr_sweep(DEST, CARRIER)";
+    case object_query::rs_spr_descent:return "expected rs_spr_descent(DEST, CARRIER, MAX_SWEEPS)";
     case object_query::rs_fold_stats:return "expected rs_fold_stats(FOLD)";
     case object_query::rs_drop:return "expected rs_drop(FOLD)";
     case object_query::rs_share:return "expected rs_share(DEST, FOLD)";

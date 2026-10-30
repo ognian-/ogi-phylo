@@ -237,6 +237,14 @@ struct resident_rs_spr_report {
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
+struct resident_rs_spr_descent_report {
+  rs_fold_handle source{},result{};
+  rs_spr_descent_metrics descent{};
+  resident_sample_budget output{},alternate{},query{};
+  uint64_t max_work{},max_sweeps{},max_classes{},tile_classes{},max_cuts{},max_moves{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
+};
 struct resident_rs_context_optimize_report {
   rs_fold_handle carrier{},grammar{},result{};
   uint64_t cut{},root_partition{},root_slot{};
@@ -2498,6 +2506,10 @@ class workspace {
       rs_fold_handle&,resident_rs_optimize_report&,error&) noexcept;
   bool create_rs_spr_swept(const char* destination,rs_fold_handle source,rs_spr_limits,
       rs_fold_handle&,resident_rs_spr_report&,error&) noexcept;
+  // Returns true for a published retained checkpoint as well as convergence;
+  // report.descent distinguishes incomplete resource stops from completion.
+  bool create_rs_spr_descent(const char* destination,rs_fold_handle source,rs_spr_descent_limits,
+      rs_fold_handle&,resident_rs_spr_descent_report&,error&) noexcept;
   bool create_rs_context_optimized(const char* destination,rs_fold_handle carrier,uint64_t cut,
       rs_fold_handle grammar,uint64_t root_partition,uint64_t root_slot,rs_joint_limits,
       rs_fold_handle&,resident_rs_context_optimize_report&,error&) noexcept;

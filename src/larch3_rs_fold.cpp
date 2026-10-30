@@ -253,6 +253,66 @@ bool workspace::union_rs_folds(const char* destination,rs_fold_handle left_handl
   }
   return true;
 }
+bool workspace::create_rs_spr_descent(const char* destination,rs_fold_handle source_handle,rs_spr_descent_limits limits,
+    rs_fold_handle& result,resident_rs_spr_descent_report& report,error& err) noexcept {
+  report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  auto& sweep=limits.sweep;
+  if(sweep.work.max_work>options_.max_node_site_work)sweep.work.max_work=options_.max_node_site_work;
+  if(sweep.max_classes>options_.max_active_sites)sweep.max_classes=options_.max_active_sites;
+  if(sweep.tile_classes>options_.tile_sites)sweep.tile_classes=options_.tile_sites;
+  report.max_work=sweep.work.max_work;report.max_sweeps=limits.max_sweeps;report.max_classes=sweep.max_classes;
+  report.tile_classes=sweep.tile_classes;report.max_cuts=sweep.max_cuts;report.max_moves=sweep.max_moves;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
+  auto* source_budget=objects_[source_handle.slot].private_budget;
+  if(!source_budget)return fail(err,errc::invalid_graph,0,"RS descent source has no backing budget holder");
+  if(!options_.output_bytes||!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS descent needs positive output/query limits");
+  uint64_t outputs{},extra{};
+  if(!checked_mul(options_.output_bytes,2,outputs)||!checked_add(outputs,options_.score_bytes,extra)||
+     !checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS descent two-output/query reservation overflows");
+  if(!admission(extra,false,err))return false;
+  memory_budget query{options_.score_bytes};memory_budget* primary{};memory_budget* alternate{};rs_fold* value{};
+  ogi::stop_source cancellation{};
+  const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{sweep.cancellation,request_stop};
+  ogi::stop_callback workspace_stop{options_.cancellation,request_stop};sweep.cancellation=cancellation.get_token();
+  const bool published=[&]() noexcept {
+    report.attempted=true;
+    auto* first_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!first_allocation)return false;
+    auto* first=::new(first_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=first;primary=&first->budget;
+    auto* second_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!second_allocation)return false;
+    auto* second=::new(second_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=second;alternate=&second->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    const load_options output{.memory=primary,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    const auto outcome=value->spr_descent_from(*source,output,*alternate,query,limits,report.descent,err);
+    if(outcome==rs_spr_descent_outcome::unavailable)return false;
+    // A late stop preserves the verified carrier; it never revokes a useful
+    // retained publication or silently certifies a cancelled plateau.
+    if(cancellation.stop_requested()){
+      report.descent.outcome=rs_spr_descent_outcome::retained_incomplete;report.descent.status=rs_status::incomplete;
+      report.descent.stop=rs_spr_descent_stop::cancelled;report.descent.cancelled=true;
+      report.descent.completed=report.descent.plateau=report.descent.no_eligible=false;
+      report.descent.stop_error={errc::resource_limit,report.descent.sweeps_attempted,"RS descent cancelled before retained publication"};
+    }
+    return true;
+  }();
+  report.query=budget_metrics(query);if(primary)report.output=budget_metrics(*primary);if(alternate)report.alternate=budget_metrics(*alternate);
+  report.cancelled=report.descent.cancelled;
+  if(!published){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=report.alternate.current_bytes=0;return false;
+  }
+  auto* actual=report.descent.retained_budget==1?primary:report.descent.retained_budget==2?alternate:source_budget;
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=actual;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=true;
+  // Only empty losers retire. The published topology and direct original
+  // observation backing keep their actual registered holders alive.
+  reclaim_rs_budgets();return true;
+}
+
 bool workspace::create_rs_spr_swept(const char* destination,rs_fold_handle source_handle,rs_spr_limits limits,
     rs_fold_handle& result,resident_rs_spr_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
