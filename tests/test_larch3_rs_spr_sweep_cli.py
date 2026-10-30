@@ -171,10 +171,12 @@ class RsSprSweepCli(unittest.TestCase):
                 with self.subTest(storage=storage, workers=workers, tile=tile):
                     output = root / f"winner-{storage}.pb"; copy = root / f"copy-{storage}.pb"
                     flags = ("--storage", storage, "--workers", workers, "--tile-sites", str(tile))
+                    sweep_flags = flags + (("--max-node-site-work", "1000000000000") if storage == "chain" else ())
                     actual = self.invoke(f'load(raw,"{source}");rs_fold(carrier,raw);drop(raw);rs_score(carrier);'
                         'rs_spr_sweep(winner,carrier);rs_drop(carrier);rs_fold_stats(winner);rs_score(winner);'
-                        f'rs_checkpoint(winner,"{output}");rs_drop(winner);objects;', flags)
-                    self.retired(actual); self.complete(actual, expected, 3, 4, tile)
+                        f'rs_checkpoint(winner,"{output}");rs_drop(winner);objects;', sweep_flags)
+                    self.retired(actual); result = self.complete(actual, expected, 3, 4, tile)
+                    if storage == "chain":self.assertEqual(result["max_work"], "1000000000000")
                     self.assertEqual([(int(row["total"]), int(row["ua"])) for row in self.rows(actual, "rs_score ")], [(6, 1), (4, 0)])
                     self.assertEqual(self.rows(actual, "rs_fold_stats ")[0]["normalization"], "explicit_binary")
                     checkpoint = self.rows(actual, "rs_checkpoint ")[0]
