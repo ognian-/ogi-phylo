@@ -3,6 +3,9 @@
 #include <ogi_phylo/sampling_view.hpp>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 using namespace sampling_test;
@@ -225,9 +228,140 @@ void admission_preserves_records() {
   }
   CHECK(!source_memory.current()&&!controller.current());remove_pairs(prefix,37,8);CHECK(rmdir(directory)==0);
 }
+// A fixed star has no random topology choices. Its runtime node/edge IDs are
+// exactly the public BFS order, deliberately unlike its legacy source_id data.
+constexpr uint64_t rollover_leaves=4096,rollover_nodes=rollover_leaves+2;
+constexpr uint64_t rollover_edges=rollover_leaves+1;
+constexpr uint64_t rollover_bytes=40+8*(rollover_nodes+rollover_edges);
+bool rollover_fixture(graph& source,const load_options& opts,error& err) {
+  if(!source.initialize({.nodes=rollover_nodes,.edges=rollover_edges,
+       .strings=1+rollover_leaves*10,.samples=rollover_leaves},opts,err))return false;
+  source.strings[0]='A';source.reference_sequence={0,1};
+  for(uint64_t n=0;n<rollover_nodes;++n)source.nodes[n].source_id=int64_t(100000+17*n);
+  for(uint64_t leaf=0;leaf<rollover_leaves;++leaf) {
+    char name[10];if(snprintf(name,sizeof(name),"leaf-%04u",unsigned(leaf))!=9)return false;
+    const auto offset=1+10*leaf;
+    for(uint64_t c=0;c<10;++c)source.strings[offset+c]=uint8_t(name[c]);
+    source.samples[leaf]={offset,9};auto& out=source.nodes[leaf+2];
+    out.samples_begin=leaf;out.sample_count=1;out.compat_sample_present=true;
+    out.compat_sample=source.samples[leaf];
+  }
+  source.edges[0]={.source_id=200000,.parent=0,.child=1,.clade=0,.weight=1};
+  for(uint64_t e=1;e<rollover_edges;++e)
+    source.edges[e]={.source_id=int64_t(200000+11*e),.parent=1,.child=e+1,.clade=e-1,.weight=1};
+  return finalize_graph(source,opts,err);
+}
+bool read_exact(int fd,uint8_t* bytes,size_t count) {
+  size_t offset{};
+  while(offset<count) {
+    const auto n=read(fd,bytes+offset,count-offset);
+    if(n<0&&errno==EINTR)continue;
+    if(n<=0)return false;
+    offset+=size_t(n);
+  }
+  return true;
+}
+bool read_le64(int fd,uint64_t& value) {
+  uint8_t bytes[8];if(!read_exact(fd,bytes,sizeof(bytes)))return false;
+  value=0;for(unsigned c=0;c<8;++c)value|=uint64_t(bytes[c])<<(8*c);
+  return true;
+}
+// Decode the wire independently, including an intentionally retained partial
+// file. No production encoder/decoder supplies the expected bytes or IDs.
+bool rollover_map(const char* filename,uint64_t seed,uint64_t id,uint64_t byte_count) {
+  if(byte_count<40||(byte_count-40)%8||byte_count>rollover_bytes)return false;
+  const auto fd=open(filename,O_RDONLY|O_CLOEXEC);if(fd<0)return false;
+  uint8_t magic[8];bool good=read_exact(fd,magic,sizeof(magic))&&!memcmp(magic,"OGISMAP1",8);
+  const uint64_t fields[]{seed,id,rollover_nodes,rollover_edges};
+  for(auto expected:fields){uint64_t actual{};good=read_le64(fd,actual)&&actual==expected&&good;}
+  const auto ids=(byte_count-40)/8;
+  for(uint64_t i=0;i<ids;++i){uint64_t actual{};
+    const auto expected=i<rollover_nodes?i:i-rollover_nodes;
+    good=read_le64(fd,actual)&&actual==expected&&good;
+  }
+  uint8_t extra{};ssize_t end{};do{end=read(fd,&extra,1);}while(end<0&&errno==EINTR);
+  return close(fd)==0&&end==0&&good;
+}
+void rollover_write(const sampling_job& job,uint64_t seed,const char* filename,bool direct) {
+  auto& budget=*job.options.memory;
+  const auto baseline=budget.current(),scratch=budget.scratch_current();
+  const auto allocations=budget.allocation_count(),copies=budget.tracked_copy_bytes();
+  error err{};map_save_metrics actual{};CHECK(save_provenance_map(job,seed,filename,direct,actual,err));
+  CHECK(err.code==errc::none&&actual.encoded_bytes==rollover_bytes&&actual.bytes_written==rollover_bytes);
+  CHECK(actual.write_calls==2&&actual.buffer_bytes==65536&&actual.scratch_charge_bytes==65552);
+  CHECK(actual.allocations==1&&!actual.tracked_copy_bytes);
+  CHECK(budget.current()==baseline&&budget.scratch_current()==scratch);
+  CHECK(budget.allocation_count()==allocations+1&&budget.tracked_copy_bytes()==copies);
+  CHECK(rollover_map(filename,seed,job.id,rollover_bytes));
+}
+void rollover_partial_failure(const sampling_job& job,uint64_t seed,const char* filename) {
+  // The child owns its signal/limit changes. The first full buffer succeeds,
+  // then a short final flush reaches the real file limit and fails with EFBIG.
+  rlimit parent_before{},parent_after{};CHECK(getrlimit(RLIMIT_FSIZE,&parent_before)==0);
+  fflush(stdout);const auto child=fork();CHECK(child>=0);
+  if(child==0) {
+    const auto before=failures;constexpr rlim_t limit=65544;rlimit confined=parent_before;
+    CHECK(confined.rlim_max==RLIM_INFINITY||confined.rlim_max>=limit);
+    confined.rlim_cur=limit;CHECK(setrlimit(RLIMIT_FSIZE,&confined)==0);
+    CHECK(signal(SIGXFSZ,SIG_IGN)!=SIG_ERR);
+    auto& budget=*job.options.memory;const auto live=budget.current(),scratch=budget.scratch_current();
+    const auto allocations=budget.allocation_count(),copies=budget.tracked_copy_bytes();
+    error err{};map_save_metrics actual{};
+    CHECK(!save_provenance_map(job,seed,filename,true,actual,err));CHECK(err.code==errc::io);
+    CHECK(actual.encoded_bytes==rollover_bytes&&actual.bytes_written==limit&&actual.write_calls==3);
+    CHECK(actual.buffer_bytes==65536&&actual.scratch_charge_bytes==65552);
+    CHECK(actual.allocations==1&&!actual.tracked_copy_bytes);
+    CHECK(budget.current()==live&&budget.scratch_current()==scratch);
+    CHECK(budget.allocation_count()==allocations+1&&budget.tracked_copy_bytes()==copies);
+    CHECK(rollover_map(filename,seed,job.id,limit));
+    fflush(stdout);_exit(failures==before?0:1);
+  }
+  if(child>0) {
+    int status{};pid_t waited{};do{waited=waitpid(child,&status,0);}while(waited<0&&errno==EINTR);
+    CHECK(waited==child&&WIFEXITED(status)&&WEXITSTATUS(status)==0);
+  }
+  CHECK(getrlimit(RLIMIT_FSIZE,&parent_after)==0);
+  CHECK(parent_before.rlim_cur==parent_after.rlim_cur&&parent_before.rlim_max==parent_after.rlim_max);
+}
+void map_rollover() {
+  char directory[]="/tmp/ogi-phylo-map-rollover-XXXXXX";CHECK(mkdtemp(directory));
+  char direct[256],owned_path[256],partial[256];
+  snprintf(direct,sizeof(direct),"%s/direct.map",directory);
+  snprintf(owned_path,sizeof(owned_path),"%s/owned.map",directory);
+  snprintf(partial,sizeof(partial),"%s/partial.map",directory);
+  memory_budget source_memory{uint64_t{32}<<20},view_memory{uint64_t{32}<<20},owned_memory{uint64_t{32}<<20};
+  {
+    graph source{},owned{};sampled_tree_view view{};tree_sampler sampler{};error err{};
+    load_options so{.memory=&source_memory},vo{.memory=&view_memory},oo{.memory=&owned_memory};
+    CHECK(rollover_fixture(source,so,err));CHECK(sampler.initialize(source,so,err));
+    constexpr uint64_t seed=0xfedcba9876543210ULL,id=0x8070605040302010ULL;
+    sampling_metrics sampled{},materialized{};
+    CHECK(sampler.sample_view(seed,id,view,vo,sampled,err));CHECK(sampler.verify_view(view,vo,err));
+    CHECK(sampler.materialize_view(view,owned,oo,materialized,err));CHECK(sampler.verify(owned,oo,err));
+    CHECK(view.node_count()==rollover_nodes&&view.edge_count()==rollover_edges);
+    CHECK(owned.nodes.size()==rollover_nodes&&owned.edges.size()==rollover_edges&&!sampled.rng_draws);
+    for(uint64_t n=0;n<rollover_nodes;++n) {
+      CHECK(view.source_node_id(n)==n&&owned.nodes[n].source_id==int64_t(n));
+      CHECK(source.nodes[n].source_id==int64_t(100000+17*n));
+    }
+    for(uint64_t e=0;e<rollover_edges;++e) {
+      CHECK(view.source_edge_id(e)==e&&owned.edges[e].source_id==int64_t(e));
+      CHECK(source.edges[e].source_id==int64_t(200000+11*e));
+    }
+    sampling_job direct_job{.id=id,.options=vo,.status=sampling_job_status::succeeded,
+      .view=&view,.mode=sampling_output_mode::source_view};
+    sampling_job owned_job{.id=id,.output=&owned,.options=oo,.status=sampling_job_status::succeeded,
+      .mode=sampling_output_mode::view_materialized};
+    rollover_write(direct_job,seed,direct,true);rollover_write(owned_job,seed,owned_path,false);
+    CHECK(equal_files(direct,owned_path));rollover_partial_failure(direct_job,seed,partial);
+  }
+  CHECK(!source_memory.current()&&!view_memory.current()&&!owned_memory.current());
+  CHECK(!source_memory.scratch_current()&&!view_memory.scratch_current()&&!owned_memory.scratch_current());
+  CHECK(unlink(direct)==0&&unlink(owned_path)==0&&unlink(partial)==0);CHECK(rmdir(directory)==0);
+}
 }  // namespace
 int main() {
   for(auto pool:pools)for(auto genome:modes)for(auto output:outputs)identity(pool,genome,output);
   for(auto pool:pools)for(auto output:outputs)failures_and_cancellation(pool,output);
-  executor_validation();admission_preserves_records();return failures?1:0;
+  executor_validation();admission_preserves_records();map_rollover();return failures?1:0;
 }
