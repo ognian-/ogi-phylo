@@ -2,6 +2,7 @@
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi/parse_decimal_u64.hpp>
 #include "spr_cli.hpp"
 #include "sampling_cli.hpp"
 #include "fitch_cli.hpp"
@@ -17,12 +18,7 @@ using namespace ogi_phylo;
 namespace {
 bool number(const char* input, uint64_t& result) {
   if (!input || !*input) return false;
-  result = 0;
-  while (*input) {
-    if (*input < '0' || *input > '9' || result > (__UINT64_MAX__ - uint64_t(*input - '0')) / 10) return false;
-    result = result * 10 + uint64_t(*input++ - '0');
-  }
-  return true;
+  return ogi::parse_decimal_u64(ogi::string_view{input}, result);
 }
 void usage(FILE* destination) {
   fprintf(destination,

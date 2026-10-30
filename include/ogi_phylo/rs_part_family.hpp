@@ -80,8 +80,9 @@ struct rs_part_joint_metrics {
   rs_score_metrics identity_verification{};
   rs_part_display_metrics final_display{};
   bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{},bnb{};
-  // cache_prepared means at least one partition completed extraction; a
-  // completed cached search prepares exactly partition_count partitions.
+  // cache_prepared means at least one partition completed extraction. BnB
+  // skips cache/bound traversal of identity-only p0 after full seed scoring;
+  // a singleton-only cached search requests but never prepares its cache.
   bool cache_requested{},cache_prepared{};
   bool bound_early_cut_requested{};
 };

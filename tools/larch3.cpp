@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3.hpp>
+#include <ogi/parse_decimal_u64.hpp>
 #include <stdio.h>
 #include <unistd.h>
 
@@ -7,12 +8,7 @@ namespace {
 enum class script_mode { lines, submission };
 bool number(const char* input, uint64_t& value) {
   if (!input || !*input) return false;
-  value = 0;
-  for (; *input; ++input) {
-    if (*input < '0' || *input > '9' || value > (__UINT64_MAX__ - uint64_t(*input - '0')) / 10) return false;
-    value = value * 10 + uint64_t(*input - '0');
-  }
-  return true;
+  return ogi::parse_decimal_u64(ogi::string_view{input}, value);
 }
 void usage(FILE* out) {
   fprintf(out, "usage: larch3 [--script PATH|-] [options]\n"

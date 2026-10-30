@@ -675,6 +675,9 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
         // each additional partition adds one metered branch operation.
         if(!work.take(uint64_t(partition!=0))||!add(report.partition_branches,1,err))return false;
         part=data_->partition(partition);
+        // The independently full-scored seed already covers this sole p0
+        // identity. Other partitions' (0,0) entries are distinct displays.
+        if(options.bnb&&!partition&&part->options[0].size()==1&&part->options[1].size()==1)continue;
         // Cached right minima belong only to this ordered partition. Refill
         // the same C rows before any bound in a subsequent partition.
         if(options.cache_right&&!prepare_right_cache())return false;
