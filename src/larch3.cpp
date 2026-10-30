@@ -4648,8 +4648,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       }
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_spr_sweep) {
       rs_fold_handle carrier{},fold{};resident_rs_spr_report report{};
+      // The two-argument command requests the finite workspace/global ceiling;
+      // the native API retains its own bounded default for ordinary callers.
+      const rs_spr_limits sweep_limits{.work={__UINT64_MAX__}};
       if(!workspace.lookup_rs_fold(names[1],carrier,err)||
-         !workspace.create_rs_spr_swept(names[0],carrier,{},fold,report,err))return failed();
+         !workspace.create_rs_spr_swept(names[0],carrier,sweep_limits,fold,report,err))return failed();
       ++impl_->committed;
       if(output){
         written=fprintf(output,"rs_spr_sweep %s status=complete scope=full_legal_rooted_binary_spr handle=%u:%llu",names[0],fold.slot,
