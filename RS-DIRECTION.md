@@ -813,3 +813,23 @@ Native costs: 10 commands, 90 TU attempts, 0 warning lines, 148.040 summed comma
 
 
 Continue from this verified bound/work interface and existing measured source/cache costs. No successor is selected before Run9 closure.
+
+
+## Verified authored expression composition and four modes — App260
+
+App260 composes authored expression-prefix groups of9/5/4 through a bounded local selector using the existing grammar matcher. It requires one operation across groups, propagates exceptional statuses and reports NeedInput only without a match. Old16 IDs/order, whole-signature grammars, captures, ranges, facts and response fields stay held. Core16-alternative/64-atom/8-capture/256-step quotas remain unchanged; no registry, public test hook, generic framework or scientific kernel was added.
+
+rs_part_bnb3 and rs_part_bnb_cached3 complete all four authored three-donor modes through18 total keywords. Recognition, incremental/once-dispatch and independent literal-tree controls verify the genuine nine-leaf4×3/twelve-display family, all weighted classes, complete observations/frozen outside, source-first TOTAL ties/UA, topology, budgets/censors, retirement and owned checkpoints/fresh reload. Existing workspace/family/scorers stay byte-held.
+
+Release20 combines19 original passes with one legacy-fixture retry. Its default action count is now33 for the existing schema's highest action32; every status/call/atomicity/read-budget assertion and explicit negative count remains exact. The rejected32 proposal was archived and never built. Other664 old tests and production remain held. ASan20/UBSan20 passed first attempt;471 new CLI calls qualify. Exactness covers the declared family, not a global tree or grammar optimum. No new real-data or timing claim is made. Alternative grammar accumulation/resume, full non-ML parity and release remain unfinished.
+
+The ten-campaign series retains the actual seedtree SPR plateau1606/UA0 with a fresh complete no-improver sweep. Full1110-pattern/29903-site/597-name BnB controls prune three prefixes and cover five of six derivations while retaining1606/UA0. Cached mode measured40,411,100 work/192 query allocations/647,504 copied bytes versus uncached43,247,356/5,704/4,208,208; query peak453,600 B is unchanged. Reported1611/1609 endpoints were not reproduced and never forced over the genuinely lower verified score. No further biological gain, timing win or whole-tree/grammar optimum is claimed. The original observations/reference and owned checkpoints remain independently verified.
+[Retained full-pattern evidence](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/seedtree-part-cache-receipt.json).
+
+
+Native costs: 11 commands, 31 TU attempts, 0 warning lines, 136.435 summed command-seconds; peak build/runtime child RSS 317876/96100 KiB. Per-command observations are not aggregate live memory or a speed comparison.
+
+[Result](../ogi-phylo-results/campaign228-larch260.f2hb_74n/app-result.json), [independent review](../ogi-phylo-results/campaign228-larch260.f2hb_74n/app-independent-review.json) and [native audit](../ogi-phylo-results/campaign228-larch260.f2hb_74n/app-native-epoch-audit.json).
+
+
+The ten authorized campaigns are finished. Feature/native work is stopped and no successor is selected or authorized. Alternative grammar accumulation/resume and unfinished parity remain future work requiring new authorization.

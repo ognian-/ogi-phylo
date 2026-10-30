@@ -2,12 +2,12 @@
 
 ## Current authorization — C219–228 / App251–260
 
-**9/10 new actual completions; goal active.**
-[Run9 C227/App259](../ckit/CAMPAIGN-227.md) is independently qualified and actually completed.
+**10/10 new actual completions; authorized campaign work finished.**
+[Run10 C228/App260](../ckit/CAMPAIGN-228.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. [FINAL Run10 C228/App260](../ckit/CAMPAIGN-228.md)
-is selected from independently closed Run9 and IN PROGRESS; it is not counted. No11.
+reviewed and verified predecessor. All ten new campaigns are implemented, independently reviewed and verified.
+Feature, native and successor work is stopped; no11 is authorized.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -23,7 +23,7 @@ is selected from independently closed Run9 and IN PROGRESS; it is not counted. N
 | 7 | [C225/App257](../ckit/CAMPAIGN-225.md) | [checkpoint](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/run7-completion-checkpoint.json) |
 | 8 | [C226/App258](../ckit/CAMPAIGN-226.md) | [checkpoint](../ogi-phylo-results/campaign226-larch258.pnj7hlml/run8-completion-checkpoint.json) |
 | 9 | [C227/App259](../ckit/CAMPAIGN-227.md) | [checkpoint](../ogi-phylo-results/campaign227-larch259.ami7qiwu/run9-completion-checkpoint.json) |
-| 10 | [C228/App260](../ckit/CAMPAIGN-228.md) | IN PROGRESS; not counted |
+| 10 | [C228/App260](../ckit/CAMPAIGN-228.md) | [checkpoint](../ogi-phylo-results/campaign228-larch260.f2hb_74n/run10-completion-checkpoint.json) |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
 mechanisms. Full C and decoupled grammar migration remain unfinished. Existing
@@ -40,8 +40,25 @@ observations or adding offsets.
 Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
 native drain before reserved data, reviewed source-first local commits/no push,
 original reviewed tests before first runtime and exact user/larch2 preservation.
-Exactly10 new actual completions then final documentation/audit and STOP; no11.
-The goal remains active after Run9 and is never terminal COMPLETE at9/10.
+Exactly10 new actual completions are finished; feature/native work is STOPPED. No11.
+The ten-campaign series is finished. Feature and native work is stopped; no11. Future campaigns require new user authorization.
+
+### Verified App260 frontier
+
+App260 composes authored expression-prefix groups of9/5/4 through a bounded local selector using the existing grammar matcher. It requires one operation across groups, propagates exceptional statuses and reports NeedInput only without a match. Old16 IDs/order, whole-signature grammars, captures, ranges, facts and response fields stay held. Core16-alternative/64-atom/8-capture/256-step quotas remain unchanged; no registry, public test hook, generic framework or scientific kernel was added.
+
+rs_part_bnb3 and rs_part_bnb_cached3 complete all four authored three-donor modes through18 total keywords. Recognition, incremental/once-dispatch and independent literal-tree controls verify the genuine nine-leaf4×3/twelve-display family, all weighted classes, complete observations/frozen outside, source-first TOTAL ties/UA, topology, budgets/censors, retirement and owned checkpoints/fresh reload. Existing workspace/family/scorers stay byte-held.
+
+Release20 combines19 original passes with one legacy-fixture retry. Its default action count is now33 for the existing schema's highest action32; every status/call/atomicity/read-budget assertion and explicit negative count remains exact. The rejected32 proposal was archived and never built. Other664 old tests and production remain held. ASan20/UBSan20 passed first attempt;471 new CLI calls qualify. Exactness covers the declared family, not a global tree or grammar optimum. No new real-data or timing claim is made. Alternative grammar accumulation/resume, full non-ML parity and release remain unfinished.
+
+The ten-campaign series retains the actual seedtree SPR plateau1606/UA0 with a fresh complete no-improver sweep. Full1110-pattern/29903-site/597-name BnB controls prune three prefixes and cover five of six derivations while retaining1606/UA0. Cached mode measured40,411,100 work/192 query allocations/647,504 copied bytes versus uncached43,247,356/5,704/4,208,208; query peak453,600 B is unchanged. Reported1611/1609 endpoints were not reproduced and never forced over the genuinely lower verified score. No further biological gain, timing win or whole-tree/grammar optimum is claimed. The original observations/reference and owned checkpoints remain independently verified.
+[Retained full-pattern evidence](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/seedtree-part-cache-receipt.json).
+
+
+Native costs: 11 commands, 31 TU attempts, 0 warning lines, 136.435 summed command-seconds; peak build/runtime child RSS 317876/96100 KiB. Per-command observations are not aggregate live memory or a speed comparison.
+
+[Result](../ogi-phylo-results/campaign228-larch260.f2hb_74n/app-result.json), [independent review](../ogi-phylo-results/campaign228-larch260.f2hb_74n/app-independent-review.json) and [native audit](../ogi-phylo-results/campaign228-larch260.f2hb_74n/app-native-epoch-audit.json).
+
 
 ### Verified App259 frontier
 
