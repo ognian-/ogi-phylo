@@ -3,6 +3,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi_phylo/rs_fold.hpp>
+#include <ogi_phylo/rs_spr.hpp>
 #include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/rs_checkpoint.hpp>
 #include <ogi_phylo/input.hpp>
@@ -225,6 +226,14 @@ struct resident_rs_optimize_report {
   rs_joint_metrics optimization{};
   resident_sample_budget output{},query{};
   uint64_t max_work{},max_classes{},tile_classes{},max_derivations{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
+};
+struct resident_rs_spr_report {
+  rs_fold_handle source{},result{};
+  rs_spr_metrics sweep{};
+  resident_sample_budget output{},query{};
+  uint64_t max_work{},max_classes{},tile_classes{},max_cuts{},max_moves{};
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
@@ -2487,6 +2496,8 @@ class workspace {
                       rs_union_limits,rs_fold_handle&,resident_rs_union_report&,error&) noexcept;
   bool create_rs_optimized(const char* destination,rs_fold_handle source,rs_joint_limits,
       rs_fold_handle&,resident_rs_optimize_report&,error&) noexcept;
+  bool create_rs_spr_swept(const char* destination,rs_fold_handle source,rs_spr_limits,
+      rs_fold_handle&,resident_rs_spr_report&,error&) noexcept;
   bool create_rs_context_optimized(const char* destination,rs_fold_handle carrier,uint64_t cut,
       rs_fold_handle grammar,uint64_t root_partition,uint64_t root_slot,rs_joint_limits,
       rs_fold_handle&,resident_rs_context_optimize_report&,error&) noexcept;

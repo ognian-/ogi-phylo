@@ -71,6 +71,7 @@ constexpr atom stats_keyword{atom_kind::literal, {"stats", 5}};
 constexpr atom rs_score_keyword{atom_kind::literal, {"rs_score", 8}};
 constexpr atom rs_fold_keyword{atom_kind::literal, {"rs_fold", 7}};
 constexpr atom rs_fold_input_keyword{atom_kind::literal, {"rs_fold_input", 13}};
+constexpr atom rs_spr_sweep_keyword{atom_kind::literal, {"rs_spr_sweep", 12}};
 constexpr atom rs_fold_stats_keyword{atom_kind::literal, {"rs_fold_stats", 13}};
 constexpr atom rs_drop_keyword{atom_kind::literal, {"rs_drop", 7}};
 constexpr atom rs_share_keyword{atom_kind::literal, {"rs_share", 8}};
@@ -91,6 +92,7 @@ constexpr atom stats_named[]{stats_keyword, opening, name, closing};
 constexpr atom rs_score_named[]{rs_score_keyword, opening, name, closing};
 constexpr atom rs_fold_named[]{rs_fold_keyword, opening, name, comma, base_name, closing};
 constexpr atom rs_fold_input_named[]{rs_fold_input_keyword, opening, name, comma, base_name, closing};
+constexpr atom rs_spr_sweep_named[]{rs_spr_sweep_keyword, opening, name, comma, base_name, closing};
 constexpr atom rs_fold_stats_named[]{rs_fold_stats_keyword, opening, name, closing};
 constexpr atom rs_drop_named[]{rs_drop_keyword, opening, name, closing};
 constexpr atom rs_share_named[]{rs_share_keyword, opening, name, comma, base_name, closing};
@@ -162,6 +164,8 @@ constexpr syntax_description rs_syntax{rs_alternatives,11,true};
 // The explicit selector has its own bounded authored row, sharing signatures.
 constexpr production rs_input_alternative{12,uint64_t{1}<<(stats_kind-1),rs_fold_input_named,6};
 constexpr syntax_description rs_input_syntax{&rs_input_alternative,1,true};
+constexpr production rs_spr_alternative{13,uint64_t{1}<<(stats_kind-1),rs_spr_sweep_named,6};
+constexpr syntax_description rs_spr_syntax{&rs_spr_alternative,1,true};
 constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_score},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold},
@@ -174,16 +178,17 @@ constexpr object_signature rs_signatures[]{
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_optimize},
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_checkpoint},
   {stats_kind,1,object_path::named,save_format::native,object_query::rs_checkpoint},
-  {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold_input}
+  {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold_input},
+  {stats_kind,2,object_path::none,save_format::native,object_query::rs_spr_sweep}
 };
 constexpr production rs_prefix[]{
   {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
   {3,0,rs_fold_stats_named,1},{4,0,rs_drop_named,1},
   {5,0,rs_share_named,1},{6,0,rs_compatible_named,1},
   {7,0,rs_union_named,1},{8,0,rs_envelopes_named,1},{9,0,rs_optimize_named,1},
-  {10,0,rs_checkpoint_quoted,1},{12,0,rs_fold_input_named,1}
+  {10,0,rs_checkpoint_quoted,1},{12,0,rs_fold_input_named,1},{13,0,rs_spr_sweep_named,1}
 };
-constexpr syntax_description rs_keywords{rs_prefix,11,false};
+constexpr syntax_description rs_keywords{rs_prefix,12,false};
 constexpr production object_prefix[]{
   {uint32_t(load_kind),0,load_quoted,1}, {uint32_t(stats_kind),0,stats_named,1},
   {uint32_t(save_kind),0,save_quoted,1}, {uint32_t(drop_kind),0,drop_named,1},
@@ -2236,7 +2241,8 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   }
   output.problem = context.subject().source;
   syntax_matches matches{};
-  const auto& description = rs ? (output.query==object_query::rs_fold_input?rs_input_syntax:rs_syntax)
+  const auto& description = rs ? (output.query==object_query::rs_fold_input?rs_input_syntax:
+                                 output.query==object_query::rs_spr_sweep?rs_spr_syntax:rs_syntax)
                                : output.kind == save_kind ? save_syntax : object_syntax;
   const auto* signatures=rs ? rs_signatures : object_signatures;
   const auto signature_count=rs ? sizeof(rs_signatures)/sizeof(*rs_signatures)
@@ -2438,6 +2444,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_score:return "expected rs_score(NAME)";
     case object_query::rs_fold:return "expected rs_fold(DEST, SOURCE)";
     case object_query::rs_fold_input:return "expected rs_fold_input(DEST, SOURCE)";
+    case object_query::rs_spr_sweep:return "expected rs_spr_sweep(DEST, CARRIER)";
     case object_query::rs_fold_stats:return "expected rs_fold_stats(FOLD)";
     case object_query::rs_drop:return "expected rs_drop(FOLD)";
     case object_query::rs_share:return "expected rs_share(DEST, FOLD)";

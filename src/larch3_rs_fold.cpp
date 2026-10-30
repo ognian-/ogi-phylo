@@ -253,6 +253,62 @@ bool workspace::union_rs_folds(const char* destination,rs_fold_handle left_handl
   }
   return true;
 }
+bool workspace::create_rs_spr_swept(const char* destination,rs_fold_handle source_handle,rs_spr_limits limits,
+    rs_fold_handle& result,resident_rs_spr_report& report,error& err) noexcept {
+  report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_classes>options_.max_active_sites)limits.max_classes=options_.max_active_sites;
+  if(limits.tile_classes>options_.tile_sites)limits.tile_classes=options_.tile_sites;
+  report.max_work=limits.work.max_work;report.max_classes=limits.max_classes;report.tile_classes=limits.tile_classes;
+  report.max_cuts=limits.max_cuts;report.max_moves=limits.max_moves;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
+  if(!options_.output_bytes||!options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"RS SPR needs positive output and query limits");
+  uint64_t extra{};
+  if(!checked_add(options_.output_bytes,options_.score_bytes,extra)||!checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS SPR output/query reservation overflows");
+  if(!admission(extra,false,err))return false;
+  memory_budget query{options_.score_bytes};memory_budget* output{};rs_fold* value{};
+  ogi::stop_source cancellation{};
+  const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,request_stop};
+  ogi::stop_callback workspace_stop{options_.cancellation,request_stop};
+  limits.cancellation=cancellation.get_token();
+  const bool prepared=[&]() noexcept {
+    report.attempted=true;
+    if(cancellation.stop_requested()){
+      report.sweep.status=rs_status::incomplete;report.sweep.cancelled=true;
+      return fail(err,errc::resource_limit,0,"RS SPR cancelled before search");
+    }
+    auto* budget_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!budget_allocation)return false;
+    auto* holder=::new(budget_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    const load_options options{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    if(!value->spr_sweep_from(*source,options,query,limits,report.sweep,err))return false;
+    if(cancellation.stop_requested()){
+      report.sweep.status=rs_status::incomplete;report.sweep.cancelled=true;
+      return fail(err,errc::resource_limit,0,"RS SPR cancelled before publication");
+    }
+    return true;
+  }();
+  report.query=budget_metrics(query);if(output)report.output=budget_metrics(*output);
+  report.cancelled=report.sweep.cancelled;
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=0;
+    report.sweep.completed=report.sweep.verified=report.sweep.improved=report.sweep.plateau=report.sweep.no_eligible=false;
+    report.sweep.score=report.sweep.ua_score=0;report.sweep.selected_cut=report.sweep.selected_target=__UINT64_MAX__;
+    report.sweep.verification.completed=false;report.sweep.verification.score=report.sweep.verification.ua_score=0;
+    if(report.sweep.verification.prepared)report.sweep.verification.status=report.sweep.status;
+    return false;
+  }
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=true;return true;
+}
+
 bool workspace::create_rs_optimized(const char* destination,rs_fold_handle source_handle,rs_joint_limits limits,
     rs_fold_handle& result,resident_rs_optimize_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();

@@ -4340,7 +4340,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const auto query=kind==command_kind::stats?grammar_detail::object_query(value.words[grammar_detail::object_query_word]):
       grammar_detail::object_query::inventory;
     if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_fold_input||query==grammar_detail::object_query::rs_share||
-        query==grammar_detail::object_query::rs_compatible||query==grammar_detail::object_query::rs_optimize)expected.names=2;
+        query==grammar_detail::object_query::rs_compatible||query==grammar_detail::object_query::rs_optimize||
+        query==grammar_detail::object_query::rs_spr_sweep)expected.names=2;
     if(query==grammar_detail::object_query::rs_union)expected.names=3;
     if(query==grammar_detail::object_query::rs_context)expected.numbers=1;
     if(query==grammar_detail::object_query::rs_context_envelopes){expected.names=2;expected.numbers=3;}
@@ -4642,6 +4643,44 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"query_current_bytes",report.query.current_bytes},{"query_peak_bytes",report.query.peak_bytes},
           {"query_scratch_peak_bytes",report.query.scratch_peak_bytes},{"query_allocations",report.query.allocations},
           {"query_tracked_copy_bytes",report.query.tracked_copy_bytes},{"completed",report.completed},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_spr_sweep) {
+      rs_fold_handle carrier{},fold{};resident_rs_spr_report report{};
+      if(!workspace.lookup_rs_fold(names[1],carrier,err)||
+         !workspace.create_rs_spr_swept(names[0],carrier,{},fold,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_spr_sweep %s status=complete scope=full_legal_rooted_binary_spr handle=%u:%llu",names[0],fold.slot,
+          static_cast<unsigned long long>(fold.generation));
+        const auto& result=report.sweep;
+        const response_number fields[]{
+          {"total",result.score},{"ua",result.ua_score},{"seed_total",result.seed_score},{"seed_ua",result.seed_ua_score},
+          {"verified_total",result.verification.score},{"verified_ua",result.verification.ua_score},
+          {"completed",result.completed},{"verified",result.verified},{"prepared",result.prepared},{"seed_verified",result.seed_verified},
+          {"improved",result.improved},{"plateau",result.plateau},{"no_eligible",result.no_eligible},
+          {"nodes",result.nodes},{"classes",result.classes},{"sites",result.sites},{"logical_leaves",result.logical_leaves},
+          {"cuts",result.cuts},{"cuts_started",result.cuts_started},{"cuts_completed",result.cuts_completed},
+          {"moves",result.moves},{"moves_scored",result.moves_scored},{"classes_completed",result.classes_completed},
+          {"selected_cut",result.selected_cut},{"selected_target",result.selected_target},
+          {"tiles",result.tiles},{"max_tile_classes",result.max_tile_classes},
+          {"inside_node_class_cells",result.inside_node_class_cells},{"outside_node_class_cells",result.outside_node_class_cells},
+          {"target_class_cells",result.target_class_cells},{"work",result.work},{"prepare_work",result.prepare_work},
+          {"search_work",result.search_work},{"seed_work",result.seed_work},{"winner_attempts",result.winner_attempts},
+          {"winner_verified",result.winner_verified},{"winner_work",result.winner_work},{"winner_score_work",result.winner_score_work},
+          {"winner_materialized_nodes",result.winner_materialized_nodes},{"winner_topology_copy_bytes",result.winner_topology_copy_bytes},
+          {"materialized_nodes",result.materialized_nodes},{"materialized_clade_members",result.materialized_clade_members},
+          {"topology_copy_bytes",result.topology_copy_bytes},{"verification_completed",result.verification.completed},
+          {"verification_work",result.verification.work},{"max_work",report.max_work},{"max_classes",report.max_classes},
+          {"tile_classes",report.tile_classes},{"max_cuts",report.max_cuts},{"max_moves",report.max_moves},
+          {"output_limit_bytes",report.output.limit_bytes},{"output_current_bytes",report.output.current_bytes},
+          {"output_peak_bytes",report.output.peak_bytes},{"output_scratch_peak_bytes",report.output.scratch_peak_bytes},
+          {"output_allocations",report.output.allocations},{"output_tracked_copy_bytes",report.output.tracked_copy_bytes},
+          {"query_limit_bytes",report.query.limit_bytes},{"query_current_bytes",report.query.current_bytes},
+          {"query_peak_bytes",report.query.peak_bytes},{"query_scratch_peak_bytes",report.query.scratch_peak_bytes},
+          {"query_allocations",report.query.allocations},{"query_tracked_copy_bytes",report.query.tracked_copy_bytes},
+          {"reserved_bytes",report.reserved_bytes},{"published",report.published},{"total_ns",report.total_ns}
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
@@ -6267,6 +6306,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
         "rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
         "rs_optimize(DEST,GRAMMAR); score current root derivations with fixed descendants and own the verified winner.\n"
+        "rs_spr_sweep(DEST,CARRIER); one full legal fixed-binary SPR sweep; exact full-pattern score, at most one move.\n"
         "rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
         "rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
         "Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"

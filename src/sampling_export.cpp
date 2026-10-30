@@ -1,7 +1,7 @@
 #include <ogi_phylo/sampling_export.hpp>
 #include <ogi_phylo/sampling_view.hpp>
+#include <ogi/io/buffered_fd_sink.hpp>
 
-#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -26,36 +26,37 @@ struct map_observation {
 class map_writer {
   int fd_{-1};
   buffer<uint8_t> bytes_;
-  size_t used_{};
+  ogi::io::buffered_fd_sink sink_{};
   memory_budget& memory_;
   map_save_metrics& metrics_;
   error& err_;
+  void synchronize() noexcept {
+    const auto& actual = sink_.metrics();
+    metrics_.encoded_bytes = actual.accepted_bytes;
+    metrics_.bytes_written = actual.bytes_written;
+    metrics_.write_calls = actual.write_calls;
+  }
  public:
   map_writer(memory_budget& memory, map_save_metrics& metrics, error& err) noexcept
     : bytes_{memory, true}, memory_{memory}, metrics_{metrics}, err_{err} {}
-  ~map_writer() { if (fd_ >= 0) close(fd_); }
+  ~map_writer() { synchronize(); if (fd_ >= 0) close(fd_); }
   bool open(const char* path) noexcept {
     const auto before = memory_.current();
     if (!bytes_.resize(65536, err_)) return false;
     metrics_.buffer_bytes = bytes_.size();
     metrics_.scratch_charge_bytes = memory_.current() - before;
     fd_ = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    return fd_ >= 0 || fail(err_, errc::io, 0, "cannot exclusively create sampling provenance map");
+    if (fd_ < 0) return fail(err_, errc::io, 0, "cannot exclusively create sampling provenance map");
+    return !sink_.bind(fd_, {bytes_.data(), bytes_.size()}) ||
+      fail(err_, errc::invalid_graph, 0, "sampling provenance map buffer could not bind");
   }
   bool flush() noexcept {
-    size_t at{};
-    while (at < used_) {
-      ++metrics_.write_calls;
-      const auto written = ::write(fd_, bytes_.data() + at, used_ - at);
-      if (written < 0 && errno == EINTR) continue;
-      if (written <= 0) return fail(err_, errc::io, 0, "sampling provenance map write failed");
-      at += size_t(written); metrics_.bytes_written += uint64_t(written);
-    }
-    used_ = 0; return true;
+    const auto problem = sink_.flush();
+    synchronize();
+    return !problem || fail(err_, errc::io, 0, "sampling provenance map write failed");
   }
   bool byte(uint8_t value) noexcept {
-    if (used_ == bytes_.size() && !flush()) return false;
-    bytes_[used_++] = value; ++metrics_.encoded_bytes; return true;
+    return !sink_.byte(value) || fail(err_, errc::io, 0, "sampling provenance map write failed");
   }
   bool integer(uint64_t value) noexcept {
     for (unsigned shift = 0; shift < 64; shift += 8)
