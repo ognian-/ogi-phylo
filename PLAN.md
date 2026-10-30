@@ -1,6 +1,31 @@
 # ogi-phylo / larch3 development plan
 
-## Current ten-campaign authorization — C209–218 / App241–250
+## Current authorization — C219–228 / App251–260
+
+**0/10 new actual completions; goal active.** The verified C218/App250 frontier
+is the starting point. Each new campaign must advance both tracks, and each next
+scope is selected from the preceding implemented, reviewed and verified result.
+[New ledger](../ogi-phylo-results/ten219-state.json),
+[direction](../ogi-phylo-results/ten219-direction.json),
+[preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
+
+Ckit/C follows the dependency-guided difficult families with authored syntax and
+semantic rules and small compiled mechanisms. Concrete reusable utilities should
+extend libogi's existing facilities. Larch3 follows RS-DIRECTION: pin the real
+seedtree input/objective, reach a complete legal SPR no-improver sweep, then run
+active admissible BnB over all weighted reference-aware patterns and a compatible
+SPR-enriched family. User-reported targets are SPR1611 then BnB1609; these remain
+unreproduced here. Earlier1640/1623 controls do not establish that trajectory.
+Every incumbent needs independent owned full scoring; resource stops remain
+incomplete, and a witness is distinct from an exact scoped optimum.
+
+Root retains global4 compiler jobs, serial profiles including runtime, CTest1,
+native drain before reserved data, source-first local commits/no push, original
+reviewed tests before first runtime and byte-exact user/larch2 preservation.
+Exactly10 new actual completions then final documentation/audit and STOP; no11.
+The previous series below stays closed; its STOP applies to that authorization.
+
+## Closed previous authorization — C209–218 / App241–250
 
 **10/10 actual completions: C209–218 / App241–250 COMPLETE.**
 [Final Run10 scope and result](../ckit/CAMPAIGN-218.md).
