@@ -286,13 +286,18 @@ struct rs_part_anchor_selector {
 struct resident_rs_part_joint_report {
   rs_fold_handle carrier{},sources[3]{},result{};
   rs_part_family_metrics family_preparation{};rs_part_joint_metrics optimization{};
+  // Call-local source admission remains exactly two or three donors. Copy its
+  // at-most-four rows before the temporary family retires.
+  rs_part_partition_metrics partition[4]{};
   resident_sample_budget family{},output{},query{};
   uint64_t source_count{},part_leaves{},anchor_cut{__UINT64_MAX__},work{},selector_work{};
   uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
+enum class rs_part_bank_mode : uint8_t {strict,partitioned};
 struct rs_part_bank_stats {
   rs_part_bank_handle handle{};
+  rs_part_bank_mode mode{rs_part_bank_mode::strict};
   uint64_t version{},anchor_cut{},donor_count{};
   rs_part_family_metrics family{};
   resident_sample_budget controller{};
@@ -2631,8 +2636,15 @@ class workspace {
   // Sources may retire; returned outputs own topology and pin observations.
   bool begin_rs_part_bank(const char*,rs_fold_handle,rs_part_anchor_selector,rs_part_family_limits,
       rs_part_bank_handle&,resident_rs_part_bank_report&,error&) noexcept;
+  // Mode is immutable for this bank. The default overload remains strict;
+  // partitioned mode admits alternative ordered root partitions in memory.
+  bool begin_rs_part_bank(const char*,rs_fold_handle,rs_part_anchor_selector,rs_part_family_limits,rs_part_bank_mode,
+      rs_part_bank_handle&,resident_rs_part_bank_report&,error&) noexcept;
   bool lookup_rs_part_bank(const char*,rs_part_bank_handle&,error&) const noexcept;
   bool inspect_rs_part_bank(rs_part_bank_handle,rs_part_bank_stats&,error&) const noexcept;
+  // Copy one current family-owned row. Serial inspection grants no borrowed
+  // row lifetime or authority across a later add/retire operation.
+  bool inspect_rs_part_bank_partition(rs_part_bank_handle,uint64_t,rs_part_partition_metrics&,error&) const noexcept;
   bool add_rs_part_bank(rs_part_bank_handle,rs_fold_handle,rs_context_limits,
       resident_rs_part_bank_report&,error&) noexcept;
   bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_joint_limits,
@@ -2641,7 +2653,8 @@ class workspace {
   // Concrete version1 bank persistence BETWEEN synchronous operations. This
   // retains the complete frozen carrier and ordered contributing donors; it
   // does not resume an in-flight search. Output publication never replaces a
-  // caller file. Restore stages privately and publishes one fresh bank handle.
+  // caller file. Restore stages privately and publishes one fresh strict bank
+  // handle. Partitioned banks explicitly reject checkpointing before file work.
   bool checkpoint_rs_part_bank(rs_part_bank_handle,const char*,rs_checkpoint_limits,
       resident_rs_part_bank_checkpoint_report&,error&) noexcept;
   bool restore_rs_part_bank(const char*,const char*,rs_checkpoint_limits,

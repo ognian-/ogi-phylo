@@ -11,6 +11,7 @@ using rs_context_detail::meter;
 struct part_option {uint64_t source{},node{};};
 struct part_partition {
   buffer<part_option> options[2];
+  rs_part_partition_metrics metrics{};
   explicit part_partition(memory_budget& owner) noexcept
     :options{buffer<part_option>{owner},buffer<part_option>{owner}}{}
 };
@@ -45,11 +46,11 @@ bool response(const rs_context_detail::message& m,unsigned a,uint64_t& out,error
 }
 struct rs_part_family::state {
   memory_budget* memory{};rs_context context{};
-  buffer<rs_fold*> pins;part_partition first;part_partition* other[3]{};
+  buffer<rs_fold*> pins;part_partition first;buffer<part_partition*> other;
   uint64_t partition_count{1};
   rs_part_family_metrics metrics{};bool ready{};
   explicit state(memory_budget& owner) noexcept
-    :memory{&owner},pins{owner},first{owner}{}
+    :memory{&owner},pins{owner},first{owner},other{owner}{}
   ~state(){
     first.options[0].clear();first.options[1].clear();
     for(auto* part:other)if(part){part->~part_partition();memory->deallocate(part);}
@@ -75,7 +76,7 @@ bool rs_part_family::inspect(rs_part_family_metrics& report,error& err) const no
 }
 bool rs_part_family::inspect_partition(uint64_t partition,rs_part_partition_metrics& report,error& err) const noexcept {
   if(!usable()||partition>=data_->partition_count)return fail(err,errc::invalid_graph,partition,"RS part partition is unavailable");
-  report=data_->metrics.partition[partition];return true;
+  report=data_->partition(partition)->metrics;return true;
 }
 bool rs_part_family::inspect_option(uint64_t partition,uint64_t slot,uint64_t choice,rs_part_option_view& report,error& err) const noexcept {
   if(!usable())return fail(err,errc::invalid_graph,0,"RS part family is unavailable");
@@ -115,7 +116,7 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
     if(!limits.kernel.tile_classes||!limits.max_options||(!sources&&source_count))
       return fail(err,errc::invalid_graph,source_count,"RS part source/options/tile request is invalid");
     if(source_count>limits.max_sources)return fail(err,errc::resource_limit,source_count,"RS part source limit reached");
-    if(partitioned&&source_count>3)return fail(err,errc::unsupported,source_count,"RS partitioned part admits at most three donors");
+    if(partitioned&&source_count>64)return fail(err,errc::resource_limit,source_count,"RS partitioned part source limit reached");
     if(cut>=anchor.node_count()||cut==anchor.root())return fail(err,errc::unsupported,cut,"RS part anchor must be a proper internal clade");
     uint64_t anchor_children[2]{};if(!children(anchor,cut,anchor_children,work))return false;
     for(size_t i=0;i<source_count;++i){
@@ -242,10 +243,12 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
         if(derivations>limits.max_derivations)return fail(err,errc::resource_limit,derivations,"RS part derivation limit reached");
         if(fresh[0]||fresh[1]){
           if(!part){
-            if(data_->partition_count>=4)return fail(err,errc::unsupported,data_->partition_count,"RS part partition limit reached");
+            if(data_->partition_count>=65)return fail(err,errc::resource_limit,data_->partition_count,"RS part partition limit reached");
             auto* allocation=family.allocate(sizeof(part_partition),err);if(!allocation)return false;
             part=::new(allocation) part_partition{family};
-            data_->other[data_->partition_count-1]=part;selected_partition=data_->partition_count++;
+            if(!data_->other.push(part,err)){part->~part_partition();family.deallocate(part);return false;}
+            if(!copy(sizeof(part_partition*)))return false;
+            selected_partition=data_->partition_count++;
             report.partition_count=data_->partition_count;
           }
           auto* allocation=family.allocate(sizeof(rs_fold),err);if(!allocation)return false;
@@ -266,7 +269,7 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
     }
     uint64_t offset{};
     for(uint64_t p=0;p<data_->partition_count;++p){
-      const auto* part=data_->partition(p);auto& declared=report.partition[p];declared.derivation_offset=offset;
+      auto* part=data_->partition(p);auto& declared=part->metrics;declared.derivation_offset=offset;
       for(unsigned s=0;s<2;++s){
         const auto option=part->options[s][0];const auto* source=data_->source(option.source,err);if(!source)return false;
         declared.slot_leaves[s]=source->node(option.node)->clade.count;declared.slot_options[s]=part->options[s].size();
@@ -311,7 +314,7 @@ bool rs_part_family::score_display(uint64_t partition,uint64_t left,uint64_t rig
       return fail(err,errc::invalid_graph,0,"RS part display choice is outside its declared slot");
     if(!checked_mul(left,part->options[1].size(),report.partition_derivation)||
        !checked_add(report.partition_derivation,right,report.partition_derivation)||
-       !checked_add(data_->metrics.partition[partition].derivation_offset,report.partition_derivation,report.derivation))
+       !checked_add(part->metrics.derivation_offset,report.partition_derivation,report.derivation))
       return fail(err,errc::overflow,0,"RS part display ordinal overflows");
     const auto a=part->options[0][size_t(left)],b=part->options[1][size_t(right)];
     const auto* ls=data_->source(a.source,err);if(!ls)return false;

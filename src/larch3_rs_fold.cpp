@@ -111,8 +111,10 @@ struct workspace::rs_part_bank_owner {
   char name[64]{};
   memory_budget controller;
   rs_part_family_limits limits{};
+  const rs_part_bank_mode mode;
   version* active{};
-  explicit rs_part_bank_owner(uint64_t bytes) noexcept:controller{bytes}{}
+  explicit rs_part_bank_owner(uint64_t bytes,rs_part_bank_mode selected=rs_part_bank_mode::strict) noexcept
+    :controller{bytes},mode{selected}{}
   ~rs_part_bank_owner(){destroy(active);}
   void destroy(version* value) noexcept {
     if(value){value->~version();controller.deallocate(value);}
@@ -126,8 +128,11 @@ struct workspace::rs_part_bank_owner {
     }
     auto construction=limits;construction.kernel=kernel;
     construction.kernel.work.max_work=kernel.work.max_work-report.work;
-    const bool built=staged.family.initialize(staged.carrier,staged.cut,sources.data(),sources.size(),controller,query,
-      construction,report.preparation,err);
+    const bool built=mode==rs_part_bank_mode::partitioned?
+      staged.family.initialize_partitioned(staged.carrier,staged.cut,sources.data(),sources.size(),controller,query,
+        construction,report.preparation,err):
+      staged.family.initialize(staged.carrier,staged.cut,sources.data(),sources.size(),controller,query,
+        construction,report.preparation,err);
     if(!checked_add(report.work,report.preparation.work,report.work))
       return fail(err,errc::overflow,0,"RS part bank construction work overflows");
     if(report.work>kernel.work.max_work)return fail(err,errc::overflow,0,"RS part bank exceeded work cap");
@@ -176,9 +181,14 @@ bool workspace::inspect_rs_part_bank(rs_part_bank_handle handle,rs_part_bank_sta
   if(handle.owner!=this||!part_bank_||handle.generation!=part_bank_generation_)
     return fail(err,errc::invalid_graph,0,"invalid, foreign or stale RS part bank handle");
   const auto& active=*part_bank_->active;rs_part_bank_stats stats{};
-  stats.handle=handle;stats.version=active.number;stats.anchor_cut=active.cut;stats.donor_count=active.donors.size();
+  stats.handle=handle;stats.mode=part_bank_->mode;stats.version=active.number;stats.anchor_cut=active.cut;stats.donor_count=active.donors.size();
   stats.family=active.metrics;stats.controller=budget_metrics(part_bank_->controller);
   stats.owned_bytes=part_bank_->controller.current();stats.reserved_bytes=part_bank_->controller.limit();result=stats;return true;
+}
+bool workspace::inspect_rs_part_bank_partition(rs_part_bank_handle handle,uint64_t partition,
+    rs_part_partition_metrics& result,error& err) const noexcept {
+  rs_part_bank_stats stats{};if(!inspect_rs_part_bank(handle,stats,err))return false;
+  return part_bank_->active->family.inspect_partition(partition,result,err);
 }
 bool workspace::retire_rs_part_bank(rs_part_bank_handle handle,error& err) noexcept {
   rs_part_bank_stats stats{};if(!inspect_rs_part_bank(handle,stats,err))return false;
@@ -186,7 +196,14 @@ bool workspace::retire_rs_part_bank(rs_part_bank_handle handle,error& err) noexc
 }
 bool workspace::begin_rs_part_bank(const char* name,rs_fold_handle carrier_handle,rs_part_anchor_selector selector,
     rs_part_family_limits limits,rs_part_bank_handle& result,resident_rs_part_bank_report& report,error& err) noexcept {
+  return begin_rs_part_bank(name,carrier_handle,selector,limits,rs_part_bank_mode::strict,result,report,err);
+}
+bool workspace::begin_rs_part_bank(const char* name,rs_fold_handle carrier_handle,rs_part_anchor_selector selector,
+    rs_part_family_limits limits,rs_part_bank_mode mode,rs_part_bank_handle& result,
+    resident_rs_part_bank_report& report,error& err) noexcept {
   report={};report.source=carrier_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(mode!=rs_part_bank_mode::strict&&mode!=rs_part_bank_mode::partitioned)
+    return fail(err,errc::invalid_graph,0,"invalid RS part bank topology mode");
   if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS part bank name");
   if(part_bank_)return fail(err,errc::invalid_graph,0,"one RS part bank is already present; retire it first");
   if(part_bank_generation_==__UINT64_MAX__)return fail(err,errc::overflow,0,"RS part bank generation exhausted");
@@ -217,7 +234,7 @@ bool workspace::begin_rs_part_bank(const char* name,rs_fold_handle carrier_handl
   memory_budget query{options_.score_bytes};rs_part_bank_owner* owner{};rs_part_bank_owner::version* staged{};
   bool prepared=[&]() noexcept {
     auto* allocation=memory_->allocate(sizeof(rs_part_bank_owner),err);if(!allocation)return false;
-    owner=::new(allocation) rs_part_bank_owner{options_.controller_bytes};
+    owner=::new(allocation) rs_part_bank_owner{options_.controller_bytes,mode};
     owner->limits=limits;owner->limits.kernel.cancellation={};
     return owner->stage(*carrier,nullptr,nullptr,cut,kernel,query,staged,report,err);
   }();
@@ -258,14 +275,17 @@ bool workspace::add_rs_part_bank(rs_part_bank_handle handle,rs_fold_handle donor
     prepared=false;report.cancelled=true;fail(err,errc::resource_limit,report.work,"RS part bank cancelled before publication");
   }
   if(prepared){
-    report.changed=staged->metrics.slot_options[0]!=previous->metrics.slot_options[0]||
-      staged->metrics.slot_options[1]!=previous->metrics.slot_options[1];
-    if(report.changed){
+    // Appending any new option or partition strictly increases the checked
+    // sum of products; a validated duplicate leaves the whole domain unchanged.
+    if(staged->metrics.derivations<previous->metrics.derivations){
+      prepared=false;fail(err,errc::invalid_graph,0,"RS part bank staged domain shrank");
+    }else report.changed=staged->metrics.derivations>previous->metrics.derivations;
+    if(prepared&&report.changed){
       if(previous->number==__UINT64_MAX__){prepared=false;fail(err,errc::overflow,0,"RS part bank version exhausted");}
       else if(cancellation.stop_requested()){
         prepared=false;report.cancelled=true;fail(err,errc::resource_limit,report.work,"RS part bank cancelled before publication");
       }else{staged->number=previous->number+1;owner.active=staged;staged=previous;report.published=true;}
-    }else if(cancellation.stop_requested()){
+    }else if(prepared&&cancellation.stop_requested()){
       prepared=false;report.cancelled=true;fail(err,errc::resource_limit,report.work,"RS part bank cancelled before completion");
     }
   }
@@ -516,6 +536,8 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
   report={};timer elapsed{report.total_ns};reclaim_rs_budgets();
   if(!inspect_rs_part_bank(handle,report.before,err))return false;
   report.after=report.before;
+  if(report.before.mode==rs_part_bank_mode::partitioned)
+    return fail(err,errc::unsupported,0,"RS partitioned part bank checkpoint is not supported");
   clamp_bank_checkpoint(limits,options_);report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
   if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS part bank checkpoint needs a file path");
   if(!options_.working_bytes||!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS part bank checkpoint needs reload/query budgets");
@@ -1137,12 +1159,15 @@ bool workspace::create_rs_part_joint_selected(const char* destination,rs_fold_ha
     value=::new(allocation) rs_fold{};
     rs_part_family family{};family_limits.kernel=kernel;family_limits.kernel.work.max_work=kernel.work.max_work-report.work;
     // Both bounded call-local donor counts admit alternative root partitions.
-    // Resident/persisted banks retain strict ordered child membership.
     const bool built=family.initialize_partitioned(*carrier,report.anchor_cut,sources,source_count,
         family_memory,query,family_limits,report.family_preparation,err);
     if(!checked_add(report.work,report.family_preparation.work,report.work))return fail(err,errc::overflow,0,"RS part joint command work overflows");
     if(report.work>kernel.work.max_work)return fail(err,errc::overflow,0,"RS part joint construction exceeded command work cap");
     if(!built)return false;
+    if(report.family_preparation.partition_count>4)
+      return fail(err,errc::invalid_graph,0,"RS call-local partition snapshot exceeds its donor bound");
+    for(uint64_t p=0;p<report.family_preparation.partition_count;++p)
+      if(!family.inspect_partition(p,report.partition[p],err))return false;
     limits.kernel.work.max_work=kernel.work.max_work-report.work;
     const load_options out{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
     const bool optimized=family.optimize(*value,out,query,limits,report.optimization,err);
