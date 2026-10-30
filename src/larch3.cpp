@@ -4984,14 +4984,18 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if(output){
         const auto& family=report.family_preparation;const auto& joint=report.optimization;const auto& display=joint.final_display;
-        written=fprintf(output,"%s %s status=complete scope=frozen_context_two_slot_family handle=%u:%llu",
+        written=fprintf(output,"%s %s status=complete scope=%s handle=%u:%llu",
           part3?(limits.bound_early_cut?"rs_part_bnb_cached_early3":limits.cache_right?"rs_part_bnb_cached3":limits.bnb?"rs_part_bnb3":"rs_part_joint3"):
-          limits.bound_early_cut?"rs_part_bnb_cached_early":limits.cache_right?"rs_part_bnb_cached":limits.bnb?"rs_part_bnb":"rs_part_joint",names[0],fold.slot,static_cast<unsigned long long>(fold.generation));
+          limits.bound_early_cut?"rs_part_bnb_cached_early":limits.cache_right?"rs_part_bnb_cached":limits.bnb?"rs_part_bnb":"rs_part_joint",names[0],
+          family.partition_count>1?"frozen_context_root_partition_products":"frozen_context_two_slot_family",
+          fold.slot,static_cast<unsigned long long>(fold.generation));
         const response_number fields[]{
           {"total",joint.score},{"ua",joint.ua_score},{"verified_total",display.verification.score},{"verified_ua",display.verification.ua_score},
           {"seed_total",joint.baseline_total},{"seed_ua",joint.identity_verification.ua_score},{"seed_verified",joint.identity_verifications==1},
           {"anchor_cut",report.anchor_cut},{"part_leaves",family.part_leaves},{"left_leaves",family.slot_leaves[0]},{"right_leaves",family.slot_leaves[1]},
           {"left_options",family.slot_options[0]},{"right_options",family.slot_options[1]},{"derivations",joint.derivations},
+          {"partition_count",family.partition_count},{"selected_partition",joint.selected_partition},
+          {"selected_partition_derivation",joint.selected_partition_derivation},{"partition_branches",joint.partition_branches},
           {"left_choice",joint.choices[0]},{"right_choice",joint.choices[1]},{"selected_derivation",joint.selected_derivation},{"bnb",joint.bnb},
           {"candidates_scored",joint.candidates_scored},{"left_branches",joint.left_branches},{"right_branches",joint.right_branches},
           {"bounds",joint.bounds},{"pruned_prefixes",joint.pruned_prefixes},{"covered_derivations",joint.covered_derivations},
@@ -5001,6 +5005,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"right_cache_node_class_cells",joint.right_cache_node_class_cells},{"right_topologies_prepared",joint.right_topologies_prepared},
           {"right_cache_options_completed",joint.right_cache_options_completed},{"right_cache_response_updates",joint.right_cache_response_updates},
           {"right_cache_lookups",joint.right_cache_lookups},
+          {"right_cache_partitions_prepared",joint.right_cache_partitions_prepared},
           {"identity_verifications",joint.identity_verifications},{"incumbents_verified",joint.incumbents_verified},
           {"provisional_gains",joint.provisional_gains},{"temporary_restorations",joint.temporary_restorations},
           {"output_baseline_bytes",joint.output_baseline_bytes},{"selected_identity",joint.selected_identity},{"improved",joint.improved},
@@ -5030,6 +5035,18 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"reserved_bytes",report.reserved_bytes},{"published",report.published},{"total_ns",report.total_ns}
         };
         if(written>=0&&!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false))written=-1;
+        for(uint64_t p=0;written>=0&&p<family.partition_count;++p){
+          const auto& declared=family.partition[p];
+          if(fprintf(output," partition%llu_left_leaves=%llu partition%llu_right_leaves=%llu"
+              " partition%llu_left_options=%llu partition%llu_right_options=%llu"
+              " partition%llu_derivation_offset=%llu partition%llu_derivations=%llu",
+              static_cast<unsigned long long>(p),static_cast<unsigned long long>(declared.slot_leaves[0]),
+              static_cast<unsigned long long>(p),static_cast<unsigned long long>(declared.slot_leaves[1]),
+              static_cast<unsigned long long>(p),static_cast<unsigned long long>(declared.slot_options[0]),
+              static_cast<unsigned long long>(p),static_cast<unsigned long long>(declared.slot_options[1]),
+              static_cast<unsigned long long>(p),static_cast<unsigned long long>(declared.derivation_offset),
+              static_cast<unsigned long long>(p),static_cast<unsigned long long>(declared.derivations))<0)written=-1;
+        }
         if(written>=0&&limits.bound_early_cut){
           const response_number early_fields[]{
             {"bound_early_cut_requested",joint.bound_early_cut_requested},{"bound_class_cells",joint.bound_class_cells},
@@ -6818,10 +6835,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_spr_descent(DEST,CARRIER,MAX_SWEEPS); bounded full legal descent; retain verified progress on an incomplete stop.\n"
         "rs_spr_descent_reuse(DEST,CARRIER,MAX_SWEEPS,CUT_BATCH); opt-in inside reuse with batches of 1..64 cuts.\n"
         "rs_part_display(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,LEFT,RIGHT); materialize one fixed two-slot family tuple in the carrier context.\n"
-        "rs_part_joint(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); exact coherent two-slot family search.\n"
+        "rs_part_joint(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); exact OR of ordered binary partition products in the original frozen context.\n"
         "rs_part_bnb(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); same search with admissible left-prefix pruning.\n"
         "rs_part_bnb_cached(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); BnB with query-local all-class RIGHT response minima.\n"
         "rs_part_bnb_cached_early(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); cached BnB tile-prefix cutoff with remaining-pattern tail bound0.\n"
+        "Two-donor joint modes keep partition0 first, then first-contributor partitions; left/right summary fields describe partition0. Display, three-donor and bank operations retain the original ordered child members.\n"
         "rs_part_joint3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); exact coherent three-donor two-slot family search.\n"
         "rs_part_bnb_cached_early3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); three-donor cached BnB with tile-prefix cutoff.\n"
         "rs_part_bnb3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); three-donor search with admissible left-prefix pruning.\n"
