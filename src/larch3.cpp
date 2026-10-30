@@ -2739,7 +2739,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached_early)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_joint3)||
-      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached_early3))){
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached_early3)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb3)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached3))){
     resolve_expression_command(context,delta,grammar_detail::rs_context_semantics());return;
   }
   if (kind == command_kind::help || kind == command_kind::quit || kind == command_kind::objects ||
@@ -4350,7 +4352,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     auto expected = shape(kind);
     const auto query=kind==command_kind::stats?grammar_detail::object_query(value.words[grammar_detail::object_query_word]):
       grammar_detail::object_query::inventory;
-    const bool part3=query==grammar_detail::object_query::rs_part_joint3||query==grammar_detail::object_query::rs_part_bnb_cached_early3;
+    const bool part3=query==grammar_detail::object_query::rs_part_joint3||query==grammar_detail::object_query::rs_part_bnb_cached_early3||
+      query==grammar_detail::object_query::rs_part_bnb3||query==grammar_detail::object_query::rs_part_bnb_cached3;
     if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_fold_input||query==grammar_detail::object_query::rs_share||
         query==grammar_detail::object_query::rs_compatible||query==grammar_detail::object_query::rs_optimize||
         query==grammar_detail::object_query::rs_spr_sweep)expected.names=2;
@@ -4713,8 +4716,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       rs_fold_handle carrier{},sources[3]{},fold{};resident_rs_part_joint_report report{};
       rs_part_family_limits family_limits{};rs_part_joint_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;
       limits.bound_early_cut=query==grammar_detail::object_query::rs_part_bnb_cached_early||query==grammar_detail::object_query::rs_part_bnb_cached_early3;
-      limits.cache_right=query==grammar_detail::object_query::rs_part_bnb_cached||limits.bound_early_cut;
-      limits.bnb=query==grammar_detail::object_query::rs_part_bnb||limits.cache_right;
+      limits.cache_right=query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached3||limits.bound_early_cut;
+      limits.bnb=query==grammar_detail::object_query::rs_part_bnb||query==grammar_detail::object_query::rs_part_bnb3||limits.cache_right;
       const size_t source_count=part3?3:2;
       if(!workspace.lookup_rs_fold(names[1],carrier,err))return failed();
       for(size_t i=0;i<source_count;++i)if(!workspace.lookup_rs_fold(names[i+2],sources[i],err))return failed();
@@ -4723,7 +4726,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(output){
         const auto& family=report.family_preparation;const auto& joint=report.optimization;const auto& display=joint.final_display;
         written=fprintf(output,"%s %s status=complete scope=frozen_context_two_slot_family handle=%u:%llu",
-          part3?(limits.bound_early_cut?"rs_part_bnb_cached_early3":"rs_part_joint3"):
+          part3?(limits.bound_early_cut?"rs_part_bnb_cached_early3":limits.cache_right?"rs_part_bnb_cached3":limits.bnb?"rs_part_bnb3":"rs_part_joint3"):
           limits.bound_early_cut?"rs_part_bnb_cached_early":limits.cache_right?"rs_part_bnb_cached":limits.bnb?"rs_part_bnb":"rs_part_joint",names[0],fold.slot,static_cast<unsigned long long>(fold.generation));
         const response_number fields[]{
           {"total",joint.score},{"ua",joint.ua_score},{"verified_total",display.verification.score},{"verified_ua",display.verification.ua_score},
@@ -6524,6 +6527,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bnb_cached_early(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); cached BnB tile-prefix cutoff with remaining-pattern tail bound0.\n"
         "rs_part_joint3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); exact coherent three-donor two-slot family search.\n"
         "rs_part_bnb_cached_early3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); three-donor cached BnB with tile-prefix cutoff.\n"
+        "rs_part_bnb3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); three-donor search with admissible left-prefix pruning.\n"
+        "rs_part_bnb_cached3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); three-donor BnB with all-class RIGHT response minima.\n"
         "rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
         "rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
         "Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"
