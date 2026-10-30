@@ -2,7 +2,7 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The fifteen-campaign batch is7/15 after independently qualified C229/App261 through C235/App267,
+The fifteen-campaign batch is8/15 after independently qualified C229/App261 through C236/App268,
 starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
@@ -14,6 +14,18 @@ below describe closed historical authorizations; this new authorization opens on
 C229–243/App261–275. Scientific contracts remain binding. Exact15 actual new
 both-track completions then STOP/no16, final documentation/audit and COMPLETE LAST.
 
+
+## Verified resident partitioned banks — App268
+
+App268 now supports explicit resident partitioned donor banks with transactional sequential adds, owned donor backings and checked dynamic value rows. Default strict mode and version1 strict persistence stay held; partitioned checkpointing is explicitly unsupported before file/temp/reservation. All4 modes retain complete-domain scoring, first TOTAL ties/UA, verification, withdrawal and owned output lifetime. General saved partition-family/search continuation remains unfinished.
+
+Final App qualification is27 tests in each Release/ASan/UBSan profile; Release composes26 original held passes plus1 affected repaired pass after two preserved native failures. The new CLI completes67 calls/profile. The corrected native completes64donors/65rows and held source/work/byte/lifetime fences. Three historical files advance,685 of688 stay held and4 new files make692. Current source/test epochs 03e4b34/41f9603; original tests74df852 and repair1 epoch3a52d0c stay retained. [source epoch](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/app-source-first.json), [current repaired test epoch](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/app-current-tests-repair2.json).
+
+New independently reviewed full-pattern controls complete10 native processes:2 resident producers,8 all-mode queries and8 fresh owned-output reloads. The same2D4 domains cover all1110 positive-weight classes/29903sites/597names; 532 leaves: TOTAL1606/UA0; 462 leaves: TOTAL1606/UA0. Original observations/reference, frozen outside and selected whole topology remain verified after source/bank retirement and fresh reload. These are resident ownership/domain results, not a new SPR plateau, saved partition-family continuation, biological gain or isolated timing win.
+
+[Run8 completion checkpoint](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/run8-completion-checkpoint.json), [final native qualification](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/root-native-audit.json), [actual costs including failures/retries](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/root-cost-observations.json), [new resident-bank data](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/seedtree-resident-partition-receipt.json), [independent data review](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/app-data-review.json).
+
+No successor scope is selected here.
 
 ## Purpose and priority
 
