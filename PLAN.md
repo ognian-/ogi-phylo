@@ -36,6 +36,16 @@ original reviewed tests before first runtime and exact user/larch2 preservation.
 Exactly10 new actual completions then final documentation/audit and STOP; no11.
 The goal remains active after Run3 and is never terminal COMPLETE at3/10.
 
+### Verified App254 native frontier — real controls pending
+
+App254 adds opt-in cut-batch SPR inside-message reuse. For each class tile and batch, one frozen whole-carrier M plane supplies pruned and unaffected residual responses; only ancestors above the suppressed parent are patched. Residual incoming D is rebuilt for every cut. With B≤64, query storage is O(N·tile+B·N). Complete-class batch ranking preserves original source ties, TOTAL/UA, original observations, owned checkpoints and retained-descent semantics. The direct OFF loop and prior regression oracles remain unchanged; every authored fixture pattern is processed.
+
+In the 34-leaf, 257-pattern pressure fixture, OFF→ON64 reduced actual inside cells from 1,102,530 to 305,830. Query peaks increased from 37,371 to 59,931 bytes; ON recorded 16,252,456 bytes of ID/path/residual-plan copies. All 3,168 legal moves retained full pattern coverage. The 256 KiB query cap is below one full N×C message plane. These establish bounded storage and exact reuse accounting; no timing improvement is claimed.
+
+Release, ASan and UBSan each passed 55/55 tests on the first runtime attempt, with independent native/counter/ownership audits. Qualification receipts record 11 commands, 300.787 seconds summed command wall time, 133 translation-unit compile attempts and zero warning lines. The original test compile failure—a local boolean shadowing the assertion helper—is preserved; an identifier-only correction held every predicate and oracle. An ASan Make invocation also used a stale target list after CMake regeneration; only the missing target was rebuilt from refreshed metadata, without source changes. Source: `393bea2`; original tests: `c5293d8`; final tests: `5b94515`.
+
+Status remains **QUALIFIED_PENDING_REAL_DATA**. The matched 597-name, 1,110-pattern, 29,903-site comparison and continuation are pending; no real-data score, plateau or campaign completion is claimed.
+
 ### Verified App253 frontier
 
 Authored rs_spr_descent(DEST,CARRIER,MAX_SWEEPS) wraps the unchanged exact sweep
