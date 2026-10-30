@@ -48,7 +48,7 @@ struct fixture {
   uint64_t calls[16]{}, native_calls[16]{}, selected_action[16]{};
   grammar::status outcomes[16]{};
   grammar::native_result native_mode{grammar::native_result::ready};
-  size_t extra_reads{}, prefill_outputs{}, action_count{24};
+  size_t extra_reads{}, prefill_outputs{}, action_count{33};
   bool invalid_optional_owner{};
   bool objects{}, parse_objects{}, named_graphs{}, parse_named_graphs{}, controls{}, parse_controls{};
   language::object_command_syntax parsed[16]{};
