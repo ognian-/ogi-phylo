@@ -349,6 +349,85 @@ bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_h
   result={slot,object.generation,this};report.result=result;report.published=true;return true;
 }
 
+bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_handle handle,
+    rs_part_anchor_selector selector,rs_part_joint_limits limits,rs_fold_handle& result,
+    resident_rs_part_bank_pair_report& report,error& err) noexcept {
+  report={};report.bank=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(!inspect_rs_part_bank(handle,report.family,err))return false;
+  if(limits.bnb||limits.cache_right||limits.bound_early_cut)
+    return fail(err,errc::unsupported,0,"RS part pair supports exhaustive search only");
+  if(!selector.leaves||!selector.descendant.data||!selector.descendant.size)
+    return fail(err,errc::unsupported,0,"RS part pair needs a positive named second clade");
+  auto& owner=*part_bank_;auto& active=*owner.active;auto& kernel=limits.kernel;clamp_bank_kernel(kernel,options_);
+  if(kernel.work.max_work>owner.limits.kernel.work.max_work)kernel.work=owner.limits.kernel.work;
+  if(kernel.max_classes>owner.limits.kernel.max_classes)kernel.max_classes=owner.limits.kernel.max_classes;
+  if(kernel.tile_classes>owner.limits.kernel.tile_classes)kernel.tile_classes=owner.limits.kernel.tile_classes;
+  report.max_work=kernel.work.max_work;report.max_classes=kernel.max_classes;report.tile_classes=kernel.tile_classes;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  if(!options_.score_bytes||!options_.output_bytes)return fail(err,errc::resource_limit,0,"RS part pair needs positive output/query budgets");
+  uint64_t extra{};
+  if(!checked_add(options_.output_bytes,options_.score_bytes,extra)||!checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS part pair reservations overflow");
+  if(!admission(extra,false,err))return false;
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  kernel.cancellation=cancellation.get_token();report.attempted=true;
+  memory_budget query{options_.score_bytes};memory_budget* output{};rs_fold* value{};uint64_t preparation_begin=__UINT64_MAX__;
+  const bool prepared=[&]() noexcept {
+    if(!select_part_anchor(active.carrier,selector.leaves,&selector.descendant,kernel,report.second_cut,
+         report.work,report.selector_work,report.cancelled,true,err))return false;
+    auto left=active.carrier.begin_clade(active.cut),right=active.carrier.begin_clade(report.second_cut);uint64_t a{},b{};
+    bool has_a=active.carrier.next_clade(left,a),has_b=active.carrier.next_clade(right,b);
+    while(has_a&&has_b){
+      if(!bank_work(kernel,report.work,report.cancelled,err))return false;
+      ++report.selector_work;
+      if(a==b)return fail(err,errc::unsupported,a,"RS part pair anchors must be disjoint");
+      if(a<b)has_a=active.carrier.next_clade(left,a);else has_b=active.carrier.next_clade(right,b);
+    }
+    preparation_begin=report.work;rs_part_family second{};buffer<const rs_fold*> sources{query,true};
+    for(const auto* donor:active.donors){
+      if(!bank_work(kernel,report.work,report.cancelled,err)||!sources.push(donor,err))return false;
+      query.note_copy(sizeof(rs_fold*));
+    }
+    auto construction=owner.limits;construction.kernel=kernel;construction.kernel.work.max_work-=report.work;
+    const bool built=owner.mode==rs_part_bank_mode::partitioned?
+      second.initialize_partitioned(active.carrier,report.second_cut,sources.data(),sources.size(),owner.controller,query,construction,report.second_preparation,err):
+      second.initialize(active.carrier,report.second_cut,sources.data(),sources.size(),owner.controller,query,construction,report.second_preparation,err);
+    if(!checked_add(report.work,report.second_preparation.work,report.work))return fail(err,errc::overflow,0,"RS part pair preparation work overflows");
+    report.preparation_work=report.work-preparation_begin;
+    if(!built)return false;
+    auto* budget_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!budget_allocation)return false;
+    auto* holder=::new(budget_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;value=::new(allocation) rs_fold{};
+    const load_options out{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    auto remaining=kernel;remaining.work.max_work-=report.work;
+    const bool optimized=active.family.optimize_disjoint(second,*value,out,query,remaining,owner.limits.max_derivations,report.optimization,err);
+    if(!checked_add(report.work,report.optimization.work,report.work))return fail(err,errc::overflow,0,"RS part pair query work overflows");
+    if(!optimized)return false;
+    return !cancellation.stop_requested()||fail(err,errc::resource_limit,report.work,"RS part pair cancelled before publication");
+  }();
+  // The ephemeral family and contributor pointer buffer have retired. Their
+  // actual old/new overlap was charged to the existing live controller/query.
+  if(preparation_begin!=__UINT64_MAX__&&report.work>=preparation_begin&&report.work-preparation_begin>=report.optimization.work)
+    report.preparation_work=report.work-preparation_begin-report.optimization.work;
+  report.controller=budget_metrics(owner.controller);report.query=budget_metrics(query);if(output)report.output=budget_metrics(*output);
+  report.cancelled=report.cancelled||cancellation.stop_requested()||report.second_preparation.cancelled||report.optimization.cancelled;
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}reclaim_rs_budgets();report.output.current_bytes=0;
+    auto& optimized=report.optimization;optimized.completed=optimized.optimal=optimized.verified=optimized.selected_identity=optimized.improved=false;
+    optimized.baseline_total=optimized.score=optimized.ua_score=0;optimized.selected_derivation=__UINT64_MAX__;
+    optimized.selected[0]={};optimized.selected[1]={};optimized.identity_verification.completed=optimized.verification.completed=false;
+    optimized.selected_row[0]={};optimized.selected_row[1]={};
+    optimized.identity_verification.score=optimized.identity_verification.ua_score=optimized.verification.score=optimized.verification.ua_score=0;
+    optimized.status=err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    if(optimized.identity_verification.prepared)optimized.identity_verification.status=optimized.status;
+    if(optimized.verification.prepared)optimized.verification.status=optimized.status;
+    optimized.cancelled=report.cancelled;return false;
+  }
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);object.fold=value;object.private_budget=output;
+  object.kind=object_kind::rs_fold;object.load_number=0;result={slot,object.generation,this};report.result=result;report.published=true;return true;
+}
+
 namespace {
 // This is a local bank codec, not a native graph schema. Fixed-width little
 // endian fields make every length/count checked before it becomes a subview.

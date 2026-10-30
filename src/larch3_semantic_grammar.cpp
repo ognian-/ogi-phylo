@@ -110,6 +110,8 @@ constexpr predicate rs_part_bank_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_retire)},
    {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_begin_partitioned)},
+   {0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_pair)},
    {0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}}
 };
 constexpr clause rs_part_bank_clauses[]{
@@ -121,11 +123,12 @@ constexpr clause rs_part_bank_clauses[]{
   {rs_part_bank_matches[5],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0},
   {rs_part_bank_matches[6],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0},
   {rs_part_bank_matches[7],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0},
-  {rs_part_bank_matches[8],4,uint16_t(expression_action::plain_names),0,{},false,true,0}
+  {rs_part_bank_matches[8],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_part_bank_matches[9],4,uint16_t(expression_action::plain_names),0,{},false,true,0}
 };
 static_assert(sizeof rs_part_bank_clauses/sizeof *rs_part_bank_clauses==sizeof rs_part_bank_matches/sizeof *rs_part_bank_matches&&
   sizeof rs_part_bank_clauses/sizeof *rs_part_bank_clauses<=max_alternatives&&4<=max_predicates);
-constexpr semantic_description rs_part_bank_meaning{inputs,2,rs_part_bank_clauses,9,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_part_bank_meaning{inputs,2,rs_part_bank_clauses,10,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},

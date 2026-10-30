@@ -323,6 +323,14 @@ struct resident_rs_part_bank_query_report {
   uint64_t work{},max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
+struct resident_rs_part_bank_pair_report {
+  rs_part_bank_handle bank{};rs_fold_handle result{};rs_part_bank_stats family{};
+  rs_part_family_metrics second_preparation{};rs_part_pair_metrics optimization{};
+  resident_sample_budget controller{},output{},query{};
+  uint64_t second_cut{__UINT64_MAX__},selector_work{},preparation_work{},work{};
+  uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
+};
 struct resident_rs_part_bank_checkpoint_report {
   rs_part_bank_stats before{},after{};
   resident_sample_budget writer{},reload_graph{},reload_fold{},query{};
@@ -2649,6 +2657,11 @@ class workspace {
       resident_rs_part_bank_report&,error&) noexcept;
   bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_bank_query_report&,error&) noexcept;
+  // Exhaustive simultaneous product of this bank and a disjoint second clade
+  // on its carrier, using ONLY the bank's retained ordered contributors. The
+  // second family is call-local and shares the existing controller ceiling.
+  bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_anchor_selector,rs_part_joint_limits,
+      rs_fold_handle&,resident_rs_part_bank_pair_report&,error&) noexcept;
   bool retire_rs_part_bank(rs_part_bank_handle,error&) noexcept;
   // Concrete bank persistence BETWEEN synchronous operations: strict uses
   // version1 and partitioned version2, including an identity-only family. This

@@ -401,6 +401,7 @@ constexpr atom rs_part_bank_begin_partitioned_arguments[]{rs_part_bank_begin_key
   comma,rs_part_bank_partitioned_mode,closing};
 constexpr atom rs_part_bank_add_arguments[]{rs_part_bank_add_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_part_bank_joint_arguments[]{rs_part_bank_joint_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr atom rs_part_bank_pair_arguments[]{rs_part_bank_joint_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
 constexpr atom rs_part_bank_bnb_arguments[]{rs_part_bank_bnb_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_part_bank_bnb_cached_arguments[]{rs_part_bank_bnb_cached_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_part_bank_bnb_cached_early_arguments[]{rs_part_bank_bnb_cached_early_keyword,opening,range_name0,comma,range_name1,closing};
@@ -495,9 +496,10 @@ constexpr uint32_t rs_part_bank_add_syntax_id=211;
 constexpr production rs_part_bank_add_alternatives[]{
   {rs_part_bank_add_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_add_arguments,6}
 };
-constexpr uint32_t rs_part_bank_joint_syntax_id=212;
+constexpr uint32_t rs_part_bank_joint_syntax_id=212,rs_part_bank_pair_syntax_id=219;
 constexpr production rs_part_bank_joint_alternatives[]{
-  {rs_part_bank_joint_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_joint_arguments,6}
+  {rs_part_bank_joint_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_joint_arguments,6},
+  {rs_part_bank_pair_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_pair_arguments,8}
 };
 constexpr uint32_t rs_part_bank_bnb_syntax_id=213;
 constexpr production rs_part_bank_bnb_alternatives[]{
@@ -570,7 +572,7 @@ constexpr expression_operation expression_operations[]{
     "expected rs_part_bank_begin(BANK, CARRIER, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))",2,object_query::rs_part_bank_begin},
   {rs_part_bank_add_syntax_id,stats_kind,{rs_part_bank_add_alternatives,1,true},
     "expected rs_part_bank_add(BANK, DONOR)",2,object_query::rs_part_bank_add},
-  {rs_part_bank_joint_syntax_id,stats_kind,{rs_part_bank_joint_alternatives,1,true},
+  {rs_part_bank_joint_syntax_id,stats_kind,{rs_part_bank_joint_alternatives,2,true},
     "expected rs_part_bank_joint(DEST, BANK)",2,object_query::rs_part_bank_joint},
   {rs_part_bank_bnb_syntax_id,stats_kind,{rs_part_bank_bnb_alternatives,1,true},
     "expected rs_part_bank_bnb(DEST, BANK)",2,object_query::rs_part_bank_bnb},
@@ -1663,7 +1665,7 @@ bool rs_part_query(object_query query) noexcept {
     case object_query::rs_part_bnb_cached_early:case object_query::rs_part_joint3:
     case object_query::rs_part_bnb_cached_early3:case object_query::rs_part_bnb3:
     case object_query::rs_part_bnb_cached3:case object_query::rs_part_bank_begin:
-    case object_query::rs_part_bank_begin_partitioned:return true;
+    case object_query::rs_part_bank_begin_partitioned:case object_query::rs_part_bank_pair:return true;
     default:return false;
   }
 }
@@ -1673,6 +1675,7 @@ bool rs_part_bank_query(object_query query) noexcept {
     case object_query::rs_part_bank_begin_partitioned:
     case object_query::rs_part_bank_add:
     case object_query::rs_part_bank_joint:
+    case object_query::rs_part_bank_pair:
     case object_query::rs_part_bank_bnb:
     case object_query::rs_part_bank_bnb_cached:
     case object_query::rs_part_bank_bnb_cached_early:
@@ -2385,7 +2388,8 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
     const auto& selected = matches.matches[0];
     const bool partitioned_begin=operation->syntax_id==rs_part_bank_begin_syntax_id&&
       selected.id==rs_part_bank_begin_partitioned_syntax_id;
-    if(selected.id!=operation->syntax_id&&!partitioned_begin)return status::invalid;
+    const bool pair=operation->syntax_id==rs_part_bank_joint_syntax_id&&selected.id==rs_part_bank_pair_syntax_id;
+    if(selected.id!=operation->syntax_id&&!partitioned_begin&&!pair)return status::invalid;
     if(partitioned_begin){
       // Composed arguments expose their first token to literal matching;
       // require the policy's complete original argument to be that token.
@@ -2398,6 +2402,7 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
     prepared.kind = operation->kind; prepared.candidates = selected.candidates; prepared.arguments = arguments;
     prepared.name_count=operation->names;prepared.query=operation->query;
     if(partitioned_begin)prepared.query=object_query::rs_part_bank_begin_partitioned;
+    if(pair)prepared.query=object_query::rs_part_bank_pair;
     prepared.number_word=operation->number_word;prepared.count_word=operation->count_word;
     const auto capture_range=[&](size_t i,token_range& range) noexcept ->bool {
       const auto& capture=selected.captures[i];
@@ -2438,6 +2443,8 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
 char const* expression_command_signature(uint64_t kind,object_query query) noexcept {
   if(kind==stats_kind&&query==object_query::rs_part_bank_begin_partitioned)
     return "expected rs_part_bank_begin(BANK, CARRIER, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES), partitioned)";
+  if(kind==stats_kind&&query==object_query::rs_part_bank_pair)
+    return "expected rs_part_bank_joint(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
   for (const auto& operation : expression_operations)
     if (operation.kind == kind&&operation.query==query) return operation.signature;
   return "unknown expression command grammar operation";
@@ -2799,6 +2806,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_begin_partitioned:return "expected rs_part_bank_begin(BANK, CARRIER, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES), partitioned)";
     case object_query::rs_part_bank_add:return "expected rs_part_bank_add(BANK, DONOR)";
     case object_query::rs_part_bank_joint:return "expected rs_part_bank_joint(DEST, BANK)";
+    case object_query::rs_part_bank_pair:return "expected rs_part_bank_joint(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
     case object_query::rs_part_bank_bnb:return "expected rs_part_bank_bnb(DEST, BANK)";
     case object_query::rs_part_bank_bnb_cached:return "expected rs_part_bank_bnb_cached(DEST, BANK)";
     case object_query::rs_part_bank_bnb_cached_early:return "expected rs_part_bank_bnb_cached_early(DEST, BANK)";

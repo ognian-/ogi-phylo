@@ -86,6 +86,23 @@ struct rs_part_joint_metrics {
   bool cache_requested{},cache_prepared{};
   bool bound_early_cut_requested{};
 };
+struct rs_part_pair_choice {
+  uint64_t partition{},left{},right{},derivation{};
+};
+struct rs_part_pair_metrics {
+  rs_status status{rs_status::unavailable};
+  rs_part_pair_choice selected[2]{};
+  rs_part_partition_metrics selected_row[2]{};
+  uint64_t anchor_cut[2]{},side_derivations[2]{},partition_count[2]{};
+  uint64_t derivations{},selected_derivation{__UINT64_MAX__},classes{},sites{},logical_leaves{};
+  uint64_t candidates_scored{},identity_verifications{},incumbents_verified{};
+  uint64_t work{},identity_work{},candidate_work{},final_work{},temporary_restorations{},output_baseline_bytes{};
+  // Actual emission/copy counts across temporary candidates and final output.
+  uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{};
+  uint64_t baseline_total{},score{},ua_score{};
+  rs_score_metrics identity_verification{},verification{};
+  bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{};
+};
 // One proper-clade language with alternative ordered binary root partitions,
 // each having two fixed child slots, bound to ONE whole carrier's frozen
 // outside D and full original observation domain.
@@ -100,8 +117,11 @@ struct rs_part_joint_metrics {
 // limits across selector, initialization and materialization cumulatively.
 class rs_part_family {
   struct state;state* data_{};bool attempted_{};
+  struct pair_display;
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,error&) noexcept;
+  bool materialize_disjoint(const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
+      const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
  public:
   rs_part_family() noexcept=default;
   ~rs_part_family();
@@ -147,5 +167,12 @@ class rs_part_family {
   // LB reaches verified UB; remaining classes stay in scope with tail LB0.
   bool optimize(rs_fold& destination,const load_options&,memory_budget& query,rs_part_joint_limits,
       rs_part_joint_metrics&,error&) const noexcept;
+  // Exhaustive A-major/B-minor product on the SAME immutable carrier and two
+  // disjoint proper clades. Simultaneously splice both selections and fully
+  // score every whole tuple; contextual whole scores are never added. The
+  // identity is fully scored once, strict TOTAL gains alone update the tuple,
+  // and final owned emission is independently scored again. No BnB/cache.
+  bool optimize_disjoint(const rs_part_family& second,rs_fold& destination,const load_options&,
+      memory_budget& query,rs_context_limits,uint64_t max_derivations,rs_part_pair_metrics&,error&) const noexcept;
 };
 } // namespace ogi_phylo
