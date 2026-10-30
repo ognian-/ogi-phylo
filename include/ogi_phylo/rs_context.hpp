@@ -51,6 +51,22 @@ struct rs_context_joint_metrics {
   uint64_t classes{},classes_completed{},sites{},logical_leaves{};
   uint64_t reachable_forms{},partitions{},slots{},alternatives{},memo_hits{},memo_probes{};
   uint64_t work{},tiles{},max_tile_classes{},node_class_cells{},class_candidate_cells{};
+  // Scored includes identity once. Complete scored+rejected=candidates;
+  // actual listed cells=C*(scored-1)+rejected cells, and rejected cells plus
+  // skipped classes=C*rejected. No rejected subtotal is a scientific score.
+  // Completion tiles count successful kernel loads per active listed entry,
+  // including later cost-loop failure; checks count successful proper-prefix
+  // assessments. classes_completed is max consumed candidate class prefix.
+  uint64_t candidates_rejected{},batches{},batch_capacity{},batch_capacity_bytes{};
+  uint64_t candidate_completion_tiles{},candidate_checks{},candidate_rejected_class_cells{},
+           candidate_skipped_classes{},candidate_skipped_tiles{};
+  // Fixed verifiers are not tiled. Node/class cells count only their completed
+  // full sweeps; score_work also retains failed prefixes. Identity is checked
+  // before pruning; each strict improving full candidate is independently
+  // spliced/scored before UB/UA changes. Temporary topology costs exclude final.
+  uint64_t identity_verifications{},identity_work{},identity_score_work{},identity_node_class_cells{};
+  uint64_t incumbent_attempts{},incumbents_verified{},incumbent_work{},incumbent_score_work{},incumbent_node_class_cells{};
+  uint64_t incumbent_materialized_nodes{},incumbent_topology_copy_bytes{};
   uint64_t materialized_nodes{},materialized_partitions{},materialized_slots{},materialized_alternatives{};
   uint64_t materialized_clade_members{},topology_copy_bytes{},baseline_total{},score{},ua_score{};
   rs_score_metrics verification{};
@@ -95,8 +111,11 @@ class rs_context {
       rs_context_envelope_metrics&,error&) const noexcept;
   // Exact domain: identity carrier part at ordinal0, then every LISTED fixed
   // alternative of this candidate ROOT slot (duplicates retained). Ties use
-  // TOTAL only and retain the first ordinal. Materialize only the winner;
-  // pin CARRIER observations and obtain UA only from the full fixed rescore.
+  // TOTAL only and retain the first ordinal. Identity and every strict improving
+  // candidate are independently verified before their bound can prune later
+  // candidates. Batches keep <=64 records; a processed nonnegative subtotal
+  // may prove nonimprovement only with a positive remaining class tail.
+  // Pin CARRIER observations and obtain UA only from full fixed rescores.
   // All phases share the work cap. Every censor leaves destination unavailable
   // and all scientific totals and completion flags withdrawn.
   bool optimize_candidate_slot(const rs_fold&,uint64_t root_partition,uint64_t root_slot,

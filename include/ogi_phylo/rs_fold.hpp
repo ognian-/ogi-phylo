@@ -91,7 +91,7 @@ struct rs_envelope_metrics {
 struct rs_joint_limits {
   // Admission cap for root derivations; no partial enumeration is an optimum.
   rs_limits work{};uint64_t max_classes{1000000},tile_classes{16},max_derivations{100000};
-  // ROOT-product-only controls (context candidate-slot scoring is unchanged).
+  // ROOT-product-only controls (context uses its separate controls below).
   // Store at most64 scalar candidates, independent of the admitted product
   // count; requests above64 clamp to64, and a smaller batch must be positive.
   // BnB uses that batch path when disabled or only one survivor remains.
@@ -104,6 +104,9 @@ struct rs_joint_limits {
   // ROOT-child unweighted response retention policy, not a problem class cap.
   // Keep a whole-tile class prefix within this many message cells;0 is direct.
   uint64_t response_cache_cells{65536};
+  // Context identity-plus-listed-parts only. Positive batch requests clamp64;
+  // completion OFF retains the same bounded engine and full candidate scans.
+  uint64_t context_batch_candidates{64};bool context_candidate_completion{true};
   ogi::stop_token cancellation{};
 };
 struct rs_joint_metrics {
