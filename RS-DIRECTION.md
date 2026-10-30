@@ -2,7 +2,8 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The newly authorized fifteen-campaign batch starts0/15 after audited C228/App260.
+The fifteen-campaign batch is1/15 after independently qualified C229/App261,
+starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
 recommended persistent exact-anchor donor accumulation, richer real-data families,
@@ -847,3 +848,15 @@ Native costs: 11 commands, 31 TU attempts, 0 warning lines, 136.435 summed comma
 
 
 The ten authorized campaigns are finished. Feature/native work is stopped and no successor is selected or authorized. Alternative grammar accumulation/resume and unfinished parity remain future work requiring new authorization.
+
+
+## Verified exact current proper-clade selection — App261
+
+App261 adds named CURRENT-carrier proper-clade selection through clade("FULL_LOGICAL_NAME",N) in every existing display and two-/three-donor joint/BnB/cache/early mode. A metered shared resolver finds the full logical name on current topology; existing family/context retains exact canonical members and carrier/observation/policy pins and rejects donors with changed membership. The name/count pair is not persistent identity across SPR. Authored inner syntax and one same-owner semantic side fact preserve main fact16/capture8/core16 alternatives/64 atoms/256 steps; legacy scalar selectors retain ambiguity behavior and constants named clade. Five production files; scientific scorers/family kernels remain held. Independent12-leaf/two equal-sized6-clade controls verify all six displays, all modes/orders, full weighted observations/TOTAL/UA/frozen topology, current-vs-original topology, budgets/stale/foreign/source retirement and owned checkpoint/fresh reload. Original Release22 had21 passes and one new-native counter-oracle failure: independent literal per-site bounds prove reversed donors legitimately prune0/score6. The stronger exact-count repair uncovered an owned-fixture exclusive-file rewrite; only the three test-owned old paths are removed before intentional rewrite. Both failures/epochs remain archived; helper/CLI/CMake and all668 historical test files stay held. No new real-data, score-gain, global-optimum or timing claim. Seedtree1606/UA0 and prior1110-pattern frozen3x2 result remain retained history; persistent family accumulation/resume and broader parity remain unfinished. Release22 qualifies21 original passes plus the sole final affected native pass. ASan22/UBSan22 passed first runtime attempts;747 new CLI calls qualify across the three profiles.
+
+Native observations: 13 commands, 122 TU attempts, 0 warning lines and 269.313 summed command-seconds; peak build/runtime child RSS 323732/274624 KiB. Wall sums are not campaign elapsed time; RSS is per command, not aggregate memory or a performance comparison. Allocation/copy savings and CPU time were not measured.
+
+[Result](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/app-result.json), [source-first epoch](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/app-source-first.json), [current tests](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/app-tests-manifest.json) and [independent qualification audit](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/run1-qualification-audit.json).
+
+
+This removes cardinality ambiguity while retaining exact current member-set checks. Persistent donor accumulation, family checkpoint/resume and broader topology domains remain future frontiers; the name/count locator must never replace a retained exact member identity across topology changes.
