@@ -69,9 +69,14 @@ class RsSprDescentCli(unittest.TestCase):
 
     def full_score(self, actual, prefix, total, ua):
         row = self.row(actual, prefix)
+        reference, masks = data()
+        payloads = {tuple(values) for values in masks}
+        entries = sum(value != (1 << "ACGT".index(reference[site]))
+                      for values in payloads for site, value in enumerate(values))
+        self.assertEqual((len(payloads), entries), (4, 9))
         wanted = {"status": "complete", "completed": "1", "total": str(total), "ua": str(ua),
                   "classes": "3", "sites": "4", "logical_leaves": "6", "physical_leaves": "6",
-                  "payloads": "6", "observation_entries": "12"}
+                  "payloads": str(len(payloads)), "observation_entries": str(entries)}
         self.assertEqual({key: row[key] for key in wanted}, wanted)
         return row
 
