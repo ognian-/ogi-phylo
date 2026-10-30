@@ -28,6 +28,8 @@ struct rs_part_display_metrics {
 struct rs_part_joint_limits {
   rs_context_limits kernel{};
   bool bnb{};
+  // Query-local all-class RIGHT attached-response minima; requires BnB.
+  bool cache_right{};
 };
 struct rs_part_joint_metrics {
   rs_status status{rs_status::unavailable};
@@ -38,6 +40,13 @@ struct rs_part_joint_metrics {
   // Bounds cover ALL weighted classes/right completions and are never scores.
   uint64_t candidates_scored{},left_branches{},right_branches{},bounds{},pruned_prefixes{},covered_derivations{};
   uint64_t work{},score_work{},bound_work{},tiles{},max_tile_classes{},node_class_cells{};
+  // Cache payload is C four-state rows; charge includes the actual allocation
+  // header. Updates count evaluated response/state comparisons, including ties;
+  // lookups count cached state reads in prefix bounds. Work/cells include failed
+  // extraction prefixes. All storage is query-local and retires before final.
+  uint64_t right_cache_rows{},right_cache_payload_bytes{},right_cache_charge_bytes{},right_cache_work{};
+  uint64_t right_cache_tiles{},right_cache_node_class_cells{},right_topologies_prepared{},right_cache_options_completed{};
+  uint64_t right_cache_response_updates{},right_cache_lookups{};
   uint64_t provisional_gains{},identity_verifications{},incumbents_verified{},identity_work{},incumbent_work{};
   // Temporary copy/work counters include failed attempts; node/class cells
   // count completed full verification sweeps only. Final costs are separate.
@@ -46,6 +55,7 @@ struct rs_part_joint_metrics {
   rs_score_metrics identity_verification{};
   rs_part_display_metrics final_display{};
   bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{},bnb{};
+  bool cache_requested{},cache_prepared{};
 };
 // One proper-clade language with two ordered fixed child slots, bound to ONE
 // whole carrier's frozen outside D and full original observation domain.
@@ -83,6 +93,8 @@ class rs_part_family {
   // OFF visits the identical domain/order without bound pruning. First TOTAL
   // ties persist. All repeated operations share this supplied work cap and
   // existing byte budgets; every censor withdraws destination and totals.
+  // Optional RIGHT minima cover all classes in O(C) query storage, prepared
+  // once across right options; uncached ON and OFF retain their old behavior.
   bool optimize(rs_fold& destination,const load_options&,memory_budget& query,rs_part_joint_limits,
       rs_part_joint_metrics&,error&) const noexcept;
 };

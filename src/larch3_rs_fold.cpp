@@ -329,7 +329,12 @@ bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carr
     rs_fold_handle source0_handle,rs_fold_handle source1_handle,rs_part_family_limits family_limits,rs_part_joint_limits limits,
     rs_fold_handle& result,resident_rs_part_joint_report& report,error& err) noexcept {
   report={};report.carrier=carrier_handle;report.sources[0]=source0_handle;report.sources[1]=source1_handle;report.part_leaves=part_leaves;
+  report.optimization.cache_requested=limits.cache_right;
   timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(limits.cache_right&&!limits.bnb){
+    report.optimization.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS part RIGHT cache requires BnB");
+  }
   auto& kernel=limits.kernel;
   if(kernel.work.max_work>options_.max_node_site_work)kernel.work.max_work=options_.max_node_site_work;
   if(kernel.max_classes>options_.max_active_sites)kernel.max_classes=options_.max_active_sites;

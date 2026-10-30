@@ -371,12 +371,13 @@ bool rs_part_family::materialize_display(uint64_t left,uint64_t right,rs_fold& d
 }
 bool rs_part_family::optimize(rs_fold& destination,const load_options& output,memory_budget& query,
     rs_part_joint_limits options,rs_part_joint_metrics& report,error& err) const noexcept {
-  report={};report.bnb=options.bnb;
+  report={};report.bnb=options.bnb;report.cache_requested=options.cache_right;
   if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part joint output initialized twice");}
   const auto& limits=options.kernel;meter work{limits,report.work,report.cancelled,err};
   uint64_t selected_left{},selected_right{},upper{},upper_ua{};
   const bool completed=[&]() noexcept {
     if(!usable())return fail(err,errc::invalid_graph,0,"RS part joint family is unavailable");
+    if(options.cache_right&&!options.bnb)return fail(err,errc::invalid_graph,0,"RS part RIGHT cache requires BnB");
     const auto* anchor=data_->source(0,err);if(!anchor)return false;
     const auto guard=[&](const rs_fold& source) noexcept {
       if(!output.memory||output.memory==&query||output.memory==data_->memory||&query==data_->memory||
@@ -413,6 +414,98 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
     };
     // Every bound's topology/message buffers retire here, before final output.
     const bool searched=[&]() noexcept {
+      // The cached path reuses one compiled subtree/message tile for the
+      // sequential RIGHT extraction and LEFT prefix passes. Only four costs
+      // per global class survive extraction; there is no node*class cache.
+      rs_context_detail::fixed_tree cached_tree{query};
+      buffer<rs_context_detail::message> cached_messages{query,true};
+      buffer<rs_context_detail::cost_row> cached_raw{query,true},right_cache{query,true};
+      const auto width=report.classes<limits.tile_classes?report.classes:limits.tile_classes;
+      const auto prepare_cached_tree=[&](const rs_fold& source,uint64_t node,bool right) noexcept {
+        if(!rs_context_detail::prepare_tree(source,node,node,cached_tree,work))return false;
+        if(right&&!add(report.right_topologies_prepared,1,err))return false;
+        uint64_t cells{};
+        if(!width||width>__SIZE_MAX__||!checked_mul(cached_tree.nodes.size(),width,cells)||cells>__SIZE_MAX__)
+          return fail(err,errc::overflow,0,"RS part cached tile span overflows");
+        if(!cached_messages.resize(size_t(cells),err)||!cached_raw.resize(size_t(width),err))return false;
+        if(width>report.max_tile_classes)report.max_tile_classes=width;
+        return true;
+      };
+      if(options.cache_right){
+        const auto before=report.work;
+        const bool extracted=[&]() noexcept {
+          if(!work.take())return false;
+          uint64_t bytes{};
+          if(report.classes>__SIZE_MAX__||!checked_mul(report.classes,sizeof(rs_context_detail::cost_row),bytes)||bytes>__SIZE_MAX__)
+            return fail(err,errc::overflow,0,"RS part RIGHT cache span overflows");
+          report.right_cache_payload_bytes=bytes;
+          const auto baseline=query.current();
+          if(!right_cache.resize(size_t(report.classes),err))return false;
+          report.right_cache_rows=right_cache.size();report.right_cache_charge_bytes=query.current()-baseline;
+          // Generic resize zero-fill follows rs_limits; the explicit infinity
+          // initialization and subsequent response operations are work-metered.
+          for(auto& row:right_cache)for(unsigned state=0;state<4;++state){
+            if(!work.take())return false;
+            row.cost[state]=none;
+          }
+          for(const auto& option:data_->options[1]){
+            if(!work.take())return false;
+            const auto* source=data_->source(option.source,err);if(!source)return false;
+            if(!prepare_cached_tree(*source,option.node,true))return false;
+            for(uint64_t first=0;first<report.classes;){
+              if(!work.take()||!add(report.right_cache_tiles,1,err)||!add(report.tiles,1,err))return false;
+              const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
+              const auto before_cells=report.right_cache_node_class_cells;
+              const bool loaded=rs_context_detail::inside_tile(*anchor,anchor->observations(),cached_tree,first,columns,width,
+                  cached_messages,cached_raw,work,report.right_cache_node_class_cells);
+              if(!add(report.node_class_cells,report.right_cache_node_class_cells-before_cells,err)||!loaded)return false;
+              for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
+                if(!work.take())return false;
+                uint64_t value{};
+                if(!response(cached_messages[size_t(c)],state,value,err)||!add(report.right_cache_response_updates,1,err))return false;
+                auto& minimum=right_cache[size_t(first+c)].cost[state];if(value<minimum)minimum=value;
+              }
+              first+=columns;
+            }
+            if(!add(report.right_cache_options_completed,1,err))return false;
+          }
+          return work.take(0);
+        }();
+        if(!add(report.right_cache_work,report.work-before,err)||!extracted)return false;
+        report.cache_prepared=true;
+      }
+      const auto cached_prefix_bound=[&](uint64_t left,uint64_t& total) noexcept {
+        total=0;const auto option=data_->options[0][size_t(left)];const auto* source=data_->source(option.source,err);if(!source)return false;
+        if(!prepare_cached_tree(*source,option.node,false))return false;
+        for(uint64_t first=0;first<report.classes;){
+          if(!work.take()||!add(report.tiles,1,err))return false;
+          const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
+          if(!rs_context_detail::inside_tile(*anchor,anchor->observations(),cached_tree,first,columns,width,
+              cached_messages,cached_raw,work,report.node_class_cells))return false;
+          for(uint64_t c=0;c<columns;++c){
+            if(!work.take())return false;
+            const auto* context=data_->context.row(first+c);const auto* cls=anchor->observations().class_info(first+c);
+            if(!context||!cls||context->class_id!=first+c||context->representative_site!=cls->representative_site||
+               context->weight!=cls->weight||context->reference!=cls->reference)
+              return fail(err,errc::invalid_graph,first+c,"RS part cached bound context/class binding differs");
+            auto best=none;
+            for(unsigned state=0;state<4;++state){
+              if(!work.take()||!add(report.right_cache_lookups,1,err))return false;
+              uint64_t value{},sum{};
+              if(!response(cached_messages[size_t(c)],state,value,err)||
+                 !rs_context_detail::sum_cost(value,right_cache[size_t(first+c)].cost[state],sum,err)||
+                 !rs_context_detail::sum_cost(sum,context->incoming[state],sum,err))return false;
+              if(sum<best)best=sum;
+            }
+            if(best==none)return fail(err,errc::invalid_graph,first+c,"RS part cached bound has no feasible state");
+            uint64_t weighted{};
+            if(!checked_mul(best,cls->weight,weighted)||!checked_add(total,weighted,total))
+              return fail(err,errc::overflow,first+c,"RS part cached weighted bound overflows");
+          }
+          first+=columns;
+        }
+        return work.take(0);
+      };
       const auto prefix_bound=[&](uint64_t left,uint64_t& total) noexcept {
         total=0;const auto a=data_->options[0][size_t(left)];const auto* ls=data_->source(a.source,err);if(!ls)return false;
         rs_context_detail::fixed_tree lt{query};
@@ -477,7 +570,7 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
         if(options.bnb){
           const auto before=report.work;uint64_t lower{};
           if(!add(report.bounds,1,err))return false;
-          const bool bounded=prefix_bound(left,lower);
+          const bool bounded=options.cache_right?cached_prefix_bound(left,lower):prefix_bound(left,lower);
           if(!add(report.bound_work,report.work-before,err)||!bounded)return false;
           if(lower>=upper){
             if(!add(report.pruned_prefixes,1,err)||

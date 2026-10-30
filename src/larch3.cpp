@@ -2735,7 +2735,8 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_descent_reuse)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_display)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_joint)||
-      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb))){
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bnb_cached))){
     resolve_expression_command(context,delta,grammar_detail::rs_context_semantics());return;
   }
   if (kind == command_kind::help || kind == command_kind::quit || kind == command_kind::objects ||
@@ -4356,7 +4357,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_spr_descent){expected.names=2;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_spr_descent_reuse){expected.names=2;expected.numbers=2;}
     if(query==grammar_detail::object_query::rs_part_display){expected.names=4;expected.numbers=3;}
-    if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb){expected.names=4;expected.numbers=1;}
+    if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
+       query==grammar_detail::object_query::rs_part_bnb_cached){expected.names=4;expected.numbers=1;}
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
@@ -4376,7 +4378,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     for (size_t i = 0; i < expected.names; ++i)
       memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
     const auto* numbers = value.words + ((query==grammar_detail::object_query::rs_part_display||
-      query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb)?grammar_detail::part_numeric_word:
+      query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
+      query==grammar_detail::object_query::rs_part_bnb_cached)?grammar_detail::part_numeric_word:
       reference_rf||query==grammar_detail::object_query::rs_context_optimize?grammar_detail::rf_numeric_word:first_number_word(kind));
     object_handle handle{}, source_handle{}; object_stats stats{}; run_handle run{}; run_stats run_stats{}; int written{};
     merger_handle cursor_merger{}; resident_merger_random_status_report random_cursor{};
@@ -4700,10 +4703,12 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
-    } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb)) {
+    } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
+        query==grammar_detail::object_query::rs_part_bnb_cached)) {
       rs_fold_handle carrier{},source0{},source1{},fold{};resident_rs_part_joint_report report{};
       rs_part_family_limits family_limits{};rs_part_joint_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;
-      limits.bnb=query==grammar_detail::object_query::rs_part_bnb;
+      limits.cache_right=query==grammar_detail::object_query::rs_part_bnb_cached;
+      limits.bnb=query==grammar_detail::object_query::rs_part_bnb||limits.cache_right;
       if(!workspace.lookup_rs_fold(names[1],carrier,err)||!workspace.lookup_rs_fold(names[2],source0,err)||
          !workspace.lookup_rs_fold(names[3],source1,err)||
          !workspace.create_rs_part_joint(names[0],carrier,numbers[0],source0,source1,family_limits,limits,fold,report,err))return failed();
@@ -4711,7 +4716,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(output){
         const auto& family=report.family_preparation;const auto& joint=report.optimization;const auto& display=joint.final_display;
         written=fprintf(output,"%s %s status=complete scope=frozen_context_two_slot_family handle=%u:%llu",
-          limits.bnb?"rs_part_bnb":"rs_part_joint",names[0],fold.slot,static_cast<unsigned long long>(fold.generation));
+          limits.cache_right?"rs_part_bnb_cached":limits.bnb?"rs_part_bnb":"rs_part_joint",names[0],fold.slot,static_cast<unsigned long long>(fold.generation));
         const response_number fields[]{
           {"total",joint.score},{"ua",joint.ua_score},{"verified_total",display.verification.score},{"verified_ua",display.verification.ua_score},
           {"seed_total",joint.baseline_total},{"seed_ua",joint.identity_verification.ua_score},{"seed_verified",joint.identity_verifications==1},
@@ -4720,6 +4725,12 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"left_choice",joint.choices[0]},{"right_choice",joint.choices[1]},{"selected_derivation",joint.selected_derivation},{"bnb",joint.bnb},
           {"candidates_scored",joint.candidates_scored},{"left_branches",joint.left_branches},{"right_branches",joint.right_branches},
           {"bounds",joint.bounds},{"pruned_prefixes",joint.pruned_prefixes},{"covered_derivations",joint.covered_derivations},
+          {"cache_requested",joint.cache_requested},{"cache_prepared",joint.cache_prepared},{"right_cache_rows",joint.right_cache_rows},
+          {"right_cache_payload_bytes",joint.right_cache_payload_bytes},{"right_cache_charge_bytes",joint.right_cache_charge_bytes},
+          {"right_cache_work",joint.right_cache_work},{"right_cache_tiles",joint.right_cache_tiles},
+          {"right_cache_node_class_cells",joint.right_cache_node_class_cells},{"right_topologies_prepared",joint.right_topologies_prepared},
+          {"right_cache_options_completed",joint.right_cache_options_completed},{"right_cache_response_updates",joint.right_cache_response_updates},
+          {"right_cache_lookups",joint.right_cache_lookups},
           {"identity_verifications",joint.identity_verifications},{"incumbents_verified",joint.incumbents_verified},
           {"provisional_gains",joint.provisional_gains},{"temporary_restorations",joint.temporary_restorations},
           {"output_baseline_bytes",joint.output_baseline_bytes},{"selected_identity",joint.selected_identity},{"improved",joint.improved},
@@ -6487,6 +6498,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_display(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,LEFT,RIGHT); materialize one fixed two-slot family tuple in the carrier context.\n"
         "rs_part_joint(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); exact coherent two-slot family search.\n"
         "rs_part_bnb(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); same search with admissible left-prefix pruning.\n"
+        "rs_part_bnb_cached(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); BnB with query-local all-class RIGHT response minima.\n"
         "rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
         "rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
         "Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"
