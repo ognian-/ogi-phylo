@@ -488,6 +488,26 @@ struct numeric_expression {
     return true;
   }
 };
+// Same quoted escapes as path literals, without the unrelated path-size cap.
+// The optional fallible output belongs to the frontend's existing budget.
+bool decode_part_name(ckit::text_view text,buffer<uint8_t>* output,error& err) noexcept {
+  if(text.size<2||text.data[0]!='"'||text.data[text.size-1]!='"')
+    return fail(err,errc::malformed,0,"RS part name must be a quoted string");
+  size_t count{};
+  for(size_t i=1;i+1<text.size;++i){
+    auto c=uint8_t(text.data[i]);
+    if(c=='\\'){
+      if(++i+1>=text.size)return fail(err,errc::malformed,i,"unfinished RS part name escape");
+      c=uint8_t(text.data[i]);
+      if(c=='n')c='\n';else if(c=='t')c='\t';
+      else if(c!='\\'&&c!='"')return fail(err,errc::malformed,i,"RS part name escape must be backslash, quote, n or t");
+    }
+    if(!c)return fail(err,errc::malformed,i,"NUL is not allowed in RS part name literals");
+    if(output&&!output->push(c,err))return false;
+    ++count;
+  }
+  return count||fail(err,errc::malformed,0,"RS part name must not be empty");
+}
 bool decode_path(ckit::text_view text, char* destination, error& err, bool allow_dash=true) noexcept {
   if (text.size < 2 || text.data[0] != '"' || text.data[text.size - 1] != '"')
     return fail(err, errc::malformed, 0, "path must be a quoted string");
@@ -954,13 +974,23 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     syntax.words[expression.count_word] = expression.number_count;
     for (size_t i = 0; i < expression.number_count; ++i) {
       const auto capture = expression.expressions[i];
-      const raw_token_range range{capture.begin,capture.end};
+      raw_token_range range{capture.begin,capture.end};
+      if(!i&&grammar_detail::rs_part_query(expression.query)){
+        grammar_detail::part_anchor_syntax anchor{};
+        const auto status=grammar_detail::recognize_part_anchor(context,capture,expression.arguments.wrapper,anchor);
+        if(status!=ckit::grammar::status::no_match){
+          if(status!=ckit::grammar::status::matched){delta.fail(grammar_detail::part_anchor_signature(),anchor.problem);return;}
+          range={anchor.leaves.begin,anchor.leaves.end};
+        }
+      }
       uint64_t unused{};
       if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
-      if (range.begin > __UINT32_MAX__ || range.end > __UINT32_MAX__) {
+      if (capture.begin > __UINT32_MAX__ || capture.end > __UINT32_MAX__) {
         delta.fail("numeric expression token range exceeds uint32",range_source(context,range)); return;
       }
-      syntax.words[expression.number_word+i] = uint64_t(range.begin) | (uint64_t(range.end)<<32);
+      // Retain the original outer argument. Meaning rechecks the authored
+      // clade wrapper and its actual parent before folding its numeric leaf.
+      syntax.words[expression.number_word+i] = uint64_t(capture.begin) | (uint64_t(capture.end)<<32);
     }
     delta.narrow(expression.candidates);
     if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
@@ -1136,6 +1166,11 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   delta.fail("unknown command (try help)",verb_token.source);
 }
 struct predecessor_semantic_input { ckit::region_handle predecessor{}; };
+struct expression_semantic_input {
+  ckit::region_handle predecessor{};
+  ckit::fact_value anchor{};
+  bool anchor_ready{};
+};
 struct optimize_semantic_input {
   ckit::region_handle predecessor{};
   ckit::fact_value execution{};
@@ -1272,7 +1307,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
   if(!number_count||number_count>4){
     diagnostics.fail("invalid expression command native grammar binding",context.subject().source); return failed();
   }
-  const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  auto& native=*static_cast<expression_semantic_input*>(opaque);
+  const auto predecessor = native.predecessor;
   const auto environment = !predecessor ? 0
     : command_kind(inputs[1].words[0]) == command_kind::constant
       ? pack_owner(predecessor) : inputs[1].words[environment_word];
@@ -1292,7 +1328,32 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
   }
   for (size_t i = 0; i < size_t(number_count); ++i) {
     const auto packed = value.words[policy.number_word+i];
-    const raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))};
+    raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))};
+    if(!i&&value.words[0]==grammar_detail::stats_kind&&
+        grammar_detail::rs_part_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
+      auto begin=next_meaningful(context,0,context.token_count());
+      auto end=meaningful_end(context,begin,context.token_count());
+      if(end>begin&&punctuation(context,end-1,";"))end=meaningful_end(context,begin,end-1);
+      grammar_detail::expression_command_syntax original{};ckit::grammar::token_range names[5]{};
+      const auto status=grammar_detail::recognize_expression_command(context,begin,end,original,names,5);
+      if(status!=ckit::grammar::status::matched||original.query!=grammar_detail::object_query(value.words[grammar_detail::object_query_word])||
+          !original.number_count||original.expressions[0].begin!=range.begin||original.expressions[0].end!=range.end){
+        diagnostics.fail("invalid RS part original selector range",context.subject().source);return failed();
+      }
+      grammar_detail::part_anchor_syntax anchor{};
+      const auto selected=grammar_detail::recognize_part_anchor(context,original.expressions[0],original.arguments.wrapper,anchor);
+      if(selected!=ckit::grammar::status::no_match){
+        if(selected!=ckit::grammar::status::matched){diagnostics.fail(grammar_detail::part_anchor_signature(),anchor.problem);return failed();}
+        const auto token=context.token_at(anchor.name.begin);error err{};
+        if(!decode_part_name(context.text(token),nullptr,err)){diagnostics.fail(err.message,token.source);return failed();}
+        native.anchor.words[0]=value.words[0];native.anchor.words[1]=value.words[grammar_detail::object_query_word];
+        native.anchor.words[2]=token.source.begin-context.subject().source.begin;
+        native.anchor.words[3]=token.source.end-context.subject().source.begin;
+        native.anchor.words[4]=pack_owner(context.subject().handle);native.anchor_ready=true;
+        value.words[15]=1;
+        range={anchor.leaves.begin,anchor.leaves.end};
+      }
+    }
     uint64_t number{};
     if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
     value.words[policy.number_word+i] = number;
@@ -1308,7 +1369,7 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
 }
 void resolve_expression_command(ckit::context& context, ckit::delta& delta,
     ckit::grammar::semantic_description const& semantics=grammar_detail::expression_command_semantics()) noexcept {
-  predecessor_semantic_input native{};
+  expression_semantic_input native{};
   bool located{};
   for (size_t i = 0; i < context.owner().region_count(); ++i) {
     const auto owner = context.owner().region(i).handle;
@@ -1322,6 +1383,9 @@ void resolve_expression_command(ckit::context& context, ckit::delta& delta,
   const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_expression_command,&native,
     uint16_t(grammar_detail::expression_action::five_names)+1};
   const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
+  if(result==ckit::grammar::status::matched&&native.anchor_ready&&
+      !delta.emit(grammar_detail::part_anchor_key,native.anchor,ckit::fact_domain::semantic))
+    delta.fail("RS part anchor semantic output limit",context.subject().source);
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
       result != ckit::grammar::status::native_error)
     delta.fail("expression command semantic grammar configuration failure",context.subject().source);
@@ -4389,6 +4453,25 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
       query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early)?grammar_detail::part_numeric_word:
       reference_rf||query==grammar_detail::object_query::rs_context_optimize?grammar_detail::rf_numeric_word:first_number_word(kind));
+    buffer<uint8_t> part_name{*memory_,true};rs_part_anchor_selector part_anchor{};bool named_part{};
+    if(kind==command_kind::stats&&grammar_detail::rs_part_query(query)){
+      const auto anchor=impl_->graph.fact(region.handle,grammar_detail::part_anchor_key);
+      if(value.words[15]>1||anchor.present!=bool(value.words[15])){
+        fail(err,errc::malformed,region.source.begin,"RS part anchor refinement did not complete");return failed();
+      }
+      if(anchor.present){
+        const auto& a=anchor.value;const auto owner=unpack_owner(a.words[4]);
+        bool valid=a.words[0]==value.words[0]&&a.words[1]==uint64_t(query)&&owner==region.handle&&impl_->graph.contains(owner);
+        for(size_t i=5;i<16;++i)valid=valid&&!a.words[i];
+        if(!valid){fail(err,errc::malformed,region.source.begin,"RS part anchor refinement did not complete");return failed();}
+        const auto bytes=impl_->graph.bytes(owner);
+        valid=valid&&a.words[2]<=a.words[3]&&a.words[3]<=bytes.size;
+        if(!valid){fail(err,errc::malformed,region.source.begin,"RS part anchor refinement did not complete");return failed();}
+        if(!decode_part_name({bytes.data+size_t(a.words[2]),size_t(a.words[3]-a.words[2])},&part_name,err))return failed();
+        memory_->note_copy(part_name.size());
+        part_anchor={{part_name.data(),part_name.size()},numbers[0]};named_part=true;
+      }
+    }
     object_handle handle{}, source_handle{}; object_stats stats{}; run_handle run{}; run_stats run_stats{}; int written{};
     merger_handle cursor_merger{}; resident_merger_random_status_report random_cursor{};
     if (kind==command_kind::merger_optimize_step || kind==command_kind::merger_optimize_status) {
@@ -4673,8 +4756,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       rs_fold_handle carrier{},source0{},source1{},fold{};resident_rs_part_display_report report{};
       rs_part_family_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;
       if(!workspace.lookup_rs_fold(names[1],carrier,err)||!workspace.lookup_rs_fold(names[2],source0,err)||
-         !workspace.lookup_rs_fold(names[3],source1,err)||
-         !workspace.create_rs_part_display(names[0],carrier,numbers[0],source0,source1,numbers[1],numbers[2],limits,fold,report,err))return failed();
+         !workspace.lookup_rs_fold(names[3],source1,err))return failed();
+      const bool displayed=named_part?
+        workspace.create_rs_part_display(names[0],carrier,part_anchor,source0,source1,numbers[1],numbers[2],limits,fold,report,err):
+        workspace.create_rs_part_display(names[0],carrier,numbers[0],source0,source1,numbers[1],numbers[2],limits,fold,report,err);
+      if(!displayed)return failed();
       ++impl_->committed;
       if(output){
         const auto& family=report.family_preparation;const auto& display=report.display;
@@ -4721,7 +4807,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       const size_t source_count=part3?3:2;
       if(!workspace.lookup_rs_fold(names[1],carrier,err))return failed();
       for(size_t i=0;i<source_count;++i)if(!workspace.lookup_rs_fold(names[i+2],sources[i],err))return failed();
-      if(!workspace.create_rs_part_joint(names[0],carrier,numbers[0],sources,source_count,family_limits,limits,fold,report,err))return failed();
+      const bool optimized=named_part?
+        workspace.create_rs_part_joint(names[0],carrier,part_anchor,sources,source_count,family_limits,limits,fold,report,err):
+        workspace.create_rs_part_joint(names[0],carrier,numbers[0],sources,source_count,family_limits,limits,fold,report,err);
+      if(!optimized)return failed();
       ++impl_->committed;
       if(output){
         const auto& family=report.family_preparation;const auto& joint=report.optimization;const auto& display=joint.final_display;
@@ -6529,6 +6618,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bnb_cached_early3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); three-donor cached BnB with tile-prefix cutoff.\n"
         "rs_part_bnb3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); three-donor search with admissible left-prefix pruning.\n"
         "rs_part_bnb_cached3(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,SOURCE2); three-donor BnB with all-class RIGHT response minima.\n"
+        "Every rs_part operation also accepts clade(\"FULL_LOGICAL_NAME\",PART_LEAVES) in place of PART_LEAVES; selects the exact proper clade containing that leaf in the current carrier.\n"
         "rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
         "rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
         "Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"

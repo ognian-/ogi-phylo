@@ -265,6 +265,15 @@ struct resident_rs_part_display_report {
   uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
+// A locator within the CURRENT fixed carrier: full logical descendant name
+// plus exact clade cardinality. Clades containing that unique leaf form one
+// strictly growing ancestor chain. This pair is not a persistent clade key
+// across topology changes. The family retains the selected exact canonical
+// members and current carrier; donor admission compares every member.
+struct rs_part_anchor_selector {
+  byte_view descendant{};
+  uint64_t leaves{};
+};
 struct resident_rs_part_joint_report {
   rs_fold_handle carrier{},sources[3]{},result{};
   rs_part_family_metrics family_preparation{};rs_part_joint_metrics optimization{};
@@ -2161,6 +2170,12 @@ class workspace {
   entry objects_[16]{};
   rs_budget_holder* rs_budgets_{};
   void reclaim_rs_budgets() noexcept;
+  bool create_rs_part_display_selected(const char*,rs_fold_handle,uint64_t,const byte_view*,
+      rs_fold_handle,rs_fold_handle,uint64_t,uint64_t,rs_part_family_limits,
+      rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;
+  bool create_rs_part_joint_selected(const char*,rs_fold_handle,uint64_t,const byte_view*,
+      const rs_fold_handle*,size_t,rs_part_family_limits,rs_part_joint_limits,
+      rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;
   run_owner* run_{};
   uint64_t run_generation_{1};
   merger_owner* merger_{};
@@ -2531,6 +2546,9 @@ class workspace {
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;
+  bool create_rs_part_display(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,
+      rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
+      rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;
   // cache_right selects the explicit query-local cached BnB path; its checked
   // O(C) rows share existing query/work limits and never fall back on censor.
   // bound_early_cut additionally permits proper tile-prefix pruning at the
@@ -2538,9 +2556,15 @@ class workspace {
   bool create_rs_part_joint(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
       rs_fold_handle source0,rs_fold_handle source1,rs_part_family_limits,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;
+  bool create_rs_part_joint(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,
+      rs_fold_handle source0,rs_fold_handle source1,rs_part_family_limits,rs_part_joint_limits,
+      rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;
   // A call-local ordered slice of exactly two or three donors. Source wrappers
   // may retire after this call; the published fixed output owns its topology.
   bool create_rs_part_joint(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
+      const rs_fold_handle* sources,size_t source_count,rs_part_family_limits,rs_part_joint_limits,
+      rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;
+  bool create_rs_part_joint(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,
       const rs_fold_handle* sources,size_t source_count,rs_part_family_limits,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;
   bool create_rs_context_optimized(const char* destination,rs_fold_handle carrier,uint64_t cut,

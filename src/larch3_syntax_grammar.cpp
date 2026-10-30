@@ -554,6 +554,10 @@ constexpr atom re0{atom_kind::native_terminal,{}, {},1,0}, re1{atom_kind::native
   re4{atom_kind::native_terminal,{}, {},1,4}, re5{atom_kind::native_terminal,{}, {},1,5},
   re6{atom_kind::native_terminal,{}, {},1,6}, re7{atom_kind::native_terminal,{}, {},1,7},
   re_tail{atom_kind::native_terminal,{}, {},1};
+constexpr atom part_anchor_keyword{atom_kind::literal,{"clade",5}};
+constexpr atom part_anchor_arguments[]{part_anchor_keyword,opening,re0,comma,re1,closing};
+constexpr production part_anchor_alternatives[]{{1,0,part_anchor_arguments,6}};
+constexpr syntax_description part_anchor_inner{part_anchor_alternatives,1,true};
 constexpr atom budgeted_keyword{atom_kind::literal,{"merger_walk_budgeted",20}};
 constexpr atom checkpoints_keyword{atom_kind::literal,{"merger_walk_checkpoints",23}};
 constexpr atom fanout_keyword{atom_kind::literal,{"merger_walk_fanout",18}};
@@ -1545,6 +1549,55 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
   output = prepared;
   return status::matched;
 }
+
+bool rs_part_query(object_query query) noexcept {
+  switch(query){
+    case object_query::rs_part_display:case object_query::rs_part_joint:
+    case object_query::rs_part_bnb:case object_query::rs_part_bnb_cached:
+    case object_query::rs_part_bnb_cached_early:case object_query::rs_part_joint3:
+    case object_query::rs_part_bnb_cached_early3:case object_query::rs_part_bnb3:
+    case object_query::rs_part_bnb_cached3:return true;
+    default:return false;
+  }
+}
+ckit::grammar::status recognize_part_anchor(ckit::context& context,
+    token_range range,ckit::grammarlet_handle expected_parent,part_anchor_syntax& output) noexcept {
+  output={};output.problem=context.subject().source;
+  if(!range.present||range.begin>=range.end||range.end>context.token_count())return status::native_error;
+  while(range.begin<range.end&&context.token_at(range.begin).kind==ckit::token_kind::newline)++range.begin;
+  while(range.end>range.begin&&context.token_at(range.end-1).kind==ckit::token_kind::newline)--range.end;
+  if(range.begin==range.end)return status::no_match;
+  const auto first=context.token_at(range.begin);
+  if(first.kind!=ckit::token_kind::identifier||!ckit::equal(context.text(first),ckit::literal("clade")))
+    return status::no_match;
+  size_t opening_at=range.begin+1;
+  while(opening_at<range.end&&context.token_at(opening_at).kind==ckit::token_kind::newline)++opening_at;
+  if(opening_at==range.end)return status::no_match;
+  const auto next=context.token_at(opening_at);
+  if(next.kind!=ckit::token_kind::punctuation||!ckit::equal(context.text(next),ckit::literal("(")))
+    return status::no_match;
+  output.problem={first.source.begin,context.token_at(range.end-1).source.end};
+  if(!expected_parent)return status::native_error;
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,range.begin,range.end,expected_parent,arguments);
+  if(composed!=status::matched){output.problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const auto matched=match(part_anchor_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  if(matched==status::invalid||matched==status::exhausted)return matched;
+  if(matched!=status::matched)return status::native_error;
+  if(matches.count!=1||matches.matches[0].id!=1)return status::invalid;
+  for(size_t i=0;i<2;++i){const auto& capture=matches.matches[0].captures[i];
+    if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;}
+  const auto name_range=arguments.ranges[0];
+  if(name_range.end!=name_range.begin+1||context.token_at(name_range.begin).kind!=ckit::token_kind::quoted){
+    output.problem={context.token_at(name_range.begin).source.begin,context.token_at(name_range.end-1).source.end};
+    return status::native_error;
+  }
+  output.name=name_range;output.leaves=arguments.ranges[1];return status::matched;
+}
+const char* part_anchor_signature() noexcept {return "expected clade(\"FULL_LOGICAL_NAME\",PART_LEAVES)";}
 
 ckit::grammar::status recognize_prepared_subdags_command(ckit::context& context,
     size_t begin, size_t end, prepared_subdags_command_syntax& output) noexcept {

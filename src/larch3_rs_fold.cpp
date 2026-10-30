@@ -15,6 +15,51 @@ resident_sample_budget budget_metrics(const memory_budget& budget) noexcept {
   return {budget.limit(),budget.current(),budget.peak(),budget.scratch_peak(),budget.allocation_count(),budget.tracked_copy_bytes()};
 }
 struct timer {uint64_t& out;uint64_t start{clock_ns()};~timer(){out=clock_ns()-start;}};
+bool select_part_anchor(const rs_fold& carrier,uint64_t leaves,const byte_view* descendant,
+    const rs_context_limits& limits,uint64_t& cut,uint64_t& work,uint64_t& selector_work,
+    bool& cancelled,bool joint,error& err) noexcept {
+  const auto take=[&]() noexcept {
+    if(limits.cancellation.stop_requested()){
+      cancelled=true;return fail(err,errc::resource_limit,work,joint?"RS part joint selector cancelled":"RS part selector cancelled");
+    }
+    if(work==limits.work.max_work)return fail(err,errc::resource_limit,work,
+      joint?"RS part joint selector work limit reached":"RS part selector work limit reached");
+    ++work;++selector_work;return true;
+  };
+  uint64_t named=__UINT64_MAX__;
+  if(descendant){
+    if(!descendant->size||!descendant->data)
+      return fail(err,errc::malformed,0,"RS part descendant name must be nonempty");
+    for(uint64_t rank=0;rank<carrier.observations().leaf_count();++rank){
+      if(!take())return false;
+      const auto name=carrier.name(rank);if(name.size!=descendant->size)continue;
+      bool equal=true;
+      for(size_t i=0;i<name.size;++i){if(!take())return false;if(name.data[i]!=descendant->data[i]){equal=false;break;}}
+      if(equal){named=rank;break;}
+    }
+    if(named==__UINT64_MAX__)return fail(err,errc::unsupported,0,"RS part descendant name is absent from the carrier");
+  }
+  for(uint64_t id=0;id<carrier.node_count();++id){
+    if(!take())return false;
+    const auto* node=carrier.node(id);
+    if(id==carrier.root()||node->logical_leaf!=__UINT64_MAX__||node->clade.count!=leaves)continue;
+    if(descendant){
+      bool contains{};auto members=carrier.begin_clade(id);uint64_t rank{};
+      while(carrier.next_clade(members,rank)){
+        if(!take())return false;
+        if(rank==named){contains=true;break;}
+        if(rank>named)break;
+      }
+      if(!contains)continue;
+    }
+    if(cut!=__UINT64_MAX__)return fail(err,errc::unsupported,leaves,
+      descendant?"RS part named selector is ambiguous":"RS part cardinality selector is ambiguous");
+    cut=id;
+  }
+  if(cut==__UINT64_MAX__)return fail(err,errc::unsupported,leaves,
+    descendant?"RS part named selector has no proper internal clade":"RS part cardinality selector has no proper internal clade");
+  return true;
+}
 }
 
 void workspace::reclaim_rs_budgets() noexcept {
@@ -256,6 +301,18 @@ bool workspace::union_rs_folds(const char* destination,rs_fold_handle left_handl
 bool workspace::create_rs_part_display(const char* destination,rs_fold_handle carrier_handle,uint64_t part_leaves,
     rs_fold_handle source0_handle,rs_fold_handle source1_handle,uint64_t left,uint64_t right,rs_part_family_limits limits,
     rs_fold_handle& result,resident_rs_part_display_report& report,error& err) noexcept {
+  return create_rs_part_display_selected(destination,carrier_handle,part_leaves,nullptr,source0_handle,source1_handle,
+    left,right,limits,result,report,err);
+}
+bool workspace::create_rs_part_display(const char* destination,rs_fold_handle carrier_handle,rs_part_anchor_selector selector,
+    rs_fold_handle source0_handle,rs_fold_handle source1_handle,uint64_t left,uint64_t right,rs_part_family_limits limits,
+    rs_fold_handle& result,resident_rs_part_display_report& report,error& err) noexcept {
+  return create_rs_part_display_selected(destination,carrier_handle,selector.leaves,&selector.descendant,source0_handle,source1_handle,
+    left,right,limits,result,report,err);
+}
+bool workspace::create_rs_part_display_selected(const char* destination,rs_fold_handle carrier_handle,uint64_t part_leaves,
+    const byte_view* descendant,rs_fold_handle source0_handle,rs_fold_handle source1_handle,uint64_t left,uint64_t right,rs_part_family_limits limits,
+    rs_fold_handle& result,resident_rs_part_display_report& report,error& err) noexcept {
   report={};report.carrier=carrier_handle;report.sources[0]=source0_handle;report.sources[1]=source1_handle;report.part_leaves=part_leaves;
   timer elapsed{report.total_ns};reclaim_rs_budgets();
   auto& kernel=limits.kernel;
@@ -272,15 +329,7 @@ bool workspace::create_rs_part_display(const char* destination,rs_fold_handle ca
   const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
   ogi::stop_callback caller_stop{kernel.cancellation,request_stop};ogi::stop_callback workspace_stop{options_.cancellation,request_stop};
   kernel.cancellation=cancellation.get_token();report.attempted=true;
-  for(uint64_t id=0;id<carrier->node_count();++id){
-    if(cancellation.stop_requested()){report.cancelled=true;return fail(err,errc::resource_limit,id,"RS part selector cancelled");}
-    if(report.work==kernel.work.max_work)return fail(err,errc::resource_limit,report.work,"RS part selector work limit reached");
-    ++report.work;++report.selector_work;const auto* node=carrier->node(id);
-    if(id==carrier->root()||node->logical_leaf!=__UINT64_MAX__||node->clade.count!=part_leaves)continue;
-    if(report.anchor_cut!=__UINT64_MAX__)return fail(err,errc::unsupported,part_leaves,"RS part cardinality selector is ambiguous");
-    report.anchor_cut=id;
-  }
-  if(report.anchor_cut==__UINT64_MAX__)return fail(err,errc::unsupported,part_leaves,"RS part cardinality selector has no proper internal clade");
+  if(!select_part_anchor(*carrier,part_leaves,descendant,kernel,report.anchor_cut,report.work,report.selector_work,report.cancelled,false,err))return false;
   if(!options_.controller_bytes||!options_.output_bytes||!options_.score_bytes)
     return fail(err,errc::resource_limit,0,"RS part display needs positive family/output/query budgets");
   uint64_t extra{};
@@ -331,8 +380,26 @@ bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carr
   const rs_fold_handle sources[]{source0_handle,source1_handle};
   return create_rs_part_joint(destination,carrier_handle,part_leaves,sources,2,family_limits,limits,result,report,err);
 }
+bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carrier_handle,rs_part_anchor_selector selector,
+    rs_fold_handle source0_handle,rs_fold_handle source1_handle,rs_part_family_limits family_limits,rs_part_joint_limits limits,
+    rs_fold_handle& result,resident_rs_part_joint_report& report,error& err) noexcept {
+  const rs_fold_handle sources[]{source0_handle,source1_handle};
+  return create_rs_part_joint(destination,carrier_handle,selector,sources,2,family_limits,limits,result,report,err);
+}
 bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carrier_handle,uint64_t part_leaves,
     const rs_fold_handle* source_handles,size_t source_count,rs_part_family_limits family_limits,rs_part_joint_limits limits,
+    rs_fold_handle& result,resident_rs_part_joint_report& report,error& err) noexcept {
+  return create_rs_part_joint_selected(destination,carrier_handle,part_leaves,nullptr,source_handles,source_count,
+    family_limits,limits,result,report,err);
+}
+bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carrier_handle,rs_part_anchor_selector selector,
+    const rs_fold_handle* source_handles,size_t source_count,rs_part_family_limits family_limits,rs_part_joint_limits limits,
+    rs_fold_handle& result,resident_rs_part_joint_report& report,error& err) noexcept {
+  return create_rs_part_joint_selected(destination,carrier_handle,selector.leaves,&selector.descendant,source_handles,source_count,
+    family_limits,limits,result,report,err);
+}
+bool workspace::create_rs_part_joint_selected(const char* destination,rs_fold_handle carrier_handle,uint64_t part_leaves,
+    const byte_view* descendant,const rs_fold_handle* source_handles,size_t source_count,rs_part_family_limits family_limits,rs_part_joint_limits limits,
     rs_fold_handle& result,resident_rs_part_joint_report& report,error& err) noexcept {
   const bool valid_sources=source_handles&&(source_count==2||source_count==3);
   rs_fold_handle source_copy[3]{};
@@ -368,15 +435,7 @@ bool workspace::create_rs_part_joint(const char* destination,rs_fold_handle carr
   const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
   ogi::stop_callback caller_stop{kernel.cancellation,request_stop};ogi::stop_callback workspace_stop{options_.cancellation,request_stop};
   kernel.cancellation=cancellation.get_token();report.attempted=true;
-  for(uint64_t id=0;id<carrier->node_count();++id){
-    if(cancellation.stop_requested()){report.cancelled=true;return fail(err,errc::resource_limit,id,"RS part joint selector cancelled");}
-    if(report.work==kernel.work.max_work)return fail(err,errc::resource_limit,report.work,"RS part joint selector work limit reached");
-    ++report.work;++report.selector_work;const auto* node=carrier->node(id);
-    if(id==carrier->root()||node->logical_leaf!=__UINT64_MAX__||node->clade.count!=part_leaves)continue;
-    if(report.anchor_cut!=__UINT64_MAX__)return fail(err,errc::unsupported,part_leaves,"RS part cardinality selector is ambiguous");
-    report.anchor_cut=id;
-  }
-  if(report.anchor_cut==__UINT64_MAX__)return fail(err,errc::unsupported,part_leaves,"RS part cardinality selector has no proper internal clade");
+  if(!select_part_anchor(*carrier,part_leaves,descendant,kernel,report.anchor_cut,report.work,report.selector_work,report.cancelled,true,err))return false;
   if(!options_.controller_bytes||!options_.output_bytes||!options_.score_bytes)
     return fail(err,errc::resource_limit,0,"RS part joint needs positive family/output/query budgets");
   uint64_t extra{};

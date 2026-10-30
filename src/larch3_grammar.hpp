@@ -16,6 +16,10 @@ inline constexpr uint64_t optimize_drift_policy_key = 0x6c61726368330003ULL;
 inline constexpr uint64_t optimize_execution_policy_key = 0x6c61726368330004ULL;
 // Optional nonnegative scoring policy: words0..3 are kind, PC, NC, QUERY.
 inline constexpr uint64_t optimize_scoring_policy_key = 0x6c61726368330005ULL;
+// Optional exact part-anchor name on the SAME part command owner. Words0..4
+// are kind, query, begin, end, captured owner. Main ready word15 distinguishes
+// the named selector; syntax word15 remains0.
+inline constexpr uint64_t part_anchor_key = 0x6c61726368330006ULL;
 inline constexpr uint64_t load_kind = 1, stats_kind = 2, drop_kind = 12,
                                  save_kind = 14, validate_kind = 19;
 inline constexpr uint64_t fitch_kind = 15, merge_kind = 16, merge_prepared_kind = 47;
@@ -102,6 +106,14 @@ enum class object_path : uint64_t { none, quoted, named };
 enum class save_format : uint64_t { native, newick };
 // The stats family owns a bounded query selector; no 65th candidate bit.
 enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3, rs_part_bnb3, rs_part_bnb_cached3 };
+bool rs_part_query(object_query) noexcept;
+struct part_anchor_syntax {
+  ckit::grammar::token_range name{},leaves{};
+  ckit::span problem{};
+};
+ckit::grammar::status recognize_part_anchor(ckit::context&,ckit::grammar::token_range,
+    ckit::grammarlet_handle expected_parent,part_anchor_syntax&) noexcept;
+const char* part_anchor_signature() noexcept;
 inline constexpr size_t object_query_word=13;
 // Four-name part layout: names1..8, numbers9..11/count12,
 // query13/environment14/tag15. Existing sixteen-word fact stays unchanged.
