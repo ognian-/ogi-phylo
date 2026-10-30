@@ -16,6 +16,54 @@ def prefix(a, b):
             'rs_union(grammar,carrier,other);rs_drop(other);')
 
 
+CONTEXT_COMPLETION_FIELDS = ("candidate_completion_tiles", "candidate_checks",
+                             "candidate_rejected_class_cells", "candidate_skipped_classes", "candidate_skipped_tiles")
+
+
+def assert_context_counts(test, row):
+    classes, candidates, scored, rejected = (int(row[key]) for key in
+        ("classes", "candidates", "candidates_scored", "candidates_rejected"))
+    listed, capacity, batches = (int(row[key]) for key in ("listed_alternatives", "batch_capacity", "batches"))
+    cells, processed, skipped = (int(row[key]) for key in
+        ("class_candidate_cells", "candidate_rejected_class_cells", "candidate_skipped_classes"))
+    test.assertEqual(candidates, listed + 1)
+    test.assertEqual(scored + rejected, candidates)
+    test.assertGreaterEqual(scored, 1)  # The independently scored identity is ordinal0.
+    test.assertEqual(cells, classes * (scored - 1) + processed)
+    test.assertEqual(processed + skipped, classes * rejected)
+    test.assertEqual(capacity, min(64, listed))
+    test.assertEqual(batches, (listed + capacity - 1) // capacity)
+    test.assertGreater(int(row["batch_capacity_bytes"]), 0)
+    test.assertEqual(row["identity_verifications"], "1")
+    test.assertGreater(int(row["identity_score_work"]), 0)
+    test.assertGreaterEqual(int(row["identity_work"]), int(row["identity_score_work"]))
+    test.assertGreaterEqual(int(row["identity_node_class_cells"]), classes)
+    attempts, verified = (int(row[key]) for key in ("incumbent_attempts", "incumbents_verified"))
+    test.assertEqual(attempts, verified)
+    test.assertGreaterEqual(int(row["incumbent_work"]), int(row["incumbent_score_work"]))
+    test.assertGreaterEqual(int(row["optimization_work"]), int(row["identity_work"]) + int(row["incumbent_work"]))
+    if not verified:
+        for key in ("incumbent_work", "incumbent_score_work", "incumbent_node_class_cells",
+                    "incumbent_materialized_nodes", "incumbent_topology_copy_bytes"):
+            test.assertEqual(row[key], "0", key)
+    actual_prefix, width = (int(row[key]) for key in ("classes_completed", "max_tile_classes"))
+    test.assertGreaterEqual(actual_prefix, 1)
+    test.assertLessEqual(actual_prefix, classes)
+    if scored > 1:
+        test.assertEqual(actual_prefix, classes)
+    else:
+        test.assertLess(actual_prefix, classes)
+    test.assertEqual(int(row["candidate_checks"]), int(row["candidate_completion_tiles"]) - (scored - 1))
+    test.assertGreaterEqual(processed, rejected)
+    test.assertGreaterEqual(skipped, rejected)
+    test.assertGreaterEqual(int(row["candidate_skipped_tiles"]), rejected)
+    if batches == 1:
+        test.assertEqual(int(row["tiles"]), (actual_prefix + width - 1) // width)
+        test.assertEqual(int(row["node_class_cells"]), int(row["reachable_forms"]) * actual_prefix)
+    test.assertEqual(int(row["work"]), int(row["preparation_work"]) + int(row["optimization_work"]))
+    test.assertEqual((row["context_output_current_bytes"], row["query_current_bytes"]), ("0", "0"))
+
+
 class RsContextJointCli(unittest.TestCase):
     def invoke(self, source="", flags=()):
         return subprocess.run([str(OPTIONS.larch3), *LIMITS, *flags], input=source,
@@ -49,9 +97,11 @@ class RsContextJointCli(unittest.TestCase):
                                         "classes": "2", "classes_completed": "2", "sites": "7", "logical_leaves": "6", "class_candidate_cells": "4", "materialized_nodes": "11",
                                         "context_output_current_bytes": "0", "query_current_bytes": "0", "published": "1"}
                             self.assertEqual({key: row[key] for key in expected}, expected)
+                            assert_context_counts(self, row)
                             self.assertEqual(int(row["work"]), int(row["preparation_work"]) + int(row["optimization_work"]))
                             self.assertEqual(row["tiles"], "2" if tile == "1" else "1")
                             identity = rows[1]
+                            assert_context_counts(self, identity)
                             self.assertEqual(tuple(identity[k] for k in ("total", "selected_candidate", "selected_identity", "improved", "candidates")), ("9", "0", "1", "0", "2"))
                             self.assertGreater(int(identity["output_current_bytes"]), 0)
                             scores = self.rows(actual, "rs_score "); self.assertEqual([(r["total"], r["ua"]) for r in scores], [("9", "0"), ("9", "0")])
@@ -78,6 +128,7 @@ class RsContextJointCli(unittest.TestCase):
                         self.assertEqual(tuple(row[k] for k in ("baseline_total", "total", "ua", "selected_candidate", "improved")), (baseline, total, ua, ordinal, improved))
                         self.assertEqual((independent["total"], independent["ua"]), (total, ua))
                         self.assertEqual((row["verified_total"], row["verified_ua"], row["published"]), (total, ua, "1"))
+                        assert_context_counts(self, row)
 
     def test_three_names_before_all_numeric_folds_and_atomic_runtime_prefix(self):
         with tempfile.TemporaryDirectory(prefix="ogi-context-joint-shape-") as temporary:
