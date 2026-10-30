@@ -1,0 +1,280 @@
+#include "rs_spr_internal.hpp"
+
+namespace ogi_phylo::rs_spr_detail {
+namespace {
+constexpr uint64_t none=__UINT64_MAX__;
+using rs_context_detail::fixed_tree;
+using rs_context_detail::message;
+using rs_context_detail::cost_row;
+using rs_context_detail::meter;
+bool count(uint64_t& value,uint64_t n,error& err) noexcept {
+  uint64_t next{};
+  if(!checked_add(value,n,next))return fail(err,errc::overflow,0,"RS SPR reuse counter overflows");
+  value=next;return true;
+}
+bool copied(uint64_t bytes,memory_budget& memory,rs_spr_metrics& report,error& err) noexcept {
+  if(!count(report.reuse_copy_bytes,bytes,err))return false;
+  memory.note_copy(bytes);return true;
+}
+bool response(const message& value,unsigned state,uint64_t& cost,error& err) noexcept {
+  if(!value.states||value.states>15||value.minimum==none)
+    return fail(err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
+  return rs_context_detail::sum_cost(value.minimum,uint64_t(!(value.states&(1u<<state))),cost,err);
+}
+bool attach(const cost_row& raw,message& result,error& err) noexcept {
+  auto best=raw.cost[0];
+  for(unsigned a=1;a<4;++a)if(raw.cost[a]<best)best=raw.cost[a];
+  if(best==none)return fail(err,errc::invalid_graph,0,"RS SPR reuse response has no feasible state");
+  uint8_t states{};
+  for(unsigned a=0;a<4;++a)if(raw.cost[a]==best)states|=uint8_t(1u<<a);
+  result={best,states};return true;
+}
+struct responses {
+  const fixed_tree& whole;
+  const buffer<uint64_t>& source_index;
+  const buffer<uint64_t>& patch_index;
+  const buffer<message>& frozen;
+  const buffer<message>& patched;
+  uint64_t width{},columns{},ready{};
+  meter& work;rs_spr_metrics& report;
+  const message* get(uint64_t source,uint64_t col) noexcept {
+    if(!work.take())return nullptr;
+    if(source>=source_index.size()||source>=patch_index.size()||col>=columns||col>=width){
+      fail(work.err,errc::invalid_graph,source,"RS SPR reuse response index is invalid");return nullptr;
+    }
+    const auto patch=patch_index[size_t(source)];const message* result{};
+    if(patch!=none){
+      if(patch>=ready||patch>=whole.nodes.size()){
+        fail(work.err,errc::invalid_graph,source,"RS SPR reuse patch is not ready");return nullptr;
+      }
+      if(!count(report.patched_message_reads,1,work.err))return nullptr;
+      result=&patched[size_t(patch*width+col)];
+    }else{
+      const auto id=source_index[size_t(source)];
+      if(id>=whole.nodes.size()){
+        fail(work.err,errc::invalid_graph,source,"RS SPR frozen FORM is unavailable");return nullptr;
+      }
+      if(!count(report.reused_message_reads,1,work.err))return nullptr;
+      result=&frozen[size_t(id*width+col)];
+    }
+    if(!result->states||result->states>15||result->minimum==none){
+      fail(work.err,errc::invalid_graph,source,"RS SPR reused attached response is invalid");return nullptr;
+    }
+    if(result->states!=15&&result->minimum==none-1){
+      fail(work.err,errc::overflow,source,"RS SPR reused attached response overflows a state");return nullptr;
+    }
+    return result;
+  }
+};
+bool patch_tile(const fixed_tree& whole,uint64_t suppressed,uint64_t sibling,const buffer<uint64_t>& path,
+    buffer<message>& patched,responses& view,meter& work,rs_spr_metrics& report) noexcept {
+  for(size_t row=0;row<path.size();++row){
+    const auto id=path[row];const auto& node=whole.nodes[size_t(id)];
+    if(node.child_count!=2)return fail(work.err,errc::invalid_graph,node.source,"RS SPR patch is not binary");
+    auto left=whole.children[size_t(node.children_begin)],right=whole.children[size_t(node.children_begin+1)];
+    if(left==suppressed)left=sibling;
+    if(right==suppressed)right=sibling;
+    for(uint64_t col=0;col<view.columns;++col){
+      if(!work.take())return false;
+      uint64_t all{},changed{};
+      if(!checked_add(report.inside_node_class_cells,1,all)||!checked_add(report.patched_node_class_cells,1,changed))
+        return fail(work.err,errc::overflow,id,"RS SPR patch cell counter overflows");
+      report.inside_node_class_cells=all;report.patched_node_class_cells=changed;
+      const auto* a=view.get(whole.nodes[size_t(left)].source,col);
+      if(!a)return false;
+      const auto* b=view.get(whole.nodes[size_t(right)].source,col);
+      if(!b)return false;
+      cost_row raw{};
+      for(unsigned state=0;state<4;++state){
+        if(!work.take())return false;
+        uint64_t x{},y{};
+        if(!response(*a,state,x,work.err)||!response(*b,state,y,work.err)||
+           !rs_context_detail::sum_cost(x,y,raw.cost[state],work.err))return false;
+      }
+      if(!attach(raw,patched[size_t(row*view.width+col)],work.err))return false;
+    }
+    view.ready=row+1;
+  }
+  return work.take(0);
+}
+bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t first,
+    buffer<message>& incoming,responses& view,meter& work,rs_spr_metrics& report) noexcept {
+  for(size_t id=0;id<residual.nodes.size();++id){
+    const auto& node=residual.nodes[id];
+    for(uint64_t col=0;col<view.columns;++col){
+      if(!work.take()||!count(report.outside_node_class_cells,1,work.err))return false;
+      if(!id){
+        const auto* cls=classes.class_info(first+col);
+        if(!cls||cls->reference>3)return fail(work.err,errc::invalid_graph,first+col,"RS SPR reuse reference is invalid");
+        incoming[size_t(col)]={0,uint8_t(1u<<cls->reference)};continue;
+      }
+      if(node.parent>=id)return fail(work.err,errc::invalid_graph,id,"RS SPR reused residual parent is invalid");
+      const auto& p=residual.nodes[size_t(node.parent)];
+      if(p.child_count!=2)return fail(work.err,errc::invalid_graph,id,"RS SPR reused residual is not binary");
+      const auto left=residual.children[size_t(p.children_begin)],right=residual.children[size_t(p.children_begin+1)];
+      const auto sibling=left==id?right:left;
+      if((left!=id&&right!=id)||sibling>=residual.nodes.size())return fail(work.err,errc::invalid_graph,id,"RS SPR reused sibling is invalid");
+      const auto* part=view.get(residual.nodes[size_t(sibling)].source,col);
+      if(!part)return false;
+      cost_row raw{};
+      for(unsigned state=0;state<4;++state){
+        if(!work.take())return false;
+        uint64_t x{},y{};
+        if(!response(incoming[size_t(node.parent*view.width+col)],state,x,work.err)||!response(*part,state,y,work.err)||
+           !rs_context_detail::sum_cost(x,y,raw.cost[state],work.err))return false;
+      }
+      if(!attach(raw,incoming[size_t(id*view.width+col)],work.err))return false;
+    }
+  }
+  return work.take(0);
+}
+} // namespace
+bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uint64_t>& source_index,
+    const buffer<uint64_t>& subtree,const rs_spr_limits& limits,memory_budget& memory,meter& work,
+    rs_spr_metrics& report,sweep_rank& rank) noexcept {
+  const auto begin=report.work;
+  const bool completed=[&]() noexcept {
+    const auto n=whole.nodes.size(),width=report.max_tile_classes;
+    if(!limits.cut_batch||limits.cut_batch>64||source_index.size()!=n||subtree.size()!=n)
+      return fail(work.err,errc::invalid_graph,0,"RS SPR reuse inputs are invalid");
+    for(uint64_t source_id=0;source_id<n;++source_id){
+      if(!work.take())return false;
+      const auto local=source_index[size_t(source_id)];
+      if(local&&local<n&&n-subtree[size_t(local)]-2)
+        if(!count(report.reuse_positive_cuts,1,work.err))return false;
+    }
+    if(!report.reuse_positive_cuts){
+      if(report.moves)return fail(work.err,errc::invalid_graph,0,"RS SPR zero-target admission disagrees");
+      if(!work.take(report.cuts)||!count(report.cuts_started,report.cuts,work.err)||
+         !count(report.cuts_completed,report.cuts,work.err))return false;
+      return work.take(0);
+    }
+    const auto capacity=report.reuse_positive_cuts<limits.cut_batch?report.reuse_positive_cuts:limits.cut_batch;
+    uint64_t cells{},scalars{};
+    if(!checked_mul(n,width,cells)||!checked_mul(n,capacity,scalars)||cells>__SIZE_MAX__||scalars>__SIZE_MAX__||n>__SIZE_MAX__)
+      return fail(work.err,errc::overflow,0,"RS SPR reuse buffer span overflows");
+    report.reuse_batch_capacity=capacity;report.reuse_scalar_cells=scalars;
+    buffer<message> frozen{memory,true},patched{memory,true},incoming{memory,true};
+    buffer<cost_row> raw{memory,true};buffer<uint64_t> totals{memory,true},cuts{memory,true},patch_index{memory,true},path{memory,true};
+    fixed_tree residual{memory};
+    const auto memory_begin=memory.scratch_current();
+    const bool allocated=[&]() noexcept {
+      const auto table_begin=memory.scratch_current();
+      const bool table=totals.resize(size_t(scalars),work.err);
+      report.reuse_scalar_bytes=memory.scratch_current()-table_begin;
+      if(!table)return false;
+      if(!frozen.resize(size_t(cells),work.err)||!patched.resize(size_t(cells),work.err)||!incoming.resize(size_t(cells),work.err)||
+         !raw.resize(size_t(width),work.err)||!cuts.resize(size_t(capacity),work.err)||!patch_index.resize(n,work.err)||
+         !path.resize(n,work.err)||!residual.nodes.resize(n,work.err)||!residual.children.resize(n-1,work.err))return false;
+      path.clear();residual.nodes.clear();residual.children.clear();return true;
+    }();
+    report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
+    if(!allocated||!work.take(0))return false;
+    uint64_t next{};
+    while(next<n){
+      if(!work.take())return false;
+      uint64_t used{};
+      while(next<n&&used<capacity){
+        if(!work.take())return false;
+        const auto source_id=next++,local=source_index[size_t(source_id)];
+        if(!local||local==none)continue;
+        if(!count(report.cuts_started,1,work.err))return false;
+        if(n-subtree[size_t(local)]-2==0){
+          if(!count(report.cuts_completed,1,work.err))return false;
+          continue;
+        }
+        cuts[size_t(used++)]=source_id;
+        if(!copied(sizeof(uint64_t),memory,report,work.err))return false;
+      }
+      if(!used)break;
+      if(!count(report.reuse_batches,1,work.err))return false;
+      for(uint64_t i=0;i<used*n;++i){if(!work.take())return false;totals[size_t(i)]=none;}
+      for(uint64_t first=0;first<report.classes;){
+        if(!work.take()||!count(report.frozen_tiles,1,work.err))return false;
+        const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
+        const auto before=report.inside_node_class_cells;
+        const bool frozen_ready=rs_context_detail::inside_tile(source,source.observations(),whole,first,columns,width,
+          frozen,raw,work,report.inside_node_class_cells);
+        if(!count(report.frozen_node_class_cells,report.inside_node_class_cells-before,work.err))return false;
+        if(!frozen_ready)return false;
+        for(uint64_t b=0;b<used;++b){
+          if(!work.take()||!count(report.tiles,1,work.err)||!count(report.reuse_plan_replays,1,work.err))return false;
+          const auto local=source_index[size_t(cuts[size_t(b)])],parent=whole.nodes[size_t(local)].parent;
+          const auto& p=whole.nodes[size_t(parent)];
+          const auto left=whole.children[size_t(p.children_begin)],right=whole.children[size_t(p.children_begin+1)];
+          const auto sibling=left==local?right:left;
+          uint64_t bridge{};residual.nodes.clear();residual.children.clear();path.clear();
+          const auto plan_begin=report.work;
+          const bool planned=[&]() noexcept {
+            if(!prepare_residual(whole,local,residual,bridge,work))return false;
+            for(auto& value:patch_index){if(!work.take())return false;value=none;}
+            auto ancestor=whole.nodes[size_t(parent)].parent;
+            while(ancestor!=none){
+              if(!work.take())return false;
+              if(ancestor>=n||path.size()>=n)return fail(work.err,errc::invalid_graph,ancestor,"RS SPR ancestor path is invalid");
+              patch_index[size_t(whole.nodes[size_t(ancestor)].source)]=path.size();
+              if(!path.push(ancestor,work.err)||!copied(sizeof(uint64_t),memory,report,work.err))return false;
+              ancestor=whole.nodes[size_t(ancestor)].parent;
+            }
+            return work.take(0);
+          }();
+          if(!count(report.reuse_plan_work,report.work-plan_begin,work.err))return false;
+          uint64_t node_bytes{},child_bytes{},bytes{};
+          if(!checked_mul(residual.nodes.size(),sizeof(rs_context_detail::fixed_node),node_bytes)||
+             !checked_mul(residual.children.size(),sizeof(uint64_t),child_bytes)||!checked_add(node_bytes,child_bytes,bytes))
+            return fail(work.err,errc::overflow,0,"RS SPR residual copy span overflows");
+          if(!copied(bytes,memory,report,work.err))return false;
+          if(!planned)return false;
+          responses view{whole,source_index,patch_index,frozen,patched,width,columns,0,work,report};
+          const auto patch_begin=report.work;
+          const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
+          if(!count(report.reuse_patch_work,report.work-patch_begin,work.err))return false;
+          if(!patch_ready||!incoming_tile(residual,source.observations(),first,incoming,view,work,report))return false;
+          for(size_t target=0;target<residual.nodes.size();++target){
+            const auto target_source=residual.nodes[target].source;
+            if(target_source==bridge)continue;
+            for(uint64_t col=0;col<columns;++col){
+              if(!work.take()||!count(report.target_class_cells,1,work.err))return false;
+              auto& total=totals[size_t(b*n+target_source)];
+              if(!first&&!col)total=0;
+              const auto* x=view.get(cuts[size_t(b)],col);
+              if(!x)return false;
+              const auto* part=view.get(target_source,col);
+              if(!part)return false;
+              auto minimum=none;
+              for(unsigned state=0;state<4;++state){
+                if(!work.take())return false;
+                uint64_t a{},z{},d{},sum{};
+                if(!response(*x,state,a,work.err)||!response(*part,state,z,work.err)||
+                   !response(incoming[size_t(target*width+col)],state,d,work.err)||
+                   !rs_context_detail::sum_cost(a,z,sum,work.err)||!rs_context_detail::sum_cost(sum,d,sum,work.err))return false;
+                if(sum<minimum)minimum=sum;
+              }
+              const auto* cls=source.observations().class_info(first+col);uint64_t weighted{};
+              if(!cls||!checked_mul(minimum,cls->weight,weighted)||!checked_add(total,weighted,total))
+                return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
+            }
+          }
+          if(!work.take(0))return false;
+          if(first+columns>report.classes_completed)report.classes_completed=first+columns;
+        }
+        first+=columns;
+      }
+      for(uint64_t b=0;b<used;++b){
+        const auto cut=cuts[size_t(b)],local=source_index[size_t(cut)];
+        for(uint64_t target=0;target<n;++target){
+          if(!work.take())return false;
+          if(totals[size_t(b*n+target)]<rank.score)rank={totals[size_t(b*n+target)],cut,target};
+        }
+        if(!work.take(0)||!count(report.moves_scored,n-subtree[size_t(local)]-2,work.err)||
+           !count(report.cuts_completed,1,work.err))return false;
+      }
+    }
+    if(report.cuts_completed!=report.cuts||report.moves_scored!=report.moves)
+      return fail(work.err,errc::invalid_graph,0,"RS SPR reused sweep coverage disagrees");
+    return work.take(0);
+  }();
+  if(!count(report.reuse_work,report.work-begin,work.err))return false;
+  return completed;
+}
+} // namespace ogi_phylo::rs_spr_detail

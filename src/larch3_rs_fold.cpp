@@ -262,6 +262,7 @@ bool workspace::create_rs_spr_descent(const char* destination,rs_fold_handle sou
   if(sweep.tile_classes>options_.tile_sites)sweep.tile_classes=options_.tile_sites;
   report.max_work=sweep.work.max_work;report.max_sweeps=limits.max_sweeps;report.max_classes=sweep.max_classes;
   report.tile_classes=sweep.tile_classes;report.max_cuts=sweep.max_cuts;report.max_moves=sweep.max_moves;
+  report.reuse_inside=sweep.reuse_inside;report.cut_batch=sweep.cut_batch;
   uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
   auto* source_budget=objects_[source_handle.slot].private_budget;

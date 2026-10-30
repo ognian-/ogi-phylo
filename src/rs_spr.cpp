@@ -86,6 +86,20 @@ bool incoming_tile(const fixed_tree& tree,const rs_tree& classes,uint64_t first,
 } // namespace
 
 namespace rs_spr_detail {
+bool prepare_residual(const fixed_tree& whole,uint64_t cut,fixed_tree& residual,uint64_t& bridge,meter& work) noexcept {
+  if(!work.take())return false;
+  if(!cut||cut>=whole.nodes.size())return fail(work.err,errc::invalid_graph,cut,"RS SPR residual cut is invalid");
+  const auto parent=whole.nodes[size_t(cut)].parent;
+  if(parent>=whole.nodes.size())return fail(work.err,errc::invalid_graph,cut,"RS SPR residual parent is invalid");
+  const auto& p=whole.nodes[size_t(parent)];
+  if(p.child_count!=2)return fail(work.err,errc::invalid_graph,parent,"RS SPR residual parent is not binary");
+  const auto a=whole.children[size_t(p.children_begin)],b=whole.children[size_t(p.children_begin+1)];
+  const auto sibling=a==cut?b:a;
+  if((a!=cut&&b!=cut)||sibling>=whole.nodes.size())return fail(work.err,errc::invalid_graph,cut,"RS SPR residual sibling is invalid");
+  bridge=whole.nodes[size_t(sibling)].source;
+  return component(whole,parent?0:sibling,parent,sibling,residual,work);
+}
+
 bool snapshot(const fixed_tree& whole,uint64_t source_cut,uint64_t target,
     rs_materialize_detail::tree& out,memory_budget& memory,meter& work) noexcept {
   out.nodes.clear();out.children.clear();
@@ -169,6 +183,7 @@ bool rs_fold::spr_sweep_from(const rs_fold& source,const load_options& output,me
      output.memory==source.storage_->observation_owner_->memory_||&query==source.storage_->observation_owner_->memory_){
     report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS SPR needs private output and query budgets");}
   report.nodes=source.node_count();report.classes=source.observations().class_count();
+  report.reuse_enabled=limits.reuse_inside;
   report.sites=source.observations().site_count();report.logical_leaves=source.observations().leaf_count();
   rs_context_limits local_limits{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,.cancellation=limits.cancellation};
   meter work{local_limits,report.work,report.cancelled,err};
@@ -178,6 +193,8 @@ bool rs_fold::spr_sweep_from(const rs_fold& source,const load_options& output,me
   const bool complete=[&]() noexcept {
     if(!work.take())return false;
     if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"RS SPR tile width must be positive");
+    if(limits.reuse_inside&&(!limits.cut_batch||limits.cut_batch>64))
+      return fail(err,errc::invalid_graph,limits.cut_batch,"RS SPR reuse cut batch must be 1..64");
     if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"RS SPR class limit reached");
     if(output.root_boundary.storage||output.root_boundary.genome.id||output.root_boundary.genome.count)
       return fail(err,errc::unsupported,0,"RS SPR keeps the original fixed-reference UA");
@@ -220,6 +237,12 @@ bool rs_fold::spr_sweep_from(const rs_fold& source,const load_options& output,me
       const bool swept=[&]() noexcept {
         const auto width=report.classes<limits.tile_classes?report.classes:limits.tile_classes;
         report.max_tile_classes=width;
+        if(limits.reuse_inside){
+          rs_spr_detail::sweep_rank rank{best,selected_cut,selected_target};
+          const bool scored=rs_spr_detail::reuse_search(source,whole,index,subtree,limits,query,work,report,rank);
+          if(scored){best=rank.score;selected_cut=rank.cut;selected_target=rank.target;}
+          return scored;
+        }
         rs_spr_detail::cut_tree cut{query};buffer<message> pruned{query,true},residual{query,true},incoming{query,true};
         buffer<cost_row> raw{query,true};buffer<uint64_t> totals{query,true};
         for(uint64_t source_id=0;source_id<report.nodes;++source_id){

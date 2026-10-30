@@ -242,6 +242,7 @@ struct resident_rs_spr_descent_report {
   rs_spr_descent_metrics descent{};
   resident_sample_budget output{},alternate{},query{};
   uint64_t max_work{},max_sweeps{},max_classes{},tile_classes{},max_cuts{},max_moves{};
+  uint64_t cut_batch{};bool reuse_inside{};
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };

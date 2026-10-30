@@ -10,6 +10,9 @@ namespace ogi_phylo {
 struct rs_spr_limits {
   rs_limits work{100000000000ULL};
   uint64_t max_classes{1000000},tile_classes{16},max_cuts{100000},max_moves{100000000};
+  // Opt-in bounded cut-batch reuse. OFF keeps the direct engine unchanged.
+  // ON requires 1..64; actual scalar storage clips to positive-target cuts.
+  bool reuse_inside{false};uint64_t cut_batch{64};
   ogi::stop_token cancellation{};
 };
 struct rs_spr_metrics {
@@ -20,8 +23,18 @@ struct rs_spr_metrics {
   // remain admitted work prefixes; only completed cuts add moves_scored.
   // classes_completed is the largest successful tile prefix of any cut,
   // not a sum across replays. tiles counts attempted per-cut tile evaluations.
+  // Reuse may finish zero-target cuts while admitting a batch: these are
+  // actual cut counts, not necessarily a contiguous source-order prefix.
   uint64_t cuts_started{},cuts_completed{},moves_scored{},classes_completed{};
   uint64_t tiles{},max_tile_classes{},inside_node_class_cells{},outside_node_class_cells{},target_class_cells{};
+  // ON only: actual whole-carrier and ancestor cells sum to inside cells.
+  // tiles remains cut/tile attempts; frozen_tiles counts shared kernel calls.
+  uint64_t reuse_batch_capacity{},reuse_batches{},reuse_positive_cuts{},reuse_scalar_cells{},reuse_scalar_bytes{},reuse_buffer_bytes{};
+  uint64_t frozen_tiles{},frozen_node_class_cells{},patched_node_class_cells{},reused_message_reads{},patched_message_reads{};
+  // Buffer charges include headers, not a phase peak. Copy bytes count ID
+  // snapshots and residual topology records, excluding derived DP/table stores
+  // and backend growth copies. Responses are borrowed views, never copied.
+  uint64_t reuse_plan_replays{},reuse_plan_work{},reuse_patch_work{},reuse_copy_bytes{},reuse_work{};
   uint64_t work{},prepare_work{},search_work{},seed_work{};
   // Seed totals are valid only when seed_verified; that flag survives a later
   // censored sweep, distinguishing a verified zero from an unscored seed.
@@ -37,7 +50,7 @@ struct rs_spr_metrics {
   rs_score_metrics verification{};
   // prepared means the complete fixed-binary neighborhood was admitted; it
   // does not imply a seed score, completed sweep or available output.
-  bool prepared{},seed_verified{},completed{},verified{},improved{},plateau{},no_eligible{},cancelled{};
+  bool prepared{},seed_verified{},completed{},verified{},improved{},plateau{},no_eligible{},cancelled{},reuse_enabled{};
 };
 enum class rs_spr_descent_outcome : uint8_t { unavailable,retained_incomplete,plateau,no_eligible };
 enum class rs_spr_descent_stop : uint8_t { none,sweep_limit,resource_limit,cancelled,invalid };
@@ -58,6 +71,7 @@ struct rs_spr_descent_metrics {
   uint64_t work{},prepare_work{},seed_work{},controller_work{},sweep_work{};
   uint64_t sweeps_attempted{},sweeps_completed{},improvements{};
   uint64_t cuts_completed{},moves_scored{},target_class_cells{};
+  uint64_t frozen_node_class_cells{},patched_node_class_cells{},reuse_plan_work{},reuse_work{},reuse_copy_bytes{};
   uint64_t seed_score{},seed_ua_score{},score{},ua_score{};
   //0 retains the initial source backing,1 primary output,2 alternate output.
   // Both output budgets outlive the call. Afterwards only the reported live

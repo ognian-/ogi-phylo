@@ -2729,7 +2729,8 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&(value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context_envelopes)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context_optimize)||
-      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_descent))){
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_descent)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_descent_reuse))){
     resolve_expression_command(context,delta,grammar_detail::rs_context_semantics());return;
   }
   if (kind == command_kind::help || kind == command_kind::quit || kind == command_kind::objects ||
@@ -4348,6 +4349,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_context_envelopes){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_context_optimize){expected.names=3;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_spr_descent){expected.names=2;expected.numbers=1;}
+    if(query==grammar_detail::object_query::rs_spr_descent_reuse){expected.names=2;expected.numbers=2;}
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
@@ -4648,9 +4650,12 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
-    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_spr_descent) {
+    } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_spr_descent||
+        query==grammar_detail::object_query::rs_spr_descent_reuse)) {
       rs_fold_handle carrier{},fold{};resident_rs_spr_descent_report report{};
       rs_spr_descent_limits limits{};limits.max_sweeps=numbers[0];limits.sweep.work.max_work=__UINT64_MAX__;
+      const bool reuse=query==grammar_detail::object_query::rs_spr_descent_reuse;
+      limits.sweep.reuse_inside=reuse;if(reuse)limits.sweep.cut_batch=numbers[1];
       if(!workspace.lookup_rs_fold(names[1],carrier,err)||
          !workspace.create_rs_spr_descent(names[0],carrier,limits,fold,report,err))return failed();
       ++impl_->committed;
@@ -4661,7 +4666,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         const char* stop=result.stop==rs_spr_descent_stop::sweep_limit?"sweep_limit":
           result.stop==rs_spr_descent_stop::resource_limit?"resource_limit":
           result.stop==rs_spr_descent_stop::cancelled?"cancelled":result.stop==rs_spr_descent_stop::invalid?"invalid":"none";
-        written=fprintf(output,"rs_spr_descent %s status=%s outcome=%s stop=%s scope=full_legal_rooted_binary_spr handle=%u:%llu",names[0],
+        written=fprintf(output,"%s %s status=%s outcome=%s stop=%s scope=full_legal_rooted_binary_spr handle=%u:%llu",
+          reuse?"rs_spr_descent_reuse":"rs_spr_descent",names[0],
           result.completed?"complete":"incomplete",outcome,stop,fold.slot,static_cast<unsigned long long>(fold.generation));
         const response_number fields[]{
           {"total",result.score},{"ua",result.ua_score},{"seed_total",result.seed_score},{"seed_ua",result.seed_ua_score},
@@ -4674,12 +4680,29 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"controller_work",result.controller_work},{"sweep_work",result.sweep_work},
           {"sweeps_attempted",result.sweeps_attempted},{"sweeps_completed",result.sweeps_completed},{"improvements",result.improvements},
           {"cuts_completed",result.cuts_completed},{"moves_scored",result.moves_scored},{"target_class_cells",result.target_class_cells},
+          {"reuse_inside",report.reuse_inside},{"cut_batch",report.cut_batch},
+          {"frozen_node_class_cells",result.frozen_node_class_cells},{"patched_node_class_cells",result.patched_node_class_cells},
+          {"reuse_plan_work",result.reuse_plan_work},{"reuse_work",result.reuse_work},{"reuse_copy_bytes",result.reuse_copy_bytes},
           {"last_sweep_status",uint64_t(result.last_sweep.status)},{"last_sweep_completed",result.last_sweep.completed},
           {"last_sweep_verified",result.last_sweep.verified},{"last_sweep_work",result.last_sweep.work},
           {"last_sweep_cuts_completed",result.last_sweep.cuts_completed},{"last_sweep_moves_scored",result.last_sweep.moves_scored},
           {"last_sweep_target_class_cells",result.last_sweep.target_class_cells},{"last_sweep_total",result.last_sweep.score},
           {"last_sweep_ua",result.last_sweep.ua_score},{"last_sweep_seed_verified",result.last_sweep.seed_verified},
           {"last_sweep_seed_total",result.last_sweep.seed_score},{"last_sweep_seed_ua",result.last_sweep.seed_ua_score},
+          {"last_sweep_selected_cut",result.last_sweep.selected_cut},{"last_sweep_selected_target",result.last_sweep.selected_target},
+          {"last_sweep_classes",result.last_sweep.classes},{"last_sweep_classes_completed",result.last_sweep.classes_completed},
+          {"last_sweep_tiles",result.last_sweep.tiles},{"last_sweep_inside_node_class_cells",result.last_sweep.inside_node_class_cells},
+          {"last_sweep_outside_node_class_cells",result.last_sweep.outside_node_class_cells},
+          {"last_sweep_reuse_enabled",result.last_sweep.reuse_enabled},
+          {"last_sweep_reuse_batch_capacity",result.last_sweep.reuse_batch_capacity},{"last_sweep_reuse_batches",result.last_sweep.reuse_batches},
+          {"last_sweep_reuse_positive_cuts",result.last_sweep.reuse_positive_cuts},{"last_sweep_reuse_scalar_cells",result.last_sweep.reuse_scalar_cells},
+          {"last_sweep_reuse_scalar_bytes",result.last_sweep.reuse_scalar_bytes},{"last_sweep_reuse_buffer_bytes",result.last_sweep.reuse_buffer_bytes},
+          {"last_sweep_frozen_tiles",result.last_sweep.frozen_tiles},{"last_sweep_frozen_node_class_cells",result.last_sweep.frozen_node_class_cells},
+          {"last_sweep_patched_node_class_cells",result.last_sweep.patched_node_class_cells},
+          {"last_sweep_reused_message_reads",result.last_sweep.reused_message_reads},{"last_sweep_patched_message_reads",result.last_sweep.patched_message_reads},
+          {"last_sweep_reuse_plan_replays",result.last_sweep.reuse_plan_replays},{"last_sweep_reuse_plan_work",result.last_sweep.reuse_plan_work},
+          {"last_sweep_reuse_patch_work",result.last_sweep.reuse_patch_work},{"last_sweep_reuse_copy_bytes",result.last_sweep.reuse_copy_bytes},
+          {"last_sweep_reuse_work",result.last_sweep.reuse_work},
           {"max_work",report.max_work},{"max_sweeps",report.max_sweeps},{"max_classes",report.max_classes},
           {"tile_classes",report.tile_classes},{"max_cuts",report.max_cuts},{"max_moves",report.max_moves},
           {"output_limit_bytes",report.output.limit_bytes},{"output_current_bytes",report.output.current_bytes},
@@ -6360,6 +6383,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_optimize(DEST,GRAMMAR); score current root derivations with fixed descendants and own the verified winner.\n"
         "rs_spr_sweep(DEST,CARRIER); one full legal fixed-binary SPR sweep; exact full-pattern score, at most one move.\n"
         "rs_spr_descent(DEST,CARRIER,MAX_SWEEPS); bounded full legal descent; retain verified progress on an incomplete stop.\n"
+        "rs_spr_descent_reuse(DEST,CARRIER,MAX_SWEEPS,CUT_BATCH); opt-in inside reuse with batches of 1..64 cuts.\n"
         "rs_context_optimize(DEST,CARRIER,CUT,GRAMMAR,PARTITION,SLOT); exact identity plus listed fixed alternatives; TOTAL ties retain identity.\n"
         "rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
         "Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"

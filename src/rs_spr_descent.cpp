@@ -40,6 +40,8 @@ rs_spr_descent_outcome rs_fold::spr_descent_from(const rs_fold& source,const loa
   const bool prepared=[&]() noexcept {
     if(!work.take())return false;
     if(!limits.max_sweeps||!sweep.tile_classes)return fail(err,errc::invalid_graph,0,"RS SPR descent sweep count and tile width must be positive");
+    if(sweep.reuse_inside&&(!sweep.cut_batch||sweep.cut_batch>64))
+      return fail(err,errc::invalid_graph,sweep.cut_batch,"RS SPR descent reuse cut batch must be 1..64");
     if(report.classes>sweep.max_classes)return fail(err,errc::resource_limit,report.classes,"RS SPR descent class limit reached");
     if(primary.root_boundary.storage||primary.root_boundary.genome.id||primary.root_boundary.genome.count)
       return fail(err,errc::unsupported,0,"RS SPR descent keeps the original fixed-reference UA");
@@ -102,7 +104,12 @@ rs_spr_descent_outcome rs_fold::spr_descent_from(const rs_fold& source,const loa
        !descent_add(report.sweep_work,report.last_sweep.work,err)||
        !descent_add(report.cuts_completed,report.last_sweep.cuts_completed,err)||
        !descent_add(report.moves_scored,report.last_sweep.moves_scored,err)||
-       !descent_add(report.target_class_cells,report.last_sweep.target_class_cells,err)){
+       !descent_add(report.target_class_cells,report.last_sweep.target_class_cells,err)||
+       !descent_add(report.frozen_node_class_cells,report.last_sweep.frozen_node_class_cells,err)||
+       !descent_add(report.patched_node_class_cells,report.last_sweep.patched_node_class_cells,err)||
+       !descent_add(report.reuse_plan_work,report.last_sweep.reuse_plan_work,err)||
+       !descent_add(report.reuse_work,report.last_sweep.reuse_work,err)||
+       !descent_add(report.reuse_copy_bytes,report.last_sweep.reuse_copy_bytes,err)){
       if(err.code==errc::none)fail(err,errc::overflow,0,"RS SPR descent cumulative work exceeds its cap");
       return unavailable();
     }
