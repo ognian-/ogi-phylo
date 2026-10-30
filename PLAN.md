@@ -2,7 +2,7 @@
 
 ## Current authorization — C229–243 / App261–275
 
-**5/15 new actual completions; fifteen-campaign authorization active.**
+**6/15 new actual completions; fifteen-campaign authorization active.**
 Start after independently audited COMPLETE C228/App260. Older series remain
 closed history and are never recounted. Each campaign must advance BOTH Ckit/C
 and Larch3; choose its bounded useful scope from the preceding implemented,
@@ -11,24 +11,26 @@ independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-
 [Run2 checkpoint](../ogi-phylo-results/campaign230-larch262.eq3u6xay/run2-completion-checkpoint.json) records2/15. [Run3 C231/App263](../ckit/CAMPAIGN-231.md) is independently qualified and ACTUAL COMPLETE.
 [Run3 checkpoint](../ogi-phylo-results/campaign231-larch263.0puof3a4/run3-completion-checkpoint.json) records3/15. [Run4 C232/App264](../ckit/CAMPAIGN-232.md) is independently qualified and ACTUAL COMPLETE.
 [Run4 checkpoint](../ogi-phylo-results/campaign232-larch264.bz934ljb/run4-completion-checkpoint.json) records4/15. [Run5 C233/App265](../ckit/CAMPAIGN-233.md) is independently qualified and ACTUAL COMPLETE.
-[Run5 checkpoint](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/run5-completion-checkpoint.json) records5/15. [Run6 C234/App266](../ckit/CAMPAIGN-234.md) is selected from fully closed Run5 and IN PROGRESS, not counted. No fifteen-scope preassignment.
+[Run5 checkpoint](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/run5-completion-checkpoint.json) records5/15. [Run6 C234/App266](../ckit/CAMPAIGN-234.md) is independently qualified and ACTUAL COMPLETE.
+[Run6 checkpoint](../ogi-phylo-results/campaign234-larch266.dn2uzl16/run6-completion-checkpoint.json) records6/15. No successor scope is selected here; no fifteen-scope preassignment.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json),
 [preservation baseline](../ogi-phylo-results/fifteen229-baseline.piru96ua/preservation-baseline.json).
 
-Larch3 adds bounded two-donor call-local alternative child partitions beside
-the strict exact-anchor resident/saved bank. Full-pattern seedtree controls and
-the independently verified1606/UA0 plateau remain the scientific reference;
-in-flight search, general grammar continuation and nested charts are unfinished.
-Ckit/C adds explicitly braced nested by-value record initialization through
-current child completions. Whole nested aggregate copies, broader declarators/
-compatibility, pointer transport/ABI, correct evaluated VLA operations and actual
-atomic types/MIR remain separate gaps. Continue merging/optimizer parity and
-measured20C cache work when useful, and adopt concrete libogi utilities without
-speculative frameworks or quota increases. Full C, decoupled grammar migration,
-non-ML/NN parity and release qualification remain unfinished.
+Larch3 supports bounded two- and three-donor call-local alternative partitions
+beside the strict exact-anchor resident/saved bank. The original frozen context,
+complete weighted patterns and verified1606/UA0 SPR plateau remain the scientific
+reference; in-flight search, general continuation and nested charts are unfinished.
+Ckit/C supports named-LOCAL whole-root nested record assignment and copy
+initialization through current completions for both operands, with effective
+C/V/CV i32/fixed-array leaves. Nested subrecord/indirect endpoints, pointer ABI,
+broader declarators/compatibility, evaluated VLA work and actual atomic types/MIR
+remain separate gaps. Continue merging/optimizer parity and measured20C cache
+work when useful, adopting concrete libogi utilities without speculative
+frameworks or quota increases. Full C/grammar migration, non-ML/NN parity and
+release qualification remain unfinished.
 
 Root coordinates max4 compiler jobs globally (normallyC2+App2); authors do not
 build independently. Profiles include runtime serially, CTest1 globally, native
@@ -37,6 +39,27 @@ original reviewed tests commit before first runtime. Preserve failures/oracles,
 use narrow repairs/affected retries, preserve all user/larch2 bytes, local commits
 only/no push. Exactly15 actual new completions then STOP feature/native/successor
 work; no16. Finish documents/proportionate final audit and mark COMPLETE LAST.
+
+
+### Verified App266 partition frontier
+
+App266 routes the existing three-donor call-local proper-part joint commands through partitioned initialization beside the established two-donor path. Original carrier plus at most three donors now fits four ordered root partitions using coordinated native state/report capacity4. Exact full anchor members, original frozen outside/context, every-source observation/reference/policy checks, first-contributor partition and per-slot topology order, partition-local deduplication and checked sum-of-products/global ordinals remain the established algorithm. Only p0(0,0) is identity. Exhaustive/BnB/cache/early traversal, same-partition RIGHT bounds, O(classes) cache reset/reuse, full-tail admissibility, independent seed/strict-incumbent full verification, TOTAL-only ties and owned whole outputs are unchanged. Four production files extend routing/capacity and truthful help; the scoring/search/materialization algorithms remain byte-held. Existing source/option/derivation/work/class/byte ceilings, controllers and grammar/capture/fact budgets are retained. Strict native initialize, display, resident-bank begin/add/restore and version1 framing remain unchanged and reject different ordered child members. This is call-local three-donor topology-domain growth, with no resident partition-bank or general nested-chart claim.
+
+Reviewed compiled production8ede4a7 precedes original tests64c347f and first runtime. Original Release24 produced22PASS/2FAIL only in older child-compatibility rejection profiles newly admitted by the selected three-donor partition operation. Exact original programs, fixtures, args and trailing carrier checkpoints are preserved. Independent whole-tree math proves their three coherent displays54/53/50, allUA2, winner partition2/global2/local0 and two verified strict gains; the unchanged carrier checkpoint remains54/UA2 with exact original observations/reference/topology. Reviewed Python-only test repaire68f892 dispatches only those exact old caller regions to stronger checks and removes only the test-owned witness before later negative controls. Source, CMake and native test binaries stay byte-held; the existing successful native-build receipt is reused. Original plan2f1b/review7f/manifest and failed57/141 counters remain immutable; repair plan6227 is separate and an intermediate metadata receipt is retained.
+
+Independent full-state enumeration gives the separate four-partition8-leaf fixture22/20/20/22, allUA2; six donor orders select first global minima1/1/1/1/2/2. Controls cover all4 modes, donor permutations/duplicates, exact partition-local dedup/global ordinals, first TOTAL ties with differing UA, per-partition RIGHT caches and tile widths, resource/work/class/cancel withdrawal, nonzero output baselines, retirement and fresh owned outputs. The old five-display fixture plus duplicate third donor remains a distinct oracle. Five historical files have reviewed exact-profile advances;676 of681 historical files stay held. Four new files plus one pure-host oracle helper make the next App baseline686. Strict native initialize/display/bank/version1 and full-anchor/reference/observation/policy negatives remain held.
+
+App qualifies24 selected tests/profile,72 test/profile pairs. Release composes22 unchanged original passes with the2 affected historical CLI retry passes. ASan24 and UBSan24 each pass their FIRST runtime under the final43-file test epoch. Actual CTest attempts74 retain original24(22PASS/2FAIL), affected2 retry and both24 sanitizer runs. No App production repair was needed. New four-partition CLI reports104 actual calls/profile across4 methods,312 acrossR/A/U; its original Release pass is not repeated for the old-pair repair. The existing advanced partition CLI53 is held. Original failed older CLI suites actually launched57/141 calls; the affected successful retry reports60/157. These are separate actual attempts, not inferred complete runs.
+
+ROOT completed14 reserved serial native processes:2 producers,8 fresh retained-tree reloads,2 strict version1-bank saves and2 fresh restored-bank changed-child rejections. Actual full1110-pattern/29903-site/597-name domains grow to4 displays: clade("s1",532) has (44|488)1x1 OR (510|22)3x1; clade("s131",462) has (101|361)1x1 OR (15|447)1x2 OR (18|444)1x1. Independent direct-protobuf/whole-tree Fitch verifies all8 coherent scores:532[1606,1636,1628,1616],462[1606,1630,1622,1610], allUA0. Every mode retains firstTOTALminimum1606/UA0, exact original names/masks/reference, frozen outside and owned output after source retirement; all8 outputs reload and equal the pinned carrier. OFF scores4; BnB scores1/covers3 with4/3 pruned prefixes. Cached modes prepare2/3 partition RIGHT caches; independently reproduced early cuts3/1 skip34/6 classes with admissible full tails. Earlier three-display and361/488 bank families stay closed history, not new completions or new data evidence. No global-tree optimum, new SPR plateau or biological gain is claimed.
+
+App native work:10 commands,120 TU attempts,0 warnings,340.834183215 summed command-seconds; maximum child build/runtime RSS331432/274804KiB. All header fanout and the original failed runtime are retained. No C++ rebuild was added for a Python-only oracle repair.
+
+The14 scientific child processes total4.011826694 wall-seconds/4.007581 CPU-seconds, maximum single-childRSS94124KiB and606183689 observed top-level reported RS work. Host coherent-oracle work is separate. OFF work48.48m/45.51m versus BnB55.89m/55.16m, cached53.94m/50.51m and early53.77m/50.51m: pruning reduces fully scored candidates without establishing a work/timing win on these small domains. Whole-child timings include loading/preparation/scoring/persistence; failed bank-add work is unreported, not zero.
+
+Exactness remains limited to each completed declared OR-of-products domain, with all original weighted classes and one reference closure. A lower bound is not a coherent display; every strict incumbent is independently whole-materialized/full-scored before UB lowers, and resource/cancel stops remain incomplete. Three-donor capacity/routing establishes neither a general nested chart nor global-tree optimality, a fresh SPR plateau, timing or biological improvement. New four-display real domains at532/462 must be qualified separately from earlier App265 three-display controls and old361/488 saved banks, which remain closed history. Native strict initialize/display and the resident/saved bank retain their ordered-child fence and version1 format. Full C/grammar migration, subrecord/indirect nested copying, actual atomics, non-ML/NN parity and release qualification remain unfinished.
+
+[production](../ogi-phylo-results/campaign234-larch266.dn2uzl16/app-source-first.json), [source review](../ogi-phylo-results/campaign234-larch266.dn2uzl16/app-source-review.json), [original test review](../ogi-phylo-results/campaign234-larch266.dn2uzl16/app-test-review.json), [old-pair repair review](../ogi-phylo-results/campaign234-larch266.dn2uzl16/app-test-repair1-review.json), [current test epoch](../ogi-phylo-results/campaign234-larch266.dn2uzl16/app-current-tests-repair1.json), [real data](../ogi-phylo-results/campaign234-larch266.dn2uzl16/seedtree-three-partition-receipt.json), [independent actual review](../ogi-phylo-results/campaign234-larch266.dn2uzl16/app-data-review.json).
 
 
 ### Verified App265 partition frontier
