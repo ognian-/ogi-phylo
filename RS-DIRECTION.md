@@ -797,3 +797,19 @@ Native costs: 9 commands, 93 TU attempts, 0 warning lines, 139.579 summed comman
 
 
 Continue from this verified bound/work interface and existing measured source/cache costs. No successor is selected before Run8 closure.
+
+
+## Verified three-donor family enrichment — App259
+
+App259 exposes a third donor through the bounded workspace interface and authored rs_part_joint3 / rs_part_bnb_cached_early3 controls. The existing native actual-count family initializer, option buffers, exhaustive/BnB/cache/early-bound kernels remain unchanged. The old two-donor overload and response fields stay held; source slices that alias report.sources are copied before report reset. Five names and one integer fit the existing16 fact words, six captures fit8, and the two new keywords fill14→16 alternatives without increasing a quota. The16-object pool and native source/option/derivation bounds remain held.
+
+An additive nine-leaf fixture has a proper seven-leaf anchor, four LEFT profiles and all three RIGHT profiles: twelve coherent literal17-node displays. The third donor adds genuinely new profiles on both sides. Independent internal-endpoint enumeration and a separate literal-tree CLI oracle verify every TOTAL/UA, full weighted observations, exact frozen outside and selected topology. Native exhaustive/uncached/cached/early equivalence, real bound/prune decisions, source order and deduplication, whole-envelope rejection of an unused incompatible donor, budgets/cancellation, nonzero output baselines, source/family retirement and owned checkpoint/fresh reload all pass. Exactness is limited to this declared family.
+
+Reviewed source519b3bf2 compiled28 translation units with zero warnings before original tests89433aa6; final tests59f40afd. Release6 comprises five original passes plus the sole affected CLI retry. ASan6 and UBSan6 passed first attempt;180 new CLI invocations qualify. All662 old test/helper files stay byte-identical. The preserved CLI failure modeled requested tile width26 as effective26; workspace default16 only clamps downward. Two additive expectation lines now use min(requested,16) and assert the reported width. Native explicit26 full-width controls and production remain unchanged. This campaign makes no new real-data or score/timing claim; the independently verified full-pattern seedtree1606/UA0 remains retained history. The expression-keyword table is now full at16, a concrete integration limit. Alternative grammar accumulation/resume, full non-ML parity and release remain unfinished.
+
+Native costs: 10 commands, 90 TU attempts, 0 warning lines, 148.040 summed command-seconds; peak build/runtime child RSS 317012/94860 KiB. These are per-command observations, not aggregate memory or a speed claim.
+
+[Result](../ogi-phylo-results/campaign227-larch259.ami7qiwu/app-result.json), [independent review](../ogi-phylo-results/campaign227-larch259.ami7qiwu/app-independent-review.json) and [native audit](../ogi-phylo-results/campaign227-larch259.ami7qiwu/app-native-epoch-audit.json).
+
+
+Continue from this verified bound/work interface and existing measured source/cache costs. No successor is selected before Run9 closure.
