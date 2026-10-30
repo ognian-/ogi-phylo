@@ -155,10 +155,13 @@ constexpr production rs_alternatives[]{
   {8,uint64_t{1}<<(stats_kind-1),rs_envelopes_named,4},
   {9,uint64_t{1}<<(stats_kind-1),rs_optimize_named,6},
   {10,uint64_t{1}<<(stats_kind-1),rs_checkpoint_quoted,6},
-  {11,uint64_t{1}<<(stats_kind-1),rs_checkpoint_named,6},
-  {12,uint64_t{1}<<(stats_kind-1),rs_fold_input_named,6}
+  {11,uint64_t{1}<<(stats_kind-1),rs_checkpoint_named,6}
 };
-constexpr syntax_description rs_syntax{rs_alternatives,12,true};
+constexpr syntax_description rs_syntax{rs_alternatives,11,true};
+// Keep the existing 60 atoms below the engine's per-description 64 limit.
+// The explicit selector has its own bounded authored row, sharing signatures.
+constexpr production rs_input_alternative{12,uint64_t{1}<<(stats_kind-1),rs_fold_input_named,6};
+constexpr syntax_description rs_input_syntax{&rs_input_alternative,1,true};
 constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_score},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold},
@@ -2233,7 +2236,8 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   }
   output.problem = context.subject().source;
   syntax_matches matches{};
-  const auto& description = rs ? rs_syntax : output.kind == save_kind ? save_syntax : object_syntax;
+  const auto& description = rs ? (output.query==object_query::rs_fold_input?rs_input_syntax:rs_syntax)
+                               : output.kind == save_kind ? save_syntax : object_syntax;
   const auto* signatures=rs ? rs_signatures : object_signatures;
   const auto signature_count=rs ? sizeof(rs_signatures)/sizeof(*rs_signatures)
                                 : sizeof(object_signatures)/sizeof(*object_signatures);
