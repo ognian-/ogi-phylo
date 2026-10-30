@@ -328,7 +328,7 @@ class RsPartDisplayCli(unittest.TestCase):
                 "rs_part_display(out,carrier,6,s0,s1,-1,0);",
                 "rs_part_display(out,carrier,6,s0,s1,1+,0);",
                 "rs_part_display(out,carrier,6,s0,s1,18446744073709551616,0);",
-                "rs_part_display(out,carrier,6,s0,s1,0,0)",
+                "rs_part_display(out,carrier,6,s0,s1,0,0) objects;",
             )
             for text in invalid:
                 with self.subTest(text=text):
