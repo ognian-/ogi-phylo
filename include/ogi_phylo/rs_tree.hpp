@@ -7,7 +7,7 @@ namespace ogi_phylo {
 enum class rs_status : uint8_t { unavailable, ready, complete, incomplete, invalid, unsupported };
 // Stage 1 scores the original multiway display. Canonical binary resolution
 // and alternative-display grammars are separate, later operations.
-enum class rs_resolution : uint8_t { native_multiway, canonical_left_comb };
+enum class rs_resolution : uint8_t { native_multiway, canonical_left_comb, fixed_binary };
 struct rs_limits {
   // Adapter/scorer inspected reference/name bytes, mutation/allele records,
   // logical mask lookups, hash probes/comparisons, traversal and DP child/state

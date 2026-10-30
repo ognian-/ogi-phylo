@@ -13,6 +13,9 @@ struct rs_checkpoint_limits {
   storage_backend storage{storage_backend::chain};ogi::stop_token cancellation{};
 };
 struct rs_checkpoint_metrics {
+  // Construction/reload traversal only. Native encodes the resolved binary
+  // topology, not an original normalization request or a grammar.
+  rs_normalization normalization{rs_normalization::lexical_left_comb},reload_normalization{rs_normalization::lexical_left_comb};
   rs_status status{rs_status::unavailable};
   uint64_t nodes{},edges{},logical_leaves{},sites{},classes{},sparse_entries{},name_bytes{};
   uint64_t work{},plan_work{},write_work{},reload_work{},comparison_work{},topology_work{},verification_work{};

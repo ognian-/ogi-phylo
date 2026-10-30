@@ -70,6 +70,6 @@ bool rs_fold::materialize_root_choice(const rs_fold& source,uint64_t root_partit
     }
     current.child_count=pv.slot_count;nodes[id]=current;
   }
-  return emit_fixed_tree(source,selected,output,query,work,report,err);
+  return emit_fixed_tree(source,selected,output,query,work,report,source.metrics().normalization,err);
 }
 } // namespace ogi_phylo

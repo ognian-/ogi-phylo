@@ -185,6 +185,8 @@ bool rs_fold::union_from(const rs_fold& left,const rs_fold& right,const load_opt
     ++left.storage_->references_;++right.storage_->references_;
     storage_->parents_[0]=left.storage_;storage_->parents_[1]=right.storage_;storage_->root_=0;
     storage_->nodes_[0].partition_count=storage_->root_partitions_.size();
+    storage_->metrics_.normalization=left.metrics().normalization==right.metrics().normalization?
+      left.metrics().normalization:rs_normalization::explicit_binary;
     storage_->metrics_.nodes=storage_->nodes_.size();storage_->metrics_.partitions=storage_->partitions_.size();
     storage_->metrics_.slots=storage_->slots_.size();storage_->metrics_.alternatives=storage_->qualified_alternatives_.size();
     storage_->metrics_.observations=storage_->observation_owner_->metrics_.observations;

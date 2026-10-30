@@ -436,7 +436,9 @@ constexpr predicate rs_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
    {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_checkpoint)}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
-   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_checkpoint)}}
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_checkpoint)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,0},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_fold_input)}}
 };
 constexpr clause rs_clauses[]{
   {rs_matches[0],3,uint16_t(object_action::one_name),0,{},false,true,0},
@@ -449,9 +451,10 @@ constexpr clause rs_clauses[]{
   {rs_matches[7],3,uint16_t(object_action::one_name),0,{},false,true,0},
   {rs_matches[8],3,uint16_t(object_action::fixed_two_names),0,{},false,true,0},
   {rs_matches[9],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
-  {rs_matches[10],3,uint16_t(object_action::output_named),0,{},false,true,0}
+  {rs_matches[10],3,uint16_t(object_action::output_named),0,{},false,true,0},
+  {rs_matches[11],3,uint16_t(object_action::fixed_two_names),0,{},false,true,0}
 };
-constexpr semantic_description rs_meaning{inputs,2,rs_clauses,11,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_meaning{inputs,2,rs_clauses,12,command_key,ckit::fact_domain::semantic};
 constexpr predicate import_fasta_matches[]{
   {0,0,__UINT64_MAX__,load_kind},{0,15,__UINT64_MAX__,uint64_t(text_import_mode::fasta_newick)}
 };

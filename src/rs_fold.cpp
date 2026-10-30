@@ -59,8 +59,15 @@ leaf_set_cursor rs_fold::begin_clade(uint64_t form) const noexcept {
 bool rs_fold::next_clade(leaf_set_cursor& cursor,uint64_t& rank) const noexcept{return fixed_storage()&&storage_->clades_.next(cursor,rank);}
 
 bool rs_fold::initialize(const graph& source,const load_options& options,rs_limits limits,rs_fold_metrics& report,error& err) noexcept {
-  report={};if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS fold initialized twice");}
+  return initialize(source,options,rs_normalization::lexical_left_comb,limits,report,err);
+}
+bool rs_fold::initialize(const graph& source,const load_options& options,rs_normalization normalization,
+    rs_limits limits,rs_fold_metrics& report,error& err) noexcept {
+  report={};report.normalization=normalization;
+  if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS fold initialized twice");}
   attempted_=true;
+  if(normalization!=rs_normalization::lexical_left_comb&&normalization!=rs_normalization::input_order_left_comb){
+    report.status=rs_status::unsupported;return fail(err,errc::unsupported,0,"RS fold normalization selector is unsupported");}
   if(!options.memory||options.memory==source.memory){report.status=rs_status::invalid;
     return fail(err,errc::invalid_graph,0,"RS fold needs a distinct private backing budget");}
   // The control record itself keeps this private budget nonempty until the
@@ -132,7 +139,16 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_limi
       order=input.store->compare((*input.keys)[size_t(left)],(*input.keys)[size_t(right)]);return true;
     };
     for(size_t i=0;i<source_nodes;++i){const auto& input=storage_->observations_.nodes_[i];
-      if(input.children_count>1&&!ogi::fallible_sort_u64(ordered_children.data()+size_t(input.children_begin),size_t(input.children_count),compare_clades,&source_order))return false;}
+      if(input.children_count<=1)continue;
+      if(normalization==rs_normalization::lexical_left_comb){
+        if(!ogi::fallible_sort_u64(ordered_children.data()+size_t(input.children_begin),size_t(input.children_count),compare_clades,&source_order))return false;
+      }else{
+        if(!consume(limits,report,1,err))return false;
+        ++report.input_order_nodes;
+        if(!checked_add(report.input_order_children,input.children_count,report.input_order_children))
+          return fail(err,errc::overflow,i,"RS input child-order count overflows");
+      }
+    }
     const auto combine=[&](uint64_t left,uint64_t right,uint64_t& output) noexcept {
       if(!consume(limits,report,1,err))return false;
       const auto left_key=storage_->nodes_[size_t(left)].clade,right_key=storage_->nodes_[size_t(right)].clade;leaf_set_handle key{};bool overlap{};
@@ -156,7 +172,10 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_limi
       if(input.names){
         for(uint64_t i=0;i<input.names;++i){
           if(!consume(limits,report,1,err)||!child_forms.push(observation_to_canonical[size_t(first_leaf[size_t(source_id)]+i)],err))return false;}
-        if(!ogi::fallible_sort_u64(child_forms.data(),child_forms.size(),compare_forms,&form_context))return false;
+        if(normalization==rs_normalization::lexical_left_comb){
+          if(!ogi::fallible_sort_u64(child_forms.data(),child_forms.size(),compare_forms,&form_context))return false;
+        }else if(input.names>1&&!checked_add(report.input_order_names,input.names,report.input_order_names))
+          return fail(err,errc::overflow,source_id,"RS input condensed-name count overflows");
         if(input.names>1)++report.condensed_stars;
       }else{
         for(uint64_t i=0;i<input.children_count;++i){
@@ -286,7 +305,8 @@ bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_lim
   return completed;
 }
 bool rs_fold::score(rs_limits limits,rs_score_metrics& report,error& err,memory_budget* scratch) const noexcept {
-  report={};report.resolution=rs_resolution::canonical_left_comb;
+  report={};report.resolution=storage_&&storage_->metrics_.normalization!=rs_normalization::lexical_left_comb?
+    rs_resolution::fixed_binary:rs_resolution::canonical_left_comb;
   if(!usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS fold is not ready");}
   report.prepared=true;
   if(storage_->union_root_){report.status=rs_status::unsupported;

@@ -184,6 +184,7 @@ struct resident_sample_budget {
   uint64_t allocations{}, tracked_copy_bytes{};
 };
 struct resident_rs_score_report {
+  rs_normalization normalization{rs_normalization::lexical_left_comb};
   object_handle source{};
   rs_fold_handle fold{};
   rs_score_metrics preparation{}, scoring{};
@@ -2463,6 +2464,8 @@ class workspace {
   // Typed scientific folds share the existing16 named slots and reservations.
   // Graph-only APIs reject them; each successful fold owns all observations.
   bool create_rs_fold(const char* destination,object_handle source,rs_limits,
+                      rs_fold_handle&,resident_rs_fold_report&,error&) noexcept;
+  bool create_rs_fold(const char* destination,object_handle source,rs_normalization,rs_limits,
                       rs_fold_handle&,resident_rs_fold_report&,error&) noexcept;
   bool lookup_rs_fold(const char*,rs_fold_handle&,error&) const noexcept;
   const rs_fold* rs_fold_view(rs_fold_handle,error&) const noexcept;

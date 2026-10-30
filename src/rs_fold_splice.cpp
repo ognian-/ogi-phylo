@@ -79,6 +79,8 @@ bool rs_fold::materialize_context_choice(const rs_fold& carrier,uint64_t cut,con
   }
   if(replacements!=uint64_t(selected_candidate!=0))
     return fail(err,errc::invalid_graph,cut,"RS contextual cut was not replaced exactly once");
-  return emit_fixed_tree(carrier,selected,output,query,work,report,err);
+  const auto normalization=!selected_candidate||carrier.metrics().normalization==candidate.metrics().normalization?
+    carrier.metrics().normalization:rs_normalization::explicit_binary;
+  return emit_fixed_tree(carrier,selected,output,query,work,report,normalization,err);
 }
 } // namespace ogi_phylo

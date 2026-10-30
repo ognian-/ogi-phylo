@@ -5,6 +5,8 @@
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
+// Construction provenance, separate from the shared binary objective.
+enum class rs_normalization : uint8_t { lexical_left_comb, input_order_left_comb, explicit_binary };
 namespace rs_envelope_detail {struct query;struct meter;struct message;struct cost_row;}
 namespace rs_materialize_detail {struct tree;}
 struct rs_checkpoint_budgets;struct rs_checkpoint_limits;struct rs_checkpoint_metrics;
@@ -18,11 +20,15 @@ struct rs_fold_node {
 struct rs_fold_partition {uint64_t slots_begin{},slot_count{};};
 struct rs_fold_slot {leaf_set_handle clade{};uint64_t alternatives_begin{},alternative_count{};};
 struct rs_fold_metrics {
+  rs_normalization normalization{rs_normalization::lexical_left_comb};
   rs_status status{rs_status::unavailable};
   rs_score_metrics observations{};
   // Local stored records, not a count of all reachable pinned ancestors.
   uint64_t nodes{},partitions{},slots{},alternatives{},logical_leaves{},classes{};
   uint64_t contracted_unaries{},condensed_stars{},auxiliary_nodes{},work{};
+  // Opt-in only: raw sources with >1 children, their summed child counts,
+  // and summed names on condensed physical leaves with >1 retained names.
+  uint64_t input_order_nodes{},input_order_children{},input_order_names{};
   uint64_t direct_parents{},parent_depth{};
   uint64_t root_partitions{},root_slots{},root_alternatives{};
   bool prepared{},root_union{};
@@ -200,7 +206,9 @@ struct rs_joint_metrics {
 // Owned canonical fixed-fold carrier over original raw TREE observations.
 // Logical ranks use byte-exact full-name order. Expand each condensed source
 // leaf into its independent-terminal free star, order disjoint slots by their
-// lexical leaf sets, then resolve by a LEFT comb. This changes the objective
+// lexical leaf sets, then resolve by a LEFT comb. The explicit input-order
+// overload instead preserves finalized outgoing and complete sample-list order;
+// full-name logical ranks remain canonical. This changes the objective
 // for a multifurcation; it is distinct from the native-multiway control.
 // Contract transparent FREE unary forms, including a unary real display root,
 // before emitting forms. The fixed reference UA is a separate retained closure
@@ -217,7 +225,7 @@ struct rs_joint_metrics {
 class rs_fold {
   friend class rs_context;
   bool emit_fixed_tree(const rs_fold& observation_source,const rs_materialize_detail::tree&,
-      const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,error&) noexcept;
+      const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,rs_normalization,error&) noexcept;
   bool materialize_root_choice(const rs_fold&,uint64_t root_partition,const buffer<uint64_t>& alternatives,
       const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,error&) noexcept;
   bool materialize_context_choice(const rs_fold& carrier,uint64_t cut,const rs_fold& candidate,
@@ -251,6 +259,7 @@ class rs_fold {
   rs_fold(const rs_fold&)=delete;
   rs_fold& operator=(const rs_fold&)=delete;
   bool initialize(const graph&,const load_options&,rs_limits,rs_fold_metrics&,error&) noexcept;
+  bool initialize(const graph&,const load_options&,rs_normalization,rs_limits,rs_fold_metrics&,error&) noexcept;
   // Root-local union only: distinct partitions remain OR; compatible root
   // partitions merge slot alternatives. No enrichment inside child forms.
   // Parents and their budgets outlive all descendants; depth is capped at64.

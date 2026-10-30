@@ -5,7 +5,7 @@
 namespace ogi_phylo {
 bool rs_fold::emit_fixed_tree(const rs_fold& source,const rs_materialize_detail::tree& selected,
     const load_options& output,memory_budget& query,rs_envelope_detail::meter& work,
-    rs_joint_metrics& report,error& err) noexcept {
+    rs_joint_metrics& report,rs_normalization normalization,error& err) noexcept {
   if(storage_||!source.usable()||!output.memory||output.memory==&query||
      output.memory==source.storage_->memory_||&query==source.storage_->memory_)
     return fail(err,errc::invalid_graph,0,"RS fixed emitter needs a fresh owner and private budgets");
@@ -117,7 +117,7 @@ bool rs_fold::emit_fixed_tree(const rs_fold& source,const rs_materialize_detail:
   if(storage_->nodes_.size()!=nodes.size()||storage_->root_>=storage_->nodes_.size()||storage_->nodes_[size_t(storage_->root_)].clade.count!=leaves)
     return fail(err,errc::invalid_graph,0,"RS winner materialized topology changed leaf coverage");
   if(!work.take(0))return false;
-  auto& metrics=storage_->metrics_;metrics.observations=observations->metrics_.observations;
+  auto& metrics=storage_->metrics_;metrics.normalization=normalization;metrics.observations=observations->metrics_.observations;
   metrics.nodes=storage_->nodes_.size();metrics.partitions=storage_->partitions_.size();
   metrics.slots=storage_->slots_.size();metrics.alternatives=storage_->alternatives_.size();
   metrics.logical_leaves=leaves;metrics.classes=source.observations().class_count();

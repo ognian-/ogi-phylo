@@ -56,7 +56,13 @@ bool workspace::drop_rs_fold(rs_fold_handle handle,error& err) noexcept {
 }
 bool workspace::create_rs_fold(const char* destination,object_handle source_handle,rs_limits limits,
     rs_fold_handle& result,resident_rs_fold_report& report,error& err) noexcept {
-  report={};report.source=source_handle;timer elapsed{report.total_ns};
+  return create_rs_fold(destination,source_handle,rs_normalization::lexical_left_comb,limits,result,report,err);
+}
+bool workspace::create_rs_fold(const char* destination,object_handle source_handle,rs_normalization normalization,rs_limits limits,
+    rs_fold_handle& result,resident_rs_fold_report& report,error& err) noexcept {
+  report={};report.source=source_handle;report.preparation.normalization=normalization;timer elapsed{report.total_ns};
+  if(normalization!=rs_normalization::lexical_left_comb&&normalization!=rs_normalization::input_order_left_comb){
+    report.preparation.status=rs_status::unsupported;return fail(err,errc::unsupported,0,"RS fold normalization selector is unsupported");}
   reclaim_rs_budgets();
   if(limits.max_work>options_.max_node_site_work)limits.max_work=options_.max_node_site_work;
   uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
@@ -82,7 +88,7 @@ bool workspace::create_rs_fold(const char* destination,object_handle source_hand
     }
     const load_options options{.memory=output,.storage=options_.storage,.workers=1,
       .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
-    if(!value->initialize(*source,options,limits,report.preparation,err))return false;
+    if(!value->initialize(*source,options,normalization,limits,report.preparation,err))return false;
     if(options_.cancellation.stop_requested()){
       report.cancelled=true;report.preparation.status=rs_status::incomplete;
       return fail(err,errc::resource_limit,0,"RS fold creation cancelled before publication");
@@ -105,6 +111,7 @@ bool workspace::rs_score(rs_fold_handle handle,rs_limits limits,resident_rs_scor
   report.scoring.resolution=rs_resolution::canonical_left_comb;
   if(limits.max_work>options_.max_node_site_work)limits.max_work=options_.max_node_site_work;
   const auto* source=rs_fold_view(handle,err);if(!source)return false;
+  report.normalization=source->metrics().normalization;
   if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS fold scoring needs a positive query limit");
   if(!checked_add(reserved_bytes(),options_.score_bytes,report.reserved_bytes))
     return fail(err,errc::overflow,0,"RS fold query reservation overflows");

@@ -15,6 +15,9 @@ bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,r
   report={};report.attempted=true;
   if(!fixed_storage()){report.status=usable()?rs_status::unsupported:rs_status::invalid;
     return fail(err,usable()?errc::unsupported:errc::invalid_graph,0,"RS checkpoint requires one ready fixed witness");}
+  report.normalization=metrics().normalization;
+  report.reload_normalization=report.normalization==rs_normalization::lexical_left_comb?
+    rs_normalization::lexical_left_comb:rs_normalization::input_order_left_comb;
   memory_budget* all[]{budgets.writer,budgets.reload_graph,budgets.reload_fold,budgets.query};
   for(unsigned i=0;i<4;++i){
     if(!all[i]||all[i]==storage_->memory_||all[i]==storage_->observation_owner_->memory_){report.status=rs_status::invalid;
@@ -190,7 +193,8 @@ bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,r
       const load_options fold_options{.memory=budgets.reload_fold,.storage=limits.storage,
         .force_hash_collisions=storage_->force_collisions_,.workers=1,.max_record_bytes=limits.max_record_bytes,
         .max_nodes=limits.max_nodes,.max_edges=limits.max_edges};
-      const bool prepared=restored.initialize(loaded,fold_options,{limits.work.max_work-report.work},preparation,err);
+      const bool prepared=restored.initialize(loaded,fold_options,report.reload_normalization,
+        {limits.work.max_work-report.work},preparation,err);
       report.work+=preparation.work;report.reload_work+=preparation.work;
       if(limits.cancellation.stop_requested())report.cancelled=true;
       if(!prepared||!take(0,report.reload_work))return false;

@@ -20,6 +20,22 @@
 
 namespace ogi_phylo::larch3 {
 namespace {
+const char* normalization_name(rs_normalization value) noexcept {
+  switch(value){
+    case rs_normalization::lexical_left_comb:return "lexical_left_comb";
+    case rs_normalization::input_order_left_comb:return "input_order_left_comb";
+    case rs_normalization::explicit_binary:return "explicit_binary";
+  }
+  return "unknown";
+}
+const char* resolution_name(rs_resolution value) noexcept {
+  switch(value){
+    case rs_resolution::native_multiway:return "native_multiway";
+    case rs_resolution::canonical_left_comb:return "canonical_left_comb";
+    case rs_resolution::fixed_binary:return "fixed_binary";
+  }
+  return "unknown";
+}
 bool valid_name(const char* name) noexcept {
   if (!name || !*name) return false;
   const auto letter = [](unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; };
@@ -4323,7 +4339,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     auto expected = shape(kind);
     const auto query=kind==command_kind::stats?grammar_detail::object_query(value.words[grammar_detail::object_query_word]):
       grammar_detail::object_query::inventory;
-    if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_share||
+    if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_fold_input||query==grammar_detail::object_query::rs_share||
         query==grammar_detail::object_query::rs_compatible||query==grammar_detail::object_query::rs_optimize)expected.names=2;
     if(query==grammar_detail::object_query::rs_union)expected.names=3;
     if(query==grammar_detail::object_query::rs_context)expected.numbers=1;
@@ -4391,20 +4407,23 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           !workspace.load(names[0], path, handle, err)) return failed();
       ++impl_->committed;
       if (output) written = fprintf(output, "loaded %s handle=%u:%llu loads=%llu\n", names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)workspace.load_count());
-    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_fold) {
+    } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_fold_input)) {
       rs_fold_handle fold{};resident_rs_fold_report report{};
+      const bool input=query==grammar_detail::object_query::rs_fold_input;
+      const auto normalization=input?rs_normalization::input_order_left_comb:rs_normalization::lexical_left_comb;
       if(!workspace.lookup(names[1],source_handle,err)||
-          !workspace.create_rs_fold(names[0],source_handle,{},fold,report,err))return failed();
+          !workspace.create_rs_fold(names[0],source_handle,normalization,{},fold,report,err))return failed();
       ++impl_->committed;
       if(output){
-        written=fprintf(output,"rs_fold %s handle=%u:%llu policy=canonical_left_comb status=ready",names[0],fold.slot,
-          static_cast<unsigned long long>(fold.generation));
+        written=fprintf(output,"%s %s handle=%u:%llu policy=%s status=ready normalization=%s",input?"rs_fold_input":"rs_fold",names[0],fold.slot,
+          static_cast<unsigned long long>(fold.generation),input?"fixed_binary":"canonical_left_comb",normalization_name(report.preparation.normalization));
         const auto& result=report.preparation;
         const response_number fields[]{
           {"nodes",result.nodes},{"partitions",result.partitions},{"slots",result.slots},{"alternatives",result.alternatives},
           {"logical_leaves",result.logical_leaves},{"classes",result.classes},
           {"contracted_unaries",result.contracted_unaries},{"condensed_stars",result.condensed_stars},
           {"auxiliary_nodes",result.auxiliary_nodes},{"prepare_work",result.work},
+          {"input_order_nodes",result.input_order_nodes},{"input_order_children",result.input_order_children},{"input_order_names",result.input_order_names},
           {"observation_work",result.observations.work},{"observation_entries",result.observations.observation_entries},
           {"observation_row_scan_work",result.observations.row_scan_work},{"observation_pattern_work",result.observations.pattern_work},
           {"observation_row_prepare_work",result.observations.row_prepare_work},{"observation_row_active_entries",result.observations.row_active_entries},
@@ -4425,8 +4444,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(!workspace.lookup_rs_fold(names[0],fold,err)||!workspace.inspect_rs_fold(fold,report,err))return failed();
       ++impl_->committed;
       if(output){
-        written=fprintf(output,"rs_fold_stats %s handle=%u:%llu policy=canonical_left_comb status=ready scope=%s",names[0],fold.slot,
-          static_cast<unsigned long long>(fold.generation),report.root_union?"root_union":"fixed_display");
+        written=fprintf(output,"rs_fold_stats %s handle=%u:%llu policy=%s status=ready scope=%s normalization=%s",names[0],fold.slot,
+          static_cast<unsigned long long>(fold.generation),report.normalization==rs_normalization::lexical_left_comb?"canonical_left_comb":"fixed_binary",
+          report.root_union?"root_union":"fixed_display",normalization_name(report.normalization));
         const response_number fields[]{
           {report.root_union?"local_nodes":"nodes",report.nodes},
           {report.root_union?"local_partitions":"partitions",report.partitions},
@@ -4435,6 +4455,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"logical_leaves",report.logical_leaves},{"classes",report.classes},
           {"contracted_unaries",report.contracted_unaries},{"condensed_stars",report.condensed_stars},
           {"auxiliary_nodes",report.auxiliary_nodes},{"prepare_work",report.work},
+          {"input_order_nodes",report.input_order_nodes},{"input_order_children",report.input_order_children},{"input_order_names",report.input_order_names},
           {"observation_entries",report.observations.observation_entries},{"prepared",report.prepared}
         };
         if(written>=0&&!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false))written=-1;
@@ -4532,8 +4553,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if(output){
         const auto& result=report.scoring;
-        const auto* policy=result.resolution==rs_resolution::canonical_left_comb?"canonical_left_comb":"native_multiway";
+        const auto* policy=resolution_name(result.resolution);
         written=fprintf(output,"rs_score %s policy=%s status=complete",names[0],policy);
+        if(written>=0&&result.resolution!=rs_resolution::native_multiway&&
+           fprintf(output," normalization=%s",normalization_name(report.normalization))<0)written=-1;
         const response_number fields[]{
           {"total",result.score},{"ua",result.ua_score},{"logical_leaves",result.logical_leaves},
           {"physical_leaves",result.physical_leaves},{"payloads",result.payloads},{"sites",result.sites},
@@ -4752,7 +4775,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           !workspace.rs_checkpoint(fold,path,{},report,err))return failed();
       ++impl_->committed;
       if(output){
-        written=fprintf(output,"rs_checkpoint %s status=complete scope=fixed_witness_process_persistent format=native",names[0]);
+        written=fprintf(output,"rs_checkpoint %s status=complete scope=fixed_witness_process_persistent format=native normalization=%s reload_normalization=%s topology=explicit_binary",
+          names[0],normalization_name(report.checkpoint.normalization),normalization_name(report.checkpoint.reload_normalization));
         const auto& result=report.checkpoint;
         const response_number fields[]{
           {"total",result.source_score.score},{"ua",result.source_score.ua_score},
@@ -6238,7 +6262,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output) written = fprintf(output,
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE_OR_FOLD); sample(TREE, DAG, SEED, ID);\n"
-        "rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
+        "rs_fold(DEST,SOURCE); lexical-clade left comb. rs_fold_input(DEST,SOURCE); explicit input-child-order left comb.\n"
+        "rs_fold_stats(FOLD); rs_drop(FOLD); owned folds retain original raw TREE observations.\n"
         "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
         "rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
         "rs_optimize(DEST,GRAMMAR); score current root derivations with fixed descendants and own the verified winner.\n"
