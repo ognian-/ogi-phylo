@@ -2,7 +2,7 @@
 
 ## Current authorization — C229–243 / App261–275
 
-**6/15 new actual completions; fifteen-campaign authorization active.**
+**7/15 new actual completions; fifteen-campaign authorization active.**
 Start after independently audited COMPLETE C228/App260. Older series remain
 closed history and are never recounted. Each campaign must advance BOTH Ckit/C
 and Larch3; choose its bounded useful scope from the preceding implemented,
@@ -12,7 +12,7 @@ independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-
 [Run3 checkpoint](../ogi-phylo-results/campaign231-larch263.0puof3a4/run3-completion-checkpoint.json) records3/15. [Run4 C232/App264](../ckit/CAMPAIGN-232.md) is independently qualified and ACTUAL COMPLETE.
 [Run4 checkpoint](../ogi-phylo-results/campaign232-larch264.bz934ljb/run4-completion-checkpoint.json) records4/15. [Run5 C233/App265](../ckit/CAMPAIGN-233.md) is independently qualified and ACTUAL COMPLETE.
 [Run5 checkpoint](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/run5-completion-checkpoint.json) records5/15. [Run6 C234/App266](../ckit/CAMPAIGN-234.md) is independently qualified and ACTUAL COMPLETE.
-[Run6 checkpoint](../ogi-phylo-results/campaign234-larch266.dn2uzl16/run6-completion-checkpoint.json) records6/15. [Run7 C235/App267](../ckit/CAMPAIGN-235.md) is selected from fully closed Run6 and IN PROGRESS, not counted. No fifteen-scope preassignment.
+[Run6 checkpoint](../ogi-phylo-results/campaign234-larch266.dn2uzl16/run6-completion-checkpoint.json) records6/15. [Run7 C235/App267](../ckit/CAMPAIGN-235.md) is independently qualified and ACTUAL COMPLETE. [Run7 completion checkpoint](../ogi-phylo-results/campaign235-larch267.xohhb0zo/run7-completion-checkpoint.json) records7/15. No successor scope is selected here; no fifteen-scope preassignment.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
@@ -23,13 +23,13 @@ Larch3 supports bounded two- and three-donor call-local alternative partitions
 beside the strict exact-anchor resident/saved bank. The original frozen context,
 complete weighted patterns and verified1606/UA0 SPR plateau remain the scientific
 reference; in-flight search, general continuation and nested charts are unfinished.
-Ckit/C supports named-LOCAL whole-root nested record assignment and copy
-initialization through current completions for both operands, with effective
-C/V/CV i32/fixed-array leaves. Nested subrecord/indirect endpoints, pointer ABI,
-broader declarators/compatibility, evaluated VLA work and actual atomic types/MIR
-remain separate gaps. Continue merging/optimizer parity and measured20C cache
-work when useful, adopting concrete libogi utilities without speculative
-frameworks or quota increases. Full C/grammar migration, non-ML/NN parity and
+Ckit/C supports named-LOCAL whole/subrecord assignments and subrecord-source copy
+initialization of exact named-whole destinations through current completions.
+Indirect nested roots, nested pointer/address transport and ABI, unsupported
+char/other record-copy leaves, VM/VLA gaps and actual atomics remain unfinished.
+App267 omits only verified singleton-p0 bound/cache work; strict bank/version1
+fences and complete scientific domains remain. Libogi strict decimal parsing
+now serves both shipped CLIs. Full C/grammar migration, non-ML/NN parity and
 release qualification remain unfinished.
 
 Root coordinates max4 compiler jobs globally (normallyC2+App2); authors do not
@@ -40,6 +40,42 @@ use narrow repairs/affected retries, preserve all user/larch2 bytes, local commi
 only/no push. Exactly15 actual new completions then STOP feature/native/successor
 work; no16. Finish documents/proportionate final audit and mark COMPLETE LAST.
 
+### Verified App267 identity-preparation frontier
+
+App267 omits RIGHT-cache preparation and the LEFT bound only for original partition0 when both option counts are1, after independently full-scoring the whole carrier. The existing partition-entry work/cancellation check and partition_branches increment remain. Omitted work contributes no pruning, coverage, cache, LEFT or bound counters; the seed still counts once and scored+covered equals the complete declared domain. A singleton-only cached query may request cache without preparing it. OFF, every nonzero partition(0,0) and every nontrivial p0 product retain their behavior.
+
+Complete source/member/observation/reference/policy checks, class/work/byte/cancel admission, first TOTAL ties and witness UA, full verification of every strict incumbent before UB lowers, final owned materialization/full verification and retirement remain required. Strict initialize/display/resident-bank membership and version1 persistence remain unchanged. The change adds no public counter, budget, grammar/fact/capture capacity or persistence model.
+
+Source-first production7714437 precedes original reviewed tests19d6ad0. All26 selected App CTests/profile pass their first Release/ASan/UBSan runtime,78 actual test invocations. The separate libogi parser unit also qualifies1 test/profile. Thirteen prearchived historical files advance exact skipped-work metrics;673 others of686 stay byte-held. All39 original Python test-method ASTs/programs are held. New files test_rs_part_singleton.cpp and test_decimal_u64_cli.py cover strict/partitioned singleton four-policy work/class/cancel/byte withdrawal, seed/final verification, nonzero baselines/owned retirement, and both real CLI argument policies. All recorded native commands exit0; no Run7 production/test repair or failed runtime is recorded. Actual app native work: 9 commands, 126 TU attempts, 0 warning lines and 353.127382883 summed command-seconds; maximum child build/runtime RSS 332408/274784 KiB. These are command observations, not elapsed campaign time or aggregate memory.
+
+[source epoch](../ogi-phylo-results/campaign235-larch267.xohhb0zo/app-source-first.json), [source review](../ogi-phylo-results/campaign235-larch267.xohhb0zo/app-source-review.json), [test review](../ogi-phylo-results/campaign235-larch267.xohhb0zo/app-test-review.json), [current native qualification](../ogi-phylo-results/campaign235-larch267.xohhb0zo/root-native-audit.json).
+
+Libogi sourcecf867ef adds allocation-free parse_decimal_u64 in one narrow header, adopted directly by tools/larch3.cpp and tools/ogi_phylo.cpp. It accepts complete nonempty ASCII decimal text, leading zeros and exact UINT64_MAX; empty/sign/whitespace/embedded-NUL/nondecimal/overflow fail without changing output. Null C-string handling and option-specific zero/range/worker/default/error policy stay local to each CLI. Scientific codecs and field schemas remain application-local.
+
+Unit epoch2a04c0e covers boundaries, unchanged failure output and both include orders with integer/string headers. Both shipped consumers compile through the header. The parser unit passes its first Release/ASan/UBSan runtime,3 actual unit-test invocations. The CLI policy suite records76 actual calls/profile across both consumers,228 total. All recorded native commands exit0; no Run7 production/test repair or failed runtime is recorded. Actual libogi native work: 9 commands, 6 TU attempts, 0 warning lines and 6.691973952 summed command-seconds; maximum child build/runtime RSS 50572/14792 KiB. These are command observations, not elapsed campaign time or aggregate memory.
+
+[source epoch](../ogi-phylo-results/campaign235-larch267.xohhb0zo/libogi-source-first.json), [source review](../ogi-phylo-results/campaign235-larch267.xohhb0zo/libogi-source-review.json), [test review](../ogi-phylo-results/campaign235-larch267.xohhb0zo/libogi-test-review.json), [current native qualification](../ogi-phylo-results/campaign235-larch267.xohhb0zo/root-native-audit.json). Remaining sink/call-storage/row-emission opportunities stay unselected candidates.
+
+The new controls use exactly Run6's pinned plateau carrier and D0/D1/D2, all1110 positive weighted patterns/29903 sites/597 original names/masks/reference and frozen outside. Domains remain D4: clade("s1",532) is (44|488)1x1 OR(510|22)3x1; clade("s131",462) is (101|361)1x1 OR(15|447)1x2 OR(18|444)1x1. Run6 OFF exhaustive rows, eight coherent scores and strict version1-bank saves/rejections are retained CLOSED controls, not new executions or completions. The held independent coherent totals are532[1606,1636,1628,1616] and462[1606,1630,1622,1610], allUA0.
+
+ROOT completed six affected BnB/cached/early queries in two producer processes plus six fresh owned-output reloads, eight native processes total. Actual eight processes complete: two producers with six affected queries and six fresh owned-output reloads; all six retain first TOTAL minimum1606/UA0 at original identity; original597 names/masks/reference, frozen outside and selected topology agree after source/family retirement and every fresh reload. Actual bounds/prunes are3 and2; cache partitions1 and2; scored1/covered3 in each D4; early cuts3/1 skip34/6 classes with sound complete tails. Actual work/resource rows:
+
+| Anchor | Mode | RS work (Run6 → Run7) | RIGHT-cache work | Query/output peak B |
+| --- | --- | ---: | ---: | ---: |
+| 532 | rs_part_bnb3 | 55,885,023 → 48,629,407 | 0 | 453,600/339,320 |
+| 532 | rs_part_bnb_cached3 | 53,941,570 → 48,021,033 | 243,746 | 453,600/339,320 |
+| 532 | rs_part_bnb_cached_early3 | 53,768,577 → 47,847,971 | 243,746 | 453,600/339,320 |
+| 462 | rs_part_bnb3 | 55,163,971 → 49,029,071 | 0 | 453,600/339,320 |
+| 462 | rs_part_bnb_cached3 | 50,507,099 → 45,366,418 | 14,897,327 | 453,600/339,320 |
+| 462 | rs_part_bnb_cached_early3 | 50,506,429 → 45,365,679 | 14,897,327 | 453,600/339,320 |
+
+Anchor 532: family/context work 12890550/6675578; family/query/output tracked copies 146456/927056/283624 B; cached RIGHT cells 47730, payload/charge 35520/35536 B. Anchor 462: family/context work 13034614/6840022; family/query/output tracked copies 145912/704080/283624 B; cached RIGHT cells 2967030, payload/charge 35520/35536 B..
+
+The table compares deterministic work with the exact equivalent Run6 rows; it does not establish an isolated timing win. Eight whole children total 2.623256220 wall-seconds/2.620649000 CPU-seconds, maximum single-child RSS 53208 KiB. Whole-child costs include loading, preparation, verification and persistence. Preparation/bounds dominated the previous small domains; no timing or work win is required. Any resource stop remains incomplete; a retained1606/UA0 witness alone is not new SPR convergence. Exactness covers only the completed declared domain, with no global-tree optimum, new plateau or biological-gain claim.
+
+[held Run6 controls](../ogi-phylo-results/campaign234-larch266.dn2uzl16/seedtree-three-partition-receipt.json), [held independent review](../ogi-phylo-results/campaign234-larch266.dn2uzl16/app-data-review.json), [new data](../ogi-phylo-results/campaign235-larch267.xohhb0zo/seedtree-identity-receipt.json), [independent actual review](../ogi-phylo-results/campaign235-larch267.xohhb0zo/app-data-review.json).
+
+[Run7 completion checkpoint](../ogi-phylo-results/campaign235-larch267.xohhb0zo/run7-completion-checkpoint.json), [current native qualification](../ogi-phylo-results/campaign235-larch267.xohhb0zo/root-native-audit.json), [actual costs](../ogi-phylo-results/campaign235-larch267.xohhb0zo/root-cost-observations.json).
 
 ### Verified App266 partition frontier
 
