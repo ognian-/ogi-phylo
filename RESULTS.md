@@ -6,8 +6,8 @@
 [Run5 C223/App255](../ckit/CAMPAIGN-223.md) is independently qualified and actually completed.
 The verified C218/App250 frontier remains the starting point; older work is not
 recounted. Select each next bounded scope from its implemented, independently
-reviewed and verified predecessor. Run5 follows independently closed Run4;
-no successor is selected before current documentation and audit closure.
+reviewed and verified predecessor. [Run6 C224/App256](../ckit/CAMPAIGN-224.md)
+is selected from independently closed Run5 and IN PROGRESS; it is not counted.
 [Ledger](../ogi-phylo-results/ten219-state.json),
 [direction](../ogi-phylo-results/ten219-direction.json),
 [preservation baseline](../ogi-phylo-results/ten219-baseline.u2nby37d/preservation-baseline.json).
@@ -19,6 +19,7 @@ no successor is selected before current documentation and audit closure.
 | 3 | [C221/App253](../ckit/CAMPAIGN-221.md) | [checkpoint](../ogi-phylo-results/campaign221-larch253.1p57076c/run3-completion-checkpoint.json) |
 | 4 | [C222/App254](../ckit/CAMPAIGN-222.md) | [checkpoint](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/run4-completion-checkpoint.json) |
 | 5 | [C223/App255](../ckit/CAMPAIGN-223.md) | [checkpoint](../ogi-phylo-results/campaign223-larch255.ct88bnzi/run5-completion-checkpoint.json) |
+| 6 | [C224/App256](../ckit/CAMPAIGN-224.md) | IN PROGRESS; not counted |
 
 Ckit/C follows authored syntax/semantic rules and small compiled current-source
 mechanisms. Full C and decoupled grammar migration remain unfinished. Existing
