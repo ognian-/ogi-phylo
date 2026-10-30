@@ -184,6 +184,21 @@ Separate counters/work units are actual operations, with singleton overhead and
 no old-work-cap, CPU/timing or scalability inference. D1/retained1/BnB-OFF bypass
 both groups, summary-OFF only RAW; independent full scorers and retired checkpoint
 contracts remain unchanged. No new generic extraction is selected.
+[C217/App249](../ckit/CAMPAIGN-217.md) adds earlier-original componentwise
+attached-M dominance after equality, only within one ROOT partition/slot. A fixed
+earlier survivor must dominate every class/four-state response; later stronger
+responses cannot discard earlier TOTAL ties. Validate full finite domains before
+the numeric shortcut. Keep original grammar/full envelopes/ALLRAW summary and
+independent owned witnesses unchanged. Track raw D, equality-profile D and final D
+separately; scored+BnB-pruned covers final D, while removed counts alternatives.
+All-class leader rounds reuse charged O(A) metadata and tiled rows, without pair/
+class/display matrices. Native OFF/raw controls retain prior proofs; failures stay
+Incomplete with no fallback. Worst quadratic comparisons/replays and default
+incomparable-case overhead are bounded/metered, not a CPU/timing/scaling win.
+Generated public seven-source raw49→equality7→final2 keeps TOTAL1/UA0/raw0,
+removes5 alternatives and scores1/prunes1 of the final domain. Equality-only
+scores1/prunes6. Work rises7694→7885 while query peak17745B stays held;
+this is exact reduction with191 units of overhead, not a work/timing win.
 Remaining Stage 1 adapter/serialization limits, deeper Stage 2 union, general
 part extraction/context, nested joint chart and remaining stages4–8 work stay
 **planned**. Existing graph, merge, Fitch, anchored

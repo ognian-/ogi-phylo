@@ -2,8 +2,9 @@
 
 ## Current ten-campaign authorization — C209–218 / App241–250
 
-**8/10 actual completions: C209–216 / App241–248 COMPLETE.**
-[Latest Run8 scope and result](../ckit/CAMPAIGN-216.md).
+**9/10 actual completions: C209–217 / App241–249 COMPLETE.**
+[Latest Run9 scope and result](../ckit/CAMPAIGN-217.md).
+[Prior Run8 scope and result](../ckit/CAMPAIGN-216.md).
 [Prior Run7 scope and result](../ckit/CAMPAIGN-215.md).
 [Prior Run6 scope and result](../ckit/CAMPAIGN-214.md).
 [Prior Run5 scope and result](../ckit/CAMPAIGN-213.md).
@@ -26,8 +27,42 @@ user/larch2 preservation remain required.
 | 6 | [C214/App246](../ckit/CAMPAIGN-214.md) | [checkpoint](../ogi-phylo-results/campaign214-larch246.4bgbht1p/run6-completion-checkpoint.json) |
 | 7 | [C215/App247](../ckit/CAMPAIGN-215.md) | [checkpoint](../ogi-phylo-results/campaign215-larch247.03xg3cvj/run7-completion-checkpoint.json) |
 | 8 | [C216/App248](../ckit/CAMPAIGN-216.md) | [checkpoint](../ogi-phylo-results/campaign216-larch248.wbnp795s/run8-completion-checkpoint.json) |
+| 9 | [C217/App249](../ckit/CAMPAIGN-217.md) | [checkpoint](../ogi-phylo-results/campaign217-larch249.o33bv5f9/run9-completion-checkpoint.json) |
 
-### Latest verified Run8 — C216 / App248
+### Latest verified Run9 — C217 / App249
+
+App249 adds optimizer-only componentwise ATTACHED-M dominance after complete
+profile equivalence within one existing ROOT partition/slot. One fixed EARLIER
+surviving original alternative must be no worse in every global class and all four
+parent states before a later one is removed. Later stronger alternatives cannot
+remove earlier TOTAL ties. Full four-response finiteness is checked before the
+minimum/subset shortcut; losing or disproven pairs cannot hide later-class invalid
+inputs. Keep original raw radices/ordinals, strict TOTAL/source ties and UA, full
+immutable grammar/envelopes, ALLRAW seed summary and independent owned scoring.
+Profile-retained cardinality precedes dominance; final retained cardinality alone
+is covered by scored+BnB-pruned. Removed alternatives are not visited BnB prunes.
+Reuse charged O(alternative) metadata and current node*tile/cache state, without
+pair lists, class vectors or display matrices. All-class fixed-leader rounds stage
+removals; work/cancel/byte/overflow failure is Incomplete/unavailable even after a
+previous round, with no silent equality fallback. Actual passes/pairs/cells/tiles/
+removed/work counters include admitted prefixes. Worst quadratic comparison and
+replay work, metadata cost and incomparable-profile overhead remain honest.
+Native dominance-OFF and raw-reduction-OFF/exhaustive controls preserve equality
+and original behavior; authored CLI remains default-ON without new policy flags.
+Nested charts, broader/later dominance and remaining parity stay unfinished.
+
+Libogi repairs the sorter's demonstrated header-composition hazard by importing
+its existing `ogi/type_traits.hpp` integer boundary. The entire algorithm namespace/
+body/callback API is byte-held; only includes change. Core/common and installation
+remain header-only, with no new production target/component/framework or global
+macro patch. Independent opposite include-order TUs exercise typed callback identity
+and actual tiny sorts; the original101-sort-call/90-failure-cut oracles remain.
+Libc-before-all-libogi composition is outside this narrow fix.
+
+Production/release qualification remains deferred. Exactly10 actual completions
+then STOP feature/native/successor work, final documents/audit and COMPLETE; no11.
+
+### Prior verified Run8 — C216 / App248
 
 App248 shares a private compiled minimum of ATTACHED unit-edge M responses
 between actual BnB ROOT evaluation and the FULL RAW seed summary. Read each slot
