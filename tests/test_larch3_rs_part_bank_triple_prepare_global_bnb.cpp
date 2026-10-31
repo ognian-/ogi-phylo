@@ -95,8 +95,8 @@ void run(const char*const* paths,const k::scene& s){
   phase="literal original, C-only and AB donors";const auto data=f::observations(s.tie);const auto wanted=literal_minimum(s);
   f::write(paths[0],k::source_tree(s,0,0,0),data);f::write(paths[1],k::source_tree(s,0,0,1,true),data,true);f::write(paths[2],k::source_tree(s,1,1,0,true),data);if(s.twelve)f::write(paths[3],k::source_tree(s,0,2,0,true),data,true);
   memory_budget outer{64*mib},detached_output{output_cap(s)};
-  {rs_fold detached{};{
-    l::workspace w{outer,workspace_options(s)};error e{};rs_fold pins[4]{};unsigned indexes[4]{0},count=1;
+  {l::workspace w{outer,workspace_options(s)};rs_fold detached{};{
+    error e{};rs_fold pins[4]{};unsigned indexes[4]{0},count=1;
     if(!s.identity_c)indexes[count++]=1;if(!s.only_c){if(s.twelve&&s.storage==storage_backend::cdra)indexes[count++]=3;indexes[count++]=2;if(s.twelve&&s.storage==storage_backend::chain)indexes[count++]=3;}
     for(unsigned i=0;i<count;++i){const auto source=h::load(w,i?"donor":"carrier",paths[indexes[i]]);CHECK(pins[i].share_from(*w.rs_fold_view(source,e),e)&&w.drop_rs_fold(source,e));}
     const rs_fold* donors[3]{};for(unsigned i=1;i<count;++i)donors[i-1]=&pins[i];memory_budget resident{64*mib},scratch{8*mib};rs_part_family a{},b{},c{};
@@ -124,7 +124,8 @@ void run(const char*const* paths,const k::scene& s){
     result final{};CHECK(invoke(a,pins[0],donors,count-1,s,detached,detached_output,working,family,query,limits(),final,e));verified(final,s);
     CHECK(!working.current()&&!family.current()&&!query.current()&&resident.current()==resident_baseline);
   }
-  phase="all original families, source wrappers and workspace retired before owned verification";
+  CHECK(!w.object_count());
+  phase="named slots, families and source wrappers retired; workspace provider alive for owned verification";
   f::verified(detached,k::raw(s,wanted.a,wanted.b,wanted.c),data,{wanted.total,wanted.ua});}
   CHECK(!outer.current()&&!detached_output.current());
   for(unsigned i=0;i<4;++i)if(i!=3||s.twelve)CHECK(!unlink(paths[i]));
