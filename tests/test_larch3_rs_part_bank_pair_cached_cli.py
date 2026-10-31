@@ -12,6 +12,7 @@ import unittest
 
 import rs_part_bank_pair_bnb_oracle as oracle
 import test_larch3_rs_part_bank_pair_bnb_cli as previous
+import rs_part_bank_pair_select_oracle as selection
 
 literal, old = oracle.literal, oracle.literal.old
 CLI_CALLS = 0
@@ -106,7 +107,10 @@ class RsPartBankPairCachedCli(unittest.TestCase):
                     "search=conditioned_bnb_cached", "search=conditioned_bnb", 1)
                  if line.startswith(prefix) else line for line in actual.stdout.splitlines()]
         proxy = SimpleNamespace(returncode=actual.returncode, stderr=actual.stderr, stdout="\n".join(lines) + "\n")
-        _, expected = previous.RsPartBankPairBnbCli.scientific(self, proxy, declared, observations, mode)
+        if cached:
+            _, expected = selection.scientific(self, real, declared, observations, mode)
+        else:
+            _, expected = previous.RsPartBankPairBnbCli.scientific(self, proxy, declared, observations, mode)
         cache_keys = ("right_cache_rows", "right_cache_payload_bytes", "right_cache_charge_bytes", "right_cache_work",
                       "right_cache_tiles", "right_cache_node_class_cells", "right_topologies_prepared",
                       "right_cache_options_completed", "right_cache_response_updates", "right_cache_lookups",
