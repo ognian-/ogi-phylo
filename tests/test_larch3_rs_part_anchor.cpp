@@ -1,4 +1,5 @@
 #include "rs_part_anchor_fixture.hpp"
+#include <ogi_phylo/rs_part_family.hpp>
 #include "larch3_science_fixture.hpp"
 #include <ogi_phylo/save_native.hpp>
 #include <unistd.h>

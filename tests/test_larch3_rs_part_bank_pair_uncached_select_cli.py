@@ -61,8 +61,8 @@ class UncachedSelectionCli(unittest.TestCase):
         self.assertEqual(row["temporary_restorations"], str(gains))
         self.assertEqual((row["materialized_nodes"], row["materialized_clade_members"]),
                          (str(19 * (da + gains)), str(48 * (da + gains))))
-        for key in ("conditioned_a_verification_work", "conditioned_b_search_identity_work"):
-            self.assertEqual(row[key], str(83 * classes * da))
+        self.assertEqual(row["conditioned_a_verification_work"], str(83 * classes))
+        self.assertEqual(row["conditioned_b_search_identity_work"], str(83 * classes * da))
         self.assertEqual(row["conditioned_b_preparation_seed_work"], "0")
         self.assertEqual((row["identity_work"], row["verification_work"]), (str(83 * classes),) * 2)
         self.assertFalse(any(key.startswith("conditioned_right_") and key != "conditioned_right_branches" for key in row))

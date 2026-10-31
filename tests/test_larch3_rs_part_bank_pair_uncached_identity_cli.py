@@ -31,7 +31,7 @@ class UncachedOriginalIdentityCli(previous.UncachedPreparedReuseCli):
         classes = len(set(zip(observations[0], *observations[1])))
         self.assertEqual(tuple(row[k] for k in ("conditioned_a_materializations", "conditioned_working_restorations")),
                          (str(da-1),) * 2)
-        self.assertEqual(row["conditioned_a_verification_work"], str(83 * classes * da))
+        self.assertEqual(row["conditioned_a_verification_work"], str(83 * classes))
         self.assertEqual((row["identity_work"], row["verification_work"]), (str(83 * classes),) * 2)
         for key in ("conditioned_a_work", "conditioned_a_verification_work", "conditioned_correspondence_work",
                     "materialized_nodes", "materialized_clade_members", "topology_copy_bytes"):

@@ -1,5 +1,6 @@
 #pragma once
 #include "rs_part_bank_pair_bnb_fixture.hpp"
+#include <ogi_phylo/rs_part_family.hpp>
 
 namespace rs_part_bank_pair_cached_test {
 using namespace ogi_phylo;namespace h=rs_part_bank_pair_bnb_test;namespace f=h::f;namespace l=larch3;
