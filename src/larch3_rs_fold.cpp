@@ -352,7 +352,7 @@ bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_h
 bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_handle handle,
     rs_part_anchor_selector selector,rs_part_joint_limits limits,rs_fold_handle& result,
     resident_rs_part_bank_pair_report& report,error& err) noexcept {
-  if(limits.bnb&&!limits.cache_right&&!limits.bound_early_cut)
+  if(limits.bnb&&!limits.bound_early_cut)
     return create_rs_part_bank_pair_bnb(destination,handle,selector,limits,result,report,err);
   report={};report.bank=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
   if(!inspect_rs_part_bank(handle,report.family,err))return false;
@@ -503,7 +503,8 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
         const auto* x=left.source->node(at.left);const auto* y=right.source->node(at.right);
         if(!x||!y)return fail(err,errc::invalid_graph,0,"RS conditioned B option node is unavailable");
         if(x->logical_leaf!=__UINT64_MAX__||y->logical_leaf!=__UINT64_MAX__){if(x->logical_leaf!=y->logical_leaf)
-            return fail(err,errc::invalid_graph,0,"RS conditioned B option order differs");continue;}
+            return fail(err,errc::invalid_graph,0,"RS conditioned B option order differs");
+          continue;}
         const auto* xp=left.source->partition(x->partitions_begin);const auto* yp=right.source->partition(y->partitions_begin);
         if(x->partition_count!=1||y->partition_count!=1||!xp||!yp||xp->slot_count!=2||yp->slot_count!=2)
           return fail(err,errc::invalid_graph,0,"RS conditioned B option is not fixed binary");
@@ -511,11 +512,13 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
           if(!xs||!ys||xs->alternative_count!=1||ys->alternative_count!=1)return fail(err,errc::invalid_graph,0,"RS conditioned B option has choices");
           const auto xn=left.source->alternative(xs->alternatives_begin),yn=right.source->alternative(ys->alternatives_begin);
           if(xn>=at.left||yn>=at.right)return fail(err,errc::invalid_graph,0,"RS conditioned B option child order is invalid");
-          if(!pending.push({xn,yn},err))return false;query.note_copy(sizeof(nodes));}}
+          if(!pending.push({xn,yn},err))return false;
+          query.note_copy(sizeof(nodes));}}
       return true;
     };
     for(uint64_t ordinal=0;ordinal<pair.side_derivations[0];++ordinal){
-      if(!step())return false;rs_part_pair_choice a_choice{};if(!resolve_a(ordinal,a_choice))return false;
+      if(!step())return false;
+      rs_part_pair_choice a_choice{};if(!resolve_a(ordinal,a_choice))return false;
       ++conditioned.prefixes_started;bool local_attempted{};
       const bool prefix_ok=[&]() noexcept {
         rs_fold prefix{};rs_part_display_metrics emitted{};
@@ -533,7 +536,8 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
           local_b.initialize_partitioned(prefix,cut,sources.data(),sources.size(),owner.controller,query,construction,family,err):
           local_b.initialize(prefix,cut,sources.data(),sources.size(),owner.controller,query,construction,family,err);
         if(!charge(family.work,conditioned.b_preparation_work)||!plus(conditioned.b_preparation_seed_work,family.seed_verification.work))return false;
-        if(family.seed_verified)++conditioned.b_preparation_seed_verifications;report.cancelled=report.cancelled||family.cancelled;if(!rebuilt)return false;
+        if(family.seed_verified)++conditioned.b_preparation_seed_verifications;
+        report.cancelled=report.cancelled||family.cancelled;if(!rebuilt)return false;
         const auto before=report.work;
         const bool corresponds=[&]() noexcept {
           if(family.partition_count!=report.second_preparation.partition_count||family.derivations!=report.second_preparation.derivations)
@@ -549,7 +553,8 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
           return true;
         }();
         if(!plus(conditioned.correspondence_work,report.work-before)||!corresponds)return false;
-        rs_fold local_output{};rs_part_joint_metrics searched{};rs_part_joint_limits search{};search.kernel=remaining();search.bnb=true;local_attempted=true;
+        rs_fold local_output{};rs_part_joint_metrics searched{};rs_part_joint_limits search{};
+        search.kernel=remaining();search.bnb=true;search.cache_right=limits.cache_right;local_attempted=true;
         const bool optimized=local_b.optimize(local_output,out,query,search,searched,err);
         if(!charge(searched.work,conditioned.b_search_work)||!plus(conditioned.b_search_identity_work,searched.identity_work)||
            !plus(conditioned.b_search_identity_verifications,searched.identity_verifications)||!plus(conditioned.b_incumbents_verified,searched.incumbents_verified)||
@@ -559,6 +564,20 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
            !plus(pair.temporary_restorations,searched.temporary_restorations)||
            !account_emission(searched.incumbent_materialized_nodes,searched.incumbent_materialized_clade_members,searched.incumbent_topology_copy_bytes)||
            !account_emission(searched.final_display.materialized_nodes,searched.final_display.materialized_clade_members,searched.final_display.topology_copy_bytes))return false;
+        if(limits.cache_right){
+          if(searched.right_cache_rows>conditioned.right_cache_rows)conditioned.right_cache_rows=searched.right_cache_rows;
+          if(searched.right_cache_payload_bytes>conditioned.right_cache_payload_bytes)conditioned.right_cache_payload_bytes=searched.right_cache_payload_bytes;
+          if(searched.right_cache_charge_bytes>conditioned.right_cache_charge_bytes)conditioned.right_cache_charge_bytes=searched.right_cache_charge_bytes;
+          if(!plus(conditioned.right_cache_work,searched.right_cache_work)||
+             !plus(conditioned.right_cache_tiles,searched.right_cache_tiles)||
+             !plus(conditioned.right_cache_node_class_cells,searched.right_cache_node_class_cells)||
+             !plus(conditioned.right_topologies_prepared,searched.right_topologies_prepared)||
+             !plus(conditioned.right_cache_options_completed,searched.right_cache_options_completed)||
+             !plus(conditioned.right_cache_response_updates,searched.right_cache_response_updates)||
+             !plus(conditioned.right_cache_lookups,searched.right_cache_lookups)||
+             !plus(conditioned.right_cache_partitions_prepared,searched.right_cache_partitions_prepared)||
+             !plus(conditioned.right_cache_solvers_prepared,uint64_t(searched.cache_prepared)))return false;
+        }
         report.cancelled=report.cancelled||searched.cancelled;if(!optimized)return false;++conditioned.b_final_verifications;
         if(searched.derivations!=pair.side_derivations[1])return fail(err,errc::invalid_graph,ordinal,"RS conditioned B search domain differs");
         uint64_t global{};if(!checked_mul(ordinal,pair.side_derivations[1],global)||!checked_add(global,searched.selected_derivation,global))
@@ -570,7 +589,8 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
       if(working.current()!=working_baseline||output->current()!=pair.output_baseline_bytes)
         return fail(err,errc::invalid_graph,ordinal,"RS conditioned prefix backing did not retire");
       ++conditioned.working_restorations;if(local_attempted)++pair.temporary_restorations;
-      if(!prefix_ok)return false;++conditioned.prefixes_completed;
+      if(!prefix_ok)return false;
+      ++conditioned.prefixes_completed;
     }
     uint64_t coverage{};if(!checked_add(pair.candidates_scored,conditioned.covered_derivations,coverage)||coverage!=pair.derivations)
       return fail(err,errc::invalid_graph,coverage,"RS conditioned pair did not cover its complete original domain");
@@ -585,14 +605,17 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
   if(optimization_begin!=__UINT64_MAX__)pair.work=report.work-optimization_begin;
   else if(preparation_begin!=__UINT64_MAX__)report.preparation_work=report.work-preparation_begin;
   pair.candidate_work=conditioned.b_search_work;report.working=budget_metrics(working);report.query=budget_metrics(query);report.controller=budget_metrics(owner.controller);
-  if(output)report.output=budget_metrics(*output);report.cancelled=report.cancelled||cancellation.stop_requested();
+  if(output)report.output=budget_metrics(*output);
+  report.cancelled=report.cancelled||cancellation.stop_requested();
   pair.status=prepared?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
   pair.completed=pair.optimal=pair.verified=prepared;pair.cancelled=report.cancelled;
   if(!prepared){if(value){value->~rs_fold();memory_->deallocate(value);}reclaim_rs_budgets();report.output.current_bytes=0;
     pair.baseline_total=pair.score=pair.ua_score=0;pair.selected_derivation=__UINT64_MAX__;pair.selected[0]={};pair.selected[1]={};pair.selected_row[0]={};pair.selected_row[1]={};
     pair.selected_identity=pair.improved=false;pair.identity_verification.completed=pair.verification.completed=false;
     pair.identity_verification.score=pair.identity_verification.ua_score=pair.verification.score=pair.verification.ua_score=0;
-    if(pair.identity_verification.prepared)pair.identity_verification.status=pair.status;if(pair.verification.prepared)pair.verification.status=pair.status;return false;}
+    if(pair.identity_verification.prepared)pair.identity_verification.status=pair.status;
+    if(pair.verification.prepared)pair.verification.status=pair.status;
+    return false;}
   auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
   result={slot,object.generation,this};report.result=result;report.published=true;return true;
 }

@@ -330,6 +330,11 @@ struct rs_part_pair_conditioned_metrics {
   uint64_t b_search_work{},b_search_identity_work{},correspondence_work{};
   uint64_t b_preparation_seed_verifications{},b_search_identity_verifications{},b_incumbents_verified{},b_final_verifications{};
   uint64_t bounds{},pruned_prefixes{},covered_derivations{},left_branches{},right_branches{};
+  // Cache rows/payload/charge are peaks across sequential local B solvers;
+  // operation counters sum actual work, including failed extraction prefixes.
+  uint64_t right_cache_rows{},right_cache_payload_bytes{},right_cache_charge_bytes{},right_cache_work{};
+  uint64_t right_cache_tiles{},right_cache_node_class_cells{},right_topologies_prepared{},right_cache_options_completed{};
+  uint64_t right_cache_response_updates{},right_cache_lookups{},right_cache_partitions_prepared{},right_cache_solvers_prepared{};
 };
 struct resident_rs_part_bank_pair_report {
   rs_part_bank_handle bank{};rs_fold_handle result{};rs_part_bank_stats family{};
@@ -2671,8 +2676,8 @@ class workspace {
   // Simultaneous product of this bank and a disjoint second clade
   // on its carrier, using ONLY the bank's retained ordered contributors. The
   // second family is call-local and shares the existing controller ceiling.
-  // Optional uncached BnB conditions a private working carrier per A choice;
-  // cached/early pair policies remain unsupported.
+  // Optional BnB conditions a private working carrier per A choice; RIGHT
+  // caching is local to each B solver. Early bound cutoff remains unsupported.
   bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_anchor_selector,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_bank_pair_report&,error&) noexcept;
   bool retire_rs_part_bank(rs_part_bank_handle,error&) noexcept;
