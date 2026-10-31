@@ -2,8 +2,8 @@
 
 ## Current finite authorization — C244–253 / App276–285
 
-The new ten-campaign batch is2/10 after independently qualified C245/App277;
-authorization remains ACTIVE with eight remaining.
+The new ten-campaign batch is3/10 after independently qualified C246/App278;
+authorization remains ACTIVE with seven remaining.
 Follow the [shared scope](../ckit/CAMPAIGNS-244-253.md),
 [full contract](../ogi-phylo-results/ten244-goal.txt),
 [direction](../ogi-phylo-results/ten244-direction.json) and
@@ -12,15 +12,26 @@ campaigns remain closed history; their STOP instructions are superseded only for
 these ten new campaigns. Select every next useful scope from the preceding
 implemented, independently reviewed and verified result; advance both tracks.
 
-App277 uses numeric selection in uncached conditioned BnB and omits discarded local B final trees, retaining fresh seeds, strict witnesses and original owned final verification. On all1110patterns/29903sites/597names, the completed A2xB3 domain remains1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/89,924,733/76,042,287; BnB scores2 and covers4. Preserve1606/UA0 and original observations/reference. Scoped exactness is not global optimality; budget/incomplete/no-winner/convergence remain distinct. Non-ML/NN parity and release qualification remain unfinished.
-Run2 C245/App277 is complete and counted once at2/10. C adds real four-byte integer VLA storage through one authored rule; Larch3 removes discarded uncached B final trees while retaining required verifiers. The full-pattern six-display control and detached reloads pass; all failures, repairs, source/test epochs and actual costs remain external. [Run3 C246/App278](../ckit/CAMPAIGN-246.md) is SELECTED and IN PROGRESS, not counted.
-Run3 selects checked four-byte integer VM pointer declaration/typedef bound captures, retaining pointer-transport and row-stride fences. Larch3 reuses the prepared original B family only for certified original A0 in uncached BnB, preserving its owned A0 whole check and fresh B search/strict/global final verification; an ordered-shape guard is metered. The same complete D6 control supplies fresh measurements; no result or timing gain is assumed.
-Later scopes remain unassigned.
+App278 reuses prepared original B only for certified uncached A0 after a metered ordered-shape guard, retaining owned A0 checking, fresh B search/strict witnesses and original owned final verification. Full1110-pattern/29903-site/597-name D6 scores stay1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/76,656,942/76,042,287; BnB scores2 and covers4. Scoped exactness is not global optimality; budget/incomplete/no-winner/convergence and unfinished non-ML/NN parity remain explicit.
+Run3 C246/App278 completes checked typed VM bound captures and certified original-B reuse in uncached BnB. Count this result once at3/10; all original failures and narrow test repairs remain preserved. Fresh full-pattern/owned-output verification passes. Later scopes remain unassigned.
 
 After exactly10 new actual both-track completions STOP feature/native/successor
 work and native admission; no11. Finish documents and final audit, then mark goal
 COMPLETE LAST. The scientific contracts below remain binding; older numbered
 scope/STOP paragraphs document closed historical authorizations.
+
+## Verified original-B context reuse — App278
+
+App278 reuses the already prepared original B problem only for exact uncached original A0. Uncached owned A0 emission/full checking and current named-B resolution remain; an existing full ordered topology/logical-rank shape check validates the borrowed context and charges573 work to correspondence. Nonidentity/nonzero-row00 contexts rebuild B. Fresh B search seeds, strict witnesses and original-source final owned splice/whole verification remain. API, grammar, reports, kernels, codecs and cached/OFF paths stay held.
+
+On the same full1110-pattern/29903-site/597-name A2xB3 family, fresh ROOT and independent whole scores remain1606/1619/1611/1608/1621/1613UA0. Uncached BnB still scores2 and covers4 with6 bounds/prunes. Work falls89,924,733→76,656,942:13,268,364 omitted B preparation minus573 charged shape work saves13,267,791. B rebuild/local preparation seed count becomes1, while fresh B search identity count stays2. Correspondence is4011 rather than3438. Emitted nodes3579/clade members57444/topology copies314808 stay held. OFF55,149,427 and cached76,042,287 work stay held. Both BnB modes remain above OFF for this completed D6; no global optimum, biological gain or isolated timing/RSS win is claimed.
+
+Exactly4 new native children restore the verified owned three-source bank, run matched queries, retire the bank before3 owned scores/checkpoints, and freshly reload all3 outputs. Producer ordinary-load count stays0; source payloads/full observations/reference/outside260 are checked. Native wall/CPU is1.301634694/1.299996 seconds, max child RSS59128KiB and summed top-level RS work260,890,936; HOST scoring/audits stay separate.
+
+All15 App CTests/profile pass on the current epoch:45 qualified/45 actual runtime attempts,240 actual/qualified new CLI calls. The first test build failed because a local report namedfailed shadowed the CHECK helper; a reviewed identifier-only rename preserves all cases/assertions/caps. That compile failure, original tests and partial build are retained; no App runtime existed before repair and no original runtime pass is reused. Source dcf176f6, original tests4fcf64be and current tests1abda022 are separately bound. Ten of719 historical files advance reviewed counters,709 stay held and two new files make721. App records25 TU attempts/127.980989 summed command-seconds/0 warnings, build RSS160268KiB/runtime384108KiB.
+
+[completion checkpoint](../ogi-phylo-results/campaign246-larch278.2x07kmhb/run3-completion-checkpoint.json), [final native audit](../ogi-phylo-results/campaign246-larch278.2x07kmhb/root-native-audit.json), [actual costs including failures](../ogi-phylo-results/campaign246-larch278.2x07kmhb/root-cost-observations.json), [full-pattern control](../ogi-phylo-results/campaign246-larch278.2x07kmhb/seedtree-uncached-context-reuse-receipt.json), [independent actual review](../ogi-phylo-results/campaign246-larch278.2x07kmhb/app-data-review.json).
+No successor scope is selected here; seven campaigns remain authorized.
 
 ## Verified uncached numeric selection — App277
 
