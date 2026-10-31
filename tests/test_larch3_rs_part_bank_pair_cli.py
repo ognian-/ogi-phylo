@@ -288,7 +288,29 @@ class RsPartBankPairCli(unittest.TestCase):
             self.assertEqual(len(commands), 11)
             for command in commands:
                 actual = self.invoke(self.begin(paths) + command + f';rs_checkpoint(winner,"{forbidden}");')
-                self.denied(actual, forbidden)
+                if command == f"rs_part_bank_bnb(winner,bank,{literal.SELECTOR_B})":
+                    self.success(actual)
+                    row = self.row(actual, "rs_part_bank_bnb winner ")
+                    expected = dict(status="complete", scope="disjoint_two_anchor_product",
+                                    domain="retained_contributor_cartesian_product",
+                                    search="conditioned_bnb",
+                                    total="18", ua="2", verified_total="18", verified_ua="2",
+                                    a_derivations="1", b_derivations="1", derivations="1",
+                                    selected_derivation="0", selected_identity="1",
+                                    completed="1", verified="1", published="1")
+                    self.assertEqual({k: row[k] for k in expected}, expected)
+                    checkpoint = self.row(actual, "rs_checkpoint winner ")
+                    self.assertEqual(tuple(checkpoint[k] for k in ("completed", "verified", "published")), ("1",) * 3)
+                    reference, identity, masks, topology = old.wire_checkpoint(forbidden)
+                    observations = literal.observations()
+                    self.assertEqual((reference, identity), (observations[0].encode(), b"synthetic-rs-stage1"))
+                    self.assertEqual(masks, {old.named(chr(97 + i)): values for i, values in enumerate(observations[1])})
+                    self.assertEqual(topology, old.named(literal.display()))
+                    self.assertEqual(int(checkpoint["encoded_bytes"]), forbidden.stat().st_size)
+                    self.assertEqual(list(root.glob("*.tmp.*")), [])
+                    forbidden.unlink()  # Only this exact positive created this test-owned file.
+                else:
+                    self.denied(actual, forbidden)
 
     def test_saved_product_work_and_byte_censors(self):
         with tempfile.TemporaryDirectory(prefix="ogi-pair-limits-") as temporary:
