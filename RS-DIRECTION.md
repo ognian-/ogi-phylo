@@ -1,26 +1,30 @@
 # Larch3 RS implementation direction
 
-## Run1 selected — C254 / App286; 0/10 actual completions
+## Run1 complete — C254 / App286; 1/10 actual completions
 
-The independently reviewed first scope is selected for implementation. C254
-extends existing aggregate-copy rules to canonical 1/2/4-byte scalar leaves,
-keeping current geometry, qualification and lexical initialization checks.
-App286 adds an exhaustive simultaneous product of three proper disjoint clades;
-the real seedtree control expands from A2 × B3 to A2 × B3 × C2 = 12 displays.
-Libogi gains a borrowed byte-callback allocator with immediate C call-storage
-and preprocessor-storage adoptions; fallback policy stays in C, and a transferred
-PP bank retires through its original provider. These are selected scopes, not
-implemented or measured results. New scientific scores are unmeasured.
+C254 executes canonical 1/2/4-byte scalar aggregate copies through existing
+current-object and qualification rules. App286 searches three proper disjoint
+retained clades; all twelve full-pattern seedtree displays are verified. The
+first display remains **TOTAL1606 / UA0**. Libogi adds a borrowed callback byte
+allocator with actual call-storage and preprocessor-storage adoptions.
 
-[Selected scope](../ogi-phylo-results/campaign254-larch286.pujje62k/selected-scope.json)
-links independent reviews and disjoint ownership. ROOT alone admits native work.
-Production review/compile/commit precedes runtime; independently reviewed original
-tests commit before their first run. Count only the verified three-line result.
+C qualifies 96 tests from 98 attempts, App 24 from 24, and libogi 3 standalone plus
+24 consumer tests already included in C. Original failures and narrow repairs
+remain preserved. [Campaign details](../ckit/CAMPAIGN-254.md) and the
+[actual completion](../ogi-phylo-results/campaign254-larch286.pujje62k/run1-completion-checkpoint.json)
+bind reviewed source, tests, scientific results and costs. Count once; nine
+campaigns remain. Choose the next scope from this verified result. Full C,
+grammar migration, non-ML/NN parity and release qualification remain unfinished.
 
+The real domain is A2 × B3 × C2, with 597 names / 29903 sites / 1110 positive
+weighted patterns and 255 frozen outside names. Twelve fresh ROOT and twelve
+independent whole computations agree; three native children publish two owned
+checkpoints after bank retirement and reload both. Exactness covers these twelve
+displays. Triple BnB/cache and broader non-ML/NN parity remain unfinished.
 
 ## Active authorization — C254–263 / App286–295
 
-**0/10 new actual completions; authorization ACTIVE.** The completed
+**1/10 new actual completions; authorization ACTIVE.** The completed
 [C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) remains closed and
 unrecounted. This new authorization supersedes its STOP only for ten NEW campaigns.
 Each campaign must advance ckit/C, Larch3 and an explicit libogi implementation
