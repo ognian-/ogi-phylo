@@ -2,7 +2,8 @@
 
 ## Current finite authorization — C244–253 / App276–285
 
-The new ten-campaign batch starts0/10 after audited COMPLETE C243/App275.
+The new ten-campaign batch is1/10 after independently qualified C244/App276;
+authorization remains ACTIVE with nine remaining.
 Follow the [shared scope](../ckit/CAMPAIGNS-244-253.md),
 [full contract](../ogi-phylo-results/ten244-goal.txt),
 [direction](../ogi-phylo-results/ten244-direction.json) and
@@ -12,20 +13,41 @@ these ten new campaigns. Select every next useful scope from the preceding
 implemented, independently reviewed and verified result; advance both tracks.
 
 Preserve the actual1606/UA0 plateau and all1110 reference-aware patterns/29903sites/
-597names. The latest declared2x2 family is four whole displays; cached conditioned
-search scores2/covers2 but uses66,019,312 work versus OFF43,185,948. Larger coherent
-retained families, ordered implicit composition, bank checkpoint/reload/add
-continuation and measured BnB/cache/cutoff scaling remain priorities alongside
-unfinished non-ML/NN parity. Fresh query seeds and strict incumbents are whole-
-verified before UB changes; final original-source owned outputs survive source/
-bank retirement and fresh reload. Keep budgets, incomplete/no-winner/refutation,
-convergence, scoped exactness and actual measurements honest. No forced score,
-timing/RSS or biological gain; no ML/NN or unrelated algorithm expansion.
+597names. App276's explicit rs_part_bank_add_pair retains a compatible donor when
+A or the caller-selected proper disjoint B implicit family grows; legacy add
+stays primary-only. Resident sources and primary pin subsets survive existing
+format1/format2 bank continuation without a saved B selector or new schema.
+The completed2x3 family has six scores1606/1619/1611/1608/1621/1613UA0. OFF
+scores6; BnB/cached score2 and cover4, with work55,149,427/108,264,539/76,042,287.
+Fresh seeds, strict witnesses and original-source owned verification/reload
+remain mandatory. This is scoped D6 exactness with no new plateau/global optimum
+or forced biological, timing/RSS or isolated cache win. Non-ML/NN parity remains
+unfinished; no successor scope is selected here.
 
 After exactly10 new actual both-track completions STOP feature/native/successor
 work and native admission; no11. Finish documents and final audit, then mark goal
 COMPLETE LAST. The scientific contracts below remain binding; older numbered
 scope/STOP paragraphs document closed historical authorizations.
+
+## Verified secondary-anchor-aware donor admission — App276
+
+App276 adds rs_part_bank_add_pair(BANK,DONOR,N,"DESC"): a compatible whole donor becomes resident when the primary A or caller-selected proper disjoint B implicit domain grows. Duplicates in both publish nothing; legacy add stays primary-only. Primary pinned sources are a subset of the resident pool. Existing format1/format2 checkpoints preserve every ordered resident donor without a new schema or persistent B selector. Fresh whole query/search seeds, strict-incumbent verification, budgets/rollback and final original-source owned verification remain required.
+
+All43 focused App CTests/profile qualify:129 results from130 actual attempts. Release composes42 retained original passes and one reviewed fixture-only retry; ASan/UBSan each pass43 on the current test epoch. The original failed attempt and test epoch remain preserved; production is unchanged. New CLI runs complete80 calls/profile,240 total. All714 historical files stay byte-held; three new test/helper files make717, with two new CTest registrations.
+
+The ROOT scientific receipt reports PASS for nine unique successful native children: two retained prefix/grow producers, one new fresh bank-restore/continuation child and six fresh owned-tree reloads. The same six original HOST coherent scores are retained once: [1606,1619,1611,1608,1621,1613], allUA0. Both grown and restored branches use the same A2×B3 D6 domain over all1110 positive weighted patterns/29903 sites/597 names; proper anchors have50 and287 leaves with260 frozen outside names. All six owned outputs pass controller retirement/reload checks and retain first minimum1606/UA0. The accepted independent actual review verifies this complete domain, source/output ownership, retained accounting and fresh reloads.
+
+| Query | Scored/covered | Bounds/pruned | Actual RS work |
+| --- | ---: | ---: | ---: |
+| off | 6/0 | 0/0 | 55149427 |
+| bnb | 2/4 | 6/6 | 108264539 |
+| cached | 2/4 | 6/6 | 76042287 |
+
+Grown and fresh-restored branches report the same aggregate work shown above. Cached work76,042,287 includes20,130 cache work and remains above OFF55,149,427; no cache-only timing/RSS or biological win is claimed. Nine whole children total4.008960898034275 wall-seconds/4.005029 CPU-seconds, maximum single-child RSS60888KiB. Summed reported top-level RS command work is806,856,517, counting each command once and excluding HOST work. The original six-score HOST science reports9.683120050933212 seconds/7,945,380 node-class cells, retained once; controller repair/replay adds no Fitch calls. Independent review freshly scores the same six displays and accounts its HOST costs separately.
+
+Exactness covers this completed declared D6 family after independent acceptance;1606/UA0 is no new SPR plateau or global-tree optimum. Pair early/in-flight persistence, general grammar continuation and full non-ML/NN parity remain unfinished. Failed controllers/repairs and retained costs remain immutable; no work is counted twice.
+
+[native accounting](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/run1-verified-native-notes.json), [source epoch](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/app-current-tests-repair1.json), [ROOT scientific receipt](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/seedtree-secondary-donor-receipt-repair2.json). [independent actual review](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/app-data-review.json), [completion checkpoint](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/run1-completion-checkpoint.json).
 
 ## Verified direct owned identity carrier and fresh query seed — App275
 

@@ -2,14 +2,16 @@
 
 ## Current authorization — C244–253 / App276–285
 
-**0/10 new actual completions; ten-campaign authorization active.**
+**1/10 new actual completions; authorization ACTIVE with nine remaining.**
 Start after independently audited COMPLETE C243/App275. The closed
 [fifteen-campaign batch](../ckit/CAMPAIGNS-229-243.md) and all older work remain
 unrecounted; its [final audit](../ogi-phylo-results/campaign243-larch275.a7l36ru1/run15-closure-audit.json)
 passed before this new authorization. Each campaign advances BOTH ckit/C and
 Larch3. Select each next bounded scope from the preceding implemented,
 independently reviewed and verified result; no ten-scope preassignment.
-[Run1 C244/App276](../ckit/CAMPAIGN-244.md) is selected and IN PROGRESS, not counted.
+[Run1 C244/App276](../ckit/CAMPAIGN-244.md) is ACTUAL COMPLETE and counted once.
+[Completion checkpoint](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/run1-completion-checkpoint.json).
+No successor scope is selected here; no ten-scope preassignment.
 
 [Shared scope](../ckit/CAMPAIGNS-244-253.md),
 [actual-completion ledger](../ogi-phylo-results/ten244-state.json),
@@ -17,22 +19,23 @@ independently reviewed and verified result; no ten-scope preassignment.
 [detailed direction](../ogi-phylo-results/ten244-direction.json),
 [preservation baseline](../ogi-phylo-results/ten244-baseline.jvu7skz0/preservation-baseline.json).
 
-C243 executes expression-local array-type sizeof for the ten existing unqualified
-integer layouts1/2/4; saved VLA/typedef geometry still uses int4. Prioritize
-checked saved-bound layout reuse, followed by genuine captured-bound lifetimes,
-VM pointers/row strides and real memory/atomic execution as dependencies permit.
-Continue DECOUPLED AUTHORED syntax/semantic grammars and small compiled handlers;
-size-only support does not establish narrow loads/stores or pointer/atomic ABI.
+C244 extends saved block-local nonpointer runtime-array typedef geometry to the
+ten complete unqualified integer scalar layouts1/2/4. Bounds execute/check once;
+sizeof and plain aliases reuse the saved count, and _Alignof uses actual alignment.
+Real non-int VLA objects, narrow loads/stores, VM pointer transport, qualifiers and
+actual atomics remain unfinished. Continue DECOUPLED AUTHORED syntax/semantic
+grammars and small compiled handlers; no AST/MIR/schema or quota growth is implied.
 
-Larch3 follows RS-DIRECTION: larger coherent retained families, explicit ordered
-implicit products, useful bank checkpoint/reload/add continuation, exact bounded
-composition/BnB and measured cache/cutoff work. Latest closed full1110-pattern,
-29903-site,597-name2x2 domain has scores1606/1608/1608/1610UA0; cached work
-66,019,312 exceeds OFF43,185,948 despite2scored+2covered. Retain fresh whole-query
-seeds, strict-incumbent verification before UB changes, current outside contexts
-and owned final whole-tree verification/reload. Scoped exactness is not global
-optimality; budget/incomplete/no-winner/refutation/convergence remain distinct.
-The verified1606/UA0 plateau and original observations/reference remain controls.
+Larch3 now admits compatible secondary-only donors through explicit secondary-
+anchor-aware add while legacy add stays primary-only. Resident sources survive
+existing bank save/reload/add continuation; primary pinned sources remain a
+validated subset. The completed all1110-pattern/29903-site/597-name A2xB3 family
+has six scores1606/1619/1611/1608/1621/1613UA0. OFF scores6; BnB/cached score2
+and cover4. Cached work76,042,287 exceeds OFF55,149,427 despite pruning; no
+biological or isolated cache/timing/RSS win is implied. Fresh whole query/search
+seeds, strict witnesses, current outside contexts and original-source owned
+verification/reload remain mandatory; exactness covers only this completed D6.
+The1606/UA0 SPR plateau and original observations/reference remain controls.
 
 Reuse existing Libogi facilities and upstream only concrete reusable mechanisms.
 Root owns max4 compiler jobs globally, normallyC2+App2; authors do not build.
@@ -44,6 +47,26 @@ byte-for-byte; local commits only, NO PUSH. Exactly10 actual new both-track
 completions then STOP feature/native/successor work/admission; no11. Finish
 documents and a proportionate final audit, then mark goal COMPLETE LAST.
 Full C/grammar migration, non-ML/NN parity and release qualification remain unfinished.
+
+### Verified C244 / App276 frontier
+
+App276 adds rs_part_bank_add_pair(BANK,DONOR,N,"DESC"): a compatible whole donor becomes resident when the primary A or caller-selected proper disjoint B implicit domain grows. Duplicates in both publish nothing; legacy add stays primary-only. Primary pinned sources are a subset of the resident pool. Existing format1/format2 checkpoints preserve every ordered resident donor without a new schema or persistent B selector. Fresh whole query/search seeds, strict-incumbent verification, budgets/rollback and final original-source owned verification remain required.
+
+All43 focused App CTests/profile qualify:129 results from130 actual attempts. Release composes42 retained original passes and one reviewed fixture-only retry; ASan/UBSan each pass43 on the current test epoch. The original failed attempt and test epoch remain preserved; production is unchanged. New CLI runs complete80 calls/profile,240 total. All714 historical files stay byte-held; three new test/helper files make717, with two new CTest registrations.
+
+The ROOT scientific receipt reports PASS for nine unique successful native children: two retained prefix/grow producers, one new fresh bank-restore/continuation child and six fresh owned-tree reloads. The same six original HOST coherent scores are retained once: [1606,1619,1611,1608,1621,1613], allUA0. Both grown and restored branches use the same A2×B3 D6 domain over all1110 positive weighted patterns/29903 sites/597 names; proper anchors have50 and287 leaves with260 frozen outside names. All six owned outputs pass controller retirement/reload checks and retain first minimum1606/UA0. The accepted independent actual review verifies this complete domain, source/output ownership, retained accounting and fresh reloads.
+
+| Query | Scored/covered | Bounds/pruned | Actual RS work |
+| --- | ---: | ---: | ---: |
+| off | 6/0 | 0/0 | 55149427 |
+| bnb | 2/4 | 6/6 | 108264539 |
+| cached | 2/4 | 6/6 | 76042287 |
+
+Grown and fresh-restored branches report the same aggregate work shown above. Cached work76,042,287 includes20,130 cache work and remains above OFF55,149,427; no cache-only timing/RSS or biological win is claimed. Nine whole children total4.008960898034275 wall-seconds/4.005029 CPU-seconds, maximum single-child RSS60888KiB. Summed reported top-level RS command work is806,856,517, counting each command once and excluding HOST work. The original six-score HOST science reports9.683120050933212 seconds/7,945,380 node-class cells, retained once; controller repair/replay adds no Fitch calls. Independent review freshly scores the same six displays and accounts its HOST costs separately.
+
+Exactness covers this completed declared D6 family after independent acceptance;1606/UA0 is no new SPR plateau or global-tree optimum. Pair early/in-flight persistence, general grammar continuation and full non-ML/NN parity remain unfinished. Failed controllers/repairs and retained costs remain immutable; no work is counted twice.
+
+[native accounting](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/run1-verified-native-notes.json), [source epoch](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/app-current-tests-repair1.json), [ROOT scientific receipt](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/seedtree-secondary-donor-receipt-repair2.json). [independent actual review](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/app-data-review.json), [completion checkpoint](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/run1-completion-checkpoint.json).
 
 ### Verified C243 / App275 frontier
 
