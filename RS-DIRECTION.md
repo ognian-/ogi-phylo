@@ -2,7 +2,7 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The fifteen-campaign batch is10/15 after independently qualified C229/App261 through C238/App270,
+The fifteen-campaign batch is11/15 after independently qualified C229/App261 through C239/App271,
 starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
@@ -14,6 +14,24 @@ below describe closed historical authorizations; this new authorization opens on
 C229–243/App261–275. Scientific contracts remain binding. Exact15 actual new
 both-track completions then STOP/no16, final documentation/audit and COMPLETE LAST.
 
+
+## Verified conditioned disjoint-pair BnB — App271
+
+App271 adds uncached conditioned BnB for the existing disjoint-two-anchor bank query. Each original A-major prefix materializes and fully verifies its A-only carrier in a distinct working budget, resolves B by exact named members on that carrier and rebuilds one B family from retained contributors. Local bounds therefore include the selected A outside; original partition/options are checked before mapping the B winner back to the original row-major domain. Repeated seeds, whole emissions, full verifications, correspondence and copies remain explicit work. Final output uses the original-source simultaneous splicer and full verification, preserving first TOTAL ties, independently obtained UA and owned output after source/bank retirement. Exhaustive OFF and old single-bank modes/codecs stay held. Pair cache/early/persistence, recursive charts, general grammar persistence and in-flight continuation remain unfinished.
+
+Final qualification is 33 tests/profile: release: 32 earlier held PASS results plus 1 qualified affected results; asan: 33 qualified results; ubsan: 33 qualified results. Qualified new CLI runs report release=59, asan=59, ubsan=59 calls. Every original failure and independently reviewed test-only repair remains in raw history and the cost ledger; production source is unchanged.
+
+Historical preservation: 2 approved files change; 698 of 700 baseline files stay byte-held. 4 new files make the next baseline 704.
+
+Original source-first feb117f4, current production feb117f4, original tests 0093523a, current tests d431206b. [source epoch](../ogi-phylo-results/campaign239-larch271.208y5yyw/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign239-larch271.208y5yyw/app-current-tests-repair1.json), [original reviewed tests](../ogi-phylo-results/campaign239-larch271.208y5yyw/app-tests-manifest.json).
+
+The selected data receipt completes 3 native children: one matched OFF/BnB producer and two fresh owned-tree reloads. Proper disjoint anchors contain 277 and 50 leaves, with 270 frozen outside names. A has 2 displays, B has 2, and the original row-major product has 4 simultaneous whole displays. Both queries share that independently scored complete domain. Sources retire before queries and the bank retires before owned score/checkpoint; full original names/masks/reference, simultaneous topology, frozen outside and fresh reloads remain independently verified. Conditioned BnB completes 2 A prefixes/B rebuilds, scoring 2 tuples and covering 2; bounds=4, pruned prefixes=4. Repeated A and B preparation/search/final seed verifications and 5965 emitted nodes/95926 clade members/524680 copied topology bytes remain actual work, without adding contextual scores.
+
+HOST source audits and coherent scoring are separate from native wait4 totals: 4 simultaneous displays over 1110 positive-weight classes/29903 sites/597 names, 5296920 node-class cells and 7.109134552069008 host wall-seconds. OFF/BnB share those same four new full scores; the closed10 matrix stays a held control. Source/output audits remain separately identified. These results establish this declared product and conditioned pruning, with no new SPR plateau, global optimum, biological gain or isolated timing win.
+
+[Run11 completion checkpoint](../ogi-phylo-results/campaign239-larch271.208y5yyw/run11-completion-checkpoint.json), [final native qualification](../ogi-phylo-results/campaign239-larch271.208y5yyw/root-native-audit.json), [actual costs including failures and retries](../ogi-phylo-results/campaign239-larch271.208y5yyw/root-cost-observations.json), [matched OFF and conditioned BnB data](../ogi-phylo-results/campaign239-larch271.208y5yyw/seedtree-conditioned-pair-receipt.json), [independent data review](../ogi-phylo-results/campaign239-larch271.208y5yyw/app-data-review.json).
+
+No successor scope is selected here.
 
 ## Verified disjoint two-anchor products — App270
 
