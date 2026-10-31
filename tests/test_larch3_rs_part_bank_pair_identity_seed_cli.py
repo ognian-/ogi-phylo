@@ -66,7 +66,7 @@ class RsPartBankPairIdentitySeedCli(unittest.TestCase):
             return row, expected
         da = declared["a"]["derivations"]
         self.assertEqual((row["conditioned_a_materializations"], row["conditioned_working_restorations"]),
-                         ("0", str(da - 1)))
+                         (str(da - 1), str(da - 1)))
         self.assertEqual(row["identity_verifications"], "1")
         self.assertEqual(int(row["identity_verifications"]) + int(row["conditioned_a_materializations"]), da)
         self.assertEqual((row["seed_verified"], row["identity_nodes"], row["identity_classes"]),
