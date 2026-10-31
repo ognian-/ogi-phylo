@@ -69,7 +69,7 @@ class RsPartBankPairIdentityReuseCli(unittest.TestCase):
         if cached:
             self.assertEqual(declared["a"]["coordinates"][0], (0, 0, 0))
             self.assertEqual((row["conditioned_prefixes_completed"], row["conditioned_a_materializations"],
-                              row["conditioned_working_restorations"]), (str(da),) * 3)
+                              row["conditioned_working_restorations"]), (str(da), str(da - 1), str(da - 1)))
             self.assertEqual((row["conditioned_b_rebuilds"], row["conditioned_b_preparation_seed_verifications"]),
                              (str(da - 1),) * 2)
             self.assertEqual((row["conditioned_b_search_identity_verifications"], row["conditioned_b_selections_completed"],

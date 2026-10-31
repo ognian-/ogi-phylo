@@ -74,18 +74,18 @@ class RsPartBankPairSelectCli(unittest.TestCase):
         row, expected = selection.cached_fields(self, row, declared, observations, mode, charge_probe)
         da = declared["a"]["derivations"]
         # The old public optimize path still has a full local B final display.
-        # Cached select removes precisely that display for each A prefix.
+        # Cached select removes each local B final and the original A0 display.
         previous = getattr(self, "_uncached", None)
         if previous is not None:
             self.assertEqual(int(previous["conditioned_b_final_verifications"]), da)
-            self.assertEqual(int(previous["materialized_nodes"]) - int(row["materialized_nodes"]), 19 * da)
-            self.assertEqual(int(previous["materialized_clade_members"]) - int(row["materialized_clade_members"]), 48 * da)
+            self.assertEqual(int(previous["materialized_nodes"]) - int(row["materialized_nodes"]), 19 * (da + 1))
+            self.assertEqual(int(previous["materialized_clade_members"]) - int(row["materialized_clade_members"]), 48 * (da + 1))
             self.assertEqual(int(previous["temporary_restorations"]) - int(row["temporary_restorations"]), da)
             self.assertLess(int(row["topology_copy_bytes"]), int(previous["topology_copy_bytes"]))
             # All complete fixedbinary fixture emissions have N19/P9/S18.
             # Compare their actual copy charge without hardcoding sizeof.
             old_emissions = 2 * da + expected["counts"]["gains"] + 1
-            new_emissions = da + expected["counts"]["gains"] + 1
+            new_emissions = da + expected["counts"]["gains"]
             self.assertEqual(int(row["topology_copy_bytes"]) * old_emissions,
                              int(previous["topology_copy_bytes"]) * new_emissions)
             self.assertEqual(int(row["conditioned_b_preparation_seed_verifications"]) + 1,
@@ -97,9 +97,13 @@ class RsPartBankPairSelectCli(unittest.TestCase):
             # retain the fresh search seed, recording its actual measured work.
             self.assertGreater(int(row["conditioned_b_search_identity_work"]), 0)
             self.assertLessEqual(int(row["conditioned_b_search_identity_work"]), int(row["conditioned_b_search_work"]))
-            for key in ("conditioned_b_search_identity_verifications", "conditioned_a_verification_work"):
+            for key in ("conditioned_b_search_identity_verifications",):
                 self.assertEqual(row[key], previous[key])
                 self.assertGreater(int(row[key]), 0)
+            # The fresh A0 score uses the bank carrier, whose source layout can
+            # differ from an emitted A0. Require actual whole-verification work.
+            self.assertGreater(int(row["conditioned_a_verification_work"]), 0)
+            self.assertLessEqual(int(row["conditioned_a_verification_work"]), int(row["conditioned_a_work"]))
         # Two-argument cached queries keep the public owned-display finish and
         # receive neither of the pair-only numeric-selection diagnostics.
         public_rows = (self.rows(actual, "rs_part_bank_bnb_cached probe ") +
