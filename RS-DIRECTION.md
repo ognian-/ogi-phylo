@@ -2,7 +2,7 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The fifteen-campaign batch is11/15 after independently qualified C229/App261 through C239/App271,
+The fifteen-campaign batch is12/15 after independently qualified C229/App261 through C240/App272,
 starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
@@ -14,6 +14,26 @@ below describe closed historical authorizations; this new authorization opens on
 C229–243/App261–275. Scientific contracts remain binding. Exact15 actual new
 both-track completions then STOP/no16, final documentation/audit and COMPLETE LAST.
 
+
+## Verified cached conditioned disjoint-pair BnB — App272
+
+App272 adds a cached conditioned disjoint-pair BnB query alongside held OFF and uncached conditioned BnB. Each original A prefix rebuilds B on its actual current A carrier; a RIGHT-response cache belongs to that local B solver and retires with its prefix. Storage fields are sequential maxima and operation counts are sums across local solvers. Original correspondence, TOTAL-only ties/UA, repeated seeds/verifications, working/output ownership, source/bank retirement and final original-source splice/fullscore remain checked. Cache preparation/extraction/work stays inside cumulative search work. Pair early mode/persistence, recursive charts, general grammar persistence and in-flight continuation remain unfinished; no timing, work or biological improvement is forced.
+
+Final qualification is 35 tests/profile: release: 34 earlier held PASS results plus 1 qualified affected results; asan: 35 qualified results; ubsan: 35 qualified results. Qualified new CLI runs report release=78, asan=78, ubsan=78 calls. Every original failure and independently reviewed repair remains in raw history and the cost ledger. Production source is unchanged.
+
+Historical preservation: 4 approved files change; 700 of 704 baseline files stay byte-held. 3 new files make the next baseline 707.
+
+Original source-first 6458e5f5, current production 6458e5f5, original tests ba2fbf4b, current tests 268db1d5. [source epoch](../ogi-phylo-results/campaign240-larch272.kvopbfm2/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign240-larch272.kvopbfm2/app-current-tests-repair1.json), [original reviewed tests](../ogi-phylo-results/campaign240-larch272.kvopbfm2/app-tests-manifest.json).
+
+The selected data receipt completes 4 native children: one matched OFF/uncached/cached producer and 3 fresh owned-tree reloads. Proper disjoint anchors contain 50 and 277 leaves, with 270 frozen outside names. A has 2 displays, B has 2, and the original row-major product has 4 simultaneous whole displays. All three queries share that independently scored complete domain. Sources retire before queries and the bank retires before owned score/checkpoint; full original names/masks/reference, simultaneous topology, frozen outside and fresh reloads remain independently verified. Conditioned BnB completes 2 A prefixes/B rebuilds, scoring 2 tuples and covering 2; bounds=2, pruned prefixes=2. Repeated A and B preparation/search/final seed verifications and 5965 emitted nodes/95746 clade members/524680 copied topology bytes remain actual work, without adding contextual scores. Cached-query scored/covered=2/2. Actual cache metrics: conditioned_right_cache_rows=1110, conditioned_right_cache_payload_bytes=35520, conditioned_right_cache_charge_bytes=35536, conditioned_right_cache_tiles=280, conditioned_right_cache_node_class_cells=1158840, conditioned_right_topologies_prepared=4, conditioned_right_cache_options_completed=4, conditioned_right_cache_response_updates=17760, conditioned_right_cache_lookups=8880, conditioned_right_cache_partitions_prepared=2, conditioned_right_cache_solvers_prepared=2, conditioned_right_cache_work=5823546. Rows/payload/charge are sequential maxima; preparation/tiles/cells/updates/lookups/work are summed operations, with cache work a subset of cumulative B search. No automatic saving is claimed.
+
+HOST source audits and coherent scoring are separate from native wait4 totals: 4 simultaneous displays over 1110 positive-weight classes/29903 sites/597 names, 5296920 node-class cells and 7.025026018731296 host wall-seconds. OFF/uncached/cached share those same four new full scores; the transposed closed11 matrix stays a held control. Source/output audits remain separately identified. These results establish this declared product and conditioned pruning, with no new SPR plateau, global optimum, biological gain or isolated timing win.
+
+The first controller validation failed because its cache-field prefix check also matched the existing branch counter. The reviewed repair retained the successful producer and all three byte-identical checkpoints, validated them before launching only three missing reloads, and counted the producer once in four unique native children. The original four coherent HOST scores/7.025026018731296s are retained from that failed validation attempt; the repair adds 0.7947927829809487s of measured hash/topology/raw revalidation with no new Fitch calls. The original failure remains in [the failed controller receipt](../ogi-phylo-results/campaign240-larch272.kvopbfm2/seedtree-conditioned-cache-receipt.json); final independent review recomputed the four complete scores separately.
+
+[Run12 completion checkpoint](../ogi-phylo-results/campaign240-larch272.kvopbfm2/run12-completion-checkpoint.json), [final native qualification](../ogi-phylo-results/campaign240-larch272.kvopbfm2/root-native-audit.json), [actual costs including failures and retries](../ogi-phylo-results/campaign240-larch272.kvopbfm2/root-cost-observations.json), [matched OFF and conditioned BnB data](../ogi-phylo-results/campaign240-larch272.kvopbfm2/seedtree-conditioned-cache-receipt-repair1.json), [independent data review](../ogi-phylo-results/campaign240-larch272.kvopbfm2/app-data-review.json).
+
+No successor scope is selected here.
 
 ## Verified conditioned disjoint-pair BnB — App271
 
