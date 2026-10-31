@@ -39,6 +39,36 @@ bool children(const rs_fold& source,uint64_t id,uint64_t (&out)[2],meter& work) 
   }
   return true;
 }
+bool select_named_part(const rs_fold& carrier,uint64_t leaves,byte_view descendant,
+    uint64_t& cut,meter& work) noexcept {
+  if(!leaves||!descendant.size||!descendant.data)
+    return fail(work.err,errc::unsupported,0,"RS part pair needs a positive named second clade");
+  uint64_t named=none;
+  for(uint64_t rank=0;rank<carrier.observations().leaf_count();++rank){
+    if(!work.take())return false;
+    const auto name=carrier.name(rank);if(name.size!=descendant.size)continue;
+    bool equal=true;
+    for(size_t i=0;i<name.size;++i){if(!work.take())return false;if(name.data[i]!=descendant.data[i]){equal=false;break;}}
+    if(equal){named=rank;break;}
+  }
+  if(named==none)return fail(work.err,errc::unsupported,0,"RS part descendant name is absent from the carrier");
+  for(uint64_t id=0;id<carrier.node_count();++id){
+    if(!work.take())return false;
+    const auto* node=carrier.node(id);
+    if(id==carrier.root()||node->logical_leaf!=none||node->clade.count!=leaves)continue;
+    bool contains{};auto members=carrier.begin_clade(id);uint64_t rank{};
+    while(carrier.next_clade(members,rank)){
+      if(!work.take())return false;
+      if(rank==named){contains=true;break;}
+      if(rank>named)break;
+    }
+    if(!contains)continue;
+    if(cut!=none)return fail(work.err,errc::unsupported,leaves,"RS part named selector is ambiguous");
+    cut=id;
+  }
+  if(cut==none)return fail(work.err,errc::unsupported,leaves,"RS part named selector has no proper internal clade");
+  return true;
+}
 bool response(const rs_context_detail::message& m,unsigned a,uint64_t& out,error& err) noexcept {
   if(!m.states||m.states>15||m.minimum==none)return fail(err,errc::invalid_graph,0,"RS part attached message is invalid");
   return rs_context_detail::sum_cost(m.minimum,uint64_t(!(m.states&(1u<<a))),out,err);
@@ -372,6 +402,11 @@ bool rs_part_family::materialize_display(uint64_t left,uint64_t right,rs_fold& d
 }
 bool rs_part_family::materialize_display(uint64_t partition,uint64_t left,uint64_t right,rs_fold& destination,const load_options& output,
     memory_budget& query,rs_context_limits limits,rs_part_display_metrics& report,error& err) const noexcept {
+  return materialize_selected(display_finish::owned_verified,partition,left,right,destination,output,query,limits,report,err);
+}
+bool rs_part_family::materialize_selected(display_finish finish,uint64_t partition,uint64_t left,uint64_t right,
+    rs_fold& destination,const load_options& output,memory_budget& query,rs_context_limits limits,
+    rs_part_display_metrics& report,error& err) const noexcept {
   report={};report.partition=partition;report.choices[0]=left;report.choices[1]=right;
   if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part output initialized twice");}
   destination.attempted_=true;
@@ -440,6 +475,7 @@ bool rs_part_family::materialize_display(uint64_t partition,uint64_t left,uint64
     report.materialized_nodes=staged.materialized_nodes;report.materialized_clade_members=staged.materialized_clade_members;
     report.topology_copy_bytes=staged.topology_copy_bytes;
     if(!emitted||!work.take(0))return false;
+    if(finish==display_finish::immediate_selection)return true;
     const bool verified=destination.score({limits.work.max_work-report.work},report.verification,err,&query);
     if(!add(report.work,report.verification.work,err)||!verified||!work.take(0))return false;
     if(report.verification.score!=report.contextual_total)
@@ -449,7 +485,7 @@ bool rs_part_family::materialize_display(uint64_t partition,uint64_t left,uint64
     report.score=report.verification.score;report.ua_score=report.verification.ua_score;return true;
   }();
   report.status=completed?rs_status::complete:part_failure(err);
-  report.completed=report.materialized=report.verified=completed;
+  report.completed=report.materialized=completed;report.verified=completed&&finish==display_finish::owned_verified;
   if(!completed){
     rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
     report.contextual_total=report.score=report.ua_score=0;report.verification.completed=false;
@@ -689,6 +725,93 @@ bool rs_part_family::prepare_and_select(const rs_fold& current,uint64_t cut,cons
     const rs_part_family& expected,bool partitioned,bool cache_right,memory_budget& family,memory_budget& query,
     const load_options& output,rs_part_family_limits limits,rs_part_joint_selection& selection,
     rs_part_prepare_select_metrics& report,error& err) noexcept {
+  return prepare_and_select_selected(prefix_check::current_carrier,0,current,cut,sources,source_count,expected,
+    partitioned,cache_right,family,query,output,limits,selection,report,err);
+}
+bool rs_part_family::select_disjoint_prefix(const rs_part_pair_choice& a,const rs_part_family& expected,
+    const rs_fold* const* sources,size_t source_count,uint64_t b_leaves,byte_view b_descendant,
+    bool partitioned,bool cache_right,const load_options& working,memory_budget& family,memory_budget& query,
+    const load_options& output,rs_part_family_limits limits,rs_part_joint_selection& selection,
+    rs_part_prefix_select_metrics& report,error& err) const noexcept {
+  report={};rs_part_joint_selection pending{};rs_part_display_metrics emitted{};
+  const auto working_baseline=working.memory?working.memory->current():0;
+  const bool completed=[&]() noexcept {
+    meter prefix_work{limits.kernel,report.prefix_work,report.cancelled,err};
+    if(!prefix_work.take())return false;
+    if(!usable()||!expected.usable())return fail(err,errc::invalid_graph,0,"RS private prefix needs ready original families");
+    if(!working.memory||working.memory==&family||working.memory==&query||working.memory==output.memory||
+       working.memory==data_->memory||working.memory==expected.data_->memory)
+      return fail(err,errc::invalid_graph,0,"RS private prefix needs a distinct working budget");
+    const auto* anchor=data_->source(0,err);if(!anchor)return false;
+    const auto* original_b=expected.data_->source(0,err);if(!original_b)return false;
+    if(!anchor->shares_backing(*original_b))
+      return fail(err,errc::unsupported,0,"RS private prefix needs the same original carrier");
+    const auto guard=[&](const rs_fold& source) noexcept {
+      if(!prefix_work.take())return false;
+      if(working.memory==source.storage_->memory_||working.memory==source.storage_->observation_owner_->memory_)
+        return fail(err,errc::invalid_graph,0,"RS private prefix aliases an original source budget");
+      return true;
+    };
+    if(!guard(*anchor))return false;
+    for(const auto* pin:data_->pins)if(!guard(*pin))return false;
+    for(const auto* pin:expected.data_->pins)if(!guard(*pin))return false;
+    const auto* part=data_->partition(a.partition);
+    if(!part||a.left>=part->options[0].size()||a.right>=part->options[1].size())
+      return fail(err,errc::invalid_graph,a.partition,"RS private prefix choice is outside its domain");
+    uint64_t ordinal{};
+    if(!checked_mul(a.left,part->metrics.slot_options[1],ordinal)||!checked_add(ordinal,a.right,ordinal)||
+       !checked_add(part->metrics.derivation_offset,ordinal,ordinal))
+      return fail(err,errc::overflow,0,"RS private prefix ordinal overflows");
+    if(a.derivation!=ordinal)return fail(err,errc::invalid_graph,a.derivation,"RS private prefix ordinal differs");
+    if(!ordinal)return fail(err,errc::unsupported,0,"RS private prefix needs a nonidentity A choice");
+    auto ac=anchor->begin_clade(data_->metrics.anchor_cut),bc=anchor->begin_clade(expected.data_->metrics.anchor_cut);
+    uint64_t av{},bv{};bool has_a=anchor->next_clade(ac,av),has_b=anchor->next_clade(bc,bv);
+    while(has_a&&has_b){
+      if(!prefix_work.take())return false;
+      if(av==bv)return fail(err,errc::unsupported,av,"RS part pair anchors must be disjoint");
+      if(av<bv)has_a=anchor->next_clade(ac,av);else has_b=anchor->next_clade(bc,bv);
+    }
+    rs_fold prefix{};auto prefix_limits=limits.kernel;prefix_limits.work.max_work-=report.prefix_work;
+    const bool materialized=materialize_selected(display_finish::immediate_selection,a.partition,a.left,a.right,
+      prefix,working,query,prefix_limits,emitted,err);
+    if(!add(report.prefix_work,emitted.work,err))return false;
+    report.materialized_nodes=emitted.materialized_nodes;report.materialized_clade_members=emitted.materialized_clade_members;
+    report.topology_copy_bytes=emitted.topology_copy_bytes;report.prefix_emitted=materialized;
+    if(!materialized)return false;
+    report.prefix_contextual_total=emitted.contextual_total;
+    auto next=limits;next.kernel.work.max_work-=report.prefix_work;
+    meter selector_work{next.kernel,report.selector_work,report.cancelled,err};
+    if(!select_named_part(prefix,b_leaves,b_descendant,report.cut,selector_work))return false;
+    auto original_members=original_b->begin_clade(expected.data_->metrics.anchor_cut),current_members=prefix.begin_clade(report.cut);
+    for(;;){
+      if(!selector_work.take())return false;
+      uint64_t original{},current{};
+      const auto has_original=original_b->next_clade(original_members,original),has_current=prefix.next_clade(current_members,current);
+      if(has_original!=has_current||(has_original&&original!=current))
+        return fail(err,errc::invalid_graph,report.cut,"RS private prefix current B clade differs");
+      if(!has_original)break;
+    }
+    next.kernel.work.max_work-=report.selector_work;
+    // No A score is accepted from the caller. Its contextual TOTAL is made
+    // here and checked against the fresh B context before SELECT's new whole
+    // witness can activate its owner or establish any upper bound.
+    report.selection_attempted=true;
+    return prepare_and_select_selected(prefix_check::emitted_context,emitted.contextual_total,prefix,report.cut,
+      sources,source_count,expected,partitioned,cache_right,family,query,output,next,pending,report.selection,err);
+  }();
+  report.work=report.prefix_work;
+  const bool counted=add(report.work,report.selector_work,err)&&add(report.work,report.selection.work,err);
+  report.cancelled=report.cancelled||emitted.cancelled||report.selection.cancelled;
+  if(working.memory&&working.memory->current()!=working_baseline)
+    return fail(err,errc::invalid_graph,0,"RS private prefix did not restore its working budget");
+  report.completed=completed&&counted;
+  if(report.completed)selection=pending;
+  return report.completed;
+}
+bool rs_part_family::prepare_and_select_selected(prefix_check check,uint64_t prefix_total,const rs_fold& current,uint64_t cut,
+    const rs_fold* const* sources,size_t source_count,const rs_part_family& expected,bool partitioned,bool cache_right,
+    memory_budget& family,memory_budget& query,const load_options& output,rs_part_family_limits limits,
+    rs_part_joint_selection& selection,rs_part_prepare_select_metrics& report,error& err) noexcept {
   report={};rs_part_family local{};rs_part_joint_selection pending{};
   const bool completed=[&]() noexcept {
     if(!expected.usable())return fail(err,errc::invalid_graph,0,"RS immediate selection needs a ready original domain");
@@ -731,6 +854,11 @@ bool rs_part_family::prepare_and_select(const rs_fold& current,uint64_t cut,cons
       return true;
     };
     const bool corresponds=[&]() noexcept {
+      if(check==prefix_check::emitted_context){
+        if(!work.take())return false;
+        if(prefix_total!=local.data_->metrics.context.identity_total)
+          return fail(err,errc::invalid_graph,cut,"RS private prefix/B context TOTAL differs");
+      }
       if(local.data_->partition_count!=expected.data_->partition_count||
          local.data_->metrics.derivations!=expected.data_->metrics.derivations)
         return fail(err,errc::invalid_graph,0,"RS conditioned B domain differs from original");

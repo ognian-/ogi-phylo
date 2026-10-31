@@ -5,7 +5,7 @@
 #include <ogi_phylo/rs_fold.hpp>
 #include <ogi_phylo/rs_spr.hpp>
 #include <ogi_phylo/rs_context.hpp>
-#include <ogi_phylo/rs_part_family.hpp>
+#include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_checkpoint.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>

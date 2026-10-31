@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/rs_part_family.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
@@ -604,8 +605,28 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
         a_choice.left==0&&a_choice.right==0&&a_choice.derivation==0;
       ++conditioned.prefixes_started;bool prefix_output_attempted{};
       const bool prefix_ok=[&]() noexcept {
-        rs_fold prefix{};
-        if(reuse_original){
+        rs_part_joint_selection selection{};rs_part_joint_metrics searched{};rs_part_joint_limits search{};
+        bool optimized{};
+        if(!reuse_original){
+          prefix_output_attempted=true;construction=owner.limits;construction.kernel=remaining();
+          rs_part_prefix_select_metrics selected_prefix{};
+          optimized=active.family.select_disjoint_prefix(a_choice,original_b,sources.data(),sources.size(),
+            selector.leaves,selector.descendant,owner.mode==rs_part_bank_mode::partitioned,limits.cache_right,
+            prefix_out,owner.controller,query,out,construction,selection,selected_prefix,err);
+          if(!charge(selected_prefix.prefix_work,conditioned.a_work)||
+             !charge(selected_prefix.selector_work,conditioned.b_selector_work)||
+             !account_emission(selected_prefix.materialized_nodes,selected_prefix.materialized_clade_members,
+               selected_prefix.topology_copy_bytes))return false;
+          if(selected_prefix.prefix_emitted)++conditioned.a_materializations;
+          if(selected_prefix.selection_attempted)++conditioned.b_rebuilds;
+          const auto& prepared_selection=selected_prefix.selection;
+          const auto& rebuilt=prepared_selection.preparation;
+          if(!charge(rebuilt.work,conditioned.b_preparation_work)||
+             !plus(conditioned.b_preparation_seed_work,rebuilt.seed_verification.work)||
+             !charge(prepared_selection.correspondence_work,conditioned.correspondence_work))return false;
+          if(rebuilt.seed_verified)++conditioned.b_preparation_seed_verifications;
+          searched=prepared_selection.search;report.cancelled=report.cancelled||selected_prefix.cancelled;
+        }else{
           const auto before=report.work;
           const bool original_children=[&]() noexcept {
             if(!step())return false;
@@ -637,39 +658,13 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
             return fail(err,errc::invalid_graph,0,"RS conditioned original seed differs");
           pair.identity_verifications=1;pair.baseline_total=best=verified.score;best_ua=verified.ua_score;
           pair.selected_derivation=0;pair.prepared=true;
-        }else{
-          rs_part_display_metrics emitted{};prefix_output_attempted=true;
-          const bool materialized=active.family.materialize_display(a_choice.partition,a_choice.left,a_choice.right,prefix,prefix_out,query,remaining(),emitted,err);
-          if(!charge(emitted.work,conditioned.a_work)||!plus(conditioned.a_verification_work,emitted.verification.work)||
-             !account_emission(emitted.materialized_nodes,emitted.materialized_clade_members,emitted.topology_copy_bytes))return false;
-          report.cancelled=report.cancelled||emitted.cancelled;if(!materialized)return false;++conditioned.a_materializations;
-          if(!ordinal){pair.identity_verification=emitted.verification;pair.identity_work=emitted.verification.work;pair.identity_verifications=1;
-            pair.baseline_total=best=emitted.score;best_ua=emitted.ua_score;pair.selected_derivation=0;pair.prepared=true;
-            if(emitted.score!=active.metrics.seed_score||emitted.ua_score!=active.metrics.seed_ua_score)
-              return fail(err,errc::invalid_graph,0,"RS conditioned original seed differs");}
-        }
-        const auto& current_prefix=reuse_original?active.carrier:prefix;
-        uint64_t cut=__UINT64_MAX__;if(!select_part_anchor(current_prefix,selector.leaves,&selector.descendant,kernel,cut,report.work,conditioned.b_selector_work,report.cancelled,true,err))return false;
-        if(reuse_original&&cut!=report.second_cut)
-          return fail(err,errc::invalid_graph,cut,"RS conditioned original B cut differs");
-        rs_part_joint_selection selection{};rs_part_joint_metrics searched{};rs_part_joint_limits search{};
-        bool optimized{};
-        if(!reuse_original){
-          construction=owner.limits;construction.kernel=remaining();++conditioned.b_rebuilds;
-          rs_part_prepare_select_metrics prepared_selection{};
-          optimized=rs_part_family::prepare_and_select(current_prefix,cut,sources.data(),sources.size(),original_b,
-            owner.mode==rs_part_bank_mode::partitioned,limits.cache_right,owner.controller,query,out,construction,
-            selection,prepared_selection,err);
-          const auto& rebuilt=prepared_selection.preparation;
-          if(!charge(rebuilt.work,conditioned.b_preparation_work)||
-             !plus(conditioned.b_preparation_seed_work,rebuilt.seed_verification.work)||
-             !charge(prepared_selection.correspondence_work,conditioned.correspondence_work))return false;
-          if(rebuilt.seed_verified)++conditioned.b_preparation_seed_verifications;
-          searched=prepared_selection.search;report.cancelled=report.cancelled||prepared_selection.cancelled;
-        }else{
+          uint64_t cut=__UINT64_MAX__;
+          if(!select_part_anchor(active.carrier,selector.leaves,&selector.descendant,kernel,cut,report.work,
+              conditioned.b_selector_work,report.cancelled,true,err))return false;
+          if(cut!=report.second_cut)return fail(err,errc::invalid_graph,cut,"RS conditioned original B cut differs");
           const auto& selected_b=original_b;
           const auto& family=report.second_preparation;
-          const auto before=report.work;
+          const auto correspondence_begin=report.work;
           const bool corresponds=[&]() noexcept {
             if(family.partition_count!=report.second_preparation.partition_count||family.derivations!=report.second_preparation.derivations)
               return fail(err,errc::invalid_graph,0,"RS conditioned B domain differs from original");
@@ -683,7 +678,7 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
                 rs_part_option_view left{},right{};if(!original_b.inspect_option(p,side,choice,left,err)||!selected_b.inspect_option(p,side,choice,right,err)||!same_shape(left,right))return false;}}
             return true;
           }();
-          if(!plus(conditioned.correspondence_work,report.work-before)||!corresponds)return false;
+          if(!plus(conditioned.correspondence_work,report.work-correspondence_begin)||!corresponds)return false;
           search.kernel=remaining();search.bnb=true;search.cache_right=limits.cache_right;
           // Both conditioned modes need only the verified numeric winner here.
           // The final owned display is spliced from the original two families.

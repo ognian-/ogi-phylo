@@ -1,0 +1,109 @@
+#pragma once
+#include <ogi_phylo/rs_context.hpp>
+
+namespace ogi_phylo {
+struct rs_part_family_limits {
+  rs_context_limits kernel{};
+  uint64_t max_sources{64},max_options{64},max_derivations{100000};
+};
+struct rs_part_partition_metrics {
+  uint64_t slot_leaves[2]{},slot_options[2]{},derivation_offset{},derivations{};
+};
+struct rs_part_family_metrics {
+  rs_status status{rs_status::unavailable};
+  rs_context_metrics context{};rs_score_metrics seed_verification{};
+  uint64_t anchor_cut{},part_leaves{},slot_leaves[2]{},slot_options[2]{},derivations{};
+  // Legacy slot fields describe partition0. Per-partition rows remain owned
+  // by the family and are copied through inspect_partition; strict has only p0.
+  uint64_t partition_count{};
+  uint64_t classes{},sites{},logical_leaves{},sources_checked{},pinned_sources{};
+  // Explicit new option/pin/partition-pointer snapshots only. Frozen-context member/row
+  // copies and buffer growth remain in the family budget's tracked copies.
+  uint64_t work{},context_work{},compatibility_work{},dedup_work{},source_copy_bytes{};
+  uint64_t seed_score{},seed_ua_score{};
+  bool prepared{},seed_verified{},cancelled{};
+};
+struct rs_part_display_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t choices[2]{},derivation{},classes{},classes_completed{},sites{},logical_leaves{},part_leaves{};
+  uint64_t partition{},partition_derivation{};
+  uint64_t work{},tiles{},max_tile_classes{},node_class_cells{},contextual_total{};
+  uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{},score{},ua_score{};
+  rs_score_metrics verification{};
+  bool completed{},materialized{},verified{},cancelled{};
+};
+struct rs_part_joint_limits {
+  rs_context_limits kernel{};
+  bool bnb{};
+  // Query-local all-class RIGHT attached-response minima; requires BnB.
+  bool cache_right{};
+  // Proper tile-prefix bounds may stop at verified UB using a zero lower
+  // bound for all unconsumed classes. Requires BnB and the full RIGHT cache.
+  bool bound_early_cut{};
+};
+struct rs_part_joint_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t choices[2]{},selected_derivation{__UINT64_MAX__},derivations{};
+  uint64_t partition_count{},selected_partition{__UINT64_MAX__},selected_partition_derivation{},partition_branches{};
+  uint64_t classes{},sites{},logical_leaves{},part_leaves{};
+  // Identity ordinal0 is scored once; scored+covered=derivations on completion.
+  // A visited left prefix branches over its original ordered right options.
+  // Bounds cover ALL weighted classes/right completions and are never scores.
+  uint64_t candidates_scored{},left_branches{},right_branches{},bounds{},pruned_prefixes{},covered_derivations{};
+  uint64_t work{},score_work{},bound_work{},tiles{},max_tile_classes{},node_class_cells{};
+  // Cache payload is C four-state rows; charge includes the actual allocation
+  // header. Updates count evaluated response/state comparisons, including ties;
+  // lookups count cached state reads in prefix bounds. Work/cells include failed
+  // extraction prefixes. One C-row allocation is reset/reused per partition;
+  // rows/payload/charge describe its peak, while operation counters aggregate
+  // across partitions. All storage retires before final output.
+  uint64_t right_cache_rows{},right_cache_payload_bytes{},right_cache_charge_bytes{},right_cache_work{};
+  uint64_t right_cache_tiles{},right_cache_node_class_cells{},right_topologies_prepared{},right_cache_options_completed{};
+  uint64_t right_cache_response_updates{},right_cache_lookups{};
+  uint64_t right_cache_partitions_prepared{};
+  // Explicit early mode only: tiles count successful LEFT kernel loads,
+  // classes count completed weighted joins, including later failed bounds.
+  // Each proper tile-prefix check costs one work unit. Genuine early cuts
+  // skip at least one class/tile; all remaining nonnegative costs have LB0.
+  // On completed search, consumed+skipped=classes*bounds; tile counts sum
+  // to ceil(classes/tile_width)*bounds. These are diagnostics, never scores.
+  uint64_t bound_class_cells{},bound_tiles{},bound_checks{},bound_early_cuts{};
+  uint64_t bound_skipped_classes{},bound_skipped_tiles{},bound_tail_lower_bound{};
+  uint64_t provisional_gains{},identity_verifications{},incumbents_verified{},identity_work{},incumbent_work{};
+  // Temporary copy/work counters include failed attempts; node/class cells
+  // count completed full verification sweeps only. Final costs are separate.
+  uint64_t incumbent_score_work{},incumbent_node_class_cells{},incumbent_materialized_nodes{},incumbent_topology_copy_bytes{};
+  uint64_t incumbent_materialized_clade_members{};
+  uint64_t output_baseline_bytes{},temporary_restorations{},baseline_total{},score{},ua_score{};
+  rs_score_metrics identity_verification{};
+  rs_part_display_metrics final_display{};
+  bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{},bnb{};
+  // cache_prepared means at least one partition completed extraction. BnB
+  // skips cache/bound traversal of identity-only p0 after full seed scoring;
+  // a singleton-only cached search requests but never prepares its cache.
+  bool cache_requested{},cache_prepared{};
+  bool bound_early_cut_requested{};
+};
+struct rs_part_pair_choice {
+  uint64_t partition{},left{},right{},derivation{};
+};
+struct rs_part_pair_display_metrics {
+  uint64_t work{},materialized_nodes{},materialized_clade_members{},topology_copy_bytes{};
+  rs_score_metrics verification{};bool cancelled{},completed{},verified{};
+  rs_status status{rs_status::unavailable};
+};
+struct rs_part_pair_metrics {
+  rs_status status{rs_status::unavailable};
+  rs_part_pair_choice selected[2]{};
+  rs_part_partition_metrics selected_row[2]{};
+  uint64_t anchor_cut[2]{},side_derivations[2]{},partition_count[2]{};
+  uint64_t derivations{},selected_derivation{__UINT64_MAX__},classes{},sites{},logical_leaves{};
+  uint64_t candidates_scored{},identity_verifications{},incumbents_verified{};
+  uint64_t work{},identity_work{},candidate_work{},final_work{},temporary_restorations{},output_baseline_bytes{};
+  // Actual emission/copy counts across temporary candidates and final output.
+  uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{};
+  uint64_t baseline_total{},score{},ua_score{};
+  rs_score_metrics identity_verification{},verification{};
+  bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{};
+};
+} // namespace ogi_phylo
