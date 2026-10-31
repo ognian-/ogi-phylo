@@ -165,7 +165,7 @@ class RsPartBankPairCachedCli(unittest.TestCase):
                   "candidates_scored", "conditioned_covered_derivations", "conditioned_bounds", "conditioned_pruned_prefixes",
                   "conditioned_b_search_identity_verifications")
         self.assertEqual(tuple(cached[k] for k in common), tuple(uncached[k] for k in common))
-        self.assertEqual(int(cached["conditioned_b_preparation_seed_verifications"]) + 1,
+        self.assertEqual(int(cached["conditioned_b_preparation_seed_verifications"]),
                          int(uncached["conditioned_b_preparation_seed_verifications"]))
         plain = self.row(actual, "rs_part_bank_joint off ")
         self.assertEqual((plain["search"], plain["total"], plain["ua"], plain["selected_derivation"], plain["candidates_scored"]),

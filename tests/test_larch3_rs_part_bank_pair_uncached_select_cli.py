@@ -55,14 +55,15 @@ class UncachedSelectionCli(unittest.TestCase):
         self.assertEqual(tuple(row[k] for k in ("conditioned_b_final_verifications",
             "conditioned_b_selections_completed", "conditioned_b_selections_verified")), ("0", str(da), str(da)))
         self.assertEqual(tuple(row[k] for k in ("conditioned_a_materializations", "conditioned_working_restorations",
-            "conditioned_b_rebuilds", "conditioned_b_preparation_seed_verifications",
-            "conditioned_b_search_identity_verifications")), (str(da),) * 5)
+            "conditioned_b_search_identity_verifications")), (str(da),) * 3)
+        self.assertEqual(tuple(row[k] for k in ("conditioned_b_rebuilds", "conditioned_b_preparation_seed_verifications")),
+                         (str(da-1),) * 2)
         self.assertEqual(row["temporary_restorations"], str(gains))
         self.assertEqual((row["materialized_nodes"], row["materialized_clade_members"]),
                          (str(19 * (da + gains + 1)), str(48 * (da + gains + 1))))
-        for key in ("conditioned_a_verification_work", "conditioned_b_preparation_seed_work",
-                    "conditioned_b_search_identity_work"):
+        for key in ("conditioned_a_verification_work", "conditioned_b_search_identity_work"):
             self.assertEqual(row[key], str(83 * classes * da))
+        self.assertEqual(row["conditioned_b_preparation_seed_work"], str(83 * classes * (da-1)))
         self.assertEqual((row["identity_work"], row["verification_work"]), (str(83 * classes),) * 2)
         self.assertFalse(any(key.startswith("conditioned_right_") and key != "conditioned_right_branches" for key in row))
         self.assertGreater(int(row["working_peak_bytes"]), 0)
