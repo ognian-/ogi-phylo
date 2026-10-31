@@ -2,7 +2,7 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The fifteen-campaign batch is13/15 after independently qualified C229/App261 through C241/App273,
+The fifteen-campaign batch is14/15 after independently qualified C229/App261 through C242/App274,
 starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
@@ -14,6 +14,26 @@ below describe closed historical authorizations; this new authorization opens on
 C229–243/App261–275. Scientific contracts remain binding. Exact15 actual new
 both-track completions then STOP/no16, final documentation/audit and COMPLETE LAST.
 
+
+## Verified original-identity B preparation reuse — App274
+
+App274 reuses the already prepared original B problem only for original A identity ordinal0 with exact p0(0,0) in cached numeric pair search. A0 whole materialization/full verification, current named-B resolution/correspondence and a fresh whole B select seed/cache remain mandatory. Every nonidentity A tuple, including nonzero-group (0,0), rebuilds B on its actual owned A carrier. Strict incumbents and the final original-source simultaneous owned splice/full verification remain. Existing uncached/public optimizer and bank/grammar/version/codecs stay held. Actual preparation, search, rebuild and seed work remains measured; no forced aggregate work, time, RSS or biological gain is claimed.
+
+Final qualification is 39 tests/profile: release: 39 qualified results; asan: 39 qualified results; ubsan: 39 qualified results. Qualified new CLI runs report release=64, asan=64, ubsan=64 calls. Every original failure and independently reviewed repair remains in raw history and the cost ledger. Production source is unchanged.
+
+Historical preservation: 6 approved files change; 704 of 710 baseline files stay byte-held. 2 new files make the next baseline 712. Six preapproved historical files reconcile cached original-identity preparation/rebuild counters while retaining their programs, scientific domains, caps and fresh verification contracts.
+
+Original source-first 055e94c9, current production 055e94c9, original tests 80c603b6, current tests 80c603b6. [source epoch](../ogi-phylo-results/campaign242-larch274.eillyry_/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign242-larch274.eillyry_/app-tests-manifest.json), [original reviewed tests](../ogi-phylo-results/campaign242-larch274.eillyry_/app-tests-manifest.json).
+
+The selected data receipt completes 4 native children: one matched OFF/uncached/cached producer and 3 fresh owned-tree reloads. Proper disjoint anchors contain 50 and 277 leaves, with 270 frozen outside names. A has 2 displays, B has 2, and the original row-major product has 4 simultaneous whole displays. All three queries share that independently scored complete domain. Sources retire before queries and the bank retires before owned score/checkpoint; full original names/masks/reference, simultaneous topology, frozen outside and fresh reloads remain independently verified. Conditioned BnB completes 2 A prefixes/B rebuilds, scoring 2 tuples and covering 2; bounds=2, pruned prefixes=2. Repeated A and B preparation/search/final seed verifications and 5965 emitted nodes/95746 clade members/524680 copied topology bytes remain actual work, without adding contextual scores. Cached-query scored/covered=2/2. Actual cache metrics: conditioned_right_cache_rows=1110, conditioned_right_cache_payload_bytes=35520, conditioned_right_cache_charge_bytes=35536, conditioned_right_cache_tiles=280, conditioned_right_cache_node_class_cells=1158840, conditioned_right_topologies_prepared=4, conditioned_right_cache_options_completed=4, conditioned_right_cache_response_updates=17760, conditioned_right_cache_lookups=8880, conditioned_right_cache_partitions_prepared=2, conditioned_right_cache_solvers_prepared=2, conditioned_right_cache_work=5823546. Rows/payload/charge are sequential maxima; preparation/tiles/cells/updates/lookups/work are summed operations, with cache work a subset of cumulative B search. No automatic saving is claimed. Cached numeric completion/verification=2/2, local Bfinal verifications=0, preparation seed verifications=1 and fresh B search identity verifications=2. Held closed13 comparison omits 1 original-identity preparation, including 5956260 seed work; actual preparation work omitted=13280251, actual local select work delta=0, total work delta=-13280251. Source-index-dependent search/cache work remains an actual measurement, with no seed reuse inside selection or forced aggregate saving.
+
+HOST source audits and coherent scoring are separate from native wait4 totals: 4 simultaneous displays over 1110 positive-weight classes/29903 sites/597 names, 5296920 node-class cells and 7.453298649284989 host wall-seconds. OFF/uncached/cached share those same four new full scores; the held closed13 matrix stays a held control. Source/output audits remain separately identified. These results establish this declared product and conditioned pruning, with no new SPR plateau, global optimum, biological gain or isolated timing win.
+
+[Run14 completion checkpoint](../ogi-phylo-results/campaign242-larch274.eillyry_/run14-completion-checkpoint.json), [final native qualification](../ogi-phylo-results/campaign242-larch274.eillyry_/root-native-audit.json), [actual costs including failures and retries](../ogi-phylo-results/campaign242-larch274.eillyry_/root-cost-observations.json), [matched OFF and conditioned BnB data](../ogi-phylo-results/campaign242-larch274.eillyry_/seedtree-identity-preparation-receipt.json), [independent data review](../ogi-phylo-results/campaign242-larch274.eillyry_/app-data-review.json).
+
+Actual CTest accounting is 104 Release attempts (50 failed before the production repair, then 46 passes/4 failures and the affected four-pass retry) and 204 attempts across profiles for 150 qualified results. New C CLI calls are 360 qualified and 361 actual including the initial failed one-call prefix. The App AS build target-discovery failure required an explicit Make/CMake refresh and affected build retry, with source and tests held. ROOT handoff and descriptive-scope corrections are recorded in [coordination notes](../ogi-phylo-results/campaign242-larch274.eillyry_/root-coordination-notes.json).
+
+No successor scope is selected here.
 
 ## Verified numeric cached pair selection — App273
 
