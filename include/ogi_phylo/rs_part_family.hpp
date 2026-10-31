@@ -90,6 +90,13 @@ class rs_part_family {
       const rs_context* =nullptr,rs_context_inside_reuse_metrics* =nullptr) noexcept;
   bool materialize_disjoint(const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
       const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
+  // Only the fixed two-/three-clade entry points instantiate these cores.
+  template<unsigned Count>
+  bool materialize_disjoint_product(const rs_part_family* const (&)[Count],const rs_part_pair_choice*,
+      rs_fold&,const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
+  template<unsigned Count,class Report>
+  bool optimize_disjoint_product(const rs_part_family* const (&)[Count],rs_fold&,const load_options&,
+      memory_budget&,rs_context_limits,uint64_t,Report&,error&) const noexcept;
  public:
   rs_part_family() noexcept=default;
   ~rs_part_family();
@@ -181,6 +188,11 @@ class rs_part_family {
   // and final owned emission is independently scored again. No BnB/cache.
   bool optimize_disjoint(const rs_part_family& second,rs_fold& destination,const load_options&,
       memory_budget& query,rs_context_limits,uint64_t max_derivations,rs_part_pair_metrics&,error&) const noexcept;
+  // A-major/B-middle/C-minor exhaustive product, with one fresh whole seed,
+  // every simultaneous whole tuple and an independently owned final witness.
+  bool optimize_disjoint(const rs_part_family& second,const rs_part_family& third,rs_fold& destination,
+      const load_options&,memory_budget& query,rs_context_limits,uint64_t max_derivations,
+      rs_part_triple_metrics&,error&) const noexcept;
   // One checked ORIGINAL tuple, emitted through the same simultaneous splicer.
   // Full verification grants a display, never a claim that it is an optimum.
   bool materialize_disjoint_display(const rs_part_family& second,const rs_part_pair_choice (&)[2],

@@ -107,4 +107,19 @@ struct rs_part_pair_metrics {
   rs_score_metrics identity_verification{},verification{};
   bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{};
 };
+// Three disjoint proper clades; original pair records keep their layout.
+struct rs_part_triple_metrics {
+  rs_status status{rs_status::unavailable};
+  rs_part_pair_choice selected[3]{};
+  rs_part_partition_metrics selected_row[3]{};
+  uint64_t anchor_cut[3]{},side_derivations[3]{},partition_count[3]{};
+  uint64_t derivations{},selected_derivation{__UINT64_MAX__},classes{},sites{},logical_leaves{};
+  uint64_t candidates_scored{},identity_verifications{},incumbents_verified{};
+  uint64_t work{},identity_work{},candidate_work{},final_work{},temporary_restorations{},output_baseline_bytes{};
+  // Actual emission/copy counts across temporary candidates and final output.
+  uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{};
+  uint64_t baseline_total{},score{},ua_score{};
+  rs_score_metrics identity_verification{},verification{};
+  bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{};
+};
 } // namespace ogi_phylo

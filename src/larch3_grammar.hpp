@@ -105,7 +105,7 @@ enum class object_path : uint64_t { none, quoted, named };
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
 // The stats family owns a bounded query selector; no 65th candidate bit.
-enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3, rs_part_bnb3, rs_part_bnb_cached3, rs_part_bank_begin, rs_part_bank_add, rs_part_bank_joint, rs_part_bank_bnb, rs_part_bank_bnb_cached, rs_part_bank_bnb_cached_early, rs_part_bank_stats, rs_part_bank_retire, rs_part_bank_checkpoint, rs_part_bank_restore, rs_part_bank_begin_partitioned, rs_part_bank_pair, rs_part_bank_pair_bnb, rs_part_bank_pair_bnb_cached, rs_part_bank_add_pair, rs_part_bank_pair_bnb_cached_early };
+enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3, rs_part_bnb3, rs_part_bnb_cached3, rs_part_bank_begin, rs_part_bank_add, rs_part_bank_joint, rs_part_bank_bnb, rs_part_bank_bnb_cached, rs_part_bank_bnb_cached_early, rs_part_bank_stats, rs_part_bank_retire, rs_part_bank_checkpoint, rs_part_bank_restore, rs_part_bank_begin_partitioned, rs_part_bank_pair, rs_part_bank_pair_bnb, rs_part_bank_pair_bnb_cached, rs_part_bank_add_pair, rs_part_bank_pair_bnb_cached_early, rs_part_bank_triple };
 bool rs_part_bank_begin_query(object_query) noexcept;
 bool rs_part_query(object_query) noexcept;
 bool rs_part_bank_query(object_query) noexcept;
@@ -123,6 +123,9 @@ inline constexpr size_t part_numeric_word=9,part_numeric_count_word=12;
 // Five-name three-donor layout: names1..10, number11/count12; the query,
 // environment and tag remain13..15 in the same sixteen-word fact.
 inline constexpr size_t part3_numeric_word=11;
+// The bank triple reuses two names1..4, count5 and selector ranges6/7.
+// Its named-anchor fact retains B spans2/3 and shared owner4, adding C spans5/6;
+// ready tag15 is2 only for this query. Legacy named-anchor tag1 stays unchanged.
 // Existing LOAD kind, separate layout: dest1/2, optional source3/4, strings in
 // three (begin,end,owner) triples5..13, environment14 and selector15. Syntax
 // triples initially carry quoted/named tags, replaced by captured owner IDs.
