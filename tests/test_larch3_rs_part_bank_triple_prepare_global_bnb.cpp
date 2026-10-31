@@ -28,7 +28,7 @@ uint64_t work(const result& r){return r.b.work+r.c.work+r.q.work;}
 void no_preparation_whole(const result& r){const rs_part_family_metrics* parts[]{&r.b,&r.c};for(const auto* p:parts)CHECK(!p->seed_verified&&!p->seed_verification.completed&&!p->seed_verification.work);}
 void verified(const result& r,const k::scene& s){
   const auto wanted=literal_minimum(s);const uint64_t whole=119*(s.tie?1u:7u),D=uint64_t(k::da(s))*k::db(s)*k::dc(s);
-  no_preparation_whole(r);CHECK(r.b.prepared&&r.c.prepared&&r.b.context.completed&&r.c.context.completed);
+  no_preparation_whole(r);CHECK(r.b.prepared&&r.c.prepared&&r.b.context.prepared&&r.c.context.prepared&&r.b.context.classes_completed==r.b.context.classes&&r.b.context.classes==r.q.classes&&r.c.context.classes_completed==r.c.context.classes&&r.c.context.classes==r.q.classes);
   CHECK(r.q.prepared&&r.q.completed&&r.q.optimal&&r.q.verified&&r.q.score==wanted.total&&r.q.ua_score==wanted.ua&&r.q.selected_derivation==wanted.ordinal&&r.q.derivations==D&&r.q.candidates_scored+r.g.covered_derivations==D);
   CHECK(r.q.identity_verifications==1&&r.q.identity_verification.completed&&r.q.identity_work==whole&&r.q.identity_verification.work==whole&&r.q.verification.completed&&r.q.verification.work==whole&&!r.g.c_preparation_seed_verifications);
   const rs_part_pair_choice wanted_choices[]{k::choice(s,0,wanted.a),k::choice(s,1,wanted.b),k::choice(s,2,wanted.c)};
