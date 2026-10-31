@@ -309,6 +309,30 @@ class RsPartBankPairCli(unittest.TestCase):
                     self.assertEqual(int(checkpoint["encoded_bytes"]), forbidden.stat().st_size)
                     self.assertEqual(list(root.glob("*.tmp.*")), [])
                     forbidden.unlink()  # Only this exact positive created this test-owned file.
+                elif command == f"rs_part_bank_bnb_cached(winner,bank,{literal.SELECTOR_B})":
+                    self.success(actual)
+                    row = self.row(actual, "rs_part_bank_bnb_cached winner ")
+                    expected = dict(status="complete", scope="disjoint_two_anchor_product",
+                                    domain="retained_contributor_cartesian_product", search="conditioned_bnb_cached",
+                                    total="18", ua="2", verified_total="18", verified_ua="2",
+                                    a_derivations="1", b_derivations="1", derivations="1",
+                                    selected_derivation="0", selected_identity="1", completed="1", verified="1", published="1")
+                    zero_cache = ("right_cache_rows", "right_cache_payload_bytes", "right_cache_charge_bytes",
+                                  "right_cache_work", "right_cache_tiles", "right_cache_node_class_cells",
+                                  "right_topologies_prepared", "right_cache_options_completed", "right_cache_response_updates",
+                                  "right_cache_lookups", "right_cache_partitions_prepared", "right_cache_solvers_prepared")
+                    expected.update({"conditioned_" + key: "0" for key in zero_cache})
+                    self.assertEqual({k: row[k] for k in expected}, expected)
+                    checkpoint = self.row(actual, "rs_checkpoint winner ")
+                    self.assertEqual(tuple(checkpoint[k] for k in ("completed", "verified", "published")), ("1",) * 3)
+                    reference, identity, masks, topology = old.wire_checkpoint(forbidden)
+                    observations = literal.observations()
+                    self.assertEqual((reference, identity), (observations[0].encode(), b"synthetic-rs-stage1"))
+                    self.assertEqual(masks, {old.named(chr(97 + i)): values for i, values in enumerate(observations[1])})
+                    self.assertEqual(topology, old.named(literal.display()))
+                    self.assertEqual(int(checkpoint["encoded_bytes"]), forbidden.stat().st_size)
+                    self.assertEqual(list(root.glob("*.tmp.*")), [])
+                    forbidden.unlink()  # Only this cached positive created this test-owned file.
                 else:
                     self.denied(actual, forbidden)
 

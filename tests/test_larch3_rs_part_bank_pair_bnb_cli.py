@@ -217,7 +217,37 @@ class RsPartBankPairBnbCli(unittest.TestCase):
                         f"rs_part_bank_bnb_cached_early(winner,bank,{literal.SELECTOR_B})",
                         "rs_part_bank_bnb(winner,bank,4)")
             for command in commands:
-                self.denied(self.invoke(self.begin(paths) + command + f';rs_checkpoint(winner,"{forbidden}");'), forbidden)
+                actual = self.invoke(self.begin(paths) + command + f';rs_checkpoint(winner,"{forbidden}");')
+                if command == f"rs_part_bank_bnb_cached(winner,bank,{literal.SELECTOR_B})":
+                    self.success(actual)
+                    row = self.row(actual, "rs_part_bank_bnb_cached winner ")
+                    expected = dict(status="complete", scope="disjoint_two_anchor_product",
+                                    domain="retained_contributor_cartesian_product", search="conditioned_bnb_cached",
+                                    total="15", ua="2", verified_total="15", verified_ua="2",
+                                    a_derivations="2", b_derivations="2", derivations="4",
+                                    selected_derivation="3", candidates_scored="3", conditioned_covered_derivations="1",
+                                    completed="1", verified="1", published="1",
+                                    conditioned_right_cache_rows="6", conditioned_right_cache_payload_bytes="192",
+                                    conditioned_right_cache_solvers_prepared="2", conditioned_right_cache_partitions_prepared="2",
+                                    conditioned_right_topologies_prepared="2", conditioned_right_cache_options_completed="2",
+                                    conditioned_right_cache_tiles="4", conditioned_right_cache_node_class_cells="12",
+                                    conditioned_right_cache_response_updates="48", conditioned_right_cache_lookups="96")
+                    self.assertEqual({k: row[k] for k in expected}, expected)
+                    self.assertGreater(int(row["conditioned_right_cache_charge_bytes"]), 192)
+                    self.assertGreater(int(row["conditioned_right_cache_work"]), 0)
+                    self.assertLessEqual(int(row["conditioned_right_cache_work"]), int(row["conditioned_b_search_work"]))
+                    checkpoint = self.row(actual, "rs_checkpoint winner ")
+                    self.assertEqual(tuple(checkpoint[k] for k in ("completed", "verified", "published")), ("1",) * 3)
+                    reference, identity, masks, topology = old.wire_checkpoint(forbidden)
+                    observations = literal.observations()
+                    self.assertEqual((reference, identity), (observations[0].encode(), b"synthetic-rs-stage1"))
+                    self.assertEqual(masks, {old.named(chr(97 + i)): values for i, values in enumerate(observations[1])})
+                    self.assertEqual(topology, old.named(literal.display(1, 1)))
+                    self.assertEqual(int(checkpoint["encoded_bytes"]), forbidden.stat().st_size)
+                    self.assertEqual(list(root.glob("*.tmp.*")), [])
+                    forbidden.unlink()  # Only this cached positive created this test-owned file.
+                else:
+                    self.denied(actual, forbidden)
             donor = ((literal.anchor("abcd", 1), "i"), (literal.anchor("efgh", 1, True), "j"))
             paths = self.inputs(root, literal.observations(), (literal.display(), donor))
             self.denied(self.invoke(self.begin(paths, "strict") +
