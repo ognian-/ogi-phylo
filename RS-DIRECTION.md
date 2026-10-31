@@ -23,6 +23,8 @@ Run6 C249/App281 completes checked general saved-Row pointer offsets/indexing an
 Run7 C250/App282 completes physical narrow scalar memory and immutable LEFT-response reuse with fresh outside joins. Count once at7/10. C qualifies72 from73 actual tests after one test-only affected retry; App75/75 pass FIRST acrossthreeprofiles. Four fresh native science children and six fresh ROOT plus six independent whole-pattern scores pass.
 [Run8 C251/App283](../ckit/CAMPAIGN-251.md) is ACTUAL COMPLETE and counted once. [completion checkpoint](../ogi-phylo-results/campaign251-larch283._afneuj6/run8-completion-checkpoint.json).
 Run8 C251/App283 completes fixed narrow arrays and joint ordered LEFT-DAG response filling. Count once at 8/10, two remaining. C qualifies 96 from 99 actual CTest attempts; App qualifies 81 from 83. Both initial oracle failures and narrow affected retries remain preserved. Fresh full-pattern scores, independent review and detached owned reloads pass.
+[Run9 C252/App284](../ckit/CAMPAIGN-252.md) is SELECTED and IN PROGRESS, not counted.
+Run9 selects canonical narrow runtime arrays and existing same-capture saved-Row pointer execution through current typed memory recipes. Larch3 rebuilds the current outside context around an exactly validated unchanged B inside boundary, retaining fresh SELECT whole scoring before UB and every strict/global owned check. Actual focused execution and full-pattern measurements establish the result.
 Later scopes remain unassigned.
 
 After exactly10 new actual both-track completions STOP feature/native/successor
