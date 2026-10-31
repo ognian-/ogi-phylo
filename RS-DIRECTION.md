@@ -2,7 +2,7 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The fifteen-campaign batch is9/15 after independently qualified C229/App261 through C237/App269,
+The fifteen-campaign batch is10/15 after independently qualified C229/App261 through C238/App270,
 starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
@@ -14,6 +14,24 @@ below describe closed historical authorizations; this new authorization opens on
 C229–243/App261–275. Scientific contracts remain binding. Exact15 actual new
 both-track completions then STOP/no16, final documentation/audit and COMPLETE LAST.
 
+
+## Verified disjoint two-anchor products — App270
+
+App270 adds an exact exhaustive disjoint-two-anchor query through one resident donor bank and a second exact named clade. An ephemeral second family uses the same carrier and only retained contributing donors; checked disjoint membership and product bounds precede publication. A typed two-cut splicer enumerates the implicit row-major product, full-scores the seed and every whole tuple, and preserves first TOTAL ties with independently obtained UA. It never adds two contextual whole scores. Existing single-bank four-mode queries and strict format1/partitioned format2 persistence remain held. Pair BnB/cache, recursive charts, pair persistence, general grammar persistence and in-flight continuation remain unfinished.
+
+Final qualification is 31 tests/profile: release: 31 qualified results; asan: 31 qualified results; ubsan: 31 qualified results. Qualified new CLI runs report release=57, asan=57, ubsan=57 calls. Original failures and all reviewed repairs remain in the linked raw history and cost ledger.
+
+Historical preservation: 0 files advance with their approved programs retained; 696 of 696 baseline files stay byte-held. 4 new files make the next baseline 700.
+
+Original source-first ba5d945a, current production ba5d945a, original tests c8468e03, current tests c8468e03. [source epoch](../ogi-phylo-results/campaign238-larch270._uyrc6cy/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign238-larch270._uyrc6cy/app-tests-manifest.json), [original reviewed tests](../ogi-phylo-results/campaign238-larch270._uyrc6cy/app-tests-manifest.json).
+
+The final selected data receipt completes 3 native children: one producer and 2 fresh owned-tree reloads. The declared pair uses proper disjoint anchors of 277 and 50 leaves with 270 frozen outside names. Family A has 2 displays, family B has 2, and the checked product has 4 simultaneous whole displays. One bank retains the carrier and contributing donor; workspace sources retire before legacy/pair queries and the bank retires before owned score/checkpoint. Full original names/masks/reference, exact simultaneous topology and frozen outside are independently checked. The legacy A control reuses the B-identity subset.
+
+HOST coherent scoring is separate from native wait4 totals: 4 simultaneous displays are fully scored over 1110 positive-weight classes/29903 sites/597 names, using 5296920 node-class cells and 7.145894955378026 host wall-seconds. Legacy A is a subset of those same scores, not another scoring run. These results qualify the declared exhaustive product and ownership; they do not establish a new SPR plateau, global optimum, biological gain or isolated timing win.
+
+[Run10 completion checkpoint](../ogi-phylo-results/campaign238-larch270._uyrc6cy/run10-completion-checkpoint.json), [final native qualification](../ogi-phylo-results/campaign238-larch270._uyrc6cy/root-native-audit.json), [actual costs including failures and retries](../ogi-phylo-results/campaign238-larch270._uyrc6cy/root-cost-observations.json), [new disjoint-pair data](../ogi-phylo-results/campaign238-larch270._uyrc6cy/seedtree-disjoint-pair-receipt.json), [independent data review](../ogi-phylo-results/campaign238-larch270._uyrc6cy/app-data-review.json).
+
+No successor scope is selected here.
 
 ## Verified saved partitioned families — App269
 
