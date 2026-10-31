@@ -53,6 +53,7 @@ void usage(FILE* out) {
     "  rs_checkpoint(FOLD,\"PATH\"); verified process-persistent fixed witness; exclusive native output, no crash-durability guarantee.\n"
     "  rs_part_bank_begin(BANK,CARRIER,clade(\"NAME\",N)[,partitioned]); strict by default; optional literal admits ordered partition alternatives.\n"
     "  Bank stats/queries report every partition; add/query/retire retain the same bank handle.\n"
+    "  rs_part_bank_add_pair(BANK,DONOR,N,\"NAME\"); retain a donor that expands the primary or this disjoint named secondary family.\n"
     "  rs_part_bank_joint(DEST,BANK,clade(\"NAME\",N)); exhaustive two-disjoint-clade product from this bank's retained contributors.\n"
     "  rs_part_bank_bnb(DEST,BANK,clade(\"NAME\",N)); uncached BnB with each A choice frozen into B's current outside context.\n"
     "  rs_part_bank_bnb_cached(DEST,BANK,clade(\"NAME\",N)); same conditioned search with a private RIGHT cache per B solver. Pair early cutoff remains unsupported.\n"

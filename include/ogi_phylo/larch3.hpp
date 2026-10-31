@@ -314,6 +314,11 @@ struct resident_rs_part_bank_report {
   uint64_t work{},selector_work{},max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},completed{},published{},changed{},cancelled{};
 };
+struct resident_rs_part_bank_pair_add_report {
+  resident_rs_part_bank_report primary{};
+  rs_part_family_metrics secondary_before{},secondary_after{};
+  uint64_t secondary_cut{__UINT64_MAX__},secondary_selector_work{};
+};
 struct resident_rs_part_bank_query_report {
   rs_part_bank_handle bank{};
   rs_fold_handle result{};
@@ -2674,6 +2679,11 @@ class workspace {
   bool inspect_rs_part_bank_partition(rs_part_bank_handle,uint64_t,rs_part_partition_metrics&,error&) const noexcept;
   bool add_rs_part_bank(rs_part_bank_handle,rs_fold_handle,rs_context_limits,
       resident_rs_part_bank_report&,error&) noexcept;
+  // Retain the ordered whole donor if either the primary or this exact
+  // disjoint secondary family grows. The secondary selector is call-local;
+  // legacy add remains primary-only. All staged owners share the same cap.
+  bool add_rs_part_bank_pair(rs_part_bank_handle,rs_fold_handle,rs_part_anchor_selector,rs_context_limits,
+      resident_rs_part_bank_pair_add_report&,error&) noexcept;
   bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_bank_query_report&,error&) noexcept;
   // Simultaneous product of this bank and a disjoint second clade
@@ -2686,7 +2696,8 @@ class workspace {
   bool retire_rs_part_bank(rs_part_bank_handle,error&) noexcept;
   // Concrete bank persistence BETWEEN synchronous operations: strict uses
   // version1 and partitioned version2, including an identity-only family. This
-  // retains the complete frozen carrier and ordered contributing donors; it
+  // retains the complete frozen carrier and ordered resident donors; their
+  // primary-contributor pins can be a subset after a secondary-aware add. It
   // does not resume an in-flight search. Output publication never replaces a
   // caller file. Restore stages privately, verifies the complete family, and
   // publishes one fresh handle retaining the saved topology mode.
