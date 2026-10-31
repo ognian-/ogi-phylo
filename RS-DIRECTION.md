@@ -1,5 +1,31 @@
 # Larch3 RS implementation direction
 
+## Run4 selected — C257 / App289; 3/10 actual completions
+
+This scope follows verified C256/App288. C257 extends independent authored
+sizeof-array element admission to qualified scalar fixed and runtime types. Bounds still
+evaluate once; type-only sizeof needs no object storage. Saved-Row capture,
+new alias qualification, pointer transport and initializer policies remain separate.
+
+App289 adds rs_part_bank_global_bnb, a distinct private whole-query search with an internally owned
+global incumbent. A fresh whole original seed establishes its upper bound;
+complete current-C bounds filter the ordered triple domain. Every strict gain
+must pass ORIGINAL whole verification before updating that incumbent, and the
+final ORIGINAL owned output is verified again. Existing local SELECT/BnB,
+pair/OFF and public materialization contracts remain held. The preceding
+conditional query used109237686 work versus104004645 OFF. Any saving is unmeasured.
+
+The libogi line adopts existing parse_decimal_u64 in C's signed argument
+magnitude and both scientific import tools. Sign/i32 limits, diagnostics,
+worker/budget checks, input/output policy and allocation remain local. No new
+generic API or header-interoperability change is proposed.
+[Selected scope](../ogi-phylo-results/campaign257-larch289.xez362u2/selected-scope.json)
+binds independent reviews and disjoint ownership. Production, focused profiles
+and full-pattern independent science remain pending. Count stays3/10; no later
+scope is selected. Full C, grammar migration, non-ML/NN parity and release
+qualification remain unfinished.
+
+
 ## Run3 complete — C256 / App288; 3/10 actual completions
 
 Five nonidentity AB prefixes are emitted structurally and kept private through exact current-C member/domain/ordered-shape checks. Each current C still obtains a NEW whole TOTAL/UA witness before any local UB; every strict witness, global identity and final ORIGINAL three-cut owned verification remain. Original AB0 and public two/three-cut materialize/optimize paths retain their contracts.
