@@ -21,6 +21,8 @@ Run5 C248/App280 completes checked saved-Row pointer stepping and immediate loca
 Run6 C249/App281 completes checked general saved-Row pointer offsets/indexing and private A-prefix selection with fresh whole verification. Count once at6/10. C60/60 and App72/72 actual tests pass FIRST in all three profiles; new CLI calls294+240. Four fresh native science children and six fresh ROOT plus six independent whole-pattern scores pass.
 [Run7 C250/App282](../ckit/CAMPAIGN-250.md) is ACTUAL COMPLETE and counted once. [completion checkpoint](../ogi-phylo-results/campaign250-larch282.xtxey5yz/run7-completion-checkpoint.json).
 Run7 C250/App282 completes physical narrow scalar memory and immutable LEFT-response reuse with fresh outside joins. Count once at7/10. C qualifies72 from73 actual tests after one test-only affected retry; App75/75 pass FIRST acrossthreeprofiles. Four fresh native science children and six fresh ROOT plus six independent whole-pattern scores pass.
+[Run8 C251/App283](../ckit/CAMPAIGN-251.md) is SELECTED and IN PROGRESS, not counted.
+Run8 selects canonical fixed1D narrow integer arrays and joint tiled inside computation over exact ordered LEFT subtrees. Existing array syntax and captured-runtime/record gates remain bounded; source/root order, fresh outside joins, query/SELECT seeds, strict witnesses and final owned verification remain. Actual focused execution, budgets and full-pattern measurements establish results.
 Later scopes remain unassigned.
 
 After exactly10 new actual both-track completions STOP feature/native/successor
