@@ -122,4 +122,15 @@ struct rs_part_triple_metrics {
   rs_score_metrics identity_verification{},verification{};
   bool prepared{},completed{},optimal{},verified{},cancelled{},selected_identity{},improved{};
 };
+// A separate source-owned fixed3 global-incumbent search. Phase work fields
+// partition work except verification/context/binding diagnostics, which are subsets.
+struct rs_part_triple_global_metrics {
+  uint64_t prefixes_started{},prefixes_completed{},ab_materializations{},original_ab_reuses{},working_restorations{};
+  uint64_t control_work{},ab_work{},ab_verification_work{},c_selector_work{},c_preparation_work{},c_correspondence_work{};
+  uint64_t c_rebuilds{},c_preparation_seed_verifications{},c_context_work{},c_context_binding_work{};
+  uint64_t c_context_inside_reuses{},c_context_reused_forms{},c_context_evaluated_forms{},c_context_reused_classes{};
+  uint64_t bound_work{},bounds{},bound_tiles{},bound_node_class_cells{},left_branches{},right_branches{};
+  uint64_t pruned_prefixes{},covered_derivations{},candidate_score_work{},candidate_tiles{},candidate_node_class_cells{};
+  uint64_t provisional_gains{},incumbent_work{},incumbent_score_work{},incumbent_node_class_cells{};
+};
 } // namespace ogi_phylo

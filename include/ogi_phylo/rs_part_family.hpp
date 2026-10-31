@@ -88,6 +88,13 @@ class rs_part_family {
       const rs_part_family&,bool,bool,memory_budget&,memory_budget&,const load_options&,rs_part_family_limits,
       rs_part_joint_selection&,rs_part_prepare_select_metrics&,error&,rs_part_left_cache* =nullptr,
       rs_part_bound_policy =rs_part_bound_policy::complete) noexcept;
+  static bool prepare_corresponding(rs_part_family&,prefix_check,uint64_t,const rs_fold&,uint64_t,
+      const rs_fold* const*,size_t,const rs_part_family&,bool,memory_budget&,memory_budget&,const load_options&,
+      rs_part_family_limits,rs_part_prepare_select_metrics&,error&) noexcept;
+  bool score_display_selected(bool,uint64_t,uint64_t,uint64_t,memory_budget&,rs_context_limits,
+      rs_part_display_metrics&,error&) const noexcept;
+  bool bound_selected(uint64_t,uint64_t,const rs_fold&,memory_budget&,rs_context_limits,
+      rs_part_joint_metrics&,uint64_t&,error&) const noexcept;
   bool optimize_selected(finish_policy,rs_fold*,rs_part_joint_selection*,const load_options&,
       memory_budget&,rs_part_joint_limits,rs_part_joint_metrics&,error&,rs_part_left_cache* =nullptr,
       const rs_part_family* =nullptr) const noexcept;
@@ -213,6 +220,13 @@ class rs_part_family {
   bool optimize_disjoint(const rs_part_family& second,const rs_part_family& third,rs_fold& destination,
       const load_options&,memory_budget& query,rs_context_limits,uint64_t max_derivations,
       rs_part_triple_metrics&,error&) const noexcept;
+  // Distinct global-UB query. Owns all temporary prefixes and the incumbent;
+  // only a NEW original whole score or strict ORIGINAL triple whole witness
+  // can establish/update UB. Current C contexts never become ready families.
+  bool optimize_disjoint_global_bnb(const rs_part_family& second,const rs_part_family& third,
+      const rs_fold* const* sources,size_t source_count,uint64_t c_leaves,byte_view c_descendant,bool partitioned,
+      rs_fold& destination,const load_options& output,const load_options& working,memory_budget& family,
+      memory_budget& query,rs_part_family_limits,rs_part_triple_metrics&,rs_part_triple_global_metrics&,error&) const noexcept;
   // One checked ORIGINAL tuple, emitted through the same simultaneous splicer.
   // Full verification grants a display, never a claim that it is an optimum.
   bool materialize_disjoint_display(const rs_part_family& second,const rs_part_pair_choice (&)[2],

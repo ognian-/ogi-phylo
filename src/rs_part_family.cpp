@@ -349,8 +349,12 @@ bool rs_part_family::score_display(uint64_t left,uint64_t right,memory_budget& q
 }
 bool rs_part_family::score_display(uint64_t partition,uint64_t left,uint64_t right,memory_budget& query,rs_context_limits limits,
     rs_part_display_metrics& report,error& err) const noexcept {
+  return score_display_selected(false,partition,left,right,query,limits,report,err);
+}
+bool rs_part_family::score_display_selected(bool pending,uint64_t partition,uint64_t left,uint64_t right,
+    memory_budget& query,rs_context_limits limits,rs_part_display_metrics& report,error& err) const noexcept {
   report={};report.partition=partition;report.choices[0]=left;report.choices[1]=right;
-  if(!usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family is unavailable");}
+  if(pending?(!data_||data_->ready||!data_->metrics.prepared||data_->metrics.seed_verified):!usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family is unavailable");}
   report.classes=data_->metrics.classes;report.sites=data_->metrics.sites;
   report.logical_leaves=data_->metrics.logical_leaves;report.part_leaves=data_->metrics.part_leaves;
   const auto* anchor=data_->source(0,err);if(!anchor){report.status=rs_status::invalid;return false;}
@@ -834,6 +838,238 @@ bool rs_part_family::optimize_disjoint_product(const rs_part_family* const (&fam
   }
   return completed;
 }
+bool rs_part_family::optimize_disjoint_global_bnb(const rs_part_family& second,const rs_part_family& third,
+    const rs_fold* const* sources,size_t source_count,uint64_t c_leaves,byte_view c_descendant,bool partitioned,
+    rs_fold& destination,const load_options& output,const load_options& working,memory_budget& family,
+    memory_budget& query,rs_part_family_limits options,rs_part_triple_metrics& report,
+    rs_part_triple_global_metrics& phases,error& err) const noexcept {
+  report={};phases={};
+  if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS global triple output initialized twice");}
+  const auto& limits=options.kernel;meter work{limits,report.work,report.cancelled,err};
+  const rs_part_family* const families[]{this,&second,&third};uint64_t upper{},upper_ua{};
+  const auto charge=[&](uint64_t amount,uint64_t& phase) noexcept {return add(report.work,amount,err)&&add(phase,amount,err);};
+  const auto remaining=[&]() noexcept {auto next=limits;next.work.max_work-=report.work;return next;};
+  const auto emission=[&](const pair_display& emitted,uint64_t& phase) noexcept {
+    report.cancelled=report.cancelled||emitted.cancelled;
+    return charge(emitted.work,phase)&&add(report.materialized_nodes,emitted.materialized_nodes,err)&&
+      add(report.materialized_clade_members,emitted.materialized_clade_members,err)&&add(report.topology_copy_bytes,emitted.topology_copy_bytes,err);
+  };
+  bool completed=[&]() noexcept {
+    if(!work.take(0))return false;
+    for(const auto* f:families)if(!f->usable())return fail(err,errc::invalid_graph,0,"RS global triple needs ready original families");
+    const auto* carrier=data_->source(0,err);if(!carrier)return false;
+    if(!output.memory||!working.memory||output.memory==working.memory||output.memory==&family||output.memory==&query||
+       working.memory==&family||working.memory==&query||&family==&query||
+       output.root_boundary.storage||output.root_boundary.genome.id||output.root_boundary.genome.count||
+       working.root_boundary.storage||working.root_boundary.genome.id||working.root_boundary.genome.count)
+      return fail(err,errc::invalid_graph,0,"RS global triple needs distinct working/output/family/query budgets and original UA");
+    const auto guard=[&](const rs_fold& source) noexcept {
+      if(!work.take())return false;
+      if(!source.fixed_storage())return fail(err,errc::unsupported,0,"RS global triple source must be ready and fixed");
+      memory_budget* budgets[]{output.memory,working.memory,&query,&family};
+      for(auto* budget:budgets)
+        if(budget==source.storage_->memory_||budget==source.storage_->observation_owner_->memory_)
+          return fail(err,errc::invalid_graph,0,"RS global triple aliases original source storage");
+      return true;
+    };
+    for(unsigned side=0;side<3;++side){
+      const auto* f=families[side];const auto* original=f->data_->source(0,err);if(!original)return false;
+      if(!carrier->shares_backing(*original))return fail(err,errc::unsupported,side,"RS global triple needs the same immutable carrier");
+      if(output.memory==f->data_->memory||working.memory==f->data_->memory||&query==f->data_->memory)
+        return fail(err,errc::invalid_graph,side,"RS global triple aliases original family storage");
+      if(!guard(*original))return false;
+      for(const auto* pin:f->data_->pins)if(!guard(*pin))return false;
+      report.anchor_cut[side]=f->data_->metrics.anchor_cut;report.side_derivations[side]=f->data_->metrics.derivations;
+      report.partition_count[side]=f->data_->partition_count;uint64_t child[2]{};
+      if(report.anchor_cut[side]==carrier->root())return fail(err,errc::unsupported,side,"RS global triple needs proper binary anchors");
+      if(!children(*carrier,report.anchor_cut[side],child,work))return false;
+      for(unsigned slot=0;slot<2;++slot){if(!work.take())return false;
+        const auto* p=f->data_->partition(0);if(!p||p->options[slot].empty())return fail(err,errc::invalid_graph,side,"RS global triple original child is absent");
+        const auto option=p->options[slot][0];const auto* source=f->data_->source(option.source,err);
+        if(!source||!source->shares_backing(*carrier)||option.node!=child[slot])
+          return fail(err,errc::invalid_graph,side,"RS global triple original child differs");
+      }
+    }
+    for(unsigned i=0;i<3;++i)for(unsigned j=i+1;j<3;++j){
+      auto a=carrier->begin_clade(report.anchor_cut[i]),b=carrier->begin_clade(report.anchor_cut[j]);uint64_t av{},bv{};
+      bool ha=carrier->next_clade(a,av),hb=carrier->next_clade(b,bv);
+      while(ha&&hb){if(!work.take())return false;
+        if(av==bv)return fail(err,errc::unsupported,av,"RS global triple anchors must be pairwise disjoint");
+        if(av<bv)ha=carrier->next_clade(a,av);else hb=carrier->next_clade(b,bv);}
+    }
+    const rs_part_family_limits ceilings{};
+    if((source_count&&!sources)||source_count>options.max_sources||options.max_sources>ceilings.max_sources||
+       !options.max_options||options.max_options>ceilings.max_options)
+      return fail(err,errc::resource_limit,source_count,"RS global triple source/option cap exceeds limit");
+    for(size_t i=0;i<source_count;++i){
+      if(!sources[i])return fail(err,errc::invalid_graph,i,"RS global triple donor is null");
+      if(!guard(*sources[i]))return false;
+    }
+    for(const auto* f:families)for(uint64_t p=0;p<f->data_->partition_count;++p){
+      if(!work.take())return false;
+      const auto& row=f->data_->partition(p)->metrics;
+      if(row.slot_options[0]>options.max_options||row.slot_options[1]>options.max_options)
+        return fail(err,errc::resource_limit,p,"RS global triple original option cap exceeds limit");
+    }
+    uint64_t prefixes{};
+    if(!options.max_derivations||options.max_derivations>ceilings.max_derivations||!report.side_derivations[0]||!report.side_derivations[1]||!report.side_derivations[2]||
+       !checked_mul(report.side_derivations[0],report.side_derivations[1],prefixes)||
+       !checked_mul(prefixes,report.side_derivations[2],report.derivations)||report.derivations>options.max_derivations)
+      return fail(err,errc::resource_limit,0,"RS global triple derivation product exceeds limit");
+    report.classes=carrier->observations().class_count();report.sites=carrier->observations().site_count();report.logical_leaves=carrier->observations().leaf_count();
+    if(!limits.tile_classes||report.classes>limits.max_classes||carrier->node_count()>output.max_nodes||carrier->node_count()-1>output.max_edges)
+      return fail(err,errc::resource_limit,0,"RS global triple complete domain exceeds limits");
+    report.output_baseline_bytes=output.memory->current();const auto working_baseline=working.memory->current();
+    // This freshly scored and pinned whole carrier, not a context/preparation
+    // scalar, owns the initial global upper bound for this synchronous query.
+    rs_fold incumbent{};
+    const bool seeded=carrier->score({limits.work.max_work-report.work},report.identity_verification,err,&query);
+    report.identity_work=report.identity_verification.work;
+    if(!add(report.work,report.identity_work,err)||!seeded||!work.take(0))return false;
+    for(const auto* f:families)if(!f->data_->metrics.seed_verified||f->data_->metrics.seed_score!=report.identity_verification.score||
+       f->data_->metrics.seed_ua_score!=report.identity_verification.ua_score)
+      return fail(err,errc::invalid_graph,0,"RS global triple seed differs from original families");
+    if(!incumbent.share_from(*carrier,err))return false;
+    upper=report.baseline_total=report.identity_verification.score;upper_ua=report.identity_verification.ua_score;
+    report.identity_verifications=report.candidates_scored=1;report.selected_derivation=0;report.prepared=true;
+    const auto resolve=[&](unsigned axis,uint64_t ordinal,rs_part_pair_choice& choice) noexcept {
+      for(uint64_t p=0;p<families[axis]->data_->partition_count;++p){if(!work.take())return false;
+        const auto& row=families[axis]->data_->partition(p)->metrics;
+        if(ordinal>=row.derivation_offset&&ordinal-row.derivation_offset<row.derivations){const auto local=ordinal-row.derivation_offset;
+          choice={p,local/row.slot_options[1],local%row.slot_options[1],ordinal};return true;}}
+      return fail(err,errc::invalid_graph,ordinal,"RS global triple original ordinal is unavailable");
+    };
+    for(uint64_t ordinal=0;ordinal<prefixes;++ordinal){
+      if(!work.take()||!add(phases.prefixes_started,1,err))return false;
+      rs_part_pair_choice ab[2]{};
+      if(!resolve(0,ordinal/report.side_derivations[1],ab[0])||!resolve(1,ordinal%report.side_derivations[1],ab[1]))return false;
+      const bool original=ordinal==0&&ab[0].derivation==0&&ab[1].derivation==0&&ab[0].partition==0&&ab[0].left==0&&ab[0].right==0&&
+        ab[1].partition==0&&ab[1].left==0&&ab[1].right==0;
+      const bool prefix_completed=[&]() noexcept {
+        rs_fold prefix{};rs_part_family local{};const rs_part_family* current=&third;const rs_fold* anchor=carrier;
+        if(!original){
+          pair_display emitted{};
+          const bool built=materialize_disjoint_selected(display_finish::immediate_selection,second,ab,prefix,working,query,remaining(),emitted,err);
+          if(!emission(emitted,phases.ab_work)||!add(phases.ab_verification_work,emitted.verification.work,err)||!built)return false;
+          if(!add(phases.ab_materializations,1,err))return false;
+          anchor=&prefix;
+        }else if(!add(phases.original_ab_reuses,1,err))return false;
+        uint64_t cut=none,selector_work{};bool selector_cancelled{};
+        const auto selector_limits=remaining();meter selector{selector_limits,selector_work,selector_cancelled,err};
+        const bool selected=select_named_part(*anchor,c_leaves,c_descendant,cut,selector);
+        report.cancelled=report.cancelled||selector_cancelled;
+        if(!charge(selector_work,phases.c_selector_work)||!selected)return false;
+        if(original){if(cut!=report.anchor_cut[2])return fail(err,errc::invalid_graph,cut,"RS global triple original C selector differs");}
+        else{
+          auto next=options;next.kernel=remaining();rs_part_prepare_select_metrics prepared{};
+          if(!add(phases.c_rebuilds,1,err))return false;
+          const bool built=prepare_corresponding(local,prefix_check::current_carrier,0,*anchor,cut,sources,source_count,third,partitioned,
+            family,query,output,next,prepared,err);
+          const auto& m=prepared.preparation;const auto& reused=prepared.inside_reuse;
+          report.cancelled=report.cancelled||prepared.cancelled||m.cancelled;
+          if(!charge(m.work,phases.c_preparation_work)||!charge(prepared.correspondence_work,phases.c_correspondence_work)||
+             !add(phases.c_preparation_seed_verifications,uint64_t(m.seed_verified),err)||!add(phases.c_context_work,m.context.work,err)||
+             !add(phases.c_context_binding_work,reused.binding_work,err)||!add(phases.c_context_inside_reuses,uint64_t(reused.completed),err)||
+             !add(phases.c_context_reused_forms,reused.source_forms,err)||!add(phases.c_context_evaluated_forms,reused.evaluated_forms,err)||
+             !add(phases.c_context_reused_classes,reused.classes_reused,err))return false;
+          if(!built)return false;
+          if(local.usable()||m.seed_verified||m.seed_verification.completed)
+            return fail(err,errc::invalid_graph,ordinal,"RS global triple pending C acquired local seed authority");
+          current=&local;
+        }
+        for(uint64_t p=0;p<current->data_->partition_count;++p){
+          if(!work.take(uint64_t(p!=0)))return false;
+          const auto* part=current->data_->partition(p);
+          for(uint64_t left=0;left<part->options[0].size();++left){
+            if(!work.take()||!add(phases.left_branches,1,err)||!add(phases.bounds,1,err))return false;
+            rs_part_joint_metrics bounded{};bounded.classes=report.classes;uint64_t lower{};
+            const bool complete=current->bound_selected(p,left,*anchor,query,remaining(),bounded,lower,err);
+            report.cancelled=report.cancelled||bounded.cancelled;
+            if(!charge(bounded.work,phases.bound_work)||!add(phases.bound_tiles,bounded.tiles,err)||
+               !add(phases.bound_node_class_cells,bounded.node_class_cells,err)||!complete)return false;
+            if(lower>=upper){
+              // Only the single ORIGINAL global000 tuple has been scored.
+              // C0 in every other AB prefix remains part of this rectangle.
+              const auto already=uint64_t(original&&p==0&&left==0);
+              if(!add(phases.pruned_prefixes,1,err)||!add(phases.covered_derivations,part->options[1].size()-already,err))return false;
+              continue;
+            }
+            for(uint64_t right=0;right<part->options[1].size();++right){
+              if(original&&p==0&&left==0&&right==0)continue;
+              if(!work.take()||!add(phases.right_branches,1,err))return false;
+              rs_part_display_metrics scored{};
+              const bool exact=current->score_display_selected(!original,p,left,right,query,remaining(),scored,err);
+              report.cancelled=report.cancelled||scored.cancelled;
+              if(!charge(scored.work,phases.candidate_score_work)||!add(phases.candidate_tiles,scored.tiles,err)||
+                 !add(phases.candidate_node_class_cells,scored.node_class_cells,err)||!exact||!add(report.candidates_scored,1,err))return false;
+              if(scored.contextual_total>=upper)continue;
+              if(!add(phases.provisional_gains,1,err))return false;
+              rs_part_pair_choice choice[3]{ab[0],ab[1],{p,left,right,scored.derivation}};
+              rs_part_pair_choice original_c{};if(!resolve(2,scored.derivation,original_c))return false;
+              if(original_c.partition!=p||original_c.left!=left||original_c.right!=right)
+                return fail(err,errc::invalid_graph,ordinal,"RS global triple current C ordinal differs");
+              choice[2]=original_c;uint64_t global{};
+              if(!checked_mul(ordinal,report.side_derivations[2],global)||!checked_add(global,scored.derivation,global))
+                return fail(err,errc::overflow,ordinal,"RS global triple tuple overflows");
+              const bool accepted=[&]() noexcept {rs_fold witness{};pair_display verified{};
+                const bool emitted=materialize_disjoint_product(display_finish::owned_verified,families,choice,witness,output,query,remaining(),verified,err);
+                if(!emission(verified,phases.incumbent_work)||!add(phases.incumbent_score_work,verified.verification.work,err))return false;
+                uint64_t cells{};if(verified.verification.completed&&(!checked_mul(verified.verification.nodes,verified.verification.classes,cells)||
+                   !add(phases.incumbent_node_class_cells,cells,err)))return false;
+                if(!emitted||!work.take(0))return false;
+                if(verified.verification.score!=scored.contextual_total)
+                  return fail(err,errc::invalid_graph,global,"RS global triple contextual/ORIGINAL whole TOTAL differs");
+                // Retain the new owned whole witness; the previous incumbent
+                // retires here, with its old/new overlap charged to output.
+                auto* old=incumbent.storage_;incumbent.storage_=witness.storage_;witness.storage_=old;
+                upper=verified.verification.score;upper_ua=verified.verification.ua_score;
+                for(unsigned side=0;side<3;++side)report.selected[side]=choice[side];
+                report.selected_derivation=global;if(!add(report.incumbents_verified,1,err))return false;
+                return true;
+              }();
+              if(!add(report.temporary_restorations,1,err)||!accepted)return false;
+            }
+          }
+        }
+        return work.take(0);
+      }();
+      if(working.memory->current()!=working_baseline)return fail(err,errc::invalid_graph,ordinal,"RS global triple AB owner did not retire");
+      if(!original&&!add(phases.working_restorations,1,err))return false;
+      if(!prefix_completed||!add(phases.prefixes_completed,1,err))return false;
+    }
+    uint64_t covered{};if(!checked_add(report.candidates_scored,phases.covered_derivations,covered)||covered!=report.derivations)
+      return fail(err,errc::invalid_graph,covered,"RS global triple did not cover the complete original product");
+    pair_display final{};
+    const bool emitted=materialize_disjoint_product(display_finish::owned_verified,families,report.selected,destination,output,query,remaining(),final,err);
+    report.verification=final.verification;
+    if(!emission(final,report.final_work)||!emitted||!work.take(0))return false;
+    if(final.verification.score!=upper||final.verification.ua_score!=upper_ua)
+      return fail(err,errc::invalid_graph,report.selected_derivation,"RS global triple final ORIGINAL TOTAL/UA differs");
+    for(unsigned side=0;side<3;++side)report.selected_row[side]=families[side]->data_->partition(report.selected[side].partition)->metrics;
+    report.score=upper;report.ua_score=upper_ua;report.selected_identity=!report.selected_derivation;report.improved=upper<report.baseline_total;return true;
+  }();
+  // Context/binding/whole counters above are subsets. These phase counters
+  // partition the operation, including all failed and cancelled prefixes.
+  uint64_t phase_sum=report.identity_work;
+  const uint64_t phases_work[]{phases.ab_work,phases.c_selector_work,phases.c_preparation_work,phases.c_correspondence_work,
+    phases.bound_work,phases.candidate_score_work,phases.incumbent_work,report.final_work};
+  bool counted=true;
+  for(auto amount:phases_work)if(!add(phase_sum,amount,err)){counted=false;break;}
+  if(counted&&phase_sum>report.work)counted=fail(err,errc::invalid_graph,0,"RS global triple phase accounting differs");
+  completed=completed&&counted;
+  if(counted)phases.control_work=report.work-phase_sum;
+  report.candidate_work=phases.candidate_score_work;
+  report.status=completed?rs_status::complete:part_failure(err);report.completed=report.optimal=report.verified=completed;
+  if(!completed){destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+    report.baseline_total=report.score=report.ua_score=0;report.selected_derivation=none;report.selected_identity=report.improved=false;
+    for(unsigned side=0;side<3;++side){report.selected[side]={};report.selected_row[side]={};}
+    report.identity_verification.completed=report.verification.completed=false;
+    report.identity_verification.score=report.identity_verification.ua_score=report.verification.score=report.verification.ua_score=0;
+    if(report.identity_verification.prepared)report.identity_verification.status=report.status;
+    if(report.verification.prepared)report.verification.status=report.status;
+  }
+  return completed;
+}
 bool rs_part_family::optimize_disjoint(const rs_part_family& second,rs_fold& destination,const load_options& output,
     memory_budget& query,rs_context_limits limits,uint64_t max_derivations,rs_part_pair_metrics& report,error& err) const noexcept {
   const rs_part_family* families[]{this,&second};
@@ -1081,13 +1317,10 @@ bool rs_part_family::select_disjoint_prefix_selected(rs_part_left_cache* left_ca
   if(report.completed)selection=pending;
   return report.completed;
 }
-bool rs_part_family::prepare_and_select_selected(prefix_check check,uint64_t prefix_total,const rs_fold& current,uint64_t cut,
-    const rs_fold* const* sources,size_t source_count,const rs_part_family& expected,bool partitioned,bool cache_right,
-    memory_budget& family,memory_budget& query,const load_options& output,rs_part_family_limits limits,
-    rs_part_joint_selection& selection,rs_part_prepare_select_metrics& report,error& err,rs_part_left_cache* left_cache,
-    rs_part_bound_policy policy) noexcept {
-  report={};rs_part_family local{};rs_part_joint_selection pending{};
-  const bool completed=[&]() noexcept {
+bool rs_part_family::prepare_corresponding(rs_part_family& local,prefix_check check,uint64_t prefix_total,
+    const rs_fold& current,uint64_t cut,const rs_fold* const* sources,size_t source_count,
+    const rs_part_family& expected,bool partitioned,memory_budget& family,memory_budget& query,
+    const load_options& output,rs_part_family_limits limits,rs_part_prepare_select_metrics& report,error& err) noexcept {
     if(!expected.usable())return fail(err,errc::invalid_graph,0,"RS immediate selection needs a ready original domain");
     if(&query==expected.data_->memory||output.memory==expected.data_->memory)
       return fail(err,errc::invalid_graph,0,"RS immediate selection needs private output/query budgets");
@@ -1160,6 +1393,17 @@ bool rs_part_family::prepare_and_select_selected(prefix_check check,uint64_t pre
     }();
     report.correspondence_work=report.work-before;report.correspondence_completed=corresponds;
     if(!corresponds)return false;
+    return true;
+}
+bool rs_part_family::prepare_and_select_selected(prefix_check check,uint64_t prefix_total,const rs_fold& current,uint64_t cut,
+    const rs_fold* const* sources,size_t source_count,const rs_part_family& expected,bool partitioned,bool cache_right,
+    memory_budget& family,memory_budget& query,const load_options& output,rs_part_family_limits limits,
+    rs_part_joint_selection& selection,rs_part_prepare_select_metrics& report,error& err,rs_part_left_cache* left_cache,
+    rs_part_bound_policy policy) noexcept {
+  report={};rs_part_family local{};rs_part_joint_selection pending{};
+  const bool completed=[&]() noexcept {
+    if(!prepare_corresponding(local,check,prefix_total,current,cut,sources,source_count,expected,partitioned,
+        family,query,output,limits,report,err))return false;
     rs_part_joint_limits options{};options.kernel=limits.kernel;options.kernel.work.max_work-=report.work;
     options.bnb=true;options.cache_right=cache_right;options.bound_early_cut=policy==rs_part_bound_policy::tile_prefix;
     const bool searched=local.optimize_selected(finish_policy::prepared_numeric_selection,nullptr,&pending,
@@ -1173,6 +1417,69 @@ bool rs_part_family::prepare_and_select_selected(prefix_check check,uint64_t pre
   report.completed=completed;
   if(completed)selection=pending;
   return completed;
+}
+bool rs_part_family::bound_selected(uint64_t partition,uint64_t left,const rs_fold& carrier,
+    memory_budget& query,rs_context_limits limits,rs_part_joint_metrics& report,uint64_t& total,error& err) const noexcept {
+  meter work{limits,report.work,report.cancelled,err};
+  const auto* anchor=&carrier;const auto* part=data_->partition(partition);
+        total=0;const auto a=part->options[0][size_t(left)];const auto* ls=data_->source(a.source,err);if(!ls)return false;
+        rs_context_detail::fixed_tree lt{query};
+        if(!rs_context_detail::prepare_tree(*ls,a.node,a.node,lt,work))return false;
+        const auto width=report.classes<limits.tile_classes?report.classes:limits.tile_classes;uint64_t cells{};
+        if(!width||!checked_mul(lt.nodes.size(),width,cells)||cells>__SIZE_MAX__||width>__SIZE_MAX__)
+          return fail(err,errc::overflow,0,"RS part bound tile span overflows");
+        buffer<rs_context_detail::message> lm{query,true},rm{query,true};
+        buffer<rs_context_detail::cost_row> raw{query,true},right_min{query,true};
+        if(!lm.resize(size_t(cells),err)||!raw.resize(size_t(width),err)||!right_min.resize(size_t(width),err))return false;
+        if(width>report.max_tile_classes)report.max_tile_classes=width;
+        for(uint64_t first=0;first<report.classes;){
+          if(!work.take()||!add(report.tiles,1,err))return false;
+          const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
+          if(!rs_context_detail::inside_tile(*anchor,anchor->observations(),lt,first,columns,width,lm,raw,work,report.node_class_cells))return false;
+          for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
+            if(!work.take())return false;
+            right_min[size_t(c)].cost[state]=none;
+          }
+          for(const auto& b:part->options[1]){
+            if(!work.take())return false;
+            const auto* rs=data_->source(b.source,err);if(!rs)return false;
+            rs_context_detail::fixed_tree rt{query};
+            if(!rs_context_detail::prepare_tree(*rs,b.node,b.node,rt,work))return false;
+            if(!checked_mul(rt.nodes.size(),width,cells)||cells>__SIZE_MAX__)
+              return fail(err,errc::overflow,0,"RS part right bound tile span overflows");
+            if(!rm.resize(size_t(cells),err)||!rs_context_detail::inside_tile(*anchor,anchor->observations(),rt,
+                first,columns,width,rm,raw,work,report.node_class_cells))return false;
+            for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
+              if(!work.take())return false;
+              uint64_t value{};
+              if(!response(rm[size_t(c)],state,value,err))return false;
+              auto& minimum=right_min[size_t(c)].cost[state];if(value<minimum)minimum=value;
+            }
+          }
+          for(uint64_t c=0;c<columns;++c){
+            if(!work.take())return false;
+            const auto* context=data_->context.row(first+c);const auto* cls=anchor->observations().class_info(first+c);
+            if(!context||!cls||context->class_id!=first+c||context->representative_site!=cls->representative_site||
+               context->weight!=cls->weight||context->reference!=cls->reference)
+              return fail(err,errc::invalid_graph,first+c,"RS part bound context/class binding differs");
+            auto best=none;
+            for(unsigned state=0;state<4;++state){
+              if(!work.take())return false;
+              uint64_t value{},sum{};
+              if(!response(lm[size_t(c)],state,value,err)||
+                 !rs_context_detail::sum_cost(value,right_min[size_t(c)].cost[state],sum,err)||
+                 !rs_context_detail::sum_cost(sum,context->incoming[state],sum,err))return false;
+              if(sum<best)best=sum;
+            }
+            if(best==none)return fail(err,errc::invalid_graph,first+c,"RS part bound has no feasible state");
+            uint64_t weighted{};
+            if(!checked_mul(best,cls->weight,weighted)||!checked_add(total,weighted,total))
+              return fail(err,errc::overflow,first+c,"RS part weighted bound overflows");
+          }
+          first+=columns;
+        }
+        return work.take(0);
+
 }
 bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination,rs_part_joint_selection* selection,
     const load_options& output,memory_budget& query,rs_part_joint_limits options,
@@ -1586,63 +1893,7 @@ bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination
         return work.take(0);
       };
       const auto prefix_bound=[&](uint64_t left,uint64_t& total) noexcept {
-        total=0;const auto a=part->options[0][size_t(left)];const auto* ls=data_->source(a.source,err);if(!ls)return false;
-        rs_context_detail::fixed_tree lt{query};
-        if(!rs_context_detail::prepare_tree(*ls,a.node,a.node,lt,work))return false;
-        const auto width=report.classes<limits.tile_classes?report.classes:limits.tile_classes;uint64_t cells{};
-        if(!width||!checked_mul(lt.nodes.size(),width,cells)||cells>__SIZE_MAX__||width>__SIZE_MAX__)
-          return fail(err,errc::overflow,0,"RS part bound tile span overflows");
-        buffer<rs_context_detail::message> lm{query,true},rm{query,true};
-        buffer<rs_context_detail::cost_row> raw{query,true},right_min{query,true};
-        if(!lm.resize(size_t(cells),err)||!raw.resize(size_t(width),err)||!right_min.resize(size_t(width),err))return false;
-        if(width>report.max_tile_classes)report.max_tile_classes=width;
-        for(uint64_t first=0;first<report.classes;){
-          if(!work.take()||!add(report.tiles,1,err))return false;
-          const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
-          if(!rs_context_detail::inside_tile(*anchor,anchor->observations(),lt,first,columns,width,lm,raw,work,report.node_class_cells))return false;
-          for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
-            if(!work.take())return false;
-            right_min[size_t(c)].cost[state]=none;
-          }
-          for(const auto& b:part->options[1]){
-            if(!work.take())return false;
-            const auto* rs=data_->source(b.source,err);if(!rs)return false;
-            rs_context_detail::fixed_tree rt{query};
-            if(!rs_context_detail::prepare_tree(*rs,b.node,b.node,rt,work))return false;
-            if(!checked_mul(rt.nodes.size(),width,cells)||cells>__SIZE_MAX__)
-              return fail(err,errc::overflow,0,"RS part right bound tile span overflows");
-            if(!rm.resize(size_t(cells),err)||!rs_context_detail::inside_tile(*anchor,anchor->observations(),rt,
-                first,columns,width,rm,raw,work,report.node_class_cells))return false;
-            for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
-              if(!work.take())return false;
-              uint64_t value{};
-              if(!response(rm[size_t(c)],state,value,err))return false;
-              auto& minimum=right_min[size_t(c)].cost[state];if(value<minimum)minimum=value;
-            }
-          }
-          for(uint64_t c=0;c<columns;++c){
-            if(!work.take())return false;
-            const auto* context=data_->context.row(first+c);const auto* cls=anchor->observations().class_info(first+c);
-            if(!context||!cls||context->class_id!=first+c||context->representative_site!=cls->representative_site||
-               context->weight!=cls->weight||context->reference!=cls->reference)
-              return fail(err,errc::invalid_graph,first+c,"RS part bound context/class binding differs");
-            auto best=none;
-            for(unsigned state=0;state<4;++state){
-              if(!work.take())return false;
-              uint64_t value{},sum{};
-              if(!response(lm[size_t(c)],state,value,err)||
-                 !rs_context_detail::sum_cost(value,right_min[size_t(c)].cost[state],sum,err)||
-                 !rs_context_detail::sum_cost(sum,context->incoming[state],sum,err))return false;
-              if(sum<best)best=sum;
-            }
-            if(best==none)return fail(err,errc::invalid_graph,first+c,"RS part bound has no feasible state");
-            uint64_t weighted{};
-            if(!checked_mul(best,cls->weight,weighted)||!checked_add(total,weighted,total))
-              return fail(err,errc::overflow,first+c,"RS part weighted bound overflows");
-          }
-          first+=columns;
-        }
-        return work.take(0);
+        return bound_selected(current_partition,left,*anchor,query,limits,report,total,err);
       };
       for(uint64_t partition=0;partition<data_->partition_count;++partition){
         // The original p0 entry keeps its existing startup charge; entering

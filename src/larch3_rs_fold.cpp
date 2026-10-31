@@ -602,6 +602,94 @@ bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_h
   object.kind=object_kind::rs_fold;object.load_number=0;result={slot,object.generation,this};report.result=result;report.published=true;return true;
 }
 
+bool workspace::create_rs_part_bank_triple_global_bnb(const char* destination,rs_part_bank_handle handle,
+    rs_part_anchor_selector selector_b,rs_part_anchor_selector selector_c,rs_context_limits kernel,
+    rs_fold_handle& result,resident_rs_part_bank_triple_global_report& report,error& err) noexcept {
+  report={};auto& base=report.base;auto& triple=base.optimization;auto& global=report.global;
+  base.bank=handle;timer elapsed{base.total_ns};reclaim_rs_budgets();
+  if(!inspect_rs_part_bank(handle,base.family,err))return false;
+  const rs_part_anchor_selector selectors[]{selector_b,selector_c};
+  for(const auto& selector:selectors)if(!selector.leaves||!selector.descendant.data||!selector.descendant.size)
+    return fail(err,errc::unsupported,0,"RS global triple needs two positive named secondary clades");
+  auto& owner=*part_bank_;auto& active=*owner.active;clamp_bank_kernel(kernel,options_);
+  if(kernel.work.max_work>owner.limits.kernel.work.max_work)kernel.work=owner.limits.kernel.work;
+  if(kernel.max_classes>owner.limits.kernel.max_classes)kernel.max_classes=owner.limits.kernel.max_classes;
+  if(kernel.tile_classes>owner.limits.kernel.tile_classes)kernel.tile_classes=owner.limits.kernel.tile_classes;
+  base.max_work=kernel.work.max_work;base.max_classes=kernel.max_classes;base.tile_classes=kernel.tile_classes;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  if(!options_.working_bytes||!options_.score_bytes||!options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"RS global triple needs positive working/output/query budgets");
+  uint64_t extra{};
+  if(!checked_add(options_.working_bytes,options_.output_bytes,extra)||!checked_add(extra,options_.score_bytes,extra)||
+     !checked_add(reserved_bytes(),extra,base.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS global triple reservations overflow");
+  if(!admission(extra,false,err))return false;
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};kernel.cancellation=cancellation.get_token();
+  base.attempted=true;memory_budget query{options_.score_bytes},working{options_.working_bytes};memory_budget* output{};rs_fold* value{};
+  uint64_t preparation_begin=__UINT64_MAX__,optimization_begin=__UINT64_MAX__;
+  const auto plus=[&](uint64_t& total,uint64_t amount) noexcept {
+    return checked_add(total,amount,total)||fail(err,errc::overflow,0,"RS global triple counter overflows");
+  };
+  const auto remaining=[&]() noexcept {auto out=kernel;out.work.max_work-=base.work;return out;};
+  const auto step=[&]() noexcept {return bank_work(kernel,base.work,base.cancelled,err);};
+  const bool prepared=[&]() noexcept {
+    if(!select_part_anchor(active.carrier,selector_b.leaves,&selector_b.descendant,kernel,base.second_cut,base.work,base.selector_work,base.cancelled,true,err)||
+       !select_part_anchor(active.carrier,selector_c.leaves,&selector_c.descendant,kernel,base.third_cut,base.work,base.selector_work,base.cancelled,true,err))return false;
+    const uint64_t cuts[]{active.cut,base.second_cut,base.third_cut};
+    for(unsigned i=0;i<3;++i)for(unsigned j=i+1;j<3;++j){
+      auto a=active.carrier.begin_clade(cuts[i]),b=active.carrier.begin_clade(cuts[j]);uint64_t left{},right{};
+      bool has_a=active.carrier.next_clade(a,left),has_b=active.carrier.next_clade(b,right);
+      while(has_a&&has_b){if(!step())return false;++base.selector_work;
+        if(left==right)return fail(err,errc::unsupported,left,"RS global triple anchors must be pairwise disjoint");
+        if(left<right)has_a=active.carrier.next_clade(a,left);else has_b=active.carrier.next_clade(b,right);}
+    }
+    preparation_begin=base.work;rs_part_family original_b{},original_c{};buffer<const rs_fold*> sources{query,true};
+    for(const auto* donor:active.donors){if(!step()||!sources.push(donor,err))return false;query.note_copy(sizeof(rs_fold*));}
+    auto construction=owner.limits;construction.kernel=remaining();
+    const bool built_b=owner.mode==rs_part_bank_mode::partitioned?
+      original_b.initialize_partitioned(active.carrier,base.second_cut,sources.data(),sources.size(),owner.controller,query,construction,base.second_preparation,err):
+      original_b.initialize(active.carrier,base.second_cut,sources.data(),sources.size(),owner.controller,query,construction,base.second_preparation,err);
+    if(!plus(base.work,base.second_preparation.work))return false;
+    base.preparation_work=base.work-preparation_begin;if(!built_b)return false;
+    construction.kernel=remaining();
+    const bool built_c=owner.mode==rs_part_bank_mode::partitioned?
+      original_c.initialize_partitioned(active.carrier,base.third_cut,sources.data(),sources.size(),owner.controller,query,construction,base.third_preparation,err):
+      original_c.initialize(active.carrier,base.third_cut,sources.data(),sources.size(),owner.controller,query,construction,base.third_preparation,err);
+    if(!plus(base.work,base.third_preparation.work))return false;
+    base.preparation_work=base.work-preparation_begin;if(!built_c)return false;
+    optimization_begin=base.work;
+    auto* budget_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!budget_allocation)return false;
+    auto* holder=::new(budget_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;value=::new(allocation) rs_fold{};
+    const load_options out{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    const load_options prefix_out{.memory=&working,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    construction=owner.limits;construction.kernel=remaining();
+    const bool optimized=active.family.optimize_disjoint_global_bnb(original_b,original_c,sources.data(),sources.size(),
+      selector_c.leaves,selector_c.descendant,owner.mode==rs_part_bank_mode::partitioned,*value,out,prefix_out,
+      owner.controller,query,construction,triple,global,err);
+    if(!plus(base.work,triple.work)||!optimized)return false;
+    return !cancellation.stop_requested()||fail(err,errc::resource_limit,base.work,"RS global triple cancelled before publication");
+  }();
+  if(optimization_begin!=__UINT64_MAX__)triple.work=base.work-optimization_begin;
+  else if(preparation_begin!=__UINT64_MAX__)base.preparation_work=base.work-preparation_begin;
+  base.query=budget_metrics(query);base.controller=budget_metrics(owner.controller);report.working=budget_metrics(working);
+  if(output)base.output=budget_metrics(*output);
+  base.cancelled=base.cancelled||cancellation.stop_requested()||triple.cancelled;
+  triple.status=prepared?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+  triple.completed=triple.optimal=triple.verified=prepared;triple.cancelled=base.cancelled;
+  if(!prepared){if(value){value->~rs_fold();memory_->deallocate(value);}reclaim_rs_budgets();base.output.current_bytes=0;
+    triple.baseline_total=triple.score=triple.ua_score=0;triple.selected_derivation=__UINT64_MAX__;triple.selected_identity=triple.improved=false;
+    for(unsigned side=0;side<3;++side){triple.selected[side]={};triple.selected_row[side]={};}
+    triple.identity_verification.completed=triple.verification.completed=false;
+    triple.identity_verification.score=triple.identity_verification.ua_score=triple.verification.score=triple.verification.ua_score=0;
+    if(triple.identity_verification.prepared)triple.identity_verification.status=triple.status;
+    if(triple.verification.prepared)triple.verification.status=triple.status;
+    return false;}
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);object.fold=value;object.private_budget=output;
+  object.kind=object_kind::rs_fold;object.load_number=0;result={slot,object.generation,this};base.result=result;base.published=true;return true;
+}
+
 bool workspace::create_rs_part_bank_triple_bnb(const char* destination,rs_part_bank_handle handle,
     rs_part_anchor_selector selector_b,rs_part_anchor_selector selector_c,rs_part_joint_limits limits,
     rs_fold_handle& result,resident_rs_part_bank_triple_bnb_report& report,error& err) noexcept {

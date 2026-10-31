@@ -2,6 +2,7 @@
 #include <ogi_phylo/fitch.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi/parse_decimal_u64.hpp>
 #include <stdio.h>
 
 using namespace ogi_phylo;
@@ -40,12 +41,7 @@ void usage(FILE* output) noexcept {
 }
 bool number(const char* text, uint64_t& value) noexcept {
   if (!text || !*text) return false;
-  value=0;
-  for (;*text;++text) {
-    if (*text<'0' || *text>'9' || value>(__UINT64_MAX__-uint64_t(*text-'0'))/10) return false;
-    value=value*10+uint64_t(*text-'0');
-  }
-  return true;
+  return ogi::parse_decimal_u64(ogi::string_view{text},value);
 }
 bool arguments(int argc, char** argv, configuration& result) noexcept {
   for (int i=1;i<argc;++i) {

@@ -140,13 +140,21 @@ constexpr clause rs_part_bank_clauses[]{
   {rs_part_bank_matches[10],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
   {rs_part_bank_matches[11],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
   {rs_part_bank_matches[12],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
-  {rs_part_bank_matches[13],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
-  {rs_part_bank_matches[14],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
-  {rs_part_bank_matches[15],4,uint16_t(expression_action::plain_names),0,{},false,true,0}
+  {rs_part_bank_matches[13],4,uint16_t(expression_action::plain_names),0,{},false,true,0}
 };
-static_assert(sizeof rs_part_bank_clauses/sizeof *rs_part_bank_clauses==sizeof rs_part_bank_matches/sizeof *rs_part_bank_matches&&
+static_assert(sizeof rs_part_bank_clauses/sizeof *rs_part_bank_clauses+2==sizeof rs_part_bank_matches/sizeof *rs_part_bank_matches&&
   sizeof rs_part_bank_clauses/sizeof *rs_part_bank_clauses<=max_alternatives&&4<=max_predicates);
-constexpr semantic_description rs_part_bank_meaning{inputs,2,rs_part_bank_clauses,16,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_part_bank_meaning{inputs,2,rs_part_bank_clauses,14,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_part_bank_global_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_triple_global_bnb)},
+  {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause rs_part_bank_triple_clauses[]{
+  {rs_part_bank_matches[14],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_part_bank_matches[15],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_part_bank_global_matches,4,uint16_t(expression_action::plain_names),0,{},false,true,0}
+};
+constexpr semantic_description rs_part_bank_triple_meaning{inputs,2,rs_part_bank_triple_clauses,3,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
@@ -987,6 +995,7 @@ expression_policy expression_command_policy(expression_action action) noexcept {
 }
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept {return rs_context_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_semantics() noexcept {return rs_part_bank_meaning;}
+ckit::grammar::semantic_description const& rs_part_bank_triple_semantics() noexcept {return rs_part_bank_triple_meaning;}
 
 ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept {
   return budgeted_meaning;

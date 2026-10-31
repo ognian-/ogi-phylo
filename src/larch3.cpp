@@ -2829,7 +2829,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     resolve_expression_command(context,delta); return;
   }
   if(kind==command_kind::stats&&grammar_detail::rs_part_bank_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
-    resolve_expression_command(context,delta,grammar_detail::rs_part_bank_semantics());return;
+    const auto query=grammar_detail::object_query(value.words[grammar_detail::object_query_word]);
+    resolve_expression_command(context,delta,grammar_detail::rs_part_bank_triple_query(query)?
+      grammar_detail::rs_part_bank_triple_semantics():grammar_detail::rs_part_bank_semantics());return;
   }
   if(kind==command_kind::stats&&(value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context_envelopes)||
@@ -3203,6 +3205,48 @@ bool part_bank_response_triple_bnb(FILE* output,const workspace& owner,const res
     {"conditioned_c_context_reused_classes",c.c_context_reused_classes},{"conditioned_bounds",c.bounds},
     {"conditioned_pruned_prefixes",c.pruned_prefixes},{"conditioned_covered_derivations",c.covered_derivations},
     {"conditioned_left_branches",c.left_branches},{"conditioned_right_branches",c.right_branches}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
+    part_bank_response_file_budget(output,report.working,"working")&&fputc('\n',output)!=EOF;
+}
+bool part_bank_response_triple_global(FILE* output,const workspace& owner,const resident_rs_part_bank_triple_global_report& report) noexcept {
+  if(!part_bank_response_triple(output,owner,report.base,false))return false;
+  const auto& g=report.global;
+  const response_number fields[]{
+    {"global_prefixes_started",g.prefixes_started},
+    {"global_prefixes_completed",g.prefixes_completed},
+    {"global_ab_materializations",g.ab_materializations},
+    {"global_original_ab_reuses",g.original_ab_reuses},
+    {"global_working_restorations",g.working_restorations},
+    {"global_control_work",g.control_work},
+    {"global_ab_work",g.ab_work},
+    {"global_ab_verification_work",g.ab_verification_work},
+    {"global_c_selector_work",g.c_selector_work},
+    {"global_c_preparation_work",g.c_preparation_work},
+    {"global_c_correspondence_work",g.c_correspondence_work},
+    {"global_c_rebuilds",g.c_rebuilds},
+    {"global_c_preparation_seed_verifications",g.c_preparation_seed_verifications},
+    {"global_c_context_work",g.c_context_work},
+    {"global_c_context_binding_work",g.c_context_binding_work},
+    {"global_c_context_inside_reuses",g.c_context_inside_reuses},
+    {"global_c_context_reused_forms",g.c_context_reused_forms},
+    {"global_c_context_evaluated_forms",g.c_context_evaluated_forms},
+    {"global_c_context_reused_classes",g.c_context_reused_classes},
+    {"global_bound_work",g.bound_work},
+    {"global_bounds",g.bounds},
+    {"global_bound_tiles",g.bound_tiles},
+    {"global_bound_node_class_cells",g.bound_node_class_cells},
+    {"global_left_branches",g.left_branches},
+    {"global_right_branches",g.right_branches},
+    {"global_pruned_prefixes",g.pruned_prefixes},
+    {"global_covered_derivations",g.covered_derivations},
+    {"global_candidate_score_work",g.candidate_score_work},
+    {"global_candidate_tiles",g.candidate_tiles},
+    {"global_candidate_node_class_cells",g.candidate_node_class_cells},
+    {"global_provisional_gains",g.provisional_gains},
+    {"global_incumbent_work",g.incumbent_work},
+    {"global_incumbent_score_work",g.incumbent_score_work},
+    {"global_incumbent_node_class_cells",g.incumbent_node_class_cells}
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
     part_bank_response_file_budget(output,report.working,"working")&&fputc('\n',output)!=EOF;
@@ -5179,6 +5223,18 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             written=fprintf(output,"rs_part_bank_stats %s status=ready",names[0]);
             if(written>=0&&!part_bank_response_status(output,workspace,stats,true))written=-1;
           }
+        }
+      }else if(query==grammar_detail::object_query::rs_part_bank_triple_global_bnb){
+        if(!named_part||!named_third){fail(err,errc::malformed,region.source.begin,"RS part triple needs two named clade selectors");return failed();}
+        rs_fold_handle fold{};resident_rs_part_bank_triple_global_report report{};rs_context_limits limits{};
+        limits.work.max_work=__UINT64_MAX__;
+        if(!workspace.lookup_rs_part_bank(names[1],bank_handle,err)||
+           !workspace.create_rs_part_bank_triple_global_bnb(names[0],bank_handle,part_anchor,third_anchor,limits,fold,report,err))return failed();
+        ++impl_->committed;
+        if(output){
+          written=fprintf(output,"rs_part_bank_global_bnb %s status=complete scope=disjoint_three_anchor_product domain=retained_contributor_cartesian_product search=global_incumbent_bnb handle=%u:%llu",
+            names[0],fold.slot,static_cast<unsigned long long>(fold.generation));
+          if(written>=0&&!part_bank_response_triple_global(output,workspace,report))written=-1;
         }
       }else if(query==grammar_detail::object_query::rs_part_bank_triple_bnb){
         if(!named_part||!named_third){fail(err,errc::malformed,region.source.begin,"RS part triple needs two named clade selectors");return failed();}

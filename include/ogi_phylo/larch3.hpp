@@ -399,6 +399,12 @@ struct resident_rs_part_bank_triple_bnb_report {
   resident_sample_budget working{};
   rs_part_triple_conditioned_metrics conditioned{};
 };
+// Distinct global search: setup contexts carry no local whole-seed authority.
+struct resident_rs_part_bank_triple_global_report {
+  resident_rs_part_bank_triple_report base{};
+  resident_sample_budget working{};
+  rs_part_triple_global_metrics global{};
+};
 struct resident_rs_part_bank_checkpoint_report {
   rs_part_bank_stats before{},after{};
   resident_sample_budget writer{},reload_graph{},reload_fold{},query{};
@@ -2748,6 +2754,10 @@ class workspace {
   // ownership comes from a freshly verified ORIGINAL simultaneous triple.
   bool create_rs_part_bank_triple_bnb(const char*,rs_part_bank_handle,rs_part_anchor_selector,rs_part_anchor_selector,
       rs_part_joint_limits,rs_fold_handle&,resident_rs_part_bank_triple_bnb_report&,error&) noexcept;
+  // One source-owned global whole incumbent, complete current-C bounds, and
+  // strict ORIGINAL triple whole witnesses. Old local-C entry is unchanged.
+  bool create_rs_part_bank_triple_global_bnb(const char*,rs_part_bank_handle,rs_part_anchor_selector,rs_part_anchor_selector,
+      rs_context_limits,rs_fold_handle&,resident_rs_part_bank_triple_global_report&,error&) noexcept;
   bool retire_rs_part_bank(rs_part_bank_handle,error&) noexcept;
   // Concrete bank persistence BETWEEN synchronous operations: strict uses
   // version1 and partitioned version2, including an identity-only family. This
