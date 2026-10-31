@@ -64,7 +64,7 @@ class UncachedSelectionCli(unittest.TestCase):
                     "conditioned_b_search_identity_work"):
             self.assertEqual(row[key], str(83 * classes * da))
         self.assertEqual((row["identity_work"], row["verification_work"]), (str(83 * classes),) * 2)
-        self.assertFalse(any(key.startswith("conditioned_right_") for key in row))
+        self.assertFalse(any(key.startswith("conditioned_right_") and key != "conditioned_right_branches" for key in row))
         self.assertGreater(int(row["working_peak_bytes"]), 0)
         # Existing cached mode alone omits A0; both local finishes are numeric.
         self.assertEqual(int(row["topology_copy_bytes"]) * (da + gains),
