@@ -519,28 +519,66 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
     for(uint64_t ordinal=0;ordinal<pair.side_derivations[0];++ordinal){
       if(!step())return false;
       rs_part_pair_choice a_choice{};if(!resolve_a(ordinal,a_choice))return false;
-      ++conditioned.prefixes_started;bool local_output_attempted{};
+      // Only the ORIGINAL identity tuple keeps both original frozen contexts.
+      // Nonzero partitions' (0,0) choices still need their actual owned prefix.
+      const bool reuse_original=limits.cache_right&&ordinal==0&&a_choice.partition==0&&
+        a_choice.left==0&&a_choice.right==0&&a_choice.derivation==0;
+      ++conditioned.prefixes_started;bool prefix_output_attempted{},local_output_attempted{};
       const bool prefix_ok=[&]() noexcept {
-        rs_fold prefix{};rs_part_display_metrics emitted{};
-        const bool materialized=active.family.materialize_display(a_choice.partition,a_choice.left,a_choice.right,prefix,prefix_out,query,remaining(),emitted,err);
-        if(!charge(emitted.work,conditioned.a_work)||!plus(conditioned.a_verification_work,emitted.verification.work)||
-           !account_emission(emitted.materialized_nodes,emitted.materialized_clade_members,emitted.topology_copy_bytes))return false;
-        report.cancelled=report.cancelled||emitted.cancelled;if(!materialized)return false;++conditioned.a_materializations;
-        if(!ordinal){pair.identity_verification=emitted.verification;pair.identity_work=emitted.verification.work;pair.identity_verifications=1;
-          pair.baseline_total=best=emitted.score;best_ua=emitted.ua_score;pair.selected_derivation=0;pair.prepared=true;
-          if(emitted.score!=active.metrics.seed_score||emitted.ua_score!=active.metrics.seed_ua_score)
-            return fail(err,errc::invalid_graph,0,"RS conditioned original seed differs");}
-        uint64_t cut=__UINT64_MAX__;if(!select_part_anchor(prefix,selector.leaves,&selector.descendant,kernel,cut,report.work,conditioned.b_selector_work,report.cancelled,true,err))return false;
-        // Only the ORIGINAL identity tuple keeps B's original frozen outside.
-        // Nonzero partitions' (0,0) choices still require their actual prefix.
-        const bool reuse_original=limits.cache_right&&ordinal==0&&a_choice.partition==0&&
-          a_choice.left==0&&a_choice.right==0&&a_choice.derivation==0;
+        rs_fold prefix{};
+        if(reuse_original){
+          const auto before=report.work;
+          const bool original_children=[&]() noexcept {
+            if(!step())return false;
+            const auto* anchor=active.carrier.node(active.cut);
+            const auto* part=anchor&&anchor->partition_count==1?active.carrier.partition(anchor->partitions_begin):nullptr;
+            if(!anchor||anchor->logical_leaf!=__UINT64_MAX__||!part||part->slot_count!=2)
+              return fail(err,errc::invalid_graph,active.cut,"RS conditioned original A cut differs");
+            for(unsigned side=0;side<2;++side){
+              if(!step())return false;
+              rs_part_option_view option{};if(!active.family.inspect_option(0,side,0,option,err))return false;
+              const auto* slot=active.carrier.slot(part->slots_begin+side);
+              if(!slot||slot->alternative_count!=1||!option.source||!option.source->shares_backing(active.carrier)||
+                 option.node!=active.carrier.alternative(slot->alternatives_begin)||option.node>=active.cut)
+                return fail(err,errc::invalid_graph,side,"RS conditioned original A child source differs");
+            }
+            return true;
+          }();
+          if(!plus(conditioned.a_work,report.work-before)||!original_children)return false;
+          // Preparation's stored seed is only a consistency check. This query
+          // independently scores the owned original before establishing its UB.
+          rs_score_metrics verified{};
+          const bool scored=active.carrier.score({kernel.work.max_work-report.work},verified,err,&query);
+          pair.identity_verification=verified;pair.identity_work=verified.work;
+          if(!charge(verified.work,conditioned.a_work)||!plus(conditioned.a_verification_work,verified.work)||!scored)return false;
+          if(cancellation.stop_requested()){
+            report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS conditioned identity cancelled before UB");
+          }
+          if(verified.score!=active.metrics.seed_score||verified.ua_score!=active.metrics.seed_ua_score)
+            return fail(err,errc::invalid_graph,0,"RS conditioned original seed differs");
+          pair.identity_verifications=1;pair.baseline_total=best=verified.score;best_ua=verified.ua_score;
+          pair.selected_derivation=0;pair.prepared=true;
+        }else{
+          rs_part_display_metrics emitted{};prefix_output_attempted=true;
+          const bool materialized=active.family.materialize_display(a_choice.partition,a_choice.left,a_choice.right,prefix,prefix_out,query,remaining(),emitted,err);
+          if(!charge(emitted.work,conditioned.a_work)||!plus(conditioned.a_verification_work,emitted.verification.work)||
+             !account_emission(emitted.materialized_nodes,emitted.materialized_clade_members,emitted.topology_copy_bytes))return false;
+          report.cancelled=report.cancelled||emitted.cancelled;if(!materialized)return false;++conditioned.a_materializations;
+          if(!ordinal){pair.identity_verification=emitted.verification;pair.identity_work=emitted.verification.work;pair.identity_verifications=1;
+            pair.baseline_total=best=emitted.score;best_ua=emitted.ua_score;pair.selected_derivation=0;pair.prepared=true;
+            if(emitted.score!=active.metrics.seed_score||emitted.ua_score!=active.metrics.seed_ua_score)
+              return fail(err,errc::invalid_graph,0,"RS conditioned original seed differs");}
+        }
+        const auto& current_prefix=reuse_original?active.carrier:prefix;
+        uint64_t cut=__UINT64_MAX__;if(!select_part_anchor(current_prefix,selector.leaves,&selector.descendant,kernel,cut,report.work,conditioned.b_selector_work,report.cancelled,true,err))return false;
+        if(reuse_original&&cut!=report.second_cut)
+          return fail(err,errc::invalid_graph,cut,"RS conditioned original B cut differs");
         rs_part_family local_b{};rs_part_family_metrics rebuilt_family{};
         if(!reuse_original){
           construction=owner.limits;construction.kernel=remaining();++conditioned.b_rebuilds;
           const bool rebuilt=owner.mode==rs_part_bank_mode::partitioned?
-            local_b.initialize_partitioned(prefix,cut,sources.data(),sources.size(),owner.controller,query,construction,rebuilt_family,err):
-            local_b.initialize(prefix,cut,sources.data(),sources.size(),owner.controller,query,construction,rebuilt_family,err);
+            local_b.initialize_partitioned(current_prefix,cut,sources.data(),sources.size(),owner.controller,query,construction,rebuilt_family,err):
+            local_b.initialize(current_prefix,cut,sources.data(),sources.size(),owner.controller,query,construction,rebuilt_family,err);
           if(!charge(rebuilt_family.work,conditioned.b_preparation_work)||
              !plus(conditioned.b_preparation_seed_work,rebuilt_family.seed_verification.work))return false;
           if(rebuilt_family.seed_verified)++conditioned.b_preparation_seed_verifications;
@@ -610,7 +648,8 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
       }();
       if(working.current()!=working_baseline||output->current()!=pair.output_baseline_bytes)
         return fail(err,errc::invalid_graph,ordinal,"RS conditioned prefix backing did not retire");
-      ++conditioned.working_restorations;if(local_output_attempted)++pair.temporary_restorations;
+      if(prefix_output_attempted)++conditioned.working_restorations;
+      if(local_output_attempted)++pair.temporary_restorations;
       if(!prefix_ok)return false;
       ++conditioned.prefixes_completed;
     }
