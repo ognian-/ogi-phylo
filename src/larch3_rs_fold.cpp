@@ -600,9 +600,8 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
       rs_part_pair_choice a_choice{};if(!resolve_a(ordinal,a_choice))return false;
       // Only the ORIGINAL identity tuple keeps both original frozen contexts.
       // Nonzero partitions' (0,0) choices still need their actual owned prefix.
-      const bool reuse_original_b=ordinal==0&&a_choice.partition==0&&
+      const bool reuse_original=ordinal==0&&a_choice.partition==0&&
         a_choice.left==0&&a_choice.right==0&&a_choice.derivation==0;
-      const bool reuse_original=limits.cache_right&&reuse_original_b;
       ++conditioned.prefixes_started;bool prefix_output_attempted{};
       const bool prefix_ok=[&]() noexcept {
         rs_fold prefix{};
@@ -654,7 +653,7 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
         if(reuse_original&&cut!=report.second_cut)
           return fail(err,errc::invalid_graph,cut,"RS conditioned original B cut differs");
         rs_part_family local_b{};rs_part_family_metrics rebuilt_family{};
-        if(!reuse_original_b){
+        if(!reuse_original){
           construction=owner.limits;construction.kernel=remaining();++conditioned.b_rebuilds;
           const bool rebuilt=owner.mode==rs_part_bank_mode::partitioned?
             local_b.initialize_partitioned(current_prefix,cut,sources.data(),sources.size(),owner.controller,query,construction,rebuilt_family,err):
@@ -664,15 +663,10 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
           if(rebuilt_family.seed_verified)++conditioned.b_preparation_seed_verifications;
           report.cancelled=report.cancelled||rebuilt_family.cancelled;if(!rebuilt)return false;
         }
-        const auto& selected_b=reuse_original_b?original_b:local_b;
-        const auto& family=reuse_original_b?report.second_preparation:rebuilt_family;
+        const auto& selected_b=reuse_original?original_b:local_b;
+        const auto& family=reuse_original?report.second_preparation:rebuilt_family;
         const auto before=report.work;
         const bool corresponds=[&]() noexcept {
-          // The owned identity prefix retains the anchor's observations but
-          // can renumber nodes. Check the whole current B's ordered leaf ranks
-          // and fixed topology before using its original prepared context.
-          if(reuse_original_b&&!reuse_original&&
-             !same_shape({&active.carrier,report.second_cut},{&current_prefix,cut}))return false;
           if(family.partition_count!=report.second_preparation.partition_count||family.derivations!=report.second_preparation.derivations)
             return fail(err,errc::invalid_graph,0,"RS conditioned B domain differs from original");
           for(uint64_t p=0;p<family.partition_count;++p){if(!step())return false;rs_part_partition_metrics original{},current{};
