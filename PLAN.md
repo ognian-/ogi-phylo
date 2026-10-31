@@ -13,7 +13,9 @@ independently reviewed and verified result; no ten-scope preassignment.
 [Completion checkpoint](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/run1-completion-checkpoint.json).
 [Run2 C245/App277](../ckit/CAMPAIGN-245.md) is ACTUAL COMPLETE and counted once. [Completion checkpoint](../ogi-phylo-results/campaign245-larch277.brsgzvzt/run2-completion-checkpoint.json).
 Run2 C245/App277 is complete and counted once at2/10. C adds real four-byte integer VLA storage through one authored rule; Larch3 removes discarded uncached B final trees while retaining required verifiers. The full-pattern six-display control and detached reloads pass; all failures, repairs, source/test epochs and actual costs remain external. [Run3 C246/App278](../ckit/CAMPAIGN-246.md) is ACTUAL COMPLETE and counted once. [Completion checkpoint](../ogi-phylo-results/campaign246-larch278.2x07kmhb/run3-completion-checkpoint.json).
-Run3 C246/App278 completes checked typed VM bound captures and certified original-B reuse in uncached BnB. Count this result once at3/10; all original failures and narrow test repairs remain preserved. Fresh full-pattern/owned-output verification passes. Later scopes remain unassigned.
+Run3 C246/App278 completes checked typed VM bound captures and certified original-B reuse in uncached BnB. Count this result once at3/10; all original failures and narrow test repairs remain preserved. Fresh full-pattern/owned-output verification passes. [Run4 C247/App279](../ckit/CAMPAIGN-247.md) is SELECTED and IN PROGRESS, not counted.
+Run4 selects real pointer-to-saved-Row values and memory operations under exact shared source-capture authority, using existing address and object-size operations. Larch3 extends the direct original-carrier A0 path to uncached BnB with a fresh whole query score before any UB; nonidentity and strict/final verification remain. Fresh full-pattern controls measure actual effects, without a timing or biological gate.
+Later scopes remain unassigned.
 Later scopes remain unassigned.
 Later scopes remain unassigned.
 

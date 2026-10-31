@@ -13,7 +13,9 @@ these ten new campaigns. Select every next useful scope from the preceding
 implemented, independently reviewed and verified result; advance both tracks.
 
 App278 reuses prepared original B only for certified uncached A0 after a metered ordered-shape guard, retaining owned A0 checking, fresh B search/strict witnesses and original owned final verification. Full1110-pattern/29903-site/597-name D6 scores stay1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/76,656,942/76,042,287; BnB scores2 and covers4. Scoped exactness is not global optimality; budget/incomplete/no-winner/convergence and unfinished non-ML/NN parity remain explicit.
-Run3 C246/App278 completes checked typed VM bound captures and certified original-B reuse in uncached BnB. Count this result once at3/10; all original failures and narrow test repairs remain preserved. Fresh full-pattern/owned-output verification passes. Later scopes remain unassigned.
+Run3 C246/App278 completes checked typed VM bound captures and certified original-B reuse in uncached BnB. Count this result once at3/10; all original failures and narrow test repairs remain preserved. Fresh full-pattern/owned-output verification passes. [Run4 C247/App279](../ckit/CAMPAIGN-247.md) is SELECTED and IN PROGRESS, not counted.
+Run4 selects real pointer-to-saved-Row values and memory operations under exact shared source-capture authority, using existing address and object-size operations. Larch3 extends the direct original-carrier A0 path to uncached BnB with a fresh whole query score before any UB; nonidentity and strict/final verification remain. Fresh full-pattern controls measure actual effects, without a timing or biological gate.
+Later scopes remain unassigned.
 
 After exactly10 new actual both-track completions STOP feature/native/successor
 work and native admission; no11. Finish documents and final audit, then mark goal
