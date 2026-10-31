@@ -12,7 +12,9 @@ independently reviewed and verified result; no ten-scope preassignment.
 [Run1 C244/App276](../ckit/CAMPAIGN-244.md) is ACTUAL COMPLETE and counted once.
 [Completion checkpoint](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/run1-completion-checkpoint.json).
 [Run2 C245/App277](../ckit/CAMPAIGN-245.md) is ACTUAL COMPLETE and counted once. [Completion checkpoint](../ogi-phylo-results/campaign245-larch277.brsgzvzt/run2-completion-checkpoint.json).
-Run2 C245/App277 is complete and counted once at2/10. C adds real four-byte integer VLA storage through one authored rule; Larch3 removes discarded uncached B final trees while retaining required verifiers. The full-pattern six-display control and detached reloads pass; all failures, repairs, source/test epochs and actual costs remain external. Later scopes remain unassigned.
+Run2 C245/App277 is complete and counted once at2/10. C adds real four-byte integer VLA storage through one authored rule; Larch3 removes discarded uncached B final trees while retaining required verifiers. The full-pattern six-display control and detached reloads pass; all failures, repairs, source/test epochs and actual costs remain external. [Run3 C246/App278](../ckit/CAMPAIGN-246.md) is SELECTED and IN PROGRESS, not counted.
+Run3 selects checked four-byte integer VM pointer declaration/typedef bound captures, retaining pointer-transport and row-stride fences. Larch3 reuses the prepared original B family only for certified original A0 in uncached BnB, preserving its owned A0 whole check and fresh B search/strict/global final verification; an ordered-shape guard is metered. The same complete D6 control supplies fresh measurements; no result or timing gain is assumed.
+Later scopes remain unassigned.
 Later scopes remain unassigned.
 
 [Shared scope](../ckit/CAMPAIGNS-244-253.md),
