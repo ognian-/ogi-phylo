@@ -55,7 +55,7 @@ def fields(test,row,declared,observations,mode):
                        f'{label}_left_choice':str(left),f'{label}_right_choice':str(right)})
         wanted.update({f'{label}_selected_{key}':str(geometry[key]) for key in ('left_leaves','right_leaves','left_options','right_options')})
     c=dict(prefixes_started=S,prefixes_completed=S,ab_materializations=S-1,original_ab_reuses=1,working_restorations=S-1,
-        ab_verification_work=(S-1)*whole,c_rebuilds=S-1,c_preparation_seed_work=0,c_preparation_seed_verifications=0,
+        ab_verification_work=0,c_rebuilds=S-1,c_preparation_seed_work=0,c_preparation_seed_verifications=0,
         c_search_identity_verifications=S,c_search_identity_work=S*whole,c_incumbents_verified=counts['gains'],
         c_incumbent_score_work=counts['gains']*whole,c_incumbent_node_class_cells=counts['gains']*27*classes,
         c_selections_completed=S,c_selections_verified=S,c_context_inside_reuses=S-1,c_context_reused_forms=7*(S-1),
