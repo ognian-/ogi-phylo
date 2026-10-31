@@ -89,14 +89,15 @@ bool rs_part_family::inspect_option(uint64_t partition,uint64_t slot,uint64_t ch
 }
 bool rs_part_family::initialize(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,error& err) noexcept {
-  return initialize_selected(anchor,cut,sources,source_count,family,query,limits,report,false,err);
+  return initialize_selected(anchor,cut,sources,source_count,family,query,limits,report,false,seed_policy::verify_preparation,err);
 }
 bool rs_part_family::initialize_partitioned(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,error& err) noexcept {
-  return initialize_selected(anchor,cut,sources,source_count,family,query,limits,report,true,err);
+  return initialize_selected(anchor,cut,sources,source_count,family,query,limits,report,true,seed_policy::verify_preparation,err);
 }
 bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
-    memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,bool partitioned,error& err) noexcept {
+    memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,
+    bool partitioned,seed_policy seed,error& err) noexcept {
   report={};report.anchor_cut=cut;
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family initialized twice");}
   attempted_=true;
@@ -133,11 +134,13 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
     report.context_work=report.context.work;
     if(!context||!work.take(0))return false;
     report.part_leaves=report.context.part_leaves;report.pinned_sources=1;
-    const bool seeded=anchor.score({limits.kernel.work.max_work-report.work},report.seed_verification,err,&query);
-    if(!add(report.work,report.seed_verification.work,err)||!seeded||!work.take(0))return false;
-    if(report.seed_verification.score!=report.context.identity_total||report.seed_verification.ua_score!=report.context.baseline_ua)
-      return fail(err,errc::invalid_graph,cut,"RS part seed/context TOTAL/UA disagree");
-    report.seed_score=report.seed_verification.score;report.seed_ua_score=report.seed_verification.ua_score;report.seed_verified=true;
+    if(seed==seed_policy::verify_preparation){
+      const bool seeded=anchor.score({limits.kernel.work.max_work-report.work},report.seed_verification,err,&query);
+      if(!add(report.work,report.seed_verification.work,err)||!seeded||!work.take(0))return false;
+      if(report.seed_verification.score!=report.context.identity_total||report.seed_verification.ua_score!=report.context.baseline_ua)
+        return fail(err,errc::invalid_graph,cut,"RS part seed/context TOTAL/UA disagree");
+      report.seed_score=report.seed_verification.score;report.seed_ua_score=report.seed_verification.ua_score;report.seed_verified=true;
+    }
     const auto copy=[&](uint64_t bytes) noexcept {
       if(!add(report.source_copy_bytes,bytes,err))return false;
       family.note_copy(bytes);return true;
@@ -284,7 +287,7 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
   }();
   report.cancelled=report.cancelled||report.context.cancelled;
   report.status=prepared?rs_status::ready:part_failure(err);report.prepared=prepared;
-  if(prepared){data_->metrics=report;data_->ready=true;}
+  if(prepared){data_->metrics=report;data_->ready=seed==seed_policy::verify_preparation;}
   return prepared;
 }
 bool rs_part_family::score_display(uint64_t left,uint64_t right,memory_budget& query,rs_context_limits limits,
@@ -682,17 +685,106 @@ bool rs_part_family::select(rs_part_joint_selection& selection,const load_option
   if(!optimize_selected(finish_policy::numeric_selection,nullptr,&pending,output,query,options,report,err))return false;
   selection=pending;return true;
 }
+bool rs_part_family::prepare_and_select(const rs_fold& current,uint64_t cut,const rs_fold* const* sources,size_t source_count,
+    const rs_part_family& expected,bool partitioned,bool cache_right,memory_budget& family,memory_budget& query,
+    const load_options& output,rs_part_family_limits limits,rs_part_joint_selection& selection,
+    rs_part_prepare_select_metrics& report,error& err) noexcept {
+  report={};rs_part_family local{};rs_part_joint_selection pending{};
+  const bool completed=[&]() noexcept {
+    if(!expected.usable())return fail(err,errc::invalid_graph,0,"RS immediate selection needs a ready original domain");
+    if(&query==expected.data_->memory||output.memory==expected.data_->memory)
+      return fail(err,errc::invalid_graph,0,"RS immediate selection needs private output/query budgets");
+    const auto* original_anchor=expected.data_->source(0,err);if(!original_anchor)return false;
+    if(!current.fixed_storage())return fail(err,errc::unsupported,0,"RS immediate selection needs a fixed current carrier");
+    if(current.storage_->observation_owner_!=original_anchor->storage_->observation_owner_)
+      return fail(err,errc::unsupported,0,"RS immediate selection needs the same observation backing");
+    const bool built=local.initialize_selected(current,cut,sources,source_count,family,query,limits,
+      report.preparation,partitioned,seed_policy::immediate_search,err);
+    if(!add(report.work,report.preparation.work,err)||!built)return false;
+    const auto before=report.work;meter work{limits.kernel,report.work,report.cancelled,err};
+    const auto same_shape=[&](rs_part_option_view left,rs_part_option_view right) noexcept {
+      struct nodes {uint64_t left{},right{};};buffer<nodes> stack{query,true};
+      if(!stack.push({left.node,right.node},err))return false;
+      query.note_copy(sizeof(nodes));
+      while(!stack.empty()){
+        if(!work.take())return false;
+        const auto at=stack[stack.size()-1];stack.pop();
+        const auto* x=left.source->node(at.left);const auto* y=right.source->node(at.right);
+        if(!x||!y)return fail(err,errc::invalid_graph,0,"RS conditioned B option node is unavailable");
+        if(x->logical_leaf!=none||y->logical_leaf!=none){
+          if(x->logical_leaf!=y->logical_leaf)return fail(err,errc::invalid_graph,0,"RS conditioned B option order differs");
+          continue;
+        }
+        const auto* xp=left.source->partition(x->partitions_begin);const auto* yp=right.source->partition(y->partitions_begin);
+        if(x->partition_count!=1||y->partition_count!=1||!xp||!yp||xp->slot_count!=2||yp->slot_count!=2)
+          return fail(err,errc::invalid_graph,0,"RS conditioned B option is not fixed binary");
+        for(unsigned side=0;side<2;++side){
+          const auto* xs=left.source->slot(xp->slots_begin+side);const auto* ys=right.source->slot(yp->slots_begin+side);
+          if(!xs||!ys||xs->alternative_count!=1||ys->alternative_count!=1)
+            return fail(err,errc::invalid_graph,0,"RS conditioned B option has choices");
+          const auto xn=left.source->alternative(xs->alternatives_begin),yn=right.source->alternative(ys->alternatives_begin);
+          if(xn>=at.left||yn>=at.right)return fail(err,errc::invalid_graph,0,"RS conditioned B option child order is invalid");
+          if(!stack.push({xn,yn},err))return false;
+          query.note_copy(sizeof(nodes));
+        }
+      }
+      return true;
+    };
+    const bool corresponds=[&]() noexcept {
+      if(local.data_->partition_count!=expected.data_->partition_count||
+         local.data_->metrics.derivations!=expected.data_->metrics.derivations)
+        return fail(err,errc::invalid_graph,0,"RS conditioned B domain differs from original");
+      for(uint64_t p=0;p<local.data_->partition_count;++p){
+        if(!work.take())return false;
+        const auto* original=expected.data_->partition(p);const auto* current_part=local.data_->partition(p);
+        const auto& a=original->metrics;const auto& b=current_part->metrics;
+        if(a.slot_leaves[0]!=b.slot_leaves[0]||a.slot_leaves[1]!=b.slot_leaves[1]||
+           a.slot_options[0]!=b.slot_options[0]||a.slot_options[1]!=b.slot_options[1]||
+           a.derivation_offset!=b.derivation_offset||a.derivations!=b.derivations)
+          return fail(err,errc::invalid_graph,p,"RS conditioned B row differs from original");
+        for(unsigned side=0;side<2;++side)for(size_t choice=0;choice<original->options[side].size();++choice){
+          if(!work.take())return false;
+          const auto old=original->options[side][choice],now=current_part->options[side][choice];
+          const auto* old_source=expected.data_->source(old.source,err);if(!old_source)return false;
+          const auto* new_source=local.data_->source(now.source,err);if(!new_source)return false;
+          if(&family==old_source->storage_->memory_||&query==old_source->storage_->memory_||
+             output.memory==old_source->storage_->memory_||&family==old_source->storage_->observation_owner_->memory_||
+             &query==old_source->storage_->observation_owner_->memory_||output.memory==old_source->storage_->observation_owner_->memory_)
+            return fail(err,errc::invalid_graph,0,"RS immediate selection aliases an original source budget");
+          if(!same_shape({old_source,old.node},{new_source,now.node}))return false;
+        }
+      }
+      return true;
+    }();
+    report.correspondence_work=report.work-before;report.correspondence_completed=corresponds;
+    if(!corresponds)return false;
+    rs_part_joint_limits options{};options.kernel=limits.kernel;options.kernel.work.max_work-=report.work;
+    options.bnb=true;options.cache_right=cache_right;
+    const bool searched=local.optimize_selected(finish_policy::prepared_numeric_selection,nullptr,&pending,
+      output,query,options,report.search,err);
+    if(!add(report.work,report.search.work,err)||!searched)return false;
+    if(!pending.completed||!pending.verified||report.search.verified||report.search.final_display.materialized)
+      return fail(err,errc::invalid_graph,0,"RS immediate numeric selection finish differs");
+    return true;
+  }();
+  report.cancelled=report.cancelled||report.preparation.cancelled||report.search.cancelled;
+  report.completed=completed;
+  if(completed)selection=pending;
+  return completed;
+}
 bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination,rs_part_joint_selection* selection,
     const load_options& output,memory_budget& query,rs_part_joint_limits options,
     rs_part_joint_metrics& report,error& err) const noexcept {
   report={};report.bnb=options.bnb;report.cache_requested=options.cache_right;
   report.bound_early_cut_requested=options.bound_early_cut;
   const bool owned=finish==finish_policy::owned_display;
+  const bool immediate=finish==finish_policy::prepared_numeric_selection;
   if(owned&&destination->attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part joint output initialized twice");}
   const auto& limits=options.kernel;meter work{limits,report.work,report.cancelled,err};
   uint64_t selected_partition{},selected_left{},selected_right{},upper{},upper_ua{};
   const bool completed=[&]() noexcept {
-    if(!usable())return fail(err,errc::invalid_graph,0,"RS part joint family is unavailable");
+    if(immediate?(!data_||data_->ready||!data_->metrics.prepared||data_->metrics.seed_verified):!usable())
+      return fail(err,errc::invalid_graph,0,"RS part joint family is unavailable");
     if(options.cache_right&&!options.bnb)return fail(err,errc::invalid_graph,0,"RS part RIGHT cache requires BnB");
     if(options.bound_early_cut&&(!options.bnb||!options.cache_right))
       return fail(err,errc::invalid_graph,0,"RS part early bound cutoff requires cached BnB");
@@ -719,7 +811,16 @@ bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination
     const bool seeded=anchor->score({limits.work.max_work-report.work},report.identity_verification,err,&query);
     report.identity_work=report.identity_verification.work;
     if(!add(report.work,report.identity_work,err)||!seeded||!work.take(0))return false;
-    if(report.identity_verification.score!=data_->metrics.seed_score||report.identity_verification.ua_score!=data_->metrics.seed_ua_score)
+    if(immediate){
+      if(report.identity_verification.score!=data_->metrics.context.identity_total||
+         report.identity_verification.ua_score!=data_->metrics.context.baseline_ua)
+        return fail(err,errc::invalid_graph,0,"RS part joint identity differs from fresh context");
+      // Only this fresh full query witness activates the private local owner
+      // for strict-incumbent materialization. It never escapes this operation.
+      data_->metrics.seed_score=report.identity_verification.score;
+      data_->metrics.seed_ua_score=report.identity_verification.ua_score;
+      data_->metrics.seed_verified=true;data_->ready=true;
+    }else if(report.identity_verification.score!=data_->metrics.seed_score||report.identity_verification.ua_score!=data_->metrics.seed_ua_score)
       return fail(err,errc::invalid_graph,0,"RS part joint identity differs from frozen context");
     report.identity_verifications=1;report.candidates_scored=1;report.prepared=true;
     upper=report.identity_verification.score;upper_ua=report.identity_verification.ua_score;

@@ -95,6 +95,14 @@ struct rs_part_joint_selection {
   uint64_t score{},ua_score{};
   bool completed{},verified{};
 };
+// Value-only phases of one immediate construction/correspondence/search.
+// Preparation constructs the domain/context without a separate whole seed;
+// search performs that fresh whole check before any UB. No family escapes.
+struct rs_part_prepare_select_metrics {
+  rs_part_family_metrics preparation{};rs_part_joint_metrics search{};
+  uint64_t work{},correspondence_work{};
+  bool correspondence_completed{},completed{},cancelled{};
+};
 struct rs_part_pair_choice {
   uint64_t partition{},left{},right{},derivation{};
 };
@@ -132,11 +140,12 @@ struct rs_part_pair_metrics {
 class rs_part_family {
   struct state;state* data_{};bool attempted_{};
   using pair_display=rs_part_pair_display_metrics;
-  enum class finish_policy : uint8_t {owned_display,numeric_selection};
+  enum class finish_policy : uint8_t {owned_display,numeric_selection,prepared_numeric_selection};
+  enum class seed_policy : uint8_t {verify_preparation,immediate_search};
   bool optimize_selected(finish_policy,rs_fold*,rs_part_joint_selection*,const load_options&,
       memory_budget&,rs_part_joint_limits,rs_part_joint_metrics&,error&) const noexcept;
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
-      memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,error&) noexcept;
+      memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,seed_policy,error&) noexcept;
   bool materialize_disjoint(const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
       const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
  public:
@@ -191,6 +200,15 @@ class rs_part_family {
   // metrics.verified and final_display remain false without an owned finish.
   bool select(rs_part_joint_selection& selection,const load_options& incumbent_output,
       memory_budget& query,rs_part_joint_limits,rs_part_joint_metrics&,error&) const noexcept;
+  // Immediate conditioned BnB: own a private ephemeral family, check its
+  // ordered domain against expected, and obtain a fresh whole search seed.
+  // Current and expected carriers must delegate the SAME observation backing.
+  // One limits.kernel cap covers construction, correspondence and search.
+  // Failure leaves selection untouched; no usable/unverified family escapes.
+  static bool prepare_and_select(const rs_fold& current,uint64_t cut,const rs_fold* const* sources,size_t source_count,
+      const rs_part_family& expected,bool partitioned,bool cache_right,memory_budget& family,memory_budget& query,
+      const load_options& incumbent_output,rs_part_family_limits,rs_part_joint_selection&,
+      rs_part_prepare_select_metrics&,error&) noexcept;
   // Exhaustive A-major/B-minor product on the SAME immutable carrier and two
   // disjoint proper clades. Simultaneously splice both selections and fully
   // score every whole tuple; contextual whole scores are never added. The
