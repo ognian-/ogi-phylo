@@ -55,10 +55,22 @@ class LeftResponseCacheCli(unittest.TestCase):
                     if p or part["left_options"] != 1 or part["right_options"] != 1]
         filled = sum(part["left_options"] for part in searched)
         entries = sum(part["left_options"] for part in parts) if searched else 0
-        cells = sum(part["left_options"] * (2*part["left_leaves"]-1) for part in searched)
+        # Exact ordered literal subtree identities; equal masks/rank sets
+        # do not merge different leaves or ordered child sequences.
+        unique = set()
+        def visit(tree):
+            unique.add(tree)
+            if not isinstance(tree, str):
+                for child in tree:
+                    visit(child)
+        family = declared["b"]
+        for part in searched:
+            for left in range(part["left_options"]):
+                visit(family["displays"][part["derivation_offset"]+left*part["right_options"]][0])
+        cells = len(unique)
         values = dict(entries=entries, rows=filled*classes, payload_bytes=32*filled*classes,
-            tiles=filled*((classes+3)//4), node_class_cells=cells*classes,
-            topologies_prepared=filled, entries_prepared=filled, hits=(da-1)*filled,
+            tiles=((classes+3)//4) if filled else 0, node_class_cells=cells*classes,
+            topologies_prepared=filled, entries_prepared=filled, hits=da*filled-1 if filled else 0,
             lookups=da*filled*classes*4)
         self.assertEqual({"conditioned_left_cache_"+k: row["conditioned_left_cache_"+k] for k in values},
                          {"conditioned_left_cache_"+k: str(v) for k, v in values.items()})
