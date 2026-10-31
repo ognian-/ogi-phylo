@@ -432,7 +432,7 @@ bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_h
 bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_handle handle,
     rs_part_anchor_selector selector,rs_part_joint_limits limits,rs_fold_handle& result,
     resident_rs_part_bank_pair_report& report,error& err) noexcept {
-  if(limits.bnb&&!limits.bound_early_cut)
+  if(limits.bnb&&(!limits.bound_early_cut||limits.cache_right))
     return create_rs_part_bank_pair_bnb(destination,handle,selector,limits,result,report,err);
   report={};report.bank=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
   if(!inspect_rs_part_bank(handle,report.family,err))return false;
@@ -534,6 +534,7 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
   report.attempted=true;memory_budget query{options_.score_bytes},working{options_.working_bytes};memory_budget* output{};rs_fold* value{};
   uint64_t preparation_begin=__UINT64_MAX__,optimization_begin=__UINT64_MAX__,best=__UINT64_MAX__,best_ua{};
   auto& pair=report.optimization;auto& conditioned=report.conditioned;
+  conditioned.bound_early_cut_requested=limits.bound_early_cut;
   const auto plus=[&](uint64_t& total,uint64_t amount) noexcept {
     return checked_add(total,amount,total)||fail(err,errc::overflow,0,"RS conditioned pair counter overflows");
   };
@@ -638,6 +639,7 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
           if(limits.cache_right)
             optimized=active.family.select_disjoint_prefix_with_left_cache(left_cache,a_choice,original_b,sources.data(),sources.size(),
               selector.leaves,selector.descendant,owner.mode==rs_part_bank_mode::partitioned,true,
+              limits.bound_early_cut?rs_part_bound_policy::tile_prefix:rs_part_bound_policy::complete,
               prefix_out,owner.controller,query,out,construction,selection,selected_prefix,err);
           else optimized=active.family.select_disjoint_prefix(a_choice,original_b,sources.data(),sources.size(),
             selector.leaves,selector.descendant,owner.mode==rs_part_bank_mode::partitioned,false,
@@ -711,8 +713,8 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
             return true;
           }();
           if(!plus(conditioned.correspondence_work,report.work-correspondence_begin)||!corresponds)return false;
-          search.kernel=remaining();search.bnb=true;search.cache_right=limits.cache_right;
-          // Both conditioned modes need only the verified numeric winner here.
+          search.kernel=remaining();search.bnb=true;search.cache_right=limits.cache_right;search.bound_early_cut=limits.bound_early_cut;
+          // Conditioned modes need only the verified numeric winner here.
           // The final owned display is spliced from the original two families.
           optimized=limits.cache_right?selected_b.select_with_left_cache(left_cache,selection,out,query,search,searched,err):
             selected_b.select(selection,out,query,search,searched,err);
@@ -725,6 +727,12 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
            !plus(pair.temporary_restorations,searched.temporary_restorations)||
            !account_emission(searched.incumbent_materialized_nodes,searched.incumbent_materialized_clade_members,searched.incumbent_topology_copy_bytes)||
            !account_emission(searched.final_display.materialized_nodes,searched.final_display.materialized_clade_members,searched.final_display.topology_copy_bytes))return false;
+        if(limits.bound_early_cut){
+          if(!plus(conditioned.bound_class_cells,searched.bound_class_cells)||!plus(conditioned.bound_tiles,searched.bound_tiles)||
+             !plus(conditioned.bound_checks,searched.bound_checks)||!plus(conditioned.bound_early_cuts,searched.bound_early_cuts)||
+             !plus(conditioned.bound_skipped_classes,searched.bound_skipped_classes)||!plus(conditioned.bound_skipped_tiles,searched.bound_skipped_tiles)||
+             !plus(conditioned.bound_tail_lower_bound,searched.bound_tail_lower_bound))return false;
+        }
         if(limits.cache_right){
           if(searched.right_cache_rows>conditioned.right_cache_rows)conditioned.right_cache_rows=searched.right_cache_rows;
           if(searched.right_cache_payload_bytes>conditioned.right_cache_payload_bytes)conditioned.right_cache_payload_bytes=searched.right_cache_payload_bytes;

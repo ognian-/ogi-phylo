@@ -52,6 +52,8 @@ struct rs_part_prefix_select_metrics {
   uint64_t prefix_contextual_total{},materialized_nodes{},materialized_clade_members{},topology_copy_bytes{};
   bool prefix_emitted{},selection_attempted{},completed{},cancelled{};
 };
+// A bound consumes every class or stops at an admissible proper tile prefix.
+enum class rs_part_bound_policy : uint8_t { complete,tile_prefix };
 // One proper-clade language with alternative ordered binary root partitions,
 // each having two fixed child slots, bound to ONE whole carrier's frozen
 // outside D and full original observation domain.
@@ -75,12 +77,13 @@ class rs_part_family {
       memory_budget&,rs_context_limits,rs_part_display_metrics&,error&) const noexcept;
   static bool prepare_and_select_selected(prefix_check,uint64_t,const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       const rs_part_family&,bool,bool,memory_budget&,memory_budget&,const load_options&,rs_part_family_limits,
-      rs_part_joint_selection&,rs_part_prepare_select_metrics&,error&,rs_part_left_cache* =nullptr) noexcept;
+      rs_part_joint_selection&,rs_part_prepare_select_metrics&,error&,rs_part_left_cache* =nullptr,
+      rs_part_bound_policy =rs_part_bound_policy::complete) noexcept;
   bool optimize_selected(finish_policy,rs_fold*,rs_part_joint_selection*,const load_options&,
       memory_budget&,rs_part_joint_limits,rs_part_joint_metrics&,error&,rs_part_left_cache* =nullptr,
       const rs_part_family* =nullptr) const noexcept;
   bool select_disjoint_prefix_selected(rs_part_left_cache*,const rs_part_pair_choice&,const rs_part_family&,
-      const rs_fold* const*,size_t,uint64_t,byte_view,bool,bool,const load_options&,memory_budget&,memory_budget&,
+      const rs_fold* const*,size_t,uint64_t,byte_view,bool,bool,rs_part_bound_policy,const load_options&,memory_budget&,memory_budget&,
       const load_options&,rs_part_family_limits,rs_part_joint_selection&,rs_part_prefix_select_metrics&,error&) const noexcept;
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,seed_policy,error&,
@@ -140,7 +143,7 @@ class rs_part_family {
   bool select(rs_part_joint_selection& selection,const load_options& incumbent_output,
       memory_budget& query,rs_part_joint_limits,rs_part_joint_metrics&,error&) const noexcept;
   // Original-domain entry for one query-owned cache; still freshly scores the
-  // whole seed. BnB/RIGHT cache required; early mode is not admitted here.
+  // whole seed. BnB/RIGHT cache required; early mode truncates joins only.
   bool select_with_left_cache(rs_part_left_cache&,rs_part_joint_selection&,const load_options&,
       memory_budget&,rs_part_joint_limits,rs_part_joint_metrics&,error&) const noexcept;
   // Immediate conditioned BnB: own a private ephemeral family, check its
@@ -166,6 +169,11 @@ class rs_part_family {
       const rs_part_family&,const rs_fold* const*,size_t,uint64_t,byte_view,bool,bool,const load_options&,
       memory_budget&,memory_budget&,const load_options&,rs_part_family_limits,rs_part_joint_selection&,
       rs_part_prefix_select_metrics&,error&) const noexcept;
+  // Explicit cached bound policy; the preceding overload keeps complete sweep.
+  bool select_disjoint_prefix_with_left_cache(rs_part_left_cache&,const rs_part_pair_choice&,
+      const rs_part_family&,const rs_fold* const*,size_t,uint64_t,byte_view,bool,bool,rs_part_bound_policy,
+      const load_options&,memory_budget&,memory_budget&,const load_options&,rs_part_family_limits,
+      rs_part_joint_selection&,rs_part_prefix_select_metrics&,error&) const noexcept;
   // Exhaustive A-major/B-minor product on the SAME immutable carrier and two
   // disjoint proper clades. Simultaneously splice both selections and fully
   // score every whole tuple; contextual whole scores are never added. The

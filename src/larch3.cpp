@@ -986,7 +986,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       if(!i&&grammar_detail::rs_part_query(expression.query)&&expression.query!=grammar_detail::object_query::rs_part_bank_add_pair){
         grammar_detail::part_anchor_syntax anchor{};
         const auto status=grammar_detail::recognize_part_anchor(context,capture,expression.arguments.wrapper,anchor);
-        if((grammar_detail::rs_part_bank_begin_query(expression.query)||expression.query==grammar_detail::object_query::rs_part_bank_pair||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached)&&status==ckit::grammar::status::no_match){
+        if((grammar_detail::rs_part_bank_begin_query(expression.query)||expression.query==grammar_detail::object_query::rs_part_bank_pair||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early)&&status==ckit::grammar::status::no_match){
           delta.fail(grammar_detail::part_anchor_signature(),range_source(context,range));return;
         }
         if(status!=ckit::grammar::status::no_match){
@@ -1370,7 +1370,7 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
       }
       grammar_detail::part_anchor_syntax anchor{};
       const auto selected=grammar_detail::recognize_part_anchor(context,original.expressions[0],original.arguments.wrapper,anchor);
-      if((grammar_detail::rs_part_bank_begin_query(original.query)||original.query==grammar_detail::object_query::rs_part_bank_pair||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached)&&selected==ckit::grammar::status::no_match){
+      if((grammar_detail::rs_part_bank_begin_query(original.query)||original.query==grammar_detail::object_query::rs_part_bank_pair||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early)&&selected==ckit::grammar::status::no_match){
         diagnostics.fail(grammar_detail::part_anchor_signature(),range_source(context,range));return failed();
       }
       if(selected!=ckit::grammar::status::no_match){
@@ -3114,6 +3114,15 @@ bool part_bank_response_pair(FILE* output,const workspace& owner,const resident_
       };
       if(!response_numbers(output,cache_fields,sizeof(cache_fields)/sizeof(*cache_fields),false))return false;
     }
+    if(c.bound_early_cut_requested){
+      const response_number early_fields[]{
+        {"conditioned_bound_early_cut_requested",c.bound_early_cut_requested},{"conditioned_bound_class_cells",c.bound_class_cells},
+        {"conditioned_bound_tiles",c.bound_tiles},{"conditioned_bound_checks",c.bound_checks},
+        {"conditioned_bound_early_cuts",c.bound_early_cuts},{"conditioned_bound_skipped_classes",c.bound_skipped_classes},
+        {"conditioned_bound_skipped_tiles",c.bound_skipped_tiles},{"conditioned_bound_tail_lower_bound",c.bound_tail_lower_bound}
+      };
+      if(!response_numbers(output,early_fields,sizeof(early_fields)/sizeof(*early_fields),false))return false;
+    }
   }
   return fputc('\n',output)!=EOF;
 }
@@ -4693,7 +4702,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const bool bank=grammar_detail::rs_part_bank_query(query);
     if(bank){
       expected.names=query==grammar_detail::object_query::rs_part_bank_stats||query==grammar_detail::object_query::rs_part_bank_retire?1:2;
-      expected.numbers=grammar_detail::rs_part_bank_begin_query(query)||query==grammar_detail::object_query::rs_part_bank_pair||query==grammar_detail::object_query::rs_part_bank_pair_bnb||query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||query==grammar_detail::object_query::rs_part_bank_add_pair?1:0;
+      expected.numbers=grammar_detail::rs_part_bank_begin_query(query)||query==grammar_detail::object_query::rs_part_bank_pair||query==grammar_detail::object_query::rs_part_bank_pair_bnb||query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early||query==grammar_detail::object_query::rs_part_bank_add_pair?1:0;
     }
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
@@ -5081,18 +5090,19 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           }
         }
       }else if(query==grammar_detail::object_query::rs_part_bank_pair||query==grammar_detail::object_query::rs_part_bank_pair_bnb||
-                query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached){
+                query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early){
         if(!named_part){fail(err,errc::malformed,region.source.begin,"RS part pair needs a named clade selector");return failed();}
         rs_fold_handle fold{};resident_rs_part_bank_pair_report report{};rs_part_joint_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;
         limits.bnb=query!=grammar_detail::object_query::rs_part_bank_pair;
-        limits.cache_right=query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached;
+        limits.bound_early_cut=query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early;
+        limits.cache_right=query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||limits.bound_early_cut;
         if(!workspace.lookup_rs_part_bank(names[1],bank_handle,err)||
            !workspace.create_rs_part_bank_joint(names[0],bank_handle,part_anchor,limits,fold,report,err))return failed();
         ++impl_->committed;
         if(output){
           written=fprintf(output,"%s %s status=complete scope=disjoint_two_anchor_product domain=retained_contributor_cartesian_product search=%s handle=%u:%llu",
-            limits.cache_right?"rs_part_bank_bnb_cached":limits.bnb?"rs_part_bank_bnb":"rs_part_bank_joint",names[0],
-            limits.cache_right?"conditioned_bnb_cached":limits.bnb?"conditioned_bnb":"exhaustive",fold.slot,static_cast<unsigned long long>(fold.generation));
+            limits.bound_early_cut?"rs_part_bank_bnb_cached_early":limits.cache_right?"rs_part_bank_bnb_cached":limits.bnb?"rs_part_bank_bnb":"rs_part_bank_joint",names[0],
+            limits.bound_early_cut?"conditioned_bnb_cached_early":limits.cache_right?"conditioned_bnb_cached":limits.bnb?"conditioned_bnb":"exhaustive",fold.slot,static_cast<unsigned long long>(fold.generation));
           if(written>=0&&!part_bank_response_pair(output,workspace,report,limits.bnb,limits.cache_right))written=-1;
         }
       }else{
@@ -7045,7 +7055,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bank_joint(DEST,BANK,clade(\"NAME\",N)); exhaustively splice two disjoint carrier clades using the bank's retained contributors.\n"
         "rs_part_bank_bnb(DEST,BANK,clade(\"NAME\",N)); uncached BnB conditions B's outside on each A choice; pair caches remain unsupported.\n"
         "rs_part_bank_bnb_cached(DEST,BANK); rs_part_bank_bnb_cached_early(DEST,BANK); cached BnB, optionally with tile-prefix cutoff.\n"
-        "rs_part_bank_bnb_cached(DEST,BANK,clade(\"NAME\",N)); conditioned pair BnB with a private RIGHT cache per B solver; pair early cutoff remains unsupported.\n"
+        "rs_part_bank_bnb_cached(DEST,BANK,clade(\"NAME\",N)); conditioned pair BnB with immutable LEFT responses and a private RIGHT cache per B solver.\n"
+        "rs_part_bank_bnb_cached_early(DEST,BANK,clade(\"NAME\",N)); the same conditioned cached BnB with admissible current-D tile-prefix cutoff.\n"
         "rs_part_bank_stats(BANK); inspect all partition rows, family/version/budgets. rs_part_bank_retire(BANK); release the bank.\n"
         "rs_part_bank_checkpoint(BANK,\"PATH\"); exclusively save the frozen carrier and ordered donors; strict uses version1, partitioned version2.\n"
         "rs_part_bank_restore(BANK,\"PATH\"); restore the saved topology mode and family, then continue adds; completed searches are queried again.\n"

@@ -765,24 +765,36 @@ bool rs_part_family::select_disjoint_prefix(const rs_part_pair_choice& a,const r
     const load_options& output,rs_part_family_limits limits,rs_part_joint_selection& selection,
     rs_part_prefix_select_metrics& report,error& err) const noexcept {
   return select_disjoint_prefix_selected(nullptr,a,expected,sources,source_count,b_leaves,b_descendant,partitioned,
-    cache_right,working,family,query,output,limits,selection,report,err);
+    cache_right,rs_part_bound_policy::complete,working,family,query,output,limits,selection,report,err);
 }
 bool rs_part_family::select_disjoint_prefix_with_left_cache(rs_part_left_cache& cache,const rs_part_pair_choice& a,
     const rs_part_family& expected,const rs_fold* const* sources,size_t source_count,uint64_t b_leaves,byte_view b_descendant,
     bool partitioned,bool cache_right,const load_options& working,memory_budget& family,memory_budget& query,
     const load_options& output,rs_part_family_limits limits,rs_part_joint_selection& selection,
     rs_part_prefix_select_metrics& report,error& err) const noexcept {
+  return select_disjoint_prefix_with_left_cache(cache,a,expected,sources,source_count,b_leaves,b_descendant,partitioned,
+    cache_right,rs_part_bound_policy::complete,working,family,query,output,limits,selection,report,err);
+}
+bool rs_part_family::select_disjoint_prefix_with_left_cache(rs_part_left_cache& cache,const rs_part_pair_choice& a,
+    const rs_part_family& expected,const rs_fold* const* sources,size_t source_count,uint64_t b_leaves,byte_view b_descendant,
+    bool partitioned,bool cache_right,rs_part_bound_policy policy,const load_options& working,memory_budget& family,memory_budget& query,
+    const load_options& output,rs_part_family_limits limits,rs_part_joint_selection& selection,
+    rs_part_prefix_select_metrics& report,error& err) const noexcept {
   const bool selected=select_disjoint_prefix_selected(&cache,a,expected,sources,source_count,b_leaves,b_descendant,partitioned,
-    cache_right,working,family,query,output,limits,selection,report,err);
+    cache_right,policy,working,family,query,output,limits,selection,report,err);
   if(!selected){cache.metrics_.failed=true;cache.metrics_.cancelled=cache.metrics_.cancelled||report.cancelled;}
   return selected;
 }
 bool rs_part_family::select_disjoint_prefix_selected(rs_part_left_cache* left_cache,const rs_part_pair_choice& a,
     const rs_part_family& expected,const rs_fold* const* sources,size_t source_count,uint64_t b_leaves,byte_view b_descendant,
-    bool partitioned,bool cache_right,const load_options& working,memory_budget& family,memory_budget& query,
+    bool partitioned,bool cache_right,rs_part_bound_policy policy,const load_options& working,memory_budget& family,memory_budget& query,
     const load_options& output,rs_part_family_limits limits,rs_part_joint_selection& selection,
     rs_part_prefix_select_metrics& report,error& err) const noexcept {
   report={};rs_part_joint_selection pending{};rs_part_display_metrics emitted{};
+  if(policy!=rs_part_bound_policy::complete&&policy!=rs_part_bound_policy::tile_prefix)
+    return fail(err,errc::invalid_graph,0,"RS private prefix bound policy is invalid");
+  if(policy==rs_part_bound_policy::tile_prefix&&(!left_cache||!cache_right))
+    return fail(err,errc::invalid_graph,0,"RS private prefix early bound needs cached BnB");
   const auto working_baseline=working.memory?working.memory->current():0;
   const bool completed=[&]() noexcept {
     meter prefix_work{limits.kernel,report.prefix_work,report.cancelled,err};
@@ -846,7 +858,7 @@ bool rs_part_family::select_disjoint_prefix_selected(rs_part_left_cache* left_ca
     // witness can activate its owner or establish any upper bound.
     report.selection_attempted=true;
     return prepare_and_select_selected(prefix_check::emitted_context,emitted.contextual_total,prefix,report.cut,
-      sources,source_count,expected,partitioned,cache_right,family,query,output,next,pending,report.selection,err,left_cache);
+      sources,source_count,expected,partitioned,cache_right,family,query,output,next,pending,report.selection,err,left_cache,policy);
   }();
   report.work=report.prefix_work;
   const bool counted=add(report.work,report.selector_work,err)&&add(report.work,report.selection.work,err);
@@ -860,7 +872,8 @@ bool rs_part_family::select_disjoint_prefix_selected(rs_part_left_cache* left_ca
 bool rs_part_family::prepare_and_select_selected(prefix_check check,uint64_t prefix_total,const rs_fold& current,uint64_t cut,
     const rs_fold* const* sources,size_t source_count,const rs_part_family& expected,bool partitioned,bool cache_right,
     memory_budget& family,memory_budget& query,const load_options& output,rs_part_family_limits limits,
-    rs_part_joint_selection& selection,rs_part_prepare_select_metrics& report,error& err,rs_part_left_cache* left_cache) noexcept {
+    rs_part_joint_selection& selection,rs_part_prepare_select_metrics& report,error& err,rs_part_left_cache* left_cache,
+    rs_part_bound_policy policy) noexcept {
   report={};rs_part_family local{};rs_part_joint_selection pending{};
   const bool completed=[&]() noexcept {
     if(!expected.usable())return fail(err,errc::invalid_graph,0,"RS immediate selection needs a ready original domain");
@@ -936,7 +949,7 @@ bool rs_part_family::prepare_and_select_selected(prefix_check check,uint64_t pre
     report.correspondence_work=report.work-before;report.correspondence_completed=corresponds;
     if(!corresponds)return false;
     rs_part_joint_limits options{};options.kernel=limits.kernel;options.kernel.work.max_work-=report.work;
-    options.bnb=true;options.cache_right=cache_right;
+    options.bnb=true;options.cache_right=cache_right;options.bound_early_cut=policy==rs_part_bound_policy::tile_prefix;
     const bool searched=local.optimize_selected(finish_policy::prepared_numeric_selection,nullptr,&pending,
       output,query,options,report.search,err,left_cache,&expected);
     if(!add(report.work,report.search.work,err)||!searched)return false;
@@ -965,7 +978,7 @@ bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination
     if(options.cache_right&&!options.bnb)return fail(err,errc::invalid_graph,0,"RS part RIGHT cache requires BnB");
     if(options.bound_early_cut&&(!options.bnb||!options.cache_right))
       return fail(err,errc::invalid_graph,0,"RS part early bound cutoff requires cached BnB");
-    if(left_cache&&(!options.bnb||!options.cache_right||options.bound_early_cut||!expected||!expected->usable()||
+    if(left_cache&&(!options.bnb||!options.cache_right||!expected||!expected->usable()||
         left_cache->memory_!=&query||left_cache->metrics_.failed))
       return fail(err,errc::invalid_graph,0,"RS LEFT cache needs a live original cached BnB query");
     const auto* anchor=data_->source(0,err);if(!anchor)return false;

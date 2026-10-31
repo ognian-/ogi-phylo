@@ -61,8 +61,9 @@ struct rs_part_joint_metrics {
   uint64_t right_cache_tiles{},right_cache_node_class_cells{},right_topologies_prepared{},right_cache_options_completed{};
   uint64_t right_cache_response_updates{},right_cache_lookups{};
   uint64_t right_cache_partitions_prepared{};
-  // Explicit early mode only: tiles count successful LEFT kernel loads,
-  // classes count completed weighted joins, including later failed bounds.
+  // Explicit early mode only: tiles count consumed bound-join tiles; LEFT
+  // loads coincide on uncached-LEFT paths. Classes count completed weighted
+  // joins, including later failed bounds. Eager LEFT filling is separate.
   // Each proper tile-prefix check costs one work unit. Genuine early cuts
   // skip at least one class/tile; all remaining nonnegative costs have LB0.
   // On completed search, consumed+skipped=classes*bounds; tile counts sum

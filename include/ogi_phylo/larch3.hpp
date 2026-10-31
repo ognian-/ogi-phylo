@@ -356,6 +356,11 @@ struct rs_part_pair_conditioned_metrics {
   // One eager ordered-DAG batch; compilation is a cache-work subset.
   uint64_t left_cache_dag_source_nodes{},left_cache_dag_unique_nodes{},left_cache_dag_unique_edges{};
   uint64_t left_cache_dag_intern_probes{},left_cache_dag_compile_work{},left_cache_dag_batches_prepared{};
+  // Early policy diagnostics count current-D joins, separately from full
+  // eager LEFT preparation. Partial counts are retained on failed queries.
+  uint64_t bound_class_cells{},bound_tiles{},bound_checks{},bound_early_cuts{};
+  uint64_t bound_skipped_classes{},bound_skipped_tiles{},bound_tail_lower_bound{};
+  bool bound_early_cut_requested{};
 };
 struct resident_rs_part_bank_pair_report {
   rs_part_bank_handle bank{};rs_fold_handle result{};rs_part_bank_stats family{};
