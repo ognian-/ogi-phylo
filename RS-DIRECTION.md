@@ -1,5 +1,31 @@
 # Larch3 RS implementation direction
 
+## Run3 selected — C256 / App288; 2/10 actual completions
+
+This scope follows the audited C255/App287 result. C256 separates authored
+saved-array element admission from anonymous sizeof-type policy, admitting
+embedded const/volatile scalar cells in runtime arrays and original captured
+Rows. Current capture identity, const stores, pointer qualifiers and existing
+anonymous-sizeof/new-alias qualifier fences remain checked.
+
+App288 removes only duplicate standalone AB-prefix whole scoring. A private
+pending owner is consumed immediately by current-C preparation and its existing
+NEW whole-tree SELECT check before activation or upper-bound use. Public
+materialization, old pair/OFF modes, all1110 patterns, first-TOTAL selection and
+final owned whole verification remain required. The preceding D12 BnB query
+used139018856 work versus104004645 exhaustive; reduced setup is a hypothesis,
+not a measured win.
+
+The libogi line extracts a compiled raw-FD write-all leaf and adopts it in the
+buffered sink, input spool and graph dump. Exact partial progress, write-attempt
+headroom, errno and zero-progress diagnostics stay explicit. Consumers retain
+buffer accounting, format/error policy and FD ownership; C_IO_OFF stays held.
+[Selected scope](../ogi-phylo-results/campaign256-larch288.3rz4hl9f/selected-scope.json)
+binds three independent reviews and disjoint production ownership. Production,
+focused tests and real-data verification are pending. Count remains2/10; no
+later scope, total-work or biological improvement is preassigned.
+
+
 ## Run2 complete — C255 / App287; 2/10 actual completions
 
 C255 executes canonical 1/2/4-byte fixed scalar record-member arrays through
