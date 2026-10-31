@@ -2,7 +2,7 @@
 
 ## Current authorization — C244–253 / App276–285
 
-**6/10 new actual completions; authorization ACTIVE with four remaining.**
+**7/10 new actual completions; authorization ACTIVE with three remaining.**
 Start after independently audited COMPLETE C243/App275. The closed
 [fifteen-campaign batch](../ckit/CAMPAIGNS-229-243.md) and all older work remain
 unrecounted; its [final audit](../ogi-phylo-results/campaign243-larch275.a7l36ru1/run15-closure-audit.json)
@@ -19,8 +19,8 @@ Run4 C247/App279 completes real shared-capture saved-Row pointer execution and d
 Run5 C248/App280 completes checked saved-Row pointer stepping and immediate local-B preparation/selection. Count this result once at5/10. C qualifies54/54 actual tests; App qualifies63 from64 attempts, retaining20 proven unaffected Release passes and retrying only the failed historical CLI after a one-line oracle correction. Fresh ROOT and independent full-pattern scores/owned reloads agree.
 [Run6 C249/App281](../ckit/CAMPAIGN-249.md) is ACTUAL COMPLETE and counted once. [completion checkpoint](../ogi-phylo-results/campaign249-larch281.ev3p2jja/run6-completion-checkpoint.json).
 Run6 C249/App281 completes checked general saved-Row pointer offsets/indexing and private A-prefix selection with fresh whole verification. Count once at6/10. C60/60 and App72/72 actual tests pass FIRST in all three profiles; new CLI calls294+240. Four fresh native science children and six fresh ROOT plus six independent whole-pattern scores pass.
-[Run7 C250/App282](../ckit/CAMPAIGN-250.md) is SELECTED and IN PROGRESS, not counted.
-Run7 selects real narrow standalone scalar memory through a small typed MIR access recipe and cached original-B LEFT response reuse across A prefixes. Existing four-byte aggregate/array gates and every fresh whole-score authority check remain. Actual focused execution, budgets and full-pattern measurements establish the result.
+[Run7 C250/App282](../ckit/CAMPAIGN-250.md) is ACTUAL COMPLETE and counted once. [completion checkpoint](../ogi-phylo-results/campaign250-larch282.xtxey5yz/run7-completion-checkpoint.json).
+Run7 C250/App282 completes physical narrow scalar memory and immutable LEFT-response reuse with fresh outside joins. Count once at7/10. C qualifies72 from73 actual tests after one test-only affected retry; App75/75 pass FIRST acrossthreeprofiles. Four fresh native science children and six fresh ROOT plus six independent whole-pattern scores pass.
 Later scopes remain unassigned.
 
 [Shared scope](../ckit/CAMPAIGNS-244-253.md),
@@ -29,9 +29,9 @@ Later scopes remain unassigned.
 [detailed direction](../ogi-phylo-results/ten244-direction.json),
 [preservation baseline](../ogi-phylo-results/ten244-baseline.jvu7skz0/preservation-baseline.json).
 
-C249 extends plain shared-capture four-byte saved-Row pointers to p+k/k+p/p-k, +=/-= and p[k]/k[p], including derived-result transport and evaluated Row sizeof. Existing checked signed MIR mul(index,saved_count) followed by address_index with literal +4/-4 preserves once evaluation, current capture, generation, bounds and poison checks without replay or wrapped displacement. Shared MIR and old unary rules stay held. Independently captured VM transport, narrow/qualified runtime rows, multidimensional objects, pointer cells/ABI and actual atomics remain unfinished, as do full C coverage and decoupled grammar migration.
+C250 adds real standalone1/2/4-byte integer scalar cells and exact typed scalar pointers. Canonical width/alignment and existing conversions drive byte masks, sign/zero extension, narrow RMW and pointer stride; const/volatile permissions and current TYPE remain authoritative. A small language-neutral MIR memory recipe preserves i32 registers, legacy word0/1 and invalid-1/2 encodings without new opcodes/schema/quotas. Narrow arrays/record leaves/VM rows, independent capture transport, pointer cells/ABI and actual atomics remain unfinished. Full C and decoupled grammar migration remain unfinished.
 
-App281 owns nonidentity A emission through current named-B preparation and numeric selection. A contextual TOTAL must equal fresh B-context TOTAL, then fresh SELECT whole TOTAL/UA must agree before UB; only the duplicate A whole pass is removed. A0, public standalone operations, strict witnesses and final original-source owned splice/whole verification remain. Full1110-pattern/29903-site/597-name D6 scores remain1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/64,171,838/64,130,348; BnB scores2 and covers4 of6. OFF still uses less work. Scoped exactness is not global optimality; non-ML/NN parity remains unfinished.
+App282 reuses query-owned immutable original-B LEFT attached-response rows across A prefixes. Exact source/ordered-option/class correspondence precedes every fresh outside-D join; no outside D, UA, whole score or UB is cached. Fresh query/SELECT whole seeds, strict witnesses and original-source final owned verification remain. On all1110patterns/29903sites/597names, six D6 totals remain1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/64,171,838/54,641,429; the measured cached saving versus App281 is9,488,919, and cached uses507,998 fewer metered work units than OFF on this control. BnB scores2 and covers4 of6. Scoped exactness is not global optimality; non-ML/NN parity remains unfinished.
 
 Reuse existing Libogi facilities and upstream only concrete reusable mechanisms.
 Root owns max4 compiler jobs globally, normallyC2+App2; authors do not build.
@@ -43,6 +43,20 @@ byte-for-byte; local commits only, NO PUSH. Exactly10 actual new both-track
 completions then STOP feature/native/successor work/admission; no11. Finish
 documents and a proportionate final audit, then mark goal COMPLETE LAST.
 Full C/grammar migration, non-ML/NN parity and release qualification remain unfinished.
+
+### Verified C250 / App282 frontier
+
+App282 reuses query-owned immutable original-B LEFT attached-response rows across A prefixes. Exact source/ordered-option/class correspondence precedes every fresh outside-D join; no outside D, UA, whole score or UB is cached. Fresh query/SELECT whole seeds, strict witnesses and original-source final owned verification remain. On all1110patterns/29903sites/597names, six D6 totals remain1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/64,171,838/54,641,429; the measured cached saving versus App281 is9,488,919, and cached uses507,998 fewer metered work units than OFF on this control. BnB scores2 and covers4 of6. Scoped exactness is not global optimality; non-ML/NN parity remains unfinished.
+
+Exactly3 LEFT options prepare once, with3330 class rows/106560 payload bytes plus actual metadata and scratch. The control records1901430 node-class cells,210 tiles,3 later entry hits,26640 state lookups and18 binding work. Every bound uses the fresh current outside context; cache work remains a subset of B search and is counted once. Actual retained cache charge111832bytes raises query peak453872→565704bytes, while scratch peak453872 stays held; current query bytes return0. Cache work9569307 is counted within B search21535689, with both fresh B whole seeds and their11912520 work held. Partial allocations remain explicit; no memory or timing win was required. Source pins and rows retire before final owned emission.
+
+Release/ASan/UBSan each pass25/25 FIRST:75 qualified/75 actual,240 new CLI calls and2667 selected CLI calls. Source-first5a4cb5ef and original testsc2d995f4 stay held. All727 historical files remain byte-identical; two new files make729. A precommit inner-report identifier shadow was archived and narrowly renamed before any test build/runtime; no actual App native failure or repair.
+
+Four NEW native children (producer plus3detached owned reloads), six fresh ROOT whole-pattern scores and six separate independent whole-pattern scores pass after source/bank retirement. Full observations/reference/names/outside260 and physical owned output/copy counts remain held. The controller original static gate incorrectly referenced the original C plan; its archived narrow correction binds the current reviewed test epoch plan before any scientific execution. Both pure HOST preflights remain history, with zero native/Fitch attempts.
+
+Actual qualification costs: 13 commands/120 TU attempts/300.605266 summed command-seconds, 0 warning lines, peak build/runtime RSS 332956/384476 KiB. These sums are not elapsed campaign time or a performance comparison.
+
+[source epoch](../ogi-phylo-results/campaign250-larch282.xtxey5yz/app-source-first.json), [original tests](../ogi-phylo-results/campaign250-larch282.xtxey5yz/app-tests-manifest.json), [independent test review](../ogi-phylo-results/campaign250-larch282.xtxey5yz/app-test-review.json), [full-pattern receipt](../ogi-phylo-results/campaign250-larch282.xtxey5yz/seedtree-left-response-cache-receipt.json), [independent data review](../ogi-phylo-results/campaign250-larch282.xtxey5yz/app-data-review.json), [preserved static gate finding](../ogi-phylo-results/campaign250-larch282.xtxey5yz/app-data-plan-original-gate-finding.json), [architecture feedback](../ogi-phylo-results/campaign250-larch282.xtxey5yz/app282-architecture-feedback.md), [completion checkpoint](../ogi-phylo-results/campaign250-larch282.xtxey5yz/run7-completion-checkpoint.json).
 
 ### Verified C249 / App281 frontier
 
