@@ -69,11 +69,11 @@ class ProofMapSinkCLI(unittest.TestCase):
         self.assertEqual(child.returncode == 0, success, (args, child.stdout, child.stderr))
         return child
 
-    def exact_tree(self, path):
+    def exact_tree(self, path, *, reference_id=b"r\x00"):
         tree = parse_tree(path)
         self.assertEqual(tree["nodes"], NODES)
         self.assertEqual([(edge[2], edge[4], edge[3]) for edge in tree["edges"]], list(EDGES))
-        self.assertEqual((tree["reference"], tree["reference_id"]), (b"A", b"r\x00"))
+        self.assertEqual((tree["reference"], tree["reference_id"]), (b"A", reference_id))
         self.assertTrue(all(not genome for genome in tree["genomes"].values()))
         self.assertTrue(all(not edge["mutations"] and edge["weight"] == struct.pack("<f", 1.0)
                             for edge in tree["edges"]))
@@ -108,7 +108,7 @@ class ProofMapSinkCLI(unittest.TestCase):
                                                          "normalized_score", "selected_score", "improved", "committed")},
                              {"id": 0, "anchor": 1, "generation": 17, "original_score": 0,
                               "normalized_score": 0, "selected_score": 0, "improved": 0, "committed": 0})
-            self.exact_tree(Path(f"{prefix}.merged.pb"))
+            self.exact_tree(Path(f"{prefix}.merged.pb"), reference_id=b"")
             budget_prefix = "session_export_" if session else "anchor_export_"
             self.assertEqual(values[budget_prefix + "owned_live_bytes"], "0")
             self.assertGreaterEqual(int(values[budget_prefix + "scratch_owned_peak_bytes"]), 65552)
@@ -121,6 +121,7 @@ class ProofMapSinkCLI(unittest.TestCase):
             directory = Path(temporary)
             source = directory / "source.pb"
             fixture(source)
+            self.exact_tree(source)
             original = source.read_bytes()
             for kind in ("fitch", "anchor"):
                 with self.subTest(kind=kind):
