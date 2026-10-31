@@ -11,7 +11,9 @@ Larch3. Select each next bounded scope from the preceding implemented,
 independently reviewed and verified result; no ten-scope preassignment.
 [Run1 C244/App276](../ckit/CAMPAIGN-244.md) is ACTUAL COMPLETE and counted once.
 [Completion checkpoint](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/run1-completion-checkpoint.json).
-No successor scope is selected here; no ten-scope preassignment.
+[Run2 C245/App277](../ckit/CAMPAIGN-245.md) is SELECTED and IN PROGRESS; it is not counted.
+Run2 selects executable unqualified four-byte U/L/UL VLA objects and saved-typedef instances through the existing authored object-admission rule. Larch3 uses existing numeric selection for uncached conditioned BnB, preserving fresh whole seeds and strict/global verifiers while omitting discarded local B final trees. The same complete six-display seedtree domain supplies matched controls; exact new work remains unmeasured.
+Later scopes remain unassigned.
 
 [Shared scope](../ckit/CAMPAIGNS-244-253.md),
 [actual-completion ledger](../ogi-phylo-results/ten244-state.json),

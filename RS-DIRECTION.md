@@ -22,7 +22,8 @@ scores6; BnB/cached score2 and cover4, with work55,149,427/108,264,539/76,042,28
 Fresh seeds, strict witnesses and original-source owned verification/reload
 remain mandatory. This is scoped D6 exactness with no new plateau/global optimum
 or forced biological, timing/RSS or isolated cache win. Non-ML/NN parity remains
-unfinished; no successor scope is selected here.
+unfinished. [Run2 C245/App277](../ckit/CAMPAIGN-245.md) is SELECTED and IN PROGRESS; it is not counted.
+Run2 selects executable unqualified four-byte U/L/UL VLA objects and saved-typedef instances through the existing authored object-admission rule. Larch3 uses existing numeric selection for uncached conditioned BnB, preserving fresh whole seeds and strict/global verifiers while omitting discarded local B final trees. The same complete six-display seedtree domain supplies matched controls; exact new work remains unmeasured.
 
 After exactly10 new actual both-track completions STOP feature/native/successor
 work and native admission; no11. Finish documents and final audit, then mark goal
