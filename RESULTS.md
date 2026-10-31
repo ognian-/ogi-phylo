@@ -2,7 +2,7 @@
 
 ## Current authorization — C244–253 / App276–285
 
-**3/10 new actual completions; authorization ACTIVE with seven remaining.**
+**4/10 new actual completions; authorization ACTIVE with six remaining.**
 Start after independently audited COMPLETE C243/App275. The closed
 [fifteen-campaign batch](../ckit/CAMPAIGNS-229-243.md) and all older work remain
 unrecounted; its [final audit](../ogi-phylo-results/campaign243-larch275.a7l36ru1/run15-closure-audit.json)
@@ -13,10 +13,8 @@ independently reviewed and verified result; no ten-scope preassignment.
 [Completion checkpoint](../ogi-phylo-results/campaign244-larch276.2l_ji6cq/run1-completion-checkpoint.json).
 [Run2 C245/App277](../ckit/CAMPAIGN-245.md) is ACTUAL COMPLETE and counted once. [Completion checkpoint](../ogi-phylo-results/campaign245-larch277.brsgzvzt/run2-completion-checkpoint.json).
 Run2 C245/App277 is complete and counted once at2/10. C adds real four-byte integer VLA storage through one authored rule; Larch3 removes discarded uncached B final trees while retaining required verifiers. The full-pattern six-display control and detached reloads pass; all failures, repairs, source/test epochs and actual costs remain external. [Run3 C246/App278](../ckit/CAMPAIGN-246.md) is ACTUAL COMPLETE and counted once. [Completion checkpoint](../ogi-phylo-results/campaign246-larch278.2x07kmhb/run3-completion-checkpoint.json).
-Run3 C246/App278 completes checked typed VM bound captures and certified original-B reuse in uncached BnB. Count this result once at3/10; all original failures and narrow test repairs remain preserved. Fresh full-pattern/owned-output verification passes. [Run4 C247/App279](../ckit/CAMPAIGN-247.md) is SELECTED and IN PROGRESS, not counted.
-Run4 selects real pointer-to-saved-Row values and memory operations under exact shared source-capture authority, using existing address and object-size operations. Larch3 extends the direct original-carrier A0 path to uncached BnB with a fresh whole query score before any UB; nonidentity and strict/final verification remain. Fresh full-pattern controls measure actual effects, without a timing or biological gate.
-Later scopes remain unassigned.
-Later scopes remain unassigned.
+Run3 C246/App278 completes checked typed VM bound captures and certified original-B reuse in uncached BnB. Count this result once at3/10; all original failures and narrow test repairs remain preserved. Fresh full-pattern/owned-output verification passes. [Run4 C247/App279](../ckit/CAMPAIGN-247.md) is ACTUAL COMPLETE and counted once. [completion checkpoint](../ogi-phylo-results/campaign247-larch279.irlpmr2g/run4-completion-checkpoint.json).
+Run4 C247/App279 completes real shared-capture saved-Row pointer execution and direct original-carrier uncached identity. Count this result once at4/10. All selected Release/ASan/UBSan tests pass on their first runtime, and fresh ROOT plus independent full-pattern scores and owned reloads agree.
 Later scopes remain unassigned.
 
 [Shared scope](../ckit/CAMPAIGNS-244-253.md),
@@ -25,9 +23,9 @@ Later scopes remain unassigned.
 [detailed direction](../ogi-phylo-results/ten244-direction.json),
 [preservation baseline](../ogi-phylo-results/ten244-baseline.jvu7skz0/preservation-baseline.json).
 
-C246 adds checked four-byte U/L/UL VM pointer bound captures through one authored rule, with existing C/V/CV pointee policy and fixed sizeof(pointer)=4. This adds capture execution, not pointer transport or row strides. Saved scalar TYPE geometry1/2/4 and real unqualified word VLA storage remain; dynamic row association/transport, narrow memory, actual atomics and full grammar/C coverage remain unfinished.
+C247 adds plain pointers to saved unqualified target32 four-byte integer Row objects. Initializers, copies and assignments require the same original bound declaration and current type; equal canonical shapes or numeric counts do not establish that association. Existing addresses, pointer SSA, scalar stride4 loads/stores/RMW and generation checks supply execution without a pointer cell. Evaluated `sizeof(*p)` demands the initialized pointer and measures its real row; pointer `sizeof` stays4, while ordinary scalar `sizeof((*p)[i++])` suppresses pointer/index effects. General row strides, `p[i]`, pointer ABI, independently captured VM transport, narrow or qualified runtime rows and actual atomics remain unfinished. Full C coverage and fully decoupled grammar migration remain unfinished; handwritten bootstrap consumers remain.
 
-App278 reuses prepared original B only for certified uncached A0 after a metered ordered-shape guard, retaining owned A0 checking, fresh B search/strict witnesses and original owned final verification. Full1110-pattern/29903-site/597-name D6 scores stay1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/76,656,942/76,042,287; BnB scores2 and covers4. Scoped exactness is not global optimality; budget/incomplete/no-winner/convergence and unfinished non-ML/NN parity remain explicit.
+App279 uses the immutable original carrier directly for exact uncached A0 after a fresh whole query score before UB. Nonidentity A remains owned; fresh B search seeds, strict witnesses and original-source final owned verification remain. Full1110-pattern/29903-site/597-name D6 scores stay1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/76,083,777/76,042,287; uncached saves573,165 work and104,936 topology-copy bytes. BnB scores2 and covers4 of6. Scoped exactness is not global optimality; budget/incomplete/no-winner/convergence and unfinished non-ML/NN parity remain explicit.
 
 Reuse existing Libogi facilities and upstream only concrete reusable mechanisms.
 Root owns max4 compiler jobs globally, normallyC2+App2; authors do not build.
@@ -39,6 +37,20 @@ byte-for-byte; local commits only, NO PUSH. Exactly10 actual new both-track
 completions then STOP feature/native/successor work/admission; no11. Finish
 documents and a proportionate final audit, then mark goal COMPLETE LAST.
 Full C/grammar migration, non-ML/NN parity and release qualification remain unfinished.
+
+### Verified C247 / App279 frontier
+
+App279 uses the immutable original carrier directly for exact uncached A0 after a fresh whole query score before UB. Nonidentity A remains owned; fresh B search seeds, strict witnesses and original-source final owned verification remain. Full1110-pattern/29903-site/597-name D6 scores stay1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/76,083,777/76,042,287; uncached saves573,165 work and104,936 topology-copy bytes. BnB scores2 and covers4 of6. Scoped exactness is not global optimality; budget/incomplete/no-winner/convergence and unfinished non-ML/NN parity remain explicit.
+
+Direct A0 omits one working emission and the obsolete copied-B shape check; A whole checks remain2, B preparation1, fresh B search seeds2, numeric selections2 and final original owned verification1. Emitted nodes/members/topology-copy bytes become2386/38302/209872. Exact query seed is fresh before UB; no biological or timing win is claimed.
+
+Release/ASan/UBSan each pass17/17 FIRST:51 qualified/51 actual CTest runs,240 new CLI calls and1947 selected CLI calls. Source-firste2f4ea4b/original tests8827e159 remain unchanged. Thirteen preapproved historical files change,708 remain byte-held; two new files make723. The precommit inherited one-byte censor now fully checks the completed pair before the later checkpoint reload fails, with the same program/cap/call matrix. Genuine nonidentity working-budget negatives remain. No native failure or runtime repair.
+
+Four NEW native children (one producer and three detached owned reloads), six fresh ROOT whole-pattern scores and six separate independent whole-pattern scores pass. Native wall/CPU1.365175/1.363326 seconds, peak single-process RSS58908 KiB; top-level RS work260317771 counted once. HOST work remains separate.
+
+Actual focused native costs: 13 commands, 27 TU attempts, 149.837790 summed command-seconds, 0 warning lines, peak build/runtime RSS 159404/383896 KiB. Command sums are not elapsed campaign time or a performance comparison.
+
+[source epoch](../ogi-phylo-results/campaign247-larch279.irlpmr2g/app-source-first.json), [original tests](../ogi-phylo-results/campaign247-larch279.irlpmr2g/app-tests-manifest.json), [full-pattern receipt](../ogi-phylo-results/campaign247-larch279.irlpmr2g/seedtree-uncached-direct-carrier-receipt.json), [independent data review](../ogi-phylo-results/campaign247-larch279.irlpmr2g/app-data-review.json), [actual costs](../ogi-phylo-results/campaign247-larch279.irlpmr2g/root-cost-observations.json), [completion checkpoint](../ogi-phylo-results/campaign247-larch279.irlpmr2g/run4-completion-checkpoint.json).
 
 ### Verified C246 / App278 frontier
 
