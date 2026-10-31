@@ -89,7 +89,8 @@ def fields(test, row, declared, observations, mode, tile=4):
         identity_work=str(whole), verification_work=str(whole), selected_identity=str(int(expected['selected'] == 0)),
         improved=str(int(expected['value'][0] < expected['values'][0][0])),
         prepared='1', completed='1', optimal='1', verified='1', published='1', verification_completed='1',
-        query_current_bytes='0', working_current_bytes='0', b_preparation_seed_verified='1', c_preparation_seed_verified='1')
+        query_current_bytes='0', working_current_bytes='0', b_preparation_seed_verified='0', c_preparation_seed_verified='0',
+        b_preparation_seed_work='0', c_preparation_seed_work='0')
     for label, family, at in zip('abc', declared['axes'], expected['choices']):
         part, left, right = family['coordinates'][at]
         geometry = family['rows'][part]

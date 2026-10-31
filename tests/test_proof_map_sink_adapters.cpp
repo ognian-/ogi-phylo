@@ -35,6 +35,7 @@ extern "C" ssize_t __wrap_write(int fd,const void* bytes,size_t count){
   ++proof_calls.writes;const auto step=proof_calls.step++;
   if(proof_calls.mode==1&&!step){errno=EINTR;return -1;}
   if(proof_calls.mode==2&&step){errno=EAGAIN;return -1;}
+  if(proof_calls.mode==4)return 0;
   if(proof_calls.mode==1&&step==1&&count>2)count=2;
   if(proof_calls.mode==2&&count>3)count=3;
   const auto result=__real_write(fd,bytes,count);if(result>0)proof_calls.written+=uint64_t(result);return result;
@@ -45,6 +46,7 @@ extern "C" int __wrap_close(int fd){
   if(proof_calls.mode==3){errno=EIO;return -1;}return result;
 }
 extern int proof_anchor_adapter_tests(const char*);
+extern int proof_scored_adapter_tests(const char*);
 
 namespace {
 int fitch_failures{};
@@ -145,7 +147,7 @@ int fitch_run(const char* directory){
 int main(){
   char directory[]{"/tmp/ogi-proof-map-sink-XXXXXX"};
   if(!mkdtemp(directory)){perror("mkdtemp");return 1;}
-  const int failures=fitch_run(directory)+proof_anchor_adapter_tests(directory);
+  const int failures=fitch_run(directory)+proof_anchor_adapter_tests(directory)+proof_scored_adapter_tests(directory);
   if(rmdir(directory)){perror("rmdir");return 1;}
   if(!failures)puts("PASS: actual Fitch/anchor map adapters, exact scratch, partial I/O and one-shot close");
   return failures?1:0;
