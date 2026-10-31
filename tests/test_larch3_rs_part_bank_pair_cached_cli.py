@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import rs_part_bank_pair_cached_early_oracle as early
 """Sequential conditioned RIGHT caches over independent full-tree domains."""
 import argparse
 import json
@@ -236,7 +237,11 @@ class RsPartBankPairCachedCli(unittest.TestCase):
                         'rs_part_bank_bnb_cached(winner,bank,clade("absent-original-name",4))',
                         f"rs_part_bank_bnb_cached(winner,bank,{literal.SELECTOR_A})")
             for command in commands:
-                self.denied(self.invoke(self.begin(paths) + command + f';rs_checkpoint(winner,"{forbidden}");'), forbidden)
+                actual = self.invoke(self.begin(paths) + command + f';rs_checkpoint(winner,"{forbidden}");')
+                if command == f"rs_part_bank_bnb_cached_early(winner,bank,{literal.SELECTOR_B})":
+                    early.admitted(self, actual, forbidden, (right_display(),), literal.observations())
+                else:
+                    self.denied(actual, forbidden)
 
     def test_saved_product_work_byte_censors_and_recovery(self):
         with tempfile.TemporaryDirectory(prefix="ogi-pair-cache-limits-") as temporary:

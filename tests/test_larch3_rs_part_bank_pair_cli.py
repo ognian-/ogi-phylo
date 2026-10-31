@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import rs_part_bank_pair_cached_early_oracle as early
 """One retained bank, two simultaneous proper clades, independently owned output."""
 import argparse
 import json
@@ -333,6 +334,8 @@ class RsPartBankPairCli(unittest.TestCase):
                     self.assertEqual(int(checkpoint["encoded_bytes"]), forbidden.stat().st_size)
                     self.assertEqual(list(root.glob("*.tmp.*")), [])
                     forbidden.unlink()  # Only this cached positive created this test-owned file.
+                elif command == f"rs_part_bank_bnb_cached_early(winner,bank,{literal.SELECTOR_B})":
+                    early.admitted(self, actual, forbidden, (literal.display(),), literal.observations())
                 else:
                     self.denied(actual, forbidden)
 
