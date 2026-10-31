@@ -17,6 +17,8 @@ Run3 C246/App278 completes checked typed VM bound captures and certified origina
 Run4 C247/App279 completes real shared-capture saved-Row pointer execution and direct original-carrier uncached identity. Count this result once at4/10. All selected Release/ASan/UBSan tests pass on their first runtime, and fresh ROOT plus independent full-pattern scores and owned reloads agree.
 [Run5 C248/App280](../ckit/CAMPAIGN-248.md) is ACTUAL COMPLETE and counted once. [completion checkpoint](../ogi-phylo-results/campaign248-larch280.9n5ogsif/run5-completion-checkpoint.json).
 Run5 C248/App280 completes checked saved-Row pointer stepping and immediate local-B preparation/selection. Count this result once at5/10. C qualifies54/54 actual tests; App qualifies63 from64 attempts, retaining20 proven unaffected Release passes and retrying only the failed historical CLI after a one-line oracle correction. Fresh ROOT and independent full-pattern scores/owned reloads agree.
+[Run6 C249/App281](../ckit/CAMPAIGN-249.md) is SELECTED and IN PROGRESS, not counted.
+Run6 selects general checked offsets/indexing for shared saved-Row pointers using existing checked mul plus address_index. Larch3 owns nonidentity A emission through current-B selection so its fresh SELECT whole witness replaces only the duplicate A whole pass; Acontext/Bcontext consistency, strict/global verification and private ownership remain. A small value/owner header separation supports this new compiled interface. Actual full-pattern measurements establish effects.
 Later scopes remain unassigned.
 
 After exactly10 new actual both-track completions STOP feature/native/successor
