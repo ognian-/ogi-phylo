@@ -1,30 +1,16 @@
 # Larch3 RS implementation direction
 
-## Run3 selected — C256 / App288; 2/10 actual completions
+## Run3 complete — C256 / App288; 3/10 actual completions
 
-This scope follows the audited C255/App287 result. C256 separates authored
-saved-array element admission from anonymous sizeof-type policy, admitting
-embedded const/volatile scalar cells in runtime arrays and original captured
-Rows. Current capture identity, const stores, pointer qualifiers and existing
-anonymous-sizeof/new-alias qualifier fences remain checked.
+Five nonidentity AB prefixes are emitted structurally and kept private through exact current-C member/domain/ordered-shape checks. Each current C still obtains a NEW whole TOTAL/UA witness before any local UB; every strict witness, global identity and final ORIGINAL three-cut owned verification remain. Original AB0 and public two/three-cut materialize/optimize paths retain their contracts.
 
-App288 removes only duplicate standalone AB-prefix whole scoring. A private
-pending owner is consumed immediately by current-C preparation and its existing
-NEW whole-tree SELECT check before activation or upper-bound use. Public
-materialization, old pair/OFF modes, all1110 patterns, first-TOTAL selection and
-final owned whole verification remain required. The preceding D12 BnB query
-used139018856 work versus104004645 exhaustive; reduced setup is a hypothesis,
-not a measured win.
+The full1110-pattern D12 control keeps first ordinal0, **TOTAL1606 / UA0**: six fresh C seeds score six tuples and cover six. BnB work is **109237686** versus prior139018856 and fresh OFF104004645. Removing29781300 duplicate AB-whole work is offset by130 actual guard steps; no timing, RSS or biological win is claimed.
 
-The libogi line extracts a compiled raw-FD write-all leaf and adopts it in the
-buffered sink, input spool and graph dump. Exact partial progress, write-attempt
-headroom, errno and zero-progress diagnostics stay explicit. Consumers retain
-buffer accounting, format/error policy and FD ownership; C_IO_OFF stays held.
-[Selected scope](../ogi-phylo-results/campaign256-larch288.3rz4hl9f/selected-scope.json)
-binds three independent reviews and disjoint production ownership. Production,
-focused tests and real-data verification are pending. Count remains2/10; no
-later scope, total-work or biological improvement is preassigned.
+[App qualification](../ogi-phylo-results/campaign256-larch288.3rz4hl9f/app-qualification.json) binds **33 qualified / 34 actual CTests**, one new-test compile correction and one source-backed stage-oracle correction. Ten proven Release passes are retained; ASan11 and UBSan11 pass FIRST. Existing CLI70/profile totals210; no new CLI was added. Two owned PBs survive bank retirement and fresh reload. [Actual phase breakdown](../ogi-phylo-results/campaign256-larch288.3rz4hl9f/science-work-breakdown.json) and [campaign detail](../ckit/CAMPAIGN-256.md) retain scopes and costs. No successor scope is selected here; no ten-scope preassignment. Full C, grammar migration, non-ML/NN parity and release qualification remain unfinished.
 
+Current-C construction and fresh local whole scoring remain large measured costs. Prefix ownership is not a score-authority token: no caller seed/UB is accepted, no pending family escapes, and failure holds staged numbers and retires all private storage. Broader triple caches/domains and RS/non-ML parity remain unfinished; this result selects no next optimization.
+
+[independent manual science review](../ogi-phylo-results/campaign256-larch288.3rz4hl9f/app-data-review.json) passes; source, current tests and all scientific outputs are bound. Seven campaigns remain authorized after this Run3 completion.
 
 ## Run2 complete — C255 / App287; 2/10 actual completions
 
@@ -86,7 +72,7 @@ displays. Triple BnB/cache and broader non-ML/NN parity remain unfinished.
 
 ## Active authorization — C254–263 / App286–295
 
-**2/10 new actual completions; authorization ACTIVE.** The completed
+**3/10 new actual completions; authorization ACTIVE.** The completed
 [C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) remains closed and
 unrecounted. This new authorization supersedes its STOP only for ten NEW campaigns.
 Each campaign must advance ckit/C, Larch3 and an explicit libogi implementation
@@ -144,7 +130,6 @@ Run9 C252/App284 completes narrow runtime arrays with same-capture Row execution
 [Run10 C253/App285](../ckit/CAMPAIGN-253.md) is ACTUAL COMPLETE and counted once. [completion checkpoint](../ogi-phylo-results/campaign253-larch285.ye3cfepl/run10-completion-checkpoint.json).
 Run10 C253/App285 completes mixed-width scalar record members with explicit word-only aggregate-copy fences and conditioned cached tile-prefix cutoff with a fresh complete-sweep control. Count once at 10/10; zero remaining. C qualifies 96 from 98 actual CTest attempts; App qualifies 96 from 96. C retains30 proven original passes and retries only its two repaired tests; App runtimes pass FIRST after its pre-original brace correction. Native/test and HOST-oracle failures remain preserved. Same-campaign full-pattern scores, separate independent review and four detached owned reloads pass. Feature/native/successor work and native admission are STOPPED immediately; no eleventh campaign is authorized. Tool goal completion is LAST after the documentation and final closure audit.
 This is the final authorized campaign. No successor beyond Run10 is authorized.
-
 
 After exactly10 new actual both-track completions STOP feature/native/successor
 work and native admission; no11. Finish documents and final audit, then mark goal
@@ -1083,7 +1068,6 @@ host tiebreaker or per-campaign full-conformance sweep is introduced. Future
 campaigns advance ckit/C through maintainable authored syntax/semantic rules
 and small compiled handlers while advancing the appropriate larch3 stage.
 
-
 ## Post-plateau structural frontier
 
 The five retained witnesses do not supply two varying ROOT slots: the older
@@ -1097,7 +1081,6 @@ Topology variation is not response-profile or BnB traction; branch/bound/prune
 behavior and equivalent-domain full-pattern controls still require execution.
 Use the actual1606/UA0 checkpoint as the verified upper bound. No successor is
 selected before Run4 closure. [Metadata-only evidence](../ogi-phylo-results/campaign222-larch254.xnxq9jy7/app-post-plateau-factorability.json).
-
 
 ## Verified bounded part/context bridge — App255
 
@@ -1132,7 +1115,6 @@ peak149408B and output peak339320B. Logical source-option copies96B exclude
 context copies; tracked family/output copies are145064/283624B. One8MiB source
 observation owner remains after source-handle retirement and retires with outputs.
 Full non-ML/NN parity and production/release qualification remain unfinished.
-
 
 ## Verified bounded part-family joint and BnB — App256
 
@@ -1186,7 +1168,6 @@ accumulation/resume and production/release remain unfinished.
 
 Next scopes must follow measured work/copy/ownership and domain limits from this result; no successor is selected before Run6 closure.
 
-
 ## Verified query-local RIGHT response cache — App257
 
 The [reserved full-pattern triplet](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/seedtree-part-cache-receipt.json)
@@ -1227,7 +1208,6 @@ full non-ML parity and production/release qualification remain unfinished.
 
 Continue from these measured work/copy and ownership costs. Persistent alternative grammar accumulation and resume remain unfinished; no successor is selected before Run7 closure.
 
-
 ## Verified tile-prefix lower bound cutoff — App258
 
 App258 adds explicit rs_part_bnb_cached_early and a default-false bound_early_cut option requiring cached BnB. After a completed proper tile boundary, the checked weighted partial lower bound may prune when it reaches the latest independently verified upper bound. Every unprocessed pattern has admissible remaining cost lower bound zero. The complete weighted pattern domain and full RIGHT-cache extraction remain intact; this is early bound termination, not subsampling. Old OFF, uncached and full-cached code/work and CLI rows remain held.
@@ -1240,9 +1220,7 @@ Native costs: 9 commands, 93 TU attempts, 0 warning lines, 139.579 summed comman
 
 [Result](../ogi-phylo-results/campaign226-larch258.pnj7hlml/app-result.json), [independent review](../ogi-phylo-results/campaign226-larch258.pnj7hlml/app-independent-review.json) and [native audit](../ogi-phylo-results/campaign226-larch258.pnj7hlml/app-native-epoch-audit.json).
 
-
 Continue from this verified bound/work interface and existing measured source/cache costs. No successor is selected before Run8 closure.
-
 
 ## Verified three-donor family enrichment — App259
 
@@ -1256,9 +1234,7 @@ Native costs: 10 commands, 90 TU attempts, 0 warning lines, 148.040 summed comma
 
 [Result](../ogi-phylo-results/campaign227-larch259.ami7qiwu/app-result.json), [independent review](../ogi-phylo-results/campaign227-larch259.ami7qiwu/app-independent-review.json) and [native audit](../ogi-phylo-results/campaign227-larch259.ami7qiwu/app-native-epoch-audit.json).
 
-
 Continue from this verified bound/work interface and existing measured source/cache costs. No successor is selected before Run9 closure.
-
 
 ## Verified authored expression composition and four modes — App260
 
@@ -1271,14 +1247,11 @@ Release20 combines19 original passes with one legacy-fixture retry. Its default 
 The ten-campaign series retains the actual seedtree SPR plateau1606/UA0 with a fresh complete no-improver sweep. Full1110-pattern/29903-site/597-name BnB controls prune three prefixes and cover five of six derivations while retaining1606/UA0. Cached mode measured40,411,100 work/192 query allocations/647,504 copied bytes versus uncached43,247,356/5,704/4,208,208; query peak453,600 B is unchanged. Reported1611/1609 endpoints were not reproduced and never forced over the genuinely lower verified score. No further biological gain, timing win or whole-tree/grammar optimum is claimed. The original observations/reference and owned checkpoints remain independently verified.
 [Retained full-pattern evidence](../ogi-phylo-results/campaign225-larch257.bo7vhvwf/seedtree-part-cache-receipt.json).
 
-
 Native costs: 11 commands, 31 TU attempts, 0 warning lines, 136.435 summed command-seconds; peak build/runtime child RSS 317876/96100 KiB. Per-command observations are not aggregate live memory or a speed comparison.
 
 [Result](../ogi-phylo-results/campaign228-larch260.f2hb_74n/app-result.json), [independent review](../ogi-phylo-results/campaign228-larch260.f2hb_74n/app-independent-review.json) and [native audit](../ogi-phylo-results/campaign228-larch260.f2hb_74n/app-native-epoch-audit.json).
 
-
 The ten authorized campaigns are finished. Feature/native work is stopped and no successor is selected or authorized. Alternative grammar accumulation/resume and unfinished parity remain future work requiring new authorization.
-
 
 ## Verified exact current proper-clade selection — App261
 
@@ -1288,9 +1261,7 @@ Native observations: 13 commands, 122 TU attempts, 0 warning lines and 269.313 s
 
 [Result](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/app-result.json), [source-first epoch](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/app-source-first.json), [current tests](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/app-tests-manifest.json) and [independent qualification audit](../ogi-phylo-results/campaign229-larch261.tj4kw5wz/run1-qualification-audit.json).
 
-
 This removes cardinality ambiguity while retaining exact current member-set checks. Persistent donor accumulation, family checkpoint/resume and broader topology domains remain future frontiers; the name/count locator must never replace a retained exact member identity across topology changes.
-
 
 ## Verified resident part-family bank — App262
 
@@ -1310,7 +1281,6 @@ records exact work, ownership/reservations and cleanup. Next family
 serialization/resume must preserve carrier/observation/policy/member identity,
 ordered options, continuation/seed state and fresh resumed-versus-uninterrupted
 equivalence. Fixed-witness checkpoint/reload does not establish that frontier.
-
 
 ## Verified saved part-family continuation — App263
 
@@ -1336,7 +1306,6 @@ loader/finalization bounds remain disclosed separately. This supports continued
 family addition between synchronous operations; it does not resume an in-flight
 search frontier or establish a general grammar continuation/global optimum.
 
-
 ## Verified shared checkpoint publication — App264
 
 App264 lifts exclusive sibling-temporary publication into compiled libogi ogi::io::owned_temporary_file and keeps a thin owned_native_file adapter for fixed-tree and accumulated-bank checkpoints. Generic code borrows stable caller-owned destination/template storage and owns exclusive creation, descriptor transfer, inode-checked cleanup and no-replace link publication. Caller finish/close precedes publish; successful link commits even if later temporary cleanup fails. Unknown identity cleanup stays conservative and replaced foreign inodes remain untouched. POSIX use requires stable distinct path storage and coordinated nonconcurrent pathname mutation; inode checks do not promise race-proof publication. Fallible path allocation/copy accounting,4095-byte policy, errors and codecs remain in the adapter. No allocation framework/templates/archive/scientific schema are added. Both checkpoint consumer implementations and37 scientific files remain byte-held.
@@ -1350,7 +1319,6 @@ Combined App/Libogi native observations:21 commands,33 TU attempts,0 warning lin
 No new scientific data or topology domain is required or measured for this utility scope. Run3’s independently verified597-name/1110-pattern/29903-site seedtree1606/UA0 and saved-family continuation in3x2/1x5 domains remain retained history. This utility extraction makes no timing/allocation-saving, global-optimum or parity-completion claim.
 
 [result](../ogi-phylo-results/campaign232-larch264.bz934ljb/app-result.json), [original generic source-first](../ogi-phylo-results/campaign232-larch264.bz934ljb/libogi-source-first.json), [current generic production](../ogi-phylo-results/campaign232-larch264.bz934ljb/libogi-current-production.json), [current App/dependency binding](../ogi-phylo-results/campaign232-larch264.bz934ljb/app-current-production.json), [configure repair review](../ogi-phylo-results/campaign232-larch264.bz934ljb/libogi-configure-repair1-review.json), [header repair review](../ogi-phylo-results/campaign232-larch264.bz934ljb/libogi-source-compile-repair1-review.json), [test review](../ogi-phylo-results/campaign232-larch264.bz934ljb/app-test-review.json) and [independent native qualification](../ogi-phylo-results/campaign232-larch264.bz934ljb/run4-native-qualification-audit.json).
-
 
 ## Verified call-local alternative partitions — App265
 
@@ -1371,7 +1339,6 @@ Fourteen separate scientific child processes total3.654508341 wall-seconds/3.649
 Exact search claims remain limited to the completed declared OR-of-products domain. Bounds are separate from coherent display scores; every early cut still covers the complete unprocessed class tail. Resource/work/cancel stops withdraw output and scientific completion claims. New partition support does not establish a general nested chart, global-tree optimality, a new SPR plateau, a timing win, or broader parity completion. The five-display independent toy and each three-display full-pattern real domain are distinct evidence. Existing361/488 saved-bank families are retained history and are not new partition-growth evidence. Family serialization remains strict version1; this increment expands call-local search only.
 
 [production](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/app-source-first.json), [source review](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/app-source-review.json), [test review](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/app-test-review.json), [compile-only repair review](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/app-test-build-repair1-review.json), [current tests](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/app-current-tests-build-repair1.json), [real data](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/seedtree-partition-receipt.json), [actual data review](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/app-data-review.json).
-
 
 ## Verified three-donor call-local partitions — App266
 
