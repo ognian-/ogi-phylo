@@ -1,5 +1,24 @@
 # Larch3 RS implementation direction
 
+## Run2 selected — C255 / App287; 1/10 actual completions
+
+The next reviewed scope follows the completed C254/App286 result. C255 extends
+fixed one-dimensional record-member arrays to canonical 1/2/4-byte cells across
+current access, initialization and copy handlers. Existing incompatible int*
+programs retain rejection. App287 adds conditional C branch-and-bound at each
+verified original A/B prefix, with fresh local whole seeds and final ORIGINAL
+triple verification. The old exhaustive overload and flag fences remain held.
+
+The utility line adopts existing buffered_fd_sink in the shipped Fitch and
+anchored proof exporters, preserving formats, errors, FD ownership and65552-byte
+scratch charges. This is actual production integration; no new API is proposed.
+Both larch3 and ogi-phylo must compile, since the latter contains the exporters.
+[Selected scope](../ogi-phylo-results/campaign255-larch287.utm8tt_9/selected-scope.json)
+binds all three independent reviews and disjoint production ownership.
+Implementation, focused tests and fresh full-pattern data verification are
+pending. No new completion or timing/work/biological gain is claimed.
+
+
 ## Run1 complete — C254 / App286; 1/10 actual completions
 
 C254 executes canonical 1/2/4-byte scalar aggregate copies through existing
