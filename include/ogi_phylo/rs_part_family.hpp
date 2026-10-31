@@ -87,6 +87,14 @@ struct rs_part_joint_metrics {
   bool cache_requested{},cache_prepared{};
   bool bound_early_cut_requested{};
 };
+// Owned numbers only, published together after a complete search. Verification
+// refers to the independent whole seed or strict-incumbent witness; selection
+// neither emits an owned display nor performs a fresh final-display score.
+struct rs_part_joint_selection {
+  uint64_t partition{__UINT64_MAX__},choices[2]{},partition_derivation{},derivation{__UINT64_MAX__};
+  uint64_t score{},ua_score{};
+  bool completed{},verified{};
+};
 struct rs_part_pair_choice {
   uint64_t partition{},left{},right{},derivation{};
 };
@@ -124,6 +132,9 @@ struct rs_part_pair_metrics {
 class rs_part_family {
   struct state;state* data_{};bool attempted_{};
   using pair_display=rs_part_pair_display_metrics;
+  enum class finish_policy : uint8_t {owned_display,numeric_selection};
+  bool optimize_selected(finish_policy,rs_fold*,rs_part_joint_selection*,const load_options&,
+      memory_budget&,rs_part_joint_limits,rs_part_joint_metrics&,error&) const noexcept;
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,error&) noexcept;
   bool materialize_disjoint(const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
@@ -173,6 +184,13 @@ class rs_part_family {
   // LB reaches verified UB; remaining classes stay in scope with tail LB0.
   bool optimize(rs_fold& destination,const load_options&,memory_budget& query,rs_part_joint_limits,
       rs_part_joint_metrics&,error&) const noexcept;
+  // Same search/independent seed and strict-incumbent whole verification,
+  // finishing with staged numbers instead of a discarded owned display.
+  // The output budget is still required for temporary incumbent witnesses.
+  // Failure leaves selection untouched. Metrics describe completed search;
+  // metrics.verified and final_display remain false without an owned finish.
+  bool select(rs_part_joint_selection& selection,const load_options& incumbent_output,
+      memory_budget& query,rs_part_joint_limits,rs_part_joint_metrics&,error&) const noexcept;
   // Exhaustive A-major/B-minor product on the SAME immutable carrier and two
   // disjoint proper clades. Simultaneously splice both selections and fully
   // score every whole tuple; contextual whole scores are never added. The

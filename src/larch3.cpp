@@ -3046,7 +3046,8 @@ bool part_bank_response_pair(FILE* output,const workspace& owner,const resident_
         {"conditioned_right_cache_tiles",c.right_cache_tiles},{"conditioned_right_cache_node_class_cells",c.right_cache_node_class_cells},
         {"conditioned_right_topologies_prepared",c.right_topologies_prepared},{"conditioned_right_cache_options_completed",c.right_cache_options_completed},
         {"conditioned_right_cache_response_updates",c.right_cache_response_updates},{"conditioned_right_cache_lookups",c.right_cache_lookups},
-        {"conditioned_right_cache_partitions_prepared",c.right_cache_partitions_prepared},{"conditioned_right_cache_solvers_prepared",c.right_cache_solvers_prepared}
+        {"conditioned_right_cache_partitions_prepared",c.right_cache_partitions_prepared},{"conditioned_right_cache_solvers_prepared",c.right_cache_solvers_prepared},
+        {"conditioned_b_selections_completed",c.b_selections_completed},{"conditioned_b_selections_verified",c.b_selections_verified}
       };
       if(!response_numbers(output,cache_fields,sizeof(cache_fields)/sizeof(*cache_fields),false))return false;
     }

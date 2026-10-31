@@ -335,6 +335,9 @@ struct rs_part_pair_conditioned_metrics {
   uint64_t right_cache_rows{},right_cache_payload_bytes{},right_cache_charge_bytes{},right_cache_work{};
   uint64_t right_cache_tiles{},right_cache_node_class_cells{},right_topologies_prepared{},right_cache_options_completed{};
   uint64_t right_cache_response_updates{},right_cache_lookups{},right_cache_partitions_prepared{},right_cache_solvers_prepared{};
+  // Numeric selections have a verified seed/incumbent witness, not a fresh
+  // local final display. The final ORIGINAL two-cut output is separate.
+  uint64_t b_selections_completed{},b_selections_verified{};
 };
 struct resident_rs_part_bank_pair_report {
   rs_part_bank_handle bank{};rs_fold_handle result{};rs_part_bank_stats family{};

@@ -674,9 +674,21 @@ bool rs_part_family::optimize_disjoint(const rs_part_family& second,rs_fold& des
 }
 bool rs_part_family::optimize(rs_fold& destination,const load_options& output,memory_budget& query,
     rs_part_joint_limits options,rs_part_joint_metrics& report,error& err) const noexcept {
+  return optimize_selected(finish_policy::owned_display,&destination,nullptr,output,query,options,report,err);
+}
+bool rs_part_family::select(rs_part_joint_selection& selection,const load_options& output,memory_budget& query,
+    rs_part_joint_limits options,rs_part_joint_metrics& report,error& err) const noexcept {
+  rs_part_joint_selection pending{};
+  if(!optimize_selected(finish_policy::numeric_selection,nullptr,&pending,output,query,options,report,err))return false;
+  selection=pending;return true;
+}
+bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination,rs_part_joint_selection* selection,
+    const load_options& output,memory_budget& query,rs_part_joint_limits options,
+    rs_part_joint_metrics& report,error& err) const noexcept {
   report={};report.bnb=options.bnb;report.cache_requested=options.cache_right;
   report.bound_early_cut_requested=options.bound_early_cut;
-  if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part joint output initialized twice");}
+  const bool owned=finish==finish_policy::owned_display;
+  if(owned&&destination->attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part joint output initialized twice");}
   const auto& limits=options.kernel;meter work{limits,report.work,report.cancelled,err};
   uint64_t selected_partition{},selected_left{},selected_right{},upper{},upper_ua{};
   const bool completed=[&]() noexcept {
@@ -956,8 +968,25 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
     uint64_t accounted{};
     if(!checked_add(report.candidates_scored,report.covered_derivations,accounted)||accounted!=report.derivations)
       return fail(err,errc::invalid_graph,accounted,"RS part search did not cover its exact declared domain");
+    if(!owned){
+      const auto* part=data_->partition(selected_partition);uint64_t local{},ordinal{};
+      if(!part||selected_left>=part->options[0].size()||selected_right>=part->options[1].size())
+        return fail(err,errc::invalid_graph,selected_partition,"RS part numeric selection choice is invalid");
+      if(!checked_mul(selected_left,uint64_t(part->options[1].size()),local)||
+         !checked_add(local,selected_right,local)||!checked_add(part->metrics.derivation_offset,local,ordinal))
+        return fail(err,errc::overflow,selected_partition,"RS part numeric selection ordinal overflows");
+      if(local>=part->metrics.derivations||ordinal>=report.derivations)
+        return fail(err,errc::invalid_graph,ordinal,"RS part numeric selection ordinal is outside its domain");
+      if(!work.take(0))return false;
+      report.choices[0]=selected_left;report.choices[1]=selected_right;report.selected_derivation=ordinal;
+      report.selected_partition=selected_partition;report.selected_partition_derivation=local;
+      report.score=upper;report.ua_score=upper_ua;report.selected_identity=!selected_partition&&!selected_left&&!selected_right;
+      report.improved=upper<report.baseline_total;
+      *selection={selected_partition,{selected_left,selected_right},local,ordinal,upper,upper_ua,true,true};
+      return true;
+    }
     auto remaining=limits;remaining.work.max_work=limits.work.max_work-report.work;
-    const bool emitted=materialize_display(selected_partition,selected_left,selected_right,destination,output,query,remaining,report.final_display,err);
+    const bool emitted=materialize_display(selected_partition,selected_left,selected_right,*destination,output,query,remaining,report.final_display,err);
     if(!add(report.work,report.final_display.work,err)||!emitted||!work.take(0))return false;
     if(report.final_display.score!=upper||report.final_display.ua_score!=upper_ua)
       return fail(err,errc::invalid_graph,report.final_display.derivation,"RS part final TOTAL/UA differs from verified incumbent");
@@ -967,10 +996,10 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
     report.improved=upper<report.baseline_total;return true;
   }();
   report.status=completed?rs_status::complete:part_failure(err);
-  report.completed=report.optimal=report.verified=completed;
+  report.completed=report.optimal=completed;report.verified=completed&&owned;
   report.cancelled=report.cancelled||report.final_display.cancelled;
   if(!completed){
-    destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+    if(owned){destination->attempted_=true;rs_fold::release_backing(destination->storage_);destination->storage_=nullptr;}
     report.baseline_total=report.score=report.ua_score=0;report.selected_derivation=none;report.choices[0]=report.choices[1]=0;
     report.selected_partition=none;report.selected_partition_derivation=0;
     report.selected_identity=report.improved=false;
