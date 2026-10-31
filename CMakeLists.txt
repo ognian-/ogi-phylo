@@ -270,6 +270,15 @@ if(BUILD_TESTING)
       set_tests_properties("${name}" PROPERTIES TIMEOUT 180)
     endif()
   endforeach()
+  if(TARGET test_proof_map_sink_adapters)
+    target_sources(test_proof_map_sink_adapters PRIVATE
+      tests/proof_anchor_map_sink_probe.cpp tools/scored_spr_cli.cpp)
+    target_link_options(test_proof_map_sink_adapters PRIVATE
+      "LINKER:--wrap=open" "LINKER:--wrap=write" "LINKER:--wrap=close")
+    if(TEST test_proof_map_sink_adapters)
+      set_tests_properties(test_proof_map_sink_adapters PROPERTIES TIMEOUT 180)
+    endif()
+  endif()
   # The expanded ownership/policy crossings are intentionally bounded, but
   # instrumented builds need more than the ordinary native test's 60 seconds.
   set_tests_properties(test_sampling_session test_sampling_view test_spr_view test_working_fitch test_working_fitch_stream test_working_fitch_batch test_spr_trial test_retained_spr test_spr_anchored test_compact_snapshot test_anchored_retained test_retained_spr_resume test_anchored_retained_session test_anchored_retained_groups test_radius_spr test_radius_spr_descent PROPERTIES TIMEOUT 180)
@@ -434,6 +443,11 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME test_larch3_rs_part_bank_triple_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_triple_cli.py" --larch3 "$<TARGET_FILE:larch3>")
     set_tests_properties(test_larch3_rs_part_bank_triple_cli PROPERTIES TIMEOUT 180)
+    if(TEST test_larch3_rs_part_bank_triple_bnb)
+      set_tests_properties(test_larch3_rs_part_bank_triple_bnb PROPERTIES TIMEOUT 180)
+    endif()
+    add_test(NAME test_larch3_rs_part_bank_triple_bnb_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_triple_bnb_cli.py" --larch3 "$<TARGET_FILE:larch3>")
+    set_tests_properties(test_larch3_rs_part_bank_triple_bnb_cli PROPERTIES TIMEOUT 180)
     add_test(NAME test_larch3_rs_part_cache_early_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_cache_early_cli.py" --larch3 "$<TARGET_FILE:larch3>")
     set_tests_properties(test_larch3_rs_part_cache_early_cli PROPERTIES TIMEOUT 180)
     add_test(NAME test_larch3_rs_share_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_share_cli.py" --larch3 "$<TARGET_FILE:larch3>")
@@ -686,6 +700,9 @@ if(BUILD_TESTING)
   add_test(NAME test_fitch_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fitch_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_fitch>")
   set_tests_properties(test_fitch_campaign PROPERTIES TIMEOUT 180)
+  add_test(NAME test_proof_map_sink_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_proof_map_sink_cli.py"
+    --ogi "$<TARGET_FILE:ogi-phylo>")
+  set_tests_properties(test_proof_map_sink_cli PROPERTIES TIMEOUT 180)
   set(scored_spr_reference_args)
   if(OGI_PHYLO_BUILD_REFERENCE AND OGI_PHYLO_WITH_ZLIB)
     list(APPEND scored_spr_reference_args --spr-verifier "$<TARGET_FILE:ogi_phylo_verify_native>"
