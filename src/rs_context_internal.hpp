@@ -56,4 +56,12 @@ bool inside_dag_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
     const inside_dag&,uint64_t first_class,uint64_t count,uint64_t stride,
     buffer<message>&,meter&,uint64_t& node_class_cells) noexcept;
 
+// One proven unchanged internal cut is a childless boundary in this otherwise
+// ordinary parent-before-child skeleton. The owning constructor validates its
+// ordered subtree; this kernel verifies observation/class rows at injection.
+bool inside_boundary_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
+    const fixed_tree& skeleton,const rs_context& original_inside,uint64_t first_class,uint64_t count,uint64_t stride,
+    buffer<message>&,buffer<cost_row>& selected_inside,meter&,uint64_t& node_class_cells,
+    uint64_t& reused_classes) noexcept;
+
 } // namespace ogi_phylo::rs_context_detail

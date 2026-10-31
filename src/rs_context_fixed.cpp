@@ -265,4 +265,79 @@ bool inside_dag_tile(const rs_fold& mask_owner,const rs_tree& global_classes,con
   return work.take(0);
 }
 
+bool inside_boundary_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
+    const rs_context& original_inside,uint64_t first_class,uint64_t count,uint64_t stride,
+    buffer<message>& plane,buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells,
+    uint64_t& reused_classes) noexcept {
+  if(!work.take(0))return false;
+  if(!mask_owner.usable()||!global_classes.usable()||tree.nodes.empty()||tree.cut>=tree.nodes.size())
+    return fail(work.err,errc::invalid_graph,0,"RS inside boundary inputs are unavailable");
+  const auto* original=original_inside.carrier_view(work.err);if(!original)return false;
+  if(&mask_owner.observations()!=&global_classes||&original->observations()!=&global_classes||
+     original_inside.row_count()!=global_classes.class_count())
+    return fail(work.err,errc::unsupported,0,"RS inside boundary observation owner differs");
+  if(first_class>global_classes.class_count()||count>global_classes.class_count()-first_class||count>stride)
+    return fail(work.err,errc::invalid_graph,first_class,"RS inside boundary class span is invalid");
+  uint64_t cells{};
+  if(!checked_mul(tree.nodes.size(),stride,cells)||cells>__SIZE_MAX__)
+    return fail(work.err,errc::overflow,0,"RS inside boundary plane span overflows");
+  if(plane.size()<cells||selected_inside.size()<stride)
+    return fail(work.err,errc::invalid_graph,0,"RS inside boundary buffers are too small");
+  for(size_t id=tree.nodes.size();id-- >0;){
+    const auto& node=tree.nodes[id];const bool boundary=id==tree.cut;
+    if(node.children_begin>tree.children.size()||node.child_count>tree.children.size()-node.children_begin)
+      return fail(work.err,errc::invalid_graph,node.source,"RS inside boundary child span is invalid");
+    if(boundary?(node.logical_leaf!=none||node.child_count):
+        ((node.logical_leaf!=none&&node.child_count)||(node.logical_leaf==none&&!node.child_count)))
+      return fail(work.err,errc::invalid_graph,node.source,"RS inside boundary form kind is invalid");
+    for(uint64_t column=0;column<count;++column){
+      if(!work.take())return false;
+      if(!checked_add(node_class_cells,1,node_class_cells))
+        return fail(work.err,errc::overflow,node.source,"RS inside boundary cell counter overflows");
+      const auto class_id=first_class+column;const auto* cls=global_classes.class_info(class_id);
+      if(!cls)return fail(work.err,errc::invalid_graph,class_id,"RS inside boundary class is invalid");
+      cost_row inside{};for(unsigned state=0;state<4;++state)inside.cost[state]=infinity;
+      if(boundary){
+        const auto* row=original_inside.row(class_id);
+        if(!row||row->class_id!=class_id||row->representative_site!=cls->representative_site||
+           row->weight!=cls->weight||row->reference!=cls->reference)
+          return fail(work.err,errc::invalid_graph,class_id,"RS inside boundary class layout differs");
+        for(unsigned state=0;state<4;++state){if(!work.take())return false;inside.cost[state]=row->identity_inside[state];}
+      }else if(node.logical_leaf!=none){
+        uint8_t allowed{};if(!mask_owner.mask(node.logical_leaf,cls->representative_site,allowed,work.err))return false;
+        if(!allowed||allowed>15)return fail(work.err,errc::invalid_graph,node.source,"RS inside boundary mask is invalid");
+        for(unsigned state=0;state<4;++state)if(allowed&(1u<<state))inside.cost[state]=0;
+      }else{
+        for(unsigned state=0;state<4;++state){
+          uint64_t cost{};
+          for(uint64_t c=0;c<node.child_count;++c){
+            if(!work.take())return false;
+            const auto child=tree.children[size_t(node.children_begin+c)];
+            if(child<=id||child>=tree.nodes.size())
+              return fail(work.err,errc::invalid_graph,node.source,"RS inside boundary child order is invalid");
+            const auto& value=plane[size_t(child*stride+column)];
+            if(!value.states||value.states>15||value.minimum==infinity)
+              return fail(work.err,errc::invalid_graph,node.source,"RS inside boundary child message is unavailable");
+            uint64_t attached{};
+            if(!sum_cost(value.minimum,uint64_t(!(value.states&(1u<<state))),attached,work.err)||
+               !sum_cost(cost,attached,cost,work.err))return false;
+          }
+          inside.cost[state]=cost;
+        }
+      }
+      auto minimum=inside.cost[0];
+      for(unsigned state=1;state<4;++state)if(inside.cost[state]<minimum)minimum=inside.cost[state];
+      if(minimum==infinity)return fail(work.err,errc::invalid_graph,node.source,"RS inside boundary has no allowed state");
+      uint8_t states{};
+      for(unsigned state=0;state<4;++state)if(inside.cost[state]==minimum)states|=uint8_t(1u<<state);
+      plane[size_t(id*stride+column)]={minimum,states};
+      if(boundary){
+        selected_inside[size_t(column)]=inside;
+        if(!checked_add(reused_classes,1,reused_classes))return fail(work.err,errc::overflow,class_id,"RS inside boundary class counter overflows");
+      }
+    }
+  }
+  return work.take(0);
+}
+
 } // namespace ogi_phylo::rs_context_detail

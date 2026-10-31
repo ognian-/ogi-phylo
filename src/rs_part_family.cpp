@@ -147,7 +147,8 @@ bool rs_part_family::initialize_partitioned(const rs_fold& anchor,uint64_t cut,c
 }
 bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,
-    bool partitioned,seed_policy seed,error& err) noexcept {
+    bool partitioned,seed_policy seed,error& err,const rs_context* inside_source,
+    rs_context_inside_reuse_metrics* reuse) noexcept {
   report={};report.anchor_cut=cut;
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family initialized twice");}
   attempted_=true;
@@ -179,7 +180,9 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
     if(!allocation)return false;
     data_=::new(allocation) state{family};
     auto context_limits=limits.kernel;context_limits.work.max_work=limits.kernel.work.max_work-report.work;
-    const bool context=data_->context.initialize(anchor,cut,family,query,context_limits,report.context,err);
+    const bool context=inside_source?
+      data_->context.initialize_selected(anchor,cut,family,query,context_limits,report.context,err,inside_source,reuse):
+      data_->context.initialize(anchor,cut,family,query,context_limits,report.context,err);
     if(!add(report.work,report.context.work,err))return false;
     report.context_work=report.context.work;
     if(!context||!work.take(0))return false;
@@ -868,7 +871,7 @@ bool rs_part_family::prepare_and_select_selected(prefix_check check,uint64_t pre
     if(current.storage_->observation_owner_!=original_anchor->storage_->observation_owner_)
       return fail(err,errc::unsupported,0,"RS immediate selection needs the same observation backing");
     const bool built=local.initialize_selected(current,cut,sources,source_count,family,query,limits,
-      report.preparation,partitioned,seed_policy::immediate_search,err);
+      report.preparation,partitioned,seed_policy::immediate_search,err,&expected.data_->context,&report.inside_reuse);
     if(!add(report.work,report.preparation.work,err)||!built)return false;
     const auto before=report.work;meter work{limits.kernel,report.work,report.cancelled,err};
     const auto same_shape=[&](rs_part_option_view left,rs_part_option_view right) noexcept {

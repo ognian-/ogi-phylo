@@ -24,7 +24,12 @@ bool rs_context::inspect(rs_context_metrics& report,error& err) const noexcept {
 }
 bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& output,memory_budget& query,
     rs_context_limits limits,rs_context_metrics& report,error& err) noexcept {
-  report={};report.cut=cut;
+  return initialize_selected(carrier,cut,output,query,limits,report,err,nullptr,nullptr);
+}
+bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_budget& output,memory_budget& query,
+    rs_context_limits limits,rs_context_metrics& report,error& err,const rs_context* inside,
+    rs_context_inside_reuse_metrics* reuse) noexcept {
+  report={};report.cut=cut;if(reuse)*reuse={};
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS context initialized twice");}
   attempted_=true;
   if(!carrier.usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS context needs a ready carrier");}
@@ -32,6 +37,17 @@ bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& o
   if(&output==&query||&output==carrier.storage_->memory_||&query==carrier.storage_->memory_||
      &output==carrier.storage_->observation_owner_->memory_||&query==carrier.storage_->observation_owner_->memory_){
     report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS context needs distinct output and private query budgets");}
+  if(inside){
+    if(!reuse||!inside->usable()){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS inside reuse needs a ready original context");}
+    const auto& original=inside->data_->carrier;
+    if(carrier.storage_->observation_owner_!=original.storage_->observation_owner_){
+      report.status=rs_status::unsupported;return fail(err,errc::unsupported,0,"RS inside reuse needs the exact observation owner");
+    }
+    if(&query==inside->data_->memory||&output==original.storage_->memory_||&query==original.storage_->memory_||
+       &output==original.storage_->observation_owner_->memory_||&query==original.storage_->observation_owner_->memory_){
+      report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS inside reuse aliases original context/source budgets");
+    }
+  }
   const auto& observed=carrier.observations();report.classes=observed.class_count();report.sites=observed.site_count();
   report.logical_leaves=observed.leaf_count();meter work{limits,report.work,report.cancelled,err};
   const bool completed=[&]() noexcept {
@@ -41,7 +57,98 @@ bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& o
     if(cut>=carrier.node_count())return fail(err,errc::invalid_graph,cut,"RS context cut is outside the fixed carrier");
     auto* allocation=output.allocate(sizeof(state),err);if(!allocation)return false;data_=::new(allocation) state{output};
     fixed_tree tree{query};if(!prepare_tree(carrier,carrier.root(),cut,tree,work))return false;
-    report.carrier_forms=tree.nodes.size();report.part_leaves=tree.members.size();report.root_cut=tree.cut==0;
+    report.carrier_forms=tree.nodes.size();report.part_leaves=tree.members.size();
+    if(inside){
+      const auto before=report.work;uint64_t source_forms{};
+      const bool bound=[&]() noexcept {
+        if(!work.take())return false;
+        const auto& original=inside->data_->carrier;
+        if(cut==carrier.root()||carrier.node(cut)->logical_leaf!=none||
+           inside->data_->members.size()!=tree.members.size()||inside->data_->rows.size()!=report.classes)
+          return fail(err,errc::unsupported,cut,"RS inside reuse needs the same proper internal clade");
+        for(size_t i=0;i<tree.members.size();++i){
+          if(!work.take())return false;
+          if(tree.members[i]!=inside->data_->members[i])return fail(err,errc::unsupported,cut,"RS inside reuse cut members differ");
+        }
+        struct nodes {uint64_t current{},original{};};buffer<nodes> pending{query,true};
+        if(!pending.push({cut,inside->data_->metrics.cut},err))return false;
+        query.note_copy(sizeof(nodes));
+        while(!pending.empty()){
+          if(!work.take())return false;
+          const auto pair=pending[pending.size()-1];pending.pop();
+          const auto* a=carrier.node(pair.current);const auto* b=original.node(pair.original);
+          if(!a||!b)return fail(err,errc::invalid_graph,cut,"RS inside reuse source node is unavailable");
+          if(!checked_add(source_forms,1,source_forms))return fail(err,errc::overflow,cut,"RS inside reuse form count overflows");
+          if(a->logical_leaf!=none||b->logical_leaf!=none){
+            if(a->logical_leaf!=b->logical_leaf||a->partition_count||b->partition_count)
+              return fail(err,errc::unsupported,cut,"RS inside reuse ordered leaves differ");
+            continue;
+          }
+          const auto* ap=carrier.partition(a->partitions_begin);const auto* bp=original.partition(b->partitions_begin);
+          if(a->partition_count!=1||b->partition_count!=1||!ap||!bp||!ap->slot_count||ap->slot_count!=bp->slot_count)
+            return fail(err,errc::unsupported,cut,"RS inside reuse ordered partition differs");
+          for(uint64_t side=0;side<ap->slot_count;++side){
+            if(!work.take())return false;
+            const auto* as=carrier.slot(ap->slots_begin+side);const auto* bs=original.slot(bp->slots_begin+side);
+            if(!as||!bs||as->alternative_count!=1||bs->alternative_count!=1)
+              return fail(err,errc::unsupported,cut,"RS inside reuse ordered slots differ");
+            const auto ac=carrier.alternative(as->alternatives_begin),bc=original.alternative(bs->alternatives_begin);
+            if(ac>=pair.current||bc>=pair.original)return fail(err,errc::invalid_graph,cut,"RS inside reuse child order is invalid");
+            if(!pending.push({ac,bc},err))return false;
+            query.note_copy(sizeof(nodes));
+          }
+        }
+        for(uint64_t c=0;c<report.classes;++c){
+          if(!work.take())return false;
+          const auto* cls=observed.class_info(c);const auto& row=inside->data_->rows[size_t(c)];
+          if(!cls||row.class_id!=c||row.representative_site!=cls->representative_site||row.weight!=cls->weight||row.reference!=cls->reference)
+            return fail(err,errc::invalid_graph,c,"RS inside reuse class layout differs");
+        }
+        return work.take(0);
+      }();
+      reuse->binding_work=report.work-before;
+      if(!bound)return false;
+      reuse->source_forms=source_forms;
+      const bool pruned=[&]() noexcept {
+        fixed_tree skeleton{query};buffer<uint64_t> remap{query,true};
+        if(!remap.resize(tree.nodes.size(),err))return false;
+        for(size_t id=0;id<tree.nodes.size();++id){
+          if(!work.take())return false;
+          const auto& source=tree.nodes[id];
+          if(source.selected&&id!=tree.cut){remap[id]=none;continue;}
+          remap[id]=skeleton.nodes.size();
+          if(!skeleton.nodes.push({source.source,none,source.logical_leaf,0,0,source.selected},err))return false;
+          query.note_copy(sizeof(fixed_node));
+        }
+        for(size_t id=0;id<tree.nodes.size();++id){
+          if(!work.take())return false;
+          if(remap[id]==none)continue;
+          const auto& source=tree.nodes[id];auto& target=skeleton.nodes[size_t(remap[id])];
+          if(source.parent!=none&&(source.parent>=remap.size()||remap[size_t(source.parent)]==none))
+            return fail(err,errc::invalid_graph,id,"RS inside boundary parent mapping differs");
+          target.parent=source.parent==none?none:remap[size_t(source.parent)];target.children_begin=skeleton.children.size();
+          if(id!=tree.cut)for(uint64_t c=0;c<source.child_count;++c){
+            if(!work.take())return false;
+            const auto child=tree.children[size_t(source.children_begin+c)];
+            if(child>=remap.size()||remap[size_t(child)]==none)
+              return fail(err,errc::invalid_graph,id,"RS inside boundary child mapping differs");
+            if(!skeleton.children.push(remap[size_t(child)],err))return false;
+            query.note_copy(sizeof(uint64_t));
+          }
+          target.child_count=skeleton.children.size()-target.children_begin;
+        }
+        skeleton.cut=remap[size_t(tree.cut)];
+        if(skeleton.cut==none)return fail(err,errc::invalid_graph,cut,"RS inside boundary cut mapping differs");
+        // Preserve full canonical member inventory, but retire the full
+        // source records/remapping before the smaller class tile plane.
+        tree.nodes=static_cast<buffer<fixed_node>&&>(skeleton.nodes);
+        tree.children=static_cast<buffer<uint64_t>&&>(skeleton.children);tree.cut=skeleton.cut;
+        return work.take(0);
+      }();
+      if(!pruned)return false;
+      reuse->evaluated_forms=tree.nodes.size();
+    }
+    report.root_cut=tree.cut==0;
     const auto parent=tree.nodes[size_t(tree.cut)].parent;report.parent=parent==none?none:tree.nodes[size_t(parent)].source;
     if(!data_->members.resize(tree.members.size(),err))return false;
     for(size_t i=0;i<tree.members.size();++i){if(!work.take())return false;data_->members[i]=tree.members[i];}
@@ -61,7 +168,10 @@ bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& o
     for(uint64_t first=0;first<report.classes;){
       if(!work.take())return false;
       ++report.tiles;const auto remaining=report.classes-first;const auto count=remaining<width?remaining:width;
-      if(!inside_tile(carrier,observed,tree,first,count,width,plane,selected,work,report.node_class_cells))return false;
+      const bool loaded=inside?inside_boundary_tile(carrier,observed,tree,*inside,first,count,width,plane,selected,
+        work,report.node_class_cells,reuse->classes_reused):
+        inside_tile(carrier,observed,tree,first,count,width,plane,selected,work,report.node_class_cells);
+      if(!loaded)return false;
       for(uint64_t column=0;column<count;++column){
         if(!work.take())return false;
         const auto class_id=first+column;const auto* cls=observed.class_info(class_id);
@@ -120,7 +230,7 @@ bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& o
     return true;
   }();
   report.prepared=completed;report.status=completed?rs_status::ready:failure_status(err);
-  if(completed){data_->metrics=report;data_->ready=true;}return completed;
+  if(completed){data_->metrics=report;data_->ready=true;if(reuse)reuse->completed=true;}return completed;
 }
 bool rs_context::score_fixed_candidate(const rs_fold& candidate,uint64_t cut,memory_budget& query,
     rs_context_limits limits,rs_context_score_metrics& report,error& err) const noexcept {

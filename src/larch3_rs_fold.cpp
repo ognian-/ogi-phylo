@@ -649,7 +649,10 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
           if(selected_prefix.prefix_emitted)++conditioned.a_materializations;
           if(selected_prefix.selection_attempted)++conditioned.b_rebuilds;
           const auto& prepared_selection=selected_prefix.selection;
-          const auto& rebuilt=prepared_selection.preparation;
+          const auto& rebuilt=prepared_selection.preparation;const auto& reused=prepared_selection.inside_reuse;
+          if(!plus(conditioned.b_context_work,rebuilt.context.work)||!plus(conditioned.b_context_binding_work,reused.binding_work)||
+             !plus(conditioned.b_context_inside_reuses,uint64_t(reused.completed))||!plus(conditioned.b_context_reused_forms,reused.source_forms)||
+             !plus(conditioned.b_context_evaluated_forms,reused.evaluated_forms)||!plus(conditioned.b_context_reused_classes,reused.classes_reused))return false;
           if(!charge(rebuilt.work,conditioned.b_preparation_work)||
              !plus(conditioned.b_preparation_seed_work,rebuilt.seed_verification.work)||
              !charge(prepared_selection.correspondence_work,conditioned.correspondence_work))return false;

@@ -40,6 +40,7 @@ struct rs_part_joint_selection {
 // search performs that fresh whole check before any UB. No family escapes.
 struct rs_part_prepare_select_metrics {
   rs_part_family_metrics preparation{};rs_part_joint_metrics search{};
+  rs_context_inside_reuse_metrics inside_reuse{};
   uint64_t work{},correspondence_work{};
   bool correspondence_completed{},completed{},cancelled{};
 };
@@ -82,7 +83,8 @@ class rs_part_family {
       const rs_fold* const*,size_t,uint64_t,byte_view,bool,bool,const load_options&,memory_budget&,memory_budget&,
       const load_options&,rs_part_family_limits,rs_part_joint_selection&,rs_part_prefix_select_metrics&,error&) const noexcept;
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
-      memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,seed_policy,error&) noexcept;
+      memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,seed_policy,error&,
+      const rs_context* =nullptr,rs_context_inside_reuse_metrics* =nullptr) noexcept;
   bool materialize_disjoint(const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
       const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
  public:

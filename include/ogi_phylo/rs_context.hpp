@@ -21,6 +21,12 @@ struct rs_context_metrics {
   uint64_t baseline_total{},baseline_ua{},identity_total{};
   bool prepared{},cancelled{},root_cut{};
 };
+// Value-only progress of private unchanged-inside/current-outside construction.
+// Full carrier/member/class geometry remains in rs_context_metrics.
+struct rs_context_inside_reuse_metrics {
+  uint64_t binding_work{},source_forms{},evaluated_forms{},classes_reused{};
+  bool completed{};
+};
 struct rs_context_score_metrics {
   rs_status status{rs_status::unavailable};rs_compat_metrics compatibility{};
   uint64_t candidate_cut{},part_forms{},classes{},classes_completed{},work{};
@@ -83,8 +89,12 @@ struct rs_context_joint_metrics {
 // A borrowed workspace carrier remains workspace-lifetime bounded, even after
 // its named slot retires. A failed owner may hold private partial allocations
 // until destruction; no rows, totals or carrier pin are published by failure.
+class rs_part_family;
 class rs_context {
   struct state;state* data_{};bool attempted_{};
+  friend class rs_part_family;
+  bool initialize_selected(const rs_fold&,uint64_t,memory_budget&,memory_budget&,rs_context_limits,
+      rs_context_metrics&,error&,const rs_context*,rs_context_inside_reuse_metrics*) noexcept;
  public:
   rs_context() noexcept=default;
   ~rs_context();

@@ -333,6 +333,10 @@ struct rs_part_pair_conditioned_metrics {
   // Verification/seed work fields are subsets of their enclosing phase work.
   uint64_t a_work{},a_verification_work{},b_selector_work{},b_preparation_work{},b_preparation_seed_work{};
   uint64_t b_search_work{},b_search_identity_work{},correspondence_work{};
+  // Fresh current-D construction; reuse diagnostics are subsets/progress,
+  // never extra work or a current verified-score authority.
+  uint64_t b_context_work{},b_context_binding_work{},b_context_inside_reuses{};
+  uint64_t b_context_reused_forms{},b_context_evaluated_forms{},b_context_reused_classes{};
   uint64_t b_preparation_seed_verifications{},b_search_identity_verifications{},b_incumbents_verified{},b_final_verifications{};
   uint64_t bounds{},pruned_prefixes{},covered_derivations{},left_branches{},right_branches{};
   // Cache rows/payload/charge are peaks across sequential local B solvers;
