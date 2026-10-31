@@ -2,8 +2,8 @@
 
 ## Current finite authorization — C244–253 / App276–285
 
-The new ten-campaign batch is1/10 after independently qualified C244/App276;
-authorization remains ACTIVE with nine remaining.
+The new ten-campaign batch is2/10 after independently qualified C245/App277;
+authorization remains ACTIVE with eight remaining.
 Follow the [shared scope](../ckit/CAMPAIGNS-244-253.md),
 [full contract](../ogi-phylo-results/ten244-goal.txt),
 [direction](../ogi-phylo-results/ten244-direction.json) and
@@ -12,23 +12,26 @@ campaigns remain closed history; their STOP instructions are superseded only for
 these ten new campaigns. Select every next useful scope from the preceding
 implemented, independently reviewed and verified result; advance both tracks.
 
-Preserve the actual1606/UA0 plateau and all1110 reference-aware patterns/29903sites/
-597names. App276's explicit rs_part_bank_add_pair retains a compatible donor when
-A or the caller-selected proper disjoint B implicit family grows; legacy add
-stays primary-only. Resident sources and primary pin subsets survive existing
-format1/format2 bank continuation without a saved B selector or new schema.
-The completed2x3 family has six scores1606/1619/1611/1608/1621/1613UA0. OFF
-scores6; BnB/cached score2 and cover4, with work55,149,427/108,264,539/76,042,287.
-Fresh seeds, strict witnesses and original-source owned verification/reload
-remain mandatory. This is scoped D6 exactness with no new plateau/global optimum
-or forced biological, timing/RSS or isolated cache win. Non-ML/NN parity remains
-unfinished. [Run2 C245/App277](../ckit/CAMPAIGN-245.md) is SELECTED and IN PROGRESS; it is not counted.
-Run2 selects executable unqualified four-byte U/L/UL VLA objects and saved-typedef instances through the existing authored object-admission rule. Larch3 uses existing numeric selection for uncached conditioned BnB, preserving fresh whole seeds and strict/global verifiers while omitting discarded local B final trees. The same complete six-display seedtree domain supplies matched controls; exact new work remains unmeasured.
+App277 uses numeric selection in uncached conditioned BnB and omits discarded local B final trees, retaining fresh seeds, strict witnesses and original owned final verification. On all1110patterns/29903sites/597names, the completed A2xB3 domain remains1606/1619/1611/1608/1621/1613UA0. OFF/uncached/cached work is55,149,427/89,924,733/76,042,287; BnB scores2 and covers4. Preserve1606/UA0 and original observations/reference. Scoped exactness is not global optimality; budget/incomplete/no-winner/convergence remain distinct. Non-ML/NN parity and release qualification remain unfinished.
+Run2 C245/App277 is complete and counted once at2/10. C adds real four-byte integer VLA storage through one authored rule; Larch3 removes discarded uncached B final trees while retaining required verifiers. The full-pattern six-display control and detached reloads pass; all failures, repairs, source/test epochs and actual costs remain external. Later scopes remain unassigned.
 
 After exactly10 new actual both-track completions STOP feature/native/successor
 work and native admission; no11. Finish documents and final audit, then mark goal
 COMPLETE LAST. The scientific contracts below remain binding; older numbered
 scope/STOP paragraphs document closed historical authorizations.
+
+## Verified uncached numeric selection — App277
+
+App277 uses existing verified numeric selection for uncached conditioned BnB, removing discarded local B final trees. Fresh whole A checks, B preparation/search seeds, strict witnesses, original-source simultaneous owned splice/final whole verification and source/bank retirement remain. Public owned optimization, cached/OFF paths, grammar/API/codec stay held.
+
+The same full1110-pattern/29903-site/597-name A2xB3 domain has scores1606/1619/1611/1608/1621/1613, allUA0. OFF scores6 at55,149,427 work; uncached/cached score2 and cover4 with6 bounds/prunes at89,924,733/76,042,287 work. Uncached work falls18,339,806 from108,264,539; emitted nodes5965→3579, clade members95746→57444 and topology-copy bytes524680→314808. Two local final verifications become zero; fresh required verifiers remain. OFF/cached work is unchanged. Both BnB modes still use more work than OFF on this family; no isolated timing/RSS, biological gain or global optimum is claimed.
+
+Exactly4 new native children comprise one fresh restore of the verified three-source D6 bank plus3 fresh owned-output reloads; no source wrappers are loaded. Bank retirement precedes owned scoring/checkpointing. Native child wall/CPU is1.393013636/1.347931 seconds, max single-child RSS59532KiB and summed top-level RS work274,158,727; HOST scoring/audit costs stay separate. ROOT freshly scores all6 whole displays; independent review freshly verifies them again.
+
+App qualifies16/profile:48 results from49 actual attempts. Release retains15 original passes plus one Python-only CLI retry; ASan/UBSan each pass16 on the current epoch. The original new-CLI cache-prefix failure preserves its12/80-call prefix; the reviewed one-line exclusion of the legitimate branch counter preserves all80 calls/cases/caps. Qualified new CLI calls240 require252 actual calls including that prefix. Source682351d4, original tests163f965a and current tests1eb31624 stay distinct; all compiled inputs/nine Release binaries are held through the repair. Ten of717 historical files advance reviewed metrics,707 stay byte-held and two new tests make719. Precommit draft corrections and the runtime failure remain preserved.
+
+[completion checkpoint](../ogi-phylo-results/campaign245-larch277.brsgzvzt/run2-completion-checkpoint.json), [final native audit](../ogi-phylo-results/campaign245-larch277.brsgzvzt/root-native-audit.json), [actual native costs](../ogi-phylo-results/campaign245-larch277.brsgzvzt/root-cost-observations.json), [full-pattern scientific control](../ogi-phylo-results/campaign245-larch277.brsgzvzt/seedtree-uncached-select-receipt.json), [independent actual review](../ogi-phylo-results/campaign245-larch277.brsgzvzt/app-data-review.json).
+No successor scope is selected here; eight campaigns remain authorized.
 
 ## Verified secondary-anchor-aware donor admission — App276
 
