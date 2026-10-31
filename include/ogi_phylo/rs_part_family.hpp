@@ -6,6 +6,9 @@ namespace ogi_phylo {
 struct rs_part_left_cache_metrics {
   uint64_t entries{},rows{},payload_bytes{},charge_bytes{},work{},binding_work{};
   uint64_t tiles{},node_class_cells{},topologies_prepared{},entries_prepared{},hits{},lookups{};
+  // DAG source occurrences include each compiled root separately; unique
+  // nodes/edges retain ordered identity. Compile work is a subset of work.
+  uint64_t dag_source_nodes{},dag_unique_nodes{},dag_unique_edges{},dag_intern_probes{},dag_compile_work{},dag_batches_prepared{};
   bool failed{},cancelled{};
 };
 class rs_part_family;

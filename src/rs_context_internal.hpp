@@ -23,6 +23,16 @@ struct fixed_tree {
   explicit fixed_tree(memory_budget& memory) noexcept
     :nodes{memory,true},children{memory,true},members{memory,true}{}
 };
+// Exact ordered fixed subtrees shared across roots. Children precede parents;
+// an edge list retains repeated-child multiplicity. This is not an OR family.
+struct inside_dag_node {
+  uint64_t logical_leaf{__UINT64_MAX__},children_begin{},child_count{};
+};
+struct inside_dag {
+  buffer<inside_dag_node> nodes;buffer<uint64_t> children,roots;
+  explicit inside_dag(memory_budget& memory) noexcept
+    :nodes{memory,true},children{memory,true},roots{memory,true}{}
+};
 struct message {uint64_t minimum{};uint8_t states{};};
 struct cost_row {uint64_t cost[4]{};};
 
@@ -38,5 +48,12 @@ bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
                  const fixed_tree&,uint64_t first_class,uint64_t count,uint64_t stride,
                  buffer<message>&,buffer<cost_row>& selected_inside,meter&,
                  uint64_t& node_class_cells) noexcept;
+
+// Caller supplies unique_nodes*stride messages. Every class/root response is
+// read from its root message after this complete tile; no outside/reference
+// closure or weight enters these unweighted inside messages.
+bool inside_dag_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
+    const inside_dag&,uint64_t first_class,uint64_t count,uint64_t stride,
+    buffer<message>&,meter&,uint64_t& node_class_cells) noexcept;
 
 } // namespace ogi_phylo::rs_context_detail

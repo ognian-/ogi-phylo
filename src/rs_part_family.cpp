@@ -1149,8 +1149,8 @@ bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination
       const auto prepare_left_entry=[&](uint64_t left,const left_cache_entry*& result) noexcept {
         if(!bind_left_cache())return false;
         auto& cache=*left_cache;auto& stored=*cache.data_;
-        const auto index=stored.partitions[size_t(current_partition)].begin[0]+left;
-        auto*& entry=stored.entries[size_t(index)];
+        const auto requested=stored.partitions[size_t(current_partition)].begin[0]+left;
+        auto* entry=stored.entries[size_t(requested)];
         if(entry&&entry->ready){
           const auto before=report.work;const bool hit=work.take();
           if(!add(cache.metrics_.work,report.work-before,err)||!hit||!add(cache.metrics_.hits,1,err))return false;
@@ -1162,34 +1162,147 @@ bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination
           uint64_t bytes{};
           if(report.classes>__SIZE_MAX__||!checked_mul(report.classes,sizeof(rs_context_detail::cost_row),bytes)||bytes>__SIZE_MAX__)
             return fail(err,errc::overflow,0,"RS LEFT cache row span overflows");
-          const auto allocation_before=query.current();
-          const bool allocated=[&]() noexcept {
-            auto* allocation=query.allocate(sizeof(left_cache_entry),err);if(!allocation)return false;
-            entry=::new(allocation) left_cache_entry{query};
-            if(!entry->rows.resize(size_t(report.classes),err))return false;
-            return add(cache.metrics_.rows,report.classes,err)&&add(cache.metrics_.payload_bytes,bytes,err);
+          rs_context_detail::inside_dag dag{query};buffer<uint64_t> selected_entries{query,true};
+          // The first eligible miss fills every eligible root. Identity-only
+          // p0 still needs no bound; nonzero partitions are never skipped.
+          for(size_t p=0;p<stored.partitions.size();++p){
+            const auto& row=stored.partitions[p];
+            if(!p&&row.row.slot_options[0]==1&&row.row.slot_options[1]==1)continue;
+            for(uint64_t choice=0;choice<row.row.slot_options[0];++choice){
+              if(!work.take())return false;
+              const auto index=row.begin[0]+choice;auto*& next=stored.entries[size_t(index)];
+              if(next)return fail(err,errc::invalid_graph,index,"RS LEFT batch found an incomplete entry");
+              const auto allocation_before=query.current();
+              const bool allocated=[&]() noexcept {
+                auto* allocation=query.allocate(sizeof(left_cache_entry),err);if(!allocation)return false;
+                next=::new(allocation) left_cache_entry{query};
+                if(!next->rows.resize(size_t(report.classes),err))return false;
+                return add(cache.metrics_.rows,report.classes,err)&&add(cache.metrics_.payload_bytes,bytes,err);
+              }();
+              if(!add(cache.metrics_.charge_bytes,query.current()-allocation_before,err)||!allocated||
+                 !selected_entries.push(index,err))return false;
+              query.note_copy(sizeof(uint64_t));
+            }
+          }
+          if(selected_entries.empty())return fail(err,errc::invalid_graph,0,"RS LEFT batch has no eligible roots");
+          const auto compile_before=report.work;
+          const bool compiled=[&]() noexcept {
+            rs_context_detail::fixed_tree tree{query};
+            buffer<uint64_t> local{query,true},table{query,true},kids{query,true};
+            const auto mix=[](uint64_t value) noexcept {
+              value=(value^(value>>30))*uint64_t{0xbf58476d1ce4e5b9ULL};
+              value=(value^(value>>27))*uint64_t{0x94d049bb133111ebULL};return value^(value>>31);
+            };
+            const auto hash_key=[&](uint64_t leaf,const uint64_t* children,uint64_t count,uint64_t& hash) noexcept {
+              hash=mix(leaf==none?uint64_t{0x91e10da5c79e7b1dULL}^count:leaf^uint64_t{0xd1b54a32d192ed03ULL});
+              for(uint64_t c=0;c<count;++c){if(!work.take())return false;hash=mix(hash^mix(children[size_t(c)]+uint64_t{0x9e3779b97f4a7c15ULL}));}
+              return true;
+            };
+            const auto grow=[&]() noexcept {
+              if(table.size()>__SIZE_MAX__/2)return fail(err,errc::overflow,0,"RS LEFT DAG index overflows");
+              const auto capacity=table.empty()?size_t{16}:table.size()*2;
+              if(!table.resize(capacity,err))return false;
+              for(auto& slot:table){if(!work.take())return false;slot=0;}
+              query.note_copy(table.size()*sizeof(uint64_t));
+              for(size_t id=0;id<dag.nodes.size();++id){
+                const auto& node=dag.nodes[id];uint64_t hash{};
+                if(!hash_key(node.logical_leaf,node.child_count?dag.children.data()+size_t(node.children_begin):nullptr,node.child_count,hash))return false;
+                auto slot=size_t(hash)&(capacity-1);
+                for(;;){
+                  if(!work.take()||!add(cache.metrics_.dag_intern_probes,1,err))return false;
+                  if(!table[slot])break;
+                  slot=(slot+1)&(capacity-1);
+                }
+                table[slot]=id+1;query.note_copy(sizeof(uint64_t));
+              }
+              return true;
+            };
+            for(auto index:selected_entries){
+              if(!work.take())return false;
+              const auto& binding=stored.bindings[0][size_t(index)];
+              if(!rs_context_detail::prepare_tree(*binding.source,binding.node,binding.node,tree,work)||
+                 !add(cache.metrics_.topologies_prepared,1,err)||!add(cache.metrics_.dag_source_nodes,tree.nodes.size(),err)||
+                 !local.resize(tree.nodes.size(),err))return false;
+              // One original binding/observation namespace. Exact leaf ranks
+              // and ordered canonical child IDs are the complete key; hashes
+              // only locate candidates and never decide equality.
+              for(size_t id=tree.nodes.size();id-- >0;){
+                if(!work.take())return false;
+                const auto& source=tree.nodes[id];
+                if(source.child_count>__SIZE_MAX__)return fail(err,errc::overflow,id,"RS LEFT DAG child count overflows");
+                if(!kids.resize(size_t(source.child_count),err))return false;
+                for(uint64_t c=0;c<source.child_count;++c){
+                  if(!work.take())return false;
+                  const auto child=tree.children[size_t(source.children_begin+c)];
+                  if(child<=id||child>=tree.nodes.size()||local[size_t(child)]>=dag.nodes.size())
+                    return fail(err,errc::invalid_graph,id,"RS LEFT DAG source child order differs");
+                  kids[size_t(c)]=local[size_t(child)];query.note_copy(sizeof(uint64_t));
+                }
+                if(table.empty()||dag.nodes.size()>=table.size()/2){if(!grow())return false;}
+                uint64_t hash{};if(!hash_key(source.logical_leaf,kids.data(),kids.size(),hash))return false;
+                auto slot=size_t(hash)&(table.size()-1);
+                for(;;){
+                  if(!work.take()||!add(cache.metrics_.dag_intern_probes,1,err))return false;
+                  if(!table[slot]){
+                    const auto first=dag.children.size();
+                    for(auto child:kids){
+                      if(!work.take()||!dag.children.push(child,err))return false;
+                      query.note_copy(sizeof(uint64_t));
+                    }
+                    if(!dag.nodes.push({source.logical_leaf,first,kids.size()},err))return false;
+                    query.note_copy(sizeof(rs_context_detail::inside_dag_node));
+                    local[id]=dag.nodes.size()-1;table[slot]=dag.nodes.size();query.note_copy(2*sizeof(uint64_t));
+                    cache.metrics_.dag_unique_nodes=dag.nodes.size();cache.metrics_.dag_unique_edges=dag.children.size();break;
+                  }
+                  const auto canonical=table[slot]-1;const auto& node=dag.nodes[size_t(canonical)];
+                  bool equal=node.logical_leaf==source.logical_leaf&&node.child_count==kids.size();
+                  if(equal)for(size_t c=0;c<kids.size();++c){
+                    if(!work.take())return false;
+                    if(dag.children[size_t(node.children_begin)+c]!=kids[c]){equal=false;break;}
+                  }
+                  if(equal){local[id]=canonical;query.note_copy(sizeof(uint64_t));break;}
+                  slot=(slot+1)&(table.size()-1);
+                }
+              }
+              if(!work.take()||!dag.roots.push(local[size_t(tree.cut)],err))return false;
+              query.note_copy(sizeof(uint64_t));
+            }
+            return work.take(0);
           }();
-          if(!add(cache.metrics_.charge_bytes,query.current()-allocation_before,err)||!allocated)return false;
-          const auto& binding=stored.bindings[0][size_t(index)];
-          if(!prepare_cached_tree(*binding.source,binding.node,false)||!add(cache.metrics_.topologies_prepared,1,err))return false;
+          if(!add(cache.metrics_.dag_compile_work,report.work-compile_before,err)||!compiled)return false;
+          // Source compiler/index buffers have retired before the tiled plane.
+          uint64_t cells{};
+          if(!checked_mul(dag.nodes.size(),width,cells)||cells>__SIZE_MAX__)
+            return fail(err,errc::overflow,0,"RS LEFT DAG tile span overflows");
+          buffer<rs_context_detail::message> plane{query,true};if(!plane.resize(size_t(cells),err))return false;
           for(uint64_t first=0;first<report.classes;){
             if(!work.take()||!add(report.tiles,1,err)||!add(cache.metrics_.tiles,1,err))return false;
             const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
             const auto before_cells=cache.metrics_.node_class_cells;
-            const bool loaded=rs_context_detail::inside_tile(*anchor,anchor->observations(),cached_tree,first,columns,width,
-              cached_messages,cached_raw,work,cache.metrics_.node_class_cells);
+            const bool loaded=rs_context_detail::inside_dag_tile(*anchor,anchor->observations(),dag,first,columns,width,
+              plane,work,cache.metrics_.node_class_cells);
             if(!add(report.node_class_cells,cache.metrics_.node_class_cells-before_cells,err)||!loaded)return false;
-            for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
-              if(!work.take()||!response(cached_messages[size_t(c)],state,entry->rows[size_t(first+c)].cost[state],err))return false;
-              query.note_copy(sizeof(uint64_t));
+            for(size_t root=0;root<dag.roots.size();++root){
+              auto* destination=stored.entries[size_t(selected_entries[root])];
+              for(uint64_t c=0;c<columns;++c)for(unsigned state=0;state<4;++state){
+                if(!work.take()||!response(plane[size_t(dag.roots[root]*width+c)],state,destination->rows[size_t(first+c)].cost[state],err))return false;
+                query.note_copy(sizeof(uint64_t));
+              }
             }
             first+=columns;
           }
-          if(!work.take(0)||!add(cache.metrics_.entries_prepared,1,err))return false;
-          entry->ready=true;return true;
+          uint64_t completed_entries{},completed_batches{};
+          if(!checked_add(cache.metrics_.entries_prepared,selected_entries.size(),completed_entries)||
+             !checked_add(cache.metrics_.dag_batches_prepared,1,completed_batches))
+            return fail(err,errc::overflow,0,"RS LEFT batch completion counter overflows");
+          if(!work.take(selected_entries.size()))return false;
+          for(auto index:selected_entries)stored.entries[size_t(index)]->ready=true;
+          cache.metrics_.entries_prepared=completed_entries;cache.metrics_.dag_batches_prepared=completed_batches;
+          return true;
         }();
         if(!add(cache.metrics_.work,report.work-before,err)||!prepared)return false;
-        result=entry;return true;
+        result=stored.entries[size_t(requested)];
+        return result&&result->ready?true:fail(err,errc::invalid_graph,requested,"RS LEFT batch did not prepare requested root");
       };
       const auto cached_prefix_bound=[&](uint64_t left,uint64_t& total) noexcept {
         total=0;const auto option=part->options[0][size_t(left)];const auto* source=data_->source(option.source,err);if(!source)return false;

@@ -349,6 +349,9 @@ struct rs_part_pair_conditioned_metrics {
   uint64_t left_cache_entries{},left_cache_rows{},left_cache_payload_bytes{},left_cache_charge_bytes{};
   uint64_t left_cache_work{},left_cache_binding_work{},left_cache_tiles{},left_cache_node_class_cells{};
   uint64_t left_cache_topologies_prepared{},left_cache_entries_prepared{},left_cache_hits{},left_cache_lookups{};
+  // One eager ordered-DAG batch; compilation is a cache-work subset.
+  uint64_t left_cache_dag_source_nodes{},left_cache_dag_unique_nodes{},left_cache_dag_unique_edges{};
+  uint64_t left_cache_dag_intern_probes{},left_cache_dag_compile_work{},left_cache_dag_batches_prepared{};
 };
 struct resident_rs_part_bank_pair_report {
   rs_part_bank_handle bank{};rs_fold_handle result{};rs_part_bank_stats family{};

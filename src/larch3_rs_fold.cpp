@@ -613,6 +613,12 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
         out.left_cache_entries_prepared=m.entries_prepared;
         out.left_cache_hits=m.hits;
         out.left_cache_lookups=m.lookups;
+        out.left_cache_dag_source_nodes=m.dag_source_nodes;
+        out.left_cache_dag_unique_nodes=m.dag_unique_nodes;
+        out.left_cache_dag_unique_edges=m.dag_unique_edges;
+        out.left_cache_dag_intern_probes=m.dag_intern_probes;
+        out.left_cache_dag_compile_work=m.dag_compile_work;
+        out.left_cache_dag_batches_prepared=m.dag_batches_prepared;
       }
     } snapshot{left_cache,conditioned};
     for(uint64_t ordinal=0;ordinal<pair.side_derivations[0];++ordinal){

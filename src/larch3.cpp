@@ -3092,6 +3092,9 @@ bool part_bank_response_pair(FILE* output,const workspace& owner,const resident_
     }
     if(cached){
       const response_number cache_fields[]{
+        {"conditioned_left_cache_dag_source_nodes",c.left_cache_dag_source_nodes},{"conditioned_left_cache_dag_unique_nodes",c.left_cache_dag_unique_nodes},
+        {"conditioned_left_cache_dag_unique_edges",c.left_cache_dag_unique_edges},{"conditioned_left_cache_dag_intern_probes",c.left_cache_dag_intern_probes},
+        {"conditioned_left_cache_dag_compile_work",c.left_cache_dag_compile_work},{"conditioned_left_cache_dag_batches_prepared",c.left_cache_dag_batches_prepared},
         {"conditioned_left_cache_entries",c.left_cache_entries},{"conditioned_left_cache_rows",c.left_cache_rows},
         {"conditioned_left_cache_payload_bytes",c.left_cache_payload_bytes},{"conditioned_left_cache_charge_bytes",c.left_cache_charge_bytes},
         {"conditioned_left_cache_work",c.left_cache_work},{"conditioned_left_cache_binding_work",c.left_cache_binding_work},

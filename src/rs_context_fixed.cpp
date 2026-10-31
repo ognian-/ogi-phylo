@@ -201,4 +201,68 @@ bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const f
   return work.take(0);
 }
 
+bool inside_dag_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const inside_dag& dag,
+    uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,
+    meter& work,uint64_t& node_class_cells) noexcept {
+  if(!work.take(0))return false;
+  if(!mask_owner.usable()||!global_classes.usable()||dag.nodes.empty()||dag.roots.empty())
+    return fail(work.err,errc::invalid_graph,0,"RS inside DAG inputs are unavailable");
+  if(&mask_owner.observations()!=&global_classes)
+    return fail(work.err,errc::unsupported,0,"RS inside DAG needs the exact observation owner");
+  if(first_class>global_classes.class_count()||count>global_classes.class_count()-first_class||count>stride)
+    return fail(work.err,errc::invalid_graph,first_class,"RS inside DAG class span is invalid");
+  uint64_t cells{};
+  if(!checked_mul(dag.nodes.size(),stride,cells)||cells>__SIZE_MAX__)
+    return fail(work.err,errc::overflow,0,"RS inside DAG plane span overflows");
+  if(plane.size()<cells)return fail(work.err,errc::invalid_graph,0,"RS inside DAG plane is too small");
+  for(auto root:dag.roots){
+    if(!work.take())return false;
+    if(root>=dag.nodes.size())return fail(work.err,errc::invalid_graph,root,"RS inside DAG root is invalid");
+  }
+  for(size_t id=0;id<dag.nodes.size();++id){
+    const auto& node=dag.nodes[id];
+    if(node.children_begin>dag.children.size()||node.child_count>dag.children.size()-node.children_begin)
+      return fail(work.err,errc::invalid_graph,id,"RS inside DAG child span is invalid");
+    if((node.logical_leaf!=none&&node.child_count)||(node.logical_leaf==none&&!node.child_count))
+      return fail(work.err,errc::invalid_graph,id,"RS inside DAG form kind is invalid");
+    for(uint64_t column=0;column<count;++column){
+      if(!work.take())return false;
+      if(!checked_add(node_class_cells,1,node_class_cells))
+        return fail(work.err,errc::overflow,id,"RS inside DAG cell counter overflows");
+      const auto class_id=first_class+column;const auto* cls=global_classes.class_info(class_id);
+      if(!cls)return fail(work.err,errc::invalid_graph,class_id,"RS inside DAG class is invalid");
+      cost_row inside{};for(unsigned state=0;state<4;++state)inside.cost[state]=infinity;
+      if(node.logical_leaf!=none){
+        uint8_t allowed{};if(!mask_owner.mask(node.logical_leaf,cls->representative_site,allowed,work.err))return false;
+        if(!allowed||allowed>15)return fail(work.err,errc::invalid_graph,id,"RS inside DAG mask is invalid");
+        for(unsigned state=0;state<4;++state)if(allowed&(1u<<state))inside.cost[state]=0;
+      }else{
+        for(unsigned state=0;state<4;++state){
+          uint64_t cost{};
+          // Every ordered edge contributes, including repeated child IDs.
+          for(uint64_t c=0;c<node.child_count;++c){
+            if(!work.take())return false;
+            const auto child=dag.children[size_t(node.children_begin+c)];
+            if(child>=id)return fail(work.err,errc::invalid_graph,id,"RS inside DAG child order is invalid");
+            const auto& value=plane[size_t(child*stride+column)];
+            if(!value.states||value.states>15||value.minimum==infinity)
+              return fail(work.err,errc::invalid_graph,id,"RS inside DAG child message is unavailable");
+            uint64_t attached{};
+            if(!sum_cost(value.minimum,uint64_t(!(value.states&(1u<<state))),attached,work.err)||
+               !sum_cost(cost,attached,cost,work.err))return false;
+          }
+          inside.cost[state]=cost;
+        }
+      }
+      auto minimum=inside.cost[0];
+      for(unsigned state=1;state<4;++state)if(inside.cost[state]<minimum)minimum=inside.cost[state];
+      if(minimum==infinity)return fail(work.err,errc::invalid_graph,id,"RS inside DAG has no allowed state");
+      uint8_t states{};
+      for(unsigned state=0;state<4;++state)if(inside.cost[state]==minimum)states|=uint8_t(1u<<state);
+      plane[size_t(id*stride+column)]={minimum,states};
+    }
+  }
+  return work.take(0);
+}
+
 } // namespace ogi_phylo::rs_context_detail
