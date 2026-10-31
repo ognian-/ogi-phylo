@@ -1,5 +1,30 @@
 # ogi-phylo campaign results
 
+## Active authorization — C254–263 / App286–295
+
+**0/10 new actual completions; authorization ACTIVE.** The completed
+[C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) remains closed and
+unrecounted. This new authorization supersedes its STOP only for ten NEW campaigns.
+Each campaign must advance ckit/C, Larch3 and an explicit libogi implementation
+or production-adoption frontier. Utility review, unchanged epochs and “existing
+utilities suffice” notes alone do not supply a completion. Mature shared
+contracts and concrete consumer consolidation qualify; speculative APIs do not.
+
+Choose each next bounded scope from the preceding implemented, independently
+reviewed and verified result. No ten-scope preassignment. Follow
+[shared scope](../ckit/CAMPAIGNS-254-263.md),
+[active utility plan](../libogi/PLAN-CONSUMER-UTILITIES.md),
+[utility results](../libogi/CONSUMER-UTILITIES-RESULTS.md),
+[actual ledger](../ogi-phylo-results/ten254-state.json) and the
+[full contract](../ogi-phylo-results/ten254-goal.txt).
+ROOT owns max4 compiler jobs globally and all native admission; authors do not
+build. Production is reviewed/compiled/committed source-first; original reviewed
+tests commit before first runtime. Preserve actual failures and user changes;
+local commits, no push. At exactly ten verified three-line completions STOP
+feature/native/successor work immediately; no eleventh. Finish documents and
+closure audit, then mark the tool goal COMPLETE last. Full C/grammar migration,
+non-ML/NN parity and release remain unfinished.
+
 ## Current authorization — C244–253 / App276–285
 
 **10/10 new actual completions; authorization COMPLETE; zero remaining; immediate STOP/no eleventh.**
