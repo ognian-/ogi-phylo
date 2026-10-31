@@ -1,30 +1,16 @@
 # ogi-phylo campaign results
 
-## Run4 selected — C257 / App289; 3/10 actual completions
+## Run4 complete — C257 / App289; 4/10 actual completions
 
-This scope follows verified C256/App288. C257 extends independent authored
-sizeof-array element admission to qualified scalar fixed and runtime types. Bounds still
-evaluate once; type-only sizeof needs no object storage. Saved-Row capture,
-new alias qualification, pointer transport and initializer policies remain separate.
+App289 adds `rs_part_bank_global_bnb`, a distinct source-owned fixed-three-clade search. A NEW original whole witness owns the global UB; complete current-C bounds join fresh outside D. Every strict improvement requires an ORIGINAL whole witness before UB/UA changes, and the final ORIGINAL owned output is independently scored again. Pending C never acquires a local SELECT UB or escapes; only global ordinal0 is pre-scored. Old local-BnB, pair/OFF, public APIs and codecs retain their contracts.
 
-App289 adds rs_part_bank_global_bnb, a distinct private whole-query search with an internally owned
-global incumbent. A fresh whole original seed establishes its upper bound;
-complete current-C bounds filter the ordered triple domain. Every strict gain
-must pass ORIGINAL whole verification before updating that incumbent, and the
-final ORIGINAL owned output is verified again. Existing local SELECT/BnB,
-pair/OFF and public materialization contracts remain held. The preceding
-conditional query used109237686 work versus104004645 OFF. Any saving is unmeasured.
+The complete597-name /29903-site /1110-pattern A2×B3×C2 control retains first ordinal0, TOTAL1606 /UA0. Fresh OFF uses104004645 work, old local-BnB109237686 and the new global query73499983. Global scores one tuple and covers eleven through six complete-class bounds. This is an actual query-work reduction, not an isolated timing/RSS or biological gain.
 
-The libogi line adopts existing parse_decimal_u64 in C's signed argument
-magnitude and both scientific import tools. Sign/i32 limits, diagnostics,
-worker/budget checks, input/output policy and allocation remain local. No new
-generic API or header-interoperability change is proposed.
-[Selected scope](../ogi-phylo-results/campaign257-larch289.xez362u2/selected-scope.json)
-binds independent reviews and disjoint ownership. Production, focused profiles
-and full-pattern independent science remain pending. Count stays3/10; no later
-scope is selected. Full C, grammar migration, non-ML/NN parity and release
-qualification remain unfinished.
+[Qualification](../ogi-phylo-results/campaign257-larch289.xez362u2/app-qualification.json) records **24 qualified /28 actual CTests** and **600 selected CLI children**:390 new plus210 existing. Seven Release passes remain held; one final native retry and FIRST sanitizer8+8 pass. One test-compile failure and four failed new-native attempts remain preserved. Only new-test helper names and CDRA positive-owner capacities changed; all750 historical files and production source stay held. [Source-first](../ogi-phylo-results/campaign257-larch289.xez362u2/app-source-first.json) binds eleven files; production compilation counts93 initial plus3 token-identical warning-cleanup TUs.
 
+[Manual science review](../ogi-phylo-results/campaign257-larch289.xez362u2/app-data-review.json) and [phase/cost breakdown](../ogi-phylo-results/campaign257-larch289.xez362u2/science-work-breakdown.json) bind three identical owned PBs after bank retirement and three fresh reloads. [Campaign detail](../ckit/CAMPAIGN-257.md) preserves the CDRA metadata-floor finding and every failure.
+
+Six campaigns remain authorized after this coordinated completion. No successor scope is selected or preassigned. Full C, grammar migration, broader RS/non-ML/NN parity and release qualification remain unfinished.
 
 ## Run3 complete — C256 / App288; 3/10 actual completions
 
