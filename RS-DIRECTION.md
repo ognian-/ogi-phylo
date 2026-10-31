@@ -1,5 +1,23 @@
 # Larch3 RS implementation direction
 
+## Run1 selected — C254 / App286; 0/10 actual completions
+
+The independently reviewed first scope is selected for implementation. C254
+extends existing aggregate-copy rules to canonical 1/2/4-byte scalar leaves,
+keeping current geometry, qualification and lexical initialization checks.
+App286 adds an exhaustive simultaneous product of three proper disjoint clades;
+the real seedtree control expands from A2 × B3 to A2 × B3 × C2 = 12 displays.
+Libogi gains a borrowed byte-callback allocator with immediate C call-storage
+and preprocessor-storage adoptions; fallback policy stays in C, and a transferred
+PP bank retires through its original provider. These are selected scopes, not
+implemented or measured results. New scientific scores are unmeasured.
+
+[Selected scope](../ogi-phylo-results/campaign254-larch286.pujje62k/selected-scope.json)
+links independent reviews and disjoint ownership. ROOT alone admits native work.
+Production review/compile/commit precedes runtime; independently reviewed original
+tests commit before their first run. Count only the verified three-line result.
+
+
 ## Active authorization — C254–263 / App286–295
 
 **0/10 new actual completions; authorization ACTIVE.** The completed
