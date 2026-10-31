@@ -92,7 +92,7 @@ class RsPartBankPairSelectCli(unittest.TestCase):
                              int(previous["conditioned_b_preparation_seed_verifications"]))
             self.assertEqual(int(row["conditioned_b_preparation_seed_work"]),
                             int(previous["conditioned_b_preparation_seed_work"]))
-            self.assertEqual(row["conditioned_b_preparation_seed_work"] == "0", da == 1)
+            self.assertEqual(row["conditioned_b_preparation_seed_work"], "0")
             # Both modes use original B on A0 and still owe fresh search seeds;
             # record their actual measured work.
             self.assertGreater(int(row["conditioned_b_search_identity_work"]), 0)

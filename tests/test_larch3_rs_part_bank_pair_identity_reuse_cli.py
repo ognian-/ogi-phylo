@@ -71,15 +71,16 @@ class RsPartBankPairIdentityReuseCli(unittest.TestCase):
             self.assertEqual((row["conditioned_prefixes_completed"], row["conditioned_a_materializations"],
                               row["conditioned_working_restorations"]), (str(da), str(da - 1), str(da - 1)))
             self.assertEqual((row["conditioned_b_rebuilds"], row["conditioned_b_preparation_seed_verifications"]),
-                             (str(da - 1),) * 2)
+                             (str(da - 1), "0"))
             self.assertEqual((row["conditioned_b_search_identity_verifications"], row["conditioned_b_selections_completed"],
                               row["conditioned_b_selections_verified"]), (str(da),) * 3)
             self.assertEqual(row["conditioned_b_final_verifications"], "0")
-            for key in ("conditioned_b_preparation_work", "conditioned_b_preparation_seed_work"):
+            for key in ("conditioned_b_preparation_work",):
                 if da == 1:
                     self.assertEqual(row[key], "0")
                 else:
                     self.assertGreater(int(row[key]), 0)
+            self.assertEqual(row["conditioned_b_preparation_seed_work"], "0")
             self.assertGreater(int(row["preparation_work"]), 0)  # Original B is still prepared once.
             for key in ("conditioned_a_verification_work", "conditioned_b_selector_work",
                         "conditioned_correspondence_work", "conditioned_b_search_identity_work"):
@@ -102,7 +103,7 @@ class RsPartBankPairIdentityReuseCli(unittest.TestCase):
                                                          "partitioned", storage, values=values)
                 self.assertEqual(declared["a"]["coordinates"], [(0, 0, 0), (1, 0, 0)])
                 self.assertEqual((row["conditioned_b_rebuilds"], row["conditioned_b_preparation_seed_verifications"],
-                                  row["conditioned_b_search_identity_verifications"]), ("1", "1", "2"))
+                                  row["conditioned_b_search_identity_verifications"]), ("1", "0", "2"))
                 self.assertEqual(expected["selected"], 3 if first == 0 else 0)
                 if first == 0:
                     self.assertEqual(tuple(row[k] for k in ("a_selected_partition", "a_left_choice", "a_right_choice",
@@ -149,7 +150,7 @@ class RsPartBankPairIdentityReuseCli(unittest.TestCase):
                 self.assertEqual((declared["a"]["derivations"], declared["b"]["derivations"]), (4, 4))
                 self.assertEqual((row["conditioned_b_rebuilds"], row["conditioned_b_preparation_seed_verifications"],
                                   row["conditioned_b_search_identity_verifications"], row["conditioned_right_cache_solvers_prepared"],
-                                  row["conditioned_right_cache_partitions_prepared"]), ("3", "3", "4", "4", "8"))
+                                  row["conditioned_right_cache_partitions_prepared"]), ("3", "0", "4", "4", "8"))
                 self.assertEqual(expected["selected"], 2 if observations is nonzero else 13)
 
     def test_saved_product_work_byte_censors_and_recovery(self):

@@ -70,7 +70,7 @@ l::resident_rs_part_bank_pair_report query(l::workspace& w,l::rs_part_bank_handl
     const auto local_gains=x.kind==model::ordinary&&!x.original?1u:0u;
     CHECK(c.b_incumbents_verified==local_gains&&q.incumbents_verified==uint64_t(t.total<before.family.seed_score));
     CHECK(c.prefixes_started==da&&c.prefixes_completed==da&&c.working_restorations==(da-1)&&c.a_materializations==(da-1)&&c.a_verification_work==da*whole_work(d)&&c.a_work>=c.a_verification_work);
-    CHECK(c.b_rebuilds==da-1&&c.b_preparation_seed_verifications==da-1&&c.b_search_identity_verifications==da&&c.b_search_identity_work==da*whole_work(d)&&c.b_search_identity_work<=c.b_search_work&&c.b_selector_work&&c.correspondence_work);
+    CHECK(c.b_rebuilds==da-1&&!c.b_preparation_seed_verifications&&c.b_search_identity_verifications==da&&c.b_search_identity_work==da*whole_work(d)&&c.b_search_identity_work<=c.b_search_work&&c.b_selector_work&&c.correspondence_work);
     CHECK(!c.b_final_verifications&&c.b_selections_completed==da&&c.b_selections_verified==da&&q.temporary_restorations==c.b_incumbents_verified);
     const auto emissions=da+c.b_incumbents_verified;
     CHECK(q.materialized_nodes==19*emissions&&q.materialized_clade_members==48*emissions&&q.topology_copy_bytes==copy_bytes*emissions);

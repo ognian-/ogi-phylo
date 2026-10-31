@@ -35,7 +35,7 @@ class UncachedPreparedReuseCli(previous.UncachedSelectionCli):
         cached = self.row(actual, "rs_part_bank_bnb_cached winner ")
         da = declared["a"]["derivations"]
         self.assertEqual((row["conditioned_b_rebuilds"], row["conditioned_b_preparation_seed_verifications"]),
-                         (str(da-1),) * 2)
+                         (str(da-1), "0"))
         self.assertEqual(row["conditioned_b_rebuilds"], cached["conditioned_b_rebuilds"])
         self.assertEqual(row["conditioned_b_preparation_seed_work"], cached["conditioned_b_preparation_seed_work"])
         self.assertEqual(tuple(row[k] for k in ("conditioned_a_materializations", "conditioned_working_restorations",

@@ -66,7 +66,7 @@ class RsPartBankPairIdentitySeedCli(unittest.TestCase):
             return row, expected
         da = declared["a"]["derivations"]
         self.assertEqual((row["conditioned_a_materializations"], row["conditioned_working_restorations"]),
-                         (str(da - 1),) * 2)
+                         ("0", str(da - 1)))
         self.assertEqual(row["identity_verifications"], "1")
         self.assertEqual(int(row["identity_verifications"]) + int(row["conditioned_a_materializations"]), da)
         self.assertEqual((row["seed_verified"], row["identity_nodes"], row["identity_classes"]),
@@ -81,7 +81,7 @@ class RsPartBankPairIdentitySeedCli(unittest.TestCase):
         self.assertGreater(int(row["conditioned_b_search_identity_work"]), 0)
         self.assertLessEqual(int(row["conditioned_b_search_identity_work"]), int(row["conditioned_b_search_work"]))
         self.assertEqual((row["conditioned_b_preparation_seed_verifications"], row["conditioned_b_rebuilds"]),
-                         (str(da - 1),) * 2)
+                         ("0", str(da - 1)))
         if da == 1:
             self.assertEqual(row["conditioned_a_verification_work"], row["identity_work"])
             self.assertEqual((row["working_peak_bytes"], row["working_current_bytes"],

@@ -55,7 +55,7 @@ def scientific(self, row, declared, observations, mode):
                   conditioned_prefixes_started=str(da), conditioned_prefixes_completed=str(da),
                   conditioned_a_materializations=str(da - 1), conditioned_b_rebuilds=str(da - 1),
                   conditioned_working_restorations=str(da - 1),
-                  conditioned_b_preparation_seed_verifications=str(da - 1),
+                  conditioned_b_preparation_seed_verifications="0",
                   conditioned_b_search_identity_verifications=str(da), conditioned_b_final_verifications="0",
                   conditioned_b_selections_completed=str(da), conditioned_b_selections_verified=str(da),
                   conditioned_b_incumbents_verified=str(counts["gains"]),
@@ -78,11 +78,12 @@ def scientific(self, row, declared, observations, mode):
     self.assertLessEqual(int(row["working_peak_bytes"]), int(row["working_limit_bytes"]))
     self.assertGreater(int(row["conditioned_b_selector_work"]), 0)
     self.assertGreater(int(row["conditioned_correspondence_work"]), 0)
-    for key in ("conditioned_b_preparation_work", "conditioned_b_preparation_seed_work"):
+    for key in ("conditioned_b_preparation_work",):
         if da == 1:
             self.assertEqual(row[key], "0")
         else:
             self.assertGreater(int(row[key]), 0)
+    self.assertEqual(row["conditioned_b_preparation_seed_work"], "0")
     self.assertGreater(int(row["conditioned_b_search_identity_work"]), 0)
     self.assertEqual(1 + int(row["conditioned_a_materializations"]), da)
     self.assertGreater(int(row["conditioned_a_verification_work"]), 0)
