@@ -88,9 +88,16 @@ class RsPartBankPairSelectCli(unittest.TestCase):
             new_emissions = da + expected["counts"]["gains"] + 1
             self.assertEqual(int(row["topology_copy_bytes"]) * old_emissions,
                              int(previous["topology_copy_bytes"]) * new_emissions)
-            for key in ("conditioned_b_preparation_seed_verifications", "conditioned_b_search_identity_verifications",
-                        "conditioned_b_preparation_seed_work", "conditioned_b_search_identity_work",
-                        "conditioned_a_verification_work"):
+            self.assertEqual(int(row["conditioned_b_preparation_seed_verifications"]) + 1,
+                             int(previous["conditioned_b_preparation_seed_verifications"]))
+            self.assertLess(int(row["conditioned_b_preparation_seed_work"]),
+                            int(previous["conditioned_b_preparation_seed_work"]))
+            self.assertEqual(row["conditioned_b_preparation_seed_work"] == "0", da == 1)
+            # Original B source IDs/layout can differ from the A0-emitted fold;
+            # retain the fresh search seed, recording its actual measured work.
+            self.assertGreater(int(row["conditioned_b_search_identity_work"]), 0)
+            self.assertLessEqual(int(row["conditioned_b_search_identity_work"]), int(row["conditioned_b_search_work"]))
+            for key in ("conditioned_b_search_identity_verifications", "conditioned_a_verification_work"):
                 self.assertEqual(row[key], previous[key])
                 self.assertGreater(int(row[key]), 0)
         # Two-argument cached queries keep the public owned-display finish and

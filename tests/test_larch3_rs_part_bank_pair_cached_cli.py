@@ -163,8 +163,10 @@ class RsPartBankPairCachedCli(unittest.TestCase):
                          (states[0]["bank_generation"], states[0]["bank_version"]))
         common = ("total", "ua", "selected_derivation", "a_selected_derivation", "b_selected_derivation",
                   "candidates_scored", "conditioned_covered_derivations", "conditioned_bounds", "conditioned_pruned_prefixes",
-                  "conditioned_b_preparation_seed_verifications", "conditioned_b_search_identity_verifications")
+                  "conditioned_b_search_identity_verifications")
         self.assertEqual(tuple(cached[k] for k in common), tuple(uncached[k] for k in common))
+        self.assertEqual(int(cached["conditioned_b_preparation_seed_verifications"]) + 1,
+                         int(uncached["conditioned_b_preparation_seed_verifications"]))
         plain = self.row(actual, "rs_part_bank_joint off ")
         self.assertEqual((plain["search"], plain["total"], plain["ua"], plain["selected_derivation"], plain["candidates_scored"]),
                          ("exhaustive", str(expected["value"][0]), str(expected["value"][1]), str(expected["selected"]), str(declared["derivations"])))
