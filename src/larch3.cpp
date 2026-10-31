@@ -3084,6 +3084,12 @@ bool part_bank_response_pair(FILE* output,const workspace& owner,const resident_
     };
     if(!response_numbers(output,conditioned_fields,sizeof(conditioned_fields)/sizeof(*conditioned_fields),false)||
        !part_bank_response_file_budget(output,report.working,"working"))return false;
+    if(!cached){
+      const response_number selection_fields[]{
+        {"conditioned_b_selections_completed",c.b_selections_completed},{"conditioned_b_selections_verified",c.b_selections_verified}
+      };
+      if(!response_numbers(output,selection_fields,sizeof(selection_fields)/sizeof(*selection_fields),false))return false;
+    }
     if(cached){
       const response_number cache_fields[]{
         {"conditioned_right_cache_rows",c.right_cache_rows},{"conditioned_right_cache_payload_bytes",c.right_cache_payload_bytes},

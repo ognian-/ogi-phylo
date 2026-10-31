@@ -602,7 +602,7 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
       // Nonzero partitions' (0,0) choices still need their actual owned prefix.
       const bool reuse_original=limits.cache_right&&ordinal==0&&a_choice.partition==0&&
         a_choice.left==0&&a_choice.right==0&&a_choice.derivation==0;
-      ++conditioned.prefixes_started;bool prefix_output_attempted{},local_output_attempted{};
+      ++conditioned.prefixes_started;bool prefix_output_attempted{};
       const bool prefix_ok=[&]() noexcept {
         rs_fold prefix{};
         if(reuse_original){
@@ -680,10 +680,11 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
           return true;
         }();
         if(!plus(conditioned.correspondence_work,report.work-before)||!corresponds)return false;
-        rs_fold local_output{};rs_part_joint_selection selection{};rs_part_joint_metrics searched{};rs_part_joint_limits search{};
-        search.kernel=remaining();search.bnb=true;search.cache_right=limits.cache_right;local_output_attempted=!limits.cache_right;
-        const bool optimized=limits.cache_right?selected_b.select(selection,out,query,search,searched,err):
-          selected_b.optimize(local_output,out,query,search,searched,err);
+        rs_part_joint_selection selection{};rs_part_joint_metrics searched{};rs_part_joint_limits search{};
+        search.kernel=remaining();search.bnb=true;search.cache_right=limits.cache_right;
+        // Both conditioned modes need only the verified numeric winner here.
+        // The final owned display is spliced from the original two families.
+        const bool optimized=selected_b.select(selection,out,query,search,searched,err);
         if(!charge(searched.work,conditioned.b_search_work)||!plus(conditioned.b_search_identity_work,searched.identity_work)||
            !plus(conditioned.b_search_identity_verifications,searched.identity_verifications)||!plus(conditioned.b_incumbents_verified,searched.incumbents_verified)||
            !plus(pair.candidates_scored,searched.candidates_scored)||!plus(conditioned.covered_derivations,searched.covered_derivations)||
@@ -707,28 +708,24 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
              !plus(conditioned.right_cache_solvers_prepared,uint64_t(searched.cache_prepared)))return false;
         }
         report.cancelled=report.cancelled||searched.cancelled;if(!optimized)return false;
-        if(limits.cache_right){
-          if(!selection.completed||!selection.verified||searched.verified||searched.final_display.materialized||
-             searched.final_display.verified||searched.final_display.verification.completed)
-            return fail(err,errc::invalid_graph,ordinal,"RS conditioned numeric selection finish differs");
-          if(!plus(conditioned.b_selections_completed,1)||!plus(conditioned.b_selections_verified,1))return false;
-        }else ++conditioned.b_final_verifications;
+        if(!selection.completed||!selection.verified||searched.verified||searched.final_display.materialized||
+           searched.final_display.verified||searched.final_display.verification.completed)
+          return fail(err,errc::invalid_graph,ordinal,"RS conditioned numeric selection finish differs");
+        if(!plus(conditioned.b_selections_completed,1)||!plus(conditioned.b_selections_verified,1))return false;
         if(searched.derivations!=pair.side_derivations[1])return fail(err,errc::invalid_graph,ordinal,"RS conditioned B search domain differs");
-        const auto local_derivation=limits.cache_right?selection.derivation:searched.selected_derivation;
-        const auto local_score=limits.cache_right?selection.score:searched.score;
-        const auto local_ua=limits.cache_right?selection.ua_score:searched.ua_score;
+        const auto local_derivation=selection.derivation;
+        const auto local_score=selection.score;
+        const auto local_ua=selection.ua_score;
         uint64_t global{};if(!checked_mul(ordinal,pair.side_derivations[1],global)||!checked_add(global,local_derivation,global))
           return fail(err,errc::overflow,ordinal,"RS conditioned original tuple overflows");
         if(local_score<best){best=local_score;best_ua=local_ua;pair.selected_derivation=global;
-          pair.selected[0]=a_choice;pair.selected[1]=limits.cache_right?
-            rs_part_pair_choice{selection.partition,selection.choices[0],selection.choices[1],selection.derivation}:
-            rs_part_pair_choice{searched.selected_partition,searched.choices[0],searched.choices[1],searched.selected_derivation};++pair.incumbents_verified;}
+          pair.selected[0]=a_choice;pair.selected[1]=
+            rs_part_pair_choice{selection.partition,selection.choices[0],selection.choices[1],selection.derivation};++pair.incumbents_verified;}
         return !cancellation.stop_requested()||fail(err,errc::resource_limit,report.work,"RS conditioned pair cancelled after prefix");
       }();
       if(working.current()!=working_baseline||output->current()!=pair.output_baseline_bytes)
         return fail(err,errc::invalid_graph,ordinal,"RS conditioned prefix backing did not retire");
       if(prefix_output_attempted)++conditioned.working_restorations;
-      if(local_output_attempted)++pair.temporary_restorations;
       if(!prefix_ok)return false;
       ++conditioned.prefixes_completed;
     }
