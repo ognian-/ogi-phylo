@@ -52,4 +52,4 @@ def prediction(declared, observations):
     if sums["scored"] + sums["covered"] != declared["derivations"]:
         raise AssertionError("complete combined domain required")
     return dict(full, locals=locals, counts=sums, global_gains=gains,
-                working_restorations=da, temporary_restorations=da + sums["gains"])
+                working_restorations=da, temporary_restorations=sums["gains"])

@@ -71,8 +71,8 @@ l::resident_rs_part_bank_pair_report query(l::workspace& w,l::rs_part_bank_handl
     CHECK(c.b_incumbents_verified==local_gains&&q.incumbents_verified==uint64_t(t.total<before.family.seed_score));
     CHECK(c.prefixes_started==da&&c.prefixes_completed==da&&c.working_restorations==(mode==2?da-1:da)&&c.a_materializations==(mode==2?da-1:da)&&c.a_verification_work==da*whole_work(d)&&c.a_work>=c.a_verification_work);
     CHECK(c.b_rebuilds==(mode==2?da-1:da)&&c.b_preparation_seed_verifications==(mode==2?da-1:da)&&c.b_search_identity_verifications==da&&c.b_search_identity_work==da*whole_work(d)&&c.b_search_identity_work<=c.b_search_work&&c.b_selector_work&&c.correspondence_work);
-    CHECK(c.b_final_verifications==(mode==2?0u:da)&&c.b_selections_completed==(mode==2?da:0u)&&c.b_selections_verified==(mode==2?da:0u)&&q.temporary_restorations==(mode==2?0u:da)+c.b_incumbents_verified);
-    const auto emissions=(mode==2?da-1:2*da)+c.b_incumbents_verified+1;
+    CHECK(!c.b_final_verifications&&c.b_selections_completed==da&&c.b_selections_verified==da&&q.temporary_restorations==c.b_incumbents_verified);
+    const auto emissions=(mode==2?da-1:da)+c.b_incumbents_verified+1;
     CHECK(q.materialized_nodes==19*emissions&&q.materialized_clade_members==48*emissions&&q.topology_copy_bytes==copy_bytes*emissions);
     if(mode==2&&da==1)CHECK(c.a_work==whole_work(d)+3&&!r.working.peak_bytes&&!r.working.allocations&&!r.working.tracked_copy_bytes&&!c.b_preparation_work&&!c.b_preparation_seed_work);
   }else CHECK(!c.prefixes_started&&q.candidates_scored==da*db&&q.materialized_nodes==19*da*db);

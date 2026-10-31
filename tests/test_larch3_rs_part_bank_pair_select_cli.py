@@ -67,24 +67,24 @@ class RsPartBankPairSelectCli(unittest.TestCase):
             row, expected = cached_suite.RsPartBankPairCachedCli.bounded_fields(
                 self, actual, declared, observations, mode, cached=False, name=name, charge_probe=charge_probe)
             self._uncached = row
-            self.assertNotIn("conditioned_b_selections_completed", row)
-            self.assertNotIn("conditioned_b_selections_verified", row)
+            self.assertEqual(row["conditioned_b_selections_completed"], str(declared["a"]["derivations"]))
+            self.assertEqual(row["conditioned_b_selections_verified"], str(declared["a"]["derivations"]))
             return row, expected
         row = self.row(actual, "rs_part_bank_bnb_cached " + name + " ")
         row, expected = selection.cached_fields(self, row, declared, observations, mode, charge_probe)
         da = declared["a"]["derivations"]
-        # The old public optimize path still has a full local B final display.
-        # Cached select removes each local B final and the original A0 display.
+        # Both conditioned paths select numeric B choices.
+        # Cached mode alone omits the original A0 working display.
         previous = getattr(self, "_uncached", None)
         if previous is not None:
-            self.assertEqual(int(previous["conditioned_b_final_verifications"]), da)
-            self.assertEqual(int(previous["materialized_nodes"]) - int(row["materialized_nodes"]), 19 * (da + 1))
-            self.assertEqual(int(previous["materialized_clade_members"]) - int(row["materialized_clade_members"]), 48 * (da + 1))
-            self.assertEqual(int(previous["temporary_restorations"]) - int(row["temporary_restorations"]), da)
+            self.assertEqual(previous["conditioned_b_final_verifications"], "0")
+            self.assertEqual(int(previous["materialized_nodes"]) - int(row["materialized_nodes"]), 19)
+            self.assertEqual(int(previous["materialized_clade_members"]) - int(row["materialized_clade_members"]), 48)
+            self.assertEqual(previous["temporary_restorations"], row["temporary_restorations"])
             self.assertLess(int(row["topology_copy_bytes"]), int(previous["topology_copy_bytes"]))
             # All complete fixedbinary fixture emissions have N19/P9/S18.
             # Compare their actual copy charge without hardcoding sizeof.
-            old_emissions = 2 * da + expected["counts"]["gains"] + 1
+            old_emissions = da + expected["counts"]["gains"] + 1
             new_emissions = da + expected["counts"]["gains"]
             self.assertEqual(int(row["topology_copy_bytes"]) * old_emissions,
                              int(previous["topology_copy_bytes"]) * new_emissions)
