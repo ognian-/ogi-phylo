@@ -74,17 +74,17 @@ class RsPartBankPairSelectCli(unittest.TestCase):
         row, expected = selection.cached_fields(self, row, declared, observations, mode, charge_probe)
         da = declared["a"]["derivations"]
         # Both conditioned paths select numeric B choices.
-        # Cached mode alone omits the original A0 working display.
+        # Both modes omit the original A0 working display.
         previous = getattr(self, "_uncached", None)
         if previous is not None:
             self.assertEqual(previous["conditioned_b_final_verifications"], "0")
-            self.assertEqual(int(previous["materialized_nodes"]) - int(row["materialized_nodes"]), 19)
-            self.assertEqual(int(previous["materialized_clade_members"]) - int(row["materialized_clade_members"]), 48)
+            self.assertEqual(int(previous["materialized_nodes"]) - int(row["materialized_nodes"]), 0)
+            self.assertEqual(int(previous["materialized_clade_members"]) - int(row["materialized_clade_members"]), 0)
             self.assertEqual(previous["temporary_restorations"], row["temporary_restorations"])
-            self.assertLess(int(row["topology_copy_bytes"]), int(previous["topology_copy_bytes"]))
+            self.assertEqual(int(row["topology_copy_bytes"]), int(previous["topology_copy_bytes"]))
             # All complete fixedbinary fixture emissions have N19/P9/S18.
             # Compare their actual copy charge without hardcoding sizeof.
-            old_emissions = da + expected["counts"]["gains"] + 1
+            old_emissions = da + expected["counts"]["gains"]
             new_emissions = da + expected["counts"]["gains"]
             self.assertEqual(int(row["topology_copy_bytes"]) * old_emissions,
                              int(previous["topology_copy_bytes"]) * new_emissions)
@@ -93,15 +93,15 @@ class RsPartBankPairSelectCli(unittest.TestCase):
             self.assertEqual(int(row["conditioned_b_preparation_seed_work"]),
                             int(previous["conditioned_b_preparation_seed_work"]))
             self.assertEqual(row["conditioned_b_preparation_seed_work"] == "0", da == 1)
-            # Original B source IDs/layout can differ from the A0-emitted fold;
-            # retain the fresh search seed, recording its actual measured work.
+            # Both modes use original B on A0 and still owe fresh search seeds;
+            # record their actual measured work.
             self.assertGreater(int(row["conditioned_b_search_identity_work"]), 0)
             self.assertLessEqual(int(row["conditioned_b_search_identity_work"]), int(row["conditioned_b_search_work"]))
             for key in ("conditioned_b_search_identity_verifications",):
                 self.assertEqual(row[key], previous[key])
                 self.assertGreater(int(row[key]), 0)
-            # The fresh A0 score uses the bank carrier, whose source layout can
-            # differ from an emitted A0. Require actual whole-verification work.
+            # Both fresh A0 scores use the immutable bank carrier.
+            # Require actual whole-verification work.
             self.assertGreater(int(row["conditioned_a_verification_work"]), 0)
             self.assertLessEqual(int(row["conditioned_a_verification_work"]), int(row["conditioned_a_work"]))
         # Two-argument cached queries keep the public owned-display finish and

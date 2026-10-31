@@ -90,16 +90,16 @@ class RsPartBankPairBnbCli(unittest.TestCase):
                       a_left_choice=str(al), a_right_choice=str(ar), b_left_choice=str(bl), b_right_choice=str(br),
                       candidates_scored=str(counts["scored"]), identity_verifications="1",
                       incumbents_verified=str(expected["global_gains"]), temporary_restorations=str(expected["temporary_restorations"]),
-                      materialized_nodes=str(19 * (da + counts["gains"] + 1)),
-                      materialized_clade_members=str(48 * (da + counts["gains"] + 1)),
+                      materialized_nodes=str(19 * (da + counts["gains"])),
+                      materialized_clade_members=str(48 * (da + counts["gains"])),
                       classes=str(classes), sites=str(len(observations[0])), logical_leaves="10",
                       verification_nodes="19", verification_classes=str(classes), identity_nodes="19", identity_classes=str(classes),
                       seed_verified="1", verification_completed="1", prepared="1", completed="1", optimal="1", verified="1", published="1",
                       selected_identity=str(int(expected["selected"] == 0)),
                       improved=str(int(expected["value"][0] < expected["values"][0][0])),
                       conditioned_prefixes_started=str(da), conditioned_prefixes_completed=str(da),
-                      conditioned_a_materializations=str(da), conditioned_b_rebuilds=str(da-1),
-                      conditioned_working_restorations=str(da),
+                      conditioned_a_materializations=str(da-1), conditioned_b_rebuilds=str(da-1),
+                      conditioned_working_restorations=str(da-1),
                       conditioned_b_preparation_seed_verifications=str(da-1),
                       conditioned_b_search_identity_verifications=str(da), conditioned_b_final_verifications="0",
                       conditioned_b_selections_completed=str(da), conditioned_b_selections_verified=str(da),
@@ -116,7 +116,7 @@ class RsPartBankPairBnbCli(unittest.TestCase):
         self.assertEqual({k: row[k] for k in wanted}, wanted)
         self.assertEqual(int(row["candidates_scored"]) + int(row["conditioned_covered_derivations"]), da * db)
         self.assertEqual(int(row["work"]), sum(int(row[k]) for k in ("selector_work", "preparation_work", "optimization_work")))
-        self.assertGreater(int(row["working_peak_bytes"]), 0)
+        self.assertEqual(int(row["working_peak_bytes"]) > 0, da > 1)
         self.assertLessEqual(int(row["working_peak_bytes"]), int(row["working_limit_bytes"]))
         self.assertGreater(int(row["conditioned_b_selector_work"]), 0)
         self.assertGreater(int(row["conditioned_correspondence_work"]), 0)

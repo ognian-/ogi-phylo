@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepared original B reuse retains uncached owned A0 and fresh B selection."""
+"""Original B reuse retains fresh whole A0 and B selection without an A0 copy."""
 import argparse
 import json
 from pathlib import Path
@@ -39,14 +39,14 @@ class UncachedPreparedReuseCli(previous.UncachedSelectionCli):
         self.assertEqual(row["conditioned_b_rebuilds"], cached["conditioned_b_rebuilds"])
         self.assertEqual(row["conditioned_b_preparation_seed_work"], cached["conditioned_b_preparation_seed_work"])
         self.assertEqual(tuple(row[k] for k in ("conditioned_a_materializations", "conditioned_working_restorations",
-            "conditioned_b_search_identity_verifications", "conditioned_b_selections_verified")), (str(da),) * 4)
-        # Four named B leaves give seven fixed binary nodes. The extra whole
-        # ordered-shape check is charged outside actual B preparation work.
-        self.assertEqual(int(row["conditioned_correspondence_work"]) - int(cached["conditioned_correspondence_work"]), 7)
+            "conditioned_b_search_identity_verifications", "conditioned_b_selections_verified")), (str(da-1), str(da-1), str(da), str(da)))
+        # Both modes resolve B on the original carrier. Ordered option
+        # correspondence remains charged outside B preparation.
+        self.assertEqual(int(row["conditioned_correspondence_work"]) - int(cached["conditioned_correspondence_work"]), 0)
         if da == 1:
             self.assertEqual((row["conditioned_b_preparation_work"], row["conditioned_b_preparation_seed_work"]), ("0", "0"))
-            self.assertGreater(int(row["working_peak_bytes"]), 0)
-            self.assertEqual((row["conditioned_a_materializations"], row["conditioned_working_restorations"]), ("1", "1"))
+            self.assertEqual(row["working_peak_bytes"], "0")
+            self.assertEqual((row["conditioned_a_materializations"], row["conditioned_working_restorations"]), ("0", "0"))
             self.assertEqual((cached["working_peak_bytes"], cached["conditioned_a_materializations"]), ("0", "0"))
         self.assertEqual((row["conditioned_b_final_verifications"], row["verification_completed"]), ("0", "1"))
         return declared, expected, row

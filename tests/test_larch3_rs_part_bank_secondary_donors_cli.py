@@ -108,7 +108,7 @@ class SecondaryDonorsCli(unittest.TestCase):
         self.assertEqual(tuple(plain[k] for k in ("total", "ua", "selected_derivation", "candidates_scored")),
                          (str(expected["value"][0]), str(expected["value"][1]), str(expected["selected"]), str(declared["derivations"])))
         self.assertEqual(int(uncached["materialized_nodes"]) - int(cached["materialized_nodes"]),
-                         19)
+                         0)
         self.assertEqual(int(cached["candidates_scored"]) + int(cached["conditioned_covered_derivations"]), declared["derivations"])
         self.assertEqual(cached["conditioned_b_search_identity_verifications"], str(declared["a"]["derivations"]))
         return declared, expected, cached

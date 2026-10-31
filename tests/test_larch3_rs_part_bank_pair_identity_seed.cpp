@@ -69,12 +69,12 @@ l::resident_rs_part_bank_pair_report query(l::workspace& w,l::rs_part_bank_handl
   if(mode){
     const auto local_gains=x.kind==model::ordinary&&!x.original?1u:0u;
     CHECK(c.b_incumbents_verified==local_gains&&q.incumbents_verified==uint64_t(t.total<before.family.seed_score));
-    CHECK(c.prefixes_started==da&&c.prefixes_completed==da&&c.working_restorations==(mode==2?da-1:da)&&c.a_materializations==(mode==2?da-1:da)&&c.a_verification_work==da*whole_work(d)&&c.a_work>=c.a_verification_work);
+    CHECK(c.prefixes_started==da&&c.prefixes_completed==da&&c.working_restorations==(da-1)&&c.a_materializations==(da-1)&&c.a_verification_work==da*whole_work(d)&&c.a_work>=c.a_verification_work);
     CHECK(c.b_rebuilds==da-1&&c.b_preparation_seed_verifications==da-1&&c.b_search_identity_verifications==da&&c.b_search_identity_work==da*whole_work(d)&&c.b_search_identity_work<=c.b_search_work&&c.b_selector_work&&c.correspondence_work);
     CHECK(!c.b_final_verifications&&c.b_selections_completed==da&&c.b_selections_verified==da&&q.temporary_restorations==c.b_incumbents_verified);
-    const auto emissions=(mode==2?da-1:da)+c.b_incumbents_verified+1;
+    const auto emissions=da+c.b_incumbents_verified;
     CHECK(q.materialized_nodes==19*emissions&&q.materialized_clade_members==48*emissions&&q.topology_copy_bytes==copy_bytes*emissions);
-    if(mode==2&&da==1)CHECK(c.a_work==whole_work(d)+3&&!r.working.peak_bytes&&!r.working.allocations&&!r.working.tracked_copy_bytes&&!c.b_preparation_work&&!c.b_preparation_seed_work);
+    if(da==1)CHECK(c.a_work==whole_work(d)+3&&!r.working.peak_bytes&&!r.working.allocations&&!r.working.tracked_copy_bytes&&!c.b_preparation_work&&!c.b_preparation_seed_work);
   }else CHECK(!c.prefixes_started&&q.candidates_scored==da*db&&q.materialized_nodes==19*da*db);
   if(mode==2&&db>1)CHECK(c.right_cache_solvers_prepared==da&&c.right_cache_partitions_prepared==da&&c.right_topologies_prepared==da*db&&c.right_cache_options_completed==da*db&&c.right_cache_rows==f::weighted(d).count&&c.right_cache_work);
   else k::same_cache(c,{});
@@ -105,13 +105,13 @@ void resources(l::workspace& w,l::rs_part_bank_handle bank,const char* const* pa
   CHECK(w.create_rs_part_bank_joint("exact",bank,f::selector(1),limits,exact,r,e)&&r.work==full.work&&w.drop_rs_fold(exact,e));
   ogi::stop_source stop{};CHECK(stop.request_stop());limits=k::policy(2);limits.kernel.cancellation=stop.get_token();CHECK(denied(w,bank,limits).cancelled);
   limits=k::policy(2);limits.kernel.max_classes=f::weighted(d).count-1;denied(w,bank,limits);query(w,bank,x,d,t,2);
-  stage="one-byte working budget fits direct identity; uncached still needs its owned A carrier";
-  CHECK(!full.working.peak_bytes&&uncached.working.peak_bytes>1);
+  stage="one-byte and held same-identity geometric working caps fit both direct identity modes";
+  const auto geometric_peak=uncached.output.peak_bytes;CHECK(geometric_peak>1&&!full.working.peak_bytes&&!uncached.working.peak_bytes&&!uncached.working.allocations);
   for(unsigned kind=0;kind<3;++kind){memory_budget memory{64*mib};{
-    auto options=f::options();options.working_bytes=kind?uncached.working.peak_bytes-uint64_t(kind==1):1;
+    auto options=f::options();options.working_bytes=kind?geometric_peak-uint64_t(kind==1):1;
     l::workspace probe{memory,options};const auto b=begin(probe,paths,x);
-    if(!kind){const auto success=query(probe,b,x,d,t,2);CHECK(!success.working.peak_bytes&&!success.working.allocations);denied(probe,b,k::policy(1));}
-    else if(kind==1)denied(probe,b,k::policy(1));else query(probe,b,x,d,t,1);
+    if(!kind){const auto success=query(probe,b,x,d,t,2);CHECK(!success.working.peak_bytes&&!success.working.allocations);}
+    const auto uncached_success=query(probe,b,x,d,t,1);CHECK(!uncached_success.working.peak_bytes&&!uncached_success.working.allocations);
     CHECK(probe.retire_rs_part_bank(b,e));h::empty(probe);
   }CHECK(!memory.current());}
 }
@@ -120,7 +120,7 @@ void run(const char* const* paths,const fixture& x){
   const auto d=data(x);const auto t=expected(x,d);write(paths,x,d);memory_budget memory{64*mib};{
     l::workspace w{memory,f::options(x.storage,x.storage==storage_backend::chain?1:4)};const auto bank=begin(w,paths,x);
     const auto off=query(w,bank,x,d,t,0),uncached=query(w,bank,x,d,t,1),cached=query(w,bank,x,d,t,2);
-    CHECK(off.optimization.selected_derivation==cached.optimization.selected_derivation&&uncached.optimization.selected_derivation==cached.optimization.selected_derivation&&uncached.conditioned.a_materializations==cached.conditioned.a_materializations+1&&uncached.conditioned.a_work>cached.conditioned.a_work&&uncached.conditioned.a_verification_work==cached.conditioned.a_verification_work&&uncached.optimization.candidates_scored==cached.optimization.candidates_scored&&uncached.conditioned.covered_derivations==cached.conditioned.covered_derivations);
+    CHECK(off.optimization.selected_derivation==cached.optimization.selected_derivation&&uncached.optimization.selected_derivation==cached.optimization.selected_derivation&&uncached.conditioned.a_materializations==cached.conditioned.a_materializations&&uncached.conditioned.a_work==cached.conditioned.a_work&&uncached.conditioned.a_verification_work==cached.conditioned.a_verification_work&&uncached.optimization.candidates_scored==cached.optimization.candidates_scored&&uncached.conditioned.covered_derivations==cached.conditioned.covered_derivations);
     if(x.kind==model::singleton&&x.storage==storage_backend::chain&&!x.partitioned)resources(w,bank,paths,x,d,t,cached,uncached);
     query(w,bank,x,d,t,2,true);error e{};l::rs_fold_handle output{};CHECK(w.lookup_rs_fold("winner",output,e)&&w.retire_rs_part_bank(bank,e));
     h::verified(*w.rs_fold_view(output,e),tree(x,av(x,t.a),bv(x,t.b)),d,t.total,t.ua);

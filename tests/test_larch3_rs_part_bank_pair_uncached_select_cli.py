@@ -55,21 +55,21 @@ class UncachedSelectionCli(unittest.TestCase):
         self.assertEqual(tuple(row[k] for k in ("conditioned_b_final_verifications",
             "conditioned_b_selections_completed", "conditioned_b_selections_verified")), ("0", str(da), str(da)))
         self.assertEqual(tuple(row[k] for k in ("conditioned_a_materializations", "conditioned_working_restorations",
-            "conditioned_b_search_identity_verifications")), (str(da),) * 3)
+            "conditioned_b_search_identity_verifications")), (str(da-1), str(da-1), str(da)))
         self.assertEqual(tuple(row[k] for k in ("conditioned_b_rebuilds", "conditioned_b_preparation_seed_verifications")),
                          (str(da-1),) * 2)
         self.assertEqual(row["temporary_restorations"], str(gains))
         self.assertEqual((row["materialized_nodes"], row["materialized_clade_members"]),
-                         (str(19 * (da + gains + 1)), str(48 * (da + gains + 1))))
+                         (str(19 * (da + gains)), str(48 * (da + gains))))
         for key in ("conditioned_a_verification_work", "conditioned_b_search_identity_work"):
             self.assertEqual(row[key], str(83 * classes * da))
         self.assertEqual(row["conditioned_b_preparation_seed_work"], str(83 * classes * (da-1)))
         self.assertEqual((row["identity_work"], row["verification_work"]), (str(83 * classes),) * 2)
         self.assertFalse(any(key.startswith("conditioned_right_") and key != "conditioned_right_branches" for key in row))
-        self.assertGreater(int(row["working_peak_bytes"]), 0)
-        # Existing cached mode alone omits A0; both local finishes are numeric.
+        self.assertEqual(int(row["working_peak_bytes"]) > 0, da > 1)
+        # Both modes omit A0 and both local finishes are numeric.
         self.assertEqual(int(row["topology_copy_bytes"]) * (da + gains),
-                         int(cached["topology_copy_bytes"]) * (da + gains + 1))
+                         int(cached["topology_copy_bytes"]) * (da + gains))
         self.assertEqual(row["temporary_restorations"], cached["temporary_restorations"])
         return declared, expected, row
 
@@ -100,9 +100,9 @@ class UncachedSelectionCli(unittest.TestCase):
                 with tempfile.TemporaryDirectory(prefix="ogi-uncached-select-single-") as temporary:
                     _, expected, row = self.scenario(Path(temporary), trees, (("pair", 1),) if gain else (),
                         literal.observations(), mode, storage, ((18, 2), (15, 2)) if gain else ((18, 2),))
-                    self.assertEqual(row["conditioned_a_materializations"], "1")
+                    self.assertEqual(row["conditioned_a_materializations"], "0")
                     self.assertEqual((expected["selected"], row["temporary_restorations"], row["materialized_nodes"]),
-                                     (1, "1", "57") if gain else (0, "0", "38"))
+                                     (1, "1", "38") if gain else (0, "0", "19"))
 
     def test_literal_D6(self):
         # B0=((e,f),g), B1=(e,(f,g)), B2=((e,g),f), all opposite h.
@@ -138,11 +138,33 @@ class UncachedSelectionCli(unittest.TestCase):
                 actual = self.invoke(setup + command + f'rs_checkpoint(uncached,"{forbidden}");', flags)
                 self.assertEqual(actual.returncode, 1, actual.stdout + actual.stderr); self.assertTrue(actual.stderr)
                 self.assertFalse(forbidden.exists()); self.assertEqual(list(root.glob("*.tmp.*")), [])
-                self.assertEqual(self.rows(actual, "rs_part_bank_bnb uncached "), [])
+                pair_rows = self.rows(actual, "rs_part_bank_bnb uncached ")
+                if label == "tiny_working_actual_stage":
+                    # A0 needs no owned working display. The complete pair is
+                    # published before its checkpoint's one-byte reload fails.
+                    self.assertEqual(len(pair_rows), 1)
+                    declared = model.domain(trees, "strict")
+                    proxy = prior.SimpleNamespace(returncode=actual.returncode, stderr=actual.stderr,
+                        stdout=actual.stdout.replace("rs_part_bank_bnb uncached ", "rs_part_bank_bnb winner "))
+                    row, expected = prior.historical.previous.RsPartBankPairBnbCli.scientific(
+                        self, proxy, declared, observations, "strict")
+                    self.assertEqual(expected["values"], ((18, 2), (15, 2)))
+                    self.assertEqual(tuple(row[k] for k in ("working_peak_bytes", "working_allocations",
+                        "conditioned_a_materializations", "conditioned_working_restorations",
+                        "conditioned_b_preparation_work", "conditioned_b_preparation_seed_work")), ("0",) * 6)
+                    self.assertEqual(tuple(row[k] for k in ("conditioned_b_search_identity_verifications",
+                        "conditioned_b_selections_completed", "conditioned_b_selections_verified")), ("1",) * 3)
+                    classes = len(set(zip(observations[0], *observations[1])))
+                    self.assertEqual((row["identity_work"], row["conditioned_a_verification_work"],
+                        row["conditioned_b_search_identity_work"], row["verification_work"]), (str(83 * classes),) * 4)
+                    self.assertEqual(self.rows(actual, "rs_checkpoint uncached "), [])
+                else:
+                    self.assertEqual(pair_rows, [])
                 for word in ("ownership imbalance", "AddressSanitizer", "runtime error:"):
                     self.assertNotIn(word, actual.stderr)
                 CENSOR_STAGES.append(dict(case=label, add_completed=bool(self.rows(actual, "rs_part_bank_add_pair bank ")),
-                    pair_result_published=False, stage="actual_completed_prefix_recorded_no_operation_only_byte_claim"))
+                    pair_result_published=bool(pair_rows), stage="owned_checkpoint_reload_after_complete_pair" if pair_rows
+                    else "actual_completed_prefix_recorded_no_operation_only_byte_claim"))
             exact = self.invoke(setup + query + "rs_part_bank_retire(bank);rs_score(uncached);rs_drop(uncached);objects;",
                                 ("--max-node-site-work", str(work)))
             self.retired(exact); self.full_score(exact, "uncached", observations, (15, 2))
