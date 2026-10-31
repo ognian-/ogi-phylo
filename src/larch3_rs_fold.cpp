@@ -644,30 +644,20 @@ bool workspace::create_rs_part_bank_triple_global_bnb(const char* destination,rs
         if(left==right)return fail(err,errc::unsupported,left,"RS global triple anchors must be pairwise disjoint");
         if(left<right)has_a=active.carrier.next_clade(a,left);else has_b=active.carrier.next_clade(b,right);}
     }
-    preparation_begin=base.work;rs_part_family original_b{},original_c{};buffer<const rs_fold*> sources{query,true};
+    preparation_begin=base.work;buffer<const rs_fold*> sources{query,true};
     for(const auto* donor:active.donors){if(!step()||!sources.push(donor,err))return false;query.note_copy(sizeof(rs_fold*));}
-    auto construction=owner.limits;construction.kernel=remaining();
-    const bool built_b=owner.mode==rs_part_bank_mode::partitioned?
-      original_b.initialize_partitioned(active.carrier,base.second_cut,sources.data(),sources.size(),owner.controller,query,construction,base.second_preparation,err):
-      original_b.initialize(active.carrier,base.second_cut,sources.data(),sources.size(),owner.controller,query,construction,base.second_preparation,err);
-    if(!plus(base.work,base.second_preparation.work))return false;
-    base.preparation_work=base.work-preparation_begin;if(!built_b)return false;
-    construction.kernel=remaining();
-    const bool built_c=owner.mode==rs_part_bank_mode::partitioned?
-      original_c.initialize_partitioned(active.carrier,base.third_cut,sources.data(),sources.size(),owner.controller,query,construction,base.third_preparation,err):
-      original_c.initialize(active.carrier,base.third_cut,sources.data(),sources.size(),owner.controller,query,construction,base.third_preparation,err);
-    if(!plus(base.work,base.third_preparation.work))return false;
-    base.preparation_work=base.work-preparation_begin;if(!built_c)return false;
-    optimization_begin=base.work;
     auto* budget_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!budget_allocation)return false;
     auto* holder=::new(budget_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
     auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;value=::new(allocation) rs_fold{};
     const load_options out{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
     const load_options prefix_out{.memory=&working,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
-    construction=owner.limits;construction.kernel=remaining();
-    const bool optimized=active.family.optimize_disjoint_global_bnb(original_b,original_c,sources.data(),sources.size(),
+    auto construction=owner.limits;construction.kernel=remaining();
+    const bool optimized=active.family.prepare_and_optimize_disjoint_global_bnb(base.second_cut,base.third_cut,sources.data(),sources.size(),
       selector_c.leaves,selector_c.descendant,owner.mode==rs_part_bank_mode::partitioned,*value,out,prefix_out,
-      owner.controller,query,construction,triple,global,err);
+      owner.controller,query,construction,base.second_preparation,base.third_preparation,triple,global,err);
+    if(!plus(base.work,base.second_preparation.work)||!plus(base.work,base.third_preparation.work))return false;
+    base.preparation_work=base.work-preparation_begin;
+    if(base.second_preparation.prepared&&base.third_preparation.prepared)optimization_begin=base.work;
     if(!plus(base.work,triple.work)||!optimized)return false;
     return !cancellation.stop_requested()||fail(err,errc::resource_limit,base.work,"RS global triple cancelled before publication");
   }();

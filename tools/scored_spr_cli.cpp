@@ -5,6 +5,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/scored_spr_session.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi/io/buffered_fd_sink.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -184,7 +185,7 @@ void report_job(FILE* out, const scored_spr_job& job, const char* outer = "") {
 class map_writer {
   int descriptor_{-1};
   buffer<uint8_t> bytes_;
-  size_t used_{};
+  ogi::io::buffered_fd_sink sink_{};
   error& err_;
  public:
   map_writer(memory_budget& memory, error& err) : bytes_{memory, true}, err_{err} {}
@@ -192,21 +193,15 @@ class map_writer {
   bool open(const char* path) {
     if (!bytes_.resize(65536, err_)) return false;
     descriptor_ = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    return descriptor_ >= 0 || fail(err_, errc::io, 0, "cannot exclusively create scored-SPR Fitch map");
+    if (descriptor_ < 0) return fail(err_, errc::io, 0, "cannot exclusively create scored-SPR Fitch map");
+    return !sink_.bind(descriptor_, {bytes_.data(), bytes_.size()}) ||
+      fail(err_, errc::io, 0, "scored-SPR map write failed");
   }
   bool flush() {
-    size_t at{};
-    while (at < used_) {
-      const auto written = ::write(descriptor_, bytes_.data() + at, used_ - at);
-      if (written < 0 && errno == EINTR) continue;
-      if (written <= 0) return fail(err_, errc::io, 0, "scored-SPR map write failed");
-      at += size_t(written);
-    }
-    used_ = 0; return true;
+    return !sink_.flush() || fail(err_, errc::io, 0, "scored-SPR map write failed");
   }
   bool byte(uint8_t value) {
-    if (used_ == bytes_.size() && !flush()) return false;
-    bytes_[used_++] = value; return true;
+    return !sink_.byte(value) || fail(err_, errc::io, 0, "scored-SPR map write failed");
   }
   bool integer(uint64_t value) {
     for (unsigned shift = 0; shift < 64; shift += 8) if (!byte(uint8_t(value >> shift))) return false;

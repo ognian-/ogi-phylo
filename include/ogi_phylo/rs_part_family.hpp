@@ -82,6 +82,7 @@ class rs_part_family {
   enum class seed_policy : uint8_t {verify_preparation,immediate_search};
   enum class display_finish : uint8_t {owned_verified,immediate_selection};
   enum class prefix_check : uint8_t {current_carrier,emitted_context};
+  enum class global_origins : uint8_t {verified_families,owned_pending};
   bool materialize_selected(display_finish,uint64_t,uint64_t,uint64_t,rs_fold&,const load_options&,
       memory_budget&,rs_context_limits,rs_part_display_metrics&,error&) const noexcept;
   static bool prepare_and_select_selected(prefix_check,uint64_t,const rs_fold&,uint64_t,const rs_fold* const*,size_t,
@@ -95,6 +96,9 @@ class rs_part_family {
       rs_part_display_metrics&,error&) const noexcept;
   bool bound_selected(uint64_t,uint64_t,const rs_fold&,memory_budget&,rs_context_limits,
       rs_part_joint_metrics&,uint64_t&,error&) const noexcept;
+  bool optimize_disjoint_global_selected(global_origins,const rs_part_family&,const rs_part_family&,
+      const rs_fold* const*,size_t,uint64_t,byte_view,bool,rs_fold&,const load_options&,const load_options&,
+      memory_budget&,memory_budget&,rs_part_family_limits,rs_part_triple_metrics&,rs_part_triple_global_metrics&,error&) const noexcept;
   bool optimize_selected(finish_policy,rs_fold*,rs_part_joint_selection*,const load_options&,
       memory_budget&,rs_part_joint_limits,rs_part_joint_metrics&,error&,rs_part_left_cache* =nullptr,
       const rs_part_family* =nullptr) const noexcept;
@@ -227,6 +231,15 @@ class rs_part_family {
       const rs_fold* const* sources,size_t source_count,uint64_t c_leaves,byte_view c_descendant,bool partitioned,
       rs_fold& destination,const load_options& output,const load_options& working,memory_budget& family,
       memory_budget& query,rs_part_family_limits,rs_part_triple_metrics&,rs_part_triple_global_metrics&,error&) const noexcept;
+  // Own original B/C preparation and the global query together. The NEW
+  // original whole must match BOTH complete contexts before private activation
+  // and UB. Construction snapshots have no separate whole witness; hidden
+  // originals never escape. One work cap covers preparation and optimization.
+  bool prepare_and_optimize_disjoint_global_bnb(uint64_t b_cut,uint64_t c_cut,
+      const rs_fold* const* sources,size_t source_count,uint64_t c_leaves,byte_view c_descendant,bool partitioned,
+      rs_fold& destination,const load_options& output,const load_options& working,memory_budget& family,
+      memory_budget& query,rs_part_family_limits,rs_part_family_metrics& b_preparation,
+      rs_part_family_metrics& c_preparation,rs_part_triple_metrics&,rs_part_triple_global_metrics&,error&) const noexcept;
   // One checked ORIGINAL tuple, emitted through the same simultaneous splicer.
   // Full verification grants a display, never a claim that it is an optimum.
   bool materialize_disjoint_display(const rs_part_family& second,const rs_part_pair_choice (&)[2],

@@ -843,6 +843,58 @@ bool rs_part_family::optimize_disjoint_global_bnb(const rs_part_family& second,c
     rs_fold& destination,const load_options& output,const load_options& working,memory_budget& family,
     memory_budget& query,rs_part_family_limits options,rs_part_triple_metrics& report,
     rs_part_triple_global_metrics& phases,error& err) const noexcept {
+  return optimize_disjoint_global_selected(global_origins::verified_families,second,third,sources,source_count,
+    c_leaves,c_descendant,partitioned,destination,output,working,family,query,options,report,phases,err);
+}
+bool rs_part_family::prepare_and_optimize_disjoint_global_bnb(uint64_t b_cut,uint64_t c_cut,
+    const rs_fold* const* sources,size_t source_count,uint64_t c_leaves,byte_view c_descendant,bool partitioned,
+    rs_fold& destination,const load_options& output,const load_options& working,memory_budget& family,
+    memory_budget& query,rs_part_family_limits options,rs_part_family_metrics& b_preparation,
+    rs_part_family_metrics& c_preparation,rs_part_triple_metrics& report,rs_part_triple_global_metrics& phases,error& err) const noexcept {
+  b_preparation={};c_preparation={};report={};phases={};
+  if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS global triple output initialized twice");}
+  const bool completed=[&]() noexcept {
+    if(!usable())return fail(err,errc::invalid_graph,0,"RS global preparation needs a ready original family");
+    const auto* original=data_->source(0,err);if(!original)return false;
+    rs_part_family second{},third{};uint64_t preparation_work{};
+    const bool built_b=second.initialize_selected(*original,b_cut,sources,source_count,family,query,options,
+      b_preparation,partitioned,seed_policy::immediate_search,err);
+    if(!add(preparation_work,b_preparation.work,err)||!built_b)return false;
+    auto remaining=options;remaining.kernel.work.max_work-=preparation_work;
+    const bool built_c=third.initialize_selected(*original,c_cut,sources,source_count,family,query,remaining,
+      c_preparation,partitioned,seed_policy::immediate_search,err);
+    if(!add(preparation_work,c_preparation.work,err)||!built_c)return false;
+    remaining.kernel.work.max_work=options.kernel.work.max_work-preparation_work;
+    // The only route to pending original owners is this synchronous operation.
+    // Its current whole witness, not a preparation scalar, activates both.
+    const bool optimized=optimize_disjoint_global_selected(global_origins::owned_pending,second,third,sources,source_count,
+      c_leaves,c_descendant,partitioned,destination,output,working,family,query,remaining,report,phases,err);
+    if(!optimized)return false;
+    if(options.kernel.cancellation.stop_requested()){
+      report.cancelled=true;
+      return fail(err,errc::resource_limit,report.work,"RS owned global preparation cancelled before return");
+    }
+    return true;
+  }();
+  report.cancelled=report.cancelled||b_preparation.cancelled||c_preparation.cancelled;
+  if(!completed){
+    destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+    report.status=part_failure(err);report.cancelled=report.cancelled||options.kernel.cancellation.stop_requested();
+    report.completed=report.optimal=report.verified=report.selected_identity=report.improved=false;
+    report.baseline_total=report.score=report.ua_score=0;report.selected_derivation=none;
+    for(unsigned side=0;side<3;++side){report.selected[side]={};report.selected_row[side]={};}
+    report.identity_verification.completed=report.verification.completed=false;
+    report.identity_verification.score=report.identity_verification.ua_score=report.verification.score=report.verification.ua_score=0;
+    if(report.identity_verification.prepared)report.identity_verification.status=report.status;
+    if(report.verification.prepared)report.verification.status=report.status;
+  }
+  return completed;
+}
+bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,const rs_part_family& second,const rs_part_family& third,
+    const rs_fold* const* sources,size_t source_count,uint64_t c_leaves,byte_view c_descendant,bool partitioned,
+    rs_fold& destination,const load_options& output,const load_options& working,memory_budget& family,
+    memory_budget& query,rs_part_family_limits options,rs_part_triple_metrics& report,
+    rs_part_triple_global_metrics& phases,error& err) const noexcept {
   report={};phases={};
   if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS global triple output initialized twice");}
   const auto& limits=options.kernel;meter work{limits,report.work,report.cancelled,err};
@@ -856,7 +908,15 @@ bool rs_part_family::optimize_disjoint_global_bnb(const rs_part_family& second,c
   };
   bool completed=[&]() noexcept {
     if(!work.take(0))return false;
-    for(const auto* f:families)if(!f->usable())return fail(err,errc::invalid_graph,0,"RS global triple needs ready original families");
+    if(origins==global_origins::verified_families){
+      for(const auto* f:families)if(!f->usable())return fail(err,errc::invalid_graph,0,"RS global triple needs ready original families");
+    }else{
+      if(!usable())return fail(err,errc::invalid_graph,0,"RS global preparation needs a ready original family");
+      for(unsigned side=1;side<3;++side){const auto* f=families[side];
+        if(!f->data_||f->data_->ready||!f->data_->metrics.prepared||f->data_->metrics.seed_verified)
+          return fail(err,errc::invalid_graph,side,"RS global preparation needs private pending originals");
+      }
+    }
     const auto* carrier=data_->source(0,err);if(!carrier)return false;
     if(!output.memory||!working.memory||output.memory==working.memory||output.memory==&family||output.memory==&query||
        working.memory==&family||working.memory==&query||&family==&query||
@@ -926,9 +986,33 @@ bool rs_part_family::optimize_disjoint_global_bnb(const rs_part_family& second,c
     const bool seeded=carrier->score({limits.work.max_work-report.work},report.identity_verification,err,&query);
     report.identity_work=report.identity_verification.work;
     if(!add(report.work,report.identity_work,err)||!seeded||!work.take(0))return false;
-    for(const auto* f:families)if(!f->data_->metrics.seed_verified||f->data_->metrics.seed_score!=report.identity_verification.score||
-       f->data_->metrics.seed_ua_score!=report.identity_verification.ua_score)
-      return fail(err,errc::invalid_graph,0,"RS global triple seed differs from original families");
+    if(origins==global_origins::verified_families){
+      for(const auto* f:families)if(!f->data_->metrics.seed_verified||f->data_->metrics.seed_score!=report.identity_verification.score||
+         f->data_->metrics.seed_ua_score!=report.identity_verification.ua_score)
+        return fail(err,errc::invalid_graph,0,"RS global triple seed differs from original families");
+    }else{
+      if(!data_->metrics.seed_verified||data_->metrics.seed_score!=report.identity_verification.score||
+         data_->metrics.seed_ua_score!=report.identity_verification.ua_score)
+        return fail(err,errc::invalid_graph,0,"RS global triple seed differs from original families");
+      for(unsigned side=1;side<3;++side){
+        if(!work.take())return false;
+        const auto& context=families[side]->data_->metrics.context;
+        if(!context.prepared||context.classes!=report.classes||context.classes_completed!=report.classes||
+           context.identity_total!=report.identity_verification.score||context.baseline_total!=report.identity_verification.score||
+           context.baseline_ua!=report.identity_verification.ua_score)
+          return fail(err,errc::invalid_graph,side,"RS global original context differs from NEW whole TOTAL/UA");
+      }
+      if(!work.take(0))return false;
+      // The genuine current query whole verifies these SAME-carrier originals.
+      // Earlier preparation snapshots remain unseeded: no duplicate whole call
+      // or work is claimed. Hidden owners retire before the owning entry returns.
+      for(unsigned side=1;side<3;++side){auto* hidden=families[side]->data_;
+        hidden->metrics.seed_score=report.identity_verification.score;
+        hidden->metrics.seed_ua_score=report.identity_verification.ua_score;
+        hidden->metrics.seed_verified=true;hidden->ready=true;
+      }
+      if(!work.take(0))return false;
+    }
     if(!incumbent.share_from(*carrier,err))return false;
     upper=report.baseline_total=report.identity_verification.score;upper_ua=report.identity_verification.ua_score;
     report.identity_verifications=report.candidates_scored=1;report.selected_derivation=0;report.prepared=true;
