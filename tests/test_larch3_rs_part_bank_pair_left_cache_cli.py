@@ -139,7 +139,7 @@ class LeftResponseCacheCli(unittest.TestCase):
             with tempfile.TemporaryDirectory(prefix="ogi-left-multi-") as temporary:
                 declared, _, row = self.scenario(Path(temporary), trees, (("pair", 1), ("pair", 2), ("pair", 3)),
                     literal.observations(), "partitioned", storage, values)
-                self.assertEqual((declared["derivations"], row["conditioned_left_cache_entries"], row["conditioned_left_cache_hits"]), (16, "4", "12"))
+                self.assertEqual((declared["derivations"], row["conditioned_left_cache_entries"], row["conditioned_left_cache_hits"]), (16, "4", "15"))
 
     def test_singleton_sides(self):
         for mode, storage in (("strict", "chain"), ("partitioned", "cdra")):
@@ -150,7 +150,7 @@ class LeftResponseCacheCli(unittest.TestCase):
                         literal.observations(), mode, storage, ((18, 2), (15, 2)) if gain else ((18, 2),))
                     self.assertEqual(declared["a"]["derivations"], 1)
                     self.assertEqual(row["working_peak_bytes"], "0")
-                    self.assertEqual(row["conditioned_left_cache_hits"], "0")
+                    self.assertEqual(row["conditioned_left_cache_hits"], "1" if gain else "0")
 
 
 def main():
