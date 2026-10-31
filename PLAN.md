@@ -9,7 +9,7 @@ unrecounted; its [final audit](../ogi-phylo-results/campaign243-larch275.a7l36ru
 passed before this new authorization. Each campaign advances BOTH ckit/C and
 Larch3. Select each next bounded scope from the preceding implemented,
 independently reviewed and verified result; no ten-scope preassignment.
-Run1 C244/App276 is being selected and is NOT COUNTED.
+[Run1 C244/App276](../ckit/CAMPAIGN-244.md) is selected and IN PROGRESS, not counted.
 
 [Shared scope](../ckit/CAMPAIGNS-244-253.md),
 [actual-completion ledger](../ogi-phylo-results/ten244-state.json),
