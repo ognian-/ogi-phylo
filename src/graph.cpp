@@ -1,5 +1,6 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/leaf_set.hpp>
+#include <ogi/io/write_fd.hpp>
 #include "graph_internal.hpp"
 #include "genome_transfer.hpp"
 #include <sys/mman.h>
@@ -659,12 +660,9 @@ bool validate_semantics_dense(const graph& g, const load_options& options, error
 
 namespace {
 bool write_all(int fd, const char* data, size_t size, error& err) {
-  while (size) {
-    auto n = write(fd, data, size);
-    if (n < 0) { if (errno == EINTR) continue; return fail(err, errc::io, 0, "dump write failed"); }
-    if (!n) return fail(err, errc::io, 0, "dump write made no progress");
-    data += n; size -= size_t(n);
-  }
+  const auto result=ogi::io::write_fd_all(fd,{reinterpret_cast<const uint8_t*>(data),size});
+  if(result.error_number)
+    return fail(err, errc::io, 0, result.no_progress?"dump write made no progress":"dump write failed");
   return true;
 }
 bool emit_text(const graph& g, text_ref text, int fd, error& err) {

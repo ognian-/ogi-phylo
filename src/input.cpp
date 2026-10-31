@@ -1,4 +1,5 @@
 #include <ogi_phylo/input.hpp>
+#include <ogi/io/write_fd.hpp>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -41,15 +42,9 @@ bool spool_write(int fd, const uint8_t* bytes, size_t count,
     return fail(out, errc::resource_limit, metrics.decoded_bytes, "decoded input byte limit exceeded");
   if (count > limits.max_spool_bytes - metrics.spool_bytes)
     return fail(out, errc::resource_limit, metrics.decoded_bytes, "temporary spool byte limit exceeded");
-  size_t offset = 0;
-  while (offset < count) {
-    ssize_t result;
-    do { result = ::write(fd, bytes + offset, count - offset); }
-    while (result < 0 && errno == EINTR);
-    if (result <= 0)
-      return fail(out, errc::io, metrics.decoded_bytes + offset, "temporary spool write failed");
-    offset += static_cast<size_t>(result);
-  }
+  const auto result=ogi::io::write_fd_all(fd,{bytes,count});
+  if(result.error_number)
+    return fail(out, errc::io, metrics.decoded_bytes + result.bytes_written, "temporary spool write failed");
   metrics.decoded_bytes += count;
   metrics.spool_bytes += count;
   return true;

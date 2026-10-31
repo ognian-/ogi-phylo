@@ -52,6 +52,15 @@ struct rs_part_prefix_select_metrics {
   uint64_t prefix_contextual_total{},materialized_nodes{},materialized_clade_members{},topology_copy_bytes{};
   bool prefix_emitted{},selection_attempted{},completed{},cancelled{};
 };
+// Structural fixed2 emission and one immediate current-C numeric search.
+// prefix carries no accepted TOTAL/UA or whole-verification flag. The NEW
+// SELECT whole check verifies that same private carrier before any local UB.
+struct rs_part_pair_prefix_select_metrics {
+  rs_part_pair_display_metrics prefix{};
+  rs_part_prepare_select_metrics selection{};
+  uint64_t work{},selector_work{},cut{__UINT64_MAX__};
+  bool selection_attempted{},completed{},cancelled{};
+};
 // A bound consumes every class or stops at an admissible proper tile prefix.
 enum class rs_part_bound_policy : uint8_t { complete,tile_prefix };
 // One proper-clade language with alternative ordered binary root partitions,
@@ -88,11 +97,13 @@ class rs_part_family {
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,seed_policy,error&,
       const rs_context* =nullptr,rs_context_inside_reuse_metrics* =nullptr) noexcept;
-  bool materialize_disjoint(const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
+  bool materialize_disjoint(display_finish,const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
       const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
+  bool materialize_disjoint_selected(display_finish,const rs_part_family&,const rs_part_pair_choice (&)[2],
+      rs_fold&,const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
   // Only the fixed two-/three-clade entry points instantiate these cores.
   template<unsigned Count>
-  bool materialize_disjoint_product(const rs_part_family* const (&)[Count],const rs_part_pair_choice*,
+  bool materialize_disjoint_product(display_finish,const rs_part_family* const (&)[Count],const rs_part_pair_choice*,
       rs_fold&,const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
   template<unsigned Count,class Report>
   bool optimize_disjoint_product(const rs_part_family* const (&)[Count],rs_fold&,const load_options&,
@@ -172,6 +183,15 @@ class rs_part_family {
       bool partitioned,bool cache_right,const load_options& working,memory_budget& family,memory_budget& query,
       const load_options& incumbent_output,rs_part_family_limits,rs_part_joint_selection&,
       rs_part_prefix_select_metrics&,error&) const noexcept;
+  // Own a NONIDENTITY original A/B prefix until current C preparation and
+  // NEW SELECT whole verification complete. No prefix or unverified family
+  // escapes, and no score/seed/UB is accepted from the caller. Fixed2 public
+  // displays retain their independent whole finish. Failure holds selection.
+  bool select_disjoint_pair_prefix(const rs_part_family& second,const rs_part_pair_choice (&)[2],
+      const rs_part_family& expected_c,const rs_fold* const* sources,size_t source_count,
+      uint64_t c_leaves,byte_view c_descendant,bool partitioned,const load_options& working,
+      memory_budget& family,memory_budget& query,const load_options& incumbent_output,rs_part_family_limits,
+      rs_part_joint_selection&,rs_part_pair_prefix_select_metrics&,error&) const noexcept;
   bool select_disjoint_prefix_with_left_cache(rs_part_left_cache&,const rs_part_pair_choice&,
       const rs_part_family&,const rs_fold* const*,size_t,uint64_t,byte_view,bool,bool,const load_options&,
       memory_budget&,memory_budget&,const load_options&,rs_part_family_limits,rs_part_joint_selection&,

@@ -707,9 +707,29 @@ bool workspace::create_rs_part_bank_triple_bnb(const char* destination,rs_part_b
       if(!plus(conditioned.prefixes_started,1))return false;
       bool prefix_attempted{};
       const bool prefix_ok=[&]() noexcept {
-        rs_fold prefix{};const rs_fold* current=&active.carrier;rs_part_pair_display_metrics emitted{};
-        uint64_t expected_total=triple.identity_verification.score,expected_ua=triple.identity_verification.ua_score;
-        if(reuse_original){
+        rs_part_joint_selection selection{};rs_part_joint_metrics searched{};bool optimized{};
+        if(!reuse_original){
+          prefix_attempted=true;construction=owner.limits;construction.kernel=remaining();rs_part_pair_prefix_select_metrics selected_prefix{};
+          optimized=active.family.select_disjoint_pair_prefix(original_b,ab,original_c,sources.data(),sources.size(),
+            selector_c.leaves,selector_c.descendant,owner.mode==rs_part_bank_mode::partitioned,
+            prefix_out,owner.controller,query,out,construction,selection,selected_prefix,err);
+          const auto& emitted=selected_prefix.prefix;const auto& selected=selected_prefix.selection;
+          base.cancelled=base.cancelled||selected_prefix.cancelled;
+          if(!charge(emitted.work,conditioned.ab_work)||!plus(conditioned.ab_verification_work,emitted.verification.work)||
+             !charge(selected_prefix.selector_work,conditioned.c_selector_work)||
+             !account_emission(emitted.materialized_nodes,emitted.materialized_clade_members,emitted.topology_copy_bytes))return false;
+          if(emitted.completed&&!plus(conditioned.ab_materializations,1))return false;
+          if(selected_prefix.selection_attempted&&!plus(conditioned.c_rebuilds,1))return false;
+          const auto& rebuilt=selected.preparation;const auto& reused=selected.inside_reuse;
+          base.cancelled=base.cancelled||selected.cancelled;
+          if(!charge(rebuilt.work,conditioned.c_preparation_work)||!plus(conditioned.c_preparation_seed_work,rebuilt.seed_verification.work)||
+             !plus(conditioned.c_preparation_seed_verifications,uint64_t(rebuilt.seed_verified))||
+             !charge(selected.correspondence_work,conditioned.c_correspondence_work)||
+             !plus(conditioned.c_context_work,rebuilt.context.work)||!plus(conditioned.c_context_binding_work,reused.binding_work)||
+             !plus(conditioned.c_context_inside_reuses,uint64_t(reused.completed))||!plus(conditioned.c_context_reused_forms,reused.source_forms)||
+             !plus(conditioned.c_context_evaluated_forms,reused.evaluated_forms)||!plus(conditioned.c_context_reused_classes,reused.classes_reused))return false;
+          searched=selected.search;
+        }else{
           const auto before=base.work;
           const bool original_children=[&]() noexcept {
             for(unsigned axis=0;axis<2;++axis){if(!step())return false;
@@ -727,36 +747,11 @@ bool workspace::create_rs_part_bank_triple_bnb(const char* destination,rs_part_b
             return true;
           }();
           if(!plus(conditioned.prefix_control_work,base.work-before)||!original_children||!plus(conditioned.original_ab_reuses,1))return false;
-        }else{
-          prefix_attempted=true;const bool built=active.family.materialize_disjoint_display(original_b,ab,prefix,prefix_out,query,remaining(),emitted,err);
-          base.cancelled=base.cancelled||emitted.cancelled;
-          if(!charge(emitted.work,conditioned.ab_work)||!plus(conditioned.ab_verification_work,emitted.verification.work)||
-             !account_emission(emitted.materialized_nodes,emitted.materialized_clade_members,emitted.topology_copy_bytes)||!built)return false;
-          if(!emitted.verified||!emitted.verification.completed||!plus(conditioned.ab_materializations,1))
-            return fail(err,errc::invalid_graph,ordinal,"RS conditioned triple AB prefix is unverified");
-          current=&prefix;expected_total=emitted.verification.score;expected_ua=emitted.verification.ua_score;
-        }
-        uint64_t cut=__UINT64_MAX__;
-        if(!select_part_anchor(*current,selector_c.leaves,&selector_c.descendant,kernel,cut,base.work,conditioned.c_selector_work,base.cancelled,true,err))return false;
-        rs_part_joint_selection selection{};rs_part_joint_metrics searched{};bool optimized{};
-        if(reuse_original){
+          uint64_t cut=__UINT64_MAX__;
+          if(!select_part_anchor(active.carrier,selector_c.leaves,&selector_c.descendant,kernel,cut,base.work,conditioned.c_selector_work,base.cancelled,true,err))return false;
           if(cut!=base.third_cut)return fail(err,errc::invalid_graph,cut,"RS conditioned triple original C cut differs");
           rs_part_joint_limits search{};search.kernel=remaining();search.bnb=true;
           optimized=original_c.select(selection,out,query,search,searched,err);
-        }else{
-          construction=owner.limits;construction.kernel=remaining();rs_part_prepare_select_metrics selected{};
-          if(!plus(conditioned.c_rebuilds,1))return false;
-          optimized=rs_part_family::prepare_and_select(*current,cut,sources.data(),sources.size(),original_c,
-            owner.mode==rs_part_bank_mode::partitioned,false,owner.controller,query,out,construction,selection,selected,err);
-          const auto& rebuilt=selected.preparation;const auto& reused=selected.inside_reuse;
-          base.cancelled=base.cancelled||selected.cancelled;
-          if(!charge(rebuilt.work,conditioned.c_preparation_work)||!plus(conditioned.c_preparation_seed_work,rebuilt.seed_verification.work)||
-             !plus(conditioned.c_preparation_seed_verifications,uint64_t(rebuilt.seed_verified))||
-             !charge(selected.correspondence_work,conditioned.c_correspondence_work)||
-             !plus(conditioned.c_context_work,rebuilt.context.work)||!plus(conditioned.c_context_binding_work,reused.binding_work)||
-             !plus(conditioned.c_context_inside_reuses,uint64_t(reused.completed))||!plus(conditioned.c_context_reused_forms,reused.source_forms)||
-             !plus(conditioned.c_context_evaluated_forms,reused.evaluated_forms)||!plus(conditioned.c_context_reused_classes,reused.classes_reused))return false;
-          searched=selected.search;
         }
         base.cancelled=base.cancelled||searched.cancelled;
         if(!charge(searched.work,conditioned.c_search_work)||!plus(conditioned.c_search_identity_work,searched.identity_work)||
@@ -772,7 +767,8 @@ bool workspace::create_rs_part_bank_triple_bnb(const char* destination,rs_part_b
         if(!selection.completed||!selection.verified||searched.verified||searched.final_display.materialized||
            searched.final_display.verified||searched.final_display.verification.completed)
           return fail(err,errc::invalid_graph,ordinal,"RS conditioned triple numeric selection finish differs");
-        if(searched.derivations!=triple.side_derivations[2]||searched.identity_verification.score!=expected_total||searched.identity_verification.ua_score!=expected_ua)
+        if(searched.derivations!=triple.side_derivations[2]||(reuse_original&&
+           (searched.identity_verification.score!=triple.identity_verification.score||searched.identity_verification.ua_score!=triple.identity_verification.ua_score)))
           return fail(err,errc::invalid_graph,ordinal,"RS conditioned triple C seed or domain differs from current AB");
         if(!plus(conditioned.c_selections_completed,1)||!plus(conditioned.c_selections_verified,1))return false;
         rs_part_pair_choice original_choice{};const auto correspondence_begin=base.work;

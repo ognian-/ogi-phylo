@@ -518,7 +518,7 @@ bool rs_part_family::materialize_selected(display_finish finish,uint64_t partiti
   return completed;
 }
 template<unsigned Count>
-bool rs_part_family::materialize_disjoint_product(const rs_part_family* const (&families)[Count],
+bool rs_part_family::materialize_disjoint_product(display_finish finish,const rs_part_family* const (&families)[Count],
     const rs_part_pair_choice* choices,rs_fold& destination,const load_options& output,memory_budget& query,
     rs_context_limits limits,pair_display& report,error& err) const noexcept {
   static_assert(Count==2||Count==3);
@@ -578,16 +578,24 @@ bool rs_part_family::materialize_disjoint_product(const rs_part_family* const (&
   report.materialized_nodes=staged.materialized_nodes;report.materialized_clade_members=staged.materialized_clade_members;
   report.topology_copy_bytes=staged.topology_copy_bytes;
   if(!emitted||!work.take(0))return false;
+  // Only the owning immediate AB/C operation can defer this duplicate
+  // score; its NEW SELECT whole check runs before any local UB/activation.
+  if constexpr(Count==2)if(finish==display_finish::immediate_selection)return true;
   const bool scored=destination.score({limits.work.max_work-report.work},report.verification,err,&query);
   return add(report.work,report.verification.work,err)&&scored&&work.take(0);
 }
-bool rs_part_family::materialize_disjoint(const rs_part_family& second,const rs_part_pair_choice (&choices)[2],
+bool rs_part_family::materialize_disjoint(display_finish finish,const rs_part_family& second,const rs_part_pair_choice (&choices)[2],
     rs_fold& destination,const load_options& output,memory_budget& query,rs_context_limits limits,
     pair_display& report,error& err) const noexcept {
   const rs_part_family* families[]{this,&second};
-  return materialize_disjoint_product(families,choices,destination,output,query,limits,report,err);
+  return materialize_disjoint_product(finish,families,choices,destination,output,query,limits,report,err);
 }
 bool rs_part_family::materialize_disjoint_display(const rs_part_family& second,const rs_part_pair_choice (&choices)[2],
+    rs_fold& destination,const load_options& output,memory_budget& query,rs_context_limits limits,
+    rs_part_pair_display_metrics& report,error& err) const noexcept {
+  return materialize_disjoint_selected(display_finish::owned_verified,second,choices,destination,output,query,limits,report,err);
+}
+bool rs_part_family::materialize_disjoint_selected(display_finish finish,const rs_part_family& second,const rs_part_pair_choice (&choices)[2],
     rs_fold& destination,const load_options& output,memory_budget& query,rs_context_limits limits,
     rs_part_pair_display_metrics& report,error& err) const noexcept {
   report={};
@@ -629,11 +637,11 @@ bool rs_part_family::materialize_disjoint_display(const rs_part_family& second,c
       if(left==right)return fail(err,errc::unsupported,left,"RS part pair display anchors overlap");
       if(left<right)has_a=carrier->next_clade(a,left);else has_b=carrier->next_clade(b,right);}
     pair_display emitted{};auto remaining=limits;remaining.work.max_work-=report.work;
-    const bool valid=materialize_disjoint(second,choices,destination,output,query,remaining,emitted,err);
+    const bool valid=materialize_disjoint(finish,second,choices,destination,output,query,remaining,emitted,err);
     const auto prefix=report.work;report=emitted;
     return add(report.work,prefix,err)&&valid&&work.take(0);
   }();
-  report.status=completed?rs_status::complete:part_failure(err);report.completed=report.verified=completed;
+  report.status=completed?rs_status::complete:part_failure(err);report.completed=completed;report.verified=completed&&finish==display_finish::owned_verified;
   if(!completed){destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
     report.verification.completed=false;report.verification.score=report.verification.ua_score=0;
     if(report.verification.prepared)report.verification.status=report.status;}
@@ -685,7 +693,7 @@ bool rs_part_family::materialize_disjoint_display(const rs_part_family& second,c
         if(left<right)has_a=carrier->next_clade(a,left);else has_b=carrier->next_clade(b,right);}
     }
     pair_display emitted{};auto remaining=limits;remaining.work.max_work-=report.work;
-    const bool valid=materialize_disjoint_product(families,choices,destination,output,query,remaining,emitted,err);
+    const bool valid=materialize_disjoint_product(display_finish::owned_verified,families,choices,destination,output,query,remaining,emitted,err);
     const auto prefix=report.work;report=emitted;
     return add(report.work,prefix,err)&&valid&&work.take(0);
   }();
@@ -796,7 +804,7 @@ bool rs_part_family::optimize_disjoint_product(const rs_part_family* const (&fam
       }
       bool verified{};
       {rs_fold temporary{};pair_display displayed{};auto remaining=limits;remaining.work.max_work-=report.work;
-        const bool emitted=materialize_disjoint_product(families,choice,temporary,output,query,remaining,displayed,err);
+        const bool emitted=materialize_disjoint_product(display_finish::owned_verified,families,choice,temporary,output,query,remaining,displayed,err);
         if(!account(displayed,report.candidate_work))return false;
         if(emitted){verified=true;++report.candidates_scored;
           if(displayed.verification.score<upper){upper=displayed.verification.score;upper_ua=displayed.verification.ua_score;
@@ -807,7 +815,7 @@ bool rs_part_family::optimize_disjoint_product(const rs_part_family* const (&fam
       ++report.temporary_restorations;if(!verified||!work.take(0))return false;
     }
     pair_display final{};auto remaining=limits;remaining.work.max_work-=report.work;
-    const bool emitted=materialize_disjoint_product(families,report.selected,destination,output,query,remaining,final,err);
+    const bool emitted=materialize_disjoint_product(display_finish::owned_verified,families,report.selected,destination,output,query,remaining,final,err);
     report.verification=final.verification;
     if(!account(final,report.final_work)||!emitted||!work.take(0))return false;
     if(report.verification.score!=upper||report.verification.ua_score!=upper_ua)
@@ -869,6 +877,107 @@ bool rs_part_family::select_disjoint_prefix(const rs_part_pair_choice& a,const r
     rs_part_prefix_select_metrics& report,error& err) const noexcept {
   return select_disjoint_prefix_selected(nullptr,a,expected,sources,source_count,b_leaves,b_descendant,partitioned,
     cache_right,rs_part_bound_policy::complete,working,family,query,output,limits,selection,report,err);
+}
+bool rs_part_family::select_disjoint_pair_prefix(const rs_part_family& second,const rs_part_pair_choice (&ab)[2],
+    const rs_part_family& expected,const rs_fold* const* sources,size_t source_count,uint64_t c_leaves,byte_view c_descendant,
+    bool partitioned,const load_options& working,memory_budget& family,memory_budget& query,const load_options& output,
+    rs_part_family_limits limits,rs_part_joint_selection& selection,rs_part_pair_prefix_select_metrics& report,error& err) const noexcept {
+  report={};rs_part_joint_selection pending{};
+  const auto working_baseline=working.memory?working.memory->current():0;
+  const auto output_baseline=output.memory?output.memory->current():0;
+  const bool completed=[&]() noexcept {
+    meter prefix_work{limits.kernel,report.prefix.work,report.cancelled,err};
+    if(!prefix_work.take())return false;
+    if(!usable()||!second.usable()||!expected.usable())
+      return fail(err,errc::invalid_graph,0,"RS private AB prefix needs ready original families");
+    if(!working.memory||!output.memory||working.memory==&family||working.memory==&query||working.memory==output.memory||
+       &family==&query||output.memory==&family||output.memory==&query||working.memory==data_->memory||
+       working.memory==second.data_->memory||working.memory==expected.data_->memory)
+      return fail(err,errc::invalid_graph,0,"RS private AB prefix needs distinct working/family/query/output budgets");
+    const auto* anchor=data_->source(0,err);const auto* original_b=second.data_->source(0,err);const auto* original_c=expected.data_->source(0,err);
+    if(!anchor||!original_b||!original_c)return false;
+    if(!anchor->shares_backing(*original_b)||!anchor->shares_backing(*original_c))
+      return fail(err,errc::unsupported,0,"RS private AB prefix needs the same original carrier");
+    const rs_part_family* originals[]{this,&second,&expected};
+    for(const auto* original:originals){
+      const auto guard=[&](const rs_fold& source) noexcept {
+        if(!prefix_work.take())return false;
+        if(working.memory==source.storage_->memory_||working.memory==source.storage_->observation_owner_->memory_)
+          return fail(err,errc::invalid_graph,0,"RS private AB prefix aliases original source storage");
+        return true;
+      };
+      if(!guard(*anchor))return false;
+      for(const auto* pin:original->data_->pins)if(!guard(*pin))return false;
+    }
+    for(unsigned side=0;side<2;++side){
+      if(!prefix_work.take())return false;
+      const auto* part=originals[side]->data_->partition(ab[side].partition);uint64_t ordinal{};
+      if(!part||ab[side].left>=part->options[0].size()||ab[side].right>=part->options[1].size()||
+         !checked_mul(ab[side].left,part->metrics.slot_options[1],ordinal)||!checked_add(ordinal,ab[side].right,ordinal)||
+         !checked_add(ordinal,part->metrics.derivation_offset,ordinal)||ordinal!=ab[side].derivation)
+        return fail(err,errc::invalid_graph,side,"RS private AB prefix choice differs from original ordinal");
+    }
+    if(!ab[0].derivation&&!ab[1].derivation)
+      return fail(err,errc::unsupported,0,"RS private AB prefix needs a nonidentity original tuple");
+    uint64_t product{};const rs_part_family_limits ceilings{};
+    if(!limits.max_derivations||limits.max_derivations>ceilings.max_derivations||
+       !checked_mul(data_->metrics.derivations,second.data_->metrics.derivations,product)||
+       !checked_mul(product,expected.data_->metrics.derivations,product)||!product||product>limits.max_derivations)
+      return fail(err,errc::resource_limit,0,"RS private AB prefix original product exceeds limit");
+    if(expected.data_->metrics.anchor_cut==anchor->root())
+      return fail(err,errc::unsupported,0,"RS private AB prefix needs a proper C anchor");
+    // AB's complete checked display guard remains shared with the public
+    // whole-verified route. Check the two additional C intersections here.
+    for(unsigned side=0;side<2;++side){
+      auto a=anchor->begin_clade(originals[side]->data_->metrics.anchor_cut),c=anchor->begin_clade(expected.data_->metrics.anchor_cut);
+      uint64_t av{},cv{};bool has_a=anchor->next_clade(a,av),has_c=anchor->next_clade(c,cv);
+      while(has_a&&has_c){
+        if(!prefix_work.take())return false;
+        if(av==cv)return fail(err,errc::unsupported,av,"RS private AB/C anchors must be pairwise disjoint");
+        if(av<cv)has_a=anchor->next_clade(a,av);else has_c=anchor->next_clade(c,cv);
+      }
+    }
+    rs_fold prefix{};pair_display emitted{};auto next=limits;next.kernel.work.max_work-=report.prefix.work;
+    const bool materialized=materialize_disjoint_selected(display_finish::immediate_selection,second,ab,prefix,
+      working,query,next.kernel,emitted,err);
+    const auto guard_work=report.prefix.work;report.prefix=emitted;
+    if(!add(report.prefix.work,guard_work,err)||!materialized)return false;
+    if(!report.prefix.completed||report.prefix.verified||report.prefix.verification.prepared||report.prefix.verification.completed)
+      return fail(err,errc::invalid_graph,0,"RS private AB structural finish differs");
+    next.kernel.work.max_work=limits.kernel.work.max_work-report.prefix.work;
+    meter selector_work{next.kernel,report.selector_work,report.cancelled,err};
+    if(!select_named_part(prefix,c_leaves,c_descendant,report.cut,selector_work))return false;
+    auto original_members=original_c->begin_clade(expected.data_->metrics.anchor_cut),current_members=prefix.begin_clade(report.cut);
+    for(;;){
+      if(!selector_work.take())return false;
+      uint64_t original{},current{};
+      const auto has_original=original_c->next_clade(original_members,original),has_current=prefix.next_clade(current_members,current);
+      if(has_original!=has_current||(has_original&&original!=current))
+        return fail(err,errc::invalid_graph,report.cut,"RS private AB prefix current C clade differs");
+      if(!has_original)break;
+    }
+    next.kernel.work.max_work-=report.selector_work;
+    // Nothing above is a score authority. This same private carrier is now
+    // freshly whole-scored by SELECT, after exact C correspondence/current D
+    // construction, and before owner activation, UB or numeric publication.
+    report.selection_attempted=true;
+    return prepare_and_select_selected(prefix_check::current_carrier,0,prefix,report.cut,sources,source_count,expected,
+      partitioned,false,family,query,output,next,pending,report.selection,err);
+  }();
+  report.work=report.prefix.work;
+  const bool counted=add(report.work,report.selector_work,err)&&add(report.work,report.selection.work,err);
+  report.cancelled=report.cancelled||report.prefix.cancelled||report.selection.cancelled;
+  if(working.memory&&working.memory->current()!=working_baseline)
+    return fail(err,errc::invalid_graph,0,"RS private AB prefix did not restore working storage");
+  if(output.memory&&output.memory->current()!=output_baseline)
+    return fail(err,errc::invalid_graph,0,"RS private AB prefix did not restore incumbent storage");
+  if(completed&&counted&&limits.kernel.cancellation.stop_requested()){
+    report.cancelled=true;
+    return fail(err,errc::resource_limit,report.work,"RS private AB prefix cancelled before numeric publication");
+  }
+  report.completed=completed&&counted;
+  if(report.completed)selection=pending;
+  return report.completed;
 }
 bool rs_part_family::select_disjoint_prefix_with_left_cache(rs_part_left_cache& cache,const rs_part_pair_choice& a,
     const rs_part_family& expected,const rs_fold* const* sources,size_t source_count,uint64_t b_leaves,byte_view b_descendant,
