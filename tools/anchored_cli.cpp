@@ -5,6 +5,7 @@
 #include <ogi_phylo/anchored_session.hpp>
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi/io/buffered_fd_sink.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -59,13 +60,13 @@ struct text_file {
   bool finish(error& err){const bool bad=ferror(value);auto* file=value;value=nullptr;const auto result=fclose(file);return (!bad&&!result)||fail(err,errc::io,0,"anchored ledger write failed");}
 };
 class map_writer {
-  int fd_{-1};buffer<uint8_t> data_;size_t used_{};error& err_;
+  int fd_{-1};buffer<uint8_t> data_;ogi::io::buffered_fd_sink sink_{};error& err_;
  public:
   map_writer(memory_budget& memory,error& err):data_{memory,true},err_{err}{}
   ~map_writer(){if(fd_>=0)close(fd_);}
-  bool open(const char* path){if(!data_.resize(65536,err_))return false;fd_=::open(path,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0666);return fd_>=0||fail(err_,errc::io,0,"cannot exclusively create anchor map");}
-  bool flush(){size_t at{};while(at<used_){const auto n=write(fd_,data_.data()+at,used_-at);if(n<0&&errno==EINTR)continue;if(n<=0)return fail(err_,errc::io,0,"anchor map write failed");at+=size_t(n);}used_=0;return true;}
-  bool byte(uint8_t value){if(used_==data_.size()&&!flush())return false;data_[used_++]=value;return true;}
+  bool open(const char* path){if(!data_.resize(65536,err_))return false;fd_=::open(path,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0666);if(fd_<0)return fail(err_,errc::io,0,"cannot exclusively create anchor map");return !sink_.bind(fd_,{data_.data(),data_.size()})||fail(err_,errc::io,0,"anchor map write failed");}
+  bool flush(){return !sink_.flush()||fail(err_,errc::io,0,"anchor map write failed");}
+  bool byte(uint8_t value){return !sink_.byte(value)||fail(err_,errc::io,0,"anchor map write failed");}
   bool number(uint64_t value){for(unsigned shift=0;shift<64;shift+=8)if(!byte(uint8_t(value>>shift)))return false;return true;}
   bool finish(){if(!flush())return false;const auto fd=fd_;fd_=-1;return !close(fd)||fail(err_,errc::io,0,"anchor map close failed");}
 };

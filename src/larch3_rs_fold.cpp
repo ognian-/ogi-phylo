@@ -602,6 +602,228 @@ bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_h
   object.kind=object_kind::rs_fold;object.load_number=0;result={slot,object.generation,this};report.result=result;report.published=true;return true;
 }
 
+bool workspace::create_rs_part_bank_triple_bnb(const char* destination,rs_part_bank_handle handle,
+    rs_part_anchor_selector selector_b,rs_part_anchor_selector selector_c,rs_part_joint_limits limits,
+    rs_fold_handle& result,resident_rs_part_bank_triple_bnb_report& report,error& err) noexcept {
+  report={};auto& base=report.base;auto& triple=base.optimization;auto& conditioned=report.conditioned;
+  base.bank=handle;timer elapsed{base.total_ns};reclaim_rs_budgets();
+  if(!inspect_rs_part_bank(handle,base.family,err))return false;
+  if(!limits.bnb||limits.cache_right||limits.bound_early_cut)
+    return fail(err,errc::unsupported,0,"RS conditioned triple requires uncached complete-sweep BnB");
+  const rs_part_anchor_selector selectors[]{selector_b,selector_c};
+  for(const auto& selector:selectors)if(!selector.leaves||!selector.descendant.data||!selector.descendant.size)
+    return fail(err,errc::unsupported,0,"RS conditioned triple needs two positive named secondary clades");
+  auto& owner=*part_bank_;auto& active=*owner.active;auto& kernel=limits.kernel;clamp_bank_kernel(kernel,options_);
+  if(kernel.work.max_work>owner.limits.kernel.work.max_work)kernel.work=owner.limits.kernel.work;
+  if(kernel.max_classes>owner.limits.kernel.max_classes)kernel.max_classes=owner.limits.kernel.max_classes;
+  if(kernel.tile_classes>owner.limits.kernel.tile_classes)kernel.tile_classes=owner.limits.kernel.tile_classes;
+  base.max_work=kernel.work.max_work;base.max_classes=kernel.max_classes;base.tile_classes=kernel.tile_classes;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  if(!options_.working_bytes||!options_.score_bytes||!options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"RS conditioned triple needs positive working/output/query budgets");
+  uint64_t extra{};
+  if(!checked_add(options_.working_bytes,options_.output_bytes,extra)||!checked_add(extra,options_.score_bytes,extra)||
+     !checked_add(reserved_bytes(),extra,base.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS conditioned triple reservations overflow");
+  if(!admission(extra,false,err))return false;
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};kernel.cancellation=cancellation.get_token();
+  base.attempted=true;memory_budget query{options_.score_bytes},working{options_.working_bytes};memory_budget* output{};rs_fold* value{};
+  uint64_t preparation_begin=__UINT64_MAX__,optimization_begin=__UINT64_MAX__,best=__UINT64_MAX__,best_ua{};
+  const auto plus=[&](uint64_t& total,uint64_t amount) noexcept {
+    return checked_add(total,amount,total)||fail(err,errc::overflow,0,"RS conditioned triple counter overflows");
+  };
+  const auto charge=[&](uint64_t amount,uint64_t& phase) noexcept {return plus(base.work,amount)&&plus(phase,amount);};
+  const auto remaining=[&]() noexcept {auto out=kernel;out.work.max_work-=base.work;return out;};
+  const auto step=[&]() noexcept {return bank_work(kernel,base.work,base.cancelled,err);};
+  const auto account_emission=[&](uint64_t nodes,uint64_t members,uint64_t copies) noexcept {
+    return plus(triple.materialized_nodes,nodes)&&plus(triple.materialized_clade_members,members)&&plus(triple.topology_copy_bytes,copies);
+  };
+  const bool prepared=[&]() noexcept {
+    if(!select_part_anchor(active.carrier,selector_b.leaves,&selector_b.descendant,kernel,base.second_cut,base.work,base.selector_work,base.cancelled,true,err)||
+       !select_part_anchor(active.carrier,selector_c.leaves,&selector_c.descendant,kernel,base.third_cut,base.work,base.selector_work,base.cancelled,true,err))return false;
+    const uint64_t cuts[]{active.cut,base.second_cut,base.third_cut};
+    for(unsigned i=0;i<3;++i)for(unsigned j=i+1;j<3;++j){
+      auto a=active.carrier.begin_clade(cuts[i]),b=active.carrier.begin_clade(cuts[j]);uint64_t left{},right{};
+      bool has_a=active.carrier.next_clade(a,left),has_b=active.carrier.next_clade(b,right);
+      while(has_a&&has_b){if(!step())return false;++base.selector_work;
+        if(left==right)return fail(err,errc::unsupported,left,"RS conditioned triple anchors must be pairwise disjoint");
+        if(left<right)has_a=active.carrier.next_clade(a,left);else has_b=active.carrier.next_clade(b,right);}
+    }
+    preparation_begin=base.work;rs_part_family original_b{},original_c{};buffer<const rs_fold*> sources{query,true};
+    for(const auto* donor:active.donors){if(!step()||!sources.push(donor,err))return false;query.note_copy(sizeof(rs_fold*));}
+    auto construction=owner.limits;construction.kernel=remaining();
+    const bool built_b=owner.mode==rs_part_bank_mode::partitioned?
+      original_b.initialize_partitioned(active.carrier,base.second_cut,sources.data(),sources.size(),owner.controller,query,construction,base.second_preparation,err):
+      original_b.initialize(active.carrier,base.second_cut,sources.data(),sources.size(),owner.controller,query,construction,base.second_preparation,err);
+    if(!plus(base.work,base.second_preparation.work))return false;
+    base.preparation_work=base.work-preparation_begin;if(!built_b)return false;
+    construction.kernel=remaining();
+    const bool built_c=owner.mode==rs_part_bank_mode::partitioned?
+      original_c.initialize_partitioned(active.carrier,base.third_cut,sources.data(),sources.size(),owner.controller,query,construction,base.third_preparation,err):
+      original_c.initialize(active.carrier,base.third_cut,sources.data(),sources.size(),owner.controller,query,construction,base.third_preparation,err);
+    if(!plus(base.work,base.third_preparation.work))return false;
+    base.preparation_work=base.work-preparation_begin;if(!built_c)return false;
+    optimization_begin=base.work;
+    const rs_part_family* families[]{&active.family,&original_b,&original_c};
+    const rs_part_family_metrics* metrics[]{&active.metrics,&base.second_preparation,&base.third_preparation};
+    for(unsigned side=0;side<3;++side){triple.anchor_cut[side]=cuts[side];triple.side_derivations[side]=metrics[side]->derivations;
+      triple.partition_count[side]=metrics[side]->partition_count;}
+    uint64_t prefixes{};const rs_part_family_limits ceilings{};
+    if(!owner.limits.max_derivations||owner.limits.max_derivations>ceilings.max_derivations||
+       !triple.side_derivations[0]||!triple.side_derivations[1]||!triple.side_derivations[2]||
+       !checked_mul(triple.side_derivations[0],triple.side_derivations[1],prefixes)||
+       !checked_mul(prefixes,triple.side_derivations[2],triple.derivations)||triple.derivations>owner.limits.max_derivations)
+      return fail(err,errc::resource_limit,0,"RS conditioned triple derivation product exceeds limit");
+    triple.classes=active.metrics.classes;triple.sites=active.metrics.sites;triple.logical_leaves=active.metrics.logical_leaves;
+    auto* budget_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!budget_allocation)return false;
+    auto* holder=::new(budget_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;value=::new(allocation) rs_fold{};
+    triple.output_baseline_bytes=output->current();const auto working_baseline=working.current();
+    const load_options out{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    const load_options prefix_out{.memory=&working,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    // The original preparation witnesses do not establish this query's UB.
+    const bool seeded=active.carrier.score({kernel.work.max_work-base.work},triple.identity_verification,err,&query);
+    triple.identity_work=triple.identity_verification.work;
+    if(!plus(base.work,triple.identity_work)||!seeded)return false;
+    if(cancellation.stop_requested()){base.cancelled=true;return fail(err,errc::resource_limit,base.work,"RS conditioned triple cancelled before UB");}
+    for(const auto* m:metrics)if(!m->seed_verified||m->seed_score!=triple.identity_verification.score||m->seed_ua_score!=triple.identity_verification.ua_score)
+      return fail(err,errc::invalid_graph,0,"RS conditioned triple original seed differs");
+    triple.identity_verifications=1;triple.baseline_total=best=triple.identity_verification.score;best_ua=triple.identity_verification.ua_score;
+    triple.selected_derivation=0;triple.prepared=true;
+    const auto resolve=[&](unsigned side,uint64_t ordinal,rs_part_pair_choice& choice) noexcept {
+      for(uint64_t p=0;p<triple.partition_count[side];++p){if(!step())return false;rs_part_partition_metrics row{};
+        if(!families[side]->inspect_partition(p,row,err))return false;
+        if(ordinal>=row.derivation_offset&&ordinal-row.derivation_offset<row.derivations){const auto local=ordinal-row.derivation_offset;
+          choice={p,local/row.slot_options[1],local%row.slot_options[1],ordinal};return true;}}
+      return fail(err,errc::invalid_graph,ordinal,"RS conditioned triple original ordinal is unavailable");
+    };
+    for(uint64_t ordinal=0;ordinal<prefixes;++ordinal){
+      rs_part_pair_choice ab[2]{};const auto control_begin=base.work;
+      const bool resolved=step()&&resolve(0,ordinal/triple.side_derivations[1],ab[0])&&resolve(1,ordinal%triple.side_derivations[1],ab[1]);
+      if(!plus(conditioned.prefix_control_work,base.work-control_begin)||!resolved)return false;
+      const bool reuse_original=ordinal==0&&ab[0].derivation==0&&ab[1].derivation==0&&
+        ab[0].partition==0&&ab[0].left==0&&ab[0].right==0&&ab[1].partition==0&&ab[1].left==0&&ab[1].right==0;
+      if(!plus(conditioned.prefixes_started,1))return false;
+      bool prefix_attempted{};
+      const bool prefix_ok=[&]() noexcept {
+        rs_fold prefix{};const rs_fold* current=&active.carrier;rs_part_pair_display_metrics emitted{};
+        uint64_t expected_total=triple.identity_verification.score,expected_ua=triple.identity_verification.ua_score;
+        if(reuse_original){
+          const auto before=base.work;
+          const bool original_children=[&]() noexcept {
+            for(unsigned axis=0;axis<2;++axis){if(!step())return false;
+              const auto* cut=active.carrier.node(cuts[axis]);
+              const auto* part=cut&&cut->partition_count==1?active.carrier.partition(cut->partitions_begin):nullptr;
+              if(!cut||cut->logical_leaf!=__UINT64_MAX__||!part||part->slot_count!=2)
+                return fail(err,errc::invalid_graph,cuts[axis],"RS conditioned triple original AB cut differs");
+              for(unsigned side=0;side<2;++side){if(!step())return false;rs_part_option_view option{};
+                if(!families[axis]->inspect_option(0,side,0,option,err))return false;
+                const auto* slot=active.carrier.slot(part->slots_begin+side);
+                if(!slot||slot->alternative_count!=1||!option.source||!option.source->shares_backing(active.carrier)||
+                   option.node!=active.carrier.alternative(slot->alternatives_begin)||option.node>=cuts[axis])
+                  return fail(err,errc::invalid_graph,axis,"RS conditioned triple original AB child source differs");}
+            }
+            return true;
+          }();
+          if(!plus(conditioned.prefix_control_work,base.work-before)||!original_children||!plus(conditioned.original_ab_reuses,1))return false;
+        }else{
+          prefix_attempted=true;const bool built=active.family.materialize_disjoint_display(original_b,ab,prefix,prefix_out,query,remaining(),emitted,err);
+          base.cancelled=base.cancelled||emitted.cancelled;
+          if(!charge(emitted.work,conditioned.ab_work)||!plus(conditioned.ab_verification_work,emitted.verification.work)||
+             !account_emission(emitted.materialized_nodes,emitted.materialized_clade_members,emitted.topology_copy_bytes)||!built)return false;
+          if(!emitted.verified||!emitted.verification.completed||!plus(conditioned.ab_materializations,1))
+            return fail(err,errc::invalid_graph,ordinal,"RS conditioned triple AB prefix is unverified");
+          current=&prefix;expected_total=emitted.verification.score;expected_ua=emitted.verification.ua_score;
+        }
+        uint64_t cut=__UINT64_MAX__;
+        if(!select_part_anchor(*current,selector_c.leaves,&selector_c.descendant,kernel,cut,base.work,conditioned.c_selector_work,base.cancelled,true,err))return false;
+        rs_part_joint_selection selection{};rs_part_joint_metrics searched{};bool optimized{};
+        if(reuse_original){
+          if(cut!=base.third_cut)return fail(err,errc::invalid_graph,cut,"RS conditioned triple original C cut differs");
+          rs_part_joint_limits search{};search.kernel=remaining();search.bnb=true;
+          optimized=original_c.select(selection,out,query,search,searched,err);
+        }else{
+          construction=owner.limits;construction.kernel=remaining();rs_part_prepare_select_metrics selected{};
+          if(!plus(conditioned.c_rebuilds,1))return false;
+          optimized=rs_part_family::prepare_and_select(*current,cut,sources.data(),sources.size(),original_c,
+            owner.mode==rs_part_bank_mode::partitioned,false,owner.controller,query,out,construction,selection,selected,err);
+          const auto& rebuilt=selected.preparation;const auto& reused=selected.inside_reuse;
+          base.cancelled=base.cancelled||selected.cancelled;
+          if(!charge(rebuilt.work,conditioned.c_preparation_work)||!plus(conditioned.c_preparation_seed_work,rebuilt.seed_verification.work)||
+             !plus(conditioned.c_preparation_seed_verifications,uint64_t(rebuilt.seed_verified))||
+             !charge(selected.correspondence_work,conditioned.c_correspondence_work)||
+             !plus(conditioned.c_context_work,rebuilt.context.work)||!plus(conditioned.c_context_binding_work,reused.binding_work)||
+             !plus(conditioned.c_context_inside_reuses,uint64_t(reused.completed))||!plus(conditioned.c_context_reused_forms,reused.source_forms)||
+             !plus(conditioned.c_context_evaluated_forms,reused.evaluated_forms)||!plus(conditioned.c_context_reused_classes,reused.classes_reused))return false;
+          searched=selected.search;
+        }
+        base.cancelled=base.cancelled||searched.cancelled;
+        if(!charge(searched.work,conditioned.c_search_work)||!plus(conditioned.c_search_identity_work,searched.identity_work)||
+           !plus(conditioned.c_search_identity_verifications,searched.identity_verifications)||!plus(conditioned.c_incumbents_verified,searched.incumbents_verified)||
+           !plus(conditioned.c_incumbent_work,searched.incumbent_work)||!plus(conditioned.c_incumbent_score_work,searched.incumbent_score_work)||
+           !plus(conditioned.c_incumbent_node_class_cells,searched.incumbent_node_class_cells)||
+           !plus(triple.candidates_scored,searched.candidates_scored)||!plus(conditioned.covered_derivations,searched.covered_derivations)||
+           !plus(conditioned.bounds,searched.bounds)||!plus(conditioned.pruned_prefixes,searched.pruned_prefixes)||
+           !plus(conditioned.left_branches,searched.left_branches)||!plus(conditioned.right_branches,searched.right_branches)||
+           !plus(triple.temporary_restorations,searched.temporary_restorations)||
+           !account_emission(searched.incumbent_materialized_nodes,searched.incumbent_materialized_clade_members,searched.incumbent_topology_copy_bytes))return false;
+        if(!optimized)return false;
+        if(!selection.completed||!selection.verified||searched.verified||searched.final_display.materialized||
+           searched.final_display.verified||searched.final_display.verification.completed)
+          return fail(err,errc::invalid_graph,ordinal,"RS conditioned triple numeric selection finish differs");
+        if(searched.derivations!=triple.side_derivations[2]||searched.identity_verification.score!=expected_total||searched.identity_verification.ua_score!=expected_ua)
+          return fail(err,errc::invalid_graph,ordinal,"RS conditioned triple C seed or domain differs from current AB");
+        if(!plus(conditioned.c_selections_completed,1)||!plus(conditioned.c_selections_verified,1))return false;
+        rs_part_pair_choice original_choice{};const auto correspondence_begin=base.work;
+        const bool mapped=resolve(2,selection.derivation,original_choice);
+        if(!plus(conditioned.prefix_control_work,base.work-correspondence_begin)||!mapped)return false;
+        if(original_choice.partition!=selection.partition||original_choice.left!=selection.choices[0]||original_choice.right!=selection.choices[1])
+          return fail(err,errc::invalid_graph,ordinal,"RS conditioned triple selected C ordinal differs");
+        uint64_t global{};if(!checked_mul(ordinal,triple.side_derivations[2],global)||!checked_add(global,selection.derivation,global))
+          return fail(err,errc::overflow,ordinal,"RS conditioned triple original tuple overflows");
+        // Only the winning fresh local whole witness may improve global UB.
+        if(selection.score<best){best=selection.score;best_ua=selection.ua_score;triple.selected_derivation=global;
+          triple.selected[0]=ab[0];triple.selected[1]=ab[1];triple.selected[2]=original_choice;
+          if(!plus(triple.incumbents_verified,1))return false;}
+        return !cancellation.stop_requested()||fail(err,errc::resource_limit,base.work,"RS conditioned triple cancelled after prefix");
+      }();
+      if(working.current()!=working_baseline||output->current()!=triple.output_baseline_bytes)
+        return fail(err,errc::invalid_graph,ordinal,"RS conditioned triple prefix backing did not retire");
+      if(prefix_attempted&&!plus(conditioned.working_restorations,1))return false;
+      if(!prefix_ok||!plus(conditioned.prefixes_completed,1))return false;
+    }
+    uint64_t coverage{};if(!checked_add(triple.candidates_scored,conditioned.covered_derivations,coverage)||coverage!=triple.derivations)
+      return fail(err,errc::invalid_graph,coverage,"RS conditioned triple did not cover its complete original domain");
+    rs_part_pair_display_metrics final{};
+    const bool emitted=active.family.materialize_disjoint_display(original_b,original_c,triple.selected,*value,out,query,remaining(),final,err);
+    triple.verification=final.verification;base.cancelled=base.cancelled||final.cancelled;
+    if(!charge(final.work,triple.final_work)||!account_emission(final.materialized_nodes,final.materialized_clade_members,final.topology_copy_bytes)||!emitted)return false;
+    if(final.verification.score!=best||final.verification.ua_score!=best_ua)
+      return fail(err,errc::invalid_graph,triple.selected_derivation,"RS conditioned triple final ORIGINAL TOTAL/UA differs");
+    for(unsigned side=0;side<3;++side)if(!families[side]->inspect_partition(triple.selected[side].partition,triple.selected_row[side],err))return false;
+    if(cancellation.stop_requested())return fail(err,errc::resource_limit,base.work,"RS conditioned triple cancelled before publication");
+    triple.score=best;triple.ua_score=best_ua;triple.selected_identity=!triple.selected_derivation;triple.improved=best<triple.baseline_total;return true;
+  }();
+  if(optimization_begin!=__UINT64_MAX__)triple.work=base.work-optimization_begin;
+  else if(preparation_begin!=__UINT64_MAX__)base.preparation_work=base.work-preparation_begin;
+  triple.candidate_work=conditioned.c_search_work;base.query=budget_metrics(query);base.controller=budget_metrics(owner.controller);report.working=budget_metrics(working);
+  if(output)base.output=budget_metrics(*output);
+  base.cancelled=base.cancelled||cancellation.stop_requested();
+  triple.status=prepared?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+  triple.completed=triple.optimal=triple.verified=prepared;triple.cancelled=base.cancelled;
+  if(!prepared){if(value){value->~rs_fold();memory_->deallocate(value);}reclaim_rs_budgets();base.output.current_bytes=0;
+    triple.baseline_total=triple.score=triple.ua_score=0;triple.selected_derivation=__UINT64_MAX__;triple.selected_identity=triple.improved=false;
+    for(unsigned side=0;side<3;++side){triple.selected[side]={};triple.selected_row[side]={};}
+    triple.identity_verification.completed=triple.verification.completed=false;
+    triple.identity_verification.score=triple.identity_verification.ua_score=triple.verification.score=triple.verification.ua_score=0;
+    if(triple.identity_verification.prepared)triple.identity_verification.status=triple.status;
+    if(triple.verification.prepared)triple.verification.status=triple.status;
+    return false;}
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);object.fold=value;object.private_budget=output;
+  object.kind=object_kind::rs_fold;object.load_number=0;result={slot,object.generation,this};base.result=result;base.published=true;return true;
+}
+
 bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_bank_handle handle,
     rs_part_anchor_selector selector,rs_part_joint_limits limits,rs_fold_handle& result,
     resident_rs_part_bank_pair_report& report,error& err) noexcept {

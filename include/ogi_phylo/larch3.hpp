@@ -380,6 +380,25 @@ struct resident_rs_part_bank_triple_report {
   uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
 };
+// Full C searches on successive fixed A/B prefixes. Verification work fields
+// are subsets of their phase; setup whole witnesses are not extra domain tuples.
+struct rs_part_triple_conditioned_metrics {
+  uint64_t prefixes_started{},prefixes_completed{},ab_materializations{},original_ab_reuses{},working_restorations{};
+  uint64_t prefix_control_work{},ab_work{},ab_verification_work{},c_selector_work{};
+  uint64_t c_preparation_work{},c_preparation_seed_work{},c_correspondence_work{},c_search_work{},c_search_identity_work{};
+  uint64_t c_rebuilds{},c_preparation_seed_verifications{},c_search_identity_verifications{},c_incumbents_verified{};
+  uint64_t c_incumbent_work{},c_incumbent_score_work{},c_incumbent_node_class_cells{};
+  uint64_t c_selections_completed{},c_selections_verified{};
+  uint64_t c_context_work{},c_context_binding_work{},c_context_inside_reuses{};
+  uint64_t c_context_reused_forms{},c_context_evaluated_forms{},c_context_reused_classes{};
+  uint64_t bounds{},pruned_prefixes{},covered_derivations{},left_branches{},right_branches{};
+};
+// A distinct entry/report keeps the exhaustive triple API and its layout held.
+struct resident_rs_part_bank_triple_bnb_report {
+  resident_rs_part_bank_triple_report base{};
+  resident_sample_budget working{};
+  rs_part_triple_conditioned_metrics conditioned{};
+};
 struct resident_rs_part_bank_checkpoint_report {
   rs_part_bank_stats before{},after{};
   resident_sample_budget writer{},reload_graph{},reload_fold{},query{};
@@ -2724,6 +2743,11 @@ class workspace {
   // Only exhaustive search is admitted; secondary families are query-local.
   bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_anchor_selector,rs_part_anchor_selector,
       rs_part_joint_limits,rs_fold_handle&,resident_rs_part_bank_triple_report&,error&) noexcept;
+  // Uncached C BnB per fixed original A/B prefix; no global UB import. Each C
+  // solver freshly verifies its whole seed and every strict incumbent. Final
+  // ownership comes from a freshly verified ORIGINAL simultaneous triple.
+  bool create_rs_part_bank_triple_bnb(const char*,rs_part_bank_handle,rs_part_anchor_selector,rs_part_anchor_selector,
+      rs_part_joint_limits,rs_fold_handle&,resident_rs_part_bank_triple_bnb_report&,error&) noexcept;
   bool retire_rs_part_bank(rs_part_bank_handle,error&) noexcept;
   // Concrete bank persistence BETWEEN synchronous operations: strict uses
   // version1 and partitioned version2, including an identity-only family. This

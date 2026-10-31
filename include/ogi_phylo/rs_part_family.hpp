@@ -198,5 +198,8 @@ class rs_part_family {
   bool materialize_disjoint_display(const rs_part_family& second,const rs_part_pair_choice (&)[2],
       rs_fold& destination,const load_options&,memory_budget& query,rs_context_limits,
       rs_part_pair_display_metrics&,error&) const noexcept;
+  bool materialize_disjoint_display(const rs_part_family& second,const rs_part_family& third,
+      const rs_part_pair_choice (&)[3],rs_fold& destination,const load_options&,memory_budget& query,
+      rs_context_limits,rs_part_pair_display_metrics&,error&) const noexcept;
 };
 } // namespace ogi_phylo

@@ -409,6 +409,8 @@ constexpr atom rs_part_bank_triple_arguments[]{rs_part_bank_joint_keyword,openin
   comma,expression0,comma,expression1,closing};
 constexpr atom rs_part_bank_bnb_arguments[]{rs_part_bank_bnb_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_part_bank_pair_bnb_arguments[]{rs_part_bank_bnb_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
+constexpr atom rs_part_bank_triple_bnb_arguments[]{rs_part_bank_bnb_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,closing};
 constexpr atom rs_part_bank_bnb_cached_arguments[]{rs_part_bank_bnb_cached_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_part_bank_pair_bnb_cached_arguments[]{rs_part_bank_bnb_cached_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
 constexpr atom rs_part_bank_bnb_cached_early_arguments[]{rs_part_bank_bnb_cached_early_keyword,opening,range_name0,comma,range_name1,closing};
@@ -514,10 +516,11 @@ constexpr production rs_part_bank_joint_alternatives[]{
   {rs_part_bank_pair_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_pair_arguments,8},
   {rs_part_bank_triple_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_triple_arguments,10}
 };
-constexpr uint32_t rs_part_bank_bnb_syntax_id=213,rs_part_bank_pair_bnb_syntax_id=220;
+constexpr uint32_t rs_part_bank_bnb_syntax_id=213,rs_part_bank_pair_bnb_syntax_id=220,rs_part_bank_triple_bnb_syntax_id=225;
 constexpr production rs_part_bank_bnb_alternatives[]{
   {rs_part_bank_bnb_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_bnb_arguments,6},
-  {rs_part_bank_pair_bnb_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_pair_bnb_arguments,8}
+  {rs_part_bank_pair_bnb_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_pair_bnb_arguments,8},
+  {rs_part_bank_triple_bnb_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_triple_bnb_arguments,10}
 };
 constexpr uint32_t rs_part_bank_bnb_cached_syntax_id=214,rs_part_bank_pair_bnb_cached_syntax_id=221;
 constexpr production rs_part_bank_bnb_cached_alternatives[]{
@@ -592,7 +595,7 @@ constexpr expression_operation expression_operations[]{
     "expected rs_part_bank_add_pair(BANK, DONOR, PART_LEAVES, \"FULL_LOGICAL_NAME\")",2,object_query::rs_part_bank_add_pair},
   {rs_part_bank_joint_syntax_id,stats_kind,{rs_part_bank_joint_alternatives,3,true},
     "expected rs_part_bank_joint(DEST, BANK)",2,object_query::rs_part_bank_joint},
-  {rs_part_bank_bnb_syntax_id,stats_kind,{rs_part_bank_bnb_alternatives,2,true},
+  {rs_part_bank_bnb_syntax_id,stats_kind,{rs_part_bank_bnb_alternatives,3,true},
     "expected rs_part_bank_bnb(DEST, BANK)",2,object_query::rs_part_bank_bnb},
   {rs_part_bank_bnb_cached_syntax_id,stats_kind,{rs_part_bank_bnb_cached_alternatives,2,true},
     "expected rs_part_bank_bnb_cached(DEST, BANK)",2,object_query::rs_part_bank_bnb_cached},
@@ -1677,6 +1680,9 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
 bool rs_part_bank_begin_query(object_query query) noexcept {
   return query==object_query::rs_part_bank_begin||query==object_query::rs_part_bank_begin_partitioned;
 }
+bool rs_part_bank_triple_query(object_query query) noexcept {
+  return query==object_query::rs_part_bank_triple||query==object_query::rs_part_bank_triple_bnb;
+}
 bool rs_part_query(object_query query) noexcept {
   switch(query){
     case object_query::rs_part_display:case object_query::rs_part_joint:
@@ -1686,7 +1692,7 @@ bool rs_part_query(object_query query) noexcept {
     case object_query::rs_part_bnb_cached3:case object_query::rs_part_bank_begin:
     case object_query::rs_part_bank_begin_partitioned:case object_query::rs_part_bank_pair:case object_query::rs_part_bank_pair_bnb:
     case object_query::rs_part_bank_pair_bnb_cached:case object_query::rs_part_bank_pair_bnb_cached_early:
-     case object_query::rs_part_bank_add_pair:case object_query::rs_part_bank_triple:return true;
+     case object_query::rs_part_bank_add_pair:case object_query::rs_part_bank_triple:case object_query::rs_part_bank_triple_bnb:return true;
     default:return false;
   }
 }
@@ -1698,7 +1704,7 @@ bool rs_part_bank_query(object_query query) noexcept {
     case object_query::rs_part_bank_add_pair:
     case object_query::rs_part_bank_joint:
     case object_query::rs_part_bank_pair:
-     case object_query::rs_part_bank_triple:
+     case object_query::rs_part_bank_triple:case object_query::rs_part_bank_triple_bnb:
     case object_query::rs_part_bank_pair_bnb:
     case object_query::rs_part_bank_pair_bnb_cached:
     case object_query::rs_part_bank_pair_bnb_cached_early:
@@ -2417,9 +2423,10 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
     const bool pair=operation->syntax_id==rs_part_bank_joint_syntax_id&&selected.id==rs_part_bank_pair_syntax_id;
     const bool triple=operation->syntax_id==rs_part_bank_joint_syntax_id&&selected.id==rs_part_bank_triple_syntax_id;
     const bool pair_bnb=operation->syntax_id==rs_part_bank_bnb_syntax_id&&selected.id==rs_part_bank_pair_bnb_syntax_id;
+    const bool triple_bnb=operation->syntax_id==rs_part_bank_bnb_syntax_id&&selected.id==rs_part_bank_triple_bnb_syntax_id;
     const bool pair_cached=operation->syntax_id==rs_part_bank_bnb_cached_syntax_id&&selected.id==rs_part_bank_pair_bnb_cached_syntax_id;
     const bool pair_early=operation->syntax_id==rs_part_bank_bnb_cached_early_syntax_id&&selected.id==rs_part_bank_pair_bnb_cached_early_syntax_id;
-    if(selected.id!=operation->syntax_id&&!partitioned_begin&&!pair&&!triple&&!pair_bnb&&!pair_cached&&!pair_early)return status::invalid;
+    if(selected.id!=operation->syntax_id&&!partitioned_begin&&!pair&&!triple&&!pair_bnb&&!triple_bnb&&!pair_cached&&!pair_early)return status::invalid;
     if(partitioned_begin){
       // Composed arguments expose their first token to literal matching;
       // require the policy's complete original argument to be that token.
@@ -2435,6 +2442,7 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
     if(pair)prepared.query=object_query::rs_part_bank_pair;
     if(triple)prepared.query=object_query::rs_part_bank_triple;
     if(pair_bnb)prepared.query=object_query::rs_part_bank_pair_bnb;
+    if(triple_bnb)prepared.query=object_query::rs_part_bank_triple_bnb;
     if(pair_cached)prepared.query=object_query::rs_part_bank_pair_bnb_cached;
     if(pair_early)prepared.query=object_query::rs_part_bank_pair_bnb_cached_early;
     prepared.number_word=operation->number_word;prepared.count_word=operation->count_word;
@@ -2481,6 +2489,8 @@ char const* expression_command_signature(uint64_t kind,object_query query) noexc
     return "expected rs_part_bank_joint(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
   if(kind==stats_kind&&query==object_query::rs_part_bank_triple)
     return "expected rs_part_bank_joint(DEST, BANK, clade(\"B_NAME\", B_LEAVES), clade(\"C_NAME\", C_LEAVES))";
+  if(kind==stats_kind&&query==object_query::rs_part_bank_triple_bnb)
+    return "expected rs_part_bank_bnb(DEST, BANK, clade(\"B_NAME\", B_LEAVES), clade(\"C_NAME\", C_LEAVES))";
   if(kind==stats_kind&&query==object_query::rs_part_bank_pair_bnb)
     return "expected rs_part_bank_bnb(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
   if(kind==stats_kind&&query==object_query::rs_part_bank_pair_bnb_cached)
@@ -2851,6 +2861,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_joint:return "expected rs_part_bank_joint(DEST, BANK)";
     case object_query::rs_part_bank_pair:return "expected rs_part_bank_joint(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
     case object_query::rs_part_bank_triple:return "expected rs_part_bank_joint(DEST, BANK, clade(\"B_NAME\", B_LEAVES), clade(\"C_NAME\", C_LEAVES))";
+    case object_query::rs_part_bank_triple_bnb:return "expected rs_part_bank_bnb(DEST, BANK, clade(\"B_NAME\", B_LEAVES), clade(\"C_NAME\", C_LEAVES))";
     case object_query::rs_part_bank_pair_bnb:return "expected rs_part_bank_bnb(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
     case object_query::rs_part_bank_pair_bnb_cached:return "expected rs_part_bank_bnb_cached(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
     case object_query::rs_part_bank_pair_bnb_cached_early:return "expected rs_part_bank_bnb_cached_early(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
