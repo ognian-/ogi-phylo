@@ -1,23 +1,40 @@
 # ogi-phylo campaign results
 
-## Run2 selected — C255 / App287; 1/10 actual completions
+## Run2 complete — C255 / App287; 2/10 actual completions
 
-The next reviewed scope follows the completed C254/App286 result. C255 extends
-fixed one-dimensional record-member arrays to canonical 1/2/4-byte cells across
-current access, initialization and copy handlers. Existing incompatible int*
-programs retain rejection. App287 adds conditional C branch-and-bound at each
-verified original A/B prefix, with fresh local whole seeds and final ORIGINAL
-triple verification. The old exhaustive overload and flag fences remain held.
+C255 executes canonical 1/2/4-byte fixed scalar record-member arrays through
+current access, initialization and aggregate-copy paths. App287 adds uncached
+conditional-C BnB for each original A/B prefix, with fresh whole local upper bounds and
+final ORIGINAL triple verification. Libogi's existing buffered FD sink now serves
+the shipped Fitch and anchored proof exporters; no new generic API was needed.
 
-The utility line adopts existing buffered_fd_sink in the shipped Fitch and
-anchored proof exporters, preserving formats, errors, FD ownership and65552-byte
-scratch charges. This is actual production integration; no new API is proposed.
-Both larch3 and ogi-phylo must compile, since the latter contains the exporters.
-[Selected scope](../ogi-phylo-results/campaign255-larch287.utm8tt_9/selected-scope.json)
-binds all three independent reviews and disjoint production ownership.
-Implementation, focused tests and fresh full-pattern data verification are
-pending. No new completion or timing/work/biological gain is claimed.
+C qualifies **96 from97** actual CTests; App **36 from37**. The utility subset
+qualifies15 from16 within App, not additional tests. Both runtime oracle failures
+and affected retries remain preserved; production repairs are zero. The App
+physical-donor fixture correction preceded all test compilation/runtime.
 
+The full1110-pattern D12 control retains first ordinal0, **TOTAL1606 / UA0**.
+Conditional C scores six domain seeds and covers six nonseed tuples, but total
+query work rises from104004645 to139018856 despite lower candidate-search work.
+[Campaign details](../ckit/CAMPAIGN-255.md),
+[qualifications](../ogi-phylo-results/campaign255-larch287.utm8tt_9/app-qualification.json)
+and [independent data review](../ogi-phylo-results/campaign255-larch287.utm8tt_9/app-data-review.json)
+bind the actual source, tests, retained domain and owned outputs. Count once;
+eight campaigns remain. No later scope is preassigned. Full C, grammar migration,
+non-ML/NN parity and release qualification remain unfinished.
+
+At each fixed A/B tuple, current outside D includes BOTH selected subtrees.
+Only exact original AB0 reuses the pinned carrier; five other prefixes are owned
+and whole verified. Six NEW C whole seeds and every strict witness precede their
+local UB; the final original triple is independently verified and detached. Old
+pair modes and triple-OFF flag/layout/work contracts remain held.
+
+The same597 names /29903 sites /1110 classes and twelve source-bound vectors are
+retained without rescoring them. Exactly ONE fresh independent whole computation
+checks the new conditioned output. Three new native children produce two owned
+checkpoints after bank retirement and reload both. Triple caching and broader
+RS/parity coverage remain unfinished. Repeated prefix verification, current-C
+construction and fresh seeds are measured costs, not removable score authority.
 
 ## Run1 complete — C254 / App286; 1/10 actual completions
 
@@ -43,7 +60,7 @@ displays. Triple BnB/cache and broader non-ML/NN parity remain unfinished.
 
 ## Active authorization — C254–263 / App286–295
 
-**1/10 new actual completions; authorization ACTIVE.** The completed
+**2/10 new actual completions; authorization ACTIVE.** The completed
 [C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) remains closed and
 unrecounted. This new authorization supersedes its STOP only for ten NEW campaigns.
 Each campaign must advance ckit/C, Larch3 and an explicit libogi implementation
