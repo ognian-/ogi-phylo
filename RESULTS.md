@@ -2,7 +2,7 @@
 
 ## Current authorization — C229–243 / App261–275
 
-**14/15 new actual completions; fifteen-campaign authorization active.**
+**15/15 new actual completions; feature/native/successor work STOPPED.**
 Start after independently audited COMPLETE C228/App260. Older series remain
 closed history and are never recounted. Each campaign must advance BOTH Ckit/C
 and Larch3; choose its bounded useful scope from the preceding implemented,
@@ -14,28 +14,27 @@ independently reviewed and verified result. [Run1 C229/App261](../ckit/CAMPAIGN-
 [Run5 checkpoint](../ogi-phylo-results/campaign233-larch265.i0kl3tv5/run5-completion-checkpoint.json) records5/15. [Run6 C234/App266](../ckit/CAMPAIGN-234.md) is independently qualified and ACTUAL COMPLETE.
 [Run6 checkpoint](../ogi-phylo-results/campaign234-larch266.dn2uzl16/run6-completion-checkpoint.json) records6/15. [Run7 C235/App267](../ckit/CAMPAIGN-235.md) is independently qualified and ACTUAL COMPLETE. [Run7 completion checkpoint](../ogi-phylo-results/campaign235-larch267.xohhb0zo/run7-completion-checkpoint.json) records7/15. [Run8 C236/App268](../ckit/CAMPAIGN-236.md) is independently qualified and ACTUAL COMPLETE. [Run8 completion checkpoint](../ogi-phylo-results/campaign236-larch268.y1_bv2dt/run8-completion-checkpoint.json) records8/15. [Run9 C237/App269](../ckit/CAMPAIGN-237.md) is independently qualified and ACTUAL COMPLETE. [Run9 completion checkpoint](../ogi-phylo-results/campaign237-larch269.mwp32yve/run9-completion-checkpoint.json) records9/15. [Run10 C238/App270](../ckit/CAMPAIGN-238.md) is independently qualified and ACTUAL COMPLETE. [Run10 completion checkpoint](../ogi-phylo-results/campaign238-larch270._uyrc6cy/run10-completion-checkpoint.json) records10/15. [Run11 C239/App271](../ckit/CAMPAIGN-239.md) is independently qualified and ACTUAL COMPLETE. [Run11 completion checkpoint](../ogi-phylo-results/campaign239-larch271.208y5yyw/run11-completion-checkpoint.json) records11/15. [Run12 C240/App272](../ckit/CAMPAIGN-240.md) is independently qualified and ACTUAL COMPLETE. The first controller validation failed because its cache-field prefix check also matched the existing branch counter. The reviewed repair retained the successful producer and all three byte-identical checkpoints, validated them before launching only three missing reloads, and counted the producer once in four unique native children. The original four coherent HOST scores/7.025026018731296s are retained from that failed validation attempt; the repair adds 0.7947927829809487s of measured hash/topology/raw revalidation with no new Fitch calls. The original failure remains in [the failed controller receipt](../ogi-phylo-results/campaign240-larch272.kvopbfm2/seedtree-conditioned-cache-receipt.json); final independent review recomputed the four complete scores separately.
 
-[Run12 completion checkpoint](../ogi-phylo-results/campaign240-larch272.kvopbfm2/run12-completion-checkpoint.json) records12/15. [Run13 C241/App273](../ckit/CAMPAIGN-241.md) is independently qualified and ACTUAL COMPLETE. [Run13 completion checkpoint](../ogi-phylo-results/campaign241-larch273.xicnod0h/run13-completion-checkpoint.json) records13/15. [Run14 C242/App274](../ckit/CAMPAIGN-242.md) is independently qualified and ACTUAL COMPLETE. [Run14 completion checkpoint](../ogi-phylo-results/campaign242-larch274.eillyry_/run14-completion-checkpoint.json) records14/15. [Run15 C243/App275](../ckit/CAMPAIGN-243.md) is selected from fully closed Run14 and IN PROGRESS, not counted. No fifteen-scope preassignment.
+[Run12 completion checkpoint](../ogi-phylo-results/campaign240-larch272.kvopbfm2/run12-completion-checkpoint.json) records12/15. [Run13 C241/App273](../ckit/CAMPAIGN-241.md) is independently qualified and ACTUAL COMPLETE. [Run13 completion checkpoint](../ogi-phylo-results/campaign241-larch273.xicnod0h/run13-completion-checkpoint.json) records13/15. [Run14 C242/App274](../ckit/CAMPAIGN-242.md) is independently qualified and ACTUAL COMPLETE. [Run14 completion checkpoint](../ogi-phylo-results/campaign242-larch274.eillyry_/run14-completion-checkpoint.json) records14/15. [Run15 C243/App275](../ckit/CAMPAIGN-243.md) is independently qualified and ACTUAL COMPLETE. [Run15 completion checkpoint](../ogi-phylo-results/campaign243-larch275.a7l36ru1/run15-completion-checkpoint.json) records15/15. Feature/native/successor work STOPPED; no16. Final documentation/audit and goal COMPLETE LAST.
 
 [Shared batch direction](../ckit/CAMPAIGNS-229-243.md),
 [ledger](../ogi-phylo-results/fifteen229-state.json),
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json),
 [preservation baseline](../ogi-phylo-results/fifteen229-baseline.piru96ua/preservation-baseline.json).
 
-Larch3 supports resident banks, saved format2 family continuation and exact
-disjoint-two-anchor OFF, uncached and cached conditioned BnB. Cached numeric B
-selection reuses original B preparation only for original A identity ordinal0,
-retaining A whole verification, current B correspondence, every fresh selection
-seed/cache and strict witness, and original-source owned final verification.
-Other A tuples rebuild B. Pair early/persistence, recursive charts and general
-grammar/in-flight continuation remain unfinished; strict format1 stays.
-Ckit/C retains target4B typed integer fixed arrays and scalar-pointer routes;
-expression-local sizeof(int[bound]) now folds fixed bounds or evaluates a signed
-int-promoted runtime bound once with checked_extent4/wrap_mul4 and no array
-object. General abstract declarators, broader VM/VLA transport, narrow memory,
-pointer cells/ABI and actual atomics remain unfinished. The nine private call
-banks already use existing Libogi vectors. The verified1606/UA0 SPR plateau and
-full original domain remain references;121 Libogi tests stay held without fresh
-qualification. Full C/grammar migration, non-ML/NN parity and release qualification remain unfinished.
+All15 authorized both-track campaigns are actually complete. Feature/native/
+successor work and native admission are STOPPED; no16. Finish only the nine
+documents and final closure audit; mark goal COMPLETE LAST.
+Larch3 cached original A0 reuses the owned immutable identity carrier but charges
+a NEW whole query seed before UB and a separate fresh B selection seed/cache.
+All nonidentity A trees reconstruct; strict incumbents and original-source owned
+final verification remain. Ckit/C expression-local array-type sizeof uses all ten
+existing unqualified integer layouts1/2/4, once-evaluated int-promoted runtime
+bounds and existing checked_extent/multiply, with no object or narrow memory.
+Qualified elements, saved VLA/typedef int4, broader VM/abstract declarators,
+pointer cells/ABI, atomics, pair persistence and recursive charts remain
+unfinished. The verified1606/UA0 plateau/full domain and121 held Libogi tests
+remain references; no automatic performance gain or extra campaign is authorized.
+Full C/grammar migration, non-ML/NN parity and release qualification remain unfinished.
 
 Root coordinates max4 compiler jobs globally (normallyC2+App2); authors do not
 build independently. Profiles include runtime serially, CTest1 globally, native
@@ -48,6 +47,24 @@ work; no16. Finish documents/proportionate final audit and mark COMPLETE LAST.
 ROOT bookkeeping preserved a failed pre-data inventory audit and a failed completion-helper lookup before their narrow reviewed repairs; neither changed qualified source, tests or scientific results. The document reader then required an explicit amendment to read both qualified retained-test log groups; the immutable completion checkpoint remains unchanged. [Audit failure](../ogi-phylo-results/campaign241-larch273.xicnod0h/root-predata-audit-attempt1.json), [completion failure](../ogi-phylo-results/campaign241-larch273.xicnod0h/root-completion-attempt1.json), [document amendment](../ogi-phylo-results/campaign241-larch273.xicnod0h/run13-document-helper-amendment.json).
 
 Actual CTest accounting is 104 Release attempts (50 failed before the production repair, then 46 passes/4 failures and the affected four-pass retry) and 204 attempts across profiles for 150 qualified results. New C CLI calls are 360 qualified and 361 actual including the initial failed one-call prefix. The App AS build target-discovery failure required an explicit Make/CMake refresh and affected build retry, with source and tests held. ROOT handoff and descriptive-scope corrections are recorded in [coordination notes](../ogi-phylo-results/campaign242-larch274.eillyry_/root-coordination-notes.json).
+
+### Verified C243 / App275 frontier
+
+App275 cached search uses the already owned immutable bank identity carrier directly only for exact original A ordinal0/p0(0,0), omitting its duplicate contextual/owned-A construction. A NEW independent whole-carrier query score is charged before any initial UB; the stored preparation score is only a consistency check. Current named B resolves on that same pinned carrier and original B select performs its separate FRESH whole seed/cache. Every nonidentity A, including nonzero-group(0,0), and uncached/public optimization retain owned reconstruction. Every strict incumbent is materialized/full-scored before UB changes; final original-source simultaneous owned splice/full verification and retirement remain. Work, seed/selector/search layout costs, copies and working budgets are actual observations, with no forced timing/RSS/biological gain.
+
+Final qualification is 41 tests/profile: release: 41 qualified results; asan: 41 qualified results; ubsan: 41 qualified results. Qualified new CLI runs report release=64, asan=64, ubsan=64 calls. Every original failure and independently reviewed repair remains in raw history and the cost ledger. Production source is unchanged.
+
+Historical preservation: 7 approved files change; 705 of 712 baseline files stay byte-held. 2 new files make the next baseline 714. Seven historical files reconcile cached direct original-A identity materialization/emission/working counters, retaining programs, complete matrices, caps, fresh verification and uncached behavior.
+
+Original source-first cc0a9e85, current production cc0a9e85, original tests d17ad84b, current tests d17ad84b. [source epoch](../ogi-phylo-results/campaign243-larch275.a7l36ru1/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign243-larch275.a7l36ru1/app-tests-manifest.json), [original reviewed tests](../ogi-phylo-results/campaign243-larch275.a7l36ru1/app-tests-manifest.json).
+
+The selected data receipt completes 4 native children: one matched OFF/uncached/cached producer and 3 fresh owned-tree reloads. Proper disjoint anchors contain 50 and 277 leaves, with 270 frozen outside names. A has 2 displays, B has 2, and the original row-major product has 4 simultaneous whole displays. All three queries share that independently scored complete domain. Sources retire before queries and the bank retires before owned score/checkpoint; full original names/masks/reference, simultaneous topology, frozen outside and fresh reloads remain independently verified. Conditioned BnB completes 2 A prefixes/B rebuilds, scoring 2 tuples and covering 2; bounds=2, pruned prefixes=2. Repeated A and B preparation/search/final seed verifications and 5965 emitted nodes/95746 clade members/524680 copied topology bytes remain actual work, without adding contextual scores. Cached-query scored/covered=2/2. Actual cache metrics: conditioned_right_cache_rows=1110, conditioned_right_cache_payload_bytes=35520, conditioned_right_cache_charge_bytes=35536, conditioned_right_cache_tiles=280, conditioned_right_cache_node_class_cells=1158840, conditioned_right_topologies_prepared=4, conditioned_right_cache_options_completed=4, conditioned_right_cache_response_updates=17760, conditioned_right_cache_lookups=8880, conditioned_right_cache_partitions_prepared=2, conditioned_right_cache_solvers_prepared=2, conditioned_right_cache_work=5823546. Rows/payload/charge are sequential maxima; preparation/tiles/cells/updates/lookups/work are summed operations, with cache work a subset of cumulative B search. No automatic saving is claimed. Cached A materializations/working restorations=1/1, NEW query identity score work=5956260 within actual A verification work=11912520. Fresh B search seed count=2, local preparation seed count=1, numeric completion/verification=2/2, local Bfinal count0. Held closed14 comparison omits 1 duplicate A0 emission: 1193 nodes/19142 clade members/104936 topology-copy bytes. Actual fresh A seed delta=0, Aphase delta=-572592, nonverification Awork saved=572592, Bselector delta=0, local select delta=0, total work delta=-572592. Every fresh seed/strict/global verifier remains; source-layout costs are measured without forced aggregate saving.
+
+HOST source audits and coherent scoring are separate from native wait4 totals: 4 simultaneous displays over 1110 positive-weight classes/29903 sites/597 names, 5296920 node-class cells and 7.57459201104939 host wall-seconds. OFF/uncached/cached share those same four new full scores; the held closed14 matrix stays a held control. Source/output audits remain separately identified. These results establish this declared product and conditioned pruning, with no new SPR plateau, global optimum, biological gain or isolated timing win.
+
+[Run15 completion checkpoint](../ogi-phylo-results/campaign243-larch275.a7l36ru1/run15-completion-checkpoint.json), [final native qualification](../ogi-phylo-results/campaign243-larch275.a7l36ru1/root-native-audit.json), [actual costs including failures and retries](../ogi-phylo-results/campaign243-larch275.a7l36ru1/root-cost-observations.json), [matched OFF and conditioned BnB data](../ogi-phylo-results/campaign243-larch275.a7l36ru1/seedtree-direct-identity-receipt.json), [independent data review](../ogi-phylo-results/campaign243-larch275.a7l36ru1/app-data-review.json).
+
+Final Run15 runtime accounting is 261 actual CTest passes (138 C and 123 Larch3), with no failed build/test command or retry. New CLI calls are 408 C and 192 Larch3 across the three profiles, all 600 passed. The six C warning lines are the two existing semantic-grammar initializer warnings repeated across profiles; no new warning family was introduced.
 
 ### Verified C242 / App274 frontier
 

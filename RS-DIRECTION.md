@@ -2,7 +2,7 @@
 
 ## Current finite authorization — C229–243 / App261–275
 
-The fifteen-campaign batch is14/15 after independently qualified C229/App261 through C242/App274,
+The fifteen-campaign batch is15/15 after independently qualified C229/App261 through C243/App275,
 starting from audited C228/App260.
 Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
 [detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
@@ -10,10 +10,31 @@ resident exact-anchor donor accumulation and saved-family addition continuation,
 richer real-data families, bounded topology expansion, parity and measured cache
 frontiers. Retain the independently verified seedtree1606/UA0 plateau and complete
 1110-pattern domain. Earlier1611→1609 expectations and older STOP paragraphs
-below describe closed historical authorizations; this new authorization opens only
-C229–243/App261–275. Scientific contracts remain binding. Exact15 actual new
-both-track completions then STOP/no16, final documentation/audit and COMPLETE LAST.
+below describe closed historical authorizations; the exact15 batch covers only
+C229–243/App261–275 and is now STOPPED; no16. Scientific contracts remain binding. All15 actual new
+both-track completions are verified. Feature/native/successor work is STOPPED;
+finish final documentation/audit and mark goal COMPLETE LAST.
 
+
+## Verified direct owned identity carrier and fresh query seed — App275
+
+App275 cached search uses the already owned immutable bank identity carrier directly only for exact original A ordinal0/p0(0,0), omitting its duplicate contextual/owned-A construction. A NEW independent whole-carrier query score is charged before any initial UB; the stored preparation score is only a consistency check. Current named B resolves on that same pinned carrier and original B select performs its separate FRESH whole seed/cache. Every nonidentity A, including nonzero-group(0,0), and uncached/public optimization retain owned reconstruction. Every strict incumbent is materialized/full-scored before UB changes; final original-source simultaneous owned splice/full verification and retirement remain. Work, seed/selector/search layout costs, copies and working budgets are actual observations, with no forced timing/RSS/biological gain.
+
+Final qualification is 41 tests/profile: release: 41 qualified results; asan: 41 qualified results; ubsan: 41 qualified results. Qualified new CLI runs report release=64, asan=64, ubsan=64 calls. Every original failure and independently reviewed repair remains in raw history and the cost ledger. Production source is unchanged.
+
+Historical preservation: 7 approved files change; 705 of 712 baseline files stay byte-held. 2 new files make the next baseline 714. Seven historical files reconcile cached direct original-A identity materialization/emission/working counters, retaining programs, complete matrices, caps, fresh verification and uncached behavior.
+
+Original source-first cc0a9e85, current production cc0a9e85, original tests d17ad84b, current tests d17ad84b. [source epoch](../ogi-phylo-results/campaign243-larch275.a7l36ru1/app-source-first.json), [current test epoch](../ogi-phylo-results/campaign243-larch275.a7l36ru1/app-tests-manifest.json), [original reviewed tests](../ogi-phylo-results/campaign243-larch275.a7l36ru1/app-tests-manifest.json).
+
+The selected data receipt completes 4 native children: one matched OFF/uncached/cached producer and 3 fresh owned-tree reloads. Proper disjoint anchors contain 50 and 277 leaves, with 270 frozen outside names. A has 2 displays, B has 2, and the original row-major product has 4 simultaneous whole displays. All three queries share that independently scored complete domain. Sources retire before queries and the bank retires before owned score/checkpoint; full original names/masks/reference, simultaneous topology, frozen outside and fresh reloads remain independently verified. Conditioned BnB completes 2 A prefixes/B rebuilds, scoring 2 tuples and covering 2; bounds=2, pruned prefixes=2. Repeated A and B preparation/search/final seed verifications and 5965 emitted nodes/95746 clade members/524680 copied topology bytes remain actual work, without adding contextual scores. Cached-query scored/covered=2/2. Actual cache metrics: conditioned_right_cache_rows=1110, conditioned_right_cache_payload_bytes=35520, conditioned_right_cache_charge_bytes=35536, conditioned_right_cache_tiles=280, conditioned_right_cache_node_class_cells=1158840, conditioned_right_topologies_prepared=4, conditioned_right_cache_options_completed=4, conditioned_right_cache_response_updates=17760, conditioned_right_cache_lookups=8880, conditioned_right_cache_partitions_prepared=2, conditioned_right_cache_solvers_prepared=2, conditioned_right_cache_work=5823546. Rows/payload/charge are sequential maxima; preparation/tiles/cells/updates/lookups/work are summed operations, with cache work a subset of cumulative B search. No automatic saving is claimed. Cached A materializations/working restorations=1/1, NEW query identity score work=5956260 within actual A verification work=11912520. Fresh B search seed count=2, local preparation seed count=1, numeric completion/verification=2/2, local Bfinal count0. Held closed14 comparison omits 1 duplicate A0 emission: 1193 nodes/19142 clade members/104936 topology-copy bytes. Actual fresh A seed delta=0, Aphase delta=-572592, nonverification Awork saved=572592, Bselector delta=0, local select delta=0, total work delta=-572592. Every fresh seed/strict/global verifier remains; source-layout costs are measured without forced aggregate saving.
+
+HOST source audits and coherent scoring are separate from native wait4 totals: 4 simultaneous displays over 1110 positive-weight classes/29903 sites/597 names, 5296920 node-class cells and 7.57459201104939 host wall-seconds. OFF/uncached/cached share those same four new full scores; the held closed14 matrix stays a held control. Source/output audits remain separately identified. These results establish this declared product and conditioned pruning, with no new SPR plateau, global optimum, biological gain or isolated timing win.
+
+[Run15 completion checkpoint](../ogi-phylo-results/campaign243-larch275.a7l36ru1/run15-completion-checkpoint.json), [final native qualification](../ogi-phylo-results/campaign243-larch275.a7l36ru1/root-native-audit.json), [actual costs including failures and retries](../ogi-phylo-results/campaign243-larch275.a7l36ru1/root-cost-observations.json), [matched OFF and conditioned BnB data](../ogi-phylo-results/campaign243-larch275.a7l36ru1/seedtree-direct-identity-receipt.json), [independent data review](../ogi-phylo-results/campaign243-larch275.a7l36ru1/app-data-review.json).
+
+Final Run15 runtime accounting is 261 actual CTest passes (138 C and 123 Larch3), with no failed build/test command or retry. New CLI calls are 408 C and 192 Larch3 across the three profiles, all 600 passed. The six C warning lines are the two existing semantic-grammar initializer warnings repeated across profiles; no new warning family was introduced.
+
+Feature/native/successor work is STOPPED; no16. Goal COMPLETE LAST after final documentation/audit.
 
 ## Verified original-identity B preparation reuse — App274
 
