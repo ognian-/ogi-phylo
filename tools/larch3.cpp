@@ -54,6 +54,7 @@ void usage(FILE* out) {
     "  rs_part_bank_begin(BANK,CARRIER,clade(\"NAME\",N)[,partitioned]); strict by default; optional literal admits ordered partition alternatives.\n"
     "  Bank stats/queries report every partition; add/query/retire retain the same bank handle.\n"
     "  rs_part_bank_joint(DEST,BANK,clade(\"NAME\",N)); exhaustive two-disjoint-clade product from this bank's retained contributors.\n"
+    "  rs_part_bank_bnb(DEST,BANK,clade(\"NAME\",N)); uncached BnB with each A choice frozen into B's current outside context.\n"
     "  rs_part_bank_checkpoint(BANK,\"PATH\"); exclusively save the frozen carrier and ordered donors; strict uses version1, partitioned version2.\n"
     "  rs_part_bank_restore(BANK,\"PATH\"); restore the saved topology mode and family, then continue adds; completed searches are queried again.\n"
     "  Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"

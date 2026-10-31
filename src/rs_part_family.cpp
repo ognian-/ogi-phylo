@@ -455,10 +455,6 @@ bool rs_part_family::materialize_display(uint64_t partition,uint64_t left,uint64
   }
   return completed;
 }
-struct rs_part_family::pair_display {
-  uint64_t work{},materialized_nodes{},materialized_clade_members{},topology_copy_bytes{};
-  rs_score_metrics verification{};bool cancelled{};
-};
 bool rs_part_family::materialize_disjoint(const rs_part_family& second,const rs_part_pair_choice (&choices)[2],
     rs_fold& destination,const load_options& output,memory_budget& query,rs_context_limits limits,
     pair_display& report,error& err) const noexcept {
@@ -518,6 +514,58 @@ bool rs_part_family::materialize_disjoint(const rs_part_family& second,const rs_
   if(!emitted||!work.take(0))return false;
   const bool scored=destination.score({limits.work.max_work-report.work},report.verification,err,&query);
   return add(report.work,report.verification.work,err)&&scored&&work.take(0);
+}
+bool rs_part_family::materialize_disjoint_display(const rs_part_family& second,const rs_part_pair_choice (&choices)[2],
+    rs_fold& destination,const load_options& output,memory_budget& query,rs_context_limits limits,
+    rs_part_pair_display_metrics& report,error& err) const noexcept {
+  report={};
+  if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part pair display output initialized twice");}
+  meter work{limits,report.work,report.cancelled,err};const rs_part_family* families[]{this,&second};
+  const bool completed=[&]() noexcept {
+    if(!work.take(0))return false;
+    if(!usable()||!second.usable())return fail(err,errc::invalid_graph,0,"RS part pair display family is unavailable");
+    const auto* carrier=data_->source(0,err);const auto* other=second.data_->source(0,err);if(!carrier||!other)return false;
+    if(!carrier->shares_backing(*other))return fail(err,errc::unsupported,0,"RS part pair display needs the same original carrier");
+    if(!output.memory||output.memory==&query||output.root_boundary.storage||output.root_boundary.genome.id||output.root_boundary.genome.count)
+      return fail(err,errc::invalid_graph,0,"RS part pair display needs private output/query and original reference UA");
+    if(!limits.tile_classes||carrier->observations().class_count()>limits.max_classes||carrier->node_count()>output.max_nodes||carrier->node_count()-1>output.max_edges)
+      return fail(err,errc::resource_limit,0,"RS part pair display complete domain exceeds limits");
+    for(unsigned side=0;side<2;++side){
+      const auto* family=families[side];const auto& choice=choices[side];
+      if(output.memory==family->data_->memory||&query==family->data_->memory)
+        return fail(err,errc::invalid_graph,side,"RS part pair display aliases family storage");
+      const auto guard=[&](const rs_fold& source) noexcept {
+        return output.memory!=source.storage_->memory_&& &query!=source.storage_->memory_&&
+          output.memory!=source.storage_->observation_owner_->memory_&& &query!=source.storage_->observation_owner_->memory_;
+      };
+      if(!work.take())return false;
+      if(!guard(*carrier))return fail(err,errc::invalid_graph,side,"RS part pair display aliases source storage");
+      for(const auto* pin:family->data_->pins){if(!work.take())return false;
+        if(!guard(*pin))return fail(err,errc::invalid_graph,side,"RS part pair display aliases donor storage");}
+      const auto* part=family->data_->partition(choice.partition);uint64_t ordinal{};
+      if(!part||choice.left>=part->options[0].size()||choice.right>=part->options[1].size()||
+         !checked_mul(choice.left,part->options[1].size(),ordinal)||!checked_add(ordinal,choice.right,ordinal)||
+         !checked_add(ordinal,part->metrics.derivation_offset,ordinal)||ordinal!=choice.derivation)
+        return fail(err,errc::invalid_graph,side,"RS part pair display choice differs from original ordinal");
+      const auto cut=family->data_->metrics.anchor_cut;uint64_t child[2]{};
+      if(cut==carrier->root())return fail(err,errc::unsupported,side,"RS part pair display requires proper anchors");
+      if(!children(*carrier,cut,child,work))return false;
+    }
+    auto a=carrier->begin_clade(data_->metrics.anchor_cut),b=carrier->begin_clade(second.data_->metrics.anchor_cut);uint64_t left{},right{};
+    bool has_a=carrier->next_clade(a,left),has_b=carrier->next_clade(b,right);
+    while(has_a&&has_b){if(!work.take())return false;
+      if(left==right)return fail(err,errc::unsupported,left,"RS part pair display anchors overlap");
+      if(left<right)has_a=carrier->next_clade(a,left);else has_b=carrier->next_clade(b,right);}
+    pair_display emitted{};auto remaining=limits;remaining.work.max_work-=report.work;
+    const bool valid=materialize_disjoint(second,choices,destination,output,query,remaining,emitted,err);
+    const auto prefix=report.work;report=emitted;
+    return add(report.work,prefix,err)&&valid&&work.take(0);
+  }();
+  report.status=completed?rs_status::complete:part_failure(err);report.completed=report.verified=completed;
+  if(!completed){destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+    report.verification.completed=false;report.verification.score=report.verification.ua_score=0;
+    if(report.verification.prepared)report.verification.status=report.status;}
+  return completed;
 }
 bool rs_part_family::optimize_disjoint(const rs_part_family& second,rs_fold& destination,const load_options& output,
     memory_budget& query,rs_context_limits limits,uint64_t max_derivations,rs_part_pair_metrics& report,error& err) const noexcept {
@@ -887,6 +935,7 @@ bool rs_part_family::optimize(rs_fold& destination,const load_options& output,me
             if(!add(report.temporary_restorations,1,err)||
                !add(report.incumbent_score_work,verified.verification.work,err)||
                !add(report.incumbent_materialized_nodes,verified.materialized_nodes,err)||
+               !add(report.incumbent_materialized_clade_members,verified.materialized_clade_members,err)||
                !add(report.incumbent_topology_copy_bytes,verified.topology_copy_bytes,err))return false;
             uint64_t cells{};
             if(verified.verification.completed){

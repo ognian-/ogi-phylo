@@ -76,6 +76,7 @@ struct rs_part_joint_metrics {
   // Temporary copy/work counters include failed attempts; node/class cells
   // count completed full verification sweeps only. Final costs are separate.
   uint64_t incumbent_score_work{},incumbent_node_class_cells{},incumbent_materialized_nodes{},incumbent_topology_copy_bytes{};
+  uint64_t incumbent_materialized_clade_members{};
   uint64_t output_baseline_bytes{},temporary_restorations{},baseline_total{},score{},ua_score{};
   rs_score_metrics identity_verification{};
   rs_part_display_metrics final_display{};
@@ -88,6 +89,11 @@ struct rs_part_joint_metrics {
 };
 struct rs_part_pair_choice {
   uint64_t partition{},left{},right{},derivation{};
+};
+struct rs_part_pair_display_metrics {
+  uint64_t work{},materialized_nodes{},materialized_clade_members{},topology_copy_bytes{};
+  rs_score_metrics verification{};bool cancelled{},completed{},verified{};
+  rs_status status{rs_status::unavailable};
 };
 struct rs_part_pair_metrics {
   rs_status status{rs_status::unavailable};
@@ -117,7 +123,7 @@ struct rs_part_pair_metrics {
 // limits across selector, initialization and materialization cumulatively.
 class rs_part_family {
   struct state;state* data_{};bool attempted_{};
-  struct pair_display;
+  using pair_display=rs_part_pair_display_metrics;
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,error&) noexcept;
   bool materialize_disjoint(const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
@@ -174,5 +180,10 @@ class rs_part_family {
   // and final owned emission is independently scored again. No BnB/cache.
   bool optimize_disjoint(const rs_part_family& second,rs_fold& destination,const load_options&,
       memory_budget& query,rs_context_limits,uint64_t max_derivations,rs_part_pair_metrics&,error&) const noexcept;
+  // One checked ORIGINAL tuple, emitted through the same simultaneous splicer.
+  // Full verification grants a display, never a claim that it is an optimum.
+  bool materialize_disjoint_display(const rs_part_family& second,const rs_part_pair_choice (&)[2],
+      rs_fold& destination,const load_options&,memory_budget& query,rs_context_limits,
+      rs_part_pair_display_metrics&,error&) const noexcept;
 };
 } // namespace ogi_phylo
