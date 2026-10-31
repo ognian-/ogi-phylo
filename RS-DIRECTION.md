@@ -19,6 +19,8 @@ Run4 C247/App279 completes real shared-capture saved-Row pointer execution and d
 Run5 C248/App280 completes checked saved-Row pointer stepping and immediate local-B preparation/selection. Count this result once at5/10. C qualifies54/54 actual tests; App qualifies63 from64 attempts, retaining20 proven unaffected Release passes and retrying only the failed historical CLI after a one-line oracle correction. Fresh ROOT and independent full-pattern scores/owned reloads agree.
 [Run6 C249/App281](../ckit/CAMPAIGN-249.md) is ACTUAL COMPLETE and counted once. [completion checkpoint](../ogi-phylo-results/campaign249-larch281.ev3p2jja/run6-completion-checkpoint.json).
 Run6 C249/App281 completes checked general saved-Row pointer offsets/indexing and private A-prefix selection with fresh whole verification. Count once at6/10. C60/60 and App72/72 actual tests pass FIRST in all three profiles; new CLI calls294+240. Four fresh native science children and six fresh ROOT plus six independent whole-pattern scores pass.
+[Run7 C250/App282](../ckit/CAMPAIGN-250.md) is SELECTED and IN PROGRESS, not counted.
+Run7 selects real narrow standalone scalar memory through a small typed MIR access recipe and cached original-B LEFT response reuse across A prefixes. Existing four-byte aggregate/array gates and every fresh whole-score authority check remain. Actual focused execution, budgets and full-pattern measurements establish the result.
 Later scopes remain unassigned.
 
 After exactly10 new actual both-track completions STOP feature/native/successor
