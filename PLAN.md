@@ -1,5 +1,29 @@
 # ogi-phylo / larch3 development plan
 
+## Run5 selected — C258 / App290; 4/10 actual completions
+
+C258 separates compact function-header and entry bindings from body statements.
+All current arity, combined-local, body, expression and MIR limits remain in
+force; parameter memory and ABI coverage retain their existing boundaries.
+The change follows the verified 32-argument frontend accounting obstruction.
+
+App290 owns original B/C preparation inside the global query. One fresh whole
+original witness must validate both complete contexts before private activation
+or any global upper bound. Strict-improvement and final owned whole checks stay
+required. Existing verified-family entry points and local/pair/OFF behavior stay
+held. The preceding query used 73,499,983 work; any further saving is unmeasured.
+
+The libogi line adopts the existing buffered FD sink in scored-SPR map output,
+keeping its byte format, budgeted scratch, descriptor ownership and error policy
+local. No new generic API is planned. Reference builds remain OFF.
+
+[Selected scope](../ogi-phylo-results/campaign258-larch290.shuppztn/selected-scope.json)
+binds all three independent scope reviews and disjoint production ownership.
+Implementation, focused qualification and full-pattern science remain pending.
+Count remains 4/10. Six campaigns remain authorized, including this one; no later
+scope is selected. Full C, grammar migration, non-ML/NN parity and release
+qualification remain unfinished.
+
 ## Run4 complete — C257 / App289; 4/10 actual completions
 
 App289 adds `rs_part_bank_global_bnb`, a distinct source-owned fixed-three-clade search. A NEW original whole witness owns the global UB; complete current-C bounds join fresh outside D. Every strict improvement requires an ORIGINAL whole witness before UB/UA changes, and the final ORIGINAL owned output is independently scored again. Pending C never acquires a local SELECT UB or escapes; only global ordinal0 is pre-scored. Old local-BnB, pair/OFF, public APIs and codecs retain their contracts.
@@ -82,7 +106,7 @@ displays. Triple BnB/cache and broader non-ML/NN parity remain unfinished.
 
 ## Active authorization — C254–263 / App286–295
 
-**3/10 new actual completions; authorization ACTIVE.** The completed
+**4/10 new actual completions; authorization ACTIVE.** The completed
 [C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) remains closed and
 unrecounted. This new authorization supersedes its STOP only for ten NEW campaigns.
 Each campaign must advance ckit/C, Larch3 and an explicit libogi implementation
