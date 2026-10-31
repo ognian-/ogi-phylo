@@ -1,20 +1,31 @@
 # Larch3 RS implementation direction
 
-## Current finite authorization — C229–243 / App261–275
+## Current finite authorization — C244–253 / App276–285
 
-The fifteen-campaign batch is15/15 after independently qualified C229/App261 through C243/App275,
-starting from audited C228/App260.
-Its [shared direction](../ckit/CAMPAIGNS-229-243.md) and
-[detailed contracts](../ogi-phylo-results/fifteen229-direction.json) include the
-resident exact-anchor donor accumulation and saved-family addition continuation,
-richer real-data families, bounded topology expansion, parity and measured cache
-frontiers. Retain the independently verified seedtree1606/UA0 plateau and complete
-1110-pattern domain. Earlier1611→1609 expectations and older STOP paragraphs
-below describe closed historical authorizations; the exact15 batch covers only
-C229–243/App261–275 and is now STOPPED; no16. Scientific contracts remain binding. All15 actual new
-both-track completions are verified. Feature/native/successor work is STOPPED;
-finish final documentation/audit and mark goal COMPLETE LAST.
+The new ten-campaign batch starts0/10 after audited COMPLETE C243/App275.
+Follow the [shared scope](../ckit/CAMPAIGNS-244-253.md),
+[full contract](../ogi-phylo-results/ten244-goal.txt),
+[direction](../ogi-phylo-results/ten244-direction.json) and
+[ledger](../ogi-phylo-results/ten244-state.json). The previous fifteen and all older
+campaigns remain closed history; their STOP instructions are superseded only for
+these ten new campaigns. Select every next useful scope from the preceding
+implemented, independently reviewed and verified result; advance both tracks.
 
+Preserve the actual1606/UA0 plateau and all1110 reference-aware patterns/29903sites/
+597names. The latest declared2x2 family is four whole displays; cached conditioned
+search scores2/covers2 but uses66,019,312 work versus OFF43,185,948. Larger coherent
+retained families, ordered implicit composition, bank checkpoint/reload/add
+continuation and measured BnB/cache/cutoff scaling remain priorities alongside
+unfinished non-ML/NN parity. Fresh query seeds and strict incumbents are whole-
+verified before UB changes; final original-source owned outputs survive source/
+bank retirement and fresh reload. Keep budgets, incomplete/no-winner/refutation,
+convergence, scoped exactness and actual measurements honest. No forced score,
+timing/RSS or biological gain; no ML/NN or unrelated algorithm expansion.
+
+After exactly10 new actual both-track completions STOP feature/native/successor
+work and native admission; no11. Finish documents and final audit, then mark goal
+COMPLETE LAST. The scientific contracts below remain binding; older numbered
+scope/STOP paragraphs document closed historical authorizations.
 
 ## Verified direct owned identity carrier and fresh query seed — App275
 
