@@ -25,7 +25,10 @@ Run7 C250/App282 completes physical narrow scalar memory and immutable LEFT-resp
 Run8 C251/App283 completes fixed narrow arrays and joint ordered LEFT-DAG response filling. Count once at 8/10, two remaining. C qualifies 96 from 99 actual CTest attempts; App qualifies 81 from 83. Both initial oracle failures and narrow affected retries remain preserved. Fresh full-pattern scores, independent review and detached owned reloads pass.
 [Run9 C252/App284](../ckit/CAMPAIGN-252.md) is ACTUAL COMPLETE and counted once. [completion checkpoint](../ogi-phylo-results/campaign252-larch284.bm_02ffo/run9-completion-checkpoint.json).
 Run9 C252/App284 completes narrow runtime arrays with same-capture Row execution and checked inside-only reuse in fresh outside contexts. Count once at 9/10, one remaining. C qualifies 72 from 73 actual CTest attempts; App qualifies 87 from 88. Both initial native fixture failures and narrow affected retries remain preserved; production source stays held. Fresh full-pattern scores, independent review and detached owned reloads pass.
-Later scopes remain unassigned.
+[Run10 C253/App285](../ckit/CAMPAIGN-253.md) is SELECTED and IN PROGRESS, not counted.
+Run10 selects typed narrow scalar record members with explicit word-only aggregate-copy gates. Larch3 completes cached tile-prefix cutoff while retaining a fresh cached complete-sweep control, all prepared patterns and every whole verification. Actual focused execution and equivalent-domain measurements establish the final campaign; after its actual completion, stop feature/native/successor work and finish the closure audit. No eleventh campaign is authorized.
+This is the final authorized campaign. No successor beyond Run10 is authorized.
+
 
 [Shared scope](../ckit/CAMPAIGNS-244-253.md),
 [actual-completion ledger](../ogi-phylo-results/ten244-state.json),
