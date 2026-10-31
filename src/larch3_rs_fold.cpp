@@ -596,6 +596,25 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
           query.note_copy(sizeof(nodes));}}
       return true;
     };
+    {
+    rs_part_left_cache left_cache{query};
+    struct cache_snapshot {
+      const rs_part_left_cache& cache;rs_part_pair_conditioned_metrics& out;
+      ~cache_snapshot(){rs_part_left_cache_metrics m{};cache.inspect(m);
+        out.left_cache_entries=m.entries;
+        out.left_cache_rows=m.rows;
+        out.left_cache_payload_bytes=m.payload_bytes;
+        out.left_cache_charge_bytes=m.charge_bytes;
+        out.left_cache_work=m.work;
+        out.left_cache_binding_work=m.binding_work;
+        out.left_cache_tiles=m.tiles;
+        out.left_cache_node_class_cells=m.node_class_cells;
+        out.left_cache_topologies_prepared=m.topologies_prepared;
+        out.left_cache_entries_prepared=m.entries_prepared;
+        out.left_cache_hits=m.hits;
+        out.left_cache_lookups=m.lookups;
+      }
+    } snapshot{left_cache,conditioned};
     for(uint64_t ordinal=0;ordinal<pair.side_derivations[0];++ordinal){
       if(!step())return false;
       rs_part_pair_choice a_choice{};if(!resolve_a(ordinal,a_choice))return false;
@@ -610,8 +629,12 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
         if(!reuse_original){
           prefix_output_attempted=true;construction=owner.limits;construction.kernel=remaining();
           rs_part_prefix_select_metrics selected_prefix{};
-          optimized=active.family.select_disjoint_prefix(a_choice,original_b,sources.data(),sources.size(),
-            selector.leaves,selector.descendant,owner.mode==rs_part_bank_mode::partitioned,limits.cache_right,
+          if(limits.cache_right)
+            optimized=active.family.select_disjoint_prefix_with_left_cache(left_cache,a_choice,original_b,sources.data(),sources.size(),
+              selector.leaves,selector.descendant,owner.mode==rs_part_bank_mode::partitioned,true,
+              prefix_out,owner.controller,query,out,construction,selection,selected_prefix,err);
+          else optimized=active.family.select_disjoint_prefix(a_choice,original_b,sources.data(),sources.size(),
+            selector.leaves,selector.descendant,owner.mode==rs_part_bank_mode::partitioned,false,
             prefix_out,owner.controller,query,out,construction,selection,selected_prefix,err);
           if(!charge(selected_prefix.prefix_work,conditioned.a_work)||
              !charge(selected_prefix.selector_work,conditioned.b_selector_work)||
@@ -682,7 +705,8 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
           search.kernel=remaining();search.bnb=true;search.cache_right=limits.cache_right;
           // Both conditioned modes need only the verified numeric winner here.
           // The final owned display is spliced from the original two families.
-          optimized=selected_b.select(selection,out,query,search,searched,err);
+          optimized=limits.cache_right?selected_b.select_with_left_cache(left_cache,selection,out,query,search,searched,err):
+            selected_b.select(selection,out,query,search,searched,err);
         }
         if(!charge(searched.work,conditioned.b_search_work)||!plus(conditioned.b_search_identity_work,searched.identity_work)||
            !plus(conditioned.b_search_identity_verifications,searched.identity_verifications)||!plus(conditioned.b_incumbents_verified,searched.incumbents_verified)||
@@ -728,6 +752,7 @@ bool workspace::create_rs_part_bank_pair_bnb(const char* destination,rs_part_ban
       if(!prefix_ok)return false;
       ++conditioned.prefixes_completed;
     }
+    } // LEFT rows/pins retire before final original emission.
     uint64_t coverage{};if(!checked_add(pair.candidates_scored,conditioned.covered_derivations,coverage)||coverage!=pair.derivations)
       return fail(err,errc::invalid_graph,coverage,"RS conditioned pair did not cover its complete original domain");
     rs_part_pair_display_metrics final{};const bool emitted=active.family.materialize_disjoint_display(original_b,pair.selected,*value,out,query,remaining(),final,err);

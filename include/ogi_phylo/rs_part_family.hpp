@@ -2,6 +2,25 @@
 #include <ogi_phylo/rs_part_types.hpp>
 
 namespace ogi_phylo {
+// Query-owned LEFT attached responses only: no outside D, UA, TOTAL or UB.
+struct rs_part_left_cache_metrics {
+  uint64_t entries{},rows{},payload_bytes{},charge_bytes{},work{},binding_work{};
+  uint64_t tiles{},node_class_cells{},topologies_prepared{},entries_prepared{},hits{},lookups{};
+  bool failed{},cancelled{};
+};
+class rs_part_family;
+// Budget and pinned original backing budgets outlive this serial query owner.
+// Failure is terminal until destruction; incomplete entries are never readable.
+class rs_part_left_cache {
+  struct state;state* data_{};memory_budget* memory_{};rs_part_left_cache_metrics metrics_{};
+  friend class rs_part_family;
+ public:
+  explicit rs_part_left_cache(memory_budget& query) noexcept:memory_{&query}{}
+  ~rs_part_left_cache();
+  rs_part_left_cache(const rs_part_left_cache&)=delete;
+  rs_part_left_cache& operator=(const rs_part_left_cache&)=delete;
+  void inspect(rs_part_left_cache_metrics&) const noexcept;
+};
 struct rs_part_option_view {
   const rs_fold* source{};uint64_t node{__UINT64_MAX__};
 };
@@ -52,9 +71,13 @@ class rs_part_family {
       memory_budget&,rs_context_limits,rs_part_display_metrics&,error&) const noexcept;
   static bool prepare_and_select_selected(prefix_check,uint64_t,const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       const rs_part_family&,bool,bool,memory_budget&,memory_budget&,const load_options&,rs_part_family_limits,
-      rs_part_joint_selection&,rs_part_prepare_select_metrics&,error&) noexcept;
+      rs_part_joint_selection&,rs_part_prepare_select_metrics&,error&,rs_part_left_cache* =nullptr) noexcept;
   bool optimize_selected(finish_policy,rs_fold*,rs_part_joint_selection*,const load_options&,
-      memory_budget&,rs_part_joint_limits,rs_part_joint_metrics&,error&) const noexcept;
+      memory_budget&,rs_part_joint_limits,rs_part_joint_metrics&,error&,rs_part_left_cache* =nullptr,
+      const rs_part_family* =nullptr) const noexcept;
+  bool select_disjoint_prefix_selected(rs_part_left_cache*,const rs_part_pair_choice&,const rs_part_family&,
+      const rs_fold* const*,size_t,uint64_t,byte_view,bool,bool,const load_options&,memory_budget&,memory_budget&,
+      const load_options&,rs_part_family_limits,rs_part_joint_selection&,rs_part_prefix_select_metrics&,error&) const noexcept;
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,seed_policy,error&) noexcept;
   bool materialize_disjoint(const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
@@ -111,6 +134,10 @@ class rs_part_family {
   // metrics.verified and final_display remain false without an owned finish.
   bool select(rs_part_joint_selection& selection,const load_options& incumbent_output,
       memory_budget& query,rs_part_joint_limits,rs_part_joint_metrics&,error&) const noexcept;
+  // Original-domain entry for one query-owned cache; still freshly scores the
+  // whole seed. BnB/RIGHT cache required; early mode is not admitted here.
+  bool select_with_left_cache(rs_part_left_cache&,rs_part_joint_selection&,const load_options&,
+      memory_budget&,rs_part_joint_limits,rs_part_joint_metrics&,error&) const noexcept;
   // Immediate conditioned BnB: own a private ephemeral family, check its
   // ordered domain against expected, and obtain a fresh whole search seed.
   // Current and expected carriers must delegate the SAME observation backing.
@@ -129,6 +156,10 @@ class rs_part_family {
       const rs_fold* const* sources,size_t source_count,uint64_t b_leaves,byte_view b_descendant,
       bool partitioned,bool cache_right,const load_options& working,memory_budget& family,memory_budget& query,
       const load_options& incumbent_output,rs_part_family_limits,rs_part_joint_selection&,
+      rs_part_prefix_select_metrics&,error&) const noexcept;
+  bool select_disjoint_prefix_with_left_cache(rs_part_left_cache&,const rs_part_pair_choice&,
+      const rs_part_family&,const rs_fold* const*,size_t,uint64_t,byte_view,bool,bool,const load_options&,
+      memory_budget&,memory_budget&,const load_options&,rs_part_family_limits,rs_part_joint_selection&,
       rs_part_prefix_select_metrics&,error&) const noexcept;
   // Exhaustive A-major/B-minor product on the SAME immutable carrier and two
   // disjoint proper clades. Simultaneously splice both selections and fully

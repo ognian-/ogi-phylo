@@ -3092,6 +3092,12 @@ bool part_bank_response_pair(FILE* output,const workspace& owner,const resident_
     }
     if(cached){
       const response_number cache_fields[]{
+        {"conditioned_left_cache_entries",c.left_cache_entries},{"conditioned_left_cache_rows",c.left_cache_rows},
+        {"conditioned_left_cache_payload_bytes",c.left_cache_payload_bytes},{"conditioned_left_cache_charge_bytes",c.left_cache_charge_bytes},
+        {"conditioned_left_cache_work",c.left_cache_work},{"conditioned_left_cache_binding_work",c.left_cache_binding_work},
+        {"conditioned_left_cache_tiles",c.left_cache_tiles},{"conditioned_left_cache_node_class_cells",c.left_cache_node_class_cells},
+        {"conditioned_left_cache_topologies_prepared",c.left_cache_topologies_prepared},{"conditioned_left_cache_entries_prepared",c.left_cache_entries_prepared},
+        {"conditioned_left_cache_hits",c.left_cache_hits},{"conditioned_left_cache_lookups",c.left_cache_lookups},
         {"conditioned_right_cache_rows",c.right_cache_rows},{"conditioned_right_cache_payload_bytes",c.right_cache_payload_bytes},
         {"conditioned_right_cache_charge_bytes",c.right_cache_charge_bytes},{"conditioned_right_cache_work",c.right_cache_work},
         {"conditioned_right_cache_tiles",c.right_cache_tiles},{"conditioned_right_cache_node_class_cells",c.right_cache_node_class_cells},

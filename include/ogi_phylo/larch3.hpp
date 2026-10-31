@@ -343,6 +343,12 @@ struct rs_part_pair_conditioned_metrics {
   // Numeric selections have a verified seed/incumbent witness, not a fresh
   // local final display. The final ORIGINAL two-cut output is separate.
   uint64_t b_selections_completed{},b_selections_verified{};
+  // One query-owned LEFT cache across current B contexts. Rows/payload count
+  // allocated response storage (including partial fills); charge includes
+  // binding metadata/pins/headers. Binding work is a subset of cache work.
+  uint64_t left_cache_entries{},left_cache_rows{},left_cache_payload_bytes{},left_cache_charge_bytes{};
+  uint64_t left_cache_work{},left_cache_binding_work{},left_cache_tiles{},left_cache_node_class_cells{};
+  uint64_t left_cache_topologies_prepared{},left_cache_entries_prepared{},left_cache_hits{},left_cache_lookups{};
 };
 struct resident_rs_part_bank_pair_report {
   rs_part_bank_handle bank{};rs_fold_handle result{};rs_part_bank_stats family{};
