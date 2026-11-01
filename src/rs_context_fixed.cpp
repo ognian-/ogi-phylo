@@ -139,9 +139,35 @@ bool prepare_tree(const rs_fold& source,uint64_t root_source,uint64_t selected_c
   return work.take(0);
 }
 
-bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
+bool fixed_members(const fixed_tree& tree,uint64_t cut,buffer<uint64_t>& members,memory_budget& query,meter& work) noexcept {
+  members.clear();buffer<uint64_t> pending{query,true};uint64_t visited{};
+  if(!pending.push(cut,work.err))return false;
+  query.note_copy(sizeof(uint64_t));
+  while(!pending.empty()){
+    if(!work.take())return false;
+    const auto id=pending[pending.size()-1];pending.pop();
+    if(id>=tree.nodes.size()||visited++>=tree.nodes.size())
+      return fail(work.err,errc::invalid_graph,id,"RS paired context member traversal is invalid");
+    const auto& node=tree.nodes[size_t(id)];
+    if(node.logical_leaf!=none){
+      if(!members.push(node.logical_leaf,work.err))return false;
+      query.note_copy(sizeof(uint64_t));
+    }else{
+      if(node.children_begin>tree.children.size()||node.child_count>tree.children.size()-node.children_begin)
+        return fail(work.err,errc::invalid_graph,id,"RS paired context member children are invalid");
+      for(uint64_t c=0;c<node.child_count;++c){
+        if(!work.take()||!pending.push(tree.children[size_t(node.children_begin+c)],work.err))return false;
+        query.note_copy(sizeof(uint64_t));
+      }
+    }
+  }
+  return sort_members(members,work);
+}
+
+static bool inside_tile_selected(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
     uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,
-    buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells) noexcept {
+    buffer<cost_row>& selected_inside,buffer<cost_row>* second_inside,uint64_t second_cut,
+    uint64_t* second_rows,meter& work,uint64_t& node_class_cells) noexcept {
   if(!work.take(0))return false;
   if(!mask_owner.usable()||!global_classes.usable()||tree.nodes.empty()||tree.cut>=tree.nodes.size())
     return fail(work.err,errc::invalid_graph,0,"RS context inside inputs are unavailable");
@@ -153,6 +179,8 @@ bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const f
     return fail(work.err,errc::overflow,0,"RS context inside plane span overflows");
   if(plane.size()<cells||selected_inside.size()<stride)
     return fail(work.err,errc::invalid_graph,0,"RS context inside buffers are too small");
+  if(second_inside&&(!second_rows||second_inside->size()<stride||second_cut>=tree.nodes.size()||second_cut==tree.cut))
+    return fail(work.err,errc::invalid_graph,second_cut,"RS paired context second raw rows are invalid");
   // Breadth-first compilation gives every child a larger local index.
   for(size_t id=tree.nodes.size();id-- >0;){
     const auto& node=tree.nodes[id];
@@ -196,9 +224,28 @@ bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const f
       for(unsigned state=0;state<4;++state)if(inside.cost[state]==minimum)states|=uint8_t(1u<<state);
       plane[size_t(id*stride+column)]={minimum,states};
       if(id==tree.cut)selected_inside[size_t(column)]=inside;
+      if(second_inside&&id==second_cut){
+        if(!work.take(4))return false;
+        (*second_inside)[size_t(column)]=inside;
+        if(!checked_add(*second_rows,1,*second_rows))return fail(work.err,errc::overflow,id,"RS paired context row copy count overflows");
+      }
     }
   }
   return work.take(0);
+}
+
+bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
+    uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,
+    buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells) noexcept {
+  return inside_tile_selected(mask_owner,global_classes,tree,first_class,count,stride,plane,selected_inside,
+    nullptr,none,nullptr,work,node_class_cells);
+}
+
+bool inside_pair_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,uint64_t second_cut,
+    uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,buffer<cost_row>& first_inside,
+    buffer<cost_row>& second_inside,meter& work,uint64_t& node_class_cells,uint64_t& second_rows) noexcept {
+  return inside_tile_selected(mask_owner,global_classes,tree,first_class,count,stride,plane,first_inside,
+    &second_inside,second_cut,&second_rows,work,node_class_cells);
 }
 
 bool inside_dag_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const inside_dag& dag,

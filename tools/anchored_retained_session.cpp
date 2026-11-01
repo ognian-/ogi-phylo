@@ -3,6 +3,7 @@
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi/io/buffered_fd_sink.hpp>
+#include <ogi/parse_decimal_u64.hpp>
 #include <stdio.h>
 #include <sys/resource.h>
 #include <fcntl.h>
@@ -40,8 +41,8 @@ void usage(FILE* out) {
     "  --save-prefix PATH (47 exclusive proof artifacts; separate128MiB budget, export wall excluded)\n");
 }
 bool number(const char* text,uint64_t& out) {
-  if(!text||!*text)return false;out=0;
-  for(;*text;++text){if(*text<'0'||*text>'9'||out>(__UINT64_MAX__-uint64_t(*text-'0'))/10)return false;out=out*10+uint64_t(*text-'0');}return true;
+  if(!text||!*text)return false;
+  return ogi::parse_decimal_u64(ogi::string_view{text},out);
 }
 bool roots(const char* text,uint64_t* result) {
   for(size_t i=0;i<width;++i){uint64_t n{};size_t digits{};

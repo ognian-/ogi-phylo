@@ -343,6 +343,209 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
   report.prepared=completed;report.status=completed?rs_status::ready:failure_status(err);
   if(completed){data_->metrics=report;data_->ready=true;if(reuse)reuse->completed=true;}return completed;
 }
+bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carrier,uint64_t first_cut,uint64_t second_cut,
+    memory_budget& output,memory_budget& query,rs_context_limits limits,rs_context_metrics& first_report,
+    rs_context_metrics& second_report,error& err) noexcept {
+  first_report={};second_report={};first_report.cut=first_cut;second_report.cut=second_cut;
+  if(this==&second||&first_report==&second_report||attempted_||second.attempted_){
+    first_report.status=second_report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS paired contexts need two fresh distinct owners and reports");
+  }
+  attempted_=second.attempted_=true;
+  uint64_t total_work{};bool cancelled{};meter work{limits,total_work,cancelled,err};
+  rs_context* owners[]{this,&second};rs_context_metrics* reports[]{&first_report,&second_report};
+  const uint64_t cuts[]{first_cut,second_cut};
+  const auto charge=[&](rs_context_metrics& report,uint64_t before) noexcept {
+    if(!checked_add(report.work,total_work-before,report.work))
+      return fail(err,errc::overflow,report.cut,"RS paired context phase work overflows");
+    return true;
+  };
+  const bool completed=[&]() noexcept {
+    // One cumulative meter; common compilation/inside work belongs to the
+    // first report, while each cut owns its path/outside/closure row work.
+    auto before=total_work;
+    const bool compiled=[&]() noexcept {
+      if(!work.take())return false;
+      if(!carrier.fixed_storage())return fail(err,errc::unsupported,0,"RS paired contexts need a ready fixed carrier");
+      if(&output==&query||&output==carrier.storage_->memory_||&query==carrier.storage_->memory_||
+         &output==carrier.storage_->observation_owner_->memory_||&query==carrier.storage_->observation_owner_->memory_)
+        return fail(err,errc::invalid_graph,0,"RS paired contexts need distinct output and private query budgets");
+      const auto& observed=carrier.observations();
+      for(unsigned side=0;side<2;++side){
+        auto& report=*reports[side];report.classes=observed.class_count();report.sites=observed.site_count();
+        report.logical_leaves=observed.leaf_count();
+        const auto* node=carrier.node(cuts[side]);
+        if(!node||cuts[side]==carrier.root()||node->logical_leaf!=none)
+          return fail(err,errc::unsupported,cuts[side],"RS paired contexts need two proper internal cuts");
+      }
+      if(first_cut==second_cut)return fail(err,errc::unsupported,first_cut,"RS paired context cuts must be distinct");
+      if(!limits.tile_classes||!observed.class_count())return fail(err,errc::invalid_graph,0,"RS paired context tile/class domain is empty");
+      if(observed.class_count()>limits.max_classes)return fail(err,errc::resource_limit,observed.class_count(),"RS context class limit reached");
+      for(auto* owner:owners){
+        auto* allocation=output.allocate(sizeof(state),err);if(!allocation)return false;
+        owner->data_=::new(allocation) state{output};
+      }
+      return true;
+    }();
+    if(!charge(first_report,before)||!compiled)return false;
+    const auto& observed=carrier.observations();fixed_tree tree{query};
+    before=total_work;const bool built=prepare_tree(carrier,carrier.root(),first_cut,tree,work);
+    if(!charge(first_report,before)||!built)return false;
+    uint64_t local_cuts[]{tree.cut,none};buffer<uint64_t> other_members{query,true};
+    buffer<uint64_t> paths[]{buffer<uint64_t>{query,true},buffer<uint64_t>{query,true}};
+    for(unsigned side=0;side<2;++side){
+      auto& report=*reports[side];before=total_work;
+      const bool prepared=[&]() noexcept {
+        if(!work.take())return false;
+        if(side){
+          for(size_t id=0;id<tree.nodes.size();++id){
+            if(!work.take())return false;
+            if(tree.nodes[id].source==second_cut)local_cuts[1]=id;
+          }
+          if(local_cuts[1]==none)return fail(err,errc::invalid_graph,second_cut,"RS paired context second cut is outside the carrier");
+          if(!fixed_members(tree,local_cuts[1],other_members,query,work))return false;
+          if(other_members.empty()||other_members.size()!=carrier.node(second_cut)->clade.count)
+            return fail(err,errc::invalid_graph,second_cut,"RS paired context members disagree with the cut");
+          size_t a{},b{};
+          while(a<tree.members.size()&&b<other_members.size()){
+            if(!work.take())return false;
+            if(tree.members[a]==other_members[b])return fail(err,errc::unsupported,second_cut,"RS paired context cuts must be disjoint");
+            if(tree.members[a]<other_members[b])++a;else ++b;
+          }
+        }
+        const auto& members=side?other_members:tree.members;
+        report.carrier_forms=tree.nodes.size();report.part_leaves=members.size();report.root_cut=false;
+        const auto parent=tree.nodes[size_t(local_cuts[side])].parent;
+        if(parent==none)return fail(err,errc::invalid_graph,cuts[side],"RS paired proper cut has no parent");
+        report.parent=tree.nodes[size_t(parent)].source;
+        auto& stored=*owners[side]->data_;
+        if(!stored.members.resize(members.size(),err))return false;
+        for(size_t i=0;i<members.size();++i){if(!work.take())return false;stored.members[i]=members[i];}
+        output.note_copy(members.size()*sizeof(uint64_t));
+        for(auto id=local_cuts[side];id!=none;id=tree.nodes[size_t(id)].parent){
+          if(!work.take()||!paths[side].push(id,err))return false;
+          query.note_copy(sizeof(uint64_t));
+          if(paths[side].size()>tree.nodes.size())return fail(err,errc::invalid_graph,id,"RS paired context path contains a cycle");
+        }
+        return work.take(0);
+      }();
+      if(!charge(report,before)||!prepared)return false;
+    }
+    const auto classes=observed.class_count(),width=classes<limits.tile_classes?classes:limits.tile_classes;
+    uint64_t cells{};buffer<message> plane{query,true};buffer<cost_row> selected[]{buffer<cost_row>{query,true},buffer<cost_row>{query,true}};
+    before=total_work;
+    const bool allocated=[&]() noexcept {
+      if(!checked_mul(tree.nodes.size(),width,cells)||cells>__SIZE_MAX__||classes>__SIZE_MAX__||width>__SIZE_MAX__)
+        return fail(err,errc::overflow,0,"RS paired context tile or row span overflows");
+      if(!plane.resize(size_t(cells),err))return false;
+      for(unsigned side=0;side<2;++side){
+        if(!selected[side].resize(size_t(width),err)||!owners[side]->data_->rows.resize(size_t(classes),err))return false;
+        reports[side]->max_tile_classes=width;
+      }
+      return true;
+    }();
+    if(!charge(first_report,before)||!allocated)return false;
+    uint64_t totals[2]{},uas[2]{},identities[2]{};
+    for(uint64_t first=0;first<classes;){
+      const auto remaining=classes-first,count=remaining<width?remaining:width;before=total_work;uint64_t second_rows{};
+      const bool loaded=[&]() noexcept {
+        if(!work.take())return false;
+        ++first_report.tiles;
+        return inside_pair_tile(carrier,observed,tree,local_cuts[1],first,count,width,plane,selected[0],selected[1],
+          work,first_report.node_class_cells,second_rows);
+      }();
+      uint64_t copied{};
+      if(!checked_mul(second_rows,sizeof(cost_row),copied)){
+        if(!charge(first_report,before))return false;
+        return fail(err,errc::overflow,first,"RS paired raw copy bytes overflow");
+      }
+      query.note_copy(copied);
+      if(!charge(first_report,before)||!loaded)return false;
+      for(unsigned side=0;side<2;++side){
+        auto& report=*reports[side];before=total_work;
+        const bool written=[&]() noexcept {
+          if(side){
+            if(!work.take())return false;
+            ++report.tiles;
+          }
+          for(uint64_t column=0;column<count;++column){
+            if(!work.take())return false;
+            const auto class_id=first+column;const auto* cls=observed.class_info(class_id);
+            if(!cls||cls->reference>3)return fail(err,errc::invalid_graph,class_id,"RS context class mapping is invalid");
+            rs_context_row row{};row.class_id=class_id;row.representative_site=cls->representative_site;
+            row.weight=cls->weight;row.reference=cls->reference;
+            for(unsigned a=0;a<4;++a)row.identity_inside[a]=selected[side][size_t(column)].cost[a];
+            const auto& root=plane[size_t(column)];const auto ua=uint64_t(!(root.states&(1u<<row.reference)));
+            uint64_t baseline{};if(!sum_cost(root.minimum,ua,baseline,err))return false;
+            uint64_t incoming[4]{};for(unsigned a=0;a<4;++a)incoming[a]=uint64_t(a!=row.reference);
+            const auto& path=paths[side];
+            for(size_t level=path.size()-1;level>0;--level){
+              if(!work.take())return false;
+              ++report.outside_steps;const auto parent_id=path[level],child_id=path[level-1];
+              const auto& current=tree.nodes[size_t(parent_id)];uint64_t outside[4]{};
+              for(unsigned t=0;t<4;++t){outside[t]=incoming[t];
+                for(uint64_t s=0;s<current.child_count;++s){
+                  if(!work.take())return false;
+                  const auto sibling=tree.children[size_t(current.children_begin+s)];if(sibling==child_id)continue;
+                  const auto& value=plane[size_t(sibling*width+column)];uint64_t cost{};
+                  if(!sum_cost(value.minimum,uint64_t(!(value.states&(1u<<t))),cost,err)||
+                     !sum_cost(outside[t],cost,outside[t],err))return false;
+                }
+              }
+              for(unsigned a=0;a<4;++a){incoming[a]=infinity;
+                for(unsigned t=0;t<4;++t){if(!work.take())return false;uint64_t cost{};
+                  if(!sum_cost(outside[t],uint64_t(a!=t),cost,err))return false;
+                  if(cost<incoming[a])incoming[a]=cost;
+                }
+              }
+              if(level==1)for(unsigned a=0;a<4;++a){row.outside[a]=outside[a];row.incoming[a]=incoming[a];}
+            }
+            uint64_t identity=infinity;
+            for(unsigned a=0;a<4;++a){if(!work.take())return false;uint64_t cost{};
+              if(!sum_cost(row.identity_inside[a],row.incoming[a],cost,err))return false;
+              if(cost<identity)identity=cost;
+            }
+            if(identity!=baseline)return fail(err,errc::invalid_graph,class_id,"RS context identity closure disagrees with carrier");
+            uint64_t weighted{},weighted_ua{},weighted_identity{};
+            if(!checked_mul(baseline,row.weight,weighted)||!checked_mul(ua,row.weight,weighted_ua)||
+               !checked_mul(identity,row.weight,weighted_identity)||!checked_add(totals[side],weighted,totals[side])||
+               !checked_add(uas[side],weighted_ua,uas[side])||!checked_add(identities[side],weighted_identity,identities[side]))
+              return fail(err,errc::overflow,class_id,"RS context weighted identity cost overflows");
+            owners[side]->data_->rows[size_t(class_id)]=row;output.note_copy(sizeof(row));++report.classes_completed;
+          }
+          return work.take(0);
+        }();
+        if(!charge(report,before)||!written)return false;
+      }
+      first+=count;
+    }
+    for(unsigned side=0;side<2;++side){
+      before=total_work;const bool pinned=work.take(0)&&owners[side]->data_->carrier.share_from(carrier,err);
+      if(!charge(*reports[side],before)||!pinned)return false;
+    }
+    for(unsigned side=0;side<2;++side){reports[side]->baseline_total=totals[side];reports[side]->baseline_ua=uas[side];reports[side]->identity_total=identities[side];}
+    return true;
+  }();
+  for(unsigned side=0;side<2;++side){
+    auto& report=*reports[side];report.cancelled=cancelled;report.prepared=completed;
+    report.status=completed?rs_status::ready:failure_status(err);
+    if(completed){owners[side]->data_->metrics=report;owners[side]->data_->ready=true;}
+  }
+  return completed;
+}
+bool rs_context::adopt_pair_context(rs_context& source,const rs_fold& carrier,uint64_t cut,memory_budget& output,error& err) noexcept {
+  if(this==&source||attempted_||data_||!source.usable()||!carrier.fixed_storage())
+    return fail(err,errc::invalid_graph,cut,"RS paired context transfer needs fresh destination and ready owners");
+  const auto& stored=*source.data_;
+  if(stored.memory!=&output||stored.metrics.cut!=cut||!stored.carrier.shares_backing(carrier)||
+     stored.carrier.storage_->observation_owner_!=carrier.storage_->observation_owner_||
+     !stored.metrics.prepared||stored.metrics.classes_completed!=carrier.observations().class_count()||
+     stored.rows.size()!=carrier.observations().class_count()||stored.metrics.sites!=carrier.observations().site_count()||
+     stored.metrics.logical_leaves!=carrier.observations().leaf_count())
+    return fail(err,errc::invalid_graph,cut,"RS paired context transfer cut/carrier/class/budget differs");
+  attempted_=true;data_=source.data_;source.data_=nullptr;
+  return true;
+}
 bool rs_context::score_fixed_candidate(const rs_fold& candidate,uint64_t cut,memory_budget& query,
     rs_context_limits limits,rs_context_score_metrics& report,error& err) const noexcept {
   report={};report.candidate_cut=cut;

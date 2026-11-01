@@ -43,11 +43,17 @@ bool sum_cost(uint64_t,uint64_t,uint64_t&,error&) noexcept;
 // Members are the sorted canonical logical ranks below selected_cut.
 bool prepare_tree(const rs_fold&,uint64_t root_source,uint64_t selected_cut,
                   fixed_tree&,meter&) noexcept;
+bool fixed_members(const fixed_tree&,uint64_t cut,buffer<uint64_t>&,memory_budget&,meter&) noexcept;
 // Caller supplies nodes*stride messages and stride selected-inside rows.
 bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
                  const fixed_tree&,uint64_t first_class,uint64_t count,uint64_t stride,
                  buffer<message>&,buffer<cost_row>& selected_inside,meter&,
                  uint64_t& node_class_cells) noexcept;
+// One physical traversal extracts both raw selected-cut rows. The caller
+// accounts the completed second-row copies, including a failed tile prefix.
+bool inside_pair_tile(const rs_fold&,const rs_tree&,const fixed_tree&,uint64_t second_cut,
+    uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>&,
+    buffer<cost_row>&,buffer<cost_row>&,meter&,uint64_t& node_class_cells,uint64_t& second_rows) noexcept;
 
 // Caller supplies unique_nodes*stride messages. Every class/root response is
 // read from its root message after this complete tile; no outside/reference

@@ -98,6 +98,9 @@ class rs_context {
   bool initialize_selected(const rs_fold&,uint64_t,memory_budget&,memory_budget&,rs_context_limits,
       rs_context_metrics&,error&,const rs_context*,rs_context_inside_reuse_metrics*,
       const rs_context* =nullptr) noexcept;
+  bool initialize_pair_selected(rs_context&,const rs_fold&,uint64_t,uint64_t,
+      memory_budget&,memory_budget&,rs_context_limits,rs_context_metrics&,rs_context_metrics&,error&) noexcept;
+  bool adopt_pair_context(rs_context&,const rs_fold&,uint64_t,memory_budget&,error&) noexcept;
  public:
   rs_context() noexcept=default;
   ~rs_context();

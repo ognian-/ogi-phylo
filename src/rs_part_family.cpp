@@ -148,10 +148,17 @@ bool rs_part_family::initialize_partitioned(const rs_fold& anchor,uint64_t cut,c
 bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,
     bool partitioned,seed_policy seed,error& err,const rs_context* inside_source,
-    rs_context_inside_reuse_metrics* reuse,const rs_context* auxiliary_inside) noexcept {
+    rs_context_inside_reuse_metrics* reuse,const rs_context* auxiliary_inside,rs_context* owned_context) noexcept {
   report={};report.anchor_cut=cut;
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family initialized twice");}
   attempted_=true;
+  if(owned_context){
+    if(seed!=seed_policy::immediate_search||inside_source||reuse||auxiliary_inside){
+      report.status=rs_status::invalid;return fail(err,errc::invalid_graph,cut,"RS paired context is private to pending original families");
+    }
+    if(!owned_context->inspect(report.context,err)){report.status=part_failure(err);return false;}
+    report.context_work=report.work=report.context.work;
+  }
   if(!anchor.fixed_storage()){report.status=rs_status::unsupported;return fail(err,errc::unsupported,0,"RS part needs one fixed carrier");}
   const auto guard=[&](const rs_fold& source) noexcept {
     if(!source.fixed_storage())return fail(err,errc::unsupported,0,"RS part donor must be fixed");
@@ -180,11 +187,17 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
     if(!allocation)return false;
     data_=::new(allocation) state{family};
     auto context_limits=limits.kernel;context_limits.work.max_work=limits.kernel.work.max_work-report.work;
-    const bool context=inside_source?
-      data_->context.initialize_selected(anchor,cut,family,query,context_limits,report.context,err,inside_source,reuse,auxiliary_inside):
-      data_->context.initialize(anchor,cut,family,query,context_limits,report.context,err);
-    if(!add(report.work,report.context.work,err))return false;
-    report.context_work=report.context.work;
+    bool context{};
+    if(owned_context){
+      if(!work.take())return false;
+      context=data_->context.adopt_pair_context(*owned_context,anchor,cut,family,err);
+    }else{
+      context=inside_source?
+        data_->context.initialize_selected(anchor,cut,family,query,context_limits,report.context,err,inside_source,reuse,auxiliary_inside):
+        data_->context.initialize(anchor,cut,family,query,context_limits,report.context,err);
+      if(!add(report.work,report.context.work,err))return false;
+      report.context_work=report.context.work;
+    }
     if(!context||!work.take(0))return false;
     report.part_leaves=report.context.part_leaves;report.pinned_sources=1;
     if(seed==seed_policy::verify_preparation){
@@ -857,12 +870,23 @@ bool rs_part_family::prepare_and_optimize_disjoint_global_bnb(uint64_t b_cut,uin
     if(!usable())return fail(err,errc::invalid_graph,0,"RS global preparation needs a ready original family");
     const auto* original=data_->source(0,err);if(!original)return false;
     rs_part_family second{},third{};uint64_t preparation_work{};
-    const bool built_b=second.initialize_selected(*original,b_cut,sources,source_count,family,query,options,
-      b_preparation,partitioned,seed_policy::immediate_search,err);
+    rs_context b_context{},c_context{};rs_context_metrics paired[2]{};
+    const bool contexts=b_context.initialize_pair_selected(c_context,*original,b_cut,c_cut,family,query,options.kernel,paired[0],paired[1],err);
+    rs_part_family_metrics* preparations[]{&b_preparation,&c_preparation};
+    for(unsigned side=0;side<2;++side){
+      auto& next=*preparations[side];const auto& context=paired[side];
+      next.anchor_cut=context.cut;next.classes=context.classes;next.sites=context.sites;next.logical_leaves=context.logical_leaves;
+      next.part_leaves=context.part_leaves;next.context=context;next.context_work=next.work=context.work;
+      next.cancelled=context.cancelled;next.status=context.status;
+    }
+    if(!contexts)return false;
+    auto remaining=options;remaining.kernel.work.max_work-=paired[1].work;
+    const bool built_b=second.initialize_selected(*original,b_cut,sources,source_count,family,query,remaining,
+      b_preparation,partitioned,seed_policy::immediate_search,err,nullptr,nullptr,nullptr,&b_context);
     if(!add(preparation_work,b_preparation.work,err)||!built_b)return false;
-    auto remaining=options;remaining.kernel.work.max_work-=preparation_work;
+    remaining=options;remaining.kernel.work.max_work-=preparation_work;
     const bool built_c=third.initialize_selected(*original,c_cut,sources,source_count,family,query,remaining,
-      c_preparation,partitioned,seed_policy::immediate_search,err);
+      c_preparation,partitioned,seed_policy::immediate_search,err,nullptr,nullptr,nullptr,&c_context);
     if(!add(preparation_work,c_preparation.work,err)||!built_c)return false;
     remaining.kernel.work.max_work=options.kernel.work.max_work-preparation_work;
     // The only route to pending original owners is this synchronous operation.
@@ -878,6 +902,8 @@ bool rs_part_family::prepare_and_optimize_disjoint_global_bnb(uint64_t b_cut,uin
   }();
   report.cancelled=report.cancelled||b_preparation.cancelled||c_preparation.cancelled;
   if(!completed){
+    if(!b_preparation.prepared)b_preparation.status=part_failure(err);
+    if(!c_preparation.prepared)c_preparation.status=part_failure(err);
     destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
     report.status=part_failure(err);report.cancelled=report.cancelled||options.kernel.cancellation.stop_requested();
     report.completed=report.optimal=report.verified=report.selected_identity=report.improved=false;

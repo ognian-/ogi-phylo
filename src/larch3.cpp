@@ -5,6 +5,7 @@
 #include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/radius_spr_walk.hpp>
 #include <ckit/core.hpp>
+#include <ogi/parse_decimal_u64.hpp>
 #include "larch3_grammar.hpp"
 #include "larch3_walk_response.hpp"
 #include "larch3_checkpoint_response.hpp"
@@ -222,14 +223,7 @@ command_shape shape(command_kind kind) noexcept {
 }
 bool text_is(ckit::text_view text, const char* expected) noexcept { return ckit::equal(text, ckit::literal(expected)); }
 bool unsigned_decimal(ckit::text_view text, uint64_t& value) noexcept {
-  if (!text.size) return false;
-  value = 0;
-  for (size_t i = 0; i < text.size; ++i) {
-    const auto c = static_cast<unsigned char>(text.data[i]);
-    if (c < '0' || c > '9' || value > (__UINT64_MAX__ - uint64_t(c - '0')) / 10) return false;
-    value = value * 10 + uint64_t(c - '0');
-  }
-  return true;
+  return ogi::parse_decimal_u64(ogi::string_view{text.data, text.size}, value);
 }
 struct raw_token_range { size_t begin{}, end{}; };
 // Native arithmetic/name/path leaves stage only a diagnostic or blocked state.

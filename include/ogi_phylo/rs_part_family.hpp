@@ -107,7 +107,8 @@ class rs_part_family {
       const load_options&,rs_part_family_limits,rs_part_joint_selection&,rs_part_prefix_select_metrics&,error&) const noexcept;
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,seed_policy,error&,
-      const rs_context* =nullptr,rs_context_inside_reuse_metrics* =nullptr,const rs_context* =nullptr) noexcept;
+      const rs_context* =nullptr,rs_context_inside_reuse_metrics* =nullptr,const rs_context* =nullptr,
+      rs_context* =nullptr) noexcept;
   bool materialize_disjoint(display_finish,const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
       const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
   bool materialize_disjoint_selected(display_finish,const rs_part_family&,const rs_part_pair_choice (&)[2],
