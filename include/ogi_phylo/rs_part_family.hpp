@@ -129,6 +129,9 @@ class rs_part_family {
   static bool bind_scaffold(const rs_fold&,const rs_fold* const*,size_t,const rs_scaffold_part*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_scaffold_detail::domain&,
       rs_scaffold_metrics&,error&,rs_scaffold_trace*) noexcept;
+  static rs_scaffold_outcome scaffold_selected(const rs_fold&,const rs_fold* const*,size_t,
+      const rs_scaffold_part*,size_t,rs_fold&,const load_options&,memory_budget&,memory_budget&,
+      rs_part_family_limits,rs_scaffold_metrics&,error&,rs_scaffold_trace*,rs_scaffold_optimize_metrics*) noexcept;
  public:
   rs_part_family() noexcept=default;
   ~rs_part_family();
@@ -144,6 +147,15 @@ class rs_part_family {
       const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options&,
       memory_budget& domain,memory_budget& query,rs_part_family_limits,rs_scaffold_metrics&,error&,
       rs_scaffold_trace* =nullptr) noexcept;
+  // Optimize the same complete disjoint-port language, preserving the first
+  // TOTAL winner. Input selectors must be zero. The identity is independently
+  // verified before root bounds; only strict gains emit/freshly verify another
+  // witness. The extra-witness cap counts started transactions, seed excluded.
+  // Resource stops retain the actual owned incumbent; sources stay immutable.
+  static rs_scaffold_outcome scaffold_optimize(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+      const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options&,
+      memory_budget& domain,memory_budget& query,rs_part_family_limits,uint64_t max_extra_witnesses,
+      rs_scaffold_optimize_metrics&,error&,rs_scaffold_trace* =nullptr) noexcept;
   bool initialize(const rs_fold& anchor,uint64_t anchor_cut,const rs_fold* const* sources,size_t source_count,
       memory_budget& family,memory_budget& query,rs_part_family_limits,rs_part_family_metrics&,error&) noexcept;
   // Opt-in domain: at most64 external donors under the supplied source cap.

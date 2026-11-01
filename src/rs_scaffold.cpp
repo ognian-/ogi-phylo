@@ -243,10 +243,10 @@ bool fix_requested(const domain& bound,compiled& data,meter& work) noexcept {
 }
 } // namespace
 
-rs_scaffold_outcome rs_part_family::scaffold_bounds(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
     const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options& output,
     memory_budget& memory,memory_budget& query_memory,rs_part_family_limits limits,rs_scaffold_metrics& report,
-    error& err,rs_scaffold_trace* trace) noexcept {
+    error& err,rs_scaffold_trace* trace,rs_scaffold_optimize_metrics* optimization) noexcept {
   report={};report.part_count=part_count;report.source_count=source_count;
   if(destination.attempted_){report.status=rs_status::invalid;
     fail(err,errc::invalid_graph,0,"RS scaffold output initialized twice");return rs_scaffold_outcome::unavailable;}
@@ -289,6 +289,21 @@ rs_scaffold_outcome rs_part_family::scaffold_bounds(const rs_fold& carrier,const
   if(limits.max_derivations>ceiling.max_derivations)limits.max_derivations=ceiling.max_derivations;
   rs_envelope_limits numerical{.work=limits.kernel.work,.max_classes=limits.kernel.max_classes,.tile_classes=limits.kernel.tile_classes,
     .cancellation=limits.kernel.cancellation,.retain_rows=false};
+  if(optimization){
+    // This admission is outside the unchanged initial bounds packet, but
+    // consumes the same caller allowance before that operation begins.
+    meter admission{numerical,optimization->setup_work,optimization->cancelled,err};
+    if(!admission.take())return failure();
+    if(part_count&&!parts){fail(err,errc::invalid_graph,0,"RS scaffold optimizer input span is unavailable");return failure();}
+    for(size_t p=0;p<part_count;++p){
+      if(!admission.take())return failure();
+      if(parts[p].partition||parts[p].left||parts[p].right){
+        fail(err,errc::unsupported,p,"RS scaffold optimizer input selectors must be zero");return failure();
+      }
+    }
+    limits.kernel.work.max_work-=optimization->setup_work;
+    numerical.work.max_work-=optimization->setup_work;
+  }
   meter work{numerical,report.work,report.cancelled,err};
   const auto refresh_trace=[&]() noexcept {
     if(!trace)return;
@@ -338,9 +353,12 @@ rs_scaffold_outcome rs_part_family::scaffold_bounds(const rs_fold& carrier,const
     const auto seed_begin=report.work;rs_joint_metrics seed_emission{};rs_fold seed{};
     const bool seeded=[&]() noexcept {
       rs_materialize_detail::tree identity{query_memory};
-      if(!snapshot(carrier,bound,data,true,identity,work,report)||
-         !seed.emit_fixed_tree(carrier,identity,output,query_memory,work,seed_emission,rs_normalization::explicit_binary,err))return false;
+      if(!snapshot(carrier,bound,data,true,identity,work,report))return false;
+      if(optimization)++optimization->seed_emission_attempts;
+      if(!seed.emit_fixed_tree(carrier,identity,output,query_memory,work,seed_emission,rs_normalization::explicit_binary,err))return false;
+      if(optimization){++optimization->seed_emissions_completed;++optimization->seed_score_attempts;}
       const bool verified=seed.score({numerical.work.max_work-report.work},report.seed_verification,err,&query_memory);
+      if(optimization&&report.seed_verification.completed)++optimization->seed_scores_completed;
       if(!add(report.work,report.seed_verification.work,err)||!add(report.verification_work,report.seed_verification.work,err))return false;
       return verified;
     }();
@@ -357,18 +375,18 @@ rs_scaffold_outcome rs_part_family::scaffold_bounds(const rs_fold& carrier,const
       return fail(err,errc::overflow,0,"RS scaffold class-tile extent overflows");
     buffer<rs_envelope_detail::message> plane{query_memory,true};buffer<rs_envelope_detail::cost_row> inside{query_memory,true};
     report.max_tile_classes=width;
-    const auto pass=[&](bool fixed,uint64_t& total) noexcept {
-      if(!work.take()||!plane.resize(size_t(cells),err)||!inside.resize(size_t(width),err))return false;
+    const auto pass=[&](bool fixed,uint64_t& total,meter& pass_work,rs_scaffold_metrics& accounting) noexcept {
+      if(!pass_work.take()||!plane.resize(size_t(cells),err)||!inside.resize(size_t(width),err))return false;
       uint64_t sum{};
       for(uint64_t first=0;first<report.classes;){
-        if(!work.take())return false;
-        auto& tiles=fixed?report.fixed_tiles:report.envelope_tiles;
-        auto& completed_classes=fixed?report.fixed_classes_completed:report.envelope_classes_completed;
-        auto& node_cells=fixed?report.fixed_node_class_cells:report.envelope_node_class_cells;
+        if(!pass_work.take())return false;
+        auto& tiles=fixed?accounting.fixed_tiles:accounting.envelope_tiles;
+        auto& completed_classes=fixed?accounting.fixed_classes_completed:accounting.envelope_classes_completed;
+        auto& node_cells=fixed?accounting.fixed_node_class_cells:accounting.envelope_node_class_cells;
         ++tiles;const auto count=report.classes-first<width?report.classes-first:width;
-        if(!carrier.envelope_tile(carrier.observations(),data.grammar,first,count,width,plane,inside,work,node_cells))return false;
+        if(!carrier.envelope_tile(carrier.observations(),data.grammar,first,count,width,plane,inside,pass_work,node_cells))return false;
         for(uint64_t c=0;c<count;++c){
-          if(!work.take())return false;
+          if(!pass_work.take())return false;
           const auto* cls=carrier.observations().class_info(first+c);const auto message=plane[size_t(data.root*width+c)];
           if(!cls||cls->reference>3||!cls->weight||!message.states||message.states>15||message.minimum==rs_envelope_infinity)
             return fail(err,errc::invalid_graph,first+c,"RS scaffold class/root response is invalid");
@@ -380,16 +398,16 @@ rs_scaffold_outcome rs_part_family::scaffold_bounds(const rs_fold& carrier,const
         }
         first+=count;
       }
-      if(!work.take(0))return false;
+      if(!pass_work.take(0))return false;
       total=sum;return true;
     };
-    const auto envelope_begin=report.work;uint64_t lower{};const bool relaxed=pass(false,lower);
+    const auto envelope_begin=report.work;uint64_t lower{};const bool relaxed=pass(false,lower,work,report);
     report.envelope_work=report.work-envelope_begin;
     if(!relaxed)return false;
     report.lower_bound=lower;report.lower_bound_available=true;
     if(lower>report.upper_bound)return fail(err,errc::invalid_graph,0,"RS scaffold relaxation exceeds its identity witness");
     const auto fixed_begin=report.work;uint64_t fixed_total{};
-    const bool fixed=fix_requested(bound,data,work)&&pass(true,fixed_total);
+    const bool fixed=fix_requested(bound,data,work)&&pass(true,fixed_total,work,report);
     report.fixed_work=report.work-fixed_begin;
     if(!fixed)return false;
     report.fixed_total=fixed_total;report.fixed_complete=true;
@@ -420,11 +438,250 @@ rs_scaffold_outcome rs_part_family::scaffold_bounds(const rs_fold& carrier,const
       report.returned_identity=false;report.requested_complete=true;
     }
     report.equal_bounds=report.lower_bound==report.upper_bound;
+    if(optimization){
+      // Freeze the genuine initial operation while its private domain/query
+      // remain live. Extra search must never rewrite this packet or rebind it
+      // to an adopted carrier.
+      refresh_trace();
+      report.status=rs_status::complete;report.outcome=rs_scaffold_outcome::complete;report.completed=true;
+      auto& result=*optimization;const auto admission_work=result.setup_work;
+      rs_scaffold_metrics extra{};uint64_t extra_work{};
+      result.verification=report.verification;result.upper_bound=report.upper_bound;
+      extra.source_copy_bytes=sizeof(rs_score_metrics);query_memory.note_copy(sizeof(rs_score_metrics));
+      result.lower_bound=report.lower_bound;result.lower_bound_available=report.lower_bound_available;
+      result.witness_verified=result.returned_identity=true;
+      result.visited_derivations=1;result.selected_derivation=0;result.selected_derivation_available=true;
+      auto remaining=numerical;remaining.work.max_work-=report.work;
+      meter search_work{remaining,extra_work,result.cancelled,err};
+      const auto refresh=[&]() noexcept {
+        uint64_t initial_and_admission{};
+        if(!checked_add(report.work,admission_work,initial_and_admission)||
+           !checked_add(initial_and_admission,extra_work,result.work)||
+           !checked_add(report.verification_work,extra.verification_work,result.verification_work)||
+           !checked_add(report.materialized_nodes,extra.materialized_nodes,result.materialized_nodes)||
+           !checked_add(report.materialized_clade_members,extra.materialized_clade_members,result.materialized_clade_members)||
+           !checked_add(report.topology_copy_bytes,extra.topology_copy_bytes,result.topology_copy_bytes)||
+           !checked_add(report.source_copy_bytes,extra.source_copy_bytes,result.source_copy_bytes))
+          return fail(err,errc::overflow,0,"RS scaffold optimizer totals overflow");
+        result.fixed_tiles=extra.fixed_tiles;result.fixed_classes_completed=extra.fixed_classes_completed;
+        result.fixed_node_class_cells=extra.fixed_node_class_cells;
+        result.trace_copy_bytes=trace?trace->copy_bytes:report.trace_copy_bytes;
+        result.trace_capacity_bytes=report.trace_capacity_bytes;result.trace_charge_bytes=report.trace_charge_bytes;
+        return true;
+      };
+      const auto failed=[&]() noexcept {
+        const bool refreshed=refresh();
+        result.completed=result.optimal=false;
+        if(refreshed&&err.code==errc::resource_limit&&result.witness_verified&&destination.usable()){
+          result.status=rs_status::incomplete;result.outcome=rs_scaffold_outcome::retained_incomplete;
+          result.stop=result.cancelled?rs_scaffold_optimize_stop::cancelled:rs_scaffold_optimize_stop::resource_limit;
+          result.stop_error=err;err={};
+        }else{
+          result.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+          result.outcome=rs_scaffold_outcome::unavailable;result.stop=rs_scaffold_optimize_stop::invalid;
+          result.stop_error=err;
+          rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+          result.verification={};result.upper_bound=result.lower_bound=0;result.lower_bound_available=false;
+          result.witness_verified=result.returned_identity=result.selected_derivation_available=false;
+          result.selected_derivation=none;result.improved=false;
+        }
+      };
+      const auto finish=[&](rs_scaffold_optimize_stop stop) noexcept {
+        if(!refresh()){failed();return;}
+        result.status=rs_status::complete;result.outcome=rs_scaffold_outcome::complete;
+        result.stop=stop;result.completed=result.optimal=true;
+        result.lower_bound=result.upper_bound;result.lower_bound_available=true;
+        if(stop==rs_scaffold_optimize_stop::root_bound&&report.count_available&&result.visited_count_available){
+          result.root_pruned_derivations=report.derivations-result.visited_derivations;
+          result.root_pruned_count_available=true;
+        }
+      };
+      if(report.equal_bounds){finish(rs_scaffold_optimize_stop::root_bound);return true;}
+
+      // All initial selectors were zero: fix_requested narrowed counts, but
+      // left these original BEGIN offsets unchanged. Capture them only when
+      // search is necessary; later tuples use absolute origins, never +=.
+      struct slot_origin {uint64_t children_begin[2]{};};
+      buffer<uint64_t> port_origins{query_memory,true};buffer<slot_origin> partition_origins{query_memory,true};
+      const auto setup_begin=extra_work;
+      const bool setup=[&]() noexcept {
+        for(size_t i=0;i<bound.ports.size();++i){
+          if(!search_work.take())return false;
+          const auto& port=bound.ports[i];const auto& node=data.grammar.nodes[size_t(data.port_nodes[i])];
+          if(!port_origins.push(node.partitions_begin,err)||!copied(query_memory,sizeof(uint64_t),extra,err))return false;
+          for(uint64_t p=0;p<port.partition_count;++p){
+            if(!search_work.take())return false;
+            const auto& partition=data.grammar.partitions[size_t(node.partitions_begin+p)];slot_origin origin{};
+            for(unsigned s=0;s<2;++s){
+              if(!search_work.take())return false;
+              origin.children_begin[s]=data.grammar.slots[size_t(partition.slots_begin+s)].children_begin;
+            }
+            if(!partition_origins.push(origin,err)||!copied(query_memory,sizeof(origin),extra,err))return false;
+          }
+        }
+        return search_work.take(0);
+      }();
+      result.setup_work+=extra_work-setup_begin;
+      if(!setup){failed();return true;}
+      uint64_t ordinal{};bool ordinal_available=true;
+      const auto advance=[&](bool& more) noexcept {
+        more=false;
+        for(size_t i=bound.ports.size();i-- >0;){
+          if(!search_work.take())return false;
+          auto& port=bound.ports[i];auto& current=port.requested;
+          const auto& partition=bound.partitions[size_t(port.partition_begin+current.partition)];
+          if(++current.right<partition.count[1]){more=true;break;}current.right=0;
+          if(++current.left<partition.count[0]){more=true;break;}current.left=0;
+          if(++current.partition<port.partition_count){more=true;break;}current.partition=0;
+        }
+        if(more&&ordinal_available){
+          uint64_t next{};
+          if(checked_add(ordinal,1,next))ordinal=next;
+          else{ordinal_available=false;ordinal=none;}
+        }
+        return search_work.take(0);
+      };
+      const auto select=[&]() noexcept {
+        for(size_t i=0;i<bound.ports.size();++i){
+          if(!search_work.take())return false;
+          const auto& port=bound.ports[i];const auto& request=port.requested;
+          auto& node=data.grammar.nodes[size_t(data.port_nodes[i])];
+          node.partitions_begin=port_origins[i]+request.partition;node.partition_count=1;
+          const auto& partition=data.grammar.partitions[size_t(node.partitions_begin)];
+          const auto& origin=partition_origins[size_t(port.partition_begin+request.partition)];
+          for(unsigned s=0;s<2;++s){
+            if(!search_work.take())return false;
+            auto& slot=data.grammar.slots[size_t(partition.slots_begin+s)];
+            slot.children_begin=origin.children_begin[s]+(s?request.right:request.left);slot.child_count=1;
+          }
+        }
+        return search_work.take(0);
+      };
+      for(;;){
+        const auto control_begin=extra_work;bool more{};const bool advanced=advance(more);
+        result.control_work+=extra_work-control_begin;
+        if(!advanced){failed();return true;}
+        if(!more){finish(rs_scaffold_optimize_stop::exhausted);return true;}
+        ++result.fixed_attempts;const auto tuple_begin=extra_work;uint64_t candidate_total{};
+        const bool tuple_ready=select()&&pass(true,candidate_total,search_work,extra);
+        result.fixed_work+=extra_work-tuple_begin;
+        if(!tuple_ready){failed();return true;}
+        ++result.fixed_completed;
+        if(result.visited_count_available){
+          uint64_t next{};
+          if(checked_add(result.visited_derivations,1,next))result.visited_derivations=next;
+          else{result.visited_count_available=false;result.visited_derivations=0;}
+        }
+        if(candidate_total>=result.upper_bound)continue;
+        ++result.provisional_gains;
+        if(result.witness_attempts==result.max_extra_witnesses){
+          if(!refresh()){failed();return true;}
+          result.status=rs_status::incomplete;result.outcome=rs_scaffold_outcome::retained_incomplete;
+          result.stop=rs_scaffold_optimize_stop::witness_limit;
+          fail(result.stop_error,errc::resource_limit,result.max_extra_witnesses,"RS scaffold extra witness limit reached");
+          return true;
+        }
+        ++result.witness_attempts;const auto witness_begin=extra_work;
+        rs_fold candidate{};rs_joint_metrics emission{};rs_score_metrics verification{};uint64_t next_trace_copy{};
+        const bool witness_ready=[&]() noexcept {
+          // Final trace updates, owner handoff and retirement have no fallible
+          // steps after their first mutation. Old/new output overlap is real.
+          if(!search_work.take(controls))return false;
+          if(trace&&!checked_add(trace->copy_bytes,trace_return_copy,next_trace_copy))
+            return fail(err,errc::overflow,0,"RS scaffold optimizer trace copies overflow");
+          rs_materialize_detail::tree chosen{query_memory};
+          if(!snapshot(carrier,bound,data,false,chosen,search_work,extra))return false;
+          ++result.emission_attempts;
+          if(!candidate.emit_fixed_tree(carrier,chosen,output,query_memory,search_work,emission,rs_normalization::explicit_binary,err))return false;
+          ++result.emissions_completed;++result.whole_score_attempts;
+          const bool verified=candidate.score({remaining.work.max_work-extra_work},verification,err,&query_memory);
+          if(verification.completed)++result.whole_scores_completed;
+          if(!add(extra_work,verification.work,err)||!add(extra.verification_work,verification.work,err)||!verified||!search_work.take(0))return false;
+          if(verification.score!=candidate_total||report.lower_bound>verification.score)
+            return fail(err,errc::invalid_graph,0,"RS scaffold optimizer rows disagree with whole verification");
+          return true;
+        }();
+        result.witness_work+=extra_work-witness_begin;
+        const bool emission_counted=add(extra.materialized_nodes,emission.materialized_nodes,err)&&
+          add(extra.materialized_clade_members,emission.materialized_clade_members,err)&&
+          add(extra.topology_copy_bytes,emission.topology_copy_bytes,err);
+        if(!emission_counted||!witness_ready||!refresh()){failed();return true;}
+        uint64_t next_extra_copy{},next_total_copy{};
+        if(!checked_add(extra.source_copy_bytes,sizeof(rs_score_metrics),next_extra_copy)||
+           !checked_add(report.source_copy_bytes,next_extra_copy,next_total_copy)){
+          fail(err,errc::overflow,0,"RS scaffold optimizer witness copies overflow");failed();return true;
+        }
+        if(trace){
+          for(size_t i=0;i<bound.ports.size();++i){
+            const auto& tuple=bound.ports[i].requested;auto& row=trace->parts[i];
+            row.returned_partition=tuple.partition;row.returned_left=tuple.left;row.returned_right=tuple.right;
+          }
+          trace->copy_bytes=next_trace_copy;trace->memory->note_copy(trace_return_copy);
+          result.trace_copy_bytes=next_trace_copy;
+        }
+        auto* retired=destination.storage_;destination.storage_=candidate.storage_;candidate.storage_=nullptr;rs_fold::release_backing(retired);
+        result.verification=verification;result.upper_bound=verification.score;
+        extra.source_copy_bytes=next_extra_copy;result.source_copy_bytes=next_total_copy;
+        query_memory.note_copy(sizeof(rs_score_metrics));
+        result.returned_identity=false;result.improved=true;++result.improvements;
+        result.selected_derivation=ordinal;result.selected_derivation_available=ordinal_available;
+        if(report.lower_bound==result.upper_bound){finish(rs_scaffold_optimize_stop::root_bound);return true;}
+      }
+    }
     return true;
   }();
-  refresh_trace();
+  if(!optimization||!report.completed)refresh_trace();
   if(!complete)return failure();
+  if(optimization)return optimization->outcome;
   report.status=rs_status::complete;report.outcome=rs_scaffold_outcome::complete;report.completed=true;
   return report.outcome;
+}
+
+rs_scaffold_outcome rs_part_family::scaffold_bounds(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options& output,
+    memory_budget& memory,memory_budget& query_memory,rs_part_family_limits limits,rs_scaffold_metrics& report,
+    error& err,rs_scaffold_trace* trace) noexcept {
+  return scaffold_selected(carrier,sources,source_count,parts,part_count,destination,output,memory,query_memory,
+    limits,report,err,trace,nullptr);
+}
+
+rs_scaffold_outcome rs_part_family::scaffold_optimize(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options& output,
+    memory_budget& memory,memory_budget& query_memory,rs_part_family_limits limits,uint64_t max_extra_witnesses,
+    rs_scaffold_optimize_metrics& report,error& err,rs_scaffold_trace* trace) noexcept {
+  report={};report.max_extra_witnesses=max_extra_witnesses;
+  const auto outcome=scaffold_selected(carrier,sources,source_count,parts,part_count,destination,output,memory,query_memory,
+    limits,report.initial,err,trace,&report);
+  if(!report.initial.completed){
+    const auto& initial=report.initial;
+    report.status=initial.status;report.outcome=outcome;report.cancelled=report.cancelled||initial.cancelled;
+    report.stop=report.cancelled?rs_scaffold_optimize_stop::cancelled:
+      initial.status==rs_status::incomplete?rs_scaffold_optimize_stop::resource_limit:rs_scaffold_optimize_stop::invalid;
+    report.stop_error=outcome==rs_scaffold_outcome::retained_incomplete?initial.stop_error:err;
+    report.work=initial.work+report.setup_work;
+    report.verification_work=initial.verification_work;report.materialized_nodes=initial.materialized_nodes;
+    report.materialized_clade_members=initial.materialized_clade_members;report.topology_copy_bytes=initial.topology_copy_bytes;
+    report.source_copy_bytes=initial.source_copy_bytes;report.trace_copy_bytes=initial.trace_copy_bytes;
+    report.trace_capacity_bytes=initial.trace_capacity_bytes;report.trace_charge_bytes=initial.trace_charge_bytes;
+    report.upper_bound=initial.upper_bound;
+    report.lower_bound=initial.lower_bound;report.lower_bound_available=initial.lower_bound_available;
+    report.witness_verified=initial.witness_verified;report.returned_identity=initial.returned_identity;
+    if(initial.witness_verified){
+      uint64_t copies{};
+      if(!checked_add(initial.source_copy_bytes,sizeof(rs_score_metrics),copies)){
+        fail(err,errc::overflow,0,"RS scaffold optimizer retained witness copies overflow");
+        report.status=rs_status::invalid;report.outcome=rs_scaffold_outcome::unavailable;
+        report.stop=rs_scaffold_optimize_stop::invalid;report.stop_error=err;
+        rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+        report.upper_bound=report.lower_bound=0;report.lower_bound_available=false;
+        report.witness_verified=report.returned_identity=false;
+        return report.outcome;
+      }
+      report.verification=initial.verification;report.source_copy_bytes=copies;query_memory.note_copy(sizeof(rs_score_metrics));
+      report.selected_derivation=0;report.selected_derivation_available=true;
+    }
+    if(initial.fixed_complete)report.visited_derivations=1;
+  }
+  return outcome;
 }
 } // namespace ogi_phylo

@@ -187,4 +187,35 @@ struct rs_scaffold_metrics {
   bool requested_identity{},requested_complete{},returned_identity{},witness_verified{};
   bool completed{},equal_bounds{},cancelled{};
 };
+enum class rs_scaffold_optimize_stop : uint8_t {
+  none,root_bound,exhausted,witness_limit,resource_limit,cancelled,invalid
+};
+// The initial packet is the actual identity bounds operation, including its
+// fixed pass. Extra tuple passes and witness attempts are separate executions.
+// Work is initial.work+setup_work+control_work+fixed_work+witness_work;
+// verification_work is a subset, never another phase. Complete final bounds
+// certify this finite scaffold grammar; initial.lower_bound stays unchanged.
+// Materialization/copy/verification totals include initial; fixed and witness
+// counters describe extra tuples only. Visited counts every complete fixed
+// TOTAL, including identity and a gain denied a whole-witness allowance.
+struct rs_scaffold_optimize_metrics {
+  rs_scaffold_metrics initial{};
+  rs_status status{rs_status::unavailable};
+  rs_scaffold_outcome outcome{rs_scaffold_outcome::unavailable};
+  rs_scaffold_optimize_stop stop{rs_scaffold_optimize_stop::none};
+  error stop_error{};
+  uint64_t max_extra_witnesses{},work{},setup_work{},control_work{},fixed_work{},witness_work{},verification_work{};
+  uint64_t fixed_attempts{},fixed_completed{},fixed_tiles{},fixed_classes_completed{},fixed_node_class_cells{};
+  uint64_t provisional_gains{},witness_attempts{},emission_attempts{},emissions_completed{};
+  uint64_t whole_score_attempts{},whole_scores_completed{},improvements{};
+  uint64_t seed_emission_attempts{},seed_emissions_completed{},seed_score_attempts{},seed_scores_completed{};
+  uint64_t visited_derivations{},selected_derivation{__UINT64_MAX__},root_pruned_derivations{};
+  uint64_t lower_bound{},upper_bound{};
+  uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{},source_copy_bytes{};
+  uint64_t trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
+  rs_score_metrics verification{};
+  bool visited_count_available{true},selected_derivation_available{},root_pruned_count_available{};
+  bool lower_bound_available{},returned_identity{},witness_verified{};
+  bool completed{},optimal{},improved{},cancelled{};
+};
 } // namespace ogi_phylo

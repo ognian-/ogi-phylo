@@ -2861,6 +2861,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_scaffold_bounds)){
     resolve_expression_command(context,delta,grammar_detail::rs_scaffold_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_scaffold_optimize)){
+    resolve_expression_command(context,delta,grammar_detail::rs_scaffold_optimize_semantics());return;
+  }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_sampled_round)){
     resolve_expression_command(context,delta,grammar_detail::rs_sampled_round_semantics());return;
   }
@@ -3093,7 +3096,7 @@ bool part_bank_response_round(FILE* output,const workspace& owner,const resident
   for(uint64_t i=0;i<report.proposals_completed;++i)if(!part_round_response_proposal(output,report.proposals[i],i))return false;
   return fputc('\n',output)!=EOF;
 }
-bool scaffold_response(FILE* output,const char* name,const resident_rs_scaffold_report& report,const rs_scaffold_trace& trace) noexcept {
+bool scaffold_trace_response(FILE* output,const char* name,const rs_scaffold_trace& trace) noexcept {
   for(const auto& part:trace.parts){
     if(fprintf(output,"rs_scaffold_part %s scope=fixed_scaffold_domain",name)<0)return false;
     const response_number fields[]{
@@ -3113,6 +3116,10 @@ bool scaffold_response(FILE* output,const char* name,const resident_rs_scaffold_
     };
     if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
   }
+  return true;
+}
+bool scaffold_response(FILE* output,const char* name,const resident_rs_scaffold_report& report,const rs_scaffold_trace& trace) noexcept {
+  if(!scaffold_trace_response(output,name,trace))return false;
   const auto& bounds=report.bounds;
   if(fprintf(output,"rs_scaffold_bounds %s status=%s outcome=%s scope=fixed_scaffold_closed_part_grammars carve=resolved_current_maximal_left_to_right tuple_policy=identity carrier_normalization=%s output_normalization=%s handle=%u:%llu",name,
       bounds.completed?"complete":"incomplete",bounds.completed?"complete":"retained_incomplete",normalization_name(report.normalization),normalization_name(report.output_normalization),
@@ -3148,6 +3155,79 @@ bool scaffold_response(FILE* output,const char* name,const resident_rs_scaffold_
     {"materialized_nodes",bounds.materialized_nodes},{"materialized_clade_members",bounds.materialized_clade_members},
     {"topology_copy_bytes",bounds.topology_copy_bytes},{"trace_copy_bytes",bounds.trace_copy_bytes},
     {"trace_capacity_bytes",bounds.trace_capacity_bytes},{"trace_charge_bytes",bounds.trace_charge_bytes},{"trace_completed",trace.completed},
+    {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},
+    {"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
+    part_bank_response_file_budget(output,report.controller,"controller")&&
+    part_bank_response_file_budget(output,report.query,"query")&&
+    part_bank_response_file_budget(output,report.output,"output")&&fputc('\n',output)!=EOF;
+}
+const char* scaffold_optimize_stop_name(rs_scaffold_optimize_stop stop) noexcept {
+  switch(stop){
+    case rs_scaffold_optimize_stop::none:return "none";
+    case rs_scaffold_optimize_stop::root_bound:return "root_bound";
+    case rs_scaffold_optimize_stop::exhausted:return "exhausted";
+    case rs_scaffold_optimize_stop::witness_limit:return "witness_limit";
+    case rs_scaffold_optimize_stop::resource_limit:return "resource_limit";
+    case rs_scaffold_optimize_stop::cancelled:return "cancelled";
+    case rs_scaffold_optimize_stop::invalid:return "invalid";
+  }
+  return "invalid";
+}
+bool scaffold_optimize_response(FILE* output,const char* name,const resident_rs_scaffold_optimize_report& report,
+    const rs_scaffold_trace& trace) noexcept {
+  if(!scaffold_trace_response(output,name,trace))return false;
+  const auto& search=report.optimization;const auto& initial=search.initial;
+  if(fprintf(output,"rs_scaffold_optimize %s status=%s outcome=%s stop=%s scope=fixed_scaffold_closed_part_grammars carve=resolved_current_maximal_left_to_right traversal=lexicographic_coherent_tuples pruning=root_bound_only carrier_normalization=%s output_normalization=%s handle=%u:%llu",name,
+      search.completed?"complete":"incomplete",search.completed?"complete":"retained_incomplete",scaffold_optimize_stop_name(search.stop),
+      normalization_name(report.normalization),normalization_name(report.output_normalization),report.result.slot,
+      static_cast<unsigned long long>(report.result.generation))<0)return false;
+  const bool interval=search.lower_bound_available&&search.witness_verified;
+  const response_number fields[]{
+    {"before_version",report.before.version},{"after_version",report.after.version},{"bank_donors",report.before.donor_count},
+    {"min_leaves",report.min_leaves},{"max_leaves",report.max_leaves},{"max_extra_witnesses",report.max_extra_witnesses},
+    {"parts",report.parts},{"no_ports",report.no_ports},{"carve_completed",report.carve_completed},
+    {"carve_visited_forms",report.carve_visited_forms},{"carve_copy_bytes",report.carve_copy_bytes},{"report_copy_bytes",report.report_copy_bytes},
+    {"source_count",initial.source_count},{"sources_checked",initial.sources_checked},{"pinned_sources",initial.pinned_sources},
+    {"parts_completed",initial.parts_completed},{"classes",initial.classes},{"sites",initial.sites},{"logical_leaves",initial.logical_leaves},
+    {"partitions",initial.partitions},{"slot_options",initial.slot_options},{"derivations",initial.derivations},{"count_available",initial.count_available},
+    {"compiled_nodes",initial.compiled_nodes},{"compiled_partitions",initial.compiled_partitions},
+    {"compiled_slots",initial.compiled_slots},{"compiled_alternatives",initial.compiled_alternatives},
+    {"lower_bound",search.lower_bound},{"upper_bound",search.upper_bound},{"lower_bound_available",search.lower_bound_available},
+    {"interval_available",interval},{"gap",interval?search.upper_bound-search.lower_bound:0},
+    {"total",search.upper_bound},{"ua",search.verification.ua_score},{"returned_verified",search.verification.completed},
+    {"initial_relaxed_lower_bound",initial.lower_bound},{"initial_relaxed_lower_bound_available",initial.lower_bound_available},
+    {"initial_upper_bound",initial.upper_bound},{"initial_fixed_total",initial.fixed_total},
+    {"initial_identity_total",initial.seed_verification.score},{"initial_identity_ua",initial.seed_verification.ua_score},
+    {"initial_identity_verified",initial.seed_verification.completed},{"initial_completed",initial.completed},
+    {"domain_complete",initial.domain_complete},{"returned_identity",search.returned_identity},{"witness_verified",search.witness_verified},
+    {"completed",search.completed},{"optimal",search.optimal},{"improved",search.improved},{"improvements",search.improvements},
+    {"visited_derivations",search.visited_derivations},{"visited_count_available",search.visited_count_available},
+    {"selected_derivation",search.selected_derivation},{"selected_derivation_available",search.selected_derivation_available},
+    {"root_pruned_derivations",search.root_pruned_derivations},{"root_pruned_count_available",search.root_pruned_count_available},
+    {"fixed_attempts",search.fixed_attempts},{"fixed_completed",search.fixed_completed},
+    {"provisional_gains",search.provisional_gains},{"witness_attempts",search.witness_attempts},
+    {"emission_attempts",search.emission_attempts},{"emissions_completed",search.emissions_completed},
+    {"whole_score_attempts",search.whole_score_attempts},{"whole_scores_completed",search.whole_scores_completed},
+    {"seed_emission_attempts",search.seed_emission_attempts},{"seed_emissions_completed",search.seed_emissions_completed},
+    {"seed_score_attempts",search.seed_score_attempts},{"seed_scores_completed",search.seed_scores_completed},
+    {"retained",report.retained},{"published",report.published},{"cancelled",report.cancelled},{"stop_error_code",uint64_t(report.stop_error.code)},
+    {"work",report.work},{"carve_work",report.carve_work},{"control_work",report.control_work},{"kernel_work",report.kernel_work},
+    {"initial_work",initial.work},{"initial_binding_work",initial.binding_work},{"initial_compile_work",initial.compile_work},
+    {"initial_seed_work",initial.seed_work},{"initial_envelope_work",initial.envelope_work},{"initial_fixed_work",initial.fixed_work},
+    {"initial_selected_work",initial.selected_work},{"initial_control_work",initial.control_work},
+    {"initial_verification_work_subset",initial.verification_work},
+    {"setup_work",search.setup_work},{"kernel_control_work",search.control_work},{"fixed_work",search.fixed_work},
+    {"witness_work",search.witness_work},{"verification_work_subset",search.verification_work},
+    {"initial_envelope_tiles",initial.envelope_tiles},{"initial_envelope_classes_completed",initial.envelope_classes_completed},
+    {"initial_envelope_node_class_cells",initial.envelope_node_class_cells},{"initial_fixed_tiles",initial.fixed_tiles},
+    {"initial_fixed_classes_completed",initial.fixed_classes_completed},{"initial_fixed_node_class_cells",initial.fixed_node_class_cells},
+    {"fixed_tiles",search.fixed_tiles},{"fixed_classes_completed",search.fixed_classes_completed},{"fixed_node_class_cells",search.fixed_node_class_cells},
+    {"max_tile_classes",initial.max_tile_classes},{"source_copy_bytes",search.source_copy_bytes},
+    {"materialized_nodes",search.materialized_nodes},{"materialized_clade_members",search.materialized_clade_members},
+    {"topology_copy_bytes",search.topology_copy_bytes},{"trace_copy_bytes",search.trace_copy_bytes},
+    {"trace_capacity_bytes",search.trace_capacity_bytes},{"trace_charge_bytes",search.trace_charge_bytes},{"trace_completed",trace.completed},
     {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},
     {"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
   };
@@ -5106,6 +5186,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_sampled_search){expected.names=2;expected.numbers=5;}
     if(query==grammar_detail::object_query::rs_sampled_search_continue){expected.names=2;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_scaffold_bounds){expected.names=2;expected.numbers=2;}
+    if(query==grammar_detail::object_query::rs_scaffold_optimize){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_part_display){expected.names=4;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
        query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early){expected.names=4;expected.numbers=1;}
@@ -5456,6 +5537,14 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(outcome==rs_scaffold_outcome::unavailable)return failed();
       ++impl_->committed;
       if(output&&!scaffold_response(output,names[0],report,trace))written=-1;
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_scaffold_optimize) {
+      rs_part_bank_handle bank{};rs_fold_handle fold{};resident_rs_scaffold_optimize_report report{};rs_scaffold_trace trace{*memory_};
+      rs_context_limits limits{};limits.work.max_work=__UINT64_MAX__;
+      if(!workspace.lookup_rs_part_bank(names[1],bank,err))return failed();
+      const auto outcome=workspace.create_rs_scaffold_optimize(names[0],bank,numbers[0],numbers[1],numbers[2],limits,fold,report,err,&trace);
+      if(outcome==rs_scaffold_outcome::unavailable)return failed();
+      ++impl_->committed;
+      if(output&&!scaffold_optimize_response(output,names[0],report,trace))written=-1;
     } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_sampled_search||
         query==grammar_detail::object_query::rs_sampled_search_continue)) {
       rs_fold_handle carrier{},fold{};resident_rs_sampled_search_report report{};
@@ -7627,6 +7716,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bank_checkpoint(BANK,\"PATH\",continuation); opt in to version3 with the last published between-round RNG cursor.\n"
         "rs_sampled_search(DEST,CARRIER,SEED,ROUNDS,DRAWS,MIN,MAX); serial current-locus search, ROUNDS1..8, one allowance and an owned verified checkpoint; local banks retire each round.\n"
         "rs_scaffold_bounds(DEST,BANK,MIN,MAX); full-pattern bounds for maximal proper closed parts and an owned simultaneous identity witness.\n"
+        "rs_scaffold_optimize(DEST,BANK,MIN,MAX,MAX_EXTRA_WITNESSES); optimize coherent choices for maximal proper closed parts with a budget for additional whole-verified witnesses.\n"
         "rs_sampled_search(DEST,CURSOR,ROUNDS); continue its owned policy/RNG with a fresh whole and a new invocation allowance; source remains branchable.\n"
         "rs_checkpoint(CURSOR,\"PATH\",continuation); save one fixed tree and completed-boundary sampled-search cursor; no local ensemble or metric authority.\n"
         "rs_search_restore(DEST,\"PATH\"); freshly verify and restore that search envelope; historical lineage counters are checkpoint-declared.\n"
