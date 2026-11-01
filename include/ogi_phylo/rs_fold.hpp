@@ -231,6 +231,8 @@ class rs_fold {
   friend class rs_part_family;
   bool emit_fixed_tree(const rs_fold& observation_source,const rs_materialize_detail::tree&,
       const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,rs_normalization,error&) noexcept;
+  bool spr_locus_selected_from(const rs_fold&,uint64_t,uint64_t,uint64_t&,const load_options&,
+      memory_budget&,rs_context_limits,rs_locus_proposal_metrics&,bool verify_whole,error&) noexcept;
   bool materialize_root_choice(const rs_fold&,uint64_t root_partition,const buffer<uint64_t>& alternatives,
       const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,error&) noexcept;
   bool materialize_context_choice(const rs_fold& carrier,uint64_t cut,const rs_fold& candidate,
@@ -320,6 +322,11 @@ class rs_fold {
   // anchor/child members, unchanged outside topology and a fresh whole score;
   // it supplies no UB, plateau or unrestricted convergence authority.
   bool spr_locus_proposal_from(const rs_fold&,uint64_t anchor_cut,uint64_t preferred_slot,
+      uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits,
+      rs_locus_proposal_metrics&,error&) noexcept;
+  // The same legal draw and exact owned topology, without scoring. A complete
+  // materialization has no verified objective, score or upper-bound authority.
+  bool spr_locus_materialize_from(const rs_fold&,uint64_t anchor_cut,uint64_t preferred_slot,
       uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits,
       rs_locus_proposal_metrics&,error&) noexcept;
   // Uniform ordinal over ALL proper fixed internal clades in the positive

@@ -210,6 +210,16 @@ bool rs_fold::select_spr_locus(uint64_t min_leaves,uint64_t max_leaves,uint64_t&
 bool rs_fold::spr_locus_proposal_from(const rs_fold& source,uint64_t anchor,uint64_t preferred_slot,
     uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits limits,
     rs_locus_proposal_metrics& report,error& err) noexcept {
+  return spr_locus_selected_from(source,anchor,preferred_slot,rng_state,output,query,limits,report,true,err);
+}
+bool rs_fold::spr_locus_materialize_from(const rs_fold& source,uint64_t anchor,uint64_t preferred_slot,
+    uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits limits,
+    rs_locus_proposal_metrics& report,error& err) noexcept {
+  return spr_locus_selected_from(source,anchor,preferred_slot,rng_state,output,query,limits,report,false,err);
+}
+bool rs_fold::spr_locus_selected_from(const rs_fold& source,uint64_t anchor,uint64_t preferred_slot,
+    uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits limits,
+    rs_locus_proposal_metrics& report,bool verify_whole,error& err) noexcept {
   report={};report.anchor_cut=anchor;report.initial_rng_state=report.final_rng_state=rng_state;
   if(attempted_){report.status=rs_status::invalid;
     return fail(err,errc::invalid_graph,0,"RS locus proposal output initialized twice");}
@@ -337,11 +347,14 @@ bool rs_fold::spr_locus_proposal_from(const rs_fold& source,uint64_t anchor,uint
     report.materialized_nodes=emitted.materialized_nodes;report.materialized_clade_members=emitted.materialized_clade_members;
     report.topology_copy_bytes=emitted.topology_copy_bytes;
     if(!materialized)return false;
-    const bool scored=score({limits.work.max_work-report.work},report.verification,err,&query);
-    report.score_work=report.verification.work;
-    if(!checked_add(report.work,report.score_work,report.work))return fail(err,errc::overflow,0,"RS locus whole-score work overflows");
-    if(!scored||!work.take(0))return false;
-    report.score=report.verification.score;report.ua_score=report.verification.ua_score;
+    report.materialized=true;
+    if(verify_whole){
+      const bool scored=score({limits.work.max_work-report.work},report.verification,err,&query);
+      report.score_work=report.verification.work;
+      if(!checked_add(report.work,report.score_work,report.work))return fail(err,errc::overflow,0,"RS locus whole-score work overflows");
+      if(!scored||!work.take(0))return false;
+      report.score=report.verification.score;report.ua_score=report.verification.ua_score;
+    }else if(!work.take(0))return false;
     return true;
   }();
   report.final_rng_state=rng_state;
@@ -349,12 +362,12 @@ bool rs_fold::spr_locus_proposal_from(const rs_fold& source,uint64_t anchor,uint
     report.status=err.code==errc::resource_limit?rs_status::incomplete:
       err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
     release_backing(storage_);storage_=nullptr;report.score=report.ua_score=0;
-    report.completed=report.no_eligible=report.verified=false;
+    report.completed=report.no_eligible=report.verified=report.materialized=false;
     report.verification.completed=false;report.verification.score=report.verification.ua_score=0;
     if(report.verification.prepared)report.verification.status=report.status;
     return false;
   }
-  report.status=rs_status::complete;report.completed=true;report.verified=!report.no_eligible;
+  report.status=rs_status::complete;report.completed=true;report.verified=verify_whole&&!report.no_eligible;
   return true;
 }
 } // namespace ogi_phylo

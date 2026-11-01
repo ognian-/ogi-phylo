@@ -334,12 +334,16 @@ struct resident_rs_part_bank_query_report {
 };
 // Value-only trace of one generated whole donor. Native form IDs refer to the
 // frozen before carrier; rebase may renumber them. A duplicate is still an
-// actually generated, independently scored proposal. retained records useful
-// private staging; only the enclosing published flag authorizes bank changes.
+// actually generated proposal, with a fresh or exactly reused whole objective.
+// retained records useful private staging; only the enclosing published flag
+// authorizes bank changes.
 struct rs_part_round_proposal {
   uint64_t slot{__UINT64_MAX__},ordinal{__UINT64_MAX__},cut{__UINT64_MAX__},target{__UINT64_MAX__};
   uint64_t initial_rng_state{},final_rng_state{},rng_draws{},score{},ua_score{},work{};
-  bool retained{};
+  // Source ordinal belongs to BEFORE:0 fresh seed carrier,1..N donor pins.
+  // Reuse is an exact whole-objective proof, never a fresh score computation.
+  uint64_t objective_source{__UINT64_MAX__},objective_match_work{},fresh_score_work{};
+  bool retained{},objective_reused{};
 };
 struct resident_rs_part_bank_round_report {
   rs_part_bank_handle bank{};rs_fold_handle result{};
@@ -353,6 +357,9 @@ struct resident_rs_part_bank_round_report {
   uint64_t seed{},initial_rng_state{},final_rng_state{},rng_draws{};
   uint64_t draws_requested{},draws_attempted{},proposals_completed{},proposals_retained{},duplicates{};
   uint64_t better{},ties{},worse{},eligible_moves[2]{};
+  uint64_t proposals_objective_reused{},proposals_fresh_scored{};
+  // Subsets of proposal_work, including failed prefixes; not extra phases.
+  uint64_t proposal_objective_match_work{},proposal_fresh_score_work{};
   uint64_t work{},seed_work{},proposal_work{},enrichment_work{},probe_work{},rebase_work{},final_work{},control_work{};
   uint64_t proposal_output_reserved_bytes{},proposal_output_peak_sum{},proposal_output_copy_bytes{},proposal_output_allocations{};
   uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};

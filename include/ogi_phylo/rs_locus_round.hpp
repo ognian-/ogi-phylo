@@ -30,6 +30,6 @@ struct rs_locus_proposal_metrics {
   uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{};
   uint64_t score{},ua_score{};
   rs_score_metrics verification{};
-  bool prepared{},completed{},no_eligible{},verified{},cancelled{};
+  bool prepared{},completed{},no_eligible{},verified{},cancelled{},materialized{};
 };
 } // namespace ogi_phylo

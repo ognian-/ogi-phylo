@@ -80,6 +80,57 @@ bool bank_work(const rs_context_limits& limits,uint64_t& work,bool& cancelled,er
   if(work==limits.work.max_work)return fail(err,errc::resource_limit,work,"RS part bank work limit reached");
   ++work;return true;
 }
+// Same observation object binds ALL original masks/reference/weights. Inspect
+// the entire ordered topology as well; equality of just the bank part would
+// miss an opposite-child/outside change after adoption. IDs need not agree.
+bool same_whole_objective_tree(const rs_fold& a,const rs_fold& b,memory_budget& query,
+    rs_context_limits limits,uint64_t& work,bool& cancelled,bool& equal,error& err) noexcept {
+  equal=false;
+  const auto take=[&]() noexcept {return bank_work(limits,work,cancelled,err);};
+  if(!take())return false;
+  if(&a.observations()!=&b.observations())return true;
+  if(!take())return false;
+  if(!a.usable()||!b.usable()||a.root()==__UINT64_MAX__||b.root()==__UINT64_MAX__)
+    return fail(err,errc::invalid_graph,0,"RS whole-objective match needs fixed live sources");
+  if(a.node_count()!=b.node_count())return true;
+  struct pair {uint64_t a{},b{};};buffer<pair> pending{query,true};
+  if(!pending.push({a.root(),b.root()},err))return false;
+  query.note_copy(sizeof(pair));
+  uint64_t visited{};
+  while(!pending.empty()){
+    if(!take())return false;
+    const auto current=pending[pending.size()-1];pending.pop();
+    if(++visited>a.node_count())return fail(err,errc::invalid_graph,visited,"RS whole-objective match repeats forms");
+    const auto* x=a.node(current.a);const auto* y=b.node(current.b);
+    if(!x||!y)return fail(err,errc::invalid_graph,visited,"RS whole-objective match has an unavailable form");
+    if(x->logical_leaf!=y->logical_leaf)return true;
+    if(x->logical_leaf!=__UINT64_MAX__){
+      if(!take())return false;
+      if(x->logical_leaf>=a.observations().leaf_count())
+        return fail(err,errc::invalid_graph,x->logical_leaf,"RS whole-objective match has an invalid terminal");
+      const auto an=a.name(x->logical_leaf),bn=b.name(y->logical_leaf);
+      if(an.size!=bn.size)return true;
+      for(size_t i=0;i<an.size;++i){if(!take())return false;if(an.data[i]!=bn.data[i])return true;}
+      continue;
+    }
+    if(!take())return false;
+    if(x->partition_count!=1||y->partition_count!=1)
+      return fail(err,errc::invalid_graph,visited,"RS whole-objective match has an unresolved form");
+    const auto* xp=a.partition(x->partitions_begin);const auto* yp=b.partition(y->partitions_begin);
+    if(!xp||!yp||xp->slot_count!=2||yp->slot_count!=2)
+      return fail(err,errc::invalid_graph,visited,"RS whole-objective match needs ordered binary children");
+    for(unsigned side=0;side<2;++side){
+      if(!take())return false;
+      const auto* xs=a.slot(xp->slots_begin+side);const auto* ys=b.slot(yp->slots_begin+side);
+      if(!xs||!ys||xs->alternative_count!=1||ys->alternative_count!=1)
+        return fail(err,errc::invalid_graph,side,"RS whole-objective match has an unresolved child");
+      if(!pending.push({a.alternative(xs->alternatives_begin),b.alternative(ys->alternatives_begin)},err))return false;
+      query.note_copy(sizeof(pair));
+    }
+  }
+  if(visited!=a.node_count())return fail(err,errc::invalid_graph,visited,"RS whole-objective match omitted forms");
+  equal=true;return true;
+}
 void withdraw_bank_preparation(rs_part_family_metrics& preparation,const error& err,bool cancelled) noexcept {
   preparation.prepared=preparation.seed_verified=false;
   preparation.seed_score=preparation.seed_ua_score=0;
@@ -100,10 +151,17 @@ void withdraw_bank_preparation(rs_part_family_metrics& preparation,const error& 
 // and staged version allocations share this one controller limit. Native
 // family construction remains unchanged and owns its own contributor pins.
 struct workspace::rs_part_bank_owner {
+  struct verified_whole {
+    uint64_t total{},ua{};
+    bool valid{};
+  };
   struct version {
     memory_budget* memory{};
     rs_fold carrier{};
     buffer<rs_fold*> donors;
+    // Co-owned with these exact immutable pins. No record is serialized or
+    // inferred from part/context metrics. Restored/manual donors start invalid.
+    verified_whole donor_objectives[64]{};
     rs_part_family family{};
     rs_part_family_metrics metrics{};
     uint64_t number{},cut{};
@@ -148,21 +206,28 @@ struct workspace::rs_part_bank_owner {
     return true;
   }
   bool stage(const rs_fold& carrier,const version* previous,const rs_fold* incoming,uint64_t cut,
-      rs_context_limits kernel,memory_budget& query,version*& staged,resident_rs_part_bank_report& report,error& err) noexcept {
+      rs_context_limits kernel,memory_budget& query,version*& staged,resident_rs_part_bank_report& report,error& err,
+      const verified_whole* incoming_objective=nullptr) noexcept {
+    if(previous&&previous->donors.size()>64)
+      return fail(err,errc::invalid_graph,previous->donors.size(),"RS bank donor source ceiling is inconsistent");
     auto* allocation=controller.allocate(sizeof(version),err);if(!allocation)return false;
     staged=::new(allocation) version{controller};staged->cut=cut;
     if(!bank_work(kernel,report.work,report.cancelled,err)||!staged->carrier.share_from(carrier,err))return false;
     controller.note_copy(sizeof(rs_fold*));
-    const auto pin=[&](const rs_fold& source) noexcept {
+    const auto pin=[&](const rs_fold& source,verified_whole objective) noexcept {
       if(!bank_work(kernel,report.work,report.cancelled,err))return false;
+      const auto index=staged->donors.size();
+      if(index>=64)return fail(err,errc::resource_limit,index,"RS bank verified donor source ceiling reached");
       auto* donor_allocation=controller.allocate(sizeof(rs_fold),err);if(!donor_allocation)return false;
       auto* shared=::new(donor_allocation) rs_fold{};
       if(!shared->share_from(source,err)){shared->~rs_fold();controller.deallocate(shared);return false;}
       if(!staged->donors.push(shared,err)){shared->~rs_fold();controller.deallocate(shared);return false;}
-      controller.note_copy(sizeof(rs_fold*));return true;
+      staged->donor_objectives[index]=objective;
+      controller.note_copy(sizeof(rs_fold*)+sizeof(verified_whole));return true;
     };
-    if(previous)for(const auto* donor:previous->donors)if(!pin(*donor))return false;
-    if(incoming&&!pin(*incoming))return false;
+    if(previous)for(size_t i=0;i<previous->donors.size();++i)
+      if(!pin(*previous->donors[i],previous->donor_objectives[i]))return false;
+    if(incoming&&!pin(*incoming,incoming_objective?*incoming_objective:verified_whole{}))return false;
     return prepare(*staged,kernel,query,report,err);
   }
 };
@@ -611,14 +676,14 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
     if(!control())return false;
     const bool seeded=previous->carrier.score({kernel.work.max_work-report.work},report.seed_verification,err,&query);
     if(!consume(report.seed_verification.work,report.seed_work)||!seeded)return false;
-    if(report.seed_verification.score!=previous->metrics.context.identity_total||
+    if(!report.seed_verification.completed||report.seed_verification.score!=previous->metrics.context.identity_total||
         report.seed_verification.ua_score!=previous->metrics.context.baseline_ua)
       return fail(err,errc::invalid_graph,0,"RS round source whole and bank context disagree");
     for(uint64_t draw=0;draw<draws;++draw){
       if(!control())return false;
       ++report.draws_attempted;auto* donor_budget=new_output();if(!donor_budget)return false;
       rs_fold proposal{};rs_locus_proposal_metrics generated{};
-      const bool generated_ok=proposal.spr_locus_proposal_from(previous->carrier,previous->cut,draw%2,
+      const bool generated_ok=proposal.spr_locus_materialize_from(previous->carrier,previous->cut,draw%2,
         report.final_rng_state,out_options(donor_budget),query,remaining(),generated,err);
       if(!checked_add(report.proposal_output_peak_sum,donor_budget->peak(),report.proposal_output_peak_sum)||
           !checked_add(report.proposal_output_copy_bytes,donor_budget->tracked_copy_bytes(),report.proposal_output_copy_bytes)||
@@ -629,17 +694,54 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
       report.cancelled=report.cancelled||generated.cancelled;
       if(!consume(generated.work,report.proposal_work)||!generated_ok)return false;
       if(generated.no_eligible){report.no_eligible=true;break;}
-      if(!generated.completed||!generated.verified||!proposal.usable())
-        return fail(err,errc::invalid_graph,draw,"RS round proposal did not complete whole verification");
+      if(!generated.completed||!generated.materialized||generated.verified||generated.verification.completed||!proposal.usable())
+        return fail(err,errc::invalid_graph,draw,"RS round proposal did not complete unscored materialization");
+      rs_part_bank_owner::verified_whole objective{};bool reused{};
+      uint64_t objective_source=__UINT64_MAX__,match_work{},fresh_work{};
+      const auto match_limits=remaining();
+      const bool matched=[&]() noexcept {
+        // BEFORE only: staged same-round donors do not expand lookup order.
+        // Every eligibility/owner/shape observation consumes this same cap.
+        for(size_t source=0;source<=previous->donors.size();++source){
+          if(!bank_work(match_limits,match_work,report.cancelled,err))return false;
+          const auto known=source?previous->donor_objectives[source-1]:
+            rs_part_bank_owner::verified_whole{report.seed_verification.score,report.seed_verification.ua_score,true};
+          if(!known.valid)continue;
+          const auto& candidate=source?*previous->donors[source-1]:previous->carrier;bool equal{};
+          if(!same_whole_objective_tree(proposal,candidate,query,match_limits,match_work,report.cancelled,equal,err))return false;
+          if(equal){objective=known;objective_source=source;reused=true;break;}
+        }
+        return true;
+      }();
+      if(!checked_add(report.proposal_objective_match_work,match_work,report.proposal_objective_match_work))
+        return fail(err,errc::overflow,draw,"RS round whole-objective match work overflows");
+      if(!consume(match_work,report.proposal_work)||!matched)return false;
+      if(reused)++report.proposals_objective_reused;
+      else{
+        rs_score_metrics verification{};
+        const bool scored=proposal.score({kernel.work.max_work-report.work},verification,err,&query);
+        fresh_work=verification.work;
+        if(!checked_add(report.proposal_fresh_score_work,fresh_work,report.proposal_fresh_score_work))
+          return fail(err,errc::overflow,draw,"RS round fresh proposal score work overflows");
+        if(!consume(fresh_work,report.proposal_work)||!scored)return false;
+        if(!verification.completed)return fail(err,errc::invalid_graph,draw,"RS round fresh proposal whole is incomplete");
+        objective={verification.score,verification.ua_score,true};++report.proposals_fresh_scored;
+      }
       auto& row=report.proposals[report.proposals_completed++];
       row.slot=generated.selected_slot;row.ordinal=generated.selected_ordinal;row.cut=generated.selected_cut;row.target=generated.selected_target;
       row.initial_rng_state=generated.initial_rng_state;row.final_rng_state=generated.final_rng_state;row.rng_draws=generated.rng_draws;
-      row.score=generated.score;row.ua_score=generated.ua_score;row.work=generated.work;
-      if(generated.score<report.seed_verification.score)++report.better;
-      else if(generated.score==report.seed_verification.score)++report.ties;
+      row.score=objective.total;row.ua_score=objective.ua;
+      row.objective_reused=reused;row.objective_source=objective_source;row.objective_match_work=match_work;row.fresh_score_work=fresh_work;
+      if(!checked_add(generated.work,match_work,row.work)||!checked_add(row.work,fresh_work,row.work))
+        return fail(err,errc::overflow,draw,"RS round proposal row work overflows");
+      if(row.score<report.seed_verification.score)++report.better;
+      else if(row.score==report.seed_verification.score)++report.ties;
       else ++report.worse;
       auto* base=staged?staged:previous;rs_part_bank_owner::version* next{};resident_rs_part_bank_report addition{};
-      const bool added=owner.stage(previous->carrier,base,&proposal,previous->cut,remaining(),query,next,addition,err);
+      // Only a genuinely fresh whole score creates a new donor record. An
+      // exact reused whole already belongs to BEFORE's retained language.
+      const bool added=owner.stage(previous->carrier,base,&proposal,previous->cut,remaining(),query,next,addition,err,
+        reused?nullptr:&objective);
       if(!consume(addition.work,report.enrichment_work)||!added){owner.destroy(next);return false;}
       if(next->metrics.derivations<base->metrics.derivations){
         owner.destroy(next);return fail(err,errc::invalid_graph,draw,"RS round staged family domain shrank");
@@ -676,7 +778,8 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
       if(new_cut==__UINT64_MAX__||new_cut==value->root())
         return fail(err,errc::invalid_graph,0,"RS round adopted carrier lost its proper anchor");
       rs_part_bank_owner::version* rebased{};resident_rs_part_bank_report rebase{};
-      const bool refreshed=owner.stage(*value,family,&previous->carrier,new_cut,remaining(),query,rebased,rebase,err);
+      const rs_part_bank_owner::verified_whole old_objective{report.seed_verification.score,report.seed_verification.ua_score,true};
+      const bool refreshed=owner.stage(*value,family,&previous->carrier,new_cut,remaining(),query,rebased,rebase,err,&old_objective);
       report.rebase_preparation=rebase.preparation;
       if(!consume(rebase.work,report.rebase_work)||!refreshed){owner.destroy(rebased);return false;}
       if(rebased->metrics.derivations!=family->metrics.derivations||
