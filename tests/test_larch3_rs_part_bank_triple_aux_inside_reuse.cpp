@@ -95,7 +95,7 @@ void run(const char*const* paths,const k::scene& s){
     phase="owning dispatch exact B original ordinal; full literal science and final ownership";
     const auto bank=k::begin(w,paths[0],s);k::fill(w,bank,paths,s);const auto before=h::stats(w,bank);const auto truth=k::oracle(s);error e{};l::rs_fold_handle out{};l::resident_rs_part_bank_triple_global_report report{};rs_context_limits policy{};policy.tile_classes=4;
     CHECK(w.create_rs_part_bank_triple_global_bnb("winner",bank,f::selector(1),f::selector(2),policy,out,report,e));
-    const auto& q=report.base.optimization;const auto& g=report.global;const uint64_t prefixes=uint64_t(k::da(s))*k::db(s),extra=k::da(s)-1,classes=s.tie?1:7,whole=119*classes;
+    const auto& q=report.base.optimization;const auto& g=report.global;const uint64_t prefixes=uint64_t(k::da(s))*k::db(s),extra=(k::da(s)-1)+(k::db(s)-1),classes=s.tie?1:7,whole=119*classes;
     CHECK(report.base.published&&q.completed&&q.verified&&q.optimal&&q.score==truth.total&&q.ua_score==truth.ua&&q.selected_derivation==truth.ordinal&&q.candidates_scored+g.covered_derivations==prefixes*k::dc(s));
     CHECK(g.c_context_inside_reuses==prefixes-1&&g.c_context_reused_forms==7*(prefixes-1+extra)&&g.c_context_evaluated_forms==21*(prefixes-1)-6*extra&&g.c_context_reused_classes==classes*(prefixes-1+extra));
     CHECK(g.original_ab_reuses==1&&g.c_rebuilds==prefixes-1&&q.identity_verifications==1&&q.identity_work==whole&&q.verification.completed&&q.verification.work==whole&&!g.c_preparation_seed_verifications&&!report.base.query.current_bytes&&!report.working.current_bytes);

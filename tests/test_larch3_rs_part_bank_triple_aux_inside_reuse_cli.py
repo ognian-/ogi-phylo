@@ -80,9 +80,10 @@ class AuxiliaryInsideCli(unittest.TestCase):
             row = self.row(actual, 'rs_part_bank_global_bnb winner ')
             global_oracle.fields(self, row, declared, observations, mode)
             S = declared['axes'][0]['derivations'] * declared['axes'][1]['derivations']
+            auxiliary = sum(axis['derivations'] - 1 for axis in declared['axes'][:2])
             self.assertEqual(tuple(int(row[key]) for key in ('global_c_context_inside_reuses',
                 'global_c_context_reused_forms', 'global_c_context_evaluated_forms',
-                'global_c_context_reused_classes')), (S - 1, 7 * S, 21 * (S - 1) - 6, 7 * S))
+                'global_c_context_reused_classes')), (S - 1, 7 * (S - 1 + auxiliary), 21 * (S - 1) - 6 * auxiliary, 7 * (S - 1 + auxiliary)))
             for name in ('off', 'local', 'winner'): self.score(actual, name, expected)
             for path in outputs.values(): self.owned_reload(path, observations, expected, storage)
             self.assertEqual(outputs['off'].read_bytes(), outputs['winner'].read_bytes())
