@@ -91,12 +91,12 @@ void grammar(){
   memory_budget memory{16*f::mib};{
     const char* invalid[]{"rs_scaffold_bounds(out,bank,3);","rs_scaffold_bounds(out,bank,3,3,3);","rs_scaffold_bounds(out,bank,1+,3);"};
     for(const char* input:invalid){l::command_frontend frontend{memory};error e{};
-      CHECK(frontend.begin(f::text(input),e)&&frontend.refine(2,e)==l::parse_status::invalid);}
+      CHECK(frontend.begin(f::text(input),e)&&frontend.refine(4,e)==l::parse_status::invalid&&e.code==errc::malformed);}
     l::command_frontend frontend{memory};error e{};
-    CHECK(frontend.begin(f::text("const n=1+2;rs_scaffold_bounds(out,bank,n,n);"),e)&&frontend.refine(2,e)==l::parse_status::ready);
+    CHECK(frontend.begin(f::text("const n=1+2;rs_scaffold_bounds(out,bank,n,n);"),e)&&frontend.refine(4,e)==l::parse_status::ready);
     const char* typed_denials[]{"rs_scaffold_bounds(out,bank,0,3);","rs_scaffold_bounds(out,bank,4,3);"};
     for(const char* input:typed_denials){l::command_frontend range{memory};error err{};
-      CHECK(range.begin(f::text(input),err)&&range.refine(2,err)==l::parse_status::ready);}
+      CHECK(range.begin(f::text(input),err)&&range.refine(4,err)==l::parse_status::ready);}
   }CHECK(!memory.current());
 }
 }
