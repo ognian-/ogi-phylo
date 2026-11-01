@@ -1,5 +1,6 @@
 #include <ogi_phylo/rs_checkpoint.hpp>
 #include <ogi_phylo/input.hpp>
+#include <ogi/type_traits.hpp>
 #include "rs_fold_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
@@ -8,7 +9,7 @@ namespace ogi_phylo {
 namespace {
 uint64_t checkpoint_varint(uint64_t value) noexcept {uint64_t size=1;while(value>127){value>>=7;++size;}return size;}
 uint64_t checkpoint_scalar(uint64_t value) noexcept {return 1+checkpoint_varint(value);}
-unsigned mask_size(uint8_t mask) noexcept {unsigned count{};for(;mask;mask=uint8_t(mask&(mask-1)))++count;return count;}
+unsigned mask_size(uint8_t mask) noexcept {return unsigned(ogi::popcount(unsigned(mask)));}
 }
 bool rs_fold::initialize_checkpoint(const graph& source,const load_options& options,
     rs_normalization saved,rs_limits limits,rs_fold_metrics& report,error& err) noexcept {

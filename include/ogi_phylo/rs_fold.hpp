@@ -13,7 +13,7 @@ struct rs_checkpoint_budgets;struct rs_checkpoint_limits;struct rs_checkpoint_me
 struct rs_spr_limits;struct rs_spr_metrics;
 enum class rs_spr_descent_outcome : uint8_t;
 struct rs_spr_descent_limits;struct rs_spr_descent_metrics;
-struct rs_context_limits;struct rs_locus_proposal_metrics;
+struct rs_context_limits;struct rs_locus_selection_metrics;struct rs_locus_proposal_metrics;
 // A node FORM has a clade key and an explicit OR of partitions. A partition
 // takes every slot; a slot chooses only from its listed same-clade forms.
 // Equal clade keys never imply permission to use every form for that clade.
@@ -322,6 +322,14 @@ class rs_fold {
   bool spr_locus_proposal_from(const rs_fold&,uint64_t anchor_cut,uint64_t preferred_slot,
       uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits,
       rs_locus_proposal_metrics&,error&) noexcept;
+  // Uniform ordinal over ALL proper fixed internal clades in the positive
+  // inclusive band, restricted to two ordered children with >=3 names each.
+  // Two bounded source-ID scans use only current fixed metadata and no candidate
+  // list. Singleton/no-eligible domains consume no raw RNG draw; the continued
+  // SplitMix64 state feeds subsequent proposal generation. A resource/cancel
+  // stop withdraws selection, while a completed first scan remains prepared.
+  bool select_spr_locus(uint64_t min_leaves,uint64_t max_leaves,uint64_t& rng_state,
+      rs_context_limits,rs_locus_selection_metrics&,error&) const noexcept;
   // Full grammar per-class relaxation, not a joint optimum/witness. Raw I,
   // across-edge M and fixed-reference closure once. Query owns copied root
   // rows and outlives them; failure preserves rows and publishes no totals.

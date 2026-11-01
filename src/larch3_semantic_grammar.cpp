@@ -43,7 +43,8 @@ constexpr expression_policy expression_policies[]{
   {3,uint8_t(rf_numeric_word),uint8_t(rf_numeric_count_word),false},
   {4,uint8_t(part_numeric_word),uint8_t(part_numeric_count_word),false},
   {5,uint8_t(part3_numeric_word),uint8_t(part_numeric_count_word),false},
-  {2,6,5,false},{1,6,5,false}
+  {2,6,5,false},{1,6,5,false},
+  {3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word),false}
 };
 constexpr predicate rs_context_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_context)},
@@ -158,6 +159,14 @@ constexpr clause rs_part_bank_triple_clauses[]{
   {rs_part_bank_global_matches,4,uint16_t(expression_action::plain_names),0,{},false,true,0}
 };
 constexpr semantic_description rs_part_bank_triple_meaning{inputs,2,rs_part_bank_triple_clauses,3,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_sampled_round_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_sampled_round)},
+  {0,sampled_round_count_word,__UINT64_MAX__,4},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause rs_sampled_round_clauses[]{
+  {rs_sampled_round_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0}
+};
+constexpr semantic_description rs_sampled_round_meaning{inputs,2,rs_sampled_round_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
@@ -999,6 +1008,7 @@ expression_policy expression_command_policy(expression_action action) noexcept {
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept {return rs_context_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_semantics() noexcept {return rs_part_bank_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_triple_semantics() noexcept {return rs_part_bank_triple_meaning;}
+ckit::grammar::semantic_description const& rs_sampled_round_semantics() noexcept {return rs_sampled_round_meaning;}
 
 ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept {
   return budgeted_meaning;

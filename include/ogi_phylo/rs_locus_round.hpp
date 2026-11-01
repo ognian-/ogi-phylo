@@ -3,6 +3,19 @@
 #include <ogi_phylo/rs_context.hpp>
 
 namespace ogi_phylo {
+// Uniform selection among proper fixed internal clades in a logical-name band
+// whose two ordered children each have at least three names. Source form IDs
+// and the selected ordinal belong to this immutable invocation. This observes
+// only bounded metadata; later construction binds the selected exact members.
+struct rs_locus_selection_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t min_leaves{},max_leaves{},classes{},sites{},logical_leaves{},eligible_loci{};
+  uint64_t selected_ordinal{__UINT64_MAX__},selected_cut{__UINT64_MAX__};
+  uint64_t part_leaves{},child_leaves[2]{};
+  uint64_t initial_rng_state{},final_rng_state{},rng_draws{};
+  uint64_t work{},scan_work{},draw_work{},select_work{};
+  bool prepared{},completed{},no_eligible{},selected{},cancelled{};
+};
 // One sampled nonidentity move within one of a pinned proper anchor's two
 // ordered child clades. Counts describe this restricted proposal domain,
 // never a complete SPR sweep or a whole-grammar optimum.

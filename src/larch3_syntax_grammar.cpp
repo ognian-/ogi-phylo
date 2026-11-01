@@ -87,6 +87,7 @@ constexpr atom rs_part_bank_begin_keyword{atom_kind::literal, {"rs_part_bank_beg
 constexpr atom rs_part_bank_partitioned_mode{atom_kind::literal, {"partitioned", 11}};
 constexpr atom rs_part_bank_add_keyword{atom_kind::literal, {"rs_part_bank_add", 16}};
 constexpr atom rs_part_bank_round_keyword{atom_kind::literal, {"rs_part_bank_round", 18}};
+constexpr atom rs_sampled_round_keyword{atom_kind::literal, {"rs_sampled_round",16}};
 constexpr atom rs_part_bank_add_pair_keyword{atom_kind::literal, {"rs_part_bank_add_pair", 21}};
 constexpr atom rs_part_bank_joint_keyword{atom_kind::literal, {"rs_part_bank_joint", 18}};
 constexpr atom rs_part_bank_bnb_keyword{atom_kind::literal, {"rs_part_bank_bnb", 16}};
@@ -405,6 +406,12 @@ constexpr atom rs_part_bank_begin_partitioned_arguments[]{rs_part_bank_begin_key
 constexpr atom rs_part_bank_add_arguments[]{rs_part_bank_add_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_part_bank_round_arguments[]{rs_part_bank_round_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
+constexpr atom sampled_round_number0{atom_kind::native_terminal,{}, {},1,3};
+constexpr atom sampled_round_number1{atom_kind::native_terminal,{}, {},1,4};
+constexpr atom sampled_round_number2{atom_kind::native_terminal,{}, {},1,5};
+constexpr atom sampled_round_number3{atom_kind::native_terminal,{}, {},1,6};
+constexpr atom rs_sampled_round_arguments[]{rs_sampled_round_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
+  comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,closing};
 constexpr atom rs_part_bank_add_pair_arguments[]{rs_part_bank_add_pair_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
 constexpr atom rs_part_bank_joint_arguments[]{rs_part_bank_joint_keyword,opening,range_name0,comma,range_name1,closing};
@@ -516,6 +523,10 @@ constexpr uint32_t rs_part_bank_round_syntax_id=227;
 constexpr production rs_part_bank_round_alternatives[]{
   {rs_part_bank_round_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_round_arguments,10}
 };
+constexpr uint32_t rs_sampled_round_syntax_id=228;
+constexpr production rs_sampled_round_alternatives[]{
+  {rs_sampled_round_syntax_id,uint64_t{1}<<(stats_kind-1),rs_sampled_round_arguments,16}
+};
 constexpr uint32_t rs_part_bank_add_pair_syntax_id=222;
 constexpr production rs_part_bank_add_pair_alternatives[]{
   {rs_part_bank_add_pair_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_add_pair_arguments,10}
@@ -607,6 +618,9 @@ constexpr expression_operation expression_operations[]{
     "expected rs_part_bank_add(BANK, DONOR)",2,object_query::rs_part_bank_add},
   {rs_part_bank_round_syntax_id,stats_kind,{rs_part_bank_round_alternatives,1,true},
     "expected rs_part_bank_round(DEST, BANK, SEED, DRAWS)",2,object_query::rs_part_bank_round},
+  {rs_sampled_round_syntax_id,stats_kind,{rs_sampled_round_alternatives,1,true},
+    "expected rs_sampled_round(DEST, BANK, CARRIER, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)",3,object_query::rs_sampled_round,
+    3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word)},
   {rs_part_bank_add_pair_syntax_id,stats_kind,{rs_part_bank_add_pair_alternatives,1,true},
     "expected rs_part_bank_add_pair(BANK, DONOR, PART_LEAVES, \"FULL_LOGICAL_NAME\")",2,object_query::rs_part_bank_add_pair},
   {rs_part_bank_joint_syntax_id,stats_kind,{rs_part_bank_joint_alternatives,3,true},
@@ -649,6 +663,7 @@ constexpr production expression_bank_prefix[]{
   {rs_part_bank_begin_syntax_id,0,rs_part_bank_begin_arguments,1},
   {rs_part_bank_add_syntax_id,0,rs_part_bank_add_arguments,1},
   {rs_part_bank_round_syntax_id,0,rs_part_bank_round_arguments,1},
+  {rs_sampled_round_syntax_id,0,rs_sampled_round_arguments,1},
   {rs_part_bank_add_pair_syntax_id,0,rs_part_bank_add_pair_arguments,1},
   {rs_part_bank_joint_syntax_id,0,rs_part_bank_joint_arguments,1},
   {rs_part_bank_bnb_syntax_id,0,rs_part_bank_bnb_arguments,1},
@@ -665,7 +680,7 @@ constexpr syntax_description expression_keyword_groups[]{
   {expression_base_prefix,9,false},
   {expression_part_prefix,5,false},
   {expression_part3_prefix,4,false},
-  {expression_bank_prefix,11,false}
+  {expression_bank_prefix,12,false}
 };
 status select_expression_operation(token_stream const& words,
     const expression_operation*& output) noexcept {
@@ -2879,6 +2894,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_begin_partitioned:return "expected rs_part_bank_begin(BANK, CARRIER, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES), partitioned)";
     case object_query::rs_part_bank_add:return "expected rs_part_bank_add(BANK, DONOR)";
     case object_query::rs_part_bank_round:return "expected rs_part_bank_round(DEST, BANK, SEED, DRAWS)";
+    case object_query::rs_sampled_round:return "expected rs_sampled_round(DEST, BANK, CARRIER, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_part_bank_add_pair:return "expected rs_part_bank_add_pair(BANK, DONOR, PART_LEAVES, \"FULL_LOGICAL_NAME\")";
     case object_query::rs_part_bank_joint:return "expected rs_part_bank_joint(DEST, BANK)";
     case object_query::rs_part_bank_pair:return "expected rs_part_bank_joint(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";

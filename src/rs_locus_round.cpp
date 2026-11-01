@@ -16,16 +16,16 @@ uint64_t mix(uint64_t value) noexcept {
   value=(value^(value>>27))*uint64_t{0x94d049bb133111ebULL};
   return value^(value>>31);
 }
-bool draw(uint64_t& state,uint64_t bound,uint64_t& ordinal,rs_locus_proposal_metrics& report,
+bool draw(uint64_t& state,uint64_t bound,uint64_t& ordinal,uint64_t& draws,uint64_t& final_state,
     meter& work) noexcept {
   if(!bound)return fail(work.err,errc::invalid_graph,0,"RS locus proposal has no sampled pair domain");
   if(bound==1){ordinal=0;return true;}
   const auto threshold=(uint64_t{0}-bound)%bound;
   for(;;){
     if(!work.take())return false;
-    if(report.rng_draws==none)return fail(work.err,errc::overflow,0,"RS locus RNG draw count overflows");
+    if(draws==none)return fail(work.err,errc::overflow,0,"RS locus RNG draw count overflows");
     state+=uint64_t{0x9e3779b97f4a7c15ULL};
-    ++report.rng_draws;report.final_rng_state=state;
+    ++draws;final_state=state;
     const auto value=mix(state);
     if(value>=threshold){ordinal=value%bound;return true;}
   }
@@ -112,6 +112,100 @@ bool check_domain(const rs_fold& source,uint64_t anchor,const uint64_t (&old_chi
   return check_outside(source,old_children[slot],proposal,new_children[slot],query,work);
 }
 } // namespace
+
+bool rs_fold::select_spr_locus(uint64_t min_leaves,uint64_t max_leaves,uint64_t& rng_state,
+    rs_context_limits limits,rs_locus_selection_metrics& report,error& err) const noexcept {
+  report={};report.min_leaves=min_leaves;report.max_leaves=max_leaves;
+  report.initial_rng_state=report.final_rng_state=rng_state;
+  if(!usable()){report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS locus selection needs a ready carrier");}
+  if(!fixed_storage()){report.status=rs_status::unsupported;
+    return fail(err,errc::unsupported,0,"RS locus selection needs one fixed carrier");}
+  report.classes=observations().class_count();report.sites=observations().site_count();
+  report.logical_leaves=observations().leaf_count();
+  meter work{limits,report.work,report.cancelled,err};
+  // Fixed initialization emits only its root-reachable normalized forms;
+  // emit_fixed_tree rebuilds a compact tree after SPR/materialization. Their
+  // pinned observation/parent backings are separate from this node_count().
+  // Root unions were rejected above, so these scans contain no historical ORs.
+  const auto eligible=[&](uint64_t id,bool& accepted,uint64_t (&child_counts)[2]) noexcept {
+    accepted=false;
+    if(!work.take())return false;
+    const auto* current=node(id);
+    if(!current)return fail(err,errc::invalid_graph,id,"RS locus selection form is unavailable");
+    if(id==root()||current->logical_leaf!=none||current->clade.count<min_leaves||current->clade.count>max_leaves)return true;
+    uint64_t roots[2]{};
+    if(!children(*this,id,roots,work))return false;
+    for(unsigned slot=0;slot<2;++slot){
+      if(!work.take())return false;
+      child_counts[slot]=node(roots[slot])->clade.count;
+    }
+    accepted=child_counts[0]>=3&&child_counts[1]>=3;
+    return true;
+  };
+  const bool completed=[&]() noexcept {
+    if(!work.take())return false;
+    if(!min_leaves||min_leaves>max_leaves)
+      return fail(err,errc::invalid_graph,min_leaves,"RS locus selection needs a positive inclusive band");
+    if(report.classes>limits.max_classes)
+      return fail(err,errc::resource_limit,report.classes,"RS locus selection class limit reached");
+    const auto scan_begin=report.work;
+    const bool scanned=[&]() noexcept {
+      for(uint64_t id=0;id<node_count();++id){
+        bool accepted{};uint64_t child_counts[2]{};
+        if(!eligible(id,accepted,child_counts))return false;
+        if(accepted){
+          if(!work.take())return false;
+          if(report.eligible_loci==none)return fail(err,errc::overflow,id,"RS eligible locus count overflows");
+          ++report.eligible_loci;
+        }
+      }
+      return true;
+    }();
+    report.scan_work=report.work-scan_begin;
+    if(!scanned)return false;
+    report.prepared=true;
+    if(!work.take(0))return false;
+    if(!report.eligible_loci){report.no_eligible=true;return true;}
+    const auto draw_begin=report.work;
+    const bool drawn=work.take()&&draw(rng_state,report.eligible_loci,report.selected_ordinal,
+      report.rng_draws,report.final_rng_state,work);
+    report.draw_work=report.work-draw_begin;
+    if(!drawn)return false;
+    const auto select_begin=report.work;
+    const bool selected=[&]() noexcept {
+      uint64_t ordinal{};
+      for(uint64_t id=0;id<node_count();++id){
+        bool accepted{};uint64_t child_counts[2]{};
+        if(!eligible(id,accepted,child_counts))return false;
+        if(!accepted)continue;
+        if(!work.take())return false;
+        if(ordinal==report.selected_ordinal){
+          if(!work.take(0))return false;
+          report.selected_cut=id;report.part_leaves=node(id)->clade.count;
+          report.child_leaves[0]=child_counts[0];report.child_leaves[1]=child_counts[1];
+          return true;
+        }
+        ++ordinal;
+      }
+      return fail(err,errc::invalid_graph,report.selected_ordinal,"RS selected locus ordinal is unavailable");
+    }();
+    report.select_work=report.work-select_begin;
+    if(!selected)return false;
+    return work.take(0);
+  }();
+  report.final_rng_state=rng_state;
+  if(!completed){
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    report.selected_ordinal=report.selected_cut=none;report.part_leaves=0;
+    report.child_leaves[0]=report.child_leaves[1]=0;
+    report.completed=report.no_eligible=report.selected=false;
+    return false;
+  }
+  report.status=rs_status::complete;report.completed=true;report.selected=!report.no_eligible;
+  return true;
+}
 
 bool rs_fold::spr_locus_proposal_from(const rs_fold& source,uint64_t anchor,uint64_t preferred_slot,
     uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits limits,
@@ -203,7 +297,8 @@ bool rs_fold::spr_locus_proposal_from(const rs_fold& source,uint64_t anchor,uint
     report.selected_slot=slot;
     const auto draw_begin=report.work;
     const bool selected=[&]() noexcept {
-      if(!work.take()||!draw(rng_state,report.eligible_moves[slot],report.selected_ordinal,report,work))return false;
+      if(!work.take()||!draw(rng_state,report.eligible_moves[slot],report.selected_ordinal,
+          report.rng_draws,report.final_rng_state,work))return false;
       auto ordinal=report.selected_ordinal;uint64_t local_cut=none,targets{};
       for(uint64_t source_id=0;source_id<source.node_count();++source_id){
         if(!work.take())return false;

@@ -359,6 +359,19 @@ struct resident_rs_part_bank_round_report {
   // successful probe of already accumulated alternatives.
   bool attempted{},completed{},published{},enriched{},adopted{},context_rebuilt{},no_eligible{},cancelled{};
 };
+struct resident_rs_sampled_round_report {
+  rs_fold_handle source{},result{};rs_part_bank_handle bank{};
+  rs_status status{rs_status::unavailable};
+  rs_locus_selection_metrics selection{};
+  // Private preparation is complete before publication; its published flag
+  // stays false. The outer published flag authorizes both returned handles.
+  resident_rs_part_bank_report preparation{};
+  resident_rs_part_bank_round_report round{};
+  uint64_t seed{},draws_requested{},initial_rng_state{},final_rng_state{},rng_draws{};
+  uint64_t work{},selection_work{},binding_work{},preparation_work{},round_work{},control_work{};
+  uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  bool attempted{},completed{},published{},no_eligible{},cancelled{};
+};
 struct rs_part_pair_conditioned_metrics {
   uint64_t prefixes_started{},prefixes_completed{},a_materializations{},b_rebuilds{},working_restorations{};
   // Verification/seed work fields are subsets of their enclosing phase work.
@@ -2352,6 +2365,10 @@ class workspace {
       rs_fold_handle&,resident_rs_part_joint_report&,error&) noexcept;
   bool create_rs_part_bank_pair_bnb(const char*,rs_part_bank_handle,rs_part_anchor_selector,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_bank_pair_report&,error&) noexcept;
+  bool prepare_rs_part_bank_owner(const char*,const rs_fold&,uint64_t,rs_part_family_limits,rs_part_bank_mode,
+      memory_budget&,rs_context_limits,rs_part_bank_owner*&,resident_rs_part_bank_report&,error&) noexcept;
+  bool create_rs_part_bank_round_selected(const char*,rs_part_bank_owner&,rs_part_bank_handle,uint64_t,uint64_t,
+      rs_part_joint_limits,rs_fold_handle&,resident_rs_part_bank_round_report&,bool install_bank,error&) noexcept;
   run_owner* run_{};
   uint64_t run_generation_{1};
   merger_owner* merger_{};
@@ -2775,6 +2792,12 @@ class workspace {
   // On failure both published bank and destination are unchanged.
   bool create_rs_part_bank_round(const char*,rs_part_bank_handle,uint64_t seed,uint64_t draws,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_bank_round_report&,error&) noexcept;
+  // Uniform over current proper loci in the inclusive band whose two child
+  // clades each admit nonidentity SPR. A private PARTITIONED bank and the
+  // verified witness publish together. Count0 succeeds without either handle.
+  bool create_rs_sampled_round(const char*,const char*,rs_fold_handle,uint64_t seed,uint64_t draws,
+      uint64_t min_leaves,uint64_t max_leaves,rs_part_joint_limits,rs_part_bank_handle&,rs_fold_handle&,
+      resident_rs_sampled_round_report&,error&) noexcept;
   // Simultaneous product of this bank and a disjoint second clade
   // on its carrier, using ONLY the bank's retained ordered contributors. The
   // second family is call-local and shares the existing controller ceiling.

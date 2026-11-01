@@ -1303,7 +1303,7 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (!opaque || !inputs || count != 2 || action > uint16_t(expression_action::bank_one_name)) {
+  if (!opaque || !inputs || count != 2 || action > uint16_t(expression_action::sampled_round_names)) {
     diagnostics.fail("invalid expression command native grammar binding",context.subject().source); return failed();
   }
   const auto mode = expression_action(action);
@@ -1411,7 +1411,7 @@ void resolve_expression_command(ckit::context& context, ckit::delta& delta,
     {context.subject().handle,true},{native.predecessor,bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_expression_command,&native,
-    uint16_t(grammar_detail::expression_action::bank_one_name)+1};
+    uint16_t(grammar_detail::expression_action::sampled_round_names)+1};
   const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
   if(result==ckit::grammar::status::matched&&native.anchor_ready&&
       !delta.emit(grammar_detail::part_anchor_key,native.anchor,ckit::fact_domain::semantic))
@@ -2822,6 +2822,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       kind == command_kind::extract || kind == command_kind::extract_many) {
     resolve_expression_command(context,delta); return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_sampled_round)){
+    resolve_expression_command(context,delta,grammar_detail::rs_sampled_round_semantics());return;
+  }
   if(kind==command_kind::stats&&grammar_detail::rs_part_bank_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
     const auto query=grammar_detail::object_query(value.words[grammar_detail::object_query_word]);
     resolve_expression_command(context,delta,grammar_detail::rs_part_bank_triple_query(query)?
@@ -3025,6 +3028,28 @@ bool part_bank_response_round(FILE* output,const workspace& owner,const resident
       if(fprintf(output," proposal%llu_%s=%llu",static_cast<unsigned long long>(i),labels[j],static_cast<unsigned long long>(values[j]))<0)return false;
   }
   return fputc('\n',output)!=EOF;
+}
+bool sampled_round_response(FILE* output,const workspace& owner,const resident_rs_sampled_round_report& report) noexcept {
+  const auto& locus=report.selection;
+  const response_number fields[]{
+    {"sampled_seed",report.seed},{"sampled_initial_rng_state",report.initial_rng_state},
+    {"sampled_final_rng_state",report.final_rng_state},{"sampled_rng_draws",report.rng_draws},
+    {"locus_min_leaves",locus.min_leaves},{"locus_max_leaves",locus.max_leaves},{"eligible_loci",locus.eligible_loci},
+    {"selected_locus_ordinal",locus.selected_ordinal},{"selected_locus_form",locus.selected_cut},
+    {"selected_locus_leaves",locus.part_leaves},{"selected_left_leaves",locus.child_leaves[0]},
+    {"selected_right_leaves",locus.child_leaves[1]},{"locus_initial_rng_state",locus.initial_rng_state},
+    {"locus_final_rng_state",locus.final_rng_state},{"locus_rng_draws",locus.rng_draws},
+    {"locus_classes",locus.classes},{"locus_sites",locus.sites},{"locus_logical_leaves",locus.logical_leaves},
+    {"locus_prepared",locus.prepared},{"locus_completed",locus.completed},{"locus_selected",locus.selected},
+    {"no_eligible_loci",report.no_eligible},{"sampled_completed",report.completed},{"sampled_published",report.published},
+    {"sampled_work",report.work},{"locus_work",report.selection_work},{"locus_scan_work",locus.scan_work},
+    {"locus_draw_work",locus.draw_work},{"locus_select_work",locus.select_work},{"member_binding_work",report.binding_work},
+    {"private_preparation_work",report.preparation_work},{"sampled_round_work",report.round_work},
+    {"sampled_control_work",report.control_work},{"sampled_max_work",report.max_work},
+    {"sampled_reserved_bytes",report.reserved_bytes},{"sampled_total_ns",report.total_ns}
+  };
+  if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false))return false;
+  return report.published?part_bank_response_round(output,owner,report.round):fputc('\n',output)!=EOF;
 }
 bool part_bank_response_query(FILE* output,const workspace& owner,const resident_rs_part_bank_query_report& report) noexcept {
   const auto& joint=report.optimization;const auto& display=joint.final_display;const auto& family=report.family.family;
@@ -4864,6 +4889,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_context_optimize){expected.names=3;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_spr_descent){expected.names=2;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_spr_descent_reuse){expected.names=2;expected.numbers=2;}
+    if(query==grammar_detail::object_query::rs_sampled_round){expected.names=3;expected.numbers=4;}
     if(query==grammar_detail::object_query::rs_part_display){expected.names=4;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
        query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early){expected.names=4;expected.numbers=1;}
@@ -4895,6 +4921,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const auto* numbers = value.words + (part3?grammar_detail::part3_numeric_word:(query==grammar_detail::object_query::rs_part_display||
       query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
       query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early)?grammar_detail::part_numeric_word:
+      query==grammar_detail::object_query::rs_sampled_round?grammar_detail::sampled_round_numeric_word:
       reference_rf||query==grammar_detail::object_query::rs_context_optimize?grammar_detail::rf_numeric_word:first_number_word(kind));
     buffer<uint8_t> part_name{*memory_,true},third_name{*memory_,true};
     rs_part_anchor_selector part_anchor{},third_anchor{};bool named_part{},named_third{};
@@ -5203,6 +5230,19 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"query_tracked_copy_bytes",report.query.tracked_copy_bytes},{"completed",report.completed},{"total_ns",report.total_ns}
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_sampled_round) {
+      rs_fold_handle carrier{},fold{};rs_part_bank_handle bank_handle{};resident_rs_sampled_round_report report{};
+      rs_part_joint_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;limits.bnb=true;
+      if(!workspace.lookup_rs_fold(names[2],carrier,err)||
+          !workspace.create_rs_sampled_round(names[0],names[1],carrier,numbers[0],numbers[1],numbers[2],numbers[3],
+            limits,bank_handle,fold,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_sampled_round %s status=%s scope=uniform_eligible_locus_round locus_domain=proper_in_band_both_children_at_least3 bank=%s",
+          names[0],report.no_eligible?"no_eligible":"complete",names[1]);
+        if(written>=0&&report.published)written=fprintf(output," handle=%u:%llu",fold.slot,static_cast<unsigned long long>(fold.generation));
+        if(written>=0&&!sampled_round_response(output,workspace,report))written=-1;
       }
     } else if (kind==command_kind::stats&&bank) {
       rs_part_bank_handle bank_handle{};
