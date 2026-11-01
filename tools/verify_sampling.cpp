@@ -2,6 +2,7 @@
 // does not include sampling.hpp or invoke the implementation under test.
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/input.hpp>
+#include <ogi/load_le_u64.hpp>
 #include <stdio.h>
 
 using namespace ogi_phylo;
@@ -19,7 +20,7 @@ struct map_reader {
   byte_view bytes;size_t position{};
   bool u64(uint64_t& value,error& err){
     if(position>bytes.size||bytes.size-position<8)return fail(err,errc::malformed,position,"truncated sampling map");
-    value=0;for(unsigned j=0;j<8;++j)value|=uint64_t(bytes.data[position++])<<(8*j);return true;
+    value=ogi::load_le_u64(bytes.data+position);position+=8;return true;
   }
 };
 bool verify(const graph& source,const graph& candidate,byte_view map,uint64_t seed,uint64_t id,

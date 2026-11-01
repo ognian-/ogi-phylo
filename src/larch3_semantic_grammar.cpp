@@ -127,7 +127,9 @@ constexpr predicate rs_part_bank_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_triple_bnb)},
    {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_round)},
-   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}}
+   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_round_continue)},
+   {0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}}
 };
 constexpr clause rs_part_bank_clauses[]{
   {rs_part_bank_matches[0],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
@@ -144,11 +146,12 @@ constexpr clause rs_part_bank_clauses[]{
   {rs_part_bank_matches[11],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
   {rs_part_bank_matches[12],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
   {rs_part_bank_matches[13],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
-  {rs_part_bank_matches[16],4,uint16_t(expression_action::plain_names),0,{},false,true,0}
+  {rs_part_bank_matches[16],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_part_bank_matches[17],4,uint16_t(expression_action::plain_names),0,{},false,true,0}
 };
 static_assert(sizeof rs_part_bank_clauses/sizeof *rs_part_bank_clauses+2==sizeof rs_part_bank_matches/sizeof *rs_part_bank_matches&&
   sizeof rs_part_bank_clauses/sizeof *rs_part_bank_clauses<=max_alternatives&&4<=max_predicates);
-constexpr semantic_description rs_part_bank_meaning{inputs,2,rs_part_bank_clauses,15,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_part_bank_meaning{inputs,2,rs_part_bank_clauses,16,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_part_bank_global_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_triple_global_bnb)},
   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}
@@ -577,7 +580,11 @@ constexpr predicate rs_part_bank_file_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
    {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_restore)}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
-   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_restore)}}
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_restore)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint_continuation)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint_continuation)}}
 };
 // Reuse the checked path leaves without enlarging the existing RS clause bank.
 // Restore uses the same non-dash file-path domain as checkpoint publication.
@@ -585,10 +592,12 @@ constexpr clause rs_part_bank_file_clauses[]{
   {rs_part_bank_file_matches[0],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
   {rs_part_bank_file_matches[1],3,uint16_t(object_action::output_named),0,{},false,true,0},
   {rs_part_bank_file_matches[2],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
-  {rs_part_bank_file_matches[3],3,uint16_t(object_action::output_named),0,{},false,true,0}
+  {rs_part_bank_file_matches[3],3,uint16_t(object_action::output_named),0,{},false,true,0},
+  {rs_part_bank_file_matches[4],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {rs_part_bank_file_matches[5],3,uint16_t(object_action::output_named),0,{},false,true,0}
 };
 constexpr semantic_description rs_part_bank_file_meaning{
-  inputs,2,rs_part_bank_file_clauses,4,command_key,ckit::fact_domain::semantic
+  inputs,2,rs_part_bank_file_clauses,6,command_key,ckit::fact_domain::semantic
 };
 constexpr predicate import_fasta_matches[]{
   {0,0,__UINT64_MAX__,load_kind},{0,15,__UINT64_MAX__,uint64_t(text_import_mode::fasta_newick)}

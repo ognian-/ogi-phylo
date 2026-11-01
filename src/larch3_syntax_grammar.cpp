@@ -130,6 +130,9 @@ constexpr atom rs_checkpoint_quoted[]{rs_checkpoint_keyword, opening, name, comm
 constexpr atom rs_checkpoint_named[]{rs_checkpoint_keyword, opening, name, comma, alias_name, closing};
 constexpr atom rs_part_bank_checkpoint_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,closing};
 constexpr atom rs_part_bank_checkpoint_named[]{rs_part_bank_checkpoint_keyword,opening,name,comma,alias_name,closing};
+constexpr atom rs_bank_continuation{atom_kind::literal,{"continuation",12}};
+constexpr atom rs_part_bank_checkpoint_continuation_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,comma,rs_bank_continuation,closing};
+constexpr atom rs_part_bank_checkpoint_continuation_named[]{rs_part_bank_checkpoint_keyword,opening,name,comma,alias_name,comma,rs_bank_continuation,closing};
 constexpr atom rs_part_bank_restore_quoted[]{rs_part_bank_restore_keyword,opening,name,comma,quoted,closing};
 constexpr atom rs_part_bank_restore_named[]{rs_part_bank_restore_keyword,opening,name,comma,alias_name,closing};
 constexpr atom drop_named[]{drop_keyword, opening, name, closing};
@@ -200,9 +203,11 @@ constexpr production rs_bank_file_alternatives[]{
   {14,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_quoted,6},
   {15,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_named,6},
   {16,uint64_t{1}<<(stats_kind-1),rs_part_bank_restore_quoted,6},
-  {17,uint64_t{1}<<(stats_kind-1),rs_part_bank_restore_named,6}
+  {17,uint64_t{1}<<(stats_kind-1),rs_part_bank_restore_named,6},
+  {18,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_continuation_quoted,8},
+  {19,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_continuation_named,8}
 };
-constexpr syntax_description rs_bank_file_syntax{rs_bank_file_alternatives,4,true};
+constexpr syntax_description rs_bank_file_syntax{rs_bank_file_alternatives,6,true};
 constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_score},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold},
@@ -220,7 +225,9 @@ constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_part_bank_checkpoint},
   {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_checkpoint},
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_part_bank_restore},
-  {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_restore}
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_restore},
+  {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_part_bank_checkpoint_continuation},
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_checkpoint_continuation}
 };
 constexpr production rs_prefix[]{
   {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
@@ -406,6 +413,8 @@ constexpr atom rs_part_bank_begin_partitioned_arguments[]{rs_part_bank_begin_key
 constexpr atom rs_part_bank_add_arguments[]{rs_part_bank_add_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_part_bank_round_arguments[]{rs_part_bank_round_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
+constexpr atom rs_part_bank_round_continue_arguments[]{rs_part_bank_round_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,closing};
 constexpr atom sampled_round_number0{atom_kind::native_terminal,{}, {},1,3};
 constexpr atom sampled_round_number1{atom_kind::native_terminal,{}, {},1,4};
 constexpr atom sampled_round_number2{atom_kind::native_terminal,{}, {},1,5};
@@ -519,9 +528,10 @@ constexpr uint32_t rs_part_bank_add_syntax_id=211;
 constexpr production rs_part_bank_add_alternatives[]{
   {rs_part_bank_add_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_add_arguments,6}
 };
-constexpr uint32_t rs_part_bank_round_syntax_id=227;
+constexpr uint32_t rs_part_bank_round_syntax_id=227,rs_part_bank_round_continue_syntax_id=229;
 constexpr production rs_part_bank_round_alternatives[]{
-  {rs_part_bank_round_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_round_arguments,10}
+  {rs_part_bank_round_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_round_arguments,10},
+  {rs_part_bank_round_continue_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_round_continue_arguments,8}
 };
 constexpr uint32_t rs_sampled_round_syntax_id=228;
 constexpr production rs_sampled_round_alternatives[]{
@@ -616,8 +626,8 @@ constexpr expression_operation expression_operations[]{
     "expected rs_part_bank_begin(BANK, CARRIER, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))",2,object_query::rs_part_bank_begin},
   {rs_part_bank_add_syntax_id,stats_kind,{rs_part_bank_add_alternatives,1,true},
     "expected rs_part_bank_add(BANK, DONOR)",2,object_query::rs_part_bank_add},
-  {rs_part_bank_round_syntax_id,stats_kind,{rs_part_bank_round_alternatives,1,true},
-    "expected rs_part_bank_round(DEST, BANK, SEED, DRAWS)",2,object_query::rs_part_bank_round},
+  {rs_part_bank_round_syntax_id,stats_kind,{rs_part_bank_round_alternatives,2,true},
+    "expected rs_part_bank_round(DEST, BANK, SEED, DRAWS) or rs_part_bank_round(DEST, BANK, DRAWS)",2,object_query::rs_part_bank_round},
   {rs_sampled_round_syntax_id,stats_kind,{rs_sampled_round_alternatives,1,true},
     "expected rs_sampled_round(DEST, BANK, CARRIER, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)",3,object_query::rs_sampled_round,
     3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word)},
@@ -1737,6 +1747,7 @@ bool rs_part_bank_query(object_query query) noexcept {
     case object_query::rs_part_bank_begin_partitioned:
     case object_query::rs_part_bank_add:
     case object_query::rs_part_bank_round:
+    case object_query::rs_part_bank_round_continue:
     case object_query::rs_part_bank_add_pair:
     case object_query::rs_part_bank_joint:
     case object_query::rs_part_bank_pair:
@@ -2462,7 +2473,8 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
     const bool triple_bnb=operation->syntax_id==rs_part_bank_bnb_syntax_id&&selected.id==rs_part_bank_triple_bnb_syntax_id;
     const bool pair_cached=operation->syntax_id==rs_part_bank_bnb_cached_syntax_id&&selected.id==rs_part_bank_pair_bnb_cached_syntax_id;
     const bool pair_early=operation->syntax_id==rs_part_bank_bnb_cached_early_syntax_id&&selected.id==rs_part_bank_pair_bnb_cached_early_syntax_id;
-    if(selected.id!=operation->syntax_id&&!partitioned_begin&&!pair&&!triple&&!pair_bnb&&!triple_bnb&&!pair_cached&&!pair_early)return status::invalid;
+    const bool continued=operation->syntax_id==rs_part_bank_round_syntax_id&&selected.id==rs_part_bank_round_continue_syntax_id;
+    if(selected.id!=operation->syntax_id&&!partitioned_begin&&!pair&&!triple&&!pair_bnb&&!triple_bnb&&!pair_cached&&!pair_early&&!continued)return status::invalid;
     if(partitioned_begin){
       // Composed arguments expose their first token to literal matching;
       // require the policy's complete original argument to be that token.
@@ -2481,6 +2493,7 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
     if(triple_bnb)prepared.query=object_query::rs_part_bank_triple_bnb;
     if(pair_cached)prepared.query=object_query::rs_part_bank_pair_bnb_cached;
     if(pair_early)prepared.query=object_query::rs_part_bank_pair_bnb_cached_early;
+    if(continued)prepared.query=object_query::rs_part_bank_round_continue;
     prepared.number_word=operation->number_word;prepared.count_word=operation->count_word;
     const auto capture_range=[&](size_t i,token_range& range) noexcept ->bool {
       const auto& capture=selected.captures[i];
@@ -2519,6 +2532,8 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
 }
 
 char const* expression_command_signature(uint64_t kind,object_query query) noexcept {
+  if(kind==stats_kind&&query==object_query::rs_part_bank_round_continue)
+    return "expected rs_part_bank_round(DEST, BANK, DRAWS)";
   if(kind==stats_kind&&query==object_query::rs_part_bank_begin_partitioned)
     return "expected rs_part_bank_begin(BANK, CARRIER, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES), partitioned)";
   if(kind==stats_kind&&query==object_query::rs_part_bank_pair)
@@ -2894,6 +2909,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_begin_partitioned:return "expected rs_part_bank_begin(BANK, CARRIER, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES), partitioned)";
     case object_query::rs_part_bank_add:return "expected rs_part_bank_add(BANK, DONOR)";
     case object_query::rs_part_bank_round:return "expected rs_part_bank_round(DEST, BANK, SEED, DRAWS)";
+    case object_query::rs_part_bank_round_continue:return "expected rs_part_bank_round(DEST, BANK, DRAWS)";
     case object_query::rs_sampled_round:return "expected rs_sampled_round(DEST, BANK, CARRIER, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_part_bank_add_pair:return "expected rs_part_bank_add_pair(BANK, DONOR, PART_LEAVES, \"FULL_LOGICAL_NAME\")";
     case object_query::rs_part_bank_joint:return "expected rs_part_bank_joint(DEST, BANK)";
@@ -2921,6 +2937,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_context_optimize:return "expected rs_context_optimize(DEST, CARRIER, CUT, GRAMMAR, PARTITION, SLOT)";
     case object_query::rs_checkpoint:return "expected rs_checkpoint(FOLD, \"PATH\")";
     case object_query::rs_part_bank_checkpoint:return "expected rs_part_bank_checkpoint(BANK, \"PATH\")";
+    case object_query::rs_part_bank_checkpoint_continuation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", continuation)";
     case object_query::rs_part_bank_restore:return "expected rs_part_bank_restore(BANK, \"PATH\")";
     case object_query::inventory:break;
   }

@@ -305,6 +305,9 @@ struct rs_part_bank_stats {
   // Controller only; the workspace counts unique pinned native backing
   // holders separately, including shared observations after source retirement.
   uint64_t owned_bytes{},reserved_bytes{};
+  // Scheduling metadata only, independent of family version and score authority.
+  uint64_t next_rng_state{},lineage_rounds{};
+  bool cursor_available{};
 };
 struct resident_rs_part_bank_report {
   rs_part_bank_handle bank{};
@@ -357,7 +360,7 @@ struct resident_rs_part_bank_round_report {
   // SPR neighborhood. optimization owns the separate exact-family outcome.
   // no_eligible refers only to proposal generation and may coexist with a
   // successful probe of already accumulated alternatives.
-  bool attempted{},completed{},published{},enriched{},adopted{},context_rebuilt{},no_eligible{},cancelled{};
+  bool attempted{},completed{},published{},enriched{},adopted{},context_rebuilt{},no_eligible{},cancelled{},continued{};
 };
 struct resident_rs_sampled_round_report {
   rs_fold_handle source{},result{};rs_part_bank_handle bank{};
@@ -449,17 +452,20 @@ struct resident_rs_part_bank_triple_global_report {
   resident_sample_budget working{};
   rs_part_triple_global_metrics global{};
 };
+enum class rs_part_bank_checkpoint_policy : uint8_t { family,continuation };
 struct resident_rs_part_bank_checkpoint_report {
   rs_part_bank_stats before{},after{};
   resident_sample_budget writer{},reload_graph{},reload_fold{},query{};
   uint64_t work{},max_work{},max_output_bytes{},mapped_bytes{},wire_bytes{},reserved_bytes{},total_ns{};
-  bool attempted{},completed{},published{},cancelled{},temp_created{},temp_cleaned{};
+  uint64_t wire_version{};
+  bool attempted{},completed{},published{},cancelled{},temp_created{},temp_cleaned{},continuation_saved{};
 };
 struct resident_rs_part_bank_restore_report {
   rs_part_bank_stats before{},after{};
   resident_sample_budget controller{},backing{},reload_graph{},query{};
   uint64_t work{},max_work{},max_output_bytes{},mapped_bytes{},wire_bytes{},reserved_bytes{},total_ns{};
-  bool attempted{},completed{},published{},cancelled{};
+  uint64_t wire_version{};
+  bool attempted{},completed{},published{},cancelled{},continuation_restored{};
 };
 struct resident_rs_checkpoint_report {
   rs_fold_handle source{};
@@ -2368,7 +2374,7 @@ class workspace {
   bool prepare_rs_part_bank_owner(const char*,const rs_fold&,uint64_t,rs_part_family_limits,rs_part_bank_mode,
       memory_budget&,rs_context_limits,rs_part_bank_owner*&,resident_rs_part_bank_report&,error&) noexcept;
   bool create_rs_part_bank_round_selected(const char*,rs_part_bank_owner&,rs_part_bank_handle,uint64_t,uint64_t,
-      rs_part_joint_limits,rs_fold_handle&,resident_rs_part_bank_round_report&,bool install_bank,error&) noexcept;
+      rs_part_joint_limits,rs_fold_handle&,resident_rs_part_bank_round_report&,bool install_bank,bool continued,error&) noexcept;
   run_owner* run_{};
   uint64_t run_generation_{1};
   merger_owner* merger_{};
@@ -2792,6 +2798,10 @@ class workspace {
   // On failure both published bank and destination are unchanged.
   bool create_rs_part_bank_round(const char*,rs_part_bank_handle,uint64_t seed,uint64_t draws,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_bank_round_report&,error&) noexcept;
+  // Continue only the last successfully published proposal stream at this
+  // bank's exact anchor. Cursorless banks require the explicit-seed overload.
+  bool create_rs_part_bank_round(const char*,rs_part_bank_handle,uint64_t draws,rs_part_joint_limits,
+      rs_fold_handle&,resident_rs_part_bank_round_report&,error&) noexcept;
   // Uniform over current proper loci in the inclusive band whose two child
   // clades each admit nonidentity SPR. A private PARTITIONED bank and the
   // verified witness publish together. Count0 succeeds without either handle.
@@ -2827,6 +2837,10 @@ class workspace {
   // caller file. Restore stages privately, verifies the complete family, and
   // publishes one fresh handle retaining the saved topology mode.
   bool checkpoint_rs_part_bank(rs_part_bank_handle,const char*,rs_checkpoint_limits,
+      resident_rs_part_bank_checkpoint_report&,error&) noexcept;
+  // Opt-in format3 retains the committed between-round cursor; the overload
+  // above retains byte-compatible family-only format1/2 without a cursor.
+  bool checkpoint_rs_part_bank(rs_part_bank_handle,const char*,rs_part_bank_checkpoint_policy,rs_checkpoint_limits,
       resident_rs_part_bank_checkpoint_report&,error&) noexcept;
   bool restore_rs_part_bank(const char*,const char*,rs_checkpoint_limits,
       rs_part_bank_handle&,resident_rs_part_bank_restore_report&,error&) noexcept;
