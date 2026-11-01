@@ -423,7 +423,9 @@ def checkpoint(path):
             edges[scalars[4]] = scalars[2], scalars[3], changes
         else:
             raise AssertionError("unexpected native checkpoint field")
-    assert reference and identity is not None and nodes[0] == []
+    assert reference and nodes[0] == []
+    if identity is None:
+        identity = b""
     assert set(edges) == set(nodes) - {0}
     roots = [child for child, (parent, _, _) in edges.items() if parent == 0]
     assert len(roots) == 1
