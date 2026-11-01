@@ -1,5 +1,13 @@
 # ogi-phylo / larch3 development plan
 
+## Run2 selected — C265 / App297; 1/10 actual completions
+
+C264/App296 is closed and counted once. The [exact-ten goal](../ogi-phylo-results/ten264-goal.txt) and [actual ledger](../ogi-phylo-results/ten264-state.json) authorize nine more consecutive three-line completions, endingC273/App305. [Fresh baseline](../ogi-phylo-results/campaign265-larch297.m_fb8ra3/preservation-baseline.json) pins four clean starting heads, current original test bytes and both unchanged user-edited larch2 files. No older work is recounted.
+
+The next scopes passed independent selection review; production authoring is pending ROOT's document publication. No C265/App297 implementation, runtime or scientific result is yet claimed. ROOT owns max4 compiler jobs globally (normallyC2+App2), serial profiles/CTest-j1 and drained reserved data runs. Authors do not build. Reviewed compiled production is committed source-first before original reviewed tests/runtime; preserve failures before narrow repairs and affected retries. Local commits only, no push. Stop after exactly ten actual completions.
+
+App297 uniformly selects an eligible proper fixed-binary clade within an explicit inclusive leaf-count band, requiring both ordered children to contain at least3 names, then feeds the continued seed state into one actual enrichment/probe/adoption round. Two bounded passes use current constant-time metadata, not a candidate list or repeated subtree traversal. The new `rs_sampled_round(DEST,BANK,CARRIER,SEED,DRAWS,MIN,MAX)` prepares a PARTITIONED bank privately and publishes bank plus owned witness only after all checks. Count0 alone is completed no-eligible (no RNG draw/objects); resource/cancel remains unpublished incomplete. Keep one cumulative work cap, full patterns, existing quotas and whole-before-adoption. A new local3-name/4-number policy fits the existing16 facts/8 captures without changing older policy. [Scope V2](../ogi-phylo-results/campaign265-larch297.m_fb8ra3/app-scope-proposal-v2.json), [review](../ogi-phylo-results/campaign265-larch297.m_fb8ra3/app-scope-review.json).
+
 ## Active exact-ten authorization — C264–273 / App296–305; 1/10 after Run1 publication
 
 This batch continues after COMPLETE C263/App295 under the [full goal](../ogi-phylo-results/ten264-goal.txt) and [actual ledger](../ogi-phylo-results/ten264-state.json). C264/App296 supplies the first implemented and independently verified three-line result. Earlier work is not recounted. Count this result once after ROOT publishes the reviewed documents and closure audit; nine campaigns then remain, with no successor selected here.
