@@ -883,3 +883,15 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
       --larch3 "$<TARGET_FILE:larch3>")
   set_tests_properties(test_larch3_rs_scaffold_bounds_cli PROPERTIES TIMEOUT 180)
 endif()
+
+# C273/App305 independent optimizer originals; two native targets are supplied
+# by the existing tests/test_*.cpp GLOB, without old-test registration changes.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  add_test(NAME test_rs_scaffold_optimize_oracle
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_scaffold_optimize_oracle.py")
+  set_tests_properties(test_rs_scaffold_optimize_oracle PROPERTIES TIMEOUT 60)
+  add_test(NAME test_larch3_rs_scaffold_optimize_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_scaffold_optimize_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_scaffold_optimize_cli PROPERTIES TIMEOUT 180)
+endif()
