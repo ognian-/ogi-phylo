@@ -1,5 +1,22 @@
 # Larch3 RS implementation direction
 
+## Active C264–273 / App296–305 direction — 0/10
+
+The new [exact-ten goal](../ogi-phylo-results/ten264-goal.txt) supersedes the old
+STOP only for ten NEW campaigns, with [actual accounting](../ogi-phylo-results/ten264-state.json).
+The completed1606/UA0 full-pattern SPR plateau, saved finite banks and current
+scoped BnB remain foundations. Advance real seeded local proposal generation,
+compatible grammar enrichment, collective probing and fresh whole-verified
+adoption; preserve neutral/worse alternatives useful for recombination.
+App296 selects a bounded round at an explicit exact pinned bank anchor; it does
+not yet claim uniform locus sampling, multistart descent or repeated-round
+convergence. Broader nested joint charts, recursive accumulation, many-part
+scaffold brackets, durable optimizer-state continuation and deterministic
+parallel/20C scaling remain active adaptive direction. Cache work should serve
+those concrete capabilities. No forced biological or performance gain; all
+pattern/reference/leaf/domain/ownership and honest stop-scope contracts below
+continue to apply. [Current shared scope](../ckit/CAMPAIGN-264.md).
+
 ## Run10 complete — C263 / App295; 10/10 actual completions
 
 App295 captures exactly one B-ordinal-1 raw-inside profile during the existing A0B1 pass, then replays it as the sole auxiliary at B1 in later A groups. Other columns retain active-A behavior. No extra DP/precompute, domain registry, outside D/UA/TOTAL/UB cache or whole-verification authority is introduced. Exact original owners, members, selected child shape and class/reference layout remain bound; both profiles retire before final ORIGINAL owned whole verification.

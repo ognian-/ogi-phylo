@@ -1,5 +1,15 @@
 # ogi-phylo campaign results
 
+## C264 / App296 batch initialized — 0/10 actual completions
+
+A new exact-ten authorization covers C264–273/App296–305 after the closed
+C263/App295 result. The [goal](../ogi-phylo-results/ten264-goal.txt), fresh
+[preservation baseline](../ogi-phylo-results/campaign264-larch296.xvadjijf/preservation-baseline.json)
+and [actual ledger](../ogi-phylo-results/ten264-state.json) are retained outside
+git. First-scope selection is in progress; no new production implementation,
+compilation, tests, scientific scores or completion are claimed. Prior results
+remain historical. See [Campaign264](../ckit/CAMPAIGN-264.md) for current scope.
+
 ## Run10 complete — C263 / App295; 10/10 actual completions
 
 App295 captures exactly one B-ordinal-1 raw-inside profile during the existing A0B1 pass, then replays it as the sole auxiliary at B1 in later A groups. Other columns retain active-A behavior. No extra DP/precompute, domain registry, outside D/UA/TOTAL/UB cache or whole-verification authority is introduced. Exact original owners, members, selected child shape and class/reference layout remain bound; both profiles retire before final ORIGINAL owned whole verification.

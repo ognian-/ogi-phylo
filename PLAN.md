@@ -1,5 +1,26 @@
 # ogi-phylo / larch3 development plan
 
+## Active exact-ten authorization — C264–273 / App296–305; 0/10
+
+The new user-authorized batch starts after COMPLETE C263/App295 and supersedes
+older STOP text only for these ten new campaigns. Earlier results remain closed
+and are not recounted. Follow the [full goal](../ogi-phylo-results/ten264-goal.txt)
+and [actual ledger](../ogi-phylo-results/ten264-state.json); each campaign must
+implement, independently review and verify Ckit/C, Larch3 and Libogi progress.
+The first scope is being selected from the implemented predecessor. No new
+implementation is qualified and no native work is admitted yet. The fresh
+[preservation baseline](../ogi-phylo-results/campaign264-larch296.xvadjijf/preservation-baseline.json)
+pins clean source heads and both unchanged dirty larch2 files.
+
+App296 is selecting a bounded seeded SPR-enrichment/probe/adoption round on an
+existing exact pinned bank anchor. Generate actual legal nonidentity compatible
+proposals, including neutral/worse donors, and adopt only a whole-verified
+strict improvement. Atomic staged ownership and refreshed context after adoption
+are required. General locus sampling, repeated-round continuation, nested
+joint charts and many-part scaling remain continuing frontiers. Full-pattern
+seedtree1606/UA0, current bounded BnB and saved banks remain completed foundations.
+See the [shared scope](../ckit/CAMPAIGN-264.md) and [RS direction](RS-DIRECTION.md).
+
 ## Run10 complete — C263 / App295; 10/10 actual completions
 
 App295 captures exactly one B-ordinal-1 raw-inside profile during the existing A0B1 pass, then replays it as the sole auxiliary at B1 in later A groups. Other columns retain active-A behavior. No extra DP/precompute, domain registry, outside D/UA/TOTAL/UB cache or whole-verification authority is introduced. Exact original owners, members, selected child shape and class/reference layout remain bound; both profiles retire before final ORIGINAL owned whole verification.
