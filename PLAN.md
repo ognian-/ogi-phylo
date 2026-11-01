@@ -1,22 +1,117 @@
 # ogi-phylo / larch3 development plan
 
-## Run10 selected — C273 / App305; 9/10 actual completions
+## Run10 verified — C273 / App305; final 10/10 after closure
 
-Exactly one new three-line campaign remains under the [exact-ten goal](../ogi-phylo-results/ten264-goal.txt). This final selected scope follows the closed C272/App304 result. It is not a completion: the [actual ledger](../ogi-phylo-results/ten264-state.json) remains **9/10**. After the tenth actual reviewed, verified and documented completion, stop feature work, native work and successor selection. Finish the proportionate source/test/history/link/ledger/clean/native-idle/preservation audit, mark the goal COMPLETE last, then stop. No C274, App306 or eleventh campaign is admitted.
+The tenth new three-line campaign is implemented and verified. Reviewed final documents, local commits and the closure audit establish **exactly 10/10 actual completions: C264–273 / App296–305**, with a concrete C, Larch3 and Libogi result in every campaign. The [exact-ten goal](../ogi-phylo-results/ten264-goal.txt) and [actual ledger](../ogi-phylo-results/ten264-state.json) govern the final count. Feature work, native admission and successor selection stop here. No C274/App306 or eleventh campaign is authorized. Goal completion is the final action after the batch audit.
 
-The [fresh preservation baseline](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/preservation-baseline.json) and [original-test baseline](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/original-test-baseline.json) cover 1,452 current test paths: core 31, C 470, App 803 and Libogi 148. Hold every predecessor byte through ALL THREE reviewed, compiled and locally committed production/adopter source-first results. Independent originals remain external until that barrier, then are reviewed, installed and committed before runtime. Two existing C272 cast-negative cases are explicitly planned to become success40 after the barrier; keep their programs, workers and all other controls. No other old-test amendment is selected. Preserve actual failures, source, ELFs and raw receipts before independently reviewed narrow repairs and affected-only retries. Preserve both dirty larch2 files byte-exact; local commits only, no push or larch2 comparison.
+All three production lines were independently reviewed, compiled in Release/ASan/UBSan and locally committed source-first before independently authored originals were installed, committed and executed. Final focused qualification is **115 qualified parents across 116 actual attempts**: C70/71 and App45/45. The active Libogi adopters'21 checks are already within App45 and add zero parents. The first C Release command preserved one old `cast_composition` geometry-oracle failure. An independently reviewed test-only repair corrected three expectations left stale by the earlier parameter/body separation; programs, manual MIR, caps and all production stayed held. Only that native parent was retried. ASan23, UBSan23 and TSan1 then passed first try. Two planned old enum-alias feature transitions are separate from that actual failure and repair.
 
-ROOT alone coordinates at most four compiler jobs globally, normally C2+App2, serial profiles and one global CTest-j1. Authors do not build, execute probes or import project/test/oracle/model/AST/data candidates. ROOT drains native work before separately reserved qualified metadata/science. Use Libogi in shipped C++; libc/POSIX and ordinary host tools remain allowed. Full C, non-ML/NN parity, recursive coherent charts, deterministic scaling and release qualification remain unfinished. No forced timing, work or biological improvement gate applies.
+The [native accounting](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/native-accounting.json) retains 29 unique commands, 180 visible CXX build lines and eight inherited C warning occurrences. Six source-labelled builds account for 111 CXX lines; the mixed TSan build adds seven production and one test line. No App compiler warnings occurred. Command walls, CPU and wait4 RSS are recorded per command; command sums are not elapsed campaign time and RSS peaks are nonadditive. Actual intervals retain the shared maximum of four compiler jobs and global CTest1; native work drained before ROOT-reserved metadata and science. One preserved HOST receipt-collector regex failure is separate from all native tests; its narrow V2 correction required no native rerun.
 
-### App305 selected: budgeted coherent actual-N scaffold optimization
+All 1,452 predecessor test paths were byte-exact through production source-first. Two planned C feature amendments and one reviewed actual old C oracle repair leave 1,449 other predecessor paths unchanged; six new paths make 1,458 current tracked test paths. All 803 App and 148 Libogi predecessor paths remain held. The [post-science preservation and native-idle audit](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/post-science-native-idle.json) confirms current source/test epochs, clean working trees and both dirty larch2 edits byte-exact. Commits remain local; no push or larch2 comparison. Full C, actual C callback-overlap measurement, non-ML/NN parity, recursive coherent RS charts and release qualification remain unfinished.
 
-The verified predecessor compiled a 20-port full-pattern domain and closed its interval at [1606,1606], but its script requests identity. Add `rs_scaffold_optimize(DEST,BANK,MIN_LEAVES,MAX_LEAVES,MAX_EXTRA_WITNESSES)` through authored syntax/semantic captures and a small compiled method. Nine production paths cover three core and six facade files; no new TU, CMake change, generic API, numerical envelope kernel, persistence codec or Count4 specialization is selected. Existing `scaffold_bounds` behavior and its exact initial packet stay held.
+App305 implements coherent lexicographic optimization over the actual-count
+fixed-scaffold closed-part grammar. Port 0 is most significant; each port retains
+correlated partition/LEFT/RIGHT order. A completed full-class root bound can close
+the domain against a freshly verified owned identity. Otherwise every unresolved
+coherent tuple receives a complete fixed-row TOTAL; only a strict TOTAL gain may
+start an optional owned emission/fresh whole-score transaction. UA never breaks
+TOTAL ties. Original source/domain geometry remains fixed after adoption, and
+the two-six-leaf-port control exercises absolute LEFT/RIGHT extent resets in
+addition to the four-port partition changes. This remains root-bound-only
+pruning over disjoint parts, with no recursive chart or prefix-BnB claim.
 
-Reuse one query-owned binder/compiler and tiled numerical plane. Mandatory simultaneous owned identity emission and fresh whole verification are separate from optional witness transactions. A completed root LB equal to the verified incumbent closes the declared domain without inventing nonidentity fixed passes, materializations or whole scores. Otherwise traverse correlated coherent tuples lexicographically with port0 most significant, restore absolute original compiled extents per tuple, and complete each fixed-row DP over every original class. Partial totals never become candidate scores. Retain the earlier winner on TOTAL ties and merely observe UA. Only a strict provisional gain may start an optional emission/verification transaction; publish it only after fresh owned whole verification and exact fixed/whole agreement. Candidate and incumbent overlap share one output budget.
+The independent twelve-leaf fixture retains all three original sites and two
+weighted classes (2+1), and enumerates all sixteen coherent wholes. The initial
+relaxed LB is 12. Actual chain/tile1 core measurements, identical across all three
+profiles, are:
 
-One cumulative work cap covers initial phases, tuple controls, losing fixed rows, failed prefixes, candidate work, copies and retirement. MAX_EXTRA_WITNESSES counts started optional transactions, including failed staging; actual whole calls count only invoked scores. With no allowance, a pending gain retains the old verified point incomplete. Full losing-tuple exhaustion can complete with zero optional whole calls. Mixed-radix traversal does not require a representable Cartesian count; overflow never truncates the language. Root-bound closure and finite exhaustion alone certify this grammar's optimum. Incomplete stops preserve only a valid completed root relaxation. Keep the initial raw relaxed LB separately visible; the final search certified LB equals the verified optimum after complete exhaustion/root closure. This is root-bound-only pruning, not prefix BnB or a recursive chart.
+| Carrier and extra-witness allowance | Extra complete fixed rows | Extra fresh whole scores | Returned TOTAL/UA and stop | Final LB | Kernel work |
+|---|---:|---:|---|---:|---:|
+| 14/UA2, allowance 1 | 15 | 1 | 13/UA1, complete/exhausted | 13 | 8,724 |
+| 14/UA2, allowance 0 | 15 | 0 | 14/UA2, retained incomplete/witness_limit | 12 | 8,217 |
+| 13/UA1, allowance 0 | 15 | 0 | 13/UA1, complete/exhausted | 13 | 8,229 |
 
-Independent tiny tests use the held four-port language in both source orders: seed14/UA2 can improve to13/UA1 only through the final coherent tuple and a fresh witness; budget0 retains14 incomplete. Starting at13 can exhaust all 15 nonidentity losing/tie rows without optional whole calls despite initial LB12. Preserve TOTAL-only ties, actual-N5/65, count overflow, allocation/work/cancellation/trace guards, immutable bank/source state and owned retirement/checkpoint/reload. The later ROOT real-data plan freshly reconstructs the current complete language and all 597 original names, 29,903 sites and 1,110 weighted patterns. Predecessor N20/D3 and scores are provenance, not new numerical authority. No real score gain, timing win, nested chart, ensemble continuation or global optimum is required. [Scope](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/app-scope-proposal.json); [bound semantics](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/app-scope-bound-clarification.json); [independent review](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/app-scope-review.json).
+Identity is visited once separately. The allowance 0 run has visited 16 and a
+pending strict fixed-row gain, but cannot promote that unverified point. Complete
+exhaustion certifies final LB=U=13 while preserving the nested initial relaxed LB12;
+an incomplete result exposes only an available complete initial relaxation.
+Started optional transactions, emitted candidates and invoked/completed fresh
+whole scores remain separate counters, including failed prefixes. Nested initial
+work and verification subsets are not added twice. These are algorithm-work
+counters for the current fixture, not timing or biological improvement claims.
+
+Completed initial root-equality controls cover no ports and actual N=4/5/65,
+with zero extra candidate rows/emissions/scores. The N=65 all-A case closes in
+301,207 kernel-work units while the 2^65 product count is unavailable; no language
+trimming or invented numeric coverage is used. The held TOTAL6 comb keeps first
+identity UA3 despite a later equal-TOTAL/UA0 whole. Positive partial EXTRA-class
+work cannot become a candidate score, and an incomplete mandatory initial packet
+cannot be promoted even when its available relaxed LB already equals U. Distinct
+budget/source alias, class/byte/trace/work/cancel and old/new output-overlap
+controls passed. Bank/version/cursor remain unchanged; source wrappers and bank
+retire before final owned scoring/checkpoint/fresh reload, and outputs remain
+cursorless. Native chain/CDRA, partial tiles, different donor outside topology,
+duplicates and P1/P4 authored grammar controls are covered.
+
+Post-adoption root-equality closure is supported by source/PLAN review only.
+The strict last-gain fixture has initial LB12<final13 and completes by exhaustion;
+it does **not** dynamically execute that post-adoption equality branch. Initial
+root closure and the incomplete-initial nonpromotion branch were executed.
+
+Release, ASan and UBSan each passed all 15 selected CTest parents on their first
+attempt: 45 first-pass parents total. Four new originals per profile are included
+in that total. Each profile recorded 64 core optimizer controls (15 complete,
+27 retained incomplete, 22 unavailable), 13 resident optimizer controls (4/1/8),
+and 16 new CLI child calls (8 successful requests/reloads and 8 expected denials).
+Thus the new CLI total is 48 children, within the three CLI parents; held App304
+CLI children and the 21 utility-parent checks already inside App45 receive no
+additional credit. All 803 predecessor App test-path hashes remain unchanged.
+
+| Selected15-parent CTest group | Wall seconds | CPU seconds | Peak RSS KiB |
+|---|---:|---:|---:|
+| Release | 2.475 | 2.653 | 24,472 |
+| ASan | 6.656 | 7.190 | 146,480 |
+| UBSan | 4.167 | 4.529 | 30,436 |
+
+RSS is the receipt's wait4 child/descendant scope for the entire selected CTest
+group, including its CLI children; this is not an isolated optimizer benchmark.
+All three CTest receipts exit 0. The later V1 host receipt collector failed its
+CLI log-marker regex assertion (`app-qualification-collector-failure1/failure.json`,
+`0d5162ab…`), launched zero native children, changed no tests and preserved the 45
+first-pass results. ROOT subsequently completed qualification V2 and published the qualified owned Release ELF; the preserved collector failure remains separate from native results.
+
+Evidence in `campaign273-larch305.xdrp4hr2`: sourceV2 candidate `ccd1ec89…`,
+independent source peer `d45e4d75…`, interface `02337464…`, original candidate
+`5e952f2e…` and original peer `3b88e381…`; production source-first commit
+`9b3f9269929807d0734d9da44015b8363d7a1df8`, then original commit
+`4eac0a4f75cf2796af239eecb10cbf70bacacdd4` before test build/runtime.
+Raw profile receipts are `app-tests-r-ctest.json` (`9f61a82a…`),
+`app-tests-as-ctest.json` (`d9d64a65…`) and `app-tests-ub-ctest.json`
+(`022ca341…`), with their archived `.LastTest.log` files. No dataset/science or
+production/release qualification result is inferred from these native controls.
+
+[Current qualification](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/app-qualification.json) and [independent actual qualification review](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/app-qualification-review.json) bind the final 45/45 results and current owned Release ELF. They do not establish production/release qualification.
+
+### Fresh matched full-pattern scaffold optimization
+
+[Fresh zero-score metadata](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/app305-data-metadata.json) and [independent metadata acceptance](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/app305-metadata-result-review.json) reconstruct all 597 original names, 29,903 sites and 1,110 positive weighted classes, complete masks/reference and observation digest `b152cf9f…`. The current proper maximal 6..64-leaf carve has 20 ordered disjoint ports covering 518 leaves, 79 leaves outside, 20 partition rows and 42 slot options. Its complete coherent product is 3; these counts are freshly derived. HOST enumeration covers the entire product when it fits the declared 256-whole guard, otherwise none; it does not clip the native grammar or site classes. Metadata executed zero whole scores, DP passes or native children.
+
+The [actual matched experiment](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/app305-data-execution.json) and [independent scientific review](../ogi-phylo-results/campaign273-larch305.xdrp4hr2/app305-science-result-review.json) record 7 fresh HOST whole computations, two complete independent DP passes and four fresh native children. Complete coherent whole TOTALs are `[1606, 1613, 1617]`; the full initial relaxation is 1606 and fixed-identity DP 1606. The first-TOTAL rule retains the earlier witness on ties; UA is observed without becoming a tiebreaker. Native per-class vectors/order remain unobserved.
+
+The unchanged bounds control and optimizers with extra-witness allowances zero and one use the same immutable bank and complete original pattern domain:
+
+- `bounds`: TOTAL 1606, UA 0, [1606,1606], `complete`; owned PB `f778843f7ddd`, 279,391 bytes.
+- `zero`: TOTAL 1606, UA 0, [1606,1606], `complete`, stop `root_bound`, visited 1, candidate fixed passes 0, optional witness transactions 0, actual optional whole-score calls 0; owned PB `f778843f7ddd`, 279,391 bytes.
+- `one`: TOTAL 1606, UA 0, [1606,1606], `complete`, stop `root_bound`, visited 1, candidate fixed passes 0, optional witness transactions 0, actual optional whole-score calls 0; owned PB `f778843f7ddd`, 279,391 bytes.
+
+The native packet compiled 1,439 nodes and evaluated all 1,110 classes in the initial envelope and identity-fixed passes, each with 1,597,290 node-class cells. The bounds control uses 24,365,605 work units. Each optimizer uses 24,365,626, including the same 24,365,407-unit initial kernel and 21 setup units. Initial root closure covers 2 remaining coherent combinations; optional candidate fixed and witness work are both zero. The measured extra work is bookkeeping, not a claimed savings or timing win.
+
+Initial root equality can certify this declared fixed-scaffold grammar while skipping optional candidate fixed passes and witness scores. Complete exhaustion also certifies its final verified incumbent; incomplete witness/resource/cancellation stops keep only a fully completed initial relaxation. The raw initial bound and final certified bound remain distinct. No global tree optimum, convergence, forced biological gain or timing win is claimed. The small independently authored optimizer fixture separately demonstrates strict TOTAL adoption; post-adoption root-equality closure remains a source/plan claim where it was not reached dynamically.
+
+Named bank/source handles retire before owned scoring and checkpoints. Each of the three actual owned outputs receives its own fresh complete HOST whole computation, even if byte-identical, and a separate fresh native-process reload. Ordinary PBs store a point, not optimizer grammar/bound/cache authority. Valid shared backing remains owned and charged; retirement is not a physical-free claim. Successful native scope is seven explicit `rs_score` calls, four fold preparations and three checkpoints; nested seed/candidate/checkpoint source/reload verification remains separate from those counts.
+
+Query work sums carve + control + kernel once, and optimizer initial/verification/copy work remains nested. Matched work differences are observations without a savings gate; shared query ceilings and different simultaneous holder admission do not establish equal aggregate-memory experiments. HOST workflow wall is 46.422s, including 1.050s summed native-child wall; maximum child wait4 RSS is 149,432 KiB and HOST SELF peak 3,866,712 KiB. These scopes are nonadditive. Recursive coherent joint charts, finer pruning, durable accumulated-grammar continuation, deterministic scaling and unfinished non-ML/NN parity remain standing frontiers for future authorization; no successor is selected here.
 
 ## Run9 verified — C272 / App304; 9/10 after closure
 
