@@ -1,16 +1,14 @@
 # Larch3 RS implementation direction
 
-## Run8 selected — C261 / App293; 7/10 actual completions
+## Run8 complete — C261 / App293; 8/10 actual completions
 
-[ROOT selection](../ogi-phylo-results/campaign261-larch293.342ne2jq/selected-scope.json) binds [C proposal](../ogi-phylo-results/campaign261-larch293.342ne2jq/c-scope-proposal.json) / [C peer](../ogi-phylo-results/campaign261-larch293.342ne2jq/c-scope-review.json), [App proposal](../ogi-phylo-results/campaign261-larch293.342ne2jq/app-scope-proposal.json) / [App peer](../ogi-phylo-results/campaign261-larch293.342ne2jq/app-scope-review.json), and [utility proposal](../ogi-phylo-results/campaign261-larch293.342ne2jq/libogi-scope-proposal.json) / [utility peer](../ogi-phylo-results/campaign261-larch293.342ne2jq/libogi-scope-review.json). See [full shared scope](../ckit/CAMPAIGN-261.md).
+App293 privately prepares original B/C contexts with one compiled topology and streamed inside tile, retaining separate owned members, outside D, root TOTAL/UA, closure and rows. Shared work is attributed once to B; partial C work/readiness remains distinct from family preparation/seed authority. No pending owner escapes. NEW whole-before-global-UB, strict/final ORIGINAL whole, current-C A0/B0 paths and old public/local/OFF contracts remain held. [Source-first](../ogi-phylo-results/campaign261-larch293.342ne2jq/app-source-first.json) precedes reviewed original tests; [qualification](../ogi-phylo-results/campaign261-larch293.342ne2jq/app-qualification.json) records30/30 FIRST CTests. Known CLI309 includes141 new children (105 utility plus36 algorithm); uninstrumented legacy children are not invented.
 
-App293 selects six owner/context files for a private fixed B/C initializer. It compiles the same original topology once and streams one temporary inside tile into two distinct owned contexts. Each cut still computes its own members, incoming/outside D, root TOTAL/UA, closure and rows. Shared compile/inside work and cells are charged once to B; every actual partial C amount stays visible. C may complete rows while duplicate inside cells are zero, without an extra whole-score claim. Context readiness differs from family prepared/seed status; pair failure exposes no usable context, and later domain failure grants neither pending family a UB.
+[Primary](../ogi-phylo-results/campaign261-larch293.342ne2jq/seedtree-shared-original-contexts-receipt.json) and [manual science review](../ogi-phylo-results/campaign261-larch293.342ne2jq/app-data-review.json) pass full597 names/29903 sites/1110 patterns, outside255, D12, first0 TOTAL1606/UA0. Global work50723469 versus Run7’s57346810 falls6623341 solely in original preparation: B+4442, C−6627783; later current-C29866351/control377 remain held. Current-C geometry stays816/5157/8880. Query peak rises816 bytes to454688; output/working339320, controller590032 and topology copy629616 stay held. No memory, timing or biological win is inferred. Four fresh children produce three owned checkpoints/reloads; the unchanged independent oracle computes one fresh whole and revalidates twelve retained full vectors.
 
-NEW whole-before-activation, strict/final ORIGINAL whole, first-TOTAL, current options, A0/B0 auxiliary paths, caps, cancellation and ownership remain held. No public trusted-context entry, score token or all-class internal plane is selected. The1324230 duplicate-cell /6616710 recurrence-unit opportunity is UNMEASURED before extraction/path/control changes; no net work, memory or timing saving is required. Source headers may rebuild real dependents. The algorithm’s held src/larch3.cpp hash is component-only: utility owns its selected parser change, and the combined nine-file map must bind the new driver. ROOT captures fresh E8 source-creation CMake snapshots before test registration. Science intends four fresh children, retained twelve full1110 vectors and one independent fresh whole, without adopting old native processes.
+See [complete shared result](../ckit/CAMPAIGN-261.md) and [measured work/cost](../ogi-phylo-results/campaign261-larch293.342ne2jq/run8-completion-docs/actual-native-and-HOST-costs.json). One preserved pre-score HOST gate failure computed0scores/0native; unchanged oracle attempt2 alone supplies the fresh whole. Count once at8/10 after reviewed ROOT documents/audit; two campaigns remain, no successor selected.
 
-Actual completions remain **7/10**; three campaigns remain authorized INCLUDING Run8. This selection claims no implementation, qualification, scientific result or gain. ROOT publishes eleven reviewed documents before source authorization, owns max4 compiler jobs/serial profiles/globalCTest1, and commits independently reviewed/compiled source before canonical tests. Reviewed originals commit before first runtime; science requires a drained ROOT reservation. Later scopes remain unselected; no eleventh campaign.
-
-Current selected RS direction: private paired ORIGINAL-B/C preparation with one temporary inside traversal; full current-D and whole authority remain mandatory. No implementation or gain is recorded.
+Current RS result: private paired original contexts are verified; later current-C and independent whole authority remain intact. No successor direction is selected here.
 
 ## Run7 complete — C260 / App292; 7/10 actual completions
 
@@ -160,7 +158,7 @@ displays. Triple BnB/cache and broader non-ML/NN parity remain unfinished.
 
 ## Active authorization — C254–263 / App286–295
 
-**7/10 new actual completions; authorization ACTIVE.** The completed
+**8/10 new actual completions; authorization ACTIVE.** The completed
 [C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) remains closed and
 unrecounted. This new authorization supersedes its STOP only for ten NEW campaigns.
 Each campaign must advance ckit/C, Larch3 and an explicit libogi implementation
