@@ -1,5 +1,19 @@
 # Larch3 RS implementation direction
 
+## Run10 selected — C263 / App295; 9/10 actual completions
+
+[ROOT selection](../ogi-phylo-results/campaign263-larch295.6uogu3ul/selected-scope.json) selects the LAST authorized campaign, C263 / App295. **9/10 actual completions remain unchanged**; selection records no implementation, qualification or scientific result. The [APP](../ogi-phylo-results/campaign263-larch295.6uogu3ul/app-scope-proposal.json) [scope](../ogi-phylo-results/campaign263-larch295.6uogu3ul/app-scope-review.json) and [Campaign263](../ckit/CAMPAIGN-263.md) define the scientific work.
+
+The three-path allowlist is `src/rs_part_family.cpp`, `include/ogi_phylo/rs_part_types.hpp` and the global-response fields in `src/larch3.cpp`. Private owning-global routing captures exactly B ordinal 1 during the existing A0B1 pass using its original-A0 auxiliary, then replays the completed raw profile at B1 in later nonidentity A groups instead of the active-A boundary. Other B columns retain active-A behavior; B0/original identity paths remain. There is no extra DP/precompute, domain registry, reordered traversal or third simultaneous boundary.
+
+The B owner pins exact original sources, members, ordered child shapes and observation/reference/classes. Complete context/correspondence precedes publication. Both bounded owners retire on failure/cancel and before final ORIGINAL owned whole verification. Eight B-profile numeric diagnostics distinguish complete fills/hits, partial classes/work/copies, raw payload, actual owner charge and retirements; work is a subset of existing context/control phases.
+
+On retained D12, one B fill/replay and 35,520 raw bytes are predictions, not results. Source/evaluated forms may change 1,014→1,488/4,961→4,487; injections remain 11,100, with one additional live profile owner. Fresh current D/root-UA/closure, full 1,110-class bounds, first-TOTAL ordering, global seed, strict ORIGINAL witnesses and final whole remain mandatory. No work, memory, copy, timing or biological win is required; actual fanout and owner overlap must be measured.
+
+ROOT alone admits native work, with at most four compiler jobs globally, serial profiles and one CTest process. Reviewed production is compiled and committed source-first; reviewed original tests commit before first runtime. Preserve failures, actual fanout/RSS and ownership/copy costs; drain before reserved science. At exactly ten verified three-line completions, STOP feature, native, successor and admission work immediately. No eleventh campaign is authorized; finish final truthful documents/audit and mark the goal COMPLETE last.
+
+Current RS direction: finish the authorized bounded raw-profile experiment with independent whole authority and actual resource/copy accounting, then stop at ten. Unrestricted optimization and non-ML/NN parity remain unfinished; no successor is selected.
+
 ## Run9 complete — C262 / App294; 9/10 actual completions
 
 App294 captures one selected-A raw-inside profile during the already-running first-B0 current-context pass, commits only after full class/correspondence success, and replays only for later B choices in that exact group. Original source/observation/member/ordered-shape bindings remain exact; no temporary AB view escapes. Raw rows grant no D, UA, TOTAL, UB or whole-verification authority. Fresh current D/root closure, initial global whole, strict ORIGINAL witnesses and final ORIGINAL owned whole remain mandatory.
