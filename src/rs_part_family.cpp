@@ -148,7 +148,7 @@ bool rs_part_family::initialize_partitioned(const rs_fold& anchor,uint64_t cut,c
 bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,
     bool partitioned,seed_policy seed,error& err,const rs_context* inside_source,
-    rs_context_inside_reuse_metrics* reuse) noexcept {
+    rs_context_inside_reuse_metrics* reuse,const rs_context* auxiliary_inside) noexcept {
   report={};report.anchor_cut=cut;
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family initialized twice");}
   attempted_=true;
@@ -181,7 +181,7 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
     data_=::new(allocation) state{family};
     auto context_limits=limits.kernel;context_limits.work.max_work=limits.kernel.work.max_work-report.work;
     const bool context=inside_source?
-      data_->context.initialize_selected(anchor,cut,family,query,context_limits,report.context,err,inside_source,reuse):
+      data_->context.initialize_selected(anchor,cut,family,query,context_limits,report.context,err,inside_source,reuse,auxiliary_inside):
       data_->context.initialize(anchor,cut,family,query,context_limits,report.context,err);
     if(!add(report.work,report.context.work,err))return false;
     report.context_work=report.context.work;
@@ -1045,10 +1045,26 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
         if(!charge(selector_work,phases.c_selector_work)||!selected)return false;
         if(original){if(cut!=report.anchor_cut[2])return fail(err,errc::invalid_graph,cut,"RS global triple original C selector differs");}
         else{
+          const rs_context* auxiliary_inside=nullptr;
+          if(origins==global_origins::owned_pending){
+            if(!work.take())return false;
+            if(ab[1].derivation==0&&ab[1].partition==0&&ab[1].left==0&&ab[1].right==0){
+              uint64_t original_children[2]{};
+              if(!children(*carrier,report.anchor_cut[1],original_children,work)||!work.take())return false;
+              const auto* row=second.data_->partition(0);
+              if(!row)return fail(err,errc::invalid_graph,0,"RS auxiliary B original row is unavailable");
+              for(unsigned side=0;side<2;++side){
+                if(!work.take())return false;
+                if(row->options[side].empty()||row->options[side][0].source!=0||row->options[side][0].node!=original_children[side])
+                  return fail(err,errc::invalid_graph,side,"RS auxiliary B tuple is not the original source children");
+              }
+              auxiliary_inside=&second.data_->context;
+            }
+          }
           auto next=options;next.kernel=remaining();rs_part_prepare_select_metrics prepared{};
           if(!add(phases.c_rebuilds,1,err))return false;
           const bool built=prepare_corresponding(local,prefix_check::current_carrier,0,*anchor,cut,sources,source_count,third,partitioned,
-            family,query,output,next,prepared,err);
+            family,query,output,next,prepared,err,auxiliary_inside);
           const auto& m=prepared.preparation;const auto& reused=prepared.inside_reuse;
           report.cancelled=report.cancelled||prepared.cancelled||m.cancelled;
           if(!charge(m.work,phases.c_preparation_work)||!charge(prepared.correspondence_work,phases.c_correspondence_work)||
@@ -1404,7 +1420,8 @@ bool rs_part_family::select_disjoint_prefix_selected(rs_part_left_cache* left_ca
 bool rs_part_family::prepare_corresponding(rs_part_family& local,prefix_check check,uint64_t prefix_total,
     const rs_fold& current,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     const rs_part_family& expected,bool partitioned,memory_budget& family,memory_budget& query,
-    const load_options& output,rs_part_family_limits limits,rs_part_prepare_select_metrics& report,error& err) noexcept {
+    const load_options& output,rs_part_family_limits limits,rs_part_prepare_select_metrics& report,error& err,
+    const rs_context* auxiliary_inside) noexcept {
     if(!expected.usable())return fail(err,errc::invalid_graph,0,"RS immediate selection needs a ready original domain");
     if(&query==expected.data_->memory||output.memory==expected.data_->memory)
       return fail(err,errc::invalid_graph,0,"RS immediate selection needs private output/query budgets");
@@ -1413,7 +1430,7 @@ bool rs_part_family::prepare_corresponding(rs_part_family& local,prefix_check ch
     if(current.storage_->observation_owner_!=original_anchor->storage_->observation_owner_)
       return fail(err,errc::unsupported,0,"RS immediate selection needs the same observation backing");
     const bool built=local.initialize_selected(current,cut,sources,source_count,family,query,limits,
-      report.preparation,partitioned,seed_policy::immediate_search,err,&expected.data_->context,&report.inside_reuse);
+      report.preparation,partitioned,seed_policy::immediate_search,err,&expected.data_->context,&report.inside_reuse,auxiliary_inside);
     if(!add(report.work,report.preparation.work,err)||!built)return false;
     const auto before=report.work;meter work{limits.kernel,report.work,report.cancelled,err};
     const auto same_shape=[&](rs_part_option_view left,rs_part_option_view right) noexcept {

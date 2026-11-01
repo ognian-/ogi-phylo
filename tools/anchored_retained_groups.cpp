@@ -4,6 +4,7 @@
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/sampling_view.hpp>
+#include <ogi/io/buffered_fd_sink.hpp>
 #include <stdio.h>
 #include <sys/resource.h>
 #include <fcntl.h>
@@ -153,13 +154,13 @@ bool global_path(buffer<char>& out,const char* prefix,const char* suffix,error& 
   if(!out.resize(size_t(n),err))return false;snprintf(out.data(),out.size(),"%s.%s",prefix,suffix);return true;
 }
 class map_writer {
-  int fd_{-1};buffer<uint8_t> data_;size_t used_{};error& problem_;
+  int fd_{-1};buffer<uint8_t> data_;ogi::io::buffered_fd_sink sink_{};error& problem_;
  public:
   map_writer(memory_budget& memory,error& err):data_{memory,true},problem_{err}{}
   ~map_writer(){if(fd_>=0)close(fd_);}
-  bool open(const char* name){if(!data_.resize(65536,problem_))return false;fd_=::open(name,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0666);return fd_>=0||fail(problem_,errc::io,0,"cannot exclusively create retained anchor map");}
-  bool flush(){size_t at{};while(at<used_){const auto n=write(fd_,data_.data()+at,used_-at);if(n<0&&errno==EINTR)continue;if(n<=0)return fail(problem_,errc::io,0,"retained anchor map write failed");at+=size_t(n);}used_=0;return true;}
-  bool byte(uint8_t n){if(used_==data_.size()&&!flush())return false;data_[used_++]=n;return true;}
+  bool open(const char* name){if(!data_.resize(65536,problem_))return false;fd_=::open(name,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0666);if(fd_<0)return fail(problem_,errc::io,0,"cannot exclusively create retained anchor map");return !sink_.bind(fd_,{data_.data(),data_.size()})||fail(problem_,errc::io,0,"retained anchor map write failed");}
+  bool flush(){return !sink_.flush()||fail(problem_,errc::io,0,"retained anchor map write failed");}
+  bool byte(uint8_t n){return !sink_.byte(n)||fail(problem_,errc::io,0,"retained anchor map write failed");}
   bool number(uint64_t n){for(unsigned shift=0;shift<64;shift+=8)if(!byte(uint8_t(n>>shift)))return false;return true;}
   bool finish(){if(!flush())return false;const auto fd=fd_;fd_=-1;return !close(fd)||fail(problem_,errc::io,0,"retained anchor map close failed");}
 };

@@ -28,7 +28,7 @@ bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& o
 }
 bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_budget& output,memory_budget& query,
     rs_context_limits limits,rs_context_metrics& report,error& err,const rs_context* inside,
-    rs_context_inside_reuse_metrics* reuse) noexcept {
+    rs_context_inside_reuse_metrics* reuse,const rs_context* auxiliary) noexcept {
   report={};report.cut=cut;if(reuse)*reuse={};
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS context initialized twice");}
   attempted_=true;
@@ -50,8 +50,28 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
   }
   const auto& observed=carrier.observations();report.classes=observed.class_count();report.sites=observed.site_count();
   report.logical_leaves=observed.leaf_count();meter work{limits,report.work,report.cancelled,err};
+  uint64_t auxiliary_full=none,auxiliary_cut=none,auxiliary_early_work{};
   const bool completed=[&]() noexcept {
     if(!work.take())return false;
+    if(auxiliary){
+      const auto before=report.work;
+      const bool valid=[&]() noexcept {
+        if(!work.take())return false;
+        if(!inside||!reuse||!auxiliary->usable()||auxiliary==inside)
+          return fail(err,errc::invalid_graph,0,"RS auxiliary inside needs a distinct ready original context");
+        const auto& original=auxiliary->data_->carrier;
+        if(!original.shares_backing(inside->data_->carrier)||
+           carrier.storage_->observation_owner_!=original.storage_->observation_owner_)
+          return fail(err,errc::unsupported,0,"RS auxiliary inside needs the same original and observation backing");
+        if(&query==auxiliary->data_->memory||&output==original.storage_->memory_||&query==original.storage_->memory_||
+           &output==original.storage_->observation_owner_->memory_||&query==original.storage_->observation_owner_->memory_)
+          return fail(err,errc::invalid_graph,0,"RS auxiliary inside aliases original context/source budgets");
+        return true;
+      }();
+      auxiliary_early_work=report.work-before;
+      if(reuse)reuse->binding_work=auxiliary_early_work;
+      if(!valid)return false;
+    }
     if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"RS context tile width must be positive");
     if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"RS context class limit reached");
     if(cut>=carrier.node_count())return fail(err,errc::invalid_graph,cut,"RS context cut is outside the fixed carrier");
@@ -107,15 +127,99 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
         return work.take(0);
       }();
       reuse->binding_work=report.work-before;
+      if(auxiliary&&!checked_add(reuse->binding_work,auxiliary_early_work,reuse->binding_work))
+        return fail(err,errc::overflow,cut,"RS auxiliary binding work overflows");
       if(!bound)return false;
       reuse->source_forms=source_forms;
+      if(auxiliary){
+        const auto auxiliary_before=report.work;uint64_t auxiliary_forms{};
+        const bool bound_auxiliary=[&]() noexcept {
+          if(!work.take())return false;
+          const auto& original=auxiliary->data_->carrier;
+          const auto original_cut=auxiliary->data_->metrics.cut;
+          const auto* root=original.node(original_cut);
+          if(!root||original_cut==original.root()||root->logical_leaf!=none||auxiliary->data_->members.empty()||
+             auxiliary->data_->rows.size()!=report.classes)
+            return fail(err,errc::unsupported,original_cut,"RS auxiliary inside needs a proper internal clade");
+          size_t primary_member{},auxiliary_member{};
+          while(primary_member<tree.members.size()&&auxiliary_member<auxiliary->data_->members.size()){
+            if(!work.take())return false;
+            const auto a=tree.members[primary_member],b=auxiliary->data_->members[auxiliary_member];
+            if(a==b)return fail(err,errc::unsupported,cut,"RS auxiliary inside overlaps the selected clade");
+            if(a<b)++primary_member;else ++auxiliary_member;
+          }
+          // Current form IDs may have changed during AB emission. Bind the
+          // exact member set before comparing the complete ordered subtree.
+          for(size_t id=0;id<tree.nodes.size();++id){
+            if(!work.take())return false;
+            const auto source=tree.nodes[id].source;const auto* node=carrier.node(source);
+            if(!node)return fail(err,errc::invalid_graph,source,"RS auxiliary current node is unavailable");
+            if(source==carrier.root()||node->logical_leaf!=none||node->clade.count!=auxiliary->data_->members.size())continue;
+            auto members=carrier.begin_clade(source);uint64_t rank{};size_t member{};bool equal=true;
+            while(carrier.next_clade(members,rank)){
+              if(!work.take())return false;
+              if(member>=auxiliary->data_->members.size()||rank!=auxiliary->data_->members[member])equal=false;
+              ++member;
+            }
+            if(!equal||member!=auxiliary->data_->members.size())continue;
+            if(auxiliary_full!=none)return fail(err,errc::invalid_graph,source,"RS auxiliary current clade is ambiguous");
+            auxiliary_full=id;
+          }
+          if(auxiliary_full==none)return fail(err,errc::unsupported,original_cut,"RS auxiliary current clade is absent");
+          struct nodes {uint64_t current{},original{};};buffer<nodes> pending{query,true};
+          if(!pending.push({tree.nodes[size_t(auxiliary_full)].source,original_cut},err))return false;
+          query.note_copy(sizeof(nodes));
+          while(!pending.empty()){
+            if(!work.take())return false;
+            const auto pair=pending[pending.size()-1];pending.pop();
+            const auto* a=carrier.node(pair.current);const auto* b=original.node(pair.original);
+            if(!a||!b)return fail(err,errc::invalid_graph,original_cut,"RS auxiliary source node is unavailable");
+            if(!checked_add(auxiliary_forms,1,auxiliary_forms))return fail(err,errc::overflow,original_cut,"RS auxiliary form count overflows");
+            if(a->logical_leaf!=none||b->logical_leaf!=none){
+              if(a->logical_leaf!=b->logical_leaf||a->partition_count||b->partition_count)
+                return fail(err,errc::unsupported,original_cut,"RS auxiliary ordered leaves differ");
+              continue;
+            }
+            const auto* ap=carrier.partition(a->partitions_begin);const auto* bp=original.partition(b->partitions_begin);
+            if(a->partition_count!=1||b->partition_count!=1||!ap||!bp||!ap->slot_count||ap->slot_count!=bp->slot_count)
+              return fail(err,errc::unsupported,original_cut,"RS auxiliary ordered partition differs");
+            for(uint64_t side=0;side<ap->slot_count;++side){
+              if(!work.take())return false;
+              const auto* as=carrier.slot(ap->slots_begin+side);const auto* bs=original.slot(bp->slots_begin+side);
+              if(!as||!bs||as->alternative_count!=1||bs->alternative_count!=1)
+                return fail(err,errc::unsupported,original_cut,"RS auxiliary ordered slots differ");
+              const auto ac=carrier.alternative(as->alternatives_begin),bc=original.alternative(bs->alternatives_begin);
+              if(ac>=pair.current||bc>=pair.original)return fail(err,errc::invalid_graph,original_cut,"RS auxiliary child order is invalid");
+              if(!pending.push({ac,bc},err))return false;
+              query.note_copy(sizeof(nodes));
+            }
+          }
+          for(uint64_t c=0;c<report.classes;++c){
+            if(!work.take())return false;
+            const auto* cls=observed.class_info(c);const auto& row=auxiliary->data_->rows[size_t(c)];
+            if(!cls||row.class_id!=c||row.representative_site!=cls->representative_site||row.weight!=cls->weight||row.reference!=cls->reference)
+              return fail(err,errc::invalid_graph,c,"RS auxiliary class layout differs");
+          }
+          return work.take(0);
+        }();
+        if(!checked_add(reuse->binding_work,report.work-auxiliary_before,reuse->binding_work))
+          return fail(err,errc::overflow,cut,"RS auxiliary binding work overflows");
+        if(!bound_auxiliary)return false;
+        if(!checked_add(reuse->source_forms,auxiliary_forms,reuse->source_forms))
+          return fail(err,errc::overflow,cut,"RS combined inside form count overflows");
+      }
       const bool pruned=[&]() noexcept {
         fixed_tree skeleton{query};buffer<uint64_t> remap{query,true};
         if(!remap.resize(tree.nodes.size(),err))return false;
         for(size_t id=0;id<tree.nodes.size();++id){
           if(!work.take())return false;
           const auto& source=tree.nodes[id];
-          if(source.selected&&id!=tree.cut){remap[id]=none;continue;}
+          bool hidden=source.selected&&id!=tree.cut;
+          if(auxiliary&&source.parent!=none){
+            if(source.parent>=id)return fail(err,errc::invalid_graph,id,"RS auxiliary parent order is invalid");
+            if(id!=auxiliary_full&&(source.parent==auxiliary_full||remap[size_t(source.parent)]==none))hidden=true;
+          }
+          if(hidden){remap[id]=none;continue;}
           remap[id]=skeleton.nodes.size();
           if(!skeleton.nodes.push({source.source,none,source.logical_leaf,0,0,source.selected},err))return false;
           query.note_copy(sizeof(fixed_node));
@@ -127,7 +231,7 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
           if(source.parent!=none&&(source.parent>=remap.size()||remap[size_t(source.parent)]==none))
             return fail(err,errc::invalid_graph,id,"RS inside boundary parent mapping differs");
           target.parent=source.parent==none?none:remap[size_t(source.parent)];target.children_begin=skeleton.children.size();
-          if(id!=tree.cut)for(uint64_t c=0;c<source.child_count;++c){
+          if(id!=tree.cut&&id!=auxiliary_full)for(uint64_t c=0;c<source.child_count;++c){
             if(!work.take())return false;
             const auto child=tree.children[size_t(source.children_begin+c)];
             if(child>=remap.size()||remap[size_t(child)]==none)
@@ -139,6 +243,11 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
         }
         skeleton.cut=remap[size_t(tree.cut)];
         if(skeleton.cut==none)return fail(err,errc::invalid_graph,cut,"RS inside boundary cut mapping differs");
+        if(auxiliary){
+          auxiliary_cut=remap[size_t(auxiliary_full)];
+          if(auxiliary_cut==none||auxiliary_cut==skeleton.cut)
+            return fail(err,errc::invalid_graph,cut,"RS auxiliary cut mapping differs");
+        }
         // Preserve full canonical member inventory, but retire the full
         // source records/remapping before the smaller class tile plane.
         tree.nodes=static_cast<buffer<fixed_node>&&>(skeleton.nodes);
@@ -168,7 +277,9 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
     for(uint64_t first=0;first<report.classes;){
       if(!work.take())return false;
       ++report.tiles;const auto remaining=report.classes-first;const auto count=remaining<width?remaining:width;
-      const bool loaded=inside?inside_boundary_tile(carrier,observed,tree,*inside,first,count,width,plane,selected,
+      const bool loaded=auxiliary?inside_two_boundary_tile(carrier,observed,tree,*inside,auxiliary_cut,*auxiliary,
+        first,count,width,plane,selected,work,report.node_class_cells,reuse->classes_reused):
+        inside?inside_boundary_tile(carrier,observed,tree,*inside,first,count,width,plane,selected,
         work,report.node_class_cells,reuse->classes_reused):
         inside_tile(carrier,observed,tree,first,count,width,plane,selected,work,report.node_class_cells);
       if(!loaded)return false;

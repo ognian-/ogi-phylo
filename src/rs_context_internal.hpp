@@ -64,4 +64,12 @@ bool inside_boundary_tile(const rs_fold& mask_owner,const rs_tree& global_classe
     buffer<message>&,buffer<cost_row>& selected_inside,meter&,uint64_t& node_class_cells,
     uint64_t& reused_classes) noexcept;
 
+// The constructor proves a second, disjoint unchanged subtree. Only the primary
+// cut supplies selected_inside; both roles contribute raw inside messages.
+bool inside_two_boundary_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
+    const fixed_tree& skeleton,const rs_context& primary_inside,uint64_t auxiliary_cut,
+    const rs_context& auxiliary_inside,uint64_t first_class,uint64_t count,uint64_t stride,
+    buffer<message>&,buffer<cost_row>& selected_inside,meter&,uint64_t& node_class_cells,
+    uint64_t& reused_classes) noexcept;
+
 } // namespace ogi_phylo::rs_context_detail

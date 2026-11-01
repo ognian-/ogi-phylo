@@ -22,7 +22,9 @@ struct rs_context_metrics {
   bool prepared{},cancelled{},root_cut{};
 };
 // Value-only progress of private unchanged-inside/current-outside construction.
-// Full carrier/member/class geometry remains in rs_context_metrics.
+// Source forms and reused classes sum full source-subtree forms and boundary-
+// class injections across the fixed primary/optional auxiliary roles. Evaluated
+// forms describe the physical skeleton; full geometry stays in context metrics.
 struct rs_context_inside_reuse_metrics {
   uint64_t binding_work{},source_forms{},evaluated_forms{},classes_reused{};
   bool completed{};
@@ -94,7 +96,8 @@ class rs_context {
   struct state;state* data_{};bool attempted_{};
   friend class rs_part_family;
   bool initialize_selected(const rs_fold&,uint64_t,memory_budget&,memory_budget&,rs_context_limits,
-      rs_context_metrics&,error&,const rs_context*,rs_context_inside_reuse_metrics*) noexcept;
+      rs_context_metrics&,error&,const rs_context*,rs_context_inside_reuse_metrics*,
+      const rs_context* =nullptr) noexcept;
  public:
   rs_context() noexcept=default;
   ~rs_context();
