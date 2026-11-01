@@ -63,6 +63,8 @@ def fields(test, row, declared, observations, mode, tile=4):
     whole = 119 * classes
     S = declared['axes'][0]['derivations'] * declared['axes'][1]['derivations']
     dc = declared['axes'][2]['derivations']
+    # Owning workspace only: A>0/B original ordinal0 is the extra boundary.
+    auxiliary = declared['axes'][0]['derivations'] - 1
     tiles = (classes + tile - 1) // tile
     gains = len(expected['strict_gains'])
     emissions = tuple(declared['trees'][prefix * dc] for prefix in range(1, S))
@@ -103,8 +105,8 @@ def fields(test, row, declared, observations, mode, tile=4):
     g = dict(prefixes_started=S, prefixes_completed=S, ab_materializations=S - 1, original_ab_reuses=1,
              working_restorations=S - 1, ab_verification_work=0, c_rebuilds=S - 1,
              c_preparation_seed_verifications=0, c_context_inside_reuses=S - 1,
-             c_context_reused_forms=7 * (S - 1), c_context_evaluated_forms=21 * (S - 1),
-             c_context_reused_classes=classes * (S - 1), bounds=len(expected['bounds']),
+             c_context_reused_forms=7 * (S - 1 + auxiliary), c_context_evaluated_forms=21 * (S - 1) - 6 * auxiliary,
+             c_context_reused_classes=classes * (S - 1 + auxiliary), bounds=len(expected['bounds']),
              bound_tiles=len(expected['bounds']) * tiles, bound_node_class_cells=bound_cells * classes,
              left_branches=len(expected['bounds']), right_branches=len(expected['contextual']),
              pruned_prefixes=sum(entry['pruned'] for entry in expected['bounds']),
