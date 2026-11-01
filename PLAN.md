@@ -1,16 +1,16 @@
 # ogi-phylo / larch3 development plan
 
-## Run10 selected — C263 / App295; 9/10 actual completions
+## Run10 complete — C263 / App295; 10/10 actual completions
 
-[ROOT selection](../ogi-phylo-results/campaign263-larch295.6uogu3ul/selected-scope.json) selects the LAST authorized campaign, C263 / App295. **9/10 actual completions remain unchanged**; selection records no implementation, qualification or scientific result. The [APP](../ogi-phylo-results/campaign263-larch295.6uogu3ul/app-scope-proposal.json) [scope](../ogi-phylo-results/campaign263-larch295.6uogu3ul/app-scope-review.json) and [Campaign263](../ckit/CAMPAIGN-263.md) define the scientific work.
+App295 captures exactly one B-ordinal-1 raw-inside profile during the existing A0B1 pass, then replays it as the sole auxiliary at B1 in later A groups. Other columns retain active-A behavior. No extra DP/precompute, domain registry, outside D/UA/TOTAL/UB cache or whole-verification authority is introduced. Exact original owners, members, selected child shape and class/reference layout remain bound; both profiles retire before final ORIGINAL owned whole verification.
 
-The three-path allowlist is `src/rs_part_family.cpp`, `include/ogi_phylo/rs_part_types.hpp` and the global-response fields in `src/larch3.cpp`. Private owning-global routing captures exactly B ordinal 1 during the existing A0B1 pass using its original-A0 auxiliary, then replays the completed raw profile at B1 in later nonidentity A groups instead of the active-A boundary. Other B columns retain active-A behavior; B0/original identity paths remain. There is no extra DP/precompute, domain registry, reordered traversal or third simultaneous boundary.
+The [combined source epoch](../ogi-phylo-results/campaign263-larch295.6uogu3ul/app-source-first.json) and [reviewed original tests](../ogi-phylo-results/campaign263-larch295.6uogu3ul/app-tests-manifest.json) qualify 45/45 checks first across three profiles. Known CLI calls are 492, including 216 new calls; complete legacy utility child totals are unquantified. Four fresh scientific children create three owned checkpoints and three fresh reloads after source/bank retirement. ROOT executes the independently authored HOST oracle once for the sole fresh whole, after retained-domain revalidation; the [report](../ogi-phylo-results/campaign263-larch295.6uogu3ul/app-independent-first-b-profile-score-report.json) and [manual review](../ogi-phylo-results/campaign263-larch295.6uogu3ul/app-data-review.json) retain all 1,110 patterns/29,903 sites/597 names, D12, first 0, TOTAL 1,606 and UA 0.
 
-The B owner pins exact original sources, members, ordered child shapes and observation/reference/classes. Complete context/correspondence precedes publication. Both bounded owners retire on failure/cancel and before final ORIGINAL owned whole verification. Eight B-profile numeric diagnostics distinguish complete fills/hits, partial classes/work/copies, raw payload, actual owner charge and retirements; work is a subset of existing context/control phases.
+A and B each fill/hit once and capture/replay 1,110 classes. Each raw payload is 35,520 bytes; A/B owner peak charges are 38,904/40,800. Context geometry is 1,488 source forms/4,487 evaluated forms/11,100 injections. Global work falls from 49,659,922 to 47,052,247: context −2,607,684 plus control +9; original preparation stays 7,663,850. Profile work is already within those phases.
 
-On retained D12, one B fill/replay and 35,520 raw bytes are predictions, not results. Source/evaluated forms may change 1,014→1,488/4,961→4,487; injections remain 11,100, with one additional live profile owner. Fresh current D/root-UA/closure, full 1,110-class bounds, first-TOTAL ordering, global seed, strict ORIGINAL witnesses and final whole remain mandatory. No work, memory, copy, timing or biological win is required; actual fanout and owner overlap must be measured.
+Query peak reaches 506,312 (+40,800), scratch peak 500,408 (+37,848), and tracked copies 3,127,008 (−848). Current query/working storage returns to zero; other peaks remain held. This is a finite-domain work observation, not a memory, timing, biological or unrestricted-optimum claim.
 
-ROOT alone admits native work, with at most four compiler jobs globally, serial profiles and one CTest process. Reviewed production is compiled and committed source-first; reviewed original tests commit before first runtime. Preserve failures, actual fanout/RSS and ownership/copy costs; drain before reserved science. At exactly ten verified three-line completions, STOP feature, native, successor and admission work immediately. No eleventh campaign is authorized; finish final truthful documents/audit and mark the goal COMPLETE last.
+The finite authorization is COMPLETE at 10/10: zero campaigns remain. Feature, native and successor work and native admission are STOPPED; no eleventh campaign is authorized. Finish final documentation and proportionate closure audit, then ROOT marks the goal COMPLETE last. Full C coverage, grammar migration, non-ML/NN parity and release qualification remain unfinished.
 
 ## Run9 complete — C262 / App294; 9/10 actual completions
 
@@ -168,30 +168,26 @@ independent whole computations agree; three native children publish two owned
 checkpoints after bank retirement and reload both. Exactness covers these twelve
 displays. Triple BnB/cache and broader non-ML/NN parity remain unfinished.
 
-## Active authorization — C254–263 / App286–295
+## Completed authorization — C254–263 / App286–295
 
-**9/10 new actual completions; authorization ACTIVE.** The completed
-[C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) remains closed and
-unrecounted. This new authorization supersedes its STOP only for ten NEW campaigns.
-Each campaign must advance ckit/C, Larch3 and an explicit libogi implementation
-or production-adoption frontier. Utility review, unchanged epochs and “existing
-utilities suffice” notes alone do not supply a completion. Mature shared
-contracts and concrete consumer consolidation qualify; speculative APIs do not.
+**10/10 new actual completions; authorization COMPLETE.** Zero campaigns remain.
+Feature/native/successor work and native admission are STOPPED; no eleventh campaign is authorized.
+The ten new independently verified C, Larch3 and utility results are counted once;
+the earlier [C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) stays closed and unrecounted.
 
-Choose each next bounded scope from the preceding implemented, independently
-reviewed and verified result. No ten-scope preassignment. Follow
-[shared scope](../ckit/CAMPAIGNS-254-263.md),
-[active utility plan](../libogi/PLAN-CONSUMER-UTILITIES.md),
+Reviewed production was compiled/committed source-first and reviewed original tests
+committed before first runtime. Actual failures, repair epochs, costs, source
+authority and user changes remain preserved in each result; no release, full-C
+or non-ML/NN parity completion is implied by this finite batch. No successor scope is selected.
+
+Follow the closed [shared scope](../ckit/CAMPAIGNS-254-263.md),
+[utility plan](../libogi/PLAN-CONSUMER-UTILITIES.md),
 [utility results](../libogi/CONSUMER-UTILITIES-RESULTS.md),
-[actual ledger](../ogi-phylo-results/ten254-state.json) and the
+[actual ledger](../ogi-phylo-results/ten254-state.json) and
 [full contract](../ogi-phylo-results/ten254-goal.txt).
-ROOT owns max4 compiler jobs globally and all native admission; authors do not
-build. Production is reviewed/compiled/committed source-first; original reviewed
-tests commit before first runtime. Preserve actual failures and user changes;
-local commits, no push. At exactly ten verified three-line completions STOP
-feature/native/successor work immediately; no eleventh. Finish documents and
-closure audit, then mark the tool goal COMPLETE last. Full C/grammar migration,
-non-ML/NN parity and release remain unfinished.
+Finish final truthful documentation and the proportionate current/history/link/ledger/native-idle/preservation audit,
+then ROOT marks the tool goal COMPLETE LAST. Local commits only; no push.
+
 
 ## Current authorization — C244–253 / App276–285
 
