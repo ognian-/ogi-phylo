@@ -35,6 +35,10 @@ struct inside_dag {
 };
 struct message {uint64_t minimum{};uint8_t states{};};
 struct cost_row {uint64_t cost[4]{};};
+struct inside_profile_tile {
+  uint64_t cut{__UINT64_MAX__};buffer<cost_row>* capture{};const buffer<cost_row>* replay{};
+  uint64_t captured{},replayed{},work{};
+};
 
 // Natural infeasible-state infinity absorbs addition; finite costs may not
 // overflow into that reserved value.
@@ -76,6 +80,10 @@ bool inside_two_boundary_tile(const rs_fold& mask_owner,const rs_tree& global_cl
     const fixed_tree& skeleton,const rs_context& primary_inside,uint64_t auxiliary_cut,
     const rs_context& auxiliary_inside,uint64_t first_class,uint64_t count,uint64_t stride,
     buffer<message>&,buffer<cost_row>& selected_inside,meter&,uint64_t& node_class_cells,
+    uint64_t& reused_classes) noexcept;
+bool inside_active_profile_tile(const rs_fold&,const rs_tree&,const fixed_tree&,const rs_context& primary_inside,
+    const rs_context* auxiliary_inside,uint64_t auxiliary_cut,inside_profile_tile&,uint64_t first_class,
+    uint64_t count,uint64_t stride,buffer<message>&,buffer<cost_row>&,meter&,uint64_t& node_class_cells,
     uint64_t& reused_classes) noexcept;
 
 } // namespace ogi_phylo::rs_context_detail

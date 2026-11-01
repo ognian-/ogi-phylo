@@ -11,6 +11,35 @@ rs_status failure_status(const error& err) noexcept {
   return err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
 }
 }
+struct rs_context::active_profile::state {
+  profile_binding key{};rs_fold original{},sources[2]{};
+  buffer<cost_row> rows;buffer<uint64_t> members;
+  uint64_t forms{},captured{},replayed{};bool ready{},stage_complete{};
+  explicit state(memory_budget& memory) noexcept:rows{memory,true},members{memory,true}{}
+};
+rs_context::active_profile::~active_profile(){release();}
+bool rs_context::active_profile::ready() const noexcept{return data_&&data_->ready;}
+void rs_context::active_profile::release() noexcept {
+  if(data_){data_->~state();memory_->deallocate(data_);data_=nullptr;}
+  charge_=0;
+}
+bool rs_context::active_profile::retire(error& err) noexcept {
+  if(!data_)return true;
+  if(!checked_add(retirements,1,retirements))return fail(err,errc::overflow,0,"RS active A retirement count overflows");
+  release();return true;
+}
+bool rs_context::active_profile::commit(profile_role role,error& err) noexcept {
+  if(!data_||!data_->stage_complete)return fail(err,errc::invalid_graph,0,"RS active A profile has no complete context/correspondence");
+  if(role==profile_role::capture){
+    if(data_->ready||data_->captured!=data_->rows.size())return fail(err,errc::invalid_graph,0,"RS active A capture is incomplete");
+    if(!checked_add(fills,1,fills))return fail(err,errc::overflow,0,"RS active A fill count overflows");
+    data_->ready=true;
+  }else if(role==profile_role::replay){
+    if(!data_->ready||data_->replayed!=data_->rows.size())return fail(err,errc::invalid_graph,0,"RS active A replay is incomplete");
+    if(!checked_add(hits,1,hits))return fail(err,errc::overflow,0,"RS active A hit count overflows");
+  }else return fail(err,errc::invalid_graph,0,"RS active A commit role is invalid");
+  data_->stage_complete=false;return true;
+}
 rs_context::~rs_context(){if(data_){auto* memory=data_->memory;data_->~state();memory->deallocate(data_);}}
 bool rs_context::usable() const noexcept{return data_&&data_->ready;}
 uint64_t rs_context::row_count() const noexcept{return usable()?data_->rows.size():0;}
@@ -28,7 +57,8 @@ bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& o
 }
 bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_budget& output,memory_budget& query,
     rs_context_limits limits,rs_context_metrics& report,error& err,const rs_context* inside,
-    rs_context_inside_reuse_metrics* reuse,const rs_context* auxiliary) noexcept {
+    rs_context_inside_reuse_metrics* reuse,const rs_context* auxiliary,active_profile* profile,
+    const profile_binding* binding,profile_role role) noexcept {
   report={};report.cut=cut;if(reuse)*reuse={};
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS context initialized twice");}
   attempted_=true;
@@ -50,9 +80,11 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
   }
   const auto& observed=carrier.observations();report.classes=observed.class_count();report.sites=observed.site_count();
   report.logical_leaves=observed.leaf_count();meter work{limits,report.work,report.cancelled,err};
-  uint64_t auxiliary_full=none,auxiliary_cut=none,auxiliary_early_work{};
+  uint64_t auxiliary_full=none,auxiliary_cut=none,auxiliary_early_work{},profile_full=none,profile_cut=none;
+  const bool replay=profile&&role==profile_role::replay;
   const bool completed=[&]() noexcept {
     if(!work.take())return false;
+    if(profile&&(!inside||!reuse||!binding))return fail(err,errc::invalid_graph,cut,"RS active A profile needs a primary original context");
     if(auxiliary){
       const auto before=report.work;
       const bool valid=[&]() noexcept {
@@ -208,6 +240,161 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
         if(!checked_add(reuse->source_forms,auxiliary_forms,reuse->source_forms))
           return fail(err,errc::overflow,cut,"RS combined inside form count overflows");
       }
+      if(profile){
+        const auto before=report.work;
+        const bool bound_profile=[&]() noexcept {
+          if(!work.take())return false;
+          if(!binding||!binding->family||!binding->original||!inside||!reuse||profile->memory_!=&query||
+             !binding->group||role==profile_role::none||(replay&&auxiliary)||(!replay&&!auxiliary))
+            return fail(err,errc::invalid_graph,cut,"RS active A profile request is invalid");
+          const auto& original=*binding->original;
+          if(!original.fixed_storage()||!original.shares_backing(inside->data_->carrier)||
+             original.storage_->observation_owner_!=carrier.storage_->observation_owner_)
+            return fail(err,errc::unsupported,cut,"RS active A original/class backing differs");
+          for(unsigned side=0;side<2;++side){
+            if(!work.take())return false;
+            const auto* source=binding->sources[side];
+            if(!source||!source->fixed_storage()||!source->node(binding->nodes[side]))
+              return fail(err,errc::invalid_graph,side,"RS active A selected source is unavailable");
+            if(&query==source->storage_->memory_||&output==source->storage_->memory_||
+               &query==source->storage_->observation_owner_->memory_||&output==source->storage_->observation_owner_->memory_)
+              return fail(err,errc::invalid_graph,side,"RS active A source aliases private budgets");
+          }
+          if(role==profile_role::capture){
+            if(profile->populated())return fail(err,errc::invalid_graph,0,"RS active A capture owner is not empty");
+            const auto* node=original.node(binding->cut);
+            if(!node||binding->cut==original.root()||node->logical_leaf!=none||node->clade.count>__SIZE_MAX__)
+              return fail(err,errc::unsupported,binding->cut,"RS active A original cut is invalid");
+            const auto record_charge=[&](uint64_t start) noexcept {
+              if(!checked_add(profile->charge_,query.current()-start,profile->charge_))
+                return fail(err,errc::overflow,0,"RS active A charge overflows");
+              if(profile->charge_>profile->peak_charge_bytes)profile->peak_charge_bytes=profile->charge_;
+              return true;
+            };
+            auto start=query.current();auto* allocation=query.allocate(sizeof(active_profile::state),err);
+            if(!allocation)return false;
+            profile->data_=::new(allocation) active_profile::state{query};
+            if(!record_charge(start))return false;
+            auto& stored=*profile->data_;stored.key=*binding;
+            stored.key.original=nullptr;stored.key.sources[0]=stored.key.sources[1]=nullptr;
+            if(!stored.original.share_from(original,err))return false;
+            for(unsigned side=0;side<2;++side)if(!stored.sources[side].share_from(*binding->sources[side],err))return false;
+            start=query.current();const bool members=stored.members.resize(size_t(node->clade.count),err);
+            if(!record_charge(start)||!members)return false;
+            auto cursor=original.begin_clade(binding->cut);uint64_t rank{};size_t at{};
+            while(original.next_clade(cursor,rank)){
+              if(!work.take())return false;
+              if(at>=stored.members.size()||rank>=report.logical_leaves||(at&&stored.members[at-1]>=rank))
+                return fail(err,errc::invalid_graph,rank,"RS active A original members are invalid");
+              stored.members[at++]=rank;query.note_copy(sizeof(uint64_t));
+            }
+            if(!at||at!=stored.members.size())return fail(err,errc::invalid_graph,binding->cut,"RS active A member count differs");
+            uint64_t payload{};
+            if(!checked_mul(report.classes,sizeof(cost_row),payload)||report.classes>__SIZE_MAX__||payload>__SIZE_MAX__)
+              return fail(err,errc::overflow,0,"RS active A rows overflow");
+            start=query.current();const bool rows=stored.rows.resize(size_t(report.classes),err);
+            if(!record_charge(start)||!rows)return false;
+            if(payload>profile->peak_payload_bytes)profile->peak_payload_bytes=payload;
+          }else if(!profile->ready())return fail(err,errc::invalid_graph,0,"RS active A replay is not ready");
+          auto& stored=*profile->data_;const auto& key=stored.key;
+          if(key.family!=binding->family||key.cut!=binding->cut||key.group!=binding->group||key.partition!=binding->partition||
+             key.choices[0]!=binding->choices[0]||key.choices[1]!=binding->choices[1]||
+             !stored.original.shares_backing(original)||stored.rows.size()!=report.classes)
+            return fail(err,errc::invalid_graph,0,"RS active A group/owner/class binding differs");
+          for(unsigned side=0;side<2;++side){
+            if(!work.take())return false;
+            if(key.nodes[side]!=binding->nodes[side]||!stored.sources[side].shares_backing(*binding->sources[side]))
+              return fail(err,errc::invalid_graph,side,"RS active A ordered source option differs");
+          }
+          stored.stage_complete=false;stored.replayed=0;
+          const auto disjoint=[&](const buffer<uint64_t>& members) noexcept {
+            size_t a{},b{};
+            while(a<members.size()&&b<stored.members.size()){
+              if(!work.take())return false;
+              if(members[a]==stored.members[b])return fail(err,errc::unsupported,cut,"RS active A overlaps another boundary");
+              if(members[a]<stored.members[b])++a;else ++b;
+            }
+            return true;
+          };
+          if(!disjoint(tree.members)||(auxiliary&&!disjoint(auxiliary->data_->members)))return false;
+          for(size_t id=0;id<tree.nodes.size();++id){
+            if(!work.take())return false;
+            const auto source=tree.nodes[id].source;const auto* node=carrier.node(source);
+            if(!node||source==carrier.root()||node->logical_leaf!=none||node->clade.count!=stored.members.size())continue;
+            auto cursor=carrier.begin_clade(source);uint64_t rank{};size_t at{};bool equal=true;
+            while(carrier.next_clade(cursor,rank)){
+              if(!work.take())return false;
+              if(at>=stored.members.size()||rank!=stored.members[at])equal=false;
+              ++at;
+            }
+            if(!equal||at!=stored.members.size())continue;
+            if(profile_full!=none)return fail(err,errc::invalid_graph,source,"RS active A cut is ambiguous");
+            profile_full=id;
+          }
+          if(profile_full==none)return fail(err,errc::unsupported,binding->cut,"RS active A current cut is absent");
+          buffer<uint64_t> actual_members{query,true};
+          if(!fixed_members(tree,profile_full,actual_members,query,work))return false;
+          if(actual_members.size()!=stored.members.size())return fail(err,errc::invalid_graph,binding->cut,"RS active A current member count differs");
+          for(size_t i=0;i<actual_members.size();++i){
+            if(!work.take())return false;
+            if(actual_members[i]!=stored.members[i])return fail(err,errc::unsupported,binding->cut,"RS active A current members differ");
+          }
+          const auto current_root=tree.nodes[size_t(profile_full)].source;const auto* root=carrier.node(current_root);
+          const auto* partition=root?carrier.partition(root->partitions_begin):nullptr;
+          if(!root||root->partition_count!=1||!partition||partition->slot_count!=2)
+            return fail(err,errc::unsupported,current_root,"RS active A root is not ordered binary");
+          struct pair {uint64_t current{},original{};unsigned side{};};buffer<pair> pending{query,true};uint64_t forms=1;
+          for(unsigned side=0;side<2;++side){
+            if(!work.take())return false;
+            const auto* slot=carrier.slot(partition->slots_begin+side);
+            if(!slot||slot->alternative_count!=1)return fail(err,errc::unsupported,side,"RS active A root has choices");
+            if(!pending.push({carrier.alternative(slot->alternatives_begin),key.nodes[side],side},err))return false;
+            query.note_copy(sizeof(pair));
+          }
+          while(!pending.empty()){
+            if(!work.take())return false;
+            const auto at=pending[pending.size()-1];pending.pop();const auto& source=stored.sources[at.side];
+            const auto* a=carrier.node(at.current);const auto* b=source.node(at.original);
+            if(!a||!b)return fail(err,errc::invalid_graph,0,"RS active A shape node is absent");
+            if(!checked_add(forms,1,forms))return fail(err,errc::overflow,0,"RS active A forms overflow");
+            if(a->logical_leaf!=none||b->logical_leaf!=none){
+              if(a->logical_leaf!=b->logical_leaf||a->partition_count||b->partition_count)
+                return fail(err,errc::unsupported,0,"RS active A ordered leaves differ");
+              continue;
+            }
+            const auto* ap=carrier.partition(a->partitions_begin);const auto* bp=source.partition(b->partitions_begin);
+            if(a->partition_count!=1||b->partition_count!=1||!ap||!bp||ap->slot_count!=2||bp->slot_count!=2)
+              return fail(err,errc::unsupported,0,"RS active A ordered partitions differ");
+            for(unsigned side=0;side<2;++side){
+              if(!work.take())return false;
+              const auto* as=carrier.slot(ap->slots_begin+side);const auto* bs=source.slot(bp->slots_begin+side);
+              if(!as||!bs||as->alternative_count!=1||bs->alternative_count!=1)
+                return fail(err,errc::unsupported,0,"RS active A ordered slots differ");
+              const auto ac=carrier.alternative(as->alternatives_begin),bc=source.alternative(bs->alternatives_begin);
+              if(ac>=at.current||bc>=at.original)return fail(err,errc::invalid_graph,0,"RS active A child order is invalid");
+              if(!pending.push({ac,bc,at.side},err))return false;
+              query.note_copy(sizeof(pair));
+            }
+          }
+          if(replay&&forms!=stored.forms)return fail(err,errc::invalid_graph,0,"RS active A form binding differs");
+          stored.forms=forms;
+          for(uint64_t c=0;c<report.classes;++c){
+            if(!work.take())return false;
+            const auto* a=observed.class_info(c);const auto* b=stored.original.observations().class_info(c);
+            if(!a||!b||a->representative_site!=b->representative_site||a->weight!=b->weight||a->reference!=b->reference)
+              return fail(err,errc::invalid_graph,c,"RS active A class layout differs");
+          }
+          if(replay){
+            auxiliary_full=profile_full;
+            if(!checked_add(reuse->source_forms,stored.forms,reuse->source_forms))return fail(err,errc::overflow,0,"RS active A reused forms overflow");
+          }
+          return work.take(0);
+        }();
+        if(!checked_add(profile->work,report.work-before,profile->work)||
+           !checked_add(reuse->binding_work,report.work-before,reuse->binding_work))
+          return fail(err,errc::overflow,0,"RS active A binding work overflows");
+        if(!bound_profile)return false;
+      }
       const bool pruned=[&]() noexcept {
         fixed_tree skeleton{query};buffer<uint64_t> remap{query,true};
         if(!remap.resize(tree.nodes.size(),err))return false;
@@ -215,7 +402,7 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
           if(!work.take())return false;
           const auto& source=tree.nodes[id];
           bool hidden=source.selected&&id!=tree.cut;
-          if(auxiliary&&source.parent!=none){
+          if((auxiliary||replay)&&source.parent!=none){
             if(source.parent>=id)return fail(err,errc::invalid_graph,id,"RS auxiliary parent order is invalid");
             if(id!=auxiliary_full&&(source.parent==auxiliary_full||remap[size_t(source.parent)]==none))hidden=true;
           }
@@ -243,10 +430,15 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
         }
         skeleton.cut=remap[size_t(tree.cut)];
         if(skeleton.cut==none)return fail(err,errc::invalid_graph,cut,"RS inside boundary cut mapping differs");
-        if(auxiliary){
+        if(auxiliary||replay){
           auxiliary_cut=remap[size_t(auxiliary_full)];
           if(auxiliary_cut==none||auxiliary_cut==skeleton.cut)
             return fail(err,errc::invalid_graph,cut,"RS auxiliary cut mapping differs");
+        }
+        if(profile){
+          profile_cut=remap[size_t(profile_full)];
+          if(profile_cut==none||profile_cut==skeleton.cut)
+            return fail(err,errc::invalid_graph,cut,"RS active A cut mapping differs");
         }
         // Preserve full canonical member inventory, but retire the full
         // source records/remapping before the smaller class tile plane.
@@ -277,11 +469,29 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
     for(uint64_t first=0;first<report.classes;){
       if(!work.take())return false;
       ++report.tiles;const auto remaining=report.classes-first;const auto count=remaining<width?remaining:width;
-      const bool loaded=auxiliary?inside_two_boundary_tile(carrier,observed,tree,*inside,auxiliary_cut,*auxiliary,
+      inside_profile_tile profile_tile{};
+      if(profile){
+        profile_tile.cut=profile_cut;
+        if(replay)profile_tile.replay=&profile->data_->rows;else profile_tile.capture=&profile->data_->rows;
+      }
+      const bool loaded=profile?inside_active_profile_tile(carrier,observed,tree,*inside,auxiliary,auxiliary_cut,profile_tile,
+        first,count,width,plane,selected,work,report.node_class_cells,reuse->classes_reused):
+        auxiliary?inside_two_boundary_tile(carrier,observed,tree,*inside,auxiliary_cut,*auxiliary,
         first,count,width,plane,selected,work,report.node_class_cells,reuse->classes_reused):
         inside?inside_boundary_tile(carrier,observed,tree,*inside,first,count,width,plane,selected,
         work,report.node_class_cells,reuse->classes_reused):
         inside_tile(carrier,observed,tree,first,count,width,plane,selected,work,report.node_class_cells);
+      if(profile){
+        auto& stored=*profile->data_;uint64_t bytes{};
+        if(!checked_add(profile->work,profile_tile.work,profile->work)||
+           !checked_add(profile->capture_classes,profile_tile.captured,profile->capture_classes)||
+           !checked_add(profile->replay_classes,profile_tile.replayed,profile->replay_classes)||
+           !checked_add(stored.captured,profile_tile.captured,stored.captured)||
+           !checked_add(stored.replayed,profile_tile.replayed,stored.replayed)||
+           !checked_mul(profile_tile.captured,sizeof(cost_row),bytes))
+          return fail(err,errc::overflow,first,"RS active A progress overflows");
+        query.note_copy(bytes);
+      }
       if(!loaded)return false;
       for(uint64_t column=0;column<count;++column){
         if(!work.take())return false;
@@ -337,6 +547,12 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
       first+=count;
     }
     if(!work.take(0)||!data_->carrier.share_from(carrier,err))return false;
+    if(profile){
+      auto& stored=*profile->data_;
+      if((replay?stored.replayed:stored.captured)!=report.classes)
+        return fail(err,errc::invalid_graph,cut,"RS active A context did not consume every class");
+      stored.stage_complete=true;
+    }
     report.baseline_total=baseline_total;report.baseline_ua=baseline_ua;report.identity_total=identity_total;
     return true;
   }();

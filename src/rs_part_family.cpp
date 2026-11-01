@@ -148,12 +148,13 @@ bool rs_part_family::initialize_partitioned(const rs_fold& anchor,uint64_t cut,c
 bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,
     bool partitioned,seed_policy seed,error& err,const rs_context* inside_source,
-    rs_context_inside_reuse_metrics* reuse,const rs_context* auxiliary_inside,rs_context* owned_context) noexcept {
+    rs_context_inside_reuse_metrics* reuse,const rs_context* auxiliary_inside,rs_context* owned_context,
+    active_profile* profile,const profile_binding* binding,profile_role role) noexcept {
   report={};report.anchor_cut=cut;
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family initialized twice");}
   attempted_=true;
   if(owned_context){
-    if(seed!=seed_policy::immediate_search||inside_source||reuse||auxiliary_inside){
+    if(seed!=seed_policy::immediate_search||inside_source||reuse||auxiliary_inside||profile){
       report.status=rs_status::invalid;return fail(err,errc::invalid_graph,cut,"RS paired context is private to pending original families");
     }
     if(!owned_context->inspect(report.context,err)){report.status=part_failure(err);return false;}
@@ -193,7 +194,7 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
       context=data_->context.adopt_pair_context(*owned_context,anchor,cut,family,err);
     }else{
       context=inside_source?
-        data_->context.initialize_selected(anchor,cut,family,query,context_limits,report.context,err,inside_source,reuse,auxiliary_inside):
+        data_->context.initialize_selected(anchor,cut,family,query,context_limits,report.context,err,inside_source,reuse,auxiliary_inside,profile,binding,role):
         data_->context.initialize(anchor,cut,family,query,context_limits,report.context,err);
       if(!add(report.work,report.context.work,err))return false;
       report.context_work=report.context.work;
@@ -925,6 +926,16 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
   if(destination.attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS global triple output initialized twice");}
   const auto& limits=options.kernel;meter work{limits,report.work,report.cancelled,err};
   const rs_part_family* const families[]{this,&second,&third};uint64_t upper{},upper_ua{};
+  active_profile profile{query};uint64_t active_group=none;
+  const auto profile_control=[&](uint64_t amount) noexcept {
+    const auto before=report.work;const bool taken=work.take(amount);
+    return add(profile.work,report.work-before,err)&&taken;
+  };
+  const auto retire_profile=[&]() noexcept {
+    if(!profile.populated())return true;
+    const bool billed=profile_control(1);const bool retired=profile.retire(err);
+    return billed&&retired;
+  };
   const auto charge=[&](uint64_t amount,uint64_t& phase) noexcept {return add(report.work,amount,err)&&add(phase,amount,err);};
   const auto remaining=[&]() noexcept {auto next=limits;next.work.max_work-=report.work;return next;};
   const auto emission=[&](const pair_display& emitted,uint64_t& phase) noexcept {
@@ -1053,6 +1064,13 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
       if(!work.take()||!add(phases.prefixes_started,1,err))return false;
       rs_part_pair_choice ab[2]{};
       if(!resolve(0,ordinal/report.side_derivations[1],ab[0])||!resolve(1,ordinal%report.side_derivations[1],ab[1]))return false;
+      if(origins==global_origins::owned_pending){
+        if(!profile_control(1))return false;
+        if(active_group!=ab[0].derivation){
+          if(!retire_profile())return false;
+          active_group=ab[0].derivation;
+        }
+      }
       const bool original=ordinal==0&&ab[0].derivation==0&&ab[1].derivation==0&&ab[0].partition==0&&ab[0].left==0&&ab[0].right==0&&
         ab[1].partition==0&&ab[1].left==0&&ab[1].right==0;
       const bool prefix_completed=[&]() noexcept {
@@ -1101,10 +1119,26 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
               }
             }
           }
+          profile_binding binding{};active_profile* active=nullptr;auto role=profile_role::none;
+          if(origins==global_origins::owned_pending&&ab[0].derivation&&report.side_derivations[1]>1){
+            if(!profile_control(1))return false;
+            const auto* row=data_->partition(ab[0].partition);
+            if(!row)return fail(err,errc::invalid_graph,ab[0].partition,"RS active A group row is absent");
+            binding.family=this;binding.original=carrier;binding.cut=report.anchor_cut[0];binding.group=ab[0].derivation;
+            binding.partition=ab[0].partition;binding.choices[0]=ab[0].left;binding.choices[1]=ab[0].right;
+            for(unsigned side=0;side<2;++side){
+              if(!profile_control(1))return false;
+              if(binding.choices[side]>=row->options[side].size())return fail(err,errc::invalid_graph,side,"RS active A group option is absent");
+              const auto option=row->options[side][size_t(binding.choices[side])];
+              binding.sources[side]=data_->source(option.source,err);if(!binding.sources[side])return false;
+              binding.nodes[side]=option.node;
+            }
+            active=&profile;role=ab[1].derivation?profile_role::replay:profile_role::capture;
+          }
           auto next=options;next.kernel=remaining();rs_part_prepare_select_metrics prepared{};
           if(!add(phases.c_rebuilds,1,err))return false;
           const bool built=prepare_corresponding(local,prefix_check::current_carrier,0,*anchor,cut,sources,source_count,third,partitioned,
-            family,query,output,next,prepared,err,auxiliary_inside);
+            family,query,output,next,prepared,err,auxiliary_inside,active,active?&binding:nullptr,role);
           const auto& m=prepared.preparation;const auto& reused=prepared.inside_reuse;
           report.cancelled=report.cancelled||prepared.cancelled||m.cancelled;
           if(!charge(m.work,phases.c_preparation_work)||!charge(prepared.correspondence_work,phases.c_correspondence_work)||
@@ -1179,6 +1213,7 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
     }
     uint64_t covered{};if(!checked_add(report.candidates_scored,phases.covered_derivations,covered)||covered!=report.derivations)
       return fail(err,errc::invalid_graph,covered,"RS global triple did not cover the complete original product");
+    if(!retire_profile())return false;
     pair_display final{};
     const bool emitted=materialize_disjoint_product(display_finish::owned_verified,families,report.selected,destination,output,query,remaining(),final,err);
     report.verification=final.verification;
@@ -1188,6 +1223,11 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
     for(unsigned side=0;side<3;++side)report.selected_row[side]=families[side]->data_->partition(report.selected[side].partition)->metrics;
     report.score=upper;report.ua_score=upper_ua;report.selected_identity=!report.selected_derivation;report.improved=upper<report.baseline_total;return true;
   }();
+  if(!retire_profile())completed=false;
+  phases.a_profile_fills=profile.fills;phases.a_profile_hits=profile.hits;
+  phases.a_profile_capture_classes=profile.capture_classes;phases.a_profile_replay_classes=profile.replay_classes;
+  phases.a_profile_work=profile.work;phases.a_profile_peak_payload_bytes=profile.peak_payload_bytes;
+  phases.a_profile_peak_charge_bytes=profile.peak_charge_bytes;phases.a_profile_retirements=profile.retirements;
   // Context/binding/whole counters above are subsets. These phase counters
   // partition the operation, including all failed and cancelled prefixes.
   uint64_t phase_sum=report.identity_work;
@@ -1461,7 +1501,7 @@ bool rs_part_family::prepare_corresponding(rs_part_family& local,prefix_check ch
     const rs_fold& current,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     const rs_part_family& expected,bool partitioned,memory_budget& family,memory_budget& query,
     const load_options& output,rs_part_family_limits limits,rs_part_prepare_select_metrics& report,error& err,
-    const rs_context* auxiliary_inside) noexcept {
+    const rs_context* auxiliary_inside,active_profile* profile,const profile_binding* binding,profile_role role) noexcept {
     if(!expected.usable())return fail(err,errc::invalid_graph,0,"RS immediate selection needs a ready original domain");
     if(&query==expected.data_->memory||output.memory==expected.data_->memory)
       return fail(err,errc::invalid_graph,0,"RS immediate selection needs private output/query budgets");
@@ -1470,7 +1510,8 @@ bool rs_part_family::prepare_corresponding(rs_part_family& local,prefix_check ch
     if(current.storage_->observation_owner_!=original_anchor->storage_->observation_owner_)
       return fail(err,errc::unsupported,0,"RS immediate selection needs the same observation backing");
     const bool built=local.initialize_selected(current,cut,sources,source_count,family,query,limits,
-      report.preparation,partitioned,seed_policy::immediate_search,err,&expected.data_->context,&report.inside_reuse,auxiliary_inside);
+      report.preparation,partitioned,seed_policy::immediate_search,err,&expected.data_->context,&report.inside_reuse,auxiliary_inside,
+      nullptr,profile,binding,role);
     if(!add(report.work,report.preparation.work,err)||!built)return false;
     const auto before=report.work;meter work{limits.kernel,report.work,report.cancelled,err};
     const auto same_shape=[&](rs_part_option_view left,rs_part_option_view right) noexcept {
@@ -1534,6 +1575,7 @@ bool rs_part_family::prepare_corresponding(rs_part_family& local,prefix_check ch
     }();
     report.correspondence_work=report.work-before;report.correspondence_completed=corresponds;
     if(!corresponds)return false;
+    if(profile&&!profile->commit(role,err))return false;
     return true;
 }
 bool rs_part_family::prepare_and_select_selected(prefix_check check,uint64_t prefix_total,const rs_fold& current,uint64_t cut,

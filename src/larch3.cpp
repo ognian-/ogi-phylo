@@ -3240,7 +3240,11 @@ bool part_bank_response_triple_global(FILE* output,const workspace& owner,const 
     {"global_provisional_gains",g.provisional_gains},
     {"global_incumbent_work",g.incumbent_work},
     {"global_incumbent_score_work",g.incumbent_score_work},
-    {"global_incumbent_node_class_cells",g.incumbent_node_class_cells}
+    {"global_incumbent_node_class_cells",g.incumbent_node_class_cells},
+    {"global_a_profile_fills",g.a_profile_fills},{"global_a_profile_hits",g.a_profile_hits},
+    {"global_a_profile_capture_classes",g.a_profile_capture_classes},{"global_a_profile_replay_classes",g.a_profile_replay_classes},
+    {"global_a_profile_work",g.a_profile_work},{"global_a_profile_peak_payload_bytes",g.a_profile_peak_payload_bytes},
+    {"global_a_profile_peak_charge_bytes",g.a_profile_peak_charge_bytes},{"global_a_profile_retirements",g.a_profile_retirements}
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
     part_bank_response_file_budget(output,report.working,"working")&&fputc('\n',output)!=EOF;

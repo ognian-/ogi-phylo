@@ -314,7 +314,7 @@ bool inside_dag_tile(const rs_fold& mask_owner,const rs_tree& global_classes,con
 
 static bool inside_boundary_tile_selected(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
     const rs_context& original_inside,const rs_context* auxiliary_inside,uint64_t auxiliary_cut,
-    uint64_t first_class,uint64_t count,uint64_t stride,
+    inside_profile_tile* profile,uint64_t first_class,uint64_t count,uint64_t stride,
     buffer<message>& plane,buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells,
     uint64_t& reused_classes) noexcept {
   if(!work.take(0))return false;
@@ -332,6 +332,20 @@ static bool inside_boundary_tile_selected(const rs_fold& mask_owner,const rs_tre
     if(!auxiliary_cut||auxiliary_cut>=tree.nodes.size()||auxiliary_cut==tree.cut)
       return fail(work.err,errc::invalid_graph,auxiliary_cut,"RS auxiliary boundary cut is invalid");
   }
+  const auto profile_take=[&](uint64_t amount) noexcept {
+    const auto before=work.work;const bool taken=work.take(amount);
+    if(!checked_add(profile->work,work.work-before,profile->work))
+      return fail(work.err,errc::overflow,0,"RS active A profile work overflows");
+    return taken;
+  };
+  if(profile){
+    if(!profile_take(1))return false;
+    if(bool(profile->capture)==bool(profile->replay)||!profile->cut||profile->cut>=tree.nodes.size()||profile->cut==tree.cut||
+       (profile->replay&&auxiliary_inside)||(profile->capture&&auxiliary_inside&&profile->cut==auxiliary_cut)||
+       (profile->capture&&profile->capture->size()!=global_classes.class_count())||
+       (profile->replay&&profile->replay->size()!=global_classes.class_count()))
+      return fail(work.err,errc::invalid_graph,0,"RS active A profile tile binding is invalid");
+  }
   if(first_class>global_classes.class_count()||count>global_classes.class_count()-first_class||count>stride)
     return fail(work.err,errc::invalid_graph,first_class,"RS inside boundary class span is invalid");
   uint64_t cells{};
@@ -341,7 +355,8 @@ static bool inside_boundary_tile_selected(const rs_fold& mask_owner,const rs_tre
     return fail(work.err,errc::invalid_graph,0,"RS inside boundary buffers are too small");
   for(size_t id=tree.nodes.size();id-- >0;){
     const auto& node=tree.nodes[id];const bool primary=id==tree.cut;
-    const bool boundary=primary||(auxiliary_inside&&id==auxiliary_cut);
+    const bool raw_profile=profile&&profile->replay&&id==profile->cut;
+    const bool boundary=primary||(auxiliary_inside&&id==auxiliary_cut)||raw_profile;
     if(node.children_begin>tree.children.size()||node.child_count>tree.children.size()-node.children_begin)
       return fail(work.err,errc::invalid_graph,node.source,"RS inside boundary child span is invalid");
     if(boundary?(node.logical_leaf!=none||node.child_count):
@@ -354,7 +369,12 @@ static bool inside_boundary_tile_selected(const rs_fold& mask_owner,const rs_tre
       const auto class_id=first_class+column;const auto* cls=global_classes.class_info(class_id);
       if(!cls)return fail(work.err,errc::invalid_graph,class_id,"RS inside boundary class is invalid");
       cost_row inside{};for(unsigned state=0;state<4;++state)inside.cost[state]=infinity;
-      if(boundary){
+      if(raw_profile){
+        if(!checked_add(profile->work,1,profile->work))return fail(work.err,errc::overflow,class_id,"RS active A profile work overflows");
+        const auto& row=(*profile->replay)[size_t(class_id)];
+        for(unsigned state=0;state<4;++state){if(!profile_take(1))return false;inside.cost[state]=row.cost[state];}
+        if(!checked_add(profile->replayed,1,profile->replayed))return fail(work.err,errc::overflow,class_id,"RS active A replay count overflows");
+      }else if(boundary){
         const auto* row=primary?original_inside.row(class_id):auxiliary_inside->row(class_id);
         if(!row||row->class_id!=class_id||row->representative_site!=cls->representative_site||
            row->weight!=cls->weight||row->reference!=cls->reference)
@@ -392,6 +412,11 @@ static bool inside_boundary_tile_selected(const rs_fold& mask_owner,const rs_tre
       if(boundary){
         if(!checked_add(reused_classes,1,reused_classes))return fail(work.err,errc::overflow,class_id,"RS inside boundary class counter overflows");
       }
+      if(profile&&profile->capture&&id==profile->cut){
+        if(!profile_take(4))return false;
+        (*profile->capture)[size_t(class_id)]=inside;
+        if(!checked_add(profile->captured,1,profile->captured))return fail(work.err,errc::overflow,class_id,"RS active A capture count overflows");
+      }
     }
   }
   return work.take(0);
@@ -401,7 +426,7 @@ bool inside_boundary_tile(const rs_fold& mask_owner,const rs_tree& global_classe
     const rs_context& original_inside,uint64_t first_class,uint64_t count,uint64_t stride,
     buffer<message>& plane,buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells,
     uint64_t& reused_classes) noexcept {
-  return inside_boundary_tile_selected(mask_owner,global_classes,tree,original_inside,nullptr,none,
+  return inside_boundary_tile_selected(mask_owner,global_classes,tree,original_inside,nullptr,none,nullptr,
     first_class,count,stride,plane,selected_inside,work,node_class_cells,reused_classes);
 }
 
@@ -409,7 +434,15 @@ bool inside_two_boundary_tile(const rs_fold& mask_owner,const rs_tree& global_cl
     const rs_context& primary_inside,uint64_t auxiliary_cut,const rs_context& auxiliary_inside,
     uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,
     buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells,uint64_t& reused_classes) noexcept {
-  return inside_boundary_tile_selected(mask_owner,global_classes,tree,primary_inside,&auxiliary_inside,auxiliary_cut,
+  return inside_boundary_tile_selected(mask_owner,global_classes,tree,primary_inside,&auxiliary_inside,auxiliary_cut,nullptr,
+    first_class,count,stride,plane,selected_inside,work,node_class_cells,reused_classes);
+}
+
+bool inside_active_profile_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
+    const rs_context& primary_inside,const rs_context* auxiliary_inside,uint64_t auxiliary_cut,inside_profile_tile& profile,
+    uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,buffer<cost_row>& selected_inside,
+    meter& work,uint64_t& node_class_cells,uint64_t& reused_classes) noexcept {
+  return inside_boundary_tile_selected(mask_owner,global_classes,tree,primary_inside,auxiliary_inside,auxiliary_cut,&profile,
     first_class,count,stride,plane,selected_inside,work,node_class_cells,reused_classes);
 }
 

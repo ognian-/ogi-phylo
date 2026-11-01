@@ -83,6 +83,9 @@ class rs_part_family {
   enum class display_finish : uint8_t {owned_verified,immediate_selection};
   enum class prefix_check : uint8_t {current_carrier,emitted_context};
   enum class global_origins : uint8_t {verified_families,owned_pending};
+  using active_profile=rs_context::active_profile;
+  using profile_binding=rs_context::profile_binding;
+  using profile_role=rs_context::profile_role;
   bool materialize_selected(display_finish,uint64_t,uint64_t,uint64_t,rs_fold&,const load_options&,
       memory_budget&,rs_context_limits,rs_part_display_metrics&,error&) const noexcept;
   static bool prepare_and_select_selected(prefix_check,uint64_t,const rs_fold&,uint64_t,const rs_fold* const*,size_t,
@@ -91,7 +94,8 @@ class rs_part_family {
       rs_part_bound_policy =rs_part_bound_policy::complete) noexcept;
   static bool prepare_corresponding(rs_part_family&,prefix_check,uint64_t,const rs_fold&,uint64_t,
       const rs_fold* const*,size_t,const rs_part_family&,bool,memory_budget&,memory_budget&,const load_options&,
-      rs_part_family_limits,rs_part_prepare_select_metrics&,error&,const rs_context* =nullptr) noexcept;
+      rs_part_family_limits,rs_part_prepare_select_metrics&,error&,const rs_context* =nullptr,
+      active_profile* =nullptr,const profile_binding* =nullptr,profile_role =profile_role::none) noexcept;
   bool score_display_selected(bool,uint64_t,uint64_t,uint64_t,memory_budget&,rs_context_limits,
       rs_part_display_metrics&,error&) const noexcept;
   bool bound_selected(uint64_t,uint64_t,const rs_fold&,memory_budget&,rs_context_limits,
@@ -108,7 +112,8 @@ class rs_part_family {
   bool initialize_selected(const rs_fold&,uint64_t,const rs_fold* const*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_part_family_metrics&,bool,seed_policy,error&,
       const rs_context* =nullptr,rs_context_inside_reuse_metrics* =nullptr,const rs_context* =nullptr,
-      rs_context* =nullptr) noexcept;
+      rs_context* =nullptr,active_profile* =nullptr,const profile_binding* =nullptr,
+      profile_role =profile_role::none) noexcept;
   bool materialize_disjoint(display_finish,const rs_part_family&,const rs_part_pair_choice (&)[2],rs_fold&,
       const load_options&,memory_budget&,rs_context_limits,pair_display&,error&) const noexcept;
   bool materialize_disjoint_selected(display_finish,const rs_part_family&,const rs_part_pair_choice (&)[2],

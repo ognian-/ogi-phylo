@@ -95,9 +95,25 @@ class rs_part_family;
 class rs_context {
   struct state;state* data_{};bool attempted_{};
   friend class rs_part_family;
+  enum class profile_role : uint8_t {none,capture,replay};
+  struct profile_binding {
+    const rs_part_family* family{};const rs_fold* original{};const rs_fold* sources[2]{};
+    uint64_t cut{},nodes[2]{},group{},partition{},choices[2]{};
+  };
+  struct active_profile {
+    struct state;state* data_{};memory_budget* memory_{};uint64_t charge_{};
+    uint64_t fills{},hits{},capture_classes{},replay_classes{},work{},peak_payload_bytes{},peak_charge_bytes{},retirements{};
+    explicit active_profile(memory_budget& memory) noexcept:memory_{&memory}{}
+    ~active_profile();
+    active_profile(const active_profile&)=delete;active_profile& operator=(const active_profile&)=delete;
+    bool ready() const noexcept;bool populated() const noexcept{return data_!=nullptr;}
+    bool retire(error&) noexcept;bool commit(profile_role,error&) noexcept;
+    void release() noexcept;
+  };
   bool initialize_selected(const rs_fold&,uint64_t,memory_budget&,memory_budget&,rs_context_limits,
       rs_context_metrics&,error&,const rs_context*,rs_context_inside_reuse_metrics*,
-      const rs_context* =nullptr) noexcept;
+      const rs_context* =nullptr,active_profile* =nullptr,const profile_binding* =nullptr,
+      profile_role =profile_role::none) noexcept;
   bool initialize_pair_selected(rs_context&,const rs_fold&,uint64_t,uint64_t,
       memory_budget&,memory_budget&,rs_context_limits,rs_context_metrics&,rs_context_metrics&,error&) noexcept;
   bool adopt_pair_context(rs_context&,const rs_fold&,uint64_t,memory_budget&,error&) noexcept;

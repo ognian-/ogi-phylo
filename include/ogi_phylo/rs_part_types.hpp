@@ -132,5 +132,8 @@ struct rs_part_triple_global_metrics {
   uint64_t bound_work{},bounds{},bound_tiles{},bound_node_class_cells{},left_branches{},right_branches{};
   uint64_t pruned_prefixes{},covered_derivations{},candidate_score_work{},candidate_tiles{},candidate_node_class_cells{};
   uint64_t provisional_gains{},incumbent_work{},incumbent_score_work{},incumbent_node_class_cells{};
+  // Active selected-A raw profile; work is already in context/control phases.
+  uint64_t a_profile_fills{},a_profile_hits{},a_profile_capture_classes{},a_profile_replay_classes{};
+  uint64_t a_profile_work{},a_profile_peak_payload_bytes{},a_profile_peak_charge_bytes{},a_profile_retirements{};
 };
 } // namespace ogi_phylo
