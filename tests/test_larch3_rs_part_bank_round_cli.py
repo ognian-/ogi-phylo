@@ -197,7 +197,7 @@ class RsPartBankRoundCli(unittest.TestCase):
 
     def test_invalid_new_syntax_rejects_before_submission_effects(self):
         invalid = ('rs_part_bank_round();', 'rs_part_bank_round(out);', 'rs_part_bank_round(out,b);',
-                   'rs_part_bank_round(out,b,1);', 'rs_part_bank_round(out,b,1,2,3);',
+                   'rs_part_bank_round(out,b,18446744073709551616);', 'rs_part_bank_round(out,b,1,2,3);',
                    'rs_part_bank_round("out",b,1,2);', 'rs_part_bank_round(out,"b",1,2);',
                    'rs_part_bank_round(out,b,18446744073709551616,2);',
                    'rs_part_bank_round(out,b,0,18446744073709551616);',
