@@ -1,28 +1,24 @@
 # ogi-phylo campaign results
 
-## Run5 selected — C258 / App290; 4/10 actual completions
+## Run5 complete — C258 / App290; 5/10 actual completions
 
-C258 separates compact function-header and entry bindings from body statements.
-All current arity, combined-local, body, expression and MIR limits remain in
-force; parameter memory and ABI coverage retain their existing boundaries.
-The change follows the verified 32-argument frontend accounting obstruction.
+App290 owns original B/C preparation and global search in one synchronous compiled operation. B/C remain hidden and unready until one genuinely NEW whole original witness matches BOTH complete contextual TOTAL/UA and full class completion. Only then may the private owners activate and seed the global UB. Every strict ORIGINAL witness and final ORIGINAL owned whole check remain mandatory. Preparation snapshots honestly report unverified seeds/work0; the actual query whole is retained. No caller seed/UB token, public bypass or escaped pending owner is introduced. Public verified-family, local-BnB, pair/OFF, grammar, report layout and codecs stay held. [App source-first](../ogi-phylo-results/campaign258-larch290.shuppztn/app-source-first.json) binds three algorithm files plus the utility adopter at `851768ceddf07e7e3eff326f6be9620e62286411`.
 
-App290 owns original B/C preparation inside the global query. One fresh whole
-original witness must validate both complete contexts before private activation
-or any global upper bound. Strict-improvement and final owned whole checks stay
-required. Existing verified-family entry points and local/pair/OFF behavior stay
-held. The preceding query used 73,499,983 work; any further saving is unmeasured.
+[App qualification](../ogi-phylo-results/campaign258-larch290.shuppztn/app-qualification.json) records33 qualified/34 actual CTests: ten original Release passes retained, one affected new-native retry and FIRST ASan11/UBSan11 pass. A new-test compile error referenced nonexistent context.completed; its correction checks prepared and full class completion. The first new-native runtime exceeded the documented borrowed workspace-provider lifetime; a scope-only fixture repair retains that provider through witness destruction while named slots/families/source wrappers retire before verification. Both failures and all actual costs remain preserved; production repairs and quota changes are zero. Nine scenes,45 fixed API calls and bounded probes/caps remain held. No new CLI is added; known global56/local70 counters total378 across profiles, excluding uninstrumented legacy utility children.
 
-The libogi line adopts the existing buffered FD sink in scored-SPR map output,
-keeping its byte format, budgeted scratch, descriptor ownership and error policy
-local. No new generic API is planned. Reference builds remain OFF.
+[Primary science](../ogi-phylo-results/campaign258-larch290.shuppztn/seedtree-global-preparation-receipt.json) and [independent manual review](../ogi-phylo-results/campaign258-larch290.shuppztn/app-data-review.json) pass the full597-name/29903-site/1110-pattern, outside255, A2×B3×C2 control. Fresh OFF uses104004645 work, old local-BnB109237686 and the new owning global query61587465. Global scores one tuple and covers eleven through six complete-class bounds; first ordinal0 remains TOTAL1606/UA0. Original B/C preparation drops26199711→14287191 by omitting two duplicate5956260 whole checks. Two actual context-validation units change global control348→350; net query saving versus Run4 is11912518. Required fresh global, strict and final whole authority is intact.
 
-[Selected scope](../ogi-phylo-results/campaign258-larch290.shuppztn/selected-scope.json)
-binds all three independent scope reviews and disjoint production ownership.
-Implementation, focused qualification and full-pattern science remain pending.
-Count remains 4/10. Six campaigns remain authorized, including this one; no later
-scope is selected. Full C, grammar migration, non-ML/NN parity and release
-qualification remain unfinished.
+Four fresh native children comprise one producer and three fresh reloads. Three identical owned checkpoints survive bank/source retirement with full observations/reference identity. [Independent score report](../ogi-phylo-results/campaign258-larch290.shuppztn/app-independent-global-preparation-score-report.json) computes ONE fresh selected whole and compares twelve retained1110-class vectors without recomputing them; it launches zero native children. All actual source/test epochs, owned outputs and lifetime/censor contracts are independently bound.
+
+Primary-wrapper wall3.551528692s includes native-child wall1.574444884s/CPU1.571680s/max60904KiB; the independent HOST whole uses separate wall4.726618939s/max54780KiB. Sum327872076 covers reported primary work counters only. Nine explicit rs_score lines separately report preparation1746114/scoring53606340, including nonzero fresh reload scoring; nested phase counters are not added again. No isolated timing/RSS or biological improvement is claimed.
+
+C’s current profiles now pass63/72 under [the final test epoch](../ogi-phylo-results/campaign258-larch290.shuppztn/c-current-tests-runtime-repair5.json); [C qualification](../ogi-phylo-results/campaign258-larch290.shuppztn/c-qualification.json) binds those completed profiles. Production remains unchanged after all test failures.
+
+The utility line adopts existing `ogi::io::buffered_fd_sink` in scored-SPR owned map output. Scratch budgeting, byte format, descriptor ownership, flush/close diagnostics and publication remain consumer policy; generic Libogi APIs/source stay held. [Utility source-first](../ogi-phylo-results/campaign258-larch290.shuppztn/libogi-source-first.json) records this one production adoption within the App commit/builds. [Consumer qualification](../ogi-phylo-results/campaign258-larch290.shuppztn/libogi-qualification.json) records9 qualified/9 actual checks WITHIN App33/34, with zero standalone utility runtime or extra CTest attempts. Reference/larch2 builds remain OFF.
+
+Production compilation is30 TUs:21 C plus9 App, with utility already included. Actual test compilation is52 C plus26 App, and seven separate diagnostic TUs bring the total to115. Maximum production compiler RSS is202088KiB; test compiler RSS251248KiB and CTest runtime RSS526004KiB describe different scopes. The six production warnings are C’s preserved baseline; the single renamed-main diagnostic warning is separate. All final frontend builds are warning-free. Command wall sums are not elapsed campaign time.
+
+This coordinated result counts once at5/10 after ROOT’s reviewed documentation publication and completion audit. Five campaigns remain authorized; no later scope is selected or preassigned. Full C, grammar migration, broader RS/non-ML/NN parity and release qualification remain unfinished.
 
 ## Run4 complete — C257 / App289; 4/10 actual completions
 
@@ -106,7 +102,7 @@ displays. Triple BnB/cache and broader non-ML/NN parity remain unfinished.
 
 ## Active authorization — C254–263 / App286–295
 
-**4/10 new actual completions; authorization ACTIVE.** The completed
+**5/10 new actual completions; authorization ACTIVE.** The completed
 [C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) remains closed and
 unrecounted. This new authorization supersedes its STOP only for ten NEW campaigns.
 Each campaign must advance ckit/C, Larch3 and an explicit libogi implementation
