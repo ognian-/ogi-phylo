@@ -215,7 +215,7 @@ inline prediction strict_prediction(const literal& tree,uint64_t anchor) {
     result.selected[0]=left.pairs[result.ordinals[0]];result.selected[1]=right.pairs[result.ordinals[1]];
     result.donors[0]=move(tree,result.selected[0]);result.donors[1]=move(tree,result.selected[1]);
     if(cherry(result.donors[0],0,2)&&cherry(result.donors[1],3,5))return result;
-  }ROUND_CHECK(false);return {};
+  }ROUND_CHECK(false);return prediction{};
 }
 inline void observations(const rs_fold& fold,const f::data& data) {
   error err{};ROUND_CHECK(fold.node_count()==15&&fold.observations().leaf_count()==8&&
