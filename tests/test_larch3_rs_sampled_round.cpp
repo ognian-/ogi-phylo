@@ -99,7 +99,7 @@ void native_selector(const char* path,const t::data& data,storage_backend backen
           {.memory=&donor_owner,.storage=backend},query,{},proposal,err)&&proposal.completed&&proposal.verified);
         rs_union_metrics united{};CHECK(language.union_from(*source,donor,
           {.memory=&language_owner,.storage=backend},query,{},united,err)&&united.prepared&&
-          language.usable()&&!language.fixed_storage()&&!query.current());
+          language.usable()&&language.metrics().root_union&&!query.current());
         auto union_state=uint64_t{41};rs_locus_selection_metrics denied{};
         CHECK(!language.select_spr_locus(min,max,union_state,{},denied,err)&&err.code==errc::unsupported&&
           denied.status==rs_status::unsupported&&!denied.completed&&!denied.selected&&!denied.no_eligible&&
