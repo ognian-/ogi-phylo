@@ -424,8 +424,7 @@ def checkpoint(path):
         else:
             raise AssertionError("unexpected native checkpoint field")
     assert reference and nodes[0] == []
-    if identity is None:
-        identity = b""
+    identity = b"" if identity is None else identity
     assert set(edges) == set(nodes) - {0}
     roots = [child for child, (parent, _, _) in edges.items() if parent == 0]
     assert len(roots) == 1
