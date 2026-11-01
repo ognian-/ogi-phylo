@@ -1059,6 +1059,20 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
                   return fail(err,errc::invalid_graph,side,"RS auxiliary B tuple is not the original source children");
               }
               auxiliary_inside=&second.data_->context;
+            }else{
+              if(!work.take())return false;
+              if(ab[0].derivation==0&&ab[0].partition==0&&ab[0].left==0&&ab[0].right==0){
+                uint64_t original_children[2]{};
+                if(!children(*carrier,report.anchor_cut[0],original_children,work)||!work.take())return false;
+                const auto* row=data_->partition(0);
+                if(!row)return fail(err,errc::invalid_graph,0,"RS auxiliary A original row is unavailable");
+                for(unsigned side=0;side<2;++side){
+                  if(!work.take())return false;
+                  if(row->options[side].empty()||row->options[side][0].source!=0||row->options[side][0].node!=original_children[side])
+                    return fail(err,errc::invalid_graph,side,"RS auxiliary A tuple is not the original source children");
+                }
+                auxiliary_inside=&data_->context;
+              }
             }
           }
           auto next=options;next.kernel=remaining();rs_part_prepare_select_metrics prepared{};
