@@ -50,7 +50,7 @@ void complete(const result& r,scene s,bool owning){
   CHECK(g.prefixes_started==S&&g.prefixes_completed==S&&g.original_ab_reuses==1&&g.c_rebuilds==S-1&&!g.c_preparation_seed_verifications&&!g.ab_verification_work);
   const unsigned at[]{want.a,want.b,want.c};for(unsigned i=0;i<3;++i){const auto expected=choice(s,i,at[i]);CHECK(q.selected[i].partition==expected.partition&&q.selected[i].left==expected.left&&q.selected[i].right==expected.right&&q.selected[i].derivation==expected.derivation);}
   if(!owning){zero_profile(g);CHECK(g.c_context_reused_forms==7*(S-1)&&g.c_context_evaluated_forms==21*(S-1));return;}
-  const uint64_t groups=db(s)>1?da(s)-1:0,hits=groups*(db(s)-1);
+  const uint64_t groups=db(s)>1?da(s)-1:0,hits=groups*(db(s)>1?db(s)-2:0);
   CHECK(g.a_profile_fills==groups&&g.a_profile_hits==hits&&g.a_profile_capture_classes==groups*C&&g.a_profile_replay_classes==hits*C&&g.a_profile_retirements==groups&&g.a_profile_peak_payload_bytes==(groups?32*C:0)&&g.a_profile_work>0);
   CHECK(g.c_context_inside_reuses==S-1&&g.c_context_reused_forms==14*(S-1)&&g.c_context_evaluated_forms==15*(S-1)&&g.c_context_reused_classes==2*C*(S-1));
   if(groups)CHECK(g.a_profile_peak_charge_bytes>g.a_profile_peak_payload_bytes);else CHECK(!g.a_profile_peak_charge_bytes);
@@ -70,17 +70,17 @@ observation probe(const rs_part_family& a,const rs_fold& original,const rs_fold*
   }
   for(unsigned i=0;i<4;++i){CHECK(budgets[i]->current()==observed.baselines[i]);bytes(kept[i]);budgets[i]->deallocate(kept[i]);CHECK(!budgets[i]->current());}return observed;
 }
-uint64_t milestone(const observation& r,unsigned stage){return stage<2?r.report.g.a_profile_capture_classes:stage==2?r.report.g.a_profile_replay_classes:r.report.g.a_profile_hits;}
+uint64_t milestone(const observation& r,unsigned stage){return stage<2?r.report.g.a_profile_capture_classes:stage==2?r.report.g.b_profile_replay_classes:r.report.g.b_profile_hits;}
 void limits_and_partial(const rs_part_family& a,const rs_fold& original,const rs_fold*const* donors,size_t count,scene s,const observation& full){
   phase="same owning operation four charged budget planes and cumulative exact/one-less";
-  for(unsigned kind=0;kind<5;++kind)for(unsigned exact=0;exact<2;++exact){uint64_t capacities[]{8*mib,64*mib,8*mib,output_cap(s)};uint64_t cap=none;if(kind<4)capacities[kind]=full.peaks[kind]-uint64_t(!exact);else cap=work(full.report)-uint64_t(!exact);const auto r=probe(a,original,donors,count,s,1,cap,capacities);CHECK(r.ok==bool(exact));if(kind==4&&!exact){CHECK(r.report.g.a_profile_fills==1&&r.report.g.a_profile_hits==1&&r.report.g.a_profile_capture_classes==7&&r.report.g.a_profile_replay_classes==7&&r.report.g.a_profile_retirements==1&&r.report.q.final_work>0);}}
+  for(unsigned kind=0;kind<5;++kind)for(unsigned exact=0;exact<2;++exact){uint64_t capacities[]{8*mib,64*mib,8*mib,output_cap(s)};uint64_t cap=none;if(kind<4)capacities[kind]=full.peaks[kind]-uint64_t(!exact);else cap=work(full.report)-uint64_t(!exact);const auto r=probe(a,original,donors,count,s,1,cap,capacities);CHECK(r.ok==bool(exact));if(kind==4&&!exact){CHECK(r.report.g.a_profile_fills==1&&!r.report.g.a_profile_hits&&r.report.g.a_profile_capture_classes==7&&!r.report.g.a_profile_replay_classes&&r.report.g.a_profile_retirements==1&&r.report.g.b_profile_fills==1&&r.report.g.b_profile_hits==1&&r.report.g.b_profile_capture_classes==7&&r.report.g.b_profile_replay_classes==7&&r.report.g.b_profile_retirements==1&&r.report.q.final_work>0);}}
   phase="finite same-operation prefix caps distinguish partial rows from committed profile";
   uint64_t previous{};for(unsigned stage=0;stage<4;++stage){const uint64_t required=stage==1?7:1;uint64_t lo{},hi=work(full.report);while(lo<hi){const auto mid=lo+(hi-lo)/2;const auto r=probe(a,original,donors,count,s,1,mid);if(milestone(r,stage)>=required)hi=mid;else lo=mid+1;}
     const auto r=probe(a,original,donors,count,s,1,lo);CHECK(lo>previous&&lo<work(full.report)&&!r.ok&&r.report.g.a_profile_retirements==1&&r.report.g.a_profile_peak_payload_bytes==224&&r.report.g.a_profile_peak_charge_bytes>224);previous=lo;
     if(stage==0)CHECK(r.report.g.a_profile_capture_classes==1&&!r.report.g.a_profile_fills&&!r.report.g.a_profile_replay_classes&&!r.report.g.a_profile_hits&&r.report.g.prefixes_completed==2);
     if(stage==1)CHECK(r.report.g.a_profile_capture_classes==7&&!r.report.g.a_profile_fills&&!r.report.g.a_profile_replay_classes&&!r.report.g.a_profile_hits&&r.report.g.prefixes_completed==2);
-    if(stage==2)CHECK(r.report.g.a_profile_capture_classes==7&&r.report.g.a_profile_fills==1&&r.report.g.a_profile_replay_classes==1&&!r.report.g.a_profile_hits&&r.report.g.prefixes_completed==3);
-    if(stage==3)CHECK(r.report.g.a_profile_capture_classes==7&&r.report.g.a_profile_fills==1&&r.report.g.a_profile_replay_classes==7&&r.report.g.a_profile_hits==1&&r.report.g.prefixes_completed==3);
+    if(stage==2)CHECK(r.report.g.a_profile_capture_classes==7&&r.report.g.a_profile_fills==1&&!r.report.g.a_profile_replay_classes&&!r.report.g.a_profile_hits&&r.report.g.b_profile_capture_classes==7&&r.report.g.b_profile_fills==1&&r.report.g.b_profile_replay_classes==1&&!r.report.g.b_profile_hits&&r.report.g.b_profile_retirements==1&&r.report.g.prefixes_completed==3);
+    if(stage==3)CHECK(r.report.g.a_profile_capture_classes==7&&r.report.g.a_profile_fills==1&&!r.report.g.a_profile_replay_classes&&!r.report.g.a_profile_hits&&r.report.g.b_profile_capture_classes==7&&r.report.g.b_profile_fills==1&&r.report.g.b_profile_replay_classes==7&&r.report.g.b_profile_hits==1&&r.report.g.b_profile_retirements==1&&r.report.g.prefixes_completed==3);
   }
   phase="pre-profile cancellation/class/cut/alias failures publish no owner or scalar authority";
   for(unsigned kind=0;kind<4;++kind){memory_budget output{mib},working{8*mib},family{64*mib},query{8*mib};error e{};ogi::stop_source stop{};auto limits=policy(1);if(!kind){CHECK(stop.request_stop());limits.kernel.cancellation=stop.get_token();}if(kind==1)limits.kernel.max_classes=6;

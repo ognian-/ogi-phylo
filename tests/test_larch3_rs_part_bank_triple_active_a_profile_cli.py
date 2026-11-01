@@ -105,7 +105,7 @@ class ActiveAProfileCli(unittest.TestCase):
             da, db = (axis['derivations'] for axis in declared['axes'][:2])
             groups = da - 1 if db > 1 else 0
             classes = len(set(zip(observations[0], *observations[1])))
-            hits = groups * (db - 1)
+            hits = groups * max(db - 2, 0)
             wanted = dict(fills=groups, hits=hits, capture_classes=groups * classes,
                           replay_classes=hits * classes, retirements=groups,
                           peak_payload_bytes=32 * classes if groups else 0)

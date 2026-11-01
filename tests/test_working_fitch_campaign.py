@@ -34,6 +34,52 @@ class WorkingFitchCampaign(unittest.TestCase):
         self.assertEqual(child.returncode == 0, okay, child.stderr)
         return child
 
+    def test_strict_decimal_boundaries_before_input(self):
+        cases = (
+            ("empty", ["--spr-seed", ""], False),
+            ("plus", ["--spr-seed", "+1"], False),
+            ("minus", ["--spr-seed", "-1"], False),
+            ("leading_space", ["--spr-seed", " 1"], False),
+            ("trailing_space", ["--spr-seed", "1 "], False),
+            ("late_nondigit", ["--spr-seed", "1x"], False),
+            ("overflow", ["--spr-seed", "18446744073709551616"], False),
+            ("radix_prefix", ["--spr-seed", "0x1"], False),
+            ("seed_zero", ["--spr-seed", "0"], True),
+            ("seed_maximum", ["--spr-seed", "18446744073709551615"], True),
+            ("leading_zero_worker", ["--workers", "01"], True),
+            ("worker_maximum", ["--workers", "64"], True),
+            ("worker_zero", ["--workers", "0"], False),
+            ("worker_over_maximum", ["--workers", "65"], False),
+            ("local_domain_zero", ["--moves", "0"], True),
+            ("local_domain_over_maximum", ["--moves", "65"], False),
+            ("last_sample_exact", ["--sample-start", "18446744073709551615", "--samples", "1"], True),
+            ("last_sample_overflow", ["--sample-start", "18446744073709551615"], False),
+        )
+        children, completed = 0, False
+        try:
+            with tempfile.TemporaryDirectory(prefix="ogi-working-fitch-decimal-") as temporary:
+                absent = Path(temporary) / "nonexistent-input.pb"
+                self.assertFalse(absent.exists())
+                for name, flags, accepted in cases:
+                    children += 1
+                    child = self.invoke([OPTIONS.working_fitch, *flags, absent], okay=False)
+                    self.assertEqual(child.stdout, "", name)
+                    if accepted:
+                        self.assertEqual(child.returncode, 1, (name, child.stderr))
+                        self.assertIn("cannot open input", child.stderr, name)
+                        self.assertNotIn("usage:", child.stderr, name)
+                    else:
+                        self.assertEqual(child.returncode, 2, (name, child.stderr))
+                        self.assertTrue(child.stderr.startswith("usage:"), (name, child.stderr))
+                        self.assertNotIn("cannot open input", child.stderr, name)
+                self.assertFalse(absent.exists())
+                completed = True
+        finally:
+            print(json.dumps({"case": "working-fitch-strict-decimal-new-cases", "cli_invocations": children,
+                              "expected_cli_invocations": len(cases), "completed": completed}))
+            if completed:
+                self.assertEqual(children, len(cases))
+
     def test_all_modes_backings_genomes_workers_and_source_orders(self):
         with tempfile.TemporaryDirectory(prefix="ogi-working-fitch-") as temporary:
             directory = Path(temporary)
