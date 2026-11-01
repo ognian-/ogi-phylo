@@ -927,6 +927,7 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
   const auto& limits=options.kernel;meter work{limits,report.work,report.cancelled,err};
   const rs_part_family* const families[]{this,&second,&third};uint64_t upper{},upper_ua{};
   active_profile profile{query};uint64_t active_group=none;
+  active_profile b_profile{query};
   const auto profile_control=[&](uint64_t amount) noexcept {
     const auto before=report.work;const bool taken=work.take(amount);
     return add(profile.work,report.work-before,err)&&taken;
@@ -934,6 +935,15 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
   const auto retire_profile=[&]() noexcept {
     if(!profile.populated())return true;
     const bool billed=profile_control(1);const bool retired=profile.retire(err);
+    return billed&&retired;
+  };
+  const auto b_profile_control=[&](uint64_t amount) noexcept {
+    const auto before=report.work;const bool taken=work.take(amount);
+    return add(b_profile.work,report.work-before,err)&&taken;
+  };
+  const auto retire_b_profile=[&]() noexcept {
+    if(!b_profile.populated())return true;
+    const bool billed=b_profile_control(1);const bool retired=b_profile.retire(err);
     return billed&&retired;
   };
   const auto charge=[&](uint64_t amount,uint64_t& phase) noexcept {return add(report.work,amount,err)&&add(phase,amount,err);};
@@ -1120,7 +1130,24 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
             }
           }
           profile_binding binding{};active_profile* active=nullptr;auto role=profile_role::none;
-          if(origins==global_origins::owned_pending&&ab[0].derivation&&report.side_derivations[1]>1){
+          if(origins==global_origins::owned_pending&&!b_profile_control(1))return false;
+          if(origins==global_origins::owned_pending&&report.side_derivations[0]>1&&report.side_derivations[1]>1&&ab[1].derivation==1){
+            // A0B1 already evaluates the selected B interior. Retain only this
+            // one B lane; later A groups use it as their single auxiliary.
+            if(!b_profile_control(1))return false;
+            const auto* row=second.data_->partition(ab[1].partition);
+            if(!row)return fail(err,errc::invalid_graph,ab[1].partition,"RS first B profile row is absent");
+            binding.family=&second;binding.original=carrier;binding.cut=report.anchor_cut[1];binding.group=ab[1].derivation;
+            binding.partition=ab[1].partition;binding.choices[0]=ab[1].left;binding.choices[1]=ab[1].right;
+            for(unsigned side=0;side<2;++side){
+              if(!b_profile_control(1))return false;
+              if(binding.choices[side]>=row->options[side].size())return fail(err,errc::invalid_graph,side,"RS first B profile option is absent");
+              const auto option=row->options[side][size_t(binding.choices[side])];
+              binding.sources[side]=second.data_->source(option.source,err);if(!binding.sources[side])return false;
+              binding.nodes[side]=option.node;
+            }
+            active=&b_profile;role=ab[0].derivation?profile_role::replay:profile_role::capture;
+          }else if(origins==global_origins::owned_pending&&ab[0].derivation&&report.side_derivations[1]>1){
             if(!profile_control(1))return false;
             const auto* row=data_->partition(ab[0].partition);
             if(!row)return fail(err,errc::invalid_graph,ab[0].partition,"RS active A group row is absent");
@@ -1213,7 +1240,8 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
     }
     uint64_t covered{};if(!checked_add(report.candidates_scored,phases.covered_derivations,covered)||covered!=report.derivations)
       return fail(err,errc::invalid_graph,covered,"RS global triple did not cover the complete original product");
-    if(!retire_profile())return false;
+    const bool retired_a=retire_profile();const bool retired_b=retire_b_profile();
+    if(!retired_a||!retired_b)return false;
     pair_display final{};
     const bool emitted=materialize_disjoint_product(display_finish::owned_verified,families,report.selected,destination,output,query,remaining(),final,err);
     report.verification=final.verification;
@@ -1224,10 +1252,15 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
     report.score=upper;report.ua_score=upper_ua;report.selected_identity=!report.selected_derivation;report.improved=upper<report.baseline_total;return true;
   }();
   if(!retire_profile())completed=false;
+  if(!retire_b_profile())completed=false;
   phases.a_profile_fills=profile.fills;phases.a_profile_hits=profile.hits;
   phases.a_profile_capture_classes=profile.capture_classes;phases.a_profile_replay_classes=profile.replay_classes;
   phases.a_profile_work=profile.work;phases.a_profile_peak_payload_bytes=profile.peak_payload_bytes;
   phases.a_profile_peak_charge_bytes=profile.peak_charge_bytes;phases.a_profile_retirements=profile.retirements;
+  phases.b_profile_fills=b_profile.fills;phases.b_profile_hits=b_profile.hits;
+  phases.b_profile_capture_classes=b_profile.capture_classes;phases.b_profile_replay_classes=b_profile.replay_classes;
+  phases.b_profile_work=b_profile.work;phases.b_profile_peak_payload_bytes=b_profile.peak_payload_bytes;
+  phases.b_profile_peak_charge_bytes=b_profile.peak_charge_bytes;phases.b_profile_retirements=b_profile.retirements;
   // Context/binding/whole counters above are subsets. These phase counters
   // partition the operation, including all failed and cancelled prefixes.
   uint64_t phase_sum=report.identity_work;

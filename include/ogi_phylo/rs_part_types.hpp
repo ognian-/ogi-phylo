@@ -135,5 +135,8 @@ struct rs_part_triple_global_metrics {
   // Active selected-A raw profile; work is already in context/control phases.
   uint64_t a_profile_fills{},a_profile_hits{},a_profile_capture_classes{},a_profile_replay_classes{};
   uint64_t a_profile_work{},a_profile_peak_payload_bytes{},a_profile_peak_charge_bytes{},a_profile_retirements{};
+  // One first-nonidentity-B lane; work is also a context/control subset.
+  uint64_t b_profile_fills{},b_profile_hits{},b_profile_capture_classes{},b_profile_replay_classes{};
+  uint64_t b_profile_work{},b_profile_peak_payload_bytes{},b_profile_peak_charge_bytes{},b_profile_retirements{};
 };
 } // namespace ogi_phylo
