@@ -73,6 +73,18 @@ void clamp_bank_kernel(rs_context_limits& limits,const workspace_options& option
   if(limits.max_classes>options.max_active_sites)limits.max_classes=options.max_active_sites;
   if(limits.tile_classes>options.tile_sites)limits.tile_classes=options.tile_sites;
 }
+bool valid_search_cursor(const rs_sampled_search_cursor& cursor,error& err) noexcept {
+  if(!cursor.available)return fail(err,errc::unsupported,0,"RS fold has no sampled-search continuation cursor");
+  if(!cursor.lineage_calls||!cursor.draws||cursor.draws>64||!cursor.min_leaves||cursor.min_leaves>cursor.max_leaves||
+      !cursor.max_work||!cursor.max_classes||!cursor.tile_classes||
+      (cursor.cache_right&&!cursor.bnb)||(cursor.bound_early_cut&&(!cursor.bnb||!cursor.cache_right)))
+    return fail(err,errc::malformed,0,"RS sampled-search cursor policy is invalid");
+  const bool empty=cursor.last_outcome==rs_sampled_search_outcome::no_eligible&&cursor.last_stop==rs_sampled_search_stop::no_eligible;
+  const bool retained=cursor.last_outcome==rs_sampled_search_outcome::retained_incomplete&&
+    (cursor.last_stop==rs_sampled_search_stop::round_limit||cursor.last_stop==rs_sampled_search_stop::resource_limit||
+     cursor.last_stop==rs_sampled_search_stop::cancelled);
+  return empty||retained||fail(err,errc::malformed,0,"RS sampled-search cursor outcome is invalid");
+}
 bool bank_work(const rs_context_limits& limits,uint64_t& work,bool& cancelled,error& err) noexcept {
   if(limits.cancellation.stop_requested()){
     cancelled=true;return fail(err,errc::resource_limit,work,"RS part bank cancelled");
@@ -591,8 +603,32 @@ bool workspace::prepare_rs_sampled_round(const char* bank_name,const rs_fold& ca
 rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destination,rs_fold_handle source_handle,
     uint64_t seed,uint64_t max_rounds,uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_part_joint_limits limits,
     rs_fold_handle& result,resident_rs_sampled_search_report& report,error& err) noexcept {
+  return create_rs_sampled_search_selected(destination,source_handle,seed,max_rounds,draws,min_leaves,max_leaves,
+    limits,nullptr,result,report,err);
+}
+rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destination,rs_fold_handle source_handle,
+    uint64_t max_rounds,rs_context_limits limits,rs_fold_handle& result,resident_rs_sampled_search_report& report,error& err) noexcept {
+  report={};report.source=source_handle;report.max_rounds=max_rounds;report.continued=true;
+  const auto rejected=[&]() noexcept {
+    report.stop_error=err;report.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    report.stop=rs_sampled_search_stop::invalid;return rs_sampled_search_outcome::unavailable;
+  };
+  if(!rs_fold_view(source_handle,err))return rejected();
+  const auto& cursor=objects_[source_handle.slot].search_cursor;if(!valid_search_cursor(cursor,err))return rejected();
+  if(limits.work.max_work>cursor.max_work)limits.work.max_work=cursor.max_work;
+  if(limits.max_classes>cursor.max_classes)limits.max_classes=cursor.max_classes;
+  if(limits.tile_classes>cursor.tile_classes)limits.tile_classes=cursor.tile_classes;
+  rs_part_joint_limits policy{limits,cursor.bnb,cursor.cache_right,cursor.bound_early_cut};
+  return create_rs_sampled_search_selected(destination,source_handle,cursor.next_rng_state,max_rounds,cursor.draws,
+    cursor.min_leaves,cursor.max_leaves,policy,&cursor,result,report,err);
+}
+rs_sampled_search_outcome workspace::create_rs_sampled_search_selected(const char* destination,rs_fold_handle source_handle,
+    uint64_t seed,uint64_t max_rounds,uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_part_joint_limits limits,
+    const rs_sampled_search_cursor* previous_cursor,rs_fold_handle& result,resident_rs_sampled_search_report& report,error& err) noexcept {
   using outcome=rs_sampled_search_outcome;using stop=rs_sampled_search_stop;
   report={};report.source=source_handle;report.seed=report.initial_rng_state=report.committed_rng_state=report.attempted_rng_state=seed;
+  report.continued=previous_cursor!=nullptr;
+  if(previous_cursor){report.before_cursor=*previous_cursor;report.cursor_copy_bytes=sizeof(*previous_cursor);memory_->note_copy(sizeof(*previous_cursor));}
   report.max_rounds=max_rounds;report.draws_requested=draws;report.min_leaves=min_leaves;report.max_leaves=max_leaves;
   timer elapsed{report.total_ns};reclaim_rs_budgets();
   rs_fold* current{};memory_budget* current_output{};
@@ -618,6 +654,12 @@ rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destin
   if(source->metrics().root_union){fail(err,errc::unsupported,0,"RS sampled search needs a fixed carrier");return unavailable();}
   auto& kernel=limits.kernel;clamp_bank_kernel(kernel,options_);
   report.max_work=kernel.work.max_work;report.max_classes=kernel.max_classes;report.tile_classes=kernel.tile_classes;
+  uint64_t next_calls=1,round_ceiling{},work_ceiling{};
+  if(previous_cursor&&(!checked_add(previous_cursor->lineage_calls,1,next_calls)||
+      !checked_add(previous_cursor->lineage_rounds,max_rounds,round_ceiling)||
+      !checked_add(previous_cursor->lineage_work,kernel.work.max_work,work_ceiling))){
+    fail(err,errc::overflow,0,"RS sampled-search continuation lineage ceiling overflows");return unavailable();
+  }
   if(!options_.score_bytes||!options_.output_bytes||!options_.controller_bytes){
     fail(err,errc::resource_limit,0,"RS sampled search needs positive query, output and controller budgets");return unavailable();
   }
@@ -658,10 +700,22 @@ rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destin
   rs_search_seed_witness seed_witness{current,report.seed_verification,rs_round_seed_authority::search_initial};
   report.seed_witness_copy_bytes=sizeof(seed_witness);memory_->note_copy(sizeof(seed_witness));
   const auto publish=[&](outcome value,stop reason) noexcept {
+    rs_sampled_search_cursor cursor{};
+    cursor.available=true;cursor.next_rng_state=report.committed_rng_state;cursor.lineage_calls=next_calls;
+    cursor.lineage_rounds=(previous_cursor?previous_cursor->lineage_rounds:0)+report.rounds_completed;
+    cursor.lineage_work=(previous_cursor?previous_cursor->lineage_work:0)+report.work;
+    cursor.draws=draws;cursor.min_leaves=min_leaves;cursor.max_leaves=max_leaves;
+    cursor.max_work=previous_cursor?previous_cursor->max_work:kernel.work.max_work;
+    cursor.max_classes=previous_cursor?previous_cursor->max_classes:kernel.max_classes;
+    cursor.tile_classes=previous_cursor?previous_cursor->tile_classes:kernel.tile_classes;
+    cursor.bnb=limits.bnb;cursor.cache_right=limits.cache_right;cursor.bound_early_cut=limits.bound_early_cut;
+    cursor.last_outcome=value;cursor.last_stop=reason;cursor.declared_history=previous_cursor&&previous_cursor->declared_history;
     // The owned pin and all namespace admission already exist. No allocation,
     // score, stop check or other fallible operation follows this assignment.
     auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
     object.fold=current;object.private_budget=current_output;object.kind=object_kind::rs_fold;object.load_number=0;
+    object.search_cursor=cursor;report.after_cursor=cursor;
+    report.cursor_copy_bytes+=2*sizeof(cursor);memory_->note_copy(2*sizeof(cursor));
     current=nullptr;result={slot,object.generation,this};report.result=result;
     if(current_output)report.output=budget_metrics(*current_output);
     report.outcome=value;report.stop=reason;report.retained=report.published=true;report.checkpoint_is_initial=report.rounds_completed==0;
@@ -2417,6 +2471,234 @@ void workspace::reclaim_rs_budgets() noexcept {
   }
 }
 
+namespace {
+constexpr uint8_t search_magic[8]{'L','3','S','R','C','H',0,0};
+constexpr uint8_t search_end[8]{'L','3','S','R','E','N','D',0};
+constexpr uint64_t search_frame_bytes=8+24*8+8;
+struct search_meter {
+  rs_checkpoint_limits limits;uint64_t& work;bool& cancelled;error& err;
+  bool take(uint64_t count=1) noexcept {
+    if(limits.cancellation.stop_requested()){
+      cancelled=true;return fail(err,errc::resource_limit,work,"RS sampled-search persistence cancelled");
+    }
+    if(work>limits.work.max_work||count>limits.work.max_work-work)
+      return fail(err,errc::resource_limit,work,"RS sampled-search persistence work limit reached");
+    work+=count;return true;
+  }
+};
+struct search_metadata {
+  uint64_t values[24]{};rs_sampled_search_cursor cursor{};byte_view payload{};
+};
+bool read_search(byte_view input,search_metadata& out,search_meter& meter,bool restore) noexcept {
+  size_t at{};
+  const auto raw=[&](uint64_t size,byte_view& bytes,bool charge=true) noexcept {
+    if(size>input.size-at)return fail(meter.err,errc::malformed,at,"truncated RS sampled-search record");
+    if(charge&&!meter.take(size))return false;
+    bytes={input.data+at,size_t(size),input.offset+at};at+=size_t(size);return true;
+  };
+  byte_view marker{};if(!raw(8,marker))return false;
+  if(memcmp(marker.data,search_magic,8))return fail(meter.err,errc::malformed,0,"invalid RS sampled-search marker");
+  for(unsigned i=0;i<24;++i){
+    byte_view bytes{};if(!meter.take()||!raw(8,bytes,false))return false;
+    out.values[i]=ogi::load_le_u64(bytes.data);
+    if(restore&&i==9&&out.values[i]){
+      if(meter.limits.work.max_work>out.values[i])meter.limits.work.max_work=out.values[i];
+      if(!meter.take(0))return false;
+    }
+  }
+  const auto* v=out.values;
+  if(v[0]!=1||v[1]!=1)return fail(meter.err,errc::unsupported,0,"unsupported RS sampled-search version or policy");
+  if((v[12]&~uint64_t{7})||v[13]>2||v[14]>5||v[15]>2)
+    return fail(meter.err,errc::malformed,0,"invalid RS sampled-search flags, outcome or normalization");
+  auto& cursor=out.cursor;
+  cursor.available=true;cursor.next_rng_state=v[2];cursor.lineage_rounds=v[3];cursor.lineage_calls=v[4];cursor.lineage_work=v[5];
+  cursor.draws=v[6];cursor.min_leaves=v[7];cursor.max_leaves=v[8];cursor.max_work=v[9];cursor.max_classes=v[10];cursor.tile_classes=v[11];
+  cursor.bnb=(v[12]&1)!=0;cursor.cache_right=(v[12]&2)!=0;cursor.bound_early_cut=(v[12]&4)!=0;
+  cursor.last_outcome=rs_sampled_search_outcome(v[13]);cursor.last_stop=rs_sampled_search_stop(v[14]);cursor.declared_history=true;
+  if(!valid_search_cursor(cursor,meter.err))return false;
+  if(!v[16]||!v[17]||!v[18]||!v[19]||!v[23]||v[18]>cursor.max_classes)
+    return fail(meter.err,errc::malformed,0,"RS sampled-search complete source counts are inconsistent");
+  if(v[19]>meter.limits.max_nodes||v[20]>meter.limits.max_edges)
+    return fail(meter.err,errc::resource_limit,0,"RS sampled-search saved topology exceeds current limits");
+  if(!raw(v[23],out.payload)||!raw(8,marker))return false;
+  if(memcmp(marker.data,search_end,8)||at!=input.size)
+    return fail(meter.err,errc::malformed,at,"invalid RS sampled-search end or trailing bytes");
+  return true;
+}
+}
+
+bool workspace::checkpoint_rs_sampled_search(rs_fold_handle handle,const char* path,rs_checkpoint_limits limits,
+    resident_rs_search_checkpoint_report& report,error& err) noexcept {
+  report={};report.source=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  const auto* source=rs_fold_view(handle,err);if(!source)return false;
+  const auto& cursor=objects_[handle.slot].search_cursor;if(!valid_search_cursor(cursor,err))return false;
+  report.cursor=cursor;report.cursor_copy_bytes=sizeof(cursor);memory_->note_copy(sizeof(cursor));report.wire_version=1;
+  clamp_bank_checkpoint(limits,options_);report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
+  if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS sampled-search checkpoint needs a file path");
+  if(!options_.working_bytes||!options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"RS sampled-search checkpoint needs reload/query budgets");
+  constexpr uint64_t writer_bytes=2*native_detail::writer_budget_bytes;
+  uint64_t extra{};
+  if(!checked_mul(options_.working_bytes,2,extra)||!checked_add(extra,options_.score_bytes,extra)||
+      !checked_add(extra,writer_bytes,extra)||!checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS sampled-search checkpoint reservations overflow");
+  if(!admission(extra,false,err))return false;
+  memory_budget writer_memory{writer_bytes},reload_graph{options_.working_bytes},reload_fold{options_.working_bytes},query{options_.score_bytes};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();search_meter meter{limits,report.work,report.cancelled,err};report.attempted=true;
+  buffer<char> temporary_path{query,true};
+  const bool completed=[&]() noexcept {
+    if(!meter.take(0))return false;
+    size_t path_size{};while(path_size<4096&&path[path_size])++path_size;
+    if(path_size==4096)return fail(err,errc::resource_limit,0,"RS sampled-search path exceeds4095 bytes");
+    if(!temporary_path.resize(path_size+sizeof ".tmp.XXXXXX",err))return false;
+    bank_scratch scratch{query};native_detail::owned_native_file file{query};native_save_metrics wire{};
+    uint64_t expected[24]{};
+    const bool written=[&]() noexcept {
+      native_detail::writer writer{writer_memory,err,wire};
+      if(!writer.prepare()||!scratch.create(path,err))return false;
+      const bool created=file.create(path,err);report.temp_created=file.temporary_created();
+      if(report.temp_created&&file.path()){
+        const auto* temporary=file.path();const auto length=strlen(temporary);
+        memcpy(temporary_path.data(),temporary,length+1);query.note_copy(length+1);
+      }
+      if(!created)return false;
+      if(!writer.attach(file.release_descriptor()))return false;
+      if(limits.max_output_bytes<=search_frame_bytes)
+        return fail(err,errc::resource_limit,0,"RS sampled-search frame exceeds output limit");
+      auto native_limits=limits;native_limits.work.max_work-=report.work;native_limits.max_output_bytes-=search_frame_bytes;
+      const bool saved=source->checkpoint_native(scratch.path(),{&writer_memory,&reload_graph,&reload_fold,&query},
+        native_limits,report.checkpoint,err);
+      report.native_work=report.checkpoint.work;report.cancelled=report.cancelled||report.checkpoint.cancelled;
+      report.mapped_bytes=report.checkpoint.mapped_bytes;
+      if(!checked_add(report.work,report.native_work,report.work))return fail(err,errc::overflow,0,"RS sampled-search checkpoint work overflows");
+      if(!saved||!scratch.remember_file(err)||!meter.take(0))return false;
+      input_source input{};const input_limits bounds{.max_input_bytes=native_limits.max_output_bytes,.max_spool_bytes=native_limits.max_output_bytes};
+      if(!input.open(scratch.path(),bounds,query,err))return false;
+      if(!checked_add(report.mapped_bytes,input.metrics().mapped_bytes,report.mapped_bytes))
+        return fail(err,errc::overflow,0,"RS sampled-search mapping sum overflows");
+      const uint64_t values[]{1,1,cursor.next_rng_state,cursor.lineage_rounds,cursor.lineage_calls,cursor.lineage_work,
+        cursor.draws,cursor.min_leaves,cursor.max_leaves,cursor.max_work,cursor.max_classes,cursor.tile_classes,
+        uint64_t(cursor.bnb)|(uint64_t(cursor.cache_right)<<1)|(uint64_t(cursor.bound_early_cut)<<2),
+        uint64_t(cursor.last_outcome),uint64_t(cursor.last_stop),uint64_t(source->metrics().normalization),
+        source->observations().leaf_count(),source->observations().site_count(),source->observations().class_count(),
+        source->node_count(),source->alternative_count(),report.checkpoint.source_score.score,report.checkpoint.source_score.ua_score,
+        uint64_t(input.view().size)};
+      memcpy(expected,values,sizeof expected);query.note_copy(sizeof expected);
+      const auto room=[&](uint64_t bytes) noexcept {
+        if(bytes>limits.max_output_bytes-report.wire_bytes)
+          return fail(err,errc::resource_limit,report.wire_bytes,"RS sampled-search output byte limit reached");
+        report.wire_bytes+=bytes;return true;
+      };
+      const auto raw=[&](byte_view bytes) noexcept {
+        if(!room(bytes.size))return false;
+        for(size_t at=0;at<bytes.size;){const auto left=bytes.size-at;const auto count=left<65536?left:size_t{65536};
+          if(!meter.take(count)||!writer.raw({bytes.data+at,count,bytes.offset+at}))return false;
+          at+=count;
+        }
+        return true;
+      };
+      if(!raw({search_magic,8,0}))return false;
+      for(const auto value:values){
+        if(!room(8)||!meter.take())return false;
+        for(unsigned i=0;i<8;++i)if(!writer.byte(uint8_t(value>>(8*i))))return false;
+      }
+      return raw(input.view())&&raw({search_end,8,0})&&writer.finish();
+    }();
+    if(!written||!meter.take(0))return false;
+    if(wire.encoded_bytes!=report.wire_bytes||wire.bytes_written!=report.wire_bytes)
+      return fail(err,errc::invalid_graph,0,"RS sampled-search byte plan disagrees with writer");
+    {
+      input_source input{};const input_limits bounds{.max_input_bytes=limits.max_output_bytes,.max_spool_bytes=limits.max_output_bytes};
+      if(!input.open(file.path(),bounds,query,err))return false;
+      if(!checked_add(report.mapped_bytes,input.metrics().mapped_bytes,report.mapped_bytes))
+        return fail(err,errc::overflow,0,"RS sampled-search mapping sum overflows");
+      search_metadata encoded{};if(!read_search(input.view(),encoded,meter,false))return false;
+      if(memcmp(encoded.values,expected,sizeof expected))
+        return fail(err,errc::invalid_graph,0,"RS sampled-search encoded cursor changed");
+    }
+    if(!scratch.clear_file(err)||!scratch.finish(err)||!meter.take(0)||!file.publish_no_replace(err))return false;
+    report.published=report.continuation_saved=true;return true;
+  }();
+  struct stat remaining{};report.temp_cleaned=!report.temp_created||
+    (temporary_path.size()&&lstat(temporary_path.data(),&remaining)<0&&errno==ENOENT);
+  temporary_path=buffer<char>{query,true};report.frame_work=report.work-report.native_work;
+  report.writer=budget_metrics(writer_memory);report.reload_graph=budget_metrics(reload_graph);
+  report.reload_fold=budget_metrics(reload_fold);report.query=budget_metrics(query);
+  report.completed=completed;return completed;
+}
+
+bool workspace::restore_rs_sampled_search(const char* destination,const char* path,rs_checkpoint_limits limits,
+    rs_fold_handle& result,resident_rs_search_restore_report& report,error& err) noexcept {
+  report={};timer elapsed{report.total_ns};reclaim_rs_budgets();
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS sampled-search restore needs a file path");
+  clamp_bank_checkpoint(limits,options_);report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
+  if(!options_.working_bytes||!options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"RS sampled-search restore needs backing/reload/query budgets");
+  uint64_t extra{};
+  if(!checked_mul(options_.working_bytes,2,extra)||!checked_add(extra,options_.score_bytes,extra)||
+      !checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS sampled-search restore reservations overflow");
+  if(!admission(extra,false,err))return false;
+  memory_budget reload_graph{options_.working_bytes},query{options_.score_bytes};rs_budget_holder* backing{};rs_fold* value{};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();search_meter meter{limits,report.work,report.cancelled,err};report.attempted=true;
+  const bool completed=[&]() noexcept {
+    if(!meter.take(0))return false;
+    input_source input{};const input_limits bounds{.max_input_bytes=limits.max_output_bytes,.max_spool_bytes=limits.max_output_bytes};
+    if(!input.open(path,bounds,query,err))return false;
+    report.mapped_bytes=input.metrics().mapped_bytes;report.wire_bytes=input.view().size;
+    search_metadata encoded{};const bool decoded=read_search(input.view(),encoded,meter,true);
+    limits.work=meter.limits.work;report.max_work=limits.work.max_work;report.decode_work=report.work;
+    if(!decoded)return false;
+    report.wire_version=1;report.cursor=encoded.cursor;report.cursor_copy_bytes=sizeof(encoded.cursor);memory_->note_copy(sizeof(encoded.cursor));
+    const auto* v=encoded.values;
+    if(v[18]>options_.max_active_sites||!options_.tile_sites)
+      return fail(err,errc::resource_limit,0,"RS sampled-search complete class domain exceeds this workspace");
+    if(!meter.take(0))return false;
+    auto* holder=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder)return false;
+    backing=::new(holder) rs_budget_holder{options_.working_bytes,nullptr};
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    graph loaded{};const load_options graph_options{.memory=&reload_graph,.storage=limits.storage,.workers=1,
+      .max_record_bytes=limits.max_record_bytes,.max_nodes=limits.max_nodes,.max_edges=limits.max_edges};
+    if(!load_native(encoded.payload,graph_options,loaded,err)||!meter.take(0)||
+        !finalize_graph(loaded,graph_options,err)||!meter.take(0))return false;
+    const load_options fold_options{.memory=&backing->budget,.storage=limits.storage,.workers=1,
+      .max_record_bytes=limits.max_record_bytes,.max_nodes=limits.max_nodes,.max_edges=limits.max_edges};
+    const bool prepared=value->initialize_checkpoint(loaded,fold_options,rs_normalization(v[15]),
+      {limits.work.max_work-report.work},report.preparation,err);
+    report.preparation_work=report.preparation.work;
+    if(!checked_add(report.work,report.preparation_work,report.work))return fail(err,errc::overflow,0,"RS sampled-search restore work overflows");
+    if(!prepared||!meter.take(0))return false;
+    if(value->observations().leaf_count()!=v[16]||value->observations().site_count()!=v[17]||
+        value->observations().class_count()!=v[18]||value->node_count()!=v[19]||value->alternative_count()!=v[20])
+      return fail(err,errc::malformed,0,"RS sampled-search reconstructed source counts differ");
+    const bool verified=value->score({limits.work.max_work-report.work},report.verification,err,&query);
+    report.verification_work=report.verification.work;
+    if(!checked_add(report.work,report.verification_work,report.work))return fail(err,errc::overflow,0,"RS sampled-search restore work overflows");
+    if(!verified||!meter.take(0))return false;
+    if(!report.verification.completed||report.verification.score!=v[21]||report.verification.ua_score!=v[22])
+      return fail(err,errc::malformed,0,"RS sampled-search fresh whole disagrees with saved diagnostics");
+    return true;
+  }();
+  if(completed){
+    // No fallible operation follows joint current-tree/cursor publication.
+    auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+    object.fold=value;object.private_budget=&backing->budget;object.kind=object_kind::rs_fold;object.load_number=0;
+    object.search_cursor=report.cursor;report.cursor_copy_bytes+=sizeof(report.cursor);memory_->note_copy(sizeof(report.cursor));
+    backing->next=rs_budgets_;rs_budgets_=backing;result={slot,object.generation,this};report.result=result;
+    report.backing=budget_metrics(backing->budget);value=nullptr;backing=nullptr;report.published=report.continuation_restored=true;
+  }else{
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    if(backing){report.backing=budget_metrics(backing->budget);backing->~rs_budget_holder();memory_->deallocate(backing);}
+  }
+  report.reload_graph=budget_metrics(reload_graph);report.query=budget_metrics(query);report.completed=completed;return completed;
+}
+
 bool workspace::lookup_rs_fold(const char* name,rs_fold_handle& result,error& err) const noexcept {
   if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS fold name (identifier, at most 63 bytes)");
   for(uint32_t i=0;i<16;++i)if(objects_[i].occupied()&&!strcmp(objects_[i].name,name)){
@@ -2441,6 +2723,7 @@ bool workspace::drop_rs_fold(rs_fold_handle handle,error& err) noexcept {
   auto& object=objects_[handle.slot];
   object.fold->~rs_fold();memory_->deallocate(object.fold);object.fold=nullptr;
   object.private_budget=nullptr;
+  object.search_cursor={};
   object.name[0]=0;object.load_number=0;object.kind=object_kind::loaded_dag;
   object.generation=detail::next_graph_generation(object.generation);
   reclaim_rs_budgets();return true;

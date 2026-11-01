@@ -1,16 +1,17 @@
 #include "larch3_collect_all_response.hpp"
 #include <ogi_phylo/larch3.hpp>
+#include <ogi/io/stdio_row.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
 bool row(FILE* output, const char* tag, const char* builder,
          const number* fields, size_t count) noexcept {
-  if (fprintf(output,"%s %s",tag,builder)<0) return false;
+  ogi::io::stdio_row writer{output};
+  if (!writer.begin(tag,builder)) return false;
   for (size_t i=0;i<count;++i)
-    if (fprintf(output," %s=%llu",fields[i].name,
-                static_cast<unsigned long long>(fields[i].value))<0) return false;
-  return fputc('\n',output)!=EOF;
+    if (!writer.u64(fields[i].name,fields[i].value)) return false;
+  return writer.finish();
 }
 bool baseline(FILE* output, const char* builder, uint64_t index, uint64_t id,
               const resident_feedback_assignment& a) noexcept {

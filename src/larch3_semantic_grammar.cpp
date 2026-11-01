@@ -178,6 +178,14 @@ constexpr clause rs_sampled_search_clauses[]{
   {rs_sampled_search_matches,6,uint16_t(expression_action::plain_names),0,{},false,true,0}
 };
 constexpr semantic_description rs_sampled_search_meaning{inputs,2,rs_sampled_search_clauses,1,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_sampled_search_continue_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_sampled_search_continue)},
+  {0,sampled_search_count_word,__UINT64_MAX__,1},{0,11,__UINT64_MAX__,0},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause rs_sampled_search_continue_clauses[]{
+  {rs_sampled_search_continue_matches,6,uint16_t(expression_action::plain_names),0,{},false,true,0}
+};
+constexpr semantic_description rs_sampled_search_continue_meaning{inputs,2,rs_sampled_search_continue_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
@@ -607,6 +615,23 @@ constexpr clause rs_part_bank_file_clauses[]{
 constexpr semantic_description rs_part_bank_file_meaning{
   inputs,2,rs_part_bank_file_clauses,6,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate rs_search_file_matches[][3]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_checkpoint_continuation)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_checkpoint_continuation)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_search_restore)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_search_restore)}}
+};
+constexpr clause rs_search_file_clauses[]{
+  {rs_search_file_matches[0],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {rs_search_file_matches[1],3,uint16_t(object_action::output_named),0,{},false,true,0},
+  {rs_search_file_matches[2],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {rs_search_file_matches[3],3,uint16_t(object_action::output_named),0,{},false,true,0}
+};
+constexpr semantic_description rs_search_file_meaning{inputs,2,rs_search_file_clauses,4,command_key,ckit::fact_domain::semantic};
 constexpr predicate import_fasta_matches[]{
   {0,0,__UINT64_MAX__,load_kind},{0,15,__UINT64_MAX__,uint64_t(text_import_mode::fasta_newick)}
 };
@@ -1027,6 +1052,8 @@ ckit::grammar::semantic_description const& rs_part_bank_semantics() noexcept {re
 ckit::grammar::semantic_description const& rs_part_bank_triple_semantics() noexcept {return rs_part_bank_triple_meaning;}
 ckit::grammar::semantic_description const& rs_sampled_round_semantics() noexcept {return rs_sampled_round_meaning;}
 ckit::grammar::semantic_description const& rs_sampled_search_semantics() noexcept {return rs_sampled_search_meaning;}
+ckit::grammar::semantic_description const& rs_sampled_search_continue_semantics() noexcept {return rs_sampled_search_continue_meaning;}
+ckit::grammar::semantic_description const& rs_search_file_semantics() noexcept {return rs_search_file_meaning;}
 
 ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept {
   return budgeted_meaning;

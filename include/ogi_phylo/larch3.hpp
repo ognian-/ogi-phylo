@@ -395,6 +395,16 @@ struct resident_rs_sampled_round_report {
 };
 enum class rs_sampled_search_outcome : uint8_t { unavailable,retained_incomplete,no_eligible };
 enum class rs_sampled_search_stop : uint8_t { none,round_limit,resource_limit,cancelled,no_eligible,invalid };
+// Completed-boundary policy/cursor only. No local family or verification
+// packet survives a search invocation. Restored lineage is declared history,
+// never authority for a new score or a remaining-work allowance.
+struct rs_sampled_search_cursor {
+  uint64_t next_rng_state{},lineage_rounds{},lineage_calls{},lineage_work{};
+  uint64_t draws{},min_leaves{},max_leaves{},max_work{},max_classes{},tile_classes{};
+  rs_sampled_search_outcome last_outcome{rs_sampled_search_outcome::unavailable};
+  rs_sampled_search_stop last_stop{rs_sampled_search_stop::none};
+  bool available{},bnb{},cache_right{},bound_early_cut{},declared_history{};
+};
 // Compact value trace of one private locus attempt; no bank or intermediate
 // workspace object is published. Failed prefixes remain observable.
 struct rs_sampled_search_step {
@@ -422,6 +432,7 @@ struct resident_rs_sampled_search_report {
   // checkpoint_verification is the last complete fresh whole. It does not
   // claim another score after a later budget/cancellation stop.
   rs_score_metrics seed_verification{},checkpoint_verification{};
+  rs_sampled_search_cursor before_cursor{},after_cursor{};
   rs_sampled_search_step steps[8]{};
   resident_sample_budget output{};
   uint64_t max_rounds{},draws_requested{},min_leaves{},max_leaves{};
@@ -431,11 +442,12 @@ struct resident_rs_sampled_search_report {
   // Reuses include validated seed authority in later failed attempts. Copy
   // bytes count fixed private value-packet handoffs, without retained storage.
   uint64_t seed_reuses{},seed_witness_copy_bytes{};
+  uint64_t cursor_copy_bytes{};
   uint64_t seed{},initial_rng_state{},committed_rng_state{},attempted_rng_state{};
   uint64_t rng_draws_completed{},rng_draws_attempted{};
   uint64_t work{},seed_work{},selection_work{},binding_work{},preparation_work{},round_work{},control_work{};
   uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
-  bool attempted{},retained{},published{},checkpoint_is_initial{},cancelled{};
+  bool attempted{},retained{},published{},checkpoint_is_initial{},cancelled{},continued{};
 };
 static_assert(sizeof(resident_rs_sampled_search_report)<=256*1024);
 struct rs_part_pair_conditioned_metrics {
@@ -537,6 +549,22 @@ struct resident_rs_checkpoint_report {
   uint64_t max_work{},max_output_bytes{},max_record_bytes{},max_nodes{},max_edges{};
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},completed{},cancelled{};
+};
+struct resident_rs_search_checkpoint_report {
+  rs_fold_handle source{};rs_sampled_search_cursor cursor{};
+  rs_checkpoint_metrics checkpoint{};
+  resident_sample_budget writer{},reload_graph{},reload_fold{},query{};
+  uint64_t work{},native_work{},frame_work{},max_work{},max_output_bytes{},mapped_bytes{},wire_bytes{},reserved_bytes{},cursor_copy_bytes{},total_ns{};
+  uint64_t wire_version{};
+  bool attempted{},completed{},published{},cancelled{},temp_created{},temp_cleaned{},continuation_saved{};
+};
+struct resident_rs_search_restore_report {
+  rs_fold_handle result{};rs_sampled_search_cursor cursor{};
+  rs_fold_metrics preparation{};rs_score_metrics verification{};
+  resident_sample_budget backing{},reload_graph{},query{};
+  uint64_t work{},decode_work{},preparation_work{},verification_work{},max_work{},max_output_bytes{},mapped_bytes{},wire_bytes{},reserved_bytes{},cursor_copy_bytes{},total_ns{};
+  uint64_t wire_version{};
+  bool attempted{},completed{},published{},cancelled{},continuation_restored{};
 };
 struct resident_rs_envelopes_report {
   rs_fold_handle source{};
@@ -2402,6 +2430,7 @@ class workspace {
   struct entry {
     char name[64]{}; graph* value{}; uint64_t generation{1}, load_number{};
     rs_fold* fold{};
+    rs_sampled_search_cursor search_cursor{};
     object_kind kind{};
     // Null means main budget; batch samples and finished/Fitch results retain
     // independently owned private budgets. Fold slots alias an rs_budget_holder
@@ -2443,6 +2472,9 @@ class workspace {
     const rs_fold* source{};rs_score_metrics verification{};
     rs_round_seed_authority origin{rs_round_seed_authority::fresh};
   };
+  rs_sampled_search_outcome create_rs_sampled_search_selected(const char*,rs_fold_handle,uint64_t,uint64_t,
+      uint64_t,uint64_t,uint64_t,rs_part_joint_limits,const rs_sampled_search_cursor*,rs_fold_handle&,
+      resident_rs_sampled_search_report&,error&) noexcept;
   bool prepare_rs_sampled_round(const char*,const rs_fold&,uint64_t,uint64_t,uint64_t,uint64_t,
       rs_part_joint_limits,rs_sampled_prepared&,resident_rs_sampled_round_report&,error&,
       const rs_search_seed_witness* seed_witness=nullptr) noexcept;
@@ -2885,10 +2917,21 @@ class workspace {
   // Serial current-locus search. Each local family retires before the next
   // selection. One allowance returns a verified seed/current checkpoint on a
   // resource, cancellation or configured-round stop; only the final fold is
-  // public. Invalid requests/failures publish nothing. No optimizer resume.
+  // public. Invalid requests/failures publish nothing. The full form starts
+  // a new lineage, even when its source owns a prior search cursor.
   rs_sampled_search_outcome create_rs_sampled_search(const char*,rs_fold_handle,uint64_t seed,uint64_t max_rounds,
       uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_part_joint_limits,rs_fold_handle&,
       resident_rs_sampled_search_report&,error&) noexcept;
+  // Continue an owned completed-boundary cursor without consuming its source.
+  // A NEW invocation allowance and fresh whole verification apply. The saved
+  // semantic policy/ceilings remain fixed; current/call limits only narrow it.
+  rs_sampled_search_outcome create_rs_sampled_search(const char*,rs_fold_handle,uint64_t max_rounds,
+      rs_context_limits,rs_fold_handle&,resident_rs_sampled_search_report&,error&) noexcept;
+  // Explicit one-PB search envelope. Plain rs_checkpoint remains unchanged.
+  bool checkpoint_rs_sampled_search(rs_fold_handle,const char*,rs_checkpoint_limits,
+      resident_rs_search_checkpoint_report&,error&) noexcept;
+  bool restore_rs_sampled_search(const char*,const char*,rs_checkpoint_limits,
+      rs_fold_handle&,resident_rs_search_restore_report&,error&) noexcept;
   // Simultaneous product of this bank and a disjoint second clade
   // on its carrier, using ONLY the bank's retained ordered contributors. The
   // second family is call-local and shares the existing controller ceiling.

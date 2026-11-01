@@ -1109,6 +1109,7 @@ void workspace::clear() noexcept {
       object.private_budget->~memory_budget(); memory_->deallocate(object.private_budget); object.private_budget = nullptr;
     }
     object.private_budget = nullptr;
+    object.search_cursor = {};
     object.name[0] = 0; object.load_number = 0; object.kind = object_kind::loaded_dag;
     object.generation = detail::next_graph_generation(object.generation);
   }

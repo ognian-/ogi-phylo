@@ -110,6 +110,7 @@ constexpr atom rs_context_envelopes_keyword{atom_kind::literal, {"rs_context_env
 constexpr atom rs_optimize_keyword{atom_kind::literal, {"rs_optimize", 11}};
 constexpr atom rs_context_optimize_keyword{atom_kind::literal, {"rs_context_optimize", 19}};
 constexpr atom rs_checkpoint_keyword{atom_kind::literal, {"rs_checkpoint", 13}};
+constexpr atom rs_search_restore_keyword{atom_kind::literal,{"rs_search_restore",17}};
 constexpr atom save_keyword{atom_kind::literal, {"save", 4}};
 constexpr atom drop_keyword{atom_kind::literal, {"drop", 4}};
 constexpr atom validate_keyword{atom_kind::literal, {"validate", 8}};
@@ -132,6 +133,10 @@ constexpr atom rs_checkpoint_named[]{rs_checkpoint_keyword, opening, name, comma
 constexpr atom rs_part_bank_checkpoint_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,closing};
 constexpr atom rs_part_bank_checkpoint_named[]{rs_part_bank_checkpoint_keyword,opening,name,comma,alias_name,closing};
 constexpr atom rs_bank_continuation{atom_kind::literal,{"continuation",12}};
+constexpr atom rs_checkpoint_continuation_quoted[]{rs_checkpoint_keyword,opening,name,comma,quoted,comma,rs_bank_continuation,closing};
+constexpr atom rs_checkpoint_continuation_named[]{rs_checkpoint_keyword,opening,name,comma,alias_name,comma,rs_bank_continuation,closing};
+constexpr atom rs_search_restore_quoted[]{rs_search_restore_keyword,opening,name,comma,quoted,closing};
+constexpr atom rs_search_restore_named[]{rs_search_restore_keyword,opening,name,comma,alias_name,closing};
 constexpr atom rs_part_bank_checkpoint_continuation_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,comma,rs_bank_continuation,closing};
 constexpr atom rs_part_bank_checkpoint_continuation_named[]{rs_part_bank_checkpoint_keyword,opening,name,comma,alias_name,comma,rs_bank_continuation,closing};
 constexpr atom rs_part_bank_restore_quoted[]{rs_part_bank_restore_keyword,opening,name,comma,quoted,closing};
@@ -209,6 +214,17 @@ constexpr production rs_bank_file_alternatives[]{
   {19,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_continuation_named,8}
 };
 constexpr syntax_description rs_bank_file_syntax{rs_bank_file_alternatives,6,true};
+// Checkpoint's existing two-argument rows retain their IDs and path forms;
+// opt-in search continuation lives in this separate bounded family.
+constexpr production rs_search_file_alternatives[]{
+  {10,uint64_t{1}<<(stats_kind-1),rs_checkpoint_quoted,6},
+  {11,uint64_t{1}<<(stats_kind-1),rs_checkpoint_named,6},
+  {20,uint64_t{1}<<(stats_kind-1),rs_checkpoint_continuation_quoted,8},
+  {21,uint64_t{1}<<(stats_kind-1),rs_checkpoint_continuation_named,8},
+  {22,uint64_t{1}<<(stats_kind-1),rs_search_restore_quoted,6},
+  {23,uint64_t{1}<<(stats_kind-1),rs_search_restore_named,6}
+};
+constexpr syntax_description rs_search_file_syntax{rs_search_file_alternatives,6,true};
 constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_score},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold},
@@ -228,7 +244,11 @@ constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_part_bank_restore},
   {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_restore},
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_part_bank_checkpoint_continuation},
-  {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_checkpoint_continuation}
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_checkpoint_continuation},
+  {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_checkpoint_continuation},
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_checkpoint_continuation},
+  {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_search_restore},
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_search_restore}
 };
 constexpr production rs_prefix[]{
   {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
@@ -236,9 +256,10 @@ constexpr production rs_prefix[]{
   {5,0,rs_share_named,1},{6,0,rs_compatible_named,1},
   {7,0,rs_union_named,1},{8,0,rs_envelopes_named,1},{9,0,rs_optimize_named,1},
   {10,0,rs_checkpoint_quoted,1},{12,0,rs_fold_input_named,1},{13,0,rs_spr_sweep_named,1},
-  {14,0,rs_part_bank_checkpoint_quoted,1},{16,0,rs_part_bank_restore_quoted,1}
+  {14,0,rs_part_bank_checkpoint_quoted,1},{16,0,rs_part_bank_restore_quoted,1},
+  {22,0,rs_search_restore_quoted,1}
 };
-constexpr syntax_description rs_keywords{rs_prefix,14,false};
+constexpr syntax_description rs_keywords{rs_prefix,15,false};
 constexpr production object_prefix[]{
   {uint32_t(load_kind),0,load_quoted,1}, {uint32_t(stats_kind),0,stats_named,1},
   {uint32_t(save_kind),0,save_quoted,1}, {uint32_t(drop_kind),0,drop_named,1},
@@ -283,6 +304,8 @@ constexpr atom rs_union_bad[]{rs_union_keyword,opening,role0,comma,role1,comma,r
 constexpr atom rs_envelopes_bad[]{rs_envelopes_keyword,opening,role0,closing};
 constexpr atom rs_optimize_bad[]{rs_optimize_keyword,opening,role0,comma,role1,closing};
 constexpr atom rs_checkpoint_bad[]{rs_checkpoint_keyword,opening,role0,comma,role1,closing};
+constexpr atom rs_checkpoint_continuation_bad[]{rs_checkpoint_keyword,opening,role0,comma,role1,comma,rs_bank_continuation,closing};
+constexpr atom rs_search_restore_bad[]{rs_search_restore_keyword,opening,role0,comma,role1,closing};
 constexpr atom rs_part_bank_checkpoint_bad[]{rs_part_bank_checkpoint_keyword,opening,role0,comma,role1,closing};
 constexpr atom rs_part_bank_restore_bad[]{rs_part_bank_restore_keyword,opening,role0,comma,role1,closing};
 constexpr atom drop_bad[]{drop_keyword,opening,role0,closing};
@@ -308,6 +331,10 @@ constexpr production rs_bank_file_probes[]{
   {13,0,rs_part_bank_checkpoint_bad,6},{15,0,rs_part_bank_restore_bad,6}
 };
 constexpr syntax_description rs_bank_file_diagnostics{rs_bank_file_probes,2,true};
+constexpr production rs_search_file_probes[]{
+  {9,0,rs_checkpoint_bad,6},{19,0,rs_checkpoint_continuation_bad,8},{21,0,rs_search_restore_bad,6}
+};
+constexpr syntax_description rs_search_file_diagnostics{rs_search_file_probes,3,true};
 constexpr atom help_keyword{atom_kind::literal,{"help",4}};
 constexpr atom quit_keyword{atom_kind::literal,{"quit",4}};
 constexpr atom objects_keyword{atom_kind::literal,{"objects",7}};
@@ -425,14 +452,17 @@ constexpr atom rs_sampled_round_arguments[]{rs_sampled_round_keyword,opening,ran
 constexpr atom sampled_search_number4{atom_kind::native_terminal,{}, {},1,6};
 constexpr atom rs_sampled_search_arguments[]{rs_sampled_search_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,sampled_search_number4,closing};
+constexpr atom rs_sampled_search_continue_arguments[]{rs_sampled_search_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,closing};
 constexpr production rs_sampled_search_prefix[]{
   {1,0,&rs_sampled_search_keyword,1}
 };
 constexpr production rs_sampled_search_whole[]{
-  {1,uint64_t{1}<<(stats_kind-1),rs_sampled_search_arguments,16}
+  {1,uint64_t{1}<<(stats_kind-1),rs_sampled_search_arguments,16},
+  {2,uint64_t{1}<<(stats_kind-1),rs_sampled_search_continue_arguments,8}
 };
 constexpr syntax_description rs_sampled_search_keywords{rs_sampled_search_prefix,1,false};
-constexpr syntax_description rs_sampled_search_description{rs_sampled_search_whole,1,true};
+constexpr syntax_description rs_sampled_search_description{rs_sampled_search_whole,2,true};
 static_assert(7<=max_captures&&sizeof rs_sampled_search_arguments/sizeof *rs_sampled_search_arguments<=max_atoms);
 constexpr atom rs_part_bank_add_pair_arguments[]{rs_part_bank_add_pair_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
@@ -2468,10 +2498,13 @@ ckit::grammar::status recognize_rs_sampled_search_command(ckit::context& context
   const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
   const auto result=match(rs_sampled_search_description,stream,0,stream.count,matches,{argument_role,&input,2});
   if(result==status::matched){
-    if(matches.count!=1||matches.matches[0].id!=1||arguments.count!=7)return status::invalid;
+    if(matches.count!=1||matches.matches[0].id<1||matches.matches[0].id>2)return status::invalid;
+    const bool continued=matches.matches[0].id==2;
+    const auto roles=continued?size_t{3}:size_t{7};
+    if(arguments.count!=roles)return status::invalid;
     rs_sampled_search_syntax prepared{};
-    prepared.candidates=matches.matches[0].candidates;prepared.arguments=arguments;
-    for(size_t i=0;i<7;++i){
+    prepared.candidates=matches.matches[0].candidates;prepared.arguments=arguments;prepared.continued=continued;
+    for(size_t i=0;i<roles;++i){
       const auto& capture=matches.matches[0].captures[i];
       if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
       if(i<2)prepared.names[i]=arguments.ranges[i];else prepared.expressions[i-2]=arguments.ranges[i];
@@ -2485,7 +2518,8 @@ ckit::grammar::status recognize_rs_sampled_search_command(ckit::context& context
   const auto checked=match(rs_sampled_search_description,stream,0,stream.count,diagnostic,{argument_role,&input,2});
   if(checked==status::invalid||checked==status::exhausted)return checked;
   if(checked==status::matched){
-    if(diagnostic.count!=1||diagnostic.matches[0].id!=1)return status::invalid;
+    if(diagnostic.count!=1||diagnostic.matches[0].id<1||diagnostic.matches[0].id>2)return status::invalid;
+    output.continued=diagnostic.matches[0].id==2;
     for(size_t i=0;i<2;++i){
       const auto& capture=diagnostic.matches[0].captures[i];
       if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
@@ -2593,6 +2627,8 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
 }
 
 char const* expression_command_signature(uint64_t kind,object_query query) noexcept {
+  if(kind==stats_kind&&query==object_query::rs_sampled_search_continue)
+    return "expected rs_sampled_search(DEST, SOURCE, ROUNDS)";
   if(kind==stats_kind&&query==object_query::rs_sampled_search)
     return "expected rs_sampled_search(DEST, CARRIER, SEED, ROUNDS, DRAWS, MIN_LEAVES, MAX_LEAVES)";
   if(kind==stats_kind&&query==object_query::rs_part_bank_round_continue)
@@ -2753,8 +2789,10 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   output.problem = context.subject().source;
   syntax_matches matches{};
   const bool bank_file=output.query==object_query::rs_part_bank_checkpoint||output.query==object_query::rs_part_bank_restore;
+  const bool search_file=output.query==object_query::rs_checkpoint||output.query==object_query::rs_search_restore;
   const auto& description = rs ? (output.query==object_query::rs_fold_input?rs_input_syntax:
-                                 output.query==object_query::rs_spr_sweep?rs_spr_syntax:bank_file?rs_bank_file_syntax:rs_syntax)
+                                 output.query==object_query::rs_spr_sweep?rs_spr_syntax:bank_file?rs_bank_file_syntax:
+                                 search_file?rs_search_file_syntax:rs_syntax)
                                : output.kind == save_kind ? save_syntax : object_syntax;
   const auto* signatures=rs ? rs_signatures : object_signatures;
   const auto signature_count=rs ? sizeof(rs_signatures)/sizeof(*rs_signatures)
@@ -2791,13 +2829,15 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   if (!diagnostic_ranges(input,stream,locations)) return status::native_error;
   const token_stream diagnostic_stream{&locations,locations.count,diagnostic_token};
   syntax_matches probes{};
-  const auto diagnostic = match(rs ? (bank_file?rs_bank_file_diagnostics:rs_diagnostics) : object_diagnostics,
+  const auto diagnostic = match(rs ? (bank_file?rs_bank_file_diagnostics:
+    search_file?rs_search_file_diagnostics:rs_diagnostics) : object_diagnostics,
     diagnostic_stream,0,locations.count,probes,{any_role_token,nullptr,1});
   if (diagnostic == status::invalid || diagnostic == status::exhausted) return diagnostic;
   if (diagnostic == status::matched && probes.count == 1) {
     const auto& probe = probes.matches[0];
     if (probe.id >= signature_count) return status::invalid;
     const auto& signature = signatures[probe.id];
+    if(search_file)output.query=signature.query;
     const auto roles = size_t(signature.names) + size_t(signature.path != object_path::none);
     for (size_t i = 0; i < roles; ++i) {
       const auto& capture = probe.captures[i];
@@ -2975,6 +3015,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_round_continue:return "expected rs_part_bank_round(DEST, BANK, DRAWS)";
     case object_query::rs_sampled_round:return "expected rs_sampled_round(DEST, BANK, CARRIER, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_sampled_search:return "expected rs_sampled_search(DEST, CARRIER, SEED, ROUNDS, DRAWS, MIN_LEAVES, MAX_LEAVES)";
+    case object_query::rs_sampled_search_continue:return "expected rs_sampled_search(DEST, SOURCE, ROUNDS)";
     case object_query::rs_part_bank_add_pair:return "expected rs_part_bank_add_pair(BANK, DONOR, PART_LEAVES, \"FULL_LOGICAL_NAME\")";
     case object_query::rs_part_bank_joint:return "expected rs_part_bank_joint(DEST, BANK)";
     case object_query::rs_part_bank_pair:return "expected rs_part_bank_joint(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
@@ -3000,6 +3041,8 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_optimize:return "expected rs_optimize(DEST, GRAMMAR)";
     case object_query::rs_context_optimize:return "expected rs_context_optimize(DEST, CARRIER, CUT, GRAMMAR, PARTITION, SLOT)";
     case object_query::rs_checkpoint:return "expected rs_checkpoint(FOLD, \"PATH\")";
+    case object_query::rs_checkpoint_continuation:return "expected rs_checkpoint(FOLD, \"PATH\", continuation)";
+    case object_query::rs_search_restore:return "expected rs_search_restore(DEST, \"PATH\")";
     case object_query::rs_part_bank_checkpoint:return "expected rs_part_bank_checkpoint(BANK, \"PATH\")";
     case object_query::rs_part_bank_checkpoint_continuation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", continuation)";
     case object_query::rs_part_bank_restore:return "expected rs_part_bank_restore(BANK, \"PATH\")";
