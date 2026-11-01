@@ -1,22 +1,12 @@
 # Larch3 RS implementation direction
 
-## Active C264–273 / App296–305 direction — 0/10
+## Active C264–273 / App296–305 direction — Run1 verified
 
-The new [exact-ten goal](../ogi-phylo-results/ten264-goal.txt) supersedes the old
-STOP only for ten NEW campaigns, with [actual accounting](../ogi-phylo-results/ten264-state.json).
-The completed1606/UA0 full-pattern SPR plateau, saved finite banks and current
-scoped BnB remain foundations. Advance real seeded local proposal generation,
-compatible grammar enrichment, collective probing and fresh whole-verified
-adoption; preserve neutral/worse alternatives useful for recombination.
-App296 selects a bounded round at an explicit exact pinned bank anchor; it does
-not yet claim uniform locus sampling, multistart descent or repeated-round
-convergence. Broader nested joint charts, recursive accumulation, many-part
-scaffold brackets, durable optimizer-state continuation and deterministic
-parallel/20C scaling remain active adaptive direction. Cache work should serve
-those concrete capabilities. No forced biological or performance gain; all
-pattern/reference/leaf/domain/ownership and honest stop-scope contracts below
-continue to apply. [Current shared scope](../ckit/CAMPAIGN-264.md).
+The [exact-ten goal](../ogi-phylo-results/ten264-goal.txt) and [actual ledger](../ogi-phylo-results/ten264-state.json) continue beyond App296. Its first round now integrates seeded legal proposals→compatible enrichment→collective probe→fresh whole-verified strict adoption at an explicit exact pinned anchor. Neutral/worse alternatives remain useful domain additions. Tiny independent controls verify3+3→2 recombination/adoption and staged context refresh. Full seedtree evidence adds two donors1609/1606, expands1→4 displays and retains first0/TOTAL1606/UA0 without a real-data adoption. BnB covers three displays with complete full-pattern bounds but costs63501 more probe-work units than OFF here. All597 names/29903 sites/1110 patterns, masks/reference, owned outputs and retirement/reload checks remain exact. [Independent result](../ogi-phylo-results/campaign264-larch296.xvadjijf/app-data-review.json).
 
+Keep developing this integrated path from each verified result. Explicit-anchor sampling does not yet supply uniform locus selection, multistart descent or a general repeated-round search/convergence loop. General nested coherent joint charts, recursive accumulation, many-part scaffold brackets, durable optimizer-state continuation and deterministic parallel/20C scaling remain active adaptive gaps. Source/locus context must refresh after each actual adoption; preserve complete-tail sound bounds and a fresh whole witness before UB/adoption. Cache work should serve these concrete capabilities. Earlier full-pattern SPR1606/UA0, saved banks and scoped BnB remain foundations rather than new completions. No forced gain, timing/memory win or unrestricted optimum is claimed.
+
+Count Run1 once after ROOT's reviewed publication/audit; nine campaigns remain and no successor scope is selected here. The clean-room RS authorization continues alongside unfinished non-ML/NN parity; all contracts below remain active.
 ## Run10 complete — C263 / App295; 10/10 actual completions
 
 App295 captures exactly one B-ordinal-1 raw-inside profile during the existing A0B1 pass, then replays it as the sole auxiliary at B1 in later A groups. Other columns retain active-A behavior. No extra DP/precompute, domain registry, outside D/UA/TOTAL/UB cache or whole-verification authority is introduced. Exact original owners, members, selected child shape and class/reference layout remain bound; both profiles retire before final ORIGINAL owned whole verification.

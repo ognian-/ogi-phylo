@@ -1,15 +1,14 @@
 # ogi-phylo campaign results
 
-## C264 / App296 batch initialized — 0/10 actual completions
+## Run1 verified — C264 / App296; 1/10 after publication
 
-A new exact-ten authorization covers C264–273/App296–305 after the closed
-C263/App295 result. The [goal](../ogi-phylo-results/ten264-goal.txt), fresh
-[preservation baseline](../ogi-phylo-results/campaign264-larch296.xvadjijf/preservation-baseline.json)
-and [actual ledger](../ogi-phylo-results/ten264-state.json) are retained outside
-git. First scopes passed review and source authoring is underway; no new
-compiled qualification, tests, scientific scores or completion are claimed. Prior results
-remain historical. See [Campaign264](../ckit/CAMPAIGN-264.md) for current scope.
+App296 adds `rs_part_bank_round(DEST,BANK,SEED,DRAWS)`: seeded legal within-child SPR proposals from a frozen explicit anchor, including neutral/worse alternatives; staged compatible enrichment; collective exact/BnB probing; fresh whole-before-adoption; and context rebuilding before atomic publication when adoption is strict. Existing source capacity reserves the old carrier rather than raising quotas. Generated backings and old/staged/rebase overlap remain owned and budgeted. [Source-first](../ogi-phylo-results/campaign264-larch296.xvadjijf/app-source-first.json) binds productionbfbb516; [focused qualification](../ogi-phylo-results/campaign264-larch296.xvadjijf/app-qualification.json) records57 qualified/74 actual parents, with no runtime failure. The independently enumerated tiny fixture verifies3+3→2 strict recombination.
 
+[Independent full-pattern review](../ogi-phylo-results/campaign264-larch296.xvadjijf/app-data-review.json) verifies all597 names/29903 sites/1110 weighted classes against the original observations/reference. The exact22-member anchor splits12/10 with374/240 legal pairs. Seed0's two proposals score1609 and1606 (UA0); two retained donors expand1→4 displays with complete totals[1606,1606,1609,1609]. First ordinal0 stays1606/UA0; this real round has no adoption/rebase. BnB scores1/covers3 using2 complete bounds but costs63501 more probe-work units than OFF. Four fresh native children check saved-bank restoration, bank/source retirement and two separately reloaded owned checkpoints; nine fresh independent wholes include both final owned outputs.
+
+The first metadata attempt rejected a valid omitted optional protobuf identity before any scoring/native run. The reviewed helper correction defaults that absent field to empty bytes while preserving required reference/root, duplicate-field rejection and exact observations. Three affected CLI parents rerun31 calls each; the ROOT application-format mismatch was corrected before execution. All failures/originals remain preserved. [Actual costs](../ogi-phylo-results/campaign264-larch296.xvadjijf/actual-native-and-HOST-costs.json) separate native/HOST work, repeated computations, transient costs and cumulative RSS; no timing/memory or biological win is claimed.
+
+The utility FNV adoption contributes two parents/profile within App, not an extra count. This first three-line result counts once after reviewed ROOT publication/audit. Nine campaigns remain. Uniform locus sampling, integrated repeated rounds, general nested charts, many-part scaffolds, durable optimizer continuation and deterministic20C/parallel scaling remain adaptive RS frontiers, alongside unfinished non-ML parity.
 ## Run10 complete — C263 / App295; 10/10 actual completions
 
 App295 captures exactly one B-ordinal-1 raw-inside profile during the existing A0B1 pass, then replays it as the sole auxiliary at B1 in later A groups. Other columns retain active-A behavior. No extra DP/precompute, domain registry, outside D/UA/TOTAL/UB cache or whole-verification authority is introduced. Exact original owners, members, selected child shape and class/reference layout remain bound; both profiles retire before final ORIGINAL owned whole verification.

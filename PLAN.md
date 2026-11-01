@@ -1,28 +1,12 @@
 # ogi-phylo / larch3 development plan
 
-## Active exact-ten authorization — C264–273 / App296–305; 0/10
+## Active exact-ten authorization — C264–273 / App296–305; 1/10 after Run1 publication
 
-The new user-authorized batch starts after COMPLETE C263/App295 and supersedes
-older STOP text only for these ten new campaigns. Earlier results remain closed
-and are not recounted. Follow the [full goal](../ogi-phylo-results/ten264-goal.txt)
-and [actual ledger](../ogi-phylo-results/ten264-state.json); each campaign must
-implement, independently review and verify Ckit/C, Larch3 and Libogi progress.
-The first scopes passed independent review and production source authoring is
-underway. No new implementation is qualified and native work remains closed. The fresh
-[preservation baseline](../ogi-phylo-results/campaign264-larch296.xvadjijf/preservation-baseline.json)
-pins clean source heads and both unchanged dirty larch2 files.
+This batch continues after COMPLETE C263/App295 under the [full goal](../ogi-phylo-results/ten264-goal.txt) and [actual ledger](../ogi-phylo-results/ten264-state.json). C264/App296 supplies the first implemented and independently verified three-line result. Earlier work is not recounted. Count this result once after ROOT publishes the reviewed documents and closure audit; nine campaigns then remain, with no successor selected here.
 
-App296 selects a bounded seeded SPR-enrichment/probe/adoption round on an
-existing exact pinned bank anchor. Generate actual legal nonidentity compatible
-proposals, including neutral/worse donors, and adopt only a whole-verified
-strict improvement. Atomic staged ownership and refreshed context after adoption
-are required. The exact scope passed independent review and source authoring is
-authorized; no new implementation is qualified and native admission stays closed.
-General locus sampling, repeated-round continuation, nested
-joint charts and many-part scaling remain continuing frontiers. Full-pattern
-seedtree1606/UA0, current bounded BnB and saved banks remain completed foundations.
-See the [shared scope](../ckit/CAMPAIGN-264.md) and [RS direction](RS-DIRECTION.md).
+[Campaign264](../ckit/CAMPAIGN-264.md) records source-first commits, original failures, narrow repairs and current qualification: C85/core32/App57 qualified checks from198 actual parent executions in total. Utility10 overlaps those checks. Full seedtree execution has four fresh native children and nine fresh independent whole computations; all597 names/29903 sites/1110 patterns remain exact. The [preservation baseline](../ogi-phylo-results/campaign264-larch296.xvadjijf/preservation-baseline.json) and both dirty larch2 files remain held. ROOT alone admits max4 compiler jobs, serial profiles/CTest-j1 and drained reserved data runs. Stop after exactly ten actual completions.
 
+App296 implements one seeded bounded enrichment/probe/adoption round at an explicit exact bank anchor. Two real seedtree proposals1609/UA0 and1606/UA0 expand the family1→4; all complete family scores are[1606,1606,1609,1609]. First ordinal0 remains1606/UA0, so this real round performs no strict adoption or context rebuild. The tiny independent fixture does verify strict3+3→2 recombination/adoption. Follow [RS-DIRECTION](RS-DIRECTION.md) for integrated repeated search, general coherent charts, continuation and scaling; uniform locus sampling, general loops and non-ML parity remain unfinished.
 ## Run10 complete — C263 / App295; 10/10 actual completions
 
 App295 captures exactly one B-ordinal-1 raw-inside profile during the existing A0B1 pass, then replays it as the sole auxiliary at B1 in later A groups. Other columns retain active-A behavior. No extra DP/precompute, domain registry, outside D/UA/TOTAL/UB cache or whole-verification authority is introduced. Exact original owners, members, selected child shape and class/reference layout remain bound; both profiles retire before final ORIGINAL owned whole verification.
