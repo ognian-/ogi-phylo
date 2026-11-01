@@ -386,6 +386,45 @@ struct resident_rs_sampled_round_report {
   uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},completed{},published{},no_eligible{},cancelled{};
 };
+enum class rs_sampled_search_outcome : uint8_t { unavailable,retained_incomplete,no_eligible };
+enum class rs_sampled_search_stop : uint8_t { none,round_limit,resource_limit,cancelled,no_eligible,invalid };
+// Compact value trace of one private locus attempt; no bank or intermediate
+// workspace object is published. Failed prefixes remain observable.
+struct rs_sampled_search_step {
+  rs_locus_selection_metrics selection{};
+  rs_part_round_proposal proposals[64]{};
+  // Phase snapshots precede private-bank retirement, never live-public owners.
+  resident_sample_budget preparation_controller{},preparation_query{},controller{},query{},output{};
+  uint64_t proposals_completed{},proposals_retained{},duplicates{};
+  uint64_t initial_rng_state{},final_rng_state{},rng_draws{};
+  uint64_t before_score{},before_ua_score{},score{},ua_score{};
+  uint64_t work{},selection_work{},binding_work{},preparation_work{},round_work{},control_work{};
+  uint64_t bank_version{},donor_count{},derivations{},selected_partition{},selected_derivation{__UINT64_MAX__};
+  uint64_t candidates_scored{},covered_derivations{};
+  bool adopted{},context_rebuilt{},completed{},no_eligible{},no_eligible_proposals{},cancelled{};
+};
+struct resident_rs_sampled_search_report {
+  rs_fold_handle source{},result{};
+  rs_status status{rs_status::unavailable};
+  rs_sampled_search_outcome outcome{rs_sampled_search_outcome::unavailable};
+  rs_sampled_search_stop stop{rs_sampled_search_stop::none};
+  error stop_error{};
+  // checkpoint_verification is the last complete fresh whole. It does not
+  // claim another score after a later budget/cancellation stop.
+  rs_score_metrics seed_verification{},checkpoint_verification{};
+  rs_sampled_search_step steps[8]{};
+  resident_sample_budget output{};
+  uint64_t max_rounds{},draws_requested{},min_leaves{},max_leaves{};
+  // Retirements count fully prepared local banks, including a failed search
+  // after their preparation; partial constructors own their normal cleanup.
+  uint64_t rounds_attempted{},rounds_completed{},improvements{},local_banks_retired{},trace_row_copy_bytes{};
+  uint64_t seed{},initial_rng_state{},committed_rng_state{},attempted_rng_state{};
+  uint64_t rng_draws_completed{},rng_draws_attempted{};
+  uint64_t work{},seed_work{},selection_work{},binding_work{},preparation_work{},round_work{},control_work{};
+  uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  bool attempted{},retained{},published{},checkpoint_is_initial{},cancelled{};
+};
+static_assert(sizeof(resident_rs_sampled_search_report)<=256*1024);
 struct rs_part_pair_conditioned_metrics {
   uint64_t prefixes_started{},prefixes_completed{},a_materializations{},b_rebuilds{},working_restorations{};
   // Verification/seed work fields are subsets of their enclosing phase work.
@@ -2384,8 +2423,12 @@ class workspace {
       rs_fold_handle&,resident_rs_part_bank_pair_report&,error&) noexcept;
   bool prepare_rs_part_bank_owner(const char*,const rs_fold&,uint64_t,rs_part_family_limits,rs_part_bank_mode,
       memory_budget&,rs_context_limits,rs_part_bank_owner*&,resident_rs_part_bank_report&,error&) noexcept;
+  struct rs_sampled_prepared {rs_part_bank_owner* bank{};rs_fold* fold{};memory_budget* output{};};
+  bool prepare_rs_sampled_round(const char*,const rs_fold&,uint64_t,uint64_t,uint64_t,uint64_t,
+      rs_part_joint_limits,rs_sampled_prepared&,resident_rs_sampled_round_report&,error&) noexcept;
   bool create_rs_part_bank_round_selected(const char*,rs_part_bank_owner&,rs_part_bank_handle,uint64_t,uint64_t,
-      rs_part_joint_limits,rs_fold_handle&,resident_rs_part_bank_round_report&,bool install_bank,bool continued,error&) noexcept;
+      rs_part_joint_limits,rs_fold_handle&,resident_rs_part_bank_round_report&,bool install_bank,bool continued,error&,
+      rs_sampled_prepared* detached=nullptr) noexcept;
   run_owner* run_{};
   uint64_t run_generation_{1};
   merger_owner* merger_{};
@@ -2819,6 +2862,13 @@ class workspace {
   bool create_rs_sampled_round(const char*,const char*,rs_fold_handle,uint64_t seed,uint64_t draws,
       uint64_t min_leaves,uint64_t max_leaves,rs_part_joint_limits,rs_part_bank_handle&,rs_fold_handle&,
       resident_rs_sampled_round_report&,error&) noexcept;
+  // Serial current-locus search. Each local family retires before the next
+  // selection. One allowance returns a verified seed/current checkpoint on a
+  // resource, cancellation or configured-round stop; only the final fold is
+  // public. Invalid requests/failures publish nothing. No optimizer resume.
+  rs_sampled_search_outcome create_rs_sampled_search(const char*,rs_fold_handle,uint64_t seed,uint64_t max_rounds,
+      uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_part_joint_limits,rs_fold_handle&,
+      resident_rs_sampled_search_report&,error&) noexcept;
   // Simultaneous product of this bank and a disjoint second clade
   // on its carrier, using ONLY the bank's retained ordered contributors. The
   // second family is call-local and shares the existing controller ceiling.

@@ -484,13 +484,36 @@ bool workspace::create_rs_sampled_round(const char* destination,const char* bank
     fail(err,errc::invalid_graph,0,"RS sampled round early bound requires cached BnB");return rejected();
   }
   const auto* carrier=rs_fold_view(carrier_handle,err);if(!carrier)return rejected();
+  rs_sampled_prepared prepared{};
+  if(!prepare_rs_sampled_round(bank_name,*carrier,seed,draws,min_leaves,max_leaves,limits,prepared,report,err))return false;
+  if(report.no_eligible)return true;
+  // Private completion has passed every fallible fence. The public wrapper
+  // installs the bank and owned witness together, exactly once.
+  part_bank_=prepared.bank;const rs_part_bank_handle prospective{part_bank_generation_,this};
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=prepared.fold;object.private_budget=prepared.output;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};bank_result=prospective;
+  report.bank=prospective;report.result=result;report.published=true;
+  report.round.bank=prospective;report.round.result=result;report.round.after.handle=prospective;report.round.published=true;
+  return true;
+}
+
+bool workspace::prepare_rs_sampled_round(const char* bank_name,const rs_fold& carrier,uint64_t seed,uint64_t draws,
+    uint64_t min_leaves,uint64_t max_leaves,rs_part_joint_limits limits,rs_sampled_prepared& result,
+    resident_rs_sampled_round_report& report,error& err) noexcept {
+  const auto source=report.source;report={};report.source=source;
+  report.seed=report.initial_rng_state=report.final_rng_state=seed;report.draws_requested=draws;
+  timer elapsed{report.total_ns};
+  const auto rejected=[&]() noexcept {
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;return false;
+  };
   auto& kernel=limits.kernel;clamp_bank_kernel(kernel,options_);
   report.max_work=kernel.work.max_work;report.max_classes=kernel.max_classes;report.tile_classes=kernel.tile_classes;
   ogi::stop_source cancellation{};const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
   ogi::stop_callback caller_stop{kernel.cancellation,request_stop},workspace_stop{options_.cancellation,request_stop};
   kernel.cancellation=cancellation.get_token();report.attempted=true;
-  rs_part_bank_owner* owner{};rs_fold_handle selected{};
-  const rs_part_bank_handle prospective{part_bank_generation_,this};
+  rs_part_bank_owner* owner{};rs_sampled_prepared selected{};rs_fold_handle unused{};
   const auto take=[&](uint64_t& phase) noexcept {
     if(cancellation.stop_requested()){
       report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS sampled round cancelled");
@@ -501,7 +524,7 @@ bool workspace::create_rs_sampled_round(const char* destination,const char* bank
   const auto remaining=[&]() noexcept {auto next=kernel;next.work.max_work-=report.work;return next;};
   const bool prepared=[&]() noexcept {
     if(!take(report.control_work))return false;
-    const bool located=carrier->select_spr_locus(min_leaves,max_leaves,report.final_rng_state,remaining(),report.selection,err);
+    const bool located=carrier.select_spr_locus(min_leaves,max_leaves,report.final_rng_state,remaining(),report.selection,err);
     // Every child is capped by the exact remaining allowance. These additions
     // cannot overflow or exceed the outer cap; no post-publication check is
     // needed to commit already bounded child accounting.
@@ -516,11 +539,11 @@ bool workspace::create_rs_sampled_round(const char* destination,const char* bank
     uint64_t admitted_sources{};const rs_part_family_limits ceilings{};
     if(!checked_add(draws,1,admitted_sources)||admitted_sources>ceilings.max_sources)
       return fail(err,errc::resource_limit,draws,"RS sampled round proposal and rebase donor exceed source limit");
-    auto members=carrier->begin_clade(report.selection.selected_cut);uint64_t count{};
+    auto members=carrier.begin_clade(report.selection.selected_cut);uint64_t count{};
     for(;;){
       if(!take(report.binding_work))return false;
-      uint64_t rank{};if(!carrier->next_clade(members,rank))break;
-      if(rank>=carrier->observations().leaf_count())return fail(err,errc::invalid_graph,rank,"RS sampled round selected member is invalid");
+      uint64_t rank{};if(!carrier.next_clade(members,rank))break;
+      if(rank>=carrier.observations().leaf_count())return fail(err,errc::invalid_graph,rank,"RS sampled round selected member is invalid");
       ++count;
     }
     if(count!=report.selection.part_leaves)
@@ -532,10 +555,10 @@ bool workspace::create_rs_sampled_round(const char* destination,const char* bank
     {
       memory_budget query{options_.score_bytes};rs_part_family_limits family_limits{};family_limits.kernel=kernel;
       auto& preparation=report.preparation;const auto initial=remaining();
-      preparation.source=carrier_handle;preparation.max_work=initial.work.max_work;
+      preparation.source=report.source;preparation.max_work=initial.work.max_work;
       preparation.max_classes=initial.max_classes;preparation.tile_classes=initial.tile_classes;
       preparation.reserved_bytes=report.reserved_bytes;preparation.attempted=true;
-      const bool built=prepare_rs_part_bank_owner(bank_name,*carrier,report.selection.selected_cut,family_limits,
+      const bool built=prepare_rs_part_bank_owner(bank_name,carrier,report.selection.selected_cut,family_limits,
         rs_part_bank_mode::partitioned,query,initial,owner,preparation,err);
       report.preparation_work=preparation.work;report.work+=report.preparation_work;
       preparation.query=budget_metrics(query);report.cancelled=report.cancelled||preparation.cancelled||cancellation.stop_requested();
@@ -546,14 +569,14 @@ bool workspace::create_rs_sampled_round(const char* destination,const char* bank
       after.controller=preparation.controller;after.owned_bytes=owner->controller.current();after.reserved_bytes=owner->controller.limit();
     }
     auto round_limits=limits;round_limits.kernel=remaining();
-    const bool searched=create_rs_part_bank_round_selected(destination,*owner,prospective,report.final_rng_state,draws,
-      round_limits,selected,report.round,true,false,err);
+    const bool searched=create_rs_part_bank_round_selected(nullptr,*owner,{},report.final_rng_state,draws,
+      round_limits,unused,report.round,false,false,err,&selected);
     report.round_work=report.round.work;report.work+=report.round_work;
     report.final_rng_state=report.round.final_rng_state;report.rng_draws+=report.round.rng_draws;
     report.cancelled=report.cancelled||report.round.cancelled;
     if(report.round.reserved_bytes>report.reserved_bytes)report.reserved_bytes=report.round.reserved_bytes;
-    // A successful child has already made the joint serial publication. Only
-    // infallible report/handle assignments follow; no renewed stop/cap check.
+    // A successful child has completed only private ownership swaps. Its
+    // caller can now install both owners or retain them without public names.
     return searched;
   }();
   if(!prepared){
@@ -561,10 +584,155 @@ bool workspace::create_rs_sampled_round(const char* destination,const char* bank
     reclaim_rs_budgets();return rejected();
   }
   report.status=rs_status::complete;report.completed=true;
-  if(!report.no_eligible){
-    report.bank=bank_result=prospective;report.result=result=selected;report.published=true;
-  }
+  if(!report.no_eligible)result=selected;
   return true;
+}
+
+rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destination,rs_fold_handle source_handle,
+    uint64_t seed,uint64_t max_rounds,uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_part_joint_limits limits,
+    rs_fold_handle& result,resident_rs_sampled_search_report& report,error& err) noexcept {
+  using outcome=rs_sampled_search_outcome;using stop=rs_sampled_search_stop;
+  report={};report.source=source_handle;report.seed=report.initial_rng_state=report.committed_rng_state=report.attempted_rng_state=seed;
+  report.max_rounds=max_rounds;report.draws_requested=draws;report.min_leaves=min_leaves;report.max_leaves=max_leaves;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();
+  rs_fold* current{};memory_budget* current_output{};
+  const auto unavailable=[&]() noexcept {
+    if(current){current->~rs_fold();memory_->deallocate(current);current=nullptr;}
+    reclaim_rs_budgets();report.stop_error=err;report.outcome=outcome::unavailable;
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    report.stop=report.cancelled?stop::cancelled:err.code==errc::resource_limit?stop::resource_limit:stop::invalid;
+    return outcome::unavailable;
+  };
+  if(!max_rounds||max_rounds>8||!draws||draws>64||!min_leaves||min_leaves>max_leaves){
+    fail(err,errc::malformed,0,"RS sampled search needs ROUNDS1..8, DRAWS1..64 and a positive inclusive band");return unavailable();
+  }
+  if(limits.cache_right&&!limits.bnb){fail(err,errc::invalid_graph,0,"RS sampled search RIGHT cache requires BnB");return unavailable();}
+  if(limits.bound_early_cut&&(!limits.bnb||!limits.cache_right)){
+    fail(err,errc::invalid_graph,0,"RS sampled search early bound requires cached BnB");return unavailable();
+  }
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return unavailable();
+  const auto* source=rs_fold_view(source_handle,err);if(!source)return unavailable();
+  current_output=objects_[source_handle.slot].private_budget;
+  if(!current_output){fail(err,errc::unsupported,0,"RS sampled search source has no backing holder");return unavailable();}
+  if(source->metrics().root_union){fail(err,errc::unsupported,0,"RS sampled search needs a fixed carrier");return unavailable();}
+  auto& kernel=limits.kernel;clamp_bank_kernel(kernel,options_);
+  report.max_work=kernel.work.max_work;report.max_classes=kernel.max_classes;report.tile_classes=kernel.tile_classes;
+  if(!options_.score_bytes||!options_.output_bytes||!options_.controller_bytes){
+    fail(err,errc::resource_limit,0,"RS sampled search needs positive query, output and controller budgets");return unavailable();
+  }
+  if(source->observations().class_count()>kernel.max_classes||!kernel.tile_classes){
+    fail(err,errc::resource_limit,0,"RS sampled search complete class domain exceeds the current limit");return unavailable();
+  }
+  if(!checked_add(reserved_bytes(),options_.score_bytes,report.reserved_bytes)){
+    fail(err,errc::overflow,0,"RS sampled search seed reservations overflow");return unavailable();
+  }
+  if(!admission(options_.score_bytes,false,err))return unavailable();
+  ogi::stop_source cancellation{};const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,request_stop},workspace_stop{options_.cancellation,request_stop};
+  kernel.cancellation=cancellation.get_token();report.attempted=true;
+  const auto take=[&]() noexcept {
+    if(cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS sampled search cancelled");
+    }
+    if(report.work==kernel.work.max_work)return fail(err,errc::resource_limit,report.work,"RS sampled search work limit reached");
+    ++report.work;++report.control_work;return true;
+  };
+  const auto add_work=[&](uint64_t amount,uint64_t& phase) noexcept {
+    uint64_t next{},part{};
+    if(!checked_add(report.work,amount,next)||!checked_add(phase,amount,part)||next>kernel.work.max_work)
+      return fail(err,errc::overflow,report.work,"RS sampled search cumulative work overflows");
+    report.work=next;phase=part;return true;
+  };
+  // Pre-admit final publication/retirement before scoring the owned seed pin.
+  if(!take())return unavailable();
+  auto* initial=memory_->allocate(sizeof(rs_fold),err);if(!initial)return unavailable();
+  current=::new(initial) rs_fold{};if(!current->share_from(*source,err))return unavailable();
+  bool seeded{};{
+    memory_budget query{options_.score_bytes};
+    seeded=current->score({kernel.work.max_work-report.work},report.seed_verification,err,&query);
+  }
+  if(!add_work(report.seed_verification.work,report.seed_work)||!seeded)return unavailable();
+  if(!report.seed_verification.completed){fail(err,errc::invalid_graph,0,"RS sampled search seed whole is incomplete");return unavailable();}
+  report.checkpoint_verification=report.seed_verification;
+  const auto publish=[&](outcome value,stop reason) noexcept {
+    // The owned pin and all namespace admission already exist. No allocation,
+    // score, stop check or other fallible operation follows this assignment.
+    auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+    object.fold=current;object.private_budget=current_output;object.kind=object_kind::rs_fold;object.load_number=0;
+    current=nullptr;result={slot,object.generation,this};report.result=result;
+    if(current_output)report.output=budget_metrics(*current_output);
+    report.outcome=value;report.stop=reason;report.retained=report.published=true;report.checkpoint_is_initial=report.rounds_completed==0;
+    report.status=value==outcome::no_eligible?rs_status::complete:rs_status::incomplete;
+    report.stop_error=err;err={};reclaim_rs_budgets();return value;
+  };
+  const auto retain_resource=[&]() noexcept {
+    report.cancelled=report.cancelled||cancellation.stop_requested();
+    return publish(outcome::retained_incomplete,report.cancelled?stop::cancelled:stop::resource_limit);
+  };
+  resident_rs_sampled_round_report child{};
+  for(uint64_t round=0;round<max_rounds;++round){
+    // This fixed bounded handoff covers recording the attempted row and
+    // retiring its private bank, including a failed-attempt prefix.
+    if(!take())return retain_resource();
+    auto& step=report.steps[report.rounds_attempted++];
+    step.before_score=report.checkpoint_verification.score;step.before_ua_score=report.checkpoint_verification.ua_score;
+    step.initial_rng_state=report.committed_rng_state;
+    auto local=limits;local.kernel=kernel;local.kernel.work.max_work-=report.work;
+    rs_sampled_prepared prepared{};child={};
+    const bool searched=prepare_rs_sampled_round("",*current,report.committed_rng_state,draws,min_leaves,max_leaves,
+      local,prepared,child,err);
+    step.selection=child.selection;step.initial_rng_state=child.initial_rng_state;step.final_rng_state=child.final_rng_state;
+    step.preparation_controller=child.preparation.controller;step.preparation_query=child.preparation.query;
+    step.controller=child.round.controller;step.query=child.round.query;step.output=child.round.output;
+    step.rng_draws=child.rng_draws;step.selection_work=child.selection_work;step.binding_work=child.binding_work;
+    step.preparation_work=child.preparation_work;step.round_work=child.round_work;step.control_work=child.control_work+1;
+    step.work=child.work+1;step.no_eligible=child.no_eligible;step.cancelled=child.cancelled;
+    step.proposals_completed=child.round.proposals_completed;step.proposals_retained=child.round.proposals_retained;
+    step.duplicates=child.round.duplicates;step.no_eligible_proposals=child.round.no_eligible;
+    step.bank_version=child.round.after.version;step.donor_count=child.round.after.donor_count;
+    step.derivations=child.round.after.family.derivations;step.selected_partition=child.round.optimization.selected_partition;
+    step.selected_derivation=child.round.optimization.selected_derivation;
+    step.candidates_scored=child.round.optimization.candidates_scored;step.covered_derivations=child.round.optimization.covered_derivations;
+    for(uint64_t i=0;i<step.proposals_completed;++i){
+      step.proposals[i]=child.round.proposals[i];report.trace_row_copy_bytes+=sizeof(rs_part_round_proposal);
+      memory_->note_copy(sizeof(rs_part_round_proposal));
+    }
+    const bool accounted=add_work(child.selection_work,report.selection_work)&&add_work(child.binding_work,report.binding_work)&&
+      add_work(child.preparation_work,report.preparation_work)&&add_work(child.round_work,report.round_work)&&add_work(child.control_work,report.control_work);
+    report.rng_draws_attempted+=child.rng_draws;report.attempted_rng_state=child.final_rng_state;
+    report.cancelled=report.cancelled||child.cancelled;
+    if(child.reserved_bytes>report.reserved_bytes)report.reserved_bytes=child.reserved_bytes;
+    const auto discard=[&]() noexcept {
+      if(prepared.bank){prepared.bank->~rs_part_bank_owner();memory_->deallocate(prepared.bank);prepared.bank=nullptr;++report.local_banks_retired;}
+      if(prepared.fold){prepared.fold->~rs_fold();memory_->deallocate(prepared.fold);prepared.fold=nullptr;}
+      reclaim_rs_budgets();
+    };
+    if(!accounted){discard();return unavailable();}
+    if(!searched){
+      // The private preparer has retired this fully prepared bank on failure.
+      if(child.preparation.completed)++report.local_banks_retired;
+      discard();return err.code==errc::resource_limit?retain_resource():unavailable();
+    }
+    if(child.no_eligible){discard();err={};return publish(outcome::no_eligible,stop::no_eligible);}
+    if(!prepared.bank||!prepared.fold||!child.round.completed||!child.round.final_verification.completed||
+        child.round.seed_verification.score!=step.before_score||child.round.seed_verification.ua_score!=step.before_ua_score||
+        child.round.final_verification.score>step.before_score){
+      discard();fail(err,errc::invalid_graph,round,"RS sampled search current verified round contract differs");return unavailable();
+    }
+    step.completed=true;step.adopted=child.round.adopted;step.context_rebuilt=child.round.context_rebuilt;
+    step.score=child.round.final_verification.score;step.ua_score=child.round.final_verification.ua_score;
+    auto* retired=current;current=prepared.fold;current_output=prepared.output;prepared.fold=nullptr;
+    report.checkpoint_verification=child.round.final_verification;++report.rounds_completed;
+    if(step.adopted)++report.improvements;
+    report.committed_rng_state=child.final_rng_state;report.rng_draws_completed+=child.rng_draws;
+    discard();retired->~rs_fold();memory_->deallocate(retired);reclaim_rs_budgets();
+    if(cancellation.stop_requested()){
+      report.cancelled=true;fail(err,errc::resource_limit,report.work,"RS sampled search cancelled with a verified checkpoint");return retain_resource();
+    }
+  }
+  fail(err,errc::resource_limit,report.rounds_completed,"RS sampled search configured round limit reached");
+  return publish(outcome::retained_incomplete,stop::round_limit);
 }
 
 bool workspace::create_rs_part_bank_round(const char* destination,rs_part_bank_handle handle,uint64_t seed,uint64_t draws,
@@ -588,7 +756,7 @@ bool workspace::create_rs_part_bank_round(const char* destination,rs_part_bank_h
 }
 bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_part_bank_owner& owner,
     rs_part_bank_handle handle,uint64_t seed,uint64_t draws,rs_part_joint_limits limits,rs_fold_handle& result,
-    resident_rs_part_bank_round_report& report,bool install_bank,bool continued,error& err) noexcept {
+    resident_rs_part_bank_round_report& report,bool install_bank,bool continued,error& err,rs_sampled_prepared* detached) noexcept {
   report={};report.bank=install_bank?rs_part_bank_handle{}:handle;report.seed=report.initial_rng_state=report.final_rng_state=seed;
   report.draws_requested=draws;report.continued=continued;timer elapsed{report.total_ns};
   const auto rejected=[&]() noexcept {
@@ -598,6 +766,9 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
   };
   if(install_bank&&(part_bank_||handle.owner!=this||handle.generation!=part_bank_generation_)){
     fail(err,errc::invalid_graph,0,"RS sampled round private bank publication context changed");return rejected();
+  }
+  if(detached&&(install_bank||&owner==part_bank_)){
+    fail(err,errc::invalid_graph,0,"RS private round needs an uninstalled bank owner");return rejected();
   }
   auto* previous=owner.active;
   report.before.handle=report.bank;report.before.mode=owner.mode;report.before.version=previous->number;
@@ -629,7 +800,7 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
   if(kernel.max_classes>owner.limits.kernel.max_classes)kernel.max_classes=owner.limits.kernel.max_classes;
   if(kernel.tile_classes>owner.limits.kernel.tile_classes)kernel.tile_classes=owner.limits.kernel.tile_classes;
   report.max_work=kernel.work.max_work;report.max_classes=kernel.max_classes;report.tile_classes=kernel.tile_classes;
-  uint32_t slot{};if(!graph_slot(destination,slot,err))return rejected();
+  uint32_t slot{};if(!detached&&!graph_slot(destination,slot,err))return rejected();
   if(!options_.score_bytes||!options_.output_bytes){
     fail(err,errc::resource_limit,0,"RS round needs positive query and output budgets");return rejected();
   }
@@ -637,7 +808,7 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
   if(!checked_mul(draws,options_.output_bytes,report.proposal_output_reserved_bytes)||
       !checked_add(draws,1,outputs)||!checked_mul(outputs,options_.output_bytes,extra)||
       !checked_add(extra,options_.score_bytes,extra)||
-      (install_bank&&!checked_add(extra,owner.controller.limit(),extra))||
+      ((install_bank||detached)&&!checked_add(extra,owner.controller.limit(),extra))||
       !checked_add(reserved_bytes(),extra,report.reserved_bytes)){
     fail(err,errc::overflow,0,"RS round output/query reservations overflow");return rejected();
   }
@@ -821,11 +992,15 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
     // The stream is committed only with this verified family/witness. Failed
     // attempts may report a consumed prefix but never advance this cursor.
     owner.cursor_available=true;owner.next_rng_state=report.final_rng_state;owner.lineage_rounds=next_lineage;
-    if(install_bank)part_bank_=&owner;
-    auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
-    object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
-    result={slot,object.generation,this};report.bank=handle;report.result=result;value=nullptr;
-    report.status=rs_status::complete;report.completed=report.published=true;
+    if(detached){*detached={&owner,value,output};value=nullptr;}
+    else{
+      if(install_bank)part_bank_=&owner;
+      auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+      object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+      result={slot,object.generation,this};report.bank=handle;report.result=result;value=nullptr;
+      report.published=true;
+    }
+    report.status=rs_status::complete;report.completed=true;
     report.enriched=report.proposals_retained!=0;report.adopted=adopt;report.context_rebuilt=rebuilt;
     owner.destroy(retired);
   }else{

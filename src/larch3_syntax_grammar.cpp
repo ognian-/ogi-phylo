@@ -88,6 +88,7 @@ constexpr atom rs_part_bank_partitioned_mode{atom_kind::literal, {"partitioned",
 constexpr atom rs_part_bank_add_keyword{atom_kind::literal, {"rs_part_bank_add", 16}};
 constexpr atom rs_part_bank_round_keyword{atom_kind::literal, {"rs_part_bank_round", 18}};
 constexpr atom rs_sampled_round_keyword{atom_kind::literal, {"rs_sampled_round",16}};
+constexpr atom rs_sampled_search_keyword{atom_kind::literal, {"rs_sampled_search",17}};
 constexpr atom rs_part_bank_add_pair_keyword{atom_kind::literal, {"rs_part_bank_add_pair", 21}};
 constexpr atom rs_part_bank_joint_keyword{atom_kind::literal, {"rs_part_bank_joint", 18}};
 constexpr atom rs_part_bank_bnb_keyword{atom_kind::literal, {"rs_part_bank_bnb", 16}};
@@ -421,6 +422,18 @@ constexpr atom sampled_round_number2{atom_kind::native_terminal,{}, {},1,5};
 constexpr atom sampled_round_number3{atom_kind::native_terminal,{}, {},1,6};
 constexpr atom rs_sampled_round_arguments[]{rs_sampled_round_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
   comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,closing};
+constexpr atom sampled_search_number4{atom_kind::native_terminal,{}, {},1,6};
+constexpr atom rs_sampled_search_arguments[]{rs_sampled_search_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,sampled_search_number4,closing};
+constexpr production rs_sampled_search_prefix[]{
+  {1,0,&rs_sampled_search_keyword,1}
+};
+constexpr production rs_sampled_search_whole[]{
+  {1,uint64_t{1}<<(stats_kind-1),rs_sampled_search_arguments,16}
+};
+constexpr syntax_description rs_sampled_search_keywords{rs_sampled_search_prefix,1,false};
+constexpr syntax_description rs_sampled_search_description{rs_sampled_search_whole,1,true};
+static_assert(7<=max_captures&&sizeof rs_sampled_search_arguments/sizeof *rs_sampled_search_arguments<=max_atoms);
 constexpr atom rs_part_bank_add_pair_arguments[]{rs_part_bank_add_pair_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
 constexpr atom rs_part_bank_joint_arguments[]{rs_part_bank_joint_keyword,opening,range_name0,comma,range_name1,closing};
@@ -2437,6 +2450,54 @@ char const* anneal_literal_signature() noexcept {
   return "expected anneal(STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM)";
 }
 
+ckit::grammar::status recognize_rs_sampled_search_command(ckit::context& context,
+    size_t begin,size_t end,rs_sampled_search_syntax& output) noexcept {
+  lexical_input lexical{&context,begin,end};size_t count{};
+  for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
+  const token_stream words{&lexical,count,token_at};syntax_matches prefix{};
+  const auto targeted=match(rs_sampled_search_keywords,words,0,count,prefix);
+  if(targeted!=status::matched)return targeted;
+  output={};output.problem=context.subject().source;
+  if(prefix.count!=1||prefix.matches[0].id!=1)return status::invalid;
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,begin,end,arguments);
+  if(composed!=status::matched){output.problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
+    wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const auto result=match(rs_sampled_search_description,stream,0,stream.count,matches,{argument_role,&input,2});
+  if(result==status::matched){
+    if(matches.count!=1||matches.matches[0].id!=1||arguments.count!=7)return status::invalid;
+    rs_sampled_search_syntax prepared{};
+    prepared.candidates=matches.matches[0].candidates;prepared.arguments=arguments;
+    for(size_t i=0;i<7;++i){
+      const auto& capture=matches.matches[0].captures[i];
+      if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+      if(i<2)prepared.names[i]=arguments.ranges[i];else prepared.expressions[i-2]=arguments.ranges[i];
+    }
+    output=prepared;return status::matched;
+  }
+  if(result==status::invalid||result==status::exhausted)return result;
+  // Relax NAME roles solely to locate a wrong-name span after the same authored
+  // whole signature rejected it. This diagnostic path never accepts a command.
+  input.diagnostic=true;syntax_matches diagnostic{};
+  const auto checked=match(rs_sampled_search_description,stream,0,stream.count,diagnostic,{argument_role,&input,2});
+  if(checked==status::invalid||checked==status::exhausted)return checked;
+  if(checked==status::matched){
+    if(diagnostic.count!=1||diagnostic.matches[0].id!=1)return status::invalid;
+    for(size_t i=0;i<2;++i){
+      const auto& capture=diagnostic.matches[0].captures[i];
+      if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+      const auto& range=arguments.ranges[i];
+      if(range.end!=range.begin+1||context.token_at(range.begin).kind!=ckit::token_kind::identifier){
+        output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};break;
+      }
+    }
+  }
+  return status::native_error;
+}
+
 ckit::grammar::status recognize_expression_command(ckit::context& context,
     size_t begin, size_t end, expression_command_syntax& output) noexcept {
   return recognize_expression_command(context,begin,end,output,output.names,3);
@@ -2532,6 +2593,8 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
 }
 
 char const* expression_command_signature(uint64_t kind,object_query query) noexcept {
+  if(kind==stats_kind&&query==object_query::rs_sampled_search)
+    return "expected rs_sampled_search(DEST, CARRIER, SEED, ROUNDS, DRAWS, MIN_LEAVES, MAX_LEAVES)";
   if(kind==stats_kind&&query==object_query::rs_part_bank_round_continue)
     return "expected rs_part_bank_round(DEST, BANK, DRAWS)";
   if(kind==stats_kind&&query==object_query::rs_part_bank_begin_partitioned)
@@ -2911,6 +2974,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_round:return "expected rs_part_bank_round(DEST, BANK, SEED, DRAWS)";
     case object_query::rs_part_bank_round_continue:return "expected rs_part_bank_round(DEST, BANK, DRAWS)";
     case object_query::rs_sampled_round:return "expected rs_sampled_round(DEST, BANK, CARRIER, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)";
+    case object_query::rs_sampled_search:return "expected rs_sampled_search(DEST, CARRIER, SEED, ROUNDS, DRAWS, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_part_bank_add_pair:return "expected rs_part_bank_add_pair(BANK, DONOR, PART_LEAVES, \"FULL_LOGICAL_NAME\")";
     case object_query::rs_part_bank_joint:return "expected rs_part_bank_joint(DEST, BANK)";
     case object_query::rs_part_bank_pair:return "expected rs_part_bank_joint(DEST, BANK, clade(\"FULL_LOGICAL_NAME\", PART_LEAVES))";
