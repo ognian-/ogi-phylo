@@ -141,6 +141,55 @@ class AnchoredRetainedSessionCampaign(unittest.TestCase):
                 child = self.invoke([OPTIONS.anchored_retained_session, *flags, absent], okay=False)
                 self.assertNotIn("cannot open input", child.stderr)
 
+    @unittest.skipUnless(OPTIONS.anchored_retained_session, "native executable not supplied")
+    def test_strict_decimal_options_with_valid_roots_and_absent_input(self):
+        cases = (
+            ("zero_seed", "--spr-seed", "0", True),
+            ("maximum_seed", "--spr-seed", "18446744073709551615", True),
+            ("leading_zero_worker_one", "--workers", "01", True),
+            ("leading_zero_worker_four", "--workers", "04", True),
+            ("leading_zero_maximum_workers", "--workers", "064", True),
+            ("leading_zero_maximum_trials", "--trials", "064", True),
+            ("empty", "--spr-seed", "", False),
+            ("plus", "--spr-seed", "+1", False),
+            ("minus", "--spr-seed", "-1", False),
+            ("leading_space", "--spr-seed", " 1", False),
+            ("trailing_space", "--spr-seed", "1 ", False),
+            ("late_nondigit", "--spr-seed", "1x", False),
+            ("overflow", "--spr-seed", "18446744073709551616", False),
+            ("nonzero_attempts", "--attempts", "0", False),
+            ("nonzero_workers", "--workers", "0", False),
+            ("worker_domain", "--workers", "65", False),
+            ("nonzero_trials", "--trials", "0", False),
+            ("trial_domain", "--trials", "65", False),
+        )
+        children, completed = 0, False
+        try:
+            with tempfile.TemporaryDirectory(prefix="ogi-session-decimal-") as temporary:
+                absent = Path(temporary) / "nonexistent-input.pb"
+                self.assertFalse(absent.exists())
+                roots = "1,2,3,4"
+                for name, flag, value, accepted in cases:
+                    children += 1
+                    child = self.invoke([OPTIONS.anchored_retained_session, "--roots", roots,
+                                         flag, value, absent], okay=False)
+                    self.assertEqual(child.stdout, "", name)
+                    if accepted:
+                        self.assertEqual(child.returncode, 1, (name, child.stderr))
+                        self.assertIn("cannot open input", child.stderr, name)
+                        self.assertNotIn("usage:", child.stderr, name)
+                    else:
+                        self.assertEqual(child.returncode, 2, (name, child.stderr))
+                        self.assertTrue(child.stderr.startswith("usage:"), (name, child.stderr))
+                        self.assertNotIn("cannot open input", child.stderr, name)
+                self.assertFalse(absent.exists())
+                completed = True
+        finally:
+            print(json.dumps({"case": "session-strict-decimal-new-cases", "cli_invocations": children,
+                              "expected_cli_invocations": len(cases), "completed": completed}))
+            if completed:
+                self.assertEqual(children, len(cases))
+
     def test_actual_immediate_c30_binding_without_history_or_generated_input(self):
         with tempfile.TemporaryDirectory(prefix="ogi-retained-session-bind-") as temporary:
             directory = Path(temporary); source = directory / "tree.pb"; write_fixture(source)

@@ -59,8 +59,8 @@ void resources(const rs_part_family& a,const rs_fold& original,const rs_fold*con
     CHECK(output.current()==ob&&working.current()==wb&&!family.current()&&!query.current());canary(om);canary(wm);output.deallocate(om);working.deallocate(wm);
   }
   phase="private preparation failure before global authority";
-  {const auto r=capped(a,original,donors,count,s,full.b.work-1);CHECK(!r.c.work&&!r.q.work&&!r.q.identity_verifications&&!r.g.bounds);}
-  {const auto r=capped(a,original,donors,count,s,full.b.work+full.c.work-1);CHECK(r.b.prepared&&!r.q.work&&!r.q.identity_verifications&&!r.g.bounds);}
+  {const auto r=capped(a,original,donors,count,s,full.b.work-1);CHECK(r.c.work>0&&r.c.context_work==r.c.work&&!r.b.prepared&&!r.c.prepared&&r.b.context.prepared==r.c.context.prepared&&!r.c.context.node_class_cells&&!r.q.work&&!r.q.identity_verifications&&!r.g.bounds);}
+  {const auto r=capped(a,original,donors,count,s,full.b.work+full.c.work-1);CHECK(r.b.prepared&&!r.c.prepared&&r.b.context.prepared&&r.c.context.prepared&&r.b.context.classes_completed==full.b.context.classes&&r.c.context.classes_completed==full.c.context.classes&&r.b.context.node_class_cells==27*full.b.context.classes&&!r.c.context.node_class_cells&&!r.q.work&&!r.q.identity_verifications&&!r.g.bounds);}
   phase="first actual whole-query seed progress has no upper bound or rectangle";
   uint64_t low{},high=work(full)-1;unsigned probes{};
   while(low<high){CHECK(++probes<=64);const auto middle=low+(high-low)/2;const auto r=capped(a,original,donors,count,s,middle);if(r.q.identity_work)high=middle;else low=middle+1;}
