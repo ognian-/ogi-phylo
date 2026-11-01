@@ -63,8 +63,8 @@ def fields(test, row, declared, observations, mode, tile=4):
     whole = 119 * classes
     S = declared['axes'][0]['derivations'] * declared['axes'][1]['derivations']
     dc = declared['axes'][2]['derivations']
-    # Owning only: A>0/B0 and complementary A0/B>0 each add one boundary.
-    auxiliary = sum(axis['derivations'] - 1 for axis in declared['axes'][:2])
+    # Owning only: B0/A0 boundaries plus nonzero-A profile replay across nonzero B.
+    auxiliary = sum(axis['derivations'] - 1 for axis in declared['axes'][:2]) + (declared['axes'][0]['derivations'] - 1) * (declared['axes'][1]['derivations'] - 1)
     tiles = (classes + tile - 1) // tile
     gains = len(expected['strict_gains'])
     emissions = tuple(declared['trees'][prefix * dc] for prefix in range(1, S))

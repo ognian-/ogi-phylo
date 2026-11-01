@@ -92,7 +92,7 @@ class OriginalAInsideCli(unittest.TestCase):
             row = self.row(actual, 'rs_part_bank_global_bnb winner ')
             global_oracle.fields(self, row, declared, observations, mode)
             da, db = (axis['derivations'] for axis in declared['axes'][:2])
-            prefixes, extra = da * db, da - 1 + db - 1
+            prefixes, extra = da * db, da - 1 + db - 1 + (da - 1) * (db - 1)
             classes = len(set(zip(observations[0], *observations[1])))
             self.assertEqual(tuple(int(row[key]) for key in ('global_c_context_inside_reuses',
                 'global_c_context_reused_forms', 'global_c_context_evaluated_forms',
