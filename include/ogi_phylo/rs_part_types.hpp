@@ -139,4 +139,52 @@ struct rs_part_triple_global_metrics {
   uint64_t b_profile_fills{},b_profile_hits{},b_profile_capture_classes{},b_profile_replay_classes{};
   uint64_t b_profile_work{},b_profile_peak_payload_bytes{},b_profile_peak_charge_bytes{},b_profile_retirements{};
 };
+// Actual-count fixed-scaffold ports. Native cut IDs are current carrier form
+// IDs; each tuple names one correlated partition and its ordered slot choices.
+struct rs_scaffold_part {uint64_t cut{},partition{},left{},right{};};
+enum class rs_scaffold_outcome : uint8_t {unavailable,retained_incomplete,complete};
+struct rs_scaffold_part_metrics {
+  rs_scaffold_part requested{};
+  uint64_t ordinal{},part_leaves{},partition_begin{},partition_count{},derivations{};
+  uint64_t returned_partition{},returned_left{},returned_right{};
+};
+struct rs_scaffold_partition_metrics {
+  uint64_t part{},partition{},slot_leaves[2]{},slot_options[2]{},derivation_offset{},derivations{};
+};
+// Optional value-only rows. The caller's explicit budget outlives this trace
+// and differs from domain/query/output/source budgets. A new operation resets
+// its previous buffers before preparing rows; no borrowed source pin escapes.
+struct rs_scaffold_trace {
+  memory_budget* memory{};
+  buffer<rs_scaffold_part_metrics> parts;
+  buffer<rs_scaffold_partition_metrics> partitions;
+  uint64_t copy_bytes{},capacity_bytes{},charge_bytes{};
+  bool completed{};
+  explicit rs_scaffold_trace(memory_budget& owner) noexcept
+    :memory{&owner},parts{owner},partitions{owner}{}
+  void reset() noexcept {
+    if(memory){parts=buffer<rs_scaffold_part_metrics>{*memory};partitions=buffer<rs_scaffold_partition_metrics>{*memory};}
+    copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
+  }
+};
+struct rs_scaffold_metrics {
+  rs_status status{rs_status::unavailable};
+  rs_scaffold_outcome outcome{rs_scaffold_outcome::unavailable};
+  error stop_error{};
+  uint64_t part_count{},parts_completed{},source_count{},sources_checked{},pinned_sources{};
+  uint64_t classes{},sites{},logical_leaves{},partitions{},slot_options{},derivations{};
+  uint64_t compiled_nodes{},compiled_partitions{},compiled_slots{},compiled_alternatives{};
+  uint64_t work{},binding_work{},compile_work{},seed_work{},envelope_work{},fixed_work{},selected_work{},control_work{};
+  // Already included in seed_work/selected_work, never an additional phase.
+  uint64_t verification_work{};
+  uint64_t envelope_tiles{},envelope_classes_completed{},envelope_node_class_cells{};
+  uint64_t fixed_tiles{},fixed_classes_completed{},fixed_node_class_cells{},max_tile_classes{};
+  uint64_t lower_bound{},upper_bound{},fixed_total{};
+  uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{},source_copy_bytes{};
+  uint64_t trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
+  rs_score_metrics seed_verification{},selected_verification{},verification{};
+  bool domain_complete{},count_available{},lower_bound_available{},fixed_complete{};
+  bool requested_identity{},requested_complete{},returned_identity{},witness_verified{};
+  bool completed{},equal_bounds{},cancelled{};
+};
 } // namespace ogi_phylo

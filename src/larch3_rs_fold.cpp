@@ -2699,6 +2699,117 @@ bool workspace::restore_rs_sampled_search(const char* destination,const char* pa
   report.reload_graph=budget_metrics(reload_graph);report.query=budget_metrics(query);report.completed=completed;return completed;
 }
 
+rs_scaffold_outcome workspace::create_rs_scaffold_bounds(const char* destination,rs_part_bank_handle handle,
+    uint64_t min_leaves,uint64_t max_leaves,rs_context_limits limits,rs_fold_handle& result,
+    resident_rs_scaffold_report& report,error& err,rs_scaffold_trace* trace) noexcept {
+  report={};report.min_leaves=min_leaves;report.max_leaves=max_leaves;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(trace)trace->reset();
+  const auto rejected=[&]() noexcept {
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    report.bounds.status=report.status;report.bounds.outcome=rs_scaffold_outcome::unavailable;report.bounds.completed=false;
+    report.bounds.requested_complete=report.bounds.returned_identity=false;
+    report.bounds.witness_verified=report.bounds.lower_bound_available=report.bounds.fixed_complete=report.bounds.equal_bounds=false;
+    report.bounds.lower_bound=report.bounds.upper_bound=report.bounds.fixed_total=0;report.bounds.verification={};
+    report.stop_error=err;return rs_scaffold_outcome::unavailable;
+  };
+  if(!min_leaves||min_leaves>max_leaves){fail(err,errc::malformed,0,"RS scaffold needs a positive inclusive part band");return rejected();}
+  uint32_t slot{};if(!graph_slot(destination,slot,err)||!inspect_rs_part_bank(handle,report.before,err))return rejected();
+  report.after=report.before;const auto& active=*part_bank_->active;report.normalization=active.carrier.metrics().normalization;
+  clamp_bank_kernel(limits,options_);
+  if(limits.work.max_work>part_bank_->limits.kernel.work.max_work)limits.work=part_bank_->limits.kernel.work;
+  if(limits.max_classes>part_bank_->limits.kernel.max_classes)limits.max_classes=part_bank_->limits.kernel.max_classes;
+  if(limits.tile_classes>part_bank_->limits.kernel.tile_classes)limits.tile_classes=part_bank_->limits.kernel.tile_classes;
+  report.max_work=limits.work.max_work;report.max_classes=limits.max_classes;report.tile_classes=limits.tile_classes;
+  if(!options_.controller_bytes||!options_.score_bytes||!options_.output_bytes){
+    fail(err,errc::resource_limit,0,"RS scaffold needs positive controller, query and output budgets");return rejected();
+  }
+  uint64_t extra{};
+  if(!checked_add(options_.controller_bytes,options_.score_bytes,extra)||!checked_add(extra,options_.output_bytes,extra)||
+      !checked_add(reserved_bytes(),extra,report.reserved_bytes)){
+    fail(err,errc::overflow,0,"RS scaffold aggregate reservations overflow");return rejected();
+  }
+  if(!admission(extra,false,err))return rejected();
+  memory_budget controller{options_.controller_bytes},query{options_.score_bytes};memory_budget* output{};rs_fold* value{};
+  ogi::stop_source cancellation{};const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,request_stop},workspace_stop{options_.cancellation,request_stop};
+  limits.cancellation=cancellation.get_token();report.attempted=true;
+  const auto take=[&](uint64_t& phase) noexcept {
+    if(cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS scaffold carve cancelled");
+    }
+    if(report.work==limits.work.max_work)return fail(err,errc::resource_limit,report.work,"RS scaffold carve work limit reached");
+    ++report.work;++phase;return true;
+  };
+  const auto copied=[&](uint64_t bytes) noexcept {
+    if(!checked_add(report.carve_copy_bytes,bytes,report.carve_copy_bytes))
+      return fail(err,errc::overflow,0,"RS scaffold carve copy count overflows");
+    controller.note_copy(bytes);return true;
+  };
+  auto outcome=rs_scaffold_outcome::unavailable;
+  const bool prepared=[&]() noexcept {
+    // Pre-admit serial publication/retirement before any owned whole exists.
+    if(!take(report.control_work))return false;
+    buffer<uint64_t> pending{controller,true};buffer<rs_scaffold_part> parts{controller,true};
+    if(!pending.push(active.carrier.root(),err)||!copied(sizeof(uint64_t)))return false;
+    while(!pending.empty()){
+      if(!take(report.carve_work))return false;
+      const auto cut=pending[pending.size()-1];pending.pop();++report.carve_visited_forms;
+      const auto* node=active.carrier.node(cut);
+      if(!node)return fail(err,errc::invalid_graph,cut,"RS scaffold carrier form is unavailable");
+      if(node->logical_leaf!=__UINT64_MAX__)continue;
+      if(cut!=active.carrier.root()&&node->clade.count>=min_leaves&&node->clade.count<=max_leaves){
+        if(!parts.push({cut,0,0,0},err)||!copied(sizeof(rs_scaffold_part)))return false;
+        report.parts=parts.size();
+        continue;
+      }
+      uint64_t child[2]{};if(!fixed_children(active.carrier,cut,child,err))return false;
+      if(!pending.push(child[1],err)||!copied(sizeof(uint64_t)))return false;
+      if(!pending.push(child[0],err)||!copied(sizeof(uint64_t)))return false;
+    }
+    report.parts=parts.size();report.no_ports=parts.empty();report.carve_completed=true;
+    const rs_fold* donors[64]{};
+    if(active.donors.size()>64)return fail(err,errc::resource_limit,active.donors.size(),"RS scaffold bank source ceiling exceeded");
+    for(size_t i=0;i<active.donors.size();++i)donors[i]=active.donors[i];
+    if(!copied(active.donors.size()*sizeof(rs_fold*)))return false;
+    auto* holder_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder_allocation)return false;
+    auto* holder=::new(holder_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    auto part_limits=part_bank_->limits;part_limits.kernel=limits;part_limits.kernel.work.max_work-=report.work;
+    const load_options options{.memory=output,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    outcome=rs_part_family::scaffold_bounds(active.carrier,donors,active.donors.size(),parts.data(),parts.size(),
+      *value,options,controller,query,part_limits,report.bounds,err,trace);
+    report.kernel_work=report.bounds.work;
+    if(!checked_add(report.work,report.kernel_work,report.work)||report.work>limits.work.max_work)
+      return fail(err,errc::overflow,0,"RS scaffold cumulative work overflows");
+    report.cancelled=report.cancelled||report.bounds.cancelled;
+    if(outcome==rs_scaffold_outcome::unavailable)return false;
+    if(!value->usable()||!report.bounds.domain_complete||!report.bounds.witness_verified||!report.bounds.verification.completed||
+        ((outcome==rs_scaffold_outcome::complete)!=report.bounds.completed)||
+        report.bounds.verification.score!=report.bounds.upper_bound||
+        (report.bounds.lower_bound_available&&report.bounds.lower_bound>report.bounds.upper_bound))
+      return fail(err,errc::invalid_graph,0,"RS scaffold returned no verified owned witness");
+    report.output_normalization=value->metrics().normalization;
+    return true;
+  }();
+  report.controller=budget_metrics(controller);report.query=budget_metrics(query);
+  if(output)report.output=budget_metrics(*output);
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=0;return rejected();
+  }
+  // No fallible operation remains; source bank/cursor and all contributors
+  // are unchanged. A normal empty destination carries no search cursor.
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=report.retained=true;
+  report.status=outcome==rs_scaffold_outcome::complete?rs_status::complete:rs_status::incomplete;
+  report.stop_error=report.bounds.stop_error.code==errc::none?err:report.bounds.stop_error;
+  err={};reclaim_rs_budgets();return outcome;
+}
+
 bool workspace::lookup_rs_fold(const char* name,rs_fold_handle& result,error& err) const noexcept {
   if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS fold name (identifier, at most 63 bytes)");
   for(uint32_t i=0;i<16;++i)if(objects_[i].occupied()&&!strcmp(objects_[i].name,name)){

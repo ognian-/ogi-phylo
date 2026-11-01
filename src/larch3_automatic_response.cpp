@@ -1,6 +1,7 @@
 #include "larch3_automatic_response.hpp"
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/sampling.hpp>
+#include <ogi/io/stdio_row.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -135,14 +136,15 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
          const resident_merger_auto_best_report* last=nullptr,
          const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr,
          const all_fields* all=nullptr,const automatic_round_options* execution=nullptr) noexcept {
-  if (fprintf(output,"%s %s",tag,builder)<0) return false;
+  ogi::io::stdio_row writer{output};
+  if (!writer.begin(tag,builder)) return false;
   for (size_t i=0;i<count;++i)
-    if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
+    if (!writer.u64(fields[i].name,fields[i].value)) return false;
   return (!last||write_radius_scoring_last_fields(output,*last)) &&
     (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
     (!ua||write_ua_fields(output,*ua)) && (!all||write_all_fields(output,*all)) &&
     (!execution||write_optimizer_execution_fields(output,*execution)) &&
-    (!execution||!last||write_candidate_wave_fields(output,*execution,*last)) && fputc('\n',output)!=EOF;
+    (!execution||!last||write_candidate_wave_fields(output,*execution,*last)) && writer.finish();
 }
 }
 namespace {

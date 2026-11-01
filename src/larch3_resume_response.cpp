@@ -3,6 +3,7 @@
 #include "larch3_fanout_response.hpp"
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/sampling.hpp>
+#include <ogi/io/stdio_row.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -164,9 +165,10 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
          const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr,
          const all_fields* all=nullptr,const automatic_round_options* execution=nullptr,
          bool include_scan=true,const automatic_drift_options* drift_policy=nullptr) noexcept {
-  if (fprintf(output,"%s %s",tag,builder)<0) return false;
+  ogi::io::stdio_row writer{output};
+  if (!writer.begin(tag,builder)) return false;
   for (size_t i=0;i<count;++i)
-    if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
+    if (!writer.u64(fields[i].name,fields[i].value)) return false;
   if(last&&!write_radius_scoring_last_fields(output,*last))return false;
   if(drift){
     if(drift->count>4)return false;
@@ -190,7 +192,7 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
     (!execution||write_optimizer_execution_fields(output,*execution,include_scan)) &&
     (!execution||!last||write_candidate_wave_fields(output,*execution,*last)) &&
     (!drift_policy||!materialization_active(*drift_policy)||
-      write_fanout_materialization_options(output,drift_policy->materialization)) && fputc('\n',output)!=EOF;
+      write_fanout_materialization_options(output,drift_policy->materialization)) && writer.finish();
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {

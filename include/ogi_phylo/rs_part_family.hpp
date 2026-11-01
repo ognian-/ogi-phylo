@@ -2,6 +2,7 @@
 #include <ogi_phylo/rs_part_types.hpp>
 
 namespace ogi_phylo {
+namespace rs_scaffold_detail {struct domain;}
 // Query-owned LEFT attached responses only: no outside D, UA, TOTAL or UB.
 struct rs_part_left_cache_metrics {
   uint64_t entries{},rows{},payload_bytes{},charge_bytes{},work{},binding_work{};
@@ -79,7 +80,7 @@ class rs_part_family {
   struct state;state* data_{};bool attempted_{};
   using pair_display=rs_part_pair_display_metrics;
   enum class finish_policy : uint8_t {owned_display,numeric_selection,prepared_numeric_selection};
-  enum class seed_policy : uint8_t {verify_preparation,immediate_search};
+  enum class seed_policy : uint8_t {verify_preparation,immediate_search,topology_only};
   enum class display_finish : uint8_t {owned_verified,immediate_selection};
   enum class prefix_check : uint8_t {current_carrier,emitted_context};
   enum class global_origins : uint8_t {verified_families,owned_pending};
@@ -125,11 +126,24 @@ class rs_part_family {
   template<unsigned Count,class Report>
   bool optimize_disjoint_product(const rs_part_family* const (&)[Count],rs_fold&,const load_options&,
       memory_budget&,rs_context_limits,uint64_t,Report&,error&) const noexcept;
+  static bool bind_scaffold(const rs_fold&,const rs_fold* const*,size_t,const rs_scaffold_part*,size_t,
+      memory_budget&,memory_budget&,rs_part_family_limits,rs_scaffold_detail::domain&,
+      rs_scaffold_metrics&,error&,rs_scaffold_trace*) noexcept;
  public:
   rs_part_family() noexcept=default;
   ~rs_part_family();
   rs_part_family(const rs_part_family&)=delete;
   rs_part_family& operator=(const rs_part_family&)=delete;
+  // Actual-count proper disjoint ports on one immutable fixed scaffold. The
+  // complete part grammars yield a per-class relaxation LB, never a coherent
+  // tuple optimum. An independently scored simultaneous identity supplies U
+  // before numerical passes. A requested nonidentity tuple replaces it only
+  // after fixed-row/whole equality; late resource stops retain actual identity.
+  // Domain/query/output/source budgets differ. Optional trace owns only values.
+  static rs_scaffold_outcome scaffold_bounds(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+      const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options&,
+      memory_budget& domain,memory_budget& query,rs_part_family_limits,rs_scaffold_metrics&,error&,
+      rs_scaffold_trace* =nullptr) noexcept;
   bool initialize(const rs_fold& anchor,uint64_t anchor_cut,const rs_fold* const* sources,size_t source_count,
       memory_budget& family,memory_budget& query,rs_part_family_limits,rs_part_family_metrics&,error&) noexcept;
   // Opt-in domain: at most64 external donors under the supplied source cap.
