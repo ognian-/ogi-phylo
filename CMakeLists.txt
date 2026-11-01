@@ -856,3 +856,17 @@ if(BUILD_TESTING)
     set_tests_properties(test_anchored_retained_map_sink PROPERTIES TIMEOUT 180)
   endif()
 endif()
+
+# App303 independently authored completed-boundary continuation controls.
+# The native source joins the held CONFIGURE_DEPENDS tests/test_*.cpp glob.
+if(BUILD_TESTING AND TARGET test_larch3_rs_sampled_search_continuation)
+  target_link_options(test_larch3_rs_sampled_search_continuation PRIVATE "LINKER:--wrap=malloc")
+  set_tests_properties(test_larch3_rs_sampled_search_continuation PROPERTIES TIMEOUT 180)
+  if(TARGET larch3)
+    add_test(NAME test_larch3_rs_sampled_search_continuation_cli
+      COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_sampled_search_continuation_cli.py"
+        --larch3 "$<TARGET_FILE:larch3>")
+    set_tests_properties(test_larch3_rs_sampled_search_continuation_cli PROPERTIES TIMEOUT 180)
+  endif()
+endif()
