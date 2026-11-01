@@ -124,6 +124,46 @@ void a_partial_multiclass_sum_is_not_a_result(){
     CHECK(tree.score({},again,err)&&again.completed&&again.score==full.score&&again.ua_score==full.ua_score&&again.work==full.work);
   }CHECK(!source_memory.current()&&!owned_memory.current()&&!owned_memory.scratch_current());
 }
+void binary_name_bytes_survive_hash_adoption() {
+  const storage_backend backends[]{storage_backend::chain,storage_backend::cdra};
+  const bool hash_modes[]{false,true};
+  for(auto backend:backends)for(bool collisions:hash_modes) {
+    memory_budget source_memory{8*mib},owned_memory{8*mib};
+    char expected[2][64]{};uint64_t lengths[2]{};
+    {
+      rs_tree tree{};rs_score_metrics setup{};error err{};
+      {
+        graph source{};const auto spec=two(2,4);
+        CHECK(fixture(source,{.memory=&source_memory,.storage=backend},err,spec));
+        CHECK(source.samples.size()==2);
+        for(unsigned i=0;i<2;++i) {
+          const auto text=source.samples[i];CHECK(text.size>2&&text.size<=64);
+          source.strings[text.offset]=0x80;
+          source.strings[text.offset+1]=0;
+          lengths[i]=text.size;
+          for(uint64_t j=0;j<text.size;++j)
+            expected[i][j]=char(source.strings[text.offset+j]);
+        }
+        CHECK(tree.initialize(source,{.memory=&owned_memory,
+          .force_hash_collisions=collisions},{},setup,err));
+      }
+      CHECK(!source_memory.current()&&tree.leaf_count()==2&&tree.payload_count()==2);
+      for(unsigned i=0;i<2;++i) {
+        uint64_t matches{};
+        for(uint64_t leaf=0;leaf<tree.leaf_count();++leaf) {
+          const auto actual=tree.name(leaf);
+          if(actual.size==lengths[i]&&!memcmp(actual.data,expected[i],size_t(lengths[i])))
+            ++matches;
+        }
+        CHECK(matches==1);
+      }
+      rs_score_metrics score{};
+      CHECK(tree.score({},score,err)&&score.completed&&score.score==2&&score.ua_score==1);
+      CHECK(!owned_memory.scratch_current());
+    }
+    CHECK(!owned_memory.current()&&!source_memory.current());
+  }
+}
 bool alternative_dag(graph& g,load_options o,error& err){
   if(!g.initialize({.nodes=6,.edges=7,.strings=3,.samples=2},o,err))return false;
   g.strings[0]='A';g.strings[1]='x';g.strings[2]='y';g.reference_sequence={0,1};g.samples[0]={1,1};g.samples[1]={2,1};
@@ -147,6 +187,6 @@ void invalid_and_unsupported_inputs_are_not_results(){
 }
 int main(){
   all_two_leaf_mask_and_reference_combinations();reference_keys_weights_and_shared_payloads();inherited_raw_masks_and_native_multiway_policy();
-  condensed_names_and_source_retirement();honest_work_and_memory_limits();a_partial_multiclass_sum_is_not_a_result();invalid_and_unsupported_inputs_are_not_results();
+  condensed_names_and_source_retirement();binary_name_bytes_survive_hash_adoption();honest_work_and_memory_limits();a_partial_multiclass_sum_is_not_a_result();invalid_and_unsupported_inputs_are_not_results();
   printf("RS Stage1: %llu generated fixed-tree cases agree with exhaustive independent endpoint assignments; raw masks, UA, classes, names, ownership, policy and limits hold\n",static_cast<unsigned long long>(examples));
 }
