@@ -1,16 +1,16 @@
 # ogi-phylo campaign results
 
-## Run9 selected — C262 / App294; 8/10 actual completions
+## Run9 complete — C262 / App294; 9/10 actual completions
 
-[ROOT selection](../ogi-phylo-results/campaign262-larch294.hwkgnxwh/selected-scope.json) selects Run9; **8/10 actual completions remain unchanged**. Two campaigns remain authorized, including this run. Scope selection records no implementation, qualification or scientific result. App294 follows the [App proposal](../ogi-phylo-results/campaign262-larch294.hwkgnxwh/app-scope-proposal.json) and [independent scope review](../ogi-phylo-results/campaign262-larch294.hwkgnxwh/app-scope-review.json); [Campaign262](../ckit/CAMPAIGN-262.md) owns the shared contract.
+App294 captures one selected-A raw-inside profile during the already-running first-B0 current-context pass, commits only after full class/correspondence success, and replays only for later B choices in that exact group. Original source/observation/member/ordered-shape bindings remain exact; no temporary AB view escapes. Raw rows grant no D, UA, TOTAL, UB or whole-verification authority. Fresh current D/root closure, initial global whole, strict ORIGINAL witnesses and final ORIGINAL owned whole remain mandatory.
 
-Within row-major owning-global search, one query-owned selected-A raw-inside profile may be captured during the already-running first-B0 current-C/B boundary pass when later B choices can reuse it. It commits only after every class and exact source/member/ordered-shape/class correspondence succeeds. Replay is limited to later B prefixes of that same original A group; no temporary AB backing escapes. Incomplete capture is unreadable and failure retires storage/pins without a result. The profile retires on group transition and before final ORIGINAL owned splice/whole verification; a group without later reuse allocates none.
+The [source epoch](../ogi-phylo-results/campaign262-larch294.hwkgnxwh/app-source-first.json) and [original tests](../ogi-phylo-results/campaign262-larch294.hwkgnxwh/app-tests-manifest.json) qualify in all three profiles: 27 first-pass checks, 276 known CLI calls including 36 new calls, with no App test repair. Four fresh scientific children create three owned checkpoints, retire source/bank state and perform three fresh reloads. Twelve retained complete vectors are revalidated; [one independent fresh whole](../ogi-phylo-results/campaign262-larch294.hwkgnxwh/app-independent-active-a-profile-score-report.json) and the [manual review](../ogi-phylo-results/campaign262-larch294.hwkgnxwh/app-data-review.json) verify all 1,110 patterns, 29,903 sites, 597 names, outside 255, D12 and first ordinal 0/TOTAL 1,606/UA 0.
 
-The exact eight-path allowlist contains context owner/kernel/family seams, the numeric value header and `src/larch3.cpp` response fields. Append only `a_profile_fills`, `a_profile_hits`, `a_profile_capture_classes`, `a_profile_replay_classes`, `a_profile_work`, `a_profile_peak_payload_bytes`, `a_profile_peak_charge_bytes` and `a_profile_retirements`. Partial class/work/copy diagnostics remain actual; checked subset work is not added twice. Raw rows grant no outside D, UA, TOTAL, UB, readiness or whole-verification authority. Existing A0/B0 paths, paired-original preparation, public/local/pair/OFF routes and first-TOTAL order remain.
+Actual profile counters are one fill, two hits, 1,110 captured/2,220 replayed classes and one retirement. Raw payload is 35,520 bytes; charged owner peak is 38,904. Profile work 26,669 is already a context/control subset. Current-context geometry is 1,014 source forms/4,961 evaluated forms/11,100 injections. Global work falls from 50,723,469 to 49,659,922: context −1,063,563 plus control +16; original preparation stays 7,663,850.
 
-For the retained D12 geometry, one fill/two replays and35,520 raw payload bytes are predictions only; metadata, pins, growth overlap and guard/capture costs are additional. Source/evaluated forms816→1014/5157→4961 and217,560 node-class-cell opportunity are UNMEASURED. No net-work, memory, timing or biological improvement is required. Record actual header-driven fanout rather than presenting comment-only fanout as measured.
+Query peak is 465,512 (+10,824), scratch peak 462,560 (+7,872), and tracked copies 3,127,856 (+36,728). Query/working current bytes return to zero; output/controller peaks remain held. No memory, timing, biological or unrestricted-optimum claim follows.
 
-ROOT owns all native admission and at most four compiler jobs globally, with serial profiles and one CTest process. Reviewed production is compiled and committed source-first; independently reviewed original tests commit before first runtime. Drain competing work before reserved science. Preserve failures, ownership/copy costs, compiler RSS and actual rebuild fanout. Full C coverage, grammar decoupling, non-ML/NN parity and release qualification remain unfinished; no Run10 scope or eleventh campaign is assigned.
+[actual work breakdown](../ogi-phylo-results/campaign262-larch294.hwkgnxwh/run9-completion-docs/actual-work-breakdown.json) and [separate native/HOST costs](../ogi-phylo-results/campaign262-larch294.hwkgnxwh/run9-completion-docs/actual-native-and-HOST-costs.json) separate nested diagnostics and actual measurement scopes. One authorized campaign remains after this ninth completion. Run10 is unselected; no eleventh campaign is authorized. Full C coverage, grammar migration, non-ML/NN parity and release qualification remain unfinished.
 
 ## Run8 complete — C261 / App293; 8/10 actual completions
 
@@ -158,7 +158,7 @@ displays. Triple BnB/cache and broader non-ML/NN parity remain unfinished.
 
 ## Active authorization — C254–263 / App286–295
 
-**8/10 new actual completions; authorization ACTIVE.** The completed
+**9/10 new actual completions; authorization ACTIVE.** The completed
 [C244–253 / App276–285 batch](../ckit/CAMPAIGNS-244-253.md) remains closed and
 unrecounted. This new authorization supersedes its STOP only for ten NEW campaigns.
 Each campaign must advance ckit/C, Larch3 and an explicit libogi implementation
