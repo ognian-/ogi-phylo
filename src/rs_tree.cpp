@@ -1,12 +1,13 @@
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi/fallible_sort_u64.hpp>
+#include <ogi/fnv1a.hpp>
 
 namespace ogi_phylo {
 namespace {
-constexpr uint64_t hash_seed=14695981039346656037ULL;
-uint64_t hash_byte(uint64_t hash,uint8_t value) noexcept {return (hash^value)*1099511628211ULL;}
+constexpr uint64_t hash_seed=ogi::fnv1a_init();
+uint64_t hash_byte(uint64_t hash,uint8_t value) noexcept {return ogi::fnv1a_fold(hash,value);}
 uint64_t hash_number(uint64_t hash,uint64_t value) noexcept {
-  for(unsigned i=0;i<8;++i){hash=hash_byte(hash,uint8_t(value));value>>=8;}return hash;
+  return ogi::fnv1a_fold(hash,value);
 }
 bool consume(rs_limits limits,rs_score_metrics& report,uint64_t count,error& err) noexcept {
   if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS work limit reached");

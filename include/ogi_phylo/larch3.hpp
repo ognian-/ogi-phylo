@@ -6,6 +6,7 @@
 #include <ogi_phylo/rs_spr.hpp>
 #include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
+#include <ogi_phylo/rs_locus_round.hpp>
 #include <ogi_phylo/rs_checkpoint.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
@@ -327,6 +328,36 @@ struct resident_rs_part_bank_query_report {
   resident_sample_budget output{},query{};
   uint64_t work{},max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
+};
+// Value-only trace of one generated whole donor. Native form IDs refer to the
+// frozen before carrier; rebase may renumber them. A duplicate is still an
+// actually generated, independently scored proposal. retained records useful
+// private staging; only the enclosing published flag authorizes bank changes.
+struct rs_part_round_proposal {
+  uint64_t slot{__UINT64_MAX__},ordinal{__UINT64_MAX__},cut{__UINT64_MAX__},target{__UINT64_MAX__};
+  uint64_t initial_rng_state{},final_rng_state{},rng_draws{},score{},ua_score{},work{};
+  bool retained{};
+};
+struct resident_rs_part_bank_round_report {
+  rs_part_bank_handle bank{};rs_fold_handle result{};
+  rs_part_bank_stats before{},after{};
+  rs_status status{rs_status::unavailable};
+  rs_score_metrics seed_verification{},final_verification{};
+  rs_part_joint_metrics optimization{};
+  rs_part_family_metrics rebase_preparation{};
+  rs_part_round_proposal proposals[64]{};
+  resident_sample_budget output{},query{},controller{};
+  uint64_t seed{},initial_rng_state{},final_rng_state{},rng_draws{};
+  uint64_t draws_requested{},draws_attempted{},proposals_completed{},proposals_retained{},duplicates{};
+  uint64_t better{},ties{},worse{},eligible_moves[2]{};
+  uint64_t work{},seed_work{},proposal_work{},enrichment_work{},probe_work{},rebase_work{},final_work{},control_work{};
+  uint64_t proposal_output_reserved_bytes{},proposal_output_peak_sum{},proposal_output_copy_bytes{},proposal_output_allocations{};
+  uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  // Completed refers to this bounded explicit-anchor round, never a complete
+  // SPR neighborhood. optimization owns the separate exact-family outcome.
+  // no_eligible refers only to proposal generation and may coexist with a
+  // successful probe of already accumulated alternatives.
+  bool attempted{},completed{},published{},enriched{},adopted{},context_rebuilt{},no_eligible{},cancelled{};
 };
 struct rs_part_pair_conditioned_metrics {
   uint64_t prefixes_started{},prefixes_completed{},a_materializations{},b_rebuilds{},working_restorations{};
@@ -2738,6 +2769,12 @@ class workspace {
       resident_rs_part_bank_pair_add_report&,error&) noexcept;
   bool create_rs_part_bank_joint(const char*,rs_part_bank_handle,rs_part_joint_limits,
       rs_fold_handle&,resident_rs_part_bank_query_report&,error&) noexcept;
+  // Generate proposals at this bank's explicit frozen anchor, accumulate useful
+  // donors and probe their collective family. Strict adoption rebuilds current
+  // context and retains the previous carrier before atomic bank/result publish.
+  // On failure both published bank and destination are unchanged.
+  bool create_rs_part_bank_round(const char*,rs_part_bank_handle,uint64_t seed,uint64_t draws,rs_part_joint_limits,
+      rs_fold_handle&,resident_rs_part_bank_round_report&,error&) noexcept;
   // Simultaneous product of this bank and a disjoint second clade
   // on its carrier, using ONLY the bank's retained ordered contributors. The
   // second family is call-local and shares the existing controller ceiling.

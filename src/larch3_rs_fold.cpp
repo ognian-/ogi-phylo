@@ -375,6 +375,210 @@ bool workspace::add_rs_part_bank_pair(rs_part_bank_handle handle,rs_fold_handle 
   report.selector_work=result.secondary_selector_work;
   report.completed=prepared;reclaim_rs_budgets();return prepared;
 }
+bool workspace::create_rs_part_bank_round(const char* destination,rs_part_bank_handle handle,uint64_t seed,uint64_t draws,
+    rs_part_joint_limits limits,rs_fold_handle& result,resident_rs_part_bank_round_report& report,error& err) noexcept {
+  report={};report.bank=handle;report.seed=report.initial_rng_state=report.final_rng_state=seed;
+  report.draws_requested=draws;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  const auto rejected=[&]() noexcept {
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    return false;
+  };
+  if(!inspect_rs_part_bank(handle,report.before,err))return rejected();
+  report.after=report.before;auto& owner=*part_bank_;auto* previous=owner.active;
+  if(!draws||draws>64){fail(err,errc::malformed,draws,"RS round draws must be1..64");return rejected();}
+  // Reserve the old identity as an explicit donor before generating anything:
+  // a strict adoption must retain it when the carrier identity changes.
+  uint64_t admitted_sources{};
+  if(!checked_add(previous->donors.size(),draws,admitted_sources)||
+      !checked_add(admitted_sources,1,admitted_sources)||admitted_sources>owner.limits.max_sources){
+    fail(err,errc::resource_limit,draws,"RS round proposals and rebase donor exceed bank source limit");return rejected();
+  }
+  if(limits.cache_right&&!limits.bnb){fail(err,errc::invalid_graph,0,"RS round RIGHT cache requires BnB");return rejected();}
+  if(limits.bound_early_cut&&(!limits.bnb||!limits.cache_right)){
+    fail(err,errc::invalid_graph,0,"RS round early bound requires cached BnB");return rejected();
+  }
+  auto& kernel=limits.kernel;clamp_bank_kernel(kernel,options_);
+  if(kernel.work.max_work>owner.limits.kernel.work.max_work)kernel.work=owner.limits.kernel.work;
+  if(kernel.max_classes>owner.limits.kernel.max_classes)kernel.max_classes=owner.limits.kernel.max_classes;
+  if(kernel.tile_classes>owner.limits.kernel.tile_classes)kernel.tile_classes=owner.limits.kernel.tile_classes;
+  report.max_work=kernel.work.max_work;report.max_classes=kernel.max_classes;report.tile_classes=kernel.tile_classes;
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return rejected();
+  if(!options_.score_bytes||!options_.output_bytes){
+    fail(err,errc::resource_limit,0,"RS round needs positive query and output budgets");return rejected();
+  }
+  uint64_t outputs{},extra{};
+  if(!checked_mul(draws,options_.output_bytes,report.proposal_output_reserved_bytes)||
+      !checked_add(draws,1,outputs)||!checked_mul(outputs,options_.output_bytes,extra)||
+      !checked_add(extra,options_.score_bytes,extra)||!checked_add(reserved_bytes(),extra,report.reserved_bytes)){
+    fail(err,errc::overflow,0,"RS round output/query reservations overflow");return rejected();
+  }
+  if(!admission(extra,false,err))return rejected();
+  ogi::stop_source cancellation{};const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,request_stop},workspace_stop{options_.cancellation,request_stop};
+  kernel.cancellation=cancellation.get_token();report.attempted=true;
+  memory_budget query{options_.score_bytes};memory_budget* output{};rs_fold* value{};
+  rs_part_bank_owner::version* staged{};bool adopt{},rebuilt{};
+  const auto alive=[&]() noexcept {
+    if(cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS round cancelled");
+    }
+    return true;
+  };
+  const auto control=[&]() noexcept {
+    if(!alive())return false;
+    if(report.work==kernel.work.max_work)return fail(err,errc::resource_limit,report.work,"RS round work limit reached");
+    ++report.work;++report.control_work;return true;
+  };
+  const auto consume=[&](uint64_t amount,uint64_t& phase) noexcept {
+    uint64_t total{},part{};
+    if(!checked_add(report.work,amount,total)||!checked_add(phase,amount,part)||total>kernel.work.max_work)
+      return fail(err,errc::overflow,report.work,"RS round phase accounting overflows");
+    report.work=total;phase=part;return alive();
+  };
+  const auto remaining=[&]() noexcept {auto next=kernel;next.work.max_work-=report.work;return next;};
+  const auto new_output=[&]() noexcept ->memory_budget* {
+    auto* allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!allocation)return nullptr;
+    auto* holder=::new(allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;return &holder->budget;
+  };
+  const auto out_options=[&](memory_budget* budget) noexcept {
+    return load_options{.memory=budget,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+  };
+  const bool prepared=[&]() noexcept {
+    if(!control())return false;
+    const bool seeded=previous->carrier.score({kernel.work.max_work-report.work},report.seed_verification,err,&query);
+    if(!consume(report.seed_verification.work,report.seed_work)||!seeded)return false;
+    if(report.seed_verification.score!=previous->metrics.context.identity_total||
+        report.seed_verification.ua_score!=previous->metrics.context.baseline_ua)
+      return fail(err,errc::invalid_graph,0,"RS round source whole and bank context disagree");
+    for(uint64_t draw=0;draw<draws;++draw){
+      if(!control())return false;
+      ++report.draws_attempted;auto* donor_budget=new_output();if(!donor_budget)return false;
+      rs_fold proposal{};rs_locus_proposal_metrics generated{};
+      const bool generated_ok=proposal.spr_locus_proposal_from(previous->carrier,previous->cut,draw%2,
+        report.final_rng_state,out_options(donor_budget),query,remaining(),generated,err);
+      if(!checked_add(report.proposal_output_peak_sum,donor_budget->peak(),report.proposal_output_peak_sum)||
+          !checked_add(report.proposal_output_copy_bytes,donor_budget->tracked_copy_bytes(),report.proposal_output_copy_bytes)||
+          !checked_add(report.proposal_output_allocations,donor_budget->allocation_count(),report.proposal_output_allocations)||
+          !checked_add(report.rng_draws,generated.rng_draws,report.rng_draws))
+        return fail(err,errc::overflow,draw,"RS round proposal metrics overflow");
+      report.eligible_moves[0]=generated.eligible_moves[0];report.eligible_moves[1]=generated.eligible_moves[1];
+      report.cancelled=report.cancelled||generated.cancelled;
+      if(!consume(generated.work,report.proposal_work)||!generated_ok)return false;
+      if(generated.no_eligible){report.no_eligible=true;break;}
+      if(!generated.completed||!generated.verified||!proposal.usable())
+        return fail(err,errc::invalid_graph,draw,"RS round proposal did not complete whole verification");
+      auto& row=report.proposals[report.proposals_completed++];
+      row.slot=generated.selected_slot;row.ordinal=generated.selected_ordinal;row.cut=generated.selected_cut;row.target=generated.selected_target;
+      row.initial_rng_state=generated.initial_rng_state;row.final_rng_state=generated.final_rng_state;row.rng_draws=generated.rng_draws;
+      row.score=generated.score;row.ua_score=generated.ua_score;row.work=generated.work;
+      if(generated.score<report.seed_verification.score)++report.better;
+      else if(generated.score==report.seed_verification.score)++report.ties;
+      else ++report.worse;
+      auto* base=staged?staged:previous;rs_part_bank_owner::version* next{};resident_rs_part_bank_report addition{};
+      const bool added=owner.stage(previous->carrier,base,&proposal,previous->cut,remaining(),query,next,addition,err);
+      if(!consume(addition.work,report.enrichment_work)||!added){owner.destroy(next);return false;}
+      if(next->metrics.derivations<base->metrics.derivations){
+        owner.destroy(next);return fail(err,errc::invalid_graph,draw,"RS round staged family domain shrank");
+      }
+      if(next->metrics.derivations>base->metrics.derivations){
+        owner.destroy(staged);staged=next;row.retained=true;++report.proposals_retained;
+      }else{owner.destroy(next);++report.duplicates;}
+    }
+    auto* family=staged?staged:previous;
+    output=new_output();if(!output)return false;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};auto probe=limits;probe.kernel=remaining();
+    const bool optimized=family->family.optimize(*value,out_options(output),query,probe,report.optimization,err);
+    if(!consume(report.optimization.work,report.probe_work)||!optimized)return false;
+    if(!report.optimization.completed||!report.optimization.verified||!value->usable()||
+        report.optimization.score>report.seed_verification.score)
+      return fail(err,errc::invalid_graph,0,"RS round collective probe lost its verified identity");
+    adopt=report.optimization.score<report.seed_verification.score;
+    if(adopt){
+      uint64_t new_cut=__UINT64_MAX__;const auto* original=previous->carrier.node(previous->cut);
+      if(!original)return fail(err,errc::invalid_graph,previous->cut,"RS round original anchor is unavailable");
+      // Exact original logical members, never a carried numeric cut ID.
+      for(uint64_t id=0;id<value->node_count();++id){
+        if(!control())return false;
+        const auto* node=value->node(id);if(node->clade.count!=original->clade.count)continue;
+        auto before=previous->carrier.begin_clade(previous->cut),after=value->begin_clade(id);bool equal=true;
+        for(;;){
+          if(!control())return false;
+          uint64_t a{},b{};const bool x=previous->carrier.next_clade(before,a),y=value->next_clade(after,b);
+          if(x!=y||(x&&a!=b)){equal=false;break;}if(!x)break;
+        }
+        if(equal){if(new_cut!=__UINT64_MAX__)return fail(err,errc::invalid_graph,id,"RS round adopted anchor is ambiguous");new_cut=id;}
+      }
+      if(new_cut==__UINT64_MAX__||new_cut==value->root())
+        return fail(err,errc::invalid_graph,0,"RS round adopted carrier lost its proper anchor");
+      rs_part_bank_owner::version* rebased{};resident_rs_part_bank_report rebase{};
+      const bool refreshed=owner.stage(*value,family,&previous->carrier,new_cut,remaining(),query,rebased,rebase,err);
+      report.rebase_preparation=rebase.preparation;
+      if(!consume(rebase.work,report.rebase_work)||!refreshed){owner.destroy(rebased);return false;}
+      if(rebased->metrics.derivations!=family->metrics.derivations||
+          rebased->metrics.context.identity_total!=report.optimization.score||
+          rebased->metrics.context.baseline_ua!=report.optimization.ua_score){
+        owner.destroy(rebased);return fail(err,errc::invalid_graph,0,"RS round rebase changed domain or current whole authority");
+      }
+      owner.destroy(staged);staged=rebased;rebuilt=true;
+    }
+    if(!control())return false;
+    const bool verified=value->score({kernel.work.max_work-report.work},report.final_verification,err,&query);
+    if(!consume(report.final_verification.work,report.final_work)||!verified)return false;
+    if(report.final_verification.score!=report.optimization.score||report.final_verification.ua_score!=report.optimization.ua_score)
+      return fail(err,errc::invalid_graph,0,"RS round final owned TOTAL/UA verification disagrees");
+    if(staged){
+      // The existing saved-bank codec binds version to ordered contributors.
+      // A round may add several donors at one publication, so its monotone
+      // version can advance by more than one while retaining that wire format.
+      if(!checked_add(staged->donors.size(),1,staged->number)||staged->number<=previous->number)
+        return fail(err,errc::overflow,0,"RS round bank contributor version did not advance");
+    }
+    return alive();
+  }();
+  if(output)report.output=budget_metrics(*output);
+  report.cancelled=report.cancelled||cancellation.stop_requested();
+  if(prepared){
+    // Everything fallible has finished. These serial owner swaps, assignments
+    // and retirements publish the bank and named witness as one operation.
+    auto* retired=staged?previous:nullptr;
+    if(staged){owner.active=staged;staged=nullptr;}
+    auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+    object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+    result={slot,object.generation,this};report.result=result;value=nullptr;
+    report.status=rs_status::complete;report.completed=report.published=true;
+    report.enriched=report.proposals_retained!=0;report.adopted=adopt;report.context_rebuilt=rebuilt;
+    owner.destroy(retired);
+  }else{
+    owner.destroy(staged);
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    report.output.current_bytes=0;rejected();
+    report.optimization.completed=report.optimization.optimal=report.optimization.verified=false;
+    report.optimization.selected_identity=report.optimization.improved=false;
+    report.optimization.baseline_total=report.optimization.score=report.optimization.ua_score=0;
+    report.optimization.selected_derivation=__UINT64_MAX__;report.optimization.choices[0]=report.optimization.choices[1]=0;
+    report.optimization.identity_verification.completed=false;
+    report.optimization.identity_verification.score=report.optimization.identity_verification.ua_score=0;
+    report.optimization.final_display.completed=report.optimization.final_display.materialized=report.optimization.final_display.verified=false;
+    report.optimization.final_display.contextual_total=report.optimization.final_display.score=report.optimization.final_display.ua_score=0;
+    report.optimization.final_display.verification.completed=false;
+    report.optimization.final_display.verification.score=report.optimization.final_display.verification.ua_score=0;
+    report.optimization.status=report.optimization.final_display.status=report.status;
+    if(report.optimization.identity_verification.prepared)report.optimization.identity_verification.status=report.status;
+    if(report.optimization.final_display.verification.prepared)report.optimization.final_display.verification.status=report.status;
+    if(report.rebase_preparation.prepared)withdraw_bank_preparation(report.rebase_preparation,err,report.cancelled);
+    report.final_verification.completed=false;report.final_verification.score=report.final_verification.ua_score=0;
+    if(report.final_verification.prepared)report.final_verification.status=report.status;
+  }
+  reclaim_rs_budgets();report.query=budget_metrics(query);report.controller=budget_metrics(owner.controller);
+  const auto& active=*owner.active;
+  report.after.handle=handle;report.after.mode=owner.mode;report.after.version=active.number;
+  report.after.anchor_cut=active.cut;report.after.donor_count=active.donors.size();report.after.family=active.metrics;
+  report.after.controller=report.controller;report.after.owned_bytes=owner.controller.current();report.after.reserved_bytes=owner.controller.limit();
+  return prepared;
+}
+
 bool workspace::create_rs_part_bank_joint(const char* destination,rs_part_bank_handle handle,rs_part_joint_limits limits,
     rs_fold_handle& result,resident_rs_part_bank_query_report& report,error& err) noexcept {
   report={};report.bank=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();

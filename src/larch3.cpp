@@ -2984,6 +2984,48 @@ bool part_bank_response_pair_add(FILE* output,const workspace& owner,const resid
   };
   return part_bank_response_update(output,owner,report.primary,false)&&response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
 }
+bool part_bank_response_round(FILE* output,const workspace& owner,const resident_rs_part_bank_round_report& report) noexcept {
+  const auto& search=report.optimization;
+  const response_number fields[]{
+    {"before_version",report.before.version},{"before_derivations",report.before.family.derivations},
+    {"before_anchor_cut",report.before.anchor_cut},{"seed",report.seed},{"initial_rng_state",report.initial_rng_state},
+    {"final_rng_state",report.final_rng_state},{"rng_draws",report.rng_draws},{"draws_requested",report.draws_requested},
+    {"draws_attempted",report.draws_attempted},{"proposals_completed",report.proposals_completed},
+    {"proposals_retained",report.proposals_retained},{"duplicates",report.duplicates},
+    {"proposal_better",report.better},{"proposal_ties",report.ties},{"proposal_worse",report.worse},
+    {"eligible_left_moves",report.eligible_moves[0]},{"eligible_right_moves",report.eligible_moves[1]},
+    {"round_seed_total",report.seed_verification.score},{"round_seed_ua",report.seed_verification.ua_score},
+    {"round_seed_verified",report.seed_verification.completed},{"total",report.final_verification.score},{"ua",report.final_verification.ua_score},
+    {"verified_total",report.final_verification.score},{"verified_ua",report.final_verification.ua_score},
+    {"selected_partition",search.selected_partition},{"selected_derivation",search.selected_derivation},
+    {"bnb",search.bnb},{"bounds",search.bounds},{"pruned_prefixes",search.pruned_prefixes},
+    {"covered_derivations",search.covered_derivations},{"candidates_scored",search.candidates_scored},
+    {"scoped_optimal",search.optimal},{"no_eligible_proposals",report.no_eligible},{"enriched",report.enriched},
+    {"adopted",report.adopted},{"context_rebuilt",report.context_rebuilt},{"completed",report.completed},{"published",report.published},
+    {"work",report.work},{"seed_work",report.seed_work},{"proposal_work",report.proposal_work},
+    {"enrichment_work",report.enrichment_work},{"probe_work",report.probe_work},{"rebase_work",report.rebase_work},
+    {"final_work",report.final_work},{"control_work",report.control_work},
+    {"proposal_output_reserved_bytes",report.proposal_output_reserved_bytes},{"proposal_output_peak_sum",report.proposal_output_peak_sum},
+    {"proposal_output_copy_bytes",report.proposal_output_copy_bytes},{"proposal_output_allocations",report.proposal_output_allocations},
+    {"output_limit_bytes",report.output.limit_bytes},{"output_current_bytes",report.output.current_bytes},
+    {"output_peak_bytes",report.output.peak_bytes},{"output_tracked_copy_bytes",report.output.tracked_copy_bytes},
+    {"query_limit_bytes",report.query.limit_bytes},{"query_current_bytes",report.query.current_bytes},
+    {"query_peak_bytes",report.query.peak_bytes},{"query_scratch_peak_bytes",report.query.scratch_peak_bytes},
+    {"query_allocations",report.query.allocations},{"query_tracked_copy_bytes",report.query.tracked_copy_bytes},
+    {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},{"total_ns",report.total_ns}
+  };
+  if(!part_bank_response_status(output,owner,report.after,false,report.reserved_bytes)||
+      !response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false))return false;
+  for(uint64_t i=0;i<report.proposals_completed;++i){
+    const auto& row=report.proposals[i];
+    const char* const labels[]{"slot","ordinal","cut","target","initial_rng_state","final_rng_state","rng_draws","total","ua","work","retained"};
+    const uint64_t values[]{row.slot,row.ordinal,row.cut,row.target,row.initial_rng_state,row.final_rng_state,row.rng_draws,
+      row.score,row.ua_score,row.work,uint64_t(row.retained)};
+    for(size_t j=0;j<sizeof(values)/sizeof(*values);++j)
+      if(fprintf(output," proposal%llu_%s=%llu",static_cast<unsigned long long>(i),labels[j],static_cast<unsigned long long>(values[j]))<0)return false;
+  }
+  return fputc('\n',output)!=EOF;
+}
 bool part_bank_response_query(FILE* output,const workspace& owner,const resident_rs_part_bank_query_report& report) noexcept {
   const auto& joint=report.optimization;const auto& display=joint.final_display;const auto& family=report.family.family;
   const response_number fields[]{
@@ -4829,7 +4871,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const bool bank=grammar_detail::rs_part_bank_query(query);
     if(bank){
       expected.names=query==grammar_detail::object_query::rs_part_bank_stats||query==grammar_detail::object_query::rs_part_bank_retire?1:2;
-      expected.numbers=grammar_detail::rs_part_bank_triple_query(query)?2:
+      expected.numbers=grammar_detail::rs_part_bank_triple_query(query)||query==grammar_detail::object_query::rs_part_bank_round?2:
         grammar_detail::rs_part_bank_begin_query(query)||query==grammar_detail::object_query::rs_part_bank_pair||query==grammar_detail::object_query::rs_part_bank_pair_bnb||query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early||query==grammar_detail::object_query::rs_part_bank_add_pair?1:0;
     }
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
@@ -5197,6 +5239,17 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         if(output){
           written=fprintf(output,"rs_part_bank_add_pair %s status=complete",names[0]);
           if(written>=0&&!part_bank_response_pair_add(output,workspace,report))written=-1;
+        }
+      }else if(query==grammar_detail::object_query::rs_part_bank_round){
+        rs_fold_handle fold{};resident_rs_part_bank_round_report report{};rs_part_joint_limits limits{};
+        limits.kernel.work.max_work=__UINT64_MAX__;limits.bnb=true;
+        if(!workspace.lookup_rs_part_bank(names[1],bank_handle,err)||
+            !workspace.create_rs_part_bank_round(names[0],bank_handle,numbers[0],numbers[1],limits,fold,report,err))return failed();
+        ++impl_->committed;
+        if(output){
+          written=fprintf(output,"rs_part_bank_round %s status=complete scope=explicit_anchor_bounded_round domain=retained_contributor_cartesian_product locus=bank_anchor proposal_policy=alternating_child_spr order=carrier_identity_first handle=%u:%llu",
+            names[0],fold.slot,static_cast<unsigned long long>(fold.generation));
+          if(written>=0&&!part_bank_response_round(output,workspace,report))written=-1;
         }
       }else if(query==grammar_detail::object_query::rs_part_bank_stats||query==grammar_detail::object_query::rs_part_bank_retire){
         rs_part_bank_stats stats{};

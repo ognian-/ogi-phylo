@@ -13,6 +13,7 @@ struct rs_checkpoint_budgets;struct rs_checkpoint_limits;struct rs_checkpoint_me
 struct rs_spr_limits;struct rs_spr_metrics;
 enum class rs_spr_descent_outcome : uint8_t;
 struct rs_spr_descent_limits;struct rs_spr_descent_metrics;
+struct rs_context_limits;struct rs_locus_proposal_metrics;
 // A node FORM has a clade key and an explicit OR of partitions. A partition
 // takes every slot; a slot chooses only from its listed same-clade forms.
 // Equal clade keys never imply permission to use every form for that clade.
@@ -310,6 +311,17 @@ class rs_fold {
   rs_spr_descent_outcome spr_descent_from(const rs_fold&,const load_options& primary,
       memory_budget& alternate,memory_budget& query,rs_spr_descent_limits,
       rs_spr_descent_metrics&,error&) noexcept;
+  // Sample one legal nonidentity SPR wholly within an original ordered child
+  // of this fixed proper anchor. Prefer slot0/1, falling back only if its legal
+  // pair domain is empty. Source-ID cut/target order defines seeded ordinals;
+  // the caller's SplitMix64 state records every admitted raw draw. Neutral and
+  // worse proposals remain useful donors. Success with no_eligible leaves this
+  // destination unavailable and consumes no RNG. A published proposal has exact
+  // anchor/child members, unchanged outside topology and a fresh whole score;
+  // it supplies no UB, plateau or unrestricted convergence authority.
+  bool spr_locus_proposal_from(const rs_fold&,uint64_t anchor_cut,uint64_t preferred_slot,
+      uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits,
+      rs_locus_proposal_metrics&,error&) noexcept;
   // Full grammar per-class relaxation, not a joint optimum/witness. Raw I,
   // across-edge M and fixed-reference closure once. Query owns copied root
   // rows and outlives them; failure preserves rows and publishes no totals.
