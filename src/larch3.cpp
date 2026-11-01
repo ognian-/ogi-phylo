@@ -3030,6 +3030,14 @@ bool part_round_response_proposal(FILE* output,const rs_part_round_proposal& row
     if(fprintf(output," proposal%llu_%s=%llu",static_cast<unsigned long long>(i),labels[j],static_cast<unsigned long long>(values[j]))<0)return false;
   return true;
 }
+const char* round_seed_authority_name(rs_round_seed_authority authority) noexcept {
+  switch(authority){
+    case rs_round_seed_authority::fresh:return "fresh";
+    case rs_round_seed_authority::search_initial:return "search_initial";
+    case rs_round_seed_authority::search_previous_final:return "search_previous_final";
+  }
+  return "invalid";
+}
 bool part_bank_response_round(FILE* output,const workspace& owner,const resident_rs_part_bank_round_report& report) noexcept {
   const auto& search=report.optimization;
   const response_number fields[]{
@@ -3044,15 +3052,17 @@ bool part_bank_response_round(FILE* output,const workspace& owner,const resident
     {"proposal_objective_match_work",report.proposal_objective_match_work},{"proposal_fresh_score_work",report.proposal_fresh_score_work},
     {"proposal_better",report.better},{"proposal_ties",report.ties},{"proposal_worse",report.worse},
     {"eligible_left_moves",report.eligible_moves[0]},{"eligible_right_moves",report.eligible_moves[1]},
-    {"round_seed_total",report.seed_verification.score},{"round_seed_ua",report.seed_verification.ua_score},
-    {"round_seed_verified",report.seed_verification.completed},{"total",report.final_verification.score},{"ua",report.final_verification.ua_score},
+    {"round_seed_total",report.seed_total},{"round_seed_ua",report.seed_ua},
+    {"round_seed_verified",report.seed_verified},{"round_seed_fresh_verified",report.seed_verification.completed},
+    {"total",report.final_verification.score},{"ua",report.final_verification.ua_score},
     {"verified_total",report.final_verification.score},{"verified_ua",report.final_verification.ua_score},
     {"selected_partition",search.selected_partition},{"selected_derivation",search.selected_derivation},
     {"bnb",search.bnb},{"bounds",search.bounds},{"pruned_prefixes",search.pruned_prefixes},
     {"covered_derivations",search.covered_derivations},{"candidates_scored",search.candidates_scored},
     {"scoped_optimal",search.optimal},{"no_eligible_proposals",report.no_eligible},{"enriched",report.enriched},
     {"adopted",report.adopted},{"context_rebuilt",report.context_rebuilt},{"completed",report.completed},{"published",report.published},
-    {"work",report.work},{"seed_work",report.seed_work},{"proposal_work",report.proposal_work},
+    {"work",report.work},{"seed_work",report.seed_work},{"seed_validation_work",report.seed_validation_work},
+    {"proposal_work",report.proposal_work},
     {"enrichment_work",report.enrichment_work},{"probe_work",report.probe_work},{"rebase_work",report.rebase_work},
     {"final_work",report.final_work},{"control_work",report.control_work},
     {"proposal_output_reserved_bytes",report.proposal_output_reserved_bytes},{"proposal_output_peak_sum",report.proposal_output_peak_sum},
@@ -3065,7 +3075,8 @@ bool part_bank_response_round(FILE* output,const workspace& owner,const resident
     {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},{"total_ns",report.total_ns}
   };
   if(!part_bank_response_status(output,owner,report.after,false,report.reserved_bytes)||
-      !response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false))return false;
+      !response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||
+      fprintf(output," round_seed_authority=%s",round_seed_authority_name(report.seed_authority))<0)return false;
   for(uint64_t i=0;i<report.proposals_completed;++i)if(!part_round_response_proposal(output,report.proposals[i],i))return false;
   return fputc('\n',output)!=EOF;
 }
@@ -3083,8 +3094,9 @@ const char* sampled_search_stop_name(rs_sampled_search_stop stop) noexcept {
 bool sampled_search_response(FILE* output,const char* name,const resident_rs_sampled_search_report& report) noexcept {
   for(uint64_t index=0;index<report.rounds_attempted;++index){
     const auto& step=report.steps[index];const auto& locus=step.selection;
-    if(fprintf(output,"rs_sampled_search_step %s index=%llu status=%s scope=private_current_locus published=0",name,
-        static_cast<unsigned long long>(index),step.no_eligible?"no_eligible":step.completed?"complete":"incomplete")<0)return false;
+    if(fprintf(output,"rs_sampled_search_step %s index=%llu status=%s scope=private_current_locus published=0 round_seed_authority=%s",name,
+        static_cast<unsigned long long>(index),step.no_eligible?"no_eligible":step.completed?"complete":"incomplete",
+        round_seed_authority_name(step.round_seed_authority))<0)return false;
     const response_number fields[]{
       {"initial_rng_state",step.initial_rng_state},{"final_rng_state",step.final_rng_state},{"rng_draws",step.rng_draws},
       {"locus_initial_rng_state",locus.initial_rng_state},{"locus_final_rng_state",locus.final_rng_state},{"locus_rng_draws",locus.rng_draws},
@@ -3094,6 +3106,9 @@ bool sampled_search_response(FILE* output,const char* name,const resident_rs_sam
       {"locus_completed",locus.completed},{"locus_selected",locus.selected},{"locus_scan_work",locus.scan_work},
       {"locus_draw_work",locus.draw_work},{"locus_select_work",locus.select_work},
       {"before_total",step.before_score},{"before_ua",step.before_ua_score},{"total",step.score},{"ua",step.ua_score},
+      {"round_seed_total",step.round_seed_total},{"round_seed_ua",step.round_seed_ua},
+      {"round_seed_verified",step.round_seed_verified},{"round_seed_fresh_verified",step.round_seed_fresh_verified},
+      {"round_seed_work",step.round_seed_work},{"round_seed_validation_work",step.round_seed_validation_work},
       {"bank_version",step.bank_version},{"donor_count",step.donor_count},{"derivations",step.derivations},
       {"selected_partition",step.selected_partition},{"selected_derivation",step.selected_derivation},
       {"candidates_scored",step.candidates_scored},{"covered_derivations",step.covered_derivations},
@@ -3121,6 +3136,7 @@ bool sampled_search_response(FILE* output,const char* name,const resident_rs_sam
     {"min_leaves",report.min_leaves},{"max_leaves",report.max_leaves},
     {"rounds_attempted",report.rounds_attempted},{"rounds_completed",report.rounds_completed},{"improvements",report.improvements},
     {"local_banks_retired",report.local_banks_retired},{"trace_row_copy_bytes",report.trace_row_copy_bytes},{"report_bytes",sizeof(report)},
+    {"seed_reuses",report.seed_reuses},{"seed_witness_copy_bytes",report.seed_witness_copy_bytes},
     {"initial_rng_state",report.initial_rng_state},{"committed_rng_state",report.committed_rng_state},{"attempted_rng_state",report.attempted_rng_state},
     {"rng_draws_completed",report.rng_draws_completed},{"rng_draws_attempted",report.rng_draws_attempted},
     {"seed_total",report.seed_verification.score},{"seed_ua",report.seed_verification.ua_score},{"seed_verified",report.seed_verification.completed},

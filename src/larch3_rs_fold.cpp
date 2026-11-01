@@ -500,7 +500,7 @@ bool workspace::create_rs_sampled_round(const char* destination,const char* bank
 
 bool workspace::prepare_rs_sampled_round(const char* bank_name,const rs_fold& carrier,uint64_t seed,uint64_t draws,
     uint64_t min_leaves,uint64_t max_leaves,rs_part_joint_limits limits,rs_sampled_prepared& result,
-    resident_rs_sampled_round_report& report,error& err) noexcept {
+    resident_rs_sampled_round_report& report,error& err,const rs_search_seed_witness* seed_witness) noexcept {
   const auto source=report.source;report={};report.source=source;
   report.seed=report.initial_rng_state=report.final_rng_state=seed;report.draws_requested=draws;
   timer elapsed{report.total_ns};
@@ -570,7 +570,7 @@ bool workspace::prepare_rs_sampled_round(const char* bank_name,const rs_fold& ca
     }
     auto round_limits=limits;round_limits.kernel=remaining();
     const bool searched=create_rs_part_bank_round_selected(nullptr,*owner,{},report.final_rng_state,draws,
-      round_limits,unused,report.round,false,false,err,&selected);
+      round_limits,unused,report.round,false,false,err,&selected,seed_witness);
     report.round_work=report.round.work;report.work+=report.round_work;
     report.final_rng_state=report.round.final_rng_state;report.rng_draws+=report.round.rng_draws;
     report.cancelled=report.cancelled||report.round.cancelled;
@@ -655,6 +655,8 @@ rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destin
   if(!add_work(report.seed_verification.work,report.seed_work)||!seeded)return unavailable();
   if(!report.seed_verification.completed){fail(err,errc::invalid_graph,0,"RS sampled search seed whole is incomplete");return unavailable();}
   report.checkpoint_verification=report.seed_verification;
+  rs_search_seed_witness seed_witness{current,report.seed_verification,rs_round_seed_authority::search_initial};
+  report.seed_witness_copy_bytes=sizeof(seed_witness);memory_->note_copy(sizeof(seed_witness));
   const auto publish=[&](outcome value,stop reason) noexcept {
     // The owned pin and all namespace admission already exist. No allocation,
     // score, stop check or other fallible operation follows this assignment.
@@ -681,7 +683,7 @@ rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destin
     auto local=limits;local.kernel=kernel;local.kernel.work.max_work-=report.work;
     rs_sampled_prepared prepared{};child={};
     const bool searched=prepare_rs_sampled_round("",*current,report.committed_rng_state,draws,min_leaves,max_leaves,
-      local,prepared,child,err);
+      local,prepared,child,err,&seed_witness);
     step.selection=child.selection;step.initial_rng_state=child.initial_rng_state;step.final_rng_state=child.final_rng_state;
     step.preparation_controller=child.preparation.controller;step.preparation_query=child.preparation.query;
     step.controller=child.round.controller;step.query=child.round.query;step.output=child.round.output;
@@ -690,6 +692,11 @@ rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destin
     step.work=child.work+1;step.no_eligible=child.no_eligible;step.cancelled=child.cancelled;
     step.proposals_completed=child.round.proposals_completed;step.proposals_retained=child.round.proposals_retained;
     step.duplicates=child.round.duplicates;step.no_eligible_proposals=child.round.no_eligible;
+    step.round_seed_total=child.round.seed_total;step.round_seed_ua=child.round.seed_ua;
+    step.round_seed_work=child.round.seed_work;step.round_seed_validation_work=child.round.seed_validation_work;
+    step.round_seed_authority=child.round.seed_authority;step.round_seed_verified=child.round.seed_verified;
+    step.round_seed_fresh_verified=child.round.seed_verification.completed;
+    if(step.round_seed_verified&&step.round_seed_authority!=rs_round_seed_authority::fresh)++report.seed_reuses;
     step.bank_version=child.round.after.version;step.donor_count=child.round.after.donor_count;
     step.derivations=child.round.after.family.derivations;step.selected_partition=child.round.optimization.selected_partition;
     step.selected_derivation=child.round.optimization.selected_derivation;
@@ -716,7 +723,7 @@ rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destin
     }
     if(child.no_eligible){discard();err={};return publish(outcome::no_eligible,stop::no_eligible);}
     if(!prepared.bank||!prepared.fold||!child.round.completed||!child.round.final_verification.completed||
-        child.round.seed_verification.score!=step.before_score||child.round.seed_verification.ua_score!=step.before_ua_score||
+        !child.round.seed_verified||child.round.seed_total!=step.before_score||child.round.seed_ua!=step.before_ua_score||
         child.round.final_verification.score>step.before_score){
       discard();fail(err,errc::invalid_graph,round,"RS sampled search current verified round contract differs");return unavailable();
     }
@@ -724,6 +731,10 @@ rs_sampled_search_outcome workspace::create_rs_sampled_search(const char* destin
     step.score=child.round.final_verification.score;step.ua_score=child.round.final_verification.ua_score;
     auto* retired=current;current=prepared.fold;current_output=prepared.output;prepared.fold=nullptr;
     report.checkpoint_verification=child.round.final_verification;++report.rounds_completed;
+    // Even a neutral round emits a new owned backing. Bind its actual fresh
+    // final whole before retiring the old pin or reusing the child report.
+    seed_witness={current,child.round.final_verification,rs_round_seed_authority::search_previous_final};
+    report.seed_witness_copy_bytes+=sizeof(seed_witness);memory_->note_copy(sizeof(seed_witness));
     if(step.adopted)++report.improvements;
     report.committed_rng_state=child.final_rng_state;report.rng_draws_completed+=child.rng_draws;
     discard();retired->~rs_fold();memory_->deallocate(retired);reclaim_rs_budgets();
@@ -756,7 +767,8 @@ bool workspace::create_rs_part_bank_round(const char* destination,rs_part_bank_h
 }
 bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_part_bank_owner& owner,
     rs_part_bank_handle handle,uint64_t seed,uint64_t draws,rs_part_joint_limits limits,rs_fold_handle& result,
-    resident_rs_part_bank_round_report& report,bool install_bank,bool continued,error& err,rs_sampled_prepared* detached) noexcept {
+    resident_rs_part_bank_round_report& report,bool install_bank,bool continued,error& err,rs_sampled_prepared* detached,
+    const rs_search_seed_witness* seed_witness) noexcept {
   report={};report.bank=install_bank?rs_part_bank_handle{}:handle;report.seed=report.initial_rng_state=report.final_rng_state=seed;
   report.draws_requested=draws;report.continued=continued;timer elapsed{report.total_ns};
   const auto rejected=[&]() noexcept {
@@ -845,10 +857,37 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
   };
   const bool prepared=[&]() noexcept {
     if(!control())return false;
-    const bool seeded=previous->carrier.score({kernel.work.max_work-report.work},report.seed_verification,err,&query);
-    if(!consume(report.seed_verification.work,report.seed_work)||!seeded)return false;
-    if(!report.seed_verification.completed||report.seed_verification.score!=previous->metrics.context.identity_total||
-        report.seed_verification.ua_score!=previous->metrics.context.baseline_ua)
+    if(seed_witness){
+      // This bounded validation uses the initial control unit above. Shared
+      // immutable WHOLE backing binds topology, observations, names, original
+      // reference/UA and policy, rather than an equal score or a report token.
+      report.seed_validation_work=1;
+      const auto& verified=seed_witness->verification;const auto& carrier=previous->carrier;
+      const auto& observed=carrier.observations();
+      const auto expected=carrier.metrics().normalization==rs_normalization::lexical_left_comb?
+        rs_resolution::canonical_left_comb:rs_resolution::fixed_binary;
+      if(seed_witness->source&&seed_witness->source->usable()&&
+          (seed_witness->origin==rs_round_seed_authority::search_initial||
+           seed_witness->origin==rs_round_seed_authority::search_previous_final)&&
+          carrier.shares_backing(*seed_witness->source)&&verified.prepared&&verified.completed&&
+          verified.status==rs_status::complete&&verified.resolution==expected&&
+          verified.nodes==carrier.node_count()&&verified.edges==carrier.alternative_count()&&
+          verified.logical_leaves==observed.leaf_count()&&verified.physical_leaves==observed.physical_leaf_count()&&
+          verified.payloads==observed.payload_count()&&verified.sites==observed.site_count()&&
+          verified.classes==observed.class_count()&&
+          verified.observation_entries==carrier.metrics().observations.observation_entries){
+        report.seed_total=verified.score;report.seed_ua=verified.ua_score;
+        report.seed_verified=true;report.seed_authority=seed_witness->origin;
+      }
+    }
+    if(!report.seed_verified){
+      const bool seeded=previous->carrier.score({kernel.work.max_work-report.work},report.seed_verification,err,&query);
+      if(!consume(report.seed_verification.work,report.seed_work)||!seeded)return false;
+      report.seed_total=report.seed_verification.score;report.seed_ua=report.seed_verification.ua_score;
+      report.seed_verified=report.seed_verification.completed;
+    }
+    if(!report.seed_verified||report.seed_total!=previous->metrics.context.identity_total||
+        report.seed_ua!=previous->metrics.context.baseline_ua)
       return fail(err,errc::invalid_graph,0,"RS round source whole and bank context disagree");
     for(uint64_t draw=0;draw<draws;++draw){
       if(!control())return false;
@@ -876,7 +915,7 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
         for(size_t source=0;source<=previous->donors.size();++source){
           if(!bank_work(match_limits,match_work,report.cancelled,err))return false;
           const auto known=source?previous->donor_objectives[source-1]:
-            rs_part_bank_owner::verified_whole{report.seed_verification.score,report.seed_verification.ua_score,true};
+            rs_part_bank_owner::verified_whole{report.seed_total,report.seed_ua,report.seed_verified};
           if(!known.valid)continue;
           const auto& candidate=source?*previous->donors[source-1]:previous->carrier;bool equal{};
           if(!same_whole_objective_tree(proposal,candidate,query,match_limits,match_work,report.cancelled,equal,err))return false;
@@ -905,8 +944,8 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
       row.objective_reused=reused;row.objective_source=objective_source;row.objective_match_work=match_work;row.fresh_score_work=fresh_work;
       if(!checked_add(generated.work,match_work,row.work)||!checked_add(row.work,fresh_work,row.work))
         return fail(err,errc::overflow,draw,"RS round proposal row work overflows");
-      if(row.score<report.seed_verification.score)++report.better;
-      else if(row.score==report.seed_verification.score)++report.ties;
+      if(row.score<report.seed_total)++report.better;
+      else if(row.score==report.seed_total)++report.ties;
       else ++report.worse;
       if(reused){
         // BEFORE's exact whole display is already admitted. Earlier stages
@@ -936,9 +975,9 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
     const bool optimized=family->family.optimize(*value,out_options(output),query,probe,report.optimization,err);
     if(!consume(report.optimization.work,report.probe_work)||!optimized)return false;
     if(!report.optimization.completed||!report.optimization.verified||!value->usable()||
-        report.optimization.score>report.seed_verification.score)
+        report.optimization.score>report.seed_total)
       return fail(err,errc::invalid_graph,0,"RS round collective probe lost its verified identity");
-    adopt=report.optimization.score<report.seed_verification.score;
+    adopt=report.optimization.score<report.seed_total;
     if(adopt){
       uint64_t new_cut=__UINT64_MAX__;const auto* original=previous->carrier.node(previous->cut);
       if(!original)return fail(err,errc::invalid_graph,previous->cut,"RS round original anchor is unavailable");
@@ -957,7 +996,7 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
       if(new_cut==__UINT64_MAX__||new_cut==value->root())
         return fail(err,errc::invalid_graph,0,"RS round adopted carrier lost its proper anchor");
       rs_part_bank_owner::version* rebased{};resident_rs_part_bank_report rebase{};
-      const rs_part_bank_owner::verified_whole old_objective{report.seed_verification.score,report.seed_verification.ua_score,true};
+      const rs_part_bank_owner::verified_whole old_objective{report.seed_total,report.seed_ua,report.seed_verified};
       const bool refreshed=owner.stage(*value,family,&previous->carrier,new_cut,remaining(),query,rebased,rebase,err,&old_objective);
       report.rebase_preparation=rebase.preparation;
       if(!consume(rebase.work,report.rebase_work)||!refreshed){owner.destroy(rebased);return false;}

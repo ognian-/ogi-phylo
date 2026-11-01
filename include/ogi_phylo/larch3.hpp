@@ -348,11 +348,18 @@ struct rs_part_round_proposal {
   uint64_t family_stage_work{};
   bool retained{},objective_reused{},family_stage_skipped{};
 };
+enum class rs_round_seed_authority : uint8_t { fresh,search_initial,search_previous_final };
 struct resident_rs_part_bank_round_report {
   rs_part_bank_handle bank{};rs_fold_handle result{};
   rs_part_bank_stats before{},after{};
   rs_status status{rs_status::unavailable};
+  // Logical whole authority is separate from this call's executed score.
+  // Private search reuse leaves seed_verification entirely unexecuted.
   rs_score_metrics seed_verification{},final_verification{};
+  // Validation is a subset of control_work, never an extra phase.
+  uint64_t seed_total{},seed_ua{},seed_validation_work{};
+  rs_round_seed_authority seed_authority{rs_round_seed_authority::fresh};
+  bool seed_verified{};
   rs_part_joint_metrics optimization{};
   rs_part_family_metrics rebase_preparation{};
   rs_part_round_proposal proposals[64]{};
@@ -398,6 +405,9 @@ struct rs_sampled_search_step {
   uint64_t proposals_completed{},proposals_retained{},duplicates{};
   uint64_t initial_rng_state{},final_rng_state{},rng_draws{};
   uint64_t before_score{},before_ua_score{},score{},ua_score{};
+  uint64_t round_seed_total{},round_seed_ua{},round_seed_work{},round_seed_validation_work{};
+  rs_round_seed_authority round_seed_authority{rs_round_seed_authority::fresh};
+  bool round_seed_verified{},round_seed_fresh_verified{};
   uint64_t work{},selection_work{},binding_work{},preparation_work{},round_work{},control_work{};
   uint64_t bank_version{},donor_count{},derivations{},selected_partition{},selected_derivation{__UINT64_MAX__};
   uint64_t candidates_scored{},covered_derivations{};
@@ -418,6 +428,9 @@ struct resident_rs_sampled_search_report {
   // Retirements count fully prepared local banks, including a failed search
   // after their preparation; partial constructors own their normal cleanup.
   uint64_t rounds_attempted{},rounds_completed{},improvements{},local_banks_retired{},trace_row_copy_bytes{};
+  // Reuses include validated seed authority in later failed attempts. Copy
+  // bytes count fixed private value-packet handoffs, without retained storage.
+  uint64_t seed_reuses{},seed_witness_copy_bytes{};
   uint64_t seed{},initial_rng_state{},committed_rng_state{},attempted_rng_state{};
   uint64_t rng_draws_completed{},rng_draws_attempted{};
   uint64_t work{},seed_work{},selection_work{},binding_work{},preparation_work{},round_work{},control_work{};
@@ -2424,11 +2437,18 @@ class workspace {
   bool prepare_rs_part_bank_owner(const char*,const rs_fold&,uint64_t,rs_part_family_limits,rs_part_bank_mode,
       memory_budget&,rs_context_limits,rs_part_bank_owner*&,resident_rs_part_bank_report&,error&) noexcept;
   struct rs_sampled_prepared {rs_part_bank_owner* bank{};rs_fold* fold{};memory_budget* output{};};
+  // Search-frame-only authority. The borrowed pin stays live during the
+  // child call; metrics are owned values, never a pointer into its report.
+  struct rs_search_seed_witness {
+    const rs_fold* source{};rs_score_metrics verification{};
+    rs_round_seed_authority origin{rs_round_seed_authority::fresh};
+  };
   bool prepare_rs_sampled_round(const char*,const rs_fold&,uint64_t,uint64_t,uint64_t,uint64_t,
-      rs_part_joint_limits,rs_sampled_prepared&,resident_rs_sampled_round_report&,error&) noexcept;
+      rs_part_joint_limits,rs_sampled_prepared&,resident_rs_sampled_round_report&,error&,
+      const rs_search_seed_witness* seed_witness=nullptr) noexcept;
   bool create_rs_part_bank_round_selected(const char*,rs_part_bank_owner&,rs_part_bank_handle,uint64_t,uint64_t,
       rs_part_joint_limits,rs_fold_handle&,resident_rs_part_bank_round_report&,bool install_bank,bool continued,error&,
-      rs_sampled_prepared* detached=nullptr) noexcept;
+      rs_sampled_prepared* detached=nullptr,const rs_search_seed_witness* seed_witness=nullptr) noexcept;
   run_owner* run_{};
   uint64_t run_generation_{1};
   merger_owner* merger_{};

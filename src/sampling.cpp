@@ -1,4 +1,5 @@
 #include <ogi_phylo/sampling.hpp>
+#include <ogi/type_traits.hpp>
 #include "sampling_plan.hpp"
 
 namespace ogi_phylo {
@@ -22,9 +23,7 @@ bool same_text(const graph& left, text_ref a, const graph& right, text_ref b) no
   return true;
 }
 bool same_weight(float left, float right) noexcept {
-  uint32_t a{}, b{};
-  memcpy(&a, &left, sizeof(a)); memcpy(&b, &right, sizeof(b));
-  return a == b;
+  return ogi::bit_cast<uint32_t>(left) == ogi::bit_cast<uint32_t>(right);
 }
 bool same_node_payload(const graph& source, const node& expected,
                        const graph& candidate, const node& actual) noexcept {

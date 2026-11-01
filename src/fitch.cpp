@@ -1,4 +1,5 @@
 #include <ogi_phylo/fitch.hpp>
+#include <ogi/type_traits.hpp>
 #include "fitch_verify_internal.hpp"
 #include "fitch_generate_internal.hpp"
 
@@ -45,9 +46,7 @@ bool same_text_ref(text_ref left, text_ref right) noexcept {
   return left.offset == right.offset && left.size == right.size;
 }
 bool same_weight(float left, float right) noexcept {
-  uint32_t a{}, b{};
-  memcpy(&a, &left, sizeof(a)); memcpy(&b, &right, sizeof(b));
-  return a == b;
+  return ogi::bit_cast<uint32_t>(left) == ogi::bit_cast<uint32_t>(right);
 }
 bool same_node_payload(const node& left, const node& right) noexcept {
   return left.source_id == right.source_id && left.kind == right.kind &&
