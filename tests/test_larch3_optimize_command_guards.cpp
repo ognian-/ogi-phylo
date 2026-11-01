@@ -118,11 +118,11 @@ void durable_failure(const char* path,bool poison){memory_budget main{64*mib},pa
     const char* source=poison?"merger_optimize(builder,1979,1,1,sampling(all_local,16777216,16777216),rounds(1,1,1,64,1));drop(base);":
       "merger_optimize(builder,1979,1,1,sampling(all_local,16777216,16777216),rounds(1,1,1,1,1));drop(base);";
     larch3::command_frontend f{parse};larch3::dispatch_result r{};REQUIRE(ready(f,source,e));
-    // Independent CT raw5/Fitch4 baseline requires14 nodes. CAP1 fails after
-    // that import; a full11-node owner instead fails the actual added0 import.
-    CHECK(!f.dispatch(w,nullptr,r,e)&&e.code==errc::resource_limit&&r.committed_commands==1&&w.graph_view(base,e)&&frozen.unchanged(*old));
-    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));const auto metrics=counters(w,h);CHECK(metrics.add_calls==2&&metrics.graphs_added==(poison?1u:2u)&&
-      metrics.add_failures==uint64_t(poison)&&status.phase==(poison?larch3::merger_phase::failed:larch3::merger_phase::ready));sticky(f,w,main,h,1);
+    // CURRENT rounds import alternatives before their baseline. CAP1 fails
+    // before any import; a full11-node owner fails the actual added0 import.
+    CHECK(!f.dispatch(w,nullptr,r,e)&&e.code==errc::resource_limit&&r.committed_commands==uint64_t(poison)&&w.graph_view(base,e)&&frozen.unchanged(*old));
+    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));const auto metrics=counters(w,h);CHECK(metrics.add_calls==1+uint64_t(poison)&&metrics.graphs_added==1&&
+      metrics.add_failures==uint64_t(poison)&&status.phase==(poison?larch3::merger_phase::failed:larch3::merger_phase::ready));sticky(f,w,main,h,uint64_t(poison));
     if(poison){REQUIRE(ready(f,simple,e));const auto before=observe(main);CHECK(!f.dispatch(w,nullptr,r,e)&&!r.committed_commands&&same(before,observe(main)));sticky(f,w,main,h,0);}
     REQUIRE(w.drop_graph(base,e));larch3::resident_merger_retire_report retired{};REQUIRE(w.retire_merger(h,retired,e));
     CHECK(frozen.unchanged(*old)&&validate_semantics(*old,{.memory=&scratch},e));

@@ -24,7 +24,7 @@ bool row(FILE* file,char (&line)[8192],const char* tag,unsigned fields){if(!fget
 void response(FILE* file,unsigned mode,bool positive,uint64_t reservation){REQUIRE(!fflush(file)&&!fseek(file,0,SEEK_SET));char line[8192]{};
   const uint64_t count=positive?1:4,iterations=positive?3:1,source_nodes=positive?91:mode==3?45:mode==2?41:37,source_edges=positive?84:mode==3?50:mode==2?46:42;
   const auto expected=positive?oc::positive(false):oc::family(mode,false);constexpr uint64_t domain[]{0,0,1,2},policy[]{0,1,0,0},scope[]{0,1,0,2};
-  REQUIRE(row(file,line,"merger_optimize",56));CHECK(field(line,"sample_seed",1979)&&field(line,"start",positive?12:3)&&field(line,"count",count)&&
+  REQUIRE(row(file,line,"merger_optimize",63+2*count));CHECK(field(line,"sample_seed",1979)&&field(line,"start",positive?12:3)&&field(line,"count",count)&&
     field(line,"max_iterations",positive?4:1)&&field(line,"patience",1)&&field(line,"max_stages",positive?2:1)&&field(line,"pair_cap",64)&&field(line,"max_moves",positive?1:3)&&
     field(line,"sampling_domain",domain[mode])&&field(line,"sampling_policy",policy[mode])&&field(line,"initial_source_limit_bytes",32*mib)&&
     field(line,"refresh_source_limit_bytes",32*mib)&&field(line,"initial_tree_limit_bytes",32*mib)&&field(line,"refresh_enabled",1)&&field(line,"completed",1)&&field(line,"problem",0)&&

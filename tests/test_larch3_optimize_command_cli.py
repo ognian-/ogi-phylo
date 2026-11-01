@@ -60,7 +60,7 @@ class OptimizeCommandCli(unittest.TestCase):
         tags=['merger_optimize']+['merger_optimize_iteration']*iterations+['merger_optimize_initial']*count+['merger_optimize_refresh','merger_optimize_stage']
         self.assertEqual([row[0] for row in rows],tags);self.assertTrue(all(row[1]=='builder' for row in rows))
         fields=[dict(item.split('=',1) for item in row[2:]) for row in rows]
-        self.assertEqual([len(row) for row in fields],[56]+[39]*iterations+[18]*count+[22,21])
+        self.assertEqual([len(row) for row in fields],[63+2*count]+[39]*iterations+[18]*count+[22,21])
         for row in fields:
             for value in row.values():self.assertTrue(value.isdecimal());self.assertLessEqual(int(value),2**64-1)
         fields=[{k:int(v) for k,v in row.items()} for row in fields];summary=fields[0]
