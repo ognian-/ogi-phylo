@@ -737,11 +737,19 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
       if(row.score<report.seed_verification.score)++report.better;
       else if(row.score==report.seed_verification.score)++report.ties;
       else ++report.worse;
+      if(reused){
+        // BEFORE's exact whole display is already admitted. Earlier stages
+        // only add sources/options at the same carrier/cut, so skipping this
+        // duplicate preserves the CURRENT base's complete domain and order.
+        if(!alive())return false;
+        row.family_stage_skipped=true;++report.family_stages_skipped;++report.duplicates;
+        continue;
+      }
       auto* base=staged?staged:previous;rs_part_bank_owner::version* next{};resident_rs_part_bank_report addition{};
-      // Only a genuinely fresh whole score creates a new donor record. An
-      // exact reused whole already belongs to BEFORE's retained language.
+      // Only this genuinely fresh whole score creates a new donor record.
       const bool added=owner.stage(previous->carrier,base,&proposal,previous->cut,remaining(),query,next,addition,err,
-        reused?nullptr:&objective);
+        &objective);
+      row.family_stage_work=addition.work;
       if(!consume(addition.work,report.enrichment_work)||!added){owner.destroy(next);return false;}
       if(next->metrics.derivations<base->metrics.derivations){
         owner.destroy(next);return fail(err,errc::invalid_graph,draw,"RS round staged family domain shrank");

@@ -3000,6 +3000,7 @@ bool part_bank_response_round(FILE* output,const workspace& owner,const resident
     {"draws_attempted",report.draws_attempted},{"proposals_completed",report.proposals_completed},
     {"proposals_retained",report.proposals_retained},{"duplicates",report.duplicates},
     {"proposals_objective_reused",report.proposals_objective_reused},{"proposals_fresh_scored",report.proposals_fresh_scored},
+    {"family_stages_skipped",report.family_stages_skipped},
     {"proposal_objective_match_work",report.proposal_objective_match_work},{"proposal_fresh_score_work",report.proposal_fresh_score_work},
     {"proposal_better",report.better},{"proposal_ties",report.ties},{"proposal_worse",report.worse},
     {"eligible_left_moves",report.eligible_moves[0]},{"eligible_right_moves",report.eligible_moves[1]},
@@ -3028,9 +3029,10 @@ bool part_bank_response_round(FILE* output,const workspace& owner,const resident
   for(uint64_t i=0;i<report.proposals_completed;++i){
     const auto& row=report.proposals[i];
     const char* const labels[]{"slot","ordinal","cut","target","initial_rng_state","final_rng_state","rng_draws","total","ua","work","retained",
-      "objective_reused","objective_source","objective_match_work","fresh_score_work"};
+      "objective_reused","objective_source","objective_match_work","fresh_score_work","family_stage_work","family_stage_skipped"};
     const uint64_t values[]{row.slot,row.ordinal,row.cut,row.target,row.initial_rng_state,row.final_rng_state,row.rng_draws,
-      row.score,row.ua_score,row.work,uint64_t(row.retained),uint64_t(row.objective_reused),row.objective_source,row.objective_match_work,row.fresh_score_work};
+      row.score,row.ua_score,row.work,uint64_t(row.retained),uint64_t(row.objective_reused),row.objective_source,row.objective_match_work,row.fresh_score_work,
+      row.family_stage_work,uint64_t(row.family_stage_skipped)};
     for(size_t j=0;j<sizeof(values)/sizeof(*values);++j)
       if(fprintf(output," proposal%llu_%s=%llu",static_cast<unsigned long long>(i),labels[j],static_cast<unsigned long long>(values[j]))<0)return false;
   }

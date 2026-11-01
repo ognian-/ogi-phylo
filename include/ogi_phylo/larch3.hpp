@@ -343,7 +343,10 @@ struct rs_part_round_proposal {
   // Source ordinal belongs to BEFORE:0 fresh seed carrier,1..N donor pins.
   // Reuse is an exact whole-objective proof, never a fresh score computation.
   uint64_t objective_source{__UINT64_MAX__},objective_match_work{},fresh_score_work{};
-  bool retained{},objective_reused{};
+  // Actual enrichment work is separate from work above. Exact whole hits
+  // already in the admitted base need no temporary family preparation.
+  uint64_t family_stage_work{};
+  bool retained{},objective_reused{},family_stage_skipped{};
 };
 struct resident_rs_part_bank_round_report {
   rs_part_bank_handle bank{};rs_fold_handle result{};
@@ -358,6 +361,7 @@ struct resident_rs_part_bank_round_report {
   uint64_t draws_requested{},draws_attempted{},proposals_completed{},proposals_retained{},duplicates{};
   uint64_t better{},ties{},worse{},eligible_moves[2]{};
   uint64_t proposals_objective_reused{},proposals_fresh_scored{};
+  uint64_t family_stages_skipped{};
   // Subsets of proposal_work, including failed prefixes; not extra phases.
   uint64_t proposal_objective_match_work{},proposal_fresh_score_work{};
   uint64_t work{},seed_work{},proposal_work{},enrichment_work{},probe_work{},rebase_work{},final_work{},control_work{};

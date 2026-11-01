@@ -1,4 +1,5 @@
 #include <ogi_phylo/sampling_view.hpp>
+#include <ogi/fnv1a.hpp>
 #include "sampling_plan.hpp"
 
 namespace ogi_phylo {
@@ -113,7 +114,7 @@ struct consumer {
   error& problem;
   void byte(uint8_t value) noexcept { metrics.signature = (metrics.signature ^ value) * 0x100000001b3ULL; }
   void word(uint64_t value) noexcept {
-    for (unsigned i = 0; i < 8; ++i) { byte(uint8_t(value)); value >>= 8; }
+    metrics.signature = ogi::fnv1a_fold(metrics.signature, value);
   }
   bool count(uint64_t& value, uint64_t amount = 1) noexcept {
     return checked_add(value, amount, value) || fail(problem, errc::overflow, 0, "sampling consumer counter overflow");
