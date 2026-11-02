@@ -1027,3 +1027,26 @@ endif()
 if(BUILD_TESTING AND TARGET test_optimal_dag_count_exact)
   set_tests_properties(test_optimal_dag_count_exact PROPERTIES TIMEOUT 180)
 endif()
+
+# C280/App312 independent fixed-carrier accumulation originals; held GLOB owns native.
+if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_accumulate)
+  set_tests_properties(test_larch3_rs_part_bank_accumulate PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+    add_test(NAME test_rs_part_bank_accumulate_oracle
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_part_bank_accumulate_oracle.py")
+    set_tests_properties(test_rs_part_bank_accumulate_oracle PROPERTIES TIMEOUT 120)
+  endif()
+  add_test(NAME test_larch3_rs_part_bank_accumulate_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_accumulate_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_part_bank_accumulate_cli PROPERTIES TIMEOUT 180)
+endif()
+
+# C280/App312 independent public exact-count resource failure originals.
+# Append only after the complete reviewed production SOURCE-FIRST CMake bytes.
+if(BUILD_TESTING AND TARGET test_exact_count_resource_failures)
+  target_link_options(test_exact_count_resource_failures PRIVATE "LINKER:--wrap=malloc")
+  set_tests_properties(test_exact_count_resource_failures PROPERTIES TIMEOUT 180)
+endif()
