@@ -42,9 +42,9 @@ void tiny_and_retire(const char* a,const char* d,const char* checkpoint,storage_
     l::workspace w{memory,b::options(backend)};error e{};const auto carrier=b::load(w,"carrier",swapped?d:a),donor=b::load(w,"donor",swapped?a:d);
     const auto owner=bank(w,carrier,donor);const auto before=inspect(w,owner);CHECK(w.drop_rs_fold(carrier,e)&&w.drop_rs_fold(donor,e));
     rs_chart_trace trace{metadata};l::resident_rs_chart_report report{};l::rs_fold_handle result{};rs_context_limits limits{};limits.tile_classes=3;
-    CHECK(invoke(w,"owned",owner,3,5,limits,result,report,e,&trace)==rs_scaffold_outcome::complete&&report.published&&!report.retained);
+    CHECK(invoke(w,"owned",owner,3,5,limits,result,report,e,&trace)==rs_scaffold_outcome::complete&&report.published&&report.retained&&report.status==rs_status::complete);
     account(report);const auto& c=report.chart;const auto& r=c.bounds;
-    CHECK(c.selected_by_band&&c.selection_completed&&c.common_ports==2&&c.excluded_ports>=1&&c.maximal_ports==1&&c.nested_ports==1&&
+    CHECK(c.selected_by_band&&c.selection_completed&&c.common_ports==2&&c.candidates==(swapped?2u:3u)&&c.excluded_ports==(swapped?0u:1u)&&c.maximal_ports==1&&c.nested_ports==1&&
       c.max_depth==2&&c.covered_leaves==5&&c.outside_leaves==2&&r.part_count==2&&r.derivations==4&&r.count_available&&r.lower_bound==3&&r.upper_bound==expected.total&&
       r.verification.ua_score==0&&r.requested_identity&&r.returned_identity&&r.requested_complete&&r.seed_verification.completed&&!r.selected_verification.completed);
     CHECK(trace.completed&&trace.domain.completed&&trace.domain.parts.size()==2&&trace.hierarchy.size()==2&&trace.domain.parts[0].part_leaves==5&&trace.domain.parts[1].part_leaves==3);

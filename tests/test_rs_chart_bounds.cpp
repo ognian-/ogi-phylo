@@ -121,7 +121,7 @@ void tiny_language(storage_backend backend,bool swapped){
     }CHECK(raw==4&&physical[0][0]&&physical[0][1]&&physical[1][0]&&physical[1][1]);
     stage="common-band descends below parent and excludes noncommon four-leaf clade";
     const auto selected=run(carrier,sources,1,{nullptr,0,true,3,5},original,data,3,limits,{},true,backend);
-    CHECK(selected.report.bounds.part_count==2&&selected.report.common_ports==2&&selected.report.excluded_ports>=1&&selected.report.max_depth==2);
+    CHECK(selected.report.bounds.part_count==2&&selected.report.common_ports==2&&selected.report.candidates==(swapped?2u:3u)&&selected.report.excluded_ports==(swapped?0u:1u)&&selected.report.max_depth==2);
     memory_budget domain{64*f::mib},query{64*f::mib},output{32*f::mib},metadata{8*f::mib};{
       rs_chart_trace trace{metadata};rs_fold result{};rs_chart_metrics r{};error e{};f::tiny_parts(carrier,p,swapped);
       CHECK(invoke(carrier,sources,1,{p,2},result,{.memory=&output,.storage=backend},domain,query,limits,r,e,&trace)==rs_scaffold_outcome::complete);
