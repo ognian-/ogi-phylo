@@ -696,7 +696,11 @@ constexpr predicate rs_part_bank_file_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
    {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint_continuation)}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
-   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint_continuation)}}
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint_continuation)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint_accumulation)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint_accumulation)}}
 };
 // Reuse the checked path leaves without enlarging the existing RS clause bank.
 // Restore uses the same non-dash file-path domain as checkpoint publication.
@@ -706,10 +710,12 @@ constexpr clause rs_part_bank_file_clauses[]{
   {rs_part_bank_file_matches[2],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
   {rs_part_bank_file_matches[3],3,uint16_t(object_action::output_named),0,{},false,true,0},
   {rs_part_bank_file_matches[4],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
-  {rs_part_bank_file_matches[5],3,uint16_t(object_action::output_named),0,{},false,true,0}
+  {rs_part_bank_file_matches[5],3,uint16_t(object_action::output_named),0,{},false,true,0},
+  {rs_part_bank_file_matches[6],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {rs_part_bank_file_matches[7],3,uint16_t(object_action::output_named),0,{},false,true,0}
 };
 constexpr semantic_description rs_part_bank_file_meaning{
-  inputs,2,rs_part_bank_file_clauses,6,command_key,ckit::fact_domain::semantic
+  inputs,2,rs_part_bank_file_clauses,sizeof(rs_part_bank_file_clauses)/sizeof(*rs_part_bank_file_clauses),command_key,ckit::fact_domain::semantic
 };
 constexpr predicate rs_search_file_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},

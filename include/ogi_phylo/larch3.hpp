@@ -711,13 +711,18 @@ struct resident_rs_part_bank_triple_global_report {
   resident_sample_budget working{};
   rs_part_triple_global_metrics global{};
 };
-enum class rs_part_bank_checkpoint_policy : uint8_t { family,continuation };
+enum class rs_part_bank_checkpoint_policy : uint8_t { family,continuation,accumulation };
 struct resident_rs_part_bank_checkpoint_report {
   rs_part_bank_stats before{},after{};
   resident_sample_budget writer{},reload_graph{},reload_fold{},query{};
   uint64_t work{},max_work{},max_output_bytes{},mapped_bytes{},wire_bytes{},reserved_bytes{},total_ns{};
   uint64_t wire_version{};
   bool attempted{},completed{},published{},cancelled{},temp_created{},temp_cleaned{},continuation_saved{};
+  // Only the opt-in accumulation policy snapshots this scheduling value.
+  // Current binds the actual basis; saved requires complete file publication.
+  rs_part_bank_accumulation_stream accumulation_stream{};
+  uint64_t accumulation_copy_bytes{};
+  bool accumulation_current{},accumulation_saved{};
 };
 struct resident_rs_part_bank_restore_report {
   rs_part_bank_stats before{},after{};
@@ -725,6 +730,12 @@ struct resident_rs_part_bank_restore_report {
   uint64_t work{},max_work{},max_output_bytes{},mapped_bytes{},wire_bytes{},reserved_bytes{},total_ns{};
   uint64_t wire_version{};
   bool attempted{},completed{},published{},cancelled{},continuation_restored{};
+  // Decoded is declared input metadata, not an installed stream or authority.
+  // It survives later framing/source/cap failures; current/restored require
+  // the fully checked owner publication. Old formats leave these fields zero.
+  rs_part_bank_accumulation_stream accumulation_stream{};
+  uint64_t accumulation_copy_bytes{};
+  bool accumulation_decoded{},accumulation_current{},accumulation_restored{};
 };
 struct resident_rs_checkpoint_report {
   rs_fold_handle source{};
@@ -3220,6 +3231,10 @@ class workspace {
       resident_rs_part_bank_checkpoint_report&,error&) noexcept;
   // Opt-in format3 retains the committed between-round cursor; the overload
   // above retains byte-compatible family-only format1/2 without a cursor.
+  // Format4 instead saves the configured/current accumulation boundary and
+  // the independent PRIMARY cursor, when present. A begin-only stream is
+  // valid. Restore checks every source before installing the declared state;
+  // the next call receives a fresh bounded allowance, not in-flight work.
   bool checkpoint_rs_part_bank(rs_part_bank_handle,const char*,rs_part_bank_checkpoint_policy,rs_checkpoint_limits,
       resident_rs_part_bank_checkpoint_report&,error&) noexcept;
   bool restore_rs_part_bank(const char*,const char*,rs_checkpoint_limits,

@@ -145,12 +145,15 @@ constexpr atom rs_checkpoint_named[]{rs_checkpoint_keyword, opening, name, comma
 constexpr atom rs_part_bank_checkpoint_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,closing};
 constexpr atom rs_part_bank_checkpoint_named[]{rs_part_bank_checkpoint_keyword,opening,name,comma,alias_name,closing};
 constexpr atom rs_bank_continuation{atom_kind::literal,{"continuation",12}};
+constexpr atom rs_bank_accumulation{atom_kind::literal,{"accumulation",12}};
 constexpr atom rs_checkpoint_continuation_quoted[]{rs_checkpoint_keyword,opening,name,comma,quoted,comma,rs_bank_continuation,closing};
 constexpr atom rs_checkpoint_continuation_named[]{rs_checkpoint_keyword,opening,name,comma,alias_name,comma,rs_bank_continuation,closing};
 constexpr atom rs_search_restore_quoted[]{rs_search_restore_keyword,opening,name,comma,quoted,closing};
 constexpr atom rs_search_restore_named[]{rs_search_restore_keyword,opening,name,comma,alias_name,closing};
 constexpr atom rs_part_bank_checkpoint_continuation_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,comma,rs_bank_continuation,closing};
 constexpr atom rs_part_bank_checkpoint_continuation_named[]{rs_part_bank_checkpoint_keyword,opening,name,comma,alias_name,comma,rs_bank_continuation,closing};
+constexpr atom rs_part_bank_checkpoint_accumulation_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,comma,rs_bank_accumulation,closing};
+constexpr atom rs_part_bank_checkpoint_accumulation_named[]{rs_part_bank_checkpoint_keyword,opening,name,comma,alias_name,comma,rs_bank_accumulation,closing};
 constexpr atom rs_part_bank_restore_quoted[]{rs_part_bank_restore_keyword,opening,name,comma,quoted,closing};
 constexpr atom rs_part_bank_restore_named[]{rs_part_bank_restore_keyword,opening,name,comma,alias_name,closing};
 constexpr atom drop_named[]{drop_keyword, opening, name, closing};
@@ -223,9 +226,12 @@ constexpr production rs_bank_file_alternatives[]{
   {16,uint64_t{1}<<(stats_kind-1),rs_part_bank_restore_quoted,6},
   {17,uint64_t{1}<<(stats_kind-1),rs_part_bank_restore_named,6},
   {18,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_continuation_quoted,8},
-  {19,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_continuation_named,8}
+  {19,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_continuation_named,8},
+  {24,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_accumulation_quoted,8},
+  {25,uint64_t{1}<<(stats_kind-1),rs_part_bank_checkpoint_accumulation_named,8}
 };
-constexpr syntax_description rs_bank_file_syntax{rs_bank_file_alternatives,6,true};
+constexpr syntax_description rs_bank_file_syntax{
+  rs_bank_file_alternatives,sizeof(rs_bank_file_alternatives)/sizeof(*rs_bank_file_alternatives),true};
 // Checkpoint's existing two-argument rows retain their IDs and path forms;
 // opt-in search continuation lives in this separate bounded family.
 constexpr production rs_search_file_alternatives[]{
@@ -260,7 +266,9 @@ constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_checkpoint_continuation},
   {stats_kind,1,object_path::named,save_format::native,object_query::rs_checkpoint_continuation},
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_search_restore},
-  {stats_kind,1,object_path::named,save_format::native,object_query::rs_search_restore}
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_search_restore},
+  {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_part_bank_checkpoint_accumulation},
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_part_bank_checkpoint_accumulation}
 };
 constexpr production rs_prefix[]{
   {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
@@ -319,6 +327,7 @@ constexpr atom rs_checkpoint_bad[]{rs_checkpoint_keyword,opening,role0,comma,rol
 constexpr atom rs_checkpoint_continuation_bad[]{rs_checkpoint_keyword,opening,role0,comma,role1,comma,rs_bank_continuation,closing};
 constexpr atom rs_search_restore_bad[]{rs_search_restore_keyword,opening,role0,comma,role1,closing};
 constexpr atom rs_part_bank_checkpoint_bad[]{rs_part_bank_checkpoint_keyword,opening,role0,comma,role1,closing};
+constexpr atom rs_part_bank_checkpoint_accumulation_bad[]{rs_part_bank_checkpoint_keyword,opening,role0,comma,role1,comma,rs_bank_accumulation,closing};
 constexpr atom rs_part_bank_restore_bad[]{rs_part_bank_restore_keyword,opening,role0,comma,role1,closing};
 constexpr atom drop_bad[]{drop_keyword,opening,role0,closing};
 constexpr atom validate_bad1[]{validate_keyword,opening,role0,closing};
@@ -340,9 +349,15 @@ constexpr production rs_probes[]{
 };
 constexpr syntax_description rs_diagnostics{rs_probes,10,true};
 constexpr production rs_bank_file_probes[]{
-  {13,0,rs_part_bank_checkpoint_bad,6},{15,0,rs_part_bank_restore_bad,6}
+  {13,0,rs_part_bank_checkpoint_bad,6},{15,0,rs_part_bank_restore_bad,6},
+  {23,0,rs_part_bank_checkpoint_accumulation_bad,8}
 };
-constexpr syntax_description rs_bank_file_diagnostics{rs_bank_file_probes,2,true};
+constexpr syntax_description rs_bank_file_diagnostics{
+  rs_bank_file_probes,sizeof(rs_bank_file_probes)/sizeof(*rs_bank_file_probes),true};
+// Select only the error signature when the literal policy is followed by an
+// extra argument. This authored prefix never accepts or emits a command.
+constexpr production rs_bank_accumulation_probe_prefix{23,0,rs_part_bank_checkpoint_accumulation_bad,7};
+constexpr syntax_description rs_bank_accumulation_diagnostic_prefix{&rs_bank_accumulation_probe_prefix,1,false};
 constexpr production rs_search_file_probes[]{
   {9,0,rs_checkpoint_bad,6},{19,0,rs_checkpoint_continuation_bad,8},{21,0,rs_search_restore_bad,6}
 };
@@ -3064,6 +3079,12 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   object_diagnostic_input locations{};
   if (!diagnostic_ranges(input,stream,locations)) return status::native_error;
   const token_stream diagnostic_stream{&locations,locations.count,diagnostic_token};
+  if(bank_file){
+    syntax_matches policy{};
+    const auto selected=match(rs_bank_accumulation_diagnostic_prefix,diagnostic_stream,0,locations.count,policy,
+      {any_role_token,nullptr,1});
+    if(selected==status::matched&&policy.count==1)output.query=object_query::rs_part_bank_checkpoint_accumulation;
+  }
   syntax_matches probes{};
   const auto diagnostic = match(rs ? (bank_file?rs_bank_file_diagnostics:
     search_file?rs_search_file_diagnostics:rs_diagnostics) : object_diagnostics,
@@ -3073,7 +3094,7 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
     const auto& probe = probes.matches[0];
     if (probe.id >= signature_count) return status::invalid;
     const auto& signature = signatures[probe.id];
-    if(search_file)output.query=signature.query;
+    if(search_file||bank_file)output.query=signature.query;
     const auto roles = size_t(signature.names) + size_t(signature.path != object_path::none);
     for (size_t i = 0; i < roles; ++i) {
       const auto& capture = probe.captures[i];
@@ -3293,6 +3314,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_accumulation_next:return "expected rs_part_bank_accumulation_next(BANK, MAX_LOCI)";
     case object_query::rs_part_bank_checkpoint:return "expected rs_part_bank_checkpoint(BANK, \"PATH\")";
     case object_query::rs_part_bank_checkpoint_continuation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", continuation)";
+    case object_query::rs_part_bank_checkpoint_accumulation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", accumulation)";
     case object_query::rs_part_bank_restore:return "expected rs_part_bank_restore(BANK, \"PATH\")";
     case object_query::inventory:break;
   }

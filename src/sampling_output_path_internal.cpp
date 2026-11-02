@@ -3,18 +3,12 @@
 #include <ogi/format.hpp>
 
 namespace ogi_phylo::sampling_output_path_detail {
-namespace {
-struct digit_sink {
-  sample_id_text value{};
-  void push_back(uint8_t digit) noexcept {
-    if(value.size==sizeof(value.bytes)){value.complete=false;return;}
-    value.bytes[value.size++]=char(digit);
-  }
-};
-}
-
 sample_id_text format_sample_id(uint64_t id) noexcept {
-  digit_sink sink{};ogi::format(sink,"{}",id);return sink.value;
+  sample_id_text value{};
+  const auto used=ogi::try_format_decimal_u64(value.bytes,sizeof(value.bytes),id);
+  value.complete=bool(used);
+  if(used)value.size=*used;
+  return value;
 }
 
 bool build_sample_path(char* destination,size_t capacity,const char* prefix,

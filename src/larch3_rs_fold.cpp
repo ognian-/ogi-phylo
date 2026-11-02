@@ -2492,6 +2492,7 @@ constexpr uint8_t bank_magic[8]{'L','3','P','B','A','N','K',0};
 constexpr uint8_t bank_end[8]{'L','3','P','B','E','N','D',0};
 constexpr uint64_t bank_policy=1; // Fixed binary objective, one reference UA.
 constexpr uint64_t bank_partitioned_topology=1; // Separate from the objective.
+constexpr uint64_t bank_accumulation_policy=2; // Distinct from PRIMARY policy1.
 struct bank_meter {
   rs_checkpoint_limits limits;uint64_t& work;bool& cancelled;error& err;
   bool take(uint64_t count=1) noexcept {
@@ -2531,7 +2532,16 @@ struct bank_metadata {
   uint64_t partition_count{},derivations{},anchor_leaves{};byte_view partition_rows{};
   uint64_t next_rng_state{},lineage_rounds{};
   bool cursor_available{};
+  // Format4 carries scheduling metadata, never a score/index/cache packet.
+  rs_part_bank_accumulation_stream accumulation_stream{};
+  bool accumulation_decoded{};
 };
+bool equal_bank_accumulation(const rs_part_bank_accumulation_stream& left,
+    const rs_part_bank_accumulation_stream& right) noexcept {
+  return left.configured==right.configured&&left.next_rng_state==right.next_rng_state&&
+    left.draws==right.draws&&left.min_leaves==right.min_leaves&&
+    left.max_leaves==right.max_leaves&&left.basis_version==right.basis_version;
+}
 bool read_bank_partition(bank_reader& reader,rs_part_partition_metrics& row) noexcept {
   return reader.integer(row.slot_leaves[0])&&reader.integer(row.slot_leaves[1])&&
     reader.integer(row.slot_options[0])&&reader.integer(row.slot_options[1])&&
@@ -2570,7 +2580,7 @@ bool read_bank(byte_view input,rs_checkpoint_limits limits,bank_metadata& out,ba
     }
   }
   const auto* v=out.value;const rs_part_family_limits ceilings{};
-  if(v[0]!=1&&v[0]!=2&&v[0]!=3)return fail(meter.err,errc::unsupported,v[0],"unsupported RS part bank format version");
+  if(v[0]!=1&&v[0]!=2&&v[0]!=3&&v[0]!=4)return fail(meter.err,errc::unsupported,v[0],"unsupported RS part bank format version");
   if(v[1]!=bank_policy)return fail(meter.err,errc::unsupported,v[1],"unsupported RS part bank policy");
   if(v[3]>ceilings.max_sources||v[4]>ceilings.max_sources||v[3]>v[4]||!v[5]||v[5]>ceilings.max_options||
      !v[6]||v[6]>ceilings.max_derivations||!v[7]||!v[8]||!v[9]||!v[10]||!v[11]||!v[12]||
@@ -2581,6 +2591,27 @@ bool read_bank(byte_view input,rs_checkpoint_limits limits,bank_metadata& out,ba
     return fail(meter.err,errc::malformed,0,"RS part bank version or product is inconsistent");
   if(v[0]>=2){
     uint64_t topology{};
+    if(v[0]==4){
+      uint64_t policy{},primary{};
+      if(!reader.integer(policy))return false;
+      // A version-mutated format3 begins with PRIMARY policy1. Reject that
+      // discriminator before interpreting its old body as accumulation data.
+      if(policy!=bank_accumulation_policy)
+        return fail(meter.err,errc::unsupported,policy,"unsupported RS bank accumulation policy");
+      auto& stream=out.accumulation_stream;
+      if(!reader.integer(stream.next_rng_state)||!reader.integer(stream.draws)||
+         !reader.integer(stream.min_leaves)||!reader.integer(stream.max_leaves)||
+         !reader.integer(stream.basis_version)||!reader.integer(primary)||
+         !reader.integer(out.next_rng_state)||!reader.integer(out.lineage_rounds))return false;
+      if(!stream.draws||stream.draws>64||!stream.min_leaves||stream.min_leaves>stream.max_leaves)
+        return fail(meter.err,errc::malformed,0,"RS bank accumulation policy parameters are invalid");
+      if(stream.basis_version!=v[2])
+        return fail(meter.err,errc::malformed,stream.basis_version,"RS bank accumulation basis version differs");
+      if(primary>1)return fail(meter.err,errc::malformed,primary,"RS bank PRIMARY cursor flag is invalid");
+      if((!primary&&(out.next_rng_state||out.lineage_rounds))||(primary&&!out.lineage_rounds))
+        return fail(meter.err,errc::malformed,0,"RS bank PRIMARY cursor state is inconsistent");
+      out.cursor_available=primary!=0;stream.configured=true;out.accumulation_decoded=true;
+    }
     if(v[0]==3){
       uint64_t policy{};
       if(!reader.integer(policy)||!reader.integer(out.next_rng_state)||!reader.integer(out.lineage_rounds))return false;
@@ -2589,7 +2620,7 @@ bool read_bank(byte_view input,rs_checkpoint_limits limits,bank_metadata& out,ba
       out.cursor_available=true;
     }
     if(!reader.integer(topology)||!reader.integer(out.partition_count)||!reader.integer(out.derivations))return false;
-    if(topology!=bank_partitioned_topology&&(v[0]!=3||topology!=0))
+    if(topology!=bank_partitioned_topology&&((v[0]!=3&&v[0]!=4)||topology!=0))
       return fail(meter.err,errc::unsupported,topology,"unsupported RS part bank topology mode");
     out.mode=topology==bank_partitioned_topology?rs_part_bank_mode::partitioned:rs_part_bank_mode::strict;
     if(!out.partition_count||out.partition_count>v[3]+1||!out.derivations||out.derivations>v[6])
@@ -2748,12 +2779,28 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
   report={};timer elapsed{report.total_ns};reclaim_rs_budgets();
   if(!inspect_rs_part_bank(handle,report.before,err))return false;
   report.after=report.before;
-  if(policy!=rs_part_bank_checkpoint_policy::family&&policy!=rs_part_bank_checkpoint_policy::continuation)
+  if(policy!=rs_part_bank_checkpoint_policy::family&&policy!=rs_part_bank_checkpoint_policy::continuation&&
+      policy!=rs_part_bank_checkpoint_policy::accumulation)
     return fail(err,errc::malformed,0,"invalid RS bank checkpoint policy");
   const bool continuation=policy==rs_part_bank_checkpoint_policy::continuation;
+  const bool accumulation=policy==rs_part_bank_checkpoint_policy::accumulation;
+  if(accumulation){
+    report.accumulation_stream=part_bank_->accumulation_stream;
+    report.accumulation_copy_bytes=sizeof(report.accumulation_stream);memory_->note_copy(report.accumulation_copy_bytes);
+    report.accumulation_current=part_bank_->accumulation_current();
+    const auto& stream=report.accumulation_stream;
+    if(!stream.configured)return fail(err,errc::unsupported,0,"RS bank has no accumulation stream to save");
+    if(!report.accumulation_current)
+      return fail(err,errc::invalid_graph,stream.basis_version,"RS bank accumulation basis changed; begin again");
+    if(!stream.draws||stream.draws>64||!stream.min_leaves||stream.min_leaves>stream.max_leaves)
+      return fail(err,errc::malformed,0,"RS bank accumulation policy parameters are invalid");
+    if(part_bank_->cursor_available&&!part_bank_->lineage_rounds)
+      return fail(err,errc::malformed,0,"RS bank PRIMARY cursor lineage is zero");
+  }
   if(continuation&&(!part_bank_->cursor_available||!part_bank_->lineage_rounds))
     return fail(err,errc::unsupported,0,"RS bank has no continuation cursor to save");
-  report.wire_version=continuation?3:part_bank_->mode==rs_part_bank_mode::partitioned?2:1;
+  const bool primary=continuation||(accumulation&&part_bank_->cursor_available);
+  report.wire_version=accumulation?4:continuation?3:part_bank_->mode==rs_part_bank_mode::partitioned?2:1;
   clamp_bank_checkpoint(limits,options_);report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
   if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS part bank checkpoint needs a file path");
   if(!options_.working_bytes||!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS part bank checkpoint needs reload/query budgets");
@@ -2797,10 +2844,16 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
       const auto raw=[&](byte_view bytes) noexcept {return room(bytes.size)&&bank_output_raw(writer,bytes,meter);};
       if(!raw({bank_magic,8,0}))return false;
       for(const auto value:values)if(!integer(value))return false;
+      if(accumulation){
+        const auto& stream=report.accumulation_stream;
+        if(!integer(bank_accumulation_policy)||!integer(stream.next_rng_state)||!integer(stream.draws)||
+           !integer(stream.min_leaves)||!integer(stream.max_leaves)||!integer(stream.basis_version)||
+           !integer(primary)||!integer(primary?owner.next_rng_state:0)||!integer(primary?owner.lineage_rounds:0))return false;
+      }
       if(continuation){
         if(!integer(1)||!integer(owner.next_rng_state)||!integer(owner.lineage_rounds))return false;
       }
-      if(continuation||owner.mode==rs_part_bank_mode::partitioned){
+      if(accumulation||continuation||owner.mode==rs_part_bank_mode::partitioned){
         if(!integer(owner.mode==rs_part_bank_mode::partitioned?bank_partitioned_topology:0)||
             !integer(active.metrics.partition_count)||!integer(active.metrics.derivations))return false;
         for(uint64_t partition=0;partition<active.metrics.partition_count;++partition){
@@ -2862,9 +2915,13 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
       bank_metadata encoded{};if(!read_bank(input.view(),limits,encoded,meter))return false;
       if(memcmp(encoded.value,values,sizeof values))return fail(err,errc::invalid_graph,0,"RS part bank metadata changed during encoding");
       if(encoded.mode!=owner.mode)return fail(err,errc::invalid_graph,0,"RS part bank topology mode changed during encoding");
-      if(encoded.cursor_available!=continuation||(continuation&&
+      if(encoded.cursor_available!=primary||(primary&&
           (encoded.next_rng_state!=owner.next_rng_state||encoded.lineage_rounds!=owner.lineage_rounds)))
         return fail(err,errc::invalid_graph,0,"RS bank continuation metadata changed during encoding");
+      if(accumulation&&(!encoded.accumulation_decoded||!owner.accumulation_current()||
+          !equal_bank_accumulation(encoded.accumulation_stream,report.accumulation_stream)||
+          !equal_bank_accumulation(encoded.accumulation_stream,owner.accumulation_stream)))
+        return fail(err,errc::invalid_graph,0,"RS bank accumulation metadata changed during encoding");
       if(!equal_bank_partitions(active.family,active.metrics,encoded,meter))return false;
       uint64_t children[2]{};if(!fixed_children(active.carrier,active.cut,children,err))return false;
       const uint64_t cuts[]{active.cut,children[0],children[1]};
@@ -2874,7 +2931,7 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
       }
     }
     if(!scratch.finish(err)||!meter.take(0)||!file.publish_no_replace(err))return false;
-    report.published=true;report.continuation_saved=continuation;return true;
+    report.published=true;report.continuation_saved=primary;report.accumulation_saved=accumulation;return true;
   }();
   // file's destructor has now retired its call-owned temporary. A replaced
   // unrelated pathname is never removed and is reported conservatively.
@@ -2917,6 +2974,13 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
     report.mapped_bytes=input.metrics().mapped_bytes;report.wire_bytes=input.view().size;
     bank_metadata encoded{};const bool decoded=read_bank(input.view(),limits,encoded,meter,true);
     limits.work=meter.limits.work;report.max_work=limits.work.max_work;
+    if(encoded.accumulation_decoded){
+      // The prefix is declared metadata even if a later body/source check
+      // fails. It cannot make an owner/current stream visible on its own.
+      report.accumulation_stream=encoded.accumulation_stream;
+      report.accumulation_copy_bytes=sizeof(report.accumulation_stream);memory_->note_copy(report.accumulation_copy_bytes);
+      report.accumulation_decoded=true;report.wire_version=4;
+    }
     if(!decoded)return false;
     const auto* v=encoded.value;
     report.wire_version=v[0];
@@ -2987,15 +3051,23 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
        !family.pinned_sources||family.pinned_sources>v[3]+1||family.sources_checked!=v[3])
       return fail(err,errc::malformed,0,"RS part bank reconstructed domain/version/source order differs");
     if(!equal_bank_partitions(staged->family,family,encoded,meter))return false;
+    if(encoded.accumulation_decoded&&encoded.accumulation_stream.basis_version!=staged->number)
+      return fail(err,errc::malformed,encoded.accumulation_stream.basis_version,"RS bank accumulation rebuilt basis differs");
     // No named object, handle generation or retained budget list is mutated
     // until the complete compatible family has passed every synchronous fence.
     if(!meter.take(0))return false;
+    if(encoded.accumulation_decoded){
+      owner->accumulation_stream=encoded.accumulation_stream;
+      // Both fixed-size handoffs fit the zero-initialized report counter.
+      report.accumulation_copy_bytes+=sizeof(owner->accumulation_stream);memory_->note_copy(sizeof(owner->accumulation_stream));
+    }
     owner->cursor_available=encoded.cursor_available;owner->next_rng_state=encoded.next_rng_state;
     owner->lineage_rounds=encoded.lineage_rounds;
     owner->active=staged;staged=nullptr;memcpy(owner->name,name,strlen(name)+1);
     backing->next=rs_budgets_;rs_budgets_=backing;part_bank_=owner;
     result={part_bank_generation_,this};(void)inspect_rs_part_bank(result,report.after,err);
-    report.published=true;report.continuation_restored=encoded.cursor_available;return true;
+    report.published=true;report.continuation_restored=encoded.cursor_available;
+    report.accumulation_current=report.accumulation_restored=encoded.accumulation_decoded;return true;
   }();
   if(owner){
     if(!completed)owner->destroy(staged);

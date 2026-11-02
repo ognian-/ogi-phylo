@@ -2988,6 +2988,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     const auto bank_file=kind==command_kind::stats&&
       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint_continuation)||
+       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint_accumulation)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_restore));
     const auto search_file=kind==command_kind::stats&&
       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_checkpoint_continuation)||
@@ -3086,6 +3087,16 @@ template<class Report> bool part_bank_response_file(FILE* output,const workspace
   };
   return part_bank_response_status(output,owner,report.after,false,report.reserved_bytes)&&
     response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
+template<class Report> bool part_bank_response_accumulation_file(FILE* output,const Report& report) noexcept {
+  const auto& stream=report.accumulation_stream;
+  const response_number fields[]{
+    {"accumulation_configured",stream.configured},{"accumulation_current",report.accumulation_current},
+    {"accumulation_next_rng_state",stream.next_rng_state},{"accumulation_draws",stream.draws},
+    {"accumulation_min_leaves",stream.min_leaves},{"accumulation_max_leaves",stream.max_leaves},
+    {"accumulation_basis_version",stream.basis_version},{"accumulation_copy_bytes",report.accumulation_copy_bytes}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
 }
 bool part_bank_chart_add_response(FILE* output,const char* name,const resident_rs_part_bank_chart_add_report& report) noexcept {
   const auto& inspection=report.inspection;const auto& family=report.preparation;
@@ -6938,24 +6949,29 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
     } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_part_bank_checkpoint||
-        query==grammar_detail::object_query::rs_part_bank_checkpoint_continuation)) {
+        query==grammar_detail::object_query::rs_part_bank_checkpoint_continuation||
+        query==grammar_detail::object_query::rs_part_bank_checkpoint_accumulation)) {
       rs_part_bank_handle bank_handle{};resident_rs_part_bank_checkpoint_report report{};
       const auto policy=query==grammar_detail::object_query::rs_part_bank_checkpoint_continuation?
-        rs_part_bank_checkpoint_policy::continuation:rs_part_bank_checkpoint_policy::family;
+        rs_part_bank_checkpoint_policy::continuation:query==grammar_detail::object_query::rs_part_bank_checkpoint_accumulation?
+        rs_part_bank_checkpoint_policy::accumulation:rs_part_bank_checkpoint_policy::family;
       if(!decode_owned_path(impl_->graph,value,path,err,false)||!workspace.lookup_rs_part_bank(names[0],bank_handle,err)||
           !workspace.checkpoint_rs_part_bank(bank_handle,path,policy,{},report,err))return failed();
       ++impl_->committed;
       if(output){
         written=fprintf(output,"rs_part_bank_checkpoint %s status=complete scope=part_family_process_persistent format=%s between_operations=1",names[0],
-          report.wire_version==3?"larch3_part_bank_v3":report.wire_version==2?"larch3_part_bank_v2":"larch3_part_bank_v1");
+          report.wire_version==4?"larch3_part_bank_v4":report.wire_version==3?"larch3_part_bank_v3":report.wire_version==2?"larch3_part_bank_v2":"larch3_part_bank_v1");
         const response_number fields[]{{"temporary_created",report.temp_created},{"temporary_cleaned",report.temp_cleaned},
           {"continuation_saved",report.continuation_saved}};
+        const response_number accumulation_fields[]{{"accumulation_saved",report.accumulation_saved}};
         if(written>=0&&(!part_bank_response_file(output,workspace,report)||
             !part_bank_response_file_budget(output,report.writer,"writer")||
             !part_bank_response_file_budget(output,report.reload_graph,"reload_graph")||
             !part_bank_response_file_budget(output,report.reload_fold,"reload_fold")||
             !part_bank_response_file_budget(output,report.query,"query")||
-            !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))))written=-1;
+            !response_numbers(output,fields,sizeof(fields)/sizeof(*fields),report.wire_version!=4)||
+            (report.wire_version==4&&(!part_bank_response_accumulation_file(output,report)||
+              !response_numbers(output,accumulation_fields,sizeof(accumulation_fields)/sizeof(*accumulation_fields))))))written=-1;
       }
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_restore) {
       rs_part_bank_handle bank_handle{};resident_rs_part_bank_restore_report report{};
@@ -6964,14 +6980,18 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if(output){
         written=fprintf(output,"rs_part_bank_restore %s status=ready scope=part_family_process_persistent format=%s between_operations=1",names[0],
-          report.wire_version==3?"larch3_part_bank_v3":report.wire_version==2?"larch3_part_bank_v2":"larch3_part_bank_v1");
+          report.wire_version==4?"larch3_part_bank_v4":report.wire_version==3?"larch3_part_bank_v3":report.wire_version==2?"larch3_part_bank_v2":"larch3_part_bank_v1");
         const response_number fields[]{{"continuation_restored",report.continuation_restored}};
+        const response_number accumulation_fields[]{{"accumulation_decoded",report.accumulation_decoded},
+          {"accumulation_restored",report.accumulation_restored}};
         if(written>=0&&(!part_bank_response_file(output,workspace,report)||
             !part_bank_response_file_budget(output,report.controller,"restore_controller")||
             !part_bank_response_file_budget(output,report.backing,"backing")||
             !part_bank_response_file_budget(output,report.reload_graph,"reload_graph")||
             !part_bank_response_file_budget(output,report.query,"query")||
-            !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))))written=-1;
+            !response_numbers(output,fields,sizeof(fields)/sizeof(*fields),report.wire_version!=4)||
+            (report.wire_version==4&&(!part_bank_response_accumulation_file(output,report)||
+              !response_numbers(output,accumulation_fields,sizeof(accumulation_fields)/sizeof(*accumulation_fields))))))written=-1;
       }
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_checkpoint_continuation) {
       rs_fold_handle fold{};resident_rs_search_checkpoint_report report{};
@@ -8562,6 +8582,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bank_checkpoint(BANK,\"PATH\"); exclusively save the frozen carrier and ordered donors; strict uses version1, partitioned version2.\n"
         "rs_part_bank_round(DEST,BANK,DRAWS); continue the last published proposal stream at this bank's anchor; an explicit SEED starts a new lineage.\n"
         "rs_part_bank_checkpoint(BANK,\"PATH\",continuation); opt in to version3 with the last published between-round RNG cursor.\n"
+        "rs_part_bank_checkpoint(BANK,\"PATH\",accumulation); save a current preserving stream and its complete bank for continuation after restore.\n"
         "rs_sampled_search(DEST,CARRIER,SEED,ROUNDS,DRAWS,MIN,MAX); serial current-locus search, ROUNDS1..8, one allowance and an owned verified checkpoint; local banks retire each round.\n"
         "rs_scaffold_bounds(DEST,BANK,MIN,MAX); full-pattern bounds for maximal proper closed parts and an owned simultaneous identity witness.\n"
         "rs_scaffold_optimize(DEST,BANK,MIN,MAX,MAX_EXTRA_WITNESSES); optimize coherent choices for maximal proper closed parts with a budget for additional whole-verified witnesses.\n"
