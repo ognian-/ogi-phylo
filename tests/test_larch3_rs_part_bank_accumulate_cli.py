@@ -239,7 +239,7 @@ class AccumulateCli(unittest.TestCase):
         truth = literal.model(data,seed,2,1)
         with tempfile.TemporaryDirectory(prefix="ogi-accumulate-two-") as directory:
             root = Path(directory)
-            saved,owned = root/"two.bank",root/"two.pb"
+            saved,owned = root/"two.bank",root/"two-owned.pb"
             program = begin(input_file(root,data),data)+accumulate(seed,2,1,data["band"])
             program += f'rs_part_bank_checkpoint(bank,"{saved}");rs_chart_bounds(control,bank,6,6);rs_drop(control);'
             program += f'rs_chart_optimize(owned,bank,6,6,10000,64);rs_part_bank_retire(bank);rs_score(owned);rs_checkpoint(owned,"{owned}");rs_drop(owned);objects;'
