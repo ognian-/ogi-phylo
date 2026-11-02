@@ -143,7 +143,7 @@ void same_model(const a::bank& x,const a::bank& z) {
   const auto left=a::solve(x,a::observations(x.carrier.leaves)),right=a::solve(z,a::observations(z.carrier.leaves));
   CHECK(left.raw==right.raw&&left.lower_bound==right.lower_bound&&left.value.total==right.value.total&&left.value.ua==right.value.ua&&a::same(left.winner,right.winner));
 }
-uint64_t two_seed(a::bank b) {b.strict=false;return a::two_seed(b);}
+uint64_t stream_two_seed(a::bank b) {b.strict=false;return a::two_seed(b);}
 void files_same(const char* x,const char* z) {
   FILE* a=fopen(x,"rb");FILE* b=fopen(z,"rb");CHECK(a&&b);int c{},d{};
   do {c=fgetc(a);d=fgetc(b);CHECK(c==d);}while(c!=EOF);
@@ -175,7 +175,7 @@ void matrix(const char* input,const char* final,const char* control,const char* 
     if(!two){l::rs_fold_handle p{};l::resident_rs_part_bank_round_report r{};++rounds;
       CHECK(w.create_rs_part_bank_round("primary",h,1979,2,{},p,r,e)&&r.completed&&r.no_eligible);
       verify(w,p,initial.carrier,obs);CHECK(w.drop_rs_fold(p,e));}
-    const auto before=stats(w,h);const auto seed=two?two_seed(initial):0;const unsigned draws=two?1:2;
+    const auto before=stats(w,h);const auto seed=two?stream_two_seed(initial):0;const unsigned draws=two?1:2;
     const auto full=g::predict(initial,seed,2,draws,6,6),one=g::predict(initial,seed,1,draws,6,6);
     const auto second=g::predict(one.base.after,one.base.attempted,1,draws,6,6);
     CHECK(full.base.completed&&one.base.completed&&second.base.completed);same_model(full.base.after,second.base.after);
@@ -190,7 +190,7 @@ void matrix(const char* input,const char* final,const char* control,const char* 
   {l::workspace w{mem,t::options(backend)};error e{};const auto c=t::load(w,"carrier",input);const auto h=bank(w,c,initial);
     if(!two){l::rs_fold_handle p{};l::resident_rs_part_bank_round_report r{};++rounds;
       CHECK(w.create_rs_part_bank_round("primary",h,1979,2,{},p,r,e)&&r.completed&&r.no_eligible&&w.drop_rs_fold(p,e));}
-    const auto seed=two?two_seed(initial):0;const unsigned draws=two?1:2;const auto truth=g::predict(initial,seed,2,draws,6,6);
+    const auto seed=two?stream_two_seed(initial):0;const unsigned draws=two?1:2;const auto truth=g::predict(initial,seed,2,draws,6,6);
     memory_budget tm{8*g::mib};{l::rs_part_bank_preserving_trace tr{tm};l::resident_rs_part_bank_preserving_report r{};++explicit_batches;
       CHECK(w.accumulate_rs_part_bank_chart_preserving(h,seed,2,draws,6,6,{},r,e,&tr));compare(r,tr,truth);}
     CHECK(!tm.current());save(w,h,control);files_same(final,control);CHECK(!unlink(control));
