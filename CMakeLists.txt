@@ -976,3 +976,28 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
       --larch3 "$<TARGET_FILE:larch3>")
   set_tests_properties(test_larch3_rs_chart_prefix_fanout_cli PROPERTIES TIMEOUT 180)
 endif()
+
+# C278/App310 independent chart-optimizer originals; held GLOB owns natives.
+if(BUILD_TESTING AND TARGET test_rs_chart_optimize)
+  set_tests_properties(test_rs_chart_optimize PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND TARGET test_larch3_rs_chart_optimize)
+  set_tests_properties(test_larch3_rs_chart_optimize PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+    add_test(NAME test_rs_chart_optimize_oracle
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_chart_optimize_oracle.py")
+    set_tests_properties(test_rs_chart_optimize_oracle PROPERTIES TIMEOUT 60)
+  endif()
+  add_test(NAME test_larch3_rs_chart_optimize_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_chart_optimize_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_chart_optimize_cli PROPERTIES TIMEOUT 180)
+endif()
+
+# C278/App310 independent public sampling export path originals.
+# The held tests/test_*.cpp GLOB supplies the executable and CTest parent.
+if(BUILD_TESTING AND TARGET test_sampling_export_paths)
+  set_tests_properties(test_sampling_export_paths PROPERTIES TIMEOUT 180)
+endif()
