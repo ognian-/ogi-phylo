@@ -259,7 +259,7 @@ struct ck_measure {uint64_t save_work{},restore_work{},wire_bytes{};};
 g::batch ck_growth(const a::bank& b) {
   for(uint64_t seed=0;seed<4096;++seed){const auto truth=g::predict(b,seed,1,2,6,6);
     if(truth.base.completed&&truth.base.staged)return truth;}
-  CHECK(false);return {};
+  die("no growth seed in bounded fixture search",__LINE__);
 }
 ck_measure ck_boundaries(const char* input,const char* saved,const char* legacy,const char* scratch) {
   stage="begin-only zero state, absent PRIMARY, duplicate boundary and stale save guards";ck_measure measured{};memory_budget mem{64*g::mib};
