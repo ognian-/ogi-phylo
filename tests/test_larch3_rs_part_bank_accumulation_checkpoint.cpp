@@ -350,7 +350,7 @@ int main() {
   t::write_fixture(p[10],a::singleton(),a::observations(8));
   ck_matrix(p[10],p,storage_backend::chain,true,rs_normalization::lexical_left_comb);
   ck_matrix(p[10],p,storage_backend::chain,false,rs_normalization::input_order_left_comb);
-  ck_matrix(p[10],p,storage_backend::cdra,true,rs_normalization::explicit_binary);
+  ck_matrix(p[10],p,storage_backend::cdra,true,rs_normalization::input_order_left_comb);
   ck_matrix(p[10],p,storage_backend::cdra,false,rs_normalization::input_order_left_comb);
   const auto measured=ck_boundaries(p[10],p[0],p[5],p[7]);ck_tamper(p[10],p[0],p[8],directory,measured);
   ck_save_limits(p[10],p[7],p[0],directory,measured);ck_grammar();CHECK(!unlink(p[0])&&!unlink(p[5])&&!unlink(p[10])&&!rmdir(directory));

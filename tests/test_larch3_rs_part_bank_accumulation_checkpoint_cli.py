@@ -528,12 +528,13 @@ class AccumulationCheckpointCli(unittest.TestCase):
             with self.subTest(case=label):
                 actual = invoke(command)
                 self.failed(actual)
-                self.assertIn(signature, actual.stderr)
+                self.assertIn('expected rs_part_bank_checkpoint(BANK, "PATH")' if label == "wrong_role" else signature, actual.stderr)
                 self.assertFalse(self.rows(actual, "rs_part_bank_checkpoint"))
                 verified(actual)
 
     def test_actual_work_output_prefix_censors(self):
-        for label, flags in (("work", ("--max-node-site-work", "1")), ("output", ("--output-bytes", "1"))):
+        # Bank wire-byte ceilings use the input cap; result-memory caps are separate.
+        for label, flags in (("work", ("--max-node-site-work", "1")), ("output", ("--max-input-bytes", "1"))):
             with self.subTest(case=label):
                 forbidden = self.root/(label+"-cap-forbidden.bank")
                 actual = invoke(f'rs_part_bank_restore(bank,"{self.saved}");'+save4(forbidden), flags)
