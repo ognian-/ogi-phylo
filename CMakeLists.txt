@@ -1001,3 +1001,28 @@ endif()
 if(BUILD_TESTING AND TARGET test_sampling_export_paths)
   set_tests_properties(test_sampling_export_paths PROPERTIES TIMEOUT 180)
 endif()
+
+# C279/App311 independent chart-source admission originals; held GLOB owns natives.
+if(BUILD_TESTING AND TARGET test_rs_part_bank_add_chart)
+  set_tests_properties(test_rs_part_bank_add_chart PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_add_chart)
+  set_tests_properties(test_larch3_rs_part_bank_add_chart PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+    add_test(NAME test_rs_part_bank_add_chart_oracle
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_part_bank_add_chart_oracle.py")
+    set_tests_properties(test_rs_part_bank_add_chart_oracle PROPERTIES TIMEOUT 60)
+  endif()
+  add_test(NAME test_larch3_rs_part_bank_add_chart_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_add_chart_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_part_bank_add_chart_cli PROPERTIES TIMEOUT 180)
+endif()
+
+# C279/App311 independent direct optimal physical-count originals.
+# Existing tests/test_*.cpp GLOB supplies the native target and CTest parent.
+if(BUILD_TESTING AND TARGET test_optimal_dag_count_exact)
+  set_tests_properties(test_optimal_dag_count_exact PROPERTIES TIMEOUT 180)
+endif()
