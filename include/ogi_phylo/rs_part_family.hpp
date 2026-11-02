@@ -156,6 +156,12 @@ class rs_part_family {
   ~rs_part_family();
   rs_part_family(const rs_part_family&)=delete;
   rs_part_family& operator=(const rs_part_family&)=delete;
+  // Output owns current carrier IDs in carrier preorder under the query owner.
+  // Success includes an empty complete list; no numeric/context authority is
+  // produced. Failure clears the list while retaining actual partial metrics.
+  static bool collect_chart_common_clades(const rs_fold& carrier,const rs_fold* const* ordered_sources,size_t count,
+      rs_chart_band,memory_budget& query,rs_part_family_limits,buffer<uint64_t>& carrier_cuts,
+      rs_chart_common_metrics&,error&) noexcept;
   // Same-carrier/same-band continuation preflight. Require every current
   // BEFORE common proper clade in incoming, after complete observation/policy
   // compatibility. Whole equality only grants source deduplication. A true

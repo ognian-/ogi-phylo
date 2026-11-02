@@ -14,6 +14,7 @@ struct rs_spr_limits;struct rs_spr_metrics;
 enum class rs_spr_descent_outcome : uint8_t;
 struct rs_spr_descent_limits;struct rs_spr_descent_metrics;
 struct rs_context_limits;struct rs_locus_selection_metrics;struct rs_locus_proposal_metrics;
+class rs_locus_protection;struct rs_locus_preserving_metrics;
 // A node FORM has a clade key and an explicit OR of partitions. A partition
 // takes every slot; a slot chooses only from its listed same-clade forms.
 // Equal clade keys never imply permission to use every form for that clade.
@@ -227,6 +228,7 @@ struct rs_joint_metrics {
 // successful initialization. The private budget outlives this owner and scores
 // are serial operations on that budget.
 class rs_fold {
+  friend class rs_locus_protection;
   friend class rs_context;
   friend class rs_part_family;
   bool emit_fixed_tree(const rs_fold& observation_source,const rs_materialize_detail::tree&,
@@ -329,6 +331,12 @@ class rs_fold {
   bool spr_locus_materialize_from(const rs_fold&,uint64_t anchor_cut,uint64_t preferred_slot,
       uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits,
       rs_locus_proposal_metrics&,error&) noexcept;
+  // Draw from both fully counted protected-clade-preserving child domains.
+  // The index binds the source; no caller report can replace that pin. This
+  // emits an owned unscored whole and grants no objective or UB authority.
+  bool spr_locus_preserving_materialize_from(const rs_locus_protection&,uint64_t anchor_cut,uint64_t preferred_slot,
+      uint64_t& rng_state,const load_options& output,memory_budget& query,rs_context_limits,
+      rs_locus_preserving_metrics&,error&) noexcept;
   // Uniform ordinal over ALL proper fixed internal clades in the positive
   // inclusive band, restricted to two ordered children with >=3 names each.
   // Two bounded source-ID scans use only current fixed metadata and no candidate

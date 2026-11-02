@@ -113,6 +113,139 @@ bool check_domain(const rs_fold& source,uint64_t anchor,const uint64_t (&old_chi
 }
 } // namespace
 
+struct rs_locus_protection::state {
+  rs_fold source;fixed_tree whole;
+  buffer<uint64_t> index,subtree,tin,tout,ancestor;
+  buffer<uint8_t> protected_nodes;
+  bool ready{};
+  explicit state(memory_budget& owner) noexcept:whole{owner},index{owner,true},subtree{owner,true},
+    tin{owner,true},tout{owner,true},ancestor{owner,true},protected_nodes{owner,true}{}
+  bool inside(uint64_t node,uint64_t root) const noexcept {return tin[size_t(root)]<=tin[size_t(node)]&&tin[size_t(node)]<tout[size_t(root)];}
+  bool legal(uint64_t cut,uint64_t target) const noexcept {
+    const auto parent=whole.nodes[size_t(cut)].parent;const auto& p=whole.nodes[size_t(parent)];
+    const auto a=whole.children[size_t(p.children_begin)],b=whole.children[size_t(p.children_begin+1)];
+    return target!=parent&&target!=(a==cut?b:a)&&!inside(target,cut);
+  }
+  bool preserves(uint64_t cut,uint64_t target) const noexcept {
+    const auto a=ancestor[size_t(cut)],b=ancestor[size_t(target)];
+    return (a==none||inside(target,a))&&(b==none||inside(cut,b));
+  }
+};
+
+rs_locus_protection::~rs_locus_protection(){if(data_){data_->~state();memory_->deallocate(data_);}}
+
+bool rs_locus_protection::initialize(const rs_fold& source,const uint64_t* cuts,size_t count,
+    rs_context_limits limits,rs_locus_protection_metrics& report,error& err) noexcept {
+  report={};report.protected_requested=count;
+  if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS protection initialized twice");}
+  attempted_=true;
+  if(!source.fixed_storage()){report.status=rs_status::unsupported;
+    return fail(err,errc::unsupported,0,"RS protection needs one fixed carrier");}
+  if(!memory_||memory_==source.storage_->memory_||memory_==source.storage_->observation_owner_->memory_||(count&&!cuts)){
+    report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS protection needs private query and current cut span");}
+  meter work{limits,report.work,report.cancelled,err};
+  const auto copied=[&](uint64_t bytes) noexcept {
+    if(!checked_add(report.source_copy_bytes,bytes,report.source_copy_bytes))return fail(err,errc::overflow,0,"RS protection copies overflow");
+    memory_->note_copy(bytes);return true;
+  };
+  const bool completed=[&]() noexcept {
+    // State creation and final pin/owner retirement are admitted together.
+    if(!work.take(2))return false;
+    if(source.observations().class_count()>limits.max_classes)
+      return fail(err,errc::resource_limit,source.observations().class_count(),"RS protection class limit reached");
+    auto* allocation=memory_->allocate(sizeof(state),err);if(!allocation)return false;
+    data_=::new(allocation) state{*memory_};auto& data=*data_;
+    if(!data.source.share_from(source,err))return false;
+    report.pinned=true;if(!copied(sizeof(rs_fold*)))return false;
+    const auto n=source.node_count();report.nodes=n;
+    const auto topology_begin=report.work;
+    const bool compiled=[&]() noexcept {
+      if(!n||source.root()>=n)return fail(err,errc::invalid_graph,source.root(),"RS protection root is unavailable");
+      if(n>__SIZE_MAX__)return fail(err,errc::overflow,n,"RS protection source extent overflows");
+      if(!data.index.resize(size_t(n),err)||!data.subtree.resize(size_t(n),err)||
+         !data.tin.resize(size_t(n),err)||!data.tout.resize(size_t(n),err)||!data.ancestor.resize(size_t(n),err)||
+         !data.protected_nodes.resize(size_t(n),err))return false;
+      for(size_t i=0;i<size_t(n);++i){
+        if(!work.take())return false;
+        data.index[i]=data.tin[i]=data.tout[i]=data.ancestor[i]=none;data.protected_nodes[i]=0;
+      }
+      if(!data.whole.nodes.push({source.root(),none,none,0,0,false},err)||!copied(sizeof(rs_context_detail::fixed_node)))return false;
+      data.index[size_t(source.root())]=0;data.whole.cut=0;
+      for(size_t id=0;id<data.whole.nodes.size();++id){
+        if(!work.take())return false;
+        const auto source_id=data.whole.nodes[id].source;const auto* node=source.node(source_id);
+        if(!node)return fail(err,errc::invalid_graph,source_id,"RS protection source form is unavailable");
+        data.whole.nodes[id].logical_leaf=node->logical_leaf;data.whole.nodes[id].children_begin=data.whole.children.size();
+        if(node->logical_leaf==none){
+          uint64_t child[2]{};if(!children(source,source_id,child,work))return false;
+          for(unsigned s=0;s<2;++s){
+            if(!work.take())return false;
+            if(child[s]>=n||data.index[size_t(child[s])]!=none||data.whole.nodes.size()>=n)
+              return fail(err,errc::invalid_graph,child[s],"RS protection source repeats a reachable form");
+            const auto local=data.whole.nodes.size();
+            if(!data.whole.nodes.push({child[s],id,none,0,0,false},err)||!copied(sizeof(rs_context_detail::fixed_node))||
+               !data.whole.children.push(local,err)||!copied(sizeof(uint64_t)))return false;
+            data.index[size_t(child[s])]=local;
+          }
+          data.whole.nodes[id].child_count=2;
+        }else if(node->partition_count||node->logical_leaf>=source.observations().leaf_count())
+          return fail(err,errc::invalid_graph,source_id,"RS protection terminal is invalid");
+      }
+      if(data.whole.nodes.size()!=n)return fail(err,errc::invalid_graph,n,"RS protection carrier has unreachable forms");
+      for(size_t id=data.whole.nodes.size();id-- >0;){
+        if(!work.take())return false;
+        uint64_t total=1;const auto& node=data.whole.nodes[id];
+        for(uint64_t c=0;c<node.child_count;++c){
+          if(!work.take())return false;
+          const auto child=data.whole.children[size_t(node.children_begin+c)];
+          if(child<=id||child>=n||data.whole.nodes[size_t(child)].parent!=id||!checked_add(total,data.subtree[size_t(child)],total))
+            return fail(err,errc::invalid_graph,node.source,"RS protection subtree is invalid");
+        }
+        data.subtree[id]=total;
+      }
+      return work.take(0);
+    }();
+    report.topology_work=report.work-topology_begin;if(!compiled)return false;
+    const auto validation_begin=report.work;
+    const bool validated=[&]() noexcept {
+      for(size_t p=0;p<count;++p){
+        if(!work.take())return false;
+        if(cuts[p]>=n||data.index[size_t(cuts[p])]==none)
+          return fail(err,errc::invalid_graph,p,"RS protection cut is not current and reachable");
+        const auto local=data.index[size_t(cuts[p])];
+        if(!data.protected_nodes[size_t(local)]){data.protected_nodes[size_t(local)]=1;++report.protected_unique;}
+      }
+      return work.take(0);
+    }();
+    report.validation_work=report.work-validation_begin;if(!validated)return false;
+    const auto euler_begin=report.work;
+    const bool indexed=[&]() noexcept {
+      struct frame {uint64_t node{},next{};};buffer<frame> pending{*memory_,true};
+      if(!pending.push({0,0},err)||!copied(sizeof(frame)))return false;
+      uint64_t clock=1;data.tin[0]=0;
+      while(!pending.empty()){
+        if(!work.take())return false;
+        auto& current=pending[pending.size()-1];const auto& node=data.whole.nodes[size_t(current.node)];
+        if(current.next<node.child_count){
+          const auto parent=current.node;const auto child=data.whole.children[size_t(node.children_begin+current.next++)];
+          if(data.tin[size_t(child)]!=none)return fail(err,errc::invalid_graph,child,"RS protection Euler traversal repeats a form");
+          data.ancestor[size_t(child)]=data.protected_nodes[size_t(parent)]?parent:data.ancestor[size_t(parent)];
+          data.tin[size_t(child)]=clock++;
+          if(!pending.push({child,0},err)||!copied(sizeof(frame)))return false;
+        }else{data.tout[size_t(current.node)]=clock;pending.pop();}
+      }
+      if(clock!=n)return fail(err,errc::invalid_graph,clock,"RS protection Euler traversal is incomplete");
+      return work.take(0);
+    }();
+    report.euler_work=report.work-euler_begin;if(!indexed)return false;
+    data.ready=true;return true;
+  }();
+  report.completed=completed;
+  report.status=completed?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:
+    err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+  return completed;
+}
+
 bool rs_fold::select_spr_locus(uint64_t min_leaves,uint64_t max_leaves,uint64_t& rng_state,
     rs_context_limits limits,rs_locus_selection_metrics& report,error& err) const noexcept {
   report={};report.min_leaves=min_leaves;report.max_leaves=max_leaves;
@@ -369,5 +502,160 @@ bool rs_fold::spr_locus_selected_from(const rs_fold& source,uint64_t anchor,uint
   }
   report.status=rs_status::complete;report.completed=true;report.verified=verify_whole&&!report.no_eligible;
   return true;
+}
+
+bool rs_fold::spr_locus_preserving_materialize_from(const rs_locus_protection& protection,uint64_t anchor,
+    uint64_t preferred_slot,uint64_t& rng_state,const load_options& output,memory_budget& query,
+    rs_context_limits limits,rs_locus_preserving_metrics& report,error& err) noexcept {
+  report={};auto& base=report.proposal;base.anchor_cut=anchor;base.initial_rng_state=base.final_rng_state=rng_state;
+  if(attempted_){base.status=report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS preserving proposal output initialized twice");}
+  attempted_=true;
+  if(!protection.data_||!protection.data_->ready){base.status=report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS preserving proposal needs a complete protection index");}
+  const auto& data=*protection.data_;const auto& source=data.source;
+  if(&query!=protection.memory_||!output.memory||output.memory==&query||
+     output.memory==source.storage_->memory_||output.memory==source.storage_->observation_owner_->memory_){
+    base.status=report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS preserving proposal needs the index query and private output");
+  }
+  base.classes=source.observations().class_count();base.sites=source.observations().site_count();
+  base.logical_leaves=source.observations().leaf_count();meter work{limits,base.work,base.cancelled,err};
+  rs_envelope_limits emit_limits{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,
+    .cancellation=limits.cancellation,.retain_rows=false};
+  rs_envelope_detail::meter emit_work{emit_limits,base.work,base.cancelled,err};
+  const auto copied=[&](uint64_t bytes) noexcept {
+    if(!checked_add(report.source_copy_bytes,bytes,report.source_copy_bytes))return fail(err,errc::overflow,0,"RS preserving proposal copies overflow");
+    query.note_copy(bytes);return true;
+  };
+  const auto preserves=[&](uint64_t cut,uint64_t target,bool& accepted) noexcept {
+    if(!work.take())return false;
+    ++report.filter_work;accepted=data.preserves(cut,target);return true;
+  };
+  const bool completed=[&]() noexcept {
+    if(!work.take())return false;
+    if(preferred_slot>1||!limits.tile_classes)return fail(err,errc::invalid_graph,preferred_slot,"RS preserving slot or tile width is invalid");
+    if(base.classes>limits.max_classes)return fail(err,errc::resource_limit,base.classes,"RS preserving class limit reached");
+    if(output.root_boundary.storage||output.root_boundary.genome.id||output.root_boundary.genome.count)
+      return fail(err,errc::unsupported,0,"RS preserving proposal retains the original fixed-reference UA");
+    if(anchor==source.root()||anchor>=source.node_count())
+      return fail(err,errc::unsupported,anchor,"RS preserving anchor must be proper and internal");
+    uint64_t anchor_children[2]{};if(!children(source,anchor,anchor_children,work))return false;
+    base.slot_roots[0]=anchor_children[0];base.slot_roots[1]=anchor_children[1];
+    const uint64_t roots[]{data.index[size_t(anchor_children[0])],data.index[size_t(anchor_children[1])]};
+    buffer<uint64_t> slot_nodes[]{buffer<uint64_t>{query,true},buffer<uint64_t>{query,true}};
+    buffer<uint64_t> counts{query,true};
+    const auto prepare_begin=base.work;
+    const bool prepared=[&]() noexcept {
+      if(!counts.resize(size_t(source.node_count()),err))return false;
+      // Once-only original-source-ID lists bound pair scans to each selected
+      // child. Neither BFS locals nor source IDs are used as subtree ranges.
+      for(uint64_t id=0;id<source.node_count();++id){
+        if(!work.take())return false;
+        const auto local=data.index[size_t(id)];
+        for(unsigned s=0;s<2;++s)if(data.inside(local,roots[s])){
+          if(!slot_nodes[s].push(id,err)||!copied(sizeof(uint64_t)))return false;
+        }
+      }
+      const auto count_begin=base.work;
+      const bool counted=[&]() noexcept {
+        for(unsigned s=0;s<2;++s){
+          for(const auto cut_id:slot_nodes[s]){
+            if(!work.take())return false;
+            const auto cut=data.index[size_t(cut_id)];if(cut==roots[s])continue;
+            uint64_t raw{},accepted{};
+            for(const auto target_id:slot_nodes[s]){
+              if(!work.take())return false;
+              ++report.tested_pairs;const auto target=data.index[size_t(target_id)];
+              if(!data.legal(cut,target))continue;
+              if(!checked_add(raw,1,raw))return fail(err,errc::overflow,cut_id,"RS preserving raw pair count overflows");
+              bool allowed{};if(!preserves(cut,target,allowed))return false;
+              if(allowed){
+                if(!checked_add(accepted,1,accepted)||!checked_add(report.accepted_pairs,1,report.accepted_pairs))
+                  return fail(err,errc::overflow,cut_id,"RS preserving pair count overflows");
+              }
+            }
+            const auto total=data.subtree[size_t(roots[s])],pruned=data.subtree[size_t(cut)];
+            if(pruned>total||total-pruned<2||raw!=total-pruned-2)
+              return fail(err,errc::invalid_graph,cut_id,"RS preserving raw domain disagrees with held legality");
+            counts[size_t(cut_id)]=accepted;
+            if(!checked_add(base.eligible_moves[s],raw,base.eligible_moves[s])||
+               !checked_add(report.preserving_moves[s],accepted,report.preserving_moves[s]))
+              return fail(err,errc::overflow,cut_id,"RS preserving child-domain count overflows");
+          }
+        }
+        return work.take(0);
+      }();
+      report.count_work=base.work-count_begin;return counted;
+    }();
+    base.prepare_work=base.work-prepare_begin;if(!prepared)return false;
+    base.prepared=report.raw_counts_completed=report.counts_completed=true;
+    if(!base.eligible_moves[0]&&!base.eligible_moves[1]){report.raw_empty=base.no_eligible=true;return work.take(0);}
+    if(!report.preserving_moves[0]&&!report.preserving_moves[1]){report.no_preserving_pair=true;return work.take(0);}
+    const auto slot=report.preserving_moves[preferred_slot]?preferred_slot:1-preferred_slot;base.selected_slot=slot;
+    const auto draw_begin=base.work;
+    const bool selected=[&]() noexcept {
+      if(!work.take()||!draw(rng_state,report.preserving_moves[slot],report.selected_preserving_ordinal,
+          base.rng_draws,base.final_rng_state,work))return false;
+      const auto select_begin=base.work;
+      const bool found=[&]() noexcept {
+        auto ordinal=report.selected_preserving_ordinal;uint64_t selected=none,raw_offset{};
+        for(const auto cut_id:slot_nodes[slot]){
+          if(!work.take())return false;
+          const auto cut=data.index[size_t(cut_id)];if(cut==roots[slot])continue;
+          if(ordinal<counts[size_t(cut_id)]){selected=cut;base.selected_cut=cut_id;break;}
+          ordinal-=counts[size_t(cut_id)];
+          if(!checked_add(raw_offset,data.subtree[size_t(roots[slot])]-data.subtree[size_t(cut)]-2,raw_offset))
+            return fail(err,errc::overflow,cut_id,"RS preserving raw rank overflows");
+        }
+        if(selected==none)return fail(err,errc::invalid_graph,report.selected_preserving_ordinal,"RS preserving selected cut is unavailable");
+        rs_spr_detail::cut_tree residual{query};
+        if(!rs_spr_detail::prepare_cut(data.whole,selected,residual,work))return false;
+        uint64_t raw{},accepted{};
+        for(const auto target_id:slot_nodes[slot]){
+          if(!work.take())return false;
+          const auto target=data.index[size_t(target_id)];const bool legal=data.legal(selected,target);
+          const bool retained=target_id!=residual.bridge&&residual.residual_index[size_t(target_id)]!=none;
+          if(legal!=retained)return fail(err,errc::invalid_graph,target_id,"RS preserving residual disagrees with held legality");
+          if(!legal)continue;
+          bool allowed{};if(!preserves(selected,target,allowed))return false;
+          if(allowed){
+            if(accepted==ordinal){
+              base.selected_target=target_id;
+              if(!checked_add(raw_offset,raw,base.selected_ordinal))return fail(err,errc::overflow,target_id,"RS preserving raw ordinal overflows");
+            }
+            ++accepted;
+          }
+          ++raw;
+        }
+        if(accepted!=counts[size_t(base.selected_cut)]||
+           raw!=data.subtree[size_t(roots[slot])]-data.subtree[size_t(selected)]-2||base.selected_target==none)
+          return fail(err,errc::invalid_graph,base.selected_cut,"RS preserving selected domain is inconsistent");
+        return work.take(0);
+      }();
+      report.select_work=base.work-select_begin;return found;
+    }();
+    base.draw_work=base.work-draw_begin;if(!selected)return false;
+    rs_joint_metrics emitted{};const auto emit_begin=base.work;
+    const bool materialized=[&]() noexcept {
+      rs_materialize_detail::tree chosen{query};
+      return rs_spr_detail::snapshot(data.whole,base.selected_cut,base.selected_target,chosen,query,work)&&
+        emit_fixed_tree(source,chosen,output,query,emit_work,emitted,rs_normalization::explicit_binary,err)&&
+        check_domain(source,anchor,anchor_children,*this,slot,query,work);
+    }();
+    base.emit_work=base.work-emit_begin;base.materialized_nodes=emitted.materialized_nodes;
+    base.materialized_clade_members=emitted.materialized_clade_members;base.topology_copy_bytes=emitted.topology_copy_bytes;
+    if(!materialized||!work.take(0))return false;
+    base.materialized=true;return true;
+  }();
+  report.work=base.work;base.final_rng_state=rng_state;
+  if(!completed){
+    release_backing(storage_);storage_=nullptr;
+    report.raw_empty=report.no_preserving_pair=false;base.no_eligible=base.materialized=false;
+  }
+  base.completed=report.completed=completed;
+  base.status=report.status=completed?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:
+    err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+  return completed;
 }
 } // namespace ogi_phylo

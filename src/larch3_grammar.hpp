@@ -110,7 +110,7 @@ enum class object_path : uint64_t { none, quoted, named };
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
 // The stats family owns a bounded query selector; no 65th candidate bit.
-enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3, rs_part_bnb3, rs_part_bnb_cached3, rs_part_bank_begin, rs_part_bank_add, rs_part_bank_joint, rs_part_bank_bnb, rs_part_bank_bnb_cached, rs_part_bank_bnb_cached_early, rs_part_bank_stats, rs_part_bank_retire, rs_part_bank_checkpoint, rs_part_bank_restore, rs_part_bank_begin_partitioned, rs_part_bank_pair, rs_part_bank_pair_bnb, rs_part_bank_pair_bnb_cached, rs_part_bank_add_pair, rs_part_bank_pair_bnb_cached_early, rs_part_bank_triple, rs_part_bank_triple_bnb, rs_part_bank_triple_global_bnb, rs_part_bank_round, rs_sampled_round, rs_part_bank_round_continue, rs_part_bank_checkpoint_continuation, rs_sampled_search, rs_sampled_search_continue, rs_checkpoint_continuation, rs_search_restore, rs_scaffold_bounds, rs_scaffold_optimize, rs_scaffold_optimize_bnb, rs_chart_bounds, rs_chart_prefix_bounds, rs_chart_prefix_fanout, rs_chart_optimize, rs_part_bank_add_chart, rs_part_bank_accumulate };
+enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3, rs_part_bnb3, rs_part_bnb_cached3, rs_part_bank_begin, rs_part_bank_add, rs_part_bank_joint, rs_part_bank_bnb, rs_part_bank_bnb_cached, rs_part_bank_bnb_cached_early, rs_part_bank_stats, rs_part_bank_retire, rs_part_bank_checkpoint, rs_part_bank_restore, rs_part_bank_begin_partitioned, rs_part_bank_pair, rs_part_bank_pair_bnb, rs_part_bank_pair_bnb_cached, rs_part_bank_add_pair, rs_part_bank_pair_bnb_cached_early, rs_part_bank_triple, rs_part_bank_triple_bnb, rs_part_bank_triple_global_bnb, rs_part_bank_round, rs_sampled_round, rs_part_bank_round_continue, rs_part_bank_checkpoint_continuation, rs_sampled_search, rs_sampled_search_continue, rs_checkpoint_continuation, rs_search_restore, rs_scaffold_bounds, rs_scaffold_optimize, rs_scaffold_optimize_bnb, rs_chart_bounds, rs_chart_prefix_bounds, rs_chart_prefix_fanout, rs_chart_optimize, rs_part_bank_add_chart, rs_part_bank_accumulate, rs_part_bank_accumulate_preserving };
 bool rs_part_bank_begin_query(object_query) noexcept;
 bool rs_part_bank_triple_query(object_query) noexcept;
 bool rs_part_query(object_query) noexcept;
@@ -433,6 +433,7 @@ struct rs_part_bank_accumulate_syntax {
   ckit::grammar::token_range name{},expressions[5]{};
   original_arguments arguments{};
   ckit::span problem{};
+  bool preserving{};
 };
 enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names, four_names, five_names, bank_two_names, bank_one_name, sampled_round_names };
 struct expression_policy {uint8_t names{},number_word{},count_word{};bool prefix{};};
@@ -508,6 +509,7 @@ ckit::grammar::semantic_description const& rs_part_bank_chart_add_semantics() no
 ckit::grammar::status recognize_rs_part_bank_accumulate_command(ckit::context&,size_t begin,size_t end,
     rs_part_bank_accumulate_syntax&) noexcept;
 ckit::grammar::semantic_description const& rs_part_bank_accumulate_semantics() noexcept;
+ckit::grammar::semantic_description const& rs_part_bank_preserving_semantics() noexcept;
 
 // Declarations, whole-command signatures and numeric binary precedence are
 // grammar-authored. Numeric primaries/arithmetic remain bounded native leaves;

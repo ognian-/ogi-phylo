@@ -397,7 +397,107 @@ bool fix_requested(const domain& bound,chart_query& data,meter& work) noexcept {
   }
   return work.take(0);
 }
+bool collect_common(const rs_fold& carrier,const source_maps& maps,const buffer<uint64_t>& indices,size_t count,
+    rs_chart_band band,buffer<uint64_t>& common,meter& work,rs_scaffold_metrics& copies,
+    uint64_t& candidates,uint64_t& common_ports) noexcept {
+  const auto& current=*maps.entries[size_t(indices[0])];
+  for(const auto id:current.tree.preorder){
+    if(!work.take())return false;
+    const auto* node=carrier.node(id);
+    if(id==carrier.root()||node->logical_leaf!=none||node->clade.count<band.min_leaves||node->clade.count>band.max_leaves)continue;
+    ++candidates;bool shared=true;
+    for(size_t i=1;i<=count;++i){
+      if(!work.take())return false;
+      const auto& source=*maps.entries[size_t(indices[i])];uint64_t found{};
+      if(!locate(carrier,id,source.source,source.tree,found,work))return false;
+      if(found==none){shared=false;break;}
+    }
+    if(shared){
+      if(!common.push(id,work.err)||!copied(maps.memory,sizeof(id),copies,work.err))return false;
+      ++common_ports;
+    }
+  }
+  return work.take(0);
+}
 } // namespace
+
+bool rs_part_family::collect_chart_common_clades(const rs_fold& carrier,const rs_fold* const* sources,size_t count,
+    rs_chart_band band,memory_budget& query_memory,rs_part_family_limits limits,buffer<uint64_t>& cuts,
+    rs_chart_common_metrics& report,error& err) noexcept {
+  report={};report.source_count=count;cuts.clear();
+  rs_envelope_limits numerical{.work=limits.kernel.work,.max_classes=limits.kernel.max_classes,
+    .tile_classes=limits.kernel.tile_classes,.cancellation=limits.kernel.cancellation,.retain_rows=false};
+  meter work{numerical,report.work,report.cancelled,err};rs_scaffold_metrics copies{};
+  source_maps maps{query_memory};buffer<uint64_t> indices{query_memory,true};
+  const bool complete=[&]() noexcept {
+    const auto begin=report.work;const bool controlled=work.take();report.control_work=report.work-begin;
+    if(!controlled)return false;
+    if(!band.min_leaves||band.min_leaves>band.max_leaves)
+      return fail(err,errc::malformed,0,"RS common collection needs a positive inclusive band");
+    const rs_part_family_limits ceiling{};
+    if(count>64||count>limits.max_sources||count>ceiling.max_sources)
+      return fail(err,errc::resource_limit,count,"RS common collection source limit reached");
+    if(count&&!sources)return fail(err,errc::invalid_graph,0,"RS common source span is unavailable");
+    const auto guard=[&](const rs_fold& source) noexcept {
+      if(!source.fixed_storage())return fail(err,errc::unsupported,0,"RS common collection needs fixed sources");
+      if(&query_memory==source.storage_->memory_||&query_memory==source.storage_->observation_owner_->memory_)
+        return fail(err,errc::invalid_graph,0,"RS common query aliases a source backing");
+      return true;
+    };
+    if(!guard(carrier))return false;
+    const auto guard_begin=report.work;
+    const bool guarded=[&]() noexcept {
+      for(size_t i=0;i<count;++i){
+        if(!work.take())return false;
+        if(!sources[i])return fail(err,errc::invalid_graph,i,"RS common source is unavailable");
+        if(!guard(*sources[i]))return false;
+      }
+      return true;
+    }();
+    report.control_work+=report.work-guard_begin;if(!guarded)return false;
+    report.classes=carrier.observations().class_count();report.sites=carrier.observations().site_count();
+    report.logical_leaves=carrier.observations().leaf_count();
+    if(!report.classes||report.classes>numerical.max_classes)
+      return fail(err,errc::resource_limit,report.classes,"RS common collection class limit reached");
+    // Rebind the value output to this explicit query owner; no borrowed source
+    // storage or caller-selected unrelated buffer budget can become the list.
+    cuts=buffer<uint64_t>{query_memory,true};
+    const auto compatibility_begin=report.work;
+    const bool compatible=[&]() noexcept {
+      for(size_t i=0;i<count;++i){
+        if(!work.take())return false;
+        ++report.compatibility_checks;rs_compat_metrics comparison{};
+        const bool checked=carrier.compatible_with(*sources[i],query_memory,
+          {numerical.work.max_work-report.work},comparison,err);
+        if(!add(report.work,comparison.work,err)||!checked||!work.take(0))return false;
+        if(!comparison.compatible)return fail(err,errc::unsupported,i,"RS common source observations or policy differ");
+      }
+      return true;
+    }();
+    report.compatibility_work=report.work-compatibility_begin;if(!compatible)return false;
+    report.observations_compatible=true;
+    const auto map_begin=report.work;
+    const bool mapped=[&]() noexcept {
+      for(size_t i=0;i<=count;++i){
+        if(!work.take())return false;
+        const auto& source=i?*sources[i-1]:carrier;uint64_t index{};
+        if(!maps.include(source,index,work,copies)||!indices.push(index,err)||!copied(query_memory,sizeof(index),copies,err))return false;
+      }
+      return work.take(0);
+    }();
+    report.map_work=report.work-map_begin;if(!mapped)return false;
+    const auto selection_begin=report.work;
+    const bool selected=collect_common(carrier,maps,indices,count,band,cuts,work,copies,report.candidates,report.common_ports);
+    report.selection_work=report.work-selection_begin;return selected;
+  }();
+  report.source_maps=maps.entries.size();
+  for(const auto* source:maps.entries)report.mapped_nodes+=source->tree.postorder.size();
+  report.source_copy_bytes=copies.source_copy_bytes;report.completed=complete;
+  if(complete)report.status=rs_status::complete;
+  else{cuts.clear();report.status=err.code==errc::resource_limit?rs_status::incomplete:
+    err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;}
+  return complete;
+}
 
 bool rs_part_family::inspect_chart_source(const rs_fold& carrier,const rs_fold* const* old_sources,size_t old_source_count,
     const rs_fold& incoming,rs_chart_band band,memory_budget& query_memory,rs_part_family_limits limits,
@@ -463,26 +563,8 @@ bool rs_part_family::inspect_chart_source(const rs_fold& carrier,const rs_fold* 
       return work.take(0);
     }();
     report.map_work=report.work-map_begin;if(!mapped)return false;
-    const auto& current=*maps.entries[size_t(indices[0])];const auto selection_begin=report.work;
-    const bool selected=[&]() noexcept {
-      for(const auto id:current.tree.preorder){
-        if(!work.take())return false;
-        const auto* node=carrier.node(id);
-        if(id==carrier.root()||node->logical_leaf!=none||node->clade.count<band.min_leaves||node->clade.count>band.max_leaves)continue;
-        ++report.candidates;bool shared=true;
-        for(size_t i=1;i<=old_source_count;++i){
-          if(!work.take())return false;
-          const auto& source=*maps.entries[size_t(indices[i])];uint64_t found{};
-          if(!locate(carrier,id,source.source,source.tree,found,work))return false;
-          if(found==none){shared=false;break;}
-        }
-        if(shared){
-          if(!common.push(id,err)||!copied(query_memory,sizeof(id),copies,err))return false;
-          ++report.common_ports;
-        }
-      }
-      return work.take(0);
-    }();
+    const auto selection_begin=report.work;
+    const bool selected=collect_common(carrier,maps,indices,old_source_count,band,common,work,copies,report.candidates,report.common_ports);
     report.selection_work=report.work-selection_begin;if(!selected)return false;
     report.selection_completed=true;const auto& added=*maps.entries[size_t(indices[old_source_count+1])];
     const auto preservation_begin=report.work;

@@ -239,6 +239,16 @@ struct rs_scaffold_optimize_metrics {
   bool prefix_requested{},profile_ready{},prefix_pruned_count_available{true};
 };
 struct rs_chart_band {uint64_t min_leaves{},max_leaves{};};
+// Score-free complete current common-clade collection. source_count counts
+// external donors only; carrier is separate contributor0. Partial output is
+// unavailable and cannot authorize a protected-domain draw.
+struct rs_chart_common_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t work{},control_work{},compatibility_work{},map_work{},selection_work{},source_copy_bytes{};
+  uint64_t source_count{},compatibility_checks{},source_maps{},mapped_nodes{},candidates{},common_ports{};
+  uint64_t classes{},sites{},logical_leaves{};
+  bool completed{},cancelled{},observations_compatible{};
+};
 struct rs_chart_hierarchy_metrics {
   uint64_t ordinal{},parent{__UINT64_MAX__},depth{},compiled_node{__UINT64_MAX__};
 };

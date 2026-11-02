@@ -479,12 +479,34 @@ bool workspace::add_rs_part_bank_chart(rs_part_bank_handle handle,rs_fold_handle
 bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_t seed,uint64_t max_loci,
     uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_context_limits kernel,
     resident_rs_part_bank_accumulate_report& report,error& err,rs_part_bank_accumulate_trace* trace) noexcept {
+  return accumulate_rs_part_bank_chart_selected(handle,seed,max_loci,draws,min_leaves,max_leaves,kernel,report,err,trace,nullptr,nullptr);
+}
+bool workspace::accumulate_rs_part_bank_chart_preserving(rs_part_bank_handle handle,uint64_t seed,uint64_t max_loci,
+    uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_context_limits kernel,
+    resident_rs_part_bank_preserving_report& report,error& err,rs_part_bank_preserving_trace* trace) noexcept {
+  report={};
+  return accumulate_rs_part_bank_chart_selected(handle,seed,max_loci,draws,min_leaves,max_leaves,kernel,
+    report.accumulation,err,trace?&trace->accumulation:nullptr,&report,trace);
+}
+bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handle,uint64_t seed,uint64_t max_loci,
+    uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_context_limits kernel,
+    resident_rs_part_bank_accumulate_report& report,error& err,rs_part_bank_accumulate_trace* trace,
+    resident_rs_part_bank_preserving_report* preserving,rs_part_bank_preserving_trace* preserving_trace) noexcept {
   report={};report.bank=handle;report.initial_rng_state=report.attempted_rng_state=seed;
   report.max_loci=max_loci;report.draws_per_locus=draws;report.min_leaves=min_leaves;report.max_leaves=max_leaves;
   report.requested_proposals_available=checked_mul(max_loci,draws,report.requested_proposals);
   if(!report.requested_proposals_available)report.requested_proposals=0;
-  timer elapsed{report.total_ns};reclaim_rs_budgets();if(trace)trace->reset();
+  timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(preserving_trace)preserving_trace->reset();else if(trace)trace->reset();
+  const auto prepare_spent=[&]() noexcept {
+    return preserving?preserving->collection_work+preserving->protection_work:uint64_t{0};
+  };
+  const auto summarize_preserving=[&]() noexcept {
+    // Every admitted phase has already checked this same cumulative sum.
+    if(preserving)preserving->work=report.work+prepare_spent();
+  };
   const auto rejected=[&]() noexcept {
+    summarize_preserving();
     report.stop_error=err;report.status=err.code==errc::resource_limit?rs_status::incomplete:
       err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
     report.stop=report.cancelled?rs_part_bank_accumulate_stop::cancelled:
@@ -519,17 +541,67 @@ bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_
   ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
   kernel.cancellation=cancellation.get_token();memory_budget query{options_.score_bytes};report.attempted=true;
   rs_part_bank_owner::version* staged{};
+  rs_locus_protection* protection{};
   const auto take=[&]() noexcept {
-    const auto before=report.work;const bool ok=bank_work(kernel,report.work,report.cancelled,err);
+    auto effective=kernel;if(preserving)effective.work.max_work-=prepare_spent();
+    const auto before=report.work;const bool ok=bank_work(effective,report.work,report.cancelled,err);
     report.control_work+=report.work-before;return ok;
   };
   const auto consume=[&](uint64_t amount,uint64_t& phase) noexcept {
-    uint64_t total{},part{};
-    if(!checked_add(report.work,amount,total)||!checked_add(phase,amount,part)||total>kernel.work.max_work)
+    uint64_t total{},part{},overall{};
+    if(!checked_add(report.work,amount,total)||!checked_add(phase,amount,part)||
+       !checked_add(total,prepare_spent(),overall)||overall>kernel.work.max_work)
       return fail(err,errc::overflow,report.work,"RS accumulation work accounting overflows");
     report.work=total;phase=part;return true;
   };
-  const auto remaining=[&]() noexcept {auto next=kernel;next.work.max_work-=report.work;return next;};
+  const auto remaining=[&]() noexcept {auto next=kernel;next.work.max_work-=report.work;next.work.max_work-=prepare_spent();return next;};
+  const auto check_preparation=[&]() noexcept {
+    uint64_t prepared{},total{};
+    return (checked_add(preserving->collection_work,preserving->protection_work,prepared)&&
+      checked_add(report.work,prepared,total)&&total<=kernel.work.max_work)||
+      fail(err,errc::overflow,report.work,"RS preserving preparation work accounting overflows");
+  };
+  const auto prepare_protection=[&]() noexcept {
+    if(!preserving||protection)return true;
+    if(!take())return false;
+    const rs_fold* sources[64]{};buffer<uint64_t> cuts{query,true};
+    const auto copied=[&](uint64_t count) noexcept {
+      if(!checked_add(preserving->extra_copy_bytes,count,preserving->extra_copy_bytes))
+        return fail(err,errc::overflow,0,"RS preserving preparation copies overflow");
+      query.note_copy(count);return true;
+    };
+    for(size_t i=0;i<previous->donors.size();++i){
+      if(!take())return false;
+      sources[i]=previous->donors[i];if(!copied(sizeof(rs_fold*)))return false;
+    }
+    auto limits=owner.limits;limits.kernel=remaining();
+    const bool collected=rs_part_family::collect_chart_common_clades(previous->carrier,sources,previous->donors.size(),
+      {min_leaves,max_leaves},query,limits,cuts,preserving->common,err);
+    preserving->collection_work=preserving->common.work;report.cancelled=report.cancelled||preserving->common.cancelled;
+    if(!check_preparation()||!collected)return false;
+    if(!preserving->common.completed||!preserving->common.observations_compatible||cuts.size()!=preserving->common.common_ports)
+      return fail(err,errc::invalid_graph,0,"RS preserving common-clade collection is incomplete");
+    const auto append=[&](uint64_t cut) noexcept {return take()&&cuts.push(cut,err)&&copied(sizeof(cut));};
+    if(!append(previous->cut))return false;
+    if(owner.mode==rs_part_bank_mode::strict){
+      const auto* node=previous->carrier.node(previous->cut);
+      if(!node||node->partition_count!=1)return fail(err,errc::invalid_graph,previous->cut,"RS preserving primary anchor is not fixed");
+      const auto* part=previous->carrier.partition(node->partitions_begin);
+      if(!part||part->slot_count!=2)return fail(err,errc::invalid_graph,previous->cut,"RS preserving primary anchor is not binary");
+      for(unsigned side=0;side<2;++side){
+        if(!take())return false;
+        const auto* slot=previous->carrier.slot(part->slots_begin+side);
+        if(!slot||slot->alternative_count!=1)return fail(err,errc::invalid_graph,side,"RS preserving primary child is not fixed");
+        if(!append(previous->carrier.alternative(slot->alternatives_begin)))return false;
+      }
+    }
+    auto* allocation=query.allocate(sizeof(rs_locus_protection),err);if(!allocation)return false;
+    protection=::new(allocation) rs_locus_protection{query};
+    const bool indexed=protection->initialize(previous->carrier,cuts.data(),cuts.size(),remaining(),preserving->protection,err);
+    preserving->protection_work=preserving->protection.work;report.cancelled=report.cancelled||preserving->protection.cancelled;
+    if(!check_preparation()||!indexed)return false;
+    return preserving->protection.completed||fail(err,errc::invalid_graph,0,"RS preserving index is incomplete");
+  };
   const auto push_row=[&](auto& rows,const auto& row) noexcept {
     const auto bytes_before=trace->memory->current(),copies_before=trace->memory->tracked_copy_bytes();
     const bool pushed=rows.push(row,err);if(pushed)trace->memory->note_copy(sizeof(row));
@@ -543,6 +615,36 @@ bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_
     if(!checked_add(trace->copy_bytes,sizeof(row),trace->copy_bytes))
       return fail(err,errc::overflow,index,"RS accumulation row copies overflow");
     rows[index]=row;trace->memory->note_copy(sizeof(row));return true;
+  };
+  const auto push_preserving=[&](const rs_part_bank_preserving_proposal& row) noexcept {
+    if(!preserving_trace)return true;
+    const auto before=trace->memory->current(),copies=trace->memory->tracked_copy_bytes();
+    const bool pushed=preserving_trace->preserving.push(row,err);if(pushed)trace->memory->note_copy(sizeof(row));
+    return (checked_add(preserving_trace->preserving_charge_bytes,trace->memory->current()-before,
+        preserving_trace->preserving_charge_bytes)&&
+      checked_add(preserving_trace->preserving_copy_bytes,trace->memory->tracked_copy_bytes()-copies,
+        preserving_trace->preserving_copy_bytes))?
+      pushed:fail(err,errc::overflow,0,"RS preserving trace accounting overflows");
+  };
+  const auto update_preserving=[&](size_t index,const rs_part_bank_preserving_proposal& row) noexcept {
+    if(!preserving_trace)return true;
+    if(!checked_add(preserving_trace->preserving_copy_bytes,sizeof(row),preserving_trace->preserving_copy_bytes))
+      return fail(err,errc::overflow,index,"RS preserving trace row copies overflow");
+    preserving_trace->preserving[index]=row;trace->memory->note_copy(sizeof(row));return true;
+  };
+  const auto seal_preserving_trace=[&]() noexcept {
+    if(!preserving_trace)return true;
+    uint64_t loci{},proposals{},extra{},capacity{},copies{},charge{};
+    if(!checked_mul(trace->loci.capacity(),sizeof(rs_part_bank_accumulate_locus),loci)||
+       !checked_mul(trace->proposals.capacity(),sizeof(rs_part_bank_accumulate_proposal),proposals)||
+       !checked_mul(preserving_trace->preserving.capacity(),sizeof(rs_part_bank_preserving_proposal),extra)||
+       !checked_add(loci,proposals,capacity)||!checked_add(capacity,extra,capacity)||
+       !checked_add(trace->copy_bytes,preserving_trace->preserving_copy_bytes,copies)||
+       !checked_add(trace->charge_bytes,preserving_trace->preserving_charge_bytes,charge))
+      return fail(err,errc::overflow,0,"RS preserving trace totals overflow");
+    preserving_trace->copy_bytes=copies;preserving_trace->capacity_bytes=capacity;preserving_trace->charge_bytes=charge;
+    preserving->trace_copy_bytes=copies;preserving->trace_capacity_bytes=capacity;preserving->trace_charge_bytes=charge;
+    preserving->preserving_trace_copy_bytes=preserving_trace->preserving_copy_bytes;return true;
   };
   const bool completed=[&]() noexcept {
     if(!take())return false;
@@ -570,12 +672,16 @@ bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_
         if(report.selection.no_eligible){report.no_eligible_loci=true;return true;}
         if(!report.selection.completed||!report.selection.selected)
           return fail(err,errc::invalid_graph,locus,"RS accumulation locus selection is incomplete");
+        if(!prepare_protection())return false;
         for(uint64_t draw=0;draw<draws;++draw){
           if(!take())return false;
           rs_part_bank_accumulate_proposal row{};row.locus=locus;row.draw=draw;
           row.initial_rng_state=row.final_rng_state=report.attempted_rng_state;
           const auto row_index=trace?trace->proposals.size():0;
           if(trace&&!push_row(trace->proposals,row))return false;
+          rs_part_bank_preserving_proposal preserving_row{};preserving_row.proposal_index=report.draws_attempted;
+          const auto preserving_index=preserving_trace?preserving_trace->preserving.size():0;
+          if(!push_preserving(preserving_row))return false;
           const bool proposed=[&]() noexcept {
             uint64_t extra{},reserved{};
             if(!checked_add(options_.score_bytes,options_.output_bytes,extra)||
@@ -586,9 +692,29 @@ bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_
             auto* allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!allocation)return false;
             auto* holder=::new(allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;
             rs_fold proposal{};++report.draws_attempted;++locus_row.proposals_attempted;row.attempted=true;
-            const bool generated=proposal.spr_locus_materialize_from(previous->carrier,report.selection.selected_cut,draw%2,
-              report.attempted_rng_state,{.memory=&holder->budget,.storage=options_.storage,.workers=1,
-                .max_nodes=options_.max_nodes,.max_edges=options_.max_edges},query,remaining(),report.proposal,err);
+            const load_options output{.memory=&holder->budget,.storage=options_.storage,.workers=1,
+              .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+            bool generated{};
+            if(preserving){
+              preserving_row.attempted=true;
+              generated=proposal.spr_locus_preserving_materialize_from(*protection,report.selection.selected_cut,draw%2,
+                report.attempted_rng_state,output,query,remaining(),preserving->proposal,err);
+              if(!checked_add(report.report_copy_bytes,sizeof(report.proposal),report.report_copy_bytes))
+                return fail(err,errc::overflow,draw,"RS preserving proposal report copies overflow");
+              report.proposal=preserving->proposal.proposal;memory_->note_copy(sizeof(report.proposal));
+              const auto& sampled=preserving->proposal;
+              preserving_row.raw_moves[0]=sampled.proposal.eligible_moves[0];preserving_row.raw_moves[1]=sampled.proposal.eligible_moves[1];
+              preserving_row.preserving_moves[0]=sampled.preserving_moves[0];preserving_row.preserving_moves[1]=sampled.preserving_moves[1];
+              preserving_row.selected_raw_ordinal=sampled.proposal.selected_ordinal;
+              preserving_row.selected_preserving_ordinal=sampled.selected_preserving_ordinal;
+              preserving_row.count_work=sampled.count_work;preserving_row.select_work=sampled.select_work;
+              preserving_row.filter_work=sampled.filter_work;preserving_row.source_copy_bytes=sampled.source_copy_bytes;
+              preserving_row.tested_pairs=sampled.tested_pairs;preserving_row.accepted_pairs=sampled.accepted_pairs;
+              preserving_row.raw_counts_completed=sampled.raw_counts_completed;preserving_row.counts_completed=sampled.counts_completed;
+              preserving_row.raw_empty=sampled.raw_empty;preserving_row.no_preserving_pair=sampled.no_preserving_pair;
+              preserving_row.completed=sampled.completed;preserving_row.cancelled=sampled.proposal.cancelled;
+            }else generated=proposal.spr_locus_materialize_from(previous->carrier,report.selection.selected_cut,draw%2,
+              report.attempted_rng_state,output,query,remaining(),report.proposal,err);
             row.slot=report.proposal.selected_slot;row.ordinal=report.proposal.selected_ordinal;
             row.cut=report.proposal.selected_cut;row.target=report.proposal.selected_target;
             row.rng_draws=report.proposal.rng_draws;row.generation_work=report.proposal.work;
@@ -600,6 +726,12 @@ bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_
                !checked_add(report.proposal_output_allocations,holder->budget.allocation_count(),report.proposal_output_allocations))
               return fail(err,errc::overflow,draw,"RS accumulation proposal metrics overflow");
             if(!consume(report.proposal.work,report.proposal_work)||!generated)return false;
+            if(preserving&&preserving->proposal.no_preserving_pair){
+              if(!preserving->proposal.completed||!preserving->proposal.counts_completed||
+                  !report.proposal.completed||report.proposal.materialized||proposal.usable()||report.proposal.rng_draws)
+                return fail(err,errc::invalid_graph,draw,"RS preserving empty domain is not complete and unmaterialized");
+              ++preserving->no_preserving_proposals;return true;
+            }
             if(report.proposal.no_eligible)return true;
             if(!report.proposal.completed||!row.materialized||report.proposal.verified||
                 report.proposal.verification.completed||!proposal.usable())
@@ -623,7 +755,10 @@ bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_
               return fail(err,errc::invalid_graph,draw,"RS accumulation inspection did not complete");
             if(!row.observations_compatible)
               return fail(err,errc::invalid_graph,draw,"RS accumulation generated observations or policy differ");
-            if(!row.admissible){row.rejected=true;++report.rejected;return true;}
+            if(!row.admissible){
+              if(preserving)return fail(err,errc::invalid_graph,row.missing_cut,"RS preserving proposal removed a protected common clade");
+              row.rejected=true;++report.rejected;return true;
+            }
             ++report.admissible;
             if(report.inspection.whole_duplicate){row.whole_duplicate=true;++report.duplicates;return true;}
             if(base->donors.size()>=64||base->donors.size()>=owner.limits.max_sources)
@@ -651,9 +786,10 @@ bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_
           row.final_rng_state=report.attempted_rng_state;row.cancelled=report.cancelled;row.completed=proposed;
           if(proposed){++report.proposals_completed;++locus_row.proposals_completed;}
           const auto saved_error=err;const bool recorded=trace?update_row(trace->proposals,row_index,row):true;
+          const bool preserving_recorded=update_preserving(preserving_index,preserving_row);
           if(!proposed)err=saved_error;
-          reclaim_rs_budgets();if(!proposed||!recorded)return false;
-          if(row.no_eligible)break;
+          reclaim_rs_budgets();if(!proposed||!recorded||!preserving_recorded)return false;
+          if(row.no_eligible||(preserving&&preserving_row.no_preserving_pair))break;
         }
         return true;
       }();
@@ -665,14 +801,16 @@ bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_
       if(!locus_ok||!recorded)return false;
       if(report.no_eligible_loci)break;
     }
-    if(!take())return false;
+    if(!seal_preserving_trace()||!take())return false;
     // Nothing fallible follows joint publication. The proposal stream is
     // returned metadata; this bank's primary-anchor continuation is unchanged.
     if(staged){owner.active=staged;staged=previous;report.sources_published=report.sources_staged;
       report.published=report.source_added=true;report.primary_changed=owner.active->metrics.derivations>previous->metrics.derivations;}
     return true;
   }();
-  owner.destroy(staged);reclaim_rs_budgets();report.controller=budget_metrics(owner.controller);report.query=budget_metrics(query);
+  owner.destroy(staged);
+  if(protection){protection->~rs_locus_protection();query.deallocate(protection);}
+  reclaim_rs_budgets();report.controller=budget_metrics(owner.controller);report.query=budget_metrics(query);
   error inspect_error{};(void)inspect_rs_part_bank(handle,report.after,inspect_error);
   report.report_copy_bytes+=sizeof(report.after);memory_->note_copy(sizeof(report.after));
   if(trace){
@@ -685,6 +823,11 @@ bool workspace::accumulate_rs_part_bank_chart(rs_part_bank_handle handle,uint64_
     trace->completed=completed;report.trace_copy_bytes=trace->copy_bytes;
     report.trace_capacity_bytes=trace->capacity_bytes;report.trace_charge_bytes=trace->charge_bytes;
   }
+  if(preserving_trace){
+    if(!completed){const auto saved_error=err;(void)seal_preserving_trace();err=saved_error;}
+    preserving_trace->completed=completed;
+  }
+  summarize_preserving();
   if(!completed)return rejected();
   report.completed=report.next_rng_available=true;report.next_rng_state=report.attempted_rng_state;
   report.status=rs_status::complete;report.stop=report.no_eligible_loci?

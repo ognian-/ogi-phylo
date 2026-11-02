@@ -1,4 +1,5 @@
 #include "sampling_cli.hpp"
+#include "../src/sampling_output_path_internal.hpp"
 
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/sampling_export.hpp>
@@ -94,9 +95,8 @@ bool save_view_map(const sampling_job& job, uint64_t seed, const char* prefix, e
     return fail(err, errc::overflow, 0, "sampling view map path overflow");
   buffer<char> path{*job.options.memory, true};
   if (!path.resize(length + 96, err)) return false;
-  const auto count = snprintf(path.data(), path.size(), "%s.sample-%llu.map", prefix,
-                              (unsigned long long)job.id);
-  if (count < 0 || size_t(count) >= path.size())
+  const auto digits=sampling_output_path_detail::format_sample_id(job.id);
+  if(!sampling_output_path_detail::build_sample_path(path.data(),path.size(),prefix,length,digits,{".map",4}))
     return fail(err, errc::overflow, 0, "sampling view map path overflow");
   map_save_metrics metrics{};
   return save_provenance_map(job, seed, path.data(), true, metrics, err);

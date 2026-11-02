@@ -32,4 +32,35 @@ struct rs_locus_proposal_metrics {
   rs_score_metrics verification{};
   bool prepared{},completed{},no_eligible{},verified{},cancelled{},materialized{};
 };
+struct rs_locus_protection_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t nodes{},protected_requested{},protected_unique{};
+  uint64_t work{},topology_work{},validation_work{},euler_work{},source_copy_bytes{};
+  bool pinned{},completed{},cancelled{};
+};
+// Call-local structural index only. Its exact immutable source is pinned;
+// query/source backing budgets outlive this owner. Initialization is attempted
+// once and a failed partial index stays unavailable until destruction.
+class rs_locus_protection {
+  struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
+  friend class rs_fold;
+ public:
+  explicit rs_locus_protection(memory_budget& query) noexcept:memory_{&query}{}
+  ~rs_locus_protection();
+  rs_locus_protection(const rs_locus_protection&)=delete;
+  rs_locus_protection& operator=(const rs_locus_protection&)=delete;
+  bool initialize(const rs_fold&,const uint64_t* current_cuts,size_t count,
+      rs_context_limits,rs_locus_protection_metrics&,error&) noexcept;
+};
+// proposal retains UNRESTRICTED legal counts and the selected raw ordinal.
+// The new ordinal is uniform within the selected preserving child domain.
+// work==proposal.work; count/select/filter work are subsets, not extra phases.
+// Full counts are required before either empty result or any RNG draw.
+struct rs_locus_preserving_metrics {
+  rs_locus_proposal_metrics proposal{};
+  rs_status status{rs_status::unavailable};
+  uint64_t preserving_moves[2]{},selected_preserving_ordinal{__UINT64_MAX__};
+  uint64_t work{},count_work{},select_work{},filter_work{},source_copy_bytes{},tested_pairs{},accepted_pairs{};
+  bool raw_counts_completed{},counts_completed{},raw_empty{},no_preserving_pair{},completed{};
+};
 } // namespace ogi_phylo

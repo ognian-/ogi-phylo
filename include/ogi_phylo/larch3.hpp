@@ -384,6 +384,39 @@ struct resident_rs_part_bank_accumulate_report {
   bool no_eligible_loci{},next_rng_available{},cancelled{};
 };
 static_assert(sizeof(resident_rs_part_bank_accumulate_report)<=16*1024);
+// Separate additive wrappers preserve the unrestricted report/row layouts.
+// Raw ordinals refer to the old legal domain; preserving ordinals address the
+// complete protected subset of the preferred/fallback ordered child only.
+struct rs_part_bank_preserving_proposal {
+  uint64_t proposal_index{},raw_moves[2]{},preserving_moves[2]{};
+  uint64_t selected_raw_ordinal{__UINT64_MAX__},selected_preserving_ordinal{__UINT64_MAX__};
+  uint64_t count_work{},select_work{},filter_work{},source_copy_bytes{},tested_pairs{},accepted_pairs{};
+  // completed/cancelled describe native generation; the linked accumulation
+  // row separately records the subsequent inspection/staging completion.
+  bool attempted{},raw_counts_completed{},counts_completed{},raw_empty{},no_preserving_pair{},completed{},cancelled{};
+};
+struct rs_part_bank_preserving_trace {
+  rs_part_bank_accumulate_trace accumulation;
+  buffer<rs_part_bank_preserving_proposal> preserving;
+  uint64_t preserving_copy_bytes{},preserving_charge_bytes{},copy_bytes{},capacity_bytes{},charge_bytes{};
+  bool completed{};
+  explicit rs_part_bank_preserving_trace(memory_budget& owner) noexcept:accumulation{owner},preserving{owner}{}
+  void reset() noexcept {
+    accumulation.reset();if(accumulation.memory)preserving=buffer<rs_part_bank_preserving_proposal>{*accumulation.memory};
+    preserving_copy_bytes=preserving_charge_bytes=copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
+  }
+};
+struct resident_rs_part_bank_preserving_report {
+  resident_rs_part_bank_accumulate_report accumulation{};
+  rs_chart_common_metrics common{};
+  rs_locus_protection_metrics protection{};
+  rs_locus_preserving_metrics proposal{};
+  // work=collection_work+protection_work+accumulation.work. Proposal filtering
+  // is already inside accumulation.proposal_work, never an extra phase.
+  uint64_t work{},collection_work{},protection_work{},extra_copy_bytes{},no_preserving_proposals{};
+  uint64_t trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{},preserving_trace_copy_bytes{};
+};
+static_assert(sizeof(resident_rs_part_bank_preserving_report)<=16*1024);
 struct resident_rs_part_bank_query_report {
   rs_part_bank_handle bank{};
   rs_fold_handle result{};
@@ -2579,6 +2612,9 @@ class workspace {
   uint64_t rs_part_bank_owned_bytes() const noexcept;
   uint64_t rs_part_bank_peak_bytes() const noexcept;
   void reclaim_rs_budgets() noexcept;
+  bool accumulate_rs_part_bank_chart_selected(rs_part_bank_handle,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,
+      rs_context_limits,resident_rs_part_bank_accumulate_report&,error&,rs_part_bank_accumulate_trace*,
+      resident_rs_part_bank_preserving_report*,rs_part_bank_preserving_trace*) noexcept;
   bool create_rs_part_display_selected(const char*,rs_fold_handle,uint64_t,const byte_view*,
       rs_fold_handle,rs_fold_handle,uint64_t,uint64_t,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;
@@ -3029,6 +3065,14 @@ class workspace {
   bool accumulate_rs_part_bank_chart(rs_part_bank_handle,uint64_t seed,uint64_t max_loci,
       uint64_t draws_per_locus,uint64_t min_leaves,uint64_t max_leaves,rs_context_limits,
       resident_rs_part_bank_accumulate_report&,error&,rs_part_bank_accumulate_trace* =nullptr) noexcept;
+  // Opt-in law: sample uniformly within the complete clade-preserving legal
+  // pair subset. Loci remain uniformly sampled with replacement. Protect all
+  // common band clades and the primary anchor (also its children in STRICT).
+  // A local no-preserving-pair result is not an empty locus/global domain.
+  // Atomic publication, unscored donors and primary cursor follow the old API.
+  bool accumulate_rs_part_bank_chart_preserving(rs_part_bank_handle,uint64_t seed,uint64_t max_loci,
+      uint64_t draws_per_locus,uint64_t min_leaves,uint64_t max_leaves,rs_context_limits,
+      resident_rs_part_bank_preserving_report&,error&,rs_part_bank_preserving_trace* =nullptr) noexcept;
   // Retain the ordered whole donor if either the primary or this exact
   // disjoint secondary family grows. The secondary selector is call-local;
   // legacy add remains primary-only. All staged owners share the same cap.

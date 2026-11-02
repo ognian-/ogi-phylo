@@ -1,8 +1,7 @@
 #include <ogi_phylo/sampling_export.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi/io/buffered_fd_sink.hpp>
-#include <ogi/c_string_build.hpp>
-#include <ogi/format.hpp>
+#include "sampling_output_path_internal.hpp"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -10,27 +9,6 @@
 
 namespace ogi_phylo {
 namespace {
-struct sample_id_text {
-  char bytes[20]{};
-  size_t size{};
-  bool complete{true};
-  void push_back(uint8_t value) noexcept {
-    if(size==sizeof(bytes)){complete=false;return;}
-    bytes[size++]=char(value);
-  }
-};
-bool sample_path(buffer<char>& path,const char* prefix,size_t length,const sample_id_text& digits,
-                 ogi::string_view suffix,const char* message,error& err) noexcept {
-  const auto fixed=size_t{8}+digits.size;
-  // Preserve snprintf's signed-int count rejection, separately per suffix.
-  if(!digits.complete||suffix.size()>size_t(__INT_MAX__)-fixed||
-     length>size_t(__INT_MAX__)-fixed-suffix.size())
-    return fail(err,errc::overflow,0,message);
-  const ogi::string_view fragments[]{{prefix,length},{".sample-",8},{digits.bytes,digits.size},suffix};
-  if(!ogi::try_build_c_string(path.data(),path.size(),fragments,4))
-    return fail(err,errc::overflow,0,message);
-  return true;
-}
 struct export_observation {
   sample_export_metrics& metrics;
   uint64_t started{clock_ns()};
@@ -134,8 +112,9 @@ bool save_sample_pair(const sampling_job& job, uint64_t seed, const char* prefix
     return fail(err, errc::overflow, 0, "sampling output path overflow");
   buffer<char> path{*job.options.memory, true};
   if (!path.resize(length + 96, err)) return false;
-  sample_id_text digits{};ogi::format(digits,"{}",job.id);
-  if(!sample_path(path,prefix,length,digits,{".pb",3},"sampling output path overflow",err))return false;
+  const auto digits=sampling_output_path_detail::format_sample_id(job.id);
+  if(!sampling_output_path_detail::build_sample_path(path.data(),path.size(),prefix,length,digits,{".pb",3}))
+    return fail(err,errc::overflow,0,"sampling output path overflow");
   const bool direct = job.mode == sampling_output_mode::source_view;
   if (direct) {
     if (!job.view) return fail(err, errc::invalid_graph, job.id, "native export needs a source view");
@@ -145,7 +124,8 @@ bool save_sample_pair(const sampling_job& job, uint64_t seed, const char* prefix
     if (!save_native(*job.output, path.data(), *job.options.memory, err, metrics.native)) return false;
   }
   metrics.native_complete = true;
-  if(!sample_path(path,prefix,length,digits,{".map",4},"sampling provenance path overflow",err))return false;
+  if(!sampling_output_path_detail::build_sample_path(path.data(),path.size(),prefix,length,digits,{".map",4}))
+    return fail(err,errc::overflow,0,"sampling provenance path overflow");
   if (!save_provenance_map(job, seed, path.data(), direct, metrics.map, err)) return false;
   metrics.map_complete = true; return true;
 }
