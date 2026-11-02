@@ -24,7 +24,7 @@ struct expected {uint64_t lower{},site_min[3]{},completions{},best_total{__UINT6
 inline expected prefix(const finite& d,unsigned k,const unsigned* assigned,const f::data& data){
  expected e{};for(auto& v:e.site_min)v=__UINT64_MAX__;const auto count=p::product(d,0,d.count);
  for(uint64_t rank=0;rank<count;++rank){unsigned digits[6]{};p::decode(d,d.count,rank,digits);bool matches=true;for(unsigned i=0;i<k;++i)matches=matches&&digits[i]==assigned[i];if(!matches)continue;++e.completions;
-  const auto score=f::oracle(whole(d,digits),data);if(score.total<e.best_total){e.best_total=score.total;e.best_ua=score.ua;e.best_rank=rank;}
+  const auto score=f::oracle(rs_chart_optimize_test::whole(d,digits),data);if(score.total<e.best_total){e.best_total=score.total;e.best_ua=score.ua;e.best_rank=rank;}
   for(unsigned site=0;site<3;++site){uint64_t closed=__UINT64_MAX__;for(unsigned state=0;state<4;++state){const auto v=score.root[site][state]+uint64_t(state!=data.reference[site]);if(v<closed)closed=v;}if(closed<e.site_min[site])e.site_min[site]=closed;}}
  OPT_REQUIRE(e.completions==p::product(d,k,d.count));for(auto v:e.site_min)e.lower+=v;return e;
 }
