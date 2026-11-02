@@ -110,7 +110,7 @@ enum class object_path : uint64_t { none, quoted, named };
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
 // The stats family owns a bounded query selector; no 65th candidate bit.
-enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3, rs_part_bnb3, rs_part_bnb_cached3, rs_part_bank_begin, rs_part_bank_add, rs_part_bank_joint, rs_part_bank_bnb, rs_part_bank_bnb_cached, rs_part_bank_bnb_cached_early, rs_part_bank_stats, rs_part_bank_retire, rs_part_bank_checkpoint, rs_part_bank_restore, rs_part_bank_begin_partitioned, rs_part_bank_pair, rs_part_bank_pair_bnb, rs_part_bank_pair_bnb_cached, rs_part_bank_add_pair, rs_part_bank_pair_bnb_cached_early, rs_part_bank_triple, rs_part_bank_triple_bnb, rs_part_bank_triple_global_bnb, rs_part_bank_round, rs_sampled_round, rs_part_bank_round_continue, rs_part_bank_checkpoint_continuation, rs_sampled_search, rs_sampled_search_continue, rs_checkpoint_continuation, rs_search_restore, rs_scaffold_bounds, rs_scaffold_optimize, rs_scaffold_optimize_bnb, rs_chart_bounds, rs_chart_prefix_bounds };
+enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3, rs_part_bnb3, rs_part_bnb_cached3, rs_part_bank_begin, rs_part_bank_add, rs_part_bank_joint, rs_part_bank_bnb, rs_part_bank_bnb_cached, rs_part_bank_bnb_cached_early, rs_part_bank_stats, rs_part_bank_retire, rs_part_bank_checkpoint, rs_part_bank_restore, rs_part_bank_begin_partitioned, rs_part_bank_pair, rs_part_bank_pair_bnb, rs_part_bank_pair_bnb_cached, rs_part_bank_add_pair, rs_part_bank_pair_bnb_cached_early, rs_part_bank_triple, rs_part_bank_triple_bnb, rs_part_bank_triple_global_bnb, rs_part_bank_round, rs_sampled_round, rs_part_bank_round_continue, rs_part_bank_checkpoint_continuation, rs_sampled_search, rs_sampled_search_continue, rs_checkpoint_continuation, rs_search_restore, rs_scaffold_bounds, rs_scaffold_optimize, rs_scaffold_optimize_bnb, rs_chart_bounds, rs_chart_prefix_bounds, rs_chart_prefix_fanout };
 bool rs_part_bank_begin_query(object_query) noexcept;
 bool rs_part_bank_triple_query(object_query) noexcept;
 bool rs_part_query(object_query) noexcept;
@@ -419,6 +419,14 @@ struct rs_sampled_search_syntax {
   ckit::span problem{};
   bool continued{};
 };
+// Fanout owns a separate five-expression transport; the generic four-span
+// record and sampled-search full/continuation roles remain unchanged.
+struct rs_chart_fanout_syntax {
+  uint64_t candidates{};
+  ckit::grammar::token_range names[2]{},expressions[5]{};
+  original_arguments arguments{};
+  ckit::span problem{};
+};
 enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names, four_names, five_names, bank_two_names, bank_one_name, sampled_round_names };
 struct expression_policy {uint8_t names{},number_word{},count_word{};bool prefix{};};
 expression_policy expression_command_policy(expression_action) noexcept;
@@ -471,6 +479,8 @@ ckit::grammar::status recognize_expression_command(ckit::context&,size_t begin,s
     expression_command_syntax&,ckit::grammar::token_range* names,size_t capacity) noexcept;
 ckit::grammar::status recognize_rs_sampled_search_command(ckit::context&,size_t begin,size_t end,
     rs_sampled_search_syntax&) noexcept;
+ckit::grammar::status recognize_rs_chart_fanout_command(ckit::context&,size_t begin,size_t end,
+    rs_chart_fanout_syntax&) noexcept;
 char const* expression_command_signature(uint64_t kind,object_query query=object_query::inventory) noexcept;
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept;
@@ -485,6 +495,7 @@ ckit::grammar::semantic_description const& rs_scaffold_optimize_semantics() noex
 ckit::grammar::semantic_description const& rs_scaffold_optimize_bnb_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_chart_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_chart_prefix_semantics() noexcept;
+ckit::grammar::semantic_description const& rs_chart_fanout_semantics() noexcept;
 
 // Declarations, whole-command signatures and numeric binary precedence are
 // grammar-authored. Numeric primaries/arithmetic remain bounded native leaves;

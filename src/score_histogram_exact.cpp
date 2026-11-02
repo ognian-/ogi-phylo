@@ -1,4 +1,5 @@
 #include <ogi_phylo/record_histogram_exact.hpp>
+#include <ogi/bounded_natural.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -13,9 +14,8 @@ struct polynomial {
   count_view count(const count_row& row) const noexcept { return {limbs.data()+row.begin,row.count}; }
 };
 
-// Natural arithmetic is deliberately private to this first real consumer.
-// All operands borrow stable rows/pools; two distinct temporary buffers keep
-// arithmetic independent of a destination pool's relocation or commit.
+// Storage/resource policy stays local; the shared compiled natural kernel
+// receives only borrowed operands, disjoint scratch and this work callback.
 struct exact_work {
   memory_budget& memory;
   record_exact_histogram_limits limits;
@@ -78,30 +78,28 @@ struct exact_work {
   buffer<uint32_t>& destination(count_view a,count_view b) noexcept {
     return temporary[0].data()!=a.data&&temporary[0].data()!=b.data?temporary[0]:temporary[1];
   }
-  bool normalize(buffer<uint32_t>& value,count_view& result) noexcept {
-    auto used=value.size();
-    while(used){
-      if(!limb(&report.count_limb_normalizations))return false;
-      if(value[used-1])break;
-      --used;
-    }
-    if(used>limits.max_count_limbs)
+  static bool natural_step(void* context,ogi::natural_step kind) noexcept {
+    auto& self=*static_cast<exact_work*>(context);
+    if(kind==ogi::natural_step::product)return self.limb(&self.report.count_limb_products);
+    if(kind==ogi::natural_step::zero)return self.limb(&self.report.count_limb_zeroes);
+    if(kind==ogi::natural_step::normalization)return self.limb(&self.report.count_limb_normalizations);
+    return self.limb();
+  }
+  bool arithmetic_result(ogi::expected<size_t,ogi::natural_errc> value,
+      const buffer<uint32_t>& scratch,count_view& result) noexcept {
+    if(value){result={scratch.data(),*value};return true;}
+    if(value.error()==ogi::natural_errc::interrupted)return false; // Callback kept local error/cancel prefix.
+    if(value.error()==ogi::natural_errc::result_limit)
       return fail(err,errc::resource_limit,0,"exact record histogram COUNT_LIMBS exhausted");
-    result={value.data(),used};return true;
+    return fail(err,errc::invalid_graph,0,"exact record histogram natural arithmetic storage is invalid");
   }
   bool add(count_view a,count_view b,count_view& result) noexcept {
     const auto length=a.size>b.size?a.size:b.size;
     if(!length){result={};return true;}
     auto& out=destination(a,b);
     if(!resize_words(out,length+1,size_t(limits.max_count_limbs)+1))return false;
-    uint64_t carry{};
-    for(size_t i=0;i<length;++i){
-      if(!limb())return false;
-      const auto value=uint64_t(i<a.size?a.data[i]:0)+uint64_t(i<b.size?b.data[i]:0)+carry;
-      out[i]=uint32_t(value);carry=value>>32;
-    }
-    if(!limb())return false;
-    out[length]=uint32_t(carry);return normalize(out,result);
+    return arithmetic_result(ogi::natural_add({a.data,a.size},{b.data,b.size},
+        {out.data(),out.size()},size_t(limits.max_count_limbs),{this,natural_step}),out,result);
   }
   bool multiply(count_view a,count_view b,count_view& result) noexcept {
     // The width lower bound applies only to nonzero normalized operands.
@@ -111,22 +109,10 @@ struct exact_work {
     const auto length=a.size+b.size;
     if(length-1>limits.max_count_limbs)
       return fail(err,errc::resource_limit,0,"exact record histogram COUNT_LIMBS exhausted");
-    auto& out=destination(a,b);const auto old_size=out.size();
+    auto& out=destination(a,b);
     if(!resize_words(out,length,size_t(limits.max_count_limbs)+1))return false;
-    // Newly constructed words are already zero and have been charged above.
-    for(size_t i=0;i<old_size&&i<length;++i){if(!limb(&report.count_limb_zeroes))return false;out[i]=0;}
-    for(size_t i=0;i<a.size;++i){
-      uint64_t carry{};
-      for(size_t j=0;j<b.size;++j){
-        if(!limb(&report.count_limb_products))return false;
-        // (2^32-1)^2 + two (2^32-1) terms fits exactly in uint64.
-        const auto value=uint64_t(a.data[i])*b.data[j]+out[i+j]+carry;
-        out[i+j]=uint32_t(value);carry=value>>32;
-      }
-      if(!limb())return false;
-      out[i+b.size]=uint32_t(carry);
-    }
-    return normalize(out,result); // A zero top carry is not a capacity failure.
+    return arithmetic_result(ogi::natural_multiply({a.data,a.size},{b.data,b.size},
+        {out.data(),out.size()},size_t(limits.max_count_limbs),{this,natural_step}),out,result);
   }
   bool append_count(polynomial& output,count_view value,size_t& begin) noexcept {
     if(value.size>limits.max_count_limbs)

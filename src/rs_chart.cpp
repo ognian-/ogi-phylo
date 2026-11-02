@@ -399,14 +399,43 @@ bool fix_requested(const domain& bound,chart_query& data,meter& work) noexcept {
 }
 } // namespace
 
+struct rs_part_family::chart_fanout_request {
+  memory_budget& memory;rs_chart_fanout_metrics& result;rs_chart_fanout_trace* trace{};
+  uint64_t max_work{},trace_baseline{};bool trace_ready{};
+  chart_fanout_request(memory_budget& owner,rs_chart_fanout_metrics& report,rs_chart_fanout_trace* rows,uint64_t limit) noexcept
+    :memory{owner},result{report},trace{rows},max_work{limit}{}
+  bool note_copy(uint64_t bytes,error& err) noexcept {
+    if(!add(result.extra_copy_bytes,bytes,err))return false;
+    memory.note_copy(bytes);return true;
+  }
+  bool refresh(error& err) noexcept {
+    uint64_t prepared{},controlled{};
+    if(!checked_add(result.restore_work,result.bound_work,result.child_work)||
+       !checked_add(result.parent.work,result.setup_work,prepared)||
+       !checked_add(prepared,result.control_work,controlled)||!checked_add(controlled,result.child_work,result.work)||
+       !checked_add(result.parent.source_copy_bytes,result.extra_copy_bytes,result.source_copy_bytes))
+      return fail(err,errc::overflow,0,"RS chart fanout totals overflow");
+    if(!trace_ready)return true;
+    uint64_t bytes{};
+    if(!checked_mul(trace->children.capacity(),sizeof(rs_chart_child_metrics),bytes)||
+       !checked_add(trace->parent.capacity_bytes,bytes,trace->capacity_bytes)||
+       !checked_add(trace->parent.copy_bytes,trace->child_copy_bytes,trace->copy_bytes))
+      return fail(err,errc::overflow,0,"RS chart fanout trace extent overflows");
+    trace->charge_bytes=trace->parent.initial.domain.memory->current()-trace_baseline;
+    result.child_trace_rows=trace->children.size();result.trace_copy_bytes=trace->copy_bytes;
+    result.trace_capacity_bytes=trace->capacity_bytes;result.trace_charge_bytes=trace->charge_bytes;
+    return true;
+  }
+};
+
 struct rs_part_family::chart_prefix_request {
   struct extent {uint64_t begin{},count{};};
-  memory_budget& memory;rs_chart_prefix_metrics& result;rs_chart_prefix_trace* trace{};
+  memory_budget& memory;rs_chart_prefix_metrics& result;rs_chart_prefix_trace* trace{};chart_fanout_request* fanout{};
   buffer<rs_scaffold_part> identity_parts,assigned;
   buffer<extent> ports;buffer<rs_envelope_detail::slot> slots;
   uint64_t trace_baseline{};bool trace_ready{};
-  chart_prefix_request(memory_budget& owner,rs_chart_prefix_metrics& report,rs_chart_prefix_trace* rows) noexcept
-    :memory{owner},result{report},trace{rows},identity_parts{owner,true},assigned{owner,true},ports{owner,true},slots{owner,true}{}
+  chart_prefix_request(memory_budget& owner,rs_chart_prefix_metrics& report,rs_chart_prefix_trace* rows,chart_fanout_request* siblings=nullptr) noexcept
+    :memory{owner},result{report},trace{rows},fanout{siblings},identity_parts{owner,true},assigned{owner,true},ports{owner,true},slots{owner,true}{}
   bool note_copy(uint64_t bytes,error& err) noexcept {
     if(!add(result.extra_copy_bytes,bytes,err))return false;
     memory.note_copy(bytes);return true;
@@ -506,6 +535,10 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
   }
   if(trace&&(trace->domain.memory==carrier.storage_->memory_||trace->domain.memory==carrier.storage_->observation_owner_->memory_)){
     fail(err,errc::invalid_graph,0,"RS chart trace aliases the carrier backing");return failure();
+  }
+  if(prefix&&prefix->fanout&&prefix->fanout->trace){
+    auto& fanout=*prefix->fanout;fanout.trace->reset();
+    fanout.trace_baseline=fanout.trace->parent.initial.domain.memory->current();fanout.trace_ready=true;
   }
   if(prefix&&prefix->trace){prefix->trace->reset();prefix->trace_baseline=prefix->trace->initial.domain.memory->current();prefix->trace_ready=true;}
   if(trace){trace->reset();trace_baseline=trace->domain.memory->current();trace_ready=true;}
@@ -677,7 +710,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
     bounds.envelope_work=bounds.work-envelope_begin;if(!relaxed)return false;
     bounds.lower_bound=lower;bounds.lower_bound_available=true;
     if(lower>bounds.upper_bound)return fail(err,errc::invalid_graph,0,"RS chart relaxation exceeds its identity witness");
-    if(prefix&&prefix->result.prefix_count){
+    if(prefix&&(prefix->result.prefix_count||prefix->fanout)){
       // Capture every original extent BEFORE initial identity narrowing,
       // including slots in currently inactive partitions. This work belongs
       // to the new query, not to the immutable initial packet.
@@ -687,20 +720,24 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
         for(size_t p=0;p<bound.ports.size();++p){
           if(!setup.take())return false;
           const auto& port=bound.ports[p];const auto& node=data.grammar.nodes[size_t(data.port_nodes[p])];
-          if(!prefix->ports.push({node.partitions_begin,node.partition_count},err)||
-             !prefix->note_copy(sizeof(chart_prefix_request::extent),err))return false;
+          if(!prefix->ports.push({node.partitions_begin,node.partition_count},err))return false;
+          if(prefix->result.prefix_count){if(!prefix->note_copy(sizeof(chart_prefix_request::extent),err))return false;}
+          else if(!prefix->fanout->note_copy(sizeof(chart_prefix_request::extent),err))return false;
           for(uint64_t q=0;q<port.partition_count;++q){
             if(!setup.take())return false;
             const auto& partition=data.grammar.partitions[size_t(node.partitions_begin+q)];
             for(unsigned s=0;s<2;++s){
-              if(!setup.take()||!prefix->slots.push(data.grammar.slots[size_t(partition.slots_begin+s)],err)||
-                 !prefix->note_copy(sizeof(rs_envelope_detail::slot),err))return false;
+              if(!setup.take()||!prefix->slots.push(data.grammar.slots[size_t(partition.slots_begin+s)],err))return false;
+              if(prefix->result.prefix_count){if(!prefix->note_copy(sizeof(rs_envelope_detail::slot),err))return false;}
+              else if(!prefix->fanout->note_copy(sizeof(rs_envelope_detail::slot),err))return false;
             }
           }
         }
         return setup.take(0);
       }();
-      prefix->result.setup_work+=setup_work;numerical.work.max_work-=setup_work;
+      if(prefix->result.prefix_count)prefix->result.setup_work+=setup_work;
+      else prefix->fanout->result.setup_work+=setup_work;
+      numerical.work.max_work-=setup_work;
       if(!saved)return false;
     }
     const auto fixed_begin=bounds.work;uint64_t fixed_total{};
@@ -762,6 +799,51 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
           result.witness_verified=result.returned_prefix_witness=false;result.global_upper_bound=result.global_ua_score=0;
           result.prefix_lower_bound_available=result.prefix_refuted=false;result.prefix_lower_bound=0;
         }
+      };
+      const auto apply_prefix=[&](uint64_t depth,const rs_scaffold_part* child,meter& active,chart_fanout_request* siblings) noexcept {
+        for(size_t p=0;p<bound.ports.size();++p){
+          if(!active.take())return false;
+          const auto& port=bound.ports[p];const auto origin=prefix->ports[p];
+          auto& node=data.grammar.nodes[size_t(data.port_nodes[p])];
+          if(p<depth){
+            if(siblings&&p==result.prefix_count){
+              // This port was the parent's free suffix. Restore ALL of its
+              // partitions before selecting the next sibling, including
+              // slots left inactive by the previous child.
+              for(uint64_t q=0;q<origin.count;++q){
+                if(!active.take())return false;
+                const auto& partition=data.grammar.partitions[size_t(origin.begin+q)];
+                for(unsigned s=0;s<2;++s){
+                  if(!active.take())return false;
+                  data.grammar.slots[size_t(partition.slots_begin+s)]=prefix->slots[size_t((port.partition_begin+q)*2+s)];
+                  if(!siblings->note_copy(sizeof(rs_envelope_detail::slot),err))return false;
+                }
+              }
+            }
+            const auto& request=p<result.prefix_count?prefix->assigned[p]:*child;
+            node.partitions_begin=origin.begin+request.partition;node.partition_count=1;
+            const auto& partition=data.grammar.partitions[size_t(node.partitions_begin)];
+            for(unsigned s=0;s<2;++s){
+              if(!active.take())return false;
+              const auto original=prefix->slots[size_t((port.partition_begin+request.partition)*2+s)];
+              auto& slot=data.grammar.slots[size_t(partition.slots_begin+s)];
+              slot.children_begin=original.children_begin+(s?request.right:request.left);slot.child_count=1;
+            }
+          }else{
+            node.partitions_begin=origin.begin;node.partition_count=origin.count;
+            for(uint64_t q=0;q<origin.count;++q){
+              if(!active.take())return false;
+              const auto& partition=data.grammar.partitions[size_t(origin.begin+q)];
+              for(unsigned s=0;s<2;++s){
+                if(!active.take())return false;
+                data.grammar.slots[size_t(partition.slots_begin+s)]=prefix->slots[size_t((port.partition_begin+q)*2+s)];
+                if(siblings){if(!siblings->note_copy(sizeof(rs_envelope_detail::slot),err))return false;}
+                else if(!prefix->note_copy(sizeof(rs_envelope_detail::slot),err))return false;
+              }
+            }
+          }
+        }
+        return true;
       };
       if(!result.prefix_count){
         if(!query_work.take(0)){failed();return true;}
@@ -842,35 +924,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
         result.setup_work+=extra_work-setup_begin;
         if(!prepared){failed();return true;}
         const auto prefix_begin=extra_work;uint64_t prefix_lower{};
-        const bool evaluated=[&]() noexcept {
-          for(size_t p=0;p<bound.ports.size();++p){
-            if(!query_work.take())return false;
-            const auto& port=bound.ports[p];const auto origin=prefix->ports[p];
-            auto& node=data.grammar.nodes[size_t(data.port_nodes[p])];
-            if(p<result.prefix_count){
-              const auto& request=prefix->assigned[p];node.partitions_begin=origin.begin+request.partition;node.partition_count=1;
-              const auto& partition=data.grammar.partitions[size_t(node.partitions_begin)];
-              for(unsigned s=0;s<2;++s){
-                if(!query_work.take())return false;
-                const auto original=prefix->slots[size_t((port.partition_begin+request.partition)*2+s)];
-                auto& slot=data.grammar.slots[size_t(partition.slots_begin+s)];
-                slot.children_begin=original.children_begin+(s?request.right:request.left);slot.child_count=1;
-              }
-            }else{
-              node.partitions_begin=origin.begin;node.partition_count=origin.count;
-              for(uint64_t q=0;q<origin.count;++q){
-                if(!query_work.take())return false;
-                const auto& partition=data.grammar.partitions[size_t(origin.begin+q)];
-                for(unsigned s=0;s<2;++s){
-                  if(!query_work.take())return false;
-                  data.grammar.slots[size_t(partition.slots_begin+s)]=prefix->slots[size_t((port.partition_begin+q)*2+s)];
-                  if(!prefix->note_copy(sizeof(rs_envelope_detail::slot),err))return false;
-                }
-              }
-            }
-          }
-          return pass(false,prefix_lower,query_work,accounting);
-        }();
+        const bool evaluated=apply_prefix(result.prefix_count,nullptr,query_work,nullptr)&&pass(false,prefix_lower,query_work,accounting);
         result.prefix_work=extra_work-prefix_begin;
         result.tiles=accounting.envelope_tiles;result.classes_completed=accounting.envelope_classes_completed;
         result.node_class_cells=accounting.envelope_node_class_cells;
@@ -880,6 +934,117 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
       }
       if(!prefix->refresh(err)){failed();return true;}
       result.status=rs_status::complete;result.outcome=rs_scaffold_outcome::complete;result.completed=true;
+      if(prefix->fanout){
+        auto& siblings=*prefix->fanout;auto& fanout=siblings.result;
+        fanout.witness_verified=result.witness_verified;
+        fanout.global_upper_bound=result.global_upper_bound;fanout.global_ua_score=result.global_ua_score;
+        const auto fanout_failed=[&](rs_chart_fanout_stop stop) noexcept {
+          fanout.completed=false;fanout.split_lower_bound_available=fanout.split_refuted=false;fanout.split_lower_bound=0;
+          const bool refreshed=siblings.refresh(err);
+          if(refreshed&&err.code==errc::resource_limit&&fanout.witness_verified&&destination.usable()){
+            fanout.status=rs_status::incomplete;fanout.outcome=rs_scaffold_outcome::retained_incomplete;
+            fanout.stop=fanout.cancelled?rs_chart_fanout_stop::cancelled:stop;fanout.stop_error=err;err={};
+          }else{
+            fanout.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+            fanout.outcome=rs_scaffold_outcome::unavailable;fanout.stop_error=err;
+            rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+            fanout.witness_verified=false;fanout.global_upper_bound=fanout.global_ua_score=0;
+          }
+        };
+        // Use the original shared allowance, not numerical's already reduced
+        // prefix/selection allowance: parent.work includes those phases once.
+        uint64_t used{};
+        if(!checked_add(result.work,fanout.setup_work,used)||used>siblings.max_work){
+          fail(err,errc::overflow,0,"RS chart fanout parent allowance is invalid");
+          fanout_failed(rs_chart_fanout_stop::resource_limit);return true;
+        }
+        auto child_limits=numerical;child_limits.work.max_work=siblings.max_work-used;
+        uint64_t child_work{};meter children_work{child_limits,child_work,fanout.cancelled,err};
+        if(result.prefix_count==bound.ports.size()){
+          fanout.terminal=true;fanout.children_count_available=true;
+          if(!children_work.take(0)||!siblings.refresh(err)){fanout_failed(rs_chart_fanout_stop::resource_limit);return true;}
+          fanout.stop=rs_chart_fanout_stop::terminal_prefix;
+        }else{
+          fanout.next_port=result.prefix_count;const auto& next=bound.ports[size_t(fanout.next_port)];
+          fanout.children=next.derivations;fanout.children_count_available=true;uint64_t minimum=none;
+          for(uint64_t ordinal=0;ordinal<fanout.children;++ordinal){
+            if(fanout.child_transactions==fanout.max_children){
+              fail(err,errc::resource_limit,fanout.child_transactions,"RS chart child transaction limit reached");
+              fanout_failed(rs_chart_fanout_stop::child_limit);return true;
+            }
+            ++fanout.child_transactions;rs_chart_child_metrics row{};row.ordinal=ordinal;
+            row.returned_prefix_witness=result.returned_prefix_witness&&!ordinal;
+            uint64_t extended{};
+            row.prefix_ordinal_available=result.prefix_ordinal_available&&
+              checked_mul(result.prefix_ordinal,fanout.children,extended)&&checked_add(extended,ordinal,extended);
+            if(row.prefix_ordinal_available)row.prefix_ordinal=extended;
+            rs_scaffold_part choice{};choice.cut=next.requested.cut;size_t trace_index{};uint64_t trace_final_copy{};bool row_ready{};
+            const auto control_begin=child_work;
+            const bool admitted=[&]() noexcept {
+              // Includes the final row publication control, prepaid before DP.
+              if(!children_work.take(2))return false;
+              bool found{};
+              for(uint64_t q=0;q<next.partition_count;++q){
+                if(!children_work.take())return false;
+                const auto& partition=bound.partitions[size_t(next.partition_begin+q)];
+                if(ordinal<partition.metrics.derivation_offset||ordinal-partition.metrics.derivation_offset>=partition.metrics.derivations)continue;
+                const auto local=ordinal-partition.metrics.derivation_offset;
+                choice.partition=q;choice.left=local/partition.count[1];choice.right=local%partition.count[1];found=true;break;
+              }
+              if(!found)return fail(err,errc::invalid_graph,ordinal,"RS chart child ordinal is invalid");
+              row.partition=choice.partition;row.left=choice.left;row.right=choice.right;
+              if(siblings.trace){
+                auto& rows=*siblings.trace;
+                if(!checked_add(rows.child_copy_bytes,2*sizeof(row),trace_final_copy))
+                  return fail(err,errc::overflow,ordinal,"RS chart child trace copies overflow");
+                trace_index=rows.children.size();
+                if(!rows.children.push(row,err))return false;
+                rows.child_copy_bytes+=sizeof(row);rows.parent.initial.domain.memory->note_copy(sizeof(row));row_ready=true;
+              }
+              return true;
+            }();
+            fanout.control_work+=child_work-control_begin;
+            if(!admitted){fanout_failed(rs_chart_fanout_stop::resource_limit);return true;}
+            const auto copy_begin=fanout.extra_copy_bytes;const auto restore_begin=child_work;
+            const bool restored=apply_prefix(result.prefix_count+1,&choice,children_work,&siblings);
+            row.restore_work=child_work-restore_begin;fanout.restore_work+=row.restore_work;
+            accounting.envelope_tiles=accounting.envelope_classes_completed=accounting.envelope_node_class_cells=0;
+            uint64_t child_lower{};bool evaluated{};
+            if(restored){
+              row.dp_started=true;++fanout.dp_attempts;const auto bound_begin=child_work;
+              evaluated=pass(false,child_lower,children_work,accounting);
+              row.bound_work=child_work-bound_begin;fanout.bound_work+=row.bound_work;
+            }
+            row.work=row.restore_work+row.bound_work;row.source_copy_bytes=fanout.extra_copy_bytes-copy_begin;
+            row.tiles=accounting.envelope_tiles;row.classes_completed=accounting.envelope_classes_completed;
+            row.node_class_cells=accounting.envelope_node_class_cells;row.cancelled=fanout.cancelled;
+            fanout.tiles+=row.tiles;fanout.classes_completed+=row.classes_completed;fanout.node_class_cells+=row.node_class_cells;
+            if(evaluated){
+              row.lower_bound=child_lower;row.lower_bound_available=row.completed=true;
+              row.refuted=child_lower>=fanout.global_upper_bound;
+              ++fanout.children_completed;if(row.refuted)++fanout.children_refuted;
+              if(child_lower<minimum)minimum=child_lower;
+            }
+            if(row_ready){
+              // Capacity/copy arithmetic and publication work were admitted
+              // before the pass. Keep indices, never pointers across growth.
+              auto& rows=*siblings.trace;rows.children[trace_index]=row;
+              rows.child_copy_bytes=trace_final_copy;rows.parent.initial.domain.memory->note_copy(sizeof(row));
+            }
+            if(!evaluated){fanout_failed(rs_chart_fanout_stop::resource_limit);return true;}
+          }
+          if(!children_work.take(0)){fanout_failed(rs_chart_fanout_stop::resource_limit);return true;}
+          if(!fanout.children||minimum<result.prefix_lower_bound){
+            fail(err,errc::invalid_graph,0,"RS chart split bound contradicts its parent relaxation");
+            fanout_failed(rs_chart_fanout_stop::resource_limit);return true;
+          }
+          fanout.split_lower_bound=minimum;fanout.split_lower_bound_available=true;
+          fanout.split_refuted=minimum>=fanout.global_upper_bound;fanout.stop=rs_chart_fanout_stop::children_complete;
+        }
+        if(!siblings.refresh(err)){fanout_failed(rs_chart_fanout_stop::resource_limit);return true;}
+        fanout.status=rs_status::complete;fanout.outcome=rs_scaffold_outcome::complete;fanout.completed=true;
+        if(siblings.trace)siblings.trace->completed=true;
+      }
       return true;
     }
     return true;
@@ -904,9 +1069,9 @@ rs_scaffold_outcome rs_part_family::chart_bounds(const rs_fold& carrier,const rs
 rs_scaffold_outcome rs_part_family::chart_prefix_selected(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
     const rs_scaffold_part* parts,size_t part_count,const rs_chart_band* band,uint64_t prefix_count,uint64_t prefix_ordinal,
     rs_fold& destination,const load_options& output,memory_budget& memory,memory_budget& query,rs_part_family_limits limits,
-    rs_chart_prefix_metrics& report,error& err,rs_chart_prefix_trace* trace) noexcept {
+    rs_chart_prefix_metrics& report,error& err,rs_chart_prefix_trace* trace,chart_fanout_request* fanout) noexcept {
   report={};report.prefix_count=prefix_count;report.prefix_ordinal=prefix_ordinal;report.ranked=band!=nullptr;
-  chart_prefix_request request{query,report,trace};
+  chart_prefix_request request{query,report,trace,fanout};
   const auto outcome=chart_selected(carrier,sources,source_count,parts,part_count,band,destination,output,memory,query,
     limits,report.initial,err,trace?&trace->initial:nullptr,&request);
   if(!report.initial.bounds.completed){
@@ -936,5 +1101,41 @@ rs_scaffold_outcome rs_part_family::chart_prefix_bounds(const rs_fold& carrier,c
     rs_chart_prefix_trace* trace) noexcept {
   return chart_prefix_selected(carrier,sources,source_count,nullptr,0,&band,prefix_count,prefix_ordinal,destination,output,
     memory,query,limits,report,err,trace);
+}
+rs_scaffold_outcome rs_part_family::chart_fanout_selected(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    const rs_scaffold_part* parts,size_t part_count,const rs_chart_band* band,uint64_t parent_count,uint64_t parent_ordinal,
+    uint64_t max_children,rs_fold& destination,const load_options& output,memory_budget& memory,memory_budget& query,
+    rs_part_family_limits limits,rs_chart_fanout_metrics& report,error& err,rs_chart_fanout_trace* trace) noexcept {
+  report={};report.max_children=max_children;
+  chart_fanout_request request{query,report,trace,limits.kernel.work.max_work};
+  chart_prefix_selected(carrier,sources,source_count,parts,part_count,band,parent_count,parent_ordinal,destination,output,
+    memory,query,limits,report.parent,err,trace?&trace->parent:nullptr,&request);
+  if(!report.parent.completed){
+    const auto& parent=report.parent;report.status=parent.status;report.outcome=parent.outcome;
+    report.stop_error=parent.stop_error;report.cancelled=report.cancelled||parent.cancelled;
+    report.witness_verified=parent.witness_verified;report.global_upper_bound=parent.global_upper_bound;report.global_ua_score=parent.global_ua_score;
+    if(report.outcome==rs_scaffold_outcome::retained_incomplete)
+      report.stop=report.cancelled?rs_chart_fanout_stop::cancelled:rs_chart_fanout_stop::resource_limit;
+    if(!request.refresh(err)){
+      if(report.witness_verified){rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;}
+      report.status=rs_status::invalid;report.outcome=rs_scaffold_outcome::unavailable;report.stop_error=err;
+      report.witness_verified=false;report.global_upper_bound=report.global_ua_score=0;
+    }
+  }
+  return report.outcome;
+}
+rs_scaffold_outcome rs_part_family::chart_prefix_fanout(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    const rs_scaffold_part* parts,size_t part_count,uint64_t parent_count,uint64_t max_children,
+    rs_fold& destination,const load_options& output,memory_budget& memory,memory_budget& query,rs_part_family_limits limits,
+    rs_chart_fanout_metrics& report,error& err,rs_chart_fanout_trace* trace) noexcept {
+  return chart_fanout_selected(carrier,sources,source_count,parts,part_count,nullptr,parent_count,0,max_children,destination,
+    output,memory,query,limits,report,err,trace);
+}
+rs_scaffold_outcome rs_part_family::chart_prefix_fanout(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    rs_chart_band band,uint64_t parent_count,uint64_t parent_ordinal,uint64_t max_children,
+    rs_fold& destination,const load_options& output,memory_budget& memory,memory_budget& query,rs_part_family_limits limits,
+    rs_chart_fanout_metrics& report,error& err,rs_chart_fanout_trace* trace) noexcept {
+  return chart_fanout_selected(carrier,sources,source_count,nullptr,0,&band,parent_count,parent_ordinal,max_children,destination,
+    output,memory,query,limits,report,err,trace);
 }
 } // namespace ogi_phylo

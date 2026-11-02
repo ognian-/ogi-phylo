@@ -133,12 +133,17 @@ class rs_part_family {
       memory_budget&,memory_budget&,rs_part_family_limits,rs_scaffold_detail::domain&,
       rs_scaffold_metrics&,error&,rs_scaffold_trace*,bool disjoint) noexcept;
   struct chart_prefix_request;
+  struct chart_fanout_request;
   static rs_scaffold_outcome chart_selected(const rs_fold&,const rs_fold* const*,size_t,
       const rs_scaffold_part*,size_t,const rs_chart_band*,rs_fold&,const load_options&,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_chart_metrics&,error&,rs_chart_trace*,chart_prefix_request*) noexcept;
   static rs_scaffold_outcome chart_prefix_selected(const rs_fold&,const rs_fold* const*,size_t,
       const rs_scaffold_part*,size_t,const rs_chart_band*,uint64_t,uint64_t,rs_fold&,const load_options&,
-      memory_budget&,memory_budget&,rs_part_family_limits,rs_chart_prefix_metrics&,error&,rs_chart_prefix_trace*) noexcept;
+      memory_budget&,memory_budget&,rs_part_family_limits,rs_chart_prefix_metrics&,error&,rs_chart_prefix_trace*,
+      chart_fanout_request* =nullptr) noexcept;
+  static rs_scaffold_outcome chart_fanout_selected(const rs_fold&,const rs_fold* const*,size_t,
+      const rs_scaffold_part*,size_t,const rs_chart_band*,uint64_t,uint64_t,uint64_t,rs_fold&,const load_options&,
+      memory_budget&,memory_budget&,rs_part_family_limits,rs_chart_fanout_metrics&,error&,rs_chart_fanout_trace*) noexcept;
   static rs_scaffold_outcome scaffold_selected(const rs_fold&,const rs_fold* const*,size_t,
       const rs_scaffold_part*,size_t,rs_fold&,const load_options&,memory_budget&,memory_budget&,
       rs_part_family_limits,rs_scaffold_metrics&,error&,rs_scaffold_trace*,rs_scaffold_optimize_metrics*,rs_scaffold_search_mode) noexcept;
@@ -172,6 +177,17 @@ class rs_part_family {
       rs_chart_band,uint64_t prefix_count,uint64_t prefix_ordinal,rs_fold& destination,const load_options&,
       memory_budget& domain,memory_budget& query,rs_part_family_limits,rs_chart_prefix_metrics&,error&,
       rs_chart_prefix_trace* =nullptr) noexcept;
+  // Complete the ordinary parent proof, then bound immediate raw siblings on
+  // that same compiled chart. The cap counts started child transactions, not
+  // DP completions. No candidate emission, adoption or branch UB is produced.
+  static rs_scaffold_outcome chart_prefix_fanout(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+      const rs_scaffold_part* parts,size_t part_count,uint64_t parent_count,uint64_t max_children,
+      rs_fold& destination,const load_options&,memory_budget& domain,memory_budget& query,rs_part_family_limits,
+      rs_chart_fanout_metrics&,error&,rs_chart_fanout_trace* =nullptr) noexcept;
+  static rs_scaffold_outcome chart_prefix_fanout(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+      rs_chart_band,uint64_t parent_count,uint64_t parent_ordinal,uint64_t max_children,
+      rs_fold& destination,const load_options&,memory_budget& domain,memory_budget& query,rs_part_family_limits,
+      rs_chart_fanout_metrics&,error&,rs_chart_fanout_trace* =nullptr) noexcept;
   // Optimize the same complete disjoint-port language, preserving the first
   // TOTAL winner. Input selectors must be zero. The identity is independently
   // verified before root bounds; only strict gains emit/freshly verify another

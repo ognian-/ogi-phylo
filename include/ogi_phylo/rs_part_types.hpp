@@ -301,4 +301,45 @@ struct rs_chart_prefix_metrics {
   bool prefix_lower_bound_available{},prefix_refuted{},returned_prefix_witness{},reused_initial_bound{};
   bool witness_verified{},completed{},cancelled{};
 };
+enum class rs_chart_fanout_stop : uint8_t {
+  none,children_complete,terminal_prefix,child_limit,resource_limit,cancelled
+};
+// One immediate raw child, in partition/LEFT/RIGHT order. A partial numerical
+// pass reports its actual prefixes but grants no lower-bound authority.
+struct rs_chart_child_metrics {
+  uint64_t ordinal{},partition{},left{},right{},prefix_ordinal{};
+  uint64_t lower_bound{},work{},restore_work{},bound_work{},tiles{},classes_completed{},node_class_cells{},source_copy_bytes{};
+  bool prefix_ordinal_available{},lower_bound_available{},refuted{},returned_prefix_witness{};
+  bool dp_started{},completed{},cancelled{};
+};
+struct rs_chart_fanout_trace {
+  rs_chart_prefix_trace parent;
+  buffer<rs_chart_child_metrics> children;
+  uint64_t child_copy_bytes{},copy_bytes{},capacity_bytes{},charge_bytes{};
+  bool completed{};
+  explicit rs_chart_fanout_trace(memory_budget& owner) noexcept:parent{owner},children{owner}{}
+  void reset() noexcept {
+    parent.reset();if(parent.initial.domain.memory)children=buffer<rs_chart_child_metrics>{*parent.initial.domain.memory};
+    child_copy_bytes=copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
+  }
+};
+// Parent is the actual ordinary prefix query, including its global identity
+// packet once. Fanout never changes that packet or the owned point. Work is
+// parent.work+setup_work+control_work+child_work; child_work=restore_work+
+// bound_work. Only ALL complete siblings authorize min(full weighted child LB)
+// as a parent split bound. Partial minima and empty terminal fanouts do not.
+struct rs_chart_fanout_metrics {
+  rs_chart_prefix_metrics parent{};
+  rs_status status{rs_status::unavailable};
+  rs_scaffold_outcome outcome{rs_scaffold_outcome::unavailable};
+  rs_chart_fanout_stop stop{rs_chart_fanout_stop::none};
+  error stop_error{};
+  uint64_t max_children{},next_port{__UINT64_MAX__},children{},child_transactions{},dp_attempts{},children_completed{},children_refuted{};
+  uint64_t split_lower_bound{},global_upper_bound{},global_ua_score{};
+  uint64_t work{},setup_work{},control_work{},child_work{},restore_work{},bound_work{};
+  uint64_t tiles{},classes_completed{},node_class_cells{},source_copy_bytes{},extra_copy_bytes{};
+  uint64_t child_trace_rows{},trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
+  bool terminal{},children_count_available{},split_lower_bound_available{},split_refuted{};
+  bool witness_verified{},completed{},cancelled{};
+};
 } // namespace ogi_phylo

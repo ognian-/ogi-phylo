@@ -3128,6 +3128,121 @@ rs_scaffold_outcome workspace::create_rs_chart_prefix_bounds(const char* destina
   err={};reclaim_rs_budgets();return outcome;
 }
 
+rs_scaffold_outcome workspace::create_rs_chart_prefix_fanout(const char* destination,rs_part_bank_handle handle,
+    uint64_t min_leaves,uint64_t max_leaves,uint64_t parent_count,uint64_t parent_ordinal,uint64_t max_children,
+    rs_context_limits limits,rs_fold_handle& result,resident_rs_chart_fanout_report& report,
+    error& err,rs_chart_fanout_trace* trace) noexcept {
+  report={};report.min_leaves=min_leaves;report.max_leaves=max_leaves;
+  report.parent_count=parent_count;report.parent_ordinal=parent_ordinal;report.max_children=max_children;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();if(trace)trace->reset();
+  const auto rejected=[&]() noexcept {
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    auto& fanout=report.fanout;fanout.status=report.status;fanout.outcome=rs_scaffold_outcome::unavailable;
+    fanout.completed=fanout.witness_verified=fanout.split_lower_bound_available=fanout.split_refuted=false;
+    fanout.split_lower_bound=fanout.global_upper_bound=fanout.global_ua_score=0;
+    fanout.stop_error=report.stop_error=err;return rs_scaffold_outcome::unavailable;
+  };
+  if(!min_leaves||min_leaves>max_leaves){
+    fail(err,errc::malformed,0,"RS chart fanout needs a positive inclusive common-clade band");return rejected();
+  }
+  uint32_t slot{};if(!graph_slot(destination,slot,err)||!inspect_rs_part_bank(handle,report.before,err))return rejected();
+  report.after=report.before;report.report_copy_bytes=sizeof(report.before);memory_->note_copy(report.report_copy_bytes);
+  const auto& active=*part_bank_->active;report.normalization=active.carrier.metrics().normalization;
+  clamp_bank_kernel(limits,options_);
+  if(limits.work.max_work>part_bank_->limits.kernel.work.max_work)limits.work=part_bank_->limits.kernel.work;
+  if(limits.max_classes>part_bank_->limits.kernel.max_classes)limits.max_classes=part_bank_->limits.kernel.max_classes;
+  if(limits.tile_classes>part_bank_->limits.kernel.tile_classes)limits.tile_classes=part_bank_->limits.kernel.tile_classes;
+  report.max_work=limits.work.max_work;report.max_classes=limits.max_classes;report.tile_classes=limits.tile_classes;
+  if(!options_.controller_bytes||!options_.score_bytes||!options_.output_bytes){
+    fail(err,errc::resource_limit,0,"RS chart fanout needs positive controller, query and output budgets");return rejected();
+  }
+  uint64_t extra{};
+  if(!checked_add(options_.controller_bytes,options_.score_bytes,extra)||!checked_add(extra,options_.output_bytes,extra)||
+      !checked_add(reserved_bytes(),extra,report.reserved_bytes)){
+    fail(err,errc::overflow,0,"RS chart fanout aggregate reservations overflow");return rejected();
+  }
+  if(!admission(extra,false,err))return rejected();
+  memory_budget controller{options_.controller_bytes},query{options_.score_bytes};memory_budget* output{};rs_fold* value{};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();report.attempted=true;
+  const auto take=[&]() noexcept {
+    if(cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS chart fanout cancelled before preparation");
+    }
+    if(report.work==limits.work.max_work)
+      return fail(err,errc::resource_limit,report.work,"RS chart fanout work limit reached before preparation");
+    ++report.work;++report.control_work;return true;
+  };
+  auto outcome=rs_scaffold_outcome::unavailable;
+  const bool prepared=[&]() noexcept {
+    if(!take())return false;
+    const rs_fold* donors[64]{};
+    if(active.donors.size()>64)return fail(err,errc::resource_limit,active.donors.size(),"RS chart fanout bank source ceiling exceeded");
+    for(size_t i=0;i<active.donors.size();++i){
+      if(!take())return false;
+      donors[i]=active.donors[i];report.input_copy_bytes+=sizeof(rs_fold*);controller.note_copy(sizeof(rs_fold*));
+    }
+    auto* holder_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder_allocation)return false;
+    auto* holder=::new(holder_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    auto construction=part_bank_->limits;construction.kernel=limits;construction.kernel.work.max_work-=report.work;
+    const load_options options{.memory=output,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    outcome=rs_part_family::chart_prefix_fanout(active.carrier,donors,active.donors.size(),rs_chart_band{min_leaves,max_leaves},
+      parent_count,parent_ordinal,max_children,*value,options,controller,query,construction,report.fanout,err,trace);
+    report.kernel_work=report.fanout.work;
+    if(!checked_add(report.work,report.kernel_work,report.work)||report.work>limits.work.max_work)
+      return fail(err,errc::overflow,0,"RS chart fanout cumulative work overflows");
+    const auto& fanout=report.fanout;const auto& parent=fanout.parent;
+    const auto& initial=parent.initial;const auto& bounds=initial.bounds;
+    report.cancelled=report.cancelled||fanout.cancelled||parent.cancelled||initial.cancelled||bounds.cancelled;
+    if(outcome==rs_scaffold_outcome::unavailable)return false;
+    if(!value->usable()||!initial.selected_by_band||!initial.selection_completed||!bounds.domain_complete||
+        !bounds.witness_verified||!bounds.verification.completed||!bounds.returned_identity||!parent.witness_verified||!fanout.witness_verified||
+        fanout.outcome!=outcome||fanout.max_children!=max_children||parent.prefix_count!=parent_count||
+        parent.prefix_ordinal!=parent_ordinal||!parent.ranked||fanout.global_upper_bound!=parent.global_upper_bound||
+        fanout.global_ua_score!=parent.global_ua_score||parent.global_upper_bound!=bounds.upper_bound||
+        parent.global_ua_score!=bounds.verification.ua_score||bounds.verification.score!=bounds.upper_bound||
+        (bounds.lower_bound_available&&bounds.lower_bound>bounds.upper_bound)||
+        ((outcome==rs_scaffold_outcome::complete)!=fanout.completed)||
+        (parent.returned_prefix_witness&&(!parent.prefix_validated||parent_ordinal!=0))||
+        (parent.prefix_refuted&&(!parent.completed||!parent.prefix_lower_bound_available||parent.prefix_lower_bound<parent.global_upper_bound))||
+        (parent.completed&&(!bounds.completed||!parent.prefix_validated||!parent.prefix_lower_bound_available||
+          (parent.reused_initial_bound?(parent_count!=0||parent.tiles||parent.classes_completed||parent.node_class_cells||
+            parent.prefix_lower_bound!=bounds.lower_bound):(parent_count==0||parent.classes_completed!=bounds.classes)))))
+      return fail(err,errc::invalid_graph,0,"RS chart fanout returned no consistent global witness");
+    if(fanout.children_completed>fanout.dp_attempts||fanout.dp_attempts>fanout.child_transactions||fanout.child_transactions>max_children||
+        fanout.children_refuted>fanout.children_completed||
+        (!parent.completed&&(fanout.child_transactions||fanout.dp_attempts||fanout.children_completed||fanout.split_lower_bound_available))||
+        (fanout.completed&&!parent.completed)||
+        (fanout.split_lower_bound_available&&(!fanout.completed||fanout.terminal||!parent.completed||
+          !fanout.children_count_available||!fanout.children||fanout.children_completed!=fanout.children||
+          fanout.split_lower_bound<parent.prefix_lower_bound))||
+        (fanout.split_refuted&&(!fanout.split_lower_bound_available||fanout.split_lower_bound<fanout.global_upper_bound))||
+        (fanout.completed&&fanout.terminal&&(fanout.stop!=rs_chart_fanout_stop::terminal_prefix||parent_count!=bounds.part_count||fanout.children||fanout.child_transactions||
+          fanout.dp_attempts||fanout.children_completed||fanout.split_lower_bound_available||fanout.split_refuted))||
+        (fanout.completed&&!fanout.terminal&&(fanout.stop!=rs_chart_fanout_stop::children_complete||!fanout.children_count_available||!fanout.children||
+          fanout.children_completed!=fanout.children||!fanout.split_lower_bound_available)))
+      return fail(err,errc::invalid_graph,0,"RS chart fanout returned no consistent sibling or split proof");
+    report.output_normalization=value->metrics().normalization;return true;
+  }();
+  report.controller=budget_metrics(controller);report.query=budget_metrics(query);if(output)report.output=budget_metrics(*output);
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=0;return rejected();
+  }
+  // All fallible chart work and borrowers have retired. Only the fresh GLOBAL
+  // identity is installed; child bounds never become an owned branch point.
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=report.retained=true;
+  report.status=report.fanout.status;report.stop_error=report.fanout.stop_error;
+  err={};reclaim_rs_budgets();return outcome;
+}
+
 bool workspace::lookup_rs_fold(const char* name,rs_fold_handle& result,error& err) const noexcept {
   if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS fold name (identifier, at most 63 bytes)");
   for(uint32_t i=0;i<16;++i)if(objects_[i].occupied()&&!strcmp(objects_[i].name,name)){

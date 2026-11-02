@@ -226,6 +226,14 @@ constexpr clause rs_chart_prefix_clauses[]{
   {rs_chart_prefix_matches,4,uint16_t(expression_action::plain_names),0,{},false,true,0}
 };
 constexpr semantic_description rs_chart_prefix_meaning{inputs,2,rs_chart_prefix_clauses,1,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_chart_fanout_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_chart_prefix_fanout)},
+  {0,5,__UINT64_MAX__,5},{0,11,__UINT64_MAX__,0},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause rs_chart_fanout_clauses[]{
+  {rs_chart_fanout_matches,6,uint16_t(expression_action::plain_names),0,{},false,true,0}
+};
+constexpr semantic_description rs_chart_fanout_meaning{inputs,2,rs_chart_fanout_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
@@ -1099,6 +1107,7 @@ ckit::grammar::semantic_description const& rs_scaffold_optimize_semantics() noex
 ckit::grammar::semantic_description const& rs_scaffold_optimize_bnb_semantics() noexcept {return rs_scaffold_optimize_bnb_meaning;}
 ckit::grammar::semantic_description const& rs_chart_semantics() noexcept {return rs_chart_meaning;}
 ckit::grammar::semantic_description const& rs_chart_prefix_semantics() noexcept {return rs_chart_prefix_meaning;}
+ckit::grammar::semantic_description const& rs_chart_fanout_semantics() noexcept {return rs_chart_fanout_meaning;}
 
 ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept {
   return budgeted_meaning;
