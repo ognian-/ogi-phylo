@@ -138,6 +138,9 @@ struct record_histogram_report {
   uint64_t stored_terms{},payload_bytes{},workspace_bytes{},budget_current_bytes{},budget_peak_bytes{},total_ns{};
   errc problem{errc::none};uint64_t problem_offset{};
 };
+class record_exact_histogram;
+struct record_exact_histogram_limits;
+struct record_exact_histogram_report;
 struct global_edge_penalty_report {
   bool attempted{},complete{},cancelled{};
   mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
@@ -295,6 +298,12 @@ class mutation_record_plan {
   bool score_histogram(buffer<record_score_count>& fresh,const load_options& query,
                        record_histogram_limits,record_histogram_report&,error&,
                        ogi::stop_token = {}) const noexcept;
+  // Additive runtime-bounded natural counts; definitions/ownership contract in
+  // record_histogram_exact.hpp. Scores remain checked uint64. No count-table
+  // preparation, minimum-only filtering, sampler or rank extension is implied.
+  bool score_histogram_exact(record_exact_histogram& fresh,const load_options& query,
+                            record_exact_histogram_limits,record_exact_histogram_report&,
+                            error&,ogi::stop_token = {}) const noexcept;
 };
 using minimum_mutation_plan = mutation_record_plan;
 

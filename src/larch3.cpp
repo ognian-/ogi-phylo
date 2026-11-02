@@ -2870,6 +2870,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_bounds)){
     resolve_expression_command(context,delta,grammar_detail::rs_chart_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_prefix_bounds)){
+    resolve_expression_command(context,delta,grammar_detail::rs_chart_prefix_semantics());return;
+  }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_sampled_round)){
     resolve_expression_command(context,delta,grammar_detail::rs_sampled_round_semantics());return;
   }
@@ -3239,6 +3242,106 @@ bool chart_response(FILE* output,const char* name,const resident_rs_chart_report
     {"trace_copy_bytes",chart.trace_copy_bytes},{"domain_trace_copy_bytes_subset",bounds.trace_copy_bytes},
     {"hierarchy_trace_copy_bytes_subset",trace.hierarchy_copy_bytes},{"trace_capacity_bytes",chart.trace_capacity_bytes},
     {"trace_charge_bytes",chart.trace_charge_bytes},{"trace_completed",trace.completed},
+    {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},{"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
+    part_bank_response_file_budget(output,report.controller,"controller")&&
+    part_bank_response_file_budget(output,report.query,"query")&&
+    part_bank_response_file_budget(output,report.output,"output")&&fputc('\n',output)!=EOF;
+}
+bool chart_prefix_response(FILE* output,const char* name,const resident_rs_chart_prefix_report& report,
+    const rs_chart_prefix_trace& trace) noexcept {
+  for(const auto& part:trace.initial.domain.parts){
+    if(fprintf(output,"rs_chart_prefix_part %s scope=global_initial_chart",name)<0)return false;
+    const response_number fields[]{
+      {"index",part.ordinal},{"carrier_cut",part.requested.cut},{"part_leaves",part.part_leaves},
+      {"partition_begin",part.partition_begin},{"partition_count",part.partition_count},{"derivations",part.derivations},
+      {"requested_partition",part.requested.partition},{"requested_left",part.requested.left},{"requested_right",part.requested.right},
+      {"returned_partition",part.returned_partition},{"returned_left",part.returned_left},{"returned_right",part.returned_right}
+    };
+    if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
+  }
+  for(const auto& part:trace.initial.domain.partitions){
+    if(fprintf(output,"rs_chart_prefix_partition %s scope=global_initial_chart",name)<0)return false;
+    const response_number fields[]{
+      {"part",part.part},{"index",part.partition},{"left_leaves",part.slot_leaves[0]},{"right_leaves",part.slot_leaves[1]},
+      {"left_options",part.slot_options[0]},{"right_options",part.slot_options[1]},
+      {"derivation_offset",part.derivation_offset},{"derivations",part.derivations}
+    };
+    if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
+  }
+  for(const auto& row:trace.initial.hierarchy){
+    if(fprintf(output,"rs_chart_prefix_hierarchy %s scope=global_initial_chart",name)<0)return false;
+    const response_number fields[]{
+      {"index",row.ordinal},{"parent",row.parent},{"depth",row.depth},{"compiled_node",row.compiled_node}
+    };
+    if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
+  }
+  for(const auto& row:trace.assigned){
+    if(fprintf(output,"rs_chart_prefix_assignment %s scope=queried_raw_prefix",name)<0)return false;
+    const response_number fields[]{
+      {"index",row.ordinal},{"carrier_cut",row.cut},{"partition",row.partition},{"left",row.left},{"right",row.right}
+    };
+    if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
+  }
+  const auto& prefix=report.prefix;const auto& initial=prefix.initial;const auto& bounds=initial.bounds;
+  const char* origin=!prefix.prefix_lower_bound_available?"unavailable":prefix.reused_initial_bound?"initial_root":"prefix_dp";
+  if(fprintf(output,"rs_chart_prefix_bounds %s status=%s outcome=%s scope=laminar_common_closed_chart bound_scope=assigned_port_prefix_full_classes returned_scope=global_identity prefix_input=ranked_u64 bound_origin=%s selection=all_current_common_proper_left_to_right derivation_count=raw_source_option_product carrier_normalization=%s output_normalization=%s handle=%u:%llu",name,
+      prefix.completed?"complete":"incomplete",prefix.completed?"complete":"retained_incomplete",origin,
+      normalization_name(report.normalization),normalization_name(report.output_normalization),report.result.slot,
+      static_cast<unsigned long long>(report.result.generation))<0)return false;
+  const response_number fields[]{
+    {"before_version",report.before.version},{"after_version",report.after.version},{"bank_donors",report.before.donor_count},
+    {"min_leaves",report.min_leaves},{"max_leaves",report.max_leaves},{"prefix_count",prefix.prefix_count},
+    {"prefix_ordinal",prefix.prefix_ordinal},{"prefix_ordinal_available",prefix.prefix_ordinal_available},{"ranked",prefix.ranked},
+    {"prefix_validated",prefix.prefix_validated},{"complete_assignment",prefix.complete_assignment},
+    {"suffix_derivations",prefix.suffix_derivations},{"suffix_count_available",prefix.suffix_count_available},
+    {"prefix_lower_bound",prefix.prefix_lower_bound},{"prefix_lower_bound_available",prefix.prefix_lower_bound_available},
+    {"prefix_refuted",prefix.prefix_refuted},{"returned_prefix_witness",prefix.returned_prefix_witness},
+    {"reused_initial_bound",prefix.reused_initial_bound},{"prefix_completed",prefix.completed},
+    {"global_upper_bound",prefix.global_upper_bound},{"global_ua",prefix.global_ua_score},
+    {"global_witness_verified",prefix.witness_verified},{"total",prefix.global_upper_bound},{"ua",prefix.global_ua_score},
+    {"returned_verified",bounds.verification.completed},{"initial_lower_bound",bounds.lower_bound},
+    {"initial_lower_bound_available",bounds.lower_bound_available},{"initial_upper_bound",bounds.upper_bound},
+    {"initial_fixed_total",bounds.fixed_total},{"initial_completed",bounds.completed},{"initial_equal_bounds",bounds.equal_bounds},
+    {"initial_requested_identity",bounds.requested_identity},{"initial_requested_complete",bounds.requested_complete},
+    {"initial_returned_identity",bounds.returned_identity},{"initial_witness_verified",bounds.witness_verified},
+    {"seed_total",bounds.seed_verification.score},{"seed_ua",bounds.seed_verification.ua_score},{"seed_verified",bounds.seed_verification.completed},
+    {"selected_fresh_total",bounds.selected_verification.score},{"selected_fresh_ua",bounds.selected_verification.ua_score},
+    {"selected_fresh_verified",bounds.selected_verification.completed},
+    {"selected_by_band",initial.selected_by_band},{"selection_completed",initial.selection_completed},
+    {"candidates",initial.candidates},{"common_ports",initial.common_ports},{"excluded_ports",initial.excluded_ports},
+    {"parts",bounds.part_count},{"parts_completed",bounds.parts_completed},{"maximal_ports",initial.maximal_ports},
+    {"nested_ports",initial.nested_ports},{"max_depth",initial.max_depth},
+    {"covered_leaves",initial.covered_leaves},{"outside_leaves",initial.outside_leaves},
+    {"source_count",bounds.source_count},{"sources_checked",bounds.sources_checked},{"pinned_sources",bounds.pinned_sources},
+    {"carrier_nodes",initial.carrier_nodes},{"source_maps",initial.source_maps},{"source_map_nodes",initial.source_map_nodes},
+    {"source_map_matches",initial.source_map_matches},{"classes",bounds.classes},{"sites",bounds.sites},{"logical_leaves",bounds.logical_leaves},
+    {"partitions",bounds.partitions},{"slot_options",bounds.slot_options},{"derivations",bounds.derivations},{"count_available",bounds.count_available},
+    {"unique_whole_count",initial.unique_whole_count},{"unique_whole_count_available",initial.unique_whole_count_available},
+    {"compiled_nodes",bounds.compiled_nodes},{"compiled_partitions",bounds.compiled_partitions},
+    {"compiled_slots",bounds.compiled_slots},{"compiled_alternatives",bounds.compiled_alternatives},
+    {"context_nodes",initial.context_nodes},{"child_references",initial.child_references},{"domain_complete",bounds.domain_complete},
+    {"retained",report.retained},{"published",report.published},{"cancelled",report.cancelled},{"stop_error_code",uint64_t(report.stop_error.code)},
+    {"work",report.work},{"control_work",report.control_work},{"kernel_work",report.kernel_work},{"initial_work",initial.work},
+    {"prefix_setup_work",prefix.setup_work},{"prefix_work",prefix.prefix_work},{"prefix_control_work",prefix.control_work},
+    {"initial_selection_work",initial.selection_work},{"initial_bounds_work",bounds.work},
+    {"initial_selection_compatibility_work_subset",initial.selection_compatibility_work},
+    {"initial_binding_work",bounds.binding_work},{"initial_compile_work",bounds.compile_work},
+    {"initial_hierarchy_work_subset",initial.hierarchy_work},{"initial_source_map_work_subset",initial.source_map_work},
+    {"initial_seed_work",bounds.seed_work},{"initial_envelope_work",bounds.envelope_work},{"initial_fixed_work",bounds.fixed_work},
+    {"initial_selected_work",bounds.selected_work},{"initial_control_work",bounds.control_work},{"verification_work_subset",bounds.verification_work},
+    {"initial_envelope_tiles",bounds.envelope_tiles},{"initial_envelope_classes_completed",bounds.envelope_classes_completed},
+    {"initial_envelope_node_class_cells",bounds.envelope_node_class_cells},
+    {"initial_fixed_tiles",bounds.fixed_tiles},{"initial_fixed_classes_completed",bounds.fixed_classes_completed},
+    {"initial_fixed_node_class_cells",bounds.fixed_node_class_cells},{"max_tile_classes",bounds.max_tile_classes},
+    {"prefix_tiles",prefix.tiles},{"prefix_classes_completed",prefix.classes_completed},{"prefix_node_class_cells",prefix.node_class_cells},
+    {"source_copy_bytes",prefix.source_copy_bytes},{"initial_source_copy_bytes_subset",initial.source_copy_bytes},
+    {"extra_copy_bytes_subset",prefix.extra_copy_bytes},{"report_copy_bytes",report.report_copy_bytes},{"input_copy_bytes",report.input_copy_bytes},
+    {"materialized_nodes",bounds.materialized_nodes},{"materialized_clade_members",bounds.materialized_clade_members},{"topology_copy_bytes",bounds.topology_copy_bytes},
+    {"trace_copy_bytes",prefix.trace_copy_bytes},{"initial_trace_copy_bytes_subset",initial.trace_copy_bytes},
+    {"assigned_trace_copy_bytes_subset",trace.assigned_copy_bytes},{"trace_capacity_bytes",prefix.trace_capacity_bytes},
+    {"trace_charge_bytes",prefix.trace_charge_bytes},{"initial_trace_completed",trace.initial.completed},{"trace_completed",trace.completed},
     {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},{"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
@@ -5310,6 +5413,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_scaffold_optimize){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_scaffold_optimize_bnb){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_chart_bounds){expected.names=2;expected.numbers=2;}
+    if(query==grammar_detail::object_query::rs_chart_prefix_bounds){expected.names=2;expected.numbers=4;}
     if(query==grammar_detail::object_query::rs_part_display){expected.names=4;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
        query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early){expected.names=4;expected.numbers=1;}
@@ -5679,6 +5783,14 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(outcome==rs_scaffold_outcome::unavailable)return failed();
       ++impl_->committed;
       if(output&&!chart_response(output,names[0],report,trace))written=-1;
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_chart_prefix_bounds) {
+      rs_part_bank_handle bank{};rs_fold_handle fold{};resident_rs_chart_prefix_report report{};rs_chart_prefix_trace trace{*memory_};
+      rs_context_limits limits{};limits.work.max_work=__UINT64_MAX__;
+      if(!workspace.lookup_rs_part_bank(names[1],bank,err))return failed();
+      const auto outcome=workspace.create_rs_chart_prefix_bounds(names[0],bank,numbers[0],numbers[1],numbers[2],numbers[3],limits,fold,report,err,&trace);
+      if(outcome==rs_scaffold_outcome::unavailable)return failed();
+      ++impl_->committed;
+      if(output&&!chart_prefix_response(output,names[0],report,trace))written=-1;
     } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_sampled_search||
         query==grammar_detail::object_query::rs_sampled_search_continue)) {
       rs_fold_handle carrier{},fold{};resident_rs_sampled_search_report report{};
@@ -7853,6 +7965,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_scaffold_optimize(DEST,BANK,MIN,MAX,MAX_EXTRA_WITNESSES); optimize coherent choices for maximal proper closed parts with a budget for additional whole-verified witnesses.\n"
         "rs_scaffold_optimize_bnb(DEST,BANK,MIN,MAX,MAX_EXTRA_WITNESSES); search coherent choices using full-pattern port-prefix bounds and the same witness budget.\n"
         "rs_chart_bounds(DEST,BANK,MIN,MAX); full-pattern bounds for all common nested closed clades, with an owned identity witness.\n"
+        "rs_chart_prefix_bounds(DEST,BANK,MIN,MAX,PREFIX_COUNT,PREFIX_ORDINAL); bound one nested port prefix while retaining a verified global identity point.\n"
         "rs_sampled_search(DEST,CURSOR,ROUNDS); continue its owned policy/RNG with a fresh whole and a new invocation allowance; source remains branchable.\n"
         "rs_checkpoint(CURSOR,\"PATH\",continuation); save one fixed tree and completed-boundary sampled-search cursor; no local ensemble or metric authority.\n"
         "rs_search_restore(DEST,\"PATH\"); freshly verify and restore that search envelope; historical lineage counters are checkpoint-declared.\n"

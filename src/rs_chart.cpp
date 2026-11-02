@@ -399,10 +399,40 @@ bool fix_requested(const domain& bound,chart_query& data,meter& work) noexcept {
 }
 } // namespace
 
+struct rs_part_family::chart_prefix_request {
+  struct extent {uint64_t begin{},count{};};
+  memory_budget& memory;rs_chart_prefix_metrics& result;rs_chart_prefix_trace* trace{};
+  buffer<rs_scaffold_part> identity_parts,assigned;
+  buffer<extent> ports;buffer<rs_envelope_detail::slot> slots;
+  uint64_t trace_baseline{};bool trace_ready{};
+  chart_prefix_request(memory_budget& owner,rs_chart_prefix_metrics& report,rs_chart_prefix_trace* rows) noexcept
+    :memory{owner},result{report},trace{rows},identity_parts{owner,true},assigned{owner,true},ports{owner,true},slots{owner,true}{}
+  bool note_copy(uint64_t bytes,error& err) noexcept {
+    if(!add(result.extra_copy_bytes,bytes,err))return false;
+    memory.note_copy(bytes);return true;
+  }
+  bool refresh(error& err) noexcept {
+    uint64_t initial_setup{},controls{};
+    if(!checked_add(result.initial.work,result.setup_work,initial_setup)||
+       !checked_add(initial_setup,result.control_work,controls)||!checked_add(controls,result.prefix_work,result.work)||
+       !checked_add(result.initial.source_copy_bytes,result.extra_copy_bytes,result.source_copy_bytes))
+      return fail(err,errc::overflow,0,"RS chart prefix totals overflow");
+    if(!trace_ready)return true;
+    uint64_t bytes{};
+    if(!checked_mul(trace->assigned.capacity(),sizeof(rs_chart_prefix_port_metrics),bytes)||
+       !checked_add(trace->initial.capacity_bytes,bytes,trace->capacity_bytes)||
+       !checked_add(trace->initial.copy_bytes,trace->assigned_copy_bytes,trace->copy_bytes))
+      return fail(err,errc::overflow,0,"RS chart prefix trace extent overflows");
+    trace->charge_bytes=trace->initial.domain.memory->current()-trace_baseline;
+    result.trace_copy_bytes=trace->copy_bytes;result.trace_capacity_bytes=trace->capacity_bytes;result.trace_charge_bytes=trace->charge_bytes;
+    return true;
+  }
+};
+
 rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
     const rs_scaffold_part* input_parts,size_t input_count,const rs_chart_band* band,rs_fold& destination,
     const load_options& output,memory_budget& memory,memory_budget& query_memory,rs_part_family_limits limits,
-    rs_chart_metrics& report,error& err,rs_chart_trace* trace) noexcept {
+    rs_chart_metrics& report,error& err,rs_chart_trace* trace,chart_prefix_request* prefix) noexcept {
   report={};auto& bounds=report.bounds;bounds.source_count=source_count;bounds.part_count=input_count;
   report.selected_by_band=band!=nullptr;
   if(band){report.min_leaves=band->min_leaves;report.max_leaves=band->max_leaves;}
@@ -477,6 +507,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
   if(trace&&(trace->domain.memory==carrier.storage_->memory_||trace->domain.memory==carrier.storage_->observation_owner_->memory_)){
     fail(err,errc::invalid_graph,0,"RS chart trace aliases the carrier backing");return failure();
   }
+  if(prefix&&prefix->trace){prefix->trace->reset();prefix->trace_baseline=prefix->trace->initial.domain.memory->current();prefix->trace_ready=true;}
   if(trace){trace->reset();trace_baseline=trace->domain.memory->current();trace_ready=true;}
   const rs_part_family_limits ceiling{};
   if(limits.max_sources>ceiling.max_sources)limits.max_sources=ceiling.max_sources;
@@ -486,6 +517,28 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
     .cancellation=limits.kernel.cancellation,.retain_rows=false};
   buffer<rs_scaffold_part> selected_parts{query_memory,true};
   const rs_scaffold_part* parts=input_parts;size_t part_count=input_count;
+  if(prefix){
+    auto& result=prefix->result;meter setup{numerical,result.setup_work,result.cancelled,err};
+    const bool admitted=[&]() noexcept {
+      if(!setup.take())return false;
+      if(!result.prefix_count&&result.ranked&&result.prefix_ordinal)
+        return fail(err,errc::malformed,result.prefix_ordinal,"RS zero prefix needs ordinal zero");
+      if(!band){
+        if(result.prefix_count>input_count)return fail(err,errc::malformed,result.prefix_count,"RS chart prefix exceeds the port count");
+        for(size_t p=0;p<input_count;++p){
+          if(!setup.take())return false;
+          const auto& request=input_parts[p];
+          if(p>=result.prefix_count&&(request.partition||request.left||request.right))
+            return fail(err,errc::malformed,p,"RS chart prefix suffix selectors must be zero");
+          if(!prefix->identity_parts.push({request.cut,0,0,0},err)||!prefix->note_copy(sizeof(rs_scaffold_part),err))return false;
+        }
+        parts=prefix->identity_parts.data();
+      }
+      return setup.take(0);
+    }();
+    if(!admitted)return failure();
+    limits.kernel.work.max_work-=result.setup_work;numerical.work.max_work-=result.setup_work;
+  }
   if(band){
     rs_scaffold_metrics selection_copies{};meter selection{numerical,report.selection_work,report.cancelled,err};
     const bool selected=[&]() noexcept {
@@ -526,6 +579,9 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
     if(!selected)return failure();
     report.selection_completed=true;parts=selected_parts.data();part_count=selected_parts.size();bounds.part_count=part_count;
     limits.kernel.work.max_work-=report.selection_work;numerical.work.max_work-=report.selection_work;
+  }
+  if(prefix&&prefix->result.prefix_count>part_count){
+    fail(err,errc::malformed,prefix->result.prefix_count,"RS chart prefix exceeds the port count");return failure();
   }
   meter work{numerical,bounds.work,bounds.cancelled,err};
   const bool complete=[&]() noexcept {
@@ -591,18 +647,18 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
       return fail(err,errc::overflow,0,"RS chart class-tile extent overflows");
     buffer<rs_envelope_detail::message> plane{query_memory,true};buffer<rs_envelope_detail::cost_row> inside{query_memory,true};
     bounds.max_tile_classes=width;
-    const auto pass=[&](bool fixed,uint64_t& total) noexcept {
-      if(!work.take()||!plane.resize(size_t(cells),err)||!inside.resize(size_t(width),err))return false;
+    const auto pass=[&](bool fixed,uint64_t& total,meter& pass_work,rs_scaffold_metrics& accounting) noexcept {
+      if(!pass_work.take()||!plane.resize(size_t(cells),err)||!inside.resize(size_t(width),err))return false;
       uint64_t sum{};
       for(uint64_t first=0;first<bounds.classes;){
-        if(!work.take())return false;
-        auto& tiles=fixed?bounds.fixed_tiles:bounds.envelope_tiles;
-        auto& classes=fixed?bounds.fixed_classes_completed:bounds.envelope_classes_completed;
-        auto& node_cells=fixed?bounds.fixed_node_class_cells:bounds.envelope_node_class_cells;
+        if(!pass_work.take())return false;
+        auto& tiles=fixed?accounting.fixed_tiles:accounting.envelope_tiles;
+        auto& classes=fixed?accounting.fixed_classes_completed:accounting.envelope_classes_completed;
+        auto& node_cells=fixed?accounting.fixed_node_class_cells:accounting.envelope_node_class_cells;
         ++tiles;const auto count=bounds.classes-first<width?bounds.classes-first:width;
-        if(!carrier.envelope_tile(carrier.observations(),data.grammar,first,count,width,plane,inside,work,node_cells))return false;
+        if(!carrier.envelope_tile(carrier.observations(),data.grammar,first,count,width,plane,inside,pass_work,node_cells))return false;
         for(uint64_t c=0;c<count;++c){
-          if(!work.take())return false;
+          if(!pass_work.take())return false;
           const auto* cls=carrier.observations().class_info(first+c);const auto response=plane[size_t(data.root*width+c)];
           if(!cls||cls->reference>3||!cls->weight||!response.states||response.states>15||response.minimum==rs_envelope_infinity)
             return fail(err,errc::invalid_graph,first+c,"RS chart root response is invalid");
@@ -614,15 +670,41 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
         }
         first+=count;
       }
-      if(!work.take(0))return false;
+      if(!pass_work.take(0))return false;
       total=sum;return true;
     };
-    const auto envelope_begin=bounds.work;uint64_t lower{};const bool relaxed=pass(false,lower);
+    const auto envelope_begin=bounds.work;uint64_t lower{};const bool relaxed=pass(false,lower,work,bounds);
     bounds.envelope_work=bounds.work-envelope_begin;if(!relaxed)return false;
     bounds.lower_bound=lower;bounds.lower_bound_available=true;
     if(lower>bounds.upper_bound)return fail(err,errc::invalid_graph,0,"RS chart relaxation exceeds its identity witness");
+    if(prefix&&prefix->result.prefix_count){
+      // Capture every original extent BEFORE initial identity narrowing,
+      // including slots in currently inactive partitions. This work belongs
+      // to the new query, not to the immutable initial packet.
+      auto remaining=numerical;remaining.work.max_work-=bounds.work;uint64_t setup_work{};
+      meter setup{remaining,setup_work,prefix->result.cancelled,err};
+      const bool saved=[&]() noexcept {
+        for(size_t p=0;p<bound.ports.size();++p){
+          if(!setup.take())return false;
+          const auto& port=bound.ports[p];const auto& node=data.grammar.nodes[size_t(data.port_nodes[p])];
+          if(!prefix->ports.push({node.partitions_begin,node.partition_count},err)||
+             !prefix->note_copy(sizeof(chart_prefix_request::extent),err))return false;
+          for(uint64_t q=0;q<port.partition_count;++q){
+            if(!setup.take())return false;
+            const auto& partition=data.grammar.partitions[size_t(node.partitions_begin+q)];
+            for(unsigned s=0;s<2;++s){
+              if(!setup.take()||!prefix->slots.push(data.grammar.slots[size_t(partition.slots_begin+s)],err)||
+                 !prefix->note_copy(sizeof(rs_envelope_detail::slot),err))return false;
+            }
+          }
+        }
+        return setup.take(0);
+      }();
+      prefix->result.setup_work+=setup_work;numerical.work.max_work-=setup_work;
+      if(!saved)return false;
+    }
     const auto fixed_begin=bounds.work;uint64_t fixed_total{};
-    const bool fixed=fix_requested(bound,data,work)&&pass(true,fixed_total);
+    const bool fixed=fix_requested(bound,data,work)&&pass(true,fixed_total,work,bounds);
     bounds.fixed_work=bounds.work-fixed_begin;if(!fixed)return false;
     bounds.fixed_total=fixed_total;bounds.fixed_complete=true;
     if(bounds.requested_identity){
@@ -658,8 +740,151 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
       report.source_copy_bytes=total_copy;if(trace)trace->copy_bytes=total_trace_copy;
       bounds.upper_bound=bounds.verification.score;bounds.returned_identity=false;bounds.requested_complete=true;
     }
-    bounds.equal_bounds=bounds.lower_bound==bounds.upper_bound;return true;
+    bounds.equal_bounds=bounds.lower_bound==bounds.upper_bound;
+    if(prefix){
+      if(!refresh())return false;
+      bounds.status=rs_status::complete;bounds.outcome=rs_scaffold_outcome::complete;bounds.completed=true;
+      auto& result=prefix->result;result.witness_verified=bounds.witness_verified;
+      result.global_upper_bound=bounds.verification.score;result.global_ua_score=bounds.verification.ua_score;
+      auto remaining=numerical;remaining.work.max_work-=bounds.work;uint64_t extra_work{};
+      meter query_work{remaining,extra_work,result.cancelled,err};rs_scaffold_metrics accounting{};
+      const auto failed=[&]() noexcept {
+        result.tiles=accounting.envelope_tiles;result.classes_completed=accounting.envelope_classes_completed;
+        result.node_class_cells=accounting.envelope_node_class_cells;result.completed=false;
+        const bool refreshed=prefix->refresh(err);
+        if(refreshed&&err.code==errc::resource_limit&&result.witness_verified&&destination.usable()){
+          result.status=rs_status::incomplete;result.outcome=rs_scaffold_outcome::retained_incomplete;
+          result.stop_error=err;err={};
+        }else{
+          result.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+          result.outcome=rs_scaffold_outcome::unavailable;result.stop_error=err;
+          rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+          result.witness_verified=result.returned_prefix_witness=false;result.global_upper_bound=result.global_ua_score=0;
+          result.prefix_lower_bound_available=result.prefix_refuted=false;result.prefix_lower_bound=0;
+        }
+      };
+      if(!result.prefix_count){
+        if(!query_work.take(0)){failed();return true;}
+        result.prefix_validated=result.prefix_ordinal_available=result.returned_prefix_witness=true;
+        result.prefix_ordinal=0;result.complete_assignment=bound.ports.empty();
+        result.suffix_count_available=bounds.count_available;result.suffix_derivations=bounds.derivations;
+        result.prefix_lower_bound=bounds.lower_bound;result.prefix_lower_bound_available=true;result.reused_initial_bound=true;
+        result.prefix_refuted=result.prefix_lower_bound>=result.global_upper_bound;
+        if(prefix->trace)prefix->trace->completed=true;
+      }else{
+        const auto setup_begin=extra_work;bool identity=true;
+        const bool prepared=[&]() noexcept {
+          const auto count=size_t(result.prefix_count);
+          if(!query_work.take()||!prefix->assigned.resize(count,err))return false;
+          uint64_t quotient=result.prefix_ordinal;
+          if(result.ranked){
+            for(size_t p=count;p-- >0;){
+              if(!query_work.take())return false;
+              const auto& port=bound.ports[p];const auto local=quotient%port.derivations;quotient/=port.derivations;
+              bool found{};rs_scaffold_part request{};request.cut=port.requested.cut;
+              for(uint64_t q=0;q<port.partition_count;++q){
+                if(!query_work.take())return false;
+                const auto& row=bound.partitions[size_t(port.partition_begin+q)];
+                if(local<row.metrics.derivation_offset||local-row.metrics.derivation_offset>=row.metrics.derivations)continue;
+                const auto choice=local-row.metrics.derivation_offset;request.partition=q;
+                request.left=choice/row.count[1];request.right=choice%row.count[1];found=true;break;
+              }
+              if(!found)return fail(err,errc::invalid_graph,p,"RS chart prefix local rank is invalid");
+              prefix->assigned[p]=request;if(!prefix->note_copy(sizeof(request),err))return false;
+            }
+            if(quotient)return fail(err,errc::malformed,result.prefix_ordinal,"RS chart prefix ordinal is out of range");
+          }else{
+            for(size_t p=0;p<count;++p){
+              if(!query_work.take())return false;
+              prefix->assigned[p]=input_parts[p];if(!prefix->note_copy(sizeof(rs_scaffold_part),err))return false;
+            }
+          }
+          uint64_t ordinal{};bool ordinal_available=true;
+          for(size_t p=0;p<count;++p){
+            if(!query_work.take())return false;
+            const auto& request=prefix->assigned[p];const auto& port=bound.ports[p];
+            if(request.partition>=port.partition_count)return fail(err,errc::unsupported,p,"RS chart prefix partition is out of range");
+            const auto& row=bound.partitions[size_t(port.partition_begin+request.partition)];
+            if(request.left>=row.count[0]||request.right>=row.count[1])
+              return fail(err,errc::unsupported,p,"RS chart prefix choice is out of range");
+            identity=identity&&!request.partition&&!request.left&&!request.right;
+            uint64_t local{},next{};
+            if(!checked_mul(request.left,row.count[1],local)||!checked_add(local,request.right,local)||
+               !checked_add(local,row.metrics.derivation_offset,local))return fail(err,errc::overflow,p,"RS chart prefix local ordinal overflows");
+            if(ordinal_available){
+              if(checked_mul(ordinal,port.derivations,next)&&checked_add(next,local,next))ordinal=next;
+              else{ordinal_available=false;ordinal=0;}
+            }
+          }
+          uint64_t suffix=1;bool suffix_available=true;
+          for(size_t p=count;p<bound.ports.size();++p){
+            if(!query_work.take())return false;
+            uint64_t next{};
+            if(suffix_available){
+              if(checked_mul(suffix,bound.ports[p].derivations,next))suffix=next;
+              else{suffix_available=false;suffix=0;}
+            }
+          }
+          result.prefix_ordinal=ordinal;result.prefix_ordinal_available=ordinal_available;
+          result.suffix_derivations=suffix;result.suffix_count_available=suffix_available;
+          result.prefix_validated=true;result.complete_assignment=count==bound.ports.size();result.returned_prefix_witness=identity;
+          if(prefix->trace){
+            for(size_t p=0;p<count;++p){
+              if(!query_work.take())return false;
+              const auto& request=prefix->assigned[p];rs_chart_prefix_port_metrics row{p,request.cut,request.partition,request.left,request.right};
+              if(!prefix->trace->assigned.push(row,err)||!add(prefix->trace->assigned_copy_bytes,sizeof(row),err))return false;
+              prefix->trace->initial.domain.memory->note_copy(sizeof(row));
+            }
+            prefix->trace->completed=true;
+          }
+          return query_work.take(0);
+        }();
+        result.setup_work+=extra_work-setup_begin;
+        if(!prepared){failed();return true;}
+        const auto prefix_begin=extra_work;uint64_t prefix_lower{};
+        const bool evaluated=[&]() noexcept {
+          for(size_t p=0;p<bound.ports.size();++p){
+            if(!query_work.take())return false;
+            const auto& port=bound.ports[p];const auto origin=prefix->ports[p];
+            auto& node=data.grammar.nodes[size_t(data.port_nodes[p])];
+            if(p<result.prefix_count){
+              const auto& request=prefix->assigned[p];node.partitions_begin=origin.begin+request.partition;node.partition_count=1;
+              const auto& partition=data.grammar.partitions[size_t(node.partitions_begin)];
+              for(unsigned s=0;s<2;++s){
+                if(!query_work.take())return false;
+                const auto original=prefix->slots[size_t((port.partition_begin+request.partition)*2+s)];
+                auto& slot=data.grammar.slots[size_t(partition.slots_begin+s)];
+                slot.children_begin=original.children_begin+(s?request.right:request.left);slot.child_count=1;
+              }
+            }else{
+              node.partitions_begin=origin.begin;node.partition_count=origin.count;
+              for(uint64_t q=0;q<origin.count;++q){
+                if(!query_work.take())return false;
+                const auto& partition=data.grammar.partitions[size_t(origin.begin+q)];
+                for(unsigned s=0;s<2;++s){
+                  if(!query_work.take())return false;
+                  data.grammar.slots[size_t(partition.slots_begin+s)]=prefix->slots[size_t((port.partition_begin+q)*2+s)];
+                  if(!prefix->note_copy(sizeof(rs_envelope_detail::slot),err))return false;
+                }
+              }
+            }
+          }
+          return pass(false,prefix_lower,query_work,accounting);
+        }();
+        result.prefix_work=extra_work-prefix_begin;
+        result.tiles=accounting.envelope_tiles;result.classes_completed=accounting.envelope_classes_completed;
+        result.node_class_cells=accounting.envelope_node_class_cells;
+        if(!evaluated){failed();return true;}
+        result.prefix_lower_bound=prefix_lower;result.prefix_lower_bound_available=true;
+        result.prefix_refuted=prefix_lower>=result.global_upper_bound;
+      }
+      if(!prefix->refresh(err)){failed();return true;}
+      result.status=rs_status::complete;result.outcome=rs_scaffold_outcome::complete;result.completed=true;
+      return true;
+    }
+    return true;
   }();
+  if(prefix&&bounds.completed)return prefix->result.outcome;
   if(!complete||!refresh())return failure();
   bounds.status=rs_status::complete;bounds.outcome=rs_scaffold_outcome::complete;bounds.completed=true;
   return bounds.outcome;
@@ -668,11 +893,48 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
 rs_scaffold_outcome rs_part_family::chart_bounds(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
     const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options& output,
     memory_budget& memory,memory_budget& query,rs_part_family_limits limits,rs_chart_metrics& report,error& err,rs_chart_trace* trace) noexcept {
-  return chart_selected(carrier,sources,source_count,parts,part_count,nullptr,destination,output,memory,query,limits,report,err,trace);
+  return chart_selected(carrier,sources,source_count,parts,part_count,nullptr,destination,output,memory,query,limits,report,err,trace,nullptr);
 }
 rs_scaffold_outcome rs_part_family::chart_bounds(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
     rs_chart_band band,rs_fold& destination,const load_options& output,memory_budget& memory,memory_budget& query,
     rs_part_family_limits limits,rs_chart_metrics& report,error& err,rs_chart_trace* trace) noexcept {
-  return chart_selected(carrier,sources,source_count,nullptr,0,&band,destination,output,memory,query,limits,report,err,trace);
+  return chart_selected(carrier,sources,source_count,nullptr,0,&band,destination,output,memory,query,limits,report,err,trace,nullptr);
+}
+
+rs_scaffold_outcome rs_part_family::chart_prefix_selected(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    const rs_scaffold_part* parts,size_t part_count,const rs_chart_band* band,uint64_t prefix_count,uint64_t prefix_ordinal,
+    rs_fold& destination,const load_options& output,memory_budget& memory,memory_budget& query,rs_part_family_limits limits,
+    rs_chart_prefix_metrics& report,error& err,rs_chart_prefix_trace* trace) noexcept {
+  report={};report.prefix_count=prefix_count;report.prefix_ordinal=prefix_ordinal;report.ranked=band!=nullptr;
+  chart_prefix_request request{query,report,trace};
+  const auto outcome=chart_selected(carrier,sources,source_count,parts,part_count,band,destination,output,memory,query,
+    limits,report.initial,err,trace?&trace->initial:nullptr,&request);
+  if(!report.initial.bounds.completed){
+    const auto& initial=report.initial.bounds;report.status=initial.status;report.outcome=outcome;
+    report.cancelled=report.cancelled||report.initial.cancelled;
+    report.stop_error=outcome==rs_scaffold_outcome::retained_incomplete?initial.stop_error:err;
+    report.witness_verified=initial.witness_verified;
+    if(initial.witness_verified){report.global_upper_bound=initial.verification.score;report.global_ua_score=initial.verification.ua_score;}
+    if(!request.refresh(err)){
+      if(report.witness_verified){rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;}
+      report.status=rs_status::invalid;report.outcome=rs_scaffold_outcome::unavailable;report.stop_error=err;
+      report.witness_verified=false;report.global_upper_bound=report.global_ua_score=0;
+    }
+  }
+  return report.outcome;
+}
+rs_scaffold_outcome rs_part_family::chart_prefix_bounds(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    const rs_scaffold_part* parts,size_t part_count,uint64_t prefix_count,rs_fold& destination,const load_options& output,
+    memory_budget& memory,memory_budget& query,rs_part_family_limits limits,rs_chart_prefix_metrics& report,error& err,
+    rs_chart_prefix_trace* trace) noexcept {
+  return chart_prefix_selected(carrier,sources,source_count,parts,part_count,nullptr,prefix_count,0,destination,output,
+    memory,query,limits,report,err,trace);
+}
+rs_scaffold_outcome rs_part_family::chart_prefix_bounds(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    rs_chart_band band,uint64_t prefix_count,uint64_t prefix_ordinal,rs_fold& destination,const load_options& output,
+    memory_budget& memory,memory_budget& query,rs_part_family_limits limits,rs_chart_prefix_metrics& report,error& err,
+    rs_chart_prefix_trace* trace) noexcept {
+  return chart_prefix_selected(carrier,sources,source_count,nullptr,0,&band,prefix_count,prefix_ordinal,destination,output,
+    memory,query,limits,report,err,trace);
 }
 } // namespace ogi_phylo

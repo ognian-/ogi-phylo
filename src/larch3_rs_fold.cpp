@@ -3029,6 +3029,105 @@ rs_scaffold_outcome workspace::create_rs_chart_bounds(const char* destination,rs
   err={};reclaim_rs_budgets();return outcome;
 }
 
+rs_scaffold_outcome workspace::create_rs_chart_prefix_bounds(const char* destination,rs_part_bank_handle handle,
+    uint64_t min_leaves,uint64_t max_leaves,uint64_t prefix_count,uint64_t prefix_ordinal,
+    rs_context_limits limits,rs_fold_handle& result,resident_rs_chart_prefix_report& report,
+    error& err,rs_chart_prefix_trace* trace) noexcept {
+  report={};report.min_leaves=min_leaves;report.max_leaves=max_leaves;
+  report.prefix_count=prefix_count;report.prefix_ordinal=prefix_ordinal;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();if(trace)trace->reset();
+  const auto rejected=[&]() noexcept {
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    auto& prefix=report.prefix;prefix.status=report.status;prefix.outcome=rs_scaffold_outcome::unavailable;
+    prefix.completed=prefix.witness_verified=prefix.prefix_lower_bound_available=prefix.prefix_refuted=prefix.returned_prefix_witness=false;
+    prefix.prefix_lower_bound=prefix.global_upper_bound=prefix.global_ua_score=0;
+    prefix.stop_error=report.stop_error=err;return rs_scaffold_outcome::unavailable;
+  };
+  if(!min_leaves||min_leaves>max_leaves){
+    fail(err,errc::malformed,0,"RS chart prefix needs a positive inclusive common-clade band");return rejected();
+  }
+  uint32_t slot{};if(!graph_slot(destination,slot,err)||!inspect_rs_part_bank(handle,report.before,err))return rejected();
+  report.after=report.before;report.report_copy_bytes=sizeof(report.before);memory_->note_copy(report.report_copy_bytes);
+  const auto& active=*part_bank_->active;report.normalization=active.carrier.metrics().normalization;
+  clamp_bank_kernel(limits,options_);
+  if(limits.work.max_work>part_bank_->limits.kernel.work.max_work)limits.work=part_bank_->limits.kernel.work;
+  if(limits.max_classes>part_bank_->limits.kernel.max_classes)limits.max_classes=part_bank_->limits.kernel.max_classes;
+  if(limits.tile_classes>part_bank_->limits.kernel.tile_classes)limits.tile_classes=part_bank_->limits.kernel.tile_classes;
+  report.max_work=limits.work.max_work;report.max_classes=limits.max_classes;report.tile_classes=limits.tile_classes;
+  if(!options_.controller_bytes||!options_.score_bytes||!options_.output_bytes){
+    fail(err,errc::resource_limit,0,"RS chart prefix needs positive controller, query and output budgets");return rejected();
+  }
+  uint64_t extra{};
+  if(!checked_add(options_.controller_bytes,options_.score_bytes,extra)||!checked_add(extra,options_.output_bytes,extra)||
+      !checked_add(reserved_bytes(),extra,report.reserved_bytes)){
+    fail(err,errc::overflow,0,"RS chart prefix aggregate reservations overflow");return rejected();
+  }
+  if(!admission(extra,false,err))return rejected();
+  memory_budget controller{options_.controller_bytes},query{options_.score_bytes};memory_budget* output{};rs_fold* value{};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();report.attempted=true;
+  const auto take=[&]() noexcept {
+    if(cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS chart prefix cancelled before preparation");
+    }
+    if(report.work==limits.work.max_work)
+      return fail(err,errc::resource_limit,report.work,"RS chart prefix work limit reached before preparation");
+    ++report.work;++report.control_work;return true;
+  };
+  auto outcome=rs_scaffold_outcome::unavailable;
+  const bool prepared=[&]() noexcept {
+    if(!take())return false;
+    const rs_fold* donors[64]{};
+    if(active.donors.size()>64)return fail(err,errc::resource_limit,active.donors.size(),"RS chart prefix bank source ceiling exceeded");
+    for(size_t i=0;i<active.donors.size();++i){
+      if(!take())return false;
+      donors[i]=active.donors[i];report.input_copy_bytes+=sizeof(rs_fold*);controller.note_copy(sizeof(rs_fold*));
+    }
+    auto* holder_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder_allocation)return false;
+    auto* holder=::new(holder_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    auto construction=part_bank_->limits;construction.kernel=limits;construction.kernel.work.max_work-=report.work;
+    const load_options options{.memory=output,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    outcome=rs_part_family::chart_prefix_bounds(active.carrier,donors,active.donors.size(),rs_chart_band{min_leaves,max_leaves},
+      prefix_count,prefix_ordinal,*value,options,controller,query,construction,report.prefix,err,trace);
+    report.kernel_work=report.prefix.work;
+    if(!checked_add(report.work,report.kernel_work,report.work)||report.work>limits.work.max_work)
+      return fail(err,errc::overflow,0,"RS chart prefix cumulative work overflows");
+    const auto& prefix=report.prefix;const auto& initial=prefix.initial;const auto& bounds=initial.bounds;
+    report.cancelled=report.cancelled||prefix.cancelled||initial.cancelled||bounds.cancelled;
+    if(outcome==rs_scaffold_outcome::unavailable)return false;
+    if(!value->usable()||!initial.selected_by_band||!initial.selection_completed||!bounds.domain_complete||
+        !bounds.witness_verified||!bounds.verification.completed||!bounds.returned_identity||!prefix.witness_verified||
+        prefix.outcome!=outcome||prefix.prefix_count!=prefix_count||prefix.prefix_ordinal!=prefix_ordinal||!prefix.ranked||
+        prefix.global_upper_bound!=bounds.upper_bound||prefix.global_ua_score!=bounds.verification.ua_score||
+        bounds.verification.score!=bounds.upper_bound||(bounds.lower_bound_available&&bounds.lower_bound>bounds.upper_bound)||
+        ((outcome==rs_scaffold_outcome::complete)!=prefix.completed)||
+        (prefix.returned_prefix_witness&&(!prefix.prefix_validated||prefix_ordinal!=0))||
+        (prefix.prefix_refuted&&(!prefix.completed||!prefix.prefix_lower_bound_available||prefix.prefix_lower_bound<prefix.global_upper_bound))||
+        (prefix.completed&&(!bounds.completed||!prefix.prefix_validated||!prefix.prefix_lower_bound_available||
+          (prefix.reused_initial_bound?(prefix_count!=0||prefix.tiles||prefix.classes_completed||prefix.node_class_cells||
+             prefix.prefix_lower_bound!=bounds.lower_bound):(prefix_count==0||prefix.classes_completed!=bounds.classes)))))
+      return fail(err,errc::invalid_graph,0,"RS chart prefix returned no consistent global witness and prefix proof");
+    report.output_normalization=value->metrics().normalization;return true;
+  }();
+  report.controller=budget_metrics(controller);report.query=budget_metrics(query);if(output)report.output=budget_metrics(*output);
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=0;return rejected();
+  }
+  // All temporary chart borrowers have retired. Publication installs only the
+  // independently owned GLOBAL identity, never an unverified prefix point.
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=report.retained=true;
+  report.status=report.prefix.status;report.stop_error=report.prefix.stop_error;
+  err={};reclaim_rs_budgets();return outcome;
+}
+
 bool workspace::lookup_rs_fold(const char* name,rs_fold_handle& result,error& err) const noexcept {
   if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS fold name (identifier, at most 63 bytes)");
   for(uint32_t i=0;i<16;++i)if(objects_[i].occupied()&&!strcmp(objects_[i].name,name)){

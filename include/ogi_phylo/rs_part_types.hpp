@@ -270,4 +270,35 @@ struct rs_chart_metrics {
   uint64_t unique_whole_count{};
   bool selected_by_band{},selection_completed{},unique_whole_count_available{},cancelled{};
 };
+struct rs_chart_prefix_port_metrics {
+  uint64_t ordinal{},cut{},partition{},left{},right{};
+};
+struct rs_chart_prefix_trace {
+  rs_chart_trace initial;
+  buffer<rs_chart_prefix_port_metrics> assigned;
+  uint64_t assigned_copy_bytes{},copy_bytes{},capacity_bytes{},charge_bytes{};
+  bool completed{};
+  explicit rs_chart_prefix_trace(memory_budget& owner) noexcept:initial{owner},assigned{owner}{}
+  void reset() noexcept {
+    initial.reset();if(initial.domain.memory)assigned=buffer<rs_chart_prefix_port_metrics>{*initial.domain.memory};
+    assigned_copy_bytes=copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
+  }
+};
+// Initial remains the actual global identity operation. A nonzero raw prefix
+// may exclude that known tuple, so its LB and global U are separate scopes.
+// Work=initial.work+setup_work+prefix_work+control_work. No new whole score or
+// branch witness is produced; returned_prefix_witness requires zero selectors.
+struct rs_chart_prefix_metrics {
+  rs_chart_metrics initial{};
+  rs_status status{rs_status::unavailable};
+  rs_scaffold_outcome outcome{rs_scaffold_outcome::unavailable};
+  error stop_error{};
+  uint64_t prefix_count{},prefix_ordinal{},suffix_derivations{};
+  uint64_t prefix_lower_bound{},global_upper_bound{},global_ua_score{};
+  uint64_t work{},setup_work{},prefix_work{},control_work{},tiles{},classes_completed{},node_class_cells{};
+  uint64_t source_copy_bytes{},extra_copy_bytes{},trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
+  bool ranked{},prefix_ordinal_available{},suffix_count_available{},prefix_validated{},complete_assignment{};
+  bool prefix_lower_bound_available{},prefix_refuted{},returned_prefix_witness{},reused_initial_bound{};
+  bool witness_verified{},completed{},cancelled{};
+};
 } // namespace ogi_phylo
