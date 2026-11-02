@@ -323,6 +323,17 @@ struct resident_rs_part_bank_pair_add_report {
   rs_part_family_metrics secondary_before{},secondary_after{};
   uint64_t secondary_cut{__UINT64_MAX__},secondary_selector_work{};
 };
+struct resident_rs_part_bank_chart_add_report {
+  rs_part_bank_handle bank{};rs_fold_handle source{};rs_part_bank_stats before{},after{};
+  rs_normalization normalization{rs_normalization::lexical_left_comb},incoming_normalization{rs_normalization::lexical_left_comb};
+  rs_chart_source_metrics inspection{};rs_part_family_metrics preparation{};
+  error stop_error{};
+  resident_sample_budget controller{},query{};
+  uint64_t min_leaves{},max_leaves{},work{},control_work{},inspection_work{},stage_work{},report_copy_bytes{},input_copy_bytes{};
+  uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  bool attempted{},completed{},published{},source_added{},whole_duplicate{},primary_changed{},cancelled{};
+};
+static_assert(sizeof(resident_rs_part_bank_chart_add_report)<=16*1024);
 struct resident_rs_part_bank_query_report {
   rs_part_bank_handle bank{};
   rs_fold_handle result{};
@@ -2954,6 +2965,11 @@ class workspace {
   bool inspect_rs_part_bank_partition(rs_part_bank_handle,uint64_t,rs_part_partition_metrics&,error&) const noexcept;
   bool add_rs_part_bank(rs_part_bank_handle,rs_fold_handle,rs_context_limits,
       resident_rs_part_bank_report&,error&) noexcept;
+  // Retain a compatible whole-new source even when the primary anchor family
+  // is unchanged. Preserve every BEFORE common clade in this declared band;
+  // other bands/carrier changes need their own proof. Legacy adds stay held.
+  bool add_rs_part_bank_chart(rs_part_bank_handle,rs_fold_handle,uint64_t min_leaves,uint64_t max_leaves,
+      rs_context_limits,resident_rs_part_bank_chart_add_report&,error&) noexcept;
   // Retain the ordered whole donor if either the primary or this exact
   // disjoint secondary family grows. The secondary selector is call-local;
   // legacy add remains primary-only. All staged owners share the same cap.

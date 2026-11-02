@@ -386,6 +386,96 @@ bool workspace::add_rs_part_bank(rs_part_bank_handle handle,rs_fold_handle donor
   error inspect_error{};(void)inspect_rs_part_bank(handle,report.after,inspect_error);
   report.completed=prepared;reclaim_rs_budgets();return prepared;
 }
+bool workspace::add_rs_part_bank_chart(rs_part_bank_handle handle,rs_fold_handle donor_handle,
+    uint64_t min_leaves,uint64_t max_leaves,rs_context_limits kernel,
+    resident_rs_part_bank_chart_add_report& report,error& err) noexcept {
+  report={};report.bank=handle;report.source=donor_handle;report.min_leaves=min_leaves;report.max_leaves=max_leaves;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();
+  const auto rejected=[&]() noexcept {report.stop_error=err;return false;};
+  if(!min_leaves||min_leaves>max_leaves){fail(err,errc::malformed,0,"RS chart add needs a positive inclusive band");return rejected();}
+  if(!inspect_rs_part_bank(handle,report.before,err))return rejected();
+  report.after=report.before;report.controller=report.before.controller;
+  report.report_copy_bytes=2*sizeof(report.before);memory_->note_copy(report.report_copy_bytes);
+  const auto* donor=rs_fold_view(donor_handle,err);if(!donor)return rejected();
+  auto& owner=*part_bank_;auto* previous=owner.active;
+  report.normalization=previous->carrier.metrics().normalization;report.incoming_normalization=donor->metrics().normalization;
+  clamp_bank_kernel(kernel,options_);
+  if(kernel.work.max_work>owner.limits.kernel.work.max_work)kernel.work=owner.limits.kernel.work;
+  if(kernel.max_classes>owner.limits.kernel.max_classes)kernel.max_classes=owner.limits.kernel.max_classes;
+  if(kernel.tile_classes>owner.limits.kernel.tile_classes)kernel.tile_classes=owner.limits.kernel.tile_classes;
+  report.max_work=kernel.work.max_work;report.max_classes=kernel.max_classes;report.tile_classes=kernel.tile_classes;
+  if(!options_.score_bytes){fail(err,errc::resource_limit,0,"RS chart add needs a positive query budget");return rejected();}
+  if(!checked_add(reserved_bytes(),options_.score_bytes,report.reserved_bytes)){
+    fail(err,errc::overflow,0,"RS chart add reservations overflow");return rejected();
+  }
+  if(!admission(options_.score_bytes,false,err))return rejected();
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  kernel.cancellation=cancellation.get_token();report.attempted=true;
+  memory_budget query{options_.score_bytes};rs_part_bank_owner::version* staged{};
+  resident_rs_part_bank_report staging{};
+  const auto take=[&]() noexcept {
+    const auto before=report.work;const bool taken=bank_work(kernel,report.work,report.cancelled,err);
+    report.control_work+=report.work-before;return taken;
+  };
+  const bool completed=[&]() noexcept {
+    if(!take())return false;
+    if(previous->donors.size()>64||previous->number!=previous->donors.size()+1)
+      return fail(err,errc::invalid_graph,0,"RS chart add source/version invariant is invalid");
+    const rs_fold* sources[64]{};
+    for(size_t i=0;i<previous->donors.size();++i){
+      if(!take())return false;
+      sources[i]=previous->donors[i];report.input_copy_bytes+=sizeof(rs_fold*);query.note_copy(sizeof(rs_fold*));
+    }
+    auto inspection_limits=owner.limits;inspection_limits.kernel=kernel;
+    inspection_limits.kernel.work.max_work-=report.work;
+    const bool inspected=rs_part_family::inspect_chart_source(previous->carrier,sources,previous->donors.size(),*donor,
+      {min_leaves,max_leaves},query,inspection_limits,report.inspection,err);
+    report.inspection_work=report.inspection.work;
+    if(!checked_add(report.work,report.inspection_work,report.work)||report.work>kernel.work.max_work)
+      return fail(err,errc::overflow,0,"RS chart add inspection work overflows");
+    report.cancelled=report.cancelled||report.inspection.cancelled;
+    if(!inspected)return false;
+    if(!report.inspection.admissible)
+      return fail(err,errc::unsupported,report.inspection.missing_cut,
+        report.inspection.observations_compatible?"RS chart source removes a current common clade in this band":
+          "RS chart source observations or policy differ");
+    if(report.inspection.whole_duplicate){
+      if(!take())return false;
+      report.whole_duplicate=true;return true;
+    }
+    // A duplicate needs no persistent slot; a new source must fit the unchanged
+    // roster ceiling BEFORE a version/controller allocation is attempted.
+    if(previous->donors.size()>=64||previous->donors.size()>=owner.limits.max_sources)
+      return fail(err,errc::resource_limit,previous->donors.size(),"RS chart add source limit reached");
+    uint64_t next_version{};
+    if(!checked_add(previous->number,1,next_version))return fail(err,errc::overflow,0,"RS chart add version exhausted");
+    staging.work=report.work;const auto stage_begin=staging.work;
+    const bool prepared=owner.stage(previous->carrier,previous,donor,previous->cut,kernel,query,staged,staging,err);
+    report.stage_work=staging.work-stage_begin;report.work=staging.work;
+    report.preparation=staging.preparation;report.report_copy_bytes+=sizeof(report.preparation);memory_->note_copy(sizeof(report.preparation));
+    report.cancelled=report.cancelled||staging.cancelled||staging.preparation.cancelled;
+    if(!prepared)return false;
+    if(report.work>kernel.work.max_work||staged->donors.size()!=previous->donors.size()+1||
+       next_version!=staged->donors.size()+1||staged->metrics.derivations<previous->metrics.derivations)
+      return fail(err,errc::invalid_graph,0,"RS chart add staged source/family/version is inconsistent");
+    const bool primary_changed=staged->metrics.derivations>previous->metrics.derivations;
+    if(!take())return false;
+    // Inspection established same-band inclusion; the primary-family guard
+    // above remains independent. No fallible work follows active publication.
+    staged->number=next_version;owner.active=staged;staged=previous;
+    report.primary_changed=primary_changed;report.source_added=report.published=true;return true;
+  }();
+  owner.destroy(staged);report.query=budget_metrics(query);report.controller=budget_metrics(owner.controller);
+  if(!completed){
+    report.source_added=report.published=report.primary_changed=report.whole_duplicate=false;
+    withdraw_bank_preparation(report.preparation,err,report.cancelled);report.stop_error=err;
+  }
+  error inspect_error{};(void)inspect_rs_part_bank(handle,report.after,inspect_error);
+  report.report_copy_bytes+=sizeof(report.after);memory_->note_copy(sizeof(report.after));
+  report.completed=completed;reclaim_rs_budgets();return completed;
+}
+
 bool workspace::add_rs_part_bank_pair(rs_part_bank_handle handle,rs_fold_handle donor_handle,
     rs_part_anchor_selector selector,rs_context_limits kernel,resident_rs_part_bank_pair_add_report& result,error& err) noexcept {
   result={};auto& report=result.primary;report.bank=handle;report.source=donor_handle;

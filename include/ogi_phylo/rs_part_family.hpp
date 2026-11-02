@@ -156,6 +156,12 @@ class rs_part_family {
   ~rs_part_family();
   rs_part_family(const rs_part_family&)=delete;
   rs_part_family& operator=(const rs_part_family&)=delete;
+  // Same-carrier/same-band continuation preflight. Require every current
+  // BEFORE common proper clade in incoming, after complete observation/policy
+  // compatibility. Whole equality only grants source deduplication. A true
+  // return may be completed-negative; admissible is never a score certificate.
+  static bool inspect_chart_source(const rs_fold& carrier,const rs_fold* const* old_sources,size_t old_source_count,
+      const rs_fold& incoming,rs_chart_band,memory_budget& query,rs_part_family_limits,rs_chart_source_metrics&,error&) noexcept;
   // Actual-count proper disjoint ports on one immutable fixed scaffold. The
   // complete part grammars yield a per-class relaxation LB, never a coherent
   // tuple optimum. An independently scored simultaneous identity supplies U

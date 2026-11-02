@@ -141,6 +141,9 @@ struct record_histogram_report {
 class record_exact_histogram;
 struct record_exact_histogram_limits;
 struct record_exact_histogram_report;
+class dag_exact_count;
+struct dag_exact_count_limits;
+struct dag_exact_count_report;
 struct global_edge_penalty_report {
   bool attempted{},complete{},cancelled{};
   mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
@@ -270,6 +273,14 @@ class mutation_record_plan {
   // trim/the producer selector or enforce TREE-only N-1/repeated-child rules.
   bool verify_trim(const graph&, const load_options&, minimum_trim_validation_report&,
                     error&, ogi::stop_token = {}) const noexcept;
+  // Exact physical min/MAX record-optimal family cardinality directly from
+  // this prepared cost table, without trim/histogram or legacy u64 counts_.
+  // Count/ownership/limits are defined in dag_count_exact.hpp. SOURCE/PREP
+  // stay frozen through the call; QUERY differs from both. No sampler/rank
+  // extension is implied. Existing local_edges/none preparation admits wide
+  // families without first overflowing a legacy optional count table.
+  bool count_optimal_completions_exact(const load_options& query,dag_exact_count_limits,
+      dag_exact_count& fresh,dag_exact_count_report&,error&,ogi::stop_token = {}) const noexcept;
   // Minimum plan only: conditional full-tree minimum containing each physical
   // edge, minus global minimum. Above + sibling-exclusion DP reuses below.
   // Fresh means size==capacity==0 (default/prebound empty allowed); success

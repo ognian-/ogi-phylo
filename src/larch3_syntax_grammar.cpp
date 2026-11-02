@@ -97,6 +97,7 @@ constexpr atom rs_chart_prefix_bounds_keyword{atom_kind::literal,{"rs_chart_pref
 constexpr atom rs_chart_prefix_fanout_keyword{atom_kind::literal,{"rs_chart_prefix_fanout",22}};
 constexpr atom rs_chart_optimize_keyword{atom_kind::literal,{"rs_chart_optimize",17}};
 constexpr atom rs_part_bank_add_pair_keyword{atom_kind::literal, {"rs_part_bank_add_pair", 21}};
+constexpr atom rs_part_bank_add_chart_keyword{atom_kind::literal,{"rs_part_bank_add_chart",22}};
 constexpr atom rs_part_bank_joint_keyword{atom_kind::literal, {"rs_part_bank_joint", 18}};
 constexpr atom rs_part_bank_bnb_keyword{atom_kind::literal, {"rs_part_bank_bnb", 16}};
 constexpr atom rs_part_bank_global_bnb_keyword{atom_kind::literal, {"rs_part_bank_global_bnb", 23}};
@@ -512,6 +513,13 @@ constexpr production rs_chart_optimize_alternatives[]{
   {rs_chart_optimize_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_optimize_arguments,14}
 };
 static_assert(6<=max_captures&&sizeof rs_chart_optimize_arguments/sizeof *rs_chart_optimize_arguments<=max_atoms);
+constexpr atom rs_part_bank_add_chart_arguments[]{rs_part_bank_add_chart_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,closing};
+constexpr uint32_t rs_part_bank_add_chart_syntax_id=237;
+constexpr production rs_part_bank_add_chart_alternatives[]{
+  {rs_part_bank_add_chart_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_add_chart_arguments,10}
+};
+static_assert(4<=max_captures&&sizeof rs_part_bank_add_chart_arguments/sizeof *rs_part_bank_add_chart_arguments<=max_atoms);
 constexpr atom rs_chart_prefix_fanout_arguments[]{rs_chart_prefix_fanout_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,sampled_search_number4,closing};
 constexpr uint32_t rs_chart_prefix_fanout_syntax_id=235;
@@ -761,7 +769,9 @@ constexpr expression_operation expression_operations[]{
   {rs_chart_prefix_bounds_syntax_id,stats_kind,{rs_chart_prefix_bounds_alternatives,1,true},
     "expected rs_chart_prefix_bounds(DEST, BANK, MIN_LEAVES, MAX_LEAVES, PREFIX_COUNT, PREFIX_ORDINAL)",2,object_query::rs_chart_prefix_bounds},
   {rs_chart_optimize_syntax_id,stats_kind,{rs_chart_optimize_alternatives,1,true},
-    "expected rs_chart_optimize(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_PREFIXES, MAX_EXTRA_WITNESSES)",2,object_query::rs_chart_optimize}
+    "expected rs_chart_optimize(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_PREFIXES, MAX_EXTRA_WITNESSES)",2,object_query::rs_chart_optimize},
+  {rs_part_bank_add_chart_syntax_id,stats_kind,{rs_part_bank_add_chart_alternatives,1,true},
+    "expected rs_part_bank_add_chart(BANK, DONOR, MIN_LEAVES, MAX_LEAVES)",2,object_query::rs_part_bank_add_chart}
 };
 constexpr production expression_base_prefix[]{
   {uint32_t(sample_kind),0,sample_arguments,1}, {uint32_t(sample_batch_kind),0,sample_batch_arguments,1},
@@ -776,7 +786,8 @@ constexpr production expression_base_prefix[]{
   {rs_scaffold_optimize_bnb_syntax_id,0,rs_scaffold_optimize_bnb_arguments,1},
   {rs_chart_bounds_syntax_id,0,rs_chart_bounds_arguments,1},
   {rs_chart_prefix_bounds_syntax_id,0,rs_chart_prefix_bounds_arguments,1},
-  {rs_chart_optimize_syntax_id,0,rs_chart_optimize_arguments,1}
+  {rs_chart_optimize_syntax_id,0,rs_chart_optimize_arguments,1},
+  {rs_part_bank_add_chart_syntax_id,0,rs_part_bank_add_chart_arguments,1}
 };
 constexpr production expression_part_prefix[]{
   {rs_part_syntax_id,0,rs_part_arguments,1},
@@ -3177,6 +3188,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_chart_prefix_bounds:return "expected rs_chart_prefix_bounds(DEST, BANK, MIN_LEAVES, MAX_LEAVES, PREFIX_COUNT, PREFIX_ORDINAL)";
     case object_query::rs_chart_prefix_fanout:return "expected rs_chart_prefix_fanout(DEST, BANK, MIN_LEAVES, MAX_LEAVES, PARENT_COUNT, PARENT_ORDINAL, MAX_CHILDREN)";
     case object_query::rs_chart_optimize:return "expected rs_chart_optimize(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_PREFIXES, MAX_EXTRA_WITNESSES)";
+    case object_query::rs_part_bank_add_chart:return "expected rs_part_bank_add_chart(BANK, DONOR, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_part_bank_checkpoint:return "expected rs_part_bank_checkpoint(BANK, \"PATH\")";
     case object_query::rs_part_bank_checkpoint_continuation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", continuation)";
     case object_query::rs_part_bank_restore:return "expected rs_part_bank_restore(BANK, \"PATH\")";

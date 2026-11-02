@@ -17,7 +17,12 @@ struct dag_exact_count_report {
   uint64_t copied_bytes{},growth_copied_bytes{},stored_limbs{},result_limbs{};
   uint64_t payload_bytes{},workspace_bytes{},budget_current_bytes{},budget_peak_bytes{},total_ns{};
   errc problem{errc::none};uint64_t problem_offset{};
+  // False for the ALL query. Cost is checked-u64 mutation-record objective,
+  // not a biological parsimony score or a distinct-topology count.
+  bool optimal_records{},maximum_records{},exclude_ua_cost{};
+  uint64_t optimal_record_cost{};
 };
+namespace dag_count_detail { struct query; }
 class dag_exact_count;
 bool count_dag_completions_exact(const graph&,const load_options& query,dag_exact_count_limits,
     dag_exact_count& fresh,dag_exact_count_report&,error&,ogi::stop_token = {}) noexcept;
@@ -28,8 +33,7 @@ bool count_dag_completions_exact(const graph&,const load_options& query,dag_exac
 class dag_exact_count {
   buffer<uint32_t> limbs_{};
   bool ready_{};
-  friend bool count_dag_completions_exact(const graph&,const load_options&,dag_exact_count_limits,
-      dag_exact_count&,dag_exact_count_report&,error&,ogi::stop_token) noexcept;
+  friend struct dag_count_detail::query;
  public:
   dag_exact_count() noexcept = default;
   dag_exact_count(const dag_exact_count&) = delete;
@@ -62,5 +66,15 @@ class dag_exact_count {
 // Pre-admission errors preserve report/result. Any admitted failure retains the
 // actual report prefix but leaves fresh output fresh and SOURCE unchanged.
 // Only a complete root commits owned limbs, with no fallible publication step.
+//
+// mutation_record_plan::count_optimal_completions_exact uses this result and
+// these limits for only exact prepared min/MAX ties, under inherited UA cost
+// policy. It checks the stored cost recurrence against current SOURCE, then
+// marks/counts only optimal-reachable branches. Validation/cost scans still
+// visit ineligible topology; only their wide arithmetic/COUNT_LIMBS is skipped.
+// Cost scans add actual validation_nodes/validation_edges work, not a second
+// additive phase. One QUERY byte/edge eligibility table is charged. A frozen
+// SOURCE and live SOURCE/PREP remain preconditions; no version/hash authority
+// or genome-scoring validation is provided. Counts_ and sampling are unchanged.
 
 } // namespace ogi_phylo

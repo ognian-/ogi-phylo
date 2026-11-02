@@ -388,4 +388,15 @@ struct rs_chart_optimize_metrics {
   bool selected_derivation_available{},lower_bound_available{},returned_identity{},witness_verified{};
   bool completed{},optimal{},improved{},cancelled{};
 };
+// Admission inspection only: no context, objective or retained chart authority.
+// Source ordinals are0 carrier,1..source_count existing donors, then incoming.
+// A completed negative observation/clade result is distinct from a work censor.
+struct rs_chart_source_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t min_leaves{},max_leaves{},source_count{},classes{},sites{},logical_leaves{};
+  uint64_t compatibility_checks{},incompatible_source{__UINT64_MAX__},source_maps{},mapped_nodes{};
+  uint64_t candidates{},common_ports{},preserved_ports{},missing_cut{__UINT64_MAX__},duplicate_source{__UINT64_MAX__};
+  uint64_t work{},control_work{},compatibility_work{},map_work{},selection_work{},preservation_work{},duplicate_work{},source_copy_bytes{};
+  bool observations_compatible{},selection_completed{},preservation_completed{},whole_duplicate{},admissible{},completed{},cancelled{};
+};
 } // namespace ogi_phylo

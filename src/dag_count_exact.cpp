@@ -1,4 +1,5 @@
 #include <ogi_phylo/dag_count_exact.hpp>
+#include <ogi_phylo/sampling.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -103,8 +104,17 @@ struct count_work {
 };
 }
 
-bool count_dag_completions_exact(const graph& source,const load_options& options,dag_exact_count_limits limits,
-    dag_exact_count& output,dag_exact_count_report& report,error& err,ogi::stop_token stop) noexcept {
+namespace dag_count_detail {
+struct query {
+  static bool run(const graph&,const load_options&,dag_exact_count_limits,
+      dag_exact_count&,dag_exact_count_report&,error&,ogi::stop_token,
+      const uint64_t* costs,bool maximum,bool exclude_ua) noexcept;
+};
+}
+
+bool dag_count_detail::query::run(const graph& source,const load_options& options,dag_exact_count_limits limits,
+    dag_exact_count& output,dag_exact_count_report& report,error& err,ogi::stop_token stop,
+    const uint64_t* costs,bool maximum,bool exclude_ua) noexcept {
   const auto n=source.nodes.size(),e=source.edges.size();
   if(!source.finalized||!source.memory||!n||source.root>=n||source.topological.size()!=n||source.outgoing.size()!=e||
      !output.fresh()||!options.memory||options.memory==source.memory||!options.workers||options.workers>256||
@@ -117,9 +127,14 @@ bool count_dag_completions_exact(const graph& source,const load_options& options
     return fail(err,errc::overflow,0,"exact DAG count index/count plan overflows");
   report={};err={};const auto began=clock_ns();report.attempted=true;
   report.max_work=limits.max_work;report.max_count_limbs=limits.max_count_limbs;report.source_nodes=n;report.source_edges=e;
+  if(costs){
+    report.optimal_records=true;report.maximum_records=maximum;report.exclude_ua_cost=exclude_ua;
+    report.optimal_record_cost=costs[size_t(source.root)];
+  }
   const bool complete=[&]() noexcept {
     count_work work{*options.memory,limits,report,err,stop};
     buffer<uint64_t> ranks{*options.memory,true};buffer<uint8_t> reached{*options.memory,true},seen{*options.memory,true};
+    buffer<uint8_t> eligible{*options.memory,true}; // Remains unallocated for ALL.
     buffer<count_slot> slots{*options.memory,true};
     buffer<uint32_t> pool{*options.memory,true},product{*options.memory,true},sum{*options.memory,true};
     dag_exact_count candidate{};
@@ -129,7 +144,8 @@ bool count_dag_completions_exact(const graph& source,const load_options& options
         return checked_mul(count,width,part)&&checked_add(bytes,part,bytes);
       };
       if(!add_bytes(ranks.capacity(),sizeof(uint64_t))||!add_bytes(reached.capacity(),sizeof(uint8_t))||
-         !add_bytes(seen.capacity(),sizeof(uint8_t))||!add_bytes(slots.capacity(),sizeof(count_slot))||
+         !add_bytes(seen.capacity(),sizeof(uint8_t))||!add_bytes(eligible.capacity(),sizeof(uint8_t))||
+         !add_bytes(slots.capacity(),sizeof(count_slot))||
          !add_bytes(pool.capacity(),sizeof(uint32_t))||!add_bytes(product.capacity(),sizeof(uint32_t))||
          !add_bytes(sum.capacity(),sizeof(uint32_t))||!add_bytes(work.arithmetic.capacity(),sizeof(uint32_t))||
          !add_bytes(candidate.limbs_.capacity(),sizeof(uint32_t)))
@@ -168,6 +184,46 @@ bool count_dag_completions_exact(const graph& source,const load_options& options
         if(!work.spend(1,report.validation_edges))return false;
         if(!seen[at])return fail(err,errc::invalid_graph,at,"exact DAG count SOURCE edge is absent from outgoing incidence");
       }
+      if(costs){
+        if(!work.initialize(eligible,size_t(e)))return false;
+        // Recheck the prepared scalar recurrence against current SOURCE before
+        // borrowing its ties. This validates all costs, not only the eventual
+        // selected branch; no wide count is computed during this pass.
+        for(uint64_t remaining=n;remaining;--remaining){
+          if(!work.spend(1,report.validation_nodes))return false;
+          const auto id=source.topological[remaining-1];const auto& node=source.nodes[id];uint64_t total{};
+          for(uint64_t begin=0;begin<node.outgoing_count;){
+            const auto clade=source.edges[source.outgoing[node.outgoing_begin+begin]].clade;auto end=begin+1;
+            while(end<node.outgoing_count){
+              if(!work.spend(1,report.validation_edges))return false;
+              if(source.edges[source.outgoing[node.outgoing_begin+end]].clade!=clade)break;
+              ++end;
+            }
+            uint64_t best{};bool first=true;
+            for(auto at=begin;at<end;++at){
+              if(!work.spend(1,report.validation_edges))return false;
+              const auto edge_id=source.outgoing[node.outgoing_begin+at];const auto& edge=source.edges[edge_id];
+              uint64_t candidate{};
+              if(!checked_add(exclude_ua&&id==source.root?0:edge.mutation_count,costs[size_t(edge.child)],candidate))
+                return fail(err,errc::overflow,edge_id,"optimal exact DAG count prepared edge cost overflows");
+              if(first||(maximum?candidate>best:candidate<best)){best=candidate;first=false;}
+            }
+            if(!checked_add(total,best,total))
+              return fail(err,errc::overflow,id,"optimal exact DAG count prepared node cost overflows");
+            for(auto at=begin;at<end;++at){
+              if(!work.spend(1,report.validation_edges))return false;
+              const auto edge_id=source.outgoing[node.outgoing_begin+at];const auto& edge=source.edges[edge_id];
+              uint64_t candidate{};
+              if(!checked_add(exclude_ua&&id==source.root?0:edge.mutation_count,costs[size_t(edge.child)],candidate))
+                return fail(err,errc::overflow,edge_id,"optimal exact DAG count prepared tie cost overflows");
+              if(candidate==best)eligible[size_t(edge_id)]=1;
+            }
+            begin=end;
+          }
+          if(total!=costs[size_t(id)])
+            return fail(err,errc::invalid_graph,id,"optimal exact DAG count prepared costs disagree with SOURCE");
+        }
+      }
       if(!work.spend(1,report.index_work))return false;
       reached[size_t(source.root)]=1;
       for(uint64_t order=0;order<n;++order){
@@ -177,7 +233,8 @@ bool count_dag_completions_exact(const graph& source,const load_options& options
         const auto& node=source.nodes[id];
         for(uint64_t at=0;at<node.outgoing_count;++at){
           if(!work.spend(1,report.mark_edges))return false;
-          reached[size_t(source.edges[source.outgoing[node.outgoing_begin+at]].child)]=1;
+          const auto edge_id=source.outgoing[node.outgoing_begin+at];
+          if(!costs||eligible[size_t(edge_id)])reached[size_t(source.edges[edge_id].child)]=1;
         }
       }
       const uint32_t one=1;
@@ -197,7 +254,9 @@ bool count_dag_completions_exact(const graph& source,const load_options& options
           sum.clear();
           for(auto at=begin;at<end;++at){
             if(!work.spend(1,report.count_edges))return false;
-            const auto child=source.edges[source.outgoing[node.outgoing_begin+at]].child;
+            const auto edge_id=source.outgoing[node.outgoing_begin+at];
+            if(costs&&!eligible[size_t(edge_id)])continue;
+            const auto child=source.edges[edge_id].child;
             const auto slot=slots[size_t(child)];
             if(!slot.count||slot.begin>pool.size()||slot.count>pool.size()-slot.begin)
               return fail(err,errc::invalid_graph,child,"exact DAG count child is not complete");
@@ -205,6 +264,7 @@ bool count_dag_completions_exact(const graph& source,const load_options& options
             if(!work.calculate(false,{sum.data(),sum.size()},{pool.data()+slot.begin,slot.count},combined)||
                !work.assign(sum,combined))return false;
           }
+          if(costs&&!sum.size())return fail(err,errc::invalid_graph,id,"optimal exact DAG count clade has no eligible completion");
           view combined{};
           if(!work.calculate(true,{product.data(),product.size()},{sum.data(),sum.size()},combined)||
              !work.assign(product,combined))return false;
@@ -233,5 +293,21 @@ bool count_dag_completions_exact(const graph& source,const load_options& options
   }();
   report.complete=complete;report.problem=err.code;report.problem_offset=err.offset;report.total_ns=clock_ns()-began;
   report.budget_current_bytes=options.memory->current();report.budget_peak_bytes=options.memory->peak();return complete;
+}
+
+bool count_dag_completions_exact(const graph& source,const load_options& options,dag_exact_count_limits limits,
+    dag_exact_count& output,dag_exact_count_report& report,error& err,ogi::stop_token stop) noexcept {
+  return dag_count_detail::query::run(source,options,limits,output,report,err,stop,nullptr,false,false);
+}
+
+bool mutation_record_plan::count_optimal_completions_exact(const load_options& options,dag_exact_count_limits limits,
+    dag_exact_count& output,dag_exact_count_report& report,error& err,ogi::stop_token stop) const noexcept {
+  if(!source_||!source_->finalized||!source_->memory||!memory_||source_->root>=source_->nodes.size()||
+     costs_.size()!=source_->nodes.size()||!costs_.data()||options.memory==memory_||
+     (objective_!=mutation_record_objective::minimum&&objective_!=mutation_record_objective::maximum)||
+     (root_policy_!=mutation_record_root_policy::include_ua&&root_policy_!=mutation_record_root_policy::exclude_ua))
+    return fail(err,errc::invalid_graph,0,"optimal exact DAG count needs a ready frozen record plan and distinct QUERY");
+  return dag_count_detail::query::run(*source_,options,limits,output,report,err,stop,costs_.data(),
+      objective_==mutation_record_objective::maximum,root_policy_==mutation_record_root_policy::exclude_ua);
 }
 } // namespace ogi_phylo

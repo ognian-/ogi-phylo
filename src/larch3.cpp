@@ -2902,6 +2902,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_optimize)){
     resolve_expression_command(context,delta,grammar_detail::rs_chart_optimize_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_add_chart)){
+    resolve_expression_command(context,delta,grammar_detail::rs_part_bank_chart_add_semantics());return;
+  }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_prefix_fanout)){
     resolve_expression_command(context,delta,grammar_detail::rs_chart_fanout_semantics());return;
   }
@@ -3041,6 +3044,43 @@ template<class Report> bool part_bank_response_file(FILE* output,const workspace
   };
   return part_bank_response_status(output,owner,report.after,false,report.reserved_bytes)&&
     response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
+bool part_bank_chart_add_response(FILE* output,const char* name,const resident_rs_part_bank_chart_add_report& report) noexcept {
+  const auto& inspection=report.inspection;const auto& family=report.preparation;
+  if(fprintf(output,"rs_part_bank_add_chart %s status=complete scope=same_carrier_declared_common_clade_band source_policy=ordered_whole_contributors bound_authority=none carrier_normalization=%s incoming_normalization=%s",name,
+      normalization_name(report.normalization),normalization_name(report.incoming_normalization))<0)return false;
+  const response_number fields[]{
+    {"min_leaves",report.min_leaves},{"max_leaves",report.max_leaves},
+    {"before_version",report.before.version},{"after_version",report.after.version},
+    {"before_donors",report.before.donor_count},{"after_donors",report.after.donor_count},
+    {"before_anchor",report.before.anchor_cut},{"after_anchor",report.after.anchor_cut},
+    {"before_primary_derivations",report.before.family.derivations},{"after_primary_derivations",report.after.family.derivations},
+    {"before_cursor_available",report.before.cursor_available},{"after_cursor_available",report.after.cursor_available},
+    {"before_next_rng_state",report.before.next_rng_state},{"after_next_rng_state",report.after.next_rng_state},
+    {"before_lineage_rounds",report.before.lineage_rounds},{"after_lineage_rounds",report.after.lineage_rounds},
+    {"source_added",report.source_added},{"whole_duplicate",report.whole_duplicate},{"primary_changed",report.primary_changed},
+    {"attempted",report.attempted},{"completed",report.completed},{"published",report.published},{"cancelled",report.cancelled},
+    {"inspection_completed",inspection.completed},{"admissible",inspection.admissible},
+    {"observations_compatible",inspection.observations_compatible},{"selection_completed",inspection.selection_completed},
+    {"preservation_completed",inspection.preservation_completed},{"compatibility_checks",inspection.compatibility_checks},
+    {"incompatible_source",inspection.incompatible_source},{"source_maps",inspection.source_maps},{"mapped_nodes",inspection.mapped_nodes},
+    {"candidates",inspection.candidates},{"common_ports",inspection.common_ports},{"preserved_ports",inspection.preserved_ports},
+    {"missing_cut",inspection.missing_cut},{"inspection_whole_duplicate",inspection.whole_duplicate},{"duplicate_source",inspection.duplicate_source},
+    {"source_count",inspection.source_count},{"classes",inspection.classes},{"sites",inspection.sites},{"logical_leaves",inspection.logical_leaves},
+    {"work",report.work},{"control_work",report.control_work},{"inspection_work",report.inspection_work},{"stage_work",report.stage_work},
+    {"inspection_control_work",inspection.control_work},{"compatibility_work",inspection.compatibility_work},
+    {"map_work",inspection.map_work},{"selection_work",inspection.selection_work},
+    {"preservation_work",inspection.preservation_work},{"duplicate_work",inspection.duplicate_work},
+    {"inspection_source_copy_bytes",inspection.source_copy_bytes},{"input_copy_bytes",report.input_copy_bytes},
+    {"report_copy_bytes",report.report_copy_bytes},{"preparation_source_copy_bytes",family.source_copy_bytes},
+    {"preparation_work_subset",family.work},{"primary_prepared",family.prepared},{"primary_seed_verified",family.seed_verified},
+    {"primary_seed_total",family.seed_verification.score},{"primary_seed_ua",family.seed_verification.ua_score},
+    {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},
+    {"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
+    part_bank_response_file_budget(output,report.controller,"controller")&&
+    part_bank_response_file_budget(output,report.query,"query")&&fputc('\n',output)!=EOF;
 }
 bool part_bank_response_update(FILE* output,const workspace& owner,const resident_rs_part_bank_report& report,bool newline=true) noexcept {
   const auto& family=report.preparation;const auto& query=report.query;
@@ -5700,6 +5740,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_chart_prefix_bounds){expected.names=2;expected.numbers=4;}
     if(query==grammar_detail::object_query::rs_chart_prefix_fanout){expected.names=2;expected.numbers=5;}
     if(query==grammar_detail::object_query::rs_chart_optimize){expected.names=2;expected.numbers=4;}
+    if(query==grammar_detail::object_query::rs_part_bank_add_chart){expected.names=2;expected.numbers=2;}
     if(query==grammar_detail::object_query::rs_part_display){expected.names=4;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
        query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early){expected.names=4;expected.numbers=1;}
@@ -6117,6 +6158,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         if(written>=0&&report.published)written=fprintf(output," handle=%u:%llu",fold.slot,static_cast<unsigned long long>(fold.generation));
         if(written>=0&&!sampled_round_response(output,workspace,report))written=-1;
       }
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_add_chart) {
+      rs_part_bank_handle bank_handle{};rs_fold_handle donor{};resident_rs_part_bank_chart_add_report report{};rs_context_limits limits{};
+      limits.work.max_work=__UINT64_MAX__;
+      if(!workspace.lookup_rs_part_bank(names[0],bank_handle,err)||!workspace.lookup_rs_fold(names[1],donor,err)||
+          !workspace.add_rs_part_bank_chart(bank_handle,donor,numbers[0],numbers[1],limits,report,err))return failed();
+      ++impl_->committed;
+      if(output&&!part_bank_chart_add_response(output,names[0],report))written=-1;
     } else if (kind==command_kind::stats&&bank) {
       rs_part_bank_handle bank_handle{};
       if(grammar_detail::rs_part_bank_begin_query(query)){
@@ -8270,6 +8318,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_chart_prefix_bounds(DEST,BANK,MIN,MAX,PREFIX_COUNT,PREFIX_ORDINAL); bound one nested port prefix while retaining a verified global identity point.\n"
         "rs_chart_prefix_fanout(DEST,BANK,MIN,MAX,PARENT_COUNT,PARENT_ORDINAL,MAX_CHILDREN); bound immediate siblings with one chart and retain a verified global identity.\n"
         "rs_chart_optimize(DEST,BANK,MIN,MAX,MAX_PREFIXES,MAX_EXTRA_WITNESSES); search coherent nested choices with prefix and fresh-witness limits.\n"
+        "rs_part_bank_add_chart(BANK,DONOR,MIN,MAX); retain a whole contributor while preserving this band's current common-clade language.\n"
         "rs_sampled_search(DEST,CURSOR,ROUNDS); continue its owned policy/RNG with a fresh whole and a new invocation allowance; source remains branchable.\n"
         "rs_checkpoint(CURSOR,\"PATH\",continuation); save one fixed tree and completed-boundary sampled-search cursor; no local ensemble or metric authority.\n"
         "rs_search_restore(DEST,\"PATH\"); freshly verify and restore that search envelope; historical lineage counters are checkpoint-declared.\n"

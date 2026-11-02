@@ -399,6 +399,146 @@ bool fix_requested(const domain& bound,chart_query& data,meter& work) noexcept {
 }
 } // namespace
 
+bool rs_part_family::inspect_chart_source(const rs_fold& carrier,const rs_fold* const* old_sources,size_t old_source_count,
+    const rs_fold& incoming,rs_chart_band band,memory_budget& query_memory,rs_part_family_limits limits,
+    rs_chart_source_metrics& report,error& err) noexcept {
+  report={};report.min_leaves=band.min_leaves;report.max_leaves=band.max_leaves;report.source_count=old_source_count;
+  rs_envelope_limits numerical{.work=limits.kernel.work,.max_classes=limits.kernel.max_classes,
+    .tile_classes=limits.kernel.tile_classes,.cancellation=limits.kernel.cancellation,.retain_rows=false};
+  meter work{numerical,report.work,report.cancelled,err};rs_scaffold_metrics copies{};
+  source_maps maps{query_memory};buffer<uint64_t> indices{query_memory,true},common{query_memory,true};
+  const bool inspected=[&]() noexcept {
+    const auto begin=report.work;const bool controlled=work.take();report.control_work=report.work-begin;
+    if(!controlled)return false;
+    if(!band.min_leaves||band.min_leaves>band.max_leaves)
+      return fail(err,errc::malformed,0,"RS chart source needs a positive inclusive band");
+    const rs_part_family_limits ceiling{};
+    if(old_source_count>64||old_source_count>limits.max_sources||old_source_count>ceiling.max_sources)
+      return fail(err,errc::resource_limit,old_source_count,"RS chart source roster exceeds its limit");
+    if(old_source_count&&!old_sources)return fail(err,errc::invalid_graph,0,"RS chart source roster is unavailable");
+    const auto guard=[&](const rs_fold& source) noexcept {
+      if(!source.fixed_storage())return fail(err,errc::unsupported,0,"RS chart admission needs ready fixed sources");
+      if(&query_memory==source.storage_->memory_||&query_memory==source.storage_->observation_owner_->memory_)
+        return fail(err,errc::invalid_graph,0,"RS chart admission query aliases a source backing");
+      return true;
+    };
+    if(!guard(carrier)||!guard(incoming))return false;
+    const auto guard_begin=report.work;
+    const bool guarded=[&]() noexcept {
+      for(size_t i=0;i<old_source_count;++i){
+        if(!work.take())return false;
+        if(!old_sources[i])return fail(err,errc::invalid_graph,i,"RS chart prior source is unavailable");
+        if(!guard(*old_sources[i]))return false;
+      }
+      return true;
+    }();
+    report.control_work+=report.work-guard_begin;if(!guarded)return false;
+    report.classes=carrier.observations().class_count();report.sites=carrier.observations().site_count();
+    report.logical_leaves=carrier.observations().leaf_count();
+    if(!report.classes||report.classes>numerical.max_classes)
+      return fail(err,errc::resource_limit,report.classes,"RS chart admission exceeds the complete class allowance");
+    const auto compatibility_begin=report.work;bool compatible=true;
+    const bool compared=[&]() noexcept {
+      for(size_t i=0;i<=old_source_count;++i){
+        if(!work.take())return false;
+        const auto& source=i<old_source_count?*old_sources[i]:incoming;
+        ++report.compatibility_checks;rs_compat_metrics comparison{};
+        const bool checked=carrier.compatible_with(source,query_memory,{numerical.work.max_work-report.work},comparison,err);
+        if(!add(report.work,comparison.work,err)||!checked||!work.take(0))return false;
+        if(!comparison.compatible){report.incompatible_source=i+1;compatible=false;return true;}
+      }
+      return true;
+    }();
+    report.compatibility_work=report.work-compatibility_begin;
+    if(!compared)return false;
+    if(!compatible)return work.take(0);
+    report.observations_compatible=true;
+    const auto map_begin=report.work;
+    const bool mapped=[&]() noexcept {
+      for(size_t i=0;i<old_source_count+2;++i){
+        if(!work.take())return false;
+        const auto& source=!i?carrier:i<=old_source_count?*old_sources[i-1]:incoming;uint64_t index{};
+        if(!maps.include(source,index,work,copies)||!indices.push(index,err)||!copied(query_memory,sizeof(index),copies,err))return false;
+      }
+      return work.take(0);
+    }();
+    report.map_work=report.work-map_begin;if(!mapped)return false;
+    const auto& current=*maps.entries[size_t(indices[0])];const auto selection_begin=report.work;
+    const bool selected=[&]() noexcept {
+      for(const auto id:current.tree.preorder){
+        if(!work.take())return false;
+        const auto* node=carrier.node(id);
+        if(id==carrier.root()||node->logical_leaf!=none||node->clade.count<band.min_leaves||node->clade.count>band.max_leaves)continue;
+        ++report.candidates;bool shared=true;
+        for(size_t i=1;i<=old_source_count;++i){
+          if(!work.take())return false;
+          const auto& source=*maps.entries[size_t(indices[i])];uint64_t found{};
+          if(!locate(carrier,id,source.source,source.tree,found,work))return false;
+          if(found==none){shared=false;break;}
+        }
+        if(shared){
+          if(!common.push(id,err)||!copied(query_memory,sizeof(id),copies,err))return false;
+          ++report.common_ports;
+        }
+      }
+      return work.take(0);
+    }();
+    report.selection_work=report.work-selection_begin;if(!selected)return false;
+    report.selection_completed=true;const auto& added=*maps.entries[size_t(indices[old_source_count+1])];
+    const auto preservation_begin=report.work;
+    const bool preserved=[&]() noexcept {
+      for(const auto cut:common){
+        if(!work.take())return false;
+        uint64_t found{};if(!locate(carrier,cut,added.source,added.tree,found,work))return false;
+        if(found==none){report.missing_cut=cut;return true;}
+        ++report.preserved_ports;
+      }
+      return work.take(0);
+    }();
+    report.preservation_work=report.work-preservation_begin;if(!preserved)return false;
+    if(report.missing_cut!=none)return work.take(0);
+    report.preservation_completed=true;
+    const auto duplicate_begin=report.work;uint64_t duplicate=none;
+    const bool compared_wholes=[&]() noexcept {
+      struct pair {uint64_t left{},right{};};buffer<pair> pending{query_memory,true};
+      for(size_t i=0;i<=old_source_count;++i){
+        if(!work.take())return false;
+        const auto& source=*maps.entries[size_t(indices[i])];
+        if(source.tree.postorder.size()!=added.tree.postorder.size())continue;
+        uint64_t visited{};bool equal=true;
+        if(!pending.push({source.source.root(),added.source.root()},err)||!copied(query_memory,sizeof(pair),copies,err))return false;
+        while(!pending.empty()){
+          if(!work.take())return false;
+          const auto value=pending[pending.size()-1];pending.pop();
+          if(++visited>source.tree.postorder.size())return fail(err,errc::invalid_graph,visited,"RS chart whole comparison repeats forms");
+          const auto* a=source.source.node(value.left);const auto* b=added.source.node(value.right);
+          if(!a||!b)return fail(err,errc::invalid_graph,0,"RS chart whole comparison lost a source form");
+          if(a->logical_leaf!=b->logical_leaf){equal=false;break;}
+          if(a->logical_leaf!=none)continue;
+          uint64_t left[2]{},right[2]{};
+          if(!children(source.source,value.left,left,work)||!children(added.source,value.right,right,work))return false;
+          for(unsigned s=0;s<2;++s)
+            if(!pending.push({left[s],right[s]},err)||!copied(query_memory,sizeof(pair),copies,err))return false;
+        }
+        while(!pending.empty()){if(!work.take())return false;pending.pop();}
+        if(equal){
+          if(visited!=source.tree.postorder.size())return fail(err,errc::invalid_graph,visited,"RS chart whole comparison omitted forms");
+          duplicate=i;break;
+        }
+      }
+      return work.take(0);
+    }();
+    report.duplicate_work=report.work-duplicate_begin;if(!compared_wholes)return false;
+    report.whole_duplicate=duplicate!=none;report.duplicate_source=duplicate;report.admissible=true;return true;
+  }();
+  report.source_maps=maps.entries.size();for(const auto* source:maps.entries)report.mapped_nodes+=source->tree.postorder.size();
+  report.source_copy_bytes=copies.source_copy_bytes;report.completed=inspected;
+  if(inspected)report.status=rs_status::complete;
+  else{report.admissible=false;report.status=err.code==errc::resource_limit?rs_status::incomplete:
+    err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;}
+  return inspected;
+}
+
 struct rs_part_family::chart_fanout_request {
   memory_budget& memory;rs_chart_fanout_metrics& result;rs_chart_fanout_trace* trace{};
   uint64_t max_work{},trace_baseline{};bool trace_ready{};
