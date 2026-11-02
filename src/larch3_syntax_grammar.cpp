@@ -91,6 +91,7 @@ constexpr atom rs_sampled_round_keyword{atom_kind::literal, {"rs_sampled_round",
 constexpr atom rs_sampled_search_keyword{atom_kind::literal, {"rs_sampled_search",17}};
 constexpr atom rs_scaffold_bounds_keyword{atom_kind::literal,{"rs_scaffold_bounds",18}};
 constexpr atom rs_scaffold_optimize_keyword{atom_kind::literal,{"rs_scaffold_optimize",20}};
+constexpr atom rs_scaffold_optimize_bnb_keyword{atom_kind::literal,{"rs_scaffold_optimize_bnb",24}};
 constexpr atom rs_part_bank_add_pair_keyword{atom_kind::literal, {"rs_part_bank_add_pair", 21}};
 constexpr atom rs_part_bank_joint_keyword{atom_kind::literal, {"rs_part_bank_joint", 18}};
 constexpr atom rs_part_bank_bnb_keyword{atom_kind::literal, {"rs_part_bank_bnb", 16}};
@@ -479,6 +480,13 @@ constexpr production rs_scaffold_optimize_alternatives[]{
   {rs_scaffold_optimize_syntax_id,uint64_t{1}<<(stats_kind-1),rs_scaffold_optimize_arguments,12}
 };
 static_assert(5<=max_captures&&sizeof rs_scaffold_optimize_arguments/sizeof *rs_scaffold_optimize_arguments<=max_atoms);
+constexpr atom rs_scaffold_optimize_bnb_arguments[]{rs_scaffold_optimize_bnb_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,comma,expression2,closing};
+constexpr uint32_t rs_scaffold_optimize_bnb_syntax_id=232;
+constexpr production rs_scaffold_optimize_bnb_alternatives[]{
+  {rs_scaffold_optimize_bnb_syntax_id,uint64_t{1}<<(stats_kind-1),rs_scaffold_optimize_bnb_arguments,12}
+};
+static_assert(5<=max_captures&&sizeof rs_scaffold_optimize_bnb_arguments/sizeof *rs_scaffold_optimize_bnb_arguments<=max_atoms);
 constexpr atom rs_part_bank_add_pair_arguments[]{rs_part_bank_add_pair_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
 constexpr atom rs_part_bank_joint_arguments[]{rs_part_bank_joint_keyword,opening,range_name0,comma,range_name1,closing};
@@ -708,7 +716,9 @@ constexpr expression_operation expression_operations[]{
   {rs_scaffold_bounds_syntax_id,stats_kind,{rs_scaffold_bounds_alternatives,1,true},
     "expected rs_scaffold_bounds(DEST, BANK, MIN_LEAVES, MAX_LEAVES)",2,object_query::rs_scaffold_bounds},
   {rs_scaffold_optimize_syntax_id,stats_kind,{rs_scaffold_optimize_alternatives,1,true},
-    "expected rs_scaffold_optimize(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_EXTRA_WITNESSES)",2,object_query::rs_scaffold_optimize}
+    "expected rs_scaffold_optimize(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_EXTRA_WITNESSES)",2,object_query::rs_scaffold_optimize},
+  {rs_scaffold_optimize_bnb_syntax_id,stats_kind,{rs_scaffold_optimize_bnb_alternatives,1,true},
+    "expected rs_scaffold_optimize_bnb(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_EXTRA_WITNESSES)",2,object_query::rs_scaffold_optimize_bnb}
 };
 constexpr production expression_base_prefix[]{
   {uint32_t(sample_kind),0,sample_arguments,1}, {uint32_t(sample_batch_kind),0,sample_batch_arguments,1},
@@ -719,7 +729,8 @@ constexpr production expression_base_prefix[]{
   {uint32_t(object_query::rs_spr_descent),0,rs_spr_descent_arguments,1},
   {rs_spr_reuse_syntax_id,0,rs_spr_reuse_arguments,1},
   {rs_scaffold_bounds_syntax_id,0,rs_scaffold_bounds_arguments,1},
-  {rs_scaffold_optimize_syntax_id,0,rs_scaffold_optimize_arguments,1}
+  {rs_scaffold_optimize_syntax_id,0,rs_scaffold_optimize_arguments,1},
+  {rs_scaffold_optimize_bnb_syntax_id,0,rs_scaffold_optimize_bnb_arguments,1}
 };
 constexpr production expression_part_prefix[]{
   {rs_part_syntax_id,0,rs_part_arguments,1},
@@ -3066,6 +3077,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_search_restore:return "expected rs_search_restore(DEST, \"PATH\")";
     case object_query::rs_scaffold_bounds:return "expected rs_scaffold_bounds(DEST, BANK, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_scaffold_optimize:return "expected rs_scaffold_optimize(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_EXTRA_WITNESSES)";
+    case object_query::rs_scaffold_optimize_bnb:return "expected rs_scaffold_optimize_bnb(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_EXTRA_WITNESSES)";
     case object_query::rs_part_bank_checkpoint:return "expected rs_part_bank_checkpoint(BANK, \"PATH\")";
     case object_query::rs_part_bank_checkpoint_continuation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", continuation)";
     case object_query::rs_part_bank_restore:return "expected rs_part_bank_restore(BANK, \"PATH\")";

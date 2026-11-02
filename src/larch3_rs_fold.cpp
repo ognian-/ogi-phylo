@@ -2813,7 +2813,16 @@ rs_scaffold_outcome workspace::create_rs_scaffold_bounds(const char* destination
 rs_scaffold_outcome workspace::create_rs_scaffold_optimize(const char* destination,rs_part_bank_handle handle,
     uint64_t min_leaves,uint64_t max_leaves,uint64_t max_extra_witnesses,rs_context_limits limits,
     rs_fold_handle& result,resident_rs_scaffold_optimize_report& report,error& err,rs_scaffold_trace* trace) noexcept {
+  return create_rs_scaffold_optimize(destination,handle,min_leaves,max_leaves,max_extra_witnesses,
+    rs_scaffold_search_mode::exhaustive,limits,result,report,err,trace);
+}
+
+rs_scaffold_outcome workspace::create_rs_scaffold_optimize(const char* destination,rs_part_bank_handle handle,
+    uint64_t min_leaves,uint64_t max_leaves,uint64_t max_extra_witnesses,rs_scaffold_search_mode mode,rs_context_limits limits,
+    rs_fold_handle& result,resident_rs_scaffold_optimize_report& report,error& err,rs_scaffold_trace* trace) noexcept {
   report={};report.min_leaves=min_leaves;report.max_leaves=max_leaves;report.max_extra_witnesses=max_extra_witnesses;
+  report.optimization.mode=mode;
+  report.optimization.prefix_requested=mode==rs_scaffold_search_mode::prefix_bnb;
   timer elapsed{report.total_ns};reclaim_rs_budgets();
   if(trace)trace->reset();
   const auto rejected=[&]() noexcept {
@@ -2827,6 +2836,9 @@ rs_scaffold_outcome workspace::create_rs_scaffold_optimize(const char* destinati
         err.code==errc::resource_limit?rs_scaffold_optimize_stop::resource_limit:rs_scaffold_optimize_stop::invalid;
     report.stop_error=err;return rs_scaffold_outcome::unavailable;
   };
+  if(mode!=rs_scaffold_search_mode::exhaustive&&mode!=rs_scaffold_search_mode::prefix_bnb){
+    fail(err,errc::unsupported,0,"RS scaffold optimization mode is unsupported");return rejected();
+  }
   if(!min_leaves||min_leaves>max_leaves){fail(err,errc::malformed,0,"RS scaffold optimization needs a positive inclusive part band");return rejected();}
   uint32_t slot{};if(!graph_slot(destination,slot,err)||!inspect_rs_part_bank(handle,report.before,err))return rejected();
   report.after=report.before;report.report_copy_bytes=sizeof(report.before);memory_->note_copy(report.report_copy_bytes);
@@ -2893,7 +2905,7 @@ rs_scaffold_outcome workspace::create_rs_scaffold_optimize(const char* destinati
     const load_options options{.memory=output,.storage=options_.storage,.workers=1,
       .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
     outcome=rs_part_family::scaffold_optimize(active.carrier,donors,active.donors.size(),parts.data(),parts.size(),
-      *value,options,controller,query,part_limits,max_extra_witnesses,report.optimization,err,trace);
+      *value,options,controller,query,part_limits,max_extra_witnesses,mode,report.optimization,err,trace);
     report.kernel_work=report.optimization.work;
     if(!checked_add(report.work,report.kernel_work,report.work)||report.work>limits.work.max_work)
       return fail(err,errc::overflow,0,"RS scaffold optimization cumulative work overflows");
@@ -2901,6 +2913,7 @@ rs_scaffold_outcome workspace::create_rs_scaffold_optimize(const char* destinati
     if(outcome==rs_scaffold_outcome::unavailable)return false;
     const auto& search=report.optimization;
     if(!value->usable()||!search.initial.domain_complete||!search.witness_verified||!search.verification.completed||search.outcome!=outcome||
+        search.mode!=mode||search.prefix_requested!=(mode==rs_scaffold_search_mode::prefix_bnb)||
         ((outcome==rs_scaffold_outcome::complete)!=search.completed)||search.completed!=search.optimal||
         (search.completed&&search.stop!=rs_scaffold_optimize_stop::root_bound&&search.stop!=rs_scaffold_optimize_stop::exhausted)||
         search.verification.score!=search.upper_bound||

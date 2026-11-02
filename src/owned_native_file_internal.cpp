@@ -1,4 +1,5 @@
 #include "owned_native_file_internal.hpp"
+#include <ogi/c_string_build.hpp>
 #include <errno.h>
 
 namespace ogi_phylo::native_detail {
@@ -12,8 +13,12 @@ bool owned_native_file::create(const char* destination,error& err) noexcept {
   if(length==4096)return fail(err,errc::resource_limit,0,"native output path exceeds4095 bytes");
   constexpr char suffix[]=".tmp.XXXXXX";
   if(!destination_.resize(length+1,err)||!temporary_.resize(length+sizeof suffix,err))return false;
-  memcpy(destination_.data(),destination,length+1);memcpy(temporary_.data(),destination,length);
-  memcpy(temporary_.data()+length,suffix,sizeof suffix);memory_.note_copy(length*2+1+sizeof suffix);
+  const ogi::string_view destination_parts[]{{destination,length}};
+  const ogi::string_view temporary_parts[]{{destination,length},{suffix,sizeof suffix-1}};
+  if(!ogi::try_build_c_string(destination_.data(),destination_.size(),destination_parts,1)||
+      !ogi::try_build_c_string(temporary_.data(),temporary_.size(),temporary_parts,2))
+    return fail(err,errc::overflow,0,"native temporary path construction overflow");
+  memory_.note_copy(length*2+1+sizeof suffix);
   if(!file_.create(destination_.data(),temporary_.data()))return true;
   if(file_.error_operation()==ogi::io::owned_temporary_operation::inspect)
     return fail(err,errc::io,0,"cannot inspect owned native temporary");

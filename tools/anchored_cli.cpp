@@ -5,6 +5,7 @@
 #include <ogi_phylo/anchored_session.hpp>
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi/c_string_build.hpp>
 #include <ogi/io/buffered_fd_sink.hpp>
 #include <errno.h>
 #include <fcntl.h>
@@ -52,7 +53,11 @@ void geometry(FILE* out,const char* prefix,const graph& g){
 bool path_for(buffer<char>& path,const char* prefix,const char* suffix,error& err){
   const auto a=strlen(prefix),b=strlen(suffix);
   if(a>__SIZE_MAX__-b-1)return fail(err,errc::overflow,0,"anchored export path overflow");
-  if(!path.resize(a+b+1,err))return false;memcpy(path.data(),prefix,a);memcpy(path.data()+a,suffix,b+1);return true;
+  if(!path.resize(a+b+1,err))return false;
+  const ogi::string_view fragments[]{{prefix,a},{suffix,b}};
+  if(!ogi::try_build_c_string(path.data(),path.size(),fragments,2))
+    return fail(err,errc::overflow,0,"anchored export path overflow");
+  return true;
 }
 struct text_file {
   FILE* value{};~text_file(){if(value)fclose(value);}

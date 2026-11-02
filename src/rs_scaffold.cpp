@@ -35,7 +35,7 @@ bool copied(memory_budget& memory,uint64_t bytes,rs_scaffold_metrics& report,err
 struct compiled {
   query grammar;
   buffer<uint64_t> option_roots,port_nodes,port_map;
-  uint64_t root{none};
+  uint64_t root{none},fixed_order_end{};
   explicit compiled(memory_budget& memory) noexcept
     :grammar{memory},option_roots{memory,true},port_nodes{memory,true},port_map{memory,true}{}
 };
@@ -114,6 +114,7 @@ bool compile_domain(const rs_fold& carrier,const domain& bound,compiled& data,me
     const auto option=bound.options[i];
     if(!compile_tree(*option.source,option.node,false,data,work,report,data.option_roots[i]))return false;
   }
+  data.fixed_order_end=grammar.order.size();
   for(size_t i=0;i<bound.ports.size();++i){
     if(!work.take())return false;
     const auto& port=bound.ports[i];rs_envelope_detail::node node{};
@@ -246,7 +247,7 @@ bool fix_requested(const domain& bound,compiled& data,meter& work) noexcept {
 rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
     const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options& output,
     memory_budget& memory,memory_budget& query_memory,rs_part_family_limits limits,rs_scaffold_metrics& report,
-    error& err,rs_scaffold_trace* trace,rs_scaffold_optimize_metrics* optimization) noexcept {
+    error& err,rs_scaffold_trace* trace,rs_scaffold_optimize_metrics* optimization,rs_scaffold_search_mode mode) noexcept {
   report={};report.part_count=part_count;report.source_count=source_count;
   if(destination.attempted_){report.status=rs_status::invalid;
     fail(err,errc::invalid_graph,0,"RS scaffold output initialized twice");return rs_scaffold_outcome::unavailable;}
@@ -294,6 +295,9 @@ rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,con
     // consumes the same caller allowance before that operation begins.
     meter admission{numerical,optimization->setup_work,optimization->cancelled,err};
     if(!admission.take())return failure();
+    if(mode!=rs_scaffold_search_mode::exhaustive&&mode!=rs_scaffold_search_mode::prefix_bnb){
+      fail(err,errc::unsupported,0,"RS scaffold search mode is unavailable");return failure();
+    }
     if(part_count&&!parts){fail(err,errc::invalid_graph,0,"RS scaffold optimizer input span is unavailable");return failure();}
     for(size_t p=0;p<part_count;++p){
       if(!admission.take())return failure();
@@ -465,8 +469,17 @@ rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,con
           return fail(err,errc::overflow,0,"RS scaffold optimizer totals overflow");
         result.fixed_tiles=extra.fixed_tiles;result.fixed_classes_completed=extra.fixed_classes_completed;
         result.fixed_node_class_cells=extra.fixed_node_class_cells;
+        if(trace&&mode==rs_scaffold_search_mode::prefix_bnb){
+          uint64_t prefix_bytes{};
+          if(!checked_mul(trace->prefixes.capacity(),sizeof(rs_scaffold_prefix_metrics),prefix_bytes)||
+             !checked_add(report.trace_capacity_bytes,prefix_bytes,trace->capacity_bytes))
+            return fail(err,errc::overflow,0,"RS scaffold prefix trace capacity overflows");
+          trace->charge_bytes=trace->memory->current()-trace_baseline;
+          result.prefix_trace_rows=trace->prefixes.size();
+        }
         result.trace_copy_bytes=trace?trace->copy_bytes:report.trace_copy_bytes;
-        result.trace_capacity_bytes=report.trace_capacity_bytes;result.trace_charge_bytes=report.trace_charge_bytes;
+        result.trace_capacity_bytes=trace?trace->capacity_bytes:report.trace_capacity_bytes;
+        result.trace_charge_bytes=trace?trace->charge_bytes:report.trace_charge_bytes;
         return true;
       };
       const auto failed=[&]() noexcept {
@@ -491,10 +504,25 @@ rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,con
         result.status=rs_status::complete;result.outcome=rs_scaffold_outcome::complete;
         result.stop=stop;result.completed=result.optimal=true;
         result.lower_bound=result.upper_bound;result.lower_bound_available=true;
-        if(stop==rs_scaffold_optimize_stop::root_bound&&report.count_available&&result.visited_count_available){
-          result.root_pruned_derivations=report.derivations-result.visited_derivations;
+        if(stop==rs_scaffold_optimize_stop::root_bound)result.root_pruned_count_available=false;
+        if(stop==rs_scaffold_optimize_stop::root_bound&&report.count_available&&result.visited_count_available&&
+           result.prefix_pruned_count_available){
+          uint64_t covered{};
+          if(!checked_add(result.visited_derivations,result.prefix_pruned_derivations,covered)||covered>report.derivations){
+            fail(err,errc::invalid_graph,0,"RS scaffold prefix coverage exceeds the domain");failed();return;
+          }
+          result.root_pruned_derivations=report.derivations-covered;
           result.root_pruned_count_available=true;
         }
+        if(stop==rs_scaffold_optimize_stop::exhausted&&mode==rs_scaffold_search_mode::prefix_bnb&&
+           report.count_available&&result.visited_count_available&&result.prefix_pruned_count_available){
+          uint64_t covered{};
+          if(!checked_add(result.visited_derivations,result.prefix_pruned_derivations,covered)||covered!=report.derivations){
+            fail(err,errc::invalid_graph,0,"RS scaffold prefix exhaustion coverage differs from the domain");failed();return;
+          }
+        }
+        if(stop==rs_scaffold_optimize_stop::exhausted&&mode==rs_scaffold_search_mode::prefix_bnb)
+          result.root_pruned_count_available=true; // no root-covered descendants
       };
       if(report.equal_bounds){finish(rs_scaffold_optimize_stop::root_bound);return true;}
 
@@ -557,15 +585,273 @@ rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,con
         }
         return search_work.take(0);
       };
+      struct suffix_count {uint64_t value{};bool available{true};};
+      struct prefix_frame {uint64_t row{none};bool identity{};};
+      buffer<suffix_count> suffixes{query_memory,true};buffer<prefix_frame> frames{query_memory,true};
+      buffer<rs_envelope_detail::message> profiles{query_memory,true};
+      size_t prefix_depth=1;bool prefix_advance{};
+      const auto copy_profile=[&](rs_envelope_detail::message& to,const rs_envelope_detail::message& from) noexcept {
+        uint64_t source_bytes{},profile_bytes{};
+        if(!checked_add(extra.source_copy_bytes,sizeof(from),source_bytes)||
+           !checked_add(result.profile_copy_bytes,sizeof(from),profile_bytes))
+          return fail(err,errc::overflow,0,"RS scaffold profile copies overflow");
+        to=from;extra.source_copy_bytes=source_bytes;result.profile_copy_bytes=profile_bytes;
+        query_memory.note_copy(sizeof(from));return true;
+      };
+      // The compiled fixed-option forest precedes every mutable port/scaffold
+      // node. Reuse the same cell recurrence and its original attached message;
+      // ordinary parent joins still supply exactly one edge.
+      const auto range_tile=[&](uint64_t begin,uint64_t end,uint64_t first,uint64_t count,uint64_t& node_cells) noexcept {
+        for(uint64_t position=begin;position<end;++position){
+          const auto id=data.grammar.order[size_t(position)];
+          for(uint64_t c=0;c<count;++c){
+            if(!search_work.take()||!add(node_cells,1,err))return false;
+            rs_envelope_detail::cost_row row{};
+            if(!carrier.envelope_inside_row(carrier.observations(),data.grammar,id,first+c,c,width,plane,row,search_work))return false;
+            auto minimum=row.cost[0];for(unsigned s=1;s<4;++s)if(row.cost[s]<minimum)minimum=row.cost[s];
+            if(minimum==rs_envelope_infinity)return fail(err,errc::invalid_graph,id,"RS scaffold profile form has no state");
+            uint8_t states{};for(unsigned s=0;s<4;++s)if(row.cost[s]==minimum)states|=uint8_t(1u<<s);
+            plane[size_t(id*width+c)]={minimum,states};
+          }
+        }
+        return search_work.take(0);
+      };
+      if(mode==rs_scaffold_search_mode::prefix_bnb){
+        const auto metadata_begin=extra_work;
+        const bool metadata=[&]() noexcept {
+          if(!search_work.take())return false;
+          if(bound.ports.size()==__SIZE_MAX__)
+            return fail(err,errc::overflow,0,"RS scaffold suffix extent overflows");
+          if(!suffixes.resize(bound.ports.size()+1,err)||!frames.resize(bound.ports.size(),err))return false;
+          suffixes[bound.ports.size()]={1,true};
+          if(!copied(query_memory,sizeof(suffix_count),extra,err))return false;
+          for(size_t i=bound.ports.size();i-- >0;){
+            if(!search_work.take())return false;
+            suffix_count value{};
+            value.available=suffixes[i+1].available&&checked_mul(bound.ports[i].derivations,suffixes[i+1].value,value.value);
+            if(!value.available)value.value=0;
+            suffixes[i]=value;if(!copied(query_memory,sizeof(value),extra,err))return false;
+          }
+          return search_work.take(0);
+        }();
+        result.setup_work+=extra_work-metadata_begin;
+        if(!metadata){failed();return true;}
+        const auto profile_begin=extra_work;
+        const bool prepared=[&]() noexcept {
+          if(!search_work.take())return false;
+          result.profile_options=data.option_roots.size();uint64_t rows{},bytes{};
+          if(!checked_mul(result.profile_options,report.classes,rows)||rows>__SIZE_MAX__||
+             !checked_mul(rows,sizeof(rs_envelope_detail::message),bytes))
+            return fail(err,errc::overflow,0,"RS scaffold profile extent overflows");
+          result.profile_rows=rows;const auto baseline=query_memory.current();
+          const bool allocated=profiles.resize(size_t(rows),err);
+          result.profile_capacity_bytes=uint64_t(profiles.capacity())*sizeof(rs_envelope_detail::message);
+          result.profile_charge_bytes=query_memory.current()-baseline;
+          if(!allocated)return false;
+          result.profile_payload_bytes=bytes;
+          for(uint64_t first=0;first<report.classes;){
+            if(!search_work.take())return false;
+            ++result.profile_tiles;const auto count=report.classes-first<width?report.classes-first:width;
+            if(!range_tile(0,data.fixed_order_end,first,count,result.profile_node_class_cells))return false;
+            for(size_t option=0;option<data.option_roots.size();++option){
+              const auto root=data.option_roots[option];
+              for(uint64_t c=0;c<count;++c){
+                if(!search_work.take()||!copy_profile(profiles[size_t(uint64_t(option)*report.classes+first+c)],plane[size_t(root*width+c)]))return false;
+                ++result.profile_messages_written;
+              }
+            }
+            result.profile_classes_completed+=count;first+=count;
+          }
+          return search_work.take(0);
+        }();
+        result.profile_work=extra_work-profile_begin;
+        if(!prepared){failed();return true;}
+        result.profile_ready=true;
+      }
+      const auto select_prefix=[&](size_t depth) noexcept {
+        for(size_t i=0;i<bound.ports.size();++i){
+          if(!search_work.take())return false;
+          const auto& port=bound.ports[i];const auto& request=port.requested;
+          auto& node=data.grammar.nodes[size_t(data.port_nodes[i])];
+          if(i<depth){
+            node.partitions_begin=port_origins[i]+request.partition;node.partition_count=1;
+            const auto& partition=data.grammar.partitions[size_t(node.partitions_begin)];
+            const auto& origin=partition_origins[size_t(port.partition_begin+request.partition)];
+            for(unsigned s=0;s<2;++s){
+              if(!search_work.take())return false;
+              auto& slot=data.grammar.slots[size_t(partition.slots_begin+s)];
+              slot.children_begin=origin.children_begin[s]+(s?request.right:request.left);slot.child_count=1;
+            }
+          }else{
+            node.partitions_begin=port_origins[i];node.partition_count=port.partition_count;
+            for(uint64_t p=0;p<port.partition_count;++p){
+              if(!search_work.take())return false;
+              const auto& partition=data.grammar.partitions[size_t(node.partitions_begin+p)];
+              const auto& origin=partition_origins[size_t(port.partition_begin+p)];
+              const auto& original=bound.partitions[size_t(port.partition_begin+p)];
+              for(unsigned s=0;s<2;++s){
+                if(!search_work.take())return false;
+                auto& slot=data.grammar.slots[size_t(partition.slots_begin+s)];
+                slot.children_begin=origin.children_begin[s];slot.child_count=original.count[s];
+              }
+            }
+          }
+        }
+        return search_work.take(0);
+      };
+      const auto cached_pass=[&](bool leaf,uint64_t& total) noexcept {
+        if(!search_work.take())return false;
+        uint64_t sum{};
+        for(uint64_t first=0;first<report.classes;){
+          if(!search_work.take())return false;
+          auto& tiles=leaf?extra.fixed_tiles:result.bound_tiles;
+          auto& completed_classes=leaf?extra.fixed_classes_completed:result.bound_classes_completed;
+          auto& node_cells=leaf?extra.fixed_node_class_cells:result.bound_node_class_cells;
+          ++tiles;const auto count=report.classes-first<width?report.classes-first:width;
+          for(size_t option=0;option<data.option_roots.size();++option){
+            const auto root=data.option_roots[option];
+            for(uint64_t c=0;c<count;++c){
+              if(!search_work.take()||!copy_profile(plane[size_t(root*width+c)],profiles[size_t(uint64_t(option)*report.classes+first+c)]))return false;
+              ++result.profile_reads;
+            }
+          }
+          if(!range_tile(data.fixed_order_end,data.grammar.order.size(),first,count,node_cells))return false;
+          for(uint64_t c=0;c<count;++c){
+            if(!search_work.take())return false;
+            const auto* cls=carrier.observations().class_info(first+c);const auto message=plane[size_t(data.root*width+c)];
+            if(!cls||cls->reference>3||!cls->weight||!message.states||message.states>15||message.minimum==rs_envelope_infinity)
+              return fail(err,errc::invalid_graph,first+c,"RS scaffold prefix root response is invalid");
+            uint64_t closed{},weighted{};
+            if(!checked_add(message.minimum,uint64_t(!(message.states&(1u<<cls->reference))),closed)||
+               !checked_mul(closed,cls->weight,weighted)||!checked_add(sum,weighted,sum))
+              return fail(err,errc::overflow,first+c,"RS scaffold prefix weighted bound overflows");
+            ++completed_classes;
+          }
+          first+=count;
+        }
+        if(!search_work.take(0))return false;
+        total=sum;return true;
+      };
+      const auto next_prefix_leaf=[&](bool& more,uint64_t& total) noexcept {
+        more=false;
+        for(;;){
+          const auto cursor_begin=extra_work;
+          const bool cursor_ready=[&]() noexcept {
+            if(prefix_advance){
+              for(;prefix_depth;--prefix_depth){
+                if(!search_work.take())return false;
+                auto& port=bound.ports[prefix_depth-1];auto& request=port.requested;
+                const auto& partition=bound.partitions[size_t(port.partition_begin+request.partition)];
+                if(++request.right<partition.count[1])break;
+                request.right=0;
+                if(++request.left<partition.count[0])break;
+                request.left=0;
+                if(++request.partition<port.partition_count)break;
+                request.partition=0;
+              }
+              prefix_advance=false;
+            }
+            if(!prefix_depth)return search_work.take(0);
+            ordinal=0;ordinal_available=true;
+            for(size_t i=0;i<prefix_depth;++i){
+              if(!search_work.take())return false;
+              const auto& port=bound.ports[i];const auto& request=port.requested;
+              const auto& partition=bound.partitions[size_t(port.partition_begin+request.partition)];
+              uint64_t local{},offset{};
+              if(!checked_mul(request.left,partition.count[1],local)||!checked_add(local,request.right,local)||
+                 !checked_add(local,partition.metrics.derivation_offset,local))
+                return fail(err,errc::overflow,i,"RS scaffold local prefix rank overflows");
+              if(ordinal_available&&local){
+                uint64_t next{};
+                if(suffixes[i+1].available&&checked_mul(local,suffixes[i+1].value,offset)&&checked_add(ordinal,offset,next))ordinal=next;
+                else{ordinal_available=false;ordinal=none;}
+              }
+            }
+            const auto& request=bound.ports[prefix_depth-1].requested;
+            frames[prefix_depth-1].identity=(prefix_depth==1||frames[prefix_depth-2].identity)&&
+              !request.partition&&!request.left&&!request.right;
+            return search_work.take(0);
+          }();
+          result.control_work+=extra_work-cursor_begin;
+          if(!cursor_ready)return false;
+          if(!prefix_depth)return true;
+          const bool leaf=prefix_depth==bound.ports.size();const bool identity=frames[prefix_depth-1].identity;
+          if(leaf&&identity){prefix_advance=true;continue;}
+          const auto phase_begin=extra_work;
+          const auto classes_begin=leaf?extra.fixed_classes_completed:result.bound_classes_completed;
+          const auto cells_begin=leaf?extra.fixed_node_class_cells:result.bound_node_class_cells;
+          const auto tiles_begin=leaf?extra.fixed_tiles:result.bound_tiles;
+          rs_scaffold_prefix_metrics row{};uint64_t row_index=none,next_trace_copy{},next_prefix_copy{};
+          row.parent=prefix_depth>1?frames[prefix_depth-2].row:none;
+          row.depth=prefix_depth;row.part=prefix_depth-1;row.leaf=leaf;row.upper_bound=result.upper_bound;
+          const auto& request=bound.ports[prefix_depth-1].requested;
+          row.partition=request.partition;row.left=request.left;row.right=request.right;
+          row.ordinal=ordinal;row.ordinal_available=ordinal_available;
+          row.derivations=suffixes[prefix_depth].value;row.derivations_available=suffixes[prefix_depth].available;
+          const bool attempted=[&]() noexcept {
+            // Prepay final value-row update and decision controls before any
+            // bound attempt; final partial-row recording cannot fail.
+            if(!search_work.take(2))return false;
+            if(trace){
+              uint64_t placed_trace{},placed_prefix{};
+              if(!checked_add(trace->copy_bytes,sizeof(row),placed_trace)||!checked_add(placed_trace,sizeof(row),next_trace_copy)||
+                 !checked_add(result.prefix_trace_copy_bytes,sizeof(row),placed_prefix)||!checked_add(placed_prefix,sizeof(row),next_prefix_copy))
+                return fail(err,errc::overflow,0,"RS scaffold prefix trace copies overflow");
+              if(!trace->prefixes.push(row,err))return false;
+              row_index=trace->prefixes.size()-1;trace->copy_bytes=placed_trace;
+              result.prefix_trace_copy_bytes=placed_prefix;trace->memory->note_copy(sizeof(row));
+            }
+            if(prefix_depth>result.max_prefix_depth)result.max_prefix_depth=prefix_depth;
+            if(leaf)++result.fixed_attempts;else ++result.bounds_attempted;
+            return select_prefix(prefix_depth)&&cached_pass(leaf,total);
+          }();
+          row.work=extra_work-phase_begin;
+          row.tiles=(leaf?extra.fixed_tiles:result.bound_tiles)-tiles_begin;
+          row.classes_completed=(leaf?extra.fixed_classes_completed:result.bound_classes_completed)-classes_begin;
+          row.node_class_cells=(leaf?extra.fixed_node_class_cells:result.bound_node_class_cells)-cells_begin;
+          if(leaf)result.fixed_work+=row.work;else result.bound_work+=row.work;
+          row.completed=row.lower_bound_available=attempted;
+          if(attempted){row.lower_bound=total;row.pruned=!leaf&&total>=row.upper_bound;row.covered_count_available=true;}
+          if(row.pruned){
+            ++result.pruned_prefixes;row.covered_count_available=row.derivations_available;
+            if(row.covered_count_available)row.covered_derivations=row.derivations-uint64_t(identity);
+            if(result.prefix_pruned_count_available){
+              uint64_t next{};
+              if(row.covered_count_available&&checked_add(result.prefix_pruned_derivations,row.covered_derivations,next))result.prefix_pruned_derivations=next;
+              else{result.prefix_pruned_count_available=false;result.prefix_pruned_derivations=0;}
+            }
+          }
+          if(row_index!=none){
+            trace->prefixes[size_t(row_index)]=row;trace->copy_bytes=next_trace_copy;
+            result.prefix_trace_copy_bytes=next_prefix_copy;trace->memory->note_copy(sizeof(row));
+          }
+          if(!attempted)return false;
+          frames[prefix_depth-1].row=row_index;
+          if(leaf){prefix_advance=true;more=true;return true;}
+          ++result.bounds_completed;
+          if(row.pruned){prefix_advance=true;continue;}
+          const auto descend_begin=extra_work;
+          const bool descended=search_work.take();
+          result.control_work+=extra_work-descend_begin;
+          if(!descended)return false;
+          auto& child=bound.ports[prefix_depth].requested;child.partition=child.left=child.right=0;
+          frames[prefix_depth].row=none;++prefix_depth;
+        }
+      };
       for(;;){
-        const auto control_begin=extra_work;bool more{};const bool advanced=advance(more);
-        result.control_work+=extra_work-control_begin;
-        if(!advanced){failed();return true;}
-        if(!more){finish(rs_scaffold_optimize_stop::exhausted);return true;}
-        ++result.fixed_attempts;const auto tuple_begin=extra_work;uint64_t candidate_total{};
-        const bool tuple_ready=select()&&pass(true,candidate_total,search_work,extra);
-        result.fixed_work+=extra_work-tuple_begin;
+        bool more{};uint64_t candidate_total{};bool tuple_ready{};
+        if(mode==rs_scaffold_search_mode::prefix_bnb){tuple_ready=next_prefix_leaf(more,candidate_total);}
+        else{
+          const auto control_begin=extra_work;const bool advanced=advance(more);
+          result.control_work+=extra_work-control_begin;
+          if(!advanced){failed();return true;}
+          if(!more){finish(rs_scaffold_optimize_stop::exhausted);return true;}
+          ++result.fixed_attempts;const auto tuple_begin=extra_work;
+          tuple_ready=select()&&pass(true,candidate_total,search_work,extra);
+          result.fixed_work+=extra_work-tuple_begin;
+        }
         if(!tuple_ready){failed();return true;}
+        if(!more){finish(rs_scaffold_optimize_stop::exhausted);return true;}
         ++result.fixed_completed;
         if(result.visited_count_available){
           uint64_t next{};
@@ -642,16 +928,25 @@ rs_scaffold_outcome rs_part_family::scaffold_bounds(const rs_fold& carrier,const
     memory_budget& memory,memory_budget& query_memory,rs_part_family_limits limits,rs_scaffold_metrics& report,
     error& err,rs_scaffold_trace* trace) noexcept {
   return scaffold_selected(carrier,sources,source_count,parts,part_count,destination,output,memory,query_memory,
-    limits,report,err,trace,nullptr);
+    limits,report,err,trace,nullptr,rs_scaffold_search_mode::exhaustive);
 }
 
 rs_scaffold_outcome rs_part_family::scaffold_optimize(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
     const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options& output,
     memory_budget& memory,memory_budget& query_memory,rs_part_family_limits limits,uint64_t max_extra_witnesses,
     rs_scaffold_optimize_metrics& report,error& err,rs_scaffold_trace* trace) noexcept {
-  report={};report.max_extra_witnesses=max_extra_witnesses;
+  return scaffold_optimize(carrier,sources,source_count,parts,part_count,destination,output,memory,query_memory,
+    limits,max_extra_witnesses,rs_scaffold_search_mode::exhaustive,report,err,trace);
+}
+
+rs_scaffold_outcome rs_part_family::scaffold_optimize(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options& output,
+    memory_budget& memory,memory_budget& query_memory,rs_part_family_limits limits,uint64_t max_extra_witnesses,
+    rs_scaffold_search_mode mode,rs_scaffold_optimize_metrics& report,error& err,rs_scaffold_trace* trace) noexcept {
+  report={};report.max_extra_witnesses=max_extra_witnesses;report.mode=mode;
+  report.prefix_requested=mode==rs_scaffold_search_mode::prefix_bnb;
   const auto outcome=scaffold_selected(carrier,sources,source_count,parts,part_count,destination,output,memory,query_memory,
-    limits,report.initial,err,trace,&report);
+    limits,report.initial,err,trace,&report,mode);
   if(!report.initial.completed){
     const auto& initial=report.initial;
     report.status=initial.status;report.outcome=outcome;report.cancelled=report.cancelled||initial.cancelled;

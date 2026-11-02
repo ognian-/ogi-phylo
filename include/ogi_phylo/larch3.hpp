@@ -2947,6 +2947,11 @@ class workspace {
   rs_scaffold_outcome create_rs_scaffold_optimize(const char*,rs_part_bank_handle,uint64_t min_leaves,uint64_t max_leaves,
       uint64_t max_extra_witnesses,rs_context_limits,rs_fold_handle&,resident_rs_scaffold_optimize_report&,
       error&,rs_scaffold_trace* trace=nullptr) noexcept;
+  // The explicit prefix mode reuses fixed-option responses and bounds complete
+  // port prefixes; the original overload remains the exhaustive control.
+  rs_scaffold_outcome create_rs_scaffold_optimize(const char*,rs_part_bank_handle,uint64_t min_leaves,uint64_t max_leaves,
+      uint64_t max_extra_witnesses,rs_scaffold_search_mode,rs_context_limits,rs_fold_handle&,
+      resident_rs_scaffold_optimize_report&,error&,rs_scaffold_trace* trace=nullptr) noexcept;
   // Serial current-locus search. Each local family retires before the next
   // selection. One allowance returns a verified seed/current checkpoint on a
   // resource, cancellation or configured-round stop; only the final fold is

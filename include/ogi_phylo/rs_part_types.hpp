@@ -143,6 +143,7 @@ struct rs_part_triple_global_metrics {
 // IDs; each tuple names one correlated partition and its ordered slot choices.
 struct rs_scaffold_part {uint64_t cut{},partition{},left{},right{};};
 enum class rs_scaffold_outcome : uint8_t {unavailable,retained_incomplete,complete};
+enum class rs_scaffold_search_mode : uint8_t {exhaustive,prefix_bnb};
 struct rs_scaffold_part_metrics {
   rs_scaffold_part requested{};
   uint64_t ordinal{},part_leaves{},partition_begin{},partition_count{},derivations{};
@@ -151,6 +152,16 @@ struct rs_scaffold_part_metrics {
 struct rs_scaffold_partition_metrics {
   uint64_t part{},partition{},slot_leaves[2]{},slot_options[2]{},derivation_offset{},derivations{};
 };
+// One actual prefix/leaf attempt. Parent is a row index, never a borrowed
+// address. Rank/span describe the original lexical language, including any
+// already visited identity; covered counts only newly pruned descendants.
+struct rs_scaffold_prefix_metrics {
+  uint64_t parent{__UINT64_MAX__},depth{},part{},partition{},left{},right{};
+  uint64_t lower_bound{},upper_bound{},work{},tiles{},classes_completed{},node_class_cells{};
+  uint64_t ordinal{__UINT64_MAX__},derivations{},covered_derivations{};
+  bool completed{},lower_bound_available{},pruned{},leaf{};
+  bool ordinal_available{},derivations_available{},covered_count_available{};
+};
 // Optional value-only rows. The caller's explicit budget outlives this trace
 // and differs from domain/query/output/source budgets. A new operation resets
 // its previous buffers before preparing rows; no borrowed source pin escapes.
@@ -158,12 +169,13 @@ struct rs_scaffold_trace {
   memory_budget* memory{};
   buffer<rs_scaffold_part_metrics> parts;
   buffer<rs_scaffold_partition_metrics> partitions;
+  buffer<rs_scaffold_prefix_metrics> prefixes;
   uint64_t copy_bytes{},capacity_bytes{},charge_bytes{};
   bool completed{};
   explicit rs_scaffold_trace(memory_budget& owner) noexcept
-    :memory{&owner},parts{owner},partitions{owner}{}
+    :memory{&owner},parts{owner},partitions{owner},prefixes{owner}{}
   void reset() noexcept {
-    if(memory){parts=buffer<rs_scaffold_part_metrics>{*memory};partitions=buffer<rs_scaffold_partition_metrics>{*memory};}
+    if(memory){parts=buffer<rs_scaffold_part_metrics>{*memory};partitions=buffer<rs_scaffold_partition_metrics>{*memory};prefixes=buffer<rs_scaffold_prefix_metrics>{*memory};}
     copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
   }
 };
@@ -192,7 +204,8 @@ enum class rs_scaffold_optimize_stop : uint8_t {
 };
 // The initial packet is the actual identity bounds operation, including its
 // fixed pass. Extra tuple passes and witness attempts are separate executions.
-// Work is initial.work+setup_work+control_work+fixed_work+witness_work;
+// Work is initial.work+setup_work+control_work+fixed_work+witness_work+
+// profile_work+bound_work. The last two phases are zero in exhaustive mode.
 // verification_work is a subset, never another phase. Complete final bounds
 // certify this finite scaffold grammar; initial.lower_bound stays unchanged.
 // Materialization/copy/verification totals include initial; fixed and witness
@@ -200,6 +213,7 @@ enum class rs_scaffold_optimize_stop : uint8_t {
 // TOTAL, including identity and a gain denied a whole-witness allowance.
 struct rs_scaffold_optimize_metrics {
   rs_scaffold_metrics initial{};
+  rs_scaffold_search_mode mode{rs_scaffold_search_mode::exhaustive};
   rs_status status{rs_status::unavailable};
   rs_scaffold_outcome outcome{rs_scaffold_outcome::unavailable};
   rs_scaffold_optimize_stop stop{rs_scaffold_optimize_stop::none};
@@ -213,9 +227,15 @@ struct rs_scaffold_optimize_metrics {
   uint64_t lower_bound{},upper_bound{};
   uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{},source_copy_bytes{};
   uint64_t trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
+  uint64_t profile_options{},profile_rows{},profile_payload_bytes{},profile_capacity_bytes{},profile_charge_bytes{};
+  uint64_t profile_work{},profile_tiles{},profile_classes_completed{},profile_node_class_cells{};
+  uint64_t profile_messages_written{},profile_reads{},profile_copy_bytes{};
+  uint64_t bound_work{},bounds_attempted{},bounds_completed{},bound_tiles{},bound_classes_completed{},bound_node_class_cells{};
+  uint64_t pruned_prefixes{},prefix_pruned_derivations{},max_prefix_depth{},prefix_trace_rows{},prefix_trace_copy_bytes{};
   rs_score_metrics verification{};
   bool visited_count_available{true},selected_derivation_available{},root_pruned_count_available{};
   bool lower_bound_available{},returned_identity{},witness_verified{};
   bool completed{},optimal{},improved{},cancelled{};
+  bool prefix_requested{},profile_ready{},prefix_pruned_count_available{true};
 };
 } // namespace ogi_phylo

@@ -2864,6 +2864,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_scaffold_optimize)){
     resolve_expression_command(context,delta,grammar_detail::rs_scaffold_optimize_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_scaffold_optimize_bnb)){
+    resolve_expression_command(context,delta,grammar_detail::rs_scaffold_optimize_bnb_semantics());return;
+  }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_sampled_round)){
     resolve_expression_command(context,delta,grammar_detail::rs_sampled_round_semantics());return;
   }
@@ -3179,7 +3182,28 @@ bool scaffold_optimize_response(FILE* output,const char* name,const resident_rs_
     const rs_scaffold_trace& trace) noexcept {
   if(!scaffold_trace_response(output,name,trace))return false;
   const auto& search=report.optimization;const auto& initial=search.initial;
-  if(fprintf(output,"rs_scaffold_optimize %s status=%s outcome=%s stop=%s scope=fixed_scaffold_closed_part_grammars carve=resolved_current_maximal_left_to_right traversal=lexicographic_coherent_tuples pruning=root_bound_only carrier_normalization=%s output_normalization=%s handle=%u:%llu",name,
+  const bool prefix=search.mode==rs_scaffold_search_mode::prefix_bnb;
+  if(prefix){
+    for(size_t i=0;i<trace.prefixes.size();++i){
+      const auto& row=trace.prefixes[i];
+      if(fprintf(output,"rs_scaffold_prefix %s scope=whole_port_prefix_full_classes",name)<0)return false;
+      const response_number fields[]{
+        {"index",i},{"parent",row.parent},{"depth",row.depth},{"part",row.part},
+        {"partition",row.partition},{"left",row.left},{"right",row.right},
+        {"lower_bound",row.lower_bound},{"upper_bound",row.upper_bound},
+        {"lower_bound_available",row.lower_bound_available},{"completed",row.completed},{"pruned",row.pruned},{"leaf",row.leaf},
+        {"ordinal",row.ordinal},{"ordinal_available",row.ordinal_available},
+        {"derivations",row.derivations},{"derivations_available",row.derivations_available},
+        {"covered_derivations",row.covered_derivations},{"covered_count_available",row.covered_count_available},
+        {"work",row.work},{"tiles",row.tiles},{"classes_completed",row.classes_completed},{"node_class_cells",row.node_class_cells}
+      };
+      if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
+    }
+    if(fprintf(output,"rs_scaffold_optimize_bnb %s status=%s outcome=%s stop=%s scope=fixed_scaffold_closed_part_grammars carve=resolved_current_maximal_left_to_right mode=prefix_bnb bound_scope=whole_port_prefix_full_classes reuse=fixed_option_root_profiles traversal=lexicographic_coherent_tuples pruning=whole_port_prefix carrier_normalization=%s output_normalization=%s handle=%u:%llu",name,
+        search.completed?"complete":"incomplete",search.completed?"complete":"retained_incomplete",scaffold_optimize_stop_name(search.stop),
+        normalization_name(report.normalization),normalization_name(report.output_normalization),report.result.slot,
+        static_cast<unsigned long long>(report.result.generation))<0)return false;
+  }else if(fprintf(output,"rs_scaffold_optimize %s status=%s outcome=%s stop=%s scope=fixed_scaffold_closed_part_grammars carve=resolved_current_maximal_left_to_right traversal=lexicographic_coherent_tuples pruning=root_bound_only carrier_normalization=%s output_normalization=%s handle=%u:%llu",name,
       search.completed?"complete":"incomplete",search.completed?"complete":"retained_incomplete",scaffold_optimize_stop_name(search.stop),
       normalization_name(report.normalization),normalization_name(report.output_normalization),report.result.slot,
       static_cast<unsigned long long>(report.result.generation))<0)return false;
@@ -3231,7 +3255,24 @@ bool scaffold_optimize_response(FILE* output,const char* name,const resident_rs_
     {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},
     {"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
   };
-  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
+  if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false))return false;
+  if(prefix){
+    const response_number prefix_fields[]{
+      {"prefix_requested",search.prefix_requested},{"profile_ready",search.profile_ready},
+      {"profile_options",search.profile_options},{"profile_rows",search.profile_rows},
+      {"profile_payload_bytes",search.profile_payload_bytes},{"profile_capacity_bytes",search.profile_capacity_bytes},
+      {"profile_charge_bytes",search.profile_charge_bytes},{"profile_work",search.profile_work},{"profile_tiles",search.profile_tiles},
+      {"profile_classes_completed",search.profile_classes_completed},{"profile_node_class_cells",search.profile_node_class_cells},
+      {"profile_messages_written",search.profile_messages_written},{"profile_reads",search.profile_reads},{"profile_copy_bytes_subset",search.profile_copy_bytes},
+      {"bound_work",search.bound_work},{"bounds_attempted",search.bounds_attempted},{"bounds_completed",search.bounds_completed},
+      {"bound_tiles",search.bound_tiles},{"bound_classes_completed",search.bound_classes_completed},{"bound_node_class_cells",search.bound_node_class_cells},
+      {"pruned_prefixes",search.pruned_prefixes},{"prefix_pruned_derivations",search.prefix_pruned_derivations},
+      {"prefix_pruned_count_available",search.prefix_pruned_count_available},{"max_prefix_depth",search.max_prefix_depth},
+      {"prefix_trace_rows",search.prefix_trace_rows},{"prefix_trace_copy_bytes_subset",search.prefix_trace_copy_bytes}
+    };
+    if(!response_numbers(output,prefix_fields,sizeof(prefix_fields)/sizeof(*prefix_fields),false))return false;
+  }
+  return
     part_bank_response_file_budget(output,report.controller,"controller")&&
     part_bank_response_file_budget(output,report.query,"query")&&
     part_bank_response_file_budget(output,report.output,"output")&&fputc('\n',output)!=EOF;
@@ -5187,6 +5228,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_sampled_search_continue){expected.names=2;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_scaffold_bounds){expected.names=2;expected.numbers=2;}
     if(query==grammar_detail::object_query::rs_scaffold_optimize){expected.names=2;expected.numbers=3;}
+    if(query==grammar_detail::object_query::rs_scaffold_optimize_bnb){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_part_display){expected.names=4;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
        query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early){expected.names=4;expected.numbers=1;}
@@ -5537,11 +5579,14 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(outcome==rs_scaffold_outcome::unavailable)return failed();
       ++impl_->committed;
       if(output&&!scaffold_response(output,names[0],report,trace))written=-1;
-    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_scaffold_optimize) {
+    } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_scaffold_optimize||
+        query==grammar_detail::object_query::rs_scaffold_optimize_bnb)) {
       rs_part_bank_handle bank{};rs_fold_handle fold{};resident_rs_scaffold_optimize_report report{};rs_scaffold_trace trace{*memory_};
       rs_context_limits limits{};limits.work.max_work=__UINT64_MAX__;
       if(!workspace.lookup_rs_part_bank(names[1],bank,err))return failed();
-      const auto outcome=workspace.create_rs_scaffold_optimize(names[0],bank,numbers[0],numbers[1],numbers[2],limits,fold,report,err,&trace);
+      const auto mode=query==grammar_detail::object_query::rs_scaffold_optimize_bnb?
+        rs_scaffold_search_mode::prefix_bnb:rs_scaffold_search_mode::exhaustive;
+      const auto outcome=workspace.create_rs_scaffold_optimize(names[0],bank,numbers[0],numbers[1],numbers[2],mode,limits,fold,report,err,&trace);
       if(outcome==rs_scaffold_outcome::unavailable)return failed();
       ++impl_->committed;
       if(output&&!scaffold_optimize_response(output,names[0],report,trace))written=-1;
@@ -7717,6 +7762,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_sampled_search(DEST,CARRIER,SEED,ROUNDS,DRAWS,MIN,MAX); serial current-locus search, ROUNDS1..8, one allowance and an owned verified checkpoint; local banks retire each round.\n"
         "rs_scaffold_bounds(DEST,BANK,MIN,MAX); full-pattern bounds for maximal proper closed parts and an owned simultaneous identity witness.\n"
         "rs_scaffold_optimize(DEST,BANK,MIN,MAX,MAX_EXTRA_WITNESSES); optimize coherent choices for maximal proper closed parts with a budget for additional whole-verified witnesses.\n"
+        "rs_scaffold_optimize_bnb(DEST,BANK,MIN,MAX,MAX_EXTRA_WITNESSES); search coherent choices using full-pattern port-prefix bounds and the same witness budget.\n"
         "rs_sampled_search(DEST,CURSOR,ROUNDS); continue its owned policy/RNG with a fresh whole and a new invocation allowance; source remains branchable.\n"
         "rs_checkpoint(CURSOR,\"PATH\",continuation); save one fixed tree and completed-boundary sampled-search cursor; no local ensemble or metric authority.\n"
         "rs_search_restore(DEST,\"PATH\"); freshly verify and restore that search envelope; historical lineage counters are checkpoint-declared.\n"
