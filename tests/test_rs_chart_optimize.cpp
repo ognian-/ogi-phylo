@@ -155,7 +155,8 @@ void guards_censors(){
 void retirement(){
  stage="owned gain and trace survive every sourcewrapper retirement";const auto data=b::observations();const auto d=g::disjoint(true);memory_budget owners{64*f::mib},domain{64*f::mib},query{64*f::mib},output{32*f::mib},metadata{8*f::mib};{
   rs_fold point{};rs_chart_optimize_trace trace{metadata};{rs_fold carrier{},donor{};f::initialize(carrier,owners,b::display(15),data);f::initialize(donor,owners,b::display(),data);const rs_fold* inputs[]{&donor};rs_scaffold_part parts[4]{};unsigned zero[6]{};p::descriptors(carrier,d,0,zero,parts);rs_chart_optimize_metrics r{};error e{};CHECK(invoke(carrier,inputs,1,{parts,4},point,{.memory=&output},domain,query,{},r,e,&trace)==rs_scaffold_outcome::complete&&r.upper_bound==13&&r.improvements==1);}
-  CHECK(!owners.current()&&trace.completed&&trace.selected.size()==4&&trace.prefixes.size()==8);g::verified(point,b::display(),data);trace.reset();
+  // The live point pins original observations until its own destruction.
+  CHECK(owners.current()>0&&trace.completed&&trace.selected.size()==4&&trace.prefixes.size()==8);g::verified(point,b::display(),data);trace.reset();
  }CHECK(!owners.current()&&!domain.current()&&!query.current()&&!output.current()&&!metadata.current());
 }
 }
