@@ -96,6 +96,7 @@ constexpr atom rs_chart_bounds_keyword{atom_kind::literal,{"rs_chart_bounds",15}
 constexpr atom rs_chart_prefix_bounds_keyword{atom_kind::literal,{"rs_chart_prefix_bounds",22}};
 constexpr atom rs_chart_prefix_fanout_keyword{atom_kind::literal,{"rs_chart_prefix_fanout",22}};
 constexpr atom rs_chart_optimize_keyword{atom_kind::literal,{"rs_chart_optimize",17}};
+constexpr atom rs_part_bank_accumulate_keyword{atom_kind::literal,{"rs_part_bank_accumulate",23}};
 constexpr atom rs_part_bank_add_pair_keyword{atom_kind::literal, {"rs_part_bank_add_pair", 21}};
 constexpr atom rs_part_bank_add_chart_keyword{atom_kind::literal,{"rs_part_bank_add_chart",22}};
 constexpr atom rs_part_bank_joint_keyword{atom_kind::literal, {"rs_part_bank_joint", 18}};
@@ -520,6 +521,22 @@ constexpr production rs_part_bank_add_chart_alternatives[]{
   {rs_part_bank_add_chart_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_add_chart_arguments,10}
 };
 static_assert(4<=max_captures&&sizeof rs_part_bank_add_chart_arguments/sizeof *rs_part_bank_add_chart_arguments<=max_atoms);
+constexpr atom accumulate_numbers[]{
+  {atom_kind::native_terminal,{},{},1,1},{atom_kind::native_terminal,{},{},1,2},
+  {atom_kind::native_terminal,{},{},1,3},{atom_kind::native_terminal,{},{},1,4},
+  {atom_kind::native_terminal,{},{},1,5}
+};
+constexpr atom rs_part_bank_accumulate_arguments[]{rs_part_bank_accumulate_keyword,opening,range_name0,
+  comma,accumulate_numbers[0],comma,accumulate_numbers[1],comma,accumulate_numbers[2],
+  comma,accumulate_numbers[3],comma,accumulate_numbers[4],closing};
+constexpr uint32_t rs_part_bank_accumulate_syntax_id=238;
+constexpr production rs_part_bank_accumulate_whole[]{
+  {rs_part_bank_accumulate_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_accumulate_arguments,14}
+};
+constexpr production rs_part_bank_accumulate_prefix[]{{1,0,&rs_part_bank_accumulate_keyword,1}};
+constexpr syntax_description rs_part_bank_accumulate_keywords{rs_part_bank_accumulate_prefix,1,false};
+constexpr syntax_description rs_part_bank_accumulate_description{rs_part_bank_accumulate_whole,1,true};
+static_assert(6<=max_captures&&sizeof rs_part_bank_accumulate_arguments/sizeof *rs_part_bank_accumulate_arguments<=max_atoms);
 constexpr atom rs_chart_prefix_fanout_arguments[]{rs_chart_prefix_fanout_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,sampled_search_number4,closing};
 constexpr uint32_t rs_chart_prefix_fanout_syntax_id=235;
@@ -2668,6 +2685,46 @@ ckit::grammar::status recognize_rs_chart_fanout_command(ckit::context& context,
   return status::native_error;
 }
 
+ckit::grammar::status recognize_rs_part_bank_accumulate_command(ckit::context& context,
+    size_t begin,size_t end,rs_part_bank_accumulate_syntax& output) noexcept {
+  lexical_input lexical{&context,begin,end};size_t count{};
+  for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
+  const token_stream words{&lexical,count,token_at};syntax_matches prefix{};
+  const auto targeted=match(rs_part_bank_accumulate_keywords,words,0,count,prefix);
+  if(targeted!=status::matched)return targeted;
+  output={};output.problem=context.subject().source;
+  if(prefix.count!=1||prefix.matches[0].id!=1)return status::invalid;
+  original_arguments arguments{};const auto composed=compose_original_arguments(context,begin,end,arguments);
+  if(composed!=status::matched){output.problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const auto result=match(rs_part_bank_accumulate_description,stream,0,stream.count,matches,{argument_role,&input,2});
+  if(result==status::matched){
+    if(matches.count!=1||matches.matches[0].id!=rs_part_bank_accumulate_syntax_id||arguments.count!=6)return status::invalid;
+    rs_part_bank_accumulate_syntax prepared{};prepared.candidates=matches.matches[0].candidates;prepared.arguments=arguments;
+    for(size_t i=0;i<6;++i){
+      const auto& capture=matches.matches[0].captures[i];
+      if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+      if(!i)prepared.name=arguments.ranges[i];else prepared.expressions[i-1]=arguments.ranges[i];
+    }
+    output=prepared;return status::matched;
+  }
+  if(result==status::invalid||result==status::exhausted)return result;
+  input.diagnostic=true;syntax_matches diagnostic{};
+  const auto checked=match(rs_part_bank_accumulate_description,stream,0,stream.count,diagnostic,{argument_role,&input,2});
+  if(checked==status::invalid||checked==status::exhausted)return checked;
+  if(checked==status::matched){
+    if(diagnostic.count!=1||diagnostic.matches[0].id!=rs_part_bank_accumulate_syntax_id)return status::invalid;
+    const auto& capture=diagnostic.matches[0].captures[0];
+    if(!capture.present||capture.begin!=2||capture.end!=3)return status::invalid;
+    const auto& range=arguments.ranges[0];
+    if(range.end!=range.begin+1||context.token_at(range.begin).kind!=ckit::token_kind::identifier)
+      output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  }
+  return status::native_error;
+}
+
 ckit::grammar::status recognize_expression_command(ckit::context& context,
     size_t begin, size_t end, expression_command_syntax& output) noexcept {
   return recognize_expression_command(context,begin,end,output,output.names,3);
@@ -2763,6 +2820,8 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
 }
 
 char const* expression_command_signature(uint64_t kind,object_query query) noexcept {
+  if(kind==stats_kind&&query==object_query::rs_part_bank_accumulate)
+    return "expected rs_part_bank_accumulate(BANK, SEED, MAX_LOCI, DRAWS, MIN_LEAVES, MAX_LEAVES)";
   if(kind==stats_kind&&query==object_query::rs_chart_prefix_fanout)
     return "expected rs_chart_prefix_fanout(DEST, BANK, MIN_LEAVES, MAX_LEAVES, PARENT_COUNT, PARENT_ORDINAL, MAX_CHILDREN)";
   if(kind==stats_kind&&query==object_query::rs_sampled_search_continue)
@@ -3189,6 +3248,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_chart_prefix_fanout:return "expected rs_chart_prefix_fanout(DEST, BANK, MIN_LEAVES, MAX_LEAVES, PARENT_COUNT, PARENT_ORDINAL, MAX_CHILDREN)";
     case object_query::rs_chart_optimize:return "expected rs_chart_optimize(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_PREFIXES, MAX_EXTRA_WITNESSES)";
     case object_query::rs_part_bank_add_chart:return "expected rs_part_bank_add_chart(BANK, DONOR, MIN_LEAVES, MAX_LEAVES)";
+    case object_query::rs_part_bank_accumulate:return "expected rs_part_bank_accumulate(BANK, SEED, MAX_LOCI, DRAWS, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_part_bank_checkpoint:return "expected rs_part_bank_checkpoint(BANK, \"PATH\")";
     case object_query::rs_part_bank_checkpoint_continuation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", continuation)";
     case object_query::rs_part_bank_restore:return "expected rs_part_bank_restore(BANK, \"PATH\")";

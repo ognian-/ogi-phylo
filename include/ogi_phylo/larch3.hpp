@@ -334,6 +334,56 @@ struct resident_rs_part_bank_chart_add_report {
   bool attempted{},completed{},published{},source_added{},whole_duplicate{},primary_changed{},cancelled{};
 };
 static_assert(sizeof(resident_rs_part_bank_chart_add_report)<=16*1024);
+// Call-local value rows, never source pins or whole-score authority. IDs refer
+// to the original carrier, which does not change during an accumulation batch.
+struct rs_part_bank_accumulate_locus {
+  uint64_t ordinal{},eligible_loci{},selected_ordinal{__UINT64_MAX__},cut{__UINT64_MAX__};
+  uint64_t part_leaves{},child_leaves[2]{},initial_rng_state{},final_rng_state{},rng_draws{},selection_work{};
+  uint64_t first_proposal{},proposals_attempted{},proposals_completed{};
+  bool attempted{},completed{},selected{},no_eligible{},cancelled{};
+};
+struct rs_part_bank_accumulate_proposal {
+  uint64_t locus{},draw{},slot{__UINT64_MAX__},ordinal{__UINT64_MAX__},cut{__UINT64_MAX__},target{__UINT64_MAX__};
+  uint64_t initial_rng_state{},final_rng_state{},rng_draws{},generation_work{},inspection_work{},stage_work{};
+  uint64_t common_ports{},preserved_ports{},missing_cut{__UINT64_MAX__};
+  bool attempted{},materialized{},inspection_completed{},observations_compatible{},admissible{},rejected{};
+  bool whole_duplicate{},staged{},primary_changed{},no_eligible{},completed{},cancelled{};
+};
+// An external native trace budget is additional caller-owned memory. The CLI
+// uses its already reserved main budget. Growth is fallible and may roll back
+// the entire batch; rows retain actual attempted prefixes after such a stop.
+struct rs_part_bank_accumulate_trace {
+  memory_budget* memory{};
+  buffer<rs_part_bank_accumulate_locus> loci;
+  buffer<rs_part_bank_accumulate_proposal> proposals;
+  uint64_t copy_bytes{},capacity_bytes{},charge_bytes{};
+  bool completed{};
+  explicit rs_part_bank_accumulate_trace(memory_budget& owner) noexcept
+    :memory{&owner},loci{owner},proposals{owner}{}
+  void reset() noexcept {
+    if(memory){loci=buffer<rs_part_bank_accumulate_locus>{*memory};proposals=buffer<rs_part_bank_accumulate_proposal>{*memory};}
+    copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
+  }
+};
+enum class rs_part_bank_accumulate_stop : uint8_t {none,locus_limit,no_eligible,resource_limit,cancelled,invalid};
+struct resident_rs_part_bank_accumulate_report {
+  rs_part_bank_handle bank{};rs_part_bank_stats before{},after{};
+  rs_locus_selection_metrics selection{};rs_locus_proposal_metrics proposal{};
+  rs_chart_source_metrics inspection{};rs_part_family_metrics preparation{};
+  rs_status status{rs_status::unavailable};rs_part_bank_accumulate_stop stop{rs_part_bank_accumulate_stop::none};
+  error stop_error{};resident_sample_budget controller{},query{};
+  uint64_t min_leaves{},max_leaves{},max_loci{},draws_per_locus{},requested_proposals{};
+  uint64_t loci_attempted{},loci_completed{},draws_attempted{},proposals_completed{},materialized{};
+  uint64_t admissible{},rejected{},duplicates{},sources_staged{},sources_published{},primary_changes{};
+  uint64_t initial_rng_state{},attempted_rng_state{},next_rng_state{},rng_draws{};
+  uint64_t work{},control_work{},selection_work{},proposal_work{},inspection_work{},stage_work{};
+  uint64_t input_copy_bytes{},report_copy_bytes{},trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
+  uint64_t proposal_output_peak_sum{},proposal_output_copy_bytes{},proposal_output_allocations{};
+  uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  bool requested_proposals_available{},attempted{},completed{},published{},source_added{},primary_changed{};
+  bool no_eligible_loci{},next_rng_available{},cancelled{};
+};
+static_assert(sizeof(resident_rs_part_bank_accumulate_report)<=16*1024);
 struct resident_rs_part_bank_query_report {
   rs_part_bank_handle bank{};
   rs_fold_handle result{};
@@ -2970,6 +3020,15 @@ class workspace {
   // other bands/carrier changes need their own proof. Legacy adds stay held.
   bool add_rs_part_bank_chart(rs_part_bank_handle,rs_fold_handle,uint64_t min_leaves,uint64_t max_leaves,
       rs_context_limits,resident_rs_part_bank_chart_add_report&,error&) noexcept;
+  // Sample actual scoped SPR donors on the unchanged carrier, retaining every
+  // whole-new source that preserves the current common clades in this band.
+  // One completed batch publishes atomically. Any failure rolls back all
+  // sources; attempted RNG/work remain diagnostic, next_rng_state is available
+  // only on completion. The existing primary-anchor cursor is never changed.
+  // Materialized donors are unscored; use chart_optimize for a fresh owned UB.
+  bool accumulate_rs_part_bank_chart(rs_part_bank_handle,uint64_t seed,uint64_t max_loci,
+      uint64_t draws_per_locus,uint64_t min_leaves,uint64_t max_leaves,rs_context_limits,
+      resident_rs_part_bank_accumulate_report&,error&,rs_part_bank_accumulate_trace* =nullptr) noexcept;
   // Retain the ordered whole donor if either the primary or this exact
   // disjoint secondary family grows. The secondary selector is call-local;
   // legacy add remains primary-only. All staged owners share the same cap.

@@ -1,5 +1,6 @@
 #include <ogi_phylo/dag_count_exact.hpp>
 #include <ogi_phylo/sampling.hpp>
+#include "exact_count_work_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -8,65 +9,46 @@ struct count_slot { size_t begin{},count{}; };
 struct count_work {
   memory_budget& memory;dag_exact_count_limits limits;dag_exact_count_report& report;
   error& err;ogi::stop_token stop;
+  exact_count_work_detail::limb_work resources;
   buffer<uint32_t> arithmetic;
   count_work(memory_budget& owner,dag_exact_count_limits cap,dag_exact_count_report& observed,
       error& problem,ogi::stop_token token) noexcept
-      :memory{owner},limits{cap},report{observed},err{problem},stop{token},arithmetic{owner,true}{}
+      :memory{owner},limits{cap},report{observed},err{problem},stop{token},
+       resources{owner,cap.max_work,{report.work_units,report.count_limb_work,
+         report.count_limb_products,report.count_limb_copies,report.count_limb_zeroes,
+         report.count_limb_normalizations,report.copied_bytes,report.growth_copied_bytes,
+         report.cancelled},stop},arithmetic{owner,true}{}
+  bool accept(bool complete) noexcept {
+    if(complete)return true;
+    switch(resources.failure()){
+      case exact_count_work_detail::work_failure::cancelled:
+        return fail(err,errc::unsupported,0,"exact DAG count cancelled at a synchronous boundary");
+      case exact_count_work_detail::work_failure::work_limit:
+        return fail(err,errc::resource_limit,0,"exact DAG count WORK exhausted");
+      case exact_count_work_detail::work_failure::copy_overflow:
+        return fail(err,errc::overflow,0,"exact DAG count copy observation overflows");
+      case exact_count_work_detail::work_failure::growth_overflow:
+        return fail(err,errc::overflow,0,"exact DAG count growth observation overflows");
+      case exact_count_work_detail::work_failure::storage_limit:
+        return fail(err,errc::resource_limit,0,"exact DAG count storage capacity exhausted");
+      case exact_count_work_detail::work_failure::allocator_failure:
+      case exact_count_work_detail::work_failure::none:return false;
+    }
+    return false;
+  }
   bool cancelled() noexcept {
-    if(!stop.stop_requested())return false;
-    report.cancelled=true;fail(err,errc::unsupported,0,"exact DAG count cancelled at a synchronous boundary");return true;
+    if(!resources.cancelled())return false;
+    accept(false);return true;
   }
-  bool room(uint64_t amount) noexcept {
-    return amount<=limits.max_work-report.work_units||
-      fail(err,errc::resource_limit,0,"exact DAG count WORK exhausted");
-  }
-  bool spend(uint64_t amount,uint64_t& counter) noexcept {
-    if(cancelled()||!room(amount))return false;
-    report.work_units+=amount;counter+=amount;return true;
-  }
-  bool limb(uint64_t* subset=nullptr) noexcept {
-    if(!spend(1,report.count_limb_work))return false;
-    if(subset)++*subset;
-    return true;
-  }
-  static bool step(void* context,ogi::natural_step kind) noexcept {
-    auto& self=*static_cast<count_work*>(context);
-    if(kind==ogi::natural_step::product)return self.limb(&self.report.count_limb_products);
-    if(kind==ogi::natural_step::zero)return self.limb(&self.report.count_limb_zeroes);
-    if(kind==ogi::natural_step::normalization)return self.limb(&self.report.count_limb_normalizations);
-    return self.limb();
-  }
+  bool spend(uint64_t amount,uint64_t& counter) noexcept { return accept(resources.spend(amount,counter)); }
   bool copy_plan(size_t count,size_t width,uint64_t& bytes,uint64_t& after) noexcept {
-    return (checked_mul(count,width,bytes)&&checked_add(report.copied_bytes,bytes,after))||
-      fail(err,errc::overflow,0,"exact DAG count copy observation overflows");
-  }
-  bool reserve_words(buffer<uint32_t>& out,size_t required,size_t limit) noexcept {
-    if(required<=out.capacity())return true;
-    if(required>limit)return fail(err,errc::resource_limit,0,"exact DAG count storage capacity exhausted");
-    auto capacity=out.capacity();if(!capacity)capacity=limit<16?limit:16;
-    while(capacity<required){if(capacity>limit/2){capacity=limit;break;}capacity*=2;}
-    const auto moved=out.size();uint64_t bytes{},after{},growth{};
-    if(cancelled()||!room(moved)||!copy_plan(moved,sizeof(uint32_t),bytes,after))return false;
-    if(!checked_add(report.growth_copied_bytes,bytes,growth))
-      return fail(err,errc::overflow,0,"exact DAG count growth observation overflows");
-    if(!out.reserve(capacity,err))return false;
-    // The real growth copy has happened; observe without another fallible gate.
-    report.work_units+=moved;report.count_limb_work+=moved;report.count_limb_copies+=moved;
-    report.copied_bytes=after;report.growth_copied_bytes=growth;return true;
+    return accept(resources.copy_plan(count,width,bytes,after));
   }
   bool resize_words(buffer<uint32_t>& out,size_t required,size_t limit) noexcept {
-    if(!reserve_words(out,required,limit))return false;
-    const auto grown=required>out.size()?required-out.size():0;
-    if(!spend(grown,report.count_limb_work)||!out.resize(required,err))return false;
-    report.count_limb_zeroes+=grown;return true;
+    return accept(resources.resize_words(out,required,limit,err));
   }
   bool copy_words(uint32_t* out,view source) noexcept {
-    for(size_t i=0;i<source.count;++i){
-      uint64_t bytes{},after{};
-      if(!copy_plan(1,sizeof(uint32_t),bytes,after)||!limb(&report.count_limb_copies))return false;
-      out[i]=source.data[i];memory.note_copy(bytes);report.copied_bytes=after;
-    }
-    return true;
+    return accept(resources.copy_words(out,source));
   }
   bool assign(buffer<uint32_t>& out,view source) noexcept {
     if(source.count>limits.max_count_limbs)
@@ -84,10 +66,12 @@ struct count_work {
       return fail(err,errc::resource_limit,0,"exact DAG count COUNT_LIMBS exhausted");
     if(!resize_words(arithmetic,required,size_t(limits.max_count_limbs)+1))return false;
     const auto computed=multiply
-      ?ogi::natural_multiply(a,b,{arithmetic.data(),arithmetic.size()},size_t(limits.max_count_limbs),{this,step})
-      :ogi::natural_add(a,b,{arithmetic.data(),arithmetic.size()},size_t(limits.max_count_limbs),{this,step});
+      ?ogi::natural_multiply(a,b,{arithmetic.data(),arithmetic.size()},size_t(limits.max_count_limbs),
+          {&resources,exact_count_work_detail::limb_work::natural_step})
+      :ogi::natural_add(a,b,{arithmetic.data(),arithmetic.size()},size_t(limits.max_count_limbs),
+          {&resources,exact_count_work_detail::limb_work::natural_step});
     if(computed){result={arithmetic.data(),*computed};return true;}
-    if(computed.error()==ogi::natural_errc::interrupted)return false;
+    if(computed.error()==ogi::natural_errc::interrupted)return accept(false);
     if(computed.error()==ogi::natural_errc::result_limit)
       return fail(err,errc::resource_limit,0,"exact DAG count COUNT_LIMBS exhausted");
     return fail(err,errc::invalid_graph,0,"exact DAG count natural arithmetic storage is invalid");
