@@ -1051,3 +1051,31 @@ if(BUILD_TESTING AND TARGET test_exact_count_resource_failures)
   target_link_options(test_exact_count_resource_failures PRIVATE "LINKER:--wrap=malloc")
   set_tests_properties(test_exact_count_resource_failures PROPERTIES TIMEOUT 180)
 endif()
+
+# C281/App313 independent preserving-SPR originals; held GLOB owns natives.
+if(BUILD_TESTING AND TARGET test_rs_locus_preserving)
+  set_tests_properties(test_rs_locus_preserving PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_preserving)
+  set_tests_properties(test_larch3_rs_part_bank_preserving PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+    add_test(NAME test_rs_part_bank_preserving_oracle
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_part_bank_preserving_oracle.py")
+    set_tests_properties(test_rs_part_bank_preserving_oracle PROPERTIES TIMEOUT 120)
+  endif()
+  add_test(NAME test_larch3_rs_part_bank_preserving_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_preserving_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_part_bank_preserving_cli PROPERTIES TIMEOUT 180)
+endif()
+
+# C281/App313 independent shipped map-only sampling path originals.
+# Append after the complete reviewed production SOURCE-FIRST CMake bytes.
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET ogi-phylo)
+  add_test(NAME test_sampling_map_only_paths_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_map_only_paths_cli.py"
+      --ogi "$<TARGET_FILE:ogi-phylo>")
+  set_tests_properties(test_sampling_map_only_paths_cli PROPERTIES TIMEOUT 180)
+endif()
