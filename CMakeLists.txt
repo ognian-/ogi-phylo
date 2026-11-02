@@ -957,3 +957,22 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
       --larch3 "$<TARGET_FILE:larch3>")
   set_tests_properties(test_larch3_rs_chart_prefix_bounds_cli PROPERTIES TIMEOUT 180)
 endif()
+
+# C277/App309 independent sibling-fanout originals; held GLOB owns natives.
+if(BUILD_TESTING AND TARGET test_rs_chart_prefix_fanout)
+  set_tests_properties(test_rs_chart_prefix_fanout PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND TARGET test_larch3_rs_chart_prefix_fanout)
+  set_tests_properties(test_larch3_rs_chart_prefix_fanout PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+    add_test(NAME test_rs_chart_prefix_fanout_oracle
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_chart_prefix_fanout_oracle.py")
+    set_tests_properties(test_rs_chart_prefix_fanout_oracle PROPERTIES TIMEOUT 60)
+  endif()
+  add_test(NAME test_larch3_rs_chart_prefix_fanout_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_chart_prefix_fanout_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_chart_prefix_fanout_cli PROPERTIES TIMEOUT 180)
+endif()
