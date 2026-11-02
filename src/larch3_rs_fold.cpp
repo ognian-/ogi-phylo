@@ -3243,6 +3243,119 @@ rs_scaffold_outcome workspace::create_rs_chart_prefix_fanout(const char* destina
   err={};reclaim_rs_budgets();return outcome;
 }
 
+rs_scaffold_outcome workspace::create_rs_chart_optimize(const char* destination,rs_part_bank_handle handle,
+    uint64_t min_leaves,uint64_t max_leaves,uint64_t max_prefixes,uint64_t max_extra_witnesses,
+    rs_context_limits limits,rs_fold_handle& result,resident_rs_chart_optimize_report& report,
+    error& err,rs_chart_optimize_trace* trace) noexcept {
+  report={};report.min_leaves=min_leaves;report.max_leaves=max_leaves;
+  report.max_prefixes=max_prefixes;report.max_extra_witnesses=max_extra_witnesses;
+  report.optimization.max_prefixes=max_prefixes;report.optimization.max_extra_witnesses=max_extra_witnesses;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();if(trace)trace->reset();
+  const auto rejected=[&]() noexcept {
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    auto& search=report.optimization;search.status=report.status;search.outcome=rs_scaffold_outcome::unavailable;
+    search.completed=search.optimal=search.improved=search.lower_bound_available=search.witness_verified=search.returned_identity=false;
+    search.lower_bound=search.upper_bound=0;search.verification={};search.stop_error=report.stop_error=err;
+    if(search.stop==rs_chart_optimize_stop::none)search.stop=report.cancelled?rs_chart_optimize_stop::cancelled:
+      err.code==errc::resource_limit?rs_chart_optimize_stop::resource_limit:rs_chart_optimize_stop::invalid;
+    return rs_scaffold_outcome::unavailable;
+  };
+  if(!min_leaves||min_leaves>max_leaves){
+    fail(err,errc::malformed,0,"RS chart optimization needs a positive inclusive common-clade band");return rejected();
+  }
+  uint32_t slot{};if(!graph_slot(destination,slot,err)||!inspect_rs_part_bank(handle,report.before,err))return rejected();
+  report.after=report.before;report.report_copy_bytes=sizeof(report.before);memory_->note_copy(report.report_copy_bytes);
+  const auto& active=*part_bank_->active;report.normalization=active.carrier.metrics().normalization;
+  clamp_bank_kernel(limits,options_);
+  if(limits.work.max_work>part_bank_->limits.kernel.work.max_work)limits.work=part_bank_->limits.kernel.work;
+  if(limits.max_classes>part_bank_->limits.kernel.max_classes)limits.max_classes=part_bank_->limits.kernel.max_classes;
+  if(limits.tile_classes>part_bank_->limits.kernel.tile_classes)limits.tile_classes=part_bank_->limits.kernel.tile_classes;
+  report.max_work=limits.work.max_work;report.max_classes=limits.max_classes;report.tile_classes=limits.tile_classes;
+  if(!options_.controller_bytes||!options_.score_bytes||!options_.output_bytes){
+    fail(err,errc::resource_limit,0,"RS chart optimization needs positive controller, query and output budgets");return rejected();
+  }
+  uint64_t extra{};
+  if(!checked_add(options_.controller_bytes,options_.score_bytes,extra)||!checked_add(extra,options_.output_bytes,extra)||
+      !checked_add(reserved_bytes(),extra,report.reserved_bytes)){
+    fail(err,errc::overflow,0,"RS chart optimization aggregate reservations overflow");return rejected();
+  }
+  if(!admission(extra,false,err))return rejected();
+  memory_budget controller{options_.controller_bytes},query{options_.score_bytes};memory_budget* output{};rs_fold* value{};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();report.attempted=true;
+  const auto take=[&]() noexcept {
+    if(cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,report.work,"RS chart optimization cancelled before preparation");
+    }
+    if(report.work==limits.work.max_work)
+      return fail(err,errc::resource_limit,report.work,"RS chart optimization work limit reached before preparation");
+    ++report.work;++report.control_work;return true;
+  };
+  auto outcome=rs_scaffold_outcome::unavailable;
+  const bool prepared=[&]() noexcept {
+    if(!take())return false;
+    const rs_fold* donors[64]{};
+    if(active.donors.size()>64)return fail(err,errc::resource_limit,active.donors.size(),"RS chart optimization bank source ceiling exceeded");
+    for(size_t i=0;i<active.donors.size();++i){
+      if(!take())return false;
+      donors[i]=active.donors[i];report.input_copy_bytes+=sizeof(rs_fold*);controller.note_copy(sizeof(rs_fold*));
+    }
+    auto* holder_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder_allocation)return false;
+    auto* holder=::new(holder_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    auto construction=part_bank_->limits;construction.kernel=limits;construction.kernel.work.max_work-=report.work;
+    const load_options options{.memory=output,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    outcome=rs_part_family::chart_optimize(active.carrier,donors,active.donors.size(),rs_chart_band{min_leaves,max_leaves},
+      *value,options,controller,query,construction,max_prefixes,max_extra_witnesses,report.optimization,err,trace);
+    report.kernel_work=report.optimization.work;
+    if(!checked_add(report.work,report.kernel_work,report.work)||report.work>limits.work.max_work)
+      return fail(err,errc::overflow,0,"RS chart optimization cumulative work overflows");
+    const auto& search=report.optimization;const auto& initial=search.initial;const auto& bounds=initial.bounds;
+    report.cancelled=report.cancelled||search.cancelled||initial.cancelled||bounds.cancelled;
+    if(outcome==rs_scaffold_outcome::unavailable)return false;
+    if(!value->usable()||!initial.selected_by_band||!initial.selection_completed||!bounds.domain_complete||
+        !bounds.witness_verified||!bounds.seed_verification.completed||!bounds.returned_identity||
+        !search.witness_verified||!search.verification.completed||search.outcome!=outcome||
+        search.max_prefixes!=max_prefixes||search.max_extra_witnesses!=max_extra_witnesses||
+        search.upper_bound!=search.verification.score||search.upper_bound>bounds.upper_bound||
+        bounds.upper_bound!=bounds.seed_verification.score||
+        (bounds.lower_bound_available&&bounds.lower_bound>search.upper_bound)||
+        (search.lower_bound_available&&search.lower_bound>search.upper_bound)||
+        ((outcome==rs_scaffold_outcome::complete)!=search.completed)||
+        search.optimal!=search.completed||search.improved!=(search.improvements!=0)||
+        search.returned_identity!=(search.improvements==0)||
+        (search.returned_identity&&(!search.selected_derivation_available||search.selected_derivation))||
+        (search.completed&&(!bounds.completed||!search.lower_bound_available||search.lower_bound!=search.upper_bound||
+          (search.stop!=rs_chart_optimize_stop::root_bound&&search.stop!=rs_chart_optimize_stop::exhausted)))||
+        (!bounds.completed&&(search.prefix_transactions||search.dp_attempts||search.provisional_gains||search.witness_attempts)))
+      return fail(err,errc::invalid_graph,0,"RS chart optimization returned no consistent owned witness");
+    if(search.prefix_transactions>max_prefixes||search.dp_attempts>search.prefix_transactions||
+        search.bounds_completed>search.dp_attempts||search.pruned_prefixes>search.bounds_completed||
+        search.exact_leaves_completed>search.bounds_completed||search.witness_attempts>max_extra_witnesses||
+        search.emission_attempts>search.witness_attempts||search.emissions_completed>search.emission_attempts||
+        search.whole_score_attempts>search.emissions_completed||search.whole_scores_completed>search.whole_score_attempts||
+        search.improvements>search.whole_scores_completed||search.identity_skipped>1)
+      return fail(err,errc::invalid_graph,0,"RS chart optimization returned inconsistent execution counts");
+    report.output_normalization=value->metrics().normalization;return true;
+  }();
+  report.controller=budget_metrics(controller);report.query=budget_metrics(query);if(output)report.output=budget_metrics(*output);
+  if(!prepared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    reclaim_rs_budgets();report.output.current_bytes=0;return rejected();
+  }
+  // All chart borrowers and staged candidates have retired. Install only the
+  // retained independently whole-verified incumbent and its existing holder.
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=output;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=report.retained=true;
+  report.status=report.optimization.status;report.stop_error=report.optimization.stop_error;
+  err={};reclaim_rs_budgets();return outcome;
+}
+
 bool workspace::lookup_rs_fold(const char* name,rs_fold_handle& result,error& err) const noexcept {
   if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS fold name (identifier, at most 63 bytes)");
   for(uint32_t i=0;i<16;++i)if(objects_[i].occupied()&&!strcmp(objects_[i].name,name)){

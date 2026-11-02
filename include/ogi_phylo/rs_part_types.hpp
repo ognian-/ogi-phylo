@@ -342,4 +342,50 @@ struct rs_chart_fanout_metrics {
   bool terminal{},children_count_available{},split_lower_bound_available{},split_refuted{};
   bool witness_verified{},completed{},cancelled{};
 };
+enum class rs_chart_optimize_stop : uint8_t {
+  none,root_bound,exhausted,prefix_limit,witness_limit,resource_limit,cancelled,invalid
+};
+// A started nonroot DFS transaction. Only a completed full-class pass grants
+// lower_bound authority. Exact leaf rows remain provisional until whole-score
+// verification; upper_bound is the verified incumbent BEFORE this transaction.
+struct rs_chart_search_prefix_metrics {
+  uint64_t depth{},parent_row{__UINT64_MAX__},ordinal{},partition{},left{},right{},prefix_ordinal{};
+  uint64_t lower_bound{},upper_bound{},work{},restore_work{},bound_work{},tiles{},classes_completed{},node_class_cells{};
+  uint64_t source_copy_bytes{};
+  bool prefix_ordinal_available{},lower_bound_available{},dp_started{},completed{},pruned{},exact{},cancelled{};
+};
+struct rs_chart_optimize_trace {
+  rs_chart_trace initial;
+  buffer<rs_chart_search_prefix_metrics> prefixes;
+  buffer<rs_chart_prefix_port_metrics> selected;
+  uint64_t prefix_copy_bytes{},selected_copy_bytes{},copy_bytes{},capacity_bytes{},charge_bytes{};
+  bool completed{};
+  explicit rs_chart_optimize_trace(memory_budget& owner) noexcept:initial{owner},prefixes{owner},selected{owner}{}
+  void reset() noexcept {
+    initial.reset();if(initial.domain.memory){prefixes=buffer<rs_chart_search_prefix_metrics>{*initial.domain.memory};
+      selected=buffer<rs_chart_prefix_port_metrics>{*initial.domain.memory};}
+    prefix_copy_bytes=selected_copy_bytes=copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
+  }
+};
+// One immutable actual identity operation, then one-chart nested DFS. Work is
+// initial.work+setup_work+control_work+restore_work+bound_work+witness_work.
+// Verification is a subset of seed/witness work. Final complete lower_bound
+// certifies the coherent finite grammar; initial's relaxed bound never changes.
+// No product-sized storage or numeric covered-derivation count is implied.
+struct rs_chart_optimize_metrics {
+  rs_chart_metrics initial{};
+  rs_status status{rs_status::unavailable};rs_scaffold_outcome outcome{rs_scaffold_outcome::unavailable};
+  rs_chart_optimize_stop stop{rs_chart_optimize_stop::none};error stop_error{};
+  uint64_t max_prefixes{},max_extra_witnesses{},work{},setup_work{},control_work{},restore_work{},bound_work{},witness_work{};
+  uint64_t prefix_transactions{},dp_attempts{},bounds_completed{},pruned_prefixes{},exact_leaves_completed{},identity_skipped{},max_prefix_depth{};
+  uint64_t bound_tiles{},bound_classes_completed{},bound_node_class_cells{};
+  uint64_t provisional_gains{},witness_attempts{},emission_attempts{},emissions_completed{},whole_score_attempts{},whole_scores_completed{},improvements{};
+  uint64_t seed_emission_attempts{},seed_emissions_completed{},seed_score_attempts{},seed_scores_completed{};
+  uint64_t verification_work{},lower_bound{},upper_bound{},selected_derivation{__UINT64_MAX__};
+  uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{},source_copy_bytes{},extra_copy_bytes{};
+  uint64_t prefix_trace_rows{},trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
+  rs_score_metrics verification{};
+  bool selected_derivation_available{},lower_bound_available{},returned_identity{},witness_verified{};
+  bool completed{},optimal{},improved{},cancelled{};
+};
 } // namespace ogi_phylo

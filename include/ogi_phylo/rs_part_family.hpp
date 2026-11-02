@@ -134,9 +134,13 @@ class rs_part_family {
       rs_scaffold_metrics&,error&,rs_scaffold_trace*,bool disjoint) noexcept;
   struct chart_prefix_request;
   struct chart_fanout_request;
+  struct chart_search_request;
   static rs_scaffold_outcome chart_selected(const rs_fold&,const rs_fold* const*,size_t,
       const rs_scaffold_part*,size_t,const rs_chart_band*,rs_fold&,const load_options&,
-      memory_budget&,memory_budget&,rs_part_family_limits,rs_chart_metrics&,error&,rs_chart_trace*,chart_prefix_request*) noexcept;
+      memory_budget&,memory_budget&,rs_part_family_limits,rs_chart_metrics&,error&,rs_chart_trace*,chart_prefix_request*,chart_search_request* =nullptr) noexcept;
+  static rs_scaffold_outcome chart_optimize_selected(const rs_fold&,const rs_fold* const*,size_t,
+      const rs_scaffold_part*,size_t,const rs_chart_band*,rs_fold&,const load_options&,memory_budget&,memory_budget&,
+      rs_part_family_limits,uint64_t,uint64_t,rs_chart_optimize_metrics&,error&,rs_chart_optimize_trace*) noexcept;
   static rs_scaffold_outcome chart_prefix_selected(const rs_fold&,const rs_fold* const*,size_t,
       const rs_scaffold_part*,size_t,const rs_chart_band*,uint64_t,uint64_t,rs_fold&,const load_options&,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_chart_prefix_metrics&,error&,rs_chart_prefix_trace*,
@@ -188,6 +192,16 @@ class rs_part_family {
       rs_chart_band,uint64_t parent_count,uint64_t parent_ordinal,uint64_t max_children,
       rs_fold& destination,const load_options&,memory_budget& domain,memory_budget& query,rs_part_family_limits,
       rs_chart_fanout_metrics&,error&,rs_chart_fanout_trace* =nullptr) noexcept;
+  // One compiled laminar chart and tiled plane, with complete prefix bounds
+  // and fresh whole verification of strict coherent leaf gains. Input selectors
+  // are zero. Limits count nonroot prefix transactions and extra witness
+  // transactions separately; mandatory owned identity is outside both.
+  static rs_scaffold_outcome chart_optimize(const rs_fold&,const rs_fold* const*,size_t,
+      const rs_scaffold_part*,size_t,rs_fold&,const load_options&,memory_budget&,memory_budget&,rs_part_family_limits,
+      uint64_t max_prefixes,uint64_t max_extra_witnesses,rs_chart_optimize_metrics&,error&,rs_chart_optimize_trace* =nullptr) noexcept;
+  static rs_scaffold_outcome chart_optimize(const rs_fold&,const rs_fold* const*,size_t,
+      rs_chart_band,rs_fold&,const load_options&,memory_budget&,memory_budget&,rs_part_family_limits,
+      uint64_t max_prefixes,uint64_t max_extra_witnesses,rs_chart_optimize_metrics&,error&,rs_chart_optimize_trace* =nullptr) noexcept;
   // Optimize the same complete disjoint-port language, preserving the first
   // TOTAL winner. Input selectors must be zero. The identity is independently
   // verified before root bounds; only strict gains emit/freshly verify another
