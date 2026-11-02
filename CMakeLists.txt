@@ -895,3 +895,15 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
       --larch3 "$<TARGET_FILE:larch3>")
   set_tests_properties(test_larch3_rs_scaffold_optimize_cli PROPERTIES TIMEOUT 180)
 endif()
+
+# C274/App306 independent whole-prefix originals. Existing test GLOB supplies
+# both new native targets without altering any predecessor registration.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  add_test(NAME test_rs_scaffold_bnb_oracle
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_scaffold_bnb_oracle.py")
+  set_tests_properties(test_rs_scaffold_bnb_oracle PROPERTIES TIMEOUT 60)
+  add_test(NAME test_larch3_rs_scaffold_bnb_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_scaffold_bnb_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_scaffold_bnb_cli PROPERTIES TIMEOUT 180)
+endif()
