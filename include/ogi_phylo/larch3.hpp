@@ -415,6 +415,16 @@ struct resident_rs_scaffold_optimize_report {
   bool attempted{},carve_completed{},published{},retained{},no_ports{},cancelled{};
 };
 static_assert(sizeof(resident_rs_scaffold_optimize_report)<=16*1024);
+struct resident_rs_chart_report {
+  rs_part_bank_stats before{},after{};rs_fold_handle result{};
+  rs_normalization normalization{rs_normalization::lexical_left_comb},output_normalization{rs_normalization::lexical_left_comb};
+  rs_status status{rs_status::unavailable};rs_chart_metrics chart{};error stop_error{};
+  resident_sample_budget controller{},query{},output{};
+  uint64_t min_leaves{},max_leaves{},work{},kernel_work{},control_work{},report_copy_bytes{},input_copy_bytes{};
+  uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  bool attempted{},published{},retained{},cancelled{};
+};
+static_assert(sizeof(resident_rs_chart_report)<=16*1024);
 enum class rs_sampled_search_outcome : uint8_t { unavailable,retained_incomplete,no_eligible };
 enum class rs_sampled_search_stop : uint8_t { none,round_limit,resource_limit,cancelled,no_eligible,invalid };
 // Completed-boundary policy/cursor only. No local family or verification
@@ -2952,6 +2962,10 @@ class workspace {
   rs_scaffold_outcome create_rs_scaffold_optimize(const char*,rs_part_bank_handle,uint64_t min_leaves,uint64_t max_leaves,
       uint64_t max_extra_witnesses,rs_scaffold_search_mode,rs_context_limits,rs_fold_handle&,
       resident_rs_scaffold_optimize_report&,error&,rs_scaffold_trace* trace=nullptr) noexcept;
+  // The common-band chart includes nested clades and returns bounds plus a
+  // freshly verified identity. It does not optimize nested port choices.
+  rs_scaffold_outcome create_rs_chart_bounds(const char*,rs_part_bank_handle,uint64_t min_leaves,uint64_t max_leaves,
+      rs_context_limits,rs_fold_handle&,resident_rs_chart_report&,error&,rs_chart_trace* trace=nullptr) noexcept;
   // Serial current-locus search. Each local family retires before the next
   // selection. One allowance returns a verified seed/current checkpoint on a
   // resource, cancellation or configured-round stop; only the final fold is

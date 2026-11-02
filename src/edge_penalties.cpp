@@ -1,4 +1,5 @@
 #include <ogi_phylo/sampling.hpp>
+#include <ogi/ranges.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -10,7 +11,7 @@ uint64_t record_cost(const graph& source,const edge& e,mutation_record_root_poli
 template<class T>bool copy_table(const table<T>& source,table<T>& output,uint64_t& bytes,error& e) noexcept {
   uint64_t size{};if(source.size()!=output.size()||!checked_mul(source.size(),sizeof(T),size)||!checked_add(bytes,size,bytes))
     return fail(e,errc::overflow,0,"penalty graph payload copy plan overflows");
-  for(uint64_t i=0;i<source.size();++i)output[i]=source[i];
+  ogi::copy(source, output.begin());
   return true;
 }
 }

@@ -78,6 +78,11 @@ template<class T> class table {
     return true;
   }
   uint64_t size() const noexcept { return values_.size(); }
+  // Logical chain iteration; no contiguous-storage promise.
+  auto begin() noexcept { return values_.begin(); }
+  auto end() noexcept { return values_.end(); }
+  auto begin() const noexcept { return values_.begin(); }
+  auto end() const noexcept { return values_.end(); }
   T& operator[](uint64_t i) noexcept { return values_.at(size_t(i)); }
   const T& operator[](uint64_t i) const noexcept { return values_.at(size_t(i)); }
 };

@@ -1,5 +1,6 @@
 #include <ogi_phylo/fitch.hpp>
 #include <ogi/type_traits.hpp>
+#include <ogi/ranges.hpp>
 #include "fitch_verify_internal.hpp"
 #include "fitch_generate_internal.hpp"
 
@@ -590,9 +591,9 @@ bool tree_fitch::reassign(graph& output, const load_options& requested, const fi
     if (!copied_payload(source, payload_bytes, err) || !output.initialize(plan, options, err)) return false;
     output.format = source.format; output.reference_id = source.reference_id;
     output.reference_sequence = source.reference_sequence; output.newick = {};
-    for (uint64_t i = 0; i < plan.strings; ++i) output.strings[i] = source.strings[i];
-    for (uint64_t i = 0; i < plan.samples; ++i) output.samples[i] = source.samples[i];
-    for (uint64_t i = 0; i < plan.annotations; ++i) output.annotations[i] = source.annotations[i];
+    ogi::copy(source.strings, output.strings.begin());
+    ogi::copy(source.samples, output.samples.begin());
+    ogi::copy(source.annotations, output.annotations.begin());
     for (uint64_t i = 0; i < plan.nodes; ++i) {
       output.nodes[i] = source.nodes[i]; auto& n = output.nodes[i]; n.genome = {};
       n.incoming_begin = n.incoming_count = n.outgoing_begin = n.outgoing_count = 0;
@@ -1221,9 +1222,9 @@ bool materialize(prepared& plan,const fitch_generate_lane* lanes,size_t count,gr
     if(!copied_payload(source,payload_bytes,err) || !output.initialize(target,options,err))return false;
     output.format=source.format;output.reference_id=source.reference_id;
     output.reference_sequence=source.reference_sequence;output.newick={};
-    for(uint64_t i=0;i<target.strings;++i)output.strings[i]=source.strings[i];
-    for(uint64_t i=0;i<target.samples;++i)output.samples[i]=source.samples[i];
-    for(uint64_t i=0;i<target.annotations;++i)output.annotations[i]=source.annotations[i];
+    ogi::copy(source.strings, output.strings.begin());
+    ogi::copy(source.samples, output.samples.begin());
+    ogi::copy(source.annotations, output.annotations.begin());
     for(uint64_t i=0;i<target.nodes;++i) {
       output.nodes[i]=source.nodes[i];auto& node=output.nodes[i];node.genome={};
       node.incoming_begin=node.incoming_count=node.outgoing_begin=node.outgoing_count=0;

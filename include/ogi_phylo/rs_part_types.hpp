@@ -238,4 +238,36 @@ struct rs_scaffold_optimize_metrics {
   bool completed{},optimal{},improved{},cancelled{};
   bool prefix_requested{},profile_ready{},prefix_pruned_count_available{true};
 };
+struct rs_chart_band {uint64_t min_leaves{},max_leaves{};};
+struct rs_chart_hierarchy_metrics {
+  uint64_t ordinal{},parent{__UINT64_MAX__},depth{},compiled_node{__UINT64_MAX__};
+};
+// Separate value trace: the old scaffold trace/row types stay unchanged.
+// One explicit owner outlives both buffers; all row links are ordinals.
+struct rs_chart_trace {
+  rs_scaffold_trace domain;
+  buffer<rs_chart_hierarchy_metrics> hierarchy;
+  uint64_t hierarchy_copy_bytes{},copy_bytes{},capacity_bytes{},charge_bytes{};
+  bool completed{};
+  explicit rs_chart_trace(memory_budget& owner) noexcept:domain{owner},hierarchy{owner}{}
+  void reset() noexcept {
+    domain.reset();if(domain.memory)hierarchy=buffer<rs_chart_hierarchy_metrics>{*domain.memory};
+    hierarchy_copy_bytes=copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
+  }
+};
+// Raw local option products count derivations, including projected aliases.
+// No distinct whole-topology count is inferred. Work=selection_work+bounds.work;
+// hierarchy/map work is a subset of bounds.compile_work, verification a subset
+// of bounds.seed_work/selected_work. Trace totals include its domain subset.
+struct rs_chart_metrics {
+  rs_scaffold_metrics bounds{};
+  uint64_t work{},selection_work{},selection_compatibility_work{},selection_copy_bytes{};
+  uint64_t min_leaves{},max_leaves{},candidates{},common_ports{},excluded_ports{};
+  uint64_t maximal_ports{},nested_ports{},max_depth{},covered_leaves{},outside_leaves{};
+  uint64_t carrier_nodes{},source_maps{},source_map_nodes{},source_map_matches{};
+  uint64_t hierarchy_work{},source_map_work{},context_nodes{},child_references{};
+  uint64_t source_copy_bytes{},trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
+  uint64_t unique_whole_count{};
+  bool selected_by_band{},selection_completed{},unique_whole_count_available{},cancelled{};
+};
 } // namespace ogi_phylo

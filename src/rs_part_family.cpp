@@ -382,6 +382,12 @@ bool rs_part_family::bind_scaffold(const rs_fold& carrier,const rs_fold* const* 
     const rs_scaffold_part* parts,size_t part_count,memory_budget& memory,memory_budget& query,
     rs_part_family_limits limits,rs_scaffold_detail::domain& domain,rs_scaffold_metrics& report,
     error& err,rs_scaffold_trace* trace) noexcept {
+  return bind_closed_parts(carrier,sources,source_count,parts,part_count,memory,query,limits,domain,report,err,trace,true);
+}
+bool rs_part_family::bind_closed_parts(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+    const rs_scaffold_part* parts,size_t part_count,memory_budget& memory,memory_budget& query,
+    rs_part_family_limits limits,rs_scaffold_detail::domain& domain,rs_scaffold_metrics& report,
+    error& err,rs_scaffold_trace* trace,bool disjoint) noexcept {
   meter work{limits.kernel,report.work,report.cancelled,err};
   if(!work.take())return false;
   if((part_count&&!parts)||(source_count&&!sources))
@@ -405,22 +411,27 @@ bool rs_part_family::bind_scaffold(const rs_fold& carrier,const rs_fold* const* 
   // A fixed tree's closed clades are nested or disjoint. A canonical terminal
   // claimed twice detects duplicates, nesting and every other overlap once.
   buffer<uint8_t> occupied{query,true};
-  if(!occupied.resize(size_t(carrier.observations().leaf_count()),err))return false;
+  if(!occupied.resize(size_t(disjoint?carrier.observations().leaf_count():carrier.node_count()),err))return false;
   for(size_t p=0;p<part_count;++p){
     if(!work.take())return false;
     const auto cut=parts[p].cut;
     if(cut==carrier.root()||cut>=carrier.node_count())
       return fail(err,errc::unsupported,cut,"RS scaffold ports must be proper internal clades");
     uint64_t child[2]{};if(!children(carrier,cut,child,work))return false;
-    auto members=carrier.begin_clade(cut);uint64_t rank{},seen{};
-    while(carrier.next_clade(members,rank)){
-      if(!work.take())return false;
-      if(rank>=occupied.size()||occupied[size_t(rank)])
-        return fail(err,errc::unsupported,cut,"RS scaffold ports must be pairwise disjoint");
-      occupied[size_t(rank)]=1;++seen;
+    if(disjoint){
+      auto members=carrier.begin_clade(cut);uint64_t rank{},seen{};
+      while(carrier.next_clade(members,rank)){
+        if(!work.take())return false;
+        if(rank>=occupied.size()||occupied[size_t(rank)])
+          return fail(err,errc::unsupported,cut,"RS scaffold ports must be pairwise disjoint");
+        occupied[size_t(rank)]=1;++seen;
+      }
+      if(seen!=carrier.node(cut)->clade.count)
+        return fail(err,errc::invalid_graph,cut,"RS scaffold port member count is invalid");
+    }else{
+      if(occupied[size_t(cut)])return fail(err,errc::unsupported,cut,"RS chart ports must be unique");
+      occupied[size_t(cut)]=1;
     }
-    if(seen!=carrier.node(cut)->clade.count)
-      return fail(err,errc::invalid_graph,cut,"RS scaffold port member count is invalid");
   }
   // Even an identity-only scaffold validates supplied donors instead of
   // silently accepting a different observation or policy domain.

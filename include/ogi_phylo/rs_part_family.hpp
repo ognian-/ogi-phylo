@@ -129,6 +129,12 @@ class rs_part_family {
   static bool bind_scaffold(const rs_fold&,const rs_fold* const*,size_t,const rs_scaffold_part*,size_t,
       memory_budget&,memory_budget&,rs_part_family_limits,rs_scaffold_detail::domain&,
       rs_scaffold_metrics&,error&,rs_scaffold_trace*) noexcept;
+  static bool bind_closed_parts(const rs_fold&,const rs_fold* const*,size_t,const rs_scaffold_part*,size_t,
+      memory_budget&,memory_budget&,rs_part_family_limits,rs_scaffold_detail::domain&,
+      rs_scaffold_metrics&,error&,rs_scaffold_trace*,bool disjoint) noexcept;
+  static rs_scaffold_outcome chart_selected(const rs_fold&,const rs_fold* const*,size_t,
+      const rs_scaffold_part*,size_t,const rs_chart_band*,rs_fold&,const load_options&,
+      memory_budget&,memory_budget&,rs_part_family_limits,rs_chart_metrics&,error&,rs_chart_trace*) noexcept;
   static rs_scaffold_outcome scaffold_selected(const rs_fold&,const rs_fold* const*,size_t,
       const rs_scaffold_part*,size_t,rs_fold&,const load_options&,memory_budget&,memory_budget&,
       rs_part_family_limits,rs_scaffold_metrics&,error&,rs_scaffold_trace*,rs_scaffold_optimize_metrics*,rs_scaffold_search_mode) noexcept;
@@ -147,6 +153,13 @@ class rs_part_family {
       const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options&,
       memory_budget& domain,memory_budget& query,rs_part_family_limits,rs_scaffold_metrics&,error&,
       rs_scaffold_trace* =nullptr) noexcept;
+  static rs_scaffold_outcome chart_bounds(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+      const rs_scaffold_part* parts,size_t part_count,rs_fold& destination,const load_options&,
+      memory_budget& domain,memory_budget& query,rs_part_family_limits,rs_chart_metrics&,error&,
+      rs_chart_trace* =nullptr) noexcept;
+  static rs_scaffold_outcome chart_bounds(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
+      rs_chart_band,rs_fold& destination,const load_options&,memory_budget& domain,memory_budget& query,
+      rs_part_family_limits,rs_chart_metrics&,error&,rs_chart_trace* =nullptr) noexcept;
   // Optimize the same complete disjoint-port language, preserving the first
   // TOTAL winner. Input selectors must be zero. The identity is independently
   // verified before root bounds; only strict gains emit/freshly verify another
