@@ -91,10 +91,17 @@ observation run(const rs_fold& carrier,const rs_fold* const* donors,uint64_t sou
       // Every censored call below supplies the literal carrier as selected.
       // If a later boundary retains a fully verified request, that request is
       // the independently specified P0C0 whole, never an intermediate point.
-      const auto expected=f::oracle(r.returned_identity?selected:f::tiny(false,false),data);
+      const auto wanted=r.returned_identity?selected:f::tiny(false,false);f::exact(result,wanted,data);
+      const auto expected=f::oracle(wanted,data);
       CHECK(r.upper_bound==expected.total&&r.verification.score==expected.total&&r.verification.ua_score==expected.ua);
-      if(r.returned_identity){CHECK(!r.selected_verification.completed);f::verified(result,selected,data);}
-      else {CHECK(r.selected_verification.completed);f::verified(result,f::tiny(false,false),data);}
+      if(r.returned_identity)CHECK(!r.selected_verification.completed);else CHECK(r.selected_verification.completed);
+      // The query output budget may deliberately have exactly seed capacity.
+      // Fresh verification owns separate bounded scratch; it cannot consume
+      // headroom from that output allowance or replace the whole-score check.
+      const auto held_output=output.current(),held_peak=output.peak();memory_budget fresh_scratch{8*f::mib};
+      error fresh_error{};rs_score_metrics fresh{};++f::fresh_scores;
+      CHECK(result.score({},fresh,fresh_error,&fresh_scratch)&&fresh.completed&&fresh.score==expected.total&&fresh.ua_score==expected.ua);
+      CHECK(!fresh_scratch.current()&&!fresh_scratch.scratch_current()&&output.current()==held_output&&output.peak()==held_peak);
     }else CHECK(false);
     if(metadata){trace_accounting(c,trace,trace_memory);if(trace.completed&&r.domain_complete)value_rows(carrier,q,c,trace);}
     trace.reset();CHECK(!trace_memory.current());
