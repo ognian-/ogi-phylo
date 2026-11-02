@@ -1079,3 +1079,14 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET ogi-phylo)
       --ogi "$<TARGET_FILE:ogi-phylo>")
   set_tests_properties(test_sampling_map_only_paths_cli PROPERTIES TIMEOUT 180)
 endif()
+
+# C282/App314 independent resident accumulation-stream originals; held GLOB owns native.
+if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_accumulation_stream)
+  set_tests_properties(test_larch3_rs_part_bank_accumulation_stream PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  add_test(NAME test_larch3_rs_part_bank_accumulation_stream_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_accumulation_stream_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_part_bank_accumulation_stream_cli PROPERTIES TIMEOUT 180)
+endif()
