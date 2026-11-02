@@ -1,4 +1,5 @@
 #include "rs_part_bank_preserving_fixture.hpp"
+#include <ogi_phylo/rs_part_family.hpp>
 using namespace ogi_phylo;
 namespace {
 namespace g=rs_part_bank_preserving_test;namespace a=rs_part_bank_accumulate_test;namespace t=rs_sampled_round_test;namespace q=rs_part_bank_continuation_test;
