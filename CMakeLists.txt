@@ -927,3 +927,22 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
       --larch3 "$<TARGET_FILE:larch3>")
   set_tests_properties(test_larch3_rs_chart_bounds_cli PROPERTIES TIMEOUT 180)
 endif()
+
+# C276/App308 independent prefix originals. Held GLOB supplies native targets.
+if(BUILD_TESTING AND TARGET test_rs_chart_prefix_bounds)
+  set_tests_properties(test_rs_chart_prefix_bounds PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND TARGET test_larch3_rs_chart_prefix_bounds)
+  set_tests_properties(test_larch3_rs_chart_prefix_bounds PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+    add_test(NAME test_rs_chart_prefix_oracle
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_chart_prefix_oracle.py")
+    set_tests_properties(test_rs_chart_prefix_oracle PROPERTIES TIMEOUT 60)
+  endif()
+  add_test(NAME test_larch3_rs_chart_prefix_bounds_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_chart_prefix_bounds_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_chart_prefix_bounds_cli PROPERTIES TIMEOUT 180)
+endif()
