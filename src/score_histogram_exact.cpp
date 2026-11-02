@@ -92,24 +92,26 @@ struct exact_work {
     return fail(err,errc::invalid_graph,0,"exact record histogram natural arithmetic storage is invalid");
   }
   bool add(count_view a,count_view b,count_view& result) noexcept {
-    const auto length=a.size>b.size?a.size:b.size;
-    if(!length){result={};return true;}
+    const auto plan=ogi::natural_add_size_plan(a.size,b.size);
+    if(!plan)return fail(err,errc::invalid_graph,0,"exact record histogram natural arithmetic storage is invalid");
+    if(!plan->scratch_limbs){result={};return true;}
     auto& out=destination(a,b);
-    if(!resize_words(out,length+1,size_t(limits.max_count_limbs)+1))return false;
+    // Preserve allocation/work admission before the kernel's ADD cap check.
+    if(!resize_words(out,plan->scratch_limbs,size_t(limits.max_count_limbs)+1))return false;
     return arithmetic_result(ogi::natural_add({a.data,a.size},{b.data,b.size},
         {out.data(),out.size()},size_t(limits.max_count_limbs),
         {&resources,exact_count_work_detail::limb_work::natural_step}),out,result);
   }
   bool multiply(count_view a,count_view b,count_view& result) noexcept {
     // The width lower bound applies only to nonzero normalized operands.
-    if(!a.size||!b.size){result={};return true;}
-    if(a.size>__SIZE_MAX__-b.size)
+    const auto plan=ogi::natural_multiply_size_plan(a.size,b.size);
+    if(!plan)
       return fail(err,errc::overflow,0,"exact record histogram product extent overflows");
-    const auto length=a.size+b.size;
-    if(length-1>limits.max_count_limbs)
+    if(!plan->scratch_limbs){result={};return true;}
+    if(plan->minimum_result_limbs>limits.max_count_limbs)
       return fail(err,errc::resource_limit,0,"exact record histogram COUNT_LIMBS exhausted");
     auto& out=destination(a,b);
-    if(!resize_words(out,length,size_t(limits.max_count_limbs)+1))return false;
+    if(!resize_words(out,plan->scratch_limbs,size_t(limits.max_count_limbs)+1))return false;
     return arithmetic_result(ogi::natural_multiply({a.data,a.size},{b.data,b.size},
         {out.data(),out.size()},size_t(limits.max_count_limbs),
         {&resources,exact_count_work_detail::limb_work::natural_step}),out,result);

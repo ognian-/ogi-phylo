@@ -266,6 +266,22 @@ constexpr clause rs_part_bank_preserving_clauses[]{
   {rs_part_bank_preserving_matches,6,uint16_t(expression_action::one_name),0,{},false,true,0}
 };
 constexpr semantic_description rs_part_bank_preserving_meaning{inputs,2,rs_part_bank_preserving_clauses,1,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_part_bank_stream_begin_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_accumulation_begin)},
+  {0,5,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause rs_part_bank_stream_begin_clauses[]{
+  {rs_part_bank_stream_begin_matches,4,uint16_t(expression_action::one_name),0,{},false,true,0}
+};
+constexpr semantic_description rs_part_bank_stream_begin_meaning{inputs,2,rs_part_bank_stream_begin_clauses,1,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_part_bank_stream_next_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_accumulation_next)},
+  {0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause rs_part_bank_stream_next_clauses[]{
+  {rs_part_bank_stream_next_matches,4,uint16_t(expression_action::one_name),0,{},false,true,0}
+};
+constexpr semantic_description rs_part_bank_stream_next_meaning{inputs,2,rs_part_bank_stream_next_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
@@ -1144,6 +1160,8 @@ ckit::grammar::semantic_description const& rs_chart_optimize_semantics() noexcep
 ckit::grammar::semantic_description const& rs_part_bank_chart_add_semantics() noexcept {return rs_part_bank_chart_add_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_accumulate_semantics() noexcept {return rs_part_bank_accumulate_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_preserving_semantics() noexcept {return rs_part_bank_preserving_meaning;}
+ckit::grammar::semantic_description const& rs_part_bank_stream_begin_semantics() noexcept {return rs_part_bank_stream_begin_meaning;}
+ckit::grammar::semantic_description const& rs_part_bank_stream_next_semantics() noexcept {return rs_part_bank_stream_next_meaning;}
 
 ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept {
   return budgeted_meaning;

@@ -56,15 +56,17 @@ struct count_work {
     return resize_words(out,source.count,size_t(limits.max_count_limbs))&&copy_words(out.data(),source);
   }
   bool calculate(bool multiply,view a,view b,view& result) noexcept {
-    if(multiply&&(!a.count||!b.count)){result={nullptr,0};return true;}
-    const auto widest=a.count>b.count?a.count:b.count;
-    if(!multiply&&!widest){result={nullptr,0};return true;}
-    if(multiply&&a.count>__SIZE_MAX__-b.count)
-      return fail(err,errc::overflow,0,"exact DAG count product extent overflows");
-    const auto required=multiply?a.count+b.count:widest+1;
-    if((multiply?required-1:widest)>limits.max_count_limbs)
+    const auto plan=multiply?ogi::natural_multiply_size_plan(a.count,b.count)
+                            :ogi::natural_add_size_plan(a.count,b.count);
+    if(!plan){
+      if(multiply)return fail(err,errc::overflow,0,"exact DAG count product extent overflows");
+      return fail(err,errc::invalid_graph,0,"exact DAG count natural arithmetic storage is invalid");
+    }
+    if(!plan->scratch_limbs){result={nullptr,0};return true;}
+    // Unlike histogram ADD, this caller rejects the lower bound before resize.
+    if(plan->minimum_result_limbs>limits.max_count_limbs)
       return fail(err,errc::resource_limit,0,"exact DAG count COUNT_LIMBS exhausted");
-    if(!resize_words(arithmetic,required,size_t(limits.max_count_limbs)+1))return false;
+    if(!resize_words(arithmetic,plan->scratch_limbs,size_t(limits.max_count_limbs)+1))return false;
     const auto computed=multiply
       ?ogi::natural_multiply(a,b,{arithmetic.data(),arithmetic.size()},size_t(limits.max_count_limbs),
           {&resources,exact_count_work_detail::limb_work::natural_step})

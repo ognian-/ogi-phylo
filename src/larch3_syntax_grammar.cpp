@@ -98,6 +98,8 @@ constexpr atom rs_chart_prefix_fanout_keyword{atom_kind::literal,{"rs_chart_pref
 constexpr atom rs_chart_optimize_keyword{atom_kind::literal,{"rs_chart_optimize",17}};
 constexpr atom rs_part_bank_accumulate_keyword{atom_kind::literal,{"rs_part_bank_accumulate",23}};
 constexpr atom rs_part_bank_preserving_keyword{atom_kind::literal,{"rs_part_bank_accumulate_preserving",34}};
+constexpr atom rs_part_bank_stream_begin_keyword{atom_kind::literal,{"rs_part_bank_accumulation_begin",31}};
+constexpr atom rs_part_bank_stream_next_keyword{atom_kind::literal,{"rs_part_bank_accumulation_next",30}};
 constexpr atom rs_part_bank_add_pair_keyword{atom_kind::literal, {"rs_part_bank_add_pair", 21}};
 constexpr atom rs_part_bank_add_chart_keyword{atom_kind::literal,{"rs_part_bank_add_chart",22}};
 constexpr atom rs_part_bank_joint_keyword{atom_kind::literal, {"rs_part_bank_joint", 18}};
@@ -548,6 +550,17 @@ constexpr syntax_description rs_part_bank_accumulate_description{rs_part_bank_ac
   sizeof rs_part_bank_accumulate_whole/sizeof *rs_part_bank_accumulate_whole,true};
 static_assert(6<=max_captures&&sizeof rs_part_bank_accumulate_arguments/sizeof *rs_part_bank_accumulate_arguments<=max_atoms);
 static_assert(sizeof rs_part_bank_preserving_arguments/sizeof *rs_part_bank_preserving_arguments<=max_atoms);
+constexpr atom rs_part_bank_stream_begin_arguments[]{rs_part_bank_stream_begin_keyword,opening,range_name0,comma,
+  expression0,comma,expression1,comma,expression2,comma,expression3,closing};
+constexpr atom rs_part_bank_stream_next_arguments[]{rs_part_bank_stream_next_keyword,opening,range_name0,comma,expression0,closing};
+constexpr uint32_t rs_part_bank_stream_begin_syntax_id=240,rs_part_bank_stream_next_syntax_id=241;
+constexpr production rs_part_bank_stream_begin_alternatives[]{
+  {rs_part_bank_stream_begin_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_stream_begin_arguments,12}
+};
+constexpr production rs_part_bank_stream_next_alternatives[]{
+  {rs_part_bank_stream_next_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_stream_next_arguments,6}
+};
+static_assert(6<=max_captures&&sizeof rs_part_bank_stream_begin_arguments/sizeof *rs_part_bank_stream_begin_arguments<=max_atoms);
 constexpr atom rs_chart_prefix_fanout_arguments[]{rs_chart_prefix_fanout_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,sampled_search_number4,closing};
 constexpr uint32_t rs_chart_prefix_fanout_syntax_id=235;
@@ -799,7 +812,11 @@ constexpr expression_operation expression_operations[]{
   {rs_chart_optimize_syntax_id,stats_kind,{rs_chart_optimize_alternatives,1,true},
     "expected rs_chart_optimize(DEST, BANK, MIN_LEAVES, MAX_LEAVES, MAX_PREFIXES, MAX_EXTRA_WITNESSES)",2,object_query::rs_chart_optimize},
   {rs_part_bank_add_chart_syntax_id,stats_kind,{rs_part_bank_add_chart_alternatives,1,true},
-    "expected rs_part_bank_add_chart(BANK, DONOR, MIN_LEAVES, MAX_LEAVES)",2,object_query::rs_part_bank_add_chart}
+    "expected rs_part_bank_add_chart(BANK, DONOR, MIN_LEAVES, MAX_LEAVES)",2,object_query::rs_part_bank_add_chart},
+  {rs_part_bank_stream_begin_syntax_id,stats_kind,{rs_part_bank_stream_begin_alternatives,1,true},
+    "expected rs_part_bank_accumulation_begin(BANK, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)",1,object_query::rs_part_bank_accumulation_begin},
+  {rs_part_bank_stream_next_syntax_id,stats_kind,{rs_part_bank_stream_next_alternatives,1,true},
+    "expected rs_part_bank_accumulation_next(BANK, MAX_LOCI)",1,object_query::rs_part_bank_accumulation_next}
 };
 constexpr production expression_base_prefix[]{
   {uint32_t(sample_kind),0,sample_arguments,1}, {uint32_t(sample_batch_kind),0,sample_batch_arguments,1},
@@ -843,6 +860,10 @@ constexpr production expression_bank_prefix[]{
   {rs_part_bank_stats_syntax_id,0,rs_part_bank_stats_arguments,1},
   {rs_part_bank_retire_syntax_id,0,rs_part_bank_retire_arguments,1}
 };
+constexpr production expression_stream_prefix[]{
+  {rs_part_bank_stream_begin_syntax_id,0,rs_part_bank_stream_begin_arguments,1},
+  {rs_part_bank_stream_next_syntax_id,0,rs_part_bank_stream_next_arguments,1}
+};
 // Local authored groups retain the existing per-description matcher limits.
 // Selection only routes a keyword; each operation's existing WHOLE grammar still
 // owns argument roles, source captures and diagnostics.
@@ -850,7 +871,8 @@ constexpr syntax_description expression_keyword_groups[]{
   {expression_base_prefix,sizeof expression_base_prefix/sizeof *expression_base_prefix,false},
   {expression_part_prefix,5,false},
   {expression_part3_prefix,4,false},
-  {expression_bank_prefix,12,false}
+  {expression_bank_prefix,12,false},
+  {expression_stream_prefix,sizeof expression_stream_prefix/sizeof *expression_stream_prefix,false}
 };
 status select_expression_operation(token_stream const& words,
     const expression_operation*& output) noexcept {
@@ -3267,6 +3289,8 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_add_chart:return "expected rs_part_bank_add_chart(BANK, DONOR, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_part_bank_accumulate:return "expected rs_part_bank_accumulate(BANK, SEED, MAX_LOCI, DRAWS, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_part_bank_accumulate_preserving:return "expected rs_part_bank_accumulate_preserving(BANK, SEED, MAX_LOCI, DRAWS, MIN_LEAVES, MAX_LEAVES)";
+    case object_query::rs_part_bank_accumulation_begin:return "expected rs_part_bank_accumulation_begin(BANK, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)";
+    case object_query::rs_part_bank_accumulation_next:return "expected rs_part_bank_accumulation_next(BANK, MAX_LOCI)";
     case object_query::rs_part_bank_checkpoint:return "expected rs_part_bank_checkpoint(BANK, \"PATH\")";
     case object_query::rs_part_bank_checkpoint_continuation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", continuation)";
     case object_query::rs_part_bank_restore:return "expected rs_part_bank_restore(BANK, \"PATH\")";

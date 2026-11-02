@@ -2941,6 +2941,12 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulate_preserving)){
     resolve_expression_command(context,delta,grammar_detail::rs_part_bank_preserving_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulation_begin)){
+    resolve_expression_command(context,delta,grammar_detail::rs_part_bank_stream_begin_semantics());return;
+  }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulation_next)){
+    resolve_expression_command(context,delta,grammar_detail::rs_part_bank_stream_next_semantics());return;
+  }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_prefix_fanout)){
     resolve_expression_command(context,delta,grammar_detail::rs_chart_fanout_semantics());return;
   }
@@ -3131,10 +3137,11 @@ const char* accumulation_stop_name(rs_part_bank_accumulate_stop stop) noexcept {
 }
 bool part_bank_accumulate_response(FILE* output,const char* name,
     const resident_rs_part_bank_accumulate_report& report,const rs_part_bank_accumulate_trace& trace,
-    const resident_rs_part_bank_preserving_report* preserving=nullptr,const rs_part_bank_preserving_trace* preserving_trace=nullptr) noexcept {
+    const resident_rs_part_bank_preserving_report* preserving=nullptr,const rs_part_bank_preserving_trace* preserving_trace=nullptr,
+    const char* command_override=nullptr) noexcept {
   const char* status=report.completed?"complete":report.status==rs_status::incomplete?"incomplete":
     report.status==rs_status::unsupported?"unsupported":"invalid";
-  const char* command=preserving?"rs_part_bank_accumulate_preserving":"rs_part_bank_accumulate";
+  const char* command=command_override?command_override:preserving?"rs_part_bank_accumulate_preserving":"rs_part_bank_accumulate";
   if(fprintf(output,"%s %s status=%s stop=%s scope=fixed_carrier_same_band_sampled_accumulation bound_authority=none",
       command,name,status,accumulation_stop_name(report.stop))<0)return false;
   const response_number fields[]{
@@ -3232,7 +3239,7 @@ bool part_bank_accumulate_response(FILE* output,const char* name,
     if(!response_numbers(output,values,sizeof(values)/sizeof(*values)))return false;
   }
   if(preserving_trace)for(const auto& row:preserving_trace->preserving){
-    if(fprintf(output,"rs_part_bank_accumulate_preserving_domain %s",name)<0)return false;
+    if(fprintf(output,"%s_domain %s",command,name)<0)return false;
     const response_number values[]{
       {"proposal_index",row.proposal_index},{"raw0",row.raw_moves[0]},{"raw1",row.raw_moves[1]},
       {"preserving0",row.preserving_moves[0]},{"preserving1",row.preserving_moves[1]},
@@ -3246,6 +3253,48 @@ bool part_bank_accumulate_response(FILE* output,const char* name,
     if(!response_numbers(output,values,sizeof(values)/sizeof(*values)))return false;
   }
   return true;
+}
+const char* accumulation_stream_stop_name(rs_part_bank_stream_stop stop) noexcept {
+  switch(stop){
+    case rs_part_bank_stream_stop::none:return "none";
+    case rs_part_bank_stream_stop::initialized:return "initialized";
+    case rs_part_bank_stream_stop::locus_limit:return "locus_limit";
+    case rs_part_bank_stream_stop::no_eligible:return "no_eligible";
+    case rs_part_bank_stream_stop::unconfigured:return "unconfigured";
+    case rs_part_bank_stream_stop::stale:return "stale";
+    case rs_part_bank_stream_stop::resource_limit:return "resource_limit";
+    case rs_part_bank_stream_stop::cancelled:return "cancelled";
+    case rs_part_bank_stream_stop::invalid:return "invalid";
+  }
+  return "invalid";
+}
+bool part_bank_stream_response(FILE* output,const char* name,const resident_rs_part_bank_accumulation_stream_report& report,
+    const rs_part_bank_preserving_trace* trace=nullptr) noexcept {
+  const auto& before=report.before;const auto& after=report.after;const auto& batch=report.accumulation.accumulation;
+  const char* command=report.continued?"rs_part_bank_accumulation_next":"rs_part_bank_accumulation_begin";
+  const char* status=report.completed?"complete":report.status==rs_status::incomplete?"incomplete":
+    report.status==rs_status::unsupported?"unsupported":"invalid";
+  if(fprintf(output,"%s %s status=%s stop=%s scope=resident_preserving_accumulation_stream checkpoint=resident_only bound_authority=none",
+      command,name,status,accumulation_stream_stop_name(report.stop))<0)return false;
+  const response_number fields[]{
+    {"continued",report.continued},{"attempted",report.attempted},{"completed",report.completed},
+    {"cancelled",report.cancelled},{"stream_committed",report.stream_committed},
+    {"before_stream_configured",before.configured},{"before_stream_current",report.before_current},
+    {"before_stream_rng",before.next_rng_state},{"before_stream_draws",before.draws},
+    {"before_stream_min_leaves",before.min_leaves},{"before_stream_max_leaves",before.max_leaves},
+    {"before_stream_basis_version",before.basis_version},
+    {"after_stream_configured",after.configured},{"after_stream_current",report.after_current},
+    {"after_stream_rng",after.next_rng_state},{"after_stream_draws",after.draws},
+    {"after_stream_min_leaves",after.min_leaves},{"after_stream_max_leaves",after.max_leaves},
+    {"after_stream_basis_version",after.basis_version},
+    {"batch_delegated",bool(batch.bank.owner)},{"source_added",batch.source_added},{"source_published",batch.published},
+    {"primary_changed",batch.primary_changed},{"work",report.work},{"control_work",report.control_work},
+    {"batch_work_subset",report.accumulation.work},{"cursor_copy_bytes",report.cursor_copy_bytes},
+    {"max_work",report.max_work},{"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
+  };
+  if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
+  return !trace||!batch.bank.owner||part_bank_accumulate_response(output,name,batch,trace->accumulation,
+    &report.accumulation,trace,"rs_part_bank_accumulation_next_batch");
 }
 bool part_bank_response_update(FILE* output,const workspace& owner,const resident_rs_part_bank_report& report,bool newline=true) noexcept {
   const auto& family=report.preparation;const auto& query=report.query;
@@ -5908,6 +5957,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_part_bank_add_chart){expected.names=2;expected.numbers=2;}
     if(query==grammar_detail::object_query::rs_part_bank_accumulate){expected.names=1;expected.numbers=5;}
     if(query==grammar_detail::object_query::rs_part_bank_accumulate_preserving){expected.names=1;expected.numbers=5;}
+    if(query==grammar_detail::object_query::rs_part_bank_accumulation_begin){expected.names=1;expected.numbers=4;}
+    if(query==grammar_detail::object_query::rs_part_bank_accumulation_next){expected.names=1;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_part_display){expected.names=4;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
        query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early){expected.names=4;expected.numbers=1;}
@@ -6332,6 +6383,22 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           !workspace.add_rs_part_bank_chart(bank_handle,donor,numbers[0],numbers[1],limits,report,err))return failed();
       ++impl_->committed;
       if(output&&!part_bank_chart_add_response(output,names[0],report))written=-1;
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_accumulation_begin) {
+      rs_part_bank_handle bank_handle{};resident_rs_part_bank_accumulation_stream_report report{};rs_context_limits limits{};
+      limits.work.max_work=__UINT64_MAX__;
+      if(!workspace.lookup_rs_part_bank(names[0],bank_handle,err))return failed();
+      const bool complete=workspace.begin_rs_part_bank_accumulation_stream(bank_handle,numbers[0],numbers[1],numbers[2],numbers[3],limits,report,err);
+      if(output&&!part_bank_stream_response(output,names[0],report))written=-1;
+      if(!complete)return failed();
+      ++impl_->committed;
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_accumulation_next) {
+      rs_part_bank_handle bank_handle{};resident_rs_part_bank_accumulation_stream_report report{};rs_context_limits limits{};
+      limits.work.max_work=__UINT64_MAX__;rs_part_bank_preserving_trace trace{*memory_};
+      if(!workspace.lookup_rs_part_bank(names[0],bank_handle,err))return failed();
+      const bool complete=workspace.continue_rs_part_bank_accumulation_stream(bank_handle,numbers[0],limits,report,err,&trace);
+      if(output&&!part_bank_stream_response(output,names[0],report,&trace))written=-1;
+      if(!complete)return failed();
+      ++impl_->committed;
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_accumulate_preserving) {
       rs_part_bank_handle bank_handle{};resident_rs_part_bank_preserving_report report{};rs_context_limits limits{};
       limits.work.max_work=__UINT64_MAX__;rs_part_bank_preserving_trace trace{*memory_};
@@ -8506,6 +8573,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bank_add_chart(BANK,DONOR,MIN,MAX); retain a whole contributor while preserving this band's current common-clade language.\n"
         "rs_part_bank_accumulate(BANK,SEED,MAX_LOCI,DRAWS,MIN,MAX); sample compatible whole contributors on this fixed carrier.\n"
         "rs_part_bank_accumulate_preserving(BANK,SEED,MAX_LOCI,DRAWS,MIN,MAX); sample the protected-clade-preserving move domain.\n"
+        "rs_part_bank_accumulation_begin(BANK,SEED,DRAWS,MIN,MAX); begin or reset a resident preserving ensemble stream.\n"
+        "rs_part_bank_accumulation_next(BANK,MAX_LOCI); continue that stream with a fresh invocation allowance.\n"
         "rs_sampled_search(DEST,CURSOR,ROUNDS); continue its owned policy/RNG with a fresh whole and a new invocation allowance; source remains branchable.\n"
         "rs_checkpoint(CURSOR,\"PATH\",continuation); save one fixed tree and completed-boundary sampled-search cursor; no local ensemble or metric authority.\n"
         "rs_search_restore(DEST,\"PATH\"); freshly verify and restore that search envelope; historical lineage counters are checkpoint-declared.\n"

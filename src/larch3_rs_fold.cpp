@@ -92,6 +92,30 @@ bool bank_work(const rs_context_limits& limits,uint64_t& work,bool& cancelled,er
   if(work==limits.work.max_work)return fail(err,errc::resource_limit,work,"RS part bank work limit reached");
   ++work;return true;
 }
+void clamp_stream_kernel(rs_context_limits& kernel,const workspace_options& options,
+    const rs_part_family_limits& limits) noexcept {
+  clamp_bank_kernel(kernel,options);
+  if(kernel.work.max_work>limits.kernel.work.max_work)kernel.work=limits.kernel.work;
+  if(kernel.max_classes>limits.kernel.max_classes)kernel.max_classes=limits.kernel.max_classes;
+  if(kernel.tile_classes>limits.kernel.tile_classes)kernel.tile_classes=limits.kernel.tile_classes;
+}
+bool stream_control(const rs_context_limits& kernel,const workspace_options& options,
+    resident_rs_part_bank_accumulation_stream_report& report,error& err) noexcept {
+  if(options.cancellation.stop_requested()){
+    report.cancelled=true;return fail(err,errc::resource_limit,report.control_work,"RS accumulation stream cancelled");
+  }
+  const bool taken=bank_work(kernel,report.control_work,report.cancelled,err);
+  report.work=report.control_work;return taken;
+}
+bool stream_failure(resident_rs_part_bank_accumulation_stream_report& report,const error& err) noexcept {
+  report.stop_error=err;
+  report.status=err.code==errc::resource_limit?rs_status::incomplete:
+    err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+  if(report.stop==rs_part_bank_stream_stop::none)
+    report.stop=report.cancelled?rs_part_bank_stream_stop::cancelled:
+      err.code==errc::resource_limit?rs_part_bank_stream_stop::resource_limit:rs_part_bank_stream_stop::invalid;
+  return false;
+}
 // Same observation object binds ALL original masks/reference/weights. Inspect
 // the entire ordered topology as well; equality of just the bank part would
 // miss an opposite-child/outside change after adoption. IDs need not agree.
@@ -187,9 +211,13 @@ struct workspace::rs_part_bank_owner {
   version* active{};
   uint64_t next_rng_state{},lineage_rounds{};
   bool cursor_available{};
+  rs_part_bank_accumulation_stream accumulation_stream{};
   explicit rs_part_bank_owner(uint64_t bytes,rs_part_bank_mode selected=rs_part_bank_mode::strict) noexcept
     :controller{bytes},mode{selected}{}
   ~rs_part_bank_owner(){destroy(active);}
+  bool accumulation_current() const noexcept {
+    return accumulation_stream.configured&&active&&accumulation_stream.basis_version==active->number;
+  }
   void destroy(version* value) noexcept {
     if(value){value->~version();controller.deallocate(value);}
   }
@@ -487,6 +515,77 @@ bool workspace::accumulate_rs_part_bank_chart_preserving(rs_part_bank_handle han
   report={};
   return accumulate_rs_part_bank_chart_selected(handle,seed,max_loci,draws,min_leaves,max_leaves,kernel,
     report.accumulation,err,trace?&trace->accumulation:nullptr,&report,trace);
+}
+bool workspace::begin_rs_part_bank_accumulation_stream(rs_part_bank_handle handle,uint64_t seed,uint64_t draws,
+    uint64_t min_leaves,uint64_t max_leaves,rs_context_limits kernel,
+    resident_rs_part_bank_accumulation_stream_report& report,error& err) noexcept {
+  report={};report.bank=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(handle.owner!=this||!part_bank_||handle.generation!=part_bank_generation_||!part_bank_->active){
+    fail(err,errc::invalid_graph,0,"invalid, foreign or stale RS accumulation stream bank");return stream_failure(report,err);
+  }
+  auto& owner=*part_bank_;
+  report.before=owner.accumulation_stream;report.after=report.before;
+  report.cursor_copy_bytes=2*sizeof(report.before);memory_->note_copy(report.cursor_copy_bytes);
+  report.before_current=report.after_current=owner.accumulation_current();
+  clamp_stream_kernel(kernel,options_,owner.limits);report.max_work=kernel.work.max_work;
+  report.reserved_bytes=reserved_bytes();report.attempted=true;
+  if(!stream_control(kernel,options_,report,err))return stream_failure(report,err);
+  if(!draws||draws>64||!min_leaves||min_leaves>max_leaves){
+    fail(err,errc::malformed,0,"RS accumulation stream needs a positive band and 1..64 draws");return stream_failure(report,err);
+  }
+  // Admit the final scalar publication before it starts. No fallible work or
+  // cancellation check follows either stream assignment.
+  if(!stream_control(kernel,options_,report,err))return stream_failure(report,err);
+  const rs_part_bank_accumulation_stream next{seed,draws,min_leaves,max_leaves,owner.active->number,true};
+  owner.accumulation_stream=next;report.after=next;
+  report.cursor_copy_bytes+=2*sizeof(next);memory_->note_copy(2*sizeof(next));
+  report.after_current=report.stream_committed=report.completed=true;
+  report.status=rs_status::complete;report.stop=rs_part_bank_stream_stop::initialized;err={};return true;
+}
+bool workspace::continue_rs_part_bank_accumulation_stream(rs_part_bank_handle handle,uint64_t max_loci,
+    rs_context_limits kernel,resident_rs_part_bank_accumulation_stream_report& report,error& err,
+    rs_part_bank_preserving_trace* trace) noexcept {
+  report={};report.bank=handle;report.continued=true;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(trace)trace->reset();
+  if(handle.owner!=this||!part_bank_||handle.generation!=part_bank_generation_||!part_bank_->active){
+    fail(err,errc::invalid_graph,0,"invalid, foreign or stale RS accumulation stream bank");return stream_failure(report,err);
+  }
+  auto& owner=*part_bank_;
+  report.before=owner.accumulation_stream;report.after=report.before;
+  report.cursor_copy_bytes=2*sizeof(report.before);memory_->note_copy(report.cursor_copy_bytes);
+  report.before_current=report.after_current=owner.accumulation_current();
+  clamp_stream_kernel(kernel,options_,owner.limits);report.max_work=kernel.work.max_work;report.reserved_bytes=reserved_bytes();
+  // Guard even an empty request; another operation must not silently rebind
+  // its published basis into this stream's original policy/RNG trajectory.
+  if(!report.before.configured){
+    report.stop=rs_part_bank_stream_stop::unconfigured;
+    fail(err,errc::unsupported,0,"RS bank has no preserving accumulation stream");return stream_failure(report,err);
+  }
+  if(!report.before_current){
+    report.stop=rs_part_bank_stream_stop::stale;
+    fail(err,errc::invalid_graph,report.before.basis_version,"RS accumulation stream basis changed; begin again");return stream_failure(report,err);
+  }
+  report.attempted=true;
+  if(!stream_control(kernel,options_,report,err)||!stream_control(kernel,options_,report,err))return stream_failure(report,err);
+  auto delegated=kernel;delegated.work.max_work-=report.control_work;
+  const bool complete=accumulate_rs_part_bank_chart_preserving(handle,report.before.next_rng_state,max_loci,
+    report.before.draws,report.before.min_leaves,report.before.max_leaves,delegated,report.accumulation,err,trace);
+  const auto& batch=report.accumulation.accumulation;
+  // The held coordinator bounds its complete/failed prefixes by the reduced
+  // allowance. These fixed scalar additions cannot overflow that original cap.
+  report.work=report.control_work+report.accumulation.work;
+  if(batch.reserved_bytes>report.reserved_bytes)report.reserved_bytes=batch.reserved_bytes;
+  report.cancelled=report.cancelled||batch.cancelled;
+  if(!complete)return stream_failure(report,err);
+  // Roster activation has completed. All remaining operations are nonfallible
+  // value assignments, including no-source and zero-request boundaries.
+  const rs_part_bank_accumulation_stream next{batch.next_rng_state,report.before.draws,report.before.min_leaves,
+    report.before.max_leaves,batch.after.version,true};
+  owner.accumulation_stream=next;report.after=next;
+  report.cursor_copy_bytes+=2*sizeof(next);memory_->note_copy(2*sizeof(next));
+  report.after_current=report.stream_committed=report.completed=true;report.status=rs_status::complete;
+  report.stop=batch.stop==rs_part_bank_accumulate_stop::no_eligible?
+    rs_part_bank_stream_stop::no_eligible:rs_part_bank_stream_stop::locus_limit;err={};return true;
 }
 bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handle,uint64_t seed,uint64_t max_loci,
     uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_context_limits kernel,

@@ -417,6 +417,33 @@ struct resident_rs_part_bank_preserving_report {
   uint64_t trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{},preserving_trace_copy_bytes{};
 };
 static_assert(sizeof(resident_rs_part_bank_preserving_report)<=16*1024);
+// Resident scheduling metadata for preserving accumulation, independent of the
+// primary-anchor round cursor. No score, source pin or prepared index is held.
+// configured does not imply current: another basis publication makes its
+// basis_version stale. A fresh/restored bank starts unconfigured.
+struct rs_part_bank_accumulation_stream {
+  uint64_t next_rng_state{},draws{},min_leaves{},max_leaves{},basis_version{};
+  bool configured{};
+};
+enum class rs_part_bank_stream_stop : uint8_t {
+  none,initialized,locus_limit,no_eligible,unconfigured,stale,resource_limit,cancelled,invalid
+};
+struct resident_rs_part_bank_accumulation_stream_report {
+  rs_part_bank_handle bank{};
+  rs_part_bank_accumulation_stream before{},after{};
+  resident_rs_part_bank_preserving_report accumulation{};
+  rs_status status{rs_status::unavailable};
+  rs_part_bank_stream_stop stop{rs_part_bank_stream_stop::none};
+  error stop_error{};
+  // work=control_work+accumulation.work. Every next receives a fresh allowance;
+  // nested phase diagnostics retain their existing subset meanings.
+  uint64_t work{},control_work{},cursor_copy_bytes{},max_work{},reserved_bytes{},total_ns{};
+  // stream_committed also covers complete no-source/zero-request boundaries.
+  // Source publication remains accumulation.accumulation.published. On false,
+  // stored stream and active basis are unchanged; attempted RNG stays nested.
+  bool attempted{},completed{},continued{},before_current{},after_current{},stream_committed{},cancelled{};
+};
+static_assert(sizeof(resident_rs_part_bank_accumulation_stream_report)<=16*1024);
 struct resident_rs_part_bank_query_report {
   rs_part_bank_handle bank{};
   rs_fold_handle result{};
@@ -3073,6 +3100,18 @@ class workspace {
   bool accumulate_rs_part_bank_chart_preserving(rs_part_bank_handle,uint64_t seed,uint64_t max_loci,
       uint64_t draws_per_locus,uint64_t min_leaves,uint64_t max_leaves,rs_context_limits,
       resident_rs_part_bank_preserving_report&,error&,rs_part_bank_preserving_trace* =nullptr) noexcept;
+  // Explicitly create/reset a resident preserving stream without sampling.
+  // It binds policy/RNG to this exact current bank basis; PRIMARY metadata is
+  // unchanged. Default/PRIMARY checkpoints omit this separate value.
+  bool begin_rs_part_bank_accumulation_stream(rs_part_bank_handle,uint64_t seed,uint64_t draws_per_locus,
+      uint64_t min_leaves,uint64_t max_leaves,rs_context_limits,
+      resident_rs_part_bank_accumulation_stream_report&,error&) noexcept;
+  // Reject absent/stale state before even MAX_LOCI==0. One complete held batch
+  // commits both sources and next stream boundary; any failure rolls both back.
+  // Read-only/duplicate operations leave a current basis valid, while another
+  // actual basis publication requires explicit begin/reset before continuing.
+  bool continue_rs_part_bank_accumulation_stream(rs_part_bank_handle,uint64_t max_loci,rs_context_limits,
+      resident_rs_part_bank_accumulation_stream_report&,error&,rs_part_bank_preserving_trace* =nullptr) noexcept;
   // Retain the ordered whole donor if either the primary or this exact
   // disjoint secondary family grows. The secondary selector is call-local;
   // legacy add remains primary-only. All staged owners share the same cap.
