@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-App323 and U291 production pass Root and independent nonauthor source review plus Release compilation: eight CXX units, zero warnings. Root is committing both scientific lines locally source-first; C291 remains in static integration review. Independent originals stay external, with no installation or runtime before all three source-first commits. Actual batch credit remains 2/5.
+All three production lines pass Root and independent nonauthor source review. App323/U291 Release compilation passes in eight CXX units without warnings and both are locally source-first committed. C291’s pre-native negative-effect finding is preserved and repaired; Root is admitting its Release compile. Three originals and two exact C retargets are reviewed external drafts; no installation or runtime before the all-three source-first barrier. Actual batch credit remains 2/5.
 
 App323 selects one compiled pure three-attached-response join for direct and reused SPR. Mask intersections replace repeated arithmetic while preserving the first failing state, losing-state finite overflow and all four logical-state work/cancellation gates. Ranking, weights, full observations, fresh verification and ownership remain at their current sites. Retire both target arithmetic loops; preserve live patch/incoming response helpers and the different alternative-minimum accumulator. No public/cache/wire changes or predecessor metric migration. Same-cap coverage should remain equal; timing gain is not a gate. [Scope](../ckit/CAMPAIGN-291.md), actual 2/5; pending.
 
