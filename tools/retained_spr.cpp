@@ -4,6 +4,7 @@
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi/parse_decimal_u64.hpp>
+#include "retained_spr_paths.hpp"
 #include <stdio.h>
 #include <sys/resource.h>
 
@@ -101,16 +102,12 @@ struct slot_owner {
   }
 };
 bool make_path(buffer<char>& name,const char* prefix,uint64_t id,const char* suffix,error& err) {
-  uint64_t size{};if(!checked_add(strlen(prefix),strlen(suffix)+32,size)||size>__SIZE_MAX__)
-    return fail(err,errc::overflow,0,"retained SPR export path overflow");
-  if(!name.resize(size_t(size),err))return false;
-  snprintf(name.data(),name.size(),"%s.%llu.%s",prefix,(unsigned long long)id,suffix);return true;
+  return retained_spr_path_detail::numbered_path(name,prefix,id,suffix,err,
+    "retained SPR export path overflow");
 }
 bool global_path(buffer<char>& name,const char* prefix,const char* suffix,error& err) {
-  uint64_t size{};if(!checked_add(strlen(prefix),strlen(suffix)+2,size)||size>__SIZE_MAX__)
-    return fail(err,errc::overflow,0,"retained SPR export path overflow");
-  if(!name.resize(size_t(size),err))return false;
-  snprintf(name.data(),name.size(),"%s.%s",prefix,suffix);return true;
+  return retained_spr_path_detail::global_path(name,prefix,suffix,err,
+    "retained SPR export path overflow");
 }
 bool export_results(const configuration& c,const slot_owner& slots,const retained_spr_job* jobs,
                     const graph& merged,memory_budget& controller,error& err) {

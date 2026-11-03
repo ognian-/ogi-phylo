@@ -4,6 +4,7 @@
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi/io/buffered_fd_sink.hpp>
+#include "retained_spr_paths.hpp"
 #include <stdio.h>
 #include <sys/resource.h>
 #include <fcntl.h>
@@ -117,16 +118,12 @@ struct slot_owner {
   }
 };
 bool path(buffer<char>& out,const char* prefix,uint64_t id,const char* suffix,error& err) {
-  uint64_t size{};if(!checked_add(strlen(prefix),strlen(suffix)+32,size)||size>__SIZE_MAX__)
-    return fail(err,errc::overflow,0,"anchored retained export path overflow");
-  if(!out.resize(size_t(size),err))return false;
-  snprintf(out.data(),out.size(),"%s.%llu.%s",prefix,(unsigned long long)id,suffix);return true;
+  return retained_spr_path_detail::numbered_path(out,prefix,id,suffix,err,
+    "anchored retained export path overflow");
 }
 bool global_path(buffer<char>& out,const char* prefix,const char* suffix,error& err) {
-  uint64_t size{};if(!checked_add(strlen(prefix),strlen(suffix)+2,size)||size>__SIZE_MAX__)
-    return fail(err,errc::overflow,0,"anchored retained export path overflow");
-  if(!out.resize(size_t(size),err))return false;
-  snprintf(out.data(),out.size(),"%s.%s",prefix,suffix);return true;
+  return retained_spr_path_detail::global_path(out,prefix,suffix,err,
+    "anchored retained export path overflow");
 }
 class map_writer {
   int fd_{-1};buffer<uint8_t> data_;ogi::io::buffered_fd_sink sink_{};error& err_;

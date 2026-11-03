@@ -5,6 +5,7 @@
 #include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/radius_spr_walk.hpp>
 #include <ckit/core.hpp>
+#include <ckit/artifact.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include "larch3_grammar.hpp"
 #include "larch3_walk_response.hpp"
@@ -133,6 +134,22 @@ struct constant_value {
   constant_type type{};
   uint64_t number{}, begin{}, end{}, owner{};
 };
+struct constant_binding_record {
+  ckit::span name{};
+  uint64_t preceding{};
+  constant_value constant{};
+};
+bool decode_constant_binding(const ckit::fact_value& fact,constant_binding_record& output) noexcept {
+  if(command_kind(fact.words[0])!=command_kind::constant)return false;
+  // Shape/role transport only. The selected consumer still checks the current
+  // source span, matched value type and full-generation path origin anchors.
+  const constant_binding_record staged{{fact.words[1],fact.words[2]},fact.words[environment_word],
+    {constant_type(fact.words[constant_type_word]),fact.words[numeric_word],fact.words[path_begin_word],
+      fact.words[path_end_word],fact.words[path_owner_word]}};
+  output=staged;return true;
+}
+constexpr ckit::artifact_descriptor<constant_binding_record> constant_binding{
+  command_key,ckit::fact_domain::semantic,decode_constant_binding};
 // Own syntax + immediate semantic predecessor + the complete constant chain.
 // context.read deduplicates repeated names/expressions without a binding table.
 constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
@@ -295,29 +312,29 @@ bool find_constant(ckit::context& context, semantic_diagnostics& delta, uint64_t
       delta.fail("constant environment exceeds 22 declarations", context.subject().source); return false;
     }
     const auto owner = unpack_owner(environment);
-    const auto record = context.read(owner, command_key);
-    if (!record.present) { delta.block(); return false; }
-    if (command_kind(record.value.words[0]) != command_kind::constant) {
+    ckit::artifact_observation<constant_binding_record> record{};
+    const auto status=ckit::read_artifact(context,owner,constant_binding,record);
+    if (status==ckit::artifact_read_status::absent) { delta.block(); return false; }
+    if (status!=ckit::artifact_read_status::decoded) {
       delta.fail("invalid constant environment record", context.subject().source); return false;
     }
     ++visited;
     // Source bytes are inspected ONLY after the versioned semantic read.
     const auto bytes = context.owner().bytes(owner);
-    const auto begin = record.value.words[1], end = record.value.words[2];
+    const auto begin = record.value.name.begin, end = record.value.name.end;
     if (begin > end || end > bytes.size || end - begin > 63) {
       delta.fail("invalid constant name anchor", context.subject().source); return false;
     }
     if (ckit::equal(name, {bytes.data + size_t(begin), size_t(end - begin)})) {
-      const auto type = constant_type(record.value.words[constant_type_word]);
+      const auto type = record.value.constant.type;
       if (type != constant_type::number && type != constant_type::path) {
         delta.fail("invalid constant type", context.subject().source); return false;
       }
       found = true;
-      value = {type, record.value.words[numeric_word], record.value.words[path_begin_word],
-               record.value.words[path_end_word], record.value.words[path_owner_word]};
+      value = record.value.constant;
       if (!scan_all) return true;
     }
-    environment = record.value.words[environment_word];
+    environment = record.value.preceding;
   }
   return true;
 }
@@ -337,12 +354,13 @@ bool anchored_path(ckit::context& context, semantic_diagnostics& delta, const co
     // The flattened origin is another owner in the SAME <=22-declaration
     // chain. This read therefore fits own syntax + predecessor +22 constants,
     // even when lookup stopped at a newer alias; repeated reads deduplicate.
-    const auto origin = context.read(owner, command_key);
-    if (!origin.present) { delta.block(); return false; }
-    if (command_kind(origin.value.words[0]) != command_kind::constant ||
-        constant_type(origin.value.words[constant_type_word]) != constant_type::path ||
-        origin.value.words[path_owner_word] != value.owner ||
-        origin.value.words[path_begin_word] != value.begin || origin.value.words[path_end_word] != value.end) {
+    ckit::artifact_observation<constant_binding_record> origin{};
+    const auto status=ckit::read_artifact(context,owner,constant_binding,origin);
+    if (status==ckit::artifact_read_status::absent) { delta.block(); return false; }
+    if (status!=ckit::artifact_read_status::decoded ||
+        origin.value.constant.type != constant_type::path ||
+        origin.value.constant.owner != value.owner ||
+        origin.value.constant.begin != value.begin || origin.value.constant.end != value.end) {
       delta.fail("invalid path literal anchor", use); return false;
     }
   }
