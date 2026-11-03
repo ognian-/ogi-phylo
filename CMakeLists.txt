@@ -1110,3 +1110,23 @@ endif()
 if(BUILD_TESTING AND TARGET test_partial_text_emitters)
   set_tests_properties(test_partial_text_emitters PROPERTIES TIMEOUT 180)
 endif()
+
+# Additive registration candidate only. ROOT installs it after the reviewed
+# all-three production SOURCE-FIRST commits and commits originals before runtime.
+# The held tests/test_*.cpp GLOB owns this native target.
+if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_accumulation_status)
+  set_tests_properties(test_larch3_rs_part_bank_accumulation_status PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  add_test(NAME test_larch3_rs_part_bank_accumulation_status_cli
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_accumulation_status_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_part_bank_accumulation_status_cli PROPERTIES TIMEOUT 180)
+endif()
+
+
+# C286/App318 independent original; the held test_*.cpp GLOB owns its target.
+if(BUILD_TESTING AND TARGET test_sampling_vcf_metadata)
+  set_tests_properties(test_sampling_vcf_metadata PROPERTIES TIMEOUT 180)
+endif()
