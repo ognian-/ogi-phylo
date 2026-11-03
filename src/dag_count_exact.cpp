@@ -46,16 +46,15 @@ struct count_work {
   bool copy_plan(size_t count,size_t width,uint64_t& bytes,uint64_t& after) noexcept {
     return accept(resources.copy_plan(count,width,bytes,after));
   }
-  bool resize_words(buffer<uint32_t>& out,size_t required,size_t limit) noexcept {
-    return accept(resources.resize_words(out,required,limit,err));
-  }
-  bool copy_words(uint32_t* out,view source) noexcept {
-    return accept(resources.copy_words(out,source));
-  }
   bool assign(buffer<uint32_t>& out,view source) noexcept {
     if(source.count>limits.max_count_limbs)
       return fail(err,errc::resource_limit,0,"exact DAG count COUNT_LIMBS exhausted");
-    return resize_words(out,source.count,size_t(limits.max_count_limbs))&&copy_words(out.data(),source);
+    // Inputs are the completed arithmetic scratch or the local one. The old
+    // private words are no longer needed, including during capacity growth.
+    out.clear();
+    if(!accept(resources.reserve_words(out,source.count,size_t(limits.max_count_limbs),err)))return false;
+    size_t begin{};
+    return accept(resources.append_words(out,source,begin,err));
   }
   bool calculate(bool multiply,view a,view b,view& result) noexcept {
     const auto plan=multiply?ogi::natural_multiply_size_plan(a.count,b.count)
@@ -264,10 +263,10 @@ bool dag_count_detail::query::run(const graph& source,const load_options& option
       if(!root.count)return fail(err,errc::invalid_graph,source.root,"exact DAG count root is not complete");
       candidate.limbs_=buffer<uint32_t>{*options.memory};
       // Exact final capacity, still overlapping all private memoized storage.
-      if(!candidate.limbs_.reserve(root.count,err)||!work.spend(root.count,report.count_limb_work)||
-         !candidate.limbs_.resize(root.count,err))return false;
-      report.count_limb_zeroes+=root.count;
-      if(!work.copy_words(candidate.limbs_.data(),{pool.data()+root.begin,root.count})||work.cancelled()||!observe())return false;
+      if(!candidate.limbs_.reserve(root.count,err))return false;
+      size_t begin{};
+      if(!work.accept(work.resources.append_words(candidate.limbs_,{pool.data()+root.begin,root.count},begin,err))||
+         work.cancelled()||!observe())return false;
       if(!checked_mul(candidate.limbs_.capacity(),sizeof(uint32_t),report.payload_bytes))
         return fail(err,errc::overflow,0,"exact DAG count result payload observation overflows");
       report.result_limbs=root.count;candidate.ready_=true;

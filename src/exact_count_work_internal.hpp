@@ -64,16 +64,12 @@ class limb_work {
 
   bool copy_plan(size_t count,size_t width,uint64_t& bytes,uint64_t& after) noexcept;
   bool reserve_words(buffer<uint32_t>&,size_t required,size_t limit,error&) noexcept;
-  bool resize_words(buffer<uint32_t>&,size_t required,size_t limit,error&) noexcept;
   // Validate the pool extent, then prepare begin before reserve/copy. Source
   // stays live, unchanged and disjoint from the backing storage through growth.
   // Failure may retain capacity and an initialized append prefix; begin alone
   // is not a published slice. Empty appends still check cancellation.
   bool append_words(buffer<uint32_t>& out,ogi::span<const uint32_t> source,
       size_t& begin,error&) noexcept;
-  // Existing caller slices must stay live/disjoint throughout the forward
-  // copy. This adds no overlap-safe or transactional-scratch promise.
-  bool copy_words(uint32_t* output,ogi::span<const uint32_t> source) noexcept;
   static bool natural_step(void*,ogi::natural_step) noexcept;
 };
 

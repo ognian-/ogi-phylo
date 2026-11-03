@@ -22,14 +22,6 @@ bool limb_work::reserve_words(buffer<uint32_t>& out,size_t required,size_t limit
   observed_.copied_bytes=after;observed_.growth_copied_bytes=growth;return true;
 }
 
-bool limb_work::resize_words(buffer<uint32_t>& out,size_t required,size_t limit,error& err) noexcept {
-  if(!reserve_words(out,required,limit,err))return false;
-  const auto grown=required>out.size()?required-out.size():0;
-  if(!spend(grown,observed_.count_limb_work))return false;
-  if(!out.resize(required,err))return reject(work_failure::allocator_failure);
-  observed_.count_limb_zeroes+=grown;return true;
-}
-
 bool limb_work::append_words(buffer<uint32_t>& out,ogi::span<const uint32_t> source,
     size_t& begin,error& err) noexcept {
   const auto limit=__SIZE_MAX__/sizeof(uint32_t);
@@ -55,15 +47,6 @@ bool arithmetic_scratch::prepare(limb_work& work,size_t required,size_t limit,
   // Both kernels write every scratch word before reading it.
   for(size_t i=0;i<required;++i)::new(static_cast<void*>(storage_.data()+i)) uint32_t;
   output={storage_.data(),required};return true;
-}
-
-bool limb_work::copy_words(uint32_t* output,ogi::span<const uint32_t> source) noexcept {
-  for(size_t i=0;i<source.count;++i){
-    uint64_t bytes{},after{};
-    if(!copy_plan(1,sizeof(uint32_t),bytes,after)||!limb(&observed_.count_limb_copies))return false;
-    output[i]=source.data[i];memory_.note_copy(bytes);observed_.copied_bytes=after;
-  }
-  return true;
 }
 
 bool limb_work::natural_step(void* context,ogi::natural_step kind) noexcept {

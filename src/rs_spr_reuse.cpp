@@ -279,6 +279,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
           if(!count(report.reuse_patch_work,report.work-patch_begin,work.err))return false;
           if(!patch_ready||!incoming_tile(residual,source.observations(),first,incoming,view,work,report))return false;
+          const message* checked_cut_row{};uint64_t checked_cut_columns{};
           for(size_t target=0;target<residual.nodes.size();++target){
             const auto target_source=residual.nodes[target].source;
             if(target_source==bridge)continue;
@@ -286,8 +287,15 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
               if(!work.take()||!count(report.target_class_cells,1,work.err))return false;
               auto& total=totals[size_t(b*n+target_source)];
               if(!first&&!col)total=0;
-              const auto* x=view.get(cuts[size_t(b)],col);
-              if(!x)return false;
+              const message* x{};
+              if(col<checked_cut_columns)x=checked_cut_row+size_t(col);
+              else{
+                // The first target validates columns at their original use.
+                // This immutable row belongs only to the current cut/tile.
+                x=view.get(cuts[size_t(b)],col);if(!x)return false;
+                if(!checked_cut_row)checked_cut_row=x; // First admitted column is0.
+                ++checked_cut_columns;
+              }
               const auto* part=view.get(target_source,col);
               if(!part)return false;
               const auto joined=rs_joint_detail::minimum_three_attached(*x,*part,incoming[size_t(target*width+col)]);
