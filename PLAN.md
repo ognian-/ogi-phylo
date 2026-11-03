@@ -1,12 +1,17 @@
 # ogi-phylo / larch3 development plan
 
-App321 / C289 selects singleton-cut SPR structural-plan reuse across weighted
-class tiles, within existing buffers and lifetime. Numerical DP, full-domain
-TOTAL/UA, source-order ranking and fresh whole verification stay authoritative.
-The utility line separately removes redundant exact-arithmetic scratch
-initialization/copies in histogram and DAG counting. Both are pending
-implementation/qualification. [Shared scope](../ckit/CAMPAIGN-289.md), new batch
-0/5; real seedtree measurements are finite and Root-reserved after native drain.
+App321 implements singleton-cut structural SPR reuse across class tiles with
+existing buffers. App 21 and utility 15 focused Release/ASan/UBSan checks pass.
+[Result](../ckit/CAMPAIGN-289.md).
+
+A Root-reserved full 597-leaf, 29,903-site, 1,110-pattern run uses 2,898 tile
+plans across 42 singleton batches, completing 41 cuts and scoring 48,790 moves
+before the ordinary 1B cap. It retains the verified 1606/UA0 seed. Its
+279,391-byte checkpoint exactly matches the held input; fresh raw/fold scores
+agree after source retirement. This remains incomplete, without convergence,
+a new biological score or comparative timing claim. Repeated numerical scoring,
+useful bounded RS exploration and non-ML parity remain frontiers. Select the
+next scope only after shared closure; none is selected here.
 
 C288 / App320 implementation is verified on all three lines, the fifth and final authorized campaign C284–288 / App316–320. [Qualification](../ogi-phylo-results/campaign288-larch320.k91kkl5l/campaign-qualification.json); [actual ledger](../ogi-phylo-results/five284-state.json). Production was independently reviewed, release-compiled and locally source-first committed before independent originals were installed; originals committed before runtime. No push or successor scope.
 

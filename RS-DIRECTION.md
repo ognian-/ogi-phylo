@@ -1,12 +1,19 @@
 # Larch3 RS implementation direction
 
-App321 / C289 selects reuse of the class-independent SPR structural plan for
-actual singleton batches, including the final partial batch. Keep per-tile
-numerical work, finite cumulative admission, fresh verification and owned
-publication. No extra cache owner or allocation is selected. Exact structural
-copy geometry will be independently retargeted without weakening science
-oracles. [Current scope](../ckit/CAMPAIGN-289.md); implementation and measurement
-pending in the new five-campaign batch (0/5).
+App321's singleton structural reuse is implemented and independently qualified.
+Existing buffers retain one class-independent plan; numerical DP and fresh
+whole verification remain authoritative. [Result](../ckit/CAMPAIGN-289.md).
+
+Full 597-leaf, 29,903-site, 1,110-pattern measurement reaches 2,898 tile uses
+across 42 singleton batches, with 150,504 plan work and 2,804,064 explicit
+structural-copy bytes. At the finite 1B cap it completes 41 cuts and 48,790
+moves, then returns retained_incomplete/resource_limit with the verified held
+1606/UA0 seed. Query peak/live are 1,178,960/0. Checkpoint bytes match the input;
+fresh raw/fold scores agree after retirement. Classes_completed=1110 is a
+per-cut prefix, not a whole-neighborhood certificate. No comparative timing
+gain, new score or convergence is claimed. Numerical scoring/reuse, bounded
+exploration and unfinished parity remain live. Select the successor only after
+shared closure.
 
 C288 / App320 implementation is verified on all three lines, the fifth and final authorized campaign C284–288 / App316–320. [Qualification](../ogi-phylo-results/campaign288-larch320.k91kkl5l/campaign-qualification.json); [actual ledger](../ogi-phylo-results/five284-state.json). Production was independently reviewed, release-compiled and locally source-first committed before independent originals were installed; originals committed before runtime. No push or successor scope.
 

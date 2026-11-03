@@ -1,16 +1,19 @@
 # ogi-phylo campaign results
 
-App321 singleton-plan reuse and U289 exact-count scratch pass Root plus
-nonauthor static review and affected Release production compilation (four CXX
-units, zero warnings). Independent originals remain external until all three production
-lines are reviewed, compiled and locally source-first committed. No runtime
-qualification or new scientific result is claimed.
+App321/U289 qualify all 36 Release/ASan/UBSan parents without failure or repeat.
+The coordinated campaign qualifies 72 from 73 attempts with one preserved and
+repaired old C fixture. Singleton SPR preparation survives later tiles while
+numerical DP and verification remain per tile. Each profile's new oracle records
+52 successes, five incomplete outcomes, 49 exact-copy geometries and one
+retired-source checkpoint. [Qualification](../ogi-phylo-results/campaign289-larch321.0zxnfmru/campaign-qualification.json).
 
-App321 / C289 selected, new batch actual 0/5. Singleton-cut structural reuse
-and two-consumer exact arithmetic scratch are proposed production improvements,
-not new runtime or score results. [Scope](../ckit/CAMPAIGN-289.md);
-[ledger](../ogi-phylo-results/five289-state.json). Prior scientific results below
-remain held foundations.
+The full 1,110-pattern run records 42 batches, 2,898 plan uses, 150,504 plan-work
+units, 2,804,064 structural-copy bytes and query peak/live 1,178,960/0. At the
+finite 1B cap it stops after 41 complete cuts and 48,790 moves, retaining the
+verified 1606/UA0 seed. Byte-identical checkpoint and fresh raw/fold reload pass.
+Current workflow wall 6.547s and child-subtree RSS 15,076 KiB are not a pre/post
+speedup. Full sweep, convergence, new score, RS completion and non-ML parity
+remain unclaimed.
 
 C288 / App320 implementation is verified on all three lines, the fifth and final authorized campaign C284–288 / App316–320. [Qualification](../ogi-phylo-results/campaign288-larch320.k91kkl5l/campaign-qualification.json); [actual ledger](../ogi-phylo-results/five284-state.json). Production was independently reviewed, release-compiled and locally source-first committed before independent originals were installed; originals committed before runtime. No push or successor scope.
 
