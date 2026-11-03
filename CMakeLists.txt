@@ -1192,3 +1192,12 @@ endif()
 if(BUILD_TESTING AND TARGET test_exact_initialized_assign)
   set_tests_properties(test_exact_initialized_assign PROPERTIES TIMEOUT 180)
 endif()
+
+# ogi-phylo/CMakeLists.txt -- the existing test_*.cpp GLOB owns this target/test.
+if(BUILD_TESTING AND TARGET test_fd_read_consumers)
+  target_link_options(test_fd_read_consumers PRIVATE
+    "LINKER:--wrap=read" "LINKER:--wrap=close"
+    "LINKER:--wrap=dup" "LINKER:--wrap=mkstemp")
+  set_tests_properties(test_fd_read_consumers PROPERTIES TIMEOUT 180)
+endif()
+
