@@ -1,4 +1,5 @@
 #include <ogi_phylo/input.hpp>
+#include <ogi/io/read_fd.hpp>
 #include <ogi/io/write_fd.hpp>
 
 #include <errno.h>
@@ -26,10 +27,9 @@ bool read_some(int fd, uint8_t* bytes, size_t capacity, uint64_t limit,
                input_metrics& metrics, size_t& count, error& out) {
   const uint64_t remaining = limit - metrics.source_bytes;
   if (remaining < capacity) capacity = static_cast<size_t>(remaining) + 1;
-  ssize_t result;
-  do { result = ::read(fd, bytes, capacity); } while (result < 0 && errno == EINTR);
-  if (result < 0) return fail(out, errc::io, metrics.source_bytes, "input read failed");
-  count = static_cast<size_t>(result);
+  const auto result = ogi::io::read_fd_some(fd, {bytes, capacity});
+  if (result.error_number) return fail(out, errc::io, metrics.source_bytes, "input read failed");
+  count = result.bytes_read;
   if (count > remaining)
     return fail(out, errc::resource_limit, metrics.source_bytes, "input byte limit exceeded");
   metrics.source_bytes += count;

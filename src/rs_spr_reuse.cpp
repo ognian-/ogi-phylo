@@ -34,14 +34,14 @@ struct responses {
     return patch!=none?patched.data()+size_t(patch*width):
       frozen.data+size_t(source_index[size_t(source)]*width);
   }
-  const message* get(uint64_t source,uint64_t col,checked_response_row* checked=nullptr) noexcept {
+  const message* get(uint64_t source,uint64_t col,checked_response_row& checked) noexcept {
     if(!work.take())return nullptr;
     if(source>=source_index.size()||source>=patch_index.size()||col>=columns||col>=width){
       fail(work.err,errc::invalid_graph,source,"RS SPR reuse response index is invalid");return nullptr;
     }
-    const bool row_ready=checked&&checked->data;
+    const bool row_ready=checked.data!=nullptr;
     bool is_patched{};
-    if(row_ready)is_patched=checked->patched;
+    if(row_ready)is_patched=checked.patched;
     else{
       const auto patch=patch_index[size_t(source)];
       is_patched=patch!=none;
@@ -58,7 +58,7 @@ struct responses {
     }
     auto& reads=is_patched?report.patched_message_reads:report.reused_message_reads;
     if(!count(reads,1,work.err))return nullptr;
-    const auto* row=row_ready?checked->data:borrowed_row(source);
+    const auto* row=row_ready?checked.data:borrowed_row(source);
     const auto* result=row+size_t(col);
     if(!result->states||result->states>15||result->minimum==none){
       fail(work.err,errc::invalid_graph,source,"RS SPR reused attached response is invalid");return nullptr;
@@ -66,7 +66,7 @@ struct responses {
     if(result->states!=15&&result->minimum==none-1){
       fail(work.err,errc::overflow,source,"RS SPR reused attached response overflows a state");return nullptr;
     }
-    if(checked&&!row_ready){checked->data=row;checked->patched=is_patched;}
+    if(!row_ready){checked.data=row;checked.patched=is_patched;}
     return result;
   }
 };
@@ -85,9 +85,9 @@ bool patch_tile(const fixed_tree& whole,uint64_t suppressed,uint64_t sibling,con
       if(!checked_add(report.inside_node_class_cells,1,all)||!checked_add(report.patched_node_class_cells,1,changed))
         return fail(work.err,errc::overflow,id,"RS SPR patch cell counter overflows");
       report.inside_node_class_cells=all;report.patched_node_class_cells=changed;
-      const auto* a=view.get(whole.nodes[size_t(left)].source,col,&left_row);
+      const auto* a=view.get(whole.nodes[size_t(left)].source,col,left_row);
       if(!a)return false;
-      const auto* b=view.get(whole.nodes[size_t(right)].source,col,&right_row);
+      const auto* b=view.get(whole.nodes[size_t(right)].source,col,right_row);
       if(!b)return false;
       const auto joined=rs_joint_detail::combine_two_attached(*a,*b);
       for(unsigned state=0;state<4;++state){
@@ -122,7 +122,7 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
       const auto left=residual.children[size_t(p.children_begin)],right=residual.children[size_t(p.children_begin+1)];
       const auto sibling=left==id?right:left;
       if((left!=id&&right!=id)||sibling>=residual.nodes.size())return fail(work.err,errc::invalid_graph,id,"RS SPR reused sibling is invalid");
-      const auto* part=view.get(residual.nodes[size_t(sibling)].source,col,&sibling_row);
+      const auto* part=view.get(residual.nodes[size_t(sibling)].source,col,sibling_row);
       if(!part)return false;
       const auto joined=rs_joint_detail::combine_two_attached(incoming[size_t(node.parent*view.width+col)],*part);
       for(unsigned state=0;state<4;++state){
@@ -291,26 +291,27 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
           if(!count(report.reuse_patch_work,report.work-patch_begin,work.err))return false;
           if(!patch_ready||!incoming_tile(residual,source.observations(),first,incoming,view,work,report))return false;
-          const message* checked_cut_row{};uint64_t checked_cut_columns{};
+          checked_response_row checked_cut_row{};uint64_t checked_cut_columns{};
           for(size_t target=0;target<residual.nodes.size();++target){
             const auto target_source=residual.nodes[target].source;
             if(target_source==bridge)continue;
             const message* checked_target_row{};
+            checked_response_row checked_root_row{};
             for(uint64_t col=0;col<columns;++col){
               if(!work.take()||!count(report.target_class_cells,1,work.err))return false;
               auto& total=totals[size_t(b*n+target_source)];
               if(!first&&!col)total=0;
               const message* x{};
-              if(col<checked_cut_columns)x=checked_cut_row+size_t(col);
+              if(col<checked_cut_columns)x=checked_cut_row.data+size_t(col);
               else{
                 // The first target validates columns at their original use.
                 // This immutable row belongs only to the current cut/tile.
-                x=view.get(cuts[size_t(b)],col);if(!x)return false;
-                if(!checked_cut_row)checked_cut_row=x; // First admitted column is0.
+                // Row readiness does not admit unvisited columns.
+                x=view.get(cuts[size_t(b)],col,checked_cut_row);if(!x)return false;
                 ++checked_cut_columns;
               }
               const message* part{};
-              if(!target)part=view.get(target_source,col);
+              if(!target)part=view.get(target_source,col,checked_root_row);
               else{
                 // Incoming propagation checked each nonroot row as a sibling.
                 if(!checked_target_row)checked_target_row=view.borrowed_row(target_source);
