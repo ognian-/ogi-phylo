@@ -1,5 +1,6 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/newick.hpp>
+#include <ogi/ranges.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -30,14 +31,18 @@ bool message(wire::reader& reader, const wire::field& field,
 }
 text_ref copy_text(graph& out, write_positions& positions, wire::slice value) {
   text_ref result{positions.string, value.size};
-  for (uint64_t i = 0; i < value.size; ++i) out.strings[positions.string++] = value.data[i];
+  if (value.size) {
+    ogi::copy(ogi::span<const uint8_t>{value.data,value.size}, out.strings.iter_at(positions.string));
+    positions.string += value.size;
+  }
   return result;
 }
 text_ref copy_label(graph& out, write_positions& positions, const newick_entry& entry) {
   text_ref result{positions.string, entry.label_size};
+  auto destination = out.strings.iter_at(positions.string);
   for (uint64_t i = 0; i < entry.label.size; ++i) {
     const auto value = entry.label.data[i];
-    out.strings[positions.string++] = value;
+    *destination = value; ++destination; ++positions.string;
     if (entry.quoted && value == '\'') ++i;
   }
   return result;

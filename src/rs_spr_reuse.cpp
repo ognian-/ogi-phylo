@@ -17,19 +17,6 @@ bool copied(uint64_t bytes,memory_budget& memory,rs_spr_metrics& report,error& e
   if(!count(report.reuse_copy_bytes,bytes,err))return false;
   memory.note_copy(bytes);return true;
 }
-bool response(const message& value,unsigned state,uint64_t& cost,error& err) noexcept {
-  if(!value.states||value.states>15||value.minimum==none)
-    return fail(err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
-  return rs_context_detail::sum_cost(value.minimum,uint64_t(!(value.states&(1u<<state))),cost,err);
-}
-bool attach(const cost_row& raw,message& result,error& err) noexcept {
-  auto best=raw.cost[0];
-  for(unsigned a=1;a<4;++a)if(raw.cost[a]<best)best=raw.cost[a];
-  if(best==none)return fail(err,errc::invalid_graph,0,"RS SPR reuse response has no feasible state");
-  uint8_t states{};
-  for(unsigned a=0;a<4;++a)if(raw.cost[a]==best)states|=uint8_t(1u<<a);
-  result={best,states};return true;
-}
 struct responses {
   const fixed_tree& whole;
   const buffer<uint64_t>& source_index;
@@ -91,14 +78,16 @@ bool patch_tile(const fixed_tree& whole,uint64_t suppressed,uint64_t sibling,con
       if(!a)return false;
       const auto* b=view.get(whole.nodes[size_t(right)].source,col);
       if(!b)return false;
-      cost_row raw{};
+      const auto joined=rs_joint_detail::combine_two_attached(*a,*b);
       for(unsigned state=0;state<4;++state){
         if(!work.take())return false;
-        uint64_t x{},y{};
-        if(!response(*a,state,x,work.err)||!response(*b,state,y,work.err)||
-           !rs_context_detail::sum_cost(x,y,raw.cost[state],work.err))return false;
+        if(joined.status!=rs_joint_detail::attached_pair_status::matched&&joined.failure_state==state){
+          if(joined.status==rs_joint_detail::attached_pair_status::invalid_response)
+            return fail(work.err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
+          return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
+        }
       }
-      if(!attach(raw,patched[size_t(row*view.width+col)],work.err))return false;
+      patched[size_t(row*view.width+col)]={joined.minimum,joined.states};
     }
     view.ready=row+1;
   }
@@ -123,14 +112,16 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
       if((left!=id&&right!=id)||sibling>=residual.nodes.size())return fail(work.err,errc::invalid_graph,id,"RS SPR reused sibling is invalid");
       const auto* part=view.get(residual.nodes[size_t(sibling)].source,col);
       if(!part)return false;
-      cost_row raw{};
+      const auto joined=rs_joint_detail::combine_two_attached(incoming[size_t(node.parent*view.width+col)],*part);
       for(unsigned state=0;state<4;++state){
         if(!work.take())return false;
-        uint64_t x{},y{};
-        if(!response(incoming[size_t(node.parent*view.width+col)],state,x,work.err)||!response(*part,state,y,work.err)||
-           !rs_context_detail::sum_cost(x,y,raw.cost[state],work.err))return false;
+        if(joined.status!=rs_joint_detail::attached_pair_status::matched&&joined.failure_state==state){
+          if(joined.status==rs_joint_detail::attached_pair_status::invalid_response)
+            return fail(work.err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
+          return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
+        }
       }
-      if(!attach(raw,incoming[size_t(id*view.width+col)],work.err))return false;
+      incoming[size_t(id*view.width+col)]={joined.minimum,joined.states};
     }
   }
   return work.take(0);

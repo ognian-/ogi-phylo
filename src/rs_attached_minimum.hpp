@@ -22,6 +22,21 @@ class attached_minimum {
   bool finish(rs_envelope_detail::message&,error&,ogi::uint64_t class_id) const noexcept;
 };
 
+enum class attached_pair_status : ogi::uint8_t { matched, invalid_response, overflow };
+struct attached_pair_result {
+  attached_pair_status status{attached_pair_status::invalid_response};
+  ogi::uint8_t failure_state{};
+  ogi::uint64_t minimum{};
+  ogi::uint8_t states{};
+};
+// Pure two-response sum followed by attachment. All four raw state sums must
+// be finite, including losing states. Failure identifies the first logical
+// state; success uses state4 and returns its minimum and minimizing mask.
+// Callers retain ordered work gates and diagnostic publication. Inputs may
+// alias; no storage is mutated or retained.
+attached_pair_result combine_two_attached(const rs_context_detail::message&,
+    const rs_context_detail::message&) noexcept;
+
 enum class attached_triple_status : ogi::uint8_t { matched, invalid_response, overflow };
 struct attached_triple_result {
   attached_triple_status status{attached_triple_status::invalid_response};

@@ -19,6 +19,37 @@ bool attached_minimum::finish(rs_envelope_detail::message& out,error& err,ogi::u
   out={minimum_,states_};return true;
 }
 
+attached_pair_result combine_two_attached(const rs_context_detail::message& first,
+    const rs_context_detail::message& second) noexcept {
+  constexpr auto infinity=rs_envelope_infinity;
+  const rs_context_detail::message* inputs[]{&first,&second};
+  // Preserve state0's operand order: a response overflow precedes a later
+  // malformed operand, while both responses precede the checked sum.
+  for(const auto* value:inputs){
+    if(!value->states||value->states>15||value->minimum==infinity)
+      return {attached_pair_status::invalid_response,0,0,0};
+    if(value->minimum==infinity-1&&!(value->states&1))
+      return {attached_pair_status::overflow,0,0,0};
+  }
+  ogi::uint64_t base{};
+  if(!checked_add(first.minimum,second.minimum,base)||base==infinity)
+    return {attached_pair_status::overflow,0,0,0};
+  const auto intersection=ogi::uint8_t(first.states&second.states);
+  const auto united=ogi::uint8_t(first.states|second.states);
+  // A state misses at least1 or2 masks outside intersection or union.
+  // Check every losing state's finite sum before deriving the attachment.
+  const auto room=infinity-1-base;
+  if(room<2){
+    const auto bad=ogi::uint8_t((room?~united:~intersection)&15);
+    if(bad){
+      const auto state=ogi::uint8_t(bad&1?0:bad&2?1:bad&4?2:3);
+      return {attached_pair_status::overflow,state,0,0};
+    }
+  }
+  return {attached_pair_status::matched,4,base+ogi::uint64_t(!intersection),
+    intersection?intersection:united};
+}
+
 attached_triple_result minimum_three_attached(const rs_context_detail::message& first,
     const rs_context_detail::message& second,const rs_context_detail::message& third) noexcept {
   constexpr auto infinity=rs_envelope_infinity;
