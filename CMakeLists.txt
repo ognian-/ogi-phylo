@@ -1178,3 +1178,11 @@ if(BUILD_TESTING AND TARGET test_rs_spr_frozen_cache)
   target_link_options(test_rs_spr_frozen_cache PRIVATE "LINKER:--wrap=malloc")
   set_tests_properties(test_rs_spr_frozen_cache PROPERTIES TIMEOUT 180)
 endif()
+
+# C291/App323 independent join and initialized pool-append originals.
+if(BUILD_TESTING AND TARGET test_rs_spr_triple_join)
+  set_tests_properties(test_rs_spr_triple_join PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND TARGET test_exact_pool_append)
+  set_tests_properties(test_exact_pool_append PROPERTIES TIMEOUT 180)
+endif()
