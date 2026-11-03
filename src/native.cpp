@@ -1,6 +1,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/wire.hpp>
 #include <ogi/sort.hpp>
+#include <ogi/ranges.hpp>
 #include <ogi/pthread/thread.hpp>
 
 namespace ogi_phylo {
@@ -89,8 +90,11 @@ struct decoder {
     if (string_cursor > output->strings.size() ||
         value.size > output->strings.size() - string_cursor)
       return fail(err, errc::overflow, value.offset, "native string plan mismatch");
-    for (size_t i = 0; i != value.size; ++i)
-      output->strings[string_cursor++] = value.data[i];
+    if (value.size) {
+      ogi::copy(ogi::span<const uint8_t>{value.data,value.size},
+                output->strings.iter_at(string_cursor));
+      string_cursor += value.size;
+    }
     return true;
   }
 

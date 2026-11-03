@@ -1,6 +1,7 @@
 #include <ogi_phylo/spr.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/anchored.hpp>
+#include <ogi/ranges.hpp>
 #include "genome_transfer.hpp"
 #include "graph_internal.hpp"
 
@@ -861,9 +862,9 @@ bool working_tree::snapshot(graph& result, const load_options& requested, error&
     if (node_count != m.live_nodes) return fail(err, errc::invalid_graph, 0, "SPR snapshot live count mismatch");
     if (!result.initialize(plan, options, err)) return false;
     result.format = base.format; result.reference_id = base.reference_id; result.reference_sequence = base.reference_sequence;
-    for (uint64_t i = 0; i < base.strings.size(); ++i) result.strings[i] = base.strings[i];
-    for (uint64_t i = 0; i < base.samples.size(); ++i) result.samples[i] = base.samples[i];
-    for (uint64_t i = 0; i < base.annotations.size(); ++i) result.annotations[i] = base.annotations[i];
+    ogi::copy(base.strings, result.strings.begin());
+    ogi::copy(base.samples, result.samples.begin());
+    ogi::copy(base.annotations, result.annotations.begin());
     options.memory->note_copy(base.strings.size() + (base.samples.size() + base.annotations.size()) * sizeof(text_ref));
     for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) {
       const auto& source = m.nodes[i]; auto& target = result.nodes[remap[size_t(i)]];

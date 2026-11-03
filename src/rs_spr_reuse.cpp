@@ -238,6 +238,9 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           if(!frozen_ready)return false;
           if(!frozen_cache.empty()&&first+columns==report.classes)report.frozen_cache_ready=true;
         }
+        // Selected-inside raw costs are dead after frozen_tile is ready.
+        // Reuse one lane for immutable weights, checked lazily at first use.
+        uint64_t checked_weight_columns{};
         for(uint64_t b=0;b<used;++b){
           if(!work.take()||!count(report.tiles,1,work.err)||!count(report.reuse_plan_replays,1,work.err))return false;
           const auto local=source_index[size_t(cuts[size_t(b)])],parent=whole.nodes[size_t(local)].parent;
@@ -312,9 +315,16 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
                 }
               }
               const auto minimum=joined.minimum;
-              const auto* cls=source.observations().class_info(first+col);uint64_t weighted{};
-              if(!cls||!checked_mul(minimum,cls->weight,weighted)||!checked_add(total,weighted,total))
+              const bool weight_ready=col<checked_weight_columns;
+              const auto* cls=weight_ready?nullptr:source.observations().class_info(first+col);
+              const auto weight=weight_ready?raw[size_t(col)].cost[0]:(cls?cls->weight:0);
+              uint64_t weighted{};
+              if((!weight_ready&&!cls)||!checked_mul(minimum,weight,weighted)||!checked_add(total,weighted,total))
                 return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
+              if(!weight_ready){
+                raw[size_t(col)].cost[0]=weight;
+                ++checked_weight_columns;
+              }
             }
           }
           if(!work.take(0))return false;
