@@ -1130,3 +1130,26 @@ endif()
 if(BUILD_TESTING AND TARGET test_sampling_vcf_metadata)
   set_tests_properties(test_sampling_vcf_metadata PROPERTIES TIMEOUT 180)
 endif()
+
+# Additive source-only candidate. ROOT installs after all-three SOURCE-FIRST,
+# commits originals before runtime, and uses the held native test GLOB.
+if(BUILD_TESTING AND TARGET test_rs_locus_selection_index)
+  set_tests_properties(test_rs_locus_selection_index PROPERTIES TIMEOUT 180)
+endif()
+if(BUILD_TESTING AND TARGET test_larch3_rs_locus_index_accumulation)
+  set_tests_properties(test_larch3_rs_locus_index_accumulation PROPERTIES TIMEOUT 180)
+endif()
+# Optional full597 mode is deliberately NOT registered automatically:
+# test_rs_locus_selection_index --full-input ROOT_SUPPLIED_NATIVE_INPUT
+
+# C287/App319 independent originals; held test_*.cpp GLOB owns native target.
+if(BUILD_TESTING AND TARGET test_anchored_retained_paths)
+  set_tests_properties(test_anchored_retained_paths PROPERTIES TIMEOUT 60)
+endif()
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET ogi_phylo_anchored_retained_session AND TARGET ogi_phylo_anchored_retained_groups)
+  add_test(NAME test_retained_proof_paths_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_retained_proof_paths_cli.py"
+      --session "$<TARGET_FILE:ogi_phylo_anchored_retained_session>"
+      --groups "$<TARGET_FILE:ogi_phylo_anchored_retained_groups>")
+  set_tests_properties(test_retained_proof_paths_cli PROPERTIES TIMEOUT 420)
+endif()
