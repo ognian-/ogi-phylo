@@ -1172,3 +1172,9 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET ogi_phylo_retained_spr
       --anchored "$<TARGET_FILE:ogi_phylo_anchored_retained>")
   set_tests_properties(test_retained_spr_export_paths_cli PROPERTIES TIMEOUT 420)
 endif()
+
+# App322 independent frozen-response cache failure and accounting coverage.
+if(BUILD_TESTING AND TARGET test_rs_spr_frozen_cache)
+  target_link_options(test_rs_spr_frozen_cache PRIVATE "LINKER:--wrap=malloc")
+  set_tests_properties(test_rs_spr_frozen_cache PROPERTIES TIMEOUT 180)
+endif()

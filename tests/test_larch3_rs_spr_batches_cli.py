@@ -93,7 +93,24 @@ class RsSprBatchesCli(unittest.TestCase):
         self.assertEqual((retired["retained_objects"], retired["loads"]), ("1", "1"))
         return row
 
-    def reuse(self, row, batch, completed=True, sweeps=1):
+    @staticmethod
+    def frozen_geometry(batch):
+        # This literal fixture has11 binary nodes,3 weighted patterns and a
+        # width2 tile. The held native ABI is message16/cost_row32/node48 and
+        # each budget allocation has a16-byte header. Model charges rather
+        # than learning an admission threshold from a successful query peak.
+        capacity = min(batch, 10)
+        batches = (10 + capacity - 1) // capacity
+        tiled = (10 * 16 + capacity * 11 * 8 + capacity * 8 + 2 * 11 * 8 +
+                 3 * 11 * 2 * 16 + 2 * 32 + 11 * 48 + 10 * 8)
+        cache_cells = 2 * 11 * 2
+        cache_charge = cache_cells * 16 + 16
+        # prepare_tree retains capacities16nodes/16children/32source-index;
+        # the dense source-index/subtree arrays each hold11 words.
+        preceding = (16 * 48 + 16) + (16 * 8 + 16) + (32 * 8 + 16) + 2 * (11 * 8 + 16)
+        return capacity, batches, tiled, cache_cells, cache_charge, preceding
+
+    def reuse(self, row, batch, completed=True, sweeps=1, cached=None):
         enabled = batch is not None
         self.assertEqual((row["reuse_inside"], row["cut_batch"], row["last_sweep_reuse_enabled"]),
                          (str(int(enabled)), str(batch if enabled else 64), str(int(enabled))))
@@ -102,15 +119,28 @@ class RsSprBatchesCli(unittest.TestCase):
         counters = ("reuse_batch_capacity", "reuse_batches", "reuse_positive_cuts", "reuse_scalar_cells",
                     "reuse_scalar_bytes", "reuse_buffer_bytes", "frozen_tiles", "frozen_node_class_cells",
                     "patched_node_class_cells", "reused_message_reads", "patched_message_reads",
-                    "reuse_plan_replays", "reuse_plan_work", "reuse_patch_work", "reuse_copy_bytes", "reuse_work")
+                    "reuse_plan_replays", "reuse_plan_work", "reuse_patch_work", "reuse_copy_bytes", "reuse_work",
+                    "frozen_cache_bytes", "frozen_cache_hits", "frozen_cache_init_work", "frozen_cache_ready")
         if not enabled:
             self.assertEqual([int(row[key]) for key in aggregate], [0] * len(aggregate))
             self.assertEqual([last(key) for key in counters], [0] * len(counters))
             return
-        capacity = min(batch, 10)
+        capacity, batches, tiled_bytes, cache_cells, cache_charge, preceding = self.frozen_geometry(batch)
         self.assertEqual((last("reuse_batch_capacity"), last("reuse_positive_cuts"), last("reuse_scalar_cells")),
                          (capacity, 10, capacity * 11))
-        self.assertGreaterEqual(last("reuse_scalar_bytes"), capacity * 11 * 8 + 16)
+        self.assertEqual(last("reuse_scalar_bytes"), capacity * 11 * 8 + 16)
+        if cached is None:
+            cached = batches > 1 and int(row["query_limit_bytes"]) >= preceding + tiled_bytes + cache_charge
+        self.assertEqual(last("frozen_cache_bytes"), cache_charge if cached else 0)
+        self.assertEqual(last("reuse_buffer_bytes"), tiled_bytes + (cache_charge if cached else 0))
+        if cached:
+            self.assertLessEqual(last("frozen_cache_init_work"), cache_cells)
+            self.assertIn(last("frozen_cache_ready"), (0, 1))
+            if last("frozen_cache_ready"):
+                self.assertEqual(last("frozen_cache_init_work"), cache_cells)
+        else:
+            self.assertEqual((last("frozen_cache_hits"), last("frozen_cache_init_work"),
+                              last("frozen_cache_ready")), (0, 0, 0))
         self.assertLessEqual(last("reuse_scalar_bytes"), last("reuse_buffer_bytes"))
         self.assertLessEqual(last("reuse_buffer_bytes"), int(row["query_peak_bytes"]))
         self.assertEqual(last("inside_node_class_cells"), last("frozen_node_class_cells") + last("patched_node_class_cells"))
@@ -118,12 +148,16 @@ class RsSprBatchesCli(unittest.TestCase):
                             ("reused_message_reads", "patched_message_reads", "reuse_plan_work", "reuse_copy_bytes", "reuse_work")))
         self.assertGreaterEqual(int(row["sweep_work"]), int(row["reuse_work"]))
         if completed:
-            batches = (10 + capacity - 1) // capacity
+            frozen_batches = 1 if cached else batches
             self.assertEqual((last("reuse_batches"), last("frozen_tiles"), last("reuse_plan_replays")),
-                             (batches, batches * 2, 20))
-            self.assertEqual((last("frozen_node_class_cells"), last("patched_node_class_cells")), (batches * 33, 36))
+                             (batches, frozen_batches * 2, 20))
+            self.assertEqual((last("frozen_node_class_cells"), last("patched_node_class_cells")),
+                             (frozen_batches * 33, 36))
             self.assertEqual((int(row["frozen_node_class_cells"]), int(row["patched_node_class_cells"])),
-                             (sweeps * batches * 33, sweeps * 36))
+                             (sweeps * frozen_batches * 33, sweeps * 36))
+            self.assertEqual((last("frozen_cache_init_work"), last("frozen_cache_hits"),
+                              last("frozen_cache_ready")),
+                             (cache_cells, (batches - 1) * 2, 1) if cached else (0, 0, 0))
 
 
     def test_direct_off_and_batches_preserve_exact_first_winner(self):
@@ -212,7 +246,20 @@ class RsSprBatchesCli(unittest.TestCase):
                               row["last_sweep_total"], row["last_sweep_ua"]), ("0", "0", "0", "0"))
             self.checkpoint(actual, path, 4, 1, fixture.FINAL)
             self.fresh_reload(path, 4, 1)
-            query_cap = int(first["query_peak_bytes"]) - 1
+            # Full cache admission is deterministic: one byte below its exact
+            # threshold selects the live tiled path and must still score5/1.
+            _, _, tiled_bytes, _, cache_charge, preceding = self.frozen_geometry(2)
+            minimum_tiled, exact_cache = preceding + tiled_bytes, preceding + tiled_bytes + cache_charge
+            self.assertEqual((minimum_tiled, exact_cache), (3664, 4384))
+            for query_cap, cached in ((exact_cache, True), (exact_cache - 1, False), (minimum_tiled, False)):
+                actual, command = self.produce(source, None, 1, 2, ("--score-bytes", str(query_cap)))
+                admitted = self.descent(actual, command, "retained_incomplete", 5, 1, 1, 1, "sweep_limit")
+                self.reuse(admitted, 2, cached=cached)
+                self.assertEqual(int(admitted["query_limit_bytes"]), query_cap)
+                self.assertEqual(int(admitted["query_peak_bytes"]), exact_cache if cached else minimum_tiled)
+            # Keep a genuine one-less rejection at the independently modeled
+            # mandatory tiled workspace, instead of treating cache as mandatory.
+            query_cap = minimum_tiled - 1
             actual, command = self.produce(source, None, 1, 2, ("--score-bytes", str(query_cap)))
             row = self.descent(actual, command, "retained_incomplete", 7, 0, 1, 0, "resource_limit")
             self.assertEqual((row["reuse_inside"], row["last_sweep_reuse_enabled"], row["last_sweep_completed"]),
@@ -315,7 +362,8 @@ class RsSprBatchesCli(unittest.TestCase):
             self.assertEqual({key: row[key] for key in wanted}, wanted)
             zero = ("reuse_batch_capacity", "reuse_positive_cuts", "reuse_scalar_cells", "reuse_scalar_bytes",
                     "reuse_buffer_bytes", "reuse_batches", "frozen_tiles", "frozen_node_class_cells",
-                    "patched_node_class_cells", "reuse_plan_replays", "reuse_copy_bytes")
+                    "patched_node_class_cells", "reuse_plan_replays", "reuse_copy_bytes",
+                    "frozen_cache_bytes", "frozen_cache_hits", "frozen_cache_init_work", "frozen_cache_ready")
             self.assertEqual([row["last_sweep_" + key] for key in zero], ["0"] * len(zero))
             score = self.row(actual, "rs_score winner ")
             self.assertEqual((score["completed"], score["total"], score["ua"]), ("1", "0", "0"))

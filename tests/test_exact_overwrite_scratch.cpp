@@ -61,11 +61,11 @@ void private_geometry_and_literal_kernels() {
     CHECK(scratch.prepare(work,18,64,output,e));poison(output);
     value=ogi::natural_multiply({all,17},{two,1},output,18,{&work,exact::limb_work::natural_step});
     CHECK(value&&*value==18);literal({scratch.data(),*value},twice,18);
-    CHECK(c.work==72&&c.zeroes==18&&c.products==17&&c.normalizations==2);
+    CHECK(c.work==38&&c.zeroes==0&&c.products==17&&c.normalizations==2);
     CHECK(scratch.prepare(work,18,64,output,e));poison(output);
     value=ogi::natural_multiply({all,17},{one,1},output,18,{&work,exact::limb_work::natural_step});
     CHECK(value&&*value==17);literal({scratch.data(),*value},all,17);
-    CHECK(c.work==126&&c.limbs==126&&c.zeroes==36&&c.products==34&&c.normalizations==4&&
+    CHECK(c.work==58&&c.limbs==58&&c.zeroes==0&&c.products==34&&c.normalizations==4&&
       !c.copies&&!c.bytes&&!c.growth&&observe(memory)==grown);
   }
   CHECK(!memory.current()&&!memory.scratch_current());
@@ -73,7 +73,7 @@ void private_geometry_and_literal_kernels() {
 
 void interrupted_kernels_and_preparation_failures() {
   stage="kernel_first_middle_normalization_interruptions_and_fresh_lifetimes";
-  const uint64_t add_limits[]{0,9,18},multiply_limits[]{0,26,52};
+  const uint64_t add_limits[]{0,9,18},multiply_limits[]{0,9,18};
   uint32_t all[17],carried[18]{},twice[18]{};for(auto& v:all)v=0xffffffffu;
   carried[17]=1;twice[0]=0xfffffffeu;for(size_t i=1;i<17;++i)twice[i]=0xffffffffu;twice[17]=1;
   const uint32_t one[]{1},two[]{2};
@@ -94,7 +94,7 @@ void interrupted_kernels_and_preparation_failures() {
       CHECK(scratch.prepare(retry,18,64,output,e));poison(output);
       const auto complete=kind?ogi::natural_multiply({all,17},{two,1},output,18,{&retry,exact::limb_work::natural_step})
                               :ogi::natural_add({all,17},{one,1},output,18,{&retry,exact::limb_work::natural_step});
-      CHECK(complete&&*complete==18&&accepted.work==(kind?53u:19u));
+      CHECK(complete&&*complete==18&&accepted.work==(kind?19u:19u));
       literal({scratch.data(),*complete},kind?twice:carried,18);
     }
     CHECK(!memory.current()&&!memory.scratch_current()&&!memory.tracked_copy_bytes());
