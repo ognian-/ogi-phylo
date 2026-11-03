@@ -1,5 +1,6 @@
 #include <ogi_phylo/vcf.hpp>
 #include <ogi_phylo/wire.hpp>
+#include <ogi/ranges.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -240,9 +241,9 @@ bool build(const graph& source,byte_view input,byte_view contig,const load_optio
   if(!output.initialize(plan,options,err))return false;
   output.format=source.format;output.root=source.root;output.reference_id=source.reference_id;
   output.reference_sequence=source.reference_sequence;output.newick=source.newick;
-  for(uint64_t i=0;i<source.strings.size();++i)output.strings[i]=source.strings[i];
-  for(uint64_t i=0;i<source.samples.size();++i)output.samples[i]=source.samples[i];
-  for(uint64_t i=0;i<source.annotations.size();++i)output.annotations[i]=source.annotations[i];
+  ogi::copy(ogi::range{source.strings.begin(),source.strings.iter_at(plan.strings)},output.strings.begin());
+  ogi::copy(ogi::range{source.samples.begin(),source.samples.iter_at(plan.samples)},output.samples.begin());
+  ogi::copy(ogi::range{source.annotations.begin(),source.annotations.iter_at(plan.annotations)},output.annotations.begin());
   for(uint64_t i=0;i<source.nodes.size();++i){output.nodes[i]=source.nodes[i];output.nodes[i].genome={};}
   uint64_t at{};
   for(uint64_t i=0;i<source.edges.size();++i){const auto& link=source.edges[i];auto& target=output.edges[i];target=link;target.mutation_begin=at;

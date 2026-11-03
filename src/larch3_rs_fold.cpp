@@ -296,6 +296,14 @@ bool workspace::inspect_rs_part_bank(rs_part_bank_handle handle,rs_part_bank_sta
   stats.cursor_available=part_bank_->cursor_available;stats.next_rng_state=part_bank_->next_rng_state;
   stats.lineage_rounds=part_bank_->lineage_rounds;result=stats;return true;
 }
+bool workspace::inspect_rs_part_bank_accumulation_stream(rs_part_bank_handle handle,
+    rs_part_bank_accumulation_info& result,error& err) const noexcept {
+  if(handle.owner!=this||!part_bank_||handle.generation!=part_bank_generation_||!part_bank_->active)
+    return fail(err,errc::invalid_graph,0,"invalid, foreign or stale RS part bank handle");
+  const rs_part_bank_accumulation_info observed{handle,part_bank_->active->number,
+    part_bank_->accumulation_stream,part_bank_->accumulation_current()};
+  result=observed;return true;
+}
 bool workspace::inspect_rs_part_bank_partition(rs_part_bank_handle handle,uint64_t partition,
     rs_part_partition_metrics& result,error& err) const noexcept {
   rs_part_bank_stats stats{};if(!inspect_rs_part_bank(handle,stats,err))return false;

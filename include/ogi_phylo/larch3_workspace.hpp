@@ -420,10 +420,19 @@ static_assert(sizeof(resident_rs_part_bank_preserving_report)<=16*1024);
 // Resident scheduling metadata for preserving accumulation, independent of the
 // primary-anchor round cursor. No score, source pin or prepared index is held.
 // configured does not imply current: another basis publication makes its
-// basis_version stale. A fresh/restored bank starts unconfigured.
+// basis_version stale. Fresh/family-only restored banks start unconfigured;
+// the opt-in format4 checkpoint can restore a configured boundary.
 struct rs_part_bank_accumulation_stream {
   uint64_t next_rng_state{},draws{},min_leaves{},max_leaves{},basis_version{};
   bool configured{};
+};
+// Copied metadata at inspection time. It neither pins the bank nor grants
+// score/bound authority; later mutation/retirement requires fresh inspection.
+struct rs_part_bank_accumulation_info {
+  rs_part_bank_handle bank{};
+  uint64_t bank_version{};
+  rs_part_bank_accumulation_stream stream{};
+  bool current{};
 };
 enum class rs_part_bank_stream_stop : uint8_t {
   none,initialized,locus_limit,no_eligible,unconfigured,stale,resource_limit,cancelled,invalid
@@ -3117,6 +3126,11 @@ class workspace {
   bool begin_rs_part_bank_accumulation_stream(rs_part_bank_handle,uint64_t seed,uint64_t draws_per_locus,
       uint64_t min_leaves,uint64_t max_leaves,rs_context_limits,
       resident_rs_part_bank_accumulation_stream_report&,error&) noexcept;
+  // Passive copied observation, including unconfigured/stale streams. No work,
+  // cancellation, allocation, RNG or accounting controls run. Invalid handles
+  // leave output unchanged; inspecting never resets/rebinds either cursor.
+  bool inspect_rs_part_bank_accumulation_stream(rs_part_bank_handle,
+      rs_part_bank_accumulation_info&,error&) const noexcept;
   // Reject absent/stale state before even MAX_LOCI==0. One complete held batch
   // commits both sources and next stream boundary; any failure rolls both back.
   // Read-only/duplicate operations leave a current basis valid, while another

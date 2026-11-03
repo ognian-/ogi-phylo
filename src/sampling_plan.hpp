@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/sampling.hpp>
+#include <ogi/ranges.hpp>
 #include "genome_transfer.hpp"
 #include "graph_internal.hpp"
 
@@ -262,9 +263,9 @@ bool emit(const graph& source, const Nodes& selected_nodes, const Edges& selecte
   result.reference_id = source.reference_id;
   result.reference_sequence = source.reference_sequence;
   result.newick = {};
-  for (uint64_t i = 0; i < plan.strings; ++i) result.strings[i] = source.strings[i];
-  for (uint64_t i = 0; i < plan.samples; ++i) result.samples[i] = source.samples[i];
-  for (uint64_t i = 0; i < plan.annotations; ++i) result.annotations[i] = source.annotations[i];
+  ogi::copy(ogi::range{source.strings.begin(), source.strings.iter_at(plan.strings)}, result.strings.begin());
+  ogi::copy(ogi::range{source.samples.begin(), source.samples.iter_at(plan.samples)}, result.samples.begin());
+  ogi::copy(ogi::range{source.annotations.begin(), source.annotations.iter_at(plan.annotations)}, result.annotations.begin());
   for (uint64_t i = 0; i < plan.nodes; ++i) {
     auto& target = result.nodes[i];
     target = source.nodes[selected_nodes[i]];

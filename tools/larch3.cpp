@@ -58,6 +58,7 @@ void usage(FILE* out) {
     "  rs_part_bank_bnb(DEST,BANK,clade(\"NAME\",N)); uncached BnB with each A choice frozen into B's current outside context.\n"
     "  rs_part_bank_bnb_cached(DEST,BANK,clade(\"NAME\",N)); same conditioned search with a private RIGHT cache per B solver. Pair early cutoff remains unsupported.\n"
     "  rs_part_bank_checkpoint(BANK,\"PATH\"); exclusively save the frozen carrier and ordered donors; strict uses version1, partitioned version2.\n"
+    "  rs_part_bank_accumulation_status(BANK); inspect configured/current stream metadata without consuming its controls or RNG.\n"
     "  rs_part_bank_restore(BANK,\"PATH\"); restore the saved topology mode and family, then continue adds; completed searches are queried again.\n"
     "  Checkpoint reload loader has separate byte/record/node/edge caps; cancellation is checked around that load pass.\n"
     "  rs_envelopes(FOLD); bounded per-class relaxation over every grammar choice.\n"

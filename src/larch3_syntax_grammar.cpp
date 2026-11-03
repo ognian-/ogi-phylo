@@ -100,6 +100,7 @@ constexpr atom rs_part_bank_accumulate_keyword{atom_kind::literal,{"rs_part_bank
 constexpr atom rs_part_bank_preserving_keyword{atom_kind::literal,{"rs_part_bank_accumulate_preserving",34}};
 constexpr atom rs_part_bank_stream_begin_keyword{atom_kind::literal,{"rs_part_bank_accumulation_begin",31}};
 constexpr atom rs_part_bank_stream_next_keyword{atom_kind::literal,{"rs_part_bank_accumulation_next",30}};
+constexpr atom rs_part_bank_stream_status_keyword{atom_kind::literal,{"rs_part_bank_accumulation_status",32}};
 constexpr atom rs_part_bank_add_pair_keyword{atom_kind::literal, {"rs_part_bank_add_pair", 21}};
 constexpr atom rs_part_bank_add_chart_keyword{atom_kind::literal,{"rs_part_bank_add_chart",22}};
 constexpr atom rs_part_bank_joint_keyword{atom_kind::literal, {"rs_part_bank_joint", 18}};
@@ -605,6 +606,7 @@ constexpr atom rs_part_bank_pair_bnb_cached_arguments[]{rs_part_bank_bnb_cached_
 constexpr atom rs_part_bank_bnb_cached_early_arguments[]{rs_part_bank_bnb_cached_early_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_part_bank_pair_bnb_cached_early_arguments[]{rs_part_bank_bnb_cached_early_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
 constexpr atom rs_part_bank_stats_arguments[]{rs_part_bank_stats_keyword,opening,range_name0,closing};
+constexpr atom rs_part_bank_stream_status_arguments[]{rs_part_bank_stream_status_keyword,opening,range_name0,closing};
 constexpr atom rs_part_bank_retire_arguments[]{rs_part_bank_retire_keyword,opening,range_name0,closing};
 constexpr atom sample_arguments[]{sample_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,closing};
@@ -738,6 +740,10 @@ constexpr uint32_t rs_part_bank_stats_syntax_id=216;
 constexpr production rs_part_bank_stats_alternatives[]{
   {rs_part_bank_stats_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_stats_arguments,4}
 };
+constexpr uint32_t rs_part_bank_stream_status_syntax_id=242;
+constexpr production rs_part_bank_stream_status_alternatives[]{
+  {rs_part_bank_stream_status_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_stream_status_arguments,4}
+};
 constexpr uint32_t rs_part_bank_retire_syntax_id=217;
 constexpr production rs_part_bank_retire_alternatives[]{
   {rs_part_bank_retire_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_retire_arguments,4}
@@ -831,7 +837,9 @@ constexpr expression_operation expression_operations[]{
   {rs_part_bank_stream_begin_syntax_id,stats_kind,{rs_part_bank_stream_begin_alternatives,1,true},
     "expected rs_part_bank_accumulation_begin(BANK, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)",1,object_query::rs_part_bank_accumulation_begin},
   {rs_part_bank_stream_next_syntax_id,stats_kind,{rs_part_bank_stream_next_alternatives,1,true},
-    "expected rs_part_bank_accumulation_next(BANK, MAX_LOCI)",1,object_query::rs_part_bank_accumulation_next}
+    "expected rs_part_bank_accumulation_next(BANK, MAX_LOCI)",1,object_query::rs_part_bank_accumulation_next},
+  {rs_part_bank_stream_status_syntax_id,stats_kind,{rs_part_bank_stream_status_alternatives,1,true},
+    "expected rs_part_bank_accumulation_status(BANK)",1,object_query::rs_part_bank_accumulation_status}
 };
 constexpr production expression_base_prefix[]{
   {uint32_t(sample_kind),0,sample_arguments,1}, {uint32_t(sample_batch_kind),0,sample_batch_arguments,1},
@@ -877,7 +885,8 @@ constexpr production expression_bank_prefix[]{
 };
 constexpr production expression_stream_prefix[]{
   {rs_part_bank_stream_begin_syntax_id,0,rs_part_bank_stream_begin_arguments,1},
-  {rs_part_bank_stream_next_syntax_id,0,rs_part_bank_stream_next_arguments,1}
+  {rs_part_bank_stream_next_syntax_id,0,rs_part_bank_stream_next_arguments,1},
+  {rs_part_bank_stream_status_syntax_id,0,rs_part_bank_stream_status_arguments,1}
 };
 // Local authored groups retain the existing per-description matcher limits.
 // Selection only routes a keyword; each operation's existing WHOLE grammar still
@@ -1956,6 +1965,7 @@ bool rs_part_bank_query(object_query query) noexcept {
     case object_query::rs_part_bank_bnb_cached:
     case object_query::rs_part_bank_bnb_cached_early:
     case object_query::rs_part_bank_stats:
+    case object_query::rs_part_bank_accumulation_status:
     case object_query::rs_part_bank_retire:
       return true;
     default:return false;
@@ -3312,6 +3322,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_accumulate_preserving:return "expected rs_part_bank_accumulate_preserving(BANK, SEED, MAX_LOCI, DRAWS, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_part_bank_accumulation_begin:return "expected rs_part_bank_accumulation_begin(BANK, SEED, DRAWS, MIN_LEAVES, MAX_LEAVES)";
     case object_query::rs_part_bank_accumulation_next:return "expected rs_part_bank_accumulation_next(BANK, MAX_LOCI)";
+    case object_query::rs_part_bank_accumulation_status:return "expected rs_part_bank_accumulation_status(BANK)";
     case object_query::rs_part_bank_checkpoint:return "expected rs_part_bank_checkpoint(BANK, \"PATH\")";
     case object_query::rs_part_bank_checkpoint_continuation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", continuation)";
     case object_query::rs_part_bank_checkpoint_accumulation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", accumulation)";

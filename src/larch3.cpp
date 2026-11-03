@@ -2947,6 +2947,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulation_next)){
     resolve_expression_command(context,delta,grammar_detail::rs_part_bank_stream_next_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulation_status)){
+    resolve_expression_command(context,delta,grammar_detail::rs_part_bank_stream_status_semantics());return;
+  }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_prefix_fanout)){
     resolve_expression_command(context,delta,grammar_detail::rs_chart_fanout_semantics());return;
   }
@@ -6021,7 +6024,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(part3){expected.names=5;expected.numbers=1;}
     const bool bank=grammar_detail::rs_part_bank_query(query);
     if(bank){
-      expected.names=query==grammar_detail::object_query::rs_part_bank_stats||query==grammar_detail::object_query::rs_part_bank_retire?1:2;
+      expected.names=query==grammar_detail::object_query::rs_part_bank_stats||query==grammar_detail::object_query::rs_part_bank_retire||
+        query==grammar_detail::object_query::rs_part_bank_accumulation_status?1:2;
       expected.numbers=grammar_detail::rs_part_bank_triple_query(query)||query==grammar_detail::object_query::rs_part_bank_round?2:
         grammar_detail::rs_part_bank_begin_query(query)||query==grammar_detail::object_query::rs_part_bank_round_continue||query==grammar_detail::object_query::rs_part_bank_pair||query==grammar_detail::object_query::rs_part_bank_pair_bnb||query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early||query==grammar_detail::object_query::rs_part_bank_add_pair?1:0;
     }
@@ -6439,6 +6443,22 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           !workspace.add_rs_part_bank_chart(bank_handle,donor,numbers[0],numbers[1],limits,report,err))return failed();
       ++impl_->committed;
       if(output&&!part_bank_chart_add_response(output,names[0],report))written=-1;
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_accumulation_status) {
+      rs_part_bank_handle bank_handle{};rs_part_bank_accumulation_info info{};
+      if(!workspace.lookup_rs_part_bank(names[0],bank_handle,err)||
+          !workspace.inspect_rs_part_bank_accumulation_stream(bank_handle,info,err))return failed();
+      ++impl_->committed;
+      if(output){
+        const auto& stream=info.stream;
+        const response_number fields[]{
+          {"bank_generation",info.bank.generation},{"bank_version",info.bank_version},
+          {"configured",stream.configured},{"current",info.current},{"rng",stream.next_rng_state},
+          {"draws",stream.draws},{"min_leaves",stream.min_leaves},{"max_leaves",stream.max_leaves},
+          {"basis_version",stream.basis_version},{"metadata_only",1}
+        };
+        written=fprintf(output,"rs_part_bank_accumulation_status %s",names[0]);
+        if(written>=0&&!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))written=-1;
+      }
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_accumulation_begin) {
       rs_part_bank_handle bank_handle{};resident_rs_part_bank_accumulation_stream_report report{};rs_context_limits limits{};
       limits.work.max_work=__UINT64_MAX__;
@@ -8641,6 +8661,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bank_accumulate_preserving(BANK,SEED,MAX_LOCI,DRAWS,MIN,MAX); sample the protected-clade-preserving move domain.\n"
         "rs_part_bank_accumulation_begin(BANK,SEED,DRAWS,MIN,MAX); begin or reset a resident preserving ensemble stream.\n"
         "rs_part_bank_accumulation_next(BANK,MAX_LOCI); continue that stream with a fresh invocation allowance.\n"
+        "rs_part_bank_accumulation_status(BANK); inspect configured/current stream metadata without consuming its controls or RNG.\n"
         "rs_sampled_search(DEST,CURSOR,ROUNDS); continue its owned policy/RNG with a fresh whole and a new invocation allowance; source remains branchable.\n"
         "rs_checkpoint(CURSOR,\"PATH\",continuation); save one fixed tree and completed-boundary sampled-search cursor; no local ensemble or metric authority.\n"
         "rs_search_restore(DEST,\"PATH\"); freshly verify and restore that search envelope; historical lineage counters are checkpoint-declared.\n"
