@@ -1153,3 +1153,22 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET ogi_phylo_anchored_ret
       --groups "$<TARGET_FILE:ogi_phylo_anchored_retained_groups>")
   set_tests_properties(test_retained_proof_paths_cli PROPERTIES TIMEOUT 420)
 endif()
+
+# External additive registration candidate only. ROOT installs after all-three
+# reviewed/compiled SOURCE-FIRST commits, then commits originals before runtime.
+# The held test_larch3* GLOB owns the Larch3-enabled native target/linkage.
+if(BUILD_TESTING AND TARGET test_larch3_constant_artifact_reads)
+  set_tests_properties(test_larch3_constant_artifact_reads PROPERTIES TIMEOUT 180)
+endif()
+
+# Final C288/App320 independent originals; held test_*.cpp GLOB owns native target.
+if(BUILD_TESTING AND TARGET test_retained_spr_paths)
+  set_tests_properties(test_retained_spr_paths PROPERTIES TIMEOUT 60)
+endif()
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET ogi_phylo_retained_spr AND TARGET ogi_phylo_anchored_retained)
+  add_test(NAME test_retained_spr_export_paths_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_retained_spr_export_paths_cli.py"
+      --retained "$<TARGET_FILE:ogi_phylo_retained_spr>"
+      --anchored "$<TARGET_FILE:ogi_phylo_anchored_retained>")
+  set_tests_properties(test_retained_spr_export_paths_cli PROPERTIES TIMEOUT 420)
+endif()
