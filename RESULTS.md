@@ -1,5 +1,16 @@
 # ogi-phylo campaign results
 
+C294 / App326 is selected as campaign **1 of exactly 10 new four-track campaigns**, after the completed C293 / App325 batch. Actual new completions remain **0/10**. [Scope](../ogi-phylo-results/campaign294-larch326.m__f66bt/selected-scope-root-review.json), [batch contract](../ogi-phylo-results/ten294-goal.txt) and [actual ledger](../ogi-phylo-results/ten294-state.json). Selection and these plans earn no implementation or completion credit.
+
+Reused SPR will share one exact compiled two-attached-response join between patch and nonroot incoming propagation. It preserves ordered operand errors, every losing-state overflow check, all four logical work gates, getter positions and output staging. The balanced case has 240 pair cells and 960 unchanged state gates; all scientific, WORK/read/copy/cache/resource metrics remain held. Retire the two old local response/attach helpers after both consumers migrate. A same-policy full-pattern run may measure actual behavior after qualification and native drain; no timing or score gain is required.
+
+The active Libogi line will migrate four private text/label copy helpers in FASTA/Newick and UShER to existing logical range copying and sequential destination iterators. Two real importers replace repeated positional treap searches with one seek followed by sequential stores. Exact bytes, offsets, quote decoding, empty-field behavior, copied-byte/resource accounting and ownership/failure order remain. No new Libogi API, contiguous-data promise, allocation/peak saving or predecessor oracle migration is selected.
+
+All 1,579 predecessor tests remain byte-exact; four independent original sets and no predecessor migrations are selected. Root reviews, Release-compiles and locally commits coherent production on all four tracks before any new original is installed, built or run. Root then reviews and commits originals before runtime. Authors run no native work. The shared four-job limit includes assembler/linker/harness children, with serial profiles, one guarded CTest-j1 lane and drained exclusive scientific runs. Preserve all user changes, both dirty larch2 files and all licenses/history. Local commits only; no push.
+
+Choose C295 / App327 only after this campaign actually closes on all four tracks. Stop after exactly ten new actual completions C294–303 / App326–335, finish the final audit and mark the goal COMPLETE last. No C304 / App336 or eleventh campaign. Full C, RS/non-ML parity, all utility families and complete native ABI/release coverage remain unfinished.
+
+
 C293 / App325 is implemented and independently qualified on all three lines, the fifth and final campaign of C289–293 / App321–325. All **138 unique Release/ASan/UBSan checks pass in 138 attempts**, with no failure, skip or passing repeat: C 69, RS 36 and utility 33. Production was reviewed, compiled and locally source-first committed before three independent originals and three exact predecessor migrations were installed; reviewed originals were committed before runtime. [Qualification](../ogi-phylo-results/campaign293-larch325.msdbjgou/campaign-qualification.json) and [actual ledger](../ogi-phylo-results/five289-state.json). Local commits only; no push.
 
 [Shared result](../ckit/CAMPAIGN-293.md).
