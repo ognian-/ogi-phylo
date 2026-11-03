@@ -229,6 +229,7 @@ struct rs_joint_metrics {
 // are serial operations on that budget.
 class rs_fold {
   friend class rs_locus_protection;
+  friend class rs_locus_selection_index;
   friend class rs_context;
   friend class rs_part_family;
   bool emit_fixed_tree(const rs_fold& observation_source,const rs_materialize_detail::tree&,

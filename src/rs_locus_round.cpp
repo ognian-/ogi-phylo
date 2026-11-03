@@ -48,6 +48,22 @@ bool children(const rs_fold& source,uint64_t id,uint64_t (&out)[2],meter& work) 
   }
   return true;
 }
+bool eligible_locus(const rs_fold& source,uint64_t id,uint64_t min_leaves,uint64_t max_leaves,
+    bool& accepted,uint64_t (&child_counts)[2],meter& work) noexcept {
+  accepted=false;
+  if(!work.take())return false;
+  const auto* current=source.node(id);
+  if(!current)return fail(work.err,errc::invalid_graph,id,"RS locus selection form is unavailable");
+  if(id==source.root()||current->logical_leaf!=none||current->clade.count<min_leaves||current->clade.count>max_leaves)return true;
+  uint64_t roots[2]{};
+  if(!children(source,id,roots,work))return false;
+  for(unsigned slot=0;slot<2;++slot){
+    if(!work.take())return false;
+    child_counts[slot]=source.node(roots[slot])->clade.count;
+  }
+  accepted=child_counts[0]>=3&&child_counts[1]>=3;
+  return true;
+}
 bool same_members(const rs_fold& a,uint64_t left,const rs_fold& b,uint64_t right,
     bool& equal,meter& work) noexcept {
   equal=false;
@@ -112,6 +128,112 @@ bool check_domain(const rs_fold& source,uint64_t anchor,const uint64_t (&old_chi
   return check_outside(source,old_children[slot],proposal,new_children[slot],query,work);
 }
 } // namespace
+
+struct rs_locus_selection_index::state {
+  struct row {uint64_t cut{},part_leaves{},child_leaves[2]{};};
+  rs_fold source;buffer<row> rows;
+  uint64_t min_leaves{},max_leaves{};
+  bool ready{};
+  explicit state(memory_budget& owner) noexcept:rows{owner,true}{}
+};
+
+rs_locus_selection_index::~rs_locus_selection_index(){if(data_){data_->~state();memory_->deallocate(data_);}}
+
+bool rs_locus_selection_index::initialize(const rs_fold& source,uint64_t min_leaves,uint64_t max_leaves,
+    rs_context_limits limits,rs_locus_selection_index_metrics& report,error& err) noexcept {
+  report={};
+  if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS locus index initialized twice");}
+  attempted_=true;
+  if(!source.usable()){report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS locus index needs a ready carrier");}
+  if(!source.fixed_storage()){report.status=rs_status::unsupported;
+    return fail(err,errc::unsupported,0,"RS locus index needs one fixed carrier");}
+  if(!memory_||memory_==source.storage_->memory_||memory_==source.storage_->observation_owner_->memory_){
+    report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS locus index needs a private query budget");}
+  meter work{limits,report.work,report.cancelled,err};
+  const auto copied=[&](uint64_t bytes) noexcept {
+    if(!checked_add(report.copy_bytes,bytes,report.copy_bytes))return fail(err,errc::overflow,0,"RS locus index copies overflow");
+    memory_->note_copy(bytes);return true;
+  };
+  const bool completed=[&]() noexcept {
+    // Admit state creation and eventual pin/owner retirement together.
+    if(!work.take(2))return false;
+    if(!min_leaves||min_leaves>max_leaves)
+      return fail(err,errc::invalid_graph,min_leaves,"RS locus selection needs a positive inclusive band");
+    if(source.observations().class_count()>limits.max_classes)
+      return fail(err,errc::resource_limit,source.observations().class_count(),"RS locus selection class limit reached");
+    auto* allocation=memory_->allocate(sizeof(state),err);if(!allocation)return false;
+    data_=::new(allocation) state{*memory_};auto& data=*data_;
+    if(!data.source.share_from(source,err))return false;
+    report.pinned=true;if(!copied(sizeof(rs_fold*)))return false;
+    data.min_leaves=min_leaves;data.max_leaves=max_leaves;report.nodes=source.node_count();
+    for(uint64_t id=0;id<report.nodes;++id){
+      bool accepted{};uint64_t child_counts[2]{};
+      if(!eligible_locus(data.source,id,min_leaves,max_leaves,accepted,child_counts,work))return false;
+      if(!accepted)continue;
+      if(!work.take())return false;
+      if(report.eligible_loci==none)return fail(err,errc::overflow,id,"RS eligible locus count overflows");
+      const state::row row{id,source.node(id)->clade.count,{child_counts[0],child_counts[1]}};
+      const auto copies_before=memory_->tracked_copy_bytes();
+      const bool pushed=data.rows.push(row,err);
+      if(!checked_add(report.copy_bytes,memory_->tracked_copy_bytes()-copies_before,report.copy_bytes))
+        return fail(err,errc::overflow,id,"RS locus index growth copies overflow");
+      if(!pushed||!copied(sizeof(row)))return false;
+      ++report.eligible_loci;
+    }
+    if(!work.take(0))return false;
+    data.ready=true;return true;
+  }();
+  report.completed=completed;
+  report.status=completed?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:
+    err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+  return completed;
+}
+
+bool rs_locus_selection_index::select(uint64_t& rng_state,rs_context_limits limits,
+    rs_locus_selection_metrics& report,error& err) const noexcept {
+  report={};report.initial_rng_state=report.final_rng_state=rng_state;
+  if(!data_||!data_->ready){report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS locus index is not complete");}
+  const auto& data=*data_;
+  report.min_leaves=data.min_leaves;report.max_leaves=data.max_leaves;
+  report.classes=data.source.observations().class_count();report.sites=data.source.observations().site_count();
+  report.logical_leaves=data.source.observations().leaf_count();report.eligible_loci=data.rows.size();report.prepared=true;
+  meter work{limits,report.work,report.cancelled,err};
+  const bool completed=[&]() noexcept {
+    if(!work.take())return false;
+    if(report.classes>limits.max_classes)
+      return fail(err,errc::resource_limit,report.classes,"RS locus selection class limit reached");
+    if(!work.take(0))return false;
+    if(!report.eligible_loci){report.no_eligible=true;return true;}
+    const auto draw_begin=report.work;
+    const bool drawn=work.take()&&draw(rng_state,report.eligible_loci,report.selected_ordinal,
+      report.rng_draws,report.final_rng_state,work);
+    report.draw_work=report.work-draw_begin;
+    if(!drawn)return false;
+    const auto select_begin=report.work;
+    const bool selected=[&]() noexcept {
+      if(!work.take())return false;
+      if(report.selected_ordinal>=data.rows.size())
+        return fail(err,errc::invalid_graph,report.selected_ordinal,"RS selected locus ordinal is unavailable");
+      const auto& row=data.rows[size_t(report.selected_ordinal)];
+      if(!work.take(0))return false;
+      report.selected_cut=row.cut;report.part_leaves=row.part_leaves;
+      report.child_leaves[0]=row.child_leaves[0];report.child_leaves[1]=row.child_leaves[1];return true;
+    }();
+    report.select_work=report.work-select_begin;
+    return selected&&work.take(0);
+  }();
+  report.final_rng_state=rng_state;
+  if(!completed){
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    report.selected_ordinal=report.selected_cut=none;report.part_leaves=0;
+    report.child_leaves[0]=report.child_leaves[1]=0;
+    report.completed=report.no_eligible=report.selected=false;return false;
+  }
+  report.status=rs_status::complete;report.completed=true;report.selected=!report.no_eligible;return true;
+}
 
 struct rs_locus_protection::state {
   rs_fold source;fixed_tree whole;
@@ -262,19 +384,7 @@ bool rs_fold::select_spr_locus(uint64_t min_leaves,uint64_t max_leaves,uint64_t&
   // pinned observation/parent backings are separate from this node_count().
   // Root unions were rejected above, so these scans contain no historical ORs.
   const auto eligible=[&](uint64_t id,bool& accepted,uint64_t (&child_counts)[2]) noexcept {
-    accepted=false;
-    if(!work.take())return false;
-    const auto* current=node(id);
-    if(!current)return fail(err,errc::invalid_graph,id,"RS locus selection form is unavailable");
-    if(id==root()||current->logical_leaf!=none||current->clade.count<min_leaves||current->clade.count>max_leaves)return true;
-    uint64_t roots[2]{};
-    if(!children(*this,id,roots,work))return false;
-    for(unsigned slot=0;slot<2;++slot){
-      if(!work.take())return false;
-      child_counts[slot]=node(roots[slot])->clade.count;
-    }
-    accepted=child_counts[0]>=3&&child_counts[1]>=3;
-    return true;
+    return eligible_locus(*this,id,min_leaves,max_leaves,accepted,child_counts,work);
   };
   const bool completed=[&]() noexcept {
     if(!work.take())return false;

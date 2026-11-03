@@ -4,6 +4,7 @@
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi/io/buffered_fd_sink.hpp>
 #include <ogi/parse_decimal_u64.hpp>
+#include "anchored_retained_paths.hpp"
 #include <stdio.h>
 #include <sys/resource.h>
 #include <fcntl.h>
@@ -132,16 +133,8 @@ void geometry(const printer& p,const char* name,const graph& g) {
   field("planned_bytes",g.metrics.planned_bytes);field("reserved_bytes",g.metrics.reserved_bytes);field("metadata_bytes",g.metrics.metadata_bytes);
   field("index_bytes",g.genome_storage.index_bytes());field("virtual_bytes",g.metrics.virtual_bytes);
 }
-bool path(buffer<char>& out,const char* prefix,uint64_t id,const char* suffix,error& err,uint64_t wave=__UINT64_MAX__) {
-  uint64_t n{};if(!checked_add(strlen(prefix),strlen(suffix)+80,n)||n>__SIZE_MAX__)return fail(err,errc::overflow,0,"retained session proof path overflow");
-  if(!out.resize(size_t(n),err))return false;
-  if(wave==__UINT64_MAX__)snprintf(out.data(),out.size(),"%s.%llu.%s",prefix,(unsigned long long)id,suffix);
-  else snprintf(out.data(),out.size(),"%s.wave-%llu.%llu.%s",prefix,(unsigned long long)wave,(unsigned long long)id,suffix);return true;
-}
-bool global_path(buffer<char>& out,const char* prefix,const char* suffix,error& err) {
-  uint64_t n{};if(!checked_add(strlen(prefix),strlen(suffix)+2,n)||n>__SIZE_MAX__)return fail(err,errc::overflow,0,"retained session proof path overflow");
-  if(!out.resize(size_t(n),err))return false;snprintf(out.data(),out.size(),"%s.%s",prefix,suffix);return true;
-}
+using anchored_retained_path_detail::path;
+using anchored_retained_path_detail::global_path;
 class map_writer {
   int fd_{-1};buffer<uint8_t> data_;ogi::io::buffered_fd_sink sink_{};error& problem_;
  public:

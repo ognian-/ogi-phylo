@@ -16,6 +16,31 @@ struct rs_locus_selection_metrics {
   uint64_t work{},scan_work{},draw_work{},select_work{};
   bool prepared{},completed{},no_eligible{},selected{},cancelled{};
 };
+struct rs_locus_selection_index_metrics {
+  rs_status status{rs_status::unavailable};
+  // Copies include pin metadata, row writes and actual row-buffer relocation.
+  uint64_t nodes{},eligible_loci{},work{},copy_bytes{};
+  bool pinned{},completed{},cancelled{};
+};
+// Complete ordered locus metadata for one immutable carrier and band. The
+// constructor allocates nothing; initialization is attempted once. A second
+// initialize fails without disturbing a completed index, while failed partial
+// initialization stays unavailable. Query and source budgets outlive this owner.
+// No score or whole-witness authority is retained.
+class rs_locus_selection_index {
+  struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
+ public:
+  explicit rs_locus_selection_index(memory_budget& query) noexcept:memory_{&query}{}
+  ~rs_locus_selection_index();
+  rs_locus_selection_index(const rs_locus_selection_index&)=delete;
+  rs_locus_selection_index& operator=(const rs_locus_selection_index&)=delete;
+  bool initialize(const rs_fold&,uint64_t min_leaves,uint64_t max_leaves,
+      rs_context_limits,rs_locus_selection_index_metrics&,error&) noexcept;
+  // Each call checks its own class/work/cancellation limits. Preparation must
+  // complete before drawing; later failure may retain attempted RNG progress,
+  // exactly as the standalone scanned selector does.
+  bool select(uint64_t& rng_state,rs_context_limits,rs_locus_selection_metrics&,error&) const noexcept;
+};
 // One sampled nonidentity move within one of a pinned proper anchor's two
 // ordered child clades. Counts describe this restricted proposal domain,
 // never a complete SPR sweep or a whole-grammar optimum.

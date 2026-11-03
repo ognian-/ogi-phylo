@@ -753,7 +753,8 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
     preserving->trace_copy_bytes=copies;preserving->trace_capacity_bytes=capacity;preserving->trace_charge_bytes=charge;
     preserving->preserving_trace_copy_bytes=preserving_trace->preserving_copy_bytes;return true;
   };
-  const bool completed=[&]() noexcept {
+  const auto execute=[&](rs_locus_selection_index* selection_index) noexcept {
+    bool index_ready{};
     if(!take())return false;
     if(previous->donors.size()>64||previous->number!=previous->donors.size()+1)
       return fail(err,errc::invalid_graph,0,"RS accumulation bank source/version invariant is invalid");
@@ -765,8 +766,32 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
       if(trace&&!push_row(trace->loci,locus_row))return false;
       const auto locus_ok=[&]() noexcept {
         ++report.loci_attempted;locus_row.attempted=true;
-        const bool selected=previous->carrier.select_spr_locus(min_leaves,max_leaves,report.attempted_rng_state,
-          remaining(),report.selection,err);
+        uint64_t preparation_work{};bool selected{};
+        if(selection_index){
+          if(!index_ready){
+            rs_locus_selection_index_metrics preparation{};
+            index_ready=selection_index->initialize(previous->carrier,min_leaves,max_leaves,remaining(),preparation,err);
+            preparation_work=preparation.work;report.cancelled=report.cancelled||preparation.cancelled;
+            // Spend preparation before obtaining the next allowance. Failure
+            // never retries the scan or refuels the draw/row-read phase.
+            if(!consume(preparation_work,report.selection_work))return false;
+            if(!index_ready){
+              report.selection={};report.selection.status=preparation.status;
+              report.selection.min_leaves=min_leaves;report.selection.max_leaves=max_leaves;
+              report.selection.classes=previous->carrier.observations().class_count();
+              report.selection.sites=previous->carrier.observations().site_count();
+              report.selection.logical_leaves=previous->carrier.observations().leaf_count();
+              report.selection.eligible_loci=preparation.eligible_loci;report.selection.cancelled=preparation.cancelled;
+              report.selection.initial_rng_state=report.selection.final_rng_state=report.attempted_rng_state;
+            }
+          }
+          if(index_ready)selected=selection_index->select(report.attempted_rng_state,remaining(),report.selection,err);
+        }else selected=previous->carrier.select_spr_locus(min_leaves,max_leaves,report.attempted_rng_state,
+            remaining(),report.selection,err);
+        const auto selection_work=report.selection.work;
+        if(!checked_add(report.selection.work,preparation_work,report.selection.work)||
+           !checked_add(report.selection.scan_work,preparation_work,report.selection.scan_work))
+          return fail(err,errc::overflow,locus,"RS accumulation locus preparation work overflows");
         locus_row.eligible_loci=report.selection.eligible_loci;locus_row.selected_ordinal=report.selection.selected_ordinal;
         locus_row.cut=report.selection.selected_cut;locus_row.part_leaves=report.selection.part_leaves;
         locus_row.child_leaves[0]=report.selection.child_leaves[0];locus_row.child_leaves[1]=report.selection.child_leaves[1];
@@ -775,7 +800,7 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
         report.cancelled=report.cancelled||report.selection.cancelled;
         if(!checked_add(report.rng_draws,report.selection.rng_draws,report.rng_draws))
           return fail(err,errc::overflow,locus,"RS accumulation RNG count overflows");
-        if(!consume(report.selection.work,report.selection_work)||!selected)return false;
+        if(!consume(selection_work,report.selection_work)||!selected)return false;
         if(report.selection.no_eligible){report.no_eligible_loci=true;return true;}
         if(!report.selection.completed||!report.selection.selected)
           return fail(err,errc::invalid_graph,locus,"RS accumulation locus selection is incomplete");
@@ -914,6 +939,12 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
     if(staged){owner.active=staged;staged=previous;report.sources_published=report.sources_staged;
       report.published=report.source_added=true;report.primary_changed=owner.active->metrics.derivations>previous->metrics.derivations;}
     return true;
+  };
+  const bool completed=[&]() noexcept {
+    if(max_loci<2)return execute(nullptr);
+    // Only multi-locus batches construct this owner. Its complete table and
+    // pin retire before query metrics and bank/backing reclamation below.
+    rs_locus_selection_index selection_index{query};return execute(&selection_index);
   }();
   owner.destroy(staged);
   if(protection){protection->~rs_locus_protection();query.deallocate(protection);}
