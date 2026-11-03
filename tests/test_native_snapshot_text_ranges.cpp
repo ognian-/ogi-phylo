@@ -348,6 +348,7 @@ void success_metrics_held(const spr_metrics& a, const spr_metrics& b) {
 }
 void snapshot_case(storage_backend base_backend, storage_backend output_backend,
                    genome_mode base_mode, genome_mode output_mode, bool annotations, bool empty) {
+  constexpr uint64_t finalizer_adjacency_growth_copy = 16;
   stage="owned moved snapshot full binary tables,aliases and source retirement";
   memory_budget base_memory{uint64_t{64}<<20}, work_memory{uint64_t{64}<<20},
     output_memory{uint64_t{64}<<20}, oracle{uint64_t{16}<<20};
@@ -373,15 +374,16 @@ void snapshot_case(storage_backend base_backend, storage_backend output_backend,
       CHECK(tree.metrics.snapshot_mutation_write_edges-before.snapshot_mutation_write_edges == 5);
       CHECK(tree.metrics.snapshot_mutation_count-before.snapshot_mutation_count == (empty?0:6));
       CHECK(tree.metrics.snapshot_mutation_write-before.snapshot_mutation_write == (empty?0:6));
-      // In this extra control every genome is the reference, mutations are empty,
-      // copied output disables transfer, and all scratch starts with size zero.
-      // The only nonzero copy component is the frozen complete metadata copy.
-      if (empty) CHECK(output_memory.tracked_copy_bytes()-copied == (annotations?16547:16483));
+      // Empty genomes eliminate genome copies, but finalization still resizes
+      // adjacency scratch through outgoing counts {1,2,0,0,0,2}. Growth 1->2
+      // copies one live {uint64_t clade,edge} item:16 bytes. This held structural
+      // component is added to the independently frozen complete metadata copy.
+      if (empty) CHECK(output_memory.tracked_copy_bytes()-copied == (annotations?16547:16483)+finalizer_adjacency_growth_copy);
       check_snapshot(saved,annotations,empty,oracle);
       {
         graph repeated{}; const auto prior_copy=output_memory.tracked_copy_bytes();
         CHECK(tree.snapshot(repeated,output,e)); ++snapshots;
-        if (empty) CHECK(output_memory.tracked_copy_bytes()-prior_copy == (annotations?16547:16483));
+        if (empty) CHECK(output_memory.tracked_copy_bytes()-prior_copy == (annotations?16547:16483)+finalizer_adjacency_growth_copy);
         check_snapshot(repeated,annotations,empty,oracle);
       }
       const auto held=observe(output_memory);
@@ -438,6 +440,6 @@ int main() {
     snapshot_case(storage_backend::chain,storage_backend::chain,genome_mode::copied,genome_mode::copied,annotations!=0,true);
   }
   CHECK(raw_loads == 6 && snapshots == 24 && intended_denials == 27);
-  printf("native_snapshot_text_ranges raw_loads=%llu snapshots=%llu intended_denials=%llu literal_strings=4112/8484/16403 metadata_copies=16547/16483 owners_current=0 scratch_current=0 PASS; physical pieces and timing unmeasured\n",
+  printf("native_snapshot_text_ranges raw_loads=%llu snapshots=%llu intended_denials=%llu literal_strings=4112/8484/16403 metadata_copies=16547/16483 finalizer_growth_copy=16 whole_copies=16563/16499 owners_current=0 scratch_current=0 PASS; physical pieces and timing unmeasured\n",
     static_cast<unsigned long long>(raw_loads),static_cast<unsigned long long>(snapshots),static_cast<unsigned long long>(intended_denials));
 }
