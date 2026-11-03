@@ -165,7 +165,7 @@ bool fixed_members(const fixed_tree& tree,uint64_t cut,buffer<uint64_t>& members
 }
 
 static bool inside_tile_selected(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
-    uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,
+    uint64_t first_class,uint64_t count,uint64_t stride,ogi::span<message> plane,
     buffer<cost_row>& selected_inside,buffer<cost_row>* second_inside,uint64_t second_cut,
     uint64_t* second_rows,meter& work,uint64_t& node_class_cells) noexcept {
   if(!work.take(0))return false;
@@ -177,7 +177,7 @@ static bool inside_tile_selected(const rs_fold& mask_owner,const rs_tree& global
   uint64_t cells{};
   if(!checked_mul(tree.nodes.size(),stride,cells)||cells>__SIZE_MAX__)
     return fail(work.err,errc::overflow,0,"RS context inside plane span overflows");
-  if(plane.size()<cells||selected_inside.size()<stride)
+  if(!plane.data||plane.size()<cells||selected_inside.size()<stride)
     return fail(work.err,errc::invalid_graph,0,"RS context inside buffers are too small");
   if(second_inside&&(!second_rows||second_inside->size()<stride||second_cut>=tree.nodes.size()||second_cut==tree.cut))
     return fail(work.err,errc::invalid_graph,second_cut,"RS paired context second raw rows are invalid");
@@ -235,16 +235,25 @@ static bool inside_tile_selected(const rs_fold& mask_owner,const rs_tree& global
 }
 
 bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
-    uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,
+    uint64_t first_class,uint64_t count,uint64_t stride,ogi::span<message> plane,
     buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells) noexcept {
   return inside_tile_selected(mask_owner,global_classes,tree,first_class,count,stride,plane,selected_inside,
+    nullptr,none,nullptr,work,node_class_cells);
+}
+
+bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
+    uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,
+    buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells) noexcept {
+  return inside_tile_selected(mask_owner,global_classes,tree,first_class,count,stride,
+    ogi::span<message>{plane.data(),plane.size()},selected_inside,
     nullptr,none,nullptr,work,node_class_cells);
 }
 
 bool inside_pair_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,uint64_t second_cut,
     uint64_t first_class,uint64_t count,uint64_t stride,buffer<message>& plane,buffer<cost_row>& first_inside,
     buffer<cost_row>& second_inside,meter& work,uint64_t& node_class_cells,uint64_t& second_rows) noexcept {
-  return inside_tile_selected(mask_owner,global_classes,tree,first_class,count,stride,plane,first_inside,
+  return inside_tile_selected(mask_owner,global_classes,tree,first_class,count,stride,
+    ogi::span<message>{plane.data(),plane.size()},first_inside,
     &second_inside,second_cut,&second_rows,work,node_class_cells);
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/rs_context.hpp>
+#include <ogi/interval.hpp>
 
 namespace ogi_phylo::rs_context_detail {
 
@@ -49,6 +50,10 @@ bool prepare_tree(const rs_fold&,uint64_t root_source,uint64_t selected_cut,
                   fixed_tree&,meter&) noexcept;
 bool fixed_members(const fixed_tree&,uint64_t cut,buffer<uint64_t>&,memory_budget&,meter&) noexcept;
 // Caller supplies nodes*stride messages and stride selected-inside rows.
+bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
+                 const fixed_tree&,uint64_t first_class,uint64_t count,uint64_t stride,
+                 ogi::span<message>,buffer<cost_row>& selected_inside,meter&,
+                 uint64_t& node_class_cells) noexcept;
 bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
                  const fixed_tree&,uint64_t first_class,uint64_t count,uint64_t stride,
                  buffer<message>&,buffer<cost_row>& selected_inside,meter&,

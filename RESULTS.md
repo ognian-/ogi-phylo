@@ -1,5 +1,10 @@
 # ogi-phylo campaign results
 
+App322 source passes Root/nonauthor review: exact byte admission, one span DP,
+metered initialization, complete-cache readiness and owned retirement. Release
+production compilation passes with 38 CXX units and no warnings; report-header
+fanout is real. Independent originals remain external; runtime results pending.
+
 App322/U290 selected with no new implementation/runtime credit: frozen-response
 reuse and generic scalar multiply. The former trades explicit memory/init work
 for repeated DP; the latter omits actual scalar clearing/carry work. Exact

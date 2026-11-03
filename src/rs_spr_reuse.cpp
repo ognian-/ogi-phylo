@@ -33,7 +33,7 @@ struct responses {
   const fixed_tree& whole;
   const buffer<uint64_t>& source_index;
   const buffer<uint64_t>& patch_index;
-  const buffer<message>& frozen;
+  ogi::span<const message> frozen;
   const buffer<message>& patched;
   uint64_t width{},columns{},ready{};
   meter& work;rs_spr_metrics& report;
@@ -55,7 +55,7 @@ struct responses {
         fail(work.err,errc::invalid_graph,source,"RS SPR frozen FORM is unavailable");return nullptr;
       }
       if(!count(report.reused_message_reads,1,work.err))return nullptr;
-      result=&frozen[size_t(id*width+col)];
+      result=&frozen.data[size_t(id*width+col)];
     }
     if(!result->states||result->states>15||result->minimum==none){
       fail(work.err,errc::invalid_graph,source,"RS SPR reused attached response is invalid");return nullptr;
@@ -158,18 +158,47 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
     buffer<cost_row> raw{memory,true};buffer<uint64_t> totals{memory,true},cuts{memory,true},patch_index{memory,true},path{memory,true};
     fixed_tree residual{memory};
     const auto memory_begin=memory.scratch_current();
+    uint64_t frozen_charge{};
     const bool allocated=[&]() noexcept {
       const auto table_begin=memory.scratch_current();
       const bool table=totals.resize(size_t(scalars),work.err);
       report.reuse_scalar_bytes=memory.scratch_current()-table_begin;
       if(!table)return false;
-      if(!frozen.resize(size_t(cells),work.err)||!patched.resize(size_t(cells),work.err)||!incoming.resize(size_t(cells),work.err)||
+      const auto frozen_begin=memory.current();
+      if(!frozen.resize(size_t(cells),work.err))return false;
+      frozen_charge=memory.current()-frozen_begin;
+      if(!patched.resize(size_t(cells),work.err)||!incoming.resize(size_t(cells),work.err)||
          !raw.resize(size_t(width),work.err)||!cuts.resize(size_t(capacity),work.err)||!patch_index.resize(n,work.err)||
          !path.resize(n,work.err)||!residual.nodes.resize(n,work.err)||!residual.children.resize(n-1,work.err))return false;
       path.clear();residual.nodes.clear();residual.children.clear();return true;
     }();
     report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
     if(!allocated||!work.take(0))return false;
+    buffer<message> frozen_cache{memory,true};
+    if(report.reuse_positive_cuts>capacity&&width&&report.classes>width){
+      uint64_t held_payload{};
+      if(!checked_mul(cells,sizeof(message),held_payload)||frozen_charge<held_payload)
+        return fail(work.err,errc::invalid_graph,0,"RS SPR frozen allocation charge is invalid");
+      const auto header=frozen_charge-held_payload;
+      const auto tiles=report.classes/width+uint64_t(report.classes%width!=0);
+      uint64_t cache_cells{},cache_payload{},cache_charge{};
+      const bool representable=checked_mul(cells,tiles,cache_cells)&&
+        checked_mul(cache_cells,sizeof(message),cache_payload)&&checked_add(cache_payload,header,cache_charge)&&
+        cache_cells<=__SIZE_MAX__&&cache_charge<=__SIZE_MAX__;
+      // Decide only after every held buffer and its stop gate. A nonfitting
+      // cache leaves the bounded tiled consumer live; admitted failure does
+      // not retry that consumer or replenish its work allowance.
+      if(representable&&cache_charge<=memory.limit()-memory.current()){
+        const auto cache_begin=memory.current();
+        if(!frozen_cache.reserve(size_t(cache_cells),work.err))return false;
+        report.frozen_cache_bytes=memory.current()-cache_begin;
+        report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
+        for(uint64_t i=0;i<cache_cells;++i){
+          if(!work.take()||!frozen_cache.push(message{},work.err)||
+             !count(report.frozen_cache_init_work,1,work.err))return false;
+        }
+      }
+    }
     uint64_t next{};
     while(next<n){
       if(!work.take())return false;
@@ -191,13 +220,26 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
       for(uint64_t i=0;i<used*n;++i){if(!work.take())return false;totals[size_t(i)]=none;}
       uint64_t bridge{};
       for(uint64_t first=0;first<report.classes;){
-        if(!work.take()||!count(report.frozen_tiles,1,work.err))return false;
+        if(!work.take())return false;
         const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
-        const auto before=report.inside_node_class_cells;
-        const bool frozen_ready=rs_context_detail::inside_tile(source,source.observations(),whole,first,columns,width,
-          frozen,raw,work,report.inside_node_class_cells);
-        if(!count(report.frozen_node_class_cells,report.inside_node_class_cells-before,work.err))return false;
-        if(!frozen_ready)return false;
+        ogi::span<message> frozen_tile{frozen.data(),size_t(cells)};
+        if(!frozen_cache.empty()){
+          uint64_t offset{};
+          if(!checked_mul(first/width,cells,offset)||offset>frozen_cache.size()||cells>frozen_cache.size()-offset)
+            return fail(work.err,errc::invalid_graph,first,"RS SPR frozen cache tile span is invalid");
+          frozen_tile={frozen_cache.data()+size_t(offset),size_t(cells)};
+        }
+        if(report.frozen_cache_ready){
+          if(!count(report.frozen_cache_hits,1,work.err))return false;
+        }else{
+          if(!count(report.frozen_tiles,1,work.err))return false;
+          const auto before=report.inside_node_class_cells;
+          const bool frozen_ready=rs_context_detail::inside_tile(source,source.observations(),whole,first,columns,width,
+            frozen_tile,raw,work,report.inside_node_class_cells);
+          if(!count(report.frozen_node_class_cells,report.inside_node_class_cells-before,work.err))return false;
+          if(!frozen_ready)return false;
+          if(!frozen_cache.empty()&&first+columns==report.classes)report.frozen_cache_ready=true;
+        }
         for(uint64_t b=0;b<used;++b){
           if(!work.take()||!count(report.tiles,1,work.err)||!count(report.reuse_plan_replays,1,work.err))return false;
           const auto local=source_index[size_t(cuts[size_t(b)])],parent=whole.nodes[size_t(local)].parent;
@@ -231,7 +273,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
             if(!copied(bytes,memory,report,work.err))return false;
             if(!planned)return false;
           }
-          responses view{whole,source_index,patch_index,frozen,patched,width,columns,0,work,report};
+          responses view{whole,source_index,patch_index,{frozen_tile.data,frozen_tile.count},patched,width,columns,0,work,report};
           const auto patch_begin=report.work;
           const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
           if(!count(report.reuse_patch_work,report.work-patch_begin,work.err))return false;

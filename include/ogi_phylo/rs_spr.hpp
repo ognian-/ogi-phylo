@@ -31,6 +31,10 @@ struct rs_spr_metrics {
   // tiles remains cut/tile attempts; frozen_tiles counts shared kernel calls.
   uint64_t reuse_batch_capacity{},reuse_batches{},reuse_positive_cuts{},reuse_scalar_cells{},reuse_scalar_bytes{},reuse_buffer_bytes{};
   uint64_t frozen_tiles{},frozen_node_class_cells{},patched_node_class_cells{},reused_message_reads{},patched_message_reads{};
+  // Optional full-pattern storage belongs to this sweep. Its header-inclusive
+  // charge and metered message initialization are separate from numerical DP.
+  // Hits borrow complete immutable tiles; ready grants no witness authority.
+  uint64_t frozen_cache_bytes{},frozen_cache_hits{},frozen_cache_init_work{};
   // Buffer charges include headers, not a phase peak. Copy bytes count ID
   // snapshots and residual topology records, excluding derived DP/table stores
   // and backend growth copies. Responses are borrowed views, never copied.
@@ -50,7 +54,7 @@ struct rs_spr_metrics {
   rs_score_metrics verification{};
   // prepared means the complete fixed-binary neighborhood was admitted; it
   // does not imply a seed score, completed sweep or available output.
-  bool prepared{},seed_verified{},completed{},verified{},improved{},plateau{},no_eligible{},cancelled{},reuse_enabled{};
+  bool prepared{},seed_verified{},completed{},verified{},improved{},plateau{},no_eligible{},cancelled{},reuse_enabled{},frozen_cache_ready{};
 };
 enum class rs_spr_descent_outcome : uint8_t { unavailable,retained_incomplete,plateau,no_eligible };
 enum class rs_spr_descent_stop : uint8_t { none,sweep_limit,resource_limit,cancelled,invalid };
