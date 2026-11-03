@@ -136,15 +136,15 @@ void interrupted_kernels_and_preparation_failures() {
 }
 
 void initialized_owning_words_remain_initialized_and_copied() {
-  stage="initialized_pool_and_result_mechanism_retains_real_zero_and_growth_copy_work";
+  stage="ordinary_initialized_words_and_charged_growth_copy_after_resize_adapter_retirement";
   memory_budget memory{mib};error e{};counters c;ogi::stop_token token;
   {
     exact::limb_work work{memory,100,c.refs(),token};buffer<uint32_t> owning{memory,true};
-    CHECK(work.resize_words(owning,3,64,e)&&owning.size()==3);
+    CHECK(work.reserve_words(owning,3,64,e)&&owning.resize(3,e)&&owning.size()==3);
     for(size_t i=0;i<3;++i)CHECK(!owning[i]);owning[0]=5;owning[1]=7;owning[2]=11;
-    CHECK(work.resize_words(owning,18,64,e)&&owning.size()==18&&owning[0]==5&&owning[1]==7&&owning[2]==11);
+    CHECK(work.reserve_words(owning,18,64,e)&&owning.resize(18,e)&&owning.size()==18&&owning[0]==5&&owning[1]==7&&owning[2]==11);
     for(size_t i=3;i<18;++i)CHECK(!owning[i]);
-    CHECK(c.work==21&&c.limbs==21&&c.zeroes==18&&c.copies==3&&c.bytes==12&&c.growth==12&&
+    CHECK(c.work==3&&c.limbs==3&&c.zeroes==0&&c.copies==3&&c.bytes==12&&c.growth==12&&
       !c.products&&!c.normalizations&&memory.tracked_copy_bytes()==12);
   }
   CHECK(!memory.current()&&!memory.scratch_current());

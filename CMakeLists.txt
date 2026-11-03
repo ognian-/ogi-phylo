@@ -1186,3 +1186,9 @@ endif()
 if(BUILD_TESTING AND TARGET test_exact_pool_append)
   set_tests_properties(test_exact_pool_append PROPERTIES TIMEOUT 180)
 endif()
+
+# Independent U292 original; Root installs after all-three source-first.
+# The held tests/test_*.cpp GLOB owns the native target and CTest parent.
+if(BUILD_TESTING AND TARGET test_exact_initialized_assign)
+  set_tests_properties(test_exact_initialized_assign PROPERTIES TIMEOUT 180)
+endif()
