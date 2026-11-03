@@ -1,5 +1,6 @@
 #include <ogi_phylo/record_histogram_exact.hpp>
 #include <ogi/bounded_natural.hpp>
+#include <ogi/capacity_plan.hpp>
 #include "exact_count_work_internal.hpp"
 
 namespace ogi_phylo {
@@ -62,16 +63,15 @@ struct exact_work {
   }
   bool reserve_rows(buffer<count_row>& rows,size_t required,size_t limit) noexcept {
     if(required<=rows.capacity())return true;
-    if(required>limit)return fail(err,errc::resource_limit,0,"exact record histogram storage capacity exhausted");
-    auto capacity=rows.capacity();if(!capacity)capacity=limit<16?limit:16;
-    while(capacity<required){if(capacity>limit/2){capacity=limit;break;}capacity*=2;}
+    const auto capacity=ogi::try_geometric_capacity(rows.capacity(),required,limit,16);
+    if(!capacity)return fail(err,errc::resource_limit,0,"exact record histogram storage capacity exhausted");
     const auto moved=rows.size();uint64_t bytes{},after{},growth{};
     if(cancelled()||!room(moved)||!copy_plan(moved,sizeof(count_row),bytes,after)||
        !checked_add(report.growth_copied_bytes,bytes,growth)){
       if(err.code==errc::none)fail(err,errc::overflow,0,"exact record histogram growth copy observation overflows");
       return false;
     }
-    if(!rows.reserve(capacity,err))return false;
+    if(!rows.reserve(*capacity,err))return false;
     // reserve has now really copied the old live range and note_copy'd it.
     // No fallible/cancellation gate may erase this actual observation.
     report.work_units+=moved;report.row_moves+=moved;

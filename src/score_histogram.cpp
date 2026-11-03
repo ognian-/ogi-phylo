@@ -1,4 +1,5 @@
 #include <ogi_phylo/sampling.hpp>
+#include <ogi/capacity_plan.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -19,13 +20,11 @@ struct histogram_work {
   }
   bool reserve(buffer<record_score_count>& rows,size_t required,size_t limit) noexcept {
     if(required<=rows.capacity())return true;
-    if(required>limit)return fail(err,errc::resource_limit,0,"record score histogram SUPPORT exhausted");
-    auto capacity=rows.capacity();
-    if(!capacity)capacity=limit<16?limit:16;
-    while(capacity<required){if(capacity>limit/2){capacity=limit;break;}capacity*=2;}
+    const auto capacity=ogi::try_geometric_capacity(rows.capacity(),required,limit,16);
+    if(!capacity)return fail(err,errc::resource_limit,0,"record score histogram SUPPORT exhausted");
     // Check the real old-row copy BEFORE reserve; failed allocation copies
     // nothing and therefore adds no fictitious work/moves to observations.
-    if(!room(rows.size())||!rows.reserve(capacity,err))return false;
+    if(!room(rows.size())||!rows.reserve(*capacity,err))return false;
     return spend(rows.size(),report.row_moves);
   }
   bool insert(buffer<record_score_count>& rows,uint64_t score,uint64_t count) noexcept {

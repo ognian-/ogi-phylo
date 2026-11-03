@@ -5850,6 +5850,7 @@ const char* rs_compatibility_name(rs_compatibility reason) noexcept {
 
 struct command_frontend::implementation {
   ckit::graph graph;
+  ckit::run_checkpoint checkpoint{};
   uint64_t committed{};
   size_t next_region{};
   parse_status status{parse_status::need_input};
@@ -5857,13 +5858,48 @@ struct command_frontend::implementation {
   error failure{};
   char diagnostic[112]{};
   explicit implementation(frontend_options options) noexcept : graph{core_options(options)} {}
+  parse_status settled(error& err) noexcept {
+    auto next = parse_status::ready;
+    for (size_t i = 0; i < graph.region_count(); ++i) {
+      const auto region = graph.region(i);
+      if (region.state == ckit::availability::error) {
+        const auto problem = graph.region_diagnostic(region.handle);
+        memcpy(diagnostic, problem.message, sizeof(diagnostic));
+        diagnostic[sizeof(diagnostic) - 1] = 0;
+        fail(err, errc::malformed, problem.source.begin,
+             diagnostic[0] ? diagnostic : "invalid command syntax or arguments");
+        return status = parse_status::invalid;
+      }
+      if (region.state == ckit::availability::need_input) next = parse_status::need_input;
+      else if (!graph.fact(region.handle, command_key).present) {
+        // Separator-only input is a no-op; genuine missing semantic output is not.
+        bool meaningful{};
+        for (size_t j = 0; j < region.token_count; ++j) {
+          const auto token = graph.region_token(region.handle, j);
+          if (token.kind != ckit::token_kind::newline && !text_is(graph.token_text(token), ";")) meaningful = true;
+        }
+        if (meaningful) { fail(err, errc::malformed, region.source.begin, "command refinement did not complete"); return status = parse_status::invalid; }
+      }
+    }
+    return status = next;
+  }
+  frontend_refinement snapshot(ckit::run_report const& report) const noexcept {
+    frontend_refinement out{status, report.calls, report.rounds, 0, 0, report.paused};
+    // run_report's blocked count is populated only after an unpaused settle.
+    for (size_t i = 0; i < graph.region_count(); ++i) {
+      const auto state = graph.region(i).state;
+      out.pending_regions += state == ckit::availability::pending;
+      out.blocked_regions += state == ckit::availability::blocked;
+    }
+    return out;
+  }
 };
 command_frontend::command_frontend(memory_budget& memory, frontend_options options) noexcept : memory_{&memory}, options_{options} {}
 command_frontend::~command_frontend() {
   if (impl_) { impl_->~implementation(); memory_->deallocate(impl_); }
 }
 bool command_frontend::begin(byte_view source, error& err) noexcept {
-  if (impl_) { impl_->status = parse_status::invalid; impl_->begun = false; }
+  if (impl_) { impl_->checkpoint = {}; impl_->status = parse_status::invalid; impl_->begun = false; }
   if (!options_.max_source_bytes || options_.max_source_bytes > __SIZE_MAX__ || !options_.memory_bytes ||
       options_.memory_bytes > __SIZE_MAX__ || !options_.max_commands || options_.max_commands > 65536)
     return fail(err, errc::resource_limit, 0, "invalid explicit parser limits");
@@ -5887,6 +5923,7 @@ bool command_frontend::begin(byte_view source, error& err) noexcept {
 }
 bool command_frontend::append(byte_view suffix, error& err) noexcept {
   if (!impl_ || !impl_->begun || impl_->consumed) return fail(err, errc::malformed, 0, "append requires an unconsumed submission");
+  impl_->checkpoint = {};
   impl_->status = parse_status::invalid;
   impl_->begun = false;
   if (suffix.size && !suffix.data) return fail(err, errc::malformed, 0, "invalid append bytes");
@@ -5899,31 +5936,39 @@ bool command_frontend::append(byte_view suffix, error& err) noexcept {
 parse_status command_frontend::refine(uint32_t workers, error& err) noexcept {
   if (!impl_ || !impl_->begun) { fail(err, errc::malformed, 0, "no command submission"); return parse_status::invalid; }
   if (workers != 1 && workers != 4) { fail(err, errc::resource_limit, 0, "refinement supports one or four workers"); return impl_->status = parse_status::invalid; }
+  // Retiring the saved handle does not reset the graph's cumulative work.
+  impl_->checkpoint = {};
   const auto report = impl_->graph.run(workers);
   if (!core_success(report.status, err)) return impl_->status = parse_status::invalid;
-  auto status = parse_status::ready;
-  for (size_t i = 0; i < impl_->graph.region_count(); ++i) {
-    const auto region = impl_->graph.region(i);
-    if (region.state == ckit::availability::error) {
-      const auto diagnostic = impl_->graph.region_diagnostic(region.handle);
-      memcpy(impl_->diagnostic, diagnostic.message, sizeof(impl_->diagnostic));
-      impl_->diagnostic[sizeof(impl_->diagnostic) - 1] = 0;
-      fail(err, errc::malformed, diagnostic.source.begin,
-           impl_->diagnostic[0] ? impl_->diagnostic : "invalid command syntax or arguments");
-      return impl_->status = parse_status::invalid;
-    }
-    if (region.state == ckit::availability::need_input) status = parse_status::need_input;
-    else if (!impl_->graph.fact(region.handle, command_key).present) {
-      // Separator-only input is a no-op; genuine missing semantic output is not.
-      bool meaningful{};
-      for (size_t j = 0; j < region.token_count; ++j) {
-        const auto token = impl_->graph.region_token(region.handle, j);
-        if (token.kind != ckit::token_kind::newline && !text_is(impl_->graph.token_text(token), ";")) meaningful = true;
-      }
-      if (meaningful) { fail(err, errc::malformed, region.source.begin, "command refinement did not complete"); return impl_->status = parse_status::invalid; }
-    }
+  return impl_->settled(err);
+}
+frontend_refinement command_frontend::refine_slice(uint32_t workers,
+    uint32_t maximum_rounds, error& err) noexcept {
+  if (!impl_ || !impl_->begun) {
+    fail(err, errc::malformed, 0, "no command submission");
+    return {parse_status::invalid};
   }
-  return impl_->status = status;
+  if ((workers != 1 && workers != 4) || !maximum_rounds) {
+    fail(err, errc::resource_limit, 0, !maximum_rounds ? "refinement rounds must be positive"
+                                                   : "refinement supports one or four workers");
+    impl_->status = parse_status::invalid;
+    return impl_->snapshot({}); // Invalid arguments preserve a resumable checkpoint.
+  }
+  ckit::run_checkpoint next{};
+  const auto report = impl_->checkpoint
+    ? impl_->graph.resume_joined(impl_->checkpoint, workers, maximum_rounds, next)
+    : impl_->graph.run_joined(workers, maximum_rounds, next);
+  if (!core_success(report.status, err)) {
+    impl_->checkpoint = {};
+    impl_->status = parse_status::invalid;
+    return impl_->snapshot(report);
+  }
+  impl_->checkpoint = next;
+  // A later-owner error can precede an earlier semantic error while paused.
+  // Preserve source-ordered diagnostics by classifying only after settlement.
+  if (report.paused) impl_->status = parse_status::pending;
+  else impl_->settled(err);
+  return impl_->snapshot(report);
 }
 bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_result& result, error& err) noexcept {
   result = {};

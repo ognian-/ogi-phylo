@@ -1,4 +1,5 @@
 #include "exact_count_work_internal.hpp"
+#include <ogi/capacity_plan.hpp>
 
 namespace ogi_phylo::exact_count_work_detail {
 
@@ -9,13 +10,12 @@ bool limb_work::copy_plan(size_t count,size_t width,uint64_t& bytes,uint64_t& af
 
 bool limb_work::reserve_words(buffer<uint32_t>& out,size_t required,size_t limit,error& err) noexcept {
   if(required<=out.capacity())return true;
-  if(required>limit)return reject(work_failure::storage_limit);
-  auto capacity=out.capacity();if(!capacity)capacity=limit<16?limit:16;
-  while(capacity<required){if(capacity>limit/2){capacity=limit;break;}capacity*=2;}
+  const auto capacity=ogi::try_geometric_capacity(out.capacity(),required,limit,16);
+  if(!capacity)return reject(work_failure::storage_limit);
   const auto moved=out.size();uint64_t bytes{},after{},growth{};
   if(cancelled()||!room(moved)||!copy_plan(moved,sizeof(uint32_t),bytes,after))return false;
   if(!checked_add(observed_.growth_copied_bytes,bytes,growth))return reject(work_failure::growth_overflow);
-  if(!out.reserve(capacity,err))return reject(work_failure::allocator_failure);
+  if(!out.reserve(*capacity,err))return reject(work_failure::allocator_failure);
   // buffer::reserve has copied and note_copy'd the old live range. Record it
   // immediately: no later fallible/cancellation gate can erase actual work.
   observed_.work_units+=moved;observed_.count_limb_work+=moved;observed_.count_limb_copies+=moved;

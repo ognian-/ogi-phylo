@@ -3890,7 +3890,7 @@ class workspace {
   uint64_t reserved_bytes() const noexcept;
 };
 
-enum class parse_status : uint8_t { ready, need_input, invalid };
+enum class parse_status : uint8_t { ready, need_input, invalid, pending };
 struct frontend_options {
   uint64_t max_source_bytes{uint64_t{1} << 20};
   uint64_t memory_bytes{uint64_t{16} << 20};
@@ -3899,6 +3899,11 @@ struct frontend_options {
 struct frontend_metrics {
   uint64_t source_bytes{}, regions{}, rule_runs{}, live_bytes{}, peak_bytes{};
   uint64_t reused_regions{}, invalidated_regions{};
+};
+struct frontend_refinement {
+  parse_status status{parse_status::need_input};
+  uint64_t calls{}, rounds{}, pending_regions{}, blocked_regions{};
+  bool paused{};
 };
 struct dispatch_result {
   uint64_t committed_commands{};
@@ -3923,6 +3928,16 @@ class command_frontend {
   bool begin(byte_view, error&) noexcept;
   bool append(byte_view, error&) noexcept;
   parse_status refine(uint32_t workers, error&) noexcept;
+  // Run at most maximum_rounds joined rounds (positive; workers1 or4).
+  // Every paused return is pending, including a final fully populated round;
+  // an empty next resume settles before dispatch or source diagnostics. Calls
+  // and rounds describe this invocation; region counts describe aggregate
+  // current availability, not per-rule waits. Queued readers count as pending.
+  // Pauses preserve cumulative graph work. begin/append retire the checkpoint;
+  // refine drains it. Invalid slice parameters run no work and permit a later
+  // valid resume. No workspace/file effects occur before settled dispatch.
+  frontend_refinement refine_slice(uint32_t workers, uint32_t maximum_rounds,
+                                   error&) noexcept;
   bool dispatch(workspace&, FILE* output, dispatch_result&, error&) noexcept;
   frontend_metrics metrics() const noexcept;
 };
