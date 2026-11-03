@@ -42,7 +42,9 @@ uint64_t literal_control(char const* input,char const* output,storage_backend st
   a::bank literal{};literal.carrier=t::read(*source);literal.anchor=3;literal.strict=true;
   const auto expected=g::predict(literal,seed,2,2,6,6);CHECK(expected.base.completed&&expected.base.rng==6&&expected.base.attempted==final_rng+seed);
   char name[48]{};t::leaf_name(0,name);l::rs_part_bank_handle bank{};l::resident_rs_part_bank_report prepared{};
-  CHECK(w.begin_rs_part_bank("bank",c,{t::text(name),2},{},bank,prepared,e)&&w.drop_rs_fold(c,e));
+  // Match the command's request; the workspace applies its same finite ceiling.
+  rs_part_family_limits family_limits{};family_limits.kernel.work.max_work=__UINT64_MAX__;
+  CHECK(w.begin_rs_part_bank("bank",c,{t::text(name),2},family_limits,bank,prepared,e)&&w.drop_rs_fold(c,e));
   l::resident_rs_part_bank_accumulation_stream_report begin{},next{};
   CHECK(w.begin_rs_part_bank_accumulation_stream(bank,seed,2,6,6,{},begin,e)&&begin.after.next_rng_state==seed);
   CHECK(w.continue_rs_part_bank_accumulation_stream(bank,2,{},next,e)&&next.completed&&next.stream_committed&&next.after_current&&
