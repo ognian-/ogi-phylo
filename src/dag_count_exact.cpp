@@ -10,14 +10,14 @@ struct count_work {
   memory_budget& memory;dag_exact_count_limits limits;dag_exact_count_report& report;
   error& err;ogi::stop_token stop;
   exact_count_work_detail::limb_work resources;
-  buffer<uint32_t> arithmetic;
+  exact_count_work_detail::arithmetic_scratch arithmetic;
   count_work(memory_budget& owner,dag_exact_count_limits cap,dag_exact_count_report& observed,
       error& problem,ogi::stop_token token) noexcept
       :memory{owner},limits{cap},report{observed},err{problem},stop{token},
        resources{owner,cap.max_work,{report.work_units,report.count_limb_work,
          report.count_limb_products,report.count_limb_copies,report.count_limb_zeroes,
          report.count_limb_normalizations,report.copied_bytes,report.growth_copied_bytes,
-         report.cancelled},stop},arithmetic{owner,true}{}
+         report.cancelled},stop},arithmetic{owner}{}
   bool accept(bool complete) noexcept {
     if(complete)return true;
     switch(resources.failure()){
@@ -63,14 +63,15 @@ struct count_work {
       return fail(err,errc::invalid_graph,0,"exact DAG count natural arithmetic storage is invalid");
     }
     if(!plan->scratch_limbs){result={nullptr,0};return true;}
-    // Unlike histogram ADD, this caller rejects the lower bound before resize.
+    // Unlike histogram ADD, this caller rejects the lower bound before preparation.
     if(plan->minimum_result_limbs>limits.max_count_limbs)
       return fail(err,errc::resource_limit,0,"exact DAG count COUNT_LIMBS exhausted");
-    if(!resize_words(arithmetic,plan->scratch_limbs,size_t(limits.max_count_limbs)+1))return false;
+    ogi::span<uint32_t> scratch{};
+    if(!accept(arithmetic.prepare(resources,plan->scratch_limbs,size_t(limits.max_count_limbs)+1,scratch,err)))return false;
     const auto computed=multiply
-      ?ogi::natural_multiply(a,b,{arithmetic.data(),arithmetic.size()},size_t(limits.max_count_limbs),
+      ?ogi::natural_multiply(a,b,scratch,size_t(limits.max_count_limbs),
           {&resources,exact_count_work_detail::limb_work::natural_step})
-      :ogi::natural_add(a,b,{arithmetic.data(),arithmetic.size()},size_t(limits.max_count_limbs),
+      :ogi::natural_add(a,b,scratch,size_t(limits.max_count_limbs),
           {&resources,exact_count_work_detail::limb_work::natural_step});
     if(computed){result={arithmetic.data(),*computed};return true;}
     if(computed.error()==ogi::natural_errc::interrupted)return accept(false);

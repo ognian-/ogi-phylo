@@ -1,5 +1,11 @@
 # ogi-phylo campaign results
 
+App321 singleton-plan reuse and U289 exact-count scratch pass Root plus
+nonauthor static review and affected Release production compilation (four CXX
+units, zero warnings). Independent originals remain external until all three production
+lines are reviewed, compiled and locally source-first committed. No runtime
+qualification or new scientific result is claimed.
+
 App321 / C289 selected, new batch actual 0/5. Singleton-cut structural reuse
 and two-consumer exact arithmetic scratch are proposed production improvements,
 not new runtime or score results. [Scope](../ckit/CAMPAIGN-289.md);

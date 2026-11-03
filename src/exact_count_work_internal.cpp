@@ -30,6 +30,15 @@ bool limb_work::resize_words(buffer<uint32_t>& out,size_t required,size_t limit,
   observed_.count_limb_zeroes+=grown;return true;
 }
 
+bool arithmetic_scratch::prepare(limb_work& work,size_t required,size_t limit,
+    ogi::span<uint32_t>& output,error& err) noexcept {
+  if(!work.reserve_words(storage_,required,limit,err)||work.cancelled())return false;
+  // Default initialization starts scalar lifetimes without storing values.
+  // ADD overwrites its full span; MUL clears it before any product reads it.
+  for(size_t i=0;i<required;++i)::new(static_cast<void*>(storage_.data()+i)) uint32_t;
+  output={storage_.data(),required};return true;
+}
+
 bool limb_work::copy_words(uint32_t* output,ogi::span<const uint32_t> source) noexcept {
   for(size_t i=0;i<source.count;++i){
     uint64_t bytes{},after{};

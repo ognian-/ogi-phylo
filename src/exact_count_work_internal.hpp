@@ -71,4 +71,24 @@ class limb_work {
   static bool natural_step(void*,ogi::natural_step) noexcept;
 };
 
+// Private whole-overwrite workspace. The backing buffer's logical size stays
+// zero: prior arithmetic contents are neither initialized pool values nor a
+// live range to copy during growth. Borrowed results expire on prepare/growth
+// or destruction; the caller keeps every input disjoint from this owner.
+class arithmetic_scratch {
+  buffer<uint32_t> storage_;
+ public:
+  explicit arithmetic_scratch(memory_budget& memory) noexcept:storage_{memory,true}{}
+  arithmetic_scratch(const arithmetic_scratch&)=delete;
+  arithmetic_scratch& operator=(const arithmetic_scratch&)=delete;
+  uint32_t* data() noexcept { return storage_.data(); }
+  const uint32_t* data() const noexcept { return storage_.data(); }
+  size_t capacity() const noexcept { return storage_.capacity(); }
+  // Start word lifetimes without value initialization. Only success assigns
+  // the required-length span; the kernel must write every word it later reads.
+  // A failed preparation can retain grown private capacity, not a count result.
+  bool prepare(limb_work&,size_t required,size_t limit,
+      ogi::span<uint32_t>& output,error&) noexcept;
+};
+
 } // namespace ogi_phylo::exact_count_work_detail

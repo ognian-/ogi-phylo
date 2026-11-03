@@ -189,6 +189,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
       if(!used)break;
       if(!count(report.reuse_batches,1,work.err))return false;
       for(uint64_t i=0;i<used*n;++i){if(!work.take())return false;totals[size_t(i)]=none;}
+      uint64_t bridge{};
       for(uint64_t first=0;first<report.classes;){
         if(!work.take()||!count(report.frozen_tiles,1,work.err))return false;
         const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
@@ -203,28 +204,33 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           const auto& p=whole.nodes[size_t(parent)];
           const auto left=whole.children[size_t(p.children_begin)],right=whole.children[size_t(p.children_begin+1)];
           const auto sibling=left==local?right:left;
-          uint64_t bridge{};residual.nodes.clear();residual.children.clear();path.clear();
-          const auto plan_begin=report.work;
-          const bool planned=[&]() noexcept {
-            if(!prepare_residual(whole,local,residual,bridge,work))return false;
-            for(auto& value:patch_index){if(!work.take())return false;value=none;}
-            auto ancestor=whole.nodes[size_t(parent)].parent;
-            while(ancestor!=none){
-              if(!work.take())return false;
-              if(ancestor>=n||path.size()>=n)return fail(work.err,errc::invalid_graph,ancestor,"RS SPR ancestor path is invalid");
-              patch_index[size_t(whole.nodes[size_t(ancestor)].source)]=path.size();
-              if(!path.push(ancestor,work.err)||!copied(sizeof(uint64_t),memory,report,work.err))return false;
-              ancestor=whole.nodes[size_t(ancestor)].parent;
-            }
-            return work.take(0);
-          }();
-          if(!count(report.reuse_plan_work,report.work-plan_begin,work.err))return false;
-          uint64_t node_bytes{},child_bytes{},bytes{};
-          if(!checked_mul(residual.nodes.size(),sizeof(rs_context_detail::fixed_node),node_bytes)||
-             !checked_mul(residual.children.size(),sizeof(uint64_t),child_bytes)||!checked_add(node_bytes,child_bytes,bytes))
-            return fail(work.err,errc::overflow,0,"RS SPR residual copy span overflows");
-          if(!copied(bytes,memory,report,work.err))return false;
-          if(!planned)return false;
+          // Only a singleton batch retains its plan across tiles. Numerical
+          // kernels below read these structures without changing them;
+          // reuse_plan_replays still counts every cut/tile use of the plan.
+          if(used!=1||!first){
+            residual.nodes.clear();residual.children.clear();path.clear();
+            const auto plan_begin=report.work;
+            const bool planned=[&]() noexcept {
+              if(!prepare_residual(whole,local,residual,bridge,work))return false;
+              for(auto& value:patch_index){if(!work.take())return false;value=none;}
+              auto ancestor=whole.nodes[size_t(parent)].parent;
+              while(ancestor!=none){
+                if(!work.take())return false;
+                if(ancestor>=n||path.size()>=n)return fail(work.err,errc::invalid_graph,ancestor,"RS SPR ancestor path is invalid");
+                patch_index[size_t(whole.nodes[size_t(ancestor)].source)]=path.size();
+                if(!path.push(ancestor,work.err)||!copied(sizeof(uint64_t),memory,report,work.err))return false;
+                ancestor=whole.nodes[size_t(ancestor)].parent;
+              }
+              return work.take(0);
+            }();
+            if(!count(report.reuse_plan_work,report.work-plan_begin,work.err))return false;
+            uint64_t node_bytes{},child_bytes{},bytes{};
+            if(!checked_mul(residual.nodes.size(),sizeof(rs_context_detail::fixed_node),node_bytes)||
+               !checked_mul(residual.children.size(),sizeof(uint64_t),child_bytes)||!checked_add(node_bytes,child_bytes,bytes))
+              return fail(work.err,errc::overflow,0,"RS SPR residual copy span overflows");
+            if(!copied(bytes,memory,report,work.err))return false;
+            if(!planned)return false;
+          }
           responses view{whole,source_index,patch_index,frozen,patched,width,columns,0,work,report};
           const auto patch_begin=report.work;
           const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
