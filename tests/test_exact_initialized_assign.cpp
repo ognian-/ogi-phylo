@@ -148,6 +148,12 @@ expected_resources resource_literals(const width_model& m){
   out.optimal_peak=out.all_peak+m.edges+16;
   CHECK(out.all_work==65623&&out.optimal_work==76403&&out.limb_copies==11749&&out.copies==71700&&
     out.growth==8128&&out.all_workspace==49635&&out.optimal_workspace==52202&&out.all_peak==53791&&out.optimal_peak==56374);
+  // U293 separately removes only products in seven zero outer rows of the
+  // one 9x9 multiply; preserve the complete historical U292 derivation above.
+  constexpr uint64_t sparse_product_delta=(9-2)*9;
+  static_assert(sparse_product_delta==63);
+  out.all_work-=sparse_product_delta;out.optimal_work-=sparse_product_delta;
+  CHECK(out.all_work==65560&&out.optimal_work==76340);
   return out;
 }
 
@@ -251,7 +257,7 @@ void growing_assign_recurrence_and_owned_wide_counts(){
       // Histogram's existing final owner move was already correct and is held.
       record_exact_histogram_report hr{};++histogram_calls;
       CHECK(minimum.score_histogram_exact(histogram,options(hist_owner),{1,ample,17},hr,e));expected_wide(histogram);report_work(hr);
-      CHECK(hr.work_units==47071&&hr.copied_bytes==280768&&hist_owner.tracked_copy_bytes()==hr.copied_bytes&&!hist_owner.scratch_current());
+      CHECK(hr.work_units==47008&&hr.copied_bytes==280768&&hist_owner.tracked_copy_bytes()==hr.copied_bytes&&!hist_owner.scratch_current());
       frozen.unchanged(g);CHECK(observe(source)==source_before&&observe(prep_min)==pmin_before&&observe(prep_max)==pmax_before&&
         !memcmp(pmin,&minimum,sizeof minimum)&&!memcmp(pmax,&maximum,sizeof maximum));
       printf("initialized assign wide: removed_zero=%llu removed_growth_words=%llu ALL_WORK=%llu optimal_WORK=%llu copy=%llu growth=%llu natural_zero=%llu\n",
