@@ -2,6 +2,7 @@
 #include "rs_spr_internal.hpp"
 #include "rs_fold_internal.hpp"
 #include "rs_envelope_internal.hpp"
+#include "rs_attached_minimum.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -269,15 +270,17 @@ bool rs_fold::spr_sweep_from(const rs_fold& source,const load_options& output,me
                 if(cut.residual.nodes[target].source==cut.bridge)continue;
                 for(uint64_t col=0;col<count;++col){
                   if(!work.take()||!add_count(report.target_class_cells,1,err))return false;
-                  auto minimum=none;
+                  const auto joined=rs_joint_detail::minimum_three_attached(pruned[size_t(col)],
+                    residual[size_t(target*width+col)],incoming[size_t(target*width+col)]);
                   for(unsigned state=0;state<4;++state){
                     if(!work.take())return false;
-                    uint64_t a{},b{},c{},sum{};
-                    if(!response(pruned[size_t(col)],state,a,err)||!response(residual[size_t(target*width+col)],state,b,err)||
-                       !response(incoming[size_t(target*width+col)],state,c,err)||!rs_context_detail::sum_cost(a,b,sum,err)||
-                       !rs_context_detail::sum_cost(sum,c,sum,err))return false;
-                    if(sum<minimum)minimum=sum;
+                    if(joined.status!=rs_joint_detail::attached_triple_status::matched&&joined.failure_state==state){
+                      if(joined.status==rs_joint_detail::attached_triple_status::invalid_response)
+                        return fail(err,errc::invalid_graph,0,"RS SPR attached response is invalid");
+                      return fail(err,errc::overflow,0,"RS context finite cost overflows");
+                    }
                   }
+                  const auto minimum=joined.minimum;
                   const auto* cls=source.observations().class_info(first+col);uint64_t weighted{};
                   if(!cls||!checked_mul(minimum,cls->weight,weighted)||!checked_add(totals[target],weighted,totals[target]))
                     return fail(err,errc::overflow,first+col,"RS SPR weighted target total overflows");

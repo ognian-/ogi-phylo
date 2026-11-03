@@ -29,6 +29,8 @@ struct count_work {
         return fail(err,errc::overflow,0,"exact DAG count copy observation overflows");
       case exact_count_work_detail::work_failure::growth_overflow:
         return fail(err,errc::overflow,0,"exact DAG count growth observation overflows");
+      case exact_count_work_detail::work_failure::pool_overflow:
+        return fail(err,errc::overflow,0,"exact DAG count pool extent overflows");
       case exact_count_work_detail::work_failure::storage_limit:
         return fail(err,errc::resource_limit,0,"exact DAG count storage capacity exhausted");
       case exact_count_work_detail::work_failure::allocator_failure:
@@ -78,11 +80,6 @@ struct count_work {
     if(computed.error()==ogi::natural_errc::result_limit)
       return fail(err,errc::resource_limit,0,"exact DAG count COUNT_LIMBS exhausted");
     return fail(err,errc::invalid_graph,0,"exact DAG count natural arithmetic storage is invalid");
-  }
-  bool append(buffer<uint32_t>& pool,view source,size_t& begin) noexcept {
-    const auto limit=__SIZE_MAX__/sizeof(uint32_t);
-    if(source.count>limit-pool.size())return fail(err,errc::overflow,0,"exact DAG count pool extent overflows");
-    begin=pool.size();return resize_words(pool,begin+source.count,limit)&&copy_words(pool.data()+begin,source);
   }
   template<class T> bool initialize(buffer<T>& out,size_t count) noexcept {
     // These fixed index arrays are new/empty: no old-range copy is claimed.
@@ -257,7 +254,8 @@ bool dag_count_detail::query::run(const graph& source,const load_options& option
              !work.assign(product,combined))return false;
           begin=end;
         }
-        size_t begin{};if(!work.append(pool,{product.data(),product.size()},begin))return false;
+        size_t begin{};
+        if(!work.accept(work.resources.append_words(pool,{product.data(),product.size()},begin,err)))return false;
         uint64_t bytes{},after{};
         if(!work.copy_plan(1,sizeof(count_slot),bytes,after)||!work.spend(1,report.row_moves))return false;
         slots[size_t(id)]={begin,product.size()};options.memory->note_copy(bytes);report.copied_bytes=after;

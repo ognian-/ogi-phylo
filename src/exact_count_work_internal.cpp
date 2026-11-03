@@ -30,6 +30,24 @@ bool limb_work::resize_words(buffer<uint32_t>& out,size_t required,size_t limit,
   observed_.count_limb_zeroes+=grown;return true;
 }
 
+bool limb_work::append_words(buffer<uint32_t>& out,ogi::span<const uint32_t> source,
+    size_t& begin,error& err) noexcept {
+  const auto limit=__SIZE_MAX__/sizeof(uint32_t);
+  const auto start=out.size();
+  if(start>limit||source.count>limit-start)return reject(work_failure::pool_overflow);
+  begin=start;
+  if(!reserve_words(out,start+source.count,limit,err)||cancelled())return false;
+  for(size_t i=0;i<source.count;++i){
+    uint64_t bytes{},after{};
+    if(!copy_plan(1,sizeof(uint32_t),bytes,after)||!limb(&observed_.count_limb_copies))return false;
+    // The full reserve prevents push from growing. Each completed push adds
+    // one initialized word; a denied step leaves no uninitialized live tail.
+    if(!out.push(source.data[i],err))return reject(work_failure::allocator_failure);
+    memory_.note_copy(bytes);observed_.copied_bytes=after;
+  }
+  return true;
+}
+
 bool arithmetic_scratch::prepare(limb_work& work,size_t required,size_t limit,
     ogi::span<uint32_t>& output,error& err) noexcept {
   if(!work.reserve_words(storage_,required,limit,err)||work.cancelled())return false;

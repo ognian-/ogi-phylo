@@ -4,6 +4,7 @@
 namespace ogi_phylo {
 struct error;
 namespace rs_envelope_detail {struct message;}
+namespace rs_context_detail {struct message;}
 namespace rs_joint_detail {
 // Exact minimum of ATTACHED unit-edge responses m+[state outside mask].
 // Only masks at the minimum baseline are united. This relaxed response is not
@@ -20,5 +21,17 @@ class attached_minimum {
   // Empty fails without changing the output. Successful calls preserve error.
   bool finish(rs_envelope_detail::message&,error&,ogi::uint64_t class_id) const noexcept;
 };
+
+enum class attached_triple_status : ogi::uint8_t { matched, invalid_response, overflow };
+struct attached_triple_result {
+  attached_triple_status status{attached_triple_status::invalid_response};
+  ogi::uint8_t failure_state{};
+  ogi::uint64_t minimum{};
+};
+// Pure three-response join. Failure identifies the first logical state whose
+// legacy evaluation fails; success uses state4. Callers retain their work gates
+// and diagnostic publication. Inputs may alias and no borrowed owner is retained.
+attached_triple_result minimum_three_attached(const rs_context_detail::message&,
+    const rs_context_detail::message&,const rs_context_detail::message&) noexcept;
 } // namespace rs_joint_detail
 } // namespace ogi_phylo

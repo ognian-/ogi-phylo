@@ -1,4 +1,5 @@
 #include "rs_spr_internal.hpp"
+#include "rs_attached_minimum.hpp"
 
 namespace ogi_phylo::rs_spr_detail {
 namespace {
@@ -289,15 +290,16 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
               if(!x)return false;
               const auto* part=view.get(target_source,col);
               if(!part)return false;
-              auto minimum=none;
+              const auto joined=rs_joint_detail::minimum_three_attached(*x,*part,incoming[size_t(target*width+col)]);
               for(unsigned state=0;state<4;++state){
                 if(!work.take())return false;
-                uint64_t a{},z{},d{},sum{};
-                if(!response(*x,state,a,work.err)||!response(*part,state,z,work.err)||
-                   !response(incoming[size_t(target*width+col)],state,d,work.err)||
-                   !rs_context_detail::sum_cost(a,z,sum,work.err)||!rs_context_detail::sum_cost(sum,d,sum,work.err))return false;
-                if(sum<minimum)minimum=sum;
+                if(joined.status!=rs_joint_detail::attached_triple_status::matched&&joined.failure_state==state){
+                  if(joined.status==rs_joint_detail::attached_triple_status::invalid_response)
+                    return fail(work.err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
+                  return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
+                }
               }
+              const auto minimum=joined.minimum;
               const auto* cls=source.observations().class_info(first+col);uint64_t weighted{};
               if(!cls||!checked_mul(minimum,cls->weight,weighted)||!checked_add(total,weighted,total))
                 return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");

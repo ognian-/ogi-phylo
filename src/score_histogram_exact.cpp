@@ -46,6 +46,8 @@ struct exact_work {
         return fail(err,errc::overflow,0,"exact record histogram copy observation overflows");
       case exact_count_work_detail::work_failure::growth_overflow:
         return fail(err,errc::overflow,0,"exact record histogram growth copy observation overflows");
+      case exact_count_work_detail::work_failure::pool_overflow:
+        return fail(err,errc::overflow,0,"exact record histogram limb pool extent overflows");
       case exact_count_work_detail::work_failure::storage_limit:
         return fail(err,errc::resource_limit,0,"exact record histogram storage capacity exhausted");
       case exact_count_work_detail::work_failure::allocator_failure:
@@ -77,9 +79,6 @@ struct exact_work {
     // No fallible/cancellation gate may erase this actual observation.
     report.work_units+=moved;report.row_moves+=moved;
     report.copied_bytes=after;report.growth_copied_bytes=growth;return true;
-  }
-  bool resize_words(buffer<uint32_t>& words,size_t required,size_t limit) noexcept {
-    return accept(resources.resize_words(words,required,limit,err));
   }
   exact_count_work_detail::arithmetic_scratch& destination(count_view a,count_view b) noexcept {
     return temporary[0].data()!=a.data&&temporary[0].data()!=b.data?temporary[0]:temporary[1];
@@ -122,13 +121,8 @@ struct exact_work {
   bool append_count(polynomial& output,count_view value,size_t& begin) noexcept {
     if(value.size>limits.max_count_limbs)
       return fail(err,errc::resource_limit,0,"exact record histogram COUNT_LIMBS exhausted");
-    const auto limit=__SIZE_MAX__/sizeof(uint32_t);
-    if(value.size>limit-output.limbs.size())
-      return fail(err,errc::overflow,0,"exact record histogram limb pool extent overflows");
-    begin=output.limbs.size();
-    if(!resize_words(output.limbs,begin+value.size,limit))return false;
     // No row points at this new slice until every fallible step succeeds.
-    return accept(resources.copy_words(output.limbs.data()+begin,{value.data,value.size}));
+    return accept(resources.append_words(output.limbs,{value.data,value.size},begin,err));
   }
   bool insert(polynomial& output,uint64_t score,count_view value) noexcept {
     if(cancelled())return false;
