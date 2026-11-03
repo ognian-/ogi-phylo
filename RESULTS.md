@@ -1,14 +1,6 @@
 # ogi-phylo campaign results
 
-App322 source passes Root/nonauthor review: exact byte admission, one span DP,
-metered initialization, complete-cache readiness and owned retirement. Release
-production compilation passes with 38 CXX units and no warnings; report-header
-fanout is real. Independent originals remain external; runtime results pending.
-
-App322/U290 selected with no new implementation/runtime credit: frozen-response
-reuse and generic scalar multiply. The former trades explicit memory/init work
-for repeated DP; the latter omits actual scalar clearing/carry work. Exact
-science and resource oracles remain. [Scope](../ckit/CAMPAIGN-290.md), actual 1/5.
+C290 / App322 production on all three lines is independently reviewed, Release-compiled and locally source-first committed. Three independent originals and six narrow predecessor migrations are now reviewed and committed before runtime. Root is admitting focused Release, ASan and UBSan checks under the shared four-compiler budget and one CTest lane. Actual batch credit remains 1/5; qualification and successor selection are pending. [Scope](../ckit/CAMPAIGN-290.md).
 
 App321/U289 qualify all 36 Release/ASan/UBSan parents without failure or repeat.
 The coordinated campaign qualifies 72 from 73 attempts with one preserved and

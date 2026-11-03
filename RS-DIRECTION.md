@@ -1,12 +1,8 @@
 # Larch3 RS implementation direction
 
-App322 selects full-pattern frozen numerical reuse inside one immutable sweep.
-The preceding 54.84M frozen versus 0.389M patched cells justify this next scope.
-Use one DP, deterministic full-cache/held-tiled admission and explicit bytes,
-initialization, hits and readiness. Keep failed partial cache private and never
-promote it to witness authority. Same-cap real measurement is optional after
-qualification/drain; no forced score/timing/convergence claim.
-[Scope](../ckit/CAMPAIGN-290.md); implementation pending at actual 1/5.
+C290 / App322 production on all three lines is independently reviewed, Release-compiled and locally source-first committed. Three independent originals and six narrow predecessor migrations are now reviewed and committed before runtime. Root is admitting focused Release, ASan and UBSan checks under the shared four-compiler budget and one CTest lane. Actual batch credit remains 1/5; qualification and successor selection are pending. [Scope](../ckit/CAMPAIGN-290.md).
+
+The invocation-local immutable cache explicitly accounts for initialization, bytes, tile hits and readiness. Same-cap full-pattern measurement follows focused qualification and complete native drain. No score, timing or convergence result exists yet.
 
 App321's singleton structural reuse is implemented and independently qualified.
 Existing buffers retain one class-independent plan; numerical DP and fresh
