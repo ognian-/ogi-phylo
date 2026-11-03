@@ -1,5 +1,8 @@
 #include "locus_selection_index_fixture.hpp"
 #include <unistd.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 
 using namespace ogi_phylo;
 namespace {
@@ -104,21 +107,34 @@ void pinning(){memory_budget owners{64*q::mib},query{64*q::mib};{
   CHECK(select(index,state,{},r,e));q::expected(r,domain,6,12,q::rejection_seed);
 }CHECK(!owners.current()&&!query.current());}
 void full_input(char const* path){
-  // Optional ROOT-reserved acquisition only. No score, witness or optimum is
-  // requested. This mode is absent from automatic CTest registrations.
-  memory_budget main{uint64_t{2}<<30};{
-    auto options=t::options();options.max_nodes=50000000;options.max_edges=200000000;options.aggregate_bytes=uint64_t{32}<<30;
-    options.seed_bytes=options.working_bytes=options.merge_bytes=options.output_bytes=uint64_t{2}<<30;
-    options.max_node_site_work=1000000000000ULL;larch3::workspace workspace{main,options};error e{};
-    const auto handle=t::load(workspace,"full",path);const auto* source=workspace.rs_fold_view(handle,e);CHECK(source);
-    CHECK(source->observations().leaf_count()==597&&source->observations().site_count()==29903&&source->observations().class_count()==1110);
-    const auto domain=q::enumerate(*source,6,597);CHECK(domain.count>1);
-    const auto old_index=index_work,old_scan=scan_work;const auto result=matrix(*source,domain,6,597,8,false);
+  // Optional ROOT-reserved acquisition only. Keep this scientific core test
+  // independent of the optional Larch3 workspace/runtime target.
+  const int descriptor=open(path,O_RDONLY);struct stat file_status{};
+  CHECK(descriptor>=0&&!fstat(descriptor,&file_status)&&file_status.st_size>0&&
+    uint64_t(file_status.st_size)<=__SIZE_MAX__);
+  const auto size=size_t(file_status.st_size);
+  void* mapped=mmap(nullptr,size,PROT_READ,MAP_PRIVATE,descriptor,0);
+  CHECK(mapped!=MAP_FAILED&&!close(descriptor));
+  memory_budget raw_memory{uint64_t{2}<<30},fold_memory{uint64_t{2}<<30};{
+    rs_fold source{};{
+      graph raw{};error e{};
+      load_options input{.memory=&raw_memory,.max_nodes=50000000,.max_edges=200000000};
+      CHECK(load_native({static_cast<uint8_t const*>(mapped),size},input,raw,e));
+      rs_limits limits{};limits.max_work=1000000000000ULL;
+      rs_fold_metrics prepared{};
+      CHECK(source.initialize(raw,{.memory=&fold_memory},rs_normalization::input_order_left_comb,
+        limits,prepared,e)&&prepared.prepared);
+    }
+    // The public adapter owns the normalized topology/observations. Both the
+    // raw graph and its input mapping retire before any index measurement.
+    CHECK(!raw_memory.current()&&!munmap(mapped,size));
+    CHECK(source.observations().leaf_count()==597&&source.observations().site_count()==29903&&source.observations().class_count()==1110);
+    const auto domain=q::enumerate(source,6,597);CHECK(domain.count>1);
+    const auto old_index=index_work,old_scan=scan_work;const auto result=matrix(source,domain,6,597,8,false);
     printf("FULL metadata_only=1 leaves=597 sites=29903 patterns=1110 eligible=%llu paired_selections=64 extra_index_controls=2 init_work=%llu indexed_selection_work=%llu scanned_selection_work=%llu query_peak=%llu query_live=%llu index_copy_bytes=%llu\n",
       (unsigned long long)domain.count,(unsigned long long)result.work,(unsigned long long)(index_work-old_index),
       (unsigned long long)(scan_work-old_scan),(unsigned long long)result.peak,(unsigned long long)result.live,(unsigned long long)result.copies);
-    CHECK(workspace.drop_rs_fold(handle,e));t::empty(workspace);
-  }CHECK(!main.current());
+  }CHECK(!raw_memory.current()&&!fold_memory.current());
 }
 }
 int main(int argc,char** argv){
