@@ -38,26 +38,32 @@ struct responses {
   const buffer<message>& patched;
   uint64_t width{},columns{},ready{};
   meter& work;rs_spr_metrics& report;
+  // Address only: callers checked row indices/readiness themselves, or through
+  // a completed incoming traversal. This acquires no new checked message.
+  const message* borrowed_row(uint64_t source) const noexcept {
+    const auto patch=patch_index[size_t(source)];
+    return patch!=none?patched.data()+size_t(patch*width):
+      frozen.data+size_t(source_index[size_t(source)]*width);
+  }
   const message* get(uint64_t source,uint64_t col) noexcept {
     if(!work.take())return nullptr;
     if(source>=source_index.size()||source>=patch_index.size()||col>=columns||col>=width){
       fail(work.err,errc::invalid_graph,source,"RS SPR reuse response index is invalid");return nullptr;
     }
-    const auto patch=patch_index[size_t(source)];const message* result{};
+    const auto patch=patch_index[size_t(source)];
     if(patch!=none){
       if(patch>=ready||patch>=whole.nodes.size()){
         fail(work.err,errc::invalid_graph,source,"RS SPR reuse patch is not ready");return nullptr;
       }
       if(!count(report.patched_message_reads,1,work.err))return nullptr;
-      result=&patched[size_t(patch*width+col)];
     }else{
       const auto id=source_index[size_t(source)];
       if(id>=whole.nodes.size()){
         fail(work.err,errc::invalid_graph,source,"RS SPR frozen FORM is unavailable");return nullptr;
       }
       if(!count(report.reused_message_reads,1,work.err))return nullptr;
-      result=&frozen.data[size_t(id*width+col)];
     }
+    const auto* result=borrowed_row(source)+size_t(col);
     if(!result->states||result->states>15||result->minimum==none){
       fail(work.err,errc::invalid_graph,source,"RS SPR reused attached response is invalid");return nullptr;
     }
@@ -283,6 +289,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           for(size_t target=0;target<residual.nodes.size();++target){
             const auto target_source=residual.nodes[target].source;
             if(target_source==bridge)continue;
+            const message* checked_target_row{};
             for(uint64_t col=0;col<columns;++col){
               if(!work.take()||!count(report.target_class_cells,1,work.err))return false;
               auto& total=totals[size_t(b*n+target_source)];
@@ -296,7 +303,13 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
                 if(!checked_cut_row)checked_cut_row=x; // First admitted column is0.
                 ++checked_cut_columns;
               }
-              const auto* part=view.get(target_source,col);
+              const message* part{};
+              if(!target)part=view.get(target_source,col);
+              else{
+                // Incoming propagation checked each nonroot row as a sibling.
+                if(!checked_target_row)checked_target_row=view.borrowed_row(target_source);
+                part=checked_target_row+size_t(col);
+              }
               if(!part)return false;
               const auto joined=rs_joint_detail::minimum_three_attached(*x,*part,incoming[size_t(target*width+col)]);
               for(unsigned state=0;state<4;++state){
