@@ -119,7 +119,8 @@ void full_input(char const* path){
     rs_fold source{};{
       graph raw{};error e{};
       load_options input{.memory=&raw_memory,.max_nodes=50000000,.max_edges=200000000};
-      CHECK(load_native({static_cast<uint8_t const*>(mapped),size},input,raw,e));
+      CHECK(load_native({static_cast<uint8_t const*>(mapped),size},input,raw,e)&&
+        finalize_graph(raw,input,e));
       rs_limits limits{};limits.max_work=1000000000000ULL;
       rs_fold_metrics prepared{};
       CHECK(source.initialize(raw,{.memory=&fold_memory},rs_normalization::input_order_left_comb,
