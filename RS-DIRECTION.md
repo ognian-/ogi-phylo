@@ -1,5 +1,13 @@
 # Larch3 RS implementation direction
 
+App322 selects full-pattern frozen numerical reuse inside one immutable sweep.
+The preceding 54.84M frozen versus 0.389M patched cells justify this next scope.
+Use one DP, deterministic full-cache/held-tiled admission and explicit bytes,
+initialization, hits and readiness. Keep failed partial cache private and never
+promote it to witness authority. Same-cap real measurement is optional after
+qualification/drain; no forced score/timing/convergence claim.
+[Scope](../ckit/CAMPAIGN-290.md); implementation pending at actual 1/5.
+
 App321's singleton structural reuse is implemented and independently qualified.
 Existing buffers retain one class-independent plan; numerical DP and fresh
 whole verification remain authoritative. [Result](../ckit/CAMPAIGN-289.md).

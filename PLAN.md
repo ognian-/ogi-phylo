@@ -1,5 +1,13 @@
 # ogi-phylo / larch3 development plan
 
+App322 selects invocation-local frozen numerical reuse across SPR batches,
+grounded in the preceding full-pattern repeat. Deterministic checked admission
+chooses full cache or held tiled execution; admitted failure never falls back.
+One shared span DP preserves ranking, complete observations and fresh whole
+verification. Extra cache memory and initialization work are explicit. Three
+old fixtures need exact metric/admission migration with a genuine tiled lower-
+budget failure retained. [Scope](../ckit/CAMPAIGN-290.md), actual 1/5; pending.
+
 App321 implements singleton-cut structural SPR reuse across class tiles with
 existing buffers. App 21 and utility 15 focused Release/ASan/UBSan checks pass.
 [Result](../ckit/CAMPAIGN-289.md).

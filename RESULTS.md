@@ -1,5 +1,10 @@
 # ogi-phylo campaign results
 
+App322/U290 selected with no new implementation/runtime credit: frozen-response
+reuse and generic scalar multiply. The former trades explicit memory/init work
+for repeated DP; the latter omits actual scalar clearing/carry work. Exact
+science and resource oracles remain. [Scope](../ckit/CAMPAIGN-290.md), actual 1/5.
+
 App321/U289 qualify all 36 Release/ASan/UBSan parents without failure or repeat.
 The coordinated campaign qualifies 72 from 73 attempts with one preserved and
 repaired old C fixture. Singleton SPR preparation survives later tiles while
