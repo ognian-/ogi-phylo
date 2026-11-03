@@ -1100,3 +1100,13 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
       --larch3 "$<TARGET_FILE:larch3>")
   set_tests_properties(test_larch3_rs_part_bank_accumulation_checkpoint_cli PROPERTIES TIMEOUT 180)
 endif()
+
+# C285/App317 independent originals; held tests/test_*.cpp GLOB owns targets.
+# ROOT may append only after reviewed all-three production SOURCE-FIRST commits
+# and commits the reviewed originals before configuring/compiling/running them.
+if(BUILD_TESTING AND TARGET test_storage_table_seek)
+  set_tests_properties(test_storage_table_seek PROPERTIES TIMEOUT 120)
+endif()
+if(BUILD_TESTING AND TARGET test_partial_text_emitters)
+  set_tests_properties(test_partial_text_emitters PROPERTIES TIMEOUT 180)
+endif()
