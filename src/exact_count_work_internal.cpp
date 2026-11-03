@@ -34,7 +34,7 @@ bool arithmetic_scratch::prepare(limb_work& work,size_t required,size_t limit,
     ogi::span<uint32_t>& output,error& err) noexcept {
   if(!work.reserve_words(storage_,required,limit,err)||work.cancelled())return false;
   // Default initialization starts scalar lifetimes without storing values.
-  // ADD overwrites its full span; MUL clears it before any product reads it.
+  // Both kernels write every scratch word before reading it.
   for(size_t i=0;i<required;++i)::new(static_cast<void*>(storage_.data()+i)) uint32_t;
   output={storage_.data(),required};return true;
 }
