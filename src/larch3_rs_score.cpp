@@ -1,4 +1,4 @@
-#include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/larch3_workspace.hpp>
 
 namespace ogi_phylo::larch3 {
 bool workspace::rs_score(object_handle handle,rs_limits limits,resident_rs_score_report& report,error& err) noexcept {

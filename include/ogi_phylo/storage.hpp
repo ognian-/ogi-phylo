@@ -83,6 +83,13 @@ template<class T> class table {
   auto end() noexcept { return values_.end(); }
   auto begin() const noexcept { return values_.begin(); }
   auto end() const noexcept { return values_.end(); }
+  // Seek a logical element, or end() before narrowing an out-of-range index.
+  auto iter_at(uint64_t i) noexcept {
+    return i >= size() ? end() : values_.iter_at(size_t(i));
+  }
+  auto iter_at(uint64_t i) const noexcept {
+    return i >= size() ? end() : values_.iter_at(size_t(i));
+  }
   T& operator[](uint64_t i) noexcept { return values_.at(size_t(i)); }
   const T& operator[](uint64_t i) const noexcept { return values_.at(size_t(i)); }
 };

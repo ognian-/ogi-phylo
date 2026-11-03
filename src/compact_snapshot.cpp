@@ -1,4 +1,5 @@
 #include <ogi_phylo/compact_snapshot.hpp>
+#include <ogi/ranges.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -23,7 +24,12 @@ bool copy_text(const graph& source,text_ref text,graph& output,uint64_t& at,text
   if(at>output.strings.size()||text.size>output.strings.size()-at)
     return fail(err,errc::invalid_graph,at,"compact snapshot text emission differs from plan");
   result={text.size?at:0,text.size};
-  for(uint64_t k=0;k<text.size;++k)output.strings[at++]=source.strings[text.offset+k];
+  if(text.size){
+    const auto input=ogi::range{source.strings.iter_at(text.offset),
+      source.strings.iter_at(text.offset+text.size)};
+    ogi::copy(input,output.strings.iter_at(at));
+    at+=text.size;
+  }
   return true;
 }
 template<class Emit>

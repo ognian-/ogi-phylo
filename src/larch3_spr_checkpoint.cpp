@@ -1,4 +1,4 @@
-#include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/larch3_workspace.hpp>
 #include "radius_spr_internal.hpp"
 
 namespace ogi_phylo::larch3 {

@@ -1,4 +1,5 @@
 #include <ogi_phylo/anchored.hpp>
+#include <ogi/ranges.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -59,7 +60,12 @@ bool copy_text(const graph& source, text_ref text, graph& output, uint64_t& at,
   if (at > output.strings.size() || text.size > output.strings.size() - at)
     return fail(err, errc::invalid_graph, at, "anchored text emission exceeds plan");
   result = {at, text.size};
-  for (uint64_t i = 0; i < text.size; ++i) output.strings[at++] = source.strings[text.offset + i];
+  if (text.size) {
+    const auto input = ogi::range{source.strings.iter_at(text.offset),
+                                 source.strings.iter_at(text.offset + text.size)};
+    ogi::copy(input, output.strings.iter_at(at));
+    at += text.size;
+  }
   return true;
 }
 bool plan_text(uint64_t& total, text_ref text, error& err) noexcept { return sum(total, text.size, err); }

@@ -1,4 +1,4 @@
-#include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/larch3_workspace.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/anchored_retained_session.hpp>

@@ -1,7 +1,7 @@
 #include "larch3_checkpoint_fanout_response.hpp"
 #include "larch3_checkpoint_response.hpp"
 #include "larch3_fanout_response.hpp"
-#include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/larch3_workspace.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {

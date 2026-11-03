@@ -1,6 +1,6 @@
 #include "larch3_fanout_response.hpp"
 #include "larch3_automatic_response.hpp"
-#include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/larch3_workspace.hpp>
 #include <string.h>
 
 namespace ogi_phylo::larch3 {
