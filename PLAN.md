@@ -1,5 +1,13 @@
 # ogi-phylo / larch3 development plan
 
+App321 / C289 selects singleton-cut SPR structural-plan reuse across weighted
+class tiles, within existing buffers and lifetime. Numerical DP, full-domain
+TOTAL/UA, source-order ranking and fresh whole verification stay authoritative.
+The utility line separately removes redundant exact-arithmetic scratch
+initialization/copies in histogram and DAG counting. Both are pending
+implementation/qualification. [Shared scope](../ckit/CAMPAIGN-289.md), new batch
+0/5; real seedtree measurements are finite and Root-reserved after native drain.
+
 C288 / App320 implementation is verified on all three lines, the fifth and final authorized campaign C284–288 / App316–320. [Qualification](../ogi-phylo-results/campaign288-larch320.k91kkl5l/campaign-qualification.json); [actual ledger](../ogi-phylo-results/five284-state.json). Production was independently reviewed, release-compiled and locally source-first committed before independent originals were installed; originals committed before runtime. No push or successor scope.
 
 C now shares one small compiled typed LOCAL-alias support demand between actual TYPE resolution and checked provider-receipt replay, behind the existing authored key/selector grammar rule. Caller output stages until matched; currentness, changed-receipt misses, unknown support and the staged producer's self-wait exception stay C-owned. Real public C edits execute 42/44/41, shadows 42/44/46, current const/volatile behavior, pointer/array fallback and fresh opposite-worker MIR equivalence. The 16-alias chain reports two page attempts and one provider copy at workers 1/4 per profile. Labelled injected transport controls remain separate from C-source evidence. This is gradual grammar/typed-leaf refinement, not full C coverage, an owned body graph or completed grammar port.
