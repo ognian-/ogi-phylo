@@ -1,0 +1,523 @@
+// Independent App330 original: only frozen declarations and held fixtures read.
+#include <stdlib.h>
+#include <errno.h>
+#include "rs_spr_batch_fixture.hpp"
+#include <ogi_phylo/rs_spr.hpp>
+
+namespace {
+size_t fault_charge{};
+unsigned fault_mode{},fault_seen{};
+ogi::stop_source* fault_stop{};
+ogi_phylo::rs_spr_metrics* fault_report{};
+}
+extern "C" void* __real_malloc(size_t);
+extern "C" void* __wrap_malloc(size_t bytes){
+  if(fault_mode&&bytes==fault_charge&&fault_report&&fault_report->seed_verified&&
+     fault_report->reuse_batch_capacity==2){
+    ++fault_seen;
+    if(fault_seen==2){
+      const auto mode=fault_mode;fault_mode=0;
+      if(mode==1){errno=ENOMEM;return nullptr;}
+      if(mode==2&&fault_stop)(void)fault_stop->request_stop();
+    }
+  }
+  return __real_malloc(bytes);
+}
+
+using namespace ogi_phylo;
+namespace {
+namespace oracle=rs_spr_batch_test;
+namespace fixture=rs_context_test;
+constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
+uint64_t completed{},incomplete{},reference_cells{},edge_checks{},prefix_calls{},retirements{};
+const char* stage="start";
+[[noreturn]] void failed(const char* text,int line){
+  fprintf(stderr,"SPR outside cache:%d %s stage=%s\n",line,text,stage);abort();
+}
+#define CHECK(x) do{if(!(x))failed(#x,__LINE__);}while(false)
+
+fixture::domain observations(bool reverse=false,bool unknown=false,bool critical=false){
+  fixture::domain data{};data.sites=7;
+  const uint8_t masks[4][6]{{1,2,1,2,1,2},{3,1,2,15,4,4},
+                           {15,15,3,3,2,1},{1,4,8,2,6,15}};
+  const unsigned primary[7]{0,0,0,1,1,2,3},reordered[7]{3,2,1,1,0,0,0};
+  for(unsigned site=0;site<7;++site){
+    const auto pattern=reverse?reordered[site]:primary[site];
+    data.reference[site]=uint8_t(critical&&pattern==0?1:pattern);
+    for(unsigned leaf=0;leaf<6;++leaf)data.masks[leaf][site]=unknown?15:masks[pattern][leaf];
+  }
+  return data;
+}
+
+// Independent four-boundary endpoint assignment. Leaves are eliminated only
+// by their authored masks, not by any production attached-message operation.
+struct message {uint64_t minimum{};uint8_t mask{};};
+bool equal(message a,message b){return a.minimum==b.minimum&&a.mask==b.mask;}
+void descendants(const oracle::numeric& tree,int id,bool (&selected)[16]){
+  CHECK(id>=0&&unsigned(id)<tree.count&&tree.nodes[unsigned(id)].live);
+  selected[unsigned(id)]=true;const auto& node=tree.nodes[unsigned(id)];
+  if(node.leaf<0){descendants(tree,node.left,selected);descendants(tree,node.right,selected);}
+}
+message boundary(const oracle::numeric& tree,const fixture::domain& data,
+                 uint64_t site,unsigned subject,bool outside){
+  CHECK(tree.count<=11&&tree.leaves<=6&&subject<tree.count&&tree.nodes[subject].live&&site<7);
+  if(outside&&int(subject)==tree.root)return {0,uint8_t(1u<<data.reference[site])};
+  bool selected[16]{};descendants(tree,int(subject),selected);
+  if(outside)for(unsigned id=0;id<tree.count;++id)selected[id]=tree.nodes[id].live&&!selected[id];
+  unsigned internal[5]{},count{};
+  for(unsigned id=0;id<tree.count;++id)if(selected[id]&&tree.nodes[id].leaf<0){
+    CHECK(count<5);internal[count++]=id;
+  }
+  uint64_t cost[4]{none,none,none,none};
+  for(uint64_t code=0;code<(uint64_t{1}<<(2*count));++code){
+    uint8_t state[16]{};
+    for(unsigned i=0;i<count;++i)state[internal[i]]=uint8_t((code>>(2*i))&3);
+    uint64_t base{};
+    for(unsigned id=0;id<tree.count;++id)if(selected[id]){
+      const auto& node=tree.nodes[id];
+      if(node.parent>=0&&selected[unsigned(node.parent)]){
+        const auto parent=state[unsigned(node.parent)];
+        base+=node.leaf>=0?uint64_t(!(data.masks[unsigned(node.leaf)][site]&(1u<<parent))):
+                          uint64_t(state[id]!=parent);
+      }
+    }
+    if(outside)base+=state[unsigned(tree.root)]!=data.reference[site];
+    for(unsigned end=0;end<4;++end){
+      uint64_t value=base;
+      if(outside){CHECK(tree.nodes[subject].parent>=0);value+=state[unsigned(tree.nodes[subject].parent)]!=end;}
+      else if(tree.nodes[subject].leaf>=0)value+=!(data.masks[unsigned(tree.nodes[subject].leaf)][site]&(1u<<end));
+      else value+=state[subject]!=end;
+      if(value<cost[end])cost[end]=value;
+    }
+  }
+  message out{none,0};
+  for(const auto value:cost)if(value<out.minimum)out.minimum=value;
+  CHECK(out.minimum!=none);
+  for(unsigned end=0;end<4;++end){
+    CHECK(cost[end]==out.minimum||cost[end]==out.minimum+1);
+    if(cost[end]==out.minimum)out.mask|=uint8_t(1u<<end);
+  }
+  CHECK(out.mask);return out;
+}
+unsigned sibling(const oracle::numeric& tree,unsigned id){
+  CHECK(id<tree.count&&tree.nodes[id].parent>=0);
+  const auto& parent=tree.nodes[unsigned(tree.nodes[id].parent)];
+  CHECK(parent.left==int(id)||parent.right==int(id));
+  return unsigned(parent.left==int(id)?parent.right:parent.left);
+}
+void preorder(const oracle::numeric& tree,int id,unsigned (&ids)[16],unsigned& size){
+  CHECK(size<11&&id>=0&&unsigned(id)<tree.count&&tree.nodes[unsigned(id)].live);ids[size++]=unsigned(id);
+  const auto& node=tree.nodes[unsigned(id)];
+  if(node.leaf<0){preorder(tree,node.left,ids,size);preorder(tree,node.right,ids,size);}
+}
+
+struct truth {
+  oracle::numeric tree{};oracle::optimum best{};
+  uint64_t representatives[4]{},paths{},roots{},hits{},min_only{},wrong_output{},changed_geometry{};
+  uint64_t grid[11][4]{};
+  uint64_t first_hit_cell{},first_miss_cell{};
+  truth(const char* shape,const fixture::domain& data):tree{oracle::authored_tree(shape)}{
+    CHECK(tree.leaves>=2&&tree.leaves<=6&&tree.count==2*tree.leaves-1&&tree.count<=11);
+    best=oracle::independent(tree,data);
+    unsigned classes{};
+    for(uint64_t site=0;site<7;++site){
+      bool found=false;
+      for(unsigned c=0;c<classes;++c){
+        bool same=data.reference[site]==data.reference[representatives[c]];
+        for(unsigned leaf=0;leaf<tree.leaves;++leaf)
+          same=same&&data.masks[leaf][site]==data.masks[leaf][representatives[c]];
+        found=found||same;
+      }
+      if(!found){CHECK(classes<4);representatives[classes++]=site;}
+    }
+    CHECK(classes==4&&oracle::class_count(data,tree.leaves)==4);
+    message whole_inside[11][4]{},whole_outside[11][4]{};
+    for(unsigned id=0;id<tree.count;++id)for(unsigned c=0;c<4;++c){
+      whole_inside[id][c]=boundary(tree,data,representatives[c],id,false);
+      whole_outside[id][c]=boundary(tree,data,representatives[c],id,true);
+    }
+    for(unsigned cut=0;cut<tree.count;++cut){
+      if(int(cut)==tree.root)continue;
+      int bridge{};const auto rest=oracle::residual(tree,cut,bridge);
+      unsigned ids[16]{},live{};preorder(rest,rest.root,ids,live);if(live<=1)continue;
+      roots+=rest.root!=bridge;
+      for(auto parent=tree.nodes[unsigned(tree.nodes[cut].parent)].parent;
+          parent>=0;parent=tree.nodes[unsigned(parent)].parent)++paths;
+      message inside[11][4]{},outside[11][4]{};
+      for(unsigned row=0;row<live;++row)for(unsigned c=0;c<4;++c){
+        inside[ids[row]][c]=boundary(rest,data,representatives[c],ids[row],false);
+        outside[ids[row]][c]=boundary(rest,data,representatives[c],ids[row],true);
+      }
+      for(unsigned row=1;row<live;++row){
+        const auto id=ids[row],parent=unsigned(rest.nodes[id].parent);
+        CHECK(tree.nodes[id].parent>=0);
+        for(unsigned c=0;c<4;++c){
+          const auto actual_a=outside[parent][c],actual_b=inside[sibling(rest,id)][c];
+          const auto old_a=whole_outside[unsigned(tree.nodes[id].parent)][c];
+          const auto old_b=whole_inside[sibling(tree,id)][c];
+          const bool hit=equal(actual_a,old_a)&&equal(actual_b,old_b);
+          ++reference_cells;
+          if(hit){
+            ++hits;++grid[cut][c];
+            CHECK(equal(outside[id][c],whole_outside[id][c]));
+            changed_geometry+=rest.nodes[id].parent!=tree.nodes[id].parent||sibling(rest,id)!=sibling(tree,id);
+          }else if(actual_a.minimum==old_a.minimum&&actual_b.minimum==old_b.minimum){
+            ++min_only;wrong_output+=!equal(outside[id][c],whole_outside[id][c]);
+          }
+          if(c<3&&cut==0){
+            const auto ordinal=uint64_t(row)*3+c+1;
+            if(hit&&!first_hit_cell)first_hit_cell=ordinal;
+            if(!hit&&!first_miss_cell)first_miss_cell=ordinal;
+          }
+        }
+      }
+    }
+  }
+};
+
+void observed(const rs_fold& fold,const truth& value,const fixture::domain& data){
+  CHECK(fold.metrics().logical_leaves==value.tree.leaves&&fold.observations().site_count()==7&&
+        fold.observations().class_count()==4);error err{};uint64_t weights{};
+  for(unsigned leaf=0;leaf<value.tree.leaves;++leaf){
+    char name[64]{};const auto n=snprintf(name,sizeof name,"%c-full-context-leaf",int('a')+int(leaf));
+    CHECK(n>0&&fold.name(leaf).size==unsigned(n)&&!memcmp(fold.name(leaf).data,name,size_t(n)));
+    for(uint64_t site=0;site<7;++site){uint8_t mask{};CHECK(fold.mask(leaf,site+1,mask,err)&&mask==data.masks[leaf][site]);}
+  }
+  for(uint64_t c=0;c<4;++c){
+    const auto* info=fold.observations().class_info(c);
+    CHECK(info&&info->representative_site==value.representatives[c]+1&&
+          info->reference==data.reference[value.representatives[c]]);
+    uint64_t weight{};
+    for(uint64_t site=0;site<7;++site){
+      bool same=data.reference[site]==info->reference;
+      for(unsigned leaf=0;leaf<value.tree.leaves;++leaf)
+        same=same&&data.masks[leaf][site]==data.masks[leaf][value.representatives[c]];
+      if(same){++weight;CHECK(fold.observations().site_class(site+1)==c);}
+    }
+    CHECK(weight==info->weight);weights+=weight;
+  }
+  CHECK(weights==7);
+}
+void initialize(rs_fold& source,memory_budget& owner,const char* shape,
+                const truth& value,const fixture::domain& data){
+  memory_budget raw{16*mib};graph input{};error err{};rs_fold_metrics prepared{};
+  CHECK(fixture::fixture(input,{.memory=&raw},err,shape,data)&&
+        source.initialize(input,{.memory=&owner,.force_hash_collisions=true},
+                          rs_normalization::input_order_left_comb,{},prepared,err));
+  oracle::same_topology(source,value.tree,true);observed(source,value,data);
+}
+rs_spr_limits policy(bool reuse=true,uint64_t batch=2){
+  rs_spr_limits limits{};limits.reuse_inside=reuse;limits.cut_batch=batch;limits.tile_classes=3;return limits;
+}
+struct geometry {uint64_t minimum{},charge{},init{},build{},tiles{},batches{},buffers{};bool inside{},outside{};};
+geometry model(const truth& value,rs_spr_limits limits,uint64_t bytes){
+  geometry g{};if(!limits.reuse_inside||!value.best.eligible_cuts)return g;
+  const auto n=uint64_t(value.tree.count),c=uint64_t{4};
+  const auto w=c<limits.tile_classes?c:limits.tile_classes;
+  const auto k=value.best.eligible_cuts,cap=k<limits.cut_batch?k:limits.cut_batch;
+  uint64_t nc=16,ec=16,hc=16;while(nc<n)nc*=2;while(ec<n-1)ec*=2;while(n>hc/2)hc*=2;
+  const auto prior=80+nc*48+ec*8+hc*8+2*n*8;
+  g.buffers=160+cap*n*8+cap*8+2*n*8+3*n*w*16+w*32+n*48+(n-1)*8;
+  g.minimum=27+prior+g.buffers;g.tiles=(c+w-1)/w;g.batches=(k+cap-1)/cap;
+  g.init=n*w*g.tiles;g.build=n*c;g.charge=16+g.init*16;
+  g.inside=g.tiles>1&&g.batches>1&&bytes>=g.minimum+g.charge;
+  g.outside=g.inside&&bytes>=g.minimum+2*g.charge;return g;
+}
+void complete_science(const rs_fold& winner,const rs_fold& source,const truth& value,
+                      const fixture::domain& data,const rs_spr_metrics& r){
+  CHECK(r.status==rs_status::complete&&r.prepared&&r.seed_verified&&r.completed&&r.verified&&
+        r.seed_score==value.best.baseline&&r.seed_ua_score==value.best.baseline_ua&&
+        r.score==value.best.score&&r.ua_score==value.best.ua&&
+        r.selected_cut==value.best.cut&&r.selected_target==value.best.target&&
+        r.cuts==value.best.cuts&&r.cuts_started==r.cuts&&r.cuts_completed==r.cuts&&
+        r.moves==value.best.moves&&r.moves_scored==r.moves&&r.target_class_cells==4*r.moves&&
+        r.improved==(value.best.cut!=none)&&r.no_eligible==!r.moves&&
+        r.plateau==(!r.improved&&r.moves!=0)&&r.verification.completed&&
+        r.verification.score==r.score&&r.verification.ua_score==r.ua_score);
+  CHECK(&winner.observations()==&source.observations());
+  oracle::same_topology(winner,value.best.tree);observed(winner,value,data);
+}
+struct result {bool ok{};rs_spr_metrics report{};uint64_t query_peak{},output_peak{},faults{};};
+result run(const rs_fold& source,const truth& value,const fixture::domain& data,
+           rs_spr_limits limits,uint64_t bytes=16*mib,uint64_t output_bytes=16*mib,unsigned fault=0){
+  memory_budget query{bytes},output{output_bytes};result out{};ogi::stop_source stop{};
+  {
+    buffer<uint8_t> qkeep{query},okeep{output};error err{};
+    CHECK(qkeep.resize(11,err)&&okeep.resize(37,err));
+    for(size_t i=0;i<11;++i)qkeep[i]=uint8_t(73+i);
+    for(size_t i=0;i<37;++i)okeep[i]=uint8_t(121+i);
+    const auto qb=query.current(),ob=output.current();CHECK(qb==27&&ob==53);
+    if(fault){
+      const auto g=model(value,limits,bytes);CHECK(g.outside&&g.charge==1072);
+      fault_charge=size_t(g.charge);fault_seen=0;fault_report=&out.report;fault_stop=&stop;
+      if(fault==2)limits.cancellation=stop.get_token();fault_mode=fault;
+    }
+    {
+      rs_fold winner{};
+      out.ok=winner.spr_sweep_from(source,{.memory=&output},query,limits,out.report,err);
+      if(fault){
+        CHECK(!fault_mode&&fault_seen==2);out.faults=fault_seen;
+        fault_report=nullptr;fault_stop=nullptr;fault_charge=0;fault_seen=0;
+      }
+      out.query_peak=query.peak();out.output_peak=output.peak();const auto& r=out.report;
+      CHECK(r.work<=limits.work.max_work&&out.query_peak<=bytes&&out.output_peak<=output_bytes);
+      CHECK(r.frozen_outside_cache_init_work<=model(value,limits,bytes).init&&
+            r.frozen_outside_node_class_cells<=model(value,limits,bytes).build&&
+            r.outside_node_class_cells>=r.frozen_outside_node_class_cells);
+      if(out.ok){
+        ++completed;CHECK(err.code==errc::none);complete_science(winner,source,value,data,r);
+        const auto g=model(value,limits,bytes);
+        CHECK(r.frozen_outside_cache_bytes==(g.outside?g.charge:0)&&
+              r.frozen_outside_cache_init_work==(g.outside?g.init:0)&&
+              r.frozen_outside_node_class_cells==(g.outside?g.build:0)&&
+              r.frozen_outside_reuse_cells==(g.outside?value.hits:0)&&
+              r.frozen_outside_cache_ready==g.outside&&
+              r.outside_node_class_cells==4*value.best.residual_cells+(g.outside?g.build:0));
+        if(limits.reuse_inside&&value.best.eligible_cuts){
+          CHECK(r.reuse_enabled&&r.frozen_cache_ready==g.inside&&
+                r.frozen_cache_bytes==(g.inside?g.charge:0)&&
+                r.frozen_cache_init_work==(g.inside?g.init:0)&&
+                r.reuse_buffer_bytes==g.buffers+(g.inside?g.charge:0)+(g.outside?g.charge:0)&&
+                r.frozen_node_class_cells==4*value.tree.count*(g.inside?1:g.batches)&&
+                r.patched_node_class_cells==4*value.paths&&
+                r.patched_message_reads==4*(2*value.paths-value.roots)&&
+                r.reused_message_reads==4*(value.best.residual_cells+2*value.roots)+(g.outside?g.build-4:0)&&
+                r.tiles==g.tiles*value.best.eligible_cuts&&r.classes_completed==4);
+        }else CHECK(!r.frozen_cache_bytes&&!r.frozen_outside_cache_bytes&&!r.frozen_outside_reuse_cells);
+        rs_score_metrics fresh{};
+        CHECK(winner.score({},fresh,err,&query)&&fresh.completed&&fresh.score==value.best.score&&
+              fresh.ua_score==value.best.ua&&query.current()==qb);
+      }else{
+        ++incomplete;
+        CHECK(err.code==errc::resource_limit&&r.status==rs_status::incomplete&&!winner.usable()&&
+              !r.completed&&!r.verified&&!r.score&&!r.ua_score&&!r.improved&&!r.plateau&&!r.no_eligible&&
+              r.selected_cut==none&&r.selected_target==none&&!r.verification.completed);
+        if(r.seed_verified)CHECK(r.seed_score==value.best.baseline&&r.seed_ua_score==value.best.baseline_ua);
+      }
+    }
+    CHECK(query.current()==qb&&output.current()==ob&&!query.scratch_current());
+    for(size_t i=0;i<11;++i)CHECK(qkeep[i]==uint8_t(73+i));
+    for(size_t i=0;i<37;++i)CHECK(okeep[i]==uint8_t(121+i));
+  }
+  CHECK(!query.current()&&!output.current());
+  oracle::same_topology(source,value.tree,true);observed(source,value,data);return out;
+}
+
+void paired(const result& both,const result& fallback,const truth& value,const geometry& g){
+  CHECK(both.ok&&fallback.ok&&both.report.frozen_cache_ready&&fallback.report.frozen_cache_ready&&
+        both.report.frozen_outside_cache_ready&&!fallback.report.frozen_outside_cache_bytes);
+  const auto& a=both.report;const auto& b=fallback.report;
+  CHECK(a.work+4*value.hits==b.work+g.init+6*g.build-20&&
+        a.reused_message_reads==b.reused_message_reads+g.build-4&&
+        a.patched_message_reads==b.patched_message_reads&&
+        a.reuse_plan_work==b.reuse_plan_work&&a.reuse_patch_work==b.reuse_patch_work&&
+        a.reuse_copy_bytes==b.reuse_copy_bytes&&a.structural_copies==b.structural_copies&&
+        a.reuse_buffer_bytes==b.reuse_buffer_bytes+g.charge&&
+        a.outside_node_class_cells==b.outside_node_class_cells+g.build);
+}
+
+void literals(const truth& value,unsigned kind){
+  static constexpr uint64_t balanced[10][4]{{5,7,7,1},{1,1,7,1},{4,0,0,0},{1,7,7,3},
+    {1,6,1,7},{0,5,0,7},{0,0,5,0},{0,0,0,0},{0,5,0,0},{0,0,0,0}};
+  static constexpr uint64_t ladder[9][4]{{3,7,7,3},{3,3,7,3},{2,2,6,2},{1,7,5,1},
+    {0,0,0,0},{0,0,0,8},{2,2,5,2},{1,1,3,1},{0,0,1,0}};
+  static constexpr uint64_t critical[5][4]{{1,3,3,1},{1,1,3,1},{0,2,0,0},{4,4,0,0},{0,0,1,0}};
+  const auto& b=value.best;
+  if(kind==0){
+    CHECK(b.baseline==18&&b.baseline_ua==1&&b.score==15&&b.ua==1&&b.cut==1&&b.target==3&&
+          b.moves==68&&value.paths==12&&value.roots==8&&value.hits==89&&
+          value.min_only==47&&value.wrong_output==34&&value.changed_geometry==10);
+  }else if(kind==1){
+    CHECK(b.baseline==21&&b.baseline_ua==4&&b.score==18&&b.ua==4&&b.cut==1&&b.target==3&&
+          b.moves==60&&value.paths==20&&value.roots==8&&value.hits==88&&
+          value.min_only==41&&value.wrong_output==26&&value.changed_geometry==8);
+  }else if(kind==2){
+    CHECK(b.baseline==12&&b.baseline_ua==1&&b.score==9&&b.ua==1&&b.cut==0&&b.target==2&&
+          b.moves==18&&value.hits==25&&value.min_only==19&&value.wrong_output==15&&value.changed_geometry==4);
+  }
+  if(kind<3){
+    const auto positive=kind==0?10u:kind==1?9u:5u;
+    for(unsigned cut=0;cut<value.tree.count-1;++cut)for(unsigned c=0;c<4;++c){
+      const auto expected=cut>=positive?0:kind==0?balanced[cut][c]:kind==1?ladder[cut][c]:critical[cut][c];
+      CHECK(value.grid[cut][c]==expected);
+    }
+  }
+}
+
+void corpus(){
+  const char* shapes[]{"(((a,b),c),((d,e),f))","(((((a,b),c),d),e),f)","(((a,b),c),d)"};
+  for(unsigned kind=0;kind<3;++kind){
+    stage=shapes[kind];const auto data=observations(false,false,kind==2);
+    const truth value{shapes[kind],data};literals(value,kind);
+    if(kind==1){
+      int bridge{};const auto rest=oracle::residual(value.tree,2,bridge);
+      const auto later=oracle::graft(value.tree,rest,2,10);
+      const auto tie=oracle::full_assignments(later,data);
+      CHECK(tie.total==18&&tie.ua==1&&value.best.ua==4&&value.best.cut==1&&value.best.target==3);
+    }
+    memory_budget owner{16*mib};
+    {
+      rs_fold source{};initialize(source,owner,shapes[kind],value,data);const auto held=owner.current();
+      const auto limits=policy();const auto g=model(value,limits,16*mib);
+      const auto both=run(source,value,data,limits,g.minimum+2*g.charge);
+      const auto fallback=run(source,value,data,limits,g.minimum+2*g.charge-1);
+      paired(both,fallback,value,g);CHECK(run(source,value,data,policy(false)).ok);
+      if(kind==0)CHECK(both.report.work+46==fallback.report.work&&both.report.reused_message_reads==416&&
+                       both.report.patched_message_reads==64&&both.report.outside_node_class_cells==356);
+      if(kind==1)CHECK(both.report.work+42==fallback.report.work&&both.report.reused_message_reads==380&&
+                       both.report.patched_message_reads==128);
+      if(kind==2)CHECK(both.report.work==fallback.report.work+90);
+      CHECK(owner.current()==held);
+    }
+    CHECK(!owner.current());
+  }
+  stage="all unknown complete plateau";
+  const auto unknown=observations(false,true);const truth zero{shapes[0],unknown};
+  CHECK(!zero.best.score&&!zero.best.ua&&zero.best.moves==68&&zero.best.cut==none&&zero.hits==272);
+  memory_budget owner{16*mib};
+  {
+    rs_fold source{};initialize(source,owner,shapes[0],zero,unknown);
+    const auto g=model(zero,policy(),16*mib);
+    const auto both=run(source,zero,unknown,policy());
+    const auto fallback=run(source,zero,unknown,policy(),g.minimum+g.charge);
+    paired(both,fallback,zero,g);CHECK(both.report.plateau&&!both.report.no_eligible&&
+                                     both.report.work+778==fallback.report.work);
+  }
+  CHECK(!owner.current());
+  stage="two leaf no eligible";const auto data=observations();const truth tiny{"(a,b)",data};
+  CHECK(tiny.best.baseline==7&&tiny.best.baseline_ua==3&&!tiny.best.moves&&!tiny.hits);
+  {
+    rs_fold source{};initialize(source,owner,"(a,b)",tiny,data);
+    const auto out=run(source,tiny,data,policy());CHECK(out.ok&&out.report.no_eligible&&!out.report.plateau&&
+      !out.report.frozen_cache_bytes&&!out.report.frozen_outside_cache_bytes&&
+      !out.report.frozen_outside_cache_init_work&&!out.report.frozen_outside_node_class_cells&&
+      !out.report.frozen_outside_reuse_cells&&!out.report.frozen_outside_cache_ready);
+  }
+  CHECK(!owner.current());
+}
+
+void reordered_and_retired(){
+  stage="reordered classes and retired source/query objects";
+  const char* shape="(((a,b),c),((d,e),f))";const auto data=observations(true);const truth value{shape,data};
+  CHECK(value.best.score==15&&value.best.ua==1&&value.hits==89&&value.representatives[0]==0&&
+        value.representatives[1]==1&&value.representatives[2]==2&&value.representatives[3]==4);
+  memory_budget owner{16*mib},output{16*mib};
+  {
+    rs_fold winner{};
+    {
+      memory_budget query{16*mib};rs_fold source{};initialize(source,owner,shape,value,data);
+      const auto limits=policy();error err{};rs_spr_metrics r{};
+      CHECK(winner.spr_sweep_from(source,{.memory=&output},query,limits,r,err));
+      complete_science(winner,source,value,data,r);CHECK(r.frozen_outside_cache_ready&&
+        r.frozen_outside_reuse_cells==89&&!query.current()&&!query.scratch_current());
+      // Different cut-batch capacities retain independent class/row lifetimes;
+      // all-cuts B64 retires both whole caches by the existing admission rule.
+      CHECK(run(source,value,data,policy(true,1)).ok&&run(source,value,data,policy(true,3)).ok&&
+            run(source,value,data,policy(true,64)).ok);
+    }
+    CHECK(owner.current()&&output.current());
+    memory_budget fresh_query{16*mib};rs_score_metrics fresh{};error err{};
+    CHECK(winner.score({},fresh,err,&fresh_query)&&fresh.completed&&fresh.score==15&&fresh.ua_score==1&&
+          !fresh_query.current());oracle::same_topology(winner,value.best.tree);observed(winner,value,data);++retirements;
+  }
+  CHECK(!owner.current()&&!output.current());
+}
+
+uint64_t reads(const rs_spr_metrics& r){return r.reused_message_reads+r.patched_message_reads;}
+void boundaries(){
+  stage="exact fit and ordered work/cache phases";
+  const char* shape="(((a,b),c),((d,e),f))";const auto data=observations();const truth value{shape,data};
+  memory_budget owner{16*mib};
+  {
+    rs_fold source{};initialize(source,owner,shape,value,data);const auto limits=policy();
+    const auto g=model(value,limits,16*mib);
+    CHECK(g.minimum==4251&&g.charge==1072&&g.init==66&&g.build==44&&g.tiles==2&&g.batches==5);
+    const auto full=run(source,value,data,limits,6395);CHECK(full.ok&&full.query_peak==6395);
+    const auto inside=run(source,value,data,limits,5323),uncached=run(source,value,data,limits,5322);
+    CHECK(inside.ok&&inside.query_peak==5323&&inside.report.frozen_cache_ready&&
+          !inside.report.frozen_outside_cache_bytes&&uncached.ok&&uncached.query_peak==4251&&
+          !uncached.report.frozen_cache_bytes&&!uncached.report.frozen_outside_cache_bytes);
+    CHECK(run(source,value,data,limits,4251).ok&&!run(source,value,data,limits,4250).ok);
+    auto exact=limits;exact.work.max_work=full.report.work;
+    CHECK(run(source,value,data,exact,6395).ok);--exact.work.max_work;CHECK(!run(source,value,data,exact,6395).ok);
+    exact.work.max_work=0;const auto no_seed=run(source,value,data,exact,6395);
+    CHECK(!no_seed.ok&&!no_seed.report.work&&!no_seed.report.seed_verified&&!no_seed.report.frozen_outside_cache_bytes);
+    CHECK(run(source,value,data,limits,6395,full.output_peak).ok&&
+          !run(source,value,data,limits,6395,full.output_peak-1).ok);
+    const auto denied=[&](uint64_t cap){
+      auto bounded=limits;bounded.work.max_work=cap;++prefix_calls;
+      const auto out=run(source,value,data,bounded,6395);CHECK(!out.ok);return out.report;
+    };
+    // Locate public event edges, never choose a threshold to fit a score or a
+    // timing result. Each predicate and its expected adjacent state is frozen.
+    const auto first=[&](auto predicate){
+      uint64_t low{},high=full.report.work;CHECK(predicate(full.report));
+      while(high-low>1){const auto mid=low+(high-low)/2;if(predicate(denied(mid)))high=mid;else low=mid;}
+      CHECK(high&&high<full.report.work);const auto before=denied(high-1),after=denied(high);
+      CHECK(!predicate(before)&&predicate(after)&&after.seed_verified&&!after.completed&&!after.verified&&
+            !after.score&&!after.ua_score&&!after.improved&&!after.plateau&&!after.no_eligible);
+      ++edge_checks;return high;
+    };
+    const auto allocation=first([](const auto& r){return r.frozen_outside_cache_bytes!=0;});
+    const auto allocated=denied(allocation);CHECK(allocated.frozen_outside_cache_bytes==1072&&
+      allocated.frozen_cache_init_work==66&&!allocated.frozen_outside_cache_init_work&&
+      !allocated.frozen_outside_node_class_cells&&!allocated.frozen_outside_cache_ready);
+    const auto init=first([](const auto& r){return r.frozen_outside_cache_init_work==66;});
+    CHECK(denied(init-1).frozen_outside_cache_init_work==65&&!denied(init).frozen_outside_node_class_cells);
+    const auto build=first([](const auto& r){return r.frozen_outside_node_class_cells!=0;});
+    const auto built=denied(build);CHECK(built.frozen_outside_node_class_cells==1&&
+      built.outside_node_class_cells==1&&built.frozen_outside_cache_init_work==66&&!built.frozen_outside_cache_ready);
+    const auto tile=first([](const auto& r){return r.frozen_outside_node_class_cells>=33;});
+    for(uint64_t step=0;step<5;++step){const auto r=denied(tile+step);
+      CHECK(r.frozen_outside_node_class_cells==33&&!r.frozen_outside_reuse_cells&&!r.frozen_outside_cache_ready);}
+    const auto hit=first([](const auto& r){return r.frozen_outside_reuse_cells!=0;});
+    const auto hit_before=denied(hit-1),hit_after=denied(hit);
+    CHECK(hit_after.frozen_outside_reuse_cells==1&&!hit_after.frozen_outside_cache_ready&&
+      hit_after.frozen_outside_node_class_cells==33&&reads(hit_after)==reads(hit_before)+1&&
+      hit_after.outside_node_class_cells==hit_before.outside_node_class_cells);
+    const auto ready=first([](const auto& r){return r.frozen_outside_cache_ready;});
+    const auto all=denied(ready);CHECK(all.frozen_outside_cache_init_work==66&&
+      all.frozen_outside_node_class_cells==44&&all.cuts_completed<all.cuts&&!all.verification.completed);
+    // Independently chosen first-cut W3 hit and miss cells have two and six
+    // gates respectively (cell+get, or cell+get+four pair states).
+    CHECK(value.first_hit_cell==4&&value.first_miss_cell==7);
+    for(unsigned mode=0;mode<2;++mode){
+      const auto ordinal=mode?value.first_miss_cell:value.first_hit_cell;
+      const auto edge=first([&](const auto& r){return r.outside_node_class_cells>=33+ordinal;});
+      const auto outer=denied(edge),got=denied(edge+1);
+      CHECK(outer.outside_node_class_cells==33+ordinal&&got.outside_node_class_cells==outer.outside_node_class_cells&&
+            reads(got)==reads(outer)+1&&got.frozen_outside_node_class_cells==33&&
+            got.frozen_outside_reuse_cells==outer.frozen_outside_reuse_cells+uint64_t(!mode));
+      if(mode){
+        for(uint64_t gate=2;gate<=5;++gate){const auto r=denied(edge+gate);
+          CHECK(r.outside_node_class_cells==outer.outside_node_class_cells&&reads(r)==reads(got)&&
+                r.frozen_outside_reuse_cells==outer.frozen_outside_reuse_cells);}
+      }
+      const auto next=denied(edge+(mode?6:2));
+      CHECK(next.outside_node_class_cells==outer.outside_node_class_cells+1);
+    }
+    const auto failed=run(source,value,data,limits,6395,16*mib,1);
+    CHECK(!failed.ok&&failed.faults==2&&failed.report.frozen_cache_ready==false&&
+      failed.report.frozen_cache_bytes==1072&&failed.report.frozen_cache_init_work==66&&
+      !failed.report.frozen_outside_cache_bytes&&!failed.report.frozen_outside_cache_init_work&&
+      !failed.report.frozen_outside_node_class_cells&&!failed.report.frozen_outside_reuse_cells);
+    const auto cancelled=run(source,value,data,limits,6395,16*mib,2);
+    CHECK(!cancelled.ok&&cancelled.faults==2&&cancelled.report.cancelled&&
+      cancelled.report.frozen_outside_cache_bytes==1072&&!cancelled.report.frozen_outside_cache_init_work&&
+      !cancelled.report.frozen_outside_node_class_cells&&!cancelled.report.frozen_outside_cache_ready);
+    ogi::stop_source stop{};CHECK(stop.request_stop());auto stopped=limits;stopped.cancellation=stop.get_token();
+    const auto before=run(source,value,data,stopped,6395);
+    CHECK(!before.ok&&before.report.cancelled&&!before.report.work&&!before.report.seed_verified&&
+          !before.report.frozen_outside_cache_bytes);
+  }
+  CHECK(!owner.current());
+}
+}
+int main(){
+  corpus();reordered_and_retired();boundaries();
+  CHECK(completed==21&&incomplete==prefix_calls+7&&reference_cells==1400&&edge_checks==8&&retirements==1);
+  printf("outside_cache complete=%llu intended_incomplete=%llu independent_nonroot_cells=%llu ordered_edges=%llu public_prefix_calls=%llu retired_sources=%llu\n",
+    static_cast<unsigned long long>(completed),static_cast<unsigned long long>(incomplete),
+    static_cast<unsigned long long>(reference_cells),static_cast<unsigned long long>(edge_checks),
+    static_cast<unsigned long long>(prefix_calls),static_cast<unsigned long long>(retirements));
+}

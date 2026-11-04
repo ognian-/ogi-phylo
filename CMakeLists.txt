@@ -1201,3 +1201,7 @@ if(BUILD_TESTING AND TARGET test_fd_read_consumers)
   set_tests_properties(test_fd_read_consumers PROPERTIES TIMEOUT 180)
 endif()
 
+if(BUILD_TESTING AND TARGET test_rs_spr_outside_cache)
+  target_link_options(test_rs_spr_outside_cache PRIVATE "LINKER:--wrap=malloc")
+  set_tests_properties(test_rs_spr_outside_cache PROPERTIES TIMEOUT 180)
+endif()

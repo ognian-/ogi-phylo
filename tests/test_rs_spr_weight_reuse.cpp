@@ -115,7 +115,7 @@ void scientific_result(const rs_fold& winner, const truth& expected, const fixtu
   CHECK(r.selected_cut == expected.best.cut && r.selected_target == expected.best.target &&
         r.cuts == expected.best.cuts && r.cuts_completed == r.cuts && r.moves == expected.moves &&
         r.moves_scored == r.moves && r.target_class_cells == expected.classes*expected.moves &&
-        r.outside_node_class_cells == expected.classes*expected.residuals);
+        (r.outside_node_class_cells-r.frozen_outside_node_class_cells) == expected.classes*expected.residuals);
   CHECK(r.improved == (expected.best.cut != none) && r.no_eligible == !expected.moves &&
         r.plateau == (!r.improved && expected.moves != 0) && r.winner_attempts == uint64_t(r.improved) &&
         r.winner_verified == r.winner_attempts && r.verification.completed &&
@@ -187,16 +187,16 @@ void reuse_result(const rs_spr_metrics& r, const truth& expected, rs_spr_limits 
   CHECK(r.reuse_enabled == limits.reuse_inside && r.max_tile_classes == width &&
         r.tiles == k*((c+width-1)/width) && r.classes_completed == (k ? c : 0));
   if (!limits.reuse_inside) {
-    CHECK(!r.reuse_batches && !r.reuse_scalar_cells && !r.reuse_buffer_bytes && !r.frozen_cache_ready &&
-          !r.frozen_cache_bytes && !r.reused_message_reads && !r.patched_message_reads &&
+    CHECK(!r.reuse_batches && !r.reuse_scalar_cells && !(r.reuse_buffer_bytes-r.frozen_outside_cache_bytes) && !r.frozen_cache_ready &&
+          !r.frozen_cache_bytes && !(r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0)) && !r.patched_message_reads &&
           !r.reuse_copy_bytes && r.inside_node_class_cells == (n-1)*c*k);
     return;
   }
   ++geometries;
   if (!k) {
     CHECK(!r.reuse_positive_cuts && !r.reuse_batch_capacity && !r.reuse_batches && !r.reuse_scalar_cells &&
-          !r.reuse_scalar_bytes && !r.reuse_buffer_bytes && !r.frozen_tiles && !r.frozen_node_class_cells &&
-          !r.patched_node_class_cells && !r.target_class_cells && !r.reused_message_reads &&
+          !r.reuse_scalar_bytes && !(r.reuse_buffer_bytes-r.frozen_outside_cache_bytes) && !r.frozen_tiles && !r.frozen_node_class_cells &&
+          !r.patched_node_class_cells && !r.target_class_cells && !(r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0)) &&
           !r.patched_message_reads && !r.frozen_cache_bytes && !r.frozen_cache_hits && !r.frozen_cache_ready);
     return;
   }
@@ -204,12 +204,12 @@ void reuse_result(const rs_spr_metrics& r, const truth& expected, rs_spr_limits 
   const auto capacity = k < limits.cut_batch ? k : limits.cut_batch;
   CHECK(r.reuse_positive_cuts == k && r.reuse_batch_capacity == capacity && r.reuse_batches == model.batches &&
         r.reuse_scalar_cells == capacity*n && r.reuse_scalar_bytes == 16+capacity*n*sizeof(uint64_t) &&
-        r.reuse_buffer_bytes == model.buffers+(model.cached ? model.bytes : 0));
+        (r.reuse_buffer_bytes-r.frozen_outside_cache_bytes) == model.buffers+(model.cached ? model.bytes : 0));
   CHECK(r.frozen_tiles == (model.cached ? 1 : model.batches)*model.tiles &&
         r.frozen_node_class_cells == (model.cached ? 1 : model.batches)*n*c &&
         r.patched_node_class_cells == expected.paths*c &&
         r.inside_node_class_cells == r.frozen_node_class_cells+r.patched_node_class_cells &&
-        r.reused_message_reads == c*(expected.residuals+2*expected.roots) &&
+        (r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0)) == c*(expected.residuals+2*expected.roots) &&
         r.patched_message_reads == c*(2*expected.paths-expected.roots));
   CHECK(r.frozen_cache_ready == model.cached && r.frozen_cache_bytes == (model.cached ? model.bytes : 0) &&
         r.frozen_cache_init_work == (model.cached ? model.cells : 0) &&
@@ -245,6 +245,26 @@ outcome run(const rs_fold& source, const truth& expected, const fixture::domain&
       const auto& r = out.report;
       CHECK(r.work <= limits.work.max_work);
       if (out.ok) {
+        // Independent held ABI geometry: header16,node48,message16,costrow32.
+        const uint64_t oc_n=source.node_count(),oc_c=source.observations().class_count(),oc_k=expected.positive;
+        uint64_t oc_i{},oc_q{},oc_charge{},oc_need{};bool oc_on=false;
+        if(limits.reuse_inside&&oc_k){
+          const auto oc_w=oc_c<limits.tile_classes?oc_c:limits.tile_classes;
+          const auto oc_cap=oc_k<limits.cut_batch?oc_k:limits.cut_batch;
+          const auto oc_t=(oc_c+oc_w-1)/oc_w;
+          uint64_t oc_nc=16,oc_ec=16,oc_hc=16;
+          while(oc_nc<oc_n)oc_nc*=2;while(oc_ec<oc_n-1)oc_ec*=2;while(oc_n>oc_hc/2)oc_hc*=2;
+          const auto oc_prior=80+oc_nc*48+oc_ec*8+oc_hc*8+2*oc_n*8;
+          const auto oc_buffers=160+oc_cap*oc_n*8+oc_cap*8+2*oc_n*8+3*oc_n*oc_w*16+oc_w*32+oc_n*48+(oc_n-1)*8;
+          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*16;oc_need=27+oc_prior+oc_buffers+2*oc_charge;
+          oc_on=oc_k>oc_cap&&oc_t>1&&query.limit()>=oc_need;
+        }
+        CHECK(r.frozen_outside_cache_bytes==(oc_on?oc_charge:0)&&
+              r.frozen_outside_cache_init_work==(oc_on?oc_i:0)&&
+              r.frozen_outside_node_class_cells==(oc_on?oc_q:0)&&r.frozen_outside_cache_ready==oc_on&&
+              r.frozen_outside_reuse_cells<=(oc_on?r.moves*r.classes:0));
+        if(oc_on)CHECK(query.peak()>=oc_need);
+
         ++successes;
         CHECK(err.code == errc::none && &winner.observations() == &source.observations());
         scientific_result(winner, expected, data, r);
@@ -328,7 +348,7 @@ void weighted_sources() {
           if (batch == 2 && width == 2) selected = result;
         }
       }
-      CHECK(selected.ok && selected.report.reused_message_reads == 282 && selected.report.patched_message_reads == 48 &&
+      CHECK(selected.ok && (selected.report.reused_message_reads-(selected.report.frozen_outside_node_class_cells?selected.report.frozen_outside_node_class_cells-selected.report.classes:0)) == 282 && selected.report.patched_message_reads == 48 &&
             selected.report.patched_node_class_cells == 36 && selected.report.target_class_cells == 204);
       if (!variant) bounds(source, expected, data, selected);
       else {

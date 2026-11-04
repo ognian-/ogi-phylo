@@ -120,7 +120,9 @@ class RsSprBatchesCli(unittest.TestCase):
                     "reuse_scalar_bytes", "reuse_buffer_bytes", "frozen_tiles", "frozen_node_class_cells",
                     "patched_node_class_cells", "reused_message_reads", "patched_message_reads",
                     "reuse_plan_replays", "reuse_plan_work", "reuse_patch_work", "reuse_copy_bytes", "reuse_work",
-                    "frozen_cache_bytes", "frozen_cache_hits", "frozen_cache_init_work", "frozen_cache_ready")
+                    "frozen_cache_bytes", "frozen_cache_hits", "frozen_cache_init_work", "frozen_cache_ready",
+                    "frozen_outside_cache_bytes", "frozen_outside_cache_init_work",
+                    "frozen_outside_node_class_cells", "frozen_outside_reuse_cells", "frozen_outside_cache_ready")
         if not enabled:
             self.assertEqual([int(row[key]) for key in aggregate], [0] * len(aggregate))
             self.assertEqual([last(key) for key in counters], [0] * len(counters))
@@ -132,7 +134,34 @@ class RsSprBatchesCli(unittest.TestCase):
         if cached is None:
             cached = batches > 1 and int(row["query_limit_bytes"]) >= preceding + tiled_bytes + cache_charge
         self.assertEqual(last("frozen_cache_bytes"), cache_charge if cached else 0)
-        self.assertEqual(last("reuse_buffer_bytes"), tiled_bytes + (cache_charge if cached else 0))
+        outside_fits = cached and int(row["query_limit_bytes"]) >= preceding + tiled_bytes + 2 * cache_charge
+        outside_bytes = last("frozen_outside_cache_bytes")
+        self.assertIn(outside_bytes, (0, cache_charge) if outside_fits else (0,))
+        if completed:
+            self.assertEqual(outside_bytes, cache_charge if outside_fits else 0)
+        self.assertEqual(last("reuse_buffer_bytes"), tiled_bytes + (cache_charge if cached else 0) + outside_bytes)
+        outside_init = last("frozen_outside_cache_init_work")
+        outside_build = last("frozen_outside_node_class_cells")
+        outside_hits = last("frozen_outside_reuse_cells")
+        outside_ready = last("frozen_outside_cache_ready")
+        self.assertIn(outside_ready, (0, 1))
+        self.assertLessEqual(outside_init, cache_cells)
+        self.assertLessEqual(outside_build, 33)
+        self.assertGreaterEqual(last("outside_node_class_cells"), outside_build)
+        self.assertLessEqual(outside_hits, last("outside_node_class_cells") - outside_build)
+        if not outside_bytes:
+            self.assertEqual((outside_init, outside_build, outside_hits, outside_ready), (0, 0, 0, 0))
+        else:
+            self.assertEqual(last("frozen_cache_init_work"), cache_cells)
+        if outside_build:
+            self.assertEqual((outside_bytes, outside_init), (cache_charge, cache_cells))
+        if outside_hits:
+            self.assertGreaterEqual(outside_build, 22)  # completed first width2 whole tile
+        if outside_ready:
+            self.assertEqual((outside_init, outside_build), (cache_cells, 33))
+        if completed:
+            self.assertEqual((outside_init, outside_build, outside_ready),
+                             (cache_cells, 33, 1) if outside_fits else (0, 0, 0))
         if cached:
             self.assertLessEqual(last("frozen_cache_init_work"), cache_cells)
             self.assertIn(last("frozen_cache_ready"), (0, 1))
@@ -144,8 +173,19 @@ class RsSprBatchesCli(unittest.TestCase):
         self.assertLessEqual(last("reuse_scalar_bytes"), last("reuse_buffer_bytes"))
         self.assertLessEqual(last("reuse_buffer_bytes"), int(row["query_peak_bytes"]))
         self.assertEqual(last("inside_node_class_cells"), last("frozen_node_class_cells") + last("patched_node_class_cells"))
-        self.assertTrue(all(last(key) > 0 for key in
-                            ("reused_message_reads", "patched_message_reads", "reuse_plan_work", "reuse_copy_bytes", "reuse_work")))
+        if outside_bytes and not last("patched_message_reads") and not completed:
+            # New cache work can stop before the first cut's second patch row.
+            # This fixture's first cut has two ancestor rows and width2.
+            self.assertLessEqual(last("patched_node_class_cells"), 3)
+            self.assertLessEqual(last("reuse_plan_replays"), 1)
+            self.assertEqual(last("outside_node_class_cells"), outside_build)
+            self.assertEqual(outside_hits, 0)
+            self.assertGreaterEqual(last("reuse_copy_bytes"), capacity * 8)
+            if not last("tiles"):
+                self.assertEqual(last("reuse_plan_work"), 0)
+        else:
+            self.assertTrue(all(last(key) > 0 for key in
+                                ("reused_message_reads", "patched_message_reads", "reuse_plan_work", "reuse_copy_bytes", "reuse_work")))
         self.assertGreaterEqual(int(row["sweep_work"]), int(row["reuse_work"]))
         if completed:
             frozen_batches = 1 if cached else batches

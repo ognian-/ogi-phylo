@@ -104,13 +104,33 @@ void observations(const rs_fold& fold,const fixture::domain& data,unsigned leave
 }
 void initialize(rs_fold& fold,memory_budget& owner,const char* shape,const fixture::domain& data){memory_budget raw{16*mib};graph source{};error err{};rs_fold_metrics prepared{};CHECK(fixture::fixture(source,{.memory=&raw},err,shape,data)&&fold.initialize(source,{.memory=&owner,.force_hash_collisions=true},rs_normalization::input_order_left_comb,{},prepared,err));oracle::same_topology(fold,oracle::authored_tree(shape),true);}
 void scientific(const rs_fold& fold,const truth& value,const fixture::domain& data,const rs_spr_metrics& r){
-  CHECK(r.completed&&r.verified&&r.seed_verified&&r.status==rs_status::complete&&r.seed_score==value.best.baseline&&r.seed_ua_score==value.best.baseline_ua&&r.score==value.best.score&&r.ua_score==value.best.ua&&r.selected_cut==value.best.cut&&r.selected_target==value.best.target&&r.cuts==value.best.cuts&&r.cuts_completed==r.cuts&&r.moves==value.best.moves&&r.moves_scored==r.moves&&r.target_class_cells==value.classes*r.moves&&r.outside_node_class_cells==value.classes*value.best.residual_cells&&r.improved==(value.best.cut!=inf)&&r.plateau==(!r.improved&&!r.no_eligible)&&!r.no_eligible&&r.winner_verified==uint64_t(r.improved)&&r.verification.completed&&r.verification.score==r.score&&r.verification.ua_score==r.ua_score);oracle::same_topology(fold,value.best.tree);observations(fold,data,value.tree.leaves);
+  CHECK(r.completed&&r.verified&&r.seed_verified&&r.status==rs_status::complete&&r.seed_score==value.best.baseline&&r.seed_ua_score==value.best.baseline_ua&&r.score==value.best.score&&r.ua_score==value.best.ua&&r.selected_cut==value.best.cut&&r.selected_target==value.best.target&&r.cuts==value.best.cuts&&r.cuts_completed==r.cuts&&r.moves==value.best.moves&&r.moves_scored==r.moves&&r.target_class_cells==value.classes*r.moves&&(r.outside_node_class_cells-r.frozen_outside_node_class_cells)==value.classes*value.best.residual_cells&&r.improved==(value.best.cut!=inf)&&r.plateau==(!r.improved&&!r.no_eligible)&&!r.no_eligible&&r.winner_verified==uint64_t(r.improved)&&r.verification.completed&&r.verification.score==r.score&&r.verification.ua_score==r.ua_score);oracle::same_topology(fold,value.best.tree);observations(fold,data,value.tree.leaves);
 }
 struct attempt {bool ok{};rs_spr_metrics report{};};
-attempt sweep(const rs_fold& source,const truth& value,const fixture::domain& data,rs_spr_limits limits){memory_budget output{16*mib},query{16*mib};attempt out{};
+attempt sweep(const rs_fold& source,const truth& value,const fixture::domain& data,rs_spr_limits limits,uint64_t query_bytes=16*mib){memory_budget output{16*mib},query{query_bytes};attempt out{};
   {buffer<uint8_t> osaved{output},qsaved{query};error err{};CHECK(osaved.resize(37,err)&&qsaved.resize(11,err));for(size_t i=0;i<37;++i)osaved[i]=uint8_t(41+i);for(size_t i=0;i<11;++i)qsaved[i]=uint8_t(83+i);const auto ob=output.current(),qb=query.current();
     {rs_fold winner{};out.ok=winner.spr_sweep_from(source,{.memory=&output},query,limits,out.report,err);const auto& r=out.report;
-      if(out.ok){++consumer_successes;scientific(winner,value,data,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);
+      if(out.ok){
+        // Independent held ABI geometry: header16,node48,message16,costrow32.
+        const uint64_t oc_n=source.node_count(),oc_c=source.observations().class_count(),oc_k=value.best.eligible_cuts;
+        uint64_t oc_i{},oc_q{},oc_charge{},oc_need{};bool oc_on=false;
+        if(limits.reuse_inside&&oc_k){
+          const auto oc_w=oc_c<limits.tile_classes?oc_c:limits.tile_classes;
+          const auto oc_cap=oc_k<limits.cut_batch?oc_k:limits.cut_batch;
+          const auto oc_t=(oc_c+oc_w-1)/oc_w;
+          uint64_t oc_nc=16,oc_ec=16,oc_hc=16;
+          while(oc_nc<oc_n)oc_nc*=2;while(oc_ec<oc_n-1)oc_ec*=2;while(oc_n>oc_hc/2)oc_hc*=2;
+          const auto oc_prior=80+oc_nc*48+oc_ec*8+oc_hc*8+2*oc_n*8;
+          const auto oc_buffers=160+oc_cap*oc_n*8+oc_cap*8+2*oc_n*8+3*oc_n*oc_w*16+oc_w*32+oc_n*48+(oc_n-1)*8;
+          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*16;oc_need=27+oc_prior+oc_buffers+2*oc_charge;
+          oc_on=oc_k>oc_cap&&oc_t>1&&query.limit()>=oc_need;
+        }
+        CHECK(r.frozen_outside_cache_bytes==(oc_on?oc_charge:0)&&
+              r.frozen_outside_cache_init_work==(oc_on?oc_i:0)&&
+              r.frozen_outside_node_class_cells==(oc_on?oc_q:0)&&r.frozen_outside_cache_ready==oc_on&&
+              r.frozen_outside_reuse_cells<=(oc_on?r.moves*r.classes:0));
+        if(oc_on)CHECK(query.peak()>=oc_need);
+++consumer_successes;scientific(winner,value,data,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);
         if(limits.reuse_inside){const auto tiles=(value.classes+limits.tile_classes-1)/limits.tile_classes,k=value.best.eligible_cuts,capacity=k<limits.cut_batch?k:limits.cut_batch,batches=(k+capacity-1)/capacity;const bool cached=batches>1&&tiles>1;CHECK(r.frozen_cache_ready==cached&&r.frozen_tiles==(cached?1:batches)*tiles&&r.frozen_node_class_cells==(cached?1:batches)*value.tree.count*value.classes&&r.reuse_plan_replays==k*tiles);if(cached)CHECK(r.frozen_cache_init_work==value.tree.count*limits.tile_classes*tiles&&r.frozen_cache_hits==(batches-1)*tiles&&r.frozen_cache_bytes);else CHECK(!r.frozen_cache_init_work&&!r.frozen_cache_hits&&!r.frozen_cache_bytes);}
         else CHECK(!r.reuse_enabled&&!r.frozen_cache_ready&&!r.frozen_cache_bytes&&!r.frozen_cache_init_work&&!r.frozen_cache_hits);
       }else{++consumer_incomplete;CHECK(err.code==errc::resource_limit&&r.status==rs_status::incomplete&&!winner.usable()&&!r.completed&&!r.verified&&!r.score&&!r.ua_score&&!r.improved&&!r.plateau&&!r.no_eligible&&r.selected_cut==inf&&r.selected_target==inf&&!r.verification.completed&&r.work<=limits.work.max_work);}

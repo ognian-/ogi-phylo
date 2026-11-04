@@ -116,28 +116,51 @@ void observations(const rs_fold& fold,const truth& expected,const fixture::domai
 void initialize(rs_fold& fold,memory_budget& owner,const char* shape,const fixture::domain& input){memory_budget raw{16*mib};graph graph{};error err{};rs_fold_metrics report{};CHECK(fixture::fixture(graph,{.memory=&raw},err,shape,input)&&fold.initialize(graph,{.memory=&owner,.force_hash_collisions=true},rs_normalization::input_order_left_comb,{},report,err));oracle::same_topology(fold,oracle::authored_tree(shape),true);}
 void science(const rs_fold& fold,const truth& expected,const fixture::domain& input,const rs_spr_metrics& r){
   CHECK(r.prepared&&r.seed_verified&&r.completed&&r.verified&&r.status==rs_status::complete&&r.seed_score==expected.best.baseline&&r.seed_ua_score==expected.best.baseline_ua&&r.score==expected.best.score&&r.ua_score==expected.best.ua);
-  CHECK(r.selected_cut==expected.best.cut&&r.selected_target==expected.best.target&&r.cuts==expected.best.cuts&&r.cuts_completed==r.cuts&&r.moves==expected.moves&&r.moves_scored==r.moves&&r.target_class_cells==expected.classes*expected.moves&&r.outside_node_class_cells==expected.classes*expected.residuals);
+  CHECK(r.selected_cut==expected.best.cut&&r.selected_target==expected.best.target&&r.cuts==expected.best.cuts&&r.cuts_completed==r.cuts&&r.moves==expected.moves&&r.moves_scored==r.moves&&r.target_class_cells==expected.classes*expected.moves&&(r.outside_node_class_cells-r.frozen_outside_node_class_cells)==expected.classes*expected.residuals);
   CHECK(r.improved==(expected.best.cut!=none)&&r.no_eligible==!expected.moves&&r.plateau==(!r.improved&&r.moves!=0)&&r.winner_attempts==uint64_t(r.improved)&&r.winner_verified==r.winner_attempts&&r.verification.completed&&r.verification.score==r.score&&r.verification.ua_score==r.ua_score);
   oracle::same_topology(fold,expected.best.tree);observations(fold,expected,input);
 }
 rs_spr_limits policy(unsigned mode){rs_spr_limits out{};out.tile_classes=2;out.reuse_inside=mode!=0;out.cut_batch=mode==2?2:64;return out;}
 struct attempt {bool ok{};rs_spr_metrics report{};};
-attempt run(const rs_fold& source,const truth& expected,const fixture::domain& input,rs_spr_limits limits){memory_budget query{16*mib},output{16*mib};attempt out{};
+attempt run(const rs_fold& source,const truth& expected,const fixture::domain& input,rs_spr_limits limits,uint64_t query_bytes=16*mib){memory_budget query{query_bytes},output{16*mib};attempt out{};
   {buffer<uint8_t> qs{query},os{output};error err{};CHECK(qs.resize(11,err)&&os.resize(37,err));for(size_t i=0;i<11;++i)qs[i]=uint8_t(23+i);for(size_t i=0;i<37;++i)os[i]=uint8_t(53+i);const auto qb=query.current(),ob=output.current();
     {rs_fold winner{};out.ok=winner.spr_sweep_from(source,{.memory=&output},query,limits,out.report,err);const auto& r=out.report;
-      if(out.ok){++successes;science(winner,expected,input,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);
+      if(out.ok){
+        // Independent held ABI geometry: header16,node48,message16,costrow32.
+        const uint64_t oc_n=source.node_count(),oc_c=source.observations().class_count(),oc_k=expected.positive;
+        uint64_t oc_i{},oc_q{},oc_charge{},oc_need{};bool oc_on=false;
+        if(limits.reuse_inside&&oc_k){
+          const auto oc_w=oc_c<limits.tile_classes?oc_c:limits.tile_classes;
+          const auto oc_cap=oc_k<limits.cut_batch?oc_k:limits.cut_batch;
+          const auto oc_t=(oc_c+oc_w-1)/oc_w;
+          uint64_t oc_nc=16,oc_ec=16,oc_hc=16;
+          while(oc_nc<oc_n)oc_nc*=2;while(oc_ec<oc_n-1)oc_ec*=2;while(oc_n>oc_hc/2)oc_hc*=2;
+          const auto oc_prior=80+oc_nc*48+oc_ec*8+oc_hc*8+2*oc_n*8;
+          const auto oc_buffers=160+oc_cap*oc_n*8+oc_cap*8+2*oc_n*8+3*oc_n*oc_w*16+oc_w*32+oc_n*48+(oc_n-1)*8;
+          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*16;oc_need=27+oc_prior+oc_buffers+2*oc_charge;
+          oc_on=oc_k>oc_cap&&oc_t>1&&query.limit()>=oc_need;
+        }
+        CHECK(r.frozen_outside_cache_bytes==(oc_on?oc_charge:0)&&
+              r.frozen_outside_cache_init_work==(oc_on?oc_i:0)&&
+              r.frozen_outside_node_class_cells==(oc_on?oc_q:0)&&r.frozen_outside_cache_ready==oc_on&&
+              r.frozen_outside_reuse_cells<=(oc_on?r.moves*r.classes:0));
+        if(oc_on)CHECK(query.peak()>=oc_need);
+++successes;science(winner,expected,input,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);
         if(limits.reuse_inside){++geometry;const auto tiles=(expected.classes+limits.tile_classes-1)/limits.tile_classes,capacity=expected.positive<limits.cut_batch?expected.positive:limits.cut_batch,batches=(expected.positive+capacity-1)/capacity;const bool cached=tiles>1&&batches>1;
-          CHECK(r.patched_node_class_cells==expected.classes*expected.paths&&r.reused_message_reads==expected.classes*(expected.residuals+2*expected.roots)&&r.patched_message_reads==expected.classes*(2*expected.paths-expected.roots));
+          CHECK(r.patched_node_class_cells==expected.classes*expected.paths&&(r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0))==expected.classes*(expected.residuals+2*expected.roots)&&r.patched_message_reads==expected.classes*(2*expected.paths-expected.roots));
           CHECK(r.reuse_positive_cuts==expected.positive&&r.reuse_batch_capacity==capacity&&r.reuse_batches==batches&&r.reuse_plan_replays==expected.positive*tiles&&r.frozen_cache_ready==cached&&r.frozen_tiles==(cached?1:batches)*tiles&&r.frozen_node_class_cells==(cached?1:batches)*expected.tree.count*expected.classes);
           if(cached)CHECK(r.frozen_cache_init_work==expected.tree.count*limits.tile_classes*tiles&&r.frozen_cache_hits==(batches-1)*tiles&&r.frozen_cache_bytes);else CHECK(!r.frozen_cache_init_work&&!r.frozen_cache_hits&&!r.frozen_cache_bytes);
-        }else CHECK(!r.reuse_enabled&&!r.reused_message_reads&&!r.patched_message_reads&&!r.frozen_cache_ready&&!r.frozen_cache_bytes);
+        }else CHECK(!r.reuse_enabled&&!(r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0))&&!r.patched_message_reads&&!r.frozen_cache_ready&&!r.frozen_cache_bytes);
       }else{++incomplete;CHECK(err.code==errc::resource_limit&&r.status==rs_status::incomplete&&!winner.usable()&&!r.completed&&!r.verified&&!r.score&&!r.ua_score&&!r.improved&&!r.plateau&&!r.no_eligible&&r.selected_cut==none&&r.selected_target==none&&!r.verification.completed&&r.work<=limits.work.max_work);}
     }CHECK(query.current()==qb&&output.current()==ob&&!query.scratch_current());for(size_t i=0;i<11;++i)CHECK(qs[i]==uint8_t(23+i));for(size_t i=0;i<37;++i)CHECK(os[i]==uint8_t(53+i));
   }CHECK(!query.current()&&!output.current());return out;
 }
-void gates(const rs_fold& source,const truth& expected,const fixture::domain& input,uint64_t full_work){
+void gates(const rs_fold& source,const truth& expected,const fixture::domain& input,const rs_spr_metrics& complete){
+  uint64_t full_work=complete.work;
+  if(complete.frozen_outside_cache_ready)full_work=complete.work+4*complete.frozen_outside_reuse_cells-complete.frozen_outside_cache_init_work-(6*complete.frozen_outside_node_class_cells-5*complete.classes);
+  // These legacy pair gates deliberately exercise the inside-only fallback.
   const auto threshold=[&](bool patch,uint64_t wanted){uint64_t low{},high=full_work;
-    const auto probe=[&](uint64_t cap){auto limits=policy(2);limits.work.max_work=cap;++prefix_probes;const auto r=run(source,expected,input,limits);CHECK(!r.ok);return patch?r.report.patched_node_class_cells:r.report.outside_node_class_cells;};
+    const auto probe=[&](uint64_t cap){auto limits=policy(2);limits.work.max_work=cap;++prefix_probes;const auto r=run(source,expected,input,limits,4411);CHECK(!r.ok);return patch?r.report.patched_node_class_cells:r.report.outside_node_class_cells;};
     while(high-low>1){const auto mid=low+(high-low)/2;if(probe(mid)>=wanted)high=mid;else low=mid;}
     CHECK(high<full_work&&probe(high-1)==wanted-1&&probe(high)==wanted);return high;
   };
@@ -155,7 +178,7 @@ void consumers(){
     if(shape==2)CHECK(!expected.best.score&&!expected.best.ua&&expected.best.cut==none);
     memory_budget owner{16*mib};{rs_fold source{};initialize(source,owner,shapes[shape],input);
       for(unsigned mode=0;mode<3;++mode){auto limits=policy(mode);const auto full=run(source,expected,input,limits);CHECK(full.ok);limits.work.max_work=full.report.work;CHECK(run(source,expected,input,limits).ok);--limits.work.max_work;CHECK(!run(source,expected,input,limits).ok);
-        if(!shape){ogi::stop_source stopped{};CHECK(stopped.request_stop());limits=policy(mode);limits.cancellation=stopped.get_token();const auto halt=run(source,expected,input,limits);CHECK(!halt.ok&&halt.report.cancelled&&!halt.report.work&&!halt.report.seed_verified);if(mode==2)gates(source,expected,input,full.report.work);}
+        if(!shape){ogi::stop_source stopped{};CHECK(stopped.request_stop());limits=policy(mode);limits.cancellation=stopped.get_token();const auto halt=run(source,expected,input,limits);CHECK(!halt.ok&&halt.report.cancelled&&!halt.report.work&&!halt.report.seed_verified);if(mode==2)gates(source,expected,input,full.report);}
       }
     }CHECK(!owner.current());
   }
@@ -163,7 +186,7 @@ void consumers(){
 }
 void checkpoint(){
   const auto input=rich();const char* shape="(((a,b),c),((d,e),f))";const truth expected{shape,input};memory_budget owner{16*mib},output{16*mib},writer{65552},reload_graph{16*mib},reload_fold{16*mib},query{16*mib};char path[]="/tmp/ogi-pair-join-XXXXXX";const auto fd=mkstemp(path);CHECK(fd>=0&&!close(fd)&&!unlink(path));
-  {rs_fold winner{};{rs_fold source{};initialize(source,owner,shape,input);{memory_budget search{16*mib};rs_spr_metrics r{};error err{};CHECK(winner.spr_sweep_from(source,{.memory=&output},search,policy(2),r,err));science(winner,expected,input,r);CHECK(r.reused_message_reads==282&&r.patched_message_reads==48&&r.frozen_cache_ready&&r.frozen_cache_hits==8&&!search.current());}}
+  {rs_fold winner{};{rs_fold source{};initialize(source,owner,shape,input);{memory_budget search{16*mib};rs_spr_metrics r{};error err{};CHECK(winner.spr_sweep_from(source,{.memory=&output},search,policy(2),r,err));science(winner,expected,input,r);CHECK((r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0))==282&&r.patched_message_reads==48&&r.frozen_cache_ready&&r.frozen_cache_hits==8&&!search.current());}}
     CHECK(owner.current());error err{};rs_score_metrics score{};CHECK(winner.score({},score,err,&query)&&score.completed&&score.score==5&&score.ua_score==1&&!query.current());rs_checkpoint_metrics report{};CHECK(winner.checkpoint_native(path,{&writer,&reload_graph,&reload_fold,&query},{},report,err)&&report.completed&&report.verified&&report.published&&report.source_score.score==5&&report.source_score.ua_score==1&&report.reload_score.score==5&&report.reload_score.ua_score==1&&report.compatibility.compatible);++checkpoints;
   }CHECK(!owner.current()&&!output.current()&&!writer.current()&&!reload_graph.current()&&!reload_fold.current()&&!query.current());
   {input_source file{};graph graph{};rs_fold restored{};error err{};rs_fold_metrics prepared{};const load_options load{.memory=&reload_graph};CHECK(file.open(path,{},query,err)&&load_native(file.view(),load,graph,err)&&finalize_graph(graph,load,err)&&validate_semantics(graph,load,err)&&restored.initialize(graph,{.memory=&reload_fold},rs_normalization::input_order_left_comb,{},prepared,err));oracle::same_topology(restored,expected.best.tree);observations(restored,expected,input);rs_score_metrics score{};CHECK(restored.score({},score,err,&query)&&score.completed&&score.score==5&&score.ua_score==1);}
