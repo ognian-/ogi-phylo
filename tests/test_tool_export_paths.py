@@ -10,7 +10,7 @@ import tempfile
 
 SCORED = bytes.fromhex('0a0e088b0410001800200135000000800a0e08a20410011800200235000040400a0e08b90410011801200335000080400a0e08d004100218002004350000a0400a1708e7041002180120052a07080110001a0101350000c0400a0e08fe04100318002006350000e0400a170895051003180120072a07080110001a01013500000041120a080712066c6561660007120a080612066c6561660006120a080512066c6561660005120a080412066c6561660004120208031202080212020801120208001a06726566006964220141')
 MERGE = bytes.fromhex('0a0e088b041000180020013500000080120a080112066c6561660001120208001a06726566006964220141')
-MERGED = bytes.fromhex('0a0d0800100018002001350000008012020800120a080112066c65616600011a06726566006964220141')
+MERGED = bytes.fromhex('0a0d0800100018002001350000008012020800120a080112066c6561660001220141')
 SCORE_FLAGS = ['--format', 'native', '--storage', 'chain', '--genomes', 'shared', '--workers', '1', '--memory-bytes', '268435456', '--scored-spr', '--scored-spr-workers', '1', '--scored-spr-candidates', '1', '--scored-spr-job-bytes', '16777216', '--scored-spr-max-attempts', '64']
 MERGE_FLAGS = ['--mode', 'direct', '--storage', 'chain', '--genomes', 'shared', '--workers', '1', '--samples', '1', '--sample-start', '12', '--sample-seed', '1979', '--moves', '0', '--spr-seed', '2718', '--attempts', '1000', '--source-bytes', '33554432', '--job-bytes', '33554432', '--merge-bytes', '67108864', '--output-bytes', '67108864', '--aggregate-bytes', '268435456']
 SUFFIXES = ['.incumbent.pb', '.incumbent.map', '.candidate-0.snapshot.pb', '.candidate-0.spr.tsv', '.candidate-0.fitch.pb', '.candidate-0.fitch.map', '.proposals.tsv', '.selection.tsv', '.merged.pb']
