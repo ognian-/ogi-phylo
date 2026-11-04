@@ -115,6 +115,8 @@ void preorder(const oracle::numeric& tree,int id,unsigned (&ids)[16],unsigned& s
 struct truth {
   oracle::numeric tree{};oracle::optimum best{};
   uint64_t representatives[4]{},paths{},roots{},hits{},min_only{},wrong_output{},changed_geometry{};
+  uint64_t same_rows{},distinct_rows{},patched_rows{},geometry_rows{},distinct_equal_cells{};
+  uint64_t parent_matched_distinct_equal_cells{},patched_equal_cells{},parent_miss_same_cells{},mask_only_sibling_misses{};
   uint64_t grid[11][4]{};
   uint64_t first_hit_cell{},first_miss_cell{};
   truth(const char* shape,const fixture::domain& data):tree{oracle::authored_tree(shape)}{
@@ -142,8 +144,9 @@ struct truth {
       int bridge{};const auto rest=oracle::residual(tree,cut,bridge);
       unsigned ids[16]{},live{};preorder(rest,rest.root,ids,live);if(live<=1)continue;
       roots+=rest.root!=bridge;
+      bool patched[16]{};
       for(auto parent=tree.nodes[unsigned(tree.nodes[cut].parent)].parent;
-          parent>=0;parent=tree.nodes[unsigned(parent)].parent)++paths;
+          parent>=0;parent=tree.nodes[unsigned(parent)].parent){++paths;patched[unsigned(parent)]=true;}
       message inside[11][4]{},outside[11][4]{};
       for(unsigned row=0;row<live;++row)for(unsigned c=0;c<4;++c){
         inside[ids[row]][c]=boundary(rest,data,representatives[c],ids[row],false);
@@ -152,11 +155,23 @@ struct truth {
       for(unsigned row=1;row<live;++row){
         const auto id=ids[row],parent=unsigned(rest.nodes[id].parent);
         CHECK(tree.nodes[id].parent>=0);
+        const auto current_sibling=sibling(rest,id),original_sibling=sibling(tree,id);
+        // Logical source identity: an unchanged original row. Equal values in
+        // another row, including a patched ancestor, do not establish aliasing.
+        const bool same_row=current_sibling==original_sibling&&!patched[current_sibling];
+        same_rows+=same_row;distinct_rows+=!same_row;patched_rows+=patched[current_sibling];
+        geometry_rows+=rest.nodes[id].parent!=tree.nodes[id].parent||current_sibling!=original_sibling;
         for(unsigned c=0;c<4;++c){
           const auto actual_a=outside[parent][c],actual_b=inside[sibling(rest,id)][c];
           const auto old_a=whole_outside[unsigned(tree.nodes[id].parent)][c];
           const auto old_b=whole_inside[sibling(tree,id)][c];
           const bool hit=equal(actual_a,old_a)&&equal(actual_b,old_b);
+          if(same_row)CHECK(equal(actual_b,old_b));
+          distinct_equal_cells+=!same_row&&equal(actual_b,old_b);
+          parent_matched_distinct_equal_cells+=!same_row&&equal(actual_a,old_a)&&equal(actual_b,old_b);
+          patched_equal_cells+=patched[current_sibling]&&equal(actual_b,old_b);
+          parent_miss_same_cells+=same_row&&!equal(actual_a,old_a);
+          mask_only_sibling_misses+=equal(actual_a,old_a)&&actual_b.minimum==old_b.minimum&&actual_b.mask!=old_b.mask;
           ++reference_cells;
           if(hit){
             ++hits;++grid[cut][c];
@@ -344,6 +359,16 @@ void literals(const truth& value,unsigned kind){
           b.moves==18&&value.hits==25&&value.min_only==19&&value.wrong_output==15&&value.changed_geometry==4);
   }
   if(kind<3){
+    // HOST full-cost-vector enumeration, frozen before this fixture extension.
+    // Rows: same/distinct/patched/changed geometry; cells: distinct equal,
+    // parent-matched distinct equal, patched equal, parent miss despite same row,
+    // and parent match with equal sibling minimum but a different full mask.
+    static constexpr uint64_t categories[3][9]{{48,20,4,16,20,17,7,120,13},
+      {32,28,12,16,27,24,16,64,14},{8,10,2,8,9,7,3,14,9}};
+    const uint64_t observed[]{value.same_rows,value.distinct_rows,value.patched_rows,value.geometry_rows,
+      value.distinct_equal_cells,value.parent_matched_distinct_equal_cells,value.patched_equal_cells,
+      value.parent_miss_same_cells,value.mask_only_sibling_misses};
+    for(unsigned i=0;i<9;++i)CHECK(observed[i]==categories[kind][i]);
     const auto positive=kind==0?10u:kind==1?9u:5u;
     for(unsigned cut=0;cut<value.tree.count-1;++cut)for(unsigned c=0;c<4;++c){
       const auto expected=cut>=positive?0:kind==0?balanced[cut][c]:kind==1?ladder[cut][c]:critical[cut][c];
