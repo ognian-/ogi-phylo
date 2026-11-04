@@ -1216,3 +1216,10 @@ if(BUILD_TESTING AND TARGET test_rs_spr_outside_word_width)
   target_link_options(test_rs_spr_outside_word_width PRIVATE "LINKER:--wrap=malloc")
   set_tests_properties(test_rs_spr_outside_word_width PROPERTIES TIMEOUT 180)
 endif()
+
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET ogi-phylo)
+  add_test(NAME test_spr_cli_path_exports
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_spr_cli_path_exports.py"
+      --ogi "$<TARGET_FILE:ogi-phylo>")
+  set_tests_properties(test_spr_cli_path_exports PROPERTIES TIMEOUT 180)
+endif()

@@ -117,6 +117,7 @@ struct truth {
   uint64_t representatives[4]{},paths{},roots{},hits{},min_only{},wrong_output{},changed_geometry{};
   uint64_t same_rows{},distinct_rows{},patched_rows{},geometry_rows{},distinct_equal_cells{};
   uint64_t parent_matched_distinct_equal_cells{},patched_equal_cells{},parent_miss_same_cells{},mask_only_sibling_misses{};
+  uint64_t neutral_later[11]{};
   uint64_t grid[11][4]{};
   uint64_t first_hit_cell{},first_miss_cell{};
   truth(const char* shape,const fixture::domain& data):tree{oracle::authored_tree(shape)}{
@@ -139,10 +140,12 @@ struct truth {
       whole_inside[id][c]=boundary(tree,data,representatives[c],id,false);
       whole_outside[id][c]=boundary(tree,data,representatives[c],id,true);
     }
+    unsigned positive{};
     for(unsigned cut=0;cut<tree.count;++cut){
       if(int(cut)==tree.root)continue;
       int bridge{};const auto rest=oracle::residual(tree,cut,bridge);
       unsigned ids[16]{},live{};preorder(rest,rest.root,ids,live);if(live<=1)continue;
+      const auto positive_ordinal=positive++;
       roots+=rest.root!=bridge;
       bool patched[16]{};
       for(auto parent=tree.nodes[unsigned(tree.nodes[cut].parent)].parent;
@@ -151,6 +154,27 @@ struct truth {
       for(unsigned row=0;row<live;++row)for(unsigned c=0;c<4;++c){
         inside[ids[row]][c]=boundary(rest,data,representatives[c],ids[row],false);
         outside[ids[row]][c]=boundary(rest,data,representatives[c],ids[row],true);
+      }
+      // Full-mask cut responses are constant, including nonzero minima. Check
+      // every legal target independently of the production triple/fast path.
+      for(unsigned c=0;c<4;++c){
+        const auto cut_message=whole_inside[cut][c];if(cut_message.mask!=15)continue;
+        neutral_later[positive_ordinal]+=live-2;uint64_t first=none,targets{};
+        const auto root_message=inside[unsigned(rest.root)][c];
+        const auto residual=root_message.minimum+uint64_t(!(root_message.mask&(1u<<data.reference[representatives[c]])));
+        for(unsigned target=0;target<rest.count;++target){
+          if(!rest.nodes[target].live||int(target)==bridge)continue;
+          uint64_t minimum=none;
+          for(unsigned state=0;state<4;++state){
+            const auto a=inside[target][c],b=outside[target][c];
+            const auto candidate=cut_message.minimum+a.minimum+b.minimum+
+              uint64_t(!(a.mask&(1u<<state)))+uint64_t(!(b.mask&(1u<<state)));
+            if(candidate<minimum)minimum=candidate;
+          }
+          CHECK(minimum==cut_message.minimum+residual);
+          if(!targets)first=minimum;else CHECK(minimum==first);++targets;
+        }
+        CHECK(targets==live-1);
       }
       for(unsigned row=1;row<live;++row){
         const auto id=ids[row],parent=unsigned(rest.nodes[id].parent);
@@ -188,6 +212,12 @@ struct truth {
         }
       }
     }
+    CHECK(positive==best.eligible_cuts);
+  }
+  // All callers use multiple class tiles; one whole cut batch has no hot lane.
+  uint64_t hot_s(uint64_t batch)const{
+    CHECK(batch);const auto cap=batch<best.eligible_cuts?batch:best.eligible_cuts;
+    uint64_t out{};for(auto i=cap;i<best.eligible_cuts;++i)out+=neutral_later[i];return out;
   }
 };
 
@@ -359,6 +389,9 @@ void literals(const truth& value,unsigned kind){
           b.moves==18&&value.hits==25&&value.min_only==19&&value.wrong_output==15&&value.changed_geometry==4);
   }
   if(kind<3){
+    static constexpr uint64_t saved_cells[3][4]{{26,19,19,0},{27,20,20,0},{7,4,4,0}};
+    const uint64_t batch[]{1,2,3,64};
+    for(unsigned i=0;i<4;++i)CHECK(value.hot_s(batch[i])==saved_cells[kind][i]);
     // HOST full-cost-vector enumeration, frozen before this fixture extension.
     // Rows: same/distinct/patched/changed geometry; cells: distinct equal,
     // parent-matched distinct equal, patched equal, parent miss despite same row,
@@ -387,6 +420,18 @@ void corpus(){
       const auto later=oracle::graft(value.tree,rest,2,10);
       const auto tie=oracle::full_assignments(later,data);
       CHECK(tie.total==18&&tie.ua==1&&value.best.ua==4&&value.best.cut==1&&value.best.target==3);
+      const auto site=value.representatives[3];
+      const auto neutral=boundary(value.tree,data,site,8,false);
+      CHECK(site==6&&data.reference[site]==3&&neutral.minimum==3&&neutral.mask==15);
+      fixture::domain one{};one.sites=1;one.reference[0]=data.reference[site];
+      for(unsigned leaf=0;leaf<6;++leaf)one.masks[leaf][0]=data.masks[leaf][site];
+      int neutral_bridge{};const auto residual=oracle::residual(value.tree,8,neutral_bridge);
+      const unsigned targets[]{5,10};
+      for(const auto target:targets){
+        CHECK(residual.nodes[target].live&&int(target)!=neutral_bridge);
+        const auto moved=oracle::graft(value.tree,residual,8,target);
+        const auto score=oracle::full_assignments(moved,one);CHECK(score.total==4&&score.ua==1);
+      }
     }
     memory_budget owner{16*mib};
     {
@@ -470,6 +515,9 @@ void boundaries(){
     CHECK(inside.ok&&inside.query_peak==4399&&inside.report.frozen_cache_ready&&
           !inside.report.frozen_outside_cache_bytes&&uncached.ok&&uncached.query_peak==4251&&
           !uncached.report.frozen_cache_bytes&&!uncached.report.frozen_outside_cache_bytes);
+    const auto saved_inside=(g.batches-1)*(5*value.tree.count-4)*4;
+    CHECK(value.hot_s(2)==19&&inside.report.work+saved_inside+4*value.hot_s(2)==
+          uncached.report.work+g.init+g.build);
     CHECK(run(source,value,data,limits,4251).ok&&!run(source,value,data,limits,4250).ok);
     auto exact=limits;exact.work.max_work=full.report.work;
     CHECK(run(source,value,data,exact,4547).ok);--exact.work.max_work;CHECK(!run(source,value,data,exact,4547).ok);

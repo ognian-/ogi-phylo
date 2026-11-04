@@ -166,9 +166,9 @@ int main(){
     stage="reordered packed/full/direct branches";
     const auto packed=run(source,expected,data,3231),both=run(source,expected,data,3331),
       fallback=run(source,expected,data,3230),direct=run(source,expected,data,16*mib,false);
-    CHECK(packed.work+178==fallback.work&&both.work==packed.work+118&&direct.work);
+    CHECK(packed.work+194==fallback.work&&both.work==packed.work+118&&direct.work);
     same_copies(packed,both);same_copies(packed,fallback);CHECK(owner.current()==held);
   }
   CHECK(!owner.current());retirement(expected,data);CHECK(complete_cases==5&&retired_sources==1);
-  printf("direct_rows complete=5 retired_sources=1 first_seen_weights=1/1/2/3 I=42 Q=28 P=28 frozen_reads=124 patched_reads=32 J=25 inside_fit=3231 both_fit=3331 TOTAL=9 UA=1 cache_delta=-178 outside_delta=118\n");
+  printf("direct_rows complete=5 retired_sources=1 first_seen_weights=1/1/2/3 I=42 Q=28 P=28 frozen_reads=124 patched_reads=32 J=25 inside_fit=3231 both_fit=3331 TOTAL=9 UA=1 cache_delta=-194 outside_delta=118\n");
 }
