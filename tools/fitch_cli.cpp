@@ -1,6 +1,8 @@
 #include "fitch_cli.hpp"
 
 #include <ogi_phylo/save_native.hpp>
+#include <ogi/c_string_build.hpp>
+#include <ogi/format.hpp>
 #include <ogi/io/buffered_fd_sink.hpp>
 #include <errno.h>
 #include <fcntl.h>
@@ -93,14 +95,15 @@ bool save_output(const fitch_job& job, const char* prefix, error& err) {
     return fail(err, errc::overflow, 0, "Fitch output path overflow");
   buffer<char> path{*job.options.memory, true};
   if (!path.resize(length + 96, err)) return false;
-  const auto count = snprintf(path.data(), path.size(), "%s.fitch-%llu.pb", prefix,
-                              (unsigned long long)job.id);
-  if (count < 0 || size_t(count) >= path.size())
+  char digits[20]{};
+  const auto used = ogi::try_format_decimal_u64(digits, sizeof(digits), job.id);
+  if (!used) return fail(err, errc::overflow, 0, "Fitch output path overflow");
+  const ogi::string_view fragments[]{{prefix, length}, {".fitch-", 7}, {digits, *used}, {".pb", 3}};
+  if (!ogi::try_build_c_string(path.data(), path.size(), fragments, 4))
     return fail(err, errc::overflow, 0, "Fitch output path overflow");
   if (!save_native(*job.output, path.data(), *job.options.memory, err)) return false;
-  const auto map_count = snprintf(path.data(), path.size(), "%s.fitch-%llu.map", prefix,
-                                  (unsigned long long)job.id);
-  if (map_count < 0 || size_t(map_count) >= path.size())
+  const ogi::string_view map_fragments[]{{prefix, length}, {".fitch-", 7}, {digits, *used}, {".map", 4}};
+  if (!ogi::try_build_c_string(path.data(), path.size(), map_fragments, 4))
     return fail(err, errc::overflow, 0, "Fitch provenance path overflow");
   const auto& source = *job.owner->source();
   const auto& output = *job.output;

@@ -2,6 +2,8 @@
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/working_fitch_batch.hpp>
+#include <ogi/c_string_build.hpp>
+#include <ogi/format.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include <stdio.h>
 #include <sys/resource.h>
@@ -94,7 +96,12 @@ bool make_path(buffer<char>& name,const char* prefix,uint64_t id,const char* suf
   uint64_t size{};if(!checked_add(strlen(prefix),strlen(suffix)+32,size)||size>__SIZE_MAX__)
     return fail(err,errc::overflow,0,"working Fitch export path overflow");
   if(!name.resize(size_t(size),err))return false;
-  snprintf(name.data(),name.size(),"%s.%llu.%s",prefix,(unsigned long long)id,suffix);return true;
+  char digits[20]{};
+  const auto used=ogi::try_format_decimal_u64(digits,sizeof(digits),id);
+  if(!used)return fail(err,errc::overflow,0,"working Fitch export path overflow");
+  const ogi::string_view fragments[]{{prefix,strlen(prefix)},{".",1},{digits,*used},{".",1},{suffix,strlen(suffix)}};
+  return bool(ogi::try_build_c_string(name.data(),name.size(),fragments,5))||
+    fail(err,errc::overflow,0,"working Fitch export path overflow");
 }
 bool export_results(const configuration& c,const slot_owner& slots,const spr_merge_job* variants,
                     memory_budget& controller,error& err) {
@@ -117,7 +124,10 @@ bool export_results(const configuration& c,const slot_owner& slots,const spr_mer
     }
   }
   uint64_t size{};if(!checked_add(strlen(c.prefix),11,size)||size>__SIZE_MAX__||!name.resize(size_t(size),err))return false;
-  snprintf(name.data(),name.size(),"%s.moves.tsv",c.prefix);FILE* file=fopen(name.data(),"wx");
+  const ogi::string_view fragments[]{{c.prefix,strlen(c.prefix)},{".moves.tsv",10}};
+  if(!ogi::try_build_c_string(name.data(),name.size(),fragments,2))
+    return fail(err,errc::overflow,0,"working Fitch export path overflow");
+  FILE* file=fopen(name.data(),"wx");
   if(!file)return fail(err,errc::io,0,"cannot exclusively create working Fitch transcript");
   bool ok=fprintf(file,"id\tstep\tsrc\tdst\told_parent\told_destination_parent\tnew_parent\tbridge_child\tsuppressed\n")>=0;
   for(size_t i=0;i<c.count&&ok;++i)for(uint64_t k=0;k<variants[i].completed_moves&&ok;++k) {
