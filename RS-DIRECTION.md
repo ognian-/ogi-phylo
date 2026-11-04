@@ -1,5 +1,10 @@
 # Larch3 RS implementation direction
 
+The newly authorized App336–345 / C304–313 batch starts at **0/10**.
+[App336](../ckit/CAMPAIGN-304.md) selects adaptive outside-memo storage while
+preserving this direction's scientific and ownership contracts. The prior closed
+batch below is history. [New actual ledger](../ogi-phylo-results/ten304-state.json).
+
 C303 / App335 implements and independently verifies the final requested campaign of C294–303 / App326–335. All four tracks advance from the preceding completed campaign. This batch stops here; the actual ledger and final audits record closure, without recounting older work or selecting a successor.
 
 App335 compares exact packed outside responses through a small inline scalar matcher, retiring equality-only expanded message staging. Cached-mask validity remains first; full-width current minima and masks are checked before packing, and packed UINT64_MAX is valid. Parent mismatch skips sibling access; both matches still precede the old hit accounting and selected-target decode/store. All work/get/content/error/cache-prefix/rank/publication and owner rules remain. The new independent decoded-tuple oracle exercises 16 rows: three invalid cached responses, five matches and eight differences; the 21 existing RS parents stay held. This is a source-level consolidation, with no isolated CPU-speed claim.

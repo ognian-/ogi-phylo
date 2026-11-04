@@ -1,5 +1,13 @@
 # ogi-phylo / larch3 development plan
 
+App336 / C304 is selected, **0/10** in the new App336–345 four-track batch.
+Use an optional 16-bit outside memo for unit trees with N<=4095 and retain the
+64-bit fallback. Keep full-width scoring, work/error order, exact TOTAL/UA,
+ranking, checkpoint and retirement laws. Separately consolidate anchored and
+snapshot-ranking heaps through Libogi. [Scope](../ckit/CAMPAIGN-304.md);
+[ledger](../ogi-phylo-results/ten304-state.json). Release plus focused immediate
+RS ASan/UBSan precede credit; accumulated checkpoints are App340 and App345.
+
 Future development verification follows the shared
 [verification and sanitizer policy](../ckit/VERIFICATION-POLICY.md). Keep affected
 Release/scientific correctness checks per implementation campaign, immediate
