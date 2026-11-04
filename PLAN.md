@@ -1,8 +1,11 @@
 # ogi-phylo / larch 3 development plan
 
-C307 / App339 is selected from completed C306/App338 at **3/10 actual
-completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-307.md).
-This campaign is uncredited; completed results below remain history.
+C307 / App339 reuses checked hot fullmask15 cut minima. Later eligible cells
+retire four state WORK gates; reads, weights and error order remain. Bounded
+controls save4S WORK; full-seed non-time rows stay unchanged. RS Release/ASan/UBSan
+passed. [Result](../ckit/CAMPAIGN-307.md),
+[qualification](../ogi-phylo-results/campaign307-larch339.rkmul07x/qualification.json).
+Fourth-campaign credit follows audit; no successor is selected.
 
 C306 / App338 reuses checked same-storage sibling rows, skipping only duplicate
 physical comparison. Logical work, storage, checkpoints and non-time science

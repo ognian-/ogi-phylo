@@ -1,8 +1,12 @@
 # Larch 3 RS implementation direction
 
-C307 / App339 is selected from completed C306/App338 at **3/10 actual
-completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-307.md).
-This campaign is uncredited; completed results below remain history.
+C307 / App339 establishes4S bounded WORK savings through hot-neutral reuse;
+first-target/cold/nonneutral checks remain. Nineteen full-seed non-time rows stay
+C306-identical: four complete TOTAL1606/UA0 witnesses, incomplete1B search and
+input-identical checkpoint. Prior mask proof is retained. RS Release/ASan/UBSan
+passed. [Result](../ckit/CAMPAIGN-307.md),
+[science](../ogi-phylo-results/campaign307-larch339.rkmul07x/science-review.json).
+Credit follows audit; no successor or causal timing win is claimed.
 
 C306 / App338 skips duplicate physical sibling comparisons only for proven row
 aliases; logical WORK/error gates and storage remain held. Four complete
