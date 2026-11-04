@@ -5,6 +5,7 @@
 #include <ogi_phylo/anchored.hpp>
 #include <ogi_phylo/spr.hpp>
 #include <ogi_phylo/leaf_set.hpp>
+#include <ogi/ranges.hpp>
 #include <ogi/sort.hpp>
 #include "snapshot_keys.hpp"
 #include "snapshot_order.hpp"
@@ -291,7 +292,8 @@ bool merge_projection_detail::sample_name(const graph& g, uint64_t id,
   name.clear();
   if (text.size) {
     if (text.size > __SIZE_MAX__ || !name.resize(size_t(text.size), err)) return false;
-    for (size_t j = 0; j < name.size(); ++j) name[j] = g.strings[text.offset + j];
+    const auto input = ogi::range{g.strings.iter_at(text.offset), g.strings.iter_at(text.offset + text.size)};
+    ogi::copy(input, name.begin());
     return true;
   }
   if (!name.push('<', err)) return false;
@@ -1607,7 +1609,11 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
         return fail(err, errc::invalid_graph, i, "merge reference sequences differ");
   } else {
     if (g.reference_sequence.size > __SIZE_MAX__ || !m.reference.resize(size_t(g.reference_sequence.size), err)) return false;
-    for (size_t i = 0; i < m.reference.size(); ++i) m.reference[i] = g.strings[g.reference_sequence.offset + i];
+    if (!m.reference.empty()) {
+      const auto input = ogi::range{g.strings.iter_at(g.reference_sequence.offset),
+        g.strings.iter_at(g.reference_sequence.offset + m.reference.size())};
+      ogi::copy(input, m.reference.begin());
+    }
     m.memory.note_copy(m.reference.size());
   }
   buffer<local_node> local{m.memory, true};
@@ -1693,7 +1699,11 @@ bool merge_dag::add_prepared(const merge_preparation& prepared,
         return fail(err, errc::invalid_graph, i, "merge reference sequences differ");
   } else {
     if (g.reference_sequence.size > __SIZE_MAX__ || !m.reference.resize(size_t(g.reference_sequence.size), err)) return false;
-    for (size_t i = 0; i < m.reference.size(); ++i) m.reference[i] = g.strings[g.reference_sequence.offset + i];
+    if (!m.reference.empty()) {
+      const auto input = ogi::range{g.strings.iter_at(g.reference_sequence.offset),
+        g.strings.iter_at(g.reference_sequence.offset + m.reference.size())};
+      ogi::copy(input, m.reference.begin());
+    }
     m.memory.note_copy(m.reference.size());
   }
   buffer<local_node> local{m.memory, true}; buffer<uint8_t> name{m.memory, true};
@@ -1749,7 +1759,11 @@ bool merge_dag::add(const working_tree& tree, error& err) noexcept {
   } else {
     if (base.reference_sequence.size > __SIZE_MAX__ ||
         !m.reference.resize(size_t(base.reference_sequence.size), err)) return false;
-    for (size_t i = 0; i < m.reference.size(); ++i) m.reference[i] = base.strings[base.reference_sequence.offset + i];
+    if (!m.reference.empty()) {
+      const auto input = ogi::range{base.strings.iter_at(base.reference_sequence.offset),
+        base.strings.iter_at(base.reference_sequence.offset + m.reference.size())};
+      ogi::copy(input, m.reference.begin());
+    }
     m.memory.note_copy(m.reference.size());
   }
   buffer<local_node> local{m.memory, true}; buffer<uint64_t> order{m.memory, true};
@@ -1815,7 +1829,8 @@ bool merge_dag::add(const working_tree& tree, error& err) noexcept {
     if (!text.size || text.offset > base.strings.size() || text.size > base.strings.size() - text.offset)
       return fail(err, errc::invalid_graph, id, "working merge requires nonempty explicit sample names");
     if (text.size > __SIZE_MAX__ || !name.resize(size_t(text.size), err)) return false;
-    for (size_t j = 0; j < name.size(); ++j) name[j] = base.strings[text.offset + j];
+    const auto input = ogi::range{base.strings.iter_at(text.offset), base.strings.iter_at(text.offset + text.size)};
+    ogi::copy(input, name.begin());
     auto& value = local[size_t(id)];
     if (!m.intern_text(name.data(), name.size(), value.sample, err) ||
         !m.register_sample(value.sample, value.genome, value.canonical, err)) return false;
@@ -3380,7 +3395,8 @@ bool merge_dag::snapshot_impl(graph& result, const load_options& options,
                           .alleles = mutation_count, .strings = string_count, .samples = sample_count};
     if (!result.initialize(plan, options, err)) return false;
     result.format = source_format::native;
-    for (size_t i = 0; i < m.reference.size(); ++i) result.strings[i] = m.reference[i];
+    if (!m.reference.empty())
+      ogi::copy(ogi::range{m.reference.begin(), m.reference.end()}, result.strings.iter_at(0));
     result.reference_sequence = {0, m.reference.size()};
     uint64_t string_offset = m.reference.size(), sample_offset{};
     for (size_t i = 0; i < order.size(); ++i) {

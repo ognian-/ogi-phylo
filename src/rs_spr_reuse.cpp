@@ -23,6 +23,9 @@ struct response_row {
   const message* messages{};const uint64_t* words{};
   const ogi::uint16_t* small{};
   bool available() const noexcept {return messages||words||small;}
+  bool same_storage(const response_row& other) const noexcept {
+    return available()&&messages==other.messages&&words==other.words&&small==other.small;
+  }
   message load(uint64_t col) const noexcept {
     if(small||words){
       const auto word=small?uint64_t(small[size_t(col)]):words[size_t(col)];
@@ -174,7 +177,7 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
     checked_response_row sibling_row{};
     uint64_t original_parent_row{};
     response_row original_sibling_row{};
-    uint64_t original_target_row{};bool original_rows_ready{};
+    uint64_t original_target_row{};bool original_rows_ready{},original_sibling_same{};
     for(uint64_t col=0;col<view.columns;++col){
       if(!work.take()||!count(report.outside_node_class_cells,1,work.err))return false;
       if(view.frozen_only&&!count(report.frozen_outside_node_class_cells,1,work.err))return false;
@@ -216,13 +219,16 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
             return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside sibling is invalid");
           original_parent_row=original_parent*view.width;
           original_sibling_row=view.frozen_row(original_sibling);
-          original_target_row=original*view.width;original_rows_ready=true;
+          original_target_row=original*view.width;
+          original_sibling_same=sibling_row.row.same_storage(original_sibling_row);
+          original_rows_ready=true;
         }
         const auto parent_match=rs_joint_detail::compare_packed_response(frozen_outside.word(original_parent_row+col),
           parent_incoming.minimum,parent_incoming.states);
         if(parent_match==rs_joint_detail::packed_response_match::invalid_cached_response)
           return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside response is invalid");
-        if(parent_match==rs_joint_detail::packed_response_match::matched&&original_sibling_row.matches(col,part)){
+        if(parent_match==rs_joint_detail::packed_response_match::matched&&
+           (original_sibling_same||original_sibling_row.matches(col,part))){
           if(!count(report.frozen_outside_reuse_cells,1,work.err))return false;
           message original_target{};
           if(!decode_cached_response(frozen_outside.word(original_target_row+col),original_target,work.err,id,
