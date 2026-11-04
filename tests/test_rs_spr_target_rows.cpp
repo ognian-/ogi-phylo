@@ -135,18 +135,20 @@ result run(const rs_fold& source,const truth& expected,const fixture::domain& da
         if(limits.reuse_inside){
           const auto capacity=expected.positive<limits.cut_batch?expected.positive:limits.cut_batch;
           const auto batches=(expected.positive+capacity-1)/capacity;
-          const bool cached=expected.tree.leaves==6&&query_limit>=5323;
+          const bool cached=expected.tree.leaves==6&&query_limit>=4795;
           CHECK(r.reuse_enabled&&r.max_tile_classes==3&&r.tiles==2*expected.positive&&
                 r.reuse_positive_cuts==expected.positive&&r.reuse_batch_capacity==capacity&&
                 r.reuse_batches==batches&&r.reuse_plan_replays==r.tiles&&
                 r.reused_message_reads==4*(expected.residuals+2*expected.roots)&&
                 r.patched_message_reads==4*(2*expected.paths-expected.roots)&&
                 r.patched_node_class_cells==4*expected.paths);
-          CHECK(r.frozen_cache_ready==cached&&r.frozen_cache_bytes==(cached?1072u:0u)&&
+          CHECK(r.frozen_cache_ready==cached&&r.frozen_cache_bytes==(cached?544u:0u)&&
                 r.frozen_cache_init_work==(cached?66u:0u)&&
                 r.frozen_cache_hits==(cached?8u:0u)&&r.frozen_tiles==(cached?2:2*batches)&&
                 r.frozen_node_class_cells==4*expected.tree.count*(cached?1:batches)&&
                 r.inside_node_class_cells==r.frozen_node_class_cells+r.patched_node_class_cells);
+          CHECK(r.frozen_cache_encode_work==(cached?4*expected.tree.count:0)&&
+                r.frozen_cache_decode_work==(cached?(batches-1)*4*expected.tree.count:0));
         }else CHECK(!r.reuse_enabled&&!r.reused_message_reads&&!r.patched_message_reads&&
                     !r.frozen_cache_ready&&!r.frozen_cache_bytes);
         rs_score_metrics fresh{};
@@ -229,16 +231,16 @@ void balanced(){
   {
     rs_fold source{};initialize(source,owner,shape,expected,data);const auto owned=owner.current();
     const auto limits=policy(true,2);
-    const auto cached=run(source,expected,data,limits,5323);
-    const auto tiled=run(source,expected,data,limits,5322);
-    CHECK(cached.ok&&tiled.ok&&cached.query_peak==5323&&tiled.query_peak==4251&&
+    const auto cached=run(source,expected,data,limits,4795);
+    const auto tiled=run(source,expected,data,limits,4794);
+    CHECK(cached.ok&&tiled.ok&&cached.query_peak==4795&&tiled.query_peak==4251&&
           cached.report.reused_message_reads==376&&cached.report.patched_message_reads==64&&
           cached.report.reuse_copy_bytes==tiled.report.reuse_copy_bytes&&
           cached.report.reuse_plan_work==tiled.report.reuse_plan_work&&
           cached.report.reuse_patch_work==tiled.report.reuse_patch_work);
     CHECK(run(source,expected,data,policy(false,2)).ok);
-    target_prefixes(source,expected,data,limits,5323,cached,1,30,6,true);
-    target_prefixes(source,expected,data,limits,5322,tiled,1,30,6,true);
+    target_prefixes(source,expected,data,limits,4795,cached,1,30,6,true);
+    target_prefixes(source,expected,data,limits,4794,tiled,1,30,6,true);
     CHECK(owner.current()==owned);
   }
   CHECK(!owner.current());
@@ -248,7 +250,7 @@ void balanced(){
   const auto reordered=observations(true);const truth reverse{shape,reordered};
   {
     rs_fold source{};initialize(source,owner,shape,reverse,reordered);
-    CHECK(run(source,reverse,reordered,policy(true,2),5323).ok);
+    CHECK(run(source,reverse,reordered,policy(true,2),4795).ok);
   }
   CHECK(!owner.current());
 }
@@ -288,7 +290,7 @@ int main(){
   balanced();bridge_root();
   CHECK(completed==6&&prefix_edges==18&&prefix_runs>18);
   printf("SPR target rows complete=%llu target_edges=%llu resource_prefix_runs=%llu "
-         "balanced=15/1 bridge_plateau=8/1 predecessor_migrations=0\n",
+         "balanced=15/1 bridge_plateau=8/1 C297_original_predecessor_migrations=0\n",
          static_cast<unsigned long long>(completed),static_cast<unsigned long long>(prefix_edges),
          static_cast<unsigned long long>(prefix_runs));
 }

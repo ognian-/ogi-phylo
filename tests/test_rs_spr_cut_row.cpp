@@ -54,7 +54,7 @@ storage_model storage(const truth& value,rs_spr_limits limits,uint64_t query_byt
   out.buffer_bytes=10*uint64_t{16}+out.capacity*n*sizeof(uint64_t)+out.capacity*sizeof(uint64_t)+2*n*sizeof(uint64_t)+3*n*out.width*sizeof(rs_context_detail::message)+out.width*sizeof(rs_context_detail::cost_row)+n*sizeof(rs_context_detail::fixed_node)+(n-1)*sizeof(uint64_t);
   uint64_t hash_capacity=16;while(n>hash_capacity/2)hash_capacity*=2;const auto fixed_bytes=5*uint64_t{16}+capacity(n)*sizeof(rs_context_detail::fixed_node)+capacity(n-1)*sizeof(uint64_t)+hash_capacity*sizeof(uint64_t)+2*n*sizeof(uint64_t);
   out.search_charge=27+fixed_bytes+out.buffer_bytes; // Search admission only, not a general whole-call bound.
-  out.cache_cells=n*out.width*out.tiles;out.cache_bytes=16+out.cache_cells*sizeof(rs_context_detail::message);out.cache_fit=out.search_charge+out.cache_bytes;out.cached=out.batches>1&&out.tiles>1&&query_bytes>=out.cache_fit;return out;
+  out.cache_cells=n*out.width*out.tiles;out.cache_bytes=16+out.cache_cells*sizeof(uint64_t);out.cache_fit=out.search_charge+out.cache_bytes;out.cached=n<=(__UINT64_MAX__>>4)&&out.batches>1&&out.tiles>1&&query_bytes>=out.cache_fit;return out;
 }
 uint64_t structural_copies(const truth& value,const storage_model& space){uint64_t bytes=value.positive*sizeof(uint64_t);for(uint64_t i=0;i<value.positive;++i){const auto remaining=value.positive-(i/space.capacity)*space.capacity,used=remaining<space.capacity?remaining:space.capacity;const auto& cut=value.cuts[i];const auto one=cut.path_count*sizeof(uint64_t)+cut.residual_nodes*sizeof(rs_context_detail::fixed_node)+(cut.residual_nodes-1)*sizeof(uint64_t);bytes+=(used==1?1:space.tiles)*one;}return bytes;}
 void observed(const rs_fold& fold,const fixture::domain& data,unsigned leaves){error err{};CHECK(fold.metrics().logical_leaves==leaves&&fold.observations().site_count()==data.sites&&fold.observations().class_count()==oracle::class_count(data,leaves));
@@ -79,7 +79,7 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
           while(oc_nc<oc_n)oc_nc*=2;while(oc_ec<oc_n-1)oc_ec*=2;while(oc_n>oc_hc/2)oc_hc*=2;
           const auto oc_prior=80+oc_nc*48+oc_ec*8+oc_hc*8+2*oc_n*8;
           const auto oc_buffers=160+oc_cap*oc_n*8+oc_cap*8+2*oc_n*8+3*oc_n*oc_w*16+oc_w*32+oc_n*48+(oc_n-1)*8;
-          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*16;oc_outside_charge=16+oc_i*8;oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
+          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*8;oc_outside_charge=16+oc_i*8;oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
           oc_on=oc_n<=(__UINT64_MAX__>>4)&&oc_k>oc_cap&&oc_t>1&&query.limit()>=oc_need;
         }
         CHECK(r.frozen_outside_cache_bytes==(oc_on?oc_outside_charge:0)&&
@@ -88,6 +88,21 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
               r.frozen_outside_node_class_cells==(oc_on?oc_q:0)&&r.frozen_outside_cache_ready==oc_on&&
               r.frozen_outside_reuse_cells<=(oc_on?r.moves*r.classes:0));
         if(oc_on)CHECK(query.peak()>=oc_need);
+        {
+          uint64_t ic_batches{},ic_tiles{};bool ic_on=false;
+          if(limits.reuse_inside&&oc_k){
+            const auto ic_cap=oc_k<limits.cut_batch?oc_k:limits.cut_batch;
+            const auto ic_w=oc_c<limits.tile_classes?oc_c:limits.tile_classes;
+            ic_batches=(oc_k+ic_cap-1)/ic_cap;ic_tiles=(oc_c+ic_w-1)/ic_w;
+            ic_on=oc_n<=(__UINT64_MAX__>>4)&&ic_batches>1&&ic_tiles>1&&
+                  query.limit()>=oc_need-oc_outside_charge;
+          }
+          CHECK(r.frozen_cache_bytes==(ic_on?oc_charge:0)&&
+                r.frozen_cache_init_work==(ic_on?oc_i:0)&&r.frozen_cache_ready==ic_on&&
+                r.frozen_cache_hits==(ic_on?(ic_batches-1)*ic_tiles:0)&&
+                r.frozen_cache_encode_work==(ic_on?oc_q:0)&&
+                r.frozen_cache_decode_work==(ic_on?(ic_batches-1)*oc_q:0));
+        }
 ++successful;science(winner,value,data,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);const auto space=storage(value,limits,query_bytes);CHECK(r.tiles==value.positive*space.tiles);
         if(limits.reuse_inside){++geometry_checks;CHECK((r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0))==value.classes*value.frozen&&r.patched_message_reads==value.classes*value.patched&&value.classes*value.old_frozen-(r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0))==value.classes*(value.moves-value.positive));
           if(value.positive){CHECK(r.reuse_positive_cuts==value.positive&&r.reuse_batch_capacity==space.capacity&&r.reuse_batches==space.batches&&r.reuse_scalar_cells==space.capacity*value.tree.count&&r.reuse_scalar_bytes==16+space.capacity*value.tree.count*sizeof(uint64_t)&&(r.reuse_buffer_bytes-r.frozen_outside_cache_bytes)==space.buffer_bytes+(space.cached?space.cache_bytes:0)&&r.reuse_copy_bytes==structural_copies(value,space)&&r.reuse_plan_replays==value.positive*space.tiles&&r.frozen_tiles==(space.cached?1:space.batches)*space.tiles&&r.frozen_node_class_cells==(space.cached?1:space.batches)*value.tree.count*value.classes&&r.patched_node_class_cells==value.paths*value.classes&&r.inside_node_class_cells==r.frozen_node_class_cells+r.patched_node_class_cells&&r.frozen_cache_ready==space.cached&&r.frozen_cache_bytes==(space.cached?space.cache_bytes:0)&&r.frozen_cache_init_work==(space.cached?space.cache_cells:0)&&r.frozen_cache_hits==(space.cached?(space.batches-1)*space.tiles:0));}

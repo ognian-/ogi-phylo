@@ -122,7 +122,7 @@ attempt sweep(const rs_fold& source,const truth& value,const fixture::domain& da
           while(oc_nc<oc_n)oc_nc*=2;while(oc_ec<oc_n-1)oc_ec*=2;while(oc_n>oc_hc/2)oc_hc*=2;
           const auto oc_prior=80+oc_nc*48+oc_ec*8+oc_hc*8+2*oc_n*8;
           const auto oc_buffers=160+oc_cap*oc_n*8+oc_cap*8+2*oc_n*8+3*oc_n*oc_w*16+oc_w*32+oc_n*48+(oc_n-1)*8;
-          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*16;oc_outside_charge=16+oc_i*8;oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
+          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*8;oc_outside_charge=16+oc_i*8;oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
           oc_on=oc_n<=(__UINT64_MAX__>>4)&&oc_k>oc_cap&&oc_t>1&&query.limit()>=oc_need;
         }
         CHECK(r.frozen_outside_cache_bytes==(oc_on?oc_outside_charge:0)&&
@@ -131,6 +131,21 @@ attempt sweep(const rs_fold& source,const truth& value,const fixture::domain& da
               r.frozen_outside_node_class_cells==(oc_on?oc_q:0)&&r.frozen_outside_cache_ready==oc_on&&
               r.frozen_outside_reuse_cells<=(oc_on?r.moves*r.classes:0));
         if(oc_on)CHECK(query.peak()>=oc_need);
+        {
+          uint64_t ic_batches{},ic_tiles{};bool ic_on=false;
+          if(limits.reuse_inside&&oc_k){
+            const auto ic_cap=oc_k<limits.cut_batch?oc_k:limits.cut_batch;
+            const auto ic_w=oc_c<limits.tile_classes?oc_c:limits.tile_classes;
+            ic_batches=(oc_k+ic_cap-1)/ic_cap;ic_tiles=(oc_c+ic_w-1)/ic_w;
+            ic_on=oc_n<=(__UINT64_MAX__>>4)&&ic_batches>1&&ic_tiles>1&&
+                  query.limit()>=oc_need-oc_outside_charge;
+          }
+          CHECK(r.frozen_cache_bytes==(ic_on?oc_charge:0)&&
+                r.frozen_cache_init_work==(ic_on?oc_i:0)&&r.frozen_cache_ready==ic_on&&
+                r.frozen_cache_hits==(ic_on?(ic_batches-1)*ic_tiles:0)&&
+                r.frozen_cache_encode_work==(ic_on?oc_q:0)&&
+                r.frozen_cache_decode_work==(ic_on?(ic_batches-1)*oc_q:0));
+        }
 ++consumer_successes;scientific(winner,value,data,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);
         if(limits.reuse_inside){const auto tiles=(value.classes+limits.tile_classes-1)/limits.tile_classes,k=value.best.eligible_cuts,capacity=k<limits.cut_batch?k:limits.cut_batch,batches=(k+capacity-1)/capacity;const bool cached=batches>1&&tiles>1;CHECK(r.frozen_cache_ready==cached&&r.frozen_tiles==(cached?1:batches)*tiles&&r.frozen_node_class_cells==(cached?1:batches)*value.tree.count*value.classes&&r.reuse_plan_replays==k*tiles);if(cached)CHECK(r.frozen_cache_init_work==value.tree.count*limits.tile_classes*tiles&&r.frozen_cache_hits==(batches-1)*tiles&&r.frozen_cache_bytes);else CHECK(!r.frozen_cache_init_work&&!r.frozen_cache_hits&&!r.frozen_cache_bytes);}
         else CHECK(!r.reuse_enabled&&!r.frozen_cache_ready&&!r.frozen_cache_bytes&&!r.frozen_cache_init_work&&!r.frozen_cache_hits);

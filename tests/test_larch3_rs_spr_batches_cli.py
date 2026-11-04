@@ -104,7 +104,7 @@ class RsSprBatchesCli(unittest.TestCase):
         tiled = (10 * 16 + capacity * 11 * 8 + capacity * 8 + 2 * 11 * 8 +
                  3 * 11 * 2 * 16 + 2 * 32 + 11 * 48 + 10 * 8)
         cache_cells = 2 * 11 * 2
-        cache_charge = cache_cells * 16 + 16
+        cache_charge = cache_cells * 8 + 16
         # prepare_tree retains capacities16nodes/16children/32source-index;
         # the dense source-index/subtree arrays each hold11 words.
         preceding = (16 * 48 + 16) + (16 * 8 + 16) + (32 * 8 + 16) + 2 * (11 * 8 + 16)
@@ -121,6 +121,7 @@ class RsSprBatchesCli(unittest.TestCase):
                     "patched_node_class_cells", "reused_message_reads", "patched_message_reads",
                     "reuse_plan_replays", "reuse_plan_work", "reuse_patch_work", "reuse_copy_bytes", "reuse_work",
                     "frozen_cache_bytes", "frozen_cache_hits", "frozen_cache_init_work", "frozen_cache_ready",
+                    "frozen_cache_encode_work", "frozen_cache_decode_work",
                     "frozen_outside_cache_bytes", "frozen_outside_cache_init_work", "frozen_outside_cache_encode_work",
                     "frozen_outside_node_class_cells", "frozen_outside_reuse_cells", "frozen_outside_cache_ready")
         if not enabled:
@@ -177,6 +178,20 @@ class RsSprBatchesCli(unittest.TestCase):
             self.assertEqual((last("frozen_cache_hits"), last("frozen_cache_init_work"),
                               last("frozen_cache_ready")), (0, 0, 0))
         self.assertLessEqual(last("reuse_scalar_bytes"), last("reuse_buffer_bytes"))
+        inside_encode = last("frozen_cache_encode_work")
+        inside_decode = last("frozen_cache_decode_work")
+        self.assertLessEqual(inside_encode, 33)
+        self.assertLessEqual(inside_decode, (batches - 1) * 33)
+        if not cached:
+            self.assertEqual((inside_encode, inside_decode), (0, 0))
+        if last("frozen_cache_ready"):
+            self.assertEqual(inside_encode, 33)
+        if inside_decode:
+            self.assertEqual(inside_encode, 33)
+            self.assertGreater(last("frozen_cache_hits"), 0)
+        if completed:
+            self.assertEqual((inside_encode, inside_decode),
+                             (33, (batches - 1) * 33) if cached else (0, 0))
         self.assertLessEqual(last("reuse_buffer_bytes"), int(row["query_peak_bytes"]))
         self.assertEqual(last("inside_node_class_cells"), last("frozen_node_class_cells") + last("patched_node_class_cells"))
         if outside_bytes and not last("patched_message_reads") and not completed:

@@ -63,8 +63,8 @@ frozen_geometry frozen_expected(uint64_t n,uint64_t classes,uint64_t positive,rs
   const auto prior=5*uint64_t{16}+fixture_capacity(n)*sizeof(rs_context_detail::fixed_node)+fixture_capacity(n-1)*sizeof(uint64_t)+hash_capacity*sizeof(uint64_t)+2*n*sizeof(uint64_t);
   out.tiled_bytes=10*uint64_t{16}+capacity*n*sizeof(uint64_t)+capacity*sizeof(uint64_t)+2*n*sizeof(uint64_t)+3*n*width*sizeof(rs_context_detail::message)+width*sizeof(rs_context_detail::cost_row)+n*sizeof(rs_context_detail::fixed_node)+(n-1)*sizeof(uint64_t);
   out.minimum=27+prior+out.tiled_bytes; // This fixture owns an11-byte query sentinel plus its16-byte header.
-  out.cells=out.tiles*n*width;out.bytes=16+out.cells*sizeof(rs_context_detail::message);out.fit=out.minimum+out.bytes;
-  out.cached=out.tiles>1&&out.batches>1&&query_bytes>=out.fit;return out;
+  out.cells=out.tiles*n*width;out.bytes=16+out.cells*sizeof(uint64_t);out.fit=out.minimum+out.bytes;
+  out.cached=n<=(__UINT64_MAX__>>4)&&out.tiles>1&&out.batches>1&&query_bytes>=out.fit;return out;
 }
 struct outcome {bool ok{};rs_spr_metrics report{};uint64_t query_peak{},output_peak{};};
 outcome sweep(const rs_fold& source,const truth& value,const fixture::domain& data,rs_spr_limits limits,uint64_t query_bytes=16*mib,uint64_t output_bytes=16*mib){
@@ -83,7 +83,7 @@ outcome sweep(const rs_fold& source,const truth& value,const fixture::domain& da
           while(oc_nc<oc_n)oc_nc*=2;while(oc_ec<oc_n-1)oc_ec*=2;while(oc_n>oc_hc/2)oc_hc*=2;
           const auto oc_prior=80+oc_nc*48+oc_ec*8+oc_hc*8+2*oc_n*8;
           const auto oc_buffers=160+oc_cap*oc_n*8+oc_cap*8+2*oc_n*8+3*oc_n*oc_w*16+oc_w*32+oc_n*48+(oc_n-1)*8;
-          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*16;oc_outside_charge=16+oc_i*8;oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
+          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*8;oc_outside_charge=16+oc_i*8;oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
           oc_on=oc_n<=(__UINT64_MAX__>>4)&&oc_k>oc_cap&&oc_t>1&&query.limit()>=oc_need;
         }
         CHECK(r.frozen_outside_cache_bytes==(oc_on?oc_outside_charge:0)&&
@@ -92,6 +92,21 @@ outcome sweep(const rs_fold& source,const truth& value,const fixture::domain& da
               r.frozen_outside_node_class_cells==(oc_on?oc_q:0)&&r.frozen_outside_cache_ready==oc_on&&
               r.frozen_outside_reuse_cells<=(oc_on?r.moves*r.classes:0));
         if(oc_on)CHECK(query.peak()>=oc_need);
+        {
+          uint64_t ic_batches{},ic_tiles{};bool ic_on=false;
+          if(limits.reuse_inside&&oc_k){
+            const auto ic_cap=oc_k<limits.cut_batch?oc_k:limits.cut_batch;
+            const auto ic_w=oc_c<limits.tile_classes?oc_c:limits.tile_classes;
+            ic_batches=(oc_k+ic_cap-1)/ic_cap;ic_tiles=(oc_c+ic_w-1)/ic_w;
+            ic_on=oc_n<=(__UINT64_MAX__>>4)&&ic_batches>1&&ic_tiles>1&&
+                  query.limit()>=oc_need-oc_outside_charge;
+          }
+          CHECK(r.frozen_cache_bytes==(ic_on?oc_charge:0)&&
+                r.frozen_cache_init_work==(ic_on?oc_i:0)&&r.frozen_cache_ready==ic_on&&
+                r.frozen_cache_hits==(ic_on?(ic_batches-1)*ic_tiles:0)&&
+                r.frozen_cache_encode_work==(ic_on?oc_q:0)&&
+                r.frozen_cache_decode_work==(ic_on?(ic_batches-1)*oc_q:0));
+        }
 ++successful;science(winner,r,value,data);CHECK(&winner.observations()==&source.observations());
         if(limits.reuse_inside){const auto wanted=model(value,limits);const auto cache=frozen_expected(value.tree.count,value.classes,value.best.eligible_cuts,limits,query_bytes);++geometries;CHECK(r.reuse_copy_bytes==wanted.copies&&r.reuse_plan_replays==value.best.eligible_cuts*wanted.tiles&&r.reuse_batches==wanted.batches&&r.frozen_node_class_cells==value.tree.count*value.classes*(cache.cached?1:wanted.batches)&&r.frozen_tiles==(cache.cached?1:wanted.batches)*wanted.tiles&&(r.reuse_buffer_bytes-r.frozen_outside_cache_bytes)==cache.tiled_bytes+(cache.cached?cache.bytes:0)&&r.frozen_cache_bytes==(cache.cached?cache.bytes:0)&&r.frozen_cache_init_work==(cache.cached?cache.cells:0)&&r.frozen_cache_hits==(cache.cached?(wanted.batches-1)*wanted.tiles:0)&&r.frozen_cache_ready==cache.cached&&r.patched_node_class_cells==value.paths*value.classes&&r.inside_node_class_cells==r.frozen_node_class_cells+r.patched_node_class_cells&&r.reuse_copy_bytes<=wanted.repeated_copies);if(wanted.singletons&&wanted.tiles>1)CHECK(r.reuse_copy_bytes<wanted.repeated_copies);}
         else CHECK(!r.reuse_enabled&&!r.reuse_copy_bytes&&!r.reuse_plan_work&&!r.reuse_plan_replays&&!r.frozen_node_class_cells&&!r.patched_node_class_cells&&!r.frozen_cache_bytes&&!r.frozen_cache_hits&&!r.frozen_cache_init_work&&!r.frozen_cache_ready);
