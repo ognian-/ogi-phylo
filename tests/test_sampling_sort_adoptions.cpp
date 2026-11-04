@@ -2,6 +2,7 @@
 // No selected producer implementation supplies an oracle or a private hook.
 #include <ogi_phylo/diverse_sampling.hpp>
 #include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/sampling_view.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
