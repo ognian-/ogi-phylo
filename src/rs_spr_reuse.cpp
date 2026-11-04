@@ -21,13 +21,18 @@ bool copied(uint64_t bytes,memory_budget& memory,rs_spr_metrics& report,error& e
 // value loads follow the completed incoming or checked-column invariants.
 struct response_row {
   const message* messages{};const uint64_t* words{};
-  bool available() const noexcept {return messages||words;}
+  const ogi::uint16_t* small{};
+  bool available() const noexcept {return messages||words||small;}
   message load(uint64_t col) const noexcept {
-    if(words){const auto word=words[size_t(col)];return {word>>4,uint8_t(word&15)};}
+    if(small||words){
+      const auto word=small?uint64_t(small[size_t(col)]):words[size_t(col)];
+      return {word>>4,uint8_t(word&15)};
+    }
     return messages[size_t(col)];
   }
   bool matches(uint64_t col,const message& value) const noexcept {
-    if(words)return rs_joint_detail::compare_packed_response(words[size_t(col)],value.minimum,value.states)==
+    if(small||words)return rs_joint_detail::compare_packed_response(
+      small?uint64_t(small[size_t(col)]):words[size_t(col)],value.minimum,value.states)==
       rs_joint_detail::packed_response_match::matched;
     const auto& original=messages[size_t(col)];
     return original.minimum==value.minimum&&original.states==value.states;
@@ -54,8 +59,10 @@ struct responses {
   meter& work;rs_spr_metrics& report;
   bool frozen_only{};
   ogi::span<const uint64_t> frozen_words{};
+  ogi::span<const ogi::uint16_t> frozen_small{};
   response_row frozen_row(uint64_t local) const noexcept {
     const auto offset=size_t(local*width);
+    if(frozen_small.count)return {nullptr,nullptr,frozen_small.data+offset};
     return frozen_words.count?response_row{nullptr,frozen_words.data+offset}:
       response_row{frozen.data+offset,nullptr};
   }
@@ -285,7 +292,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
     report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
     if(!allocated||!work.take(0))return false;
     buffer<uint64_t> frozen_cache{memory,true},frozen_outside_cache{memory,true};
-    buffer<ogi::uint16_t> frozen_outside_small{memory,true};
+    buffer<ogi::uint16_t> frozen_small_cache{memory,true},frozen_outside_small{memory,true};
     if(report.reuse_positive_cuts>capacity&&width&&report.classes>width){
       uint64_t held_payload{};
       if(!checked_mul(cells,sizeof(message),held_payload)||frozen_charge<held_payload)
@@ -295,19 +302,23 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
       uint64_t cache_cells{},cache_payload{},cache_charge{};
       // Unit-cost inside minima are bounded by the tree's node count.
       // Keep compact admission explicit while scratch stays full-width.
+      const bool narrow_inside=n<=(__UINT16_MAX__>>4);
+      const uint64_t cache_word_bytes=narrow_inside?sizeof(ogi::uint16_t):sizeof(uint64_t);
       const bool representable=n<=(none>>4)&&checked_mul(cells,tiles,cache_cells)&&
-        checked_mul(cache_cells,sizeof(uint64_t),cache_payload)&&checked_add(cache_payload,header,cache_charge)&&
+        checked_mul(cache_cells,cache_word_bytes,cache_payload)&&checked_add(cache_payload,header,cache_charge)&&
         cache_cells<=__SIZE_MAX__&&cache_charge<=__SIZE_MAX__;
       // Decide only after every held buffer and its stop gate. A nonfitting
       // cache leaves the bounded tiled consumer live; admitted failure does
       // not retry that consumer or replenish its work allowance.
       if(representable&&cache_charge<=memory.limit()-memory.current()){
         const auto cache_begin=memory.current();
-        if(!frozen_cache.reserve(size_t(cache_cells),work.err))return false;
+        if(!(narrow_inside?frozen_small_cache.reserve(size_t(cache_cells),work.err):
+             frozen_cache.reserve(size_t(cache_cells),work.err)))return false;
         report.frozen_cache_bytes=memory.current()-cache_begin;
         report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
         for(uint64_t i=0;i<cache_cells;++i){
-          if(!work.take()||!frozen_cache.push(uint64_t{},work.err)||
+          if(!work.take()||!(narrow_inside?frozen_small_cache.push(ogi::uint16_t{},work.err):
+               frozen_cache.push(uint64_t{},work.err))||
              !count(report.frozen_cache_init_work,1,work.err))return false;
         }
         // The second cache is optional only before admission. A failed
@@ -359,13 +370,17 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
         if(!work.take())return false;
         const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
         ogi::span<message> frozen_tile{frozen.data(),size_t(cells)};
-        ogi::span<uint64_t> cached_tile{};
+        ogi::span<ogi::uint16_t> cached_small_tile{};ogi::span<uint64_t> cached_tile{};
         ogi::span<const uint64_t> active_frozen_words{};
-        if(!frozen_cache.empty()){
+        ogi::span<const ogi::uint16_t> active_frozen_small{};
+        if(!frozen_small_cache.empty()||!frozen_cache.empty()){
+          const auto cache_size=frozen_small_cache.empty()?frozen_cache.size():frozen_small_cache.size();
           uint64_t offset{};
-          if(!checked_mul(first/width,cells,offset)||offset>frozen_cache.size()||cells>frozen_cache.size()-offset)
+          if(!checked_mul(first/width,cells,offset)||offset>cache_size||cells>cache_size-offset)
             return fail(work.err,errc::invalid_graph,first,"RS SPR frozen cache tile span is invalid");
-          cached_tile={frozen_cache.data()+size_t(offset),size_t(cells)};
+          if(!frozen_small_cache.empty())
+            cached_small_tile={frozen_small_cache.data()+size_t(offset),size_t(cells)};
+          else cached_tile={frozen_cache.data()+size_t(offset),size_t(cells)};
         }
         if(report.frozen_cache_ready){
           if(!count(report.frozen_cache_hits,1,work.err))return false;
@@ -373,6 +388,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           // Checked/trusted row reads use this immutable tile directly. The
           // full scratch still belongs to cold construction, never hot reads.
           active_frozen_words={cached_tile.data,cached_tile.count};
+          active_frozen_small={cached_small_tile.data,cached_small_tile.count};
         }else{
           if(!count(report.frozen_tiles,1,work.err))return false;
           const auto before=report.inside_node_class_cells;
@@ -380,13 +396,16 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
             frozen_tile,raw,work,report.inside_node_class_cells);
           if(!count(report.frozen_node_class_cells,report.inside_node_class_cells-before,work.err))return false;
           if(!frozen_ready)return false;
-          if(cached_tile.count){
+          if(cached_small_tile.count||cached_tile.count){
             for(uint64_t id=0;id<n;++id)for(uint64_t col=0;col<columns;++col){
               if(!work.take()||!count(report.frozen_cache_encode_work,1,work.err))return false;
               const auto cell=size_t(id*width+col);
-              if(!encode_cached_response(frozen_tile.data[cell],cached_tile.data[cell],work.err,id,
-                   "RS SPR cached inside response is invalid",
-                   "RS SPR cached inside minimum cannot be encoded"))return false;
+              const bool encoded=cached_small_tile.count?
+                encode_cached_response16(frozen_tile.data[cell],cached_small_tile.data[cell],work.err,id,
+                  "RS SPR cached inside response is invalid","RS SPR cached inside minimum cannot be encoded"):
+                encode_cached_response(frozen_tile.data[cell],cached_tile.data[cell],work.err,id,
+                  "RS SPR cached inside response is invalid","RS SPR cached inside minimum cannot be encoded");
+              if(!encoded)return false;
             }
             if(!work.take(0))return false;
             if(first+columns==report.classes)report.frozen_cache_ready=true;
@@ -465,7 +484,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
             if(!planned)return false;
           }
           responses view{whole,source_index,patch_index,{frozen_tile.data,frozen_tile.count},patched,width,columns,0,work,report,
-            false,active_frozen_words};
+            false,active_frozen_words,active_frozen_small};
           const auto patch_begin=report.work;
           const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
           if(!count(report.reuse_patch_work,report.work-patch_begin,work.err))return false;

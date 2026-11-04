@@ -5,6 +5,7 @@
 #include <ogi_phylo/anchored.hpp>
 #include <ogi_phylo/spr.hpp>
 #include <ogi_phylo/leaf_set.hpp>
+#include <ogi/sort.hpp>
 #include "snapshot_keys.hpp"
 #include "snapshot_order.hpp"
 #include "genome_transfer.hpp"
@@ -190,22 +191,6 @@ uint64_t mix(uint64_t hash, uint64_t value) noexcept {
   value ^= value >> 27; value *= 0x94d049bb133111ebULL;
   value ^= value >> 31;
   return (hash ^ value) * 0x100000001b3ULL;
-}
-template<class T, class Less> void heap_sort(T* data, size_t count, Less less) noexcept {
-  auto sift = [&](size_t begin, size_t end) {
-    while (begin < end / 2) {
-      size_t child = begin * 2 + 1;
-      if (child + 1 < end && less(data[child], data[child + 1])) ++child;
-      if (!less(data[begin], data[child])) break;
-      auto temporary = data[begin]; data[begin] = data[child]; data[child] = temporary;
-      begin = child;
-    }
-  };
-  for (size_t i = count / 2; i-- > 0;) sift(i, count);
-  for (size_t end = count; end > 1; --end) {
-    auto temporary = data[0]; data[0] = data[end - 1]; data[end - 1] = temporary;
-    sift(0, end - 1);
-  }
 }
 
 // Indexes are accelerators only. Every caller supplies an exact predicate.
@@ -448,7 +433,7 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
     add_timer elapsed{report.ranks_ns};
     if (!s.ordered.resize(s.names.size(), err)) return false;
     for (size_t i = 0; i < s.ordered.size(); ++i) s.ordered[i] = i;
-    heap_sort(s.ordered.data(), s.ordered.size(), [&](uint64_t a, uint64_t b) { return s.compare(a, b) < 0; });
+    ogi::heap_sort_in_place(s.ordered.begin(), s.ordered.end(), [&](uint64_t a, uint64_t b) { return s.compare(a, b) < 0; });
     for (size_t i = 0; i < s.ordered.size(); ++i) s.names[size_t(s.ordered[i])].rank = i;
   }
   {
@@ -492,7 +477,7 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
         bool overlap{};
         if (!s.sets.unite_many(clades.data(), clades.size(), workspace, value.leaves, overlap, err)) return false;
         if (overlap) return fail(err, errc::invalid_graph, id, "different clades overlap in sample identities");
-        heap_sort(clades.data(), clades.size(), [&](leaf_set_handle a, leaf_set_handle b) { return s.sets.compare(a, b) < 0; });
+        ogi::heap_sort_in_place(clades.begin(), clades.end(), [&](leaf_set_handle a, leaf_set_handle b) { return s.sets.compare(a, b) < 0; });
       }
       value.begin = s.partitions.size(); value.count = clades.size();
       for (const auto child : clades) {
@@ -787,7 +772,7 @@ struct merge_impl {
       if (!leaf_storage.unite_many(operands.data(), operands.size(), workspace, combined, overlap, err)) return false;
       if (overlap) return fail(err, errc::invalid_graph, source_id, "different clades overlap in sample identities");
       if (!intern_leaf_set(combined, value.leaves, err)) return false;
-      heap_sort(clades.data(), clades.size(), [&](uint64_t a, uint64_t b) { return compare_leaf_set(a, b) < 0; });
+      ogi::heap_sort_in_place(clades.begin(), clades.end(), [&](uint64_t a, uint64_t b) { return compare_leaf_set(a, b) < 0; });
       if (!intern_sequence(partitions, partition_index, clades.data(), clades.size(), partition, err)) return false;
     }
     return publish_node(value, kind, root, partition, metrics, err);
@@ -1347,7 +1332,7 @@ bool merge_dag::count_novel_tree_partitions(const merge_partition_view& requeste
       if (g.strings[x.offset+k] != g.strings[y.offset+k]) return g.strings[x.offset+k] < g.strings[y.offset+k] ? -1 : 1;
     return x.size == y.size ? 0 : x.size < y.size ? -1 : 1;
   };
-  heap_sort(leaf_ids.data(),leaf_ids.size(),[&](uint64_t a,uint64_t b) { return compare_name(a,b) < 0; });
+  ogi::heap_sort_in_place(leaf_ids.begin(),leaf_ids.end(),[&](uint64_t a,uint64_t b) { return compare_name(a,b) < 0; });
   for (size_t i = 1; i < leaf_ids.size(); ++i) if (!compare_name(leaf_ids[i-1],leaf_ids[i]))
     return fail(err,errc::invalid_graph,leaf_ids[i],"partition TREE leaf identities must be unique");
   storage_pool pool{}; leaf_set_store sets{};
@@ -1397,7 +1382,8 @@ bool merge_dag::count_novel_tree_partitions(const merge_partition_view& requeste
     if (exists) {
       for (uint64_t k = 0; k < n.outgoing_count; ++k)
         children[size_t(k)] = nodes[size_t(g.edges[g.outgoing[n.outgoing_begin+k]].child)].leaves;
-      heap_sort(children.data(),size_t(n.outgoing_count),[&](leaf_set_handle a,leaf_set_handle b) { return sets.compare(a,b)<0; });
+      if(n.outgoing_count>1)
+        ogi::heap_sort_in_place(children.begin(),children.begin()+size_t(n.outgoing_count),[&](leaf_set_handle a,leaf_set_handle b) { return sets.compare(a,b)<0; });
       for (uint64_t k = 0; k < n.outgoing_count && exists; ++k) {
         leaf_set_handle found{}; bool present{};
         if (!m.leaf_storage.find_existing(sets,children[size_t(k)],memo.data(),memo.size(),found,present,lookup,err)) return false;
@@ -2040,7 +2026,7 @@ bool merge_dag::add_anchored(const anchor_handle& anchor, const graph& g, error&
       if (overlap) return fail(err, errc::invalid_graph, id, "anchored child clades overlap in sample identities");
       uint64_t partition{};
       if (!m.intern_leaf_set(combined, value.leaves, err)) return false;
-      heap_sort(clades.data(), clades.size(), [&](uint64_t a, uint64_t b) { return m.compare_leaf_set(a, b) < 0; });
+      ogi::heap_sort_in_place(clades.begin(), clades.end(), [&](uint64_t a, uint64_t b) { return m.compare_leaf_set(a, b) < 0; });
       if (!m.intern_sequence(m.partitions, m.partition_index, clades.data(), clades.size(), partition, err)) return false;
       bool duplicate{};
       const merge_node record{.genome = value.genome, .partition = partition, .sample = none,
@@ -2200,7 +2186,7 @@ bool merge_selection_detail::select_subdag(const graph& g, uint64_t edge, subdag
     }
     if (!found) return fail(err, errc::invalid_graph, id, "selected DAG node has no selected incoming path");
   }
-  heap_sort(selected.edges.data(), selected.edges.size(), [](uint64_t a, uint64_t b) { return a < b; });
+  ogi::heap_sort_in_place(selected.edges.begin(), selected.edges.end(), [](uint64_t a, uint64_t b) { return a < b; });
   report.selection_complete = true;
   return true;
 }
@@ -2416,7 +2402,7 @@ bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
       if (overlap) return fail(err, errc::invalid_graph, id, "fragment child clades overlap in sample identities");
       uint64_t partition{};
       if (!m.intern_leaf_set(combined, value.leaves, err)) return false;
-      heap_sort(clades.data(), clades.size(), [&](uint64_t a, uint64_t b) { return m.compare_leaf_set(a, b) < 0; });
+      ogi::heap_sort_in_place(clades.begin(), clades.end(), [&](uint64_t a, uint64_t b) { return m.compare_leaf_set(a, b) < 0; });
       if (!m.intern_sequence(m.partitions, m.partition_index, clades.data(), clades.size(), partition, err)) return false;
       bool duplicate{};
       const merge_node record{.genome = value.genome, .partition = partition, .sample = none,
@@ -3335,7 +3321,7 @@ bool merge_dag::snapshot_impl(graph& result, const load_options& options,
   }
   {
     snapshot_timer timer{metrics.snapshot_edge_sort_ns, report ? &report->edge_sort_ns : nullptr};
-    heap_sort(active.data(), active.size(), [](const snapshot_edge& x, const snapshot_edge& y) {
+    ogi::heap_sort_in_place(active.begin(), active.end(), [](const snapshot_edge& x, const snapshot_edge& y) {
       if (x.parent != y.parent) return x.parent < y.parent;
       return x.clade != y.clade ? x.clade < y.clade : x.child < y.child;
     });
