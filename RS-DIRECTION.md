@@ -1,5 +1,13 @@
 # Larch 3 RS implementation direction
 
+App337 / C305 is selected after verified adaptive outside storage: apply the
+same bounded two-byte representation to the inside memo without changing public
+headers or scientific contracts. The modeled additional saving is 8,016,960 bytes
+on seedtree; actual coverage and measurements remain pending. Preserve all work,
+mask, rank, readiness, checkpoint and retirement distinctions.
+[Scope](../ckit/CAMPAIGN-305.md); [actual ledger](../ogi-phylo-results/ten304-state.json).
+Count remains 1/10; immediate focused ASan/UBSan precede campaign credit.
+
 App336 / C304 implements adaptive outside-memo storage under this direction:
 N<=4095 selects two-byte exact unit responses, otherwise the eight-byte path
 remains. One admitted owner, checked full-width encoding and tile-local views
