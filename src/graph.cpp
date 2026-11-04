@@ -1,6 +1,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/leaf_set.hpp>
 #include <ogi/io/write_fd.hpp>
+#include <ogi/sort.hpp>
 #include "graph_internal.hpp"
 #include "genome_transfer.hpp"
 #include <sys/mman.h>
@@ -97,23 +98,6 @@ bool valid_text(const graph& g, text_ref text) noexcept {
 struct adjacency_item { uint64_t clade, edge; };
 bool adjacency_less(adjacency_item a, adjacency_item b) {
   return a.clade < b.clade || (a.clade == b.clade && a.edge < b.edge);
-}
-void sort_adjacency(adjacency_item* values, size_t count) {
-  auto sift = [&](size_t start, size_t end) {
-    size_t root = start;
-    while (root < end / 2) {
-      size_t child = root * 2 + 1;
-      if (child + 1 < end && adjacency_less(values[child], values[child + 1])) ++child;
-      if (!adjacency_less(values[root], values[child])) break;
-      auto tmp = values[root]; values[root] = values[child]; values[child] = tmp;
-      root = child;
-    }
-  };
-  for (size_t i = count / 2; i-- > 0;) sift(i, count);
-  for (size_t end = count; end > 1; --end) {
-    auto tmp = values[0]; values[0] = values[end - 1]; values[end - 1] = tmp;
-    sift(0, end - 1);
-  }
 }
 int reference_base(uint8_t ch) {
   switch (ch) {
@@ -269,7 +253,7 @@ bool finalize_graph_impl(graph& g, const load_options& options, error& err,
       auto e = g.outgoing[n.outgoing_begin + j];
       sort_scratch[size_t(j)] = {g.edges[e].clade, e};
     }
-    if (sort_scratch.size() > 1) sort_adjacency(sort_scratch.data(), sort_scratch.size());
+    if (sort_scratch.size() > 1) ogi::heap_sort_in_place(sort_scratch.begin(), sort_scratch.end(), adjacency_less);
     uint64_t clade = 0;
     for (uint64_t j = 0; j < n.outgoing_count; ++j) {
       if (sort_scratch[size_t(j)].clade != clade) {
@@ -498,7 +482,7 @@ bool validation_genomes(const graph& g, const load_options& options, genome_work
       if (!writes.push({position, id}, err)) return false;
       previous_position = position;
     }
-    if (!ordered) sort_adjacency(writes.data(), writes.size());
+    if (!ordered) ogi::heap_sort_in_place(writes.begin(), writes.end(), adjacency_less);
     size_t unique{};
     for (size_t j = 0; j < writes.size();) {
       auto last = j;

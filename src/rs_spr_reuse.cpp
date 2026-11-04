@@ -26,6 +26,12 @@ struct response_row {
     if(words){const auto word=words[size_t(col)];return {word>>4,uint8_t(word&15)};}
     return messages[size_t(col)];
   }
+  bool matches(uint64_t col,const message& value) const noexcept {
+    if(words)return rs_joint_detail::compare_packed_response(words[size_t(col)],value.minimum,value.states)==
+      rs_joint_detail::packed_response_match::matched;
+    const auto& original=messages[size_t(col)];
+    return original.minimum==value.minimum&&original.states==value.states;
+  }
 };
 struct checked_response_row {response_row row{};bool patched{};};
 struct responses {
@@ -119,9 +125,6 @@ bool patch_tile(const fixed_tree& whole,uint64_t suppressed,uint64_t sibling,con
   }
   return work.take(0);
 }
-bool same_response(const message& a,const message& b) noexcept {
-  return a.minimum==b.minimum&&a.states==b.states;
-}
 bool encode_cached_response(const message& value,uint64_t& out,error& err,uint64_t id,
     const char* invalid_message,const char* overflow_message) noexcept {
   if(!value.states||value.states>15)
@@ -191,11 +194,11 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
           original_sibling_row=view.frozen_row(original_sibling);
           original_target_row=frozen_outside.data+size_t(original*view.width);
         }
-        message original_parent{};
-        if(!decode_cached_response(original_parent_row[size_t(col)],original_parent,work.err,id,
-             "RS SPR cached outside response is invalid"))return false;
-        if(same_response(parent_incoming,original_parent)&&
-           same_response(part,original_sibling_row.load(col))){
+        const auto parent_match=rs_joint_detail::compare_packed_response(original_parent_row[size_t(col)],
+          parent_incoming.minimum,parent_incoming.states);
+        if(parent_match==rs_joint_detail::packed_response_match::invalid_cached_response)
+          return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside response is invalid");
+        if(parent_match==rs_joint_detail::packed_response_match::matched&&original_sibling_row.matches(col,part)){
           if(!count(report.frozen_outside_reuse_cells,1,work.err))return false;
           message original_target{};
           if(!decode_cached_response(original_target_row[size_t(col)],original_target,work.err,id,

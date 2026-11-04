@@ -1,6 +1,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/newick.hpp>
 #include <ogi/ranges.hpp>
+#include <ogi/sort.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -179,23 +180,6 @@ bool label_equal(const newick_entry& entry, wire::slice label) {
 bool index_less(label_index left, label_index right) {
   return left.hash != right.hash ? left.hash < right.hash : left.node < right.node;
 }
-void sort_index(buffer<label_index>& index) {
-  // Heapsort avoids unaccounted libc sorting buffers and recursion.
-  const auto sift = [&](size_t root, size_t count) {
-    while (root < count / 2) {
-      size_t child = root * 2 + 1;
-      if (child + 1 < count && index_less(index[child], index[child + 1])) ++child;
-      if (!index_less(index[root], index[child])) break;
-      const auto temporary = index[root]; index[root] = index[child]; index[child] = temporary;
-      root = child;
-    }
-  };
-  for (size_t i = index.size() / 2; i != 0; --i) sift(i - 1, index.size());
-  for (size_t count = index.size(); count > 1; --count) {
-    const auto temporary = index[0]; index[0] = index[count - 1]; index[count - 1] = temporary;
-    sift(0, count - 1);
-  }
-}
 
 }  // namespace
 
@@ -252,7 +236,7 @@ bool load_usher(byte_view input, byte_view reference, const load_options& option
     group_for_node[i] = __UINT64_MAX__;
     if (!entries[i].internal && !index.push({label_hash(entries[i]), i}, err)) return false;
   }
-  sort_index(index);
+  ogi::heap_sort_in_place(index.begin(), index.end(), index_less);
   plan.nodes = topology.count + 1;
   plan.edges = topology.count;  // Includes the synthetic UA-to-Newick-root edge.
   for (size_t group_id = 0; group_id < groups.size(); ++group_id) {

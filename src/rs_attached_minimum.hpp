@@ -49,5 +49,18 @@ struct attached_triple_result {
 // storage is mutated or retained.
 attached_triple_result minimum_three_attached(rs_context_detail::message,
     rs_context_detail::message,rs_context_detail::message) noexcept;
+
+enum class packed_response_match : ogi::uint8_t { invalid_cached_response, different, matched };
+// Compare the exact compact response without expanding it to a message.
+// Cached-mask validity precedes current-side guards. Wide current minima and
+// invalid masks cannot be packed, even when truncation would appear to match.
+inline packed_response_match compare_packed_response(ogi::uint64_t packed,
+    ogi::uint64_t current_minimum,ogi::uint8_t current_states) noexcept {
+  if(!(packed&15))return packed_response_match::invalid_cached_response;
+  if(current_minimum>(__UINT64_MAX__>>4)||!current_states||current_states>15)
+    return packed_response_match::different;
+  return packed==((current_minimum<<4)|ogi::uint64_t(current_states))?
+    packed_response_match::matched:packed_response_match::different;
+}
 } // namespace rs_joint_detail
 } // namespace ogi_phylo
