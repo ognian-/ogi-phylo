@@ -17,8 +17,17 @@ bool copied(uint64_t bytes,memory_budget& memory,rs_spr_metrics& report,error& e
   if(!count(report.reuse_copy_bytes,bytes,err))return false;
   memory.note_copy(bytes);return true;
 }
-// One fixed source row within a column loop; every cell still gets checked.
-struct checked_response_row {const message* data{};bool patched{};};
+// Tile-local rows own no storage. Checked acquisitions stay in get(); trusted
+// value loads follow the completed incoming or checked-column invariants.
+struct response_row {
+  const message* messages{};const uint64_t* words{};
+  bool available() const noexcept {return messages||words;}
+  message load(uint64_t col) const noexcept {
+    if(words){const auto word=words[size_t(col)];return {word>>4,uint8_t(word&15)};}
+    return messages[size_t(col)];
+  }
+};
+struct checked_response_row {response_row row{};bool patched{};};
 struct responses {
   const fixed_tree& whole;
   const buffer<uint64_t>& source_index;
@@ -28,19 +37,25 @@ struct responses {
   uint64_t width{},columns{},ready{};
   meter& work;rs_spr_metrics& report;
   bool frozen_only{};
+  ogi::span<const uint64_t> frozen_words{};
+  response_row frozen_row(uint64_t local) const noexcept {
+    const auto offset=size_t(local*width);
+    return frozen_words.count?response_row{nullptr,frozen_words.data+offset}:
+      response_row{frozen.data+offset,nullptr};
+  }
   // Address only: callers checked row indices/readiness themselves, or through
   // a completed incoming traversal. This acquires no new checked message.
-  const message* borrowed_row(uint64_t source) const noexcept {
+  response_row borrowed_row(uint64_t source) const noexcept {
     const auto patch=frozen_only?none:patch_index[size_t(source)];
-    return patch!=none?patched.data()+size_t(patch*width):
-      frozen.data+size_t(source_index[size_t(source)]*width);
+    return patch!=none?response_row{patched.data()+size_t(patch*width),nullptr}:
+      frozen_row(source_index[size_t(source)]);
   }
-  const message* get(uint64_t source,uint64_t col,checked_response_row& checked) noexcept {
-    if(!work.take())return nullptr;
+  bool get(uint64_t source,uint64_t col,checked_response_row& checked,message& out) noexcept {
+    if(!work.take())return false;
     if(source>=source_index.size()||source>=patch_index.size()||col>=columns||col>=width){
-      fail(work.err,errc::invalid_graph,source,"RS SPR reuse response index is invalid");return nullptr;
+      fail(work.err,errc::invalid_graph,source,"RS SPR reuse response index is invalid");return false;
     }
-    const bool row_ready=checked.data!=nullptr;
+    const bool row_ready=checked.row.available();
     bool is_patched{};
     if(row_ready)is_patched=checked.patched;
     else{
@@ -48,27 +63,27 @@ struct responses {
       is_patched=patch!=none;
       if(is_patched){
         if(patch>=ready||patch>=whole.nodes.size()){
-          fail(work.err,errc::invalid_graph,source,"RS SPR reuse patch is not ready");return nullptr;
+          fail(work.err,errc::invalid_graph,source,"RS SPR reuse patch is not ready");return false;
         }
       }else{
         const auto id=source_index[size_t(source)];
         if(id>=whole.nodes.size()){
-          fail(work.err,errc::invalid_graph,source,"RS SPR frozen FORM is unavailable");return nullptr;
+          fail(work.err,errc::invalid_graph,source,"RS SPR frozen FORM is unavailable");return false;
         }
       }
     }
     auto& reads=is_patched?report.patched_message_reads:report.reused_message_reads;
-    if(!count(reads,1,work.err))return nullptr;
-    const auto* row=row_ready?checked.data:borrowed_row(source);
-    const auto* result=row+size_t(col);
-    if(!result->states||result->states>15||result->minimum==none){
-      fail(work.err,errc::invalid_graph,source,"RS SPR reused attached response is invalid");return nullptr;
+    if(!count(reads,1,work.err))return false;
+    const auto row=row_ready?checked.row:borrowed_row(source);
+    const auto result=row.load(col);
+    if(!result.states||result.states>15||result.minimum==none){
+      fail(work.err,errc::invalid_graph,source,"RS SPR reused attached response is invalid");return false;
     }
-    if(result->states!=15&&result->minimum==none-1){
-      fail(work.err,errc::overflow,source,"RS SPR reused attached response overflows a state");return nullptr;
+    if(result.states!=15&&result.minimum==none-1){
+      fail(work.err,errc::overflow,source,"RS SPR reused attached response overflows a state");return false;
     }
-    if(!row_ready){checked.data=row;checked.patched=is_patched;}
-    return result;
+    if(!row_ready){checked.row=row;checked.patched=is_patched;}
+    out=result;return true;
   }
 };
 bool patch_tile(const fixed_tree& whole,uint64_t suppressed,uint64_t sibling,const buffer<uint64_t>& path,
@@ -86,11 +101,10 @@ bool patch_tile(const fixed_tree& whole,uint64_t suppressed,uint64_t sibling,con
       if(!checked_add(report.inside_node_class_cells,1,all)||!checked_add(report.patched_node_class_cells,1,changed))
         return fail(work.err,errc::overflow,id,"RS SPR patch cell counter overflows");
       report.inside_node_class_cells=all;report.patched_node_class_cells=changed;
-      const auto* a=view.get(whole.nodes[size_t(left)].source,col,left_row);
-      if(!a)return false;
-      const auto* b=view.get(whole.nodes[size_t(right)].source,col,right_row);
-      if(!b)return false;
-      const auto joined=rs_joint_detail::combine_two_attached(*a,*b);
+      message a{},b{};
+      if(!view.get(whole.nodes[size_t(left)].source,col,left_row,a))return false;
+      if(!view.get(whole.nodes[size_t(right)].source,col,right_row,b))return false;
+      const auto joined=rs_joint_detail::combine_two_attached(a,b);
       for(unsigned state=0;state<4;++state){
         if(!work.take())return false;
         if(joined.status!=rs_joint_detail::attached_pair_status::matched&&joined.failure_state==state){
@@ -132,7 +146,7 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
     const auto& node=residual.nodes[id];
     checked_response_row sibling_row{};
     const uint64_t* original_parent_row{};
-    const message* original_sibling_row{};
+    response_row original_sibling_row{};
     const uint64_t* original_target_row{};
     for(uint64_t col=0;col<view.columns;++col){
       if(!work.take()||!count(report.outside_node_class_cells,1,work.err))return false;
@@ -148,8 +162,8 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
       const auto left=residual.children[size_t(p.children_begin)],right=residual.children[size_t(p.children_begin+1)];
       const auto sibling=left==id?right:left;
       if((left!=id&&right!=id)||sibling>=residual.nodes.size())return fail(work.err,errc::invalid_graph,id,"RS SPR reused sibling is invalid");
-      const auto* part=view.get(residual.nodes[size_t(sibling)].source,col,sibling_row);
-      if(!part)return false;
+      message part{};
+      if(!view.get(residual.nodes[size_t(sibling)].source,col,sibling_row,part))return false;
       const auto& parent_incoming=incoming.data[size_t(node.parent*view.width+col)];
       if(frozen_outside.count){
         // Use the original TARGET recurrence, even when suppression changed
@@ -174,14 +188,14 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
           if((a!=original&&b!=original)||original_sibling>=view.whole.nodes.size())
             return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside sibling is invalid");
           original_parent_row=frozen_outside.data+size_t(original_parent*view.width);
-          original_sibling_row=view.frozen.data+size_t(original_sibling*view.width);
+          original_sibling_row=view.frozen_row(original_sibling);
           original_target_row=frozen_outside.data+size_t(original*view.width);
         }
         message original_parent{};
         if(!decode_cached_response(original_parent_row[size_t(col)],original_parent,work.err,id,
              "RS SPR cached outside response is invalid"))return false;
         if(same_response(parent_incoming,original_parent)&&
-           same_response(*part,original_sibling_row[size_t(col)])){
+           same_response(part,original_sibling_row.load(col))){
           if(!count(report.frozen_outside_reuse_cells,1,work.err))return false;
           message original_target{};
           if(!decode_cached_response(original_target_row[size_t(col)],original_target,work.err,id,
@@ -190,7 +204,7 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
           continue;
         }
       }
-      const auto joined=rs_joint_detail::combine_two_attached(parent_incoming,*part);
+      const auto joined=rs_joint_detail::combine_two_attached(parent_incoming,part);
       for(unsigned state=0;state<4;++state){
         if(!work.take())return false;
         if(joined.status!=rs_joint_detail::attached_pair_status::matched&&joined.failure_state==state){
@@ -320,6 +334,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
         const auto remaining=report.classes-first,columns=remaining<width?remaining:width;
         ogi::span<message> frozen_tile{frozen.data(),size_t(cells)};
         ogi::span<uint64_t> cached_tile{};
+        ogi::span<const uint64_t> active_frozen_words{};
         if(!frozen_cache.empty()){
           uint64_t offset{};
           if(!checked_mul(first/width,cells,offset)||offset>frozen_cache.size()||cells>frozen_cache.size()-offset)
@@ -328,16 +343,10 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
         }
         if(report.frozen_cache_ready){
           if(!count(report.frozen_cache_hits,1,work.err))return false;
-          // Consumers retain their full-width rows. Materialize only actual
-          // columns, and publish no partial tile to those borrowers.
-          for(uint64_t id=0;id<n;++id)for(uint64_t col=0;col<columns;++col){
-            if(!work.take()||!count(report.frozen_cache_decode_work,1,work.err))return false;
-            const auto cell=size_t(id*width+col);message value{};
-            if(!decode_cached_response(cached_tile.data[cell],value,work.err,id,
-                 "RS SPR cached inside response is invalid"))return false;
-            frozen_tile.data[cell]=value;
-          }
           if(!work.take(0))return false;
+          // Checked/trusted row reads use this immutable tile directly. The
+          // full scratch still belongs to cold construction, never hot reads.
+          active_frozen_words={cached_tile.data,cached_tile.count};
         }else{
           if(!count(report.frozen_tiles,1,work.err))return false;
           const auto before=report.inside_node_class_cells;
@@ -423,7 +432,8 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
             if(!copied(bytes,memory,report,work.err))return false;
             if(!planned)return false;
           }
-          responses view{whole,source_index,patch_index,{frozen_tile.data,frozen_tile.count},patched,width,columns,0,work,report};
+          responses view{whole,source_index,patch_index,{frozen_tile.data,frozen_tile.count},patched,width,columns,0,work,report,
+            false,active_frozen_words};
           const auto patch_begin=report.work;
           const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
           if(!count(report.reuse_patch_work,report.work-patch_begin,work.err))return false;
@@ -433,30 +443,30 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           for(size_t target=0;target<residual.nodes.size();++target){
             const auto target_source=residual.nodes[target].source;
             if(target_source==bridge)continue;
-            const message* checked_target_row{};
+            response_row checked_target_row{};
             checked_response_row checked_root_row{};
             for(uint64_t col=0;col<columns;++col){
               if(!work.take()||!count(report.target_class_cells,1,work.err))return false;
               auto& total=totals[size_t(b*n+target_source)];
               if(!first&&!col)total=0;
-              const message* x{};
-              if(col<checked_cut_columns)x=checked_cut_row.data+size_t(col);
+              message x{};
+              if(col<checked_cut_columns)x=checked_cut_row.row.load(col);
               else{
                 // The first target validates columns at their original use.
                 // This immutable row belongs only to the current cut/tile.
                 // Row readiness does not admit unvisited columns.
-                x=view.get(cuts[size_t(b)],col,checked_cut_row);if(!x)return false;
+                if(!view.get(cuts[size_t(b)],col,checked_cut_row,x))return false;
                 ++checked_cut_columns;
               }
-              const message* part{};
-              if(!target)part=view.get(target_source,col,checked_root_row);
-              else{
+              message part{};
+              if(!target){
+                if(!view.get(target_source,col,checked_root_row,part))return false;
+              }else{
                 // Incoming propagation checked each nonroot row as a sibling.
-                if(!checked_target_row)checked_target_row=view.borrowed_row(target_source);
-                part=checked_target_row+size_t(col);
+                if(!checked_target_row.available())checked_target_row=view.borrowed_row(target_source);
+                part=checked_target_row.load(col);
               }
-              if(!part)return false;
-              const auto joined=rs_joint_detail::minimum_three_attached(*x,*part,incoming[size_t(target*width+col)]);
+              const auto joined=rs_joint_detail::minimum_three_attached(x,part,incoming[size_t(target*width+col)]);
               for(unsigned state=0;state<4;++state){
                 if(!work.take())return false;
                 if(joined.status!=rs_joint_detail::attached_triple_status::matched&&joined.failure_state==state){

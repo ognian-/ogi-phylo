@@ -1,6 +1,7 @@
 #include <ogi_phylo/vcf.hpp>
 #include <ogi_phylo/wire.hpp>
 #include <ogi/ranges.hpp>
+#include <ogi/sort.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -87,10 +88,11 @@ bool bind_header(const graph& source,scratch& work,error& err) noexcept {
     return fail(err,errc::malformed,work.columns[i].offset,"VCF fixed header columns disagree with the SNP profile");
   for(size_t i=9;i<work.columns.size();++i){const auto name=work.columns[i];
     if(!name.size)return fail(err,errc::malformed,name.offset,"VCF sample name is empty");
-    size_t lo{},hi=work.names.size();
-    while(lo<hi){const auto mid=lo+(hi-lo)/2;if(compare_name(source,work.names[mid].text,name)<0)lo=mid+1;else hi=mid;}
-    if(lo==work.names.size()||compare_name(source,work.names[lo].text,name))
+    const auto found=ogi::lower_bound(work.names.begin(),work.names.end(),name,
+      [&source](const leaf_name& candidate,const wire::slice& query) noexcept {return compare_name(source,candidate.text,query)<0;});
+    if(found==work.names.end()||compare_name(source,found->text,name))
       return fail(err,errc::invalid_graph,name.offset,"VCF sample has no exact primary source leaf");
+    const auto lo=size_t(found-work.names.begin());
     if(lo+1<work.names.size()&&!compare_name(source,work.names[lo+1].text,name))
       return fail(err,errc::invalid_graph,name.offset,"VCF sample matches multiple primary leaves");
     const auto selected=work.names[lo].node;

@@ -1,6 +1,7 @@
 #include <ogi_phylo/fasta_newick.hpp>
 #include <ogi_phylo/newick.hpp>
 #include <ogi/ranges.hpp>
+#include <ogi/sort.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -255,10 +256,11 @@ bool load_impl(byte_view alignment, byte_view newick, byte_view reference,
   uint64_t matched{};
   for (size_t i=0;i<work.nodes.size();++i) {
     const auto& node=work.nodes[i]; if (node.internal) continue;
-    size_t lo{},hi=work.records.size();
-    while (lo<hi) {const auto mid=lo+(hi-lo)/2; if (compare(node,work.records[mid].name)>0) lo=mid+1; else hi=mid;}
-    if (lo==work.records.size() || compare(node,work.records[lo].name))
+    const auto found=ogi::lower_bound(work.records.begin(),work.records.end(),node,
+      [](const record& candidate,const newick_entry& query) noexcept {return compare(query,candidate.name)>0;});
+    if (found==work.records.end() || compare(node,found->name))
       return fail(err,errc::invalid_graph,node.label.offset,"Newick leaf has no exact alignment FASTA record");
+    const auto lo=size_t(found-work.records.begin());
     // Before difference counting, reuse its field as an exact-once name marker.
     if (work.records[lo].differences==absent)
       return fail(err,errc::invalid_graph,node.label.offset,"duplicate Newick leaf name");
