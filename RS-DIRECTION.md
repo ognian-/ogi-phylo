@@ -1,5 +1,10 @@
 # Larch 3 RS implementation direction
 
+C308 / App340 is selected from completed C307/App339 at **4/10 actual
+completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-308.md).
+The accumulated ASan/UBSan checkpoint gates this fifth completion and C309.
+Completed results below remain history.
+
 C307 / App339 establishes4S bounded WORK savings through hot-neutral reuse;
 first-target/cold/nonneutral checks remain. Nineteen full-seed non-time rows stay
 C306-identical: four complete TOTAL1606/UA0 witnesses, incomplete1B search and

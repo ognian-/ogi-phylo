@@ -1,5 +1,10 @@
 # ogi-phylo / larch 3 development plan
 
+C308 / App340 is selected from completed C307/App339 at **4/10 actual
+completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-308.md).
+The accumulated ASan/UBSan checkpoint gates this fifth completion and C309.
+Completed results below remain history.
+
 C307 / App339 reuses checked hot fullmask15 cut minima. Later eligible cells
 retire four state WORK gates; reads, weights and error order remain. Bounded
 controls save4S WORK; full-seed non-time rows stay unchanged. RS Release/ASan/UBSan
