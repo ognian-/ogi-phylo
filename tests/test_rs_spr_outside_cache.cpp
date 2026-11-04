@@ -311,7 +311,10 @@ void paired(const result& both,const result& fallback,const truth& value,const g
         a.reused_message_reads==b.reused_message_reads+g.build-4&&
         a.patched_message_reads==b.patched_message_reads&&
         a.reuse_plan_work==b.reuse_plan_work&&a.reuse_patch_work==b.reuse_patch_work&&
-        a.reuse_copy_bytes==b.reuse_copy_bytes&&a.structural_copies==b.structural_copies&&
+        a.reuse_copy_bytes==b.reuse_copy_bytes&&
+        a.materialized_nodes==b.materialized_nodes&&a.materialized_clade_members==b.materialized_clade_members&&
+        a.topology_copy_bytes==b.topology_copy_bytes&&a.winner_materialized_nodes==b.winner_materialized_nodes&&
+        a.winner_topology_copy_bytes==b.winner_topology_copy_bytes&&
         a.reuse_buffer_bytes==b.reuse_buffer_bytes+g.charge&&
         a.outside_node_class_cells==b.outside_node_class_cells+g.build);
 }
@@ -496,11 +499,11 @@ void boundaries(){
       const auto next=denied(edge+(mode?6:2));
       CHECK(next.outside_node_class_cells==outer.outside_node_class_cells+1);
     }
-    const auto failed=run(source,value,data,limits,6395,16*mib,1);
-    CHECK(!failed.ok&&failed.faults==2&&failed.report.frozen_cache_ready==false&&
-      failed.report.frozen_cache_bytes==1072&&failed.report.frozen_cache_init_work==66&&
-      !failed.report.frozen_outside_cache_bytes&&!failed.report.frozen_outside_cache_init_work&&
-      !failed.report.frozen_outside_node_class_cells&&!failed.report.frozen_outside_reuse_cells);
+    const auto failed_allocation=run(source,value,data,limits,6395,16*mib,1);
+    CHECK(!failed_allocation.ok&&failed_allocation.faults==2&&failed_allocation.report.frozen_cache_ready==false&&
+      failed_allocation.report.frozen_cache_bytes==1072&&failed_allocation.report.frozen_cache_init_work==66&&
+      !failed_allocation.report.frozen_outside_cache_bytes&&!failed_allocation.report.frozen_outside_cache_init_work&&
+      !failed_allocation.report.frozen_outside_node_class_cells&&!failed_allocation.report.frozen_outside_reuse_cells);
     const auto cancelled=run(source,value,data,limits,6395,16*mib,2);
     CHECK(!cancelled.ok&&cancelled.faults==2&&cancelled.report.cancelled&&
       cancelled.report.frozen_outside_cache_bytes==1072&&!cancelled.report.frozen_outside_cache_init_work&&
