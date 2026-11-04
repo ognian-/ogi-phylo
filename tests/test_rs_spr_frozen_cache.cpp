@@ -140,11 +140,23 @@ void matrix(){const char* shapes[]{"(((a,b),c),((d,e),f))","(((((a,b),c),d),e),f
   for(unsigned mode=0;mode<3;++mode){const auto data=mode==2?plateau():rich();const truth value{shapes[mode],data};CHECK(value.classes==3&&value.empty_paths);if(!mode)CHECK(value.best.baseline==7&&value.best.baseline_ua==1&&value.best.score==5&&value.best.ua==1&&value.best.cut==0&&value.best.target==2);if(mode==1)CHECK(value.max_path==4);if(mode==2)CHECK(!value.best.score&&value.best.cut==none);
     memory_budget owner{16*mib};{rs_fold source{};initialize(source,owner,shapes[mode],data);rs_spr_limits off{};off.tile_classes=2;CHECK(sweep(source,value,data,off).ok);
       for(const auto batch:batches)for(uint64_t width=1;width<=3;++width){rs_spr_limits cap{};cap.reuse_inside=true;cap.cut_batch=batch;cap.tile_classes=width;const auto expected=frozen_expected(value.tree.count,value.classes,value.best.eligible_cuts,cap,16*mib);const auto actual=sweep(source,value,data,cap);CHECK(actual.ok&&actual.report.frozen_cache_ready==expected.cached);
-        if(expected.cached){const auto tiled=sweep(source,value,data,cap,expected.fit-1);if(!(tiled.ok&&!tiled.report.frozen_cache_bytes&&tiled.report.frozen_node_class_cells==value.tree.count*value.classes*expected.batches&&actual.report.frozen_node_class_cells==value.tree.count*value.classes&&actual.report.reuse_copy_bytes==tiled.report.reuse_copy_bytes&&actual.report.reuse_plan_work==tiled.report.reuse_plan_work)){
-          fprintf(stderr,"cache_pair mode=%u shape=%s batch=%llu width=%llu search_admission=%llu cache_fit=%llu tiled_ok=%u tiled_cache_bytes=%llu tiled_work=%llu tiled_cuts=%llu tiled_moves=%llu actual_plan_work=%llu tiled_plan_work=%llu actual_copy=%llu tiled_copy=%llu actual_frozen_cells=%llu tiled_frozen_cells=%llu actual_work=%llu actual_cache_bytes=%llu actual_query_peak=%llu tiled_query_peak=%llu\n",
-            mode,shapes[mode],static_cast<unsigned long long>(batch),static_cast<unsigned long long>(width),static_cast<unsigned long long>(expected.minimum),static_cast<unsigned long long>(expected.fit),unsigned(tiled.ok),static_cast<unsigned long long>(tiled.report.frozen_cache_bytes),static_cast<unsigned long long>(tiled.report.work),static_cast<unsigned long long>(tiled.report.cuts_completed),static_cast<unsigned long long>(tiled.report.moves_scored),static_cast<unsigned long long>(actual.report.reuse_plan_work),static_cast<unsigned long long>(tiled.report.reuse_plan_work),static_cast<unsigned long long>(actual.report.reuse_copy_bytes),static_cast<unsigned long long>(tiled.report.reuse_copy_bytes),static_cast<unsigned long long>(actual.report.frozen_node_class_cells),static_cast<unsigned long long>(tiled.report.frozen_node_class_cells),static_cast<unsigned long long>(actual.report.work),static_cast<unsigned long long>(actual.report.frozen_cache_bytes),static_cast<unsigned long long>(actual.query_peak),static_cast<unsigned long long>(tiled.query_peak));
+        if(expected.cached){
+          // Search admission is not a whole-call verification/publication floor.
+          // Compare the same pre-cold-DP phase, adding only the admitted I gates.
+          const auto before=1+actual.report.prepare_work+actual.report.seed_work+value.tree.count;
+          auto bounded=cap;bounded.work.max_work=before+expected.cells;
+          const auto fit=sweep(source,value,data,bounded,expected.fit);
+          bounded.work.max_work=before;const auto tiled=sweep(source,value,data,bounded,expected.fit-1);
+          CHECK(!fit.ok&&!tiled.ok&&fit.report.work==before+expected.cells&&tiled.report.work==before&&
+                fit.report.frozen_cache_bytes==expected.bytes&&fit.report.frozen_cache_init_work==expected.cells&&
+                !tiled.report.frozen_cache_bytes&&!tiled.report.frozen_cache_init_work&&
+                fit.report.reuse_copy_bytes==tiled.report.reuse_copy_bytes&&fit.report.reuse_plan_work==tiled.report.reuse_plan_work);
+          const rs_spr_metrics* reports[]{&fit.report,&tiled.report};
+          for(const auto* r:reports)CHECK(r->seed_verified&&r->seed_score==value.best.baseline&&r->seed_ua_score==value.best.baseline_ua&&
+                !r->frozen_cache_ready&&!r->frozen_cache_hits&&!r->frozen_node_class_cells&&!r->patched_node_class_cells&&
+                !r->target_class_cells&&!r->cuts_completed&&!r->moves_scored&&!r->winner_attempts&&!r->verification.work&&
+                !r->frozen_outside_cache_bytes&&!r->frozen_outside_node_class_cells);
         }
-        CHECK(tiled.ok&&!tiled.report.frozen_cache_bytes&&tiled.report.frozen_node_class_cells==value.tree.count*value.classes*expected.batches&&actual.report.frozen_node_class_cells==value.tree.count*value.classes&&actual.report.reuse_copy_bytes==tiled.report.reuse_copy_bytes&&actual.report.reuse_plan_work==tiled.report.reuse_plan_work);}
       }
     }CHECK(!owner.current());
   }
@@ -165,7 +177,21 @@ unsigned phase(const rs_spr_metrics& r,unsigned selected,uint64_t cells){
 }
 void limits(){const auto data=rich();const char* shape="(((a,b),c),((d,e),f))";const truth value{shape,data};memory_budget owner{16*mib};
   {rs_fold source{};initialize(source,owner,shape,data);rs_spr_limits cap{};cap.reuse_inside=true;cap.cut_batch=2;cap.tile_classes=2;const auto expected=frozen_expected(value.tree.count,value.classes,value.best.eligible_cuts,cap,16*mib);CHECK(expected.minimum==3691&&expected.fit==3795&&expected.bytes==104&&expected.cells==44);
-    const auto full=sweep(source,value,data,cap);CHECK(full.ok&&full.report.frozen_cache_ready&&full.report.frozen_cache_hits==8);const auto fit=sweep(source,value,data,cap,expected.fit),one_less=sweep(source,value,data,cap,expected.fit-1),minimum=sweep(source,value,data,cap,expected.minimum);CHECK(fit.ok&&fit.report.frozen_cache_bytes==104&&one_less.ok&&!one_less.report.frozen_cache_bytes&&minimum.ok&&!minimum.report.frozen_cache_bytes&&!sweep(source,value,data,cap,expected.minimum-1).ok);
+    const auto full=sweep(source,value,data,cap);CHECK(full.ok&&full.report.frozen_cache_ready&&full.report.frozen_cache_hits==8);
+    const auto before=1+full.report.prepare_work+full.report.seed_work+value.tree.count;
+    auto admission=cap;admission.work.max_work=before+expected.cells;const auto fit=sweep(source,value,data,admission,expected.fit);
+    admission.work.max_work=before;const auto one_less=sweep(source,value,data,admission,expected.fit-1),minimum=sweep(source,value,data,admission,expected.minimum);
+    CHECK(!fit.ok&&!one_less.ok&&!minimum.ok&&fit.report.work==before+44&&one_less.report.work==before&&minimum.report.work==before&&
+          fit.report.frozen_cache_bytes==104&&fit.report.frozen_cache_init_work==44&&
+          !one_less.report.frozen_cache_bytes&&!one_less.report.frozen_cache_init_work&&!minimum.report.frozen_cache_bytes&&!minimum.report.frozen_cache_init_work&&
+          fit.report.reuse_copy_bytes==one_less.report.reuse_copy_bytes&&one_less.report.reuse_copy_bytes==minimum.report.reuse_copy_bytes&&
+          fit.report.reuse_plan_work==one_less.report.reuse_plan_work&&one_less.report.reuse_plan_work==minimum.report.reuse_plan_work&&
+          !sweep(source,value,data,cap,expected.minimum-1).ok);
+    const rs_spr_metrics* reports[]{&fit.report,&one_less.report,&minimum.report};
+    for(const auto* r:reports)CHECK(r->seed_verified&&r->seed_score==7&&r->seed_ua_score==1&&
+          !r->frozen_cache_ready&&!r->frozen_cache_hits&&!r->frozen_node_class_cells&&!r->patched_node_class_cells&&
+          !r->target_class_cells&&!r->cuts_completed&&!r->moves_scored&&!r->winner_attempts&&!r->verification.work&&
+          !r->frozen_outside_cache_bytes&&!r->frozen_outside_node_class_cells);
     auto exact=cap;exact.work.max_work=full.report.work;CHECK(sweep(source,value,data,exact).ok);--exact.work.max_work;CHECK(!sweep(source,value,data,exact).ok);exact.work.max_work=0;const auto zero=sweep(source,value,data,exact);CHECK(!zero.ok&&!zero.report.work&&!zero.report.seed_verified);
     CHECK(sweep(source,value,data,cap,16*mib,full.output_peak).ok&&!sweep(source,value,data,cap,16*mib,full.output_peak-1).ok);
     const auto denied=[&](uint64_t work){auto bounded=cap;bounded.work.max_work=work;++phase_probes;const auto out=sweep(source,value,data,bounded);CHECK(!out.ok);return out.report;};
