@@ -8,7 +8,7 @@ namespace {
 namespace oracle=rs_spr_batch_test;
 namespace fixture=rs_context_test;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
-constexpr uint64_t base_bytes=3131,inside_bytes=352,outside_bytes=100,both_fit=3583;
+constexpr uint64_t base_bytes=3131,inside_bytes=100,outside_bytes=100,both_fit=3331;
 constexpr uint64_t padded=42,valid=28,exact_hits=25;
 const char* stage="start";
 uint64_t complete_cases{},incomplete_cases{},prefix_calls{},pack_edges{},retired_sources{};
@@ -149,10 +149,10 @@ void fit_and_pack(const truth& value,const fixture::domain& data){
   stage="compact charge, full WORK and complete-versus-pack prefixes";memory_budget owner{16*mib};
   {
     rs_fold source{};initialize(source,owner,value,data);const auto held=owner.current();const auto limits=policy();
-    const auto full=run(source,value,data,limits),inside=run(source,value,data,limits,3483);
-    const auto one_less=run(source,value,data,limits,3582),uncached=run(source,value,data,limits,3482);
-    CHECK(full.ok&&inside.ok&&one_less.ok&&uncached.ok&&full.query_peak==3583&&
-          inside.query_peak==3483&&one_less.query_peak==3483&&uncached.query_peak==3131);
+    const auto full=run(source,value,data,limits),inside=run(source,value,data,limits,3231);
+    const auto one_less=run(source,value,data,limits,3330),uncached=run(source,value,data,limits,3230);
+    CHECK(full.ok&&inside.ok&&one_less.ok&&uncached.ok&&full.query_peak==3331&&
+          inside.query_peak==3231&&one_less.query_peak==3231&&uncached.query_peak==3131);
     CHECK(full.r.work+4*exact_hits==inside.r.work+padded+7*valid-5*4&&
           full.r.work==inside.r.work+118&&one_less.r.work==inside.r.work&&
           full.r.reuse_buffer_bytes==inside.r.reuse_buffer_bytes+outside_bytes&&
@@ -233,6 +233,6 @@ void retired(const truth& value,const fixture::domain& data){
 int main(){
   const auto data=observations();const truth value{data};fit_and_pack(value,data);retired(value,data);
   CHECK(complete_cases==10&&incomplete_cases==prefix_calls+5&&pack_edges==6&&retired_sources==1);
-  printf("compact_cache complete=10 intended_incomplete=%llu pack_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 inside_bytes=352 outside_bytes=100 fit=3583 fallback=3582 TOTAL=9 UA=1 J=25 extra_WORK=118\n",
+  printf("compact_cache complete=10 intended_incomplete=%llu pack_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 inside_bytes=100 outside_bytes=100 fit=3331 fallback=3330 TOTAL=9 UA=1 J=25 extra_WORK=118\n",
     static_cast<unsigned long long>(incomplete_cases),static_cast<unsigned long long>(prefix_calls));
 }

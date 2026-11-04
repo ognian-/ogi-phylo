@@ -135,14 +135,14 @@ result run(const rs_fold& source,const truth& expected,const fixture::domain& da
         if(limits.reuse_inside){
           const auto capacity=expected.positive<limits.cut_batch?expected.positive:limits.cut_batch;
           const auto batches=(expected.positive+capacity-1)/capacity;
-          const bool cached=expected.tree.leaves==6&&query_limit>=4795;
+          const bool cached=expected.tree.leaves==6&&query_limit>=4399;
           CHECK(r.reuse_enabled&&r.max_tile_classes==3&&r.tiles==2*expected.positive&&
                 r.reuse_positive_cuts==expected.positive&&r.reuse_batch_capacity==capacity&&
                 r.reuse_batches==batches&&r.reuse_plan_replays==r.tiles&&
                 r.reused_message_reads==4*(expected.residuals+2*expected.roots)&&
                 r.patched_message_reads==4*(2*expected.paths-expected.roots)&&
                 r.patched_node_class_cells==4*expected.paths);
-          CHECK(r.frozen_cache_ready==cached&&r.frozen_cache_bytes==(cached?544u:0u)&&
+          CHECK(r.frozen_cache_ready==cached&&r.frozen_cache_bytes==(cached?148u:0u)&&
                 r.frozen_cache_init_work==(cached?66u:0u)&&
                 r.frozen_cache_hits==(cached?8u:0u)&&r.frozen_tiles==(cached?2:2*batches)&&
                 r.frozen_node_class_cells==4*expected.tree.count*(cached?1:batches)&&
@@ -230,16 +230,16 @@ void balanced(){
   {
     rs_fold source{};initialize(source,owner,shape,expected,data);const auto owned=owner.current();
     const auto limits=policy(true,2);
-    const auto cached=run(source,expected,data,limits,4795);
-    const auto tiled=run(source,expected,data,limits,4794);
-    CHECK(cached.ok&&tiled.ok&&cached.query_peak==4795&&tiled.query_peak==4251&&
+    const auto cached=run(source,expected,data,limits,4399);
+    const auto tiled=run(source,expected,data,limits,4398);
+    CHECK(cached.ok&&tiled.ok&&cached.query_peak==4399&&tiled.query_peak==4251&&
           cached.report.reused_message_reads==376&&cached.report.patched_message_reads==64&&
           cached.report.reuse_copy_bytes==tiled.report.reuse_copy_bytes&&
           cached.report.reuse_plan_work==tiled.report.reuse_plan_work&&
           cached.report.reuse_patch_work==tiled.report.reuse_patch_work);
     CHECK(run(source,expected,data,policy(false,2)).ok);
-    target_prefixes(source,expected,data,limits,4795,cached,1,30,6,true);
-    target_prefixes(source,expected,data,limits,4794,tiled,1,30,6,true);
+    target_prefixes(source,expected,data,limits,4399,cached,1,30,6,true);
+    target_prefixes(source,expected,data,limits,4398,tiled,1,30,6,true);
     CHECK(owner.current()==owned);
   }
   CHECK(!owner.current());
@@ -249,7 +249,7 @@ void balanced(){
   const auto reordered=observations(true);const truth reverse{shape,reordered};
   {
     rs_fold source{};initialize(source,owner,shape,reverse,reordered);
-    CHECK(run(source,reverse,reordered,policy(true,2),4795).ok);
+    CHECK(run(source,reverse,reordered,policy(true,2),4399).ok);
   }
   CHECK(!owner.current());
 }

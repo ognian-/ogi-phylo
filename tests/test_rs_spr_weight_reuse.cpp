@@ -149,7 +149,7 @@ cache_geometry storage_model(const truth& expected, rs_spr_limits limits, uint64
       n*sizeof(rs_context_detail::fixed_node) + (n-1)*sizeof(uint64_t);
   out.minimum = 27 + prior + out.buffers; //11-byte query keeper plus its16-byte header.
   out.cells = out.tiles*n*width;
-  out.bytes = 16 + out.cells*sizeof(uint64_t);
+  out.bytes = 16 + out.cells*(n<=4095?2:8);
   out.fit = out.minimum + out.bytes;
   out.cached = n<=(__UINT64_MAX__>>4) && out.tiles > 1 && out.batches > 1 && query_bytes >= out.fit;
   return out;
@@ -256,7 +256,7 @@ outcome run(const rs_fold& source, const truth& expected, const fixture::domain&
           while(oc_nc<oc_n)oc_nc*=2;while(oc_ec<oc_n-1)oc_ec*=2;while(oc_n>oc_hc/2)oc_hc*=2;
           const auto oc_prior=80+oc_nc*48+oc_ec*8+oc_hc*8+2*oc_n*8;
           const auto oc_buffers=160+oc_cap*oc_n*8+oc_cap*8+2*oc_n*8+3*oc_n*oc_w*16+oc_w*32+oc_n*48+(oc_n-1)*8;
-          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*8;oc_outside_charge=16+oc_i*(oc_n<=4095?2:8);oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
+          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*(oc_n<=4095?2:8);oc_outside_charge=16+oc_i*(oc_n<=4095?2:8);oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
           oc_on=oc_n<=(__UINT64_MAX__>>4)&&oc_k>oc_cap&&oc_t>1&&query.limit()>=oc_need;
         }
         CHECK(r.frozen_outside_cache_bytes==(oc_on?oc_outside_charge:0)&&
@@ -321,10 +321,10 @@ void bounds(const rs_fold& source, const truth& expected, const fixture::domain&
   const auto stopped = run(source, expected, data, cancel);
   CHECK(!stopped.ok && stopped.report.cancelled && !stopped.report.work && !stopped.report.seed_verified);
   const auto model = storage_model(expected, policy(2, 2), 16*mib);
-  CHECK(model.minimum == 3691 && model.fit == 4059 && model.bytes == 368 && model.cells == 44);
-  const auto fit = run(source, expected, data, policy(2, 2), 4059);
-  const auto tiled = run(source, expected, data, policy(2, 2), 4058);
-  CHECK(fit.ok && fit.report.frozen_cache_ready && fit.report.frozen_cache_bytes == 368 &&
+  CHECK(model.minimum == 3691 && model.fit == 3795 && model.bytes == 104 && model.cells == 44);
+  const auto fit = run(source, expected, data, policy(2, 2), 3795);
+  const auto tiled = run(source, expected, data, policy(2, 2), 3794);
+  CHECK(fit.ok && fit.report.frozen_cache_ready && fit.report.frozen_cache_bytes == 104 &&
         tiled.ok && !tiled.report.frozen_cache_ready && !tiled.report.frozen_cache_bytes &&
         fit.report.frozen_node_class_cells == 33 && tiled.report.frozen_node_class_cells == 165 &&
         fit.report.reuse_copy_bytes == tiled.report.reuse_copy_bytes &&
@@ -478,7 +478,7 @@ int main() {
   printf("spr_weight_reuse complete_cases=%llu intended_incomplete=%llu geometry=%llu cached=%llu owned_checkpoints=%llu "
          "weighted_variants=2 classes=3 primary_weights=4/2/1 reordered_weights=1/4/2 "
          "primary=13/1_to_9/1_cut0_target2 reordered=12/2_to_8/2_cut3_target5 "
-         "tile_widths=1/2/3 batches=1/2/3/64 cache_fit=4059 fallback=4058 metadata_lookups=not_instrumented\n",
+         "tile_widths=1/2/3 batches=1/2/3/64 cache_fit=3795 fallback=3794 metadata_lookups=not_instrumented\n",
          static_cast<unsigned long long>(successes), static_cast<unsigned long long>(incomplete),
          static_cast<unsigned long long>(geometries), static_cast<unsigned long long>(cached_runs),
          static_cast<unsigned long long>(checkpoints));

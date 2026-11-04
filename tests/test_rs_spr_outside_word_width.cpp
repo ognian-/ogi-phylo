@@ -103,15 +103,15 @@ rs_spr_metrics tiny_run(const rs_fold& source,const fixture::domain& data,
             r.verification.score==9&&r.verification.ua_score==1&&
             r.materialized_nodes==7&&r.materialized_clade_members==oracle::clade_volume(expected.tree)&&
             r.topology_copy_bytes==oracle::topology_bytes(expected.tree));
-      const bool outside=reuse&&bytes==3583;
+      const bool outside=reuse&&bytes==3331;
       CHECK(r.frozen_outside_cache_word_bytes==(outside?2u:0u)&&
             r.frozen_outside_cache_bytes==(outside?100u:0u)&&r.frozen_outside_cache_ready==outside&&
             r.frozen_outside_cache_init_work==(outside?42u:0u)&&
             r.frozen_outside_node_class_cells==(outside?28u:0u)&&
             r.frozen_outside_cache_encode_work==(outside?28u:0u)&&
             r.frozen_outside_reuse_cells==(outside?25u:0u));
-      if(reuse)CHECK(r.frozen_cache_bytes==352&&r.frozen_cache_ready&&r.frozen_cache_init_work==42&&
-                    r.frozen_cache_encode_work==28&&r.frozen_cache_hits==4&&query.peak()==(outside?3583u:3483u));
+      if(reuse)CHECK(r.frozen_cache_bytes==100&&r.frozen_cache_ready&&r.frozen_cache_init_work==42&&
+                    r.frozen_cache_encode_work==28&&r.frozen_cache_hits==4&&query.peak()==(outside?3331u:3231u));
       else CHECK(!r.frozen_cache_bytes&&!r.frozen_cache_ready&&!r.reuse_enabled);
       oracle::same_topology(winner,expected.tree);tiny_observations(winner,data);
       CHECK(&winner.observations()==&source.observations());rs_score_metrics score{};
@@ -138,7 +138,7 @@ void tiny(){
             source.initialize(input,{.memory=&owner},rs_normalization::input_order_left_comb,{},r,err));}
     oracle::same_topology(source,tree,true);tiny_observations(source,data);const auto baseline=owner.current();
     const auto direct=tiny_run(source,data,expected,16*mib,false);
-    const auto packed=tiny_run(source,data,expected,3583,true),inside=tiny_run(source,data,expected,3582,true);
+    const auto packed=tiny_run(source,data,expected,3331,true),inside=tiny_run(source,data,expected,3330,true);
     CHECK(direct.work&&packed.work==inside.work+118&&packed.reuse_buffer_bytes==inside.reuse_buffer_bytes+100&&
           packed.reused_message_reads==inside.reused_message_reads+24&&
           packed.patched_message_reads==inside.patched_message_reads&&
@@ -158,7 +158,7 @@ geometry storage(uint64_t n){
   uint64_t nc=16,ec=16,hc=16;while(nc<n)nc*=2;while(ec<n-1)ec*=2;while(n>hc/2)hc*=2;
   const auto prior=80+nc*48+ec*8+hc*8+2*n*8;
   const auto buffers=160+n*8+8+2*n*8+3*n*16+32+n*48+(n-1)*8;
-  g.base=27+prior+buffers;g.inside=16+8*g.I;g.outside=16+g.width*g.I;
+  g.base=27+prior+buffers;g.inside=16+g.width*g.I;g.outside=16+g.width*g.I;
   g.fit=g.base+g.inside+g.outside;g.hypothetical=g.base+g.inside+16+2*g.I;return g;
 }
 bool balanced_graph(graph& out,memory_budget& memory,const geometry& g,error& err){
@@ -245,7 +245,7 @@ rs_spr_metrics large_run(const rs_fold& source,const geometry& g,uint64_t bytes,
 }
 void large(uint64_t n){
   stage=n==4095?"actual narrow boundary":"actual wide boundary/failure";const auto g=storage(n);
-  if(n==4095)CHECK(g.base==884891&&g.inside==65536&&g.outside==16396&&g.fit==966823);
+  if(n==4095)CHECK(g.base==884891&&g.inside==16396&&g.outside==16396&&g.fit==917683);
   else CHECK(n==4097&&g.base==1147323&&g.inside==65568&&g.outside==65568&&g.fit==1278459&&g.hypothetical==1229295);
   memory_budget owner{64*mib};
   {
@@ -255,7 +255,8 @@ void large(uint64_t n){
             rs_normalization::input_order_left_comb,{},r,err));}
     large_observations(source,g);const auto owned=owner.current();
     const auto active=large_run(source,g,g.fit,prefix_work);
-    CHECK(active.work==prefix_work&&active.frozen_cache_bytes==g.inside&&active.frozen_cache_init_work==g.I&&
+    CHECK(active.work==prefix_work&&active.frozen_cache_bytes==g.inside&&active.frozen_cache_init_work==g.I&&active.frozen_cache_ready&&
+          active.frozen_cache_encode_work==g.I&&active.frozen_cache_hits>0&&
           active.frozen_outside_cache_word_bytes==g.width&&active.frozen_outside_cache_bytes==g.outside&&
           active.frozen_outside_reuse_cells>0);
     const auto edge=1+active.prepare_work+active.seed_work+g.n+g.I;CHECK(edge>1&&edge+1<prefix_work);
@@ -268,6 +269,12 @@ void large(uint64_t n){
             r.frozen_outside_cache_init_work==(i==2?1u:0u));++init_edges;
     }
     if(n==4097){
+      const auto inside_nofit=large_run(source,g,g.base+16+2*g.I,prefix_work);
+      CHECK(g.base+16+2*g.I==1163727&&inside_nofit.work==prefix_work&&
+            !inside_nofit.frozen_cache_bytes&&!inside_nofit.frozen_cache_init_work&&
+            !inside_nofit.frozen_cache_encode_work&&!inside_nofit.frozen_cache_hits&&!inside_nofit.frozen_cache_ready&&
+            !inside_nofit.frozen_outside_cache_word_bytes&&!inside_nofit.frozen_outside_cache_bytes&&
+            !inside_nofit.frozen_outside_cache_ready);
       const auto nofit=large_run(source,g,g.hypothetical,prefix_work);
       CHECK(nofit.work==prefix_work&&nofit.frozen_cache_ready&&nofit.frozen_cache_bytes==g.inside&&
             !nofit.frozen_outside_cache_word_bytes&&!nofit.frozen_outside_cache_bytes&&
@@ -293,6 +300,6 @@ void large(uint64_t n){
 } // namespace
 int main(){
   scalar_boundaries();tiny();large(4095);large(4097);
-  CHECK(complete_cases==3&&incomplete_cases==11&&init_edges==6&&fault_cases==2&&scalar_cases==3);
-  puts("outside_word_width complete=3 intended_incomplete=11 actual_boundary_sources=2 init_edges=6 wide_faults=2 scalar_literals=3 tiny_TOTAL=9 tiny_UA=1 fit=3583 fallback=3582 widths=0/2/8: PASS");
+  CHECK(complete_cases==3&&incomplete_cases==12&&init_edges==6&&fault_cases==2&&scalar_cases==3);
+  puts("outside_word_width complete=3 intended_incomplete=12 actual_boundary_sources=2 init_edges=6 wide_faults=2 scalar_literals=3 tiny_TOTAL=9 tiny_UA=1 fit=3331 fallback=3330 widths=0/2/8: PASS");
 }

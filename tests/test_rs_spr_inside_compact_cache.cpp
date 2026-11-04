@@ -8,7 +8,7 @@ namespace {
 namespace oracle=rs_spr_batch_test;
 namespace fixture=rs_context_test;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
-constexpr uint64_t base_bytes=3131,memo_bytes=352,inside_fit=3483,both_fit=3583;
+constexpr uint64_t base_bytes=3131,memo_bytes=100,inside_fit=3231,both_fit=3331;
 const char* stage="start";
 uint64_t complete_cases{},incomplete_cases{},prefix_calls{},pack_edges{},hot_read_edges{},retired_sources{};
 [[noreturn]] void failed(const char* text,int line){
@@ -154,7 +154,7 @@ void prefixes(const rs_fold& source,const truth& value,const fixture::domain& da
         if(counter(denied(mid))>=wanted_counter)high=mid;else low=mid;}
       CHECK(high&&high<full_work);const auto before=denied(high-1),at=denied(high);edge[i]=high;
       CHECK(counter(before)==wanted_counter-1&&counter(at)==wanted_counter&&before.work==high-1&&at.work==high&&
-            at.seed_verified&&!at.winner_attempts&&at.frozen_cache_bytes==352&&
+            at.seed_verified&&!at.winner_attempts&&at.frozen_cache_bytes==100&&
             at.frozen_cache_init_work==42&&!at.frozen_outside_cache_bytes);
       const bool tail=i>=3;
       if(!hot){
@@ -184,10 +184,10 @@ void controls(const truth& value,const fixture::domain& data){
   stage="compact fit and WORK";memory_budget owner{16*mib};
   {
     rs_fold source{};initialize(source,owner,value,data);const auto held=owner.current();
-    const auto inside=run(source,value,data,policy(),3483),uncached=run(source,value,data,policy(),3482);
-    const auto both=run(source,value,data,policy(),3583),fallback=run(source,value,data,policy(),3582);
-    CHECK(inside.ok&&uncached.ok&&both.ok&&fallback.ok&&inside.query_peak==3483&&
-          uncached.query_peak==base_bytes&&both.query_peak==3583&&fallback.query_peak==3483);
+    const auto inside=run(source,value,data,policy(),3231),uncached=run(source,value,data,policy(),3230);
+    const auto both=run(source,value,data,policy(),3331),fallback=run(source,value,data,policy(),3330);
+    CHECK(inside.ok&&uncached.ok&&both.ok&&fallback.ok&&inside.query_peak==3231&&
+          uncached.query_peak==base_bytes&&both.query_peak==3331&&fallback.query_peak==3231);
     CHECK(inside.r.frozen_cache_encode_work==28&&
           inside.r.work+178==uncached.r.work&&both.r.work==inside.r.work+118&&
           fallback.r.work==inside.r.work&&both.r.reuse_buffer_bytes==inside.r.reuse_buffer_bytes+100);
@@ -237,6 +237,6 @@ void retirement(const truth& value,const fixture::domain& data){
 int main(){
   const auto data=observations();const truth value{data};controls(value,data);retirement(value,data);
   CHECK(complete_cases==9&&incomplete_cases==prefix_calls+3&&pack_edges==6&&hot_read_edges==6&&retired_sources==1);
-  printf("inside_compact complete=9 intended_incomplete=%llu pack_edges=6 hot_read_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 P=28 inside_bytes=352 inside_fit=3483 both_fit=3583 TOTAL=9 UA=1 conversion_WORK=28 cache_delta=-178\n",
+  printf("inside_compact complete=9 intended_incomplete=%llu pack_edges=6 hot_read_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 P=28 inside_bytes=100 inside_fit=3231 both_fit=3331 TOTAL=9 UA=1 conversion_WORK=28 cache_delta=-178\n",
     static_cast<unsigned long long>(incomplete_cases),static_cast<unsigned long long>(prefix_calls));
 }

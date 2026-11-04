@@ -63,7 +63,7 @@ frozen_geometry frozen_expected(uint64_t n,uint64_t classes,uint64_t positive,rs
   const auto prior=5*uint64_t{16}+fixture_capacity(n)*sizeof(rs_context_detail::fixed_node)+fixture_capacity(n-1)*sizeof(uint64_t)+hash_capacity*sizeof(uint64_t)+2*n*sizeof(uint64_t);
   out.tiled_bytes=10*uint64_t{16}+capacity*n*sizeof(uint64_t)+capacity*sizeof(uint64_t)+2*n*sizeof(uint64_t)+3*n*width*sizeof(rs_context_detail::message)+width*sizeof(rs_context_detail::cost_row)+n*sizeof(rs_context_detail::fixed_node)+(n-1)*sizeof(uint64_t);
   out.minimum=27+prior+out.tiled_bytes; // This fixture owns an11-byte query sentinel plus its16-byte header.
-  out.cells=out.tiles*n*width;out.bytes=16+out.cells*sizeof(uint64_t);out.fit=out.minimum+out.bytes;
+  out.cells=out.tiles*n*width;out.bytes=16+out.cells*(n<=4095?2:8);out.fit=out.minimum+out.bytes;
   out.cached=n<=(__UINT64_MAX__>>4)&&out.tiles>1&&out.batches>1&&query_bytes>=out.fit;return out;
 }
 struct outcome {bool ok{};rs_spr_metrics report{};uint64_t query_peak{},output_peak{};};
@@ -83,7 +83,7 @@ outcome sweep(const rs_fold& source,const truth& value,const fixture::domain& da
           while(oc_nc<oc_n)oc_nc*=2;while(oc_ec<oc_n-1)oc_ec*=2;while(oc_n>oc_hc/2)oc_hc*=2;
           const auto oc_prior=80+oc_nc*48+oc_ec*8+oc_hc*8+2*oc_n*8;
           const auto oc_buffers=160+oc_cap*oc_n*8+oc_cap*8+2*oc_n*8+3*oc_n*oc_w*16+oc_w*32+oc_n*48+(oc_n-1)*8;
-          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*8;oc_outside_charge=16+oc_i*(oc_n<=4095?2:8);oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
+          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*(oc_n<=4095?2:8);oc_outside_charge=16+oc_i*(oc_n<=4095?2:8);oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
           oc_on=oc_n<=(__UINT64_MAX__>>4)&&oc_k>oc_cap&&oc_t>1&&query.limit()>=oc_need;
         }
         CHECK(r.frozen_outside_cache_bytes==(oc_on?oc_outside_charge:0)&&

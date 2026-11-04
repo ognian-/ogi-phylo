@@ -137,7 +137,7 @@ attempt run(const rs_fold& source,const truth& expected,const fixture::domain& i
           while(oc_nc<oc_n)oc_nc*=2;while(oc_ec<oc_n-1)oc_ec*=2;while(oc_n>oc_hc/2)oc_hc*=2;
           const auto oc_prior=80+oc_nc*48+oc_ec*8+oc_hc*8+2*oc_n*8;
           const auto oc_buffers=160+oc_cap*oc_n*8+oc_cap*8+2*oc_n*8+3*oc_n*oc_w*16+oc_w*32+oc_n*48+(oc_n-1)*8;
-          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*8;oc_outside_charge=16+oc_i*(oc_n<=4095?2:8);oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
+          oc_i=oc_n*oc_w*oc_t;oc_q=oc_n*oc_c;oc_charge=16+oc_i*(oc_n<=4095?2:8);oc_outside_charge=16+oc_i*(oc_n<=4095?2:8);oc_need=27+oc_prior+oc_buffers+oc_charge+oc_outside_charge;
           oc_on=oc_n<=(__UINT64_MAX__>>4)&&oc_k>oc_cap&&oc_t>1&&query.limit()>=oc_need;
         }
         CHECK(r.frozen_outside_cache_bytes==(oc_on?oc_outside_charge:0)&&
@@ -175,7 +175,7 @@ void gates(const rs_fold& source,const truth& expected,const fixture::domain& in
   if(complete.frozen_outside_cache_ready)full_work=complete.work+4*complete.frozen_outside_reuse_cells-complete.frozen_outside_cache_init_work-complete.frozen_outside_cache_encode_work-(6*complete.frozen_outside_node_class_cells-5*complete.classes);
   // These legacy pair gates deliberately exercise the inside-only fallback.
   const auto threshold=[&](bool patch,uint64_t wanted){uint64_t low{},high=full_work;
-    const auto probe=[&](uint64_t cap){auto limits=policy(2);limits.work.max_work=cap;++prefix_probes;const auto r=run(source,expected,input,limits,4059);CHECK(!r.ok);return patch?r.report.patched_node_class_cells:r.report.outside_node_class_cells;};
+    const auto probe=[&](uint64_t cap){auto limits=policy(2);limits.work.max_work=cap;++prefix_probes;const auto r=run(source,expected,input,limits,3795);CHECK(!r.ok);return patch?r.report.patched_node_class_cells:r.report.outside_node_class_cells;};
     while(high-low>1){const auto mid=low+(high-low)/2;if(probe(mid)>=wanted)high=mid;else low=mid;}
     CHECK(high<full_work&&probe(high-1)==wanted-1&&probe(high)==wanted);return high;
   };

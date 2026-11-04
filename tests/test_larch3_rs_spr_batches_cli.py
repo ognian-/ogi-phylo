@@ -104,7 +104,7 @@ class RsSprBatchesCli(unittest.TestCase):
         tiled = (10 * 16 + capacity * 11 * 8 + capacity * 8 + 2 * 11 * 8 +
                  3 * 11 * 2 * 16 + 2 * 32 + 11 * 48 + 10 * 8)
         cache_cells = 2 * 11 * 2
-        cache_charge = cache_cells * 8 + 16
+        cache_charge = cache_cells * 2 + 16
         # prepare_tree retains capacities16nodes/16children/32source-index;
         # the dense source-index/subtree arrays each hold11 words.
         preceding = (16 * 48 + 16) + (16 * 8 + 16) + (32 * 8 + 16) + 2 * (11 * 8 + 16)
@@ -306,7 +306,7 @@ class RsSprBatchesCli(unittest.TestCase):
             # threshold selects the live tiled path and must still score5/1.
             _, _, tiled_bytes, _, cache_charge, preceding = self.frozen_geometry(2)
             minimum_tiled, exact_cache = preceding + tiled_bytes, preceding + tiled_bytes + cache_charge
-            self.assertEqual((minimum_tiled, exact_cache), (3664, 4032))
+            self.assertEqual((minimum_tiled, exact_cache), (3664, 3768))
             for query_cap, cached in ((exact_cache, True), (exact_cache - 1, False), (minimum_tiled, False)):
                 actual, command = self.produce(source, None, 1, 2, ("--score-bytes", str(query_cap)))
                 admitted = self.descent(actual, command, "retained_incomplete", 5, 1, 1, 1, "sweep_limit")
