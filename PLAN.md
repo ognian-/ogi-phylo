@@ -1,5 +1,9 @@
 # ogi-phylo / larch 3 development plan
 
+C306 / App338 is selected from completed C305/App337 at **2/10 actual
+completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-306.md).
+This campaign is uncredited; the completed results below remain history.
+
 App337 / C305 implements two-byte inside-memo storage for unit trees with
 N<=4095, retaining eight-byte fallback and full-width scratch. Public headers,
 metrics and ordered work/error/rank/readiness/publication/owner contracts remain;
