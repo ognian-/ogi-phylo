@@ -1,5 +1,9 @@
 # ogi-phylo / larch 3 development plan
 
+C307 / App339 is selected from completed C306/App338 at **3/10 actual
+completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-307.md).
+This campaign is uncredited; completed results below remain history.
+
 C306 / App338 reuses checked same-storage sibling rows, skipping only duplicate
 physical comparison. Logical work, storage, checkpoints and non-time science
 fields remain C305-identical. Release/ASan passed; ordinary RS UBSan awaits

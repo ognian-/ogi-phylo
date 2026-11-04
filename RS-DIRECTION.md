@@ -1,5 +1,9 @@
 # Larch 3 RS implementation direction
 
+C307 / App339 is selected from completed C306/App338 at **3/10 actual
+completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-307.md).
+This campaign is uncredited; completed results below remain history.
+
 C306 / App338 skips duplicate physical sibling comparisons only for proven row
 aliases; logical WORK/error gates and storage remain held. Four complete
 TOTAL1606/UA0 witnesses remain; 1B search is incomplete, without improvement or
