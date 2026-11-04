@@ -1,5 +1,6 @@
 #include <ogi_phylo/anchored.hpp>
 #include <ogi/ranges.hpp>
+#include <ogi/sort.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -13,22 +14,6 @@ bool sum(uint64_t& value, uint64_t amount, error& err) noexcept {
 }
 text_ref primary(const graph& g, const node& n) noexcept {
   return n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
-}
-template<class Less> void sort_ids(uint64_t* values, size_t count, Less less) noexcept {
-  auto sift = [&](size_t root, size_t end) {
-    while (root < end / 2) {
-      size_t child = root * 2 + 1;
-      if (child + 1 < end && less(values[child], values[child+1])) ++child;
-      if (!less(values[root], values[child])) break;
-      const auto saved = values[root]; values[root] = values[child]; values[child] = saved;
-      root = child;
-    }
-  };
-  for (size_t i = count / 2; i-- > 0;) sift(i, count);
-  for (size_t end = count; end > 1; --end) {
-    const auto saved = values[0]; values[0] = values[end-1]; values[end-1] = saved;
-    sift(0, end-1);
-  }
 }
 int text_compare(const graph& g, text_ref a, text_ref b) noexcept {
   const auto count = a.size < b.size ? a.size : b.size;
@@ -138,7 +123,7 @@ bool anchored_source::initialize(const graph& g, uint64_t generation, const load
     if ((bits & 0x7f800000U) == 0x7f800000U)
       return fail(err, errc::invalid_graph, i, "anchored edges require finite weights");
   }
-  sort_ids(leaf_ids.data(), leaf_ids.size(), [&](uint64_t a, uint64_t b) {
+  ogi::heap_sort_in_place(leaf_ids.begin(), leaf_ids.end(), [&](uint64_t a, uint64_t b) {
     return text_compare(g, primary(g, g.nodes[a]), primary(g, g.nodes[b])) < 0;
   });
   for (size_t i = 1; i < leaf_ids.size(); ++i)

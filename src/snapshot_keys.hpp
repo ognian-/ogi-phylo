@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/base.hpp>
+#include <ogi/sort.hpp>
 
 namespace ogi_phylo::snapshot_detail {
 
@@ -15,22 +16,6 @@ namespace rank_detail {
 struct reference { uint64_t identity{}, position{}; };
 struct selected_key { uint64_t identity{}, original{}; };
 
-template<class T, class Less> void sort(T* values, size_t count, Less less) noexcept {
-  auto sift = [&](size_t begin, size_t end) {
-    while (begin < end / 2) {
-      size_t child = begin * 2 + 1;
-      if (child + 1 < end && less(values[child], values[child + 1])) ++child;
-      if (!less(values[begin], values[child])) break;
-      auto temporary = values[begin]; values[begin] = values[child]; values[child] = temporary;
-      begin = child;
-    }
-  };
-  for (size_t i = count / 2; i-- > 0;) sift(i, count);
-  for (size_t end = count; end > 1; --end) {
-    auto temporary = values[0]; values[0] = values[end - 1]; values[end - 1] = temporary;
-    sift(0, end - 1);
-  }
-}
 }  // namespace rank_detail
 
 // Snapshot-local ordinals for IDs referenced at least twice by eligible input
@@ -85,7 +70,7 @@ bool rank_reused(const uint64_t* references, const uint8_t* eligible, size_t cou
   size_t written{};
   for (size_t i = 0; i < count; ++i)
     if (!eligible || eligible[i]) grouped[written++] = {references[i], uint64_t(i)};
-  rank_detail::sort(grouped.data(), grouped.size(), [](const auto& a, const auto& b) { return a.identity < b.identity; });
+  ogi::heap_sort_in_place(grouped.begin(), grouped.end(), [](const auto& a, const auto& b) { return a.identity < b.identity; });
   for (size_t begin = 0; begin < grouped.size();) {
     auto end = begin + 1;
     while (end < grouped.size() && grouped[end].identity == grouped[begin].identity) ++end;
@@ -129,7 +114,7 @@ bool rank_reused(const uint64_t* references, const uint8_t* eligible, size_t cou
     ++metrics.key_comparisons;
     return compare(a, b, compared, err);
   };
-  rank_detail::sort(keys.data(), keys.size(), [&](const auto& a, const auto& b) {
+  ogi::heap_sort_in_place(keys.begin(), keys.end(), [&](const auto& a, const auto& b) {
     if (!valid) return false;
     int compared{};
     if (!exact(a.identity, b.identity, compared)) { valid = false; return false; }

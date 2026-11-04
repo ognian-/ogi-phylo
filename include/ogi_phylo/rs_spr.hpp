@@ -37,13 +37,15 @@ struct rs_spr_metrics {
   // checked/trusted cell gates; ready grants no witness authority.
   uint64_t frozen_cache_bytes{},frozen_cache_hits{},frozen_cache_init_work{};
   uint64_t frozen_cache_encode_work{};
-  // Optional whole-carrier outside responses use compact words in the same
-  // tile geometry. Encode work counts admitted actual-cell packing separately
+  // Optional outside words use two bytes for unit trees with N<=4095, eight
+  // otherwise. Allocated word bytes are 0/2/8, independently of readiness.
+  // Encode work counts admitted actual-cell packing separately
   // from padded initialization and full-width baseline construction.
   // Baseline cells are included in outside_node_class_cells. Reuse cells
   // count exact two-input numerical matches after current checked reads;
   // neither a partial build prefix nor ready authorizes a search result.
   uint64_t frozen_outside_cache_bytes{},frozen_outside_cache_init_work{},frozen_outside_cache_encode_work{};
+  uint64_t frozen_outside_cache_word_bytes{};
   uint64_t frozen_outside_node_class_cells{},frozen_outside_reuse_cells{};
   // Buffer charges include headers, not a phase peak. Copy bytes count ID
   // snapshots and residual topology records, excluding derived DP/table stores
