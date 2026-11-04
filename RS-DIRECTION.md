@@ -1,9 +1,10 @@
 # Larch 3 RS implementation direction
 
-C308 / App340 is selected from completed C307/App339 at **4/10 actual
-completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-308.md).
-The accumulated ASan/UBSan checkpoint gates this fifth completion and C309.
-Completed results below remain history.
+C308 / App340 changes logical WORK through exact pair reuse. Four complete
+TOTAL1606/UA0 witnesses remain; incomplete 1B search reaches 173 cuts/205870 moves
+without improvement, sweep or plateau. Checkpoint bytes stay unchanged; the
+prior mask proof is retained. Accumulated ASan/UBSan passed.
+[Result](../ckit/CAMPAIGN-308.md), [science](../ogi-phylo-results/campaign308-larch340.vg_5fzt3/science-review.json).
 
 C307 / App339 establishes4S bounded WORK savings through hot-neutral reuse;
 first-target/cold/nonneutral checks remain. Nineteen full-seed non-time rows stay

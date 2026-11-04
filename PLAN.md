@@ -1,9 +1,10 @@
 # ogi-phylo / larch 3 development plan
 
-C308 / App340 is selected from completed C307/App339 at **4/10 actual
-completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-308.md).
-The accumulated ASan/UBSan checkpoint gates this fifth completion and C309.
-Completed results below remain history.
+C308 / App340 memoizes the last exact unordered response pair for hot nonneutral
+cuts after weighted success. Target order and ownership remain; WORK changes by
+P−4H and may increase. Wider logical coverage is not a CPU or biological gain.
+Accumulated ASan/UBSan passed.
+[Result](../ckit/CAMPAIGN-308.md), [science](../ogi-phylo-results/campaign308-larch340.vg_5fzt3/science-review.json).
 
 C307 / App339 reuses checked hot fullmask15 cut minima. Later eligible cells
 retire four state WORK gates; reads, weights and error order remain. Bounded
