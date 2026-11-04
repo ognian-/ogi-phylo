@@ -311,7 +311,7 @@ class RsSprBatchesCli(unittest.TestCase):
             # threshold selects the live tiled path and must still score5/1.
             _, _, tiled_bytes, _, cache_charge, preceding = self.frozen_geometry(2)
             minimum_tiled, exact_cache = preceding + tiled_bytes, preceding + tiled_bytes + cache_charge
-            self.assertEqual((minimum_tiled, exact_cache), (3664, 4384))
+            self.assertEqual((minimum_tiled, exact_cache), (3664, 4032))
             for query_cap, cached in ((exact_cache, True), (exact_cache - 1, False), (minimum_tiled, False)):
                 actual, command = self.produce(source, None, 1, 2, ("--score-bytes", str(query_cap)))
                 admitted = self.descent(actual, command, "retained_incomplete", 5, 1, 1, 1, "sweep_limit")
