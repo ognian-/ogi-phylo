@@ -100,8 +100,7 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
           CHECK(r.frozen_cache_bytes==(ic_on?oc_charge:0)&&
                 r.frozen_cache_init_work==(ic_on?oc_i:0)&&r.frozen_cache_ready==ic_on&&
                 r.frozen_cache_hits==(ic_on?(ic_batches-1)*ic_tiles:0)&&
-                r.frozen_cache_encode_work==(ic_on?oc_q:0)&&
-                r.frozen_cache_decode_work==(ic_on?(ic_batches-1)*oc_q:0));
+                r.frozen_cache_encode_work==(ic_on?oc_q:0));
         }
 ++successful;science(winner,value,data,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);const auto space=storage(value,limits,query_bytes);CHECK(r.tiles==value.positive*space.tiles);
         if(limits.reuse_inside){++geometry_checks;CHECK((r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0))==value.classes*value.frozen&&r.patched_message_reads==value.classes*value.patched&&value.classes*value.old_frozen-(r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0))==value.classes*(value.moves-value.positive));

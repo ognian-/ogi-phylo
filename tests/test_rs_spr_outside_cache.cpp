@@ -269,8 +269,7 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
       if(out.ok){
         ++completed;CHECK(err.code==errc::none);complete_science(winner,source,value,data,r);
         const auto g=model(value,limits,bytes);
-        CHECK(r.frozen_cache_encode_work==(g.inside?g.build:0)&&
-              r.frozen_cache_decode_work==(g.inside?(g.batches-1)*g.build:0));
+        CHECK(r.frozen_cache_encode_work==(g.inside?g.build:0));
         CHECK(r.frozen_outside_cache_bytes==(g.outside?g.outside_charge:0)&&
               r.frozen_outside_cache_init_work==(g.outside?g.init:0)&&
               r.frozen_outside_cache_encode_work==(g.outside?g.build:0)&&

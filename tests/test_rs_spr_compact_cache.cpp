@@ -105,8 +105,7 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
         ++complete_cases;CHECK(err.code==errc::none);science(winner,source,value,data,r);
         const bool inside=limits.reuse_inside&&query_bytes>=base_bytes+inside_bytes;
         const bool compact=inside&&query_bytes>=both_fit;
-        CHECK(r.frozen_cache_encode_work==(inside?valid:0)&&
-              r.frozen_cache_decode_work==(inside?2*valid:0));
+        CHECK(r.frozen_cache_encode_work==(inside?valid:0));
         CHECK(r.frozen_outside_cache_bytes==(compact?outside_bytes:0)&&
               r.frozen_outside_cache_init_work==(compact?padded:0)&&
               r.frozen_outside_node_class_cells==(compact?valid:0)&&

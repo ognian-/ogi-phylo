@@ -10,7 +10,7 @@ namespace fixture=rs_context_test;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
 constexpr uint64_t base_bytes=3131,memo_bytes=352,inside_fit=3483,both_fit=3835;
 const char* stage="start";
-uint64_t complete_cases{},incomplete_cases{},prefix_calls{},pack_edges{},decode_edges{},retired_sources{};
+uint64_t complete_cases{},incomplete_cases{},prefix_calls{},pack_edges{},hot_read_edges{},retired_sources{};
 [[noreturn]] void failed(const char* text,int line){
   fprintf(stderr,"SPR inside compact:%d %s stage=%s\n",line,text,stage);abort();
 }
@@ -93,16 +93,15 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
       rs_fold winner{};out.ok=winner.spr_sweep_from(source,{.memory=&output},query,limits,out.r,err);
       const auto& r=out.r;out.query_peak=query.peak();
       CHECK(r.work<=limits.work.max_work&&out.query_peak<=bytes&&
-            r.frozen_cache_encode_work<=28&&r.frozen_cache_decode_work<=56);
+            r.frozen_cache_encode_work<=28);
       if(r.frozen_cache_ready)CHECK(r.frozen_cache_encode_work==28);
-      if(r.frozen_cache_decode_work)CHECK(r.frozen_cache_ready&&r.frozen_cache_encode_work==28&&r.frozen_cache_hits);
       if(out.ok){
         ++complete_cases;CHECK(err.code==errc::none);science(winner,source,value,data,r);
         const bool inside=limits.reuse_inside&&limits.cut_batch==2&&limits.tile_classes==3&&bytes>=inside_fit;
         const bool outside=inside&&bytes>=both_fit;
         CHECK(r.frozen_cache_bytes==(inside?memo_bytes:0)&&
               r.frozen_cache_init_work==(inside?42u:0u)&&r.frozen_cache_ready==inside&&
-              r.frozen_cache_encode_work==(inside?28u:0u)&&r.frozen_cache_decode_work==(inside?56u:0u)&&
+              r.frozen_cache_encode_work==(inside?28u:0u)&&
               r.frozen_cache_hits==(inside?4u:0u));
         CHECK(r.frozen_outside_cache_bytes==(outside?memo_bytes:0)&&
               r.frozen_outside_cache_init_work==(outside?42u:0u)&&
@@ -146,36 +145,38 @@ void prefixes(const rs_fold& source,const truth& value,const fixture::domain& da
     const auto out=run(source,value,data,limits);CHECK(!out.ok);return out.r;};
   const uint64_t wanted[6]{1,20,21,22,27,28};
   for(unsigned hot=0;hot<2;++hot){uint64_t edge[6]{};
-    stage=hot?"hot decode publication":"cold pack publication";
+    stage=hot?"hot checked reads":"cold pack publication";
     for(unsigned i=0;i<6;++i){
-      const auto counter=[&](const rs_spr_metrics& r){return hot?r.frozen_cache_decode_work:r.frozen_cache_encode_work;};
+      const auto wanted_counter=hot?uint64_t{57}+i:wanted[i];
+      const auto counter=[&](const rs_spr_metrics& r){return hot?r.reused_message_reads:r.frozen_cache_encode_work;};
       uint64_t low{},high=full_work;
       while(high-low>1){const auto mid=low+(high-low)/2;
-        if(counter(denied(mid))>=wanted[i])high=mid;else low=mid;}
+        if(counter(denied(mid))>=wanted_counter)high=mid;else low=mid;}
       CHECK(high&&high<full_work);const auto before=denied(high-1),at=denied(high);edge[i]=high;
-      CHECK(counter(before)==wanted[i]-1&&counter(at)==wanted[i]&&before.work==high-1&&at.work==high&&
+      CHECK(counter(before)==wanted_counter-1&&counter(at)==wanted_counter&&before.work==high-1&&at.work==high&&
             at.seed_verified&&!at.winner_attempts&&at.frozen_cache_bytes==352&&
             at.frozen_cache_init_work==42&&!at.frozen_outside_cache_bytes);
       const bool tail=i>=3;
       if(!hot){
         ++pack_edges;
-        CHECK(!at.frozen_cache_decode_work&&!at.frozen_cache_hits&&
+        CHECK(!at.frozen_cache_hits&&
               at.frozen_cache_ready==(wanted[i]==28)&&at.frozen_node_class_cells==(tail?28u:21u)&&
               at.patched_node_class_cells==(tail?12u:0u)&&at.outside_node_class_cells==(tail?30u:0u)&&
               at.target_class_cells==(tail?24u:0u)&&at.classes_completed==(tail?3u:0u)&&
               !at.cuts_completed&&!at.moves_scored);
       }else{
-        ++decode_edges;
+        ++hot_read_edges;
         CHECK(at.frozen_cache_encode_work==28&&at.frozen_cache_ready&&
-              at.frozen_cache_hits==(tail?2u:1u)&&at.frozen_node_class_cells==28&&
-              at.patched_node_class_cells==(tail?19u:16u)&&at.outside_node_class_cells==(tail?70u:40u)&&
-              at.target_class_cells==(tail?56u:32u)&&at.classes_completed==4&&
+              at.frozen_cache_hits==1&&at.frozen_node_class_cells==28&&
+              at.patched_node_class_cells==17+i/2&&at.outside_node_class_cells==40&&
+              at.target_class_cells==32&&at.classes_completed==4&&at.patched_message_reads==24&&
               at.cuts_completed==2&&at.moves_scored==8);
         if(!i)CHECK(before.frozen_cache_ready&&before.frozen_cache_hits==1&&
-                    !before.frozen_cache_decode_work&&before.target_class_cells==32);
+                    before.reused_message_reads==56&&before.target_class_cells==32);
       }
     }
-    CHECK(edge[1]-edge[0]==19&&edge[2]-edge[1]==1&&edge[4]-edge[3]==5&&edge[5]-edge[4]==1);
+    if(hot)CHECK(edge[1]-edge[0]==1&&edge[2]-edge[1]==6&&edge[3]-edge[2]==1&&edge[4]-edge[3]==6&&edge[5]-edge[4]==1);
+    else CHECK(edge[1]-edge[0]==19&&edge[2]-edge[1]==1&&edge[4]-edge[3]==5&&edge[5]-edge[4]==1);
   }
   // The final take(0) creates no extra WORK slot; ready does not mean a completed sweep.
 }
@@ -187,8 +188,8 @@ void controls(const truth& value,const fixture::domain& data){
     const auto both=run(source,value,data,policy(),3835),fallback=run(source,value,data,policy(),3834);
     CHECK(inside.ok&&uncached.ok&&both.ok&&fallback.ok&&inside.query_peak==3483&&
           uncached.query_peak==base_bytes&&both.query_peak==3835&&fallback.query_peak==3483);
-    CHECK(inside.r.frozen_cache_encode_work+inside.r.frozen_cache_decode_work==84&&
-          inside.r.work+122==uncached.r.work&&both.r.work==inside.r.work+118&&
+    CHECK(inside.r.frozen_cache_encode_work==28&&
+          inside.r.work+178==uncached.r.work&&both.r.work==inside.r.work+118&&
           fallback.r.work==inside.r.work&&both.r.reuse_buffer_bytes==inside.r.reuse_buffer_bytes+352);
     same_copies(inside.r,uncached.r);same_copies(inside.r,both.r);same_copies(inside.r,fallback.r);
     CHECK(run(source,value,data,policy(false),16*mib).ok);
@@ -196,7 +197,7 @@ void controls(const truth& value,const fixture::domain& data){
     auto limited=policy();limited.work.max_work=inside.r.work;CHECK(run(source,value,data,limited).ok);
     --limited.work.max_work;CHECK(!run(source,value,data,limited).ok);
     limited.work.max_work=0;const auto zero=run(source,value,data,limited);
-    CHECK(!zero.ok&&!zero.r.work&&!zero.r.seed_verified&&!zero.r.frozen_cache_encode_work&&!zero.r.frozen_cache_decode_work);
+    CHECK(!zero.ok&&!zero.r.work&&!zero.r.seed_verified&&!zero.r.frozen_cache_encode_work);
     ogi::stop_source stopped{};CHECK(stopped.request_stop());limited=policy();limited.cancellation=stopped.get_token();
     const auto cancelled=run(source,value,data,limited);
     CHECK(!cancelled.ok&&cancelled.r.cancelled&&!cancelled.r.work&&!cancelled.r.seed_verified);
@@ -217,7 +218,7 @@ void retirement(const truth& value,const fixture::domain& data){
         {
           rs_fold source{};initialize(source,owner,value,data);rs_spr_metrics r{};
           CHECK(winner.spr_sweep_from(source,{.memory=&output},query,policy(),r,err));
-          science(winner,source,value,data,r);CHECK(r.frozen_cache_encode_work==28&&r.frozen_cache_decode_work==56&&
+          science(winner,source,value,data,r);CHECK(r.frozen_cache_encode_work==28&&
             r.frozen_cache_ready&&!r.frozen_outside_cache_bytes&&query.current()==qb&&!query.scratch_current());
           ++complete_cases;
         }
@@ -235,7 +236,7 @@ void retirement(const truth& value,const fixture::domain& data){
 }
 int main(){
   const auto data=observations();const truth value{data};controls(value,data);retirement(value,data);
-  CHECK(complete_cases==9&&incomplete_cases==prefix_calls+3&&pack_edges==6&&decode_edges==6&&retired_sources==1);
-  printf("inside_compact complete=9 intended_incomplete=%llu pack_edges=6 decode_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 P=28 D=56 inside_bytes=352 inside_fit=3483 both_fit=3835 TOTAL=9 UA=1 conversion_WORK=84 cache_delta=-122\n",
+  CHECK(complete_cases==9&&incomplete_cases==prefix_calls+3&&pack_edges==6&&hot_read_edges==6&&retired_sources==1);
+  printf("inside_compact complete=9 intended_incomplete=%llu pack_edges=6 hot_read_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 P=28 inside_bytes=352 inside_fit=3483 both_fit=3835 TOTAL=9 UA=1 conversion_WORK=28 cache_delta=-178\n",
     static_cast<unsigned long long>(incomplete_cases),static_cast<unsigned long long>(prefix_calls));
 }

@@ -115,8 +115,7 @@ outcome sweep(const rs_fold& source,const truth& value,const fixture::domain& da
           CHECK(r.frozen_cache_bytes==(ic_on?oc_charge:0)&&
                 r.frozen_cache_init_work==(ic_on?oc_i:0)&&r.frozen_cache_ready==ic_on&&
                 r.frozen_cache_hits==(ic_on?(ic_batches-1)*ic_tiles:0)&&
-                r.frozen_cache_encode_work==(ic_on?oc_q:0)&&
-                r.frozen_cache_decode_work==(ic_on?(ic_batches-1)*oc_q:0));
+                r.frozen_cache_encode_work==(ic_on?oc_q:0));
         }
 ++successful;science(winner,r,value,data);CHECK(&winner.observations()==&source.observations());
         if(limits.reuse_inside){const auto wanted=model(value,limits);const auto cache=frozen_expected(value.tree.count,value.classes,value.best.eligible_cuts,limits,query_bytes);++geometries;CHECK(r.reuse_copy_bytes==wanted.copies&&r.reuse_plan_replays==value.best.eligible_cuts*wanted.tiles&&r.reuse_batches==wanted.batches&&r.frozen_node_class_cells==value.tree.count*value.classes*(cache.cached?1:wanted.batches)&&r.frozen_tiles==(cache.cached?1:wanted.batches)*wanted.tiles&&(r.reuse_buffer_bytes-r.frozen_outside_cache_bytes)==cache.tiled_bytes+(cache.cached?cache.bytes:0)&&r.frozen_cache_bytes==(cache.cached?cache.bytes:0)&&r.frozen_cache_init_work==(cache.cached?cache.cells:0)&&r.frozen_cache_hits==(cache.cached?(wanted.batches-1)*wanted.tiles:0)&&r.frozen_cache_ready==cache.cached&&r.patched_node_class_cells==value.paths*value.classes&&r.inside_node_class_cells==r.frozen_node_class_cells+r.patched_node_class_cells&&r.reuse_copy_bytes<=wanted.repeated_copies);if(wanted.singletons&&wanted.tiles>1)CHECK(r.reuse_copy_bytes<wanted.repeated_copies);}

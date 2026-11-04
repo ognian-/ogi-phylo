@@ -158,8 +158,7 @@ attempt run(const rs_fold& source,const truth& expected,const fixture::domain& i
           CHECK(r.frozen_cache_bytes==(ic_on?oc_charge:0)&&
                 r.frozen_cache_init_work==(ic_on?oc_i:0)&&r.frozen_cache_ready==ic_on&&
                 r.frozen_cache_hits==(ic_on?(ic_batches-1)*ic_tiles:0)&&
-                r.frozen_cache_encode_work==(ic_on?oc_q:0)&&
-                r.frozen_cache_decode_work==(ic_on?(ic_batches-1)*oc_q:0));
+                r.frozen_cache_encode_work==(ic_on?oc_q:0));
         }
 ++successes;science(winner,expected,input,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);
         if(limits.reuse_inside){++geometry;const auto tiles=(expected.classes+limits.tile_classes-1)/limits.tile_classes,capacity=expected.positive<limits.cut_batch?expected.positive:limits.cut_batch,batches=(expected.positive+capacity-1)/capacity;const bool cached=tiles>1&&batches>1;

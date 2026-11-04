@@ -279,8 +279,7 @@ outcome run(const rs_fold& source, const truth& expected, const fixture::domain&
           CHECK(r.frozen_cache_bytes==(ic_on?oc_charge:0)&&
                 r.frozen_cache_init_work==(ic_on?oc_i:0)&&r.frozen_cache_ready==ic_on&&
                 r.frozen_cache_hits==(ic_on?(ic_batches-1)*ic_tiles:0)&&
-                r.frozen_cache_encode_work==(ic_on?oc_q:0)&&
-                r.frozen_cache_decode_work==(ic_on?(ic_batches-1)*oc_q:0));
+                r.frozen_cache_encode_work==(ic_on?oc_q:0));
         }
 
         ++successes;

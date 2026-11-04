@@ -78,8 +78,7 @@ result run(const rs_fold& source,const truth& expected,const fixture::domain& in
           CHECK(r.frozen_cache_bytes==(ic_on?oc_charge:0)&&
                 r.frozen_cache_init_work==(ic_on?oc_i:0)&&r.frozen_cache_ready==ic_on&&
                 r.frozen_cache_hits==(ic_on?(ic_batches-1)*ic_tiles:0)&&
-                r.frozen_cache_encode_work==(ic_on?oc_q:0)&&
-                r.frozen_cache_decode_work==(ic_on?(ic_batches-1)*oc_q:0));
+                r.frozen_cache_encode_work==(ic_on?oc_q:0));
         }
 ++successes;science(winner,expected,input,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);
         if(limits.reuse_inside){++geometry;CHECK((r.reused_message_reads-(r.frozen_outside_node_class_cells?r.frozen_outside_node_class_cells-r.classes:0))==expected.classes*expected.frozen&&r.patched_message_reads==expected.classes*expected.patched&&r.patched_node_class_cells==expected.classes*expected.paths);const auto capacity=expected.positive<limits.cut_batch?expected.positive:limits.cut_batch,batches=(expected.positive+capacity-1)/capacity;const bool cached=batches>1;CHECK(r.reuse_positive_cuts==expected.positive&&r.reuse_batch_capacity==capacity&&r.reuse_batches==batches&&r.frozen_cache_ready==cached&&r.frozen_tiles==(cached?1:batches)*2&&r.frozen_node_class_cells==(cached?1:batches)*expected.tree.count*expected.classes&&r.frozen_cache_hits==(cached?(batches-1)*2:0));}

@@ -143,8 +143,7 @@ attempt sweep(const rs_fold& source,const truth& value,const fixture::domain& da
           CHECK(r.frozen_cache_bytes==(ic_on?oc_charge:0)&&
                 r.frozen_cache_init_work==(ic_on?oc_i:0)&&r.frozen_cache_ready==ic_on&&
                 r.frozen_cache_hits==(ic_on?(ic_batches-1)*ic_tiles:0)&&
-                r.frozen_cache_encode_work==(ic_on?oc_q:0)&&
-                r.frozen_cache_decode_work==(ic_on?(ic_batches-1)*oc_q:0));
+                r.frozen_cache_encode_work==(ic_on?oc_q:0));
         }
 ++consumer_successes;scientific(winner,value,data,r);CHECK(&winner.observations()==&source.observations()&&r.work<=limits.work.max_work);
         if(limits.reuse_inside){const auto tiles=(value.classes+limits.tile_classes-1)/limits.tile_classes,k=value.best.eligible_cuts,capacity=k<limits.cut_batch?k:limits.cut_batch,batches=(k+capacity-1)/capacity;const bool cached=batches>1&&tiles>1;CHECK(r.frozen_cache_ready==cached&&r.frozen_tiles==(cached?1:batches)*tiles&&r.frozen_node_class_cells==(cached?1:batches)*value.tree.count*value.classes&&r.reuse_plan_replays==k*tiles);if(cached)CHECK(r.frozen_cache_init_work==value.tree.count*limits.tile_classes*tiles&&r.frozen_cache_hits==(batches-1)*tiles&&r.frozen_cache_bytes);else CHECK(!r.frozen_cache_init_work&&!r.frozen_cache_hits&&!r.frozen_cache_bytes);}

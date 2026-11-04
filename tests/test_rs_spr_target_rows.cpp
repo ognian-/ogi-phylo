@@ -147,8 +147,7 @@ result run(const rs_fold& source,const truth& expected,const fixture::domain& da
                 r.frozen_cache_hits==(cached?8u:0u)&&r.frozen_tiles==(cached?2:2*batches)&&
                 r.frozen_node_class_cells==4*expected.tree.count*(cached?1:batches)&&
                 r.inside_node_class_cells==r.frozen_node_class_cells+r.patched_node_class_cells);
-          CHECK(r.frozen_cache_encode_work==(cached?4*expected.tree.count:0)&&
-                r.frozen_cache_decode_work==(cached?(batches-1)*4*expected.tree.count:0));
+          CHECK(r.frozen_cache_encode_work==(cached?4*expected.tree.count:0));
         }else CHECK(!r.reuse_enabled&&!r.reused_message_reads&&!r.patched_message_reads&&
                     !r.frozen_cache_ready&&!r.frozen_cache_bytes);
         rs_score_metrics fresh{};
