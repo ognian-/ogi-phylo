@@ -27,10 +27,11 @@ struct responses {
   const buffer<message>& patched;
   uint64_t width{},columns{},ready{};
   meter& work;rs_spr_metrics& report;
+  bool frozen_only{};
   // Address only: callers checked row indices/readiness themselves, or through
   // a completed incoming traversal. This acquires no new checked message.
   const message* borrowed_row(uint64_t source) const noexcept {
-    const auto patch=patch_index[size_t(source)];
+    const auto patch=frozen_only?none:patch_index[size_t(source)];
     return patch!=none?patched.data()+size_t(patch*width):
       frozen.data+size_t(source_index[size_t(source)]*width);
   }
@@ -43,7 +44,7 @@ struct responses {
     bool is_patched{};
     if(row_ready)is_patched=checked.patched;
     else{
-      const auto patch=patch_index[size_t(source)];
+      const auto patch=frozen_only?none:patch_index[size_t(source)];
       is_patched=patch!=none;
       if(is_patched){
         if(patch>=ready||patch>=whole.nodes.size()){
@@ -104,17 +105,25 @@ bool patch_tile(const fixed_tree& whole,uint64_t suppressed,uint64_t sibling,con
   }
   return work.take(0);
 }
+bool same_response(const message& a,const message& b) noexcept {
+  return a.minimum==b.minimum&&a.states==b.states;
+}
 bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t first,
-    buffer<message>& incoming,responses& view,meter& work,rs_spr_metrics& report) noexcept {
+    ogi::span<message> incoming,responses& view,meter& work,rs_spr_metrics& report,
+    ogi::span<const message> frozen_outside={}) noexcept {
   for(size_t id=0;id<residual.nodes.size();++id){
     const auto& node=residual.nodes[id];
     checked_response_row sibling_row{};
+    const message* original_parent_row{};
+    const message* original_sibling_row{};
+    const message* original_target_row{};
     for(uint64_t col=0;col<view.columns;++col){
       if(!work.take()||!count(report.outside_node_class_cells,1,work.err))return false;
+      if(view.frozen_only&&!count(report.frozen_outside_node_class_cells,1,work.err))return false;
       if(!id){
         const auto* cls=classes.class_info(first+col);
         if(!cls||cls->reference>3)return fail(work.err,errc::invalid_graph,first+col,"RS SPR reuse reference is invalid");
-        incoming[size_t(col)]={0,uint8_t(1u<<cls->reference)};continue;
+        incoming.data[size_t(col)]={0,uint8_t(1u<<cls->reference)};continue;
       }
       if(node.parent>=id)return fail(work.err,errc::invalid_graph,id,"RS SPR reused residual parent is invalid");
       const auto& p=residual.nodes[size_t(node.parent)];
@@ -124,7 +133,41 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
       if((left!=id&&right!=id)||sibling>=residual.nodes.size())return fail(work.err,errc::invalid_graph,id,"RS SPR reused sibling is invalid");
       const auto* part=view.get(residual.nodes[size_t(sibling)].source,col,sibling_row);
       if(!part)return false;
-      const auto joined=rs_joint_detail::combine_two_attached(incoming[size_t(node.parent*view.width+col)],*part);
+      const auto& parent_incoming=incoming.data[size_t(node.parent*view.width+col)];
+      if(frozen_outside.count){
+        // Use the original TARGET recurrence, even when suppression changed
+        // its current parent. Every current structural/get gate precedes this
+        // predicate, and only a completely built baseline tile reaches here.
+        if(!original_target_row){
+          if(node.source>=view.source_index.size())
+            return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside source is invalid");
+          const auto original=view.source_index[size_t(node.source)];
+          if(!original||original>=view.whole.nodes.size())
+            return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside target is invalid");
+          const auto original_parent=view.whole.nodes[size_t(original)].parent;
+          if(original_parent>=original)
+            return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside parent is invalid");
+          const auto& original_p=view.whole.nodes[size_t(original_parent)];
+          if(original_p.child_count!=2||original_p.children_begin>=view.whole.children.size()||
+             view.whole.children.size()-original_p.children_begin<2)
+            return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside parent is invalid");
+          const auto a=view.whole.children[size_t(original_p.children_begin)],
+            b=view.whole.children[size_t(original_p.children_begin+1)];
+          const auto original_sibling=a==original?b:a;
+          if((a!=original&&b!=original)||original_sibling>=view.whole.nodes.size())
+            return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside sibling is invalid");
+          original_parent_row=frozen_outside.data+size_t(original_parent*view.width);
+          original_sibling_row=view.frozen.data+size_t(original_sibling*view.width);
+          original_target_row=frozen_outside.data+size_t(original*view.width);
+        }
+        if(same_response(parent_incoming,original_parent_row[size_t(col)])&&
+           same_response(*part,original_sibling_row[size_t(col)])){
+          if(!count(report.frozen_outside_reuse_cells,1,work.err))return false;
+          incoming.data[size_t(id*view.width+col)]=original_target_row[size_t(col)];
+          continue;
+        }
+      }
+      const auto joined=rs_joint_detail::combine_two_attached(parent_incoming,*part);
       for(unsigned state=0;state<4;++state){
         if(!work.take())return false;
         if(joined.status!=rs_joint_detail::attached_pair_status::matched&&joined.failure_state==state){
@@ -133,7 +176,7 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
           return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
         }
       }
-      incoming[size_t(id*view.width+col)]={joined.minimum,joined.states};
+      incoming.data[size_t(id*view.width+col)]={joined.minimum,joined.states};
     }
   }
   return work.take(0);
@@ -184,7 +227,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
     }();
     report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
     if(!allocated||!work.take(0))return false;
-    buffer<message> frozen_cache{memory,true};
+    buffer<message> frozen_cache{memory,true},frozen_outside_cache{memory,true};
     if(report.reuse_positive_cuts>capacity&&width&&report.classes>width){
       uint64_t held_payload{};
       if(!checked_mul(cells,sizeof(message),held_payload)||frozen_charge<held_payload)
@@ -206,6 +249,18 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
         for(uint64_t i=0;i<cache_cells;++i){
           if(!work.take()||!frozen_cache.push(message{},work.err)||
              !count(report.frozen_cache_init_work,1,work.err))return false;
+        }
+        // The second cache is optional only before admission. A failed
+        // admitted allocation or preparation never retries the old path.
+        if(cache_charge<=memory.limit()-memory.current()){
+          const auto outside_begin=memory.current();
+          if(!frozen_outside_cache.reserve(size_t(cache_cells),work.err))return false;
+          report.frozen_outside_cache_bytes=memory.current()-outside_begin;
+          report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
+          for(uint64_t i=0;i<cache_cells;++i){
+            if(!work.take()||!frozen_outside_cache.push(message{},work.err)||
+               !count(report.frozen_outside_cache_init_work,1,work.err))return false;
+          }
         }
       }
     }
@@ -250,6 +305,25 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           if(!frozen_ready)return false;
           if(!frozen_cache.empty()&&first+columns==report.classes)report.frozen_cache_ready=true;
         }
+        ogi::span<const message> frozen_outside_tile{};
+        if(!frozen_outside_cache.empty()){
+          uint64_t offset{};
+          if(!checked_mul(first/width,cells,offset)||offset>frozen_outside_cache.size()||
+             cells>frozen_outside_cache.size()-offset)
+            return fail(work.err,errc::invalid_graph,first,"RS SPR frozen outside cache tile span is invalid");
+          ogi::span<message> outside_tile{frozen_outside_cache.data()+size_t(offset),size_t(cells)};
+          if(!report.frozen_outside_cache_ready){
+            // Patch indices can describe the previous cut. This reader is
+            // frozen-only, and receives no baseline from which to reuse.
+            responses original{whole,source_index,patch_index,{frozen_tile.data,frozen_tile.count},
+              patched,width,columns,0,work,report,true};
+            if(!incoming_tile(whole,source.observations(),first,outside_tile,original,work,report))return false;
+            if(first+columns==report.classes)report.frozen_outside_cache_ready=true;
+          }
+          // Publication is after the whole tile's final stop gate, not after
+          // an admitted cell prefix or merely the allocation/initialization.
+          frozen_outside_tile={outside_tile.data,outside_tile.count};
+        }
         // Selected-inside raw costs are dead after frozen_tile is ready.
         // Reuse one lane for immutable weights, checked lazily at first use.
         uint64_t checked_weight_columns{};
@@ -290,7 +364,8 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           const auto patch_begin=report.work;
           const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
           if(!count(report.reuse_patch_work,report.work-patch_begin,work.err))return false;
-          if(!patch_ready||!incoming_tile(residual,source.observations(),first,incoming,view,work,report))return false;
+          if(!patch_ready||!incoming_tile(residual,source.observations(),first,
+               {incoming.data(),incoming.size()},view,work,report,frozen_outside_tile))return false;
           checked_response_row checked_cut_row{};uint64_t checked_cut_columns{};
           for(size_t target=0;target<residual.nodes.size();++target){
             const auto target_source=residual.nodes[target].source;

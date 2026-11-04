@@ -35,9 +35,14 @@ struct rs_spr_metrics {
   // charge and metered message initialization are separate from numerical DP.
   // Hits borrow complete immutable tiles; ready grants no witness authority.
   uint64_t frozen_cache_bytes{},frozen_cache_hits{},frozen_cache_init_work{};
+  // Optional whole-carrier outside responses use the same tile geometry.
+  // Baseline cells are included in outside_node_class_cells. Reuse cells
+  // count exact two-input numerical matches after current checked reads;
+  // neither a partial build prefix nor ready authorizes a search result.
+  uint64_t frozen_outside_cache_bytes{},frozen_outside_cache_init_work{},frozen_outside_node_class_cells{},frozen_outside_reuse_cells{};
   // Buffer charges include headers, not a phase peak. Copy bytes count ID
   // snapshots and residual topology records, excluding derived DP/table stores
-  // and backend growth copies. Responses are borrowed views, never copied.
+  // (including outside-cache result stores) and backend growth copies.
   uint64_t reuse_plan_replays{},reuse_plan_work{},reuse_patch_work{},reuse_copy_bytes{},reuse_work{};
   uint64_t work{},prepare_work{},search_work{},seed_work{};
   // Seed totals are valid only when seed_verified; that flag survives a later
@@ -54,7 +59,7 @@ struct rs_spr_metrics {
   rs_score_metrics verification{};
   // prepared means the complete fixed-binary neighborhood was admitted; it
   // does not imply a seed score, completed sweep or available output.
-  bool prepared{},seed_verified{},completed{},verified{},improved{},plateau{},no_eligible{},cancelled{},reuse_enabled{},frozen_cache_ready{};
+  bool prepared{},seed_verified{},completed{},verified{},improved{},plateau{},no_eligible{},cancelled{},reuse_enabled{},frozen_cache_ready{},frozen_outside_cache_ready{};
 };
 enum class rs_spr_descent_outcome : uint8_t { unavailable,retained_incomplete,plateau,no_eligible };
 enum class rs_spr_descent_stop : uint8_t { none,sweep_limit,resource_limit,cancelled,invalid };
