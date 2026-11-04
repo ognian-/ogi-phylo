@@ -1,12 +1,27 @@
-# ogi-phylo / larch3 development plan
+# ogi-phylo / larch 3 development plan
 
-App336 / C304 is selected, **0/10** in the new App336–345 four-track batch.
-Use an optional 16-bit outside memo for unit trees with N<=4095 and retain the
-64-bit fallback. Keep full-width scoring, work/error order, exact TOTAL/UA,
-ranking, checkpoint and retirement laws. Separately consolidate anchored and
-snapshot-ranking heaps through Libogi. [Scope](../ckit/CAMPAIGN-304.md);
-[ledger](../ogi-phylo-results/ten304-state.json). Release plus focused immediate
-RS ASan/UBSan precede credit; accumulated checkpoints are App340 and App345.
+App336 / C304 implements an adaptive optional outside memo: two-byte words for
+unit trees with N<=4095, eight-byte fallback above it. Full-width kernels/inside
+storage, work and error order, exact TOTAL/UA, ranking, checkpoint and retirement
+laws remain. Width 0/2/8 reports allocation separately from readiness; admitted
+failure cannot retry another width or refuel. Actual 4095/4097-node prefixes and
+weighted ambiguity/fit/failure controls pass Release/ASan/UBSan. Two separate
+anchored/ranking consumers also retire private heaps through mature Libogi.
+
+Four full seed witnesses remain TOTAL1606/UA0. At 1B work, search is still
+incomplete/resource_limit:103 cuts,122570 moves,0 improvements and 0 sweeps;
+no plateau or convergence. Outside allocation falls 10,689,296→2,672,336B and
+query peak 22,557,552→14,540,592B. The 279,391B owned checkpoint/fresh reload is
+input-identical; prior 17,852,091-mask evidence is retained, not freshly expanded.
+Main observation 6.17558s/23580KiB establishes no causal timing win.
+
+Three missed admission-dependent fixture migrations were preserved, independently
+derived and repaired; only failed Release parents repeated. All 28 App Release
+parents pass, plus 23 RS parents in each sanitizer. Utility sanitizers remain
+pending accumulated App340/App345. RS and non-ML/NN parity remain unfinished.
+[Shared result](../ckit/CAMPAIGN-304.md); [qualification](../ogi-phylo-results/campaign304-larch336.g8hn86nj/qualification.json);
+[science review](../ogi-phylo-results/campaign304-larch336.g8hn86nj/science-review.json);
+[actual ledger](../ogi-phylo-results/ten304-state.json).
 
 Future development verification follows the shared
 [verification and sanitizer policy](../ckit/VERIFICATION-POLICY.md). Keep affected

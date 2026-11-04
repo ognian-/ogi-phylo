@@ -1,9 +1,19 @@
-# Larch3 RS implementation direction
+# Larch 3 RS implementation direction
 
-The newly authorized App336–345 / C304–313 batch starts at **0/10**.
-[App336](../ckit/CAMPAIGN-304.md) selects adaptive outside-memo storage while
-preserving this direction's scientific and ownership contracts. The prior closed
-batch below is history. [New actual ledger](../ogi-phylo-results/ten304-state.json).
+App336 / C304 implements adaptive outside-memo storage under this direction:
+N<=4095 selects two-byte exact unit responses, otherwise the eight-byte path
+remains. One admitted owner, checked full-width encoding and tile-local views
+preserve mask/error/work/publication/rank/retirement laws. Allocation width is
+observable independently of readiness. Immediate focused ASan/UBSan passed.
+
+Full seed outside bytes are 2,672,336 versus 10,689,296; query peak 14,540,592 versus
+22,557,552. Four complete 1606/UA0 witnesses and the input-identical checkpoint
+remain, while 1B search is incomplete 103cuts/122570moves with no complete sweep
+or plateau. Retain prior full-mask evidence only through byte identity; no fresh
+expansion, timing or biological improvement is claimed. Complete RS/non-ML
+parity remains unfinished. [Result](../ckit/CAMPAIGN-304.md),
+[science review](../ogi-phylo-results/campaign304-larch336.g8hn86nj/science-review.json),
+[new actual ledger](../ogi-phylo-results/ten304-state.json).
 
 C303 / App335 implements and independently verifies the final requested campaign of C294–303 / App326–335. All four tracks advance from the preceding completed campaign. This batch stops here; the actual ledger and final audits record closure, without recounting older work or selecting a successor.
 
