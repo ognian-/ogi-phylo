@@ -32,10 +32,10 @@ struct attached_pair_result {
 // Pure two-response sum followed by attachment. All four raw state sums must
 // be finite, including losing states. Failure identifies the first logical
 // state; success uses state4 and returns its minimum and minimizing mask.
-// Callers retain ordered work gates and diagnostic publication. Inputs may
-// alias; no storage is mutated or retained.
-attached_pair_result combine_two_attached(const rs_context_detail::message&,
-    const rs_context_detail::message&) noexcept;
+// Callers retain ordered work gates and diagnostic publication. Values may
+// come from aliased inputs; no source storage is mutated or retained.
+attached_pair_result combine_two_attached(rs_context_detail::message,
+    rs_context_detail::message) noexcept;
 
 enum class attached_triple_status : ogi::uint8_t { matched, invalid_response, overflow };
 struct attached_triple_result {
@@ -45,8 +45,9 @@ struct attached_triple_result {
 };
 // Pure three-response join. Failure identifies the first logical state whose
 // legacy evaluation fails; success uses state4. Callers retain their work gates
-// and diagnostic publication. Inputs may alias and no borrowed owner is retained.
-attached_triple_result minimum_three_attached(const rs_context_detail::message&,
-    const rs_context_detail::message&,const rs_context_detail::message&) noexcept;
+// and diagnostic publication. Values may come from aliased inputs; no source
+// storage is mutated or retained.
+attached_triple_result minimum_three_attached(rs_context_detail::message,
+    rs_context_detail::message,rs_context_detail::message) noexcept;
 } // namespace rs_joint_detail
 } // namespace ogi_phylo

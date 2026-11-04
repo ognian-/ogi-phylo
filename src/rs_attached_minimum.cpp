@@ -19,18 +19,32 @@ bool attached_minimum::finish(rs_envelope_detail::message& out,error& err,ogi::u
   out={minimum_,states_};return true;
 }
 
-attached_pair_result combine_two_attached(const rs_context_detail::message& first,
-    const rs_context_detail::message& second) noexcept {
+namespace {
+enum class state_zero_status : ogi::uint8_t { finite, invalid_response, overflow };
+inline state_zero_status state_zero_response(rs_context_detail::message value) noexcept {
+  // Losing-state overflows follow every operand's state0 checks.
   constexpr auto infinity=rs_envelope_infinity;
-  const rs_context_detail::message* inputs[]{&first,&second};
+  if(!value.states||value.states>15||value.minimum==infinity)
+    return state_zero_status::invalid_response;
+  if(value.minimum==infinity-1&&!(value.states&1))
+    return state_zero_status::overflow;
+  return state_zero_status::finite;
+}
+} // namespace
+
+attached_pair_result combine_two_attached(const rs_context_detail::message first,
+    const rs_context_detail::message second) noexcept {
+  constexpr auto infinity=rs_envelope_infinity;
   // Preserve state0's operand order: a response overflow precedes a later
   // malformed operand, while both responses precede the checked sum.
-  for(const auto* value:inputs){
-    if(!value->states||value->states>15||value->minimum==infinity)
-      return {attached_pair_status::invalid_response,0,0,0};
-    if(value->minimum==infinity-1&&!(value->states&1))
-      return {attached_pair_status::overflow,0,0,0};
-  }
+  const auto first_status=state_zero_response(first);
+  if(first_status!=state_zero_status::finite)
+    return {first_status==state_zero_status::invalid_response?
+      attached_pair_status::invalid_response:attached_pair_status::overflow,0,0,0};
+  const auto second_status=state_zero_response(second);
+  if(second_status!=state_zero_status::finite)
+    return {second_status==state_zero_status::invalid_response?
+      attached_pair_status::invalid_response:attached_pair_status::overflow,0,0,0};
   ogi::uint64_t base{};
   if(!checked_add(first.minimum,second.minimum,base)||base==infinity)
     return {attached_pair_status::overflow,0,0,0};
@@ -50,18 +64,23 @@ attached_pair_result combine_two_attached(const rs_context_detail::message& firs
     intersection?intersection:united};
 }
 
-attached_triple_result minimum_three_attached(const rs_context_detail::message& first,
-    const rs_context_detail::message& second,const rs_context_detail::message& third) noexcept {
+attached_triple_result minimum_three_attached(const rs_context_detail::message first,
+    const rs_context_detail::message second,const rs_context_detail::message third) noexcept {
   constexpr auto infinity=rs_envelope_infinity;
-  const rs_context_detail::message* inputs[]{&first,&second,&third};
   // State0 checks each response before advancing to the next operand or sums.
   // In particular, its overflow must still precede a later malformed operand.
-  for(const auto* value:inputs){
-    if(!value->states||value->states>15||value->minimum==infinity)
-      return {attached_triple_status::invalid_response,0,0};
-    if(value->minimum==infinity-1&&!(value->states&1))
-      return {attached_triple_status::overflow,0,0};
-  }
+  const auto first_status=state_zero_response(first);
+  if(first_status!=state_zero_status::finite)
+    return {first_status==state_zero_status::invalid_response?
+      attached_triple_status::invalid_response:attached_triple_status::overflow,0,0};
+  const auto second_status=state_zero_response(second);
+  if(second_status!=state_zero_status::finite)
+    return {second_status==state_zero_status::invalid_response?
+      attached_triple_status::invalid_response:attached_triple_status::overflow,0,0};
+  const auto third_status=state_zero_response(third);
+  if(third_status!=state_zero_status::finite)
+    return {third_status==state_zero_status::invalid_response?
+      attached_triple_status::invalid_response:attached_triple_status::overflow,0,0};
   ogi::uint64_t pair{},base{};
   if(!checked_add(first.minimum,second.minimum,pair)||!checked_add(pair,third.minimum,base)||base==infinity)
     return {attached_triple_status::overflow,0,0};

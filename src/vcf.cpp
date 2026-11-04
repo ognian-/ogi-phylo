@@ -72,15 +72,6 @@ struct scratch {
     if(bytes>metrics.workspace_bytes)metrics.workspace_bytes=bytes;
   }
 };
-void sort_names(const graph& source,buffer<leaf_name>& names) noexcept {
-  const auto less=[&](size_t a,size_t b){return compare_name(source,names[a].text,names[b].text)<0;};
-  const auto sift=[&](size_t root,size_t count){while(root<count/2){size_t child=root*2+1;
-    if(child+1<count&&less(child,child+1))++child;
-    if(!less(root,child))break;
-    const auto temporary=names[root];names[root]=names[child];names[child]=temporary;root=child;}};
-  for(size_t i=names.size()/2;i-->0;)sift(i,names.size());
-  for(size_t end=names.size();end>1;--end){const auto temporary=names[0];names[0]=names[end-1];names[end-1]=temporary;sift(0,end-1);}
-}
 bool bind_header(const graph& source,scratch& work,error& err) noexcept {
   constexpr const char* fixed[]{"#CHROM","POS","ID","REF","ALT","QUAL","FILTER","INFO","FORMAT"};
   if(work.columns.size()<10)return fail(err,errc::malformed,0,"VCF #CHROM header requires FORMAT and sample columns");
@@ -164,7 +155,8 @@ bool parse(const graph& source,byte_view input,byte_view contig,const load_optio
   for(uint64_t i=0;i<source.nodes.size();++i){const auto& node=source.nodes[i];
     work.states[size_t(i)]={&source.genome_storage,node.genome,false,false};
     if(node.kind==node_kind::leaf){const auto text=primary(source,node);if(text.size&&!work.names.push({text,i},err))return false;}}
-  sort_names(source,work.names);
+  ogi::heap_sort_in_place(work.names.begin(),work.names.end(),
+    [&source](const leaf_name& left,const leaf_name& right) noexcept {return compare_name(source,left.text,right.text)<0;});
   bool header{};size_t position{};uint64_t previous{};
   while(position<input.size){const auto begin=position;
     while(position<input.size&&input.data[position]!='\r'&&input.data[position]!='\n')++position;

@@ -71,23 +71,6 @@ int compare(const newick_entry& left, wire::slice right) noexcept {
   }
   return i < left.label.size ? 1 : j < right.size ? -1 : 0;
 }
-void sort_records(buffer<record>& records) noexcept {
-  const auto sift = [&](size_t root, size_t count) {
-    while (root < count / 2) {
-      size_t child = root * 2 + 1;
-      if (child + 1 < count && compare(records[child].name,records[child+1].name) < 0) ++child;
-      if (compare(records[root].name,records[child].name) >= 0) break;
-      const auto temporary = records[root]; records[root] = records[child]; records[child] = temporary;
-      root = child;
-    }
-  };
-  for (size_t i = records.size()/2; i-- > 0;) sift(i,records.size());
-  for (size_t end = records.size(); end > 1; --end) {
-    const auto temporary = records[0]; records[0] = records[end-1]; records[end-1] = temporary;
-    sift(0,end-1);
-  }
-}
-
 bool parse_records(byte_view input, uint64_t max_record, uint64_t max_records,
                    bool reference, buffer<record>& records, error& err) noexcept {
   records.clear(); size_t position{};
@@ -245,7 +228,8 @@ bool load_impl(byte_view alignment, byte_view newick, byte_view reference,
   work.observe();
   metrics.records=work.records.size(); metrics.sites=work.reference.size();
   metrics.nodes=node_count; metrics.edges=topology.count;
-  sort_records(work.records);
+  ogi::heap_sort_in_place(work.records.begin(),work.records.end(),
+    [](const record& left,const record& right) noexcept {return compare(left.name,right.name)<0;});
   for (size_t i=0;i<work.records.size();++i) {
     const auto& record=work.records[i];
     if (i && !compare(work.records[i-1].name,record.name))
