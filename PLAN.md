@@ -1,14 +1,26 @@
 # ogi-phylo / larch 3 development plan
 
-App337 / C305 is selected at **1/10 actual completions**. Compress the inside
-memo to two bytes for unit trees with N<=4095, retaining the eight-byte fallback
-and full-width scratch. Keep public metrics/headers unchanged to avoid another
-stats-driven rebuild. Exact science, work/rank/publication and owner contracts
-remain; sixteen independent accounting/admission migrations need review. The
-separate utility scope retires all nine merger heap calls while preserving its
-active child prefix. [Scope](../ckit/CAMPAIGN-305.md);
-[ledger](../ogi-phylo-results/ten304-state.json). RS ASan/UBSan are immediate;
-utility coverage may wait for App340/App345 under unchanged preconditions.
+App337 / C305 implements two-byte inside-memo storage for unit trees with
+N<=4095, retaining eight-byte fallback and full-width scratch. Public headers,
+metrics and ordered work/error/rank/readiness/publication/owner contracts remain;
+admission never retries or refuels. All 23 affected RS parents pass in Release,
+ASan and UBSan. Two preserved Release oracle failures received phase-aware
+corrections and failed-only retries. All nine merger heap calls now use the mature
+facade; the private heap is retired, the active child prefix is preserved and all
+eight utility Release parents pass. No generic API is added.
+
+Inside and outside each occupy 2,672,336B on the full seed; query peak is
+6,523,632B versus 14,540,592B, another 8,016,960B of tracked storage saved. Four
+complete TOTAL1606/UA0 scores and the 279,391-byte input-identical checkpoint
+remain; 1B search is incomplete/resource_limit at 103 cuts/122,570 moves, with no
+improvement, completed sweep or plateau. Prior 17,852,091-mask evidence is retained,
+not freshly expanded. The 6.335463s/15,828KiB main observation is noncausal.
+Full RS/non-ML parity remains unfinished. Utility sanitizers remain pending
+App340/App345. This is campaign two of ten; credit follows documentation/audit,
+with no successor selected. [Result](../ckit/CAMPAIGN-305.md),
+[qualification](../ogi-phylo-results/campaign305-larch337.y8ip5ua2/qualification.json),
+[science](../ogi-phylo-results/campaign305-larch337.y8ip5ua2/science-review.json),
+[ledger](../ogi-phylo-results/ten304-state.json).
 
 App336 / C304 implements an adaptive optional outside memo: two-byte words for
 unit trees with N<=4095, eight-byte fallback above it. Full-width kernels/inside

@@ -1,12 +1,24 @@
 # Larch 3 RS implementation direction
 
-App337 / C305 is selected after verified adaptive outside storage: apply the
-same bounded two-byte representation to the inside memo without changing public
-headers or scientific contracts. The modeled additional saving is 8,016,960 bytes
-on seedtree; actual coverage and measurements remain pending. Preserve all work,
-mask, rank, readiness, checkpoint and retirement distinctions.
-[Scope](../ckit/CAMPAIGN-305.md); [actual ledger](../ogi-phylo-results/ten304-state.json).
-Count remains 1/10; immediate focused ASan/UBSan precede campaign credit.
+App337 / C305 implements checked two-byte inside-memo storage for unit trees with
+N<=4095, retaining eight-byte fallback and full-width scratch. Width is chosen
+before admission, with no retry/refuel. Public headers/metrics and ordered work,
+mask, error, rank, readiness, publication and retirement laws remain. All 23
+affected RS parents pass in Release, ASan and UBSan; two preserved Release oracle
+failures received phase-aware corrections and failed-only retries.
+
+Actual full-seed query storage is 6,523,632B versus 14,540,592B, another 8,016,960B
+saved; inside and outside each use 2,672,336B. Four complete TOTAL1606/UA0 witnesses
+and the 279,391-byte input-identical checkpoint remain. Search is incomplete at
+1B work with 103 cuts/122,570 moves and no improvement, completed sweep or plateau.
+Prior 17,852,091-mask evidence is retained, not freshly expanded. The single
+6.335463s/15,828KiB main observation is noncausal; no timing, biological or
+convergence win is claimed. Full RS/non-ML parity remains unfinished. This is
+campaign two of ten; credit follows documentation/audit, with no successor
+selected. Checkpoints remain App340/App345. [Result](../ckit/CAMPAIGN-305.md),
+[qualification](../ogi-phylo-results/campaign305-larch337.y8ip5ua2/qualification.json),
+[science](../ogi-phylo-results/campaign305-larch337.y8ip5ua2/science-review.json),
+[ledger](../ogi-phylo-results/ten304-state.json).
 
 App336 / C304 implements adaptive outside-memo storage under this direction:
 N<=4095 selects two-byte exact unit responses, otherwise the eight-byte path
