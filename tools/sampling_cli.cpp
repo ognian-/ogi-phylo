@@ -6,6 +6,8 @@
 #include <ogi_phylo/sampling_session.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi/c_string_build.hpp>
+#include <ogi/format.hpp>
 #include <stdio.h>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -539,9 +541,12 @@ bool save_spr_snapshot(const sampling_spr_job& job, const char* prefix,
   auto& memory = *job.sample->options.memory;
   buffer<char> path{memory, true};
   if (!path.resize(length + 96, err)) return false;
-  const auto count = snprintf(path.data(), path.size(), "%s.sample-%llu.spr.pb", prefix,
-                              (unsigned long long)job.sample->id);
-  if (count < 0 || size_t(count) >= path.size()) return fail(err, errc::overflow, 0, "sample SPR output path overflow");
+  char digits[20]{};
+  const auto used = ogi::try_format_decimal_u64(digits, sizeof(digits), job.sample->id);
+  if (!used) return fail(err, errc::overflow, 0, "sample SPR output path overflow");
+  const ogi::string_view fragments[]{{prefix, length}, {".sample-", 8}, {digits, *used}, {".spr.pb", 7}};
+  if (!ogi::try_build_c_string(path.data(), path.size(), fragments, 4))
+    return fail(err, errc::overflow, 0, "sample SPR output path overflow");
   return save_native(*job.snapshot, path.data(), memory, err, metrics);
 }
 

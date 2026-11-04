@@ -4,6 +4,8 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/spr.hpp>
+#include <ogi/c_string_build.hpp>
+#include <ogi/format.hpp>
 #include <stdio.h>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -68,9 +70,18 @@ bool save_variant(const graph& g, const spr_run_options& run, uint64_t step,
   if (length > __SIZE_MAX__ - 80) return fail(err, errc::overflow, 0, "SPR output path overflow");
   buffer<char> path{memory, true};
   if (!path.resize(length + 80, err)) return false;
-  auto count = merged ? snprintf(path.data(), path.size(), "%s.merged.pb", run.save_prefix) :
-    snprintf(path.data(), path.size(), "%s.step-%llu.pb", run.save_prefix, (unsigned long long)step);
-  if (count < 0 || size_t(count) >= path.size()) return fail(err, errc::overflow, 0, "SPR output path overflow");
+  if (merged) {
+    const ogi::string_view fragments[]{{run.save_prefix, length}, {".merged.pb", 10}};
+    if (!ogi::try_build_c_string(path.data(), path.size(), fragments, 2))
+      return fail(err, errc::overflow, 0, "SPR output path overflow");
+  } else {
+    char digits[20]{};
+    const auto used = ogi::try_format_decimal_u64(digits, sizeof(digits), step);
+    if (!used) return fail(err, errc::overflow, 0, "SPR output path overflow");
+    const ogi::string_view fragments[]{{run.save_prefix, length}, {".step-", 6}, {digits, *used}, {".pb", 3}};
+    if (!ogi::try_build_c_string(path.data(), path.size(), fragments, 4))
+      return fail(err, errc::overflow, 0, "SPR output path overflow");
+  }
   return save_native(g, path.data(), memory, err);
 }
 }

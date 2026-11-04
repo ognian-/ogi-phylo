@@ -507,7 +507,8 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
               auto& total=totals[size_t(b*n+target_source)];
               if(!first&&!col)total=0;
               message x{};
-              if(col<checked_cut_columns)x=checked_cut_row.row.load(col);
+              const bool cut_seen=col<checked_cut_columns;
+              if(cut_seen)x=checked_cut_row.row.load(col);
               else{
                 // The first target validates columns at their original use.
                 // This immutable row belongs only to the current cut/tile.
@@ -523,22 +524,34 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
                 if(!checked_target_row.available())checked_target_row=view.borrowed_row(target_source);
                 part=checked_target_row.load(col);
               }
-              const auto joined=rs_joint_detail::minimum_three_attached(x,part,incoming[size_t(target*width+col)]);
-              for(unsigned state=0;state<4;++state){
-                if(!work.take())return false;
-                if(joined.status!=rs_joint_detail::attached_triple_status::matched&&joined.failure_state==state){
-                  if(joined.status==rs_joint_detail::attached_triple_status::invalid_response)
-                    return fail(work.err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
-                  return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
+              // A mask15 cut adds its constant minimum to the whole residual
+              // optimum at every legal target, including the fixed-UA edge.
+              // Hot unit-tree messages have minima<=N and N<=MAX>>4, so ALL
+              // state sums are <=3N+3<MAX, not just the selected minimum.
+              const bool neutral_hot=(active_frozen_words.count||active_frozen_small.count)&&x.states==15;
+              uint64_t minimum{};
+              if(cut_seen&&neutral_hot)minimum=raw[size_t(col)].cost[1];
+              else{
+                const auto joined=rs_joint_detail::minimum_three_attached(x,part,incoming[size_t(target*width+col)]);
+                for(unsigned state=0;state<4;++state){
+                  if(!work.take())return false;
+                  if(joined.status!=rs_joint_detail::attached_triple_status::matched&&joined.failure_state==state){
+                    if(joined.status==rs_joint_detail::attached_triple_status::invalid_response)
+                      return fail(work.err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
+                    return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
+                  }
                 }
+                minimum=joined.minimum;
               }
-              const auto minimum=joined.minimum;
               const bool weight_ready=col<checked_weight_columns;
               const auto* cls=weight_ready?nullptr:source.observations().class_info(first+col);
               const auto weight=weight_ready?raw[size_t(col)].cost[0]:(cls?cls->weight:0);
               uint64_t weighted{};
               if((!weight_ready&&!cls)||!checked_mul(minimum,weight,weighted)||!checked_add(total,weighted,total))
                 return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
+              // First-target success publishes this cut/tile's derived value;
+              // any earlier failure exits before another target can read it.
+              if(!cut_seen&&neutral_hot)raw[size_t(col)].cost[1]=minimum;
               if(!weight_ready){
                 raw[size_t(col)].cost[0]=weight;
                 ++checked_weight_columns;
