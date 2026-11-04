@@ -179,12 +179,19 @@ struct truth {
         }
         CHECK(targets==live-1);
       }
+      // Held public cut-row oracle: enumerate residual targets in breadth order.
+      unsigned target_order[16]{unsigned(rest.root)},target_nodes=1;
+      for(unsigned head=0;head<target_nodes;++head){
+        const auto& node=rest.nodes[target_order[head]];CHECK(node.live);
+        if(node.leaf<0){CHECK(target_nodes+2<=16);target_order[target_nodes++]=unsigned(node.left);target_order[target_nodes++]=unsigned(node.right);}
+      }
+      CHECK(target_nodes==live);
       for(unsigned c=0;c<4;++c){
         const auto cut_message=whole_inside[cut][c];if(cut_message.mask==15)continue;
         message history_a[11]{},history_b[11]{},previous_ordered_a{},previous_ordered_b{};
         uint64_t previous_minimum{};unsigned targets{};
-        for(unsigned target=0;target<rest.count;++target){
-          if(!rest.nodes[target].live||int(target)==bridge)continue;
+        for(unsigned row=0;row<target_nodes;++row){
+          const auto target=target_order[row];if(int(target)==bridge)continue;
           const auto ordered_a=inside[target][c],ordered_b=outside[target][c];
           auto a=ordered_a,b=ordered_b;
           // Lexicographic exact tuples independently model unsigned packed order.
@@ -438,11 +445,11 @@ void literals(const truth& value,unsigned kind){
     static constexpr uint64_t saved_cells[3][4]{{26,19,19,0},{27,20,20,0},{7,4,4,0}};
     const uint64_t batch[]{1,2,3,64};
     for(unsigned i=0;i<4;++i)CHECK(value.hot_s(batch[i])==saved_cells[kind][i]);
-    static constexpr uint64_t pair_counts[3][4][2]{{{178,21},{157,19},{129,13},{0,0}},
-      {{149,25},{128,21},{100,17},{0,0}},{{33,6},{24,5},{12,2},{0,0}}};
+    static constexpr uint64_t pair_counts[3][4][2]{{{178,23},{157,19},{129,15},{0,0}},
+      {{149,16},{128,14},{100,12},{0,0}},{{33,7},{24,6},{12,3},{0,0}}};
     for(unsigned i=0;i<4;++i)for(unsigned event=0;event<2;++event)
       CHECK(value.hot_pair_count(batch[i],event)==pair_counts[kind][i][event]);
-    static constexpr uint64_t distinctions[3][4]{{2,18,55,38},{3,20,43,26},{2,4,8,3}};
+    static constexpr uint64_t distinctions[3][4]{{1,18,50,38},{0,13,44,33},{2,5,7,2}};
     for(unsigned event=2;event<6;++event)CHECK(value.hot_pair_count(2,event)==distinctions[kind][event-2]);
     // HOST full-cost-vector enumeration, frozen before this fixture extension.
     // Rows: same/distinct/patched/changed geometry; cells: distinct equal,
