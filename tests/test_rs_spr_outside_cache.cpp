@@ -118,6 +118,9 @@ struct truth {
   uint64_t same_rows{},distinct_rows{},patched_rows{},geometry_rows{},distinct_equal_cells{};
   uint64_t parent_matched_distinct_equal_cells{},patched_equal_cells{},parent_miss_same_cells{},mask_only_sibling_misses{};
   uint64_t neutral_later[11]{};
+  // Per positive cut: probes,hits,swapped hits,nonzero hits,min-only collisions,
+  // and historical equality that is not equality with the immediately last key.
+  uint64_t pair_events[11][6]{};
   uint64_t grid[11][4]{};
   uint64_t first_hit_cell{},first_miss_cell{};
   truth(const char* shape,const fixture::domain& data):tree{oracle::authored_tree(shape)}{
@@ -176,6 +179,45 @@ struct truth {
         }
         CHECK(targets==live-1);
       }
+      for(unsigned c=0;c<4;++c){
+        const auto cut_message=whole_inside[cut][c];if(cut_message.mask==15)continue;
+        message history_a[11]{},history_b[11]{},previous_ordered_a{},previous_ordered_b{};
+        uint64_t previous_minimum{};unsigned targets{};
+        for(unsigned target=0;target<rest.count;++target){
+          if(!rest.nodes[target].live||int(target)==bridge)continue;
+          const auto ordered_a=inside[target][c],ordered_b=outside[target][c];
+          auto a=ordered_a,b=ordered_b;
+          // Lexicographic exact tuples independently model unsigned packed order.
+          if(b.minimum<a.minimum||(b.minimum==a.minimum&&b.mask<a.mask)){const auto swap=a;a=b;b=swap;}
+          uint64_t minimum=none;
+          for(unsigned state=0;state<4;++state){
+            const auto value=cut_message.minimum+a.minimum+b.minimum+
+              uint64_t(!(cut_message.mask&(1u<<state)))+
+              uint64_t(!(a.mask&(1u<<state)))+uint64_t(!(b.mask&(1u<<state)));
+            if(value<minimum)minimum=value;
+          }
+          CHECK(minimum!=none&&targets<11);
+          if(targets){
+            auto& events=pair_events[positive_ordinal];++events[0];
+            const auto last=targets-1;
+            const bool hit=equal(a,history_a[last])&&equal(b,history_b[last]);
+            if(hit){
+              ++events[1];CHECK(minimum==previous_minimum);
+              events[2]+=!equal(ordered_a,previous_ordered_a)||!equal(ordered_b,previous_ordered_b);
+              events[3]+=a.minimum!=0||b.minimum!=0;
+            }else{
+              events[4]+=a.minimum==history_a[last].minimum&&b.minimum==history_b[last].minimum;
+              bool revisited=false;
+              for(unsigned old=0;old+1<targets;++old)
+                revisited=revisited||(equal(a,history_a[old])&&equal(b,history_b[old]));
+              events[5]+=revisited;
+            }
+          }
+          history_a[targets]=a;history_b[targets]=b;++targets;
+          previous_ordered_a=ordered_a;previous_ordered_b=ordered_b;previous_minimum=minimum;
+        }
+        CHECK(targets==live-1);
+      }
       for(unsigned row=1;row<live;++row){
         const auto id=ids[row],parent=unsigned(rest.nodes[id].parent);
         CHECK(tree.nodes[id].parent>=0);
@@ -218,6 +260,10 @@ struct truth {
   uint64_t hot_s(uint64_t batch)const{
     CHECK(batch);const auto cap=batch<best.eligible_cuts?batch:best.eligible_cuts;
     uint64_t out{};for(auto i=cap;i<best.eligible_cuts;++i)out+=neutral_later[i];return out;
+  }
+  uint64_t hot_pair_count(uint64_t batch,unsigned event)const{
+    CHECK(batch&&event<6);const auto cap=batch<best.eligible_cuts?batch:best.eligible_cuts;
+    uint64_t out{};for(auto i=cap;i<best.eligible_cuts;++i)out+=pair_events[i][event];return out;
   }
 };
 
@@ -392,6 +438,12 @@ void literals(const truth& value,unsigned kind){
     static constexpr uint64_t saved_cells[3][4]{{26,19,19,0},{27,20,20,0},{7,4,4,0}};
     const uint64_t batch[]{1,2,3,64};
     for(unsigned i=0;i<4;++i)CHECK(value.hot_s(batch[i])==saved_cells[kind][i]);
+    static constexpr uint64_t pair_counts[3][4][2]{{{178,21},{157,19},{129,13},{0,0}},
+      {{149,25},{128,21},{100,17},{0,0}},{{33,6},{24,5},{12,2},{0,0}}};
+    for(unsigned i=0;i<4;++i)for(unsigned event=0;event<2;++event)
+      CHECK(value.hot_pair_count(batch[i],event)==pair_counts[kind][i][event]);
+    static constexpr uint64_t distinctions[3][4]{{2,18,55,38},{3,20,43,26},{2,4,8,3}};
+    for(unsigned event=2;event<6;++event)CHECK(value.hot_pair_count(2,event)==distinctions[kind][event-2]);
     // HOST full-cost-vector enumeration, frozen before this fixture extension.
     // Rows: same/distinct/patched/changed geometry; cells: distinct equal,
     // parent-matched distinct equal, patched equal, parent miss despite same row,
@@ -474,6 +526,34 @@ void corpus(){
   CHECK(!owner.current());
 }
 
+void high_hit_pairs(){
+  stage="all-A high-hit exact pairs";const char* shape="(((a,b),c),d)";
+  auto data=observations();for(unsigned leaf=0;leaf<4;++leaf)for(unsigned site=0;site<7;++site)data.masks[leaf][site]=1;
+  const truth value{shape,data};
+  CHECK(value.best.baseline==4&&value.best.baseline_ua==4&&value.best.score==4&&value.best.ua==4&&
+        value.best.cut==none&&value.best.moves==18&&!value.hot_s(2)&&
+        value.hot_pair_count(2,0)==28&&value.hot_pair_count(2,1)==16);
+  const uint64_t distinctions[]{0,9,6,0};
+  for(unsigned event=2;event<6;++event)CHECK(value.hot_pair_count(2,event)==distinctions[event-2]);
+  memory_budget owner{16*mib};
+  {
+    rs_fold source{};initialize(source,owner,shape,value,data);const auto held=owner.current();const auto limits=policy();
+    const auto g=model(value,limits,16*mib);CHECK(g.minimum==3131&&g.charge==100&&g.init==42&&g.build==28&&g.batches==3);
+    const auto hot=run(source,value,data,limits,3231),cold=run(source,value,data,limits,3230);
+    CHECK(hot.ok&&cold.ok&&hot.report.plateau&&cold.report.plateau&&!hot.report.frozen_outside_cache_bytes);
+    const auto& a=hot.report;const auto& b=cold.report;
+    const auto saved_inside=(g.batches-1)*(5*value.tree.count-4)*4;
+    CHECK(a.work+saved_inside+4*value.hot_pair_count(2,1)==b.work+g.init+g.build+value.hot_pair_count(2,0)&&
+          a.work+214==b.work&&a.reused_message_reads==b.reused_message_reads&&a.patched_message_reads==b.patched_message_reads&&
+          a.reuse_plan_work==b.reuse_plan_work&&a.reuse_copy_bytes==b.reuse_copy_bytes&&
+          a.materialized_nodes==b.materialized_nodes&&a.materialized_clade_members==b.materialized_clade_members&&
+          a.topology_copy_bytes==b.topology_copy_bytes&&a.winner_materialized_nodes==b.winner_materialized_nodes&&
+          a.winner_topology_copy_bytes==b.winner_topology_copy_bytes);
+    CHECK(owner.current()==held);
+  }
+  CHECK(!owner.current());
+}
+
 void reordered_and_retired(){
   stage="reordered classes and retired source/query objects";
   const char* shape="(((a,b),c),((d,e),f))";const auto data=observations(true);const truth value{shape,data};
@@ -516,8 +596,8 @@ void boundaries(){
           !inside.report.frozen_outside_cache_bytes&&uncached.ok&&uncached.query_peak==4251&&
           !uncached.report.frozen_cache_bytes&&!uncached.report.frozen_outside_cache_bytes);
     const auto saved_inside=(g.batches-1)*(5*value.tree.count-4)*4;
-    CHECK(value.hot_s(2)==19&&inside.report.work+saved_inside+4*value.hot_s(2)==
-          uncached.report.work+g.init+g.build);
+    CHECK(value.hot_s(2)==19&&inside.report.work+saved_inside+4*value.hot_s(2)+4*value.hot_pair_count(2,1)==
+          uncached.report.work+g.init+g.build+value.hot_pair_count(2,0));
     CHECK(run(source,value,data,limits,4251).ok&&!run(source,value,data,limits,4250).ok);
     auto exact=limits;exact.work.max_work=full.report.work;
     CHECK(run(source,value,data,exact,4547).ok);--exact.work.max_work;CHECK(!run(source,value,data,exact,4547).ok);
@@ -595,8 +675,8 @@ void boundaries(){
 }
 }
 int main(){
-  corpus();reordered_and_retired();boundaries();
-  CHECK(completed==21&&incomplete==prefix_calls+7&&reference_cells==1400&&edge_checks==8&&retirements==1);
+  corpus();high_hit_pairs();reordered_and_retired();boundaries();
+  CHECK(completed==23&&incomplete==prefix_calls+7&&reference_cells==1472&&edge_checks==8&&retirements==1);
   printf("outside_cache complete=%llu intended_incomplete=%llu independent_nonroot_cells=%llu ordered_edges=%llu public_prefix_calls=%llu retired_sources=%llu\n",
     static_cast<unsigned long long>(completed),static_cast<unsigned long long>(incomplete),
     static_cast<unsigned long long>(reference_cells),static_cast<unsigned long long>(edge_checks),

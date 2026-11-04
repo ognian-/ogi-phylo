@@ -225,6 +225,45 @@ class FitchCampaign(unittest.TestCase):
                     self.assertNotEqual(child.returncode, 0)
                     self.assertEqual(output.read_bytes(), canonical[0][0])
 
+    def test_literal_paths_reload_and_late_map_collision(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-fitch % {paths}-") as temporary:
+            directory = Path(temporary)
+            source = directory / "source.pb"
+            original = native_fixture()
+            source.write_bytes(original)
+            prefix = directory / "Fitch prefix % {success}"
+            flags = [str(OPTIONS.ogi), "--fitch", "--format", "native", "--storage", "chain",
+                     "--genomes", "shared", "--workers", "1", "--fitch-workers", "1",
+                     "--fitch-job-bytes", str(16 << 20), "--memory-bytes", str(128 << 20)]
+            child = subprocess.run([*flags, "--fitch-save-prefix", str(prefix), str(source)],
+                                   capture_output=True, text=True, timeout=30)
+            self.assertEqual(child.returncode, 0, child.stderr)
+            self.assertEqual(metrics(child.stdout)["fitch_succeeded"], "1")
+            output, mapping = Path(f"{prefix}.fitch-0.pb"), Path(f"{prefix}.fitch-0.map")
+            self.assertEqual(set(directory.glob(prefix.name + ".*")), {output, mapping})
+            exact(parse(source), parse(output), mapping, 0)
+            retained = {path: path.read_bytes() for path in (output, mapping)}
+            reloaded = subprocess.run([str(OPTIONS.ogi), "--format", "native", "--validate", str(output)],
+                                      capture_output=True, text=True, timeout=30)
+            self.assertEqual(reloaded.returncode, 0, reloaded.stderr)
+            self.assertEqual(metrics(reloaded.stdout)["semantic_validation"], "pass")
+            self.assertEqual({path: path.read_bytes() for path in retained}, retained)
+            self.assertEqual(source.read_bytes(), original)
+
+            blocked = directory / "Fitch prefix % {late collision}"
+            earlier, sentinel_path = Path(f"{blocked}.fitch-0.pb"), Path(f"{blocked}.fitch-0.map")
+            sentinel = b"old provenance\x00 % {held}\xff"
+            sentinel_path.write_bytes(sentinel)
+            failed = subprocess.run([*flags, "--fitch-save-prefix", str(blocked), str(source)],
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(failed.returncode, 1)
+            self.assertTrue(failed.stderr.startswith(
+                "ogi-phylo Fitch: cannot exclusively create Fitch provenance map (code "), failed.stderr)
+            self.assertEqual(set(directory.glob(blocked.name + ".*")), {earlier, sentinel_path})
+            self.assertEqual(earlier.read_bytes(), retained[output])
+            self.assertEqual(sentinel_path.read_bytes(), sentinel)
+            self.assertEqual(source.read_bytes(), original)
+
     def test_invalid_cli(self):
         with tempfile.TemporaryDirectory(prefix="ogi-fitch-bad-") as temporary:
             source = Path(temporary) / "tree.pb"

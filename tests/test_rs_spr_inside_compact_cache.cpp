@@ -179,6 +179,24 @@ void prefixes(const rs_fold& source,const truth& value,const fixture::domain& da
     else CHECK(edge[1]-edge[0]==19&&edge[2]-edge[1]==1&&edge[4]-edge[3]==5&&edge[5]-edge[4]==1);
   }
   // The final take(0) creates no extra WORK slot; ready does not mean a completed sweep.
+  stage="hot exact-pair first target, miss and hit";
+  const uint64_t cells[]{33,36,38},gaps[]{7,6,2};
+  for(unsigned i=0;i<3;++i){
+    uint64_t low{},high=full_work;
+    while(high-low>1){const auto mid=low+(high-low)/2;
+      if(denied(mid).target_class_cells>=cells[i])high=mid;else low=mid;}
+    const auto at=denied(high),last=denied(high+gaps[i]-1),next=denied(high+gaps[i]);
+    CHECK(high<full_work&&at.work==high&&at.target_class_cells==cells[i]&&
+          last.work==high+gaps[i]-1&&last.target_class_cells==cells[i]&&
+          next.work==high+gaps[i]&&next.target_class_cells==cells[i]+1);
+    CHECK(at.seed_verified&&at.seed_score==12&&at.seed_ua_score==1&&at.frozen_cache_ready&&
+          at.frozen_cache_hits==1&&at.frozen_cache_encode_work==28&&!at.frozen_outside_cache_bytes&&
+          at.cuts_completed==2&&at.moves_scored==8&&!at.winner_attempts);
+    if(i){const auto probed=denied(high+1);
+      CHECK(probed.target_class_cells==cells[i]&&probed.reused_message_reads==at.reused_message_reads&&
+            probed.patched_message_reads==at.patched_message_reads&&
+            probed.cuts_completed==2&&probed.moves_scored==8&&!probed.winner_attempts);}
+  }
 }
 void controls(const truth& value,const fixture::domain& data){
   stage="compact fit and WORK";memory_budget owner{16*mib};
@@ -189,7 +207,7 @@ void controls(const truth& value,const fixture::domain& data){
     CHECK(inside.ok&&uncached.ok&&both.ok&&fallback.ok&&inside.query_peak==3231&&
           uncached.query_peak==base_bytes&&both.query_peak==3331&&fallback.query_peak==3231);
     CHECK(inside.r.frozen_cache_encode_work==28&&
-          inside.r.work+194==uncached.r.work&&both.r.work==inside.r.work+118&&
+          inside.r.work+190==uncached.r.work&&both.r.work==inside.r.work+118&&
           fallback.r.work==inside.r.work&&both.r.reuse_buffer_bytes==inside.r.reuse_buffer_bytes+100);
     same_copies(inside.r,uncached.r);same_copies(inside.r,both.r);same_copies(inside.r,fallback.r);
     CHECK(run(source,value,data,policy(false),16*mib).ok);
@@ -237,6 +255,6 @@ void retirement(const truth& value,const fixture::domain& data){
 int main(){
   const auto data=observations();const truth value{data};controls(value,data);retirement(value,data);
   CHECK(complete_cases==9&&incomplete_cases==prefix_calls+3&&pack_edges==6&&hot_read_edges==6&&retired_sources==1);
-  printf("inside_compact complete=9 intended_incomplete=%llu pack_edges=6 hot_read_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 P=28 inside_bytes=100 inside_fit=3231 both_fit=3331 TOTAL=9 UA=1 conversion_WORK=28 cache_delta=-194\n",
+  printf("inside_compact complete=9 intended_incomplete=%llu pack_edges=6 hot_read_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 P=28 inside_bytes=100 inside_fit=3231 both_fit=3331 TOTAL=9 UA=1 conversion_WORK=28 cache_delta=-190\n",
     static_cast<unsigned long long>(incomplete_cases),static_cast<unsigned long long>(prefix_calls));
 }

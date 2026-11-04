@@ -151,6 +151,50 @@ class WorkingFitchCampaign(unittest.TestCase):
                         campaign.check_fitch_output(protected, broken, packet["metrics"]["sample_12_fitch_score"],
                                                     packet["metrics"]["sample_12_fitch_ua_score"])
 
+    def test_literal_paths_reload_and_late_transcript_collision(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-working % {paths}-") as temporary:
+            directory = Path(temporary)
+            source = directory / "source.pb"
+            original = tiny_fixture()
+            source.write_bytes(original)
+            run = recipe(moves=0)
+            run.update(count=1, start=12)
+            config = {"mode": "snapshot", "storage": "chain", "workers": 1}
+            binding = {"nodes": 8, "edges": 12, "leaves": 3}
+            prefix = directory / "Working prefix % {success}"
+            command = campaign.command_for(OPTIONS.working_fitch, source, config, run, prefix)
+            packet = record(self.invoke(command), command)
+            campaign.check_observation(packet, config, run, binding)
+            artifacts, checks = campaign.audit_artifacts(prefix, config, run, packet["metrics"], binding, tiny=True)
+            working, fitted, transcript = (Path(f"{prefix}.12.working.pb"),
+                                           Path(f"{prefix}.12.fitch.pb"), Path(f"{prefix}.moves.tsv"))
+            self.assertEqual({Path(item["path"]) for item in artifacts}, {working, fitted, transcript})
+            self.assertEqual(len(checks), 2)
+            retained = {path: path.read_bytes() for path in (working, fitted, transcript)}
+            for path in (working, fitted):
+                tree = campaign.parse_sparse_tree(path)
+                reload_binding = {"nodes": len(tree["nodes"]), "edges": len(tree["edges"]), "leaves": 3}
+                reload_command = campaign.command_for(OPTIONS.working_fitch, path, config, run)
+                reloaded = record(self.invoke(reload_command), reload_command)
+                campaign.check_observation(reloaded, config, run, reload_binding)
+            self.assertEqual({path: path.read_bytes() for path in retained}, retained)
+            self.assertEqual(source.read_bytes(), original)
+
+            blocked = directory / "Working prefix % {late collision}"
+            earlier = (Path(f"{blocked}.12.working.pb"), Path(f"{blocked}.12.fitch.pb"))
+            sentinel_path = Path(f"{blocked}.moves.tsv")
+            sentinel = b"old transcript\x00 % {held}\xff"
+            sentinel_path.write_bytes(sentinel)
+            failed = self.invoke(campaign.command_for(OPTIONS.working_fitch, source, config, run, blocked), False)
+            self.assertEqual(failed.returncode, 1)
+            self.assertTrue(failed.stderr.startswith(
+                "ogi_phylo_working_fitch: cannot exclusively create working Fitch transcript (code "), failed.stderr)
+            self.assertEqual(set(directory.glob(blocked.name + ".*")), {*earlier, sentinel_path})
+            self.assertEqual(earlier[0].read_bytes(), retained[working])
+            self.assertEqual(earlier[1].read_bytes(), retained[fitted])
+            self.assertEqual(sentinel_path.read_bytes(), sentinel)
+            self.assertEqual(source.read_bytes(), original)
+
     def test_invalid_flags_and_scoring_caps(self):
         with tempfile.TemporaryDirectory(prefix="ogi-working-fitch-invalid-") as temporary:
             directory = Path(temporary); absent = directory / "must-not-open.pb"
