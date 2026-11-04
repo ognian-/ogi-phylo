@@ -108,15 +108,30 @@ bool patch_tile(const fixed_tree& whole,uint64_t suppressed,uint64_t sibling,con
 bool same_response(const message& a,const message& b) noexcept {
   return a.minimum==b.minimum&&a.states==b.states;
 }
+bool encode_cached_outside(const message& value,uint64_t& out,error& err,uint64_t id) noexcept {
+  if(!value.states||value.states>15)
+    return fail(err,errc::invalid_graph,id,"RS SPR cached outside response is invalid");
+  if(value.minimum>(none>>4))
+    return fail(err,errc::overflow,id,"RS SPR cached outside minimum cannot be encoded");
+  out=(value.minimum<<4)|uint64_t(value.states);return true;
+}
+bool decode_cached_outside(uint64_t word,message& out,error& err,uint64_t id) noexcept {
+  const message value{word>>4,uint8_t(word&15)};
+  // The word itself may be UINT64_MAX. Only the decoded response matters;
+  // its 60-bit minimum leaves every attached state cost finite.
+  if(!value.states||value.states>15||value.minimum==none)
+    return fail(err,errc::invalid_graph,id,"RS SPR cached outside response is invalid");
+  out=value;return true;
+}
 bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t first,
     ogi::span<message> incoming,responses& view,meter& work,rs_spr_metrics& report,
-    ogi::span<const message> frozen_outside={}) noexcept {
+    ogi::span<const uint64_t> frozen_outside={}) noexcept {
   for(size_t id=0;id<residual.nodes.size();++id){
     const auto& node=residual.nodes[id];
     checked_response_row sibling_row{};
-    const message* original_parent_row{};
+    const uint64_t* original_parent_row{};
     const message* original_sibling_row{};
-    const message* original_target_row{};
+    const uint64_t* original_target_row{};
     for(uint64_t col=0;col<view.columns;++col){
       if(!work.take()||!count(report.outside_node_class_cells,1,work.err))return false;
       if(view.frozen_only&&!count(report.frozen_outside_node_class_cells,1,work.err))return false;
@@ -160,10 +175,14 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
           original_sibling_row=view.frozen.data+size_t(original_sibling*view.width);
           original_target_row=frozen_outside.data+size_t(original*view.width);
         }
-        if(same_response(parent_incoming,original_parent_row[size_t(col)])&&
+        message original_parent{};
+        if(!decode_cached_outside(original_parent_row[size_t(col)],original_parent,work.err,id))return false;
+        if(same_response(parent_incoming,original_parent)&&
            same_response(*part,original_sibling_row[size_t(col)])){
           if(!count(report.frozen_outside_reuse_cells,1,work.err))return false;
-          incoming.data[size_t(id*view.width+col)]=original_target_row[size_t(col)];
+          message original_target{};
+          if(!decode_cached_outside(original_target_row[size_t(col)],original_target,work.err,id))return false;
+          incoming.data[size_t(id*view.width+col)]=original_target;
           continue;
         }
       }
@@ -227,7 +246,7 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
     }();
     report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
     if(!allocated||!work.take(0))return false;
-    buffer<message> frozen_cache{memory,true},frozen_outside_cache{memory,true};
+    buffer<message> frozen_cache{memory,true};buffer<uint64_t> frozen_outside_cache{memory,true};
     if(report.reuse_positive_cuts>capacity&&width&&report.classes>width){
       uint64_t held_payload{};
       if(!checked_mul(cells,sizeof(message),held_payload)||frozen_charge<held_payload)
@@ -252,13 +271,19 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
         }
         // The second cache is optional only before admission. A failed
         // admitted allocation or preparation never retries the old path.
-        if(cache_charge<=memory.limit()-memory.current()){
+        uint64_t outside_payload{},outside_charge{};
+        // A valid unit-cost tree outside minimum is at most its node count.
+        // Keep this explicit bound rather than relying on message ABI padding.
+        const bool outside_representable=n<=(none>>4)&&
+          checked_mul(cache_cells,sizeof(uint64_t),outside_payload)&&
+          checked_add(outside_payload,header,outside_charge)&&outside_charge<=__SIZE_MAX__;
+        if(outside_representable&&outside_charge<=memory.limit()-memory.current()){
           const auto outside_begin=memory.current();
           if(!frozen_outside_cache.reserve(size_t(cache_cells),work.err))return false;
           report.frozen_outside_cache_bytes=memory.current()-outside_begin;
           report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
           for(uint64_t i=0;i<cache_cells;++i){
-            if(!work.take()||!frozen_outside_cache.push(message{},work.err)||
+            if(!work.take()||!frozen_outside_cache.push(uint64_t{},work.err)||
                !count(report.frozen_outside_cache_init_work,1,work.err))return false;
           }
         }
@@ -305,23 +330,32 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
           if(!frozen_ready)return false;
           if(!frozen_cache.empty()&&first+columns==report.classes)report.frozen_cache_ready=true;
         }
-        ogi::span<const message> frozen_outside_tile{};
+        ogi::span<const uint64_t> frozen_outside_tile{};
         if(!frozen_outside_cache.empty()){
           uint64_t offset{};
           if(!checked_mul(first/width,cells,offset)||offset>frozen_outside_cache.size()||
              cells>frozen_outside_cache.size()-offset)
             return fail(work.err,errc::invalid_graph,first,"RS SPR frozen outside cache tile span is invalid");
-          ogi::span<message> outside_tile{frozen_outside_cache.data()+size_t(offset),size_t(cells)};
+          ogi::span<uint64_t> outside_tile{frozen_outside_cache.data()+size_t(offset),size_t(cells)};
           if(!report.frozen_outside_cache_ready){
             // Patch indices can describe the previous cut. This reader is
             // frozen-only, and receives no baseline from which to reuse.
             responses original{whole,source_index,patch_index,{frozen_tile.data,frozen_tile.count},
               patched,width,columns,0,work,report,true};
-            if(!incoming_tile(whole,source.observations(),first,outside_tile,original,work,report))return false;
+            if(!incoming_tile(whole,source.observations(),first,
+                 {incoming.data(),incoming.size()},original,work,report))return false;
+            // Incoming scratch is dead before cut replay. Keep the baseline
+            // kernel full-width, then meter every actual packed result store.
+            for(uint64_t id=0;id<n;++id)for(uint64_t col=0;col<columns;++col){
+              if(!work.take()||!count(report.frozen_outside_cache_encode_work,1,work.err))return false;
+              const auto cell=size_t(id*width+col);
+              if(!encode_cached_outside(incoming[cell],outside_tile.data[cell],work.err,id))return false;
+            }
+            if(!work.take(0))return false;
             if(first+columns==report.classes)report.frozen_outside_cache_ready=true;
           }
-          // Publication is after the whole tile's final stop gate, not after
-          // an admitted cell prefix or merely the allocation/initialization.
+          // Publication follows the whole baseline and packed tile's final
+          // stop gates, not any admitted build/encode prefix or allocation.
           frozen_outside_tile={outside_tile.data,outside_tile.count};
         }
         // Selected-inside raw costs are dead after frozen_tile is ready.

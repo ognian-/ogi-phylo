@@ -6852,6 +6852,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"last_sweep_frozen_cache_ready",result.last_sweep.frozen_cache_ready},
           {"last_sweep_frozen_outside_cache_bytes",result.last_sweep.frozen_outside_cache_bytes},
           {"last_sweep_frozen_outside_cache_init_work",result.last_sweep.frozen_outside_cache_init_work},
+          {"last_sweep_frozen_outside_cache_encode_work",result.last_sweep.frozen_outside_cache_encode_work},
           {"last_sweep_frozen_outside_node_class_cells",result.last_sweep.frozen_outside_node_class_cells},
           {"last_sweep_frozen_outside_reuse_cells",result.last_sweep.frozen_outside_reuse_cells},
           {"last_sweep_frozen_outside_cache_ready",result.last_sweep.frozen_outside_cache_ready},

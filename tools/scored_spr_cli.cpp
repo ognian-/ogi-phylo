@@ -5,6 +5,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/scored_spr_session.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi/c_string_build.hpp>
 #include <ogi/io/buffered_fd_sink.hpp>
 #include <errno.h>
 #include <fcntl.h>
@@ -218,7 +219,9 @@ bool path_for(buffer<char>& path, const char* prefix, const char* suffix, error&
   if (prefix_size > __SIZE_MAX__ - suffix_size - 1)
     return fail(err, errc::overflow, 0, "scored-SPR export path overflow");
   if (!path.resize(prefix_size + suffix_size + 1, err)) return false;
-  memcpy(path.data(), prefix, prefix_size); memcpy(path.data() + prefix_size, suffix, suffix_size + 1);
+  const ogi::string_view fragments[]{{prefix, prefix_size}, {suffix, suffix_size}};
+  if (!ogi::try_build_c_string(path.data(), path.size(), fragments, 2))
+    return fail(err, errc::overflow, 0, "scored-SPR export path overflow");
   return true;
 }
 bool save_map(const graph& source, const graph& output, uint64_t id, const char* path,

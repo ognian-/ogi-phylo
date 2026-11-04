@@ -35,11 +35,14 @@ struct rs_spr_metrics {
   // charge and metered message initialization are separate from numerical DP.
   // Hits borrow complete immutable tiles; ready grants no witness authority.
   uint64_t frozen_cache_bytes{},frozen_cache_hits{},frozen_cache_init_work{};
-  // Optional whole-carrier outside responses use the same tile geometry.
+  // Optional whole-carrier outside responses use compact words in the same
+  // tile geometry. Encode work counts admitted actual-cell packing separately
+  // from padded initialization and full-width baseline construction.
   // Baseline cells are included in outside_node_class_cells. Reuse cells
   // count exact two-input numerical matches after current checked reads;
   // neither a partial build prefix nor ready authorizes a search result.
-  uint64_t frozen_outside_cache_bytes{},frozen_outside_cache_init_work{},frozen_outside_node_class_cells{},frozen_outside_reuse_cells{};
+  uint64_t frozen_outside_cache_bytes{},frozen_outside_cache_init_work{},frozen_outside_cache_encode_work{};
+  uint64_t frozen_outside_node_class_cells{},frozen_outside_reuse_cells{};
   // Buffer charges include headers, not a phase peak. Copy bytes count ID
   // snapshots and residual topology records, excluding derived DP/table stores
   // (including outside-cache result stores) and backend growth copies.

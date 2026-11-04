@@ -3,6 +3,7 @@
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/spr_merge.hpp>
+#include <ogi/c_string_build.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include "ingestion_metrics.hpp"
 #include "snapshot_metrics.hpp"
@@ -93,11 +94,15 @@ struct slot_owner {
   }
 };
 bool path(buffer<char>& out,const char* prefix,const char* suffix,error& err) {
+  const auto prefix_size=strlen(prefix),suffix_size=strlen(suffix);
   uint64_t size{};
-  if (!checked_add(strlen(prefix),strlen(suffix)+1,size)||size>__SIZE_MAX__)
+  if (!checked_add(prefix_size,suffix_size+1,size)||size>__SIZE_MAX__)
     return fail(err,errc::overflow,0,"SPR merge export path overflow");
   if (!out.resize(size_t(size),err)) return false;
-  snprintf(out.data(),out.size(),"%s%s",prefix,suffix); return true;
+  const ogi::string_view fragments[]{{prefix,prefix_size},{suffix,suffix_size}};
+  if (!ogi::try_build_c_string(out.data(),out.size(),fragments,2))
+    return fail(err,errc::overflow,0,"SPR merge export path overflow");
+  return true;
 }
 bool export_results(const configuration& c,const graph& output,const spr_merge_job* jobs,
                     memory_budget& memory,error& err) {
