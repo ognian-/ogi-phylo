@@ -1,5 +1,6 @@
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/leaf_set.hpp>
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -28,21 +29,6 @@ struct observer {
     if (memory) { report.budget_current_bytes = memory->current(); report.budget_peak_bytes = memory->peak(); }
   }
 };
-template<class Less>
-void sort_ids(uint64_t* values, size_t count, Less less) noexcept {
-  const auto sift = [&](size_t root, size_t end) noexcept {
-    while (root < end/2) {
-      auto child = root*2+1;
-      if (child+1 < end && less(values[child],values[child+1])) ++child;
-      if (!less(values[root],values[child])) break;
-      const auto saved=values[root]; values[root]=values[child]; values[child]=saved; root=child;
-    }
-  };
-  for (size_t root=count/2; root; --root) sift(root-1,count);
-  for (size_t end=count; end>1; --end) {
-    const auto saved=values[0]; values[0]=values[end-1]; values[end-1]=saved; sift(0,end-1);
-  }
-}
 text_ref primary_name(const graph& source, uint64_t id) noexcept {
   const auto& value=source.nodes[id];
   return value.compat_sample_present ? value.compat_sample : value.sample_count ? source.samples[value.samples_begin] : text_ref{};
@@ -163,7 +149,12 @@ bool rf_sampling_plan::initialize_impl(const graph& source, const graph& referen
           return fail(err,errc::invalid_graph,id,"RF leaf name range is invalid");
         if(!ordered.push(id,err))return false;
       }
-      sort_ids(ordered.data(),ordered.size(),[&](uint64_t a,uint64_t b){return compare_names(input,a,input,b)<0;});
+      struct name_order { const graph& source; } name_keys{input};
+      (void)ogi::fallible_sort_u64(ordered.data(),ordered.size(),
+        [](void* context,uint64_t a,uint64_t b,int& result) noexcept {
+          const auto& graph_keys=static_cast<name_order*>(context)->source;
+          result=compare_names(graph_keys,a,graph_keys,b);return true;
+        },&name_keys);
       for(size_t i=1;i<ordered.size();++i)if(!compare_names(input,ordered[i-1],input,ordered[i]))
         return fail(err,errc::unsupported,ordered[i],"RF sampling requires unique scalar leaf names");
       return true;
@@ -244,7 +235,13 @@ bool rf_sampling_plan::initialize_impl(const graph& source, const graph& referen
     }
     order.clear();
     for(uint64_t id=0;id<reference.nodes.size();++id)if(id!=reference.root&&!order.push(id,err))return false;
-    sort_ids(order.data(),order.size(),[&](uint64_t a,uint64_t b){return reference_labels[size_t(a)].id<reference_labels[size_t(b)].id;});
+    struct clade_order { const leaf_set_handle* values; } clades{reference_labels};
+    (void)ogi::fallible_sort_u64(order.data(),order.size(),
+      [](void* context,uint64_t a,uint64_t b,int& result) noexcept {
+        const auto* values=static_cast<clade_order*>(context)->values;
+        const auto x=values[size_t(a)].id,y=values[size_t(b)].id;
+        result=x<y?-1:x>y?1:0;return true;
+      },&clades);
     for(size_t begin=0;begin<order.size();){
       if(cancelled())return false;
       auto end=begin+1;while(end<order.size()&&reference_labels[size_t(order[begin])].id==reference_labels[size_t(order[end])].id)++end;

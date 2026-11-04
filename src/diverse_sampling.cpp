@@ -1,19 +1,12 @@
 #include <ogi_phylo/diverse_sampling.hpp>
 #include <ogi_phylo/leaf_set.hpp>
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 diverse_budget_metrics observe(const memory_budget& m) noexcept {
   return {m.limit(),m.current(),m.peak(),m.scratch_peak(),m.allocation_count(),m.tracked_copy_bytes()};
-}
-template<class Less> void sort(uint64_t* values,size_t count,Less less) noexcept {
-  const auto sift=[&](size_t root,size_t end) noexcept {while(root<end/2){auto child=root*2+1;
-    if(child+1<end&&less(values[child],values[child+1]))++child;
-    if(!less(values[root],values[child]))break;
-    const auto v=values[root];values[root]=values[child];values[child]=v;root=child;}};
-  for(size_t root=count/2;root;--root)sift(root-1,count);
-  for(size_t end=count;end>1;--end){const auto v=values[0];values[0]=values[end-1];values[end-1]=v;sift(0,end-1);}
 }
 text_ref name(const graph& source,uint64_t id) noexcept {const auto& n=source.nodes[id];
   return n.compat_sample_present?n.compat_sample:n.sample_count?source.samples[n.samples_begin]:text_ref{};}
@@ -96,7 +89,11 @@ bool extract_diverse_trees(const graph& source,const diverse_sampling_options& r
       if(!n.size)return fail(err,errc::unsupported,id,"diverse extraction needs nonempty primary taxon names");
       if(n.offset>source.strings.size()||n.size>source.strings.size()-n.offset)return fail(err,errc::invalid_graph,id,"diverse taxon name range is invalid");
       if(!order.push(id,err))return false;}
-    sort(order.data(),order.size(),[&](uint64_t x,uint64_t y){return compare(source,x,y)<0;});
+    struct name_order { const graph& source; } names{source};
+    (void)ogi::fallible_sort_u64(order.data(),order.size(),
+      [](void* context,uint64_t x,uint64_t y,int& result) noexcept {
+        result=compare(static_cast<name_order*>(context)->source,x,y);return true;
+      },&names);
     for(size_t i=0;i<order.size();++i){if(i&&!compare(source,order[i-1],order[i]))return fail(err,errc::unsupported,order[i],"diverse extraction needs unique primary taxon names");ranks[size_t(order[i])]=i;}
     const auto collect=[&](const graph& raw) noexcept {
       uint64_t max_children{};for(uint64_t id=0;id<raw.nodes.size();++id)
@@ -116,7 +113,10 @@ bool extract_diverse_trees(const graph& source,const diverse_sampling_options& r
           if(id!=raw.root&&id!=real_root&&!current.push(labels[size_t(id)].id,err))return false;
         }
       }
-      sort(current.data(),current.size(),[](uint64_t x,uint64_t y){return x<y;});return true;
+      (void)ogi::fallible_sort_u64(current.data(),current.size(),
+        [](void*,uint64_t x,uint64_t y,int& result) noexcept {
+          result=x<y?-1:x>y?1:0;return true;
+        },nullptr);return true;
     };
     const auto raw_options=[&]() noexcept {auto o=prepare;o.memory=&working;return o;};
     for(uint64_t draw=0;draw<options.pool_size;++draw){if(cancelled())return false;
@@ -139,8 +139,13 @@ bool extract_diverse_trees(const graph& source,const diverse_sampling_options& r
       report.unique_topologies=candidates.size();
     }
     report.clade_records=clades.size();order.clear();for(size_t i=0;i<candidates.size();++i)if(!order.push(i,err))return false;
-    sort(order.data(),order.size(),[&](uint64_t x,uint64_t y){return candidates[size_t(x)].score!=candidates[size_t(y)].score
-      ?candidates[size_t(x)].score<candidates[size_t(y)].score:candidates[size_t(x)].id<candidates[size_t(y)].id;});
+    struct candidate_order { const buffer<candidate>& values; } ranking{candidates};
+    (void)ogi::fallible_sort_u64(order.data(),order.size(),
+      [](void* context,uint64_t x,uint64_t y,int& result) noexcept {
+        const auto& values=static_cast<candidate_order*>(context)->values;
+        const auto& a=values[size_t(x)];const auto& b=values[size_t(y)];
+        result=a.score<b.score?-1:a.score>b.score?1:a.id<b.id?-1:a.id>b.id?1:0;return true;
+      },&ranking);
     if(order.size()==0)return fail(err,errc::invalid_graph,0,"diverse pool has no verified candidates");
     const auto rank=keep<order.size()?size_t(keep):order.size();report.cutoff_score=candidates[size_t(order[rank-1])].score;
     size_t eligible{};while(eligible<order.size()&&candidates[size_t(order[eligible])].score<=report.cutoff_score)++eligible;

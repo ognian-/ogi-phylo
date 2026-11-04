@@ -31,10 +31,12 @@ struct rs_spr_metrics {
   // tiles remains cut/tile attempts; frozen_tiles counts shared kernel calls.
   uint64_t reuse_batch_capacity{},reuse_batches{},reuse_positive_cuts{},reuse_scalar_cells{},reuse_scalar_bytes{},reuse_buffer_bytes{};
   uint64_t frozen_tiles{},frozen_node_class_cells{},patched_node_class_cells{},reused_message_reads{},patched_message_reads{};
-  // Optional full-pattern storage belongs to this sweep. Its header-inclusive
-  // charge and metered message initialization are separate from numerical DP.
-  // Hits borrow complete immutable tiles; ready grants no witness authority.
+  // Optional compact full-pattern storage belongs to this sweep. Its charge
+  // includes the header; padded initialization and actual-cell encode/decode
+  // gates are separate from DP. Hits materialize a complete full-width tile
+  // before consumers borrow it; ready grants no witness authority.
   uint64_t frozen_cache_bytes{},frozen_cache_hits{},frozen_cache_init_work{};
+  uint64_t frozen_cache_encode_work{},frozen_cache_decode_work{};
   // Optional whole-carrier outside responses use compact words in the same
   // tile geometry. Encode work counts admitted actual-cell packing separately
   // from padded initialization and full-width baseline construction.
@@ -45,7 +47,7 @@ struct rs_spr_metrics {
   uint64_t frozen_outside_node_class_cells{},frozen_outside_reuse_cells{};
   // Buffer charges include headers, not a phase peak. Copy bytes count ID
   // snapshots and residual topology records, excluding derived DP/table stores
-  // (including outside-cache result stores) and backend growth copies.
+  // (including cache encode/decode stores) and backend growth copies.
   uint64_t reuse_plan_replays{},reuse_plan_work{},reuse_patch_work{},reuse_copy_bytes{},reuse_work{};
   uint64_t work{},prepare_work{},search_work{},seed_work{};
   // Seed totals are valid only when seed_verified; that flag survives a later
