@@ -1,8 +1,12 @@
 # Larch 3 RS implementation direction
 
-C306 / App338 is selected from completed C305/App337 at **2/10 actual
-completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-306.md).
-This campaign is uncredited; the completed results below remain history.
+C306 / App338 skips duplicate physical sibling comparisons only for proven row
+aliases; logical WORK/error gates and storage remain held. Four complete
+TOTAL1606/UA0 witnesses remain; 1B search is incomplete, without improvement or
+plateau. Checkpoint/mask evidence is retained. Release/ASan passed; RS UBSan
+awaits C308/C313. [Result](../ckit/CAMPAIGN-306.md),
+[science](../ogi-phylo-results/campaign306-larch338.yiomv9g5/science-review.json).
+Credit follows audit; no successor or causal timing win is claimed.
 
 App337 / C305 implements checked two-byte inside-memo storage for unit trees with
 N<=4095, retaining eight-byte fallback and full-width scratch. Width is chosen

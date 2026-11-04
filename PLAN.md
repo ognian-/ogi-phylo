@@ -1,8 +1,11 @@
 # ogi-phylo / larch 3 development plan
 
-C306 / App338 is selected from completed C305/App337 at **2/10 actual
-completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-306.md).
-This campaign is uncredited; the completed results below remain history.
+C306 / App338 reuses checked same-storage sibling rows, skipping only duplicate
+physical comparison. Logical work, storage, checkpoints and non-time science
+fields remain C305-identical. Release/ASan passed; ordinary RS UBSan awaits
+C308/C313. Six merger copies retire indexed loops without an API change.
+[Result](../ckit/CAMPAIGN-306.md), [qualification](../ogi-phylo-results/campaign306-larch338.yiomv9g5/qualification.json).
+Third-campaign credit follows audit; no successor is selected.
 
 App337 / C305 implements two-byte inside-memo storage for unit trees with
 N<=4095, retaining eight-byte fallback and full-width scratch. Public headers,
