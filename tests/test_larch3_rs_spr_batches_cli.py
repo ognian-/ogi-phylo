@@ -122,7 +122,7 @@ class RsSprBatchesCli(unittest.TestCase):
                     "reuse_plan_replays", "reuse_plan_work", "reuse_patch_work", "reuse_copy_bytes", "reuse_work",
                     "frozen_cache_bytes", "frozen_cache_hits", "frozen_cache_init_work", "frozen_cache_ready",
                     "frozen_cache_encode_work",
-                    "frozen_outside_cache_bytes", "frozen_outside_cache_init_work", "frozen_outside_cache_encode_work",
+                    "frozen_outside_cache_bytes", "frozen_outside_cache_word_bytes", "frozen_outside_cache_init_work", "frozen_outside_cache_encode_work",
                     "frozen_outside_node_class_cells", "frozen_outside_reuse_cells", "frozen_outside_cache_ready")
         if not enabled:
             self.assertEqual([int(row[key]) for key in aggregate], [0] * len(aggregate))
@@ -135,9 +135,10 @@ class RsSprBatchesCli(unittest.TestCase):
         if cached is None:
             cached = batches > 1 and int(row["query_limit_bytes"]) >= preceding + tiled_bytes + cache_charge
         self.assertEqual(last("frozen_cache_bytes"), cache_charge if cached else 0)
-        outside_charge = 16 + cache_cells * 8
+        outside_charge = 16 + cache_cells * 2
         outside_fits = cached and int(row["query_limit_bytes"]) >= preceding + tiled_bytes + cache_charge + outside_charge
         outside_bytes = last("frozen_outside_cache_bytes")
+        self.assertEqual(last("frozen_outside_cache_word_bytes"), 2 if outside_bytes else 0)
         self.assertIn(outside_bytes, (0, outside_charge) if outside_fits else (0,))
         if completed:
             self.assertEqual(outside_bytes, outside_charge if outside_fits else 0)

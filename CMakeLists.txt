@@ -1211,3 +1211,8 @@ if(BUILD_TESTING)
     --ogi "$<TARGET_FILE:ogi-phylo>" --spr-merge "$<TARGET_FILE:ogi_phylo_spr_merge>")
   set_tests_properties(test_tool_export_paths PROPERTIES TIMEOUT 180)
 endif()
+
+if(BUILD_TESTING AND TARGET test_rs_spr_outside_word_width)
+  target_link_options(test_rs_spr_outside_word_width PRIVATE "LINKER:--wrap=malloc")
+  set_tests_properties(test_rs_spr_outside_word_width PROPERTIES TIMEOUT 180)
+endif()

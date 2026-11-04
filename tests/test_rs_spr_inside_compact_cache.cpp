@@ -8,7 +8,7 @@ namespace {
 namespace oracle=rs_spr_batch_test;
 namespace fixture=rs_context_test;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
-constexpr uint64_t base_bytes=3131,memo_bytes=352,inside_fit=3483,both_fit=3835;
+constexpr uint64_t base_bytes=3131,memo_bytes=352,inside_fit=3483,both_fit=3583;
 const char* stage="start";
 uint64_t complete_cases{},incomplete_cases{},prefix_calls{},pack_edges{},hot_read_edges{},retired_sources{};
 [[noreturn]] void failed(const char* text,int line){
@@ -103,7 +103,7 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
               r.frozen_cache_init_work==(inside?42u:0u)&&r.frozen_cache_ready==inside&&
               r.frozen_cache_encode_work==(inside?28u:0u)&&
               r.frozen_cache_hits==(inside?4u:0u));
-        CHECK(r.frozen_outside_cache_bytes==(outside?memo_bytes:0)&&
+        CHECK(r.frozen_outside_cache_bytes==(outside?100u:0)&&
               r.frozen_outside_cache_init_work==(outside?42u:0u)&&
               r.frozen_outside_node_class_cells==(outside?28u:0u)&&
               r.frozen_outside_cache_encode_work==(outside?28u:0u)&&
@@ -185,12 +185,12 @@ void controls(const truth& value,const fixture::domain& data){
   {
     rs_fold source{};initialize(source,owner,value,data);const auto held=owner.current();
     const auto inside=run(source,value,data,policy(),3483),uncached=run(source,value,data,policy(),3482);
-    const auto both=run(source,value,data,policy(),3835),fallback=run(source,value,data,policy(),3834);
+    const auto both=run(source,value,data,policy(),3583),fallback=run(source,value,data,policy(),3582);
     CHECK(inside.ok&&uncached.ok&&both.ok&&fallback.ok&&inside.query_peak==3483&&
-          uncached.query_peak==base_bytes&&both.query_peak==3835&&fallback.query_peak==3483);
+          uncached.query_peak==base_bytes&&both.query_peak==3583&&fallback.query_peak==3483);
     CHECK(inside.r.frozen_cache_encode_work==28&&
           inside.r.work+178==uncached.r.work&&both.r.work==inside.r.work+118&&
-          fallback.r.work==inside.r.work&&both.r.reuse_buffer_bytes==inside.r.reuse_buffer_bytes+352);
+          fallback.r.work==inside.r.work&&both.r.reuse_buffer_bytes==inside.r.reuse_buffer_bytes+100);
     same_copies(inside.r,uncached.r);same_copies(inside.r,both.r);same_copies(inside.r,fallback.r);
     CHECK(run(source,value,data,policy(false),16*mib).ok);
     CHECK(run(source,value,data,policy(true,64),3483).ok&&run(source,value,data,policy(true,2,4),3835).ok);
@@ -237,6 +237,6 @@ void retirement(const truth& value,const fixture::domain& data){
 int main(){
   const auto data=observations();const truth value{data};controls(value,data);retirement(value,data);
   CHECK(complete_cases==9&&incomplete_cases==prefix_calls+3&&pack_edges==6&&hot_read_edges==6&&retired_sources==1);
-  printf("inside_compact complete=9 intended_incomplete=%llu pack_edges=6 hot_read_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 P=28 inside_bytes=352 inside_fit=3483 both_fit=3835 TOTAL=9 UA=1 conversion_WORK=28 cache_delta=-178\n",
+  printf("inside_compact complete=9 intended_incomplete=%llu pack_edges=6 hot_read_edges=6 prefix_calls=%llu retired_sources=1 I=42 Q=28 P=28 inside_bytes=352 inside_fit=3483 both_fit=3583 TOTAL=9 UA=1 conversion_WORK=28 cache_delta=-178\n",
     static_cast<unsigned long long>(incomplete_cases),static_cast<unsigned long long>(prefix_calls));
 }

@@ -87,10 +87,10 @@ void science(const rs_fold& winner,const rs_fold& source,const truth& expected,
   oracle::same_topology(winner,expected.best.tree);observed(winner,data);
 }
 void metrics(const rs_spr_metrics& r,bool reuse,uint64_t bytes){
-  const bool inside=reuse&&bytes>=3483,outside=inside&&bytes>=3835;
+  const bool inside=reuse&&bytes>=3483,outside=inside&&bytes>=3583;
   CHECK(r.frozen_cache_bytes==(inside?352u:0u)&&r.frozen_cache_init_work==(inside?42u:0u)&&
         r.frozen_cache_encode_work==(inside?28u:0u)&&r.frozen_cache_hits==(inside?4u:0u)&&
-        r.frozen_cache_ready==inside&&r.frozen_outside_cache_bytes==(outside?352u:0u)&&
+        r.frozen_cache_ready==inside&&r.frozen_outside_cache_bytes==(outside?100u:0u)&&
         r.frozen_outside_cache_init_work==(outside?42u:0u)&&
         r.frozen_outside_node_class_cells==(outside?28u:0u)&&
         r.frozen_outside_cache_encode_work==(outside?28u:0u)&&
@@ -120,7 +120,7 @@ rs_spr_metrics run(const rs_fold& source,const truth& expected,const fixture::do
     {
       rs_fold winner{};CHECK(winner.spr_sweep_from(source,{.memory=&output},query,policy(reuse),result,err)&&err.code==errc::none);
       science(winner,source,expected,data,result);metrics(result,reuse,bytes);++complete_cases;
-      if(reuse)CHECK(query.peak()==(bytes>=3835?3835u:bytes>=3483?3483u:3131u));
+      if(reuse)CHECK(query.peak()==(bytes>=3583?3583u:bytes>=3483?3483u:3131u));
       rs_score_metrics fresh{};
       CHECK(winner.score({},fresh,err,&query)&&fresh.completed&&fresh.score==9&&fresh.ua_score==1&&query.current()==qb);
     }
@@ -164,11 +164,11 @@ int main(){
   {
     rs_fold source{};initialize(source,owner,expected,data);const auto held=owner.current();
     stage="reordered packed/full/direct branches";
-    const auto packed=run(source,expected,data,3483),both=run(source,expected,data,3835),
+    const auto packed=run(source,expected,data,3483),both=run(source,expected,data,3583),
       fallback=run(source,expected,data,3482),direct=run(source,expected,data,16*mib,false);
     CHECK(packed.work+178==fallback.work&&both.work==packed.work+118&&direct.work);
     same_copies(packed,both);same_copies(packed,fallback);CHECK(owner.current()==held);
   }
   CHECK(!owner.current());retirement(expected,data);CHECK(complete_cases==5&&retired_sources==1);
-  printf("direct_rows complete=5 retired_sources=1 first_seen_weights=1/1/2/3 I=42 Q=28 P=28 frozen_reads=124 patched_reads=32 J=25 inside_fit=3483 both_fit=3835 TOTAL=9 UA=1 cache_delta=-178 outside_delta=118\n");
+  printf("direct_rows complete=5 retired_sources=1 first_seen_weights=1/1/2/3 I=42 Q=28 P=28 frozen_reads=124 patched_reads=32 J=25 inside_fit=3483 both_fit=3583 TOTAL=9 UA=1 cache_delta=-178 outside_delta=118\n");
 }
