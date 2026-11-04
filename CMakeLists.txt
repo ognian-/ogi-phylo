@@ -1205,3 +1205,9 @@ if(BUILD_TESTING AND TARGET test_rs_spr_outside_cache)
   target_link_options(test_rs_spr_outside_cache PRIVATE "LINKER:--wrap=malloc")
   set_tests_properties(test_rs_spr_outside_cache PROPERTIES TIMEOUT 180)
 endif()
+
+if(BUILD_TESTING)
+  add_test(NAME test_tool_export_paths COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_tool_export_paths.py"
+    --ogi "$<TARGET_FILE:ogi-phylo>" --spr-merge "$<TARGET_FILE:ogi_phylo_spr_merge>")
+  set_tests_properties(test_tool_export_paths PROPERTIES TIMEOUT 180)
+endif()

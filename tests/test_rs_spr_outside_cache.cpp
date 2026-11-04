@@ -13,9 +13,10 @@ ogi_phylo::rs_spr_metrics* fault_report{};
 extern "C" void* __real_malloc(size_t);
 extern "C" void* __wrap_malloc(size_t bytes){
   if(fault_mode&&bytes==fault_charge&&fault_report&&fault_report->seed_verified&&
-     fault_report->reuse_batch_capacity==2){
+     fault_report->reuse_batch_capacity==2&&fault_report->frozen_cache_bytes==1072&&
+     fault_report->frozen_cache_init_work==66){
     ++fault_seen;
-    if(fault_seen==2){
+    if(fault_seen==1){
       const auto mode=fault_mode;fault_mode=0;
       if(mode==1){errno=ENOMEM;return nullptr;}
       if(mode==2&&fault_stop)(void)fault_stop->request_stop();
@@ -209,7 +210,7 @@ void initialize(rs_fold& source,memory_budget& owner,const char* shape,
 rs_spr_limits policy(bool reuse=true,uint64_t batch=2){
   rs_spr_limits limits{};limits.reuse_inside=reuse;limits.cut_batch=batch;limits.tile_classes=3;return limits;
 }
-struct geometry {uint64_t minimum{},charge{},init{},build{},tiles{},batches{},buffers{};bool inside{},outside{};};
+struct geometry {uint64_t minimum{},charge{},outside_charge{},init{},build{},tiles{},batches{},buffers{};bool inside{},outside{};};
 geometry model(const truth& value,rs_spr_limits limits,uint64_t bytes){
   geometry g{};if(!limits.reuse_inside||!value.best.eligible_cuts)return g;
   const auto n=uint64_t(value.tree.count),c=uint64_t{4};
@@ -219,9 +220,9 @@ geometry model(const truth& value,rs_spr_limits limits,uint64_t bytes){
   const auto prior=80+nc*48+ec*8+hc*8+2*n*8;
   g.buffers=160+cap*n*8+cap*8+2*n*8+3*n*w*16+w*32+n*48+(n-1)*8;
   g.minimum=27+prior+g.buffers;g.tiles=(c+w-1)/w;g.batches=(k+cap-1)/cap;
-  g.init=n*w*g.tiles;g.build=n*c;g.charge=16+g.init*16;
+  g.init=n*w*g.tiles;g.build=n*c;g.charge=16+g.init*16;g.outside_charge=16+g.init*8;
   g.inside=g.tiles>1&&g.batches>1&&bytes>=g.minimum+g.charge;
-  g.outside=g.inside&&bytes>=g.minimum+2*g.charge;return g;
+  g.outside=g.inside&&n<=(__UINT64_MAX__>>4)&&bytes>=g.minimum+g.charge+g.outside_charge;return g;
 }
 void complete_science(const rs_fold& winner,const rs_fold& source,const truth& value,
                       const fixture::domain& data,const rs_spr_metrics& r){
@@ -248,15 +249,15 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
     for(size_t i=0;i<37;++i)okeep[i]=uint8_t(121+i);
     const auto qb=query.current(),ob=output.current();CHECK(qb==27&&ob==53);
     if(fault){
-      const auto g=model(value,limits,bytes);CHECK(g.outside&&g.charge==1072);
-      fault_charge=size_t(g.charge);fault_seen=0;fault_report=&out.report;fault_stop=&stop;
+      const auto g=model(value,limits,bytes);CHECK(g.outside&&g.charge==1072);CHECK(g.outside_charge==544&&g.init==66);
+      fault_charge=size_t(g.outside_charge);fault_seen=0;fault_report=&out.report;fault_stop=&stop;
       if(fault==2)limits.cancellation=stop.get_token();fault_mode=fault;
     }
     {
       rs_fold winner{};
       out.ok=winner.spr_sweep_from(source,{.memory=&output},query,limits,out.report,err);
       if(fault){
-        CHECK(!fault_mode&&fault_seen==2);out.faults=fault_seen;
+        CHECK(!fault_mode&&fault_seen==1);out.faults=fault_seen;
         fault_report=nullptr;fault_stop=nullptr;fault_charge=0;fault_seen=0;
       }
       out.query_peak=query.peak();out.output_peak=output.peak();const auto& r=out.report;
@@ -264,11 +265,13 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
       CHECK(r.frozen_outside_cache_init_work<=model(value,limits,bytes).init&&
             r.frozen_outside_node_class_cells<=model(value,limits,bytes).build&&
             r.outside_node_class_cells>=r.frozen_outside_node_class_cells);
+      CHECK(r.frozen_outside_cache_encode_work<=r.frozen_outside_node_class_cells);
       if(out.ok){
         ++completed;CHECK(err.code==errc::none);complete_science(winner,source,value,data,r);
         const auto g=model(value,limits,bytes);
-        CHECK(r.frozen_outside_cache_bytes==(g.outside?g.charge:0)&&
+        CHECK(r.frozen_outside_cache_bytes==(g.outside?g.outside_charge:0)&&
               r.frozen_outside_cache_init_work==(g.outside?g.init:0)&&
+              r.frozen_outside_cache_encode_work==(g.outside?g.build:0)&&
               r.frozen_outside_node_class_cells==(g.outside?g.build:0)&&
               r.frozen_outside_reuse_cells==(g.outside?value.hits:0)&&
               r.frozen_outside_cache_ready==g.outside&&
@@ -277,7 +280,7 @@ result run(const rs_fold& source,const truth& value,const fixture::domain& data,
           CHECK(r.reuse_enabled&&r.frozen_cache_ready==g.inside&&
                 r.frozen_cache_bytes==(g.inside?g.charge:0)&&
                 r.frozen_cache_init_work==(g.inside?g.init:0)&&
-                r.reuse_buffer_bytes==g.buffers+(g.inside?g.charge:0)+(g.outside?g.charge:0)&&
+                r.reuse_buffer_bytes==g.buffers+(g.inside?g.charge:0)+(g.outside?g.outside_charge:0)&&
                 r.frozen_node_class_cells==4*value.tree.count*(g.inside?1:g.batches)&&
                 r.patched_node_class_cells==4*value.paths&&
                 r.patched_message_reads==4*(2*value.paths-value.roots)&&
@@ -307,7 +310,7 @@ void paired(const result& both,const result& fallback,const truth& value,const g
   CHECK(both.ok&&fallback.ok&&both.report.frozen_cache_ready&&fallback.report.frozen_cache_ready&&
         both.report.frozen_outside_cache_ready&&!fallback.report.frozen_outside_cache_bytes);
   const auto& a=both.report;const auto& b=fallback.report;
-  CHECK(a.work+4*value.hits==b.work+g.init+6*g.build-20&&
+  CHECK(a.work+4*value.hits==b.work+g.init+7*g.build-20&&
         a.reused_message_reads==b.reused_message_reads+g.build-4&&
         a.patched_message_reads==b.patched_message_reads&&
         a.reuse_plan_work==b.reuse_plan_work&&a.reuse_patch_work==b.reuse_patch_work&&
@@ -315,7 +318,7 @@ void paired(const result& both,const result& fallback,const truth& value,const g
         a.materialized_nodes==b.materialized_nodes&&a.materialized_clade_members==b.materialized_clade_members&&
         a.topology_copy_bytes==b.topology_copy_bytes&&a.winner_materialized_nodes==b.winner_materialized_nodes&&
         a.winner_topology_copy_bytes==b.winner_topology_copy_bytes&&
-        a.reuse_buffer_bytes==b.reuse_buffer_bytes+g.charge&&
+        a.reuse_buffer_bytes==b.reuse_buffer_bytes+g.outside_charge&&
         a.outside_node_class_cells==b.outside_node_class_cells+g.build);
 }
 
@@ -362,14 +365,14 @@ void corpus(){
     {
       rs_fold source{};initialize(source,owner,shapes[kind],value,data);const auto held=owner.current();
       const auto limits=policy();const auto g=model(value,limits,16*mib);
-      const auto both=run(source,value,data,limits,g.minimum+2*g.charge);
-      const auto fallback=run(source,value,data,limits,g.minimum+2*g.charge-1);
+      const auto both=run(source,value,data,limits,g.minimum+g.charge+g.outside_charge);
+      const auto fallback=run(source,value,data,limits,g.minimum+g.charge+g.outside_charge-1);
       paired(both,fallback,value,g);CHECK(run(source,value,data,policy(false)).ok);
-      if(kind==0)CHECK(both.report.work+46==fallback.report.work&&both.report.reused_message_reads==416&&
+      if(kind==0)CHECK(both.report.work+2==fallback.report.work&&both.report.reused_message_reads==416&&
                        both.report.patched_message_reads==64&&both.report.outside_node_class_cells==356);
-      if(kind==1)CHECK(both.report.work+42==fallback.report.work&&both.report.reused_message_reads==380&&
+      if(kind==1)CHECK(both.report.work==fallback.report.work+2&&both.report.reused_message_reads==380&&
                        both.report.patched_message_reads==128);
-      if(kind==2)CHECK(both.report.work==fallback.report.work+90);
+      if(kind==2)CHECK(both.report.work==fallback.report.work+118);
       CHECK(owner.current()==held);
     }
     CHECK(!owner.current());
@@ -384,7 +387,7 @@ void corpus(){
     const auto both=run(source,zero,unknown,policy());
     const auto fallback=run(source,zero,unknown,policy(),g.minimum+g.charge);
     paired(both,fallback,zero,g);CHECK(both.report.plateau&&!both.report.no_eligible&&
-                                     both.report.work+778==fallback.report.work);
+                                     both.report.work+734==fallback.report.work);
   }
   CHECK(!owner.current());
   stage="two leaf no eligible";const auto data=observations();const truth tiny{"(a,b)",data};
@@ -434,22 +437,22 @@ void boundaries(){
   {
     rs_fold source{};initialize(source,owner,shape,value,data);const auto limits=policy();
     const auto g=model(value,limits,16*mib);
-    CHECK(g.minimum==4251&&g.charge==1072&&g.init==66&&g.build==44&&g.tiles==2&&g.batches==5);
-    const auto full=run(source,value,data,limits,6395);CHECK(full.ok&&full.query_peak==6395);
+    CHECK(g.minimum==4251&&g.charge==1072&&g.outside_charge==544&&g.init==66&&g.build==44&&g.tiles==2&&g.batches==5);
+    const auto full=run(source,value,data,limits,5867);CHECK(full.ok&&full.query_peak==5867);
     const auto inside=run(source,value,data,limits,5323),uncached=run(source,value,data,limits,5322);
     CHECK(inside.ok&&inside.query_peak==5323&&inside.report.frozen_cache_ready&&
           !inside.report.frozen_outside_cache_bytes&&uncached.ok&&uncached.query_peak==4251&&
           !uncached.report.frozen_cache_bytes&&!uncached.report.frozen_outside_cache_bytes);
     CHECK(run(source,value,data,limits,4251).ok&&!run(source,value,data,limits,4250).ok);
     auto exact=limits;exact.work.max_work=full.report.work;
-    CHECK(run(source,value,data,exact,6395).ok);--exact.work.max_work;CHECK(!run(source,value,data,exact,6395).ok);
-    exact.work.max_work=0;const auto no_seed=run(source,value,data,exact,6395);
+    CHECK(run(source,value,data,exact,5867).ok);--exact.work.max_work;CHECK(!run(source,value,data,exact,5867).ok);
+    exact.work.max_work=0;const auto no_seed=run(source,value,data,exact,5867);
     CHECK(!no_seed.ok&&!no_seed.report.work&&!no_seed.report.seed_verified&&!no_seed.report.frozen_outside_cache_bytes);
-    CHECK(run(source,value,data,limits,6395,full.output_peak).ok&&
-          !run(source,value,data,limits,6395,full.output_peak-1).ok);
+    CHECK(run(source,value,data,limits,5867,full.output_peak).ok&&
+          !run(source,value,data,limits,5867,full.output_peak-1).ok);
     const auto denied=[&](uint64_t cap){
       auto bounded=limits;bounded.work.max_work=cap;++prefix_calls;
-      const auto out=run(source,value,data,bounded,6395);CHECK(!out.ok);return out.report;
+      const auto out=run(source,value,data,bounded,5867);CHECK(!out.ok);return out.report;
     };
     // Locate public event edges, never choose a threshold to fit a score or a
     // timing result. Each predicate and its expected adjacent state is frozen.
@@ -462,7 +465,7 @@ void boundaries(){
       ++edge_checks;return high;
     };
     const auto allocation=first([](const auto& r){return r.frozen_outside_cache_bytes!=0;});
-    const auto allocated=denied(allocation);CHECK(allocated.frozen_outside_cache_bytes==1072&&
+    const auto allocated=denied(allocation);CHECK(allocated.frozen_outside_cache_bytes==544&&
       allocated.frozen_cache_init_work==66&&!allocated.frozen_outside_cache_init_work&&
       !allocated.frozen_outside_node_class_cells&&!allocated.frozen_outside_cache_ready);
     const auto init=first([](const auto& r){return r.frozen_outside_cache_init_work==66;});
@@ -499,17 +502,17 @@ void boundaries(){
       const auto next=denied(edge+(mode?6:2));
       CHECK(next.outside_node_class_cells==outer.outside_node_class_cells+1);
     }
-    const auto failed_allocation=run(source,value,data,limits,6395,16*mib,1);
-    CHECK(!failed_allocation.ok&&failed_allocation.faults==2&&failed_allocation.report.frozen_cache_ready==false&&
+    const auto failed_allocation=run(source,value,data,limits,5867,16*mib,1);
+    CHECK(!failed_allocation.ok&&failed_allocation.faults==1&&failed_allocation.report.frozen_cache_ready==false&&
       failed_allocation.report.frozen_cache_bytes==1072&&failed_allocation.report.frozen_cache_init_work==66&&
       !failed_allocation.report.frozen_outside_cache_bytes&&!failed_allocation.report.frozen_outside_cache_init_work&&
       !failed_allocation.report.frozen_outside_node_class_cells&&!failed_allocation.report.frozen_outside_reuse_cells);
-    const auto cancelled=run(source,value,data,limits,6395,16*mib,2);
-    CHECK(!cancelled.ok&&cancelled.faults==2&&cancelled.report.cancelled&&
-      cancelled.report.frozen_outside_cache_bytes==1072&&!cancelled.report.frozen_outside_cache_init_work&&
+    const auto cancelled=run(source,value,data,limits,5867,16*mib,2);
+    CHECK(!cancelled.ok&&cancelled.faults==1&&cancelled.report.cancelled&&
+      cancelled.report.frozen_outside_cache_bytes==544&&!cancelled.report.frozen_outside_cache_init_work&&
       !cancelled.report.frozen_outside_node_class_cells&&!cancelled.report.frozen_outside_cache_ready);
     ogi::stop_source stop{};CHECK(stop.request_stop());auto stopped=limits;stopped.cancellation=stop.get_token();
-    const auto before=run(source,value,data,stopped,6395);
+    const auto before=run(source,value,data,stopped,5867);
     CHECK(!before.ok&&before.report.cancelled&&!before.report.work&&!before.report.seed_verified&&
           !before.report.frozen_outside_cache_bytes);
   }

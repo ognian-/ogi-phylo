@@ -121,7 +121,7 @@ class RsSprBatchesCli(unittest.TestCase):
                     "patched_node_class_cells", "reused_message_reads", "patched_message_reads",
                     "reuse_plan_replays", "reuse_plan_work", "reuse_patch_work", "reuse_copy_bytes", "reuse_work",
                     "frozen_cache_bytes", "frozen_cache_hits", "frozen_cache_init_work", "frozen_cache_ready",
-                    "frozen_outside_cache_bytes", "frozen_outside_cache_init_work",
+                    "frozen_outside_cache_bytes", "frozen_outside_cache_init_work", "frozen_outside_cache_encode_work",
                     "frozen_outside_node_class_cells", "frozen_outside_reuse_cells", "frozen_outside_cache_ready")
         if not enabled:
             self.assertEqual([int(row[key]) for key in aggregate], [0] * len(aggregate))
@@ -134,34 +134,40 @@ class RsSprBatchesCli(unittest.TestCase):
         if cached is None:
             cached = batches > 1 and int(row["query_limit_bytes"]) >= preceding + tiled_bytes + cache_charge
         self.assertEqual(last("frozen_cache_bytes"), cache_charge if cached else 0)
-        outside_fits = cached and int(row["query_limit_bytes"]) >= preceding + tiled_bytes + 2 * cache_charge
+        outside_charge = 16 + cache_cells * 8
+        outside_fits = cached and int(row["query_limit_bytes"]) >= preceding + tiled_bytes + cache_charge + outside_charge
         outside_bytes = last("frozen_outside_cache_bytes")
-        self.assertIn(outside_bytes, (0, cache_charge) if outside_fits else (0,))
+        self.assertIn(outside_bytes, (0, outside_charge) if outside_fits else (0,))
         if completed:
-            self.assertEqual(outside_bytes, cache_charge if outside_fits else 0)
+            self.assertEqual(outside_bytes, outside_charge if outside_fits else 0)
         self.assertEqual(last("reuse_buffer_bytes"), tiled_bytes + (cache_charge if cached else 0) + outside_bytes)
         outside_init = last("frozen_outside_cache_init_work")
         outside_build = last("frozen_outside_node_class_cells")
+        outside_encode = last("frozen_outside_cache_encode_work")
         outside_hits = last("frozen_outside_reuse_cells")
         outside_ready = last("frozen_outside_cache_ready")
         self.assertIn(outside_ready, (0, 1))
         self.assertLessEqual(outside_init, cache_cells)
         self.assertLessEqual(outside_build, 33)
+        self.assertLessEqual(outside_encode, outside_build)
         self.assertGreaterEqual(last("outside_node_class_cells"), outside_build)
         self.assertLessEqual(outside_hits, last("outside_node_class_cells") - outside_build)
         if not outside_bytes:
-            self.assertEqual((outside_init, outside_build, outside_hits, outside_ready), (0, 0, 0, 0))
+            self.assertEqual((outside_init, outside_build, outside_encode, outside_hits, outside_ready), (0, 0, 0, 0, 0))
         else:
             self.assertEqual(last("frozen_cache_init_work"), cache_cells)
         if outside_build:
-            self.assertEqual((outside_bytes, outside_init), (cache_charge, cache_cells))
+            self.assertEqual((outside_bytes, outside_init), (outside_charge, cache_cells))
+        if outside_encode:
+            self.assertGreaterEqual(outside_build, 22)  # whole baseline before first pack
         if outside_hits:
+            self.assertGreaterEqual(outside_encode, 22)  # whole first tile packed before reuse
             self.assertGreaterEqual(outside_build, 22)  # completed first width2 whole tile
         if outside_ready:
-            self.assertEqual((outside_init, outside_build), (cache_cells, 33))
+            self.assertEqual((outside_init, outside_build, outside_encode), (cache_cells, 33, 33))
         if completed:
-            self.assertEqual((outside_init, outside_build, outside_ready),
-                             (cache_cells, 33, 1) if outside_fits else (0, 0, 0))
+            self.assertEqual((outside_init, outside_build, outside_encode, outside_ready),
+                             (cache_cells, 33, 33, 1) if outside_fits else (0, 0, 0, 0))
         if cached:
             self.assertLessEqual(last("frozen_cache_init_work"), cache_cells)
             self.assertIn(last("frozen_cache_ready"), (0, 1))
