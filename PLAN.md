@@ -1,5 +1,14 @@
 # ogi-phylo / larch3 development plan
 
+C303 / App335 is selected as campaign 10, the FINAL campaign of exactly ten new campaigns C294–303 / App326–335, after nine actual completions. Selection grants no source, runtime or completion credit. No successor campaign or feature scope is selected.
+
+Add a tiny inline scalar matcher for exact cached packed responses and use it at the existing outside-cache predicate. Invalid cached mask is classified first; out-of-encoding-range current values are a mismatch before shift/truncation. Only parent equality permits original-sibling access, both equalities precede the old hit/target decode, and target staging stays held. Retire equality-only decoded messages/same_response while preserving every checked get/work/content/error/publication gate, full-width arithmetic, cache admission/owners and scientific decisions. No new metric, storage pass or timing win is assumed.
+
+Root must freeze final independent declarations and all exact old-test migration regions before grants: Native proposes five old files/eight ranges/thirteen protected gaps; C, RS and Utility propose zero. Bind both the Native proposal and additive frame amendment. All four production tracks must be reviewed, Release-compiled and locally committed source-first before Root opens new independent original bodies; Root and peer original review plus local commits precede runtime. Preserve actual failures before narrow affected-only repairs. Root owns four native jobs globally, serial profiles, guarded CTest -j1 and drained owned science. Preserve user edits, both dirty larch2 files, licenses, directions, histories and all nine closed completions; local commits only, no push or forced biological/timing/release gate. After the tenth actual completion, finish documents and proportionate source/test/history/link/clean/native-idle audit, record the ledger, mark the goal COMPLETE, close native admission and STOP. No C304/App336 and no future feature planning.
+
+[selected C303 scope](../ogi-phylo-results/campaign303-larch335.pbfhi5_d/selected-scope-root-review.json); [shared selected contract](../ckit/CAMPAIGN-303.md).
+
+
 C302 / App334 has implemented and independently verified results on all four tracks, campaign 9 of exactly ten new campaigns C294–303 / App326–335. The actual ledger records credit after final documents and the preservation audit; older work is not recounted. No successor scope is selected in this record.
 
 Existing pair/triple compiled leaves now take message values, and their operand-pointer arrays retire. A small ordered state-zero classifier preserves first-operand error precedence and checks all operands before the held arithmetic/losing-state tails. Full-width values, callers, logical work/get/error/publication gates, ranking, caches and graph owners remain. Register assignment and copy elision are compiler choices; no automatic timing or memory improvement follows the source shape.
