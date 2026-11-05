@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+## C315 / App347 selected — durable unfinished SPR continuation
+
+C315 / App347 is selected after completed, reviewed and verified C314/App346 (actual batch credit1/10). It must deliver a substantial four-track milestone; selected work is not completion. Root retains four native jobs, serial profiles, CTest1, source-first production, independent originals and immediate affected ASan/UBSan; the new C capture boundary also needs focused TSan.
+
+Save a genuinely paused completed-batch session, drop it, restore against an exactly matching owned carrier in a fresh process and continue with the same frozen search WORK/cap and cached planes/cursor/rank. Explicit checked archive fields and integrity protect ordinary saved state; saved computation is trusted, not a scientific proof of past search. Fresh finish verifies the retained witness. Cap/account persistence I/O/validation/copies and staged-owner overlap separately, with no refuel or hidden prefix replay. Keep namespace/retirement/atomic publication; integrate the disjoint four object-array owners. Pulled MAT/weighted-policy gaps remain pending batch obligations.
+
+[Selected contract](../ogi-phylo-results/campaign315-larch347.06hratdq/selection.json).
+
 C314 / App346 implements resident full-pattern SPR through authored
 `rs_spr_begin`, `rs_spr_advance`, `rs_spr_status`, `rs_spr_finish` and
 `rs_spr_drop` commands. Complete cut-batch yields retain the immutable carrier,
