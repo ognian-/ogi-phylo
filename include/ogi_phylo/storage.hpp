@@ -12,6 +12,7 @@ struct graph_metrics {
   uint64_t worker_stack_bytes{};
   uint64_t scan_ns{}, materialize_ns{}, validation_ns{}, genome_ns{};
   uint64_t source_records{}, copied_bytes{}, planned_bytes{}, reserved_bytes{}, metadata_bytes{}, virtual_bytes{};
+  uint64_t native_clade_repair_work{}, native_clade_groups_repaired{}, native_clade_edges_reassigned{};
 };
 struct storage_block {
   void* data{};

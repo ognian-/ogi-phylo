@@ -559,14 +559,19 @@ bool apply_optimizer_scoring(const ckit::graph& graph,ckit::region_handle owner,
   const auto policy=graph.fact(owner,grammar_detail::optimize_scoring_policy_key);
   if (!policy.present) return true;
   const auto& p=policy.value;
+  const auto execution=graph.fact(owner,grammar_detail::optimize_execution_policy_key);
+  const bool reference=execution.present &&
+    execution.value.words[5]==uint64_t(automatic_move_policy::reference_weighted_best);
   bool valid=p.words[0]==kind && p.words[1]<=uint64_t(__INT32_MAX__) && p.words[2]<=uint64_t(__INT32_MAX__) &&
-    (!p.words[2] || p.words[3]) && graph.fact(owner,grammar_detail::optimize_execution_policy_key).present;
+    (!p.words[2] || p.words[3]) && execution.present;
   for (size_t i=4;i<16;++i) valid=valid && !p.words[i];
   if (operation.move_policy==automatic_move_policy::all_profitable) valid=valid && p.words[1]==1 && !p.words[2];
   if (!valid) return fail(err,errc::malformed,position,"optimizer scoring policy refinement did not complete");
   operation.explicit_scoring=true; auto& scoring=operation.radii.scoring;
   scoring.parsimony_coefficient=int32_t(p.words[1]); scoring.novelty_coefficient=int32_t(p.words[2]);
-  scoring.delta_ceiling=-1; scoring.all_scored=false; scoring.query_bytes=p.words[3];
+  scoring.cost_policy=reference ? weighted_cost_policy::reference_nodes : weighted_cost_policy::explicit_coefficients;
+  scoring.delta_ceiling=reference && p.words[2] ? 0 : -1;
+  scoring.all_scored=false; scoring.query_bytes=p.words[3];
   return true;
 }
 bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owner,uint64_t kind,
@@ -576,8 +581,10 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
   const auto& p=policy.value;
   bool valid=p.words[0]==kind && p.words[1]>=1 && p.words[1]<=64 && p.words[2]>=1 && p.words[2]<=4;
   const bool exhaustive=p.words[5]==uint64_t(automatic_move_policy::exhaustive_weighted);
-  valid=valid && (!p.words[5] || (exhaustive && operation.move_policy==automatic_move_policy::weighted_best &&
-    operation.explicit_scoring && operation.radii.scoring.novelty_coefficient>0));
+  const bool reference=p.words[5]==uint64_t(automatic_move_policy::reference_weighted_best);
+  valid=valid && (!p.words[5] || (operation.move_policy==automatic_move_policy::weighted_best && operation.explicit_scoring &&
+    ((exhaustive && operation.radii.scoring.novelty_coefficient>0) ||
+     (reference && operation.radii.scoring.cost_policy==weighted_cost_policy::reference_nodes))));
   valid=valid && (!p.words[6] || (kind==grammar_detail::merger_optimize_begin_kind &&
     operation.move_policy!=automatic_move_policy::all_profitable && p.words[6]<=weighted_move_capacity));
   const bool routing=p.words[7]==1;
@@ -591,6 +598,7 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
     p.words[3] && p.words[4] && checked_add(p.words[3],p.words[4],bytes) && checked_mul(bytes,p.words[2],bytes);
   if (!valid) return fail(err,errc::malformed,position,"optimizer execution policy refinement did not complete");
   if (exhaustive) operation.move_policy=automatic_move_policy::exhaustive_weighted;
+  else if (reference) operation.move_policy=automatic_move_policy::reference_weighted_best;
   operation.explicit_scan_lanes=true; auto& scoring=operation.radii.scoring;
   scoring.scan_lanes=p.words[1]; scoring.evaluation_lanes=p.words[2];
   scoring.evaluation_work_bytes=p.words[3]; scoring.evaluation_output_bytes=p.words[4];
@@ -1637,9 +1645,11 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
     diagnostics.fail("invalid optimizer execution rounds range",context.subject().source); return failed();
   }
   const bool exhaustive=rounds.move_policy==grammar_detail::optimize_move_policy::exhaustive_weighted;
+  const bool reference=rounds.move_policy==grammar_detail::optimize_move_policy::reference_weighted_best;
   if (!rounds.execution_range.present) {
-    if (exhaustive) {
-      diagnostics.fail("exhaustive_weighted requires execution and scoring",rounds.problem); return failed();
+    if (exhaustive || reference) {
+      diagnostics.fail(reference ? "reference_weighted_best requires execution and scoring"
+                                 : "exhaustive_weighted requires execution and scoring",rounds.problem); return failed();
     }
     return native_result::ready;
   }
@@ -1649,6 +1659,7 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
   }
   ckit::fact_value policy{}; policy.words[0]=kind;
   if (exhaustive) policy.words[5]=uint64_t(automatic_move_policy::exhaustive_weighted);
+  else if (reference) policy.words[5]=uint64_t(automatic_move_policy::reference_weighted_best);
   for (size_t i=0;i<4;++i) {
     const auto rule=grammar_detail::optimize_execution_numeric_rule(i);
     const raw_token_range range{execution.expressions[i].begin,execution.expressions[i].end}; uint64_t number{};
@@ -1665,8 +1676,9 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       }
     }
   }
-  if (exhaustive && !execution.scoring_range.present) {
-    diagnostics.fail("exhaustive_weighted requires scoring",execution.problem); return failed();
+  if ((exhaustive || reference) && !execution.scoring_range.present) {
+    diagnostics.fail(reference ? "reference_weighted_best requires scoring"
+                               : "exhaustive_weighted requires scoring",execution.problem); return failed();
   }
   if (execution.scoring_range.present) {
     grammar_detail::optimize_scoring_syntax scoring{};
@@ -7302,10 +7314,15 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     } else if (kind == command_kind::stats) {
       if (!workspace.lookup(names[0], handle, err) || !workspace.inspect(handle, stats, err)) return failed();
       ++impl_->committed;
-      if (output) written = fprintf(output, "stats %s handle=%u:%llu nodes=%llu edges=%llu mutations=%llu workspace_owned_bytes=%llu load=%llu kind=%u reserved_bytes=%llu\n", names[0],
+      if (output) written = fprintf(output, "stats %s handle=%u:%llu nodes=%llu edges=%llu mutations=%llu workspace_owned_bytes=%llu load=%llu kind=%u reserved_bytes=%llu", names[0],
         handle.slot, (unsigned long long)handle.generation, (unsigned long long)stats.nodes, (unsigned long long)stats.edges,
         (unsigned long long)stats.mutations, (unsigned long long)stats.owned_bytes, (unsigned long long)stats.load_number,
         unsigned(stats.kind), (unsigned long long)workspace.reserved_bytes());
+      if (output && written>=0 && stats.native_clade_groups_repaired)
+        written= fprintf(output," native_clade_groups_repaired=%llu native_clade_edges_reassigned=%llu native_clade_repair_work=%llu",
+          (unsigned long long)stats.native_clade_groups_repaired,(unsigned long long)stats.native_clade_edges_reassigned,
+          (unsigned long long)stats.native_clade_repair_work);
+      if (output && written>=0 && fputc('\n',output)==EOF) written=-1;
     } else if (kind == command_kind::merge_clades || kind == command_kind::merge_clades_into) {
       const bool into = kind == command_kind::merge_clades_into;
       resident_clade_merge_request requests[3]{};
@@ -8878,6 +8895,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform|minimum_ua_free|minimum_ua_free_uniform; strict parsimony best-K, doubling radii and conditional refresh.\n"
         "rounds(all_profitable,ITERATIONS,PATIENCE,STAGES,PAIR_CAP,0) selects every strict profitable directed move; sampling MODE independently selects source trees.\n"
         "rounds(exhaustive_weighted,I,P,STAGES,CAP,K,execution(SCAN,B,WORK,OUTPUT,scoring(PC,NC,QUERY))) evaluates all eligible candidates; NC>0, K1..50.\n"
+        "rounds(reference_weighted_best,I,P,STAGES,CAP,K,execution(SCAN,B,WORK,OUTPUT,scoring(PC,NC,QUERY))) uses PC*delta-NC*novel_nodes<=0; raw delta<=0 if NC>0, otherwise strict; K1..50.\n"
         "Begin accepts the same selector and execution/scoring policy with rounds(TOTAL,PATIENCE,STAGES,CAP,MAX); default saved weighted K is1 and MAX is the clade limit.\n"
         "Begin also accepts rounds(all_profitable,TOTAL,PATIENCE,STAGES,CAP,MAX); saved max_moves=0; minimum-record source modes also support drift.\n"
         "Edge-weight modes support COUNT1..4 with disabled drift; patience takes MIN actual original whole-sample edge-weight sum.\n"

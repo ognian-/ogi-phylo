@@ -8,7 +8,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <sys/mman.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #ifdef OGI_PHYLO_ZLIB
@@ -17,11 +16,6 @@
 
 namespace ogi_phylo {
 namespace {
-
-struct fd_owner {
-  int value = -1;
-  ~fd_owner() { if (value >= 0) ::close(value); }
-};
 
 bool read_some(int fd, uint8_t* bytes, size_t capacity, uint64_t limit,
                input_metrics& metrics, size_t& count, error& out) {
@@ -147,51 +141,45 @@ bool decompress(int source, int destination, uint8_t* input, size_t initial,
 
 }  // namespace
 
-input_source::~input_source() {
-  if (data_) ::munmap(const_cast<uint8_t*>(data_), size_);
-  if (mapped_fd_ >= 0) ::close(mapped_fd_);
-}
+input_source::~input_source() = default;
 
 bool input_source::open(const char* path, const input_limits& limits,
                         memory_budget& budget, error& out) {
-  if (mapped_fd_ >= 0 || data_)
+  if (file_.owns_descriptor() || file_.is_mapped())
     return fail(out, errc::io, 0, "input source is already open");
   if (!path || !limits.buffer_bytes || limits.buffer_bytes > UINT_MAX)
     return fail(out, errc::resource_limit, 0, "input buffer must contain 1..UINT_MAX bytes");
   metrics_ = {};
   const bool use_stdin = path[0] == '-' && !path[1];
-  fd_owner source{use_stdin ? ::dup(STDIN_FILENO) : ::open(path, O_RDONLY | O_CLOEXEC)};
-  if (source.value < 0) return fail(out, errc::io, 0, "cannot open input");
-  struct stat status{};
-  if (::fstat(source.value, &status) < 0)
+  ogi::io::owned_readonly_file source{};
+  if (use_stdin ? source.adopt(::dup(STDIN_FILENO)) : source.open_readonly(path))
+    return fail(out, errc::io, 0, "cannot open input");
+  ogi::io::readonly_file_status status{};
+  if (source.inspect(status))
     return fail(out, errc::io, 0, "cannot stat input");
-  const bool regular = S_ISREG(status.st_mode);
-  if (regular && (status.st_size < 0 || static_cast<uint64_t>(status.st_size) > limits.max_input_bytes))
+  const bool regular = status.regular;
+  if (regular && (status.negative_size || status.bytes > limits.max_input_bytes))
     return fail(out, errc::resource_limit, 0, "input byte limit exceeded");
 
   uint8_t prefix[2]{};
   size_t prefix_size = 0;
   while (prefix_size < 2) {
     size_t count = 0;
-    if (!read_some(source.value, prefix + prefix_size, 2 - prefix_size,
+    if (!read_some(source.descriptor(), prefix + prefix_size, 2 - prefix_size,
                    limits.max_input_bytes, metrics_, count, out)) return false;
     if (!count) break;
     prefix_size += count;
   }
   metrics_.compressed = prefix_size == 2 && prefix[0] == 0x1f && prefix[1] == 0x8b;
   if (regular && !use_stdin && !metrics_.compressed) {
-    if (static_cast<uint64_t>(status.st_size) > __SIZE_MAX__)
+    if (status.bytes > __SIZE_MAX__)
       return fail(out, errc::overflow, 0, "input mapping exceeds address space");
-    size_ = static_cast<size_t>(status.st_size);
-    if (size_) {
-      void* mapped = ::mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, source.value, 0);
-      if (mapped == MAP_FAILED) { size_ = 0; return fail(out, errc::io, 0, "input mmap failed"); }
-      data_ = static_cast<const uint8_t*>(mapped);
-      ::madvise(mapped, size_, MADV_SEQUENTIAL);
-    }
-    mapped_fd_ = source.value;
-    source.value = -1;
-    metrics_.source_bytes = metrics_.decoded_bytes = metrics_.mapped_bytes = size_;
+    const auto size = static_cast<size_t>(status.bytes);
+    if (source.map_readonly(size)) return fail(out, errc::io, 0, "input mmap failed");
+    if (source.is_mapped())
+      ::madvise(const_cast<uint8_t*>(source.view().data), size, MADV_SEQUENTIAL);
+    file_.swap(source);
+    metrics_.source_bytes = metrics_.decoded_bytes = metrics_.mapped_bytes = size;
     return true;
   }
 #ifndef OGI_PHYLO_ZLIB
@@ -199,11 +187,12 @@ bool input_source::open(const char* path, const input_limits& limits,
     return fail(out, errc::unsupported, 0, "gzip input requires the optional zlib adapter");
 #endif
   char spool_name[] = "/tmp/ogi-phylo-input-XXXXXX";
-  fd_owner spool{::mkstemp(spool_name)};
-  if (spool.value < 0) return fail(out, errc::io, 0, "cannot create anonymous input spool");
+  ogi::io::owned_readonly_file spool{};
+  if (spool.adopt(::mkstemp(spool_name)))
+    return fail(out, errc::io, 0, "cannot create anonymous input spool");
   if (::unlink(spool_name) < 0)
     return fail(out, errc::io, 0, "cannot unlink input spool");
-  ::fcntl(spool.value, F_SETFD, FD_CLOEXEC);
+  ::fcntl(spool.descriptor(), F_SETFD, FD_CLOEXEC);
   metrics_.spooled = true;
   buffer<uint8_t> input{budget, true};
   buffer<uint8_t> output{budget, true};
@@ -213,31 +202,27 @@ bool input_source::open(const char* path, const input_limits& limits,
   if (metrics_.compressed) {
 #ifdef OGI_PHYLO_ZLIB
     if (!output.resize(limits.buffer_bytes, out)) return false;
-    if (!decompress(source.value, spool.value, input.data(), prefix_size,
+    if (!decompress(source.descriptor(), spool.descriptor(), input.data(), prefix_size,
                     output.data(), limits, budget, metrics_, out)) return false;
 #endif
   } else {
-    if (!spool_write(spool.value, input.data(), prefix_size, limits, metrics_, out)) return false;
+    if (!spool_write(spool.descriptor(), input.data(), prefix_size, limits, metrics_, out)) return false;
     for (;;) {
       size_t count = 0;
-      if (!read_some(source.value, input.data(), limits.buffer_bytes,
+      if (!read_some(source.descriptor(), input.data(), limits.buffer_bytes,
                      limits.max_input_bytes, metrics_, count, out)) return false;
       if (!count) break;
-      if (!spool_write(spool.value, input.data(), count, limits, metrics_, out)) return false;
+      if (!spool_write(spool.descriptor(), input.data(), count, limits, metrics_, out)) return false;
     }
   }
   if (metrics_.decoded_bytes > __SIZE_MAX__)
     return fail(out, errc::overflow, 0, "decoded mapping exceeds address space");
-  size_ = static_cast<size_t>(metrics_.decoded_bytes);
-  if (size_) {
-    void* mapped = ::mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, spool.value, 0);
-    if (mapped == MAP_FAILED) { size_ = 0; return fail(out, errc::io, 0, "spool mmap failed"); }
-    data_ = static_cast<const uint8_t*>(mapped);
-    ::madvise(mapped, size_, MADV_SEQUENTIAL);
-  }
-  mapped_fd_ = spool.value;
-  spool.value = -1;
-  metrics_.mapped_bytes = size_;
+  const auto size = static_cast<size_t>(metrics_.decoded_bytes);
+  if (spool.map_readonly(size)) return fail(out, errc::io, 0, "spool mmap failed");
+  if (spool.is_mapped())
+    ::madvise(const_cast<uint8_t*>(spool.view().data), size, MADV_SEQUENTIAL);
+  file_.swap(spool);
+  metrics_.mapped_bytes = size;
   return true;
 }
 

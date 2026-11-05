@@ -48,6 +48,7 @@ struct object_stats {
   object_handle handle{};
   uint64_t nodes{}, edges{}, mutations{}, owned_bytes{}, load_number{};
   object_kind kind{};
+  uint64_t native_clade_repair_work{}, native_clade_groups_repaired{}, native_clade_edges_reassigned{};
 };
 struct run_handle { uint64_t generation{}; const workspace* owner{}; };
 struct merger_handle { uint64_t generation{}; const workspace* owner{}; };
@@ -1676,6 +1677,7 @@ struct resident_merger_auto_all_report {
   resident_all_novelty_report novelty{};
 };
 inline constexpr uint64_t weighted_move_capacity=50;
+enum class weighted_cost_policy : uint8_t { explicit_coefficients = 0, reference_nodes = 1 };
 struct weighted_collect_options {
   int32_t parsimony_coefficient{1}, novelty_coefficient{};
   int64_t delta_ceiling{}; // Inclusive; ignored only when all_scored is true.
@@ -1699,6 +1701,13 @@ struct weighted_collect_options {
   // positive. The aggregate plan reserves lanes*(WORK+OUTPUT), without sharing
   // either owner with MAIN, QUERY, a sibling lane or a source generation.
   uint64_t evaluation_lanes{1}, evaluation_work_bytes{}, evaluation_output_bytes{};
+  // Explicit coefficients retain signed PC*delta+NC*novel_partitions and cost<0.
+  // Reference nodes requires PC/NC>=0, all_scored=false and raw delta ceiling
+  // NC?0:-1. It uses PC*delta-NC*novel_nodes and admits cost<=0. On the checked
+  // uniquely named branching TREE family, novel_partitions equals reference
+  // novel_nodes: membership is the child-clade partition, not genome identity
+  // or merely the union of descendants. Negative counters still mean cost<0.
+  weighted_cost_policy cost_policy{weighted_cost_policy::explicit_coefficients};
 };
 struct resident_weighted_recipe {
   radius_spr_rank move{};
@@ -1951,7 +1960,9 @@ struct resident_current_tree_report {
   minimum_edge_weight_report weight_preparation{}; // Strict DP, weight mode only.
   rf_sampling_report rf_preparation{}; // Exact self-reference RF, RF modes only.
 };
-enum class automatic_move_policy : uint8_t { weighted_best = 0, all_profitable = 1, exhaustive_weighted = 2 };
+enum class automatic_move_policy : uint8_t {
+  weighted_best = 0, all_profitable = 1, exhaustive_weighted = 2, reference_weighted_best = 3
+};
 struct automatic_round_options {
   automatic_clade_options selection{};
   weighted_radius_options radii{};
@@ -1995,12 +2006,18 @@ struct automatic_round_options {
   // with no raw K/3K shortlist. It requires nonzero novelty_coefficient and
   // disabled positive ALL novelty. Existing native signed coefficients, stable
   // cost ties, frozen query prefix and ordered replay remain the same.
+  // reference_weighted_best uses reference_nodes scoring: inclusive combined
+  // cost<=0 with a raw K/3K shortlist and the checked named TREE novelty metric.
+  // It preserves larch3's stable ties; full reference trajectory parity is not
+  // claimed. Existing weighted_best/exhaustive/ALL policy meanings are unchanged.
   automatic_move_policy move_policy{automatic_move_policy::weighted_best};
   // Owned begin otherwise chooses scan_lanes=workers. Opt-in preserves the
   // caller's configured scan lanes; continuation binds this choice and policy.
   bool explicit_scan_lanes{};
-  // Authored scoring provenance for copied policy responses. Script exposes
-  // nonnegative coefficients and strict delta-1; the native signed API is broader.
+  // Authored scoring provenance for copied policy responses. Existing script
+  // policies use nonnegative coefficients and strict delta-1; reference nodes
+  // additionally admits raw-neutral moves when NC>0. Native explicit
+  // coefficients retain their broader signed domain.
   bool explicit_scoring{};
 };
 struct resident_auto_round_trace {
@@ -3661,7 +3678,8 @@ class workspace {
   // then ALL rows finish evaluation/trim before any candidate add. Query the
   // frozen call-entry prefix only when novelty_coefficient!=0. Fresh TOTAL+UA /
   // ALL rollback barriers apply during evaluation and selected replay. Cost<0
-  // only; checked arithmetic failure keeps baseline prefix, while later selected
+  // by default; explicit reference_nodes uses cost<=0. Checked arithmetic
+  // failure keeps baseline prefix, while later selected
   // import failure retains its real public prefix/poison. No parsimony3K pretrim.
   bool collect_merger_auto_best(merger_handle, const object_handle* trees, size_t count,
                                  uint64_t start, const automatic_clade_options& selection,

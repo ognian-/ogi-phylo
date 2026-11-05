@@ -3,6 +3,7 @@
 #include <ogi/sort.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/pthread/thread.hpp>
+#include "native_clade_repair.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -456,10 +457,11 @@ bool load_native(byte_view input, const load_options& options, graph& output,
       fill.string_cursor != output.strings.size())
     return fail(err, errc::invalid_graph, input.offset, "native decode plan mismatch");
   output.metrics.scan_ns = scanned - start;
-  output.metrics.materialize_ns = clock_ns() - scanned;
   output.metrics.source_records = scan.counts.edges;
   output.metrics.copied_bytes = scan.counts.strings;
-  return true;
+  const bool repaired = native_detail::repair_imported_clades(output, options, err);
+  output.metrics.materialize_ns = clock_ns() - scanned;
+  return repaired;
 }
 
 }  // namespace ogi_phylo

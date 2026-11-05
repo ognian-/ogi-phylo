@@ -49,6 +49,7 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
       r.max_stages != t.max_stages || r.refresh_whole != t.refresh_whole ||
       (r.refresh_whole && (r.refresh_seed != t.refresh_seed || r.refresh_source_bytes != t.refresh_source_bytes)) ||
       u.parsimony_coefficient != v.parsimony_coefficient || u.novelty_coefficient != v.novelty_coefficient ||
+      u.cost_policy != v.cost_policy ||
       u.all_scored != v.all_scored || (!u.all_scored && u.delta_ceiling != v.delta_ceiling) ||
       u.max_moves != v.max_moves || u.scan_lanes != v.scan_lanes || u.evaluation_lanes != v.evaluation_lanes ||
       (u.evaluation_lanes>1 && (u.evaluation_work_bytes != v.evaluation_work_bytes ||
@@ -1204,10 +1205,20 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   const auto& selection = copied.selection; const auto& radii = copied.radii; const auto& scoring = radii.scoring;
   if (copied.move_policy != automatic_move_policy::weighted_best &&
       copied.move_policy != automatic_move_policy::all_profitable &&
-      copied.move_policy != automatic_move_policy::exhaustive_weighted) {
+      copied.move_policy != automatic_move_policy::exhaustive_weighted &&
+      copied.move_policy != automatic_move_policy::reference_weighted_best) {
     fail(err,errc::invalid_graph,0,"invalid automatic move policy"); return finish(false);
   }
   const bool all_moves = copied.move_policy == automatic_move_policy::all_profitable;
+  const bool reference = copied.move_policy == automatic_move_policy::reference_weighted_best;
+  if ((scoring.cost_policy!=weighted_cost_policy::explicit_coefficients &&
+       scoring.cost_policy!=weighted_cost_policy::reference_nodes) ||
+      reference!=(scoring.cost_policy==weighted_cost_policy::reference_nodes) ||
+      (reference && (scoring.parsimony_coefficient<0 || scoring.novelty_coefficient<0 ||
+        scoring.all_scored || scoring.delta_ceiling!=(scoring.novelty_coefficient ? 0 : -1)))) {
+    fail(err,errc::invalid_graph,0,"reference automatic policy requires nonnegative reference node scoring and its raw domain");
+    return finish(false);
+  }
   if (copied.move_policy==automatic_move_policy::exhaustive_weighted &&
       (!scoring.novelty_coefficient || selection.novelty.novelty_penalty)) {
     fail(err,errc::invalid_graph,0,"exhaustive weighted requires a nonzero node coefficient and disabled positive ALL novelty");

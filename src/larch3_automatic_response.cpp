@@ -14,6 +14,11 @@ bool valid_moves(const automatic_round_options& operation) noexcept {
   if (operation.move_policy==automatic_move_policy::weighted_best ||
       operation.move_policy==automatic_move_policy::exhaustive_weighted) return true;
   const auto& scoring=operation.radii.scoring;
+  if (operation.move_policy==automatic_move_policy::reference_weighted_best)
+    return scoring.cost_policy==weighted_cost_policy::reference_nodes &&
+      scoring.parsimony_coefficient>=0 && scoring.novelty_coefficient>=0 &&
+      !scoring.all_scored && scoring.delta_ceiling==(scoring.novelty_coefficient ? 0 : -1) &&
+      !operation.selection.novelty.novelty_penalty;
   return operation.move_policy==automatic_move_policy::all_profitable &&
     !operation.selection.novelty.novelty_penalty && scoring.parsimony_coefficient==1 &&
     !scoring.novelty_coefficient && scoring.delta_ceiling==-1 && !scoring.all_scored && !scoring.max_moves;
@@ -189,7 +194,8 @@ bool validate_native_cost(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report& report) noexcept {
   const auto& s=o.radii.scoring; const auto& n=report.native_cost_last; const auto& t=n.term; const auto& r=n.recipe;
   const auto attempted=report.native_cost_attempted,completed=report.native_cost_completed;
-  const bool native=o.move_policy==automatic_move_policy::weighted_best && !s.novelty_coefficient;
+  const bool native=(o.move_policy==automatic_move_policy::weighted_best ||
+    o.move_policy==automatic_move_policy::reference_weighted_best) && !s.novelty_coefficient;
   if (!native) return !attempted && !completed && empty_native_cost(n);
   const auto& w=report.evaluation_waves;
   if (completed>attempted || attempted-completed>1 || report.queries || report.captured || report.partition_prefix ||
@@ -225,6 +231,8 @@ bool validate_candidate_wave(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report& report,const resident_parallel_evaluation_report& w,
     uint64_t reserved,bool selected) noexcept {
   const auto& s=o.radii.scoring;
+  const bool reference=o.move_policy==automatic_move_policy::reference_weighted_best;
+  if (reference ? !valid_moves(o) : s.cost_policy!=weighted_cost_policy::explicit_coefficients) return false;
   const bool all=o.move_policy==automatic_move_policy::all_profitable,importing=all || selected;
   const auto& physical=selected ? report.evaluation_waves : w;
   const auto& batch=w.last_batch;
@@ -394,16 +402,18 @@ bool validate_candidate_wave(const automatic_round_options& o,uint64_t count,
 bool validate_optimizer_execution(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report* report) noexcept {
   const auto& s=o.radii.scoring;
+  const bool reference=o.move_policy==automatic_move_policy::reference_weighted_best;
+  if (reference ? !valid_moves(o) : s.cost_policy!=weighted_cost_policy::explicit_coefficients) return false;
   if (o.move_policy==automatic_move_policy::exhaustive_weighted &&
       (!s.novelty_coefficient || !s.query_bytes || o.selection.novelty.novelty_penalty)) return false;
-  if (o.move_policy==automatic_move_policy::weighted_best || o.move_policy==automatic_move_policy::exhaustive_weighted) {
+  if (o.move_policy==automatic_move_policy::weighted_best || o.move_policy==automatic_move_policy::exhaustive_weighted || reference) {
     if (!s.max_moves || s.max_moves>weighted_move_capacity) return false;
     if (report) for (size_t i=0;i<4;++i)
       if (report->selected_count[i]>s.max_moves) return false;
   }
   if (report) {
     uint64_t limit{};
-    if (report->shortlist_applied && (o.move_policy!=automatic_move_policy::weighted_best || !count || count>4 ||
+    if (report->shortlist_applied && ((o.move_policy!=automatic_move_policy::weighted_best && !reference) || !count || count>4 ||
         !checked_mul(s.max_moves,s.novelty_coefficient ? 3 : 1,limit) || report->shortlist_limit!=limit)) return false;
     if (!report->shortlist_applied && report->shortlist_limit) return false;
     for (size_t i=0;i<4;++i) {
@@ -412,7 +422,8 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
       const auto& native=report->common.phase.jobs[i].search;
       if ((i>=count && (eligible || kept)) || eligible>native.scored_pairs ||
           kept!=(eligible<limit ? eligible : limit) || report->evaluated[i]>kept ||
-          report->negative[i]>report->evaluated[i] || report->selected_count[i]>report->negative[i] ||
+          report->negative[i]>report->evaluated[i] ||
+          report->selected_count[i]>(reference ? report->evaluated[i] : report->negative[i]) ||
           (report->evaluation_complete && report->evaluated[i]!=kept)) return false;
       const auto& last=report->evaluation_last.jobs[i];
       if (last.eligible && (report->evaluation_last.rank>=kept || last.selected.candidate_index>=native.pairs)) return false;
@@ -421,7 +432,8 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
     }
   }
   if (o.explicit_scoring && (s.parsimony_coefficient<0 || s.novelty_coefficient<0 ||
-      s.delta_ceiling!=-1 || s.all_scored || (s.novelty_coefficient && !s.query_bytes))) return false;
+      s.delta_ceiling!=(reference && s.novelty_coefficient ? 0 : -1) || s.all_scored ||
+      (s.novelty_coefficient && !s.query_bytes))) return false;
   if (report && !validate_native_cost(o,count,*report)) return false;
   if (!execution_visible(o)) return true;
   if (!count || count>4 || !s.scan_lanes || s.scan_lanes>64 ||
@@ -443,6 +455,8 @@ bool write_optimizer_execution_fields(FILE* output,const automatic_round_options
       static_cast<unsigned long long>(o.radii.refresh_source_bytes))<0)return false;
   if (o.move_policy==automatic_move_policy::exhaustive_weighted &&
       fprintf(output," move_policy=2")<0) return false;
+  if (o.move_policy==automatic_move_policy::reference_weighted_best &&
+      fprintf(output," move_policy=3 cost_policy=reference_nodes combined_inclusive=1")<0) return false;
   if (execution_visible(o) && !(fprintf(output," explicit_scan_lanes=%u",unsigned(o.explicit_scan_lanes))>=0 &&
     (!include_scan || fprintf(output," scan_lanes=%llu",static_cast<unsigned long long>(s.scan_lanes))>=0) &&
     fprintf(output," evaluation_lanes=%llu evaluation_work_limit_bytes=%llu evaluation_output_limit_bytes=%llu",
@@ -455,7 +469,8 @@ bool write_optimizer_execution_fields(FILE* output,const automatic_round_options
 }
 bool write_candidate_wave_fields(FILE* output,const automatic_round_options& o,
     const resident_merger_auto_best_report& report) noexcept {
-  if (o.move_policy==automatic_move_policy::weighted_best && !o.radii.scoring.novelty_coefficient) {
+  if ((o.move_policy==automatic_move_policy::weighted_best ||
+      o.move_policy==automatic_move_policy::reference_weighted_best) && !o.radii.scoring.novelty_coefficient) {
     if (fprintf(output," last_native_cost_attempted=%llu last_native_cost_completed=%llu",
           static_cast<unsigned long long>(report.native_cost_attempted),static_cast<unsigned long long>(report.native_cost_completed))<0) return false;
     const auto& n=report.native_cost_last; const auto& t=n.term; const auto& r=n.recipe;

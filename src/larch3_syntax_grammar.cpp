@@ -1037,6 +1037,7 @@ constexpr atom execution_keyword{atom_kind::literal,{"execution",9}};
 constexpr atom scoring_keyword{atom_kind::literal,{"scoring",7}};
 constexpr atom all_profitable_moves{atom_kind::literal,{"all_profitable",14}};
 constexpr atom exhaustive_weighted_moves{atom_kind::literal,{"exhaustive_weighted",19}};
+constexpr atom reference_weighted_best_moves{atom_kind::literal,{"reference_weighted_best",23}};
 constexpr atom minimum_mode{atom_kind::literal,{"minimum",7}};
 constexpr atom minimum_uniform_mode{atom_kind::literal,{"minimum_uniform",15}};
 constexpr atom all_local_mode{atom_kind::literal,{"all_local",9}};
@@ -1125,9 +1126,10 @@ constexpr production optimize_sampling_modes[]{
 };
 constexpr syntax_description optimize_sampling_mode_syntax{optimize_sampling_modes,12,true};
 constexpr production optimize_move_selectors[]{
-  {1,0,&all_profitable_moves,1},{2,0,&exhaustive_weighted_moves,1}
+  {1,0,&all_profitable_moves,1},{2,0,&exhaustive_weighted_moves,1},
+  {3,0,&reference_weighted_best_moves,1}
 };
-constexpr syntax_description optimize_move_selector{optimize_move_selectors,2,false};
+constexpr syntax_description optimize_move_selector{optimize_move_selectors,3,false};
 constexpr atom optimize_rounds_tuple[]{re0,comma,re1,comma,re2,comma,re3,comma,re4};
 constexpr atom optimize_execution_tuple[]{re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5};
 constexpr atom optimize_saved_k_tuple[]{re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,comma,re6};
@@ -2268,7 +2270,7 @@ const char* optimize_session_command_signature(uint64_t kind) noexcept {
     : "expected merger_optimize_status(M)";
 }
 const char* optimize_session_rounds_signature() noexcept {
-  return "expected rounds([all_profitable|exhaustive_weighted,]TOTAL,PATIENCE,STAGES,PAIR_CAP,MAX_LEAVES[,execution(...)]) (ordinary saved begin permits K after execution)";
+  return "expected rounds([all_profitable|exhaustive_weighted|reference_weighted_best,]TOTAL,PATIENCE,STAGES,PAIR_CAP,MAX_LEAVES[,execution(...)]) (ordinary saved begin permits K after execution)";
 }
 ckit::grammar::status recognize_optimize_sampling(ckit::context& context,
     token_range range, ckit::grammarlet_handle expected_parent, optimize_sampling_syntax& output) noexcept {
@@ -2344,8 +2346,8 @@ ckit::grammar::status recognize_optimize_rounds(ckit::context& context,
     const auto& selector=chosen->captures[6]; syntax_matches policy{};
     if (!selector.present || selector.begin!=2 || selector.end!=3 ||
         match(optimize_move_selector,stream,selector.begin,selector.end,policy)!=status::matched ||
-        policy.count!=1 || policy.matches[0].id<1 || policy.matches[0].id>2) return status::invalid;
-    prepared.move_policy=policy.matches[0].id==1 ? optimize_move_policy::all_profitable : optimize_move_policy::exhaustive_weighted;
+        policy.count!=1 || policy.matches[0].id<1 || policy.matches[0].id>3) return status::invalid;
+    prepared.move_policy=optimize_move_policy(policy.matches[0].id);
   }
   // Family child captures are scoped. The validated tuple's original argument
   // ranges carry the numeric roles and optional execution wrapper to callers.
@@ -2549,7 +2551,7 @@ ckit::grammar::status recognize_optimize_drift_scan(ckit::context& context,token
 const char* optimize_drift_scan_signature() noexcept { return "expected scan(P,all_nodes|identical_sibling_leaves)"; }
 const char* optimize_command_signature() noexcept { return "expected merger_optimize(M,S,I,N,sampling(...),rounds(...))"; }
 const char* optimize_sampling_signature() noexcept { return "expected sampling(MODE,SOURCE_BYTES,TREE_BYTES)"; }
-const char* optimize_rounds_signature() noexcept { return "expected rounds([all_profitable|exhaustive_weighted,]ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K[,execution(...)])"; }
+const char* optimize_rounds_signature() noexcept { return "expected rounds([all_profitable|exhaustive_weighted|reference_weighted_best,]ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K[,execution(...)])"; }
 
 ckit::grammar::status recognize_budgeted_command(ckit::context& context,
     size_t begin, size_t end, budgeted_command_syntax& output) noexcept {

@@ -35,6 +35,19 @@ bool weighted_domain(uint64_t baseline, uint64_t score, const weighted_collect_o
   const auto magnitude = uint64_t(-(options.delta_ceiling+1))+1;
   return baseline-score >= magnitude;
 }
+bool valid_weighted_policy(const weighted_collect_options& options) noexcept {
+  if (options.cost_policy==weighted_cost_policy::explicit_coefficients) return true;
+  return options.cost_policy==weighted_cost_policy::reference_nodes &&
+    options.parsimony_coefficient>=0 && options.novelty_coefficient>=0 &&
+    !options.all_scored && options.delta_ceiling==(options.novelty_coefficient ? 0 : -1);
+}
+int32_t weighted_node_coefficient(const weighted_collect_options& options) noexcept {
+  return options.cost_policy==weighted_cost_policy::reference_nodes
+    ? -options.novelty_coefficient : options.novelty_coefficient;
+}
+bool weighted_admitted(int64_t cost,const weighted_collect_options& options) noexcept {
+  return options.cost_policy==weighted_cost_policy::reference_nodes ? cost<=0 : cost<0;
+}
 bool weighted_less(const resident_weighted_recipe& a,const resident_weighted_recipe& b) noexcept {
   return a.cost != b.cost ? a.cost < b.cost : a.move.src != b.move.src ? a.move.src < b.move.src
     : a.move.dst != b.move.dst ? a.move.dst < b.move.dst : a.move.candidate_index < b.move.candidate_index;
@@ -1403,6 +1416,7 @@ bool workspace::load(const char* name, const char* path, object_handle& result, 
   auto* value = ::new (allocation) graph{};
   load_options options{.memory=memory_, .storage=options_.storage, .workers=options_.workers,
                        .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+  options.native_clade_cancellation=options_.cancellation;
   if (!load_native(input.view(), options, *value, err) || !finalize_graph(*value, options, err)) {
     value->~graph(); memory_->deallocate(value); return false;
   }
@@ -1416,6 +1430,9 @@ bool workspace::inspect(object_handle handle, object_stats& result, error& err) 
   if (inspections_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "workspace inspection counter exhausted");
   const auto& object = objects_[handle.slot];
   result = {handle, value->nodes.size(), value->edges.size(), value->mutations.size(), owned_bytes(), object.load_number, object.kind};
+  result.native_clade_repair_work=value->metrics.native_clade_repair_work;
+  result.native_clade_groups_repaired=value->metrics.native_clade_groups_repaired;
+  result.native_clade_edges_reassigned=value->metrics.native_clade_edges_reassigned;
   ++inspections_; return true;
 }
 bool workspace::drop_graph(object_handle handle, error& err) noexcept {
@@ -2762,6 +2779,11 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   const auto& novelty = report.novelty.operation;
   const bool all_moves = rounds && rounds->operation.move_policy == automatic_move_policy::all_profitable;
   auto* ranked = all_moves ? nullptr : weighted;
+  if (weighted && !valid_weighted_policy(weighted->operation))
+    return fail(err,errc::invalid_graph,0,"invalid weighted cost policy or reference raw domain");
+  if (rounds && ((rounds->operation.move_policy==automatic_move_policy::reference_weighted_best) !=
+      (weighted && weighted->operation.cost_policy==weighted_cost_policy::reference_nodes)))
+    return fail(err,errc::invalid_graph,0,"reference automatic policy requires reference node scoring");
   const bool query_enabled = ranked ? ranked->operation.novelty_coefficient != 0 : novelty.novelty_penalty != 0;
   const auto query_limit = ranked ? ranked->operation.query_bytes : novelty.query_bytes;
   const auto scan_lanes = weighted ? weighted->operation.scan_lanes : uint64_t{1};
@@ -2995,7 +3017,8 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
         nullptr,nullptr,reservation};
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
       step.weighted = ranked;
-      step.shortlist = rounds && ranked && rounds->operation.move_policy==automatic_move_policy::weighted_best;
+      step.shortlist = rounds && ranked && (rounds->operation.move_policy==automatic_move_policy::weighted_best ||
+        rounds->operation.move_policy==automatic_move_policy::reference_weighted_best);
       step.baseline_last = rounds != nullptr;
       if (scan_lanes > 1) step.parallel = &parallel;
       if (evaluation_lanes>1) step.evaluation = &evaluation;
@@ -3807,13 +3830,16 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             ++weighted->queries; ++waves.queries;
             if (!feedback->merger.count_novel_tree_partitions(feedback->novelty_view,feedback->evaluation->output(i),
                   feedback->novelty_memory[row],term.query,err)) return failed();
+            if (weighted->operation.cost_policy==weighted_cost_policy::reference_nodes && term.query.unknown_leaves) {
+              fail(err,errc::invalid_graph,row,"reference node scoring requires the retained named universe"); return failed();
+            }
             if (!weighted_collect_detail::cost(native.baseline_score,recipes[i].move.score,term.query.novel_partitions,
-                  weighted->operation.parsimony_coefficient,weighted->operation.novelty_coefficient,
+                  weighted->operation.parsimony_coefficient,weighted_node_coefficient(weighted->operation),
                   term.parsimony_delta,term.cost,err)) { err.offset=row; return failed(); }
             term.complete=true; term.negative=term.cost<0; weighted->cost_last[row]=term;
             ++weighted->evaluated[row]; ++waves.evaluated;
-            if (!term.negative) continue;
-            ++weighted->negative[row];
+            if (term.negative) ++weighted->negative[row];
+            if (!weighted_admitted(term.cost,weighted->operation)) continue;
             const resident_weighted_recipe recipe{recipes[i].move,term.parsimony_delta,term.cost,term.query.novel_partitions};
             auto& selected=weighted->selected_count[row]; const auto capacity=weighted->operation.max_moves;
             size_t at{}; while (at<selected && !weighted_less(recipe,weighted->selected[row][at])) ++at;
@@ -3860,8 +3886,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             }
             term.complete=true; term.negative=term.cost<0; weighted->cost_last[row]=term;
             ++weighted->native_cost_completed; ++weighted->evaluated[row];
-            if (!term.negative) continue;
-            ++weighted->negative[row];
+            if (term.negative) ++weighted->negative[row];
+            if (!weighted_admitted(term.cost,weighted->operation)) continue;
             const resident_weighted_recipe selected{recipe,term.parsimony_delta,term.cost,0};
             auto& length=weighted->selected_count[row]; const auto capacity=weighted->operation.max_moves;
             size_t at{}; while (at<length && !weighted_less(selected,weighted->selected[row][at])) ++at;
@@ -3987,13 +4013,16 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
                   ++weighted->queries;
                   if (!feedback->merger.count_novel_tree_partitions(feedback->novelty_view,*values[i],
                         feedback->novelty_memory[i],term.query,err)) { failed(); break; }
+                  if (weighted->operation.cost_policy==weighted_cost_policy::reference_nodes && term.query.unknown_leaves) {
+                    fail(err,errc::invalid_graph,i,"reference node scoring requires the retained named universe"); failed(); break;
+                  }
                 }
                 if (!weighted_collect_detail::cost(collect_jobs[i].report.baseline_score,observed.selected.score,
-                      term.query.novel_partitions,weighted->operation.parsimony_coefficient,weighted->operation.novelty_coefficient,
+                      term.query.novel_partitions,weighted->operation.parsimony_coefficient,weighted_node_coefficient(weighted->operation),
                       term.parsimony_delta,term.cost,err)) { err.offset = i; failed(); break; }
                 term.complete = true; term.negative = term.cost < 0; ++weighted->evaluated[i];
-                if (!term.negative) continue;
-                ++weighted->negative[i];
+                if (term.negative) ++weighted->negative[i];
+                if (!weighted_admitted(term.cost,weighted->operation)) continue;
                 const resident_weighted_recipe recipe{observed.selected,term.parsimony_delta,term.cost,term.query.novel_partitions};
                 auto& selected = weighted->selected_count[i]; const auto capacity = weighted->operation.max_moves;
                 size_t at{}; while (at < selected && !weighted_less(recipe,weighted->selected[i][at])) ++at;

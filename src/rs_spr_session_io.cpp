@@ -2,10 +2,7 @@
 #include "rs_fold_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include <ogi/io/owned_readonly_file.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -52,31 +49,25 @@ struct persistence_meter {
 // Plain framed archives never use the general input codec/spool path. The
 // caller keeps this regular file unchanged for the synchronous mapped read.
 struct archive_input {
-  int descriptor{-1};const uint8_t* data{};size_t size{};bool mapped{};
-  ~archive_input(){if(mapped)::munmap(const_cast<uint8_t*>(data),size);if(descriptor>=0)::close(descriptor);}
+  ogi::io::owned_readonly_file file{};
   bool finish(error& err) noexcept {
-    bool unmap_failed{},close_failed{};
-    if(mapped){unmap_failed=::munmap(const_cast<uint8_t*>(data),size)!=0;if(!unmap_failed)mapped=false;}
-    const auto closing=descriptor;descriptor=-1;
-    if(closing>=0)close_failed=::close(closing)!=0;
-    if(unmap_failed)return fail(err,errc::io,0,"cannot unmap RS SPR archive");
-    return !close_failed||fail(err,errc::io,0,"cannot close RS SPR archive");
+    if(!file.finish())return true;
+    return fail(err,errc::io,0,file.error_operation()==ogi::io::owned_readonly_file_operation::unmap?
+                "cannot unmap RS SPR archive":"cannot close RS SPR archive");
   }
   bool open(const char* path,persistence_meter& meter) noexcept {
-    descriptor=::open(path,O_RDONLY|O_CLOEXEC|O_NONBLOCK);
-    if(descriptor<0)return fail(meter.err,errc::io,0,"cannot open RS SPR archive");
-    struct stat status{};
-    if(::fstat(descriptor,&status))return fail(meter.err,errc::io,0,"cannot inspect RS SPR archive");
-    if(!S_ISREG(status.st_mode)||status.st_size<0)
+    if(file.open_readonly(path,true))return fail(meter.err,errc::io,0,"cannot open RS SPR archive");
+    ogi::io::readonly_file_status status{};
+    if(file.inspect(status))return fail(meter.err,errc::io,0,"cannot inspect RS SPR archive");
+    if(!status.regular||status.negative_size)
       return fail(meter.err,errc::malformed,0,"RS SPR restore needs a regular plain archive");
-    meter.report.bytes=uint64_t(status.st_size);
-    if(uint64_t(status.st_size)>meter.limits.max_bytes||uint64_t(status.st_size)>__SIZE_MAX__)
-      return fail(meter.err,errc::resource_limit,uint64_t(status.st_size),"RS SPR archive byte limit reached");
-    if(status.st_size<40)return fail(meter.err,errc::malformed,0,"RS SPR archive is truncated");
-    size=size_t(status.st_size);
-    auto* mapping=::mmap(nullptr,size,PROT_READ,MAP_PRIVATE,descriptor,0);
-    if(mapping==MAP_FAILED)return fail(meter.err,errc::io,0,"cannot map RS SPR archive");
-    data=static_cast<const uint8_t*>(mapping);mapped=true;meter.report.mapped_bytes=size;return true;
+    meter.report.bytes=status.bytes;
+    if(status.bytes>meter.limits.max_bytes||status.bytes>__SIZE_MAX__)
+      return fail(meter.err,errc::resource_limit,status.bytes,"RS SPR archive byte limit reached");
+    if(status.bytes<40)return fail(meter.err,errc::malformed,0,"RS SPR archive is truncated");
+    const auto size=size_t(status.bytes);
+    if(file.map_readonly(size))return fail(meter.err,errc::io,0,"cannot map RS SPR archive");
+    meter.report.mapped_bytes=size;return true;
   }
 };
 uint64_t read64(const uint8_t* p) noexcept {
@@ -401,7 +392,7 @@ bool rs_spr_session::restore(const rs_fold& source,const char* path,memory_budge
   const bool restored=[&]() noexcept {
     archive_input input{};
     if(!meter.take(0,report.io_work)||!input.open(path,meter))return false;
-    const byte_view bytes{input.data,input.size};
+    const auto mapped=input.file.view();const byte_view bytes{mapped.data,mapped.count};
     const auto body=bytes.size-24;const auto* trailer=bytes.data+body;
     if(!meter.take(24,report.io_work))return false;
     if(read64(trailer)!=body||memcmp(trailer+16,ending,8))return fail(err,errc::malformed,body,"RS SPR archive trailer length or magic differs");

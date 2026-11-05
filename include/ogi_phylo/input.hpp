@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/base.hpp>
+#include <ogi/io/owned_readonly_file.hpp>
 
 namespace ogi_phylo {
 
@@ -24,9 +25,7 @@ struct input_metrics {
 // from owned heap memory. Buffers and codec allocations use memory_budget.
 // The source must remain unchanged until this object is destroyed.
 class input_source {
-  const uint8_t* data_ = nullptr;
-  size_t size_ = 0;
-  int mapped_fd_ = -1;
+  ogi::io::owned_readonly_file file_{};
   input_metrics metrics_{};
 
  public:
@@ -36,7 +35,7 @@ class input_source {
   ~input_source();
 
   bool open(const char* path, const input_limits&, memory_budget&, error&);
-  byte_view view() const { return {data_, size_, 0}; }
+  byte_view view() const { const auto bytes=file_.view();return {bytes.data,bytes.count,0}; }
   const input_metrics& metrics() const { return metrics_; }
 };
 

@@ -16,6 +16,11 @@ bool valid_moves(const automatic_round_options& operation) noexcept {
   if (operation.move_policy==automatic_move_policy::weighted_best ||
       operation.move_policy==automatic_move_policy::exhaustive_weighted) return true;
   const auto& scoring=operation.radii.scoring;
+  if (operation.move_policy==automatic_move_policy::reference_weighted_best)
+    return scoring.cost_policy==weighted_cost_policy::reference_nodes &&
+      scoring.parsimony_coefficient>=0 && scoring.novelty_coefficient>=0 &&
+      !scoring.all_scored && scoring.delta_ceiling==(scoring.novelty_coefficient ? 0 : -1) &&
+      !operation.selection.novelty.novelty_penalty;
   return operation.move_policy==automatic_move_policy::all_profitable &&
     !operation.selection.novelty.novelty_penalty && scoring.parsimony_coefficient==1 &&
     !scoring.novelty_coefficient && scoring.delta_ceiling==-1 && !scoring.all_scored && !scoring.max_moves;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/genome.hpp>
+#include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
 
@@ -24,6 +25,13 @@ struct load_options {
   // Null preserves the ordinary reference-UA contract. A nonnull store fixes
   // UA to this exact genome, including when its handle is empty.
   root_genome_boundary root_boundary{};
+  // Native MAT import alone may split a raw sibling-clade group whose distinct
+  // full logical leaf-set classes are pairwise disjoint; equal alternatives
+  // remain together. The independent repair meter
+  // covers scans, exact set operations and conservative sort bounds; it is
+  // not the RS search WORK allowance. No clade edits publish on failure.
+  uint64_t max_native_clade_work{__UINT64_MAX__};
+  ogi::stop_token native_clade_cancellation{};
 };
 struct text_ref { uint64_t offset{}; uint64_t size{}; };
 enum class node_kind : uint8_t { ua, inner, leaf };
