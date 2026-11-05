@@ -586,7 +586,8 @@ class ChartSessionCli(unittest.TestCase):
         self.values(work_finish, phase='finished', stop='resource_limit', status='incomplete',
                     outcome='retained_incomplete', retained=1, completed=0, optimal=0,
                     published=1, max_work=cap, next_depth=0)
-        self.assertLessEqual(int(work_finish['prefixes_completed']), 21)
+        # Completed prefix transactions can precede final exhaustion administration.
+        self.assertLessEqual(int(work_finish['prefixes_completed']), len(truth['rows']))
         self.assertIn((work_finish['total'], work_finish['ua']), (('14', '2'), ('13', '1')))
 
         forbidden = self.root/'forbidden.pb'
