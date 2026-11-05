@@ -1,6 +1,7 @@
 #include <ogi_phylo/dag_count_exact.hpp>
 #include <ogi_phylo/record_histogram_exact.hpp>
-#include "../src/exact_count_work_internal.hpp"
+#include <ogi/owned_natural.hpp>
+#include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,7 +11,6 @@
 // predecessor behavioral oracles were read; no new producer body was read.
 namespace {
 using namespace ogi_phylo;
-namespace exact=exact_count_work_detail;
 constexpr uint64_t mib=uint64_t{1}<<20,ample=200000000;
 const char* stage="setup";
 uint64_t dag_calls{},histogram_calls{};
@@ -20,8 +20,55 @@ uint64_t dag_calls{},histogram_calls{};
 struct counters {
   uint64_t work{},limbs{},products{},copies{},zeroes{},normalizations{},bytes{},growth{};
   bool cancelled{};
-  exact::observations refs() {return {work,limbs,products,copies,zeroes,normalizations,bytes,growth,cancelled};}
 };
+// Test-local policy adapter, not a producer declaration or arithmetic/storage implementation.
+enum class meter_cause { none, work_limit, cancelled, copy_overflow, storage_limit, allocator_failure };
+struct meter {
+  memory_budget& memory; uint64_t maximum; counters& c; ogi::stop_token token;
+  meter_cause cause{}; error* problem{};
+  meter(memory_budget& m,uint64_t limit,counters& observed,ogi::stop_token t)
+    :memory(m),maximum(limit),c(observed),token(t){}
+  meter_cause failure()const{return cause;}
+  bool stop(){if(token.stop_requested()){c.cancelled=true;cause=meter_cause::cancelled;return true;}return false;}
+  bool room(uint64_t words){if(stop())return false;if(c.work>maximum||words>maximum-c.work){cause=meter_cause::work_limit;return false;}return true;}
+  static void release(void* p,void* allocation)noexcept{static_cast<memory_budget*>(p)->deallocate(allocation);}
+  static void* allocate(void* p,size_t bytes)noexcept{auto& m=*static_cast<meter*>(p);return m.memory.allocate(bytes,*m.problem,true);}
+  static bool admit(void* p,ogi::natural_storage_event event,size_t words)noexcept{
+    auto& m=*static_cast<meter*>(p);
+    if(event==ogi::natural_storage_event::checkpoint)return !m.stop();
+    if(event==ogi::natural_storage_event::copy){
+      if(m.c.bytes>__UINT64_MAX__-4){m.cause=meter_cause::copy_overflow;return false;}
+      if(!m.room(1))return false;++m.c.work;++m.c.limbs;++m.c.copies;return true;
+    }
+    if(!m.room(words))return false;
+    if(words>(__UINT64_MAX__-m.c.bytes)/4||words>(__UINT64_MAX__-m.c.growth)/4){m.cause=meter_cause::copy_overflow;return false;}
+    return true;
+  }
+  static void observe(void* p,ogi::natural_storage_event event,size_t words)noexcept{
+    auto& m=*static_cast<meter*>(p);const uint64_t bytes=uint64_t(words)*4;
+    if(event==ogi::natural_storage_event::growth){m.c.work+=words;m.c.limbs+=words;m.c.copies+=words;m.c.growth+=bytes;}
+    m.c.bytes+=bytes;m.memory.note_copy(bytes);
+  }
+  ogi::natural_storage_call call(error& e){problem=&e;return {this,allocate,admit,observe};}
+  bool result(ogi::expected<void,ogi::natural_storage_errc> value){
+    if(value)return true;
+    if(value.error()==ogi::natural_storage_errc::allocation_failure){CHECK(problem->code==errc::resource_limit);cause=meter_cause::allocator_failure;}
+    else if(value.error()==ogi::natural_storage_errc::storage_limit)cause=meter_cause::storage_limit;
+    else CHECK(value.error()==ogi::natural_storage_errc::interrupted);
+    return false;
+  }
+  bool prepare(ogi::owned_natural_words& owner,size_t n,size_t cap,ogi::span<uint32_t>& out,error& e){return result(owner.prepare_overwrite(n,cap,out,call(e)));}
+  bool reserve(ogi::owned_natural_words& owner,size_t n,size_t cap,error& e){return result(owner.reserve(n,cap,call(e)));}
+  bool append(ogi::owned_natural_words& owner,ogi::span<const uint32_t> from,size_t& begin,error& e){return result(owner.append(from,begin,call(e)));}
+  static bool natural_step(void* p,ogi::natural_step step)noexcept{
+    auto& m=*static_cast<meter*>(p);if(!m.room(1))return false;++m.c.work;++m.c.limbs;
+    if(step==ogi::natural_step::product)++m.c.products;
+    if(step==ogi::natural_step::zero)++m.c.zeroes;
+    if(step==ogi::natural_step::normalization)++m.c.normalizations;return true;
+  }
+};
+ogi::natural_storage_release release_for(memory_budget& m){return {&m,meter::release};}
+
 struct ledger {
   uint64_t current{},peak{},allocations{},copies{},scratch{},scratch_peak{};
   friend bool operator==(const ledger&,const ledger&)=default;
@@ -41,12 +88,12 @@ void private_geometry_and_literal_kernels() {
   stage="private_growth_has_no_old_content_copy_or_value_stores";
   memory_budget memory{mib};error e{};counters c;ogi::stop_token token;
   {
-    exact::limb_work work{memory,1000,c.refs(),token};exact::arithmetic_scratch scratch{memory};
+    meter work{memory,1000,c,token};ogi::owned_natural_words scratch{release_for(memory)};
     uint32_t canary=7;ogi::span<uint32_t> output{&canary,1};
-    CHECK(scratch.prepare(work,2,64,output,e)&&output.data==scratch.data()&&output.count==2&&scratch.capacity()==16);
+    CHECK(work.prepare(scratch,2,64,output,e)&&output.data==scratch.data()&&output.count==2&&scratch.capacity()==16);
     poison(output);const auto first=observe(memory);CHECK(first.allocations==1&&first.copies==0&&first.current==first.scratch);
     const auto header=first.current-16*sizeof(uint32_t);CHECK(header>0);
-    CHECK(scratch.prepare(work,18,64,output,e)&&output.data==scratch.data()&&output.count==18&&scratch.capacity()==32);
+    CHECK(work.prepare(scratch,18,64,output,e)&&output.data==scratch.data()&&output.count==18&&scratch.capacity()==32);
     const auto grown=observe(memory);CHECK(grown.allocations==2&&!grown.copies&&grown.current==32*sizeof(uint32_t)+header&&
       grown.current==grown.scratch&&grown.peak==(16+32)*sizeof(uint32_t)+2*header&&grown.scratch_peak==grown.peak);
     no_preparation_work(c);
@@ -55,15 +102,15 @@ void private_geometry_and_literal_kernels() {
     uint32_t all[17],carry[18]{},twice[18]{};for(auto& v:all)v=0xffffffffu;
     carry[17]=1;twice[0]=0xfffffffeu;for(size_t i=1;i<17;++i)twice[i]=0xffffffffu;twice[17]=1;
     const uint32_t one[]{1},two[]{2};poison(output);
-    auto value=ogi::natural_add({all,17},{one,1},output,18,{&work,exact::limb_work::natural_step});
+    auto value=ogi::natural_add({all,17},{one,1},output,18,{&work,meter::natural_step});
     CHECK(value&&*value==18);literal({scratch.data(),*value},carry,18);
     CHECK(c.work==19&&c.limbs==19&&!c.zeroes&&!c.products&&c.normalizations==1);
-    CHECK(scratch.prepare(work,18,64,output,e));poison(output);
-    value=ogi::natural_multiply({all,17},{two,1},output,18,{&work,exact::limb_work::natural_step});
+    CHECK(work.prepare(scratch,18,64,output,e));poison(output);
+    value=ogi::natural_multiply({all,17},{two,1},output,18,{&work,meter::natural_step});
     CHECK(value&&*value==18);literal({scratch.data(),*value},twice,18);
     CHECK(c.work==38&&c.zeroes==0&&c.products==17&&c.normalizations==2);
-    CHECK(scratch.prepare(work,18,64,output,e));poison(output);
-    value=ogi::natural_multiply({all,17},{one,1},output,18,{&work,exact::limb_work::natural_step});
+    CHECK(work.prepare(scratch,18,64,output,e));poison(output);
+    value=ogi::natural_multiply({all,17},{one,1},output,18,{&work,meter::natural_step});
     CHECK(value&&*value==17);literal({scratch.data(),*value},all,17);
     CHECK(c.work==58&&c.limbs==58&&c.zeroes==0&&c.products==34&&c.normalizations==4&&
       !c.copies&&!c.bytes&&!c.growth&&observe(memory)==grown);
@@ -80,20 +127,20 @@ void interrupted_kernels_and_preparation_failures() {
   for(unsigned kind=0;kind<2;++kind)for(unsigned boundary=0;boundary<3;++boundary) {
     memory_budget memory{mib};error e{};ogi::stop_token token;
     {
-      exact::arithmetic_scratch scratch{memory};counters rejected;
+      ogi::owned_natural_words scratch{release_for(memory)};counters rejected;
       const auto cap=kind?multiply_limits[boundary]:add_limits[boundary];
-      exact::limb_work work{memory,cap,rejected.refs(),token};ogi::span<uint32_t> output;
-      CHECK(scratch.prepare(work,18,64,output,e));poison(output);
-      const auto value=kind?ogi::natural_multiply({all,17},{two,1},output,18,{&work,exact::limb_work::natural_step})
-                           :ogi::natural_add({all,17},{one,1},output,18,{&work,exact::limb_work::natural_step});
+      meter work{memory,cap,rejected,token};ogi::span<uint32_t> output;
+      CHECK(work.prepare(scratch,18,64,output,e));poison(output);
+      const auto value=kind?ogi::natural_multiply({all,17},{two,1},output,18,{&work,meter::natural_step})
+                           :ogi::natural_add({all,17},{one,1},output,18,{&work,meter::natural_step});
       CHECK(!value&&value.error()==ogi::natural_errc::interrupted&&rejected.work==cap&&
-        work.failure()==exact::work_failure::work_limit&&!rejected.cancelled);
+        work.failure()==meter_cause::work_limit&&!rejected.cancelled);
       // No failed result length is consumed. A successful new preparation
       // starts fresh word lifetimes before the complete retry.
-      counters accepted;exact::limb_work retry{memory,1000,accepted.refs(),token};
-      CHECK(scratch.prepare(retry,18,64,output,e));poison(output);
-      const auto complete=kind?ogi::natural_multiply({all,17},{two,1},output,18,{&retry,exact::limb_work::natural_step})
-                              :ogi::natural_add({all,17},{one,1},output,18,{&retry,exact::limb_work::natural_step});
+      counters accepted;meter retry{memory,1000,accepted,token};
+      CHECK(retry.prepare(scratch,18,64,output,e));poison(output);
+      const auto complete=kind?ogi::natural_multiply({all,17},{two,1},output,18,{&retry,meter::natural_step})
+                              :ogi::natural_add({all,17},{one,1},output,18,{&retry,meter::natural_step});
       CHECK(complete&&*complete==18&&accepted.work==(kind?19u:19u));
       literal({scratch.data(),*complete},kind?twice:carried,18);
     }
@@ -102,16 +149,16 @@ void interrupted_kernels_and_preparation_failures() {
   stage="requested_stop_on_reused_capacity_and_growth_preserves_staged_span";
   memory_budget memory{mib};error e{};
   {
-    counters c;ogi::stop_token token;exact::limb_work first{memory,100,c.refs(),token};
-    exact::arithmetic_scratch scratch{memory};ogi::span<uint32_t> prepared;
-    CHECK(scratch.prepare(first,2,64,prepared,e));prepared[0]=11;prepared[1]=13;
+    counters c;ogi::stop_token token;meter first{memory,100,c,token};
+    ogi::owned_natural_words scratch{release_for(memory)};ogi::span<uint32_t> prepared;
+    CHECK(first.prepare(scratch,2,64,prepared,e));prepared[0]=11;prepared[1]=13;
     const auto before=observe(memory);auto* address=scratch.data();ogi::stop_source requested;
     CHECK(requested.request_stop());const auto stopped=requested.get_token();
-    counters stopped_count;exact::limb_work work{memory,100,stopped_count.refs(),stopped};
+    counters stopped_count;meter work{memory,100,stopped_count,stopped};
     uint32_t canary=19;ogi::span<uint32_t> output{&canary,1};
-    CHECK(!scratch.prepare(work,2,64,output,e)&&output.data==&canary&&output.count==1&&canary==19);
-    CHECK(!scratch.prepare(work,18,64,output,e)&&output.data==&canary&&output.count==1&&canary==19);
-    CHECK(stopped_count.cancelled&&work.failure()==exact::work_failure::cancelled&&observe(memory)==before&&
+    CHECK(!work.prepare(scratch,2,64,output,e)&&output.data==&canary&&output.count==1&&canary==19);
+    CHECK(!work.prepare(scratch,18,64,output,e)&&output.data==&canary&&output.count==1&&canary==19);
+    CHECK(stopped_count.cancelled&&work.failure()==meter_cause::cancelled&&observe(memory)==before&&
       scratch.data()==address&&scratch.capacity()==16&&scratch.data()[0]==11&&scratch.data()[1]==13);
     no_preparation_work(stopped_count);
   }
@@ -119,17 +166,17 @@ void interrupted_kernels_and_preparation_failures() {
   stage="actual_growth_allocation_failure_and_capacity_failure_preserve_old_storage";
   memory_budget tight{128};
   {
-    counters c;ogi::stop_token token;exact::limb_work first{tight,100,c.refs(),token};
-    exact::arithmetic_scratch scratch{tight};ogi::span<uint32_t> prepared;
-    CHECK(scratch.prepare(first,2,64,prepared,e));prepared[0]=23;prepared[1]=29;
+    counters c;ogi::stop_token token;meter first{tight,100,c,token};
+    ogi::owned_natural_words scratch{release_for(tight)};ogi::span<uint32_t> prepared;
+    CHECK(first.prepare(scratch,2,64,prepared,e));prepared[0]=23;prepared[1]=29;
     const auto before=observe(tight);auto* address=scratch.data();uint32_t canary=31;
     ogi::span<uint32_t> output{&canary,1};
-    CHECK(!scratch.prepare(first,18,64,output,e)&&e.code==errc::resource_limit&&
-      first.failure()==exact::work_failure::allocator_failure&&output.data==&canary&&output.count==1);
+    CHECK(!first.prepare(scratch,18,64,output,e)&&e.code==errc::resource_limit&&
+      first.failure()==meter_cause::allocator_failure&&output.data==&canary&&output.count==1);
     CHECK(observe(tight)==before&&scratch.data()==address&&scratch.capacity()==16&&
       scratch.data()[0]==23&&scratch.data()[1]==29);no_preparation_work(c);
-    counters limited;exact::limb_work cap{tight,100,limited.refs(),token};
-    CHECK(!scratch.prepare(cap,18,17,output,e)&&cap.failure()==exact::work_failure::storage_limit&&
+    counters limited;meter cap{tight,100,limited,token};
+    CHECK(!cap.prepare(scratch,18,17,output,e)&&cap.failure()==meter_cause::storage_limit&&
       output.data==&canary&&output.count==1&&observe(tight)==before);no_preparation_work(limited);
   }
   CHECK(!tight.current()&&!tight.scratch_current());
@@ -139,11 +186,15 @@ void initialized_owning_words_remain_initialized_and_copied() {
   stage="ordinary_initialized_words_and_charged_growth_copy_after_resize_adapter_retirement";
   memory_budget memory{mib};error e{};counters c;ogi::stop_token token;
   {
-    exact::limb_work work{memory,100,c.refs(),token};buffer<uint32_t> owning{memory,true};
-    CHECK(work.reserve_words(owning,3,64,e)&&owning.resize(3,e)&&owning.size()==3);
-    for(size_t i=0;i<3;++i)CHECK(!owning[i]);owning[0]=5;owning[1]=7;owning[2]=11;
-    CHECK(work.reserve_words(owning,18,64,e)&&owning.resize(18,e)&&owning.size()==18&&owning[0]==5&&owning[1]==7&&owning[2]==11);
-    for(size_t i=3;i<18;++i)CHECK(!owning[i]);
+    meter work{memory,100,c,token};ogi::owned_natural_words owning{release_for(memory)};
+    const uint32_t zeros[15]{},initial[]{5,7,11};size_t begin=777;
+    // Explicit initialized setup opts out of copy metering, as former resize did.
+    auto setup=work.call(e);setup.admit=nullptr;setup.observe=nullptr;
+    CHECK(work.reserve(owning,3,64,e)&&owning.append({zeros,3},begin,setup)&&owning.size()==3&&begin==0);
+    for(size_t i=0;i<3;++i)CHECK(!owning.view()[i]);
+    CHECK(owning.assign({initial,3},64,setup));
+    CHECK(work.reserve(owning,18,64,e)&&owning.append({zeros,15},begin,setup)&&owning.size()==18&&begin==3&&owning.view()[0]==5&&owning.view()[1]==7&&owning.view()[2]==11);
+    for(size_t i=3;i<18;++i)CHECK(!owning.view()[i]);
     CHECK(c.work==3&&c.limbs==3&&c.zeroes==0&&c.copies==3&&c.bytes==12&&c.growth==12&&
       !c.products&&!c.normalizations&&memory.tracked_copy_bytes()==12);
   }
