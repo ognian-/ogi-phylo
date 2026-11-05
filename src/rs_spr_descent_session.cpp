@@ -244,6 +244,23 @@ bool rs_spr_descent_session::advance(uint64_t max_batches,rs_spr_descent_session
         s.invalid(err);report=s.progress;return false;
       }
       if(!advanced){s.invalid(err);report=s.progress;return false;}
+      if(observed.phase==rs_spr_session_phase::paused&&observed.sweep.moves_scored==observed.sweep.moves) {
+        // Every positive cut contributes at least one planned move. Exhausted
+        // moves leave only root/zero-target entries, whose old checked suffix
+        // must finish before the final positive batch can yield or promote.
+        const auto before_drain=s.progress.completed_batches;
+        const bool drained=s.inner.advance(1,observed,err,cancellation);
+        if(!s.synchronize(observed,err)){s.invalid(err);report=s.progress;return false;}
+        if(s.progress.completed_batches!=before_drain) {
+          fail(err,errc::invalid_graph,0,"RS SPR session descent exhausted moves gained a positive batch");
+          s.invalid(err);report=s.progress;return false;
+        }
+        if(!drained){s.invalid(err);report=s.progress;return false;}
+        if(observed.phase!=rs_spr_session_phase::scanned&&observed.phase!=rs_spr_session_phase::stopped) {
+          fail(err,errc::invalid_graph,0,"RS SPR session descent exhausted moves left an unfinished suffix");
+          s.invalid(err);report=s.progress;return false;
+        }
+      }
       if(observed.phase==rs_spr_session_phase::stopped) {
         const bool cancelled=observed.stop==rs_spr_session_stop::cancelled;
         s.stop(cancelled?rs_spr_descent_stop::cancelled:rs_spr_descent_stop::resource_limit,observed.stop_error,cancelled);
