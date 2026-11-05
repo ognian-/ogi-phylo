@@ -1527,6 +1527,11 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     uint64_t number{};
     if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
     value.words[policy.number_word+i] = number;
+    if(value.words[0]==grammar_detail::stats_kind)
+      if(const auto message=grammar_detail::rs_chart_parallel_number_error(
+           grammar_detail::object_query(value.words[grammar_detail::object_query_word]),i,number)) {
+        diagnostics.fail(message,range_source(context,range));return failed();
+      }
     if (mode == expression_action::sample_batch && i == 2) {
       const auto use = range_source(context,range);
       if (number < 1 || number > 4) { diagnostics.fail("COUNT must be 1..4",use); return failed(); }

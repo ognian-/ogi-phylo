@@ -1262,6 +1262,17 @@ expression_policy expression_command_policy(expression_action action) noexcept {
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept {return rs_context_meaning;}
 ckit::grammar::semantic_description const& rs_spr_session_semantics() noexcept {return rs_spr_session_meaning;}
 ckit::grammar::semantic_description const& rs_chart_parallel_semantics() noexcept {return rs_chart_parallel_meaning;}
+const char* rs_chart_parallel_number_error(object_query query,size_t source_order,uint64_t value) noexcept {
+  struct worker_rule {object_query query;size_t source_order;};
+  static constexpr worker_rule rules[]{
+    {object_query::rs_chart_begin_parallel,4},
+    {object_query::rs_chart_advance_parallel,1}
+  };
+  for(const auto& rule:rules)
+    if(query==rule.query&&source_order==rule.source_order&&(!value||value>64))
+      return "RS chart workers must be in 1..64";
+  return nullptr;
+}
 ckit::grammar::semantic_description const& rs_spr_file_semantics() noexcept {return rs_spr_file_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_semantics() noexcept {return rs_part_bank_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_triple_semantics() noexcept {return rs_part_bank_triple_meaning;}

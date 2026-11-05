@@ -443,6 +443,7 @@ struct rs_part_bank_accumulate_syntax {
 enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names, four_names, five_names, bank_two_names, bank_one_name, sampled_round_names };
 struct expression_policy {uint8_t names{},number_word{},count_word{};bool prefix{};};
 expression_policy expression_command_policy(expression_action) noexcept;
+const char* rs_chart_parallel_number_error(object_query,size_t source_order,uint64_t) noexcept;
 enum class command_role : uint8_t { name, number };
 enum class remaining_action : uint16_t { spr, begin, clades, merge_clade, merge_clades, merge_clades_into };
 struct remaining_policy {
