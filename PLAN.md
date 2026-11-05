@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+## C319 / App351 selected — parallel full-pattern chart scoring
+
+Parallelize independent pattern columns inside one current chart prefix using the existing executor and bounded owned lane scratch. Keep DFS, ranking and freshly verified incumbent publication serial. Admit only a complete geometry-costed tile that fits the remaining WORK; use the existing serial metered tail otherwise. Join and drain every admitted tile before yielding, saving or returning; retain no executor or task lease in resident or durable state.
+
+Expose explicit parallel begin/advance operations while holding old serial APIs, numerical/work/trace contracts and v1 formats. Verify actual workers1/4, budget/cancellation/error tails and fresh durable continuation with changed worker count. Use the fixed full seedtree family and independent whole-domain checks without requiring a timing or biological win. Integrate the shared temporary-directory owner in the complete BANK/sample scratch workflow while retaining local payload identity, budgets and publication policy.
+
+Actual completion is **5/10**. C319/App351 is selected and uncredited; public interface, ownership and old-oracle inventories must be frozen before Root grants source authoring. All four production workflows must be reviewed, Release compiled and locally committed before Root reads new independent originals. Relevant lifetime/geometry/arithmetic sanitizers, actual workers1/4 checks and independent end-to-end results precede credit. Root retains four native jobs globally, serial profiles, guarded CTest1 and drained science. Existing limits, user changes, local-only commits and the exact-ten stop remain. [Selected outcomes](../ogi-phylo-results/campaign319-larch351.ev28vzz8/selection.json), [completion ledger](../ogi-phylo-results/ten314-state.json).
+
 ## C318 / App350 — retained full-pattern coherent chart continuation
 
 A resident coherent chart/BnB controller now owns an immutable ordered source snapshot, compiled domain, local DFS cursor, numerical state and independently verified incumbent across bounded completed-prefix advances. Seven authored begin/advance/status/finish/drop/checkpoint/restore commands use one lazy facade and four distinct persistent budgets. The paired old BANK plus new version-1 seven-section archive restores in a fresh process without refueling searched history; exact observations/source form, logical alias classes, local cursors, optional global ranks and current incumbent consistency are checked. Persistence rebuild/verification has a separate budget. Saved computation is trusted after these checks, not a forged-history proof. FINISH may retain bounded controller metadata; DROP drains it.
