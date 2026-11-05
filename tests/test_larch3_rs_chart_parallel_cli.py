@@ -526,14 +526,20 @@ class ParallelCli(unittest.TestCase):
             self.assertGreater(int(runtime['kernel_work']),0);self.assertGreater(int(runtime['reduction_work']),0)
         self.scientific(actual,owned,104,8,0)
         self.controller_cap=32*MIB
-        # Old persistent reservation fits, but an extra complete controller LIMIT does not.
+        # Begin cannot fit the full controller LIMIT; BANK retirement makes it fit for advance.
         aggregate=int(serial_begin['reserved_bytes'])+1
         owned=self.root/'aggregate-nofit.pb'
         actual=self.invoke('aggregate-complete-holder-nofit',setup(paths)+begin()+'rs_part_bank_retire(bank);'+advance()+finish(owned),
                            flags=('--aggregate-bytes',aggregate))
         self.empty(actual)
-        for _,base,runtime in self.runtime_pairs(actual):
-            self.values(runtime,mode='serial',workers_requested=4,serial_fallback=1,parallel_tiles=0,submitted=0)
+        pairs=self.runtime_pairs(actual)
+        self.assertEqual([x[0] for x in pairs],['rs_chart_begin_parallel','rs_chart_advance_parallel'])
+        self.values(pairs[0][2],mode='serial',workers_requested=4,serial_fallback=1,parallel_tiles=0,submitted=0)
+        self.values(pairs[1][2],mode='parallel',workers_requested=4,workers_used=4,lanes_peak=4,serial_fallback=0)
+        self.assertGreater(int(pairs[1][2]['parallel_tiles']),0)
+        self.assertGreater(int(pairs[0][1]['reserved_bytes'])+self.controller_cap,aggregate)
+        self.assertLessEqual(int(pairs[1][1]['reserved_bytes'])+self.controller_cap,aggregate)
+        for _,base,runtime in pairs:
             self.assertLessEqual(int(base['reserved_bytes']),aggregate)
         self.scientific(actual,owned,104,8,0)
         # These existing workspace caps may deny an earlier prerequisite. Preserve
