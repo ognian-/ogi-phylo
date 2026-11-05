@@ -74,6 +74,11 @@ constexpr atom rs_fold_input_keyword{atom_kind::literal, {"rs_fold_input", 13}};
 constexpr atom rs_spr_sweep_keyword{atom_kind::literal, {"rs_spr_sweep", 12}};
 constexpr atom rs_spr_descent_keyword{atom_kind::literal, {"rs_spr_descent", 14}};
 constexpr atom rs_spr_descent_reuse_keyword{atom_kind::literal, {"rs_spr_descent_reuse", 20}};
+constexpr atom rs_spr_begin_keyword{atom_kind::literal,{"rs_spr_begin",12}};
+constexpr atom rs_spr_advance_keyword{atom_kind::literal,{"rs_spr_advance",14}};
+constexpr atom rs_spr_status_keyword{atom_kind::literal,{"rs_spr_status",13}};
+constexpr atom rs_spr_finish_keyword{atom_kind::literal,{"rs_spr_finish",13}};
+constexpr atom rs_spr_drop_keyword{atom_kind::literal,{"rs_spr_drop",11}};
 constexpr atom rs_part_display_keyword{atom_kind::literal, {"rs_part_display", 15}};
 constexpr atom rs_part_joint_keyword{atom_kind::literal, {"rs_part_joint", 13}};
 constexpr atom rs_part_bnb_keyword{atom_kind::literal, {"rs_part_bnb", 11}};
@@ -616,6 +621,11 @@ constexpr atom extract_arguments[]{extract_keyword,opening,range_name0,comma,ran
 constexpr atom rs_context_arguments[]{rs_context_keyword,opening,range_name0,comma,expression0,closing};
 constexpr atom rs_spr_descent_arguments[]{rs_spr_descent_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
 constexpr atom rs_spr_reuse_arguments[]{rs_spr_descent_reuse_keyword,opening,range_name0,comma,range_name1,comma,expression0,comma,expression1,closing};
+constexpr atom rs_spr_begin_arguments[]{rs_spr_begin_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
+constexpr atom rs_spr_advance_arguments[]{rs_spr_advance_keyword,opening,range_name0,comma,expression0,closing};
+constexpr atom rs_spr_status_arguments[]{rs_spr_status_keyword,opening,range_name0,closing};
+constexpr atom rs_spr_finish_arguments[]{rs_spr_finish_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr atom rs_spr_drop_arguments[]{rs_spr_drop_keyword,opening,range_name0,closing};
 constexpr atom rs_context_envelopes_arguments[]{rs_context_envelopes_keyword,opening,range_name0,comma,expression0,
   comma,range_name1,comma,expression1,comma,expression2,closing};
 constexpr atom rs_context_optimize_arguments[]{rs_context_optimize_keyword,opening,range_name0,comma,range_name1,
@@ -656,6 +666,18 @@ constexpr production rs_spr_reuse_alternatives[]{
   {rs_spr_reuse_syntax_id,uint64_t{1}<<(stats_kind-1),rs_spr_reuse_arguments,10}
 };
 constexpr uint32_t rs_part_syntax_id=201;
+constexpr uint32_t rs_spr_begin_syntax_id=243,rs_spr_advance_syntax_id=244,rs_spr_status_syntax_id=245,
+  rs_spr_finish_syntax_id=246,rs_spr_drop_syntax_id=247;
+constexpr production rs_spr_begin_alternatives[]{
+  {rs_spr_begin_syntax_id,uint64_t{1}<<(stats_kind-1),rs_spr_begin_arguments,8}};
+constexpr production rs_spr_advance_alternatives[]{
+  {rs_spr_advance_syntax_id,uint64_t{1}<<(stats_kind-1),rs_spr_advance_arguments,6}};
+constexpr production rs_spr_status_alternatives[]{
+  {rs_spr_status_syntax_id,uint64_t{1}<<(stats_kind-1),rs_spr_status_arguments,4}};
+constexpr production rs_spr_finish_alternatives[]{
+  {rs_spr_finish_syntax_id,uint64_t{1}<<(stats_kind-1),rs_spr_finish_arguments,6}};
+constexpr production rs_spr_drop_alternatives[]{
+  {rs_spr_drop_syntax_id,uint64_t{1}<<(stats_kind-1),rs_spr_drop_arguments,4}};
 constexpr production rs_part_alternatives[]{
   {rs_part_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_arguments,16}
 };
@@ -768,6 +790,16 @@ constexpr expression_operation expression_operations[]{
     "expected rs_spr_descent(DEST, CARRIER, MAX_SWEEPS)",2,object_query::rs_spr_descent},
   {rs_spr_reuse_syntax_id,stats_kind,{rs_spr_reuse_alternatives,1,true},
     "expected rs_spr_descent_reuse(DEST, CARRIER, MAX_SWEEPS, CUT_BATCH)",2,object_query::rs_spr_descent_reuse},
+  {rs_spr_begin_syntax_id,stats_kind,{rs_spr_begin_alternatives,1,true},
+    "expected rs_spr_begin(SESSION, CARRIER, CUT_BATCH)",2,object_query::rs_spr_begin},
+  {rs_spr_advance_syntax_id,stats_kind,{rs_spr_advance_alternatives,1,true},
+    "expected rs_spr_advance(SESSION, MAX_BATCHES)",1,object_query::rs_spr_advance},
+  {rs_spr_status_syntax_id,stats_kind,{rs_spr_status_alternatives,1,true},
+    "expected rs_spr_status(SESSION)",1,object_query::rs_spr_status},
+  {rs_spr_finish_syntax_id,stats_kind,{rs_spr_finish_alternatives,1,true},
+    "expected rs_spr_finish(DEST, SESSION)",2,object_query::rs_spr_finish},
+  {rs_spr_drop_syntax_id,stats_kind,{rs_spr_drop_alternatives,1,true},
+    "expected rs_spr_drop(SESSION)",1,object_query::rs_spr_drop},
   {rs_part_syntax_id,stats_kind,{rs_part_alternatives,1,true},
     "expected rs_part_display(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, LEFT, RIGHT)",4,object_query::rs_part_display,
     4,uint8_t(part_numeric_word),uint8_t(part_numeric_count_word)},
@@ -888,6 +920,13 @@ constexpr production expression_stream_prefix[]{
   {rs_part_bank_stream_next_syntax_id,0,rs_part_bank_stream_next_arguments,1},
   {rs_part_bank_stream_status_syntax_id,0,rs_part_bank_stream_status_arguments,1}
 };
+constexpr production expression_spr_session_prefix[]{
+  {rs_spr_begin_syntax_id,0,rs_spr_begin_arguments,1},
+  {rs_spr_advance_syntax_id,0,rs_spr_advance_arguments,1},
+  {rs_spr_status_syntax_id,0,rs_spr_status_arguments,1},
+  {rs_spr_finish_syntax_id,0,rs_spr_finish_arguments,1},
+  {rs_spr_drop_syntax_id,0,rs_spr_drop_arguments,1}
+};
 // Local authored groups retain the existing per-description matcher limits.
 // Selection only routes a keyword; each operation's existing WHOLE grammar still
 // owns argument roles, source captures and diagnostics.
@@ -896,7 +935,8 @@ constexpr syntax_description expression_keyword_groups[]{
   {expression_part_prefix,5,false},
   {expression_part3_prefix,4,false},
   {expression_bank_prefix,12,false},
-  {expression_stream_prefix,sizeof expression_stream_prefix/sizeof *expression_stream_prefix,false}
+  {expression_stream_prefix,sizeof expression_stream_prefix/sizeof *expression_stream_prefix,false},
+  {expression_spr_session_prefix,sizeof expression_spr_session_prefix/sizeof *expression_spr_session_prefix,false}
 };
 status select_expression_operation(token_stream const& words,
     const expression_operation*& output) noexcept {
@@ -3266,6 +3306,11 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_spr_sweep:return "expected rs_spr_sweep(DEST, CARRIER)";
     case object_query::rs_spr_descent:return "expected rs_spr_descent(DEST, CARRIER, MAX_SWEEPS)";
     case object_query::rs_spr_descent_reuse:return "expected rs_spr_descent_reuse(DEST, CARRIER, MAX_SWEEPS, CUT_BATCH)";
+    case object_query::rs_spr_begin:return "expected rs_spr_begin(SESSION, CARRIER, CUT_BATCH)";
+    case object_query::rs_spr_advance:return "expected rs_spr_advance(SESSION, MAX_BATCHES)";
+    case object_query::rs_spr_status:return "expected rs_spr_status(SESSION)";
+    case object_query::rs_spr_finish:return "expected rs_spr_finish(DEST, SESSION)";
+    case object_query::rs_spr_drop:return "expected rs_spr_drop(SESSION)";
     case object_query::rs_part_display:return "expected rs_part_display(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, LEFT, RIGHT)";
     case object_query::rs_part_joint:return "expected rs_part_joint(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1)";
     case object_query::rs_part_bnb:return "expected rs_part_bnb(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1)";

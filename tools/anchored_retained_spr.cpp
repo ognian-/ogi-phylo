@@ -3,7 +3,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/sampling_view.hpp>
-#include <ogi/io/buffered_fd_sink.hpp>
+#include <ogi/io/owned_buffered_fd_sink.hpp>
 #include "retained_spr_paths.hpp"
 #include <stdio.h>
 #include <sys/resource.h>
@@ -126,15 +126,14 @@ bool global_path(buffer<char>& out,const char* prefix,const char* suffix,error& 
     "anchored retained export path overflow");
 }
 class map_writer {
-  int fd_{-1};buffer<uint8_t> data_;ogi::io::buffered_fd_sink sink_{};error& err_;
+  buffer<uint8_t> data_;ogi::io::owned_buffered_fd_sink sink_{};error& err_;
  public:
   map_writer(memory_budget& memory,error& err):data_{memory,true},err_{err}{}
-  ~map_writer(){if(fd_>=0)close(fd_);}
-  bool open(const char* name){if(!data_.resize(65536,err_))return false;fd_=::open(name,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0666);if(fd_<0)return fail(err_,errc::io,0,"cannot exclusively create anchor map");return !sink_.bind(fd_,{data_.data(),data_.size()})||fail(err_,errc::io,0,"anchor map write failed");}
+  bool open(const char* name){if(!data_.resize(65536,err_))return false;if(sink_.open_exclusive(name))return fail(err_,errc::io,0,"cannot exclusively create anchor map");return !sink_.bind_buffer({data_.data(),data_.size()})||fail(err_,errc::io,0,"anchor map write failed");}
   bool flush(){return !sink_.flush()||fail(err_,errc::io,0,"anchor map write failed");}
   bool byte(uint8_t n){return !sink_.byte(n)||fail(err_,errc::io,0,"anchor map write failed");}
   bool number(uint64_t n){for(unsigned shift=0;shift<64;shift+=8)if(!byte(uint8_t(n>>shift)))return false;return true;}
-  bool finish(){if(!flush())return false;const auto fd=fd_;fd_=-1;return !close(fd)||fail(err_,errc::io,0,"anchor map close failed");}
+  bool finish(){return !sink_.finish()||fail(err_,errc::io,0,sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?"anchor map close failed":"anchor map write failed");}
 };
 bool save_map(const anchored_source& atlas,const anchored_retained_job& job,const char* name,memory_budget& memory,error& err) {
   map_writer out{memory,err};if(!out.open(name))return false;

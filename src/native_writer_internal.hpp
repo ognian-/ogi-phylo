@@ -1,6 +1,6 @@
 #pragma once
 #include <ogi_phylo/save_native.hpp>
-#include <ogi/io/buffered_fd_sink.hpp>
+#include <ogi/io/owned_buffered_fd_sink.hpp>
 
 namespace ogi_phylo::native_detail {
 inline constexpr uint64_t writer_buffer_bytes=65536;
@@ -8,7 +8,7 @@ inline constexpr uint64_t writer_buffer_bytes=65536;
 // buffer's one exact allocation therefore has this current owned charge.
 inline constexpr uint64_t writer_budget_bytes=writer_buffer_bytes+2*sizeof(uint64_t);
 class writer {
-  int fd_{-1};buffer<uint8_t> data_;ogi::io::buffered_fd_sink sink_{};
+  buffer<uint8_t> data_;ogi::io::owned_buffered_fd_sink sink_{};
   memory_budget& memory_;error& err_;native_save_metrics& metrics_;
   void synchronize() noexcept;
  public:

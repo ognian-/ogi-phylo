@@ -42,6 +42,7 @@ namespace ogi_phylo::larch3 {
 struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
 struct rs_fold_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
 struct rs_part_bank_handle { uint64_t generation{}; const workspace* owner{}; };
+struct rs_spr_session_handle { uint64_t generation{}; const workspace* owner{}; };
 enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment, imported_tree, rs_fold };
 struct object_stats {
   object_handle handle{};
@@ -256,6 +257,14 @@ struct resident_rs_spr_descent_report {
   uint64_t cut_batch{};bool reuse_inside{};
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
+};
+struct resident_rs_spr_session_report {
+  rs_spr_session_handle session{};
+  rs_fold_handle source{},result{};
+  rs_spr_session_metrics progress{};
+  resident_sample_budget query{},output{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool source_current{},attempted{},published{};
 };
 struct resident_rs_context_optimize_report {
   rs_fold_handle carrier{},grammar{},result{};
@@ -2645,6 +2654,7 @@ class workspace {
   struct run_owner;
   struct merger_owner;
   struct rs_part_bank_owner;
+  struct rs_spr_session_owner;
   struct feedback_step;
   struct fitch_verification_group;
   memory_budget* memory_{};
@@ -2652,6 +2662,15 @@ class workspace {
   entry objects_[16]{};
   rs_budget_holder* rs_budgets_{};
   rs_part_bank_owner* part_bank_{};
+  rs_spr_session_owner* spr_session_{};
+  uint64_t spr_session_generation_{1};
+  void clear_rs_spr_session() noexcept;
+  const char* rs_spr_session_name() const noexcept;
+  uint64_t rs_spr_session_reserved_bytes() const noexcept;
+  uint64_t rs_spr_session_owned_bytes() const noexcept;
+  uint64_t rs_spr_session_peak_bytes() const noexcept;
+  bool valid_rs_spr_session(rs_spr_session_handle,error&) const noexcept;
+  bool describe_rs_spr_session(resident_rs_spr_session_report&,error&) const noexcept;
   uint64_t part_bank_generation_{1};
   void clear_rs_part_bank() noexcept;
   const char* rs_part_bank_name() const noexcept;
@@ -2693,7 +2712,7 @@ class workspace {
   merger_owner* merger_{};
   uint64_t merger_generation_{1};
   uint64_t loads_{}, inspections_{};
-  bool graph_slot(const char*, uint32_t&, error&) const noexcept;
+  bool graph_slot(const char*, uint32_t&, error&, bool needs_slot=true) const noexcept;
   bool valid_run(run_handle, error&) const noexcept;
   bool valid_merger(merger_handle, error&) const noexcept;
   const char* merger_name() const noexcept;
@@ -3055,6 +3074,20 @@ class workspace {
   // report.descent distinguishes incomplete resource stops from completion.
   bool create_rs_spr_descent(const char* destination,rs_fold_handle source,rs_spr_descent_limits,
       rs_fold_handle&,resident_rs_spr_descent_report&,error&) noexcept;
+  // One resident full-pattern search. Names and generations are independent
+  // of graph slots; retiring the named source does not revoke its owning pin.
+  // Limits freeze at begin. Advance yields only after whole cut batches and
+  // never refuels cumulative work. Finish consumes and freshly verifies the
+  // complete winner, or publishes the verified seed as explicitly incomplete.
+  bool begin_rs_spr_session(const char*,rs_fold_handle,rs_spr_limits,
+      rs_spr_session_handle&,resident_rs_spr_session_report&,error&) noexcept;
+  bool lookup_rs_spr_session(const char*,rs_spr_session_handle&,error&) const noexcept;
+  bool advance_rs_spr_session(rs_spr_session_handle,uint64_t,
+      resident_rs_spr_session_report&,error&) noexcept;
+  bool inspect_rs_spr_session(rs_spr_session_handle,resident_rs_spr_session_report&,error&) const noexcept;
+  bool finish_rs_spr_session(const char*,rs_spr_session_handle,rs_fold_handle&,
+      resident_rs_spr_session_report&,error&) noexcept;
+  bool drop_rs_spr_session(rs_spr_session_handle,error&) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;

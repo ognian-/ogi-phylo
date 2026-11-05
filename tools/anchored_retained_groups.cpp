@@ -4,7 +4,7 @@
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/sampling_view.hpp>
-#include <ogi/io/buffered_fd_sink.hpp>
+#include <ogi/io/owned_buffered_fd_sink.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include "anchored_retained_paths.hpp"
 #include <stdio.h>
@@ -148,15 +148,14 @@ void geometry(const printer& p,const char* name,const graph& g) {
 using anchored_retained_path_detail::path;
 using anchored_retained_path_detail::global_path;
 class map_writer {
-  int fd_{-1};buffer<uint8_t> data_;ogi::io::buffered_fd_sink sink_{};error& problem_;
+  buffer<uint8_t> data_;ogi::io::owned_buffered_fd_sink sink_{};error& problem_;
  public:
   map_writer(memory_budget& memory,error& err):data_{memory,true},problem_{err}{}
-  ~map_writer(){if(fd_>=0)close(fd_);}
-  bool open(const char* name){if(!data_.resize(65536,problem_))return false;fd_=::open(name,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0666);if(fd_<0)return fail(problem_,errc::io,0,"cannot exclusively create retained anchor map");return !sink_.bind(fd_,{data_.data(),data_.size()})||fail(problem_,errc::io,0,"retained anchor map write failed");}
+  bool open(const char* name){if(!data_.resize(65536,problem_))return false;if(sink_.open_exclusive(name))return fail(problem_,errc::io,0,"cannot exclusively create retained anchor map");return !sink_.bind_buffer({data_.data(),data_.size()})||fail(problem_,errc::io,0,"retained anchor map write failed");}
   bool flush(){return !sink_.flush()||fail(problem_,errc::io,0,"retained anchor map write failed");}
   bool byte(uint8_t n){return !sink_.byte(n)||fail(problem_,errc::io,0,"retained anchor map write failed");}
   bool number(uint64_t n){for(unsigned shift=0;shift<64;shift+=8)if(!byte(uint8_t(n>>shift)))return false;return true;}
-  bool finish(){if(!flush())return false;const auto fd=fd_;fd_=-1;return !close(fd)||fail(problem_,errc::io,0,"retained anchor map close failed");}
+  bool finish(){return !sink_.finish()||fail(problem_,errc::io,0,sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?"retained anchor map close failed":"retained anchor map write failed");}
 };
 bool save_map(const anchored_source& atlas,const anchor_handle& a,uint64_t id,const char* name,memory_budget& memory,error& err) {
   map_writer out{memory,err};if(!out.open(name))return false;const uint8_t magic[]{'O','G','I','A','M','A','P','1'};for(auto c:magic)if(!out.byte(c))return false;

@@ -92,6 +92,26 @@ constexpr clause rs_context_clauses[]{
   {rs_context_matches[12],4,uint16_t(expression_action::five_names),0,{},false,true,0},
   {rs_context_matches[13],4,uint16_t(expression_action::five_names),0,{},false,true,0}
 };
+constexpr predicate rs_spr_session_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_begin)},
+   {0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_advance)},
+   {0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_status)},
+   {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_finish)},
+   {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_drop)},
+   {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}}
+};
+constexpr clause rs_spr_session_clauses[]{
+  {rs_spr_session_matches[0],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_spr_session_matches[1],4,uint16_t(expression_action::one_name),0,{},false,true,0},
+  {rs_spr_session_matches[2],4,uint16_t(expression_action::one_name),0,{},false,true,0},
+  {rs_spr_session_matches[3],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_spr_session_matches[4],4,uint16_t(expression_action::one_name),0,{},false,true,0}
+};
+constexpr semantic_description rs_spr_session_meaning{inputs,2,rs_spr_session_clauses,5,command_key,ckit::fact_domain::semantic};
 constexpr semantic_description rs_context_meaning{inputs,2,rs_context_clauses,14,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_part_bank_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_begin)},
@@ -1158,6 +1178,7 @@ expression_policy expression_command_policy(expression_action action) noexcept {
   const auto index=size_t(action);return index<sizeof(expression_policies)/sizeof(*expression_policies)?expression_policies[index]:expression_policy{};
 }
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept {return rs_context_meaning;}
+ckit::grammar::semantic_description const& rs_spr_session_semantics() noexcept {return rs_spr_session_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_semantics() noexcept {return rs_part_bank_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_triple_semantics() noexcept {return rs_part_bank_triple_meaning;}
 ckit::grammar::semantic_description const& rs_sampled_round_semantics() noexcept {return rs_sampled_round_meaning;}

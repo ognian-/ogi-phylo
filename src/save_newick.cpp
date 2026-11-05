@@ -1,5 +1,5 @@
 #include <ogi_phylo/save_newick.hpp>
-#include <ogi/io/buffered_fd_sink.hpp>
+#include <ogi/io/owned_buffered_fd_sink.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -100,9 +100,8 @@ bool preflight(const graph& g, const char* path, buffer<frame>& stack,
 }
 
 class writer {
-  int fd_{-1};
   buffer<uint8_t> data_;
-  ogi::io::buffered_fd_sink sink_{};
+  ogi::io::owned_buffered_fd_sink sink_{};
   error& err_;
   newick_save_metrics& metrics_;
   void synchronize() noexcept {
@@ -112,14 +111,13 @@ class writer {
  public:
   writer(memory_budget& memory, error& err, newick_save_metrics& metrics) noexcept
     : data_{memory,true}, err_{err}, metrics_{metrics} {}
-  ~writer() { synchronize();if (fd_ >= 0) close(fd_); }
+  ~writer() { synchronize(); }
   bool open(const char* path, memory_budget& memory, uint64_t initial_charge) noexcept {
     if (!data_.resize(65536, err_)) return false;
     metrics_.buffer_bytes = data_.size();
     metrics_.scratch_charge_bytes = memory.current() - initial_charge;
-    fd_ = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    if(fd_<0)return fail(err_, errc::io, 0, "cannot exclusively create Newick output");
-    return !sink_.bind(fd_,{data_.data(),data_.size()})||
+    if(sink_.open_exclusive(path))return fail(err_, errc::io, 0, "cannot exclusively create Newick output");
+    return !sink_.bind_buffer({data_.data(),data_.size()})||
       fail(err_,errc::invalid_graph,0,"Newick output buffer could not bind");
   }
   bool flush() noexcept {
@@ -138,9 +136,10 @@ class writer {
     return byte('\'');
   }
   bool finish() noexcept {
-    if (!flush()) return false;
-    const auto descriptor = fd_; fd_ = -1;
-    return close(descriptor) == 0 || fail(err_, errc::io, 0, "Newick output close failed");
+    const auto problem=sink_.finish();synchronize();
+    return !problem||fail(err_,errc::io,0,
+      sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?
+        "Newick output close failed":"Newick output write failed");
   }
 };
 

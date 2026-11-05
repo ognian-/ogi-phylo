@@ -1,6 +1,6 @@
 #include <ogi_phylo/sampling_export.hpp>
 #include <ogi_phylo/sampling_view.hpp>
-#include <ogi/io/buffered_fd_sink.hpp>
+#include <ogi/io/owned_buffered_fd_sink.hpp>
 #include "sampling_output_path_internal.hpp"
 
 #include <fcntl.h>
@@ -25,9 +25,8 @@ struct map_observation {
   }
 };
 class map_writer {
-  int fd_{-1};
   buffer<uint8_t> bytes_;
-  ogi::io::buffered_fd_sink sink_{};
+  ogi::io::owned_buffered_fd_sink sink_{};
   memory_budget& memory_;
   map_save_metrics& metrics_;
   error& err_;
@@ -40,15 +39,14 @@ class map_writer {
  public:
   map_writer(memory_budget& memory, map_save_metrics& metrics, error& err) noexcept
     : bytes_{memory, true}, memory_{memory}, metrics_{metrics}, err_{err} {}
-  ~map_writer() { synchronize(); if (fd_ >= 0) close(fd_); }
+  ~map_writer() { synchronize(); }
   bool open(const char* path) noexcept {
     const auto before = memory_.current();
     if (!bytes_.resize(65536, err_)) return false;
     metrics_.buffer_bytes = bytes_.size();
     metrics_.scratch_charge_bytes = memory_.current() - before;
-    fd_ = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    if (fd_ < 0) return fail(err_, errc::io, 0, "cannot exclusively create sampling provenance map");
-    return !sink_.bind(fd_, {bytes_.data(), bytes_.size()}) ||
+    if (sink_.open_exclusive(path)) return fail(err_, errc::io, 0, "cannot exclusively create sampling provenance map");
+    return !sink_.bind_buffer({bytes_.data(), bytes_.size()}) ||
       fail(err_, errc::invalid_graph, 0, "sampling provenance map buffer could not bind");
   }
   bool flush() noexcept {
@@ -65,9 +63,10 @@ class map_writer {
     return true;
   }
   bool finish() noexcept {
-    if (!flush()) return false;
-    const auto descriptor = fd_; fd_ = -1;
-    return close(descriptor) == 0 || fail(err_, errc::io, 0, "sampling provenance map close failed");
+    const auto problem=sink_.finish();synchronize();
+    return !problem||fail(err_,errc::io,0,
+      sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?
+        "sampling provenance map close failed":"sampling provenance map write failed");
   }
 };
 }  // namespace

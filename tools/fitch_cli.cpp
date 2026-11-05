@@ -3,7 +3,7 @@
 #include <ogi_phylo/save_native.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/format.hpp>
-#include <ogi/io/buffered_fd_sink.hpp>
+#include <ogi/io/owned_buffered_fd_sink.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -56,18 +56,15 @@ struct job_owner {
 };
 
 class map_writer {
-  int fd_{-1};
   buffer<uint8_t> bytes_;
-  ogi::io::buffered_fd_sink sink_{};
+  ogi::io::owned_buffered_fd_sink sink_{};
   error& err_;
  public:
   map_writer(memory_budget& memory, error& err) : bytes_{memory, true}, err_{err} {}
-  ~map_writer() { if (fd_ >= 0) close(fd_); }
   bool open(const char* path) {
     if (!bytes_.resize(65536, err_)) return false;
-    fd_ = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    if (fd_ < 0) return fail(err_, errc::io, 0, "cannot exclusively create Fitch provenance map");
-    return !sink_.bind(fd_, {bytes_.data(), bytes_.size()}) ||
+    if (sink_.open_exclusive(path)) return fail(err_, errc::io, 0, "cannot exclusively create Fitch provenance map");
+    return !sink_.bind_buffer({bytes_.data(), bytes_.size()}) ||
       fail(err_, errc::io, 0, "Fitch provenance map write failed");
   }
   bool flush() {
@@ -82,9 +79,9 @@ class map_writer {
     return true;
   }
   bool finish() {
-    if (!flush()) return false;
-    const auto descriptor = fd_; fd_ = -1;
-    return close(descriptor) == 0 || fail(err_, errc::io, 0, "Fitch provenance map close failed");
+    return !sink_.finish()||fail(err_,errc::io,0,
+      sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?
+        "Fitch provenance map close failed":"Fitch provenance map write failed");
   }
 };
 

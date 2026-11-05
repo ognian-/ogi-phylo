@@ -359,4 +359,211 @@ bool rs_fold::spr_sweep_from(const rs_fold& source,const load_options& output,me
   report.selected_cut=selected_cut;report.selected_target=selected_target;report.score=best;report.ua_score=saved_ua;
   return true;
 }
+struct rs_spr_session::state {
+  memory_budget& query;
+  rs_fold source;
+  rs_spr_limits limits{};
+  rs_spr_session_metrics progress{};
+  fixed_tree whole;
+  buffer<uint64_t> index,subtree;
+  rs_spr_detail::reuse_state* engine{};
+  rs_spr_detail::sweep_rank rank{};
+  uint64_t search_begin{};
+  explicit state(memory_budget& memory) noexcept:query{memory},whole{memory},index{memory,true},subtree{memory,true}{}
+  ~state(){retire_engine();}
+  void synchronize() noexcept {
+    if(engine){progress.next_source=engine->next;progress.completed_batches=engine->completed_batches;
+      progress.neighborhood_complete=engine->complete;}
+    progress.sweep.search_work=progress.sweep.work-search_begin;
+  }
+  void retire_engine() noexcept {
+    if(engine){engine->~reuse_state();query.deallocate(engine);engine=nullptr;}
+  }
+  void retire_tree() noexcept {
+    whole.nodes=buffer<rs_context_detail::fixed_node>{query,true};whole.children=buffer<uint64_t>{query,true};
+    whole.members=buffer<uint64_t>{query,true};index=buffer<uint64_t>{query,true};subtree=buffer<uint64_t>{query,true};
+  }
+};
+rs_spr_session::~rs_spr_session(){reset();}
+void rs_spr_session::reset() noexcept {
+  if(state_){state_->~state();memory_->deallocate(state_);state_=nullptr;}
+  memory_=nullptr;
+}
+bool rs_spr_session::inspect(rs_spr_session_metrics& report,error& err) const noexcept {
+  if(!state_)return fail(err,errc::invalid_graph,0,"RS SPR session is unavailable");
+  report=state_->progress;return true;
+}
+bool rs_spr_session::begin(const rs_fold& source,memory_budget& query,rs_spr_limits limits,
+    rs_spr_session_metrics& report,error& err) noexcept {
+  report={};
+  if(state_)return fail(err,errc::invalid_graph,0,"RS SPR session initialized twice");
+  if(!source.usable()||source.metrics().root_union)
+    return fail(err,errc::unsupported,0,"RS SPR session needs one ready fixed binary carrier");
+  if(&query==source.storage_->memory_||&query==source.storage_->observation_owner_->memory_)
+    return fail(err,errc::invalid_graph,0,"RS SPR session needs a private persistent query budget");
+  if(!limits.reuse_inside||!limits.cut_batch||limits.cut_batch>64||!limits.tile_classes)
+    return fail(err,errc::invalid_graph,0,"RS SPR session needs reuse, batch1..64 and a positive tile width");
+  auto* allocation=query.allocate(sizeof(state),err);if(!allocation)return false;
+  memory_=&query;state_=::new(allocation) state{query};auto& s=*state_;auto& sweep=s.progress.sweep;
+  s.limits=limits;s.limits.cancellation={};
+  sweep.nodes=source.node_count();sweep.classes=source.observations().class_count();
+  sweep.sites=source.observations().site_count();sweep.logical_leaves=source.observations().leaf_count();sweep.reuse_enabled=true;
+  rs_context_limits local{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,.cancellation=limits.cancellation};
+  meter work{local,sweep.work,sweep.cancelled,err};
+  const bool ready=[&]() noexcept {
+    if(!s.source.share_from(source,err))return false;
+    if(!work.take())return false;
+    const auto prepare_begin=sweep.work;
+    const bool prepared=[&]() noexcept {
+      if(sweep.classes>limits.max_classes)return fail(err,errc::resource_limit,sweep.classes,"RS SPR session class limit reached");
+      if(!rs_context_detail::prepare_tree(s.source,s.source.root(),s.source.root(),s.whole,work))return false;
+      if(s.whole.nodes.size()!=sweep.nodes)return fail(err,errc::invalid_graph,0,"RS SPR session has unreachable forms");
+      if(!s.index.resize(size_t(sweep.nodes),err)||!s.subtree.resize(s.whole.nodes.size(),err))return false;
+      for(auto& value:s.index){if(!work.take())return false;value=none;}
+      for(size_t id=s.whole.nodes.size();id-- >0;){
+        if(!work.take())return false;
+        const auto& node=s.whole.nodes[id];
+        if(node.source>=s.index.size()||s.index[size_t(node.source)]!=none)
+          return fail(err,errc::invalid_graph,node.source,"RS SPR session source index is invalid");
+        s.index[size_t(node.source)]=id;
+        if(node.logical_leaf==none&&node.child_count!=2)
+          return fail(err,errc::unsupported,node.source,"RS SPR session requires binary free forms");
+        uint64_t count=1;
+        for(uint64_t c=0;c<node.child_count;++c){
+          if(!work.take())return false;
+          if(!checked_add(count,s.subtree[size_t(s.whole.children[size_t(node.children_begin+c)])],count))
+            return fail(err,errc::overflow,node.source,"RS SPR session subtree size overflows");
+        }
+        s.subtree[id]=count;
+        if(id&&(!add_count(sweep.cuts,1,err)||!add_count(sweep.moves,sweep.nodes-count-2,err)))return false;
+      }
+      if(sweep.cuts>limits.max_cuts||sweep.moves>limits.max_moves)
+        return fail(err,errc::resource_limit,sweep.moves,"RS SPR session complete neighborhood limit reached");
+      return work.take(0);
+    }();
+    sweep.prepare_work=sweep.work-prepare_begin;if(!prepared)return false;sweep.prepared=true;
+    rs_score_metrics seed{};const auto seed_begin=sweep.work;
+    const bool seeded=s.source.score({limits.work.max_work-sweep.work},seed,err,&query);
+    if(!add_count(sweep.work,seed.work,err))return false;
+    sweep.seed_work=sweep.work-seed_begin;
+    if(!seeded||!work.take(0))return false;
+    sweep.seed_verified=true;sweep.seed_score=seed.score;sweep.seed_ua_score=seed.ua_score;
+    s.rank={seed.score,none,none};s.search_begin=sweep.work;
+    sweep.max_tile_classes=sweep.classes<limits.tile_classes?sweep.classes:limits.tile_classes;
+    auto* engine_allocation=query.allocate(sizeof(rs_spr_detail::reuse_state),err);if(!engine_allocation)return false;
+    s.engine=::new(engine_allocation) rs_spr_detail::reuse_state{query};
+    return rs_spr_detail::reuse_prepare(*s.engine,s.whole,s.index,s.subtree,s.limits,query,work,sweep);
+  }();
+  if(sweep.seed_verified)s.synchronize();
+  if(!ready){
+    sweep.status=err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    s.progress.stop_error=err;s.progress.stop=sweep.cancelled?rs_spr_session_stop::cancelled:
+      err.code==errc::resource_limit?rs_spr_session_stop::resource_limit:rs_spr_session_stop::invalid;
+    if(sweep.seed_verified&&err.code==errc::resource_limit){
+      s.progress.phase=rs_spr_session_phase::stopped;s.retire_engine();s.retire_tree();report=s.progress;err={};return true;
+    }
+    report=s.progress;reset();return false;
+  }
+  sweep.status=rs_status::incomplete;
+  s.progress.phase=s.progress.neighborhood_complete?rs_spr_session_phase::scanned:rs_spr_session_phase::paused;
+  if(s.progress.neighborhood_complete)s.retire_engine();
+  report=s.progress;return true;
+}
+bool rs_spr_session::advance(uint64_t max_batches,rs_spr_session_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
+  if(!state_)return fail(err,errc::invalid_graph,0,"RS SPR session is unavailable");
+  auto& s=*state_;if(!max_batches||s.progress.phase==rs_spr_session_phase::scanned)return inspect(report,err);
+  if(s.progress.phase!=rs_spr_session_phase::paused)
+    return fail(err,errc::invalid_graph,0,"RS SPR session is terminal, not resumable");
+  auto& sweep=s.progress.sweep;
+  rs_context_limits local{.work=s.limits.work,.max_classes=s.limits.max_classes,.tile_classes=s.limits.tile_classes,.cancellation=cancellation};
+  meter work{local,sweep.work,sweep.cancelled,err};
+  if(!add_count(s.progress.advances,1,err)){
+    s.progress.phase=rs_spr_session_phase::stopped;s.progress.stop=rs_spr_session_stop::invalid;
+    s.progress.stop_error=err;sweep.status=rs_status::invalid;s.retire_engine();s.retire_tree();report=s.progress;return false;
+  }
+  const bool advanced=rs_spr_detail::reuse_advance(*s.engine,s.source,s.whole,s.index,s.subtree,s.limits,
+    s.query,work,sweep,s.rank,max_batches);
+  s.synchronize();
+  if(!advanced){
+    s.progress.phase=rs_spr_session_phase::stopped;s.progress.stop_error=err;
+    s.progress.stop=sweep.cancelled?rs_spr_session_stop::cancelled:
+      err.code==errc::resource_limit?rs_spr_session_stop::resource_limit:rs_spr_session_stop::invalid;
+    sweep.status=err.code==errc::resource_limit?rs_status::incomplete:rs_status::invalid;
+    s.retire_engine();s.retire_tree();report=s.progress;
+    if(err.code==errc::resource_limit){err={};return true;}return false;
+  }
+  if(s.progress.neighborhood_complete){s.progress.phase=rs_spr_session_phase::scanned;s.retire_engine();}
+  report=s.progress;return true;
+}
+bool rs_spr_session::finish(rs_fold& destination,const load_options& output,rs_spr_session_metrics& report,
+    error& err,ogi::stop_token cancellation) noexcept {
+  if(!state_)return fail(err,errc::invalid_graph,0,"RS SPR session is unavailable");
+  auto& s=*state_;auto& sweep=s.progress.sweep;
+  if(s.progress.phase==rs_spr_session_phase::finished||s.progress.stop==rs_spr_session_stop::invalid||destination.attempted_)
+    return fail(err,errc::invalid_graph,0,"RS SPR session or output cannot be finished");
+  if(!output.memory||output.memory==memory_||output.memory==s.source.storage_->memory_||
+     output.memory==s.source.storage_->observation_owner_->memory_||output.root_boundary.storage||
+     output.root_boundary.genome.id||output.root_boundary.genome.count)
+    return fail(err,errc::invalid_graph,0,"RS SPR session finish needs a private ordinary-UA output");
+  if(s.progress.phase==rs_spr_session_phase::paused){
+    s.progress.phase=rs_spr_session_phase::stopped;s.progress.stop=rs_spr_session_stop::early_finish;
+  }
+  s.retire_engine();
+  if(s.progress.phase==rs_spr_session_phase::scanned){
+    rs_context_limits local{.work=s.limits.work,.max_classes=s.limits.max_classes,.tile_classes=s.limits.tile_classes,.cancellation=cancellation};
+    meter work{local,sweep.work,sweep.cancelled,err};
+    rs_envelope_limits emit_limits{.work=s.limits.work,.max_classes=s.limits.max_classes,.tile_classes=s.limits.tile_classes,.cancellation=cancellation,.retain_rows=false};
+    rs_envelope_detail::meter emit_work{emit_limits,sweep.work,sweep.cancelled,err};
+    rs_fold candidate{};rs_joint_metrics materialization{};const auto begin=sweep.work;
+    const bool verified=[&]() noexcept {
+      if(!work.take(0))return false;
+      rs_materialize_detail::tree selected{s.query};
+      if(!rs_spr_detail::snapshot(s.whole,s.rank.cut,s.rank.target,selected,s.query,work))return false;
+      s.retire_tree();
+      if(!candidate.emit_fixed_tree(s.source,selected,output,s.query,emit_work,materialization,rs_normalization::explicit_binary,err))return false;
+      const bool scored=candidate.score({s.limits.work.max_work-sweep.work},sweep.verification,err,&s.query);
+      if(!add_count(sweep.work,sweep.verification.work,err))return false;
+      if(!scored||!work.take(0))return false;
+      if(sweep.verification.score!=s.rank.score||(s.rank.cut==none&&sweep.verification.ua_score!=sweep.seed_ua_score))
+        return fail(err,errc::invalid_graph,0,"RS SPR session final whole verification disagrees");
+      return true;
+    }();
+    sweep.winner_work=sweep.work-begin;sweep.winner_score_work=sweep.verification.work;
+    sweep.materialized_nodes=materialization.materialized_nodes;sweep.materialized_clade_members=materialization.materialized_clade_members;
+    sweep.topology_copy_bytes=materialization.topology_copy_bytes;
+    if(verified){
+      destination.attempted_=true;destination.storage_=candidate.storage_;candidate.storage_=nullptr;
+      sweep.status=rs_status::complete;sweep.completed=sweep.verified=true;
+      sweep.improved=s.rank.cut!=none;sweep.no_eligible=sweep.moves==0;sweep.plateau=!sweep.improved&&!sweep.no_eligible;
+      sweep.selected_cut=s.rank.cut;sweep.selected_target=s.rank.target;sweep.score=sweep.verification.score;sweep.ua_score=sweep.verification.ua_score;
+      s.progress.retained=true;s.progress.retained_is_seed=!sweep.improved;
+      s.progress.retained_score=sweep.score;s.progress.retained_ua_score=sweep.ua_score;
+      s.progress.phase=rs_spr_session_phase::finished;
+    }else{
+      s.progress.phase=rs_spr_session_phase::stopped;s.progress.stop_error=err;
+      s.progress.stop=sweep.cancelled?rs_spr_session_stop::cancelled:
+        err.code==errc::resource_limit?rs_spr_session_stop::resource_limit:rs_spr_session_stop::invalid;
+      sweep.status=err.code==errc::resource_limit?rs_status::incomplete:rs_status::invalid;
+      sweep.verification.completed=false;sweep.verification.score=sweep.verification.ua_score=0;
+      if(err.code!=errc::resource_limit){s.retire_tree();report=s.progress;return false;}
+    }
+  }
+  if(!s.progress.retained){
+    s.retire_tree();
+    if(cancellation.stop_requested()){
+      sweep.cancelled=true;s.progress.stop=rs_spr_session_stop::cancelled;
+      s.progress.stop_error={errc::resource_limit,sweep.work,"RS SPR session cancelled with a verified seed"};
+    }else if(s.progress.stop==rs_spr_session_stop::none)s.progress.stop=rs_spr_session_stop::early_finish;
+    if(!destination.share_from(s.source,err)){
+      s.progress.phase=rs_spr_session_phase::stopped;s.progress.stop=rs_spr_session_stop::invalid;
+      s.progress.stop_error=err;sweep.status=rs_status::invalid;report=s.progress;return false;
+    }
+    sweep.status=rs_status::incomplete;sweep.completed=sweep.verified=sweep.improved=sweep.plateau=sweep.no_eligible=false;
+    s.progress.retained=true;s.progress.retained_is_seed=true;
+    s.progress.retained_score=sweep.seed_score;s.progress.retained_ua_score=sweep.seed_ua_score;
+    s.progress.phase=rs_spr_session_phase::finished;err={};
+  }
+  auto* source_storage=s.source.storage_;s.source.storage_=nullptr;rs_fold::release_backing(source_storage);
+  report=s.progress;return true;
+}
 } // namespace ogi_phylo

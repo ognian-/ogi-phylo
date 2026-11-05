@@ -272,6 +272,123 @@ struct workspace::rs_part_bank_owner {
   }
 };
 
+struct workspace::rs_spr_session_owner {
+  char name[64]{};
+  rs_fold_handle source{};
+  memory_budget* source_budget{};
+  memory_budget query;
+  rs_spr_session value;
+  explicit rs_spr_session_owner(uint64_t bytes) noexcept:query{bytes}{}
+};
+const char* workspace::rs_spr_session_name() const noexcept {return spr_session_?spr_session_->name:nullptr;}
+uint64_t workspace::rs_spr_session_reserved_bytes() const noexcept {return spr_session_?spr_session_->query.limit():0;}
+uint64_t workspace::rs_spr_session_owned_bytes() const noexcept {return spr_session_?spr_session_->query.current():0;}
+uint64_t workspace::rs_spr_session_peak_bytes() const noexcept {return spr_session_?spr_session_->query.peak():0;}
+void workspace::clear_rs_spr_session() noexcept {
+  if(spr_session_){spr_session_->~rs_spr_session_owner();memory_->deallocate(spr_session_);spr_session_=nullptr;}
+  if(spr_session_generation_!=__UINT64_MAX__)++spr_session_generation_;
+  reclaim_rs_budgets();
+}
+bool workspace::valid_rs_spr_session(rs_spr_session_handle handle,error& err) const noexcept {
+  return (handle.owner==this&&spr_session_&&handle.generation==spr_session_generation_)||
+    fail(err,errc::invalid_graph,0,"invalid, foreign or stale RS SPR session handle");
+}
+bool workspace::lookup_rs_spr_session(const char* name,rs_spr_session_handle& result,error& err) const noexcept {
+  if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS SPR session name");
+  if(!spr_session_||strcmp(spr_session_->name,name))return fail(err,errc::invalid_graph,0,"unknown RS SPR session");
+  result={spr_session_generation_,this};return true;
+}
+bool workspace::describe_rs_spr_session(resident_rs_spr_session_report& result,error& err) const noexcept {
+  resident_rs_spr_session_report observed{};
+  if(!spr_session_->value.inspect(observed.progress,err))return false;
+  observed.session={spr_session_generation_,this};observed.source=spr_session_->source;
+  const auto source=observed.source;
+  observed.source_current=source.owner==this&&source.slot<16&&objects_[source.slot].fold&&
+    objects_[source.slot].generation==source.generation;
+  observed.query=budget_metrics(spr_session_->query);observed.reserved_bytes=reserved_bytes();
+  result=observed;return true;
+}
+bool workspace::inspect_rs_spr_session(rs_spr_session_handle handle,resident_rs_spr_session_report& report,error& err) const noexcept {
+  return valid_rs_spr_session(handle,err)&&describe_rs_spr_session(report,err);
+}
+bool workspace::begin_rs_spr_session(const char* name,rs_fold_handle source_handle,rs_spr_limits limits,
+    rs_spr_session_handle& result,resident_rs_spr_session_report& report,error& err) noexcept {
+  report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(spr_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before begin");
+  if(spr_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS SPR session generation exhausted");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
+  const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
+  auto* source_budget=objects_[source_handle.slot].private_budget;
+  if(!source_budget)return fail(err,errc::invalid_graph,0,"RS SPR source has no backing budget holder");
+  if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS SPR session needs a positive query limit");
+  if(!admission(options_.score_bytes,false,err))return false;
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_classes>options_.max_active_sites)limits.max_classes=options_.max_active_sites;
+  if(limits.tile_classes>options_.tile_sites)limits.tile_classes=options_.tile_sites;
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop};ogi::stop_callback workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();
+  auto* allocation=memory_->allocate(sizeof(rs_spr_session_owner),err);if(!allocation)return false;
+  auto* owner=::new(allocation) rs_spr_session_owner{options_.score_bytes};
+  owner->source=source_handle;owner->source_budget=source_budget;memcpy(owner->name,name,strlen(name)+1);
+  report.attempted=true;
+  if(!owner->value.begin(*source,owner->query,limits,report.progress,err)){
+    report.query=budget_metrics(owner->query);owner->~rs_spr_session_owner();memory_->deallocate(owner);
+    report.query.current_bytes=0;reclaim_rs_budgets();return false;
+  }
+  spr_session_=owner;const auto progress=report.progress;
+  if(!describe_rs_spr_session(report,err))return false;
+  report.progress=progress;report.attempted=true;result={spr_session_generation_,this};return true;
+}
+bool workspace::advance_rs_spr_session(rs_spr_session_handle handle,uint64_t batches,
+    resident_rs_spr_session_report& report,error& err) noexcept {
+  if(!valid_rs_spr_session(handle,err))return false;
+  resident_rs_spr_session_report observed{};const auto start=clock_ns();
+  if(!spr_session_->value.inspect(observed.progress,err))return false;
+  if(batches&&observed.progress.phase!=rs_spr_session_phase::paused&&observed.progress.phase!=rs_spr_session_phase::scanned)
+    return fail(err,errc::invalid_graph,0,"RS SPR session is terminal, not resumable");
+  const bool advanced=spr_session_->value.advance(batches,observed.progress,err,options_.cancellation);
+  const auto cause=err;const auto progress=observed.progress;
+  error ignored{};if(describe_rs_spr_session(observed,ignored)){observed.progress=progress;observed.attempted=batches!=0;}
+  observed.total_ns=clock_ns()-start;report=observed;err=cause;return advanced;
+}
+bool workspace::finish_rs_spr_session(const char* destination,rs_spr_session_handle handle,rs_fold_handle& result,
+    resident_rs_spr_session_report& report,error& err) noexcept {
+  if(!valid_rs_spr_session(handle,err))return false;
+  rs_spr_session_metrics current{};if(!spr_session_->value.inspect(current,err))return false;
+  if(current.phase==rs_spr_session_phase::finished||current.stop==rs_spr_session_stop::invalid)
+    return fail(err,errc::invalid_graph,0,"RS SPR session cannot be finished");
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  if(!options_.output_bytes)return fail(err,errc::resource_limit,0,"RS SPR finish needs a positive output limit");
+  if(!admission(options_.output_bytes,false,err))return false;
+  resident_rs_spr_session_report observed{};const auto start=clock_ns();
+  auto* allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!allocation)return false;
+  auto* holder=::new(allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;
+  auto* value_allocation=memory_->allocate(sizeof(rs_fold),err);
+  if(!value_allocation){reclaim_rs_budgets();return false;}
+  auto* value=::new(value_allocation) rs_fold{};
+  const load_options output{.memory=&holder->budget,.storage=options_.storage,.workers=1,
+    .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+  const bool published=spr_session_->value.finish(*value,output,observed.progress,err,options_.cancellation);
+  const auto cause=err;const auto progress=observed.progress;
+  error ignored{};(void)describe_rs_spr_session(observed,ignored);observed.progress=progress;observed.attempted=true;
+  observed.output=budget_metrics(holder->budget);
+  if(!published){value->~rs_fold();memory_->deallocate(value);reclaim_rs_budgets();observed.output.current_bytes=0;
+    observed.total_ns=clock_ns()-start;report=observed;err=cause;return false;}
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);object.fold=value;
+  // A complete identity result is newly materialized too. Only the incomplete
+  // shared seed leaves the fresh output budget empty.
+  object.private_budget=holder->budget.current()?&holder->budget:spr_session_->source_budget;
+  object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};observed.result=result;observed.published=true;
+  observed.total_ns=clock_ns()-start;report=observed;
+  reclaim_rs_budgets();return true;
+}
+bool workspace::drop_rs_spr_session(rs_spr_session_handle handle,error& err) noexcept {
+  if(!valid_rs_spr_session(handle,err))return false;
+  clear_rs_spr_session();return true;
+}
+
 const char* workspace::rs_part_bank_name() const noexcept {return part_bank_?part_bank_->name:nullptr;}
 uint64_t workspace::rs_part_bank_reserved_bytes() const noexcept {return part_bank_?part_bank_->controller.limit():0;}
 uint64_t workspace::rs_part_bank_owned_bytes() const noexcept {return part_bank_?part_bank_->controller.current():0;}
@@ -344,6 +461,7 @@ bool workspace::begin_rs_part_bank(const char* name,rs_fold_handle carrier_handl
   run_handle run{};error ignored{};
   if(lookup_run(name,run,ignored))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a retained search");
   if(merger_name()&&!strcmp(merger_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a retained merger");
+  if(rs_spr_session_name()&&!strcmp(rs_spr_session_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS SPR session");
   const auto* carrier=rs_fold_view(carrier_handle,err);if(!carrier)return false;
   if(!selector.leaves||carrier->metrics().root_union)
     return fail(err,errc::unsupported,selector.leaves,"RS part bank needs a positive proper clade and fixed carrier");

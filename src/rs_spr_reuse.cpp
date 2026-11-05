@@ -283,11 +283,21 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
   return work.take(0);
 }
 } // namespace
-bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uint64_t>& source_index,
+reuse_state::reuse_state(memory_budget& memory) noexcept
+  :frozen{memory,true},patched{memory,true},incoming{memory,true},raw{memory,true},
+   totals{memory,true},cuts{memory,true},patch_index{memory,true},path{memory,true},residual{memory},
+   frozen_cache{memory,true},frozen_outside_cache{memory,true},frozen_small_cache{memory,true},frozen_outside_small{memory,true}{}
+bool reuse_prepare(reuse_state& state,const fixed_tree& whole,const buffer<uint64_t>& source_index,
     const buffer<uint64_t>& subtree,const rs_spr_limits& limits,memory_budget& memory,meter& work,
-    rs_spr_metrics& report,sweep_rank& rank) noexcept {
+    rs_spr_metrics& report) noexcept {
+  if(state.prepared||state.failed)return fail(work.err,errc::invalid_graph,0,"RS SPR reuse preparation initialized twice");
   const auto begin=report.work;
-  const bool completed=[&]() noexcept {
+  const bool ready=[&]() noexcept {
+    auto& frozen=state.frozen;auto& patched=state.patched;auto& incoming=state.incoming;
+    auto& raw=state.raw;auto& totals=state.totals;auto& cuts=state.cuts;
+    auto& patch_index=state.patch_index;auto& path=state.path;auto& residual=state.residual;
+    auto& frozen_cache=state.frozen_cache;auto& frozen_outside_cache=state.frozen_outside_cache;
+    auto& frozen_small_cache=state.frozen_small_cache;auto& frozen_outside_small=state.frozen_outside_small;
     const auto n=whole.nodes.size(),width=report.max_tile_classes;
     if(!limits.cut_batch||limits.cut_batch>64||source_index.size()!=n||subtree.size()!=n)
       return fail(work.err,errc::invalid_graph,0,"RS SPR reuse inputs are invalid");
@@ -301,16 +311,14 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
       if(report.moves)return fail(work.err,errc::invalid_graph,0,"RS SPR zero-target admission disagrees");
       if(!work.take(report.cuts)||!count(report.cuts_started,report.cuts,work.err)||
          !count(report.cuts_completed,report.cuts,work.err))return false;
-      return work.take(0);
+      state.next=n;if(!work.take(0))return false;
+      state.complete=true;return true;
     }
     const auto capacity=report.reuse_positive_cuts<limits.cut_batch?report.reuse_positive_cuts:limits.cut_batch;
-    uint64_t cells{},scalars{};
+    state.capacity=capacity;auto& cells=state.cells;uint64_t scalars{};
     if(!checked_mul(n,width,cells)||!checked_mul(n,capacity,scalars)||cells>__SIZE_MAX__||scalars>__SIZE_MAX__||n>__SIZE_MAX__)
       return fail(work.err,errc::overflow,0,"RS SPR reuse buffer span overflows");
     report.reuse_batch_capacity=capacity;report.reuse_scalar_cells=scalars;
-    buffer<message> frozen{memory,true},patched{memory,true},incoming{memory,true};
-    buffer<cost_row> raw{memory,true};buffer<uint64_t> totals{memory,true},cuts{memory,true},patch_index{memory,true},path{memory,true};
-    fixed_tree residual{memory};
     const auto memory_begin=memory.scratch_current();
     uint64_t frozen_charge{};
     const bool allocated=[&]() noexcept {
@@ -328,8 +336,6 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
     }();
     report.reuse_buffer_bytes=memory.scratch_current()-memory_begin;
     if(!allocated||!work.take(0))return false;
-    buffer<uint64_t> frozen_cache{memory,true},frozen_outside_cache{memory,true};
-    buffer<ogi::uint16_t> frozen_small_cache{memory,true},frozen_outside_small{memory,true};
     if(report.reuse_positive_cuts>capacity&&width&&report.classes>width){
       uint64_t held_payload{};
       if(!checked_mul(cells,sizeof(message),held_payload)||frozen_charge<held_payload)
@@ -383,8 +389,28 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
         }
       }
     }
-    uint64_t next{};
-    while(next<n){
+    return true;
+  }();
+  state.prepared=ready;state.failed=!ready;
+  if(!count(report.reuse_work,report.work-begin,work.err)){state.failed=true;return false;}
+  return ready;
+}
+bool reuse_advance(reuse_state& state,const rs_fold& source,const fixed_tree& whole,
+    const buffer<uint64_t>& source_index,const buffer<uint64_t>& subtree,const rs_spr_limits&,
+    memory_budget& memory,meter& work,rs_spr_metrics& report,sweep_rank& rank,uint64_t max_batches) noexcept {
+  if(!state.prepared||state.failed)return fail(work.err,errc::invalid_graph,0,"RS SPR reuse cursor is not resumable");
+  if(state.complete||!max_batches)return true;
+  const auto begin=report.work;
+  const bool advanced=[&]() noexcept {
+    const auto n=whole.nodes.size(),width=report.max_tile_classes,capacity=state.capacity,cells=state.cells;
+    auto& next=state.next;
+    auto& frozen=state.frozen;auto& patched=state.patched;auto& incoming=state.incoming;
+    auto& raw=state.raw;auto& totals=state.totals;auto& cuts=state.cuts;
+    auto& patch_index=state.patch_index;auto& path=state.path;auto& residual=state.residual;
+    auto& frozen_cache=state.frozen_cache;auto& frozen_outside_cache=state.frozen_outside_cache;
+    auto& frozen_small_cache=state.frozen_small_cache;auto& frozen_outside_small=state.frozen_outside_small;
+    uint64_t batches{};
+    while(next<n&&batches<max_batches){
       if(!work.take())return false;
       uint64_t used{};
       while(next<n&&used<capacity){
@@ -615,12 +641,23 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
         if(!work.take(0)||!count(report.moves_scored,n-subtree[size_t(local)]-2,work.err)||
            !count(report.cuts_completed,1,work.err))return false;
       }
+      ++batches;++state.completed_batches;
     }
+    if(next<n)return true;
     if(report.cuts_completed!=report.cuts||report.moves_scored!=report.moves)
       return fail(work.err,errc::invalid_graph,0,"RS SPR reused sweep coverage disagrees");
-    return work.take(0);
+    if(!work.take(0))return false;
+    state.complete=true;return true;
   }();
-  if(!count(report.reuse_work,report.work-begin,work.err))return false;
-  return completed;
+  if(!advanced)state.failed=true;
+  if(!count(report.reuse_work,report.work-begin,work.err)){state.failed=true;return false;}
+  return advanced;
+}
+bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uint64_t>& source_index,
+    const buffer<uint64_t>& subtree,const rs_spr_limits& limits,memory_budget& memory,meter& work,
+    rs_spr_metrics& report,sweep_rank& rank) noexcept {
+  reuse_state state{memory};
+  return reuse_prepare(state,whole,source_index,subtree,limits,memory,work,report)&&
+    reuse_advance(state,source,whole,source_index,subtree,limits,memory,work,report,rank,none);
 }
 } // namespace ogi_phylo::rs_spr_detail

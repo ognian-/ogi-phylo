@@ -99,4 +99,49 @@ struct rs_spr_descent_metrics {
   // seed totals, including zero; retained authorizes current totals/ownership.
   bool prepared{},seed_verified{},retained{},retained_is_seed{},completed{},plateau{},no_eligible{},cancelled{};
 };
+enum class rs_spr_session_phase : uint8_t {unavailable,paused,scanned,stopped,finished};
+enum class rs_spr_session_stop : uint8_t {none,early_finish,resource_limit,cancelled,invalid};
+struct rs_spr_session_metrics {
+  rs_spr_session_phase phase{rs_spr_session_phase::unavailable};
+  rs_spr_session_stop stop{rs_spr_session_stop::none};
+  rs_spr_metrics sweep{};
+  error stop_error{};
+  // Actual source-admission cursor, NOT a contiguous completed-cut count.
+  uint64_t next_source{},advances{},completed_batches{},retained_score{},retained_ua_score{};
+  bool neighborhood_complete{},retained{},retained_is_seed{};
+};
+// One fixed full-pattern neighborhood, continued only at completed cut batches.
+// QUERY and every backing budget outlive this owner; the named carrier may
+// retire after begin shares it. Numerical limits and cumulative WORK freeze at
+// begin. Cancellation/diagnostics/checked numerical views never escape a call.
+// Requires reuse_inside and cut_batch1..64. No process or mid-cut resume.
+class rs_spr_session {
+  struct state;
+  state* state_{};memory_budget* memory_{};
+ public:
+  rs_spr_session() noexcept=default;
+  ~rs_spr_session();
+  rs_spr_session(const rs_spr_session&)=delete;
+  rs_spr_session& operator=(const rs_spr_session&)=delete;
+  bool begin(const rs_fold&,memory_budget& query,rs_spr_limits,rs_spr_session_metrics&,error&) noexcept;
+  // Zero/inspect are pure in every initialized phase. A positive advance on
+  // scanned is also observation; stopped/finished reject it without mutation.
+  // Resource/cancel stops return true with phase stopped and a copied cause;
+  // invalid admitted work returns false/terminal. Neither path refuels WORK.
+  bool advance(uint64_t max_batches,rs_spr_session_metrics&,error&,ogi::stop_token={}) noexcept;
+  bool inspect(rs_spr_session_metrics&,error&) const noexcept;
+  // Complete scans publish a freshly whole-verified owned result. Early/hard
+  // stops publish only the verified seed, honestly incomplete. Rank is never
+  // an incumbent/bound before full verification. A successful finish consumes
+  // the session. Pre-admission output/alias errors leave it unchanged; admitted
+  // failures are terminal (resource/cancel can still publish verified seed).
+  // Resource/cancel during materialization or verification still returns true
+  // with the verified seed unless sharing itself fails (terminal invalid).
+  // Begin cannot replace even a finished session: reset first. Its stop token
+  // is call-scoped; later requests on it do not affect a fresh advance token.
+  // Inspection/pre-admission failures hold report/output; admitted failures
+  // report their actual prefix. Begin resets report even on failed admission.
+  bool finish(rs_fold&,const load_options&,rs_spr_session_metrics&,error&,ogi::stop_token={}) noexcept;
+  void reset() noexcept;
+};
 } // namespace ogi_phylo
