@@ -1,9 +1,11 @@
 # Larch 3 RS implementation direction
 
-C313 / App345 selects checked parameter addresses, unified weighted products,
-two range-equality adoptions and bounded native producer lookup. Tenth scope is
-selected; implementation and whole-batch ASan/UBSan qualification remain pending.
-[Selected scope](../ckit/CAMPAIGN-313.md).
+C313 / App345 preserves nineteen non-time rows: four complete TOTAL1606/UA0
+scores, incomplete 1B search at 179 cuts/213010 moves, no sweep, improvement or
+plateau. Input-identical checkpoint and retained, not fresh, mask proof hold.
+Compiled product unification preserves WORK/errors/owners. Both whole-batch
+sanitizers passed; full RS and release remain unfinished. No successor planning.
+[Result](../ckit/CAMPAIGN-313.md), [science](../ogi-phylo-results/campaign313-larch345.bbdd7gt7/science-review.json).
 
 C312 / App344 preserves all nineteen non-time science rows: four complete
 TOTAL1606/UA0 scores, incomplete 1B search at 179 cuts/213010 moves, no improvement,
