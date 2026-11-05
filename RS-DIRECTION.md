@@ -1,8 +1,11 @@
 # Larch 3 RS implementation direction
 
-C311 / App343 is selected from completed C310/App342 at **7/10 actual
-completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-311.md).
-This campaign is uncredited; completed results below remain history.
+C311 / App343 shares hot pairs across two consumers. Four complete
+TOTAL1606/UA0 scores remain; incomplete 1B search retains 179 cuts/213010 moves.
+Partial target cells change 236979483→237202700, without establishing completed-coverage,
+CPU or biological gain. Query/memo sizes, input-identical checkpoint and retained
+mask proof hold. Required Release/UBSan passed; RS ASan awaits C313.
+[Result](../ckit/CAMPAIGN-311.md), [science](../ogi-phylo-results/campaign311-larch343.rlyf18i_/science-review.json).
 
 C310 / App342 uses direct hot ancestor pairs. Four complete TOTAL1606/UA0 scores
 remain; incomplete 1B search reaches 179 cuts/213010 moves without improvement,
