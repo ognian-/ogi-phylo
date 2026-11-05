@@ -1,5 +1,7 @@
 #include "larch3_subdags_prepared_response.hpp"
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi/c_string_build.hpp>
+#include <ogi/io/stdio_row.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -13,10 +15,14 @@ bool label(const char* text) noexcept {
   return true;
 }
 bool row(FILE* out,const char* suffix,const char* name,const number* fields,size_t count) noexcept {
-  if (fprintf(out,"merge_subdags_final_prepared%s %s",suffix,name)<0) return false;
+  char tag[41]{};
+  const ogi::string_view fragments[]{{"merge_subdags_final_prepared",28},{suffix,strlen(suffix)}};
+  if (!ogi::try_build_c_string(tag,sizeof(tag),fragments,2)) return false;
+  ogi::io::stdio_row writer{out};
+  if (!writer.begin(tag,name)) return false;
   for (size_t i=0;i<count;++i)
-    if (fprintf(out," %s=%llu",fields[i].key,static_cast<unsigned long long>(fields[i].value))<0) return false;
-  return fputc('\n',out)!=EOF;
+    if (!writer.u64(fields[i].key,fields[i].value)) return false;
+  return writer.finish();
 }
 template<size_t N>
 bool row(FILE* out,const char* suffix,const char* name,const number (&fields)[N]) noexcept {
