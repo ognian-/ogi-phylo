@@ -1,5 +1,15 @@
 # Larch 3 RS implementation direction
 
+## App349 progress — durable repeated full-pattern descent
+
+A resident full-pattern SPR descent now retains verified current topology across bounded advances and repeated sweeps. Only complete, freshly whole-verified strict TOTAL improvements promote. Both topology-dependent caches retire before the next sweep, and two persistent output budgets permit current/staged overlap. One frozen WORK allowance includes controller admission, attempted sweeps and every actual inner prefix; yield, promotion and restore never refuel it.
+
+The separate L3DESCT version-1 envelope stores actual current topology, exact source-ID permutation, outer history and optional active cache/cursor/rank. Restore accepts a different valid observation-BASIS topology, validates identity/shape/integrity, remaps current source IDs and freshly verifies current TOTAL/UA before publication. Saved role0 reconstructs into ALTERNATE2; the next accepted winner targets PRIMARY1. Persistence is separately charged and trusted saved computation is not an optimality proof. The old single-sweep v1 bytes/API and one-call numerical kernels remain held.
+
+Authored begin/advance/status/finish/drop/checkpoint/restore commands use one lazy facade owner and two linked output-budget holders. Early, sweep-limit, resource and cancellation results remain retained_incomplete; only completed plateau/no-eligible searches are complete. QUERY may retain an inspectable controller at finish and drains at drop; owned results survive controller and named source retirement. Broader compatible RS families, retained chart/BnB continuation, parallel scaling and non-ML/NN larch2 parity remain unfinished.
+
+The independent small complete-domain oracle accepts two promotions7→5→4; a fixed-budget real seedtree continuation completes one full neighborhood at1606/UA0 with no promotion. All1,110 patterns and17,852,091 masks survive owned output/reload. These are bounded working capabilities, not completion of RS optimization or non-ML/NN parity. Next scopes must follow implemented evidence and retain useful independently verified checkpoints, explicit budgets and honest incomplete/no-winner/plateau distinctions. Other novel algorithms remain deferred outside the authorized RS exception. [qualification](../ogi-phylo-results/campaign317-larch349.xm5nmq8j/qualification.json), [full-domain science](../ogi-phylo-results/campaign317-larch349.xm5nmq8j/science-result.json), [shared account](../ckit/CAMPAIGN-317.md).
+
 C316 / App348 implements the pulled MAT-import and corrected node-weighted
 policy parity workflow alongside RS. Import preserves exact full-alias leaf-set
 classes, separates only distinct disjoint classes using parent-wide fresh IDs,

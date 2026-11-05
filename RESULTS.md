@@ -1,5 +1,23 @@
 # ogi-phylo campaign results
 
+## C317 / App349 — durable repeated full-pattern SPR descent
+
+A resident full-pattern SPR descent now retains verified current topology across bounded advances and repeated sweeps. Only complete, freshly whole-verified strict TOTAL improvements promote. Both topology-dependent caches retire before the next sweep, and two persistent output budgets permit current/staged overlap. One frozen WORK allowance includes controller admission, attempted sweeps and every actual inner prefix; yield, promotion and restore never refuel it.
+
+The separate L3DESCT version-1 envelope stores actual current topology, exact source-ID permutation, outer history and optional active cache/cursor/rank. Restore accepts a different valid observation-BASIS topology, validates identity/shape/integrity, remaps current source IDs and freshly verifies current TOTAL/UA before publication. Saved role0 reconstructs into ALTERNATE2; the next accepted winner targets PRIMARY1. Persistence is separately charged and trusted saved computation is not an optimality proof. The old single-sweep v1 bytes/API and one-call numerical kernels remain held.
+
+Authored begin/advance/status/finish/drop/checkpoint/restore commands use one lazy facade owner and two linked output-budget holders. Early, sweep-limit, resource and cancellation results remain retained_incomplete; only completed plateau/no-eligible searches are complete. QUERY may retain an inspectable controller at finish and drains at drop; owned results survive controller and named source retirement. Broader compatible RS families, retained chart/BnB continuation, parallel scaling and non-ML/NN larch2 parity remain unfinished.
+
+All54 affected App parents pass each Release/ASan/UBSan. The native original executes12 stepped partitions,8 durable roundtrips,64 denials,24 malformed variants and6 owned checkpoints. The CLI original runs15 bounded serial children, including3 fresh restores,8 whole scientific checkpoints and6 intentional negative commands. The independent complete trajectory is7/UA1→5/1→4/1 followed by a complete non-improving sweep. Physical role0→2 restore and next PRIMARY1 promotion, work fences, early results, archive collisions, source retirement and exact observation identity are covered. Finish QUERY is bounded; actual drop drains it.
+
+One fixed10B/three-sweep real-data recipe saves after32 positive batches: 1,024 cuts, 1,196,022 moves and cumulative WORK5,891,825,957. A fresh process restores using the original seed observation BASIS, drops that named BASIS and completes the actual new topology's full neighborhood: 38 batches, 1,192 cuts, 1,383,774 moves, all1,110 patterns and cumulative WORK6,788,266,745 (controller2). The result is a completed plateau at TOTAL1606/UA0 with zero promotions. Saved role0 becomes actual ALTERNATE2 without refueling.
+
+Independent full-domain checks preserve597 full names,29,903 sites,17,852,091 masks and1,110 weighted patterns. Source, early, resumed and fresh-reload native checkpoints are byte-identical279,391B SHA2562c7b79fc7500720c5bfa41ecd57a0ef4de6ef68686f90b488ffadb8bc1d13b34; actual tree digestc17db48c differs from the original observation-BASIS topology. The7346852B descent archive SHA2562c792cd065a2f9ee8b5fb5da1f338a59bc67fd747cf51210dfab752dfac4248a remains unchanged. All three native processes retire private/run/graph/fold ownership, leaving232B workspace metadata. This establishes durable continuation and a single-neighborhood plateau, with no new biological improvement, global-optimality or comparable timing claim.
+
+Qualification preserved and repaired one new-controller defect: after the final positive batch, a checked trailing root/zero-target suffix now completes before sweep verification/promotion and yield. The old numerical kernels are unchanged. Independent fixture corrections preserve the held two-control-region limit, test QUERY retirement at drop, and correct old loop metadata/operator anchors. Sources, manual MIR/value/fuel/fault oracles remain protected; no quota increase or hidden case skip was used.
+
+[source first](../ogi-phylo-results/campaign317-larch349.xm5nmq8j/source-first.json), [qualification](../ogi-phylo-results/campaign317-larch349.xm5nmq8j/qualification.json), [full-domain science](../ogi-phylo-results/campaign317-larch349.xm5nmq8j/science-result.json), [shared account](../ckit/CAMPAIGN-317.md).
+
 ## C316 / App348 — MAT import, explicit reference policy and full-alias output
 
 Native import now repairs malformed raw sibling-clade groups using exact full
