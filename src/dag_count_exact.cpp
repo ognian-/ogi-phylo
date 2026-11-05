@@ -10,14 +10,14 @@ struct count_work {
   memory_budget& memory;dag_exact_count_limits limits;dag_exact_count_report& report;
   error& err;ogi::stop_token stop;
   exact_count_work_detail::limb_work resources;
-  exact_count_work_detail::arithmetic_scratch arithmetic;
+  ogi::natural_workspace arithmetic;
   count_work(memory_budget& owner,dag_exact_count_limits cap,dag_exact_count_report& observed,
       error& problem,ogi::stop_token token) noexcept
       :memory{owner},limits{cap},report{observed},err{problem},stop{token},
        resources{owner,cap.max_work,{report.work_units,report.count_limb_work,
          report.count_limb_products,report.count_limb_copies,report.count_limb_zeroes,
          report.count_limb_normalizations,report.copied_bytes,report.growth_copied_bytes,
-         report.cancelled},stop},arithmetic{owner}{}
+         report.cancelled},stop},arithmetic{exact_count_work_detail::release_binding(owner)}{}
   bool accept(bool complete) noexcept {
     if(complete)return true;
     switch(resources.failure()){
@@ -46,39 +46,30 @@ struct count_work {
   bool copy_plan(size_t count,size_t width,uint64_t& bytes,uint64_t& after) noexcept {
     return accept(resources.copy_plan(count,width,bytes,after));
   }
-  bool assign(buffer<uint32_t>& out,view source) noexcept {
-    if(source.count>limits.max_count_limbs)
+  bool storage(ogi::expected<void,ogi::natural_storage_errc> value) noexcept {
+    if(value)return true;
+    if(value.error()==ogi::natural_storage_errc::result_limit)
       return fail(err,errc::resource_limit,0,"exact DAG count COUNT_LIMBS exhausted");
-    // Inputs are the completed arithmetic scratch or the local one. The old
-    // private words are no longer needed, including during capacity growth.
-    out.clear();
-    if(!accept(resources.reserve_words(out,source.count,size_t(limits.max_count_limbs),err)))return false;
-    size_t begin{};
-    return accept(resources.append_words(out,source,begin,err));
+    if(value.error()==ogi::natural_storage_errc::invalid_argument)
+      return fail(err,errc::invalid_graph,0,"exact DAG count natural arithmetic storage is invalid");
+    return accept(resources.storage_failure(value.error()));
+  }
+  bool assign(ogi::owned_natural_words& out,view source) noexcept {
+    exact_count_work_detail::storage_call call{resources,err,true};
+    return storage(out.assign(source,size_t(limits.max_count_limbs),call.callbacks()));
   }
   bool calculate(bool multiply,view a,view b,view& result) noexcept {
-    const auto plan=multiply?ogi::natural_multiply_size_plan(a.count,b.count)
-                            :ogi::natural_add_size_plan(a.count,b.count);
-    if(!plan){
+    exact_count_work_detail::storage_call call{resources,err,true};
+    const ogi::natural_control control{&resources,exact_count_work_detail::limb_work::natural_step};
+    const auto computed=multiply
+      ?arithmetic.multiply(a,b,size_t(limits.max_count_limbs),call.callbacks(),control,result)
+      :arithmetic.add(a,b,size_t(limits.max_count_limbs),ogi::natural_add_limit_order::minimum_before_storage,
+          call.callbacks(),control,result);
+    if(!computed&&computed.error()==ogi::natural_storage_errc::extent_overflow){
       if(multiply)return fail(err,errc::overflow,0,"exact DAG count product extent overflows");
       return fail(err,errc::invalid_graph,0,"exact DAG count natural arithmetic storage is invalid");
     }
-    if(!plan->scratch_limbs){result={nullptr,0};return true;}
-    // Unlike histogram ADD, this caller rejects the lower bound before preparation.
-    if(plan->minimum_result_limbs>limits.max_count_limbs)
-      return fail(err,errc::resource_limit,0,"exact DAG count COUNT_LIMBS exhausted");
-    ogi::span<uint32_t> scratch{};
-    if(!accept(arithmetic.prepare(resources,plan->scratch_limbs,size_t(limits.max_count_limbs)+1,scratch,err)))return false;
-    const auto computed=multiply
-      ?ogi::natural_multiply(a,b,scratch,size_t(limits.max_count_limbs),
-          {&resources,exact_count_work_detail::limb_work::natural_step})
-      :ogi::natural_add(a,b,scratch,size_t(limits.max_count_limbs),
-          {&resources,exact_count_work_detail::limb_work::natural_step});
-    if(computed){result={arithmetic.data(),*computed};return true;}
-    if(computed.error()==ogi::natural_errc::interrupted)return accept(false);
-    if(computed.error()==ogi::natural_errc::result_limit)
-      return fail(err,errc::resource_limit,0,"exact DAG count COUNT_LIMBS exhausted");
-    return fail(err,errc::invalid_graph,0,"exact DAG count natural arithmetic storage is invalid");
+    return storage(computed);
   }
   template<class T> bool initialize(buffer<T>& out,size_t count) noexcept {
     // These fixed index arrays are new/empty: no old-range copy is claimed.
@@ -119,7 +110,8 @@ bool dag_count_detail::query::run(const graph& source,const load_options& option
     buffer<uint64_t> ranks{*options.memory,true};buffer<uint8_t> reached{*options.memory,true},seen{*options.memory,true};
     buffer<uint8_t> eligible{*options.memory,true}; // Remains unallocated for ALL.
     buffer<count_slot> slots{*options.memory,true};
-    buffer<uint32_t> pool{*options.memory,true},product{*options.memory,true},sum{*options.memory,true};
+    const auto release=exact_count_work_detail::release_binding(*options.memory);
+    ogi::owned_natural_words pool{release},product{release},sum{release};
     dag_exact_count candidate{};
     const auto observe=[&]() noexcept {
       uint64_t bytes{},part{};
@@ -130,7 +122,8 @@ bool dag_count_detail::query::run(const graph& source,const load_options& option
          !add_bytes(seen.capacity(),sizeof(uint8_t))||!add_bytes(eligible.capacity(),sizeof(uint8_t))||
          !add_bytes(slots.capacity(),sizeof(count_slot))||
          !add_bytes(pool.capacity(),sizeof(uint32_t))||!add_bytes(product.capacity(),sizeof(uint32_t))||
-         !add_bytes(sum.capacity(),sizeof(uint32_t))||!add_bytes(work.arithmetic.capacity(),sizeof(uint32_t))||
+         !add_bytes(sum.capacity(),sizeof(uint32_t))||!add_bytes(work.arithmetic.capacity(0),sizeof(uint32_t))||
+         !add_bytes(work.arithmetic.capacity(1),sizeof(uint32_t))||
          !add_bytes(candidate.limbs_.capacity(),sizeof(uint32_t)))
         return fail(err,errc::overflow,0,"exact DAG count workspace observation overflows");
       report.workspace_bytes=bytes;report.stored_limbs=pool.size();return true;
@@ -254,18 +247,20 @@ bool dag_count_detail::query::run(const graph& source,const load_options& option
           begin=end;
         }
         size_t begin{};
-        if(!work.accept(work.resources.append_words(pool,{product.data(),product.size()},begin,err)))return false;
+        exact_count_work_detail::storage_call copied{work.resources,err,true};
+        if(!work.storage(pool.append(product.view(),begin,copied.callbacks())))return false;
         uint64_t bytes{},after{};
         if(!work.copy_plan(1,sizeof(count_slot),bytes,after)||!work.spend(1,report.row_moves))return false;
         slots[size_t(id)]={begin,product.size()};options.memory->note_copy(bytes);report.copied_bytes=after;
       }
       const auto root=slots[size_t(source.root)];
       if(!root.count)return fail(err,errc::invalid_graph,source.root,"exact DAG count root is not complete");
-      candidate.limbs_=buffer<uint32_t>{*options.memory};
+      candidate.limbs_=ogi::owned_natural_words{release};
       // Exact final capacity, still overlapping all private memoized storage.
-      if(!candidate.limbs_.reserve(root.count,err))return false;
+      exact_count_work_detail::storage_call copied{work.resources,err,false};
+      if(!work.storage(candidate.limbs_.reserve_exact(root.count,copied.callbacks(false))))return false;
       size_t begin{};
-      if(!work.accept(work.resources.append_words(candidate.limbs_,{pool.data()+root.begin,root.count},begin,err))||
+      if(!work.storage(candidate.limbs_.append({pool.data()+root.begin,root.count},begin,copied.callbacks()))||
          work.cancelled()||!observe())return false;
       if(!checked_mul(candidate.limbs_.capacity(),sizeof(uint32_t),report.payload_bytes))
         return fail(err,errc::overflow,0,"exact DAG count result payload observation overflows");

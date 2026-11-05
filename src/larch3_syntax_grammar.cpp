@@ -84,6 +84,11 @@ constexpr atom rs_descent_advance_keyword{atom_kind::literal,{"rs_descent_advanc
 constexpr atom rs_descent_status_keyword{atom_kind::literal,{"rs_descent_status",17}};
 constexpr atom rs_descent_finish_keyword{atom_kind::literal,{"rs_descent_finish",17}};
 constexpr atom rs_descent_drop_keyword{atom_kind::literal,{"rs_descent_drop",15}};
+constexpr atom rs_chart_begin_keyword{atom_kind::literal,{"rs_chart_begin",14}};
+constexpr atom rs_chart_advance_keyword{atom_kind::literal,{"rs_chart_advance",16}};
+constexpr atom rs_chart_status_keyword{atom_kind::literal,{"rs_chart_status",15}};
+constexpr atom rs_chart_finish_keyword{atom_kind::literal,{"rs_chart_finish",15}};
+constexpr atom rs_chart_drop_keyword{atom_kind::literal,{"rs_chart_drop",13}};
 constexpr atom rs_part_display_keyword{atom_kind::literal, {"rs_part_display", 15}};
 constexpr atom rs_part_joint_keyword{atom_kind::literal, {"rs_part_joint", 13}};
 constexpr atom rs_part_bnb_keyword{atom_kind::literal, {"rs_part_bnb", 11}};
@@ -138,6 +143,8 @@ constexpr atom rs_spr_checkpoint_keyword{atom_kind::literal,{"rs_spr_checkpoint"
 constexpr atom rs_spr_restore_keyword{atom_kind::literal,{"rs_spr_restore",14}};
 constexpr atom rs_descent_checkpoint_keyword{atom_kind::literal,{"rs_descent_checkpoint",21}};
 constexpr atom rs_descent_restore_keyword{atom_kind::literal,{"rs_descent_restore",18}};
+constexpr atom rs_chart_checkpoint_keyword{atom_kind::literal,{"rs_chart_checkpoint",19}};
+constexpr atom rs_chart_restore_keyword{atom_kind::literal,{"rs_chart_restore",16}};
 constexpr atom save_keyword{atom_kind::literal, {"save", 4}};
 constexpr atom drop_keyword{atom_kind::literal, {"drop", 4}};
 constexpr atom validate_keyword{atom_kind::literal, {"validate", 8}};
@@ -172,9 +179,13 @@ constexpr atom rs_spr_checkpoint_named[]{rs_spr_checkpoint_keyword,opening,name,
 constexpr atom rs_spr_restore_quoted[]{rs_spr_restore_keyword,opening,name,comma,base_name,comma,spr_path_quoted,closing};
 constexpr atom rs_spr_restore_named[]{rs_spr_restore_keyword,opening,name,comma,base_name,comma,spr_path_named,closing};
 constexpr atom rs_descent_checkpoint_quoted[]{rs_descent_checkpoint_keyword,opening,name,comma,quoted,closing};
+constexpr atom rs_chart_checkpoint_quoted[]{rs_chart_checkpoint_keyword,opening,name,comma,quoted,closing};
 constexpr atom rs_descent_checkpoint_named[]{rs_descent_checkpoint_keyword,opening,name,comma,alias_name,closing};
+constexpr atom rs_chart_checkpoint_named[]{rs_chart_checkpoint_keyword,opening,name,comma,alias_name,closing};
 constexpr atom rs_descent_restore_quoted[]{rs_descent_restore_keyword,opening,name,comma,base_name,comma,spr_path_quoted,closing};
+constexpr atom rs_chart_restore_quoted[]{rs_chart_restore_keyword,opening,name,comma,base_name,comma,spr_path_quoted,closing};
 constexpr atom rs_descent_restore_named[]{rs_descent_restore_keyword,opening,name,comma,base_name,comma,spr_path_named,closing};
+constexpr atom rs_chart_restore_named[]{rs_chart_restore_keyword,opening,name,comma,base_name,comma,spr_path_named,closing};
 constexpr atom rs_part_bank_checkpoint_continuation_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,comma,rs_bank_continuation,closing};
 constexpr atom rs_part_bank_checkpoint_continuation_named[]{rs_part_bank_checkpoint_keyword,opening,name,comma,alias_name,comma,rs_bank_continuation,closing};
 constexpr atom rs_part_bank_checkpoint_accumulation_quoted[]{rs_part_bank_checkpoint_keyword,opening,name,comma,quoted,comma,rs_bank_accumulation,closing};
@@ -282,6 +293,15 @@ constexpr production rs_spr_file_alternatives[]{
   {33,uint64_t{1}<<(stats_kind-1),rs_descent_restore_named,8}
 };
 constexpr syntax_description rs_spr_file_syntax{rs_spr_file_alternatives,8,true};
+// Keep the existing SPR/descent description's 56 atoms unchanged; chart
+// persistence has its own 28-atom description under the same typed query seam.
+constexpr production rs_chart_file_alternatives[]{
+  {34,uint64_t{1}<<(stats_kind-1),rs_chart_checkpoint_quoted,6},
+  {35,uint64_t{1}<<(stats_kind-1),rs_chart_checkpoint_named,6},
+  {36,uint64_t{1}<<(stats_kind-1),rs_chart_restore_quoted,8},
+  {37,uint64_t{1}<<(stats_kind-1),rs_chart_restore_named,8}
+};
+constexpr syntax_description rs_chart_file_syntax{rs_chart_file_alternatives,4,true};
 constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_score},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold},
@@ -315,7 +335,11 @@ constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_descent_checkpoint},
   {stats_kind,1,object_path::named,save_format::native,object_query::rs_descent_checkpoint},
   {stats_kind,2,object_path::quoted,save_format::native,object_query::rs_descent_restore,2,9,11},
-  {stats_kind,2,object_path::named,save_format::native,object_query::rs_descent_restore,2,9,11}
+  {stats_kind,2,object_path::named,save_format::native,object_query::rs_descent_restore,2,9,11},
+  {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_chart_checkpoint},
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_chart_checkpoint},
+  {stats_kind,2,object_path::quoted,save_format::native,object_query::rs_chart_restore,2,9,11},
+  {stats_kind,2,object_path::named,save_format::native,object_query::rs_chart_restore,2,9,11}
 };
 constexpr production rs_prefix[]{
   {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
@@ -329,9 +353,10 @@ constexpr production rs_prefix[]{
 constexpr syntax_description rs_keywords{rs_prefix,15,false};
 constexpr production rs_spr_file_prefix[]{
   {26,0,rs_spr_checkpoint_quoted,1},{28,0,rs_spr_restore_quoted,1},
-  {30,0,rs_descent_checkpoint_quoted,1},{32,0,rs_descent_restore_quoted,1}
+  {30,0,rs_descent_checkpoint_quoted,1},{32,0,rs_descent_restore_quoted,1},
+  {34,0,rs_chart_checkpoint_quoted,1},{36,0,rs_chart_restore_quoted,1}
 };
-constexpr syntax_description rs_spr_file_keywords{rs_spr_file_prefix,4,false};
+constexpr syntax_description rs_spr_file_keywords{rs_spr_file_prefix,6,false};
 constexpr production object_prefix[]{
   {uint32_t(load_kind),0,load_quoted,1}, {uint32_t(stats_kind),0,stats_named,1},
   {uint32_t(save_kind),0,save_quoted,1}, {uint32_t(drop_kind),0,drop_named,1},
@@ -381,7 +406,9 @@ constexpr atom rs_search_restore_bad[]{rs_search_restore_keyword,opening,role0,c
 constexpr atom rs_spr_checkpoint_bad[]{rs_spr_checkpoint_keyword,opening,role0,comma,role1,closing};
 constexpr atom rs_spr_restore_bad[]{rs_spr_restore_keyword,opening,role0,comma,role1,comma,role2,closing};
 constexpr atom rs_descent_checkpoint_bad[]{rs_descent_checkpoint_keyword,opening,role0,comma,role1,closing};
+constexpr atom rs_chart_checkpoint_bad[]{rs_chart_checkpoint_keyword,opening,role0,comma,role1,closing};
 constexpr atom rs_descent_restore_bad[]{rs_descent_restore_keyword,opening,role0,comma,role1,comma,role2,closing};
+constexpr atom rs_chart_restore_bad[]{rs_chart_restore_keyword,opening,role0,comma,role1,comma,role2,closing};
 constexpr atom rs_part_bank_checkpoint_bad[]{rs_part_bank_checkpoint_keyword,opening,role0,comma,role1,closing};
 constexpr atom rs_part_bank_checkpoint_accumulation_bad[]{rs_part_bank_checkpoint_keyword,opening,role0,comma,role1,comma,rs_bank_accumulation,closing};
 constexpr atom rs_part_bank_restore_bad[]{rs_part_bank_restore_keyword,opening,role0,comma,role1,closing};
@@ -420,9 +447,10 @@ constexpr production rs_search_file_probes[]{
 constexpr syntax_description rs_search_file_diagnostics{rs_search_file_probes,3,true};
 constexpr production rs_spr_file_probes[]{
   {25,0,rs_spr_checkpoint_bad,6},{27,0,rs_spr_restore_bad,8},
-  {29,0,rs_descent_checkpoint_bad,6},{31,0,rs_descent_restore_bad,8}
+  {29,0,rs_descent_checkpoint_bad,6},{31,0,rs_descent_restore_bad,8},
+  {33,0,rs_chart_checkpoint_bad,6},{35,0,rs_chart_restore_bad,8}
 };
-constexpr syntax_description rs_spr_file_diagnostics{rs_spr_file_probes,4,true};
+constexpr syntax_description rs_spr_file_diagnostics{rs_spr_file_probes,6,true};
 constexpr atom help_keyword{atom_kind::literal,{"help",4}};
 constexpr atom quit_keyword{atom_kind::literal,{"quit",4}};
 constexpr atom objects_keyword{atom_kind::literal,{"objects",7}};
@@ -682,10 +710,15 @@ constexpr atom rs_spr_status_arguments[]{rs_spr_status_keyword,opening,range_nam
 constexpr atom rs_spr_finish_arguments[]{rs_spr_finish_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_spr_drop_arguments[]{rs_spr_drop_keyword,opening,range_name0,closing};
 constexpr atom rs_descent_begin_arguments[]{rs_descent_begin_keyword,opening,range_name0,comma,range_name1,comma,expression0,comma,expression1,closing};
+constexpr atom rs_chart_begin_arguments[]{rs_chart_begin_keyword,opening,range_name0,comma,range_name1,comma,expression0,comma,expression1,comma,expression2,comma,expression3,closing};
 constexpr atom rs_descent_advance_arguments[]{rs_descent_advance_keyword,opening,range_name0,comma,expression0,closing};
+constexpr atom rs_chart_advance_arguments[]{rs_chart_advance_keyword,opening,range_name0,comma,expression0,closing};
 constexpr atom rs_descent_status_arguments[]{rs_descent_status_keyword,opening,range_name0,closing};
+constexpr atom rs_chart_status_arguments[]{rs_chart_status_keyword,opening,range_name0,closing};
 constexpr atom rs_descent_finish_arguments[]{rs_descent_finish_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr atom rs_chart_finish_arguments[]{rs_chart_finish_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_descent_drop_arguments[]{rs_descent_drop_keyword,opening,range_name0,closing};
+constexpr atom rs_chart_drop_arguments[]{rs_chart_drop_keyword,opening,range_name0,closing};
 constexpr atom rs_context_envelopes_arguments[]{rs_context_envelopes_keyword,opening,range_name0,comma,expression0,
   comma,range_name1,comma,expression1,comma,expression2,closing};
 constexpr atom rs_context_optimize_arguments[]{rs_context_optimize_keyword,opening,range_name0,comma,range_name1,
@@ -750,6 +783,18 @@ constexpr production rs_descent_finish_alternatives[]{
   {rs_descent_finish_syntax_id,uint64_t{1}<<(stats_kind-1),rs_descent_finish_arguments,6}};
 constexpr production rs_descent_drop_alternatives[]{
   {rs_descent_drop_syntax_id,uint64_t{1}<<(stats_kind-1),rs_descent_drop_arguments,4}};
+constexpr uint32_t rs_chart_begin_syntax_id=253,rs_chart_advance_syntax_id=254,rs_chart_status_syntax_id=255,
+  rs_chart_finish_syntax_id=256,rs_chart_drop_syntax_id=257;
+constexpr production rs_chart_begin_alternatives[]{
+  {rs_chart_begin_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_begin_arguments,14}};
+constexpr production rs_chart_advance_alternatives[]{
+  {rs_chart_advance_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_advance_arguments,6}};
+constexpr production rs_chart_status_alternatives[]{
+  {rs_chart_status_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_status_arguments,4}};
+constexpr production rs_chart_finish_alternatives[]{
+  {rs_chart_finish_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_finish_arguments,6}};
+constexpr production rs_chart_drop_alternatives[]{
+  {rs_chart_drop_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_drop_arguments,4}};
 constexpr production rs_part_alternatives[]{
   {rs_part_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_arguments,16}
 };
@@ -882,6 +927,16 @@ constexpr expression_operation expression_operations[]{
     "expected rs_descent_finish(SESSION, OUTPUT)",2,object_query::rs_descent_finish},
   {rs_descent_drop_syntax_id,stats_kind,{rs_descent_drop_alternatives,1,true},
     "expected rs_descent_drop(SESSION)",1,object_query::rs_descent_drop},
+  {rs_chart_begin_syntax_id,stats_kind,{rs_chart_begin_alternatives,1,true},
+    "expected rs_chart_begin(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP)",2,object_query::rs_chart_begin},
+  {rs_chart_advance_syntax_id,stats_kind,{rs_chart_advance_alternatives,1,true},
+    "expected rs_chart_advance(SESSION, COMPLETED_PREFIX_QUOTA)",1,object_query::rs_chart_advance},
+  {rs_chart_status_syntax_id,stats_kind,{rs_chart_status_alternatives,1,true},
+    "expected rs_chart_status(SESSION)",1,object_query::rs_chart_status},
+  {rs_chart_finish_syntax_id,stats_kind,{rs_chart_finish_alternatives,1,true},
+    "expected rs_chart_finish(SESSION, OUTPUT)",2,object_query::rs_chart_finish},
+  {rs_chart_drop_syntax_id,stats_kind,{rs_chart_drop_alternatives,1,true},
+    "expected rs_chart_drop(SESSION)",1,object_query::rs_chart_drop},
   {rs_part_syntax_id,stats_kind,{rs_part_alternatives,1,true},
     "expected rs_part_display(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, LEFT, RIGHT)",4,object_query::rs_part_display,
     4,uint8_t(part_numeric_word),uint8_t(part_numeric_count_word)},
@@ -1012,7 +1067,12 @@ constexpr production expression_spr_session_prefix[]{
   {rs_descent_advance_syntax_id,0,rs_descent_advance_arguments,1},
   {rs_descent_status_syntax_id,0,rs_descent_status_arguments,1},
   {rs_descent_finish_syntax_id,0,rs_descent_finish_arguments,1},
-  {rs_descent_drop_syntax_id,0,rs_descent_drop_arguments,1}
+  {rs_descent_drop_syntax_id,0,rs_descent_drop_arguments,1},
+  {rs_chart_begin_syntax_id,0,rs_chart_begin_arguments,1},
+  {rs_chart_advance_syntax_id,0,rs_chart_advance_arguments,1},
+  {rs_chart_status_syntax_id,0,rs_chart_status_arguments,1},
+  {rs_chart_finish_syntax_id,0,rs_chart_finish_arguments,1},
+  {rs_chart_drop_syntax_id,0,rs_chart_drop_arguments,1}
 };
 // Local authored groups retain the existing per-description matcher limits.
 // Selection only routes a keyword; each operation's existing WHOLE grammar still
@@ -3185,9 +3245,11 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   const bool search_file=output.query==object_query::rs_checkpoint||output.query==object_query::rs_search_restore;
   const bool spr_file=output.query==object_query::rs_spr_checkpoint||output.query==object_query::rs_spr_restore||
     output.query==object_query::rs_descent_checkpoint||output.query==object_query::rs_descent_restore;
+  const bool chart_file=output.query==object_query::rs_chart_checkpoint||output.query==object_query::rs_chart_restore;
   const auto& description = rs ? (output.query==object_query::rs_fold_input?rs_input_syntax:
                                  output.query==object_query::rs_spr_sweep?rs_spr_syntax:bank_file?rs_bank_file_syntax:
-                                 search_file?rs_search_file_syntax:spr_file?rs_spr_file_syntax:rs_syntax)
+                                 search_file?rs_search_file_syntax:chart_file?rs_chart_file_syntax:
+                                 spr_file?rs_spr_file_syntax:rs_syntax)
                                : output.kind == save_kind ? save_syntax : object_syntax;
   const auto* signatures=rs ? rs_signatures : object_signatures;
   const auto signature_count=rs ? sizeof(rs_signatures)/sizeof(*rs_signatures)
@@ -3232,14 +3294,14 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   }
   syntax_matches probes{};
   const auto diagnostic = match(rs ? (bank_file?rs_bank_file_diagnostics:
-    search_file?rs_search_file_diagnostics:spr_file?rs_spr_file_diagnostics:rs_diagnostics) : object_diagnostics,
+    search_file?rs_search_file_diagnostics:(spr_file||chart_file)?rs_spr_file_diagnostics:rs_diagnostics) : object_diagnostics,
     diagnostic_stream,0,locations.count,probes,{any_role_token,nullptr,1});
   if (diagnostic == status::invalid || diagnostic == status::exhausted) return diagnostic;
   if (diagnostic == status::matched && probes.count == 1) {
     const auto& probe = probes.matches[0];
     if (probe.id >= signature_count) return status::invalid;
     const auto& signature = signatures[probe.id];
-    if(search_file||bank_file||spr_file)output.query=signature.query;
+    if(search_file||bank_file||spr_file||chart_file)output.query=signature.query;
     const auto roles = size_t(signature.names) + size_t(signature.path != object_path::none);
     for (size_t i = 0; i < roles; ++i) {
       const auto& capture = probe.captures[i];
@@ -3415,6 +3477,13 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_descent_drop:return "expected rs_descent_drop(SESSION)";
     case object_query::rs_descent_checkpoint:return "expected rs_descent_checkpoint(SESSION, PATH)";
     case object_query::rs_descent_restore:return "expected rs_descent_restore(SESSION, BASIS, PATH)";
+    case object_query::rs_chart_begin:return "expected rs_chart_begin(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP)";
+    case object_query::rs_chart_advance:return "expected rs_chart_advance(SESSION, COMPLETED_PREFIX_QUOTA)";
+    case object_query::rs_chart_status:return "expected rs_chart_status(SESSION)";
+    case object_query::rs_chart_finish:return "expected rs_chart_finish(SESSION, OUTPUT)";
+    case object_query::rs_chart_drop:return "expected rs_chart_drop(SESSION)";
+    case object_query::rs_chart_checkpoint:return "expected rs_chart_checkpoint(SESSION, PATH)";
+    case object_query::rs_chart_restore:return "expected rs_chart_restore(SESSION, BANK, PATH)";
     case object_query::rs_part_display:return "expected rs_part_display(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, LEFT, RIGHT)";
     case object_query::rs_part_joint:return "expected rs_part_joint(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1)";
     case object_query::rs_part_bnb:return "expected rs_part_bnb(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1)";

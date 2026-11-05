@@ -1,7 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/base.hpp>
-#include <ogi/bounded_natural.hpp>
+#include <ogi/owned_natural.hpp>
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo::exact_count_work_detail {
@@ -25,7 +25,11 @@ struct observations {
   bool& cancelled;
 };
 
+ogi::natural_storage_release release_binding(memory_budget&) noexcept;
+class storage_call;
+
 class limb_work {
+  friend class storage_call;
   memory_budget& memory_;
   uint64_t max_work_;
   observations observed_;
@@ -63,34 +67,30 @@ class limb_work {
   }
 
   bool copy_plan(size_t count,size_t width,uint64_t& bytes,uint64_t& after) noexcept;
-  bool reserve_words(buffer<uint32_t>&,size_t required,size_t limit,error&) noexcept;
-  // Validate the pool extent, then prepare begin before reserve/copy. Source
-  // stays live, unchanged and disjoint from the backing storage through growth.
-  // Failure may retain capacity and an initialized append prefix; begin alone
-  // is not a published slice. Empty appends still check cancellation.
-  bool append_words(buffer<uint32_t>& out,ogi::span<const uint32_t> source,
-      size_t& begin,error&) noexcept;
+  bool storage_failure(ogi::natural_storage_errc) noexcept;
   static bool natural_step(void*,ogi::natural_step) noexcept;
 };
 
-// Private whole-overwrite workspace. The backing buffer's logical size stays
-// zero: prior arithmetic contents are neither initialized pool values nor a
-// live range to copy during growth. Borrowed results expire on prepare/growth
-// or destruction; the caller keeps every input disjoint from this owner.
-class arithmetic_scratch {
-  buffer<uint32_t> storage_;
+// All diagnostic/report/cancellation state is borrowed only for one call.
+// Generic owners retain release_binding(memory), never this adapter's address.
+class storage_call {
+  limb_work& work_;
+  error& err_;
+  bool scratch_;
+  uint64_t bytes_{},after_{},growth_{};
+  static void* allocate(void*,ogi::size_t) noexcept;
+  static bool admit(void*,ogi::natural_storage_event,ogi::size_t) noexcept;
+  static void observe(void*,ogi::natural_storage_event,ogi::size_t) noexcept;
  public:
-  explicit arithmetic_scratch(memory_budget& memory) noexcept:storage_{memory,true}{}
-  arithmetic_scratch(const arithmetic_scratch&)=delete;
-  arithmetic_scratch& operator=(const arithmetic_scratch&)=delete;
-  uint32_t* data() noexcept { return storage_.data(); }
-  const uint32_t* data() const noexcept { return storage_.data(); }
-  size_t capacity() const noexcept { return storage_.capacity(); }
-  // Start word lifetimes without value initialization. Only success assigns
-  // the required-length span; the kernel must write every word it later reads.
-  // A failed preparation can retain grown private capacity, not a count result.
-  bool prepare(limb_work&,size_t required,size_t limit,
-      ogi::span<uint32_t>& output,error&) noexcept;
+  storage_call(limb_work& work,error& err,bool scratch) noexcept
+      :work_{work},err_{err},scratch_{scratch}{}
+  storage_call(const storage_call&)=delete;
+  storage_call& operator=(const storage_call&)=delete;
+  // Allocation-only is used for the exact empty final-root reservation,
+  // preserving allocation before the append's cancellation/work admission.
+  ogi::natural_storage_call callbacks(bool metered=true) noexcept {
+    return {this,allocate,metered?admit:nullptr,metered?observe:nullptr};
+  }
 };
 
 } // namespace ogi_phylo::exact_count_work_detail

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/graph.hpp>
-#include <ogi/bounded_natural.hpp>
+#include <ogi/owned_natural.hpp>
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
@@ -31,7 +31,7 @@ bool count_dag_completions_exact(const graph&,const load_options& query,dag_exac
 // result objects. SOURCE may retire after success. The value span borrows this
 // object and expires on move/destruction. Fresh is default/moved-from empty.
 class dag_exact_count {
-  buffer<uint32_t> limbs_{};
+  ogi::owned_natural_words limbs_{};
   bool ready_{};
   friend struct dag_count_detail::query;
  public:
@@ -40,7 +40,7 @@ class dag_exact_count {
   dag_exact_count& operator=(const dag_exact_count&) = delete;
   dag_exact_count(dag_exact_count&& other) noexcept { *this=static_cast<dag_exact_count&&>(other); }
   dag_exact_count& operator=(dag_exact_count&& other) noexcept {
-    if(this!=&other){limbs_=static_cast<buffer<uint32_t>&&>(other.limbs_);ready_=other.ready_;other.ready_=false;}
+    if(this!=&other){limbs_=static_cast<ogi::owned_natural_words&&>(other.limbs_);ready_=other.ready_;other.ready_=false;}
     return *this;
   }
   bool fresh() const noexcept { return !ready_&&!limbs_.capacity(); }

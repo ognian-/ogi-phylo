@@ -5,6 +5,7 @@
 #include <ogi_phylo/rs_fold.hpp>
 #include <ogi_phylo/rs_spr.hpp>
 #include <ogi_phylo/rs_spr_descent_session.hpp>
+#include <ogi_phylo/rs_chart_session.hpp>
 #include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
@@ -45,6 +46,7 @@ struct rs_fold_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; co
 struct rs_part_bank_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_spr_session_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_descent_session_handle { uint64_t generation{}; const workspace* owner{}; };
+struct rs_chart_session_handle { uint64_t generation{}; const workspace* owner{}; };
 enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment, imported_tree, rs_fold };
 struct object_stats {
   object_handle handle{};
@@ -292,6 +294,25 @@ struct resident_rs_descent_persistence_report {
   resident_sample_budget query{},output{},alternate{},io{};
   uint64_t reserved_bytes{},total_ns{};
   bool source_current{},attempted{},published{};
+};
+struct resident_rs_chart_session_report {
+  rs_chart_session_handle session{};
+  rs_part_bank_handle bank{};
+  rs_fold_handle result{};
+  rs_chart_session_metrics progress{};
+  rs_chart_session_limits limits{};
+  rs_chart_band band{};
+  resident_sample_budget domain{},query{},output{},alternate{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool bank_current{},attempted{},published{};
+};
+struct resident_rs_chart_persistence_report {
+  rs_chart_session_handle session{};
+  rs_part_bank_handle bank{};
+  rs_chart_persistence_metrics persistence{};
+  resident_sample_budget domain{},query{},output{},alternate{},io{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool bank_current{},attempted{},published{};
 };
 struct resident_rs_context_optimize_report {
   rs_fold_handle carrier{},grammar{},result{};
@@ -2699,6 +2720,7 @@ class workspace {
   struct rs_part_bank_owner;
   struct rs_spr_session_owner;
   struct rs_descent_session_owner;
+  struct rs_chart_session_owner;
   struct feedback_step;
   struct fitch_verification_group;
   memory_budget* memory_{};
@@ -2710,6 +2732,16 @@ class workspace {
   uint64_t spr_session_generation_{1};
   rs_descent_session_owner* descent_session_{};
   uint64_t descent_session_generation_{1};
+  rs_chart_session_owner* chart_session_{};
+  uint64_t chart_session_generation_{1};
+  void clear_rs_chart_session() noexcept;
+  const char* rs_chart_session_name() const noexcept;
+  uint64_t rs_chart_session_reserved_bytes() const noexcept;
+  uint64_t rs_chart_session_owned_bytes() const noexcept;
+  uint64_t rs_chart_session_peak_bytes() const noexcept;
+  bool rs_chart_session_uses_budget(const memory_budget*) const noexcept;
+  bool valid_rs_chart_session(rs_chart_session_handle,error&) const noexcept;
+  bool describe_rs_chart_session(resident_rs_chart_session_report&,error&) const noexcept;
   void clear_rs_descent_session() noexcept;
   const char* rs_descent_session_name() const noexcept;
   uint64_t rs_descent_session_reserved_bytes() const noexcept;
@@ -3161,6 +3193,20 @@ class workspace {
       resident_rs_descent_persistence_report&,error&) const noexcept;
   bool restore_rs_descent_session(const char*,rs_fold_handle,const char*,rs_spr_persistence_limits,
       rs_descent_session_handle&,resident_rs_descent_persistence_report&,error&) noexcept;
+  // One lazy resident chart owner; distinct domain/query and two persistent
+  // output holders. The original bank may retire after immutable pinning.
+  bool begin_rs_chart_session(const char*,rs_part_bank_handle,rs_chart_band,rs_chart_session_limits,
+      rs_chart_session_handle&,resident_rs_chart_session_report&,error&) noexcept;
+  bool lookup_rs_chart_session(const char*,rs_chart_session_handle&,error&) const noexcept;
+  bool inspect_rs_chart_session(rs_chart_session_handle,resident_rs_chart_session_report&,error&) const noexcept;
+  bool advance_rs_chart_session(rs_chart_session_handle,uint64_t,resident_rs_chart_session_report&,error&) noexcept;
+  bool finish_rs_chart_session(const char*,rs_chart_session_handle,rs_fold_handle&,
+      resident_rs_chart_session_report&,error&) noexcept;
+  bool drop_rs_chart_session(rs_chart_session_handle,error&) noexcept;
+  bool checkpoint_rs_chart_session(rs_chart_session_handle,const char*,rs_chart_persistence_limits,
+      resident_rs_chart_persistence_report&,error&) const noexcept;
+  bool restore_rs_chart_session(const char*,rs_part_bank_handle,const char*,rs_chart_persistence_limits,
+      rs_chart_session_handle&,resident_rs_chart_persistence_report&,error&) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;

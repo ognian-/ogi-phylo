@@ -5,6 +5,7 @@
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
+namespace rs_chart_session_detail {struct core;struct batch;}
 // Construction provenance, separate from the shared binary objective.
 enum class rs_normalization : uint8_t { lexical_left_comb, input_order_left_comb, explicit_binary };
 namespace rs_envelope_detail {struct query;struct meter;struct message;struct cost_row;}
@@ -230,6 +231,9 @@ struct rs_joint_metrics {
 class rs_fold {
   friend class rs_spr_session;
   friend class rs_spr_descent_session;
+  friend class rs_chart_session;
+  friend struct rs_chart_session_detail::core;
+  friend struct rs_chart_session_detail::batch;
   friend class rs_locus_protection;
   friend class rs_locus_selection_index;
   friend class rs_context;

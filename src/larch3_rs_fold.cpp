@@ -314,7 +314,7 @@ bool workspace::inspect_rs_spr_session(rs_spr_session_handle handle,resident_rs_
 bool workspace::begin_rs_spr_session(const char* name,rs_fold_handle source_handle,rs_spr_limits limits,
     rs_spr_session_handle& result,resident_rs_spr_session_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before begin");
+  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before begin");
   if(spr_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS SPR session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
@@ -411,7 +411,7 @@ bool workspace::checkpoint_rs_spr_session(rs_spr_session_handle handle,const cha
 bool workspace::restore_rs_spr_session(const char* name,rs_fold_handle source_handle,const char* path,
     rs_spr_persistence_limits limits,rs_spr_session_handle& result,resident_rs_spr_persistence_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before restore");
+  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before restore");
   if(spr_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS SPR session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
@@ -509,7 +509,7 @@ bool workspace::inspect_rs_descent_session(rs_descent_session_handle handle,
 bool workspace::begin_rs_descent_session(const char* name,rs_fold_handle source_handle,rs_spr_descent_limits limits,
     rs_descent_session_handle& result,resident_rs_descent_session_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_)return fail(err,errc::invalid_graph,0,"an RS SPR controller already exists; drop it before begin");
+  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"an RS SPR controller already exists; drop it before begin");
   if(descent_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS descent session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
@@ -610,7 +610,7 @@ bool workspace::restore_rs_descent_session(const char* name,rs_fold_handle sourc
     rs_spr_persistence_limits limits,rs_descent_session_handle& result,
     resident_rs_descent_persistence_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_)return fail(err,errc::invalid_graph,0,"an RS SPR controller already exists; drop it before restore");
+  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"an RS SPR controller already exists; drop it before restore");
   if(descent_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS descent session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
@@ -655,6 +655,199 @@ bool workspace::restore_rs_descent_session(const char* name,rs_fold_handle sourc
     report.query.current_bytes=report.output.current_bytes=report.alternate.current_bytes=0;return false;}
   descent_session_=owner;result={descent_session_generation_,this};report.session=result;
   report.source_current=true;report.published=true;return true;
+}
+
+struct workspace::rs_chart_session_owner {
+  char name[64]{};
+  rs_part_bank_handle bank{};
+  rs_budget_holder* primary{};
+  rs_budget_holder* alternate{};
+  rs_chart_session_limits limits{};
+  rs_chart_band band{};
+  memory_budget domain,query;
+  rs_chart_session value;
+  rs_chart_session_owner(uint64_t domain_bytes,uint64_t query_bytes) noexcept:domain{domain_bytes},query{query_bytes}{}
+};
+const char* workspace::rs_chart_session_name() const noexcept {return chart_session_?chart_session_->name:nullptr;}
+uint64_t workspace::rs_chart_session_reserved_bytes() const noexcept {
+  uint64_t result{};return !chart_session_?0:checked_add(chart_session_->domain.limit(),chart_session_->query.limit(),result)?result:__UINT64_MAX__;
+}
+uint64_t workspace::rs_chart_session_owned_bytes() const noexcept {
+  uint64_t result{};return !chart_session_?0:checked_add(chart_session_->domain.current(),chart_session_->query.current(),result)?result:__UINT64_MAX__;
+}
+uint64_t workspace::rs_chart_session_peak_bytes() const noexcept {
+  uint64_t result{};return !chart_session_?0:checked_add(chart_session_->domain.peak(),chart_session_->query.peak(),result)?result:__UINT64_MAX__;
+}
+bool workspace::rs_chart_session_uses_budget(const memory_budget* budget) const noexcept {
+  return chart_session_&&(budget==&chart_session_->primary->budget||budget==&chart_session_->alternate->budget);
+}
+void workspace::clear_rs_chart_session() noexcept {
+  if(chart_session_){auto* owner=chart_session_;chart_session_=nullptr;owner->~rs_chart_session_owner();memory_->deallocate(owner);}
+  if(chart_session_generation_!=__UINT64_MAX__)++chart_session_generation_;
+  reclaim_rs_budgets();
+}
+bool workspace::valid_rs_chart_session(rs_chart_session_handle handle,error& err) const noexcept {
+  return (handle.owner==this&&chart_session_&&handle.generation==chart_session_generation_)||
+    fail(err,errc::invalid_graph,0,"invalid, foreign or stale RS chart session handle");
+}
+bool workspace::lookup_rs_chart_session(const char* name,rs_chart_session_handle& result,error& err) const noexcept {
+  if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS chart session name");
+  if(!chart_session_||strcmp(chart_session_->name,name))return fail(err,errc::invalid_graph,0,"unknown RS chart session");
+  result={chart_session_generation_,this};return true;
+}
+bool workspace::describe_rs_chart_session(resident_rs_chart_session_report& result,error& err) const noexcept {
+  if(!chart_session_)return fail(err,errc::invalid_graph,0,"RS chart session is unavailable");
+  resident_rs_chart_session_report observed{};const auto& owner=*chart_session_;
+  if(!owner.value.inspect(observed.progress,err))return false;
+  observed.session={chart_session_generation_,this};observed.bank=owner.bank;
+  observed.bank_current=owner.bank.owner==this&&part_bank_&&owner.bank.generation==part_bank_generation_;
+  observed.limits=owner.limits;observed.band=owner.band;
+  observed.domain=budget_metrics(owner.domain);observed.query=budget_metrics(owner.query);
+  observed.output=budget_metrics(owner.primary->budget);observed.alternate=budget_metrics(owner.alternate->budget);
+  observed.reserved_bytes=reserved_bytes();result=observed;return true;
+}
+bool workspace::inspect_rs_chart_session(rs_chart_session_handle handle,resident_rs_chart_session_report& report,error& err) const noexcept {
+  return valid_rs_chart_session(handle,err)&&describe_rs_chart_session(report,err);
+}
+bool workspace::begin_rs_chart_session(const char* name,rs_part_bank_handle bank,rs_chart_band band,rs_chart_session_limits limits,
+    rs_chart_session_handle& result,resident_rs_chart_session_report& report,error& err) noexcept {
+  report={};report.bank=bank;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before begin");
+  if(chart_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS chart session generation exhausted");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
+  rs_part_bank_stats basis{};if(!inspect_rs_part_bank(bank,basis,err))return false;
+  if(!options_.controller_bytes||!options_.score_bytes||!options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"RS chart session needs positive domain, query and two output limits");
+  uint64_t outputs{},extra{};
+  if(!checked_mul(options_.output_bytes,2,outputs)||!checked_add(outputs,options_.controller_bytes,extra)||
+      !checked_add(extra,options_.score_bytes,extra))return fail(err,errc::overflow,0,"RS chart session reservation overflows");
+  if(!admission(extra,false,err))return false;
+  const auto& ceiling=part_bank_->limits;clamp_bank_kernel(limits.family.kernel,options_);
+  auto& kernel=limits.family.kernel;
+  if(kernel.work.max_work>ceiling.kernel.work.max_work)kernel.work=ceiling.kernel.work;
+  if(kernel.max_classes>ceiling.kernel.max_classes)kernel.max_classes=ceiling.kernel.max_classes;
+  if(kernel.tile_classes>ceiling.kernel.tile_classes)kernel.tile_classes=ceiling.kernel.tile_classes;
+  if(limits.family.max_sources>ceiling.max_sources)limits.family.max_sources=ceiling.max_sources;
+  if(limits.family.max_options>ceiling.max_options)limits.family.max_options=ceiling.max_options;
+  if(limits.family.max_derivations>ceiling.max_derivations)limits.family.max_derivations=ceiling.max_derivations;
+  auto* first=memory_->allocate(sizeof(rs_budget_holder),err);if(!first)return false;
+  auto* primary=::new(first) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=primary;
+  auto* second=memory_->allocate(sizeof(rs_budget_holder),err);if(!second){reclaim_rs_budgets();return false;}
+  auto* alternate=::new(second) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=alternate;
+  auto* allocation=memory_->allocate(sizeof(rs_chart_session_owner),err);if(!allocation){reclaim_rs_budgets();return false;}
+  auto* owner=::new(allocation) rs_chart_session_owner{options_.controller_bytes,options_.score_bytes};
+  owner->bank=bank;owner->primary=primary;owner->alternate=alternate;owner->band=band;owner->limits=limits;
+  owner->limits.family.kernel.cancellation={};memcpy(owner->name,name,strlen(name)+1);
+  const load_options output{.memory=&primary->budget,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};kernel.cancellation=cancellation.get_token();
+  report.attempted=true;const auto& active=*part_bank_->active;
+  if(!owner->value.begin(active.carrier,active.donors.data(),active.donors.size(),band,output,alternate->budget,
+       owner->domain,owner->query,limits,report.progress,err)){
+    report.domain=budget_metrics(owner->domain);report.query=budget_metrics(owner->query);
+    report.output=budget_metrics(primary->budget);report.alternate=budget_metrics(alternate->budget);
+    owner->~rs_chart_session_owner();memory_->deallocate(owner);reclaim_rs_budgets();
+    report.domain.current_bytes=report.query.current_bytes=report.output.current_bytes=report.alternate.current_bytes=0;return false;
+  }
+  chart_session_=owner;const auto progress=report.progress;if(!describe_rs_chart_session(report,err))return false;
+  report.progress=progress;report.attempted=true;result={chart_session_generation_,this};return true;
+}
+bool workspace::advance_rs_chart_session(rs_chart_session_handle handle,uint64_t quota,resident_rs_chart_session_report& report,error& err) noexcept {
+  if(!valid_rs_chart_session(handle,err))return false;
+  rs_chart_session_metrics current{};if(!chart_session_->value.inspect(current,err))return false;
+  if(quota&&current.phase!=rs_chart_session_phase::paused&&current.phase!=rs_chart_session_phase::complete)
+    return fail(err,errc::invalid_graph,0,"RS chart session is terminal, not resumable");
+  resident_rs_chart_session_report observed{};const auto start=clock_ns();
+  const bool advanced=chart_session_->value.advance(quota,observed.progress,err,options_.cancellation);
+  const auto cause=err;const auto progress=observed.progress;error ignored{};
+  if(describe_rs_chart_session(observed,ignored)){observed.progress=progress;observed.attempted=quota!=0;}
+  observed.total_ns=clock_ns()-start;report=observed;err=cause;return advanced;
+}
+bool workspace::finish_rs_chart_session(const char* destination,rs_chart_session_handle handle,rs_fold_handle& result,
+    resident_rs_chart_session_report& report,error& err) noexcept {
+  if(!valid_rs_chart_session(handle,err))return false;
+  rs_chart_session_metrics current{};if(!chart_session_->value.inspect(current,err))return false;
+  if(current.phase==rs_chart_session_phase::finished||!current.search.witness_verified||
+      (current.retained_budget!=1&&current.retained_budget!=2))return fail(err,errc::invalid_graph,0,"RS chart session cannot be finished");
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+  auto* value=::new(allocation) rs_fold{};resident_rs_chart_session_report observed{};const auto start=clock_ns();
+  const bool finished=chart_session_->value.finish(*value,observed.progress,err,options_.cancellation);
+  const auto cause=err;const auto progress=observed.progress;error ignored{};
+  (void)describe_rs_chart_session(observed,ignored);observed.progress=progress;observed.attempted=true;
+  if(!finished){value->~rs_fold();memory_->deallocate(value);observed.total_ns=clock_ns()-start;report=observed;err=cause;return false;}
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);object.fold=value;
+  object.private_budget=progress.retained_budget==1?&chart_session_->primary->budget:&chart_session_->alternate->budget;
+  object.kind=object_kind::rs_fold;object.load_number=0;result={slot,object.generation,this};
+  observed.result=result;observed.published=true;observed.total_ns=clock_ns()-start;report=observed;reclaim_rs_budgets();return true;
+}
+bool workspace::drop_rs_chart_session(rs_chart_session_handle handle,error& err) noexcept {
+  if(!valid_rs_chart_session(handle,err))return false;
+  clear_rs_chart_session();return true;
+}
+bool workspace::checkpoint_rs_chart_session(rs_chart_session_handle handle,const char* path,rs_chart_persistence_limits limits,
+    resident_rs_chart_persistence_report& report,error& err) const noexcept {
+  report={};timer elapsed{report.total_ns};if(!valid_rs_chart_session(handle,err))return false;
+  resident_rs_chart_session_report current{};if(!describe_rs_chart_session(current,err))return false;
+  report.session=handle;report.bank=current.bank;report.bank_current=current.bank_current;
+  report.domain=current.domain;report.query=current.query;report.output=current.output;report.alternate=current.alternate;
+  if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS chart checkpoint needs positive IO limit");
+  if(!checked_add(reserved_bytes(),options_.score_bytes,report.reserved_bytes))return fail(err,errc::overflow,0,"RS chart checkpoint reservation overflows");
+  if(!admission(options_.score_bytes,false,err))return false;
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_bytes>options_.input.max_input_bytes)limits.max_bytes=options_.input.max_input_bytes;
+  memory_budget io{options_.score_bytes};ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};limits.cancellation=cancellation.get_token();
+  report.attempted=true;const bool saved=chart_session_->value.checkpoint(path,io,limits,report.persistence,err);
+  report.io=budget_metrics(io);report.domain=budget_metrics(chart_session_->domain);report.query=budget_metrics(chart_session_->query);
+  report.published=saved;return saved;
+}
+bool workspace::restore_rs_chart_session(const char* name,rs_part_bank_handle bank,const char* path,rs_chart_persistence_limits limits,
+    rs_chart_session_handle& result,resident_rs_chart_persistence_report& report,error& err) noexcept {
+  report={};report.bank=bank;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before restore");
+  if(chart_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS chart session generation exhausted");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
+  rs_part_bank_stats basis{};if(!inspect_rs_part_bank(bank,basis,err))return false;
+  if(!options_.controller_bytes||!options_.score_bytes||!options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"RS chart restore needs positive domain, query, IO and output limits");
+  uint64_t outputs{},queries{},extra{};
+  if(!checked_mul(options_.output_bytes,2,outputs)||!checked_mul(options_.score_bytes,2,queries)||
+      !checked_add(outputs,queries,extra)||!checked_add(extra,options_.controller_bytes,extra)||
+      !checked_add(reserved_bytes(),extra,report.reserved_bytes))return fail(err,errc::overflow,0,"RS chart restore reservation overflows");
+  if(!admission(extra,false,err))return false;
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_bytes>options_.input.max_input_bytes)limits.max_bytes=options_.input.max_input_bytes;
+  auto* first=memory_->allocate(sizeof(rs_budget_holder),err);if(!first)return false;
+  auto* primary=::new(first) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=primary;
+  auto* second=memory_->allocate(sizeof(rs_budget_holder),err);if(!second){reclaim_rs_budgets();return false;}
+  auto* alternate=::new(second) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=alternate;
+  auto* allocation=memory_->allocate(sizeof(rs_chart_session_owner),err);if(!allocation){reclaim_rs_budgets();return false;}
+  auto* owner=::new(allocation) rs_chart_session_owner{options_.controller_bytes,options_.score_bytes};
+  owner->bank=bank;owner->primary=primary;owner->alternate=alternate;memcpy(owner->name,name,strlen(name)+1);
+  memory_budget io{options_.score_bytes};const load_options output{.memory=&primary->budget,.storage=options_.storage,.workers=1,
+    .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};limits.cancellation=cancellation.get_token();
+  report.attempted=true;const auto& active=*part_bank_->active;
+  bool restored=owner->value.restore(active.carrier,active.donors.data(),active.donors.size(),path,output,alternate->budget,
+    owner->domain,owner->query,io,limits,report.persistence,err);
+  if(restored){
+    const auto& frozen=report.persistence.search_limits;const auto& cap=part_bank_->limits;
+    if(frozen.family.kernel.work.max_work>options_.max_node_site_work||frozen.family.kernel.max_classes>options_.max_active_sites||
+       frozen.family.kernel.tile_classes>options_.tile_sites||frozen.family.kernel.work.max_work>cap.kernel.work.max_work||
+       frozen.family.kernel.max_classes>cap.kernel.max_classes||frozen.family.kernel.tile_classes>cap.kernel.tile_classes||
+       frozen.family.max_sources>cap.max_sources||frozen.family.max_options>cap.max_options||frozen.family.max_derivations>cap.max_derivations){
+      restored=false;report.persistence.completed=report.persistence.restored=false;report.persistence.session={};
+      fail(err,errc::resource_limit,0,"RS chart restored search exceeds current workspace or bank limits");
+    }
+  }
+  report.io=budget_metrics(io);report.domain=budget_metrics(owner->domain);report.query=budget_metrics(owner->query);
+  report.output=budget_metrics(primary->budget);report.alternate=budget_metrics(alternate->budget);
+  if(!restored){owner->~rs_chart_session_owner();memory_->deallocate(owner);reclaim_rs_budgets();
+    report.domain.current_bytes=report.query.current_bytes=report.output.current_bytes=report.alternate.current_bytes=0;return false;}
+  owner->limits=report.persistence.search_limits;owner->limits.family.kernel.cancellation={};owner->band=report.persistence.band;
+  chart_session_=owner;result={chart_session_generation_,this};report.session=result;report.bank_current=true;report.published=true;return true;
 }
 
 const char* workspace::rs_part_bank_name() const noexcept {return part_bank_?part_bank_->name:nullptr;}
@@ -731,6 +924,7 @@ bool workspace::begin_rs_part_bank(const char* name,rs_fold_handle carrier_handl
   if(merger_name()&&!strcmp(merger_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a retained merger");
   if(rs_spr_session_name()&&!strcmp(rs_spr_session_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS SPR session");
   if(rs_descent_session_name()&&!strcmp(rs_descent_session_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS descent session");
+  if(rs_chart_session_name()&&!strcmp(rs_chart_session_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS chart session");
   const auto* carrier=rs_fold_view(carrier_handle,err);if(!carrier)return false;
   if(!selector.leaves||carrier->metrics().root_union)
     return fail(err,errc::unsupported,selector.leaves,"RS part bank needs a positive proper clade and fixed carrier");
@@ -3379,6 +3573,7 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
   run_handle run{};error ignored{};
   if(lookup_run(name,run,ignored))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a retained search");
   if(merger_name()&&!strcmp(merger_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a retained merger");
+  if(rs_chart_session_name()&&!strcmp(rs_chart_session_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS chart session");
   if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS part bank restore needs a file path");
   clamp_bank_checkpoint(limits,options_);report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
   if(!options_.working_bytes||!options_.score_bytes||!options_.controller_bytes)
@@ -3511,7 +3706,7 @@ void workspace::reclaim_rs_budgets() noexcept {
   auto** link=&rs_budgets_;
   while(*link){
     auto* holder=*link;
-    if(holder->budget.current()||(descent_session_&&
+    if(holder->budget.current()||rs_chart_session_uses_budget(&holder->budget)||(descent_session_&&
        (holder==descent_session_->primary||holder==descent_session_->alternate||
         &holder->budget==descent_session_->source_budget))){link=&holder->next;continue;}
     *link=holder->next;holder->~rs_budget_holder();memory_->deallocate(holder);

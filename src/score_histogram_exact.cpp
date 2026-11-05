@@ -10,8 +10,10 @@ using count_row=record_histogram_detail::row;
 struct polynomial_range { size_t begin{},count{}; };
 struct polynomial {
   buffer<count_row> rows;
-  buffer<uint32_t> limbs;
-  explicit polynomial(memory_budget& memory,bool scratch=false) noexcept:rows{memory,scratch},limbs{memory,scratch}{}
+  ogi::owned_natural_words limbs;
+  bool scratch{};
+  explicit polynomial(memory_budget& memory,bool temporary=false) noexcept
+      :rows{memory,temporary},limbs{exact_count_work_detail::release_binding(memory)},scratch{temporary}{}
   void clear() noexcept { rows.clear();limbs.clear(); }
   count_view count(const count_row& row) const noexcept { return {limbs.data()+row.begin,row.count}; }
 };
@@ -25,7 +27,7 @@ struct exact_work {
   error& err;
   ogi::stop_token stop;
   exact_count_work_detail::limb_work resources;
-  exact_count_work_detail::arithmetic_scratch temporary[2];
+  ogi::natural_workspace arithmetic;
   exact_work(memory_budget& owner,record_exact_histogram_limits cap,
       record_exact_histogram_report& observed,error& problem,ogi::stop_token token) noexcept
       :memory{owner},limits{cap},report{observed},err{problem},stop{token},
@@ -33,8 +35,7 @@ struct exact_work {
          report.count_limb_products,report.count_limb_copies,report.count_limb_zeroes,
          report.count_limb_normalizations,report.copied_bytes,report.growth_copied_bytes,
          report.cancelled},stop},
-       temporary{exact_count_work_detail::arithmetic_scratch{owner},
-         exact_count_work_detail::arithmetic_scratch{owner}}{}
+       arithmetic{exact_count_work_detail::release_binding(owner)}{}
   bool accept(bool complete) noexcept {
     if(complete)return true;
     switch(resources.failure()){
@@ -80,49 +81,38 @@ struct exact_work {
     report.work_units+=moved;report.row_moves+=moved;
     report.copied_bytes=after;report.growth_copied_bytes=growth;return true;
   }
-  exact_count_work_detail::arithmetic_scratch& destination(count_view a,count_view b) noexcept {
-    return temporary[0].data()!=a.data&&temporary[0].data()!=b.data?temporary[0]:temporary[1];
-  }
-  bool arithmetic_result(ogi::expected<size_t,ogi::natural_errc> value,
-      const exact_count_work_detail::arithmetic_scratch& scratch,count_view& result) noexcept {
-    if(value){result={scratch.data(),*value};return true;}
-    if(value.error()==ogi::natural_errc::interrupted)return accept(false);
-    if(value.error()==ogi::natural_errc::result_limit)
+  bool storage(ogi::expected<void,ogi::natural_storage_errc> value) noexcept {
+    if(value)return true;
+    if(value.error()==ogi::natural_storage_errc::result_limit)
       return fail(err,errc::resource_limit,0,"exact record histogram COUNT_LIMBS exhausted");
-    return fail(err,errc::invalid_graph,0,"exact record histogram natural arithmetic storage is invalid");
+    if(value.error()==ogi::natural_storage_errc::invalid_argument)
+      return fail(err,errc::invalid_graph,0,"exact record histogram natural arithmetic storage is invalid");
+    return accept(resources.storage_failure(value.error()));
   }
   bool add(count_view a,count_view b,count_view& result) noexcept {
-    const auto plan=ogi::natural_add_size_plan(a.size,b.size);
-    if(!plan)return fail(err,errc::invalid_graph,0,"exact record histogram natural arithmetic storage is invalid");
-    if(!plan->scratch_limbs){result={};return true;}
-    auto& out=destination(a,b);
     // Preserve allocation/cancellation before the kernel's ADD cap check.
-    ogi::span<uint32_t> scratch{};
-    if(!accept(out.prepare(resources,plan->scratch_limbs,size_t(limits.max_count_limbs)+1,scratch,err)))return false;
-    return arithmetic_result(ogi::natural_add({a.data,a.size},{b.data,b.size},
-        scratch,size_t(limits.max_count_limbs),
-        {&resources,exact_count_work_detail::limb_work::natural_step}),out,result);
+    exact_count_work_detail::storage_call call{resources,err,true};ogi::span<const uint32_t> combined{};
+    const auto value=arithmetic.add({a.data,a.size},{b.data,b.size},size_t(limits.max_count_limbs),
+        ogi::natural_add_limit_order::at_kernel,call.callbacks(),
+        {&resources,exact_count_work_detail::limb_work::natural_step},combined);
+    if(!storage(value))return false;
+    result={combined.data,combined.count};return true;
   }
   bool multiply(count_view a,count_view b,count_view& result) noexcept {
-    // The width lower bound applies only to nonzero normalized operands.
-    const auto plan=ogi::natural_multiply_size_plan(a.size,b.size);
-    if(!plan)
+    exact_count_work_detail::storage_call call{resources,err,true};ogi::span<const uint32_t> combined{};
+    const auto value=arithmetic.multiply({a.data,a.size},{b.data,b.size},size_t(limits.max_count_limbs),
+        call.callbacks(),{&resources,exact_count_work_detail::limb_work::natural_step},combined);
+    if(!value&&value.error()==ogi::natural_storage_errc::extent_overflow)
       return fail(err,errc::overflow,0,"exact record histogram product extent overflows");
-    if(!plan->scratch_limbs){result={};return true;}
-    if(plan->minimum_result_limbs>limits.max_count_limbs)
-      return fail(err,errc::resource_limit,0,"exact record histogram COUNT_LIMBS exhausted");
-    auto& out=destination(a,b);
-    ogi::span<uint32_t> scratch{};
-    if(!accept(out.prepare(resources,plan->scratch_limbs,size_t(limits.max_count_limbs)+1,scratch,err)))return false;
-    return arithmetic_result(ogi::natural_multiply({a.data,a.size},{b.data,b.size},
-        scratch,size_t(limits.max_count_limbs),
-        {&resources,exact_count_work_detail::limb_work::natural_step}),out,result);
+    if(!storage(value))return false;
+    result={combined.data,combined.count};return true;
   }
   bool append_count(polynomial& output,count_view value,size_t& begin) noexcept {
     if(value.size>limits.max_count_limbs)
       return fail(err,errc::resource_limit,0,"exact record histogram COUNT_LIMBS exhausted");
     // No row points at this new slice until every fallible step succeeds.
-    return accept(resources.append_words(output.limbs,{value.data,value.size},begin,err));
+    exact_count_work_detail::storage_call call{resources,err,output.scratch};
+    return storage(output.limbs.append({value.data,value.size},begin,call.callbacks()));
   }
   bool insert(polynomial& output,uint64_t score,count_view value) noexcept {
     if(cancelled())return false;
@@ -206,8 +196,8 @@ bool mutation_record_plan::score_histogram_exact(record_exact_histogram& output,
       if(!polynomial_bytes(retained)||!polynomial_bytes(current)||!polynomial_bytes(clade)||!polynomial_bytes(next)||
          !checked_mul(nodes.capacity(),sizeof(polynomial_range),part)||!checked_add(bytes,part,bytes))
         return fail(err,errc::overflow,0,"exact record histogram workspace observation overflows");
-      for(const auto& words:work.temporary)
-        if(!checked_mul(words.capacity(),sizeof(uint32_t),part)||!checked_add(bytes,part,bytes))
+      for(unsigned lane=0;lane<2;++lane)
+        if(!checked_mul(work.arithmetic.capacity(lane),sizeof(uint32_t),part)||!checked_add(bytes,part,bytes))
           return fail(err,errc::overflow,0,"exact record histogram scratch observation overflows");
       report.workspace_bytes=bytes;report.stored_terms=retained.rows.size();report.stored_limbs=retained.limbs.size();return true;
     };
@@ -269,7 +259,7 @@ bool mutation_record_plan::score_histogram_exact(record_exact_histogram& output,
           report.support=current.rows.size();report.total_count_limbs=total.size;
           record_exact_histogram result{};
           result.rows_=static_cast<buffer<count_row>&&>(current.rows);
-          result.limbs_=static_cast<buffer<uint32_t>&&>(current.limbs);
+          result.limbs_=static_cast<ogi::owned_natural_words&&>(current.limbs);
           result.total_begin_=total_begin;result.total_count_=total.size;result.ready_=true;
           output=static_cast<record_exact_histogram&&>(result);return true;
         }

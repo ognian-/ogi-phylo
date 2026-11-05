@@ -3,6 +3,7 @@
 
 namespace ogi_phylo {
 namespace rs_scaffold_detail {struct domain;}
+namespace rs_chart_session_detail {struct core;struct batch;}
 // Query-owned LEFT attached responses only: no outside D, UA, TOTAL or UB.
 struct rs_part_left_cache_metrics {
   uint64_t entries{},rows{},payload_bytes{},charge_bytes{},work{},binding_work{};
@@ -77,6 +78,9 @@ enum class rs_part_bound_policy : uint8_t { complete,tile_prefix };
 // its tuple DP and full verification. The authored command passes remaining
 // limits across selector, initialization and materialization cumulatively.
 class rs_part_family {
+  friend class rs_chart_session;
+  friend struct rs_chart_session_detail::core;
+  friend struct rs_chart_session_detail::batch;
   struct state;state* data_{};bool attempted_{};
   using pair_display=rs_part_pair_display_metrics;
   enum class finish_policy : uint8_t {owned_display,numeric_selection,prepared_numeric_selection};

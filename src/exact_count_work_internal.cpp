@@ -1,52 +1,49 @@
 #include "exact_count_work_internal.hpp"
-#include <ogi/capacity_plan.hpp>
 
 namespace ogi_phylo::exact_count_work_detail {
+namespace {
+void release(void* context,void* data) noexcept {
+  static_cast<memory_budget*>(context)->deallocate(data);
+}
+}
+ogi::natural_storage_release release_binding(memory_budget& memory) noexcept {return {&memory,release};}
 
 bool limb_work::copy_plan(size_t count,size_t width,uint64_t& bytes,uint64_t& after) noexcept {
   return (checked_mul(count,width,bytes)&&checked_add(observed_.copied_bytes,bytes,after))||
     reject(work_failure::copy_overflow);
 }
 
-bool limb_work::reserve_words(buffer<uint32_t>& out,size_t required,size_t limit,error& err) noexcept {
-  if(required<=out.capacity())return true;
-  const auto capacity=ogi::try_geometric_capacity(out.capacity(),required,limit,16);
-  if(!capacity)return reject(work_failure::storage_limit);
-  const auto moved=out.size();uint64_t bytes{},after{},growth{};
-  if(cancelled()||!room(moved)||!copy_plan(moved,sizeof(uint32_t),bytes,after))return false;
-  if(!checked_add(observed_.growth_copied_bytes,bytes,growth))return reject(work_failure::growth_overflow);
-  if(!out.reserve(*capacity,err))return reject(work_failure::allocator_failure);
-  // buffer::reserve has copied and note_copy'd the old live range. Record it
-  // immediately: no later fallible/cancellation gate can erase actual work.
-  observed_.work_units+=moved;observed_.count_limb_work+=moved;observed_.count_limb_copies+=moved;
-  observed_.copied_bytes=after;observed_.growth_copied_bytes=growth;return true;
+bool limb_work::storage_failure(ogi::natural_storage_errc reason) noexcept {
+  if(reason==ogi::natural_storage_errc::storage_limit)return reject(work_failure::storage_limit);
+  if(reason==ogi::natural_storage_errc::allocation_failure)return reject(work_failure::allocator_failure);
+  if(reason==ogi::natural_storage_errc::extent_overflow)return reject(work_failure::pool_overflow);
+  return false; // interrupted already has its exact callback failure cause.
 }
-
-bool limb_work::append_words(buffer<uint32_t>& out,ogi::span<const uint32_t> source,
-    size_t& begin,error& err) noexcept {
-  const auto limit=__SIZE_MAX__/sizeof(uint32_t);
-  const auto start=out.size();
-  if(start>limit||source.count>limit-start)return reject(work_failure::pool_overflow);
-  begin=start;
-  if(!reserve_words(out,start+source.count,limit,err)||cancelled())return false;
-  for(size_t i=0;i<source.count;++i){
-    uint64_t bytes{},after{};
-    if(!copy_plan(1,sizeof(uint32_t),bytes,after)||!limb(&observed_.count_limb_copies))return false;
-    // The full reserve prevents push from growing. Each completed push adds
-    // one initialized word; a denied step leaves no uninitialized live tail.
-    if(!out.push(source.data[i],err))return reject(work_failure::allocator_failure);
-    memory_.note_copy(bytes);observed_.copied_bytes=after;
+void* storage_call::allocate(void* context,ogi::size_t bytes) noexcept {
+  auto& self=*static_cast<storage_call*>(context);
+  return self.work_.memory_.allocate(bytes,self.err_,self.scratch_);
+}
+bool storage_call::admit(void* context,ogi::natural_storage_event event,ogi::size_t words) noexcept {
+  auto& self=*static_cast<storage_call*>(context);auto& work=self.work_;
+  if(event==ogi::natural_storage_event::checkpoint)return !work.cancelled();
+  if(event==ogi::natural_storage_event::growth){
+    if(work.cancelled()||!work.room(words)||!work.copy_plan(words,sizeof(uint32_t),self.bytes_,self.after_))return false;
+    return checked_add(work.observed_.growth_copied_bytes,self.bytes_,self.growth_)||
+      work.reject(work_failure::growth_overflow);
   }
-  return true;
+  // Copy-byte overflow precedes cancellation/WORK, as in the old append.
+  if(!work.copy_plan(words,sizeof(uint32_t),self.bytes_,self.after_)||
+     !work.spend(words,work.observed_.count_limb_work))return false;
+  work.observed_.count_limb_copies+=words;return true;
 }
-
-bool arithmetic_scratch::prepare(limb_work& work,size_t required,size_t limit,
-    ogi::span<uint32_t>& output,error& err) noexcept {
-  if(!work.reserve_words(storage_,required,limit,err)||work.cancelled())return false;
-  // Default initialization starts scalar lifetimes without storing values.
-  // Both kernels write every scratch word before reading it.
-  for(size_t i=0;i<required;++i)::new(static_cast<void*>(storage_.data()+i)) uint32_t;
-  output={storage_.data(),required};return true;
+void storage_call::observe(void* context,ogi::natural_storage_event event,ogi::size_t words) noexcept {
+  auto& self=*static_cast<storage_call*>(context);auto& work=self.work_;
+  if(event==ogi::natural_storage_event::growth){
+    work.observed_.work_units+=words;work.observed_.count_limb_work+=words;
+    work.observed_.count_limb_copies+=words;work.observed_.growth_copied_bytes=self.growth_;
+  }else if(event!=ogi::natural_storage_event::copy)return;
+  if(words)work.memory_.note_copy(self.bytes_);
+  work.observed_.copied_bytes=self.after_;
 }
 
 bool limb_work::natural_step(void* context,ogi::natural_step kind) noexcept {

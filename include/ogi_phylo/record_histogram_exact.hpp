@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/sampling.hpp>
+#include <ogi/owned_natural.hpp>
 
 namespace ogi_phylo {
 
@@ -36,7 +37,7 @@ struct row { uint64_t score{};size_t begin{},count{}; };
 // apply to each exact normalized count, including TOTAL, not polynomial SUPPORT.
 class record_exact_histogram {
   buffer<record_histogram_detail::row> rows_{};
-  buffer<uint32_t> limbs_{};
+  ogi::owned_natural_words limbs_{};
   size_t total_begin_{},total_count_{};
   bool ready_{};
   friend class mutation_record_plan;
@@ -48,7 +49,7 @@ class record_exact_histogram {
   record_exact_histogram& operator=(record_exact_histogram&& other) noexcept {
     if(this!=&other){
       rows_=static_cast<buffer<record_histogram_detail::row>&&>(other.rows_);
-      limbs_=static_cast<buffer<uint32_t>&&>(other.limbs_);
+      limbs_=static_cast<ogi::owned_natural_words&&>(other.limbs_);
       total_begin_=other.total_begin_;total_count_=other.total_count_;ready_=other.ready_;
       other.total_begin_=other.total_count_=0;other.ready_=false;
     }
@@ -75,7 +76,7 @@ class record_exact_histogram {
 // Cancellation/capacity/work/allocation errors preserve fresh output and frozen
 // SOURCE/PREP; report retains the actual admitted prefix. Arithmetic scratch may
 // change, but never partially publishes an updated coefficient or final result.
-// No generic Libogi bigint, decimal formatting, wide score key or sampler port
-// is claimed by this consumer-local native API.
+// Libogi owns limb storage and arithmetic workspace; decimal formatting, wide
+// score keys and a sampler/ranking extension are not provided by this API.
 
 } // namespace ogi_phylo
