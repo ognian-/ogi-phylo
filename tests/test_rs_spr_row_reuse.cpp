@@ -341,7 +341,11 @@ void bounds(const rs_fold& source, const truth& expected, const fixture::domain&
 
 void row_prefixes(const rs_fold& source, const truth& expected, const fixture::domain& data, const rs_spr_metrics& complete) {
   uint64_t full_work=complete.work;
-  if(complete.frozen_outside_cache_ready)full_work=complete.work+4*complete.frozen_outside_reuse_cells-complete.frozen_outside_cache_init_work-complete.frozen_outside_cache_encode_work-(6*complete.frozen_outside_node_class_cells-5*complete.classes);
+  if(complete.frozen_outside_cache_ready){
+    // Actual authored domain: first cold batch owns30 of unchanged total J89.
+    CHECK(complete.classes==4&&complete.frozen_outside_reuse_cells==89);
+    full_work=complete.work+complete.frozen_outside_reuse_cells+3*30-complete.frozen_outside_cache_init_work-complete.frozen_outside_cache_encode_work-(6*complete.frozen_outside_node_class_cells-5*complete.classes);
+  }
   // Original getter/state prefixes use the declared inside-only fit.
   stage = "cold and warm patch-left/right and incoming getter prefixes";
   const auto probe = [&](uint64_t cap) {

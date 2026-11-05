@@ -172,7 +172,11 @@ attempt run(const rs_fold& source,const truth& expected,const fixture::domain& i
 }
 void gates(const rs_fold& source,const truth& expected,const fixture::domain& input,const rs_spr_metrics& complete){
   uint64_t full_work=complete.work;
-  if(complete.frozen_outside_cache_ready)full_work=complete.work+4*complete.frozen_outside_reuse_cells-complete.frozen_outside_cache_init_work-complete.frozen_outside_cache_encode_work-(6*complete.frozen_outside_node_class_cells-5*complete.classes);
+  if(complete.frozen_outside_cache_ready){
+    // Actual authored domain: first cold batch owns29 of unchanged total J107.
+    CHECK(complete.classes==3&&complete.frozen_outside_reuse_cells==107);
+    full_work=complete.work+complete.frozen_outside_reuse_cells+3*29-complete.frozen_outside_cache_init_work-complete.frozen_outside_cache_encode_work-(6*complete.frozen_outside_node_class_cells-5*complete.classes);
+  }
   // These legacy pair gates deliberately exercise the inside-only fallback.
   const auto threshold=[&](bool patch,uint64_t wanted){uint64_t low{},high=full_work;
     const auto probe=[&](uint64_t cap){auto limits=policy(2);limits.work.max_work=cap;++prefix_probes;const auto r=run(source,expected,input,limits,3795);CHECK(!r.ok);return patch?r.report.patched_node_class_cells:r.report.outside_node_class_cells;};
@@ -208,4 +212,4 @@ void checkpoint(){
   CHECK(!owner.current()&&!output.current()&&!writer.current()&&!reload_graph.current()&&!reload_fold.current()&&!query.current()&&!unlink(path));
 }
 }
-int main(){matrix();literal_cases();malformed_and_aliases();consumers();checkpoint();CHECK(checkpoints==1);printf("pair_join references=%llu mask_pairs=%llu matrix=%llu literals=%llu malformed=%llu aliases=%llu consumer_successes=%llu intended_incomplete=%llu geometry=%llu prefix_probes=%llu retired_checkpoints=%llu balanced_pair_cells=240 logical_pair_gates=960 balanced_frozen=282 balanced_patched=48 patch_gap=7 incoming_gap=6\n",static_cast<unsigned long long>(references),static_cast<unsigned long long>(mask_pairs),static_cast<unsigned long long>(matrix_checks),static_cast<unsigned long long>(literals),static_cast<unsigned long long>(malformed),static_cast<unsigned long long>(aliases),static_cast<unsigned long long>(successes),static_cast<unsigned long long>(incomplete),static_cast<unsigned long long>(geometry),static_cast<unsigned long long>(prefix_probes),static_cast<unsigned long long>(checkpoints));}
+int main(){matrix();literal_cases();malformed_and_aliases();consumers();checkpoint();CHECK(checkpoints==1);printf("pair_join references=%llu mask_pairs=%llu matrix=%llu literals=%llu malformed=%llu aliases=%llu consumer_successes=%llu intended_incomplete=%llu geometry=%llu prefix_probes=%llu retired_checkpoints=%llu balanced_pair_cells=240 general_pair_reference_gates=960 balanced_frozen=282 balanced_patched=48 patch_gap=7 incoming_gap=6\n",static_cast<unsigned long long>(references),static_cast<unsigned long long>(mask_pairs),static_cast<unsigned long long>(matrix_checks),static_cast<unsigned long long>(literals),static_cast<unsigned long long>(malformed),static_cast<unsigned long long>(aliases),static_cast<unsigned long long>(successes),static_cast<unsigned long long>(incomplete),static_cast<unsigned long long>(geometry),static_cast<unsigned long long>(prefix_probes),static_cast<unsigned long long>(checkpoints));}

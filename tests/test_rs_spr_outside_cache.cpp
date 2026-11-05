@@ -122,6 +122,8 @@ struct truth {
   // and cells with a nonzero sum of minima. No retired memo/history model.
   uint64_t direct_events[11][6]{};
   uint64_t patch_cells[11]{};
+  uint64_t incoming_cells[11]{},incoming_hits[11]{};
+  struct incoming_partition {uint64_t hot_cells{},cold_hits{},hot_hits{};};
   uint64_t grid[11][4]{};
   uint64_t first_hit_cell{},first_miss_cell{};
   truth(const char* shape,const fixture::domain& data):tree{oracle::authored_tree(shape)}{
@@ -247,6 +249,23 @@ struct truth {
           const auto old_a=whole_outside[unsigned(tree.nodes[id].parent)][c];
           const auto old_b=whole_inside[sibling(tree,id)][c];
           const bool hit=equal(actual_a,old_a)&&equal(actual_b,old_b);
+          ++incoming_cells[positive_ordinal];incoming_hits[positive_ordinal]+=hit;
+          if(!hit){
+            // The original parent/sibling predicate has already missed. Retain
+            // every minimizing state from independent four-state sums.
+            CHECK(actual_a.minimum<=tree.count&&actual_b.minimum<=tree.count);
+            const auto base=actual_a.minimum+actual_b.minimum;
+            uint64_t costs[4]{},minimum=none;
+            for(unsigned state=0;state<4;++state){
+              costs[state]=base+uint64_t(!(actual_a.mask&(1u<<state)))+uint64_t(!(actual_b.mask&(1u<<state)));
+              CHECK(costs[state]<=2*uint64_t(tree.count)+2);if(costs[state]<minimum)minimum=costs[state];
+            }
+            uint8_t states{};for(unsigned state=0;state<4;++state)if(costs[state]==minimum)states|=uint8_t(1u<<state);
+            const auto intersection=actual_a.mask&actual_b.mask;
+            const message direct{base+uint64_t(!intersection),uint8_t(intersection?intersection:(actual_a.mask|actual_b.mask))};
+            const message exhaustive{minimum,states};
+            CHECK(equal(direct,exhaustive)&&equal(exhaustive,outside[id][c]));
+          }
           if(same_row)CHECK(equal(actual_b,old_b));
           distinct_equal_cells+=!same_row&&equal(actual_b,old_b);
           parent_matched_distinct_equal_cells+=!same_row&&equal(actual_a,old_a)&&equal(actual_b,old_b);
@@ -283,6 +302,15 @@ struct truth {
   uint64_t hot_patch_cells(uint64_t batch)const{
     CHECK(batch);const auto cap=batch<best.eligible_cuts?batch:best.eligible_cuts;
     uint64_t out{};for(auto i=cap;i<best.eligible_cuts;++i)out+=patch_cells[i];return out;
+  }
+  incoming_partition incoming_counts(uint64_t batch)const{
+    CHECK(batch);const auto cap=batch<best.eligible_cuts?batch:best.eligible_cuts;
+    incoming_partition out{};
+    for(uint64_t i=0;i<best.eligible_cuts;++i){
+      if(i<cap)out.cold_hits+=incoming_hits[i];
+      else{out.hot_cells+=incoming_cells[i];out.hot_hits+=incoming_hits[i];}
+    }
+    return out;
   }
 };
 
@@ -422,7 +450,8 @@ void paired(const result& both,const result& fallback,const truth& value,const g
   CHECK(both.ok&&fallback.ok&&both.report.frozen_cache_ready&&fallback.report.frozen_cache_ready&&
         both.report.frozen_outside_cache_ready&&!fallback.report.frozen_outside_cache_bytes);
   const auto& a=both.report;const auto& b=fallback.report;
-  CHECK(a.work+4*value.hits==b.work+g.init+7*g.build-20&&
+  const auto incoming=value.incoming_counts(2);CHECK(incoming.cold_hits+incoming.hot_hits==value.hits);
+  CHECK(a.work+4*incoming.cold_hits+incoming.hot_hits==b.work+g.init+7*g.build-20&&
         a.reused_message_reads==b.reused_message_reads+g.build-4&&
         a.patched_message_reads==b.patched_message_reads&&
         a.reuse_plan_work==b.reuse_plan_work&&a.reuse_patch_work==b.reuse_patch_work&&
@@ -455,6 +484,9 @@ void literals(const truth& value,unsigned kind){
   }
   if(kind<3){
     static constexpr uint64_t patch_hot[]{32,48,8};CHECK(value.hot_patch_cells(2)==patch_hot[kind]);
+    static constexpr uint64_t incoming_hot[3][3]{{208,30,59},{176,36,52},{40,14,11}};
+    const auto incoming=value.incoming_counts(2);
+    CHECK(incoming.hot_cells==incoming_hot[kind][0]&&incoming.cold_hits==incoming_hot[kind][1]&&incoming.hot_hits==incoming_hot[kind][2]);
     static constexpr uint64_t saved_cells[3][4]{{26,19,19,0},{27,20,20,0},{7,4,4,0}};
     const uint64_t batch[]{1,2,3,64};
     for(unsigned i=0;i<4;++i)CHECK(value.hot_s(batch[i])==saved_cells[kind][i]);
@@ -513,11 +545,11 @@ void corpus(){
       const auto both=run(source,value,data,limits,g.minimum+g.charge+g.outside_charge);
       const auto fallback=run(source,value,data,limits,g.minimum+g.charge+g.outside_charge-1);
       paired(both,fallback,value,g);CHECK(run(source,value,data,policy(false)).ok);
-      if(kind==0)CHECK(both.report.work+2==fallback.report.work&&both.report.reused_message_reads==416&&
+      if(kind==0)CHECK(both.report.work==fallback.report.work+175&&both.report.reused_message_reads==416&&
                        both.report.patched_message_reads==64&&both.report.outside_node_class_cells==356);
-      if(kind==1)CHECK(both.report.work==fallback.report.work+2&&both.report.reused_message_reads==380&&
+      if(kind==1)CHECK(both.report.work==fallback.report.work+158&&both.report.reused_message_reads==380&&
                        both.report.patched_message_reads==128);
-      if(kind==2)CHECK(both.report.work==fallback.report.work+118);
+      if(kind==2)CHECK(both.report.work==fallback.report.work+151);
       CHECK(owner.current()==held);
     }
     CHECK(!owner.current());
@@ -525,6 +557,8 @@ void corpus(){
   stage="all unknown complete plateau";
   const auto unknown=observations(false,true);const truth zero{shapes[0],unknown};
   CHECK(!zero.best.score&&!zero.best.ua&&zero.best.moves==68&&zero.best.cut==none&&zero.hits==272);
+  const auto unknown_incoming=zero.incoming_counts(2);
+  CHECK(unknown_incoming.hot_cells==208&&unknown_incoming.cold_hits==64&&unknown_incoming.hot_hits==208);
   memory_budget owner{16*mib};
   {
     rs_fold source{};initialize(source,owner,shapes[0],zero,unknown);
@@ -532,7 +566,7 @@ void corpus(){
     const auto both=run(source,zero,unknown,policy());
     const auto fallback=run(source,zero,unknown,policy(),g.minimum+g.charge);
     paired(both,fallback,zero,g);CHECK(both.report.plateau&&!both.report.no_eligible&&
-                                     both.report.work+734==fallback.report.work);
+                                      both.report.work+110==fallback.report.work);
   }
   CHECK(!owner.current());
   stage="two leaf no eligible";const auto data=observations();const truth tiny{"(a,b)",data};
@@ -555,6 +589,8 @@ void uniform_direct(){
         value.best.cut==none&&value.best.moves==18&&!value.hot_s(2)&&
         value.hot_direct_count(2,0)==40&&value.hot_direct_count(2,1)==12);
   CHECK(value.hot_patch_cells(2)==8);
+  const auto incoming=value.incoming_counts(2);
+  CHECK(incoming.hot_cells==40&&incoming.cold_hits==26&&incoming.hot_hits==16);
   const uint64_t batch[]{1,2,3,64},counts[4][2]{{56,16},{40,12},{24,8},{0,0}};
   for(unsigned i=0;i<4;++i)for(unsigned event=0;event<2;++event)
     CHECK(value.hot_direct_count(batch[i],event)==counts[i][event]);
@@ -568,8 +604,8 @@ void uniform_direct(){
     CHECK(hot.ok&&cold.ok&&hot.report.plateau&&cold.report.plateau&&!hot.report.frozen_outside_cache_bytes);
     const auto& a=hot.report;const auto& b=cold.report;
     const auto saved_inside=(g.batches-1)*(5*value.tree.count-4)*4;
-    CHECK(a.work+saved_inside+3*value.hot_direct_count(2,0)+3*value.hot_patch_cells(2)==b.work+g.init+g.build&&
-          a.work+322==b.work&&a.reused_message_reads==b.reused_message_reads&&a.patched_message_reads==b.patched_message_reads&&
+    CHECK(a.work+saved_inside+3*value.hot_direct_count(2,0)+3*value.hot_patch_cells(2)+3*incoming.hot_cells==b.work+g.init+g.build&&
+          a.work+442==b.work&&a.reused_message_reads==b.reused_message_reads&&a.patched_message_reads==b.patched_message_reads&&
           a.reuse_plan_work==b.reuse_plan_work&&a.reuse_copy_bytes==b.reuse_copy_bytes&&
           a.materialized_nodes==b.materialized_nodes&&a.materialized_clade_members==b.materialized_clade_members&&
           a.topology_copy_bytes==b.topology_copy_bytes&&a.winner_materialized_nodes==b.winner_materialized_nodes&&
@@ -621,7 +657,7 @@ void boundaries(){
           !inside.report.frozen_outside_cache_bytes&&uncached.ok&&uncached.query_peak==4251&&
           !uncached.report.frozen_cache_bytes&&!uncached.report.frozen_outside_cache_bytes);
     const auto saved_inside=(g.batches-1)*(5*value.tree.count-4)*4;
-    CHECK(value.hot_s(2)==19&&inside.report.work+saved_inside+4*value.hot_s(2)+3*value.hot_direct_count(2,0)+3*value.hot_patch_cells(2)==
+    CHECK(value.hot_s(2)==19&&inside.report.work+saved_inside+4*value.hot_s(2)+3*value.hot_direct_count(2,0)+3*value.hot_patch_cells(2)+3*value.incoming_counts(2).hot_cells==
           uncached.report.work+g.init+g.build);
     CHECK(run(source,value,data,limits,4251).ok&&!run(source,value,data,limits,4250).ok);
     auto exact=limits;exact.work.max_work=full.report.work;
@@ -682,6 +718,25 @@ void boundaries(){
       const auto next=denied(edge+(mode?6:2));
       CHECK(next.outside_node_class_cells==outer.outside_node_class_cells+1);
     }
+    // Two completed cold cuts and the full baseline contribute72+44=116 cells.
+    // Hot cut2 breadth order starts10,6,9,0,1,8: node6/class0 misses at120;
+    // node8/class0 first hits at132 after12 preceding nonroot misses.
+    for(unsigned hit=0;hit<2;++hit){
+      const uint64_t cell=hit?132:120;
+      const auto edge=first([&](const auto& r){return r.outside_node_class_cells>=cell;});
+      const auto outer=denied(edge),got=denied(edge+1);
+      CHECK(outer.outside_node_class_cells==cell&&got.outside_node_class_cells==cell&&
+            outer.frozen_cache_ready&&outer.frozen_outside_cache_ready&&outer.frozen_cache_hits==1&&
+            outer.frozen_outside_node_class_cells==44&&outer.patched_node_class_cells==19&&
+            outer.target_class_cells==64&&outer.cuts_completed==2&&outer.moves_scored==16&&
+            reads(got)==reads(outer)+1&&outer.frozen_outside_reuse_cells==30&&
+            got.frozen_outside_reuse_cells==30+hit);
+      if(!hit){const auto kernel=denied(edge+2);
+        CHECK(kernel.outside_node_class_cells==cell&&reads(kernel)==reads(got)&&
+              kernel.frozen_outside_reuse_cells==got.frozen_outside_reuse_cells);}
+      const auto next=denied(edge+(hit?2:3));
+      CHECK(next.outside_node_class_cells==cell+1);
+    }
     const auto failed_allocation=run(source,value,data,limits,4547,16*mib,1);
     CHECK(!failed_allocation.ok&&failed_allocation.faults==1&&failed_allocation.report.frozen_cache_ready==false&&
       failed_allocation.report.frozen_cache_bytes==148&&failed_allocation.report.frozen_cache_init_work==66&&
@@ -701,7 +756,7 @@ void boundaries(){
 }
 int main(){
   corpus();uniform_direct();reordered_and_retired();boundaries();
-  CHECK(completed==23&&incomplete==prefix_calls+7&&reference_cells==1472&&edge_checks==8&&retirements==1);
+  CHECK(completed==23&&incomplete==prefix_calls+7&&reference_cells==1472&&edge_checks==10&&retirements==1);
   printf("outside_cache complete=%llu intended_incomplete=%llu independent_nonroot_cells=%llu ordered_edges=%llu public_prefix_calls=%llu retired_sources=%llu\n",
     static_cast<unsigned long long>(completed),static_cast<unsigned long long>(incomplete),
     static_cast<unsigned long long>(reference_cells),static_cast<unsigned long long>(edge_checks),

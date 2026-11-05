@@ -139,7 +139,7 @@ void tiny(){
     oracle::same_topology(source,tree,true);tiny_observations(source,data);const auto baseline=owner.current();
     const auto direct=tiny_run(source,data,expected,16*mib,false);
     const auto packed=tiny_run(source,data,expected,3331,true),inside=tiny_run(source,data,expected,3330,true);
-    CHECK(direct.work&&packed.work==inside.work+118&&packed.reuse_buffer_bytes==inside.reuse_buffer_bytes+100&&
+    CHECK(direct.work&&packed.work==inside.work+151&&packed.reuse_buffer_bytes==inside.reuse_buffer_bytes+100&&
           packed.reused_message_reads==inside.reused_message_reads+24&&
           packed.patched_message_reads==inside.patched_message_reads&&
           packed.reuse_plan_work==inside.reuse_plan_work&&packed.reuse_patch_work==inside.reuse_patch_work&&
