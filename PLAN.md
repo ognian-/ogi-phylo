@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+## C318 / App350 selected — retained coherent chart/BnB continuation
+
+Retain an immutable ordered bank snapshot, compiled chart/domain, DFS/cursors, frozen caps and whole-verified incumbent across completed-prefix advances. A distinct chart archive restores against a matching durable BANK; it is explicitly not standalone. Validate ordered semantic/source-coordinate/alias-class identity, rebuild under separately bounded persistence work and continue without replaying searched prefixes or refueling search. Complete the final unwind before a quota yield. Preserve old one-call behavior and bank1–4/L3SPRST/L3DESCT formats.
+
+Bundle authored begin/advance/status/finish/drop/checkpoint/restore, independent open 14→13/pruning continuation fixtures and owned reload/retirement. Real full-pattern root closure remains an allowed result; no branching, score or timing gain is required. The utility track separately migrates both exact-count storage/result lifecycles without changing scientific recurrences or numeric kernels.
+
+Actual credit **4/10**; canonical source admission awaits joint contract/inventory freeze. C318 is the accumulated ASan/UBSan checkpoint before C319; relevant new ownership checks are immediate. [Selected four outcomes](../ogi-phylo-results/campaign318-larch350.32jncvux/selection.json).
+
 ## C317 / App349 qualified — resident descent and durable current topology
 
 A resident full-pattern SPR descent now retains verified current topology across bounded advances and repeated sweeps. Only complete, freshly whole-verified strict TOTAL improvements promote. Both topology-dependent caches retire before the next sweep, and two persistent output budgets permit current/staged overlap. One frozen WORK allowance includes controller admission, attempted sweeps and every actual inner prefix; yield, promotion and restore never refuel it.
