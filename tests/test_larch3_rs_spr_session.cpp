@@ -204,7 +204,7 @@ bool create_named(l::workspace& w,named_kind kind,const char* name,const char* p
       return w.create_rs_fold(name,source.raw,rs_normalization::input_order_left_comb,{},out.fold,r,err);
     }
     case named_kind::run: {
-      const uint64_t roots[]{1};return w.begin_run(name,tree,roots,1,1,1,2718,out.run,err);
+      return w.begin_run(name,tree,larch3_test::roots,4,1,1,2718,out.run,err);
     }
     case named_kind::merger: {
       l::resident_merger_begin_report r{};return w.begin_merger(name,tree,out.merger,r,err);
