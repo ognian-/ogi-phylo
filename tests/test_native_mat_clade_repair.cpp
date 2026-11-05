@@ -4,6 +4,8 @@
 #include <ogi_phylo/rs_fold.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/input.hpp>
+#include <ogi_phylo/sampling.hpp>
+#include "fitch_fixture.hpp"
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,7 +61,7 @@ void unchanged(const fixture& f,const wire& before){CHECK(f.bytes.size==before.s
 void edge_science(const graph& g,const fixture& f,bool remapped){
   CHECK(g.edges.size()==f.count);for(unsigned i=0;i<f.count;++i){const auto& actual=g.edges[i];const auto& expected=f.edges[i];CHECK(actual.source_id==int64_t(100+i)&&g.nodes[actual.parent].source_id==int64_t(expected.parent)&&g.nodes[actual.child].source_id==int64_t(expected.child)&&actual.clade==(remapped?f.expected[i]:expected.clade));uint32_t bits{},want{};const auto weight=i?float(i+1):-0.0f;memcpy(&bits,&actual.weight,4);memcpy(&want,&weight,4);CHECK(bits==want);CHECK(actual.mutation_count==(expected.state?2u:0u));for(uint64_t j=0;j<actual.mutation_count;++j){const auto& m=g.mutations[actual.mutation_begin+j];CHECK(m.position==int32_t(j+1)&&m.parent==0&&m.allele_count==1&&g.alleles[m.alleles_begin]==int32_t(expected.state));}}
 }
-void full_science(const graph& g,const fixture& f){
+void fold_tree_science(const graph& g,const fixture& f){
   memory_budget memory{16*mib},query{8*mib};error e{};
   static constexpr uint8_t reference[]{'A','A','A','C'},identity[]{'r',0,'m','a','t'};CHECK(g.reference_sequence.size==sizeof reference&&g.reference_id.size==sizeof identity);for(size_t i=0;i<sizeof reference;++i)CHECK(g.strings[g.reference_sequence.offset+i]==reference[i]);for(size_t i=0;i<sizeof identity;++i)CHECK(g.strings[g.reference_id.offset+i]==identity[i]);
   {rs_fold fold{};rs_fold_metrics built{};CHECK(fold.initialize(g,{.memory=&memory},rs_normalization::input_order_left_comb,{},built,e));CHECK(fold.observations().leaf_count()==f.logical&&fold.observations().site_count()==4&&fold.observations().class_count()==3);uint64_t weight{};for(uint64_t c=0;c<3;++c){const auto* info=fold.observations().class_info(c);CHECK(info&&info->weight>0&&info->weight<=2);weight+=info->weight;}CHECK(weight==4&&fold.observations().site_class(1)==fold.observations().site_class(2)&&fold.observations().class_info(fold.observations().site_class(1))->weight==2&&fold.observations().class_info(fold.observations().site_class(3))->weight==1&&fold.observations().class_info(fold.observations().site_class(4))->weight==1);
@@ -67,11 +69,29 @@ void full_science(const graph& g,const fixture& f){
     rs_score_metrics score{};CHECK(fold.score({},score,e,&query)&&score.completed&&score.score==f.total&&score.ua_score==f.ua&&!query.current());
   }CHECK(!memory.current());
 }
+void full_science(const graph& source,const fixture& f){
+  // Observe the ENTIRE repaired DAG first; sampling must not replace these
+  // all-leaf observations with the states of only one chosen display.
+  static constexpr uint8_t reference[]{'A','A','A','C'},identity[]{'r',0,'m','a','t'};CHECK(source.reference_sequence.size==sizeof reference&&source.reference_id.size==sizeof identity);for(size_t i=0;i<sizeof reference;++i)CHECK(source.strings[source.reference_sequence.offset+i]==reference[i]);for(size_t i=0;i<sizeof identity;++i)CHECK(source.strings[source.reference_id.offset+i]==identity[i]);
+  unsigned full_seen{},alias_seen{};
+  for(uint64_t node=0;node<source.nodes.size();++node)if(source.nodes[node].kind==node_kind::leaf){const auto& leaf=source.nodes[node];CHECK(leaf.sample_count);
+    for(uint64_t i=0;i<leaf.sample_count;++i){const auto name=source.samples[leaf.samples_begin+i];CHECK(name.size>=2);const auto matches=[&](const uint8_t* expected,size_t length){if(name.size!=length)return false;for(size_t k=0;k<length;++k)if(source.strings[name.offset+k]!=expected[k])return false;return true;};const auto letter=source.strings[name.offset];CHECK(letter>='a'&&letter<='d');const auto bit=1u<<unsigned(letter-'a');char original[64]{};const auto n=snprintf(original,sizeof original,"%c-original-complete-leaf-name",letter);if(matches(reinterpret_cast<const uint8_t*>(original),size_t(n))){CHECK(!(full_seen&bit));full_seen|=bit;}else{uint8_t alias[64]{};const auto k=snprintf(reinterpret_cast<char*>(alias),sizeof alias,"%c-condensed-complete-alias",letter);alias[k]=0;alias[k+1]='X';CHECK(f.aliases&&matches(alias,size_t(k+2))&&!(alias_seen&bit));alias_seen|=bit;}
+      for(unsigned site=1;site<=4;++site){const auto expected=site<=2?unsigned(letter-'a'+1)%4:site==3?0u:1u;CHECK(fitch_test::base(source,node,int32_t(site))==int32_t(expected));}}
+  }CHECK(full_seen==f.name_mask&&alias_seen==(f.aliases?f.name_mask:0u));
+  memory_budget tree_memory{16*mib},validation_memory{8*mib};
+  {tree_sampler sampler{};graph tree{};sampling_metrics sampled{};error e{};
+    CHECK(sampler.initialize(source,{.memory=&validation_memory},e)&&sampler.sample(1979,12,tree,{.memory=&tree_memory},sampled,e)&&sampler.verify(tree,{.memory=&validation_memory},e));
+    for(uint64_t node=0;node<tree.nodes.size();++node)CHECK(tree.nodes[node].incoming_count==uint64_t(node!=tree.root));
+    // The closed fixtures have equal observations in every alternative. Their
+    // literal normalized TREE TOTAL/UA witnesses therefore remain unchanged.
+    fold_tree_science(tree,f);
+  }CHECK(!tree_memory.current()&&!validation_memory.current());
+}
 void star_weights(const graph& g){CHECK(g.edges.size()==5);unsigned leaves{},root_edges{};for(uint64_t i=0;i<g.edges.size();++i){const auto& edge=g.edges[i];float expected=-0.0f;if(g.nodes[edge.child].kind==node_kind::leaf){const auto& node=g.nodes[edge.child];CHECK(node.sample_count&&g.samples[node.samples_begin].size);const auto letter=g.strings[g.samples[node.samples_begin].offset];CHECK(letter>='a'&&letter<='d');expected=float(letter-'a'+2);++leaves;}else{CHECK(edge.parent==g.root);++root_edges;}uint32_t actual{},want{};memcpy(&actual,&edge.weight,4);memcpy(&want,&expected,4);CHECK(actual==want);}CHECK(leaves==4&&root_edges==1);}
 void positive(unsigned kind,bool aliases,storage_backend storage,uint32_t workers){
   stage="raw MAT repair exact set classes, aliases, source bytes, dense order and full science";const auto f=make(kind,aliases);const auto before=f.bytes;memory_budget memory{32*mib};
   {graph g{};error e{};const load_options options{.memory=&memory,.storage=storage,.workers=workers};CHECK(load_native(f.bytes.view(),options,g,e));unchanged(f,before);CHECK(!g.finalized&&g.metrics.native_clade_groups_repaired==f.groups&&g.metrics.native_clade_edges_reassigned==f.reassigned);edge_science(g,f,f.groups!=0);CHECK(finalize_graph(g,options,e));
-    if(f.valid){CHECK(validate_semantics(g,options,e)&&validate_semantics_dense(g,options,e));if(kind!=2)full_science(g,f);}
+    if(f.valid){CHECK(validate_semantics(g,options,e)&&validate_semantics_dense(g,options,e));full_science(g,f);}
     else{CHECK(!validate_semantics(g,options,e)&&e.code==errc::invalid_graph);CHECK(!validate_semantics_dense(g,options,e));}
     CHECK(!memory.scratch_current());++imported;
   }CHECK(!memory.current());
