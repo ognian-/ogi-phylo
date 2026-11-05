@@ -1,5 +1,6 @@
 #include <ogi_phylo/rs_spr.hpp>
 #include "rs_spr_internal.hpp"
+#include "rs_spr_session_internal.hpp"
 #include "rs_fold_internal.hpp"
 #include "rs_envelope_internal.hpp"
 #include "rs_attached_minimum.hpp"
@@ -359,31 +360,6 @@ bool rs_fold::spr_sweep_from(const rs_fold& source,const load_options& output,me
   report.selected_cut=selected_cut;report.selected_target=selected_target;report.score=best;report.ua_score=saved_ua;
   return true;
 }
-struct rs_spr_session::state {
-  memory_budget& query;
-  rs_fold source;
-  rs_spr_limits limits{};
-  rs_spr_session_metrics progress{};
-  fixed_tree whole;
-  buffer<uint64_t> index,subtree;
-  rs_spr_detail::reuse_state* engine{};
-  rs_spr_detail::sweep_rank rank{};
-  uint64_t search_begin{};
-  explicit state(memory_budget& memory) noexcept:query{memory},whole{memory},index{memory,true},subtree{memory,true}{}
-  ~state(){retire_engine();}
-  void synchronize() noexcept {
-    if(engine){progress.next_source=engine->next;progress.completed_batches=engine->completed_batches;
-      progress.neighborhood_complete=engine->complete;}
-    progress.sweep.search_work=progress.sweep.work-search_begin;
-  }
-  void retire_engine() noexcept {
-    if(engine){engine->~reuse_state();query.deallocate(engine);engine=nullptr;}
-  }
-  void retire_tree() noexcept {
-    whole.nodes=buffer<rs_context_detail::fixed_node>{query,true};whole.children=buffer<uint64_t>{query,true};
-    whole.members=buffer<uint64_t>{query,true};index=buffer<uint64_t>{query,true};subtree=buffer<uint64_t>{query,true};
-  }
-};
 rs_spr_session::~rs_spr_session(){reset();}
 void rs_spr_session::reset() noexcept {
   if(state_){state_->~state();memory_->deallocate(state_);state_=nullptr;}

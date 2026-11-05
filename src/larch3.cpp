@@ -120,10 +120,11 @@ static_assert(uint64_t(command_kind::merger_optimize_random_begin) == grammar_de
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
 // The independently described kind53 instead owns word5 as TEMP_MILLI.
-// Path commands have one name, leaving words3/4 free. Word14 forwards the
+// Ordinary path commands have one name, leaving words3/4 free. The typed
+// two-name path action uses words9/10/11 instead. Word14 forwards the
 // nearest constant owner, or links a constant record to its prior constant.
 constexpr size_t environment_word = 14;
-// Only constants and one-name path commands use this tagged layout. A path
+// Constants and ordinary one-name path commands use this tagged layout. A path
 // borrows its original quoted literal by full owner generation, never by pointer.
 constexpr size_t path_owner_word = 7, constant_type_word = 15;
 constexpr size_t save_format_word = 8;
@@ -1166,11 +1167,11 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       syntax.words[save_format_word] = uint64_t(object.format);
     if (object.path_form != grammar_detail::object_path::none) {
       const auto token = context.token_at(object.path.begin);
-      syntax.words[path_begin_word] = token.source.begin - origin;
-      syntax.words[path_end_word] = token.source.end - origin;
+      syntax.words[object.path_word] = token.source.begin - origin;
+      syntax.words[object.path_word+1] = token.source.end - origin;
       syntax.words[constant_type_word] = uint64_t(object.path_form);
       if (object.path_form == grammar_detail::object_path::quoted)
-        syntax.words[path_owner_word] = pack_owner(context.subject().handle);
+        syntax.words[object.path_owner_word] = pack_owner(context.subject().handle);
     }
     delta.narrow(object.candidates);
     if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
@@ -1290,7 +1291,7 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::import_vcf)) {
+  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::two_names_output_named)) {
     diagnostics.fail("invalid object command native grammar binding", context.subject().source);
     return failed();
   }
@@ -1300,9 +1301,10 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
       ? pack_owner(predecessor) : inputs[1].words[environment_word];
   value.words[environment_word] = environment;
   const auto mode = object_action(action);
+  const bool two_path=mode==object_action::two_names_output_quoted||mode==object_action::two_names_output_named;
   if (mode == object_action::zero_names) return native_result::ready;
   const bool list = mode == object_action::name_list || mode == object_action::prefixed_name_list;
-  const auto names = list ? value.words[list_name_count_word] : mode == object_action::fixed_two_names || mode==object_action::import_vcf ? 2 : 1;
+  const auto names = list ? value.words[list_name_count_word] : mode == object_action::fixed_two_names || mode==object_action::import_vcf || two_path ? 2 : 1;
   if (!names || names > 5) {
     diagnostics.fail("invalid object command name count", context.subject().source); return failed();
   }
@@ -1342,29 +1344,30 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
   }
   if (mode == object_action::one_name || mode == object_action::fixed_two_names || list)
     return native_result::ready;
-  const auto begin = value.words[path_begin_word], end = value.words[path_end_word];
+  const auto begin_word=two_path?9u:unsigned(path_begin_word),owner_word=two_path?11u:unsigned(path_owner_word);
+  const auto begin = value.words[begin_word], end = value.words[begin_word+1];
   const ckit::span use{context.subject().source.begin + size_t(begin),
                        context.subject().source.begin + size_t(end)};
   if (begin > end || end > source.size) {
     diagnostics.fail("invalid path span", use); return failed();
   }
   constant_value path{};
-  if (mode == object_action::input_named || mode == object_action::output_named) {
+  if (mode == object_action::input_named || mode == object_action::output_named || mode==object_action::two_names_output_named) {
     if (!named_constant(context, diagnostics, environment,
           {source.data + size_t(begin), size_t(end - begin)}, use, path)) return failed();
     if (path.type != constant_type::path) {
       diagnostics.fail("path argument requires a path constant", use); return failed();
     }
-  } else path = {constant_type::path,0,begin,end,value.words[path_owner_word]};
+  } else path = {constant_type::path,0,begin,end,value.words[owner_word]};
   ckit::text_view text{}; error err{};
   if (!anchored_path(context, diagnostics, path, use, text)) return failed();
   const bool allow_dash = mode == object_action::input_quoted || mode == object_action::input_named;
   if (!decode_path(text, nullptr, err, allow_dash)) {
     diagnostics.fail(err.message, use); return failed();
   }
-  value.words[path_begin_word] = path.begin;
-  value.words[path_end_word] = path.end;
-  value.words[path_owner_word] = path.owner;
+  value.words[begin_word] = path.begin;
+  value.words[begin_word+1] = path.end;
+  value.words[owner_word] = path.owner;
   value.words[constant_type_word] = uint64_t(constant_type::path);
   value.words[numeric_count_word] = value.words[numeric_word] = 0;
   return native_result::ready;
@@ -1383,7 +1386,7 @@ void resolve_object_command(ckit::context& context, ckit::delta& delta,
     {context.subject().handle,true}, {native.predecessor,bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs,2,{},prepare_object_command,&native,uint16_t(grammar_detail::object_action::import_vcf)+1
+    inputs,2,{},prepare_object_command,&native,uint16_t(grammar_detail::object_action::two_names_output_named)+1
   };
   const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
@@ -3018,9 +3021,13 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     const auto search_file=kind==command_kind::stats&&
       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_checkpoint_continuation)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_search_restore));
+    const auto spr_file=kind==command_kind::stats&&
+      (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_checkpoint)||
+       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_restore));
     resolve_object_command(context,delta,imported?grammar_detail::text_import_semantics():
       bank_file?grammar_detail::rs_part_bank_file_semantics():
       search_file?grammar_detail::rs_search_file_semantics():
+      spr_file?grammar_detail::rs_spr_file_semantics():
       rs?grammar_detail::rs_command_semantics():grammar_detail::object_command_semantics()); return;
   }
   if (kind == command_kind::merge || kind == command_kind::fitch || kind == command_kind::merge_prepared ||
@@ -6029,6 +6036,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_spr_advance){expected.names=1;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_spr_status||query==grammar_detail::object_query::rs_spr_drop){expected.names=1;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_spr_finish){expected.names=2;expected.numbers=0;}
+    if(query==grammar_detail::object_query::rs_spr_restore){expected.names=2;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_sampled_round){expected.names=3;expected.numbers=4;}
     if(query==grammar_detail::object_query::rs_sampled_search){expected.names=2;expected.numbers=5;}
     if(query==grammar_detail::object_query::rs_sampled_search_continue){expected.names=2;expected.numbers=1;}
@@ -6805,6 +6813,45 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if(!response_numbers(output,source_fields,1,false))written=-1;
         }
         if(written>=0&&fputc('\n',output)==EOF)written=-1;
+      }
+    } else if(kind==command_kind::stats&&(query==grammar_detail::object_query::rs_spr_checkpoint||
+        query==grammar_detail::object_query::rs_spr_restore)){
+      const bool restore=query==grammar_detail::object_query::rs_spr_restore;
+      auto path_value=value;
+      if(restore){path_value.words[path_begin_word]=value.words[9];path_value.words[path_end_word]=value.words[10];path_value.words[path_owner_word]=value.words[11];}
+      if(!decode_owned_path(impl_->graph,path_value,path,err))return failed();
+      rs_spr_session_handle session{};resident_rs_spr_persistence_report report{};rs_spr_persistence_limits limits{};
+      if(restore){
+        rs_fold_handle carrier{};
+        if(!workspace.lookup_rs_fold(names[1],carrier,err)||
+           !workspace.restore_rs_spr_session(names[0],carrier,path,limits,session,report,err))return failed();
+      }else if(!workspace.lookup_rs_spr_session(names[0],session,err)||
+          !workspace.checkpoint_rs_spr_session(session,path,limits,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        const auto& persistence=report.persistence;const auto& progress=persistence.session;const auto& sweep=progress.sweep;
+        written=fprintf(output,"%s %s status=incomplete phase=paused scope=unfinished_fullpattern_spr trusted_saved_computation=1",
+          restore?"rs_spr_restore":"rs_spr_checkpoint",names[0]);
+        const response_number fields[]{
+          {"session",report.session.generation},{"source_slot",report.source.slot},{"source_generation",report.source.generation},
+          {"source_current",report.source_current},{"persistence_completed",persistence.completed},
+          {"archive_published",persistence.published},{"restored",persistence.restored},{"integrity_checked",persistence.integrity_checked},
+          {"carrier_matched",persistence.carrier_matched},{"cancelled",persistence.cancelled},
+          {"search_completed",sweep.completed},{"neighborhood_complete",progress.neighborhood_complete},
+          {"next_source",progress.next_source},{"advances",progress.advances},{"completed_batches",progress.completed_batches},
+          {"search_work",sweep.work},{"search_max_work",persistence.search_limits.work.max_work},
+          {"cuts_completed",sweep.cuts_completed},{"moves_scored",sweep.moves_scored},{"target_class_cells",sweep.target_class_cells},
+          {"seed_verified",sweep.seed_verified},{"seed_total",sweep.seed_score},{"seed_ua",sweep.seed_ua_score},
+          {"frozen_cache_bytes",sweep.frozen_cache_bytes},{"frozen_cache_ready",sweep.frozen_cache_ready},
+          {"frozen_outside_cache_bytes",sweep.frozen_outside_cache_bytes},{"frozen_outside_cache_ready",sweep.frozen_outside_cache_ready},
+          {"work",persistence.work},{"identity_work",persistence.identity_work},{"structure_work",persistence.structure_work},
+          {"cache_work",persistence.cache_work},{"io_work",persistence.io_work},{"rebuild_work",persistence.rebuild_work},
+          {"bytes",persistence.bytes},{"mapped_bytes",persistence.mapped_bytes},{"copy_bytes",persistence.copy_bytes},
+          {"saved_query_limit_bytes",persistence.saved_query_limit_bytes},{"io_peak_bytes",persistence.io_peak_bytes},
+          {"query_current_bytes",report.query.current_bytes},{"query_peak_bytes",report.query.peak_bytes},
+          {"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
     } else if(kind==command_kind::stats&&query>=grammar_detail::object_query::rs_spr_begin&&
         query<=grammar_detail::object_query::rs_spr_drop){
@@ -8725,6 +8772,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_spr_status(SESSION); inspect copied progress, source currentness and resource state.\n"
         "rs_spr_finish(DEST,SESSION); verify the full winner or retain the seed as incomplete.\n"
         "rs_spr_drop(SESSION); retire the search without revoking published outputs.\n"
+        "rs_spr_checkpoint(SESSION,PATH); exclusively save an unfinished completed-batch boundary.\n"
+        "rs_spr_restore(SESSION,CARRIER,PATH); validate saved computation against an exact owned carrier and resume its frozen WORK cap.\n"
         "rs_part_display(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,LEFT,RIGHT); materialize one fixed two-slot family tuple in the carrier context.\n"
         "rs_part_joint(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); exact OR of ordered binary partition products in the original frozen context.\n"
         "rs_part_bnb(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); same search with admissible left-prefix pruning.\n"

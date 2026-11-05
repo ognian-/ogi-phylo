@@ -388,6 +388,76 @@ bool workspace::drop_rs_spr_session(rs_spr_session_handle handle,error& err) noe
   if(!valid_rs_spr_session(handle,err))return false;
   clear_rs_spr_session();return true;
 }
+bool workspace::checkpoint_rs_spr_session(rs_spr_session_handle handle,const char* path,rs_spr_persistence_limits limits,
+    resident_rs_spr_persistence_report& report,error& err) noexcept {
+  report={};timer elapsed{report.total_ns};
+  if(!valid_rs_spr_session(handle,err))return false;
+  report.session=handle;report.source=spr_session_->source;
+  resident_rs_spr_session_report current{};if(!describe_rs_spr_session(current,err))return false;
+  report.source_current=current.source_current;report.query=current.query;
+  if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS SPR persistence needs a positive IO budget");
+  if(!checked_add(reserved_bytes(),options_.score_bytes,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS SPR checkpoint reservation overflows");
+  if(!admission(options_.score_bytes,false,err))return false;
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(limits.max_bytes>options_.input.max_input_bytes)limits.max_bytes=options_.input.max_input_bytes;
+  memory_budget io{options_.score_bytes};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();report.attempted=true;
+  const bool saved=spr_session_->value.checkpoint(path,io,limits,report.persistence,err);
+  report.io=budget_metrics(io);report.query=budget_metrics(spr_session_->query);report.published=saved;return saved;
+}
+bool workspace::restore_rs_spr_session(const char* name,rs_fold_handle source_handle,const char* path,
+    rs_spr_persistence_limits limits,rs_spr_session_handle& result,resident_rs_spr_persistence_report& report,error& err) noexcept {
+  report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(spr_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before restore");
+  if(spr_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS SPR session generation exhausted");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
+  const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
+  auto* source_budget=objects_[source_handle.slot].private_budget;
+  if(!source_budget)return fail(err,errc::invalid_graph,0,"RS SPR restore source has no backing budget holder");
+  if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS SPR restore needs positive query and IO budgets");
+  if(limits.max_bytes>options_.input.max_input_bytes)limits.max_bytes=options_.input.max_input_bytes;
+  if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
+  if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS SPR restore needs a nonempty file path");
+  struct stat archive{};
+  if(::stat(path,&archive))return fail(err,errc::io,0,"cannot inspect RS SPR restore archive");
+  if(!S_ISREG(archive.st_mode)||archive.st_size<0)
+    return fail(err,errc::malformed,0,"RS SPR restore needs a regular plain archive");
+  const auto input_bytes=uint64_t(archive.st_size);
+  if(input_bytes>limits.max_bytes)return fail(err,errc::resource_limit,input_bytes,"RS SPR archive byte limit reached");
+  // Reserve actual file pages, not the input cap. The native descriptor's
+  // fstat must fit this tightened bound before mmap, so growth after stat
+  // cannot exceed the reservation. The file remains unchanged during restore.
+  limits.max_bytes=input_bytes;
+  uint64_t extra{};
+  if(!checked_mul(options_.score_bytes,2,extra)||!checked_add(extra,input_bytes,extra)||
+      !checked_add(reserved_bytes(),extra,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"RS SPR restore input/query/IO reservation overflows");
+  if(!admission(extra,false,err))return false;
+  memory_budget io{options_.score_bytes};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();
+  auto* allocation=memory_->allocate(sizeof(rs_spr_session_owner),err);if(!allocation)return false;
+  auto* owner=::new(allocation) rs_spr_session_owner{options_.score_bytes};
+  owner->source=source_handle;owner->source_budget=source_budget;memcpy(owner->name,name,strlen(name)+1);
+  report.attempted=true;
+  bool restored=owner->value.restore(*source,path,owner->query,io,limits,report.persistence,err);
+  if(restored){
+    const auto& frozen=report.persistence.search_limits;
+    if(frozen.work.max_work>options_.max_node_site_work||frozen.max_classes>options_.max_active_sites||frozen.tile_classes>options_.tile_sites){
+      restored=false;report.persistence.completed=report.persistence.restored=false;
+      report.persistence.session={};
+      fail(err,errc::resource_limit,0,"RS SPR restored search exceeds current workspace limits");
+    }
+  }
+  report.io=budget_metrics(io);report.query=budget_metrics(owner->query);
+  if(!restored){owner->~rs_spr_session_owner();memory_->deallocate(owner);report.query.current_bytes=0;reclaim_rs_budgets();return false;}
+  spr_session_=owner;result={spr_session_generation_,this};report.session=result;
+  report.source_current=true;report.published=true;return true;
+}
 
 const char* workspace::rs_part_bank_name() const noexcept {return part_bank_?part_bank_->name:nullptr;}
 uint64_t workspace::rs_part_bank_reserved_bytes() const noexcept {return part_bank_?part_bank_->controller.limit():0;}

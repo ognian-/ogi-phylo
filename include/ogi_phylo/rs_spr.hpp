@@ -110,11 +110,32 @@ struct rs_spr_session_metrics {
   uint64_t next_source{},advances{},completed_batches{},retained_score{},retained_ua_score{};
   bool neighborhood_complete{},retained{},retained_is_seed{};
 };
+struct rs_spr_persistence_limits {
+  // Separate from the frozen search allowance: bytes, explicit field/cell
+  // validation and dead-scratch reconstruction. It never replays a prefix.
+  rs_limits work{100000000};
+  uint64_t max_bytes{uint64_t{1}<<30},max_record_bytes{uint64_t{64}<<20};
+  ogi::stop_token cancellation{};
+};
+struct rs_spr_persistence_metrics {
+  rs_spr_session_metrics session{};
+  rs_spr_limits search_limits{}; // Copied frozen values; cancellation is empty.
+  uint64_t work{},identity_work{},structure_work{},cache_work{},io_work{},rebuild_work{};
+  // bytes is encoded output extent on save, full mapped extent on restore;
+  // io_work includes integrity and decode inspections separately. Restore
+  // alone establishes integrity_checked/carrier_matched (save does not reread).
+  uint64_t bytes{},mapped_bytes{},copy_bytes{},io_peak_bytes{},query_peak_bytes{},saved_query_limit_bytes{};
+  bool attempted{},completed{},published{},restored{},cancelled{},integrity_checked{},carrier_matched{};
+  // Observed publisher state before its final fallback destructor cleanup;
+  // false temporary_cleaned does not assert a surviving temporary file.
+  bool temporary_created{},temporary_cleaned{};
+};
 // One fixed full-pattern neighborhood, continued only at completed cut batches.
 // QUERY and every backing budget outlive this owner; the named carrier may
 // retire after begin shares it. Numerical limits and cumulative WORK freeze at
 // begin. Cancellation/diagnostics/checked numerical views never escape a call.
-// Requires reuse_inside and cut_batch1..64. No process or mid-cut resume.
+// Requires reuse_inside and cut_batch1..64. Process continuation uses only the
+// validated paused checkpoint below; no mid-cut resume is supported.
 class rs_spr_session {
   struct state;
   state* state_{};memory_budget* memory_{};
@@ -142,6 +163,26 @@ class rs_spr_session {
   // Inspection/pre-admission failures hold report/output; admitted failures
   // report their actual prefix. Begin resets report even on failed admission.
   bool finish(rs_fold&,const load_options&,rs_spr_session_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Version1 saves only an unfinished paused boundary after a completed
+  // positive-cut batch. Explicit fields include exact carrier identity,
+  // compact caches, cursor/rank and frozen WORK. Integrity validates ordinary
+  // saver output, not forged computational history or scientific optimality.
+  // Checkpoint is observational, including on failure; publication is an
+  // exclusive owned temporary. No fsync/crash-durability guarantee is made.
+  bool checkpoint(const char*,memory_budget& io,rs_spr_persistence_limits,
+      rs_spr_persistence_metrics&,error&) const noexcept;
+  // Restore stages into an empty owner. CARRIER is an independently loaded
+  // exact ordered topology/name/reference/class/mask/site-map match. QUERY's
+  // limit must equal its saved limit; IO is distinct from QUERY/backings.
+  // Saved computation is trusted after strict integrity/shape checks; cached
+  // DP and past prefixes are not recomputed. Finish still freshly verifies
+  // the witness; completion covers that saved prefix plus executed suffix.
+  // Any failure/cancel leaves this owner empty. Persistence metrics reset on
+  // entry and describe actual admitted work; search WORK is never refueled.
+  // The plain regular archive remains unchanged throughout the synchronous
+  // read. Mapped file pages are reported separately from IO heap ownership.
+  bool restore(const rs_fold&,const char*,memory_budget& query,memory_budget& io,
+      rs_spr_persistence_limits,rs_spr_persistence_metrics&,error&) noexcept;
   void reset() noexcept;
 };
 } // namespace ogi_phylo

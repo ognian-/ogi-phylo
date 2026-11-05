@@ -762,6 +762,23 @@ constexpr clause rs_search_file_clauses[]{
   {rs_search_file_matches[3],3,uint16_t(object_action::output_named),0,{},false,true,0}
 };
 constexpr semantic_description rs_search_file_meaning{inputs,2,rs_search_file_clauses,4,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_spr_file_matches[][3]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_checkpoint)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_checkpoint)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_restore)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_restore)}}
+};
+constexpr clause rs_spr_file_clauses[]{
+  {rs_spr_file_matches[0],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {rs_spr_file_matches[1],3,uint16_t(object_action::output_named),0,{},false,true,0},
+  {rs_spr_file_matches[2],3,uint16_t(object_action::two_names_output_quoted),0,{},false,true,0},
+  {rs_spr_file_matches[3],3,uint16_t(object_action::two_names_output_named),0,{},false,true,0}
+};
+constexpr semantic_description rs_spr_file_meaning{inputs,2,rs_spr_file_clauses,4,command_key,ckit::fact_domain::semantic};
 constexpr predicate import_fasta_matches[]{
   {0,0,__UINT64_MAX__,load_kind},{0,15,__UINT64_MAX__,uint64_t(text_import_mode::fasta_newick)}
 };
@@ -1179,6 +1196,7 @@ expression_policy expression_command_policy(expression_action action) noexcept {
 }
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept {return rs_context_meaning;}
 ckit::grammar::semantic_description const& rs_spr_session_semantics() noexcept {return rs_spr_session_meaning;}
+ckit::grammar::semantic_description const& rs_spr_file_semantics() noexcept {return rs_spr_file_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_semantics() noexcept {return rs_part_bank_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_triple_semantics() noexcept {return rs_part_bank_triple_meaning;}
 ckit::grammar::semantic_description const& rs_sampled_round_semantics() noexcept {return rs_sampled_round_meaning;}

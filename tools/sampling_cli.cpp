@@ -7,6 +7,7 @@
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi/c_string_build.hpp>
+#include <ogi/owned_object_array.hpp>
 #include <ogi/format.hpp>
 #include <stdio.h>
 #include <sys/resource.h>
@@ -44,47 +45,23 @@ struct owned_job {
   graph output{};
   explicit owned_job(uint64_t limit) noexcept : memory{limit} {}
 };
-struct job_owner {
-  memory_budget& memory;
-  void* allocation{};
-  owned_job* values{};
-  size_t count{};
-  ~job_owner() {
-    while (count) values[--count].~owned_job();
-    memory.deallocate(allocation);
+struct owner_allocation {
+  memory_budget& memory;error& problem;
+  ogi::byte_callback_allocator provider() noexcept {
+    return {this,[](void* context,size_t bytes) noexcept -> void* {
+      auto& source=*static_cast<owner_allocation*>(context);
+      return source.memory.allocate(bytes,source.problem);
+    },[](void* context,void* memory) noexcept {
+      static_cast<owner_allocation*>(context)->memory.deallocate(memory);
+    }};
   }
 };
+using job_owner=ogi::owned_object_array<owned_job>;
 
 // Graph object storage is acquired before session admission. Their allocations
 // later borrow stable session-private budgets, so this owner is declared AFTER
 // the session and destroys every snapshot before those budgets can disappear.
-struct spr_graph_owner {
-  memory_budget& memory;
-  void* allocation{};
-  graph* values{};
-  size_t count{};
-  ~spr_graph_owner() {
-    while (count) values[--count].~graph();
-    memory.deallocate(allocation);
-  }
-  bool initialize(size_t size, error& err) {
-    uint64_t bytes{};
-    if (!checked_mul(size, sizeof(graph), bytes) ||
-        !checked_add(bytes, alignof(graph) - 1, bytes) || bytes > __SIZE_MAX__)
-      return fail(err, errc::overflow, 0, "sample SPR snapshot-owner span overflow");
-    allocation = memory.allocate(size_t(bytes), err);
-    if (!allocation) return false;
-    const auto address = reinterpret_cast<uintptr_t>(allocation);
-    values = reinterpret_cast<graph*>((address + alignof(graph) - 1) & ~(uintptr_t(alignof(graph)) - 1));
-    for (; count < size; ++count) ::new (static_cast<void*>(values + count)) graph{};
-    return true;
-  }
-  void retire() {
-    for (size_t slot = 0; slot < count; ++slot) {
-      values[slot].~graph(); ::new (static_cast<void*>(values + slot)) graph{};
-    }
-  }
-};
+using spr_graph_owner=ogi::owned_object_array<graph>;
 
 // This proof export reads the STORED selection directly. No graph is emitted,
 // no RNG runs again, and no source pointer is written to the file.
@@ -599,7 +576,23 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   if (run.export_workers > 1 && !export_records.resize(size_t(run.count), err)) return failed();
   buffer<sampling_spr_job> spr_records{memory, true};
   buffer<spr_result> spr_moves{memory, true};
-  spr_graph_owner spr_snapshots{memory};
+  owner_allocation snapshot_allocation{memory,err};spr_graph_owner spr_snapshots;
+  const auto prepare_snapshots=[&](size_t size) noexcept {
+    uint64_t bytes{};
+    if (!checked_mul(size,sizeof(graph),bytes)||
+        !checked_add(bytes,alignof(graph)-1,bytes)||bytes>__SIZE_MAX__)
+      return fail(err,errc::overflow,0,"sample SPR snapshot-owner span overflow");
+    if (!spr_snapshots.try_allocate(size,snapshot_allocation.provider())) {
+      if (err.code==errc::none) fail(err,errc::overflow,0,"sample SPR snapshot-owner span overflow");
+      return false;
+    }
+    for (size_t i=0;i<size;++i) if (!spr_snapshots.try_emplace_back())
+      return fail(err,errc::overflow,0,"sample SPR snapshot-owner span overflow");
+    return true;
+  };
+  const auto retire_snapshots=[&]() noexcept {
+    for (size_t i=0;i<spr_snapshots.size();++i) (void)spr_snapshots.try_reconstruct_at(i);
+  };
   uint64_t transcript_count{};
   if (run.spr_enabled && (!checked_mul(run.count, run.spr.moves, transcript_count) ||
       transcript_count > __SIZE_MAX__)) {
@@ -607,7 +600,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   }
   if (run.spr_enabled && (!spr_records.resize(size_t(run.count), err) ||
       !spr_moves.resize(size_t(transcript_count), err) ||
-      !spr_snapshots.initialize(size_t(run.count), err))) return failed();
+      !prepare_snapshots(size_t(run.count)))) return failed();
   sampling_session_options requested{};
   requested.graphs = options; requested.batch.memory = &memory;
   requested.batch.workers = run.workers; requested.batch.aggregate_owned_bytes = memory.limit();
@@ -656,7 +649,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
     uint64_t wave_spr_ns{}, wave_spr_work_ns{};
     if (ok && run.spr_enabled) {
       for (size_t slot = 0; slot < job_count; ++slot) {
-        spr_records[slot] = {.snapshot=spr_snapshots.values + slot,
+        spr_records[slot] = {.snapshot=spr_snapshots.data() + slot,
           .moves=run.spr.moves ? spr_moves.data() + slot * size_t(run.spr.moves) : nullptr,
           .move_capacity=size_t(run.spr.moves)};
       }
@@ -775,7 +768,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
     if (run.spr_enabled) {
       report_spr_wave(out, wave, spr_batch, wave_spr_ns, wave_spr_work_ns);
       if (!spr_ok) {
-        spr_snapshots.retire();
+        retire_snapshots();
         sprs.report(out, run.spr);
         integer(out, "sampling_spr_preflight_failed", !spr_batch.started);
         integer(out, "sampling_spr_error_code", unsigned(spr_error.code));
@@ -822,7 +815,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
         }
         spr_export_ns = sat_add(spr_export_ns, clock_ns() - export_started);
       }
-      spr_snapshots.retire();
+      retire_snapshots();
       if (!saved) {
         sprs.report(out, run.spr); integer(out, "sampling_spr_export_failed", 1);
         integer(out, "sampling_spr_exported_jobs", spr_exported_jobs);
@@ -976,21 +969,20 @@ int run_sampling(const char* path, const char* format, const char* reference_pat
   if (minimum_admission > memory.limit()) {
     fail(err, errc::resource_limit, 0, "sampling private quotas exceed aggregate owned-memory cap"); return failed();
   }
-  job_owner owner{memory};
-  owner.allocation = memory.allocate(size_t(owned_record_bytes), err);
-  if (!owner.allocation) return failed();
-  const auto address = reinterpret_cast<uintptr_t>(owner.allocation);
-  owner.values = reinterpret_cast<owned_job*>((address + alignof(owned_job) - 1) &
-                                             ~(uintptr_t(alignof(owned_job)) - 1));
-  for (size_t i = 0; i < size_t(run.count); ++i) {
-    ::new (static_cast<void*>(owner.values + i)) owned_job{run.job_bytes};
-    ++owner.count;
+  owner_allocation allocation{memory,err};job_owner owner;
+  if (!owner.try_allocate(size_t(run.count),allocation.provider())) {
+    if (err.code==errc::none) fail(err,errc::overflow,0,"sampling work-record size overflow");
+    return failed();
   }
+  for (size_t i = 0; i < size_t(run.count); ++i)
+    if (!owner.try_emplace_back(run.job_bytes)) {
+      fail(err,errc::overflow,0,"sampling work-record size overflow");return failed();
+    }
   buffer<sampling_job> jobs{memory};
   if (!jobs.resize(size_t(run.count), err)) return failed();
   for (size_t i = 0; i < size_t(run.count); ++i) {
-    auto job_options = options; job_options.memory = &owner.values[i].memory;
-    jobs[i] = {.id = run.start + i, .output = &owner.values[i].output, .options = job_options,
+    auto job_options = options; job_options.memory = &owner.data()[i].memory;
+    jobs[i] = {.id = run.start + i, .output = &owner.data()[i].output, .options = job_options,
       .consume = run.consume};
   }
   sampling_batch_options batch_options{};
@@ -1035,7 +1027,7 @@ int run_sampling(const char* path, const char* format, const char* reference_pat
   uint64_t scratch_peak = memory.scratch_peak(), allocations = memory.allocation_count();
   uint64_t copies = memory.tracked_copy_bytes();
   for (size_t i = 0; i < jobs.size(); ++i) {
-    const auto& budget = owner.values[i].memory;
+    const auto& budget = owner.data()[i].memory;
     owned_live = sat_add(owned_live, budget.current());
     owned_peak = sat_add(owned_peak, budget.peak());
     scratch_peak = sat_add(scratch_peak, budget.scratch_peak());
@@ -1089,6 +1081,6 @@ int run_sampling(const char* path, const char* format, const char* reference_pat
     report_job(out, jobs[i]);
     if (run.save_prefix) report_export(out, jobs[i].id, export_records[i]);
   }
-  if (dump && !dump_graph(owner.values[0].output, STDOUT_FILENO, err)) return failed();
+  if (dump && !dump_graph(owner.data()[0].output, STDOUT_FILENO, err)) return failed();
   return ferror(out) ? 1 : 0;
 }

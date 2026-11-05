@@ -6,6 +6,7 @@
 #include <ogi_phylo/scored_spr_session.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi/c_string_build.hpp>
+#include <ogi/owned_object_array.hpp>
 #include <ogi/io/owned_buffered_fd_sink.hpp>
 #include <errno.h>
 #include <fcntl.h>
@@ -55,18 +56,20 @@ uint64_t leaves(const graph& graph) {
 struct owned_job {
   memory_budget work_memory, output_memory;
   graph snapshot{}, output{};
-  explicit owned_job(uint64_t limit) : work_memory{limit}, output_memory{limit} {}
+  explicit owned_job(uint64_t limit) noexcept : work_memory{limit}, output_memory{limit} {}
 };
-struct owner_array {
-  memory_budget& memory;
-  void* allocation{};
-  owned_job* values{};
-  size_t count{};
-  ~owner_array() {
-    while (count) values[--count].~owned_job();
-    memory.deallocate(allocation);
+struct owner_allocation {
+  memory_budget& memory;error& problem;
+  ogi::byte_callback_allocator provider() noexcept {
+    return {this,[](void* context,size_t bytes) noexcept -> void* {
+      auto& source=*static_cast<owner_allocation*>(context);
+      return source.memory.allocate(bytes,source.problem);
+    },[](void* context,void* memory) noexcept {
+      static_cast<owner_allocation*>(context)->memory.deallocate(memory);
+    }};
   }
 };
+using owner_array=ogi::owned_object_array<owned_job>;
 void budget_metrics(FILE* out, const char* prefix, const memory_budget& memory) {
   char key[192]{};
   auto number = [&](const char* field, uint64_t value) {
@@ -702,15 +705,15 @@ int run_scored_spr(const char* path, const char* format, const char* reference_p
   if (private_limits > memory.limit()) {
     fail(err, errc::resource_limit, 0, "scored-SPR private quotas exceed aggregate cap"); return failed();
   }
-  owner_array owners{memory};
-  owners.allocation = memory.allocate(size_t(record_bytes), err);
-  if (!owners.allocation) return failed();
-  const auto address = reinterpret_cast<uintptr_t>(owners.allocation);
-  owners.values = reinterpret_cast<owned_job*>((address + alignof(owned_job) - 1) &
-                                              ~(uintptr_t(alignof(owned_job)) - 1));
-  for (size_t i = 0; i < size_t(run.candidates); ++i) {
-    ::new (static_cast<void*>(owners.values + i)) owned_job{run.job_bytes}; ++owners.count;
+  owner_allocation allocation{memory,err};owner_array owners;
+  if (!owners.try_allocate(size_t(run.candidates),allocation.provider())) {
+    if (err.code==errc::none) fail(err,errc::overflow,0,"scored-SPR record or quota arithmetic overflow");
+    return failed();
   }
+  for (size_t i = 0; i < size_t(run.candidates); ++i)
+    if (!owners.try_emplace_back(run.job_bytes)) {
+      fail(err,errc::overflow,0,"scored-SPR record or quota arithmetic overflow");return failed();
+    }
   buffer<scored_spr_job> jobs{memory}; buffer<scored_spr_proposal> proposals{memory};
   if (!jobs.resize(size_t(run.candidates), err) || !proposals.resize(size_t(proposal_count), err)) return failed();
   graph source{}; buffer<uint8_t> reference{memory};
@@ -745,7 +748,7 @@ int run_scored_spr(const char* path, const char* format, const char* reference_p
       !normalizer.verify(incumbent, normalized_options, run.algorithm, err, &normalized_validation)) return failed();
   const auto normalization_done = clock_ns();
   for (size_t i = 0; i < jobs.size(); ++i) {
-    auto& owner = owners.values[i];
+    auto& owner = owners.data()[i];
     auto work = options, output = options; work.memory = &owner.work_memory; output.memory = &owner.output_memory;
     jobs[i] = {.id = i, .incumbent = &incumbent, .snapshot = &owner.snapshot, .output = &owner.output,
       .options = {.snapshot = work, .output = output, .algorithm = run.algorithm,
@@ -762,8 +765,8 @@ int run_scored_spr(const char* path, const char* format, const char* reference_p
     // when requested, without overwriting the original diagnostic on failure.
     const auto original = err; error export_error{};
     uint64_t retained = add(memory.current(), normalization_memory.current());
-    for (size_t i = 0; i < owners.count; ++i)
-      retained = add(retained, add(owners.values[i].work_memory.current(), owners.values[i].output_memory.current()));
+    for (size_t i = 0; i < owners.size(); ++i)
+      retained = add(retained, add(owners.data()[i].work_memory.current(), owners.data()[i].output_memory.current()));
     memory_budget export_memory{retained < memory.limit() ? memory.limit() - retained : 0};
     scored_spr_selection unchanged{}; unchanged.score = normalized.score;
     if (!save_ledgers(jobs.data(), jobs.size(), unchanged, normalized.score, run.seed,
@@ -776,8 +779,8 @@ int run_scored_spr(const char* path, const char* format, const char* reference_p
   if (!select_scored_spr(jobs.data(), jobs.size(), normalized.score, selected, err)) return failed();
   const auto reduced = clock_ns();
   uint64_t retained = add(memory.current(), normalization_memory.current());
-  for (size_t i = 0; i < owners.count; ++i)
-    retained = add(retained, add(owners.values[i].work_memory.current(), owners.values[i].output_memory.current()));
+  for (size_t i = 0; i < owners.size(); ++i)
+    retained = add(retained, add(owners.data()[i].work_memory.current(), owners.data()[i].output_memory.current()));
   if (retained >= memory.limit()) {
     fail(err, errc::resource_limit, 0, "scored-SPR retained candidates leave no serial merge quota"); return failed();
   }

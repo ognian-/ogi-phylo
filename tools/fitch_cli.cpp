@@ -2,6 +2,7 @@
 
 #include <ogi_phylo/save_native.hpp>
 #include <ogi/c_string_build.hpp>
+#include <ogi/owned_object_array.hpp>
 #include <ogi/format.hpp>
 #include <ogi/io/owned_buffered_fd_sink.hpp>
 #include <errno.h>
@@ -44,16 +45,18 @@ struct owned_job {
   graph output{};
   explicit owned_job(uint64_t limit) noexcept : memory{limit} {}
 };
-struct job_owner {
-  memory_budget& memory;
-  void* allocation{};
-  owned_job* values{};
-  size_t count{};
-  ~job_owner() {
-    while (count) values[--count].~owned_job();
-    memory.deallocate(allocation);
+struct owner_allocation {
+  memory_budget& memory;error& problem;
+  ogi::byte_callback_allocator provider() noexcept {
+    return {this,[](void* context,size_t bytes) noexcept -> void* {
+      auto& source=*static_cast<owner_allocation*>(context);
+      return source.memory.allocate(bytes,source.problem);
+    },[](void* context,void* memory) noexcept {
+      static_cast<owner_allocation*>(context)->memory.deallocate(memory);
+    }};
   }
 };
+using job_owner=ogi::owned_object_array<owned_job>;
 
 class map_writer {
   buffer<uint8_t> bytes_;
@@ -199,16 +202,15 @@ int run_fitch(char* const* paths, int count, const char* format, const char* ref
   if (minimum_admission > memory.limit()) {
     fail(err, errc::resource_limit, 0, "Fitch private quotas exceed aggregate owned-memory cap"); return failed();
   }
-  job_owner owner{memory};
-  owner.allocation = memory.allocate(size_t(owned_record_bytes), err);
-  if (!owner.allocation) return failed();
-  const auto address = reinterpret_cast<uintptr_t>(owner.allocation);
-  owner.values = reinterpret_cast<owned_job*>((address + alignof(owned_job) - 1) &
-                                             ~(uintptr_t(alignof(owned_job)) - 1));
-  for (size_t i = 0; i < size_t(count); ++i) {
-    ::new (static_cast<void*>(owner.values + i)) owned_job{run.job_bytes};
-    ++owner.count;
+  owner_allocation allocation{memory,err};job_owner owner;
+  if (!owner.try_allocate(size_t(count),allocation.provider())) {
+    if (err.code==errc::none) fail(err,errc::overflow,0,"Fitch work-record size overflow");
+    return failed();
   }
+  for (size_t i = 0; i < size_t(count); ++i)
+    if (!owner.try_emplace_back(run.job_bytes)) {
+      fail(err,errc::overflow,0,"Fitch work-record size overflow");return failed();
+    }
   buffer<fitch_job> jobs{memory};
   if (!jobs.resize(size_t(count), err)) return failed();
   uint64_t input_ns{}, load_ns{}, prepare_ns{};
@@ -230,7 +232,7 @@ int run_fitch(char* const* paths, int count, const char* format, const char* ref
     if (!input.open(paths[i], limits, memory, err)) return failed();
     const auto input_done = clock_ns();
     input_ns = sat_add(input_ns, input_done - input_started);
-    auto& record = owner.values[i];
+    auto& record = owner.data()[i];
     const auto loaded = !strcmp(format, "native") ? load_native(input.view(), options, record.source, err) :
       load_usher(input.view(), {reference.data(), reference.size(), 0}, options, record.source, err);
     if (!loaded || !finalize_graph(record.source, options, err)) return failed();
@@ -282,7 +284,7 @@ int run_fitch(char* const* paths, int count, const char* format, const char* ref
   uint64_t scratch_peak = memory.scratch_peak(), allocations = memory.allocation_count();
   uint64_t copies = memory.tracked_copy_bytes();
   for (size_t i = 0; i < jobs.size(); ++i) {
-    const auto& budget = owner.values[i].memory;
+    const auto& budget = owner.data()[i].memory;
     owned_live = sat_add(owned_live, budget.current());
     owned_peak = sat_add(owned_peak, budget.peak());
     scratch_peak = sat_add(scratch_peak, budget.scratch_peak());
@@ -333,6 +335,6 @@ int run_fitch(char* const* paths, int count, const char* format, const char* ref
   seconds(out, "fitch_dispatch_seconds", batch_done - source_done);
   seconds(out, "export_seconds", done - batch_done); seconds(out, "total_seconds", done - started);
   for (size_t i = 0; i < jobs.size(); ++i) report_job(out, jobs[i]);
-  if (dump && !dump_graph(owner.values[0].output, STDOUT_FILENO, err)) return failed();
+  if (dump && !dump_graph(owner.data()[0].output, STDOUT_FILENO, err)) return failed();
   return ferror(out) ? 1 : 0;
 }

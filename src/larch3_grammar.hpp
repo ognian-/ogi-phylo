@@ -110,7 +110,7 @@ enum class object_path : uint64_t { none, quoted, named };
 // same word in their distinct command layout. Native is the omitted default.
 enum class save_format : uint64_t { native, newick };
 // The stats family owns a bounded query selector; no 65th candidate bit.
-enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3, rs_part_bnb3, rs_part_bnb_cached3, rs_part_bank_begin, rs_part_bank_add, rs_part_bank_joint, rs_part_bank_bnb, rs_part_bank_bnb_cached, rs_part_bank_bnb_cached_early, rs_part_bank_stats, rs_part_bank_retire, rs_part_bank_checkpoint, rs_part_bank_restore, rs_part_bank_begin_partitioned, rs_part_bank_pair, rs_part_bank_pair_bnb, rs_part_bank_pair_bnb_cached, rs_part_bank_add_pair, rs_part_bank_pair_bnb_cached_early, rs_part_bank_triple, rs_part_bank_triple_bnb, rs_part_bank_triple_global_bnb, rs_part_bank_round, rs_sampled_round, rs_part_bank_round_continue, rs_part_bank_checkpoint_continuation, rs_sampled_search, rs_sampled_search_continue, rs_checkpoint_continuation, rs_search_restore, rs_scaffold_bounds, rs_scaffold_optimize, rs_scaffold_optimize_bnb, rs_chart_bounds, rs_chart_prefix_bounds, rs_chart_prefix_fanout, rs_chart_optimize, rs_part_bank_add_chart, rs_part_bank_accumulate, rs_part_bank_accumulate_preserving, rs_part_bank_accumulation_begin, rs_part_bank_accumulation_next, rs_part_bank_checkpoint_accumulation, rs_part_bank_accumulation_status, rs_spr_begin, rs_spr_advance, rs_spr_status, rs_spr_finish, rs_spr_drop };
+enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats, rs_drop, rs_share, rs_compatible, rs_union, rs_envelopes, rs_context, rs_context_envelopes, rs_optimize, rs_context_optimize, rs_checkpoint, rs_fold_input, rs_spr_sweep, rs_spr_descent, rs_spr_descent_reuse, rs_part_display, rs_part_joint, rs_part_bnb, rs_part_bnb_cached, rs_part_bnb_cached_early, rs_part_joint3, rs_part_bnb_cached_early3, rs_part_bnb3, rs_part_bnb_cached3, rs_part_bank_begin, rs_part_bank_add, rs_part_bank_joint, rs_part_bank_bnb, rs_part_bank_bnb_cached, rs_part_bank_bnb_cached_early, rs_part_bank_stats, rs_part_bank_retire, rs_part_bank_checkpoint, rs_part_bank_restore, rs_part_bank_begin_partitioned, rs_part_bank_pair, rs_part_bank_pair_bnb, rs_part_bank_pair_bnb_cached, rs_part_bank_add_pair, rs_part_bank_pair_bnb_cached_early, rs_part_bank_triple, rs_part_bank_triple_bnb, rs_part_bank_triple_global_bnb, rs_part_bank_round, rs_sampled_round, rs_part_bank_round_continue, rs_part_bank_checkpoint_continuation, rs_sampled_search, rs_sampled_search_continue, rs_checkpoint_continuation, rs_search_restore, rs_scaffold_bounds, rs_scaffold_optimize, rs_scaffold_optimize_bnb, rs_chart_bounds, rs_chart_prefix_bounds, rs_chart_prefix_fanout, rs_chart_optimize, rs_part_bank_add_chart, rs_part_bank_accumulate, rs_part_bank_accumulate_preserving, rs_part_bank_accumulation_begin, rs_part_bank_accumulation_next, rs_part_bank_checkpoint_accumulation, rs_part_bank_accumulation_status, rs_spr_begin, rs_spr_advance, rs_spr_status, rs_spr_finish, rs_spr_drop, rs_spr_checkpoint, rs_spr_restore };
 bool rs_part_bank_begin_query(object_query) noexcept;
 bool rs_part_bank_triple_query(object_query) noexcept;
 bool rs_part_query(object_query) noexcept;
@@ -146,12 +146,14 @@ const char* text_import_signature(text_import_mode) noexcept;
 const ckit::grammar::semantic_description& text_import_semantics() noexcept;
 enum class object_action : uint16_t {
   one_name, name_list, input_quoted, input_named, output_quoted, output_named,
-  prefixed_name_list, fixed_two_names, zero_names, import_fasta, import_vcf
+  prefixed_name_list, fixed_two_names, zero_names, import_fasta, import_vcf,
+  two_names_output_quoted, two_names_output_named
 };
 struct object_command_syntax {
   uint64_t kind{}, candidates{}, name_count{};
   ckit::grammar::token_range names[4]{}, path{};
   object_path path_form{};
+  uint8_t path_word{3},path_owner_word{7};
   save_format format{};
   object_query query{};
   ckit::span problem{};
@@ -493,6 +495,7 @@ char const* expression_command_signature(uint64_t kind,object_query query=object
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_spr_session_semantics() noexcept;
+ckit::grammar::semantic_description const& rs_spr_file_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_part_bank_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_part_bank_triple_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_sampled_round_semantics() noexcept;

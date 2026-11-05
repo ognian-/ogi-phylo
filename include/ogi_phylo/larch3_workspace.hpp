@@ -266,6 +266,14 @@ struct resident_rs_spr_session_report {
   uint64_t reserved_bytes{},total_ns{};
   bool source_current{},attempted{},published{};
 };
+struct resident_rs_spr_persistence_report {
+  rs_spr_session_handle session{};
+  rs_fold_handle source{};
+  rs_spr_persistence_metrics persistence{};
+  resident_sample_budget query{},io{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool source_current{},attempted{},published{};
+};
 struct resident_rs_context_optimize_report {
   rs_fold_handle carrier{},grammar{},result{};
   uint64_t cut{},root_partition{},root_slot{};
@@ -3088,6 +3096,10 @@ class workspace {
   bool finish_rs_spr_session(const char*,rs_spr_session_handle,rs_fold_handle&,
       resident_rs_spr_session_report&,error&) noexcept;
   bool drop_rs_spr_session(rs_spr_session_handle,error&) noexcept;
+  bool checkpoint_rs_spr_session(rs_spr_session_handle,const char*,rs_spr_persistence_limits,
+      resident_rs_spr_persistence_report&,error&) noexcept;
+  bool restore_rs_spr_session(const char*,rs_fold_handle,const char*,rs_spr_persistence_limits,
+      rs_spr_session_handle&,resident_rs_spr_persistence_report&,error&) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;
