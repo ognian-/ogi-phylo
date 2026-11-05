@@ -1,5 +1,10 @@
 # ogi-phylo / larch 3 development plan
 
+C312 / App344 selects composed checked local addresses, cached RS weight
+limits and range equality in two concrete consumers. Ninth-campaign scope is
+selected; implementation, verification and credit remain pending.
+[Selected scope](../ckit/CAMPAIGN-312.md).
+
 C311 / App343 shares one private hot-unit pair leaf between ancestor patches
 and incoming misses. Checked reads/predicates, cache-hit behavior, cold errors,
 targets, weights and owners remain. Seven accounting retargets passed; ancestor

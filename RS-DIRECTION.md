@@ -1,5 +1,10 @@
 # Larch 3 RS implementation direction
 
+C312 / App344 selects composed checked local addresses, cached RS weight
+limits and range equality in two concrete consumers. Ninth-campaign scope is
+selected; implementation, verification and credit remain pending.
+[Selected scope](../ckit/CAMPAIGN-312.md).
+
 C311 / App343 shares hot pairs across two consumers. Four complete
 TOTAL1606/UA0 scores remain; incomplete 1B search retains 179 cuts/213010 moves.
 Partial target cells change 236979483→237202700, without establishing completed-coverage,
