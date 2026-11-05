@@ -1,5 +1,9 @@
 # Larch 3 RS implementation direction
 
+C315 / App347 adds durable unfinished full-pattern SPR continuation: actual cached planes, cursor/rank and frozen WORK survive save/drop/fresh-process restore. The real full 1,110-pattern seed completes 1,192 cuts/1,383,774 moves at a verified TOTAL 1606/UA 0 plateau with exact C314 logical WORK, unchanged archive and input-identical owned checkpoint. Independent full-domain verification is fresh. Saved computation remains trusted after strict integrity/shape/carrier checks; repeated descent, parallel stepping, remaining RS/non-ML parity and pulled MAT/weighted-policy obligations stay open.
+
+[Coordinated result](../ckit/CAMPAIGN-315.md), [qualification](../ogi-phylo-results/campaign315-larch347.06hratdq/qualification.json).
+
 C313 / App345 preserves nineteen non-time rows: four complete TOTAL1606/UA0
 scores, incomplete 1B search at 179 cuts/213010 moves, no sweep, improvement or
 plateau. Input-identical checkpoint and retained, not fresh, mask proof hold.

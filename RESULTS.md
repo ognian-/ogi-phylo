@@ -1,5 +1,11 @@
 # ogi-phylo campaign results
 
+## C315 / App347 — fresh-process continuation of a full-pattern SPR sweep
+
+After 32 completed cut batches, the real seed saves a 6,352,706 B archive containing actual cached planes and frozen counters/cursor. A fresh process restores it without replay/refuel, completes all 1,192 cuts/1,383,774 moves over 1,110 patterns, and freshly verifies a TOTAL 1606/UA 0 plateau. Cumulative WORK 6,372,685,118 and search WORK 6,360,711,609 match the uninterrupted C314 workload. Independent validation compares all 597 names, 29,903 sites, 17,852,091 masks, 1,110 complete class vectors/weights and both actual trees. The owned 279,391 B PB is input-identical; archive bytes remain unchanged; sources/sessions and outputs retire to zero private ownership with 232 B metadata. Save and restore observations are 1.074234 s/16,420 KiB and 30.963878 s/22,208 KiB, not causal performance or biological gains. All 17 affected App parents pass each Release/ASan/UBSan. Four tool-bank owners use Libogi. [Science and measured fields](../ogi-phylo-results/campaign315-larch347.06hratdq/science-result.json), [independent peer](../ogi-phylo-results/campaign315-larch347.06hratdq/science-peer-review.json).
+
+[Qualification and source heads](../ogi-phylo-results/campaign315-larch347.06hratdq/qualification.json), [shared account](../ckit/CAMPAIGN-315.md), [actual ledger](../ogi-phylo-results/ten314-state.json). Closing credit follows the document/preservation audit.
+
 C314 / App346 implements a resident full-pattern SPR search and its complete
 script lifecycle, the first campaign of the newly authorized C314–323 /
 App346–355 batch. `rs_spr_begin`, `rs_spr_advance`, `rs_spr_status`,

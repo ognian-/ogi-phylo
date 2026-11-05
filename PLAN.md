@@ -1,12 +1,10 @@
 # ogi-phylo / larch 3 development plan
 
-## C315 / App347 selected — durable unfinished SPR continuation
+## C315 / App347 implemented and verified — durable unfinished full-pattern SPR
 
-C315 / App347 is selected after completed, reviewed and verified C314/App346 (actual batch credit1/10). It must deliver a substantial four-track milestone; selected work is not completion. Root retains four native jobs, serial profiles, CTest1, source-first production, independent originals and immediate affected ASan/UBSan; the new C capture boundary also needs focused TSan.
+The authored rs_spr_checkpoint and rs_spr_restore commands persist a paused completed-batch boundary, exact carrier basis, cached planes, cursor/rank and frozen search WORK. Restore trusts unchanged saved computation after integrity/shape checks; fresh finish verifies the whole witness. The version 1 query limit must match exactly. Persistence has a separate counter capped by the current workspace work ceiling. A 6,352,706 B real archive resumes 32 batches in a fresh process and completes all 1,110 patterns/1,192 cuts/1,383,774 moves, retaining TOTAL 1606/UA 0. All 17,852,091 masks and full class vectors conserve independently. Repeated descent, parallel stepping, remaining RS/non-ML parity and both pulled MAT/weighted-policy obligations remain open. [Science](../ogi-phylo-results/campaign315-larch347.06hratdq/science-result.json).
 
-Save a genuinely paused completed-batch session, drop it, restore against an exactly matching owned carrier in a fresh process and continue with the same frozen search WORK/cap and cached planes/cursor/rank. Explicit checked archive fields and integrity protect ordinary saved state; saved computation is trusted, not a scientific proof of past search. Fresh finish verifies the retained witness. Cap/account persistence I/O/validation/copies and staged-owner overlap separately, with no refuel or hidden prefix replay. Keep namespace/retirement/atomic publication; integrate the disjoint four object-array owners. Pulled MAT/weighted-policy gaps remain pending batch obligations.
-
-[Selected contract](../ogi-phylo-results/campaign315-larch347.06hratdq/selection.json).
+All 70 affected parents pass in each of Release, ASan and nonrecovering UBSan; focused C TSan passes 14 groups at workers 1/4. Fresh full-pattern durable science and independent whole-domain verification pass. Closing documents and the Root audit precede actual ledger credit. [Qualification](../ogi-phylo-results/campaign315-larch347.06hratdq/qualification.json), [shared result](../ckit/CAMPAIGN-315.md).
 
 C314 / App346 implements resident full-pattern SPR through authored
 `rs_spr_begin`, `rs_spr_advance`, `rs_spr_status`, `rs_spr_finish` and
