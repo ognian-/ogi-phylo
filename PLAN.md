@@ -1,18 +1,37 @@
 # ogi-phylo / larch 3 development plan
 
-C314 / App346 selects a resident full-pattern SPR sweep that resumes at complete
-cut-batch boundaries through authored begin/advance/status/finish/drop commands.
-Retain the immutable carrier, owned numerical state, next source/rank and one
-cumulative WORK cap; no call-local meter/error/stop-source borrow may survive.
-Resumable yield differs from completed sweep and terminal resource/cancellation
-stop. Only fresh whole verification publishes a candidate; incomplete finish
-can retain the verified seed without a plateau claim. Factor one-call reuse
-through the same core. Process restore and repeated descent remain unfinished.
-The utility line separately replaces nine writer descriptor lifecycles with
-Libogi owned buffered output. Exact science, outputs, budgets and ownership
-remain explicit. Selected only, with Release/ASan/UBSan and independent stepped/
-one-shot, limit, retirement and checkpoint controls required before credit.
-[Shared scope](../ckit/PLAN.md#c314--app346-selected--owned-work-and-general-memory).
+C314 / App346 implements resident full-pattern SPR through authored
+`rs_spr_begin`, `rs_spr_advance`, `rs_spr_status`, `rs_spr_finish` and
+`rs_spr_drop` commands. Complete cut-batch yields retain the immutable carrier,
+owned numerical state, actual source-admission cursor, rank and one cumulative
+WORK cap. Meter/error/token borrows and checked row views remain call-local;
+copied stop causes remain diagnostic values. The existing one-call reuse path
+shares the batch core. Only fresh
+whole verification publishes the full winner; early/resource/cancel finish
+retains the verified seed as incomplete. Source retirement, generation/name
+checks, query accounting and independently owned finished outputs are covered.
+
+The full seed's 1,110 weighted patterns now complete all 1,192 cuts and 1,383,774
+move pairs: 19 advances of at most 64 batches, cut-batch1, cumulative WORK
+6,372,685,118 and query peak 6,526,344B. Fresh verification establishes a complete
+single-neighborhood SPR plateau at TOTAL1606/UA0, with no accepted improvement
+or global-optimality claim. The source and session retire before checkpointing;
+the owned 279,391B checkpoint remains input-identical. Independent validation
+checks all 17,852,091 leaf/site masks, 1,110 class vectors and both actual trees.
+The utility line integrates Libogi owned buffered output in nine writer
+lifecycles. All 85 selected parents pass in each of Release/ASan/UBSan, including
+42 App parents; one focused C TSan parent also passes. Preserved grammar and
+command-accounting failures received narrow repairs and affected-only retries.
+[Qualification](../ogi-phylo-results/campaign314-larch346.iajw9sa0/qualification.json),
+[science](../ogi-phylo-results/campaign314-larch346.iajw9sa0/science-result.json),
+[shared coordination](../ckit/PLAN.md).
+
+Durable unfinished-search restore, repeated resident descent, parallel stepping,
+remaining RS scope and full non-ML/NN larch2 parity remain unfinished. The two
+pulled `37ac26c`-era MAT-repair and node-weighted-policy gaps below remain pending
+and must be addressed in this batch. Production/release qualification remains
+deferred. This is campaign one of ten; actual credit follows Root's final
+document/preservation audit. No successor scope is selected here.
 
 ## Larch2 reference update — 2026-11-05
 

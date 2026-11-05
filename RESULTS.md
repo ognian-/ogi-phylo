@@ -1,5 +1,70 @@
 # ogi-phylo campaign results
 
+C314 / App346 implements a resident full-pattern SPR search and its complete
+script lifecycle, the first campaign of the newly authorized C314–323 /
+App346–355 batch. `rs_spr_begin`, `rs_spr_advance`, `rs_spr_status`,
+`rs_spr_finish` and `rs_spr_drop` pass through authored syntax and semantic
+grammar rules into typed workspace/native operations. Owned buffers, optional
+memos, the actual source-admission cursor, rank and a single frozen cumulative
+WORK cap survive complete cut-batch yields. A completed-cut count is not used
+as a source cursor: zero-target cuts can complete ahead of positive cuts.
+Meter/error/token borrows and checked row views remain call-local; copied stop
+causes remain diagnostic values.
+The old one-call reuse path uses the same batch core; its terminal publication
+behavior remains held. The resident finish stages one owned candidate and
+freshly verifies whole TOTAL/UA before publication. Early/resource/cancel finish
+can publish only the verified seed as explicitly incomplete, never a provisional
+prefix winner. Workspace budget/name/generation/currentness controls allow the
+named source to retire while its pin survives, and outputs survive session drop.
+
+The real 597-leaf, 29,903-site seed completes the entire legal fixed-binary SPR
+neighborhood over all 1,110 weighted patterns: 1,192 cuts, 1,383,774 move pairs
+and 1,535,989,140 target/class cells. With cut-batch1, 19 advances of at most 64
+batches consume 6,372,685,118 cumulative WORK (6,360,711,609 search WORK) under
+the frozen 10B cap. Query peak is 6,526,344B. Fresh final verification establishes
+a complete plateau at TOTAL1606/UA0, no improvement and no global-optimality
+claim. The source retires before advancing and the session drops before
+checkpoint publication. The owned 279,391B checkpoint has SHA256
+`f778843f7ddd628c53b5d6ce8df2bd4bdf151d5d1fec6ddd1bed77de82b8669f`, equal to
+the input. Independent validation checks all 17,852,091 leaf/site masks, all
+1,110 full weighted class vectors and scores both actual trees. Final graph,
+fold, private, run and part-bank ownership drains to zero; 232B of workspace
+bookkeeping remains. The whole-process observation is 32.113202s / 16,048KiB;
+it is not an isolated timing win or biological gain.
+
+All 85 selected parents pass in each of Release, ASan and nonrecovering UBSan,
+including 42 App parents. One focused C TSan parent also passes; this is not a
+universal race-freedom claim. Native session, stepped/one-shot independent
+science, limits/cancellation/early finish, allocation, stale handles, source
+retirement, owned output and checkpoint controls are included. Static review
+closed session/bank name collisions and explicit diagnostic signatures.
+Preserved runtime failures exposed three zero-number semantic action bindings
+and the new RS command counter convention. Narrow production repairs route the
+three commands through existing typed name actions and count every successful
+RS command, including passive status/advance0. Numerical passivity remains.
+Diagnostic fixture changes and a corrected positive namespace-run fixture are
+preserved separately. Retries and reruns are limited to affected App parents,
+retaining earlier native/core and unchanged regression passes. The separate
+utility line replaces nine
+writer descriptor lifecycles with Libogi owned buffered output, retaining local
+encoding, publication, error and budget policy.
+
+Durable restoration of an unfinished session, repeated resident descent,
+parallel stepping, the remaining RS program and full non-ML/NN larch2 parity are
+unfinished. In particular, the pulled MAT-clade repair and corrected
+node-weighted admission policy below remain pending for this batch. A complete
+single-neighborhood plateau does not complete those directions. Production/
+release qualification is deferred. Actual campaign credit follows Root's final
+documents and preservation audit; no successor is selected in this record.
+
+[qualification](../ogi-phylo-results/campaign314-larch346.iajw9sa0/qualification.json);
+[source first](../ogi-phylo-results/campaign314-larch346.iajw9sa0/source-first.json);
+[preserved repairs and effective parent bindings](../ogi-phylo-results/campaign314-larch346.iajw9sa0/qualification-progress.json);
+[science result](../ogi-phylo-results/campaign314-larch346.iajw9sa0/science-result.json);
+[owned main measurement](../ogi-phylo-results/campaign314-larch346.iajw9sa0/science-main.json);
+[independent validation](../ogi-phylo-results/campaign314-larch346.iajw9sa0/science-independent.json);
+[shared coordination](../ckit/PLAN.md).
+
 Reference review, 2026-11-05: pulled larch2 `vcf-bug` from `3108f4c` to
 `37ac26c`, adding `7ecfd55` (MAT-derived clade IDs) and `37ac26c` (node-weighted
 move acceptance). The thread-pool benchmark file is byte-identical; the CLI
