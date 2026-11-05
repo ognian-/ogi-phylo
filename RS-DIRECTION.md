@@ -1,5 +1,10 @@
 # Larch 3 RS implementation direction
 
+C313 / App345 selects checked parameter addresses, unified weighted products,
+two range-equality adoptions and bounded native producer lookup. Tenth scope is
+selected; implementation and whole-batch ASan/UBSan qualification remain pending.
+[Selected scope](../ckit/CAMPAIGN-313.md).
+
 C312 / App344 preserves all nineteen non-time science rows: four complete
 TOTAL1606/UA0 scores, incomplete 1B search at 179 cuts/213010 moves, no improvement,
 sweep or plateau. Query/memo sizes and input-identical checkpoint remain unchanged;

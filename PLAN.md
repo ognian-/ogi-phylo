@@ -1,5 +1,10 @@
 # ogi-phylo / larch 3 development plan
 
+C313 / App345 selects checked parameter addresses, unified weighted products,
+two range-equality adoptions and bounded native producer lookup. Tenth scope is
+selected; implementation and whole-batch ASan/UBSan qualification remain pending.
+[Selected scope](../ckit/CAMPAIGN-313.md).
+
 C312 / App344 caches exact paired-weight ceilings only after multiplication and
 addition succeed. Zero/MAX/alias behavior, WORK, errors, storage and owners remain.
 Linked unsigned128 boundaries and public controls passed. All nineteen science
