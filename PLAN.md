@@ -1,5 +1,37 @@
 # ogi-phylo / larch 3 development plan
 
+## Larch2 reference update — 2026-11-05
+
+After the completed C304–313 batch, the user's larch2 `vcf-bug` checkout was
+fast-forwarded from `3108f4c` to `37ac26c`. Both local benchmark edits were
+preserved. This is a reference review, with no new campaign completion,
+production change or native qualification. Incorporate these two newly
+identified parity gaps in future useful campaigns:
+
+- `7ecfd55`, MAT-derived native DAG clade repair: distinguish disjoint sibling
+  edges accidentally sharing a parent/clade ID from genuine equal-leaf-set
+  alternatives. Native decoding currently retains the raw ID; validated flows
+  reject unequal leaf sets within a clade. Add a budgeted repair before those
+  semantic checks, preserving valid alternatives and rejecting ambiguous
+  partial overlap. Use one checked fresh-ID allocator per parent, then retain
+  dense runtime numbering: the incoming loop resets that allocator per original
+  group and can collide when two malformed groups share a parent. Cover that
+  case, one malformed group, valid alternatives, overlap and unchanged inputs.
+- `37ac26c`, node-weighted move ranking/admission: the corrected reference uses
+  `pc * (after - before) - nc * novel_nodes` and admits combined scores `<= 0`;
+  its default raw-parsimony domain includes neutral candidates when node
+  weighting is enabled. Larch3's weighted cost uses a signed additive novelty
+  coefficient, its weighted selection is strict, and scripted coefficients/raw
+  admission currently do not express that corrected policy. Provide the parity
+  policy through authored rules and typed configuration, verify the novelty
+  metric against reference node counting, and test neutral raw moves, zero
+  combined cost and raw-domain rejection. Preserve existing explicit positive
+  novelty penalties and strict-improvement policies under their own contracts.
+
+[Pull and edit preservation](../ogi-phylo-results/larch2-upstream-20261105.nsjo6xx7/after.json)
+and [static renumbering counterexample](../ogi-phylo-results/larch2-upstream-20261105.nsjo6xx7/clade-renumbering-static-counterexample.json)
+record the review; the latter is a host model, not an executed loader test.
+
 C313 / App345 unifies first/ready weighted products through existing compiled
 limit leaves. Success-only authority, WORK/errors/storage/rank/owners and held
 full-width/public controls remain. All nineteen science non-time rows match C312;

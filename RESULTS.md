@@ -1,5 +1,21 @@
 # ogi-phylo campaign results
 
+Reference review, 2026-11-05: pulled larch2 `vcf-bug` from `3108f4c` to
+`37ac26c`, adding `7ecfd55` (MAT-derived clade IDs) and `37ac26c` (node-weighted
+move acceptance). The thread-pool benchmark file is byte-identical; the CLI
+file differs from its saved local contents only at the two incoming upstream
+acceptance calls, with every benchmark edit retained. The checkout remains
+dirty only in those same two files. [Preservation evidence](../ogi-phylo-results/larch2-upstream-20261105.nsjo6xx7/after.json).
+
+Source inspection identifies two remaining larch3 parity gaps: repair disjoint
+sibling groups sharing a native clade ID, and expose the corrected subtractive
+node-weight/nonworsening admission policy without changing existing explicit
+penalty or strict-SPR policies. The upstream clade loop also has a two-group
+fresh-ID collision; the intended rule needs a checked parent-wide allocator.
+The [plan](PLAN.md#larch2-reference-update--2026-11-05) records implementation
+and regression boundaries. This review adds no production implementation,
+runtime verification, campaign completion or scientific outcome.
+
 C303 / App335 implements and independently verifies the final requested campaign of C294–303 / App326–335. All four tracks advance from the preceding completed campaign. This batch stops here; the actual ledger and final audits record closure, without recounting older work or selecting a successor.
 
 App335 compares exact packed outside responses through a small inline scalar matcher, retiring equality-only expanded message staging. Cached-mask validity remains first; full-width current minima and masks are checked before packing, and packed UINT64_MAX is valid. Parent mismatch skips sibling access; both matches still precede the old hit accounting and selected-target decode/store. All work/get/content/error/cache-prefix/rank/publication and owner rules remain. The new independent decoded-tuple oracle exercises 16 rows: three invalid cached responses, five matches and eight differences; the 21 existing RS parents stay held. This is a source-level consolidation, with no isolated CPU-speed claim.
