@@ -587,6 +587,8 @@ struct sampling_fitch_generation_metrics {
   fitch_metrics generation{};
 };
 struct sampling_executor_impl;
+struct rs_chart_execution_metrics;
+namespace rs_chart_execution_detail {struct job;}
 struct sampling_export_job;
 struct sampling_export_batch_metrics;
 struct sampling_spr_options;
@@ -634,6 +636,11 @@ class sampling_executor {
   static bool requirements(size_t capacity, const sampling_batch_options&,
                            sampling_executor_plan&, error&) noexcept;
   bool initialize(size_t capacity, const sampling_batch_options&, error&) noexcept;
+  // Concrete synchronous chart-column jobs. Caller preallocates all lane
+  // scratch and holds narrowed grammar/source views until join and drain.
+  // Accepted kernels finish their bounded tile without sibling cancellation.
+  bool run_rs_chart_tiles(rs_chart_execution_detail::job*,size_t,
+      rs_chart_execution_metrics&,error&) noexcept;
   // Prescribed/random scored candidates on this SAME prepared pool. Every
   // accepted task joins/drains; callers inspect ordered results even when a
   // later independent candidate fails. Graphs/logs/private budgets stay live.

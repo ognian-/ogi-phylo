@@ -5,6 +5,7 @@
 #include "owned_native_file_internal.hpp"
 #include <ogi_phylo/input.hpp>
 #include <ogi/load_le_u64.hpp>
+#include <ogi/io/owned_temporary_directory.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -711,6 +712,11 @@ bool workspace::inspect_rs_chart_session(rs_chart_session_handle handle,resident
 }
 bool workspace::begin_rs_chart_session(const char* name,rs_part_bank_handle bank,rs_chart_band band,rs_chart_session_limits limits,
     rs_chart_session_handle& result,resident_rs_chart_session_report& report,error& err) noexcept {
+  return begin_rs_chart_session_impl(name,bank,band,limits,result,report,err,nullptr,1,nullptr,0);
+}
+bool workspace::begin_rs_chart_session_impl(const char* name,rs_part_bank_handle bank,rs_chart_band band,rs_chart_session_limits limits,
+    rs_chart_session_handle& result,resident_rs_chart_session_report& report,error& err,sampling_executor* executor,
+    uint32_t workers,rs_chart_execution_metrics* runtime,uint64_t runtime_reservation) noexcept {
   report={};report.bank=bank;timer elapsed{report.total_ns};reclaim_rs_budgets();
   if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before begin");
   if(chart_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS chart session generation exhausted");
@@ -720,7 +726,8 @@ bool workspace::begin_rs_chart_session(const char* name,rs_part_bank_handle bank
     return fail(err,errc::resource_limit,0,"RS chart session needs positive domain, query and two output limits");
   uint64_t outputs{},extra{};
   if(!checked_mul(options_.output_bytes,2,outputs)||!checked_add(outputs,options_.controller_bytes,extra)||
-      !checked_add(extra,options_.score_bytes,extra))return fail(err,errc::overflow,0,"RS chart session reservation overflows");
+      !checked_add(extra,options_.score_bytes,extra)||!checked_add(extra,runtime_reservation,extra))
+    return fail(err,errc::overflow,0,"RS chart session reservation overflows");
   if(!admission(extra,false,err))return false;
   const auto& ceiling=part_bank_->limits;clamp_bank_kernel(limits.family.kernel,options_);
   auto& kernel=limits.family.kernel;
@@ -742,8 +749,11 @@ bool workspace::begin_rs_chart_session(const char* name,rs_part_bank_handle bank
   ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
   ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};kernel.cancellation=cancellation.get_token();
   report.attempted=true;const auto& active=*part_bank_->active;
-  if(!owner->value.begin(active.carrier,active.donors.data(),active.donors.size(),band,output,alternate->budget,
-       owner->domain,owner->query,limits,report.progress,err)){
+  const bool begun=executor?owner->value.begin_parallel(active.carrier,active.donors.data(),active.donors.size(),band,output,
+      alternate->budget,owner->domain,owner->query,limits,*executor,{workers,options_.score_bytes},report.progress,*runtime,err):
+    owner->value.begin(active.carrier,active.donors.data(),active.donors.size(),band,output,alternate->budget,
+      owner->domain,owner->query,limits,report.progress,err);
+  if(!begun){
     report.domain=budget_metrics(owner->domain);report.query=budget_metrics(owner->query);
     report.output=budget_metrics(primary->budget);report.alternate=budget_metrics(alternate->budget);
     owner->~rs_chart_session_owner();memory_->deallocate(owner);reclaim_rs_budgets();
@@ -751,6 +761,41 @@ bool workspace::begin_rs_chart_session(const char* name,rs_part_bank_handle bank
   }
   chart_session_=owner;const auto progress=report.progress;if(!describe_rs_chart_session(report,err))return false;
   report.progress=progress;report.attempted=true;result={chart_session_generation_,this};return true;
+}
+bool workspace::begin_rs_chart_session_parallel(const char* name,rs_part_bank_handle bank,rs_chart_band band,
+    rs_chart_session_limits limits,uint32_t workers,rs_chart_session_handle& result,
+    resident_rs_chart_parallel_report& report,error& err) noexcept {
+  report={};timer elapsed{report.execution.total_ns};report.execution.attempted=true;
+  report.execution.workers_requested=workers;
+  if(!workers||workers>64)return fail(err,errc::malformed,0,"RS chart workers must be in 1..64");
+  const auto serial=[&](bool fallback) noexcept {
+    sampling_executor unused;
+    const bool begun=begin_rs_chart_session_impl(name,bank,band,limits,result,report.session,err,
+      &unused,1,&report.execution,0);
+    report.execution.workers_requested=workers;report.execution.serial_fallback=fallback;return begun;
+  };
+  if(workers==1)return serial(false);
+  // Validate namespace and the named snapshot before acquiring worker roots.
+  // The shared admission repeats these guards at its publication boundary.
+  if(spr_session_||descent_session_||chart_session_)
+    return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before begin");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
+  rs_part_bank_stats basis{};if(!inspect_rs_part_bank(bank,basis,err))return false;
+  memory_budget controller{options_.controller_bytes};sampling_batch_options options{};
+  options.memory=&controller;options.workers=workers;options.aggregate_owned_bytes=options_.aggregate_bytes;
+  sampling_executor_plan plan{};if(!sampling_executor::requirements(workers,options,plan,err))return false;
+  uint64_t outputs{},reservation{};error nofit{};
+  if(!checked_mul(options_.output_bytes,2,outputs)||!checked_add(outputs,options_.controller_bytes,reservation)||
+     !checked_add(reservation,options_.score_bytes,reservation)||!checked_add(reservation,controller.limit(),reservation))
+    return fail(err,errc::overflow,0,"parallel RS chart reservation overflows");
+  if(plan.owned_bytes>controller.limit()||!admission(reservation,false,nofit)){
+    return serial(true);
+  }
+  sampling_executor executor;if(!executor.initialize(workers,options,err))return false;
+  const bool begun=begin_rs_chart_session_impl(name,bank,band,limits,result,report.session,err,&executor,workers,
+    &report.execution,controller.limit());
+  report.execution.runtime_control_bytes=plan.owned_bytes;report.execution.runtime_stack_bytes=plan.runtime.stack_bytes;
+  return begun;
 }
 bool workspace::advance_rs_chart_session(rs_chart_session_handle handle,uint64_t quota,resident_rs_chart_session_report& report,error& err) noexcept {
   if(!valid_rs_chart_session(handle,err))return false;
@@ -762,6 +807,39 @@ bool workspace::advance_rs_chart_session(rs_chart_session_handle handle,uint64_t
   const auto cause=err;const auto progress=observed.progress;error ignored{};
   if(describe_rs_chart_session(observed,ignored)){observed.progress=progress;observed.attempted=quota!=0;}
   observed.total_ns=clock_ns()-start;report=observed;err=cause;return advanced;
+}
+bool workspace::advance_rs_chart_session_parallel(rs_chart_session_handle handle,uint64_t quota,uint32_t workers,
+    resident_rs_chart_parallel_report& report,error& err) noexcept {
+  if(!valid_rs_chart_session(handle,err))return false;
+  if(!workers||workers>64)return fail(err,errc::malformed,0,"RS chart workers must be in 1..64");
+  rs_chart_session_metrics before{};if(!chart_session_->value.inspect(before,err))return false;
+  if(quota&&before.phase!=rs_chart_session_phase::paused&&before.phase!=rs_chart_session_phase::complete)
+    return fail(err,errc::invalid_graph,0,"RS chart session is terminal, not resumable");
+  report={};timer elapsed{report.execution.total_ns};report.execution.attempted=true;
+  report.execution.workers_requested=workers;
+  const auto serial=[&](bool fallback) noexcept {
+    sampling_executor unused;const auto started=clock_ns();
+    const bool advanced=chart_session_->value.advance_parallel(quota,unused,{1,options_.score_bytes},
+      report.session.progress,report.execution,err,options_.cancellation);
+    const auto cause=err;const auto progress=report.session.progress;error ignored{};
+    if(describe_rs_chart_session(report.session,ignored)){report.session.progress=progress;report.session.attempted=quota!=0;}
+    report.session.total_ns=clock_ns()-started;report.execution.workers_requested=workers;
+    report.execution.serial_fallback=fallback;err=cause;return advanced;
+  };
+  if(workers==1||!quota||before.phase==rs_chart_session_phase::complete)return serial(false);
+  memory_budget controller{options_.controller_bytes};sampling_batch_options options{};
+  options.memory=&controller;options.workers=workers;options.aggregate_owned_bytes=options_.aggregate_bytes;
+  sampling_executor_plan plan{};if(!sampling_executor::requirements(workers,options,plan,err))return false;
+  error nofit{};
+  if(plan.owned_bytes>controller.limit()||!admission(controller.limit(),false,nofit))return serial(true);
+  sampling_executor executor;if(!executor.initialize(workers,options,err))return false;
+  const auto started=clock_ns();
+  const bool advanced=chart_session_->value.advance_parallel(quota,executor,{workers,options_.score_bytes},
+    report.session.progress,report.execution,err,options_.cancellation);
+  const auto cause=err;const auto progress=report.session.progress;error ignored{};
+  if(describe_rs_chart_session(report.session,ignored)){report.session.progress=progress;report.session.attempted=true;}
+  report.session.total_ns=clock_ns()-started;report.execution.runtime_control_bytes=plan.owned_bytes;
+  report.execution.runtime_stack_bytes=plan.runtime.stack_bytes;err=cause;return advanced;
 }
 bool workspace::finish_rs_chart_session(const char* destination,rs_chart_session_handle handle,rs_fold_handle& result,
     resident_rs_chart_session_report& report,error& err) noexcept {
@@ -3338,11 +3416,16 @@ bool bank_output_raw(native_detail::writer& writer,byte_view bytes,bank_meter& m
 // A private0700 directory contains one known verified PB at a time. Cleanup
 // checks identities and never scans/removes unknown directory entries.
 class bank_scratch {
-  memory_budget& memory_;buffer<char> directory_,path_;uint64_t device_{},inode_{},file_device_{},file_inode_{};
-  bool directory_owned_{},file_owned_{};
+  memory_budget& memory_;buffer<char> directory_,path_;uint64_t file_device_{},file_inode_{};
+  bool file_owned_{};
+  ogi::io::owned_temporary_directory directory_owner_;
  public:
   explicit bank_scratch(memory_budget& memory) noexcept:memory_{memory},directory_{memory,true},path_{memory,true}{}
-  ~bank_scratch(){error ignored{};(void)clear_file(ignored);(void)finish(ignored);}
+  ~bank_scratch(){
+    error ignored{};(void)clear_file(ignored);
+    if(file_owned_)directory_owner_.retain();
+    else (void)finish(ignored);
+  }
   const char* path() const noexcept{return path_.data();}
   bool create(const char* destination,error& err) noexcept {
     size_t size{};while(size<4096&&destination[size])++size;
@@ -3351,34 +3434,38 @@ class bank_scratch {
     if(!directory_.resize(size+sizeof suffix,err)||!path_.resize(size+sizeof suffix+sizeof child,err))return false;
     memcpy(directory_.data(),destination,size);memcpy(directory_.data()+size,suffix,sizeof suffix);
     memory_.note_copy(size+sizeof suffix);
-    if(!mkdtemp(directory_.data()))return fail(err,errc::io,0,"cannot create private RS part bank scratch directory");
-    struct stat status{};if(lstat(directory_.data(),&status)<0||!S_ISDIR(status.st_mode))
-      return fail(err,errc::io,0,"cannot inspect RS part bank scratch directory");
-    device_=uint64_t(status.st_dev);inode_=uint64_t(status.st_ino);directory_owned_=true;
+    if(directory_owner_.create(directory_.data())){
+      using operation=ogi::io::owned_temporary_directory_operation;
+      const auto stage=directory_owner_.error_operation();
+      return fail(err,errc::io,0,stage==operation::open?"cannot open private RS part bank scratch directory":
+        stage==operation::inspect?"cannot inspect RS part bank scratch directory":
+        "cannot create private RS part bank scratch directory");
+    }
     const auto length=strlen(directory_.data());memcpy(path_.data(),directory_.data(),length);memcpy(path_.data()+length,child,sizeof child);
     memory_.note_copy(length+sizeof child);return true;
   }
   bool remember_file(error& err) noexcept {
-    struct stat status{};if(lstat(path(),&status)<0||!S_ISREG(status.st_mode))
+    struct stat status{};if(fstatat(directory_owner_.descriptor(),"source.pb",&status,AT_SYMLINK_NOFOLLOW)<0||!S_ISREG(status.st_mode))
       return fail(err,errc::io,0,"cannot inspect owned RS part bank payload");
     file_device_=uint64_t(status.st_dev);file_inode_=uint64_t(status.st_ino);file_owned_=true;return true;
   }
   bool clear_file(error& err) noexcept {
     if(!file_owned_)return true;
     struct stat status{};
-    if(lstat(path(),&status)<0||uint64_t(status.st_dev)!=file_device_||uint64_t(status.st_ino)!=file_inode_)
+    if(fstatat(directory_owner_.descriptor(),"source.pb",&status,AT_SYMLINK_NOFOLLOW)<0||
+       uint64_t(status.st_dev)!=file_device_||uint64_t(status.st_ino)!=file_inode_)
       return fail(err,errc::io,0,"RS part bank payload ownership changed");
-    if(unlink(path())<0)return fail(err,errc::io,0,"cannot remove owned RS part bank payload");
+    if(unlinkat(directory_owner_.descriptor(),"source.pb",0)<0)return fail(err,errc::io,0,"cannot remove owned RS part bank payload");
     file_owned_=false;return true;
   }
   bool finish(error& err) noexcept {
-    if(!directory_owned_)return true;
     if(file_owned_)return false;
-    struct stat status{};
-    if(lstat(directory_.data(),&status)<0||uint64_t(status.st_dev)!=device_||uint64_t(status.st_ino)!=inode_)
-      return fail(err,errc::io,0,"RS part bank scratch directory ownership changed");
-    if(rmdir(directory_.data())<0)return fail(err,errc::io,0,"cannot remove owned RS part bank scratch directory");
-    directory_owned_=false;return true;
+    if(!directory_owner_.finish())return true;
+    using operation=ogi::io::owned_temporary_directory_operation;
+    const auto stage=directory_owner_.error_operation();
+    return fail(err,errc::io,0,stage==operation::close?"cannot close RS part bank scratch directory":
+      stage==operation::remove?"cannot remove owned RS part bank scratch directory":
+      "RS part bank scratch directory ownership changed");
   }
 };
 void clamp_bank_checkpoint(rs_checkpoint_limits& limits,const workspace_options& options) noexcept {

@@ -6,6 +6,7 @@
 
 namespace ogi_phylo {
 namespace rs_chart_session_detail {struct core;struct batch;}
+namespace rs_chart_execution_detail {struct lane;}
 // Construction provenance, separate from the shared binary objective.
 enum class rs_normalization : uint8_t { lexical_left_comb, input_order_left_comb, explicit_binary };
 namespace rs_envelope_detail {struct query;struct meter;struct message;struct cost_row;}
@@ -234,6 +235,7 @@ class rs_fold {
   friend class rs_chart_session;
   friend struct rs_chart_session_detail::core;
   friend struct rs_chart_session_detail::batch;
+  friend struct rs_chart_execution_detail::lane;
   friend class rs_locus_protection;
   friend class rs_locus_selection_index;
   friend class rs_context;

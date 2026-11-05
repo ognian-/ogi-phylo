@@ -1,6 +1,7 @@
 #include "rs_chart_session_internal.hpp"
 #include "rs_fold_internal.hpp"
 #include "rs_envelope_internal.hpp"
+#include "rs_chart_execution_internal.hpp"
 
 namespace ogi_phylo {
 rs_chart_session::state::~state(){retire_domain();}
@@ -33,6 +34,25 @@ bool rs_chart_session::inspect(rs_chart_session_metrics& report,error& err) cons
 bool rs_chart_session::begin(const rs_fold& carrier,const rs_fold* const* donors,size_t count,rs_chart_band band,
     const load_options& primary,memory_budget& alternate,memory_budget& domain,memory_budget& query,
     rs_chart_session_limits limits,rs_chart_session_metrics& report,error& err) noexcept {
+  return begin_impl(carrier,donors,count,band,primary,alternate,domain,query,limits,report,err,nullptr);
+}
+bool rs_chart_session::begin_parallel(const rs_fold& carrier,const rs_fold* const* donors,size_t count,rs_chart_band band,
+    const load_options& primary,memory_budget& alternate,memory_budget& domain,memory_budget& query,
+    rs_chart_session_limits limits,sampling_executor& executor,rs_chart_execution_limits execution,
+    rs_chart_session_metrics& report,rs_chart_execution_metrics& runtime,error& err) noexcept {
+  runtime={};runtime.attempted=true;report={};const auto start=clock_ns();
+  if(!execution.max_lanes||execution.max_lanes>64||!execution.max_scratch_bytes)
+    return fail(err,errc::invalid_graph,0,"invalid RS chart execution limits");
+  bool ready{};
+  {
+    rs_chart_execution_detail::context call{executor,execution,runtime,query};
+    ready=begin_impl(carrier,donors,count,band,primary,alternate,domain,query,limits,report,err,&call);
+  }
+  runtime.completed=ready;runtime.total_ns=clock_ns()-start;return ready;
+}
+bool rs_chart_session::begin_impl(const rs_fold& carrier,const rs_fold* const* donors,size_t count,rs_chart_band band,
+    const load_options& primary,memory_budget& alternate,memory_budget& domain,memory_budget& query,
+    rs_chart_session_limits limits,rs_chart_session_metrics& report,error& err,rs_chart_execution_detail::context* execution) noexcept {
   report={};
   if(state_)return fail(err,errc::invalid_graph,0,"RS chart session initialized twice");
   if(!primary.memory||primary.memory==&alternate||primary.memory==&domain||primary.memory==&query||
@@ -87,7 +107,7 @@ bool rs_chart_session::begin(const rs_fold& carrier,const rs_fold* const* donors
   if(admitted){
     auto remaining=limits;remaining.family.kernel.work.max_work-=s.progress.admission_work;
     prepared=rs_chart_session_detail::create(s.engine,s.qualified.data(),s.qualified.size(),s.aliases.data(),band,s.output,
-      s.primary,s.alternate,s.domain,s.query,remaining,s.progress.search,s.incumbent,s.progress.retained_budget,err);
+      s.primary,s.alternate,s.domain,s.query,remaining,s.progress.search,s.incumbent,s.progress.retained_budget,err,execution);
   }
   if(!admitted||!prepared){
     if(s.progress.search.outcome==rs_scaffold_outcome::unavailable){
@@ -104,6 +124,26 @@ bool rs_chart_session::begin(const rs_fold& carrier,const rs_fold* const* donors
   report=s.progress;return true;
 }
 bool rs_chart_session::advance(uint64_t max_prefixes,rs_chart_session_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
+  return advance_impl(max_prefixes,report,err,cancellation,nullptr);
+}
+bool rs_chart_session::advance_parallel(uint64_t max_prefixes,sampling_executor& executor,rs_chart_execution_limits execution,
+    rs_chart_session_metrics& report,rs_chart_execution_metrics& runtime,error& err,ogi::stop_token cancellation) noexcept {
+  runtime={};runtime.attempted=true;const auto start=clock_ns();
+  if(!execution.max_lanes||execution.max_lanes>64||!execution.max_scratch_bytes)
+    return fail(err,errc::invalid_graph,0,"invalid RS chart execution limits");
+  if(!state_||!max_prefixes||state_->progress.phase==rs_chart_session_phase::complete){
+    const bool observed=advance_impl(max_prefixes,report,err,cancellation,nullptr);
+    runtime.completed=observed;runtime.total_ns=clock_ns()-start;return observed;
+  }
+  bool advanced{};
+  {
+    rs_chart_execution_detail::context call{executor,execution,runtime,state_->query};
+    advanced=advance_impl(max_prefixes,report,err,cancellation,&call);
+  }
+  runtime.completed=advanced;runtime.total_ns=clock_ns()-start;return advanced;
+}
+bool rs_chart_session::advance_impl(uint64_t max_prefixes,rs_chart_session_metrics& report,error& err,
+    ogi::stop_token cancellation,rs_chart_execution_detail::context* execution) noexcept {
   if(!state_)return fail(err,errc::invalid_graph,0,"RS chart session is unavailable");
   auto& s=*state_;
   if(!max_prefixes||s.progress.phase==rs_chart_session_phase::complete)return inspect(report,err);
@@ -114,7 +154,7 @@ bool rs_chart_session::advance(uint64_t max_prefixes,rs_chart_session_metrics& r
     s.progress.search.stop=rs_chart_optimize_stop::invalid;s.progress.search.stop_error=err;
     s.progress.phase=rs_chart_session_phase::stopped;s.retire_domain();report=s.progress;return false;
   }
-  const bool advanced=rs_chart_session_detail::advance(*s.engine,max_prefixes,s.progress.prefixes_completed,err,cancellation);
+  const bool advanced=rs_chart_session_detail::advance(*s.engine,max_prefixes,s.progress.prefixes_completed,err,cancellation,execution);
   const bool synchronized=s.synchronize(err);
   if(!advanced||!synchronized){
     s.progress.phase=rs_chart_session_phase::stopped;

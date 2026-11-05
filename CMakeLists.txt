@@ -1290,3 +1290,5 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
   set_tests_properties(ogi_phylo_larch3_rs_chart_session_cli PROPERTIES
     RUN_SERIAL TRUE TIMEOUT 1500)
 endif()
+
+target_sources(ogi_phylo PRIVATE src/rs_chart_execution.cpp)

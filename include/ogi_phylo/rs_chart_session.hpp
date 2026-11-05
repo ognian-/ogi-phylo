@@ -1,7 +1,9 @@
 // Resident coherent chart search with bounded stepping and explicit ownership.
 #pragma once
 #include <ogi_phylo/rs_part_family.hpp>
+#include <ogi_phylo/rs_chart_execution.hpp>
 namespace ogi_phylo {
+namespace rs_chart_execution_detail {struct context;}
 enum class rs_chart_session_phase : uint8_t { unavailable,paused,complete,stopped,finished };
 struct rs_chart_session_limits {
   rs_part_family_limits family{};
@@ -35,6 +37,11 @@ struct rs_chart_persistence_metrics {
 // row view survives a call. Old chart/SPR/bank APIs retain their contracts.
 class rs_chart_session {
   struct state; state* state_{}; memory_budget* memory_{};
+  bool begin_impl(const rs_fold&,const rs_fold* const*,size_t,rs_chart_band,
+      const load_options&,memory_budget&,memory_budget&,memory_budget&,rs_chart_session_limits,
+      rs_chart_session_metrics&,error&,rs_chart_execution_detail::context*) noexcept;
+  bool advance_impl(uint64_t,rs_chart_session_metrics&,error&,ogi::stop_token,
+      rs_chart_execution_detail::context*) noexcept;
  public:
   rs_chart_session() noexcept;
   ~rs_chart_session();
@@ -50,12 +57,22 @@ class rs_chart_session {
       rs_chart_band,const load_options& primary,memory_budget& alternate,
       memory_budget& domain,memory_budget& query,rs_chart_session_limits,
       rs_chart_session_metrics&,error&) noexcept;
+  // Only independent pattern columns overlap. Executor and lane storage are
+  // synchronous call borrows: join and deferred-frame drain precede return.
+  // For max_lanes1 the executor is unused and may be default/unprepared.
+  // Otherwise the caller prepares it with capacity >= max_lanes.
+  bool begin_parallel(const rs_fold& carrier,const rs_fold* const* ordered_sources,size_t count,
+      rs_chart_band,const load_options& primary,memory_budget& alternate,memory_budget& domain,memory_budget& query,
+      rs_chart_session_limits,sampling_executor&,rs_chart_execution_limits,
+      rs_chart_session_metrics&,rs_chart_execution_metrics&,error&) noexcept;
   // At most N COMPLETED nonroot prefix transactions, including any complete
   // exact-leaf emission/fresh whole verification before publication. The final
   // transaction also performs exhausted-frame unwind/completion before yielding.
   // Search WORK/prefix/witness ceilings never refuel; no mid-DP continuation.
   // 0 and inspect are pure; positive complete observes; stopped/finished reject.
   bool advance(uint64_t max_prefixes,rs_chart_session_metrics&,error&,ogi::stop_token={}) noexcept;
+  bool advance_parallel(uint64_t max_prefixes,sampling_executor&,rs_chart_execution_limits,
+      rs_chart_session_metrics&,rs_chart_execution_metrics&,error&,ogi::stop_token={}) noexcept;
   bool inspect(rs_chart_session_metrics&,error&) const noexcept;
   // Consumes the controller into an empty fold. Early/hard stops are honestly
   // incomplete; only ROOT-bound/exhausted DFS certifies this finite family.

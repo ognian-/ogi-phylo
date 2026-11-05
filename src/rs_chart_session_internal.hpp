@@ -24,9 +24,11 @@ struct core_view {
 };
 bool create(core*&,const rs_fold* const* ordered,size_t count,const uint64_t* aliases,rs_chart_band,
     output_configuration,memory_budget& primary,memory_budget& alternate,memory_budget& domain,memory_budget& query,
-    rs_chart_session_limits,rs_chart_optimize_metrics&,rs_fold& incumbent,uint64_t& role,error&) noexcept;
+    rs_chart_session_limits,rs_chart_optimize_metrics&,rs_fold& incumbent,uint64_t& role,error&,
+    rs_chart_execution_detail::context* =nullptr) noexcept;
 void destroy(core*&) noexcept;
-bool advance(core&,uint64_t quota,uint64_t& completed,error&,ogi::stop_token) noexcept;
+bool advance(core&,uint64_t quota,uint64_t& completed,error&,ogi::stop_token,
+    rs_chart_execution_detail::context* =nullptr) noexcept;
 bool inspect(const core&,core_view&,error&) noexcept;
 uint64_t option_source_ordinal(const core&,const rs_fold&) noexcept;
 bool position(const core&,uint64_t& depth,uint64_t& ordinal,error&) noexcept;

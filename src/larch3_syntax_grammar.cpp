@@ -85,6 +85,8 @@ constexpr atom rs_descent_status_keyword{atom_kind::literal,{"rs_descent_status"
 constexpr atom rs_descent_finish_keyword{atom_kind::literal,{"rs_descent_finish",17}};
 constexpr atom rs_descent_drop_keyword{atom_kind::literal,{"rs_descent_drop",15}};
 constexpr atom rs_chart_begin_keyword{atom_kind::literal,{"rs_chart_begin",14}};
+constexpr atom rs_chart_begin_parallel_keyword{atom_kind::literal,{"rs_chart_begin_parallel",23}};
+constexpr atom rs_chart_advance_parallel_keyword{atom_kind::literal,{"rs_chart_advance_parallel",25}};
 constexpr atom rs_chart_advance_keyword{atom_kind::literal,{"rs_chart_advance",16}};
 constexpr atom rs_chart_status_keyword{atom_kind::literal,{"rs_chart_status",15}};
 constexpr atom rs_chart_finish_keyword{atom_kind::literal,{"rs_chart_finish",15}};
@@ -529,6 +531,7 @@ constexpr atom expression0{atom_kind::native_terminal,{}, {},1,2};
 constexpr atom expression1{atom_kind::native_terminal,{}, {},1,3};
 constexpr atom expression2{atom_kind::native_terminal,{}, {},1,4};
 constexpr atom expression3{atom_kind::native_terminal,{}, {},1,5};
+constexpr atom expression4{atom_kind::native_terminal,{}, {},1,6};
 constexpr atom part_source1_name{atom_kind::native_terminal,{}, {},0,3};
 constexpr atom part_source2_name{atom_kind::native_terminal,{}, {},0,4};
 constexpr atom part3_leaves_expression{atom_kind::native_terminal,{}, {},1,5};
@@ -713,6 +716,8 @@ constexpr atom rs_descent_begin_arguments[]{rs_descent_begin_keyword,opening,ran
 constexpr atom rs_chart_begin_arguments[]{rs_chart_begin_keyword,opening,range_name0,comma,range_name1,comma,expression0,comma,expression1,comma,expression2,comma,expression3,closing};
 constexpr atom rs_descent_advance_arguments[]{rs_descent_advance_keyword,opening,range_name0,comma,expression0,closing};
 constexpr atom rs_chart_advance_arguments[]{rs_chart_advance_keyword,opening,range_name0,comma,expression0,closing};
+constexpr atom rs_chart_begin_parallel_arguments[]{rs_chart_begin_parallel_keyword,opening,range_name0,comma,range_name1,comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,expression4,closing};
+constexpr atom rs_chart_advance_parallel_arguments[]{rs_chart_advance_parallel_keyword,opening,range_name0,comma,expression0,comma,expression1,closing};
 constexpr atom rs_descent_status_arguments[]{rs_descent_status_keyword,opening,range_name0,closing};
 constexpr atom rs_chart_status_arguments[]{rs_chart_status_keyword,opening,range_name0,closing};
 constexpr atom rs_descent_finish_arguments[]{rs_descent_finish_keyword,opening,range_name0,comma,range_name1,closing};
@@ -785,6 +790,15 @@ constexpr production rs_descent_drop_alternatives[]{
   {rs_descent_drop_syntax_id,uint64_t{1}<<(stats_kind-1),rs_descent_drop_arguments,4}};
 constexpr uint32_t rs_chart_begin_syntax_id=253,rs_chart_advance_syntax_id=254,rs_chart_status_syntax_id=255,
   rs_chart_finish_syntax_id=256,rs_chart_drop_syntax_id=257;
+constexpr uint32_t rs_chart_begin_parallel_syntax_id=258,rs_chart_advance_parallel_syntax_id=259;
+constexpr production rs_chart_begin_parallel_alternatives[]{
+  {rs_chart_begin_parallel_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_begin_parallel_arguments,16}};
+constexpr production rs_chart_begin_parallel_prefix[]{
+  {1,0,rs_chart_begin_parallel_arguments,1}};
+constexpr syntax_description rs_chart_begin_parallel_keywords{rs_chart_begin_parallel_prefix,1,false};
+constexpr syntax_description rs_chart_begin_parallel_description{rs_chart_begin_parallel_alternatives,1,true};
+constexpr production rs_chart_advance_parallel_alternatives[]{
+  {rs_chart_advance_parallel_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_advance_parallel_arguments,8}};
 constexpr production rs_chart_begin_alternatives[]{
   {rs_chart_begin_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_begin_arguments,14}};
 constexpr production rs_chart_advance_alternatives[]{
@@ -927,6 +941,8 @@ constexpr expression_operation expression_operations[]{
     "expected rs_descent_finish(SESSION, OUTPUT)",2,object_query::rs_descent_finish},
   {rs_descent_drop_syntax_id,stats_kind,{rs_descent_drop_alternatives,1,true},
     "expected rs_descent_drop(SESSION)",1,object_query::rs_descent_drop},
+  {rs_chart_advance_parallel_syntax_id,stats_kind,{rs_chart_advance_parallel_alternatives,1,true},
+    "expected rs_chart_advance_parallel(SESSION, COMPLETED_PREFIX_QUOTA, WORKERS)",1,object_query::rs_chart_advance_parallel},
   {rs_chart_begin_syntax_id,stats_kind,{rs_chart_begin_alternatives,1,true},
     "expected rs_chart_begin(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP)",2,object_query::rs_chart_begin},
   {rs_chart_advance_syntax_id,stats_kind,{rs_chart_advance_alternatives,1,true},
@@ -1074,6 +1090,9 @@ constexpr production expression_spr_session_prefix[]{
   {rs_chart_finish_syntax_id,0,rs_chart_finish_arguments,1},
   {rs_chart_drop_syntax_id,0,rs_chart_drop_arguments,1}
 };
+constexpr production expression_chart_parallel_prefix[]{
+  {rs_chart_advance_parallel_syntax_id,0,rs_chart_advance_parallel_arguments,1}
+};
 // Local authored groups retain the existing per-description matcher limits.
 // Selection only routes a keyword; each operation's existing WHOLE grammar still
 // owns argument roles, source captures and diagnostics.
@@ -1083,7 +1102,8 @@ constexpr syntax_description expression_keyword_groups[]{
   {expression_part3_prefix,4,false},
   {expression_bank_prefix,12,false},
   {expression_stream_prefix,sizeof expression_stream_prefix/sizeof *expression_stream_prefix,false},
-  {expression_spr_session_prefix,sizeof expression_spr_session_prefix/sizeof *expression_spr_session_prefix,false}
+  {expression_spr_session_prefix,sizeof expression_spr_session_prefix/sizeof *expression_spr_session_prefix,false},
+  {expression_chart_parallel_prefix,1,false}
 };
 status select_expression_operation(token_stream const& words,
     const expression_operation*& output) noexcept {
@@ -2885,12 +2905,13 @@ ckit::grammar::status recognize_rs_sampled_search_command(ckit::context& context
   return status::native_error;
 }
 
-ckit::grammar::status recognize_rs_chart_fanout_command(ckit::context& context,
-    size_t begin,size_t end,rs_chart_fanout_syntax& output) noexcept {
+static ckit::grammar::status recognize_five_numeric_chart_command(ckit::context& context,
+    size_t begin,size_t end,rs_chart_fanout_syntax& output,const syntax_description& keywords,
+    const syntax_description& description,uint32_t syntax_id) noexcept {
   lexical_input lexical{&context,begin,end};size_t count{};
   for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
   const token_stream words{&lexical,count,token_at};syntax_matches prefix{};
-  const auto targeted=match(rs_chart_prefix_fanout_keywords,words,0,count,prefix);
+  const auto targeted=match(keywords,words,0,count,prefix);
   if(targeted!=status::matched)return targeted;
   output={};output.problem=context.subject().source;
   if(prefix.count!=1||prefix.matches[0].id!=1)return status::invalid;
@@ -2901,9 +2922,9 @@ ckit::grammar::status recognize_rs_chart_fanout_command(ckit::context& context,
   argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
     wrapper.first_token+wrapper.token_count-1};
   const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
-  const auto result=match(rs_chart_prefix_fanout_description,stream,0,stream.count,matches,{argument_role,&input,2});
+  const auto result=match(description,stream,0,stream.count,matches,{argument_role,&input,2});
   if(result==status::matched){
-    if(matches.count!=1||matches.matches[0].id!=rs_chart_prefix_fanout_syntax_id||arguments.count!=7)return status::invalid;
+    if(matches.count!=1||matches.matches[0].id!=syntax_id||arguments.count!=7)return status::invalid;
     rs_chart_fanout_syntax prepared{};prepared.candidates=matches.matches[0].candidates;prepared.arguments=arguments;
     for(size_t i=0;i<7;++i){
       const auto& capture=matches.matches[0].captures[i];
@@ -2916,10 +2937,10 @@ ckit::grammar::status recognize_rs_chart_fanout_command(ckit::context& context,
   // Only a matching authored WHOLE signature can locate a bad NAME span.
   // Diagnostic role relaxation never accepts or evaluates a command.
   input.diagnostic=true;syntax_matches diagnostic{};
-  const auto checked=match(rs_chart_prefix_fanout_description,stream,0,stream.count,diagnostic,{argument_role,&input,2});
+  const auto checked=match(description,stream,0,stream.count,diagnostic,{argument_role,&input,2});
   if(checked==status::invalid||checked==status::exhausted)return checked;
   if(checked==status::matched){
-    if(diagnostic.count!=1||diagnostic.matches[0].id!=rs_chart_prefix_fanout_syntax_id)return status::invalid;
+    if(diagnostic.count!=1||diagnostic.matches[0].id!=syntax_id)return status::invalid;
     for(size_t i=0;i<2;++i){
       const auto& capture=diagnostic.matches[0].captures[i];
       if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
@@ -2930,6 +2951,17 @@ ckit::grammar::status recognize_rs_chart_fanout_command(ckit::context& context,
     }
   }
   return status::native_error;
+}
+
+ckit::grammar::status recognize_rs_chart_fanout_command(ckit::context& context,
+    size_t begin,size_t end,rs_chart_fanout_syntax& output) noexcept {
+  return recognize_five_numeric_chart_command(context,begin,end,output,rs_chart_prefix_fanout_keywords,
+    rs_chart_prefix_fanout_description,rs_chart_prefix_fanout_syntax_id);
+}
+ckit::grammar::status recognize_rs_chart_parallel_begin(ckit::context& context,
+    size_t begin,size_t end,rs_chart_parallel_begin_syntax& output) noexcept {
+  return recognize_five_numeric_chart_command(context,begin,end,output,rs_chart_begin_parallel_keywords,
+    rs_chart_begin_parallel_description,rs_chart_begin_parallel_syntax_id);
 }
 
 ckit::grammar::status recognize_rs_part_bank_accumulate_command(ckit::context& context,
@@ -3071,6 +3103,8 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
 }
 
 char const* expression_command_signature(uint64_t kind,object_query query) noexcept {
+  if(kind==stats_kind&&query==object_query::rs_chart_begin_parallel)
+    return "expected rs_chart_begin_parallel(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP, WORKERS)";
   if(kind==stats_kind&&query==object_query::rs_part_bank_accumulate_preserving)
     return "expected rs_part_bank_accumulate_preserving(BANK, SEED, MAX_LOCI, DRAWS, MIN_LEAVES, MAX_LEAVES)";
   if(kind==stats_kind&&query==object_query::rs_part_bank_accumulate)
@@ -3477,6 +3511,8 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_descent_drop:return "expected rs_descent_drop(SESSION)";
     case object_query::rs_descent_checkpoint:return "expected rs_descent_checkpoint(SESSION, PATH)";
     case object_query::rs_descent_restore:return "expected rs_descent_restore(SESSION, BASIS, PATH)";
+    case object_query::rs_chart_begin_parallel:return "expected rs_chart_begin_parallel(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP, WORKERS)";
+    case object_query::rs_chart_advance_parallel:return "expected rs_chart_advance_parallel(SESSION, COMPLETED_PREFIX_QUOTA, WORKERS)";
     case object_query::rs_chart_begin:return "expected rs_chart_begin(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP)";
     case object_query::rs_chart_advance:return "expected rs_chart_advance(SESSION, COMPLETED_PREFIX_QUOTA)";
     case object_query::rs_chart_status:return "expected rs_chart_status(SESSION)";

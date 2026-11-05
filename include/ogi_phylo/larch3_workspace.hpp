@@ -314,6 +314,10 @@ struct resident_rs_chart_persistence_report {
   uint64_t reserved_bytes{},total_ns{};
   bool bank_current{},attempted{},published{};
 };
+struct resident_rs_chart_parallel_report {
+  resident_rs_chart_session_report session{};
+  rs_chart_execution_metrics execution{};
+};
 struct resident_rs_context_optimize_report {
   rs_fold_handle carrier{},grammar{},result{};
   uint64_t cut{},root_partition{},root_slot{};
@@ -2742,6 +2746,9 @@ class workspace {
   bool rs_chart_session_uses_budget(const memory_budget*) const noexcept;
   bool valid_rs_chart_session(rs_chart_session_handle,error&) const noexcept;
   bool describe_rs_chart_session(resident_rs_chart_session_report&,error&) const noexcept;
+  bool begin_rs_chart_session_impl(const char*,rs_part_bank_handle,rs_chart_band,rs_chart_session_limits,
+      rs_chart_session_handle&,resident_rs_chart_session_report&,error&,sampling_executor*,
+      uint32_t,rs_chart_execution_metrics*,uint64_t) noexcept;
   void clear_rs_descent_session() noexcept;
   const char* rs_descent_session_name() const noexcept;
   uint64_t rs_descent_session_reserved_bytes() const noexcept;
@@ -3197,9 +3204,13 @@ class workspace {
   // output holders. The original bank may retire after immutable pinning.
   bool begin_rs_chart_session(const char*,rs_part_bank_handle,rs_chart_band,rs_chart_session_limits,
       rs_chart_session_handle&,resident_rs_chart_session_report&,error&) noexcept;
+  bool begin_rs_chart_session_parallel(const char*,rs_part_bank_handle,rs_chart_band,rs_chart_session_limits,uint32_t,
+      rs_chart_session_handle&,resident_rs_chart_parallel_report&,error&) noexcept;
   bool lookup_rs_chart_session(const char*,rs_chart_session_handle&,error&) const noexcept;
   bool inspect_rs_chart_session(rs_chart_session_handle,resident_rs_chart_session_report&,error&) const noexcept;
   bool advance_rs_chart_session(rs_chart_session_handle,uint64_t,resident_rs_chart_session_report&,error&) noexcept;
+  bool advance_rs_chart_session_parallel(rs_chart_session_handle,uint64_t,uint32_t,
+      resident_rs_chart_parallel_report&,error&) noexcept;
   bool finish_rs_chart_session(const char*,rs_chart_session_handle,rs_fold_handle&,
       resident_rs_chart_session_report&,error&) noexcept;
   bool drop_rs_chart_session(rs_chart_session_handle,error&) noexcept;

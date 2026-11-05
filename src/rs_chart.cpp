@@ -3,6 +3,7 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_materialize_internal.hpp"
 #include "rs_chart_session_internal.hpp"
+#include "rs_chart_execution_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -748,6 +749,9 @@ struct core {
   buffer<rs_envelope_detail::message> plane;buffer<rs_envelope_detail::cost_row> inside;
   buffer<frame> frames;buffer<rs_scaffold_part> incumbent;size_t depth{};uint64_t width{},cells{};
   rs_part_family::chart_search_request request;
+  // Set only while initialize borrows a synchronous execution context; the
+  // scope below clears it before any native call can return or persist state.
+  rs_chart_execution_detail::context* execution{};
   core(memory_budget& d,memory_budget& q,memory_budget& p,memory_budget& a,
       const rs_fold* const* roster,const uint64_t* normalized,size_t n,output_configuration o,
       rs_chart_session_limits l,rs_chart_optimize_metrics& r,rs_fold& retained,uint64_t& retained_role) noexcept
@@ -769,6 +773,7 @@ struct batch {
   buffer<frame>& frames;size_t& depth;rs_fold& destination;const load_options& output;memory_budget& query_memory;
   rs_part_family::chart_search_request* search;rs_chart_metrics& report;rs_scaffold_metrics& bounds;
   rs_envelope_limits allowance;uint64_t& extra_work;uint64_t width,cells;core* resident{};
+  rs_chart_execution_detail::context* execution{};
   bool run(uint64_t quota,uint64_t& complete_prefixes,error& err) noexcept;
 };
 }
@@ -1016,6 +1021,13 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
     auto& inside=search&&search->resident?search->resident->inside:local_inside;
     bounds.max_tile_classes=width;
     const auto pass=[&](bool fixed,uint64_t& total,meter& pass_work,rs_scaffold_metrics& accounting) noexcept {
+      if(search&&search->resident&&search->resident->execution){
+        auto& tiles=fixed?accounting.fixed_tiles:accounting.envelope_tiles;
+        auto& classes=fixed?accounting.fixed_classes_completed:accounting.envelope_classes_completed;
+        auto& node_cells=fixed?accounting.fixed_node_class_cells:accounting.envelope_node_class_cells;
+        return rs_chart_execution_detail::pass(*search->resident->execution,carrier,carrier.observations(),data.grammar,
+          data.root,bounds.classes,width,plane,inside,pass_work,total,tiles,classes,node_cells);
+      }
       if(!pass_work.take()||!plane.resize(size_t(cells),err)||!inside.resize(size_t(width),err))return false;
       uint64_t sum{};
       for(uint64_t first=0;first<bounds.classes;){
@@ -1494,6 +1506,13 @@ bool rs_chart_session_detail::batch::run(uint64_t quota,uint64_t& complete_prefi
   auto& result=search->result;uint64_t completed_here{};
   meter active{allowance,extra_work,result.cancelled,err};
     const auto pass=[&](bool fixed,uint64_t& total,meter& pass_work,rs_scaffold_metrics& accounting) noexcept {
+      if(execution){
+        auto& tiles=fixed?accounting.fixed_tiles:accounting.envelope_tiles;
+        auto& classes=fixed?accounting.fixed_classes_completed:accounting.envelope_classes_completed;
+        auto& node_cells=fixed?accounting.fixed_node_class_cells:accounting.envelope_node_class_cells;
+        return rs_chart_execution_detail::pass(*execution,carrier,carrier.observations(),data.grammar,data.root,
+          bounds.classes,width,plane,inside,pass_work,total,tiles,classes,node_cells);
+      }
       if(!pass_work.take()||!plane.resize(size_t(cells),err)||!inside.resize(size_t(width),err))return false;
       uint64_t sum{};
       for(uint64_t first=0;first<bounds.classes;){
@@ -1753,20 +1772,27 @@ bool rs_chart_session_detail::core::initialize(rs_chart_band band,error& err,ogi
 bool rs_chart_session_detail::create(core*& out,const rs_fold* const* ordered,size_t count,const uint64_t* aliases,
     rs_chart_band band,output_configuration output,memory_budget& primary,memory_budget& alternate,
     memory_budget& domain_memory,memory_budget& query,rs_chart_session_limits limits,
-    rs_chart_optimize_metrics& report,rs_fold& incumbent,uint64_t& role,error& err) noexcept {
+    rs_chart_optimize_metrics& report,rs_fold& incumbent,uint64_t& role,error& err,
+    rs_chart_execution_detail::context* execution) noexcept {
   if(out||!count||!ordered||!aliases)return fail(err,errc::invalid_graph,0,"RS chart resident core has invalid snapshot");
   for(size_t i=0;i<count;++i)if(!ordered[i]||aliases[i]>i||aliases[aliases[i]]!=aliases[i])
     return fail(err,errc::invalid_graph,i,"RS chart resident alias ordinal is invalid");
   const auto cancellation=limits.family.kernel.cancellation;limits.family.kernel.cancellation={};
   auto* allocation=domain_memory.allocate(sizeof(core),err);if(!allocation)return false;
   out=::new(allocation) core{domain_memory,query,primary,alternate,ordered,aliases,count,output,limits,report,incumbent,role};
+  struct execution_scope {
+    core& value;
+    ~execution_scope(){value.execution=nullptr;}
+  } borrowed{*out};
+  out->execution=execution;
   return out->initialize(band,err,cancellation);
 }
 void rs_chart_session_detail::destroy(core*& value) noexcept {
   if(!value)return;
   auto& memory=value->domain_memory;value->~core();memory.deallocate(value);value=nullptr;
 }
-bool rs_chart_session_detail::advance(core& value,uint64_t quota,uint64_t& completed,error& err,ogi::stop_token cancellation) noexcept {
+bool rs_chart_session_detail::advance(core& value,uint64_t quota,uint64_t& completed,error& err,ogi::stop_token cancellation,
+    rs_chart_execution_detail::context* execution) noexcept {
   if(!quota)return true;
   auto& result=value.result;
   if(!value.request.refresh(err)||result.work>value.request.max_work)
@@ -1776,7 +1802,7 @@ bool rs_chart_session_detail::advance(core& value,uint64_t quota,uint64_t& compl
   uint64_t extra_work{};const auto output=value.options();
   batch transaction{*value.ordered[0],value.bound,value.maps,value.hierarchy,value.data,value.plane,value.inside,
     value.frames,value.depth,value.destination,output,value.query_memory,&value.request,result.initial,result.initial.bounds,
-    allowance,extra_work,value.width,value.cells,&value};
+    allowance,extra_work,value.width,value.cells,&value,execution};
   if(!transaction.run(quota,completed,err))return false;
   return result.outcome!=rs_scaffold_outcome::unavailable;
 }
