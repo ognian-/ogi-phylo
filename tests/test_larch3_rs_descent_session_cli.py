@@ -107,6 +107,13 @@ class DescentSessionCli(unittest.TestCase):
         objects = self.rows(actual, 'objects')[-1]
         self.assertEqual(tuple(objects[k] for k in
                                ('graphs', 'folds', 'private_owned_bytes', 'private_reserved_bytes')), ('0',) * 4)
+        finished = self.rows(actual, 'rs_descent_finish')
+        dropped = self.rows(actual, 'rs_descent_drop')
+        self.assertEqual(len(dropped), len(finished))
+        for row in finished:
+            self.assertLessEqual(int(row['query_current_bytes']), 8 << 20)
+        for row in dropped:
+            self.values(row, query_current_bytes=0)
 
     def values(self, row, **expected):
         self.assertEqual({k: row[k] for k in expected}, {k: str(v) for k, v in expected.items()})
@@ -217,7 +224,7 @@ class DescentSessionCli(unittest.TestCase):
                     sweeps_attempted=3, sweeps_completed=3, controller_work=4, source_current=0)
         finish = self.row(direct, 'rs_descent_finish')
         self.current(finish, 4, 2, 2, 'finished', True)
-        self.values(finish, published=1, query_current_bytes=0, source_current=0)
+        self.values(finish, published=1, source_current=0)
         self.scientific(direct, output, held.FINAL, 4)
         frames = {p: frame(p) for p in (seed, between, mid)}
         self.assertEqual([frames[p]['counters'][24] for p in (seed, between, mid)], [0, 1, 1])
@@ -237,7 +244,7 @@ class DescentSessionCli(unittest.TestCase):
             self.assertEqual(int(status['work']), frames[archive]['counters'][4])
             self.values(status, source_current=1, published=0)
             ended = self.row(actual, 'rs_descent_finish');self.current(ended, 4, 2, 2, 'finished', True)
-            self.values(ended, source_current=0, published=1, query_current_bytes=0)
+            self.values(ended, source_current=0, published=1)
             for key in ('work', 'prepare_work', 'seed_work', 'controller_work', 'sweep_work',
                         'sweeps_attempted', 'sweeps_completed', 'improvements', 'cuts_completed',
                         'moves_scored', 'target_class_cells'):
