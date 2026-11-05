@@ -1249,3 +1249,11 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
       --archive-producer "$<TARGET_FILE:test_rs_spr_session_persistence>")
   set_tests_properties(test_larch3_rs_spr_session_persistence_cli PROPERTIES TIMEOUT 180)
 endif()
+
+
+if(BUILD_TESTING AND TARGET test_input_archive_mapping_owner)
+  target_link_options(test_input_archive_mapping_owner PRIVATE
+    "LINKER:--wrap=open" "LINKER:--wrap=fstat" "LINKER:--wrap=read"
+    "LINKER:--wrap=mmap" "LINKER:--wrap=munmap" "LINKER:--wrap=close")
+  set_tests_properties(test_input_archive_mapping_owner PROPERTIES TIMEOUT 180)
+endif()
