@@ -62,6 +62,42 @@ void rejected_corruption() {
     CHECK(!accepted);CHECK(err.code==errc::invalid_graph);
   }
 }
+void binary_identity_extents() {
+  memory_budget source_memory{uint64_t{32}<<20}, output_memory{uint64_t{32}<<20};
+  for(bool empty:booleans) {
+    {
+      load_options so{.memory=&source_memory}, options{.memory=&output_memory};
+      graph source{},output{};error err{};CHECK(fixture(source,so,err));
+      if(empty)source.reference_id={source.strings.size(),0};
+      CHECK(validate_semantics(source,so,err));
+      tree_sampler sampler{};CHECK(sampler.initialize(source,so,err));
+      frozen_tables frozen{source};sampling_metrics metrics{};
+      CHECK(sampler.sample(1979,13,output,options,metrics,err));
+      CHECK(sampler.verify(output,options,err)&&exact_payloads(source,output));
+      if(empty) {
+        const auto saved=output.reference_id;
+        output.reference_id={output.strings.size(),0};
+        CHECK(sampler.verify(output,options,err));
+        output.reference_id={output.strings.size()+1,0};err={};
+        CHECK(!sampler.verify(output,options,err)&&err.code==errc::invalid_graph);
+        output.reference_id={__UINT64_MAX__,0};err={};
+        CHECK(!sampler.verify(output,options,err)&&err.code==errc::invalid_graph);
+        output.reference_id=saved;
+      } else {
+        CHECK(output.reference_id.size==5&&output.strings[output.reference_id.offset+3]==0&&
+              output.strings[output.reference_id.offset+4]=='x');
+        auto& suffix=output.strings[output.reference_id.offset+4];
+        const auto saved=suffix;suffix='y';err={};
+        CHECK(!sampler.verify(output,options,err)&&err.code==errc::invalid_graph);
+        suffix=saved;
+      }
+      CHECK(sampler.verify(output,options,err)&&exact_payloads(source,output));
+      CHECK(frozen.unchanged(source));
+    }
+    CHECK(source_memory.current()==0&&source_memory.scratch_current()==0&&
+          output_memory.current()==0&&output_memory.scratch_current()==0);
+  }
+}
 void lifetime_and_retry() {
   for(auto pool:pools)for(auto mode:modes){
     memory_budget output_memory{uint64_t{32}<<20};
@@ -173,6 +209,7 @@ int main(){
   for(auto source_pool:pools)for(auto output_pool:pools)for(auto source_mode:modes)for(auto output_mode:modes)
     for(bool collisions:booleans)for(bool reordered:booleans)crossing(source_pool,output_pool,source_mode,output_mode,collisions,reordered);
   rejected_corruption();lifetime_and_retry();singleton_and_invalid();one_taxon();literal_vectors();unbiased_rejection_vector();
+  binary_identity_extents();
   for(auto pool:pools)for(auto mode:modes){high_degree_deep_unary(pool,mode);exact_private_caps(pool,mode);}
   if(!failures)printf("sampling exact local-choice/state/payload tests passed\n");return failures?1:0;
 }
