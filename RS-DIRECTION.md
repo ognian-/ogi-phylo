@@ -1,8 +1,11 @@
 # Larch 3 RS implementation direction
 
-C310 / App342 is selected from completed C309/App341 at **6/10 actual
-completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-310.md).
-This campaign is uncredited; completed results below remain history.
+C310 / App342 uses direct hot ancestor pairs. Four complete TOTAL1606/UA0 scores
+remain; incomplete 1B search reaches 179 cuts/213010 moves without improvement,
+sweep or plateau. Query/memo sizes stay unchanged; input-identical checkpoint,
+fresh reload/retirement and retained mask proof hold. Required Release/UBSan
+passed; RS ASan awaits C313.
+[Result](../ckit/CAMPAIGN-310.md), [science](../ogi-phylo-results/campaign310-larch342.a2tetqt6/science-review.json).
 
 C309 / App341 replaces hot nonneutral memoization with direct exact triples.
 Four complete TOTAL1606/UA0 scores remain; incomplete 1B search reaches

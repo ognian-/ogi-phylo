@@ -1,8 +1,10 @@
 # ogi-phylo / larch 3 development plan
 
-C310 / App342 is selected from completed C309/App341 at **6/10 actual
-completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-310.md).
-This campaign is uncredited; completed results below remain history.
+C310 / App342 specializes hot-unit ancestor pairs with direct mask algebra and
+one kernel WORK gate. Two checked reads, full masks, cold errors and
+incoming/target paths remain. Required Release/UBSan passed; ordinary RS ASan
+awaits C313. Same-budget logical coverage grows without a CPU or score-gain claim.
+[Result](../ckit/CAMPAIGN-310.md), [science](../ogi-phylo-results/campaign310-larch342.a2tetqt6/science-review.json).
 
 C309 / App341 specializes hot nonneutral unit triples with mask-intersection
 algebra and one WORK gate, retiring the memo/probes/key writes. Neutral reuse,
