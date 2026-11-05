@@ -176,6 +176,64 @@ class SamplingSprCampaign(unittest.TestCase):
                                 self.assertEqual(metrics(checked.stdout)["verified"], "exact_spr_replay")
                         self.assertEqual(source.read_bytes(), original)
 
+    def test_two_waves_match_fresh_spr_and_preserve_slot_histories(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-sampling-spr-waves-") as temporary:
+            directory = Path(temporary)
+            run = {**recipe(), "waves": 2, "width": 2, "count": 4}
+            source, initial, binding = self.bootstrap(directory, run)
+            original = source.read_bytes()
+            config = {"mode": "source_view", "storage": "chain", "workers": 2}
+            prefix = directory / "two-waves"
+            values = metrics(self.invoke(command_for(OPTIONS.ogi, source, config, run, prefix)).stdout)
+            expected = {"session_width": 2, "session_waves": 2, "session_jobs": 4,
+                "session_attempted_waves": 2, "session_completed_waves": 2, "session_evaluated_jobs": 4,
+                "session_source_preparations": 1, "session_executor_preparations": 1,
+                "session_failed": 0, "session_cancelled": 0, "sampling_succeeded": 4,
+                "sampling_failed": 0, "sampling_cancelled": 0, "sampling_spr_submitted": 4,
+                "sampling_spr_succeeded": 4, "sampling_spr_failed": 0, "sampling_spr_cancelled": 0,
+                "sampling_spr_exported_jobs": 4, "session_budget_history_is_cumulative": 1,
+                "sampling_output_totals_include_retired": 1}
+            for key, wanted in expected.items():
+                self.assertEqual(int(values[key]), wanted, key)
+            self.assertEqual(scientific_signature(values, run), binding["scientific_signature"])
+            previous = [{"allocation_count": 0, "tracked_copy_bytes": 0, "owned_peak_bytes": 0} for _ in range(2)]
+            for wave in range(2):
+                for field, wanted in (("started", 1), ("submitted", 2), ("succeeded", 2),
+                        ("failed", 0), ("cancelled", 0), ("workers_requested", 2), ("workers_used", 2)):
+                    self.assertEqual(int(values[f"session_wave_{wave}_spr_{field}"]), wanted)
+                fresh_run = {**run, "waves": 1, "count": 2, "start": run["start"] + 2 * wave}
+                fresh_prefix = directory / f"fresh-{wave}"
+                fresh = metrics(self.invoke(command_for(OPTIONS.ogi, source, config, fresh_run, fresh_prefix)).stdout)
+                self.assertEqual(scientific_signature(fresh, fresh_run),
+                    {key: binding["scientific_signature"][key] for key in scientific_signature(fresh, fresh_run)})
+                for logical in logical_ids(fresh_run):
+                    slot = (logical - run["start"]) % 2
+                    p = f"sample_{logical}_"
+                    self.assertEqual((int(values[p + "wave"]), int(values[p + "slot"])), (wave, slot))
+                    self.assertEqual(values[p + "status"], "succeeded")
+                    self.assertEqual(values[p + "spr_status"], "succeeded")
+                    self.assertEqual(int(values[p + "spr_working_released"]), 1)
+                    for field in previous[slot]:
+                        current = int(values[p + field])
+                        self.assertGreaterEqual(current, previous[slot][field], field)
+                        previous[slot][field] = current
+                    self.assertLessEqual(int(values[p + "owned_live_bytes"]), int(values[p + "owned_peak_bytes"]))
+                    self.assertLessEqual(int(values[p + "owned_peak_bytes"]), run["job_bytes"])
+                    moves = transcript(values, logical, run["spr_moves"])
+                    self.assertEqual(moves, transcript(fresh, logical, run["spr_moves"]))
+                    result = Path(f"{prefix}.sample-{logical}.spr.pb")
+                    self.assertEqual(result.read_bytes(), Path(f"{fresh_prefix}.sample-{logical}.spr.pb").read_bytes())
+                    oracle = independent_replay(Path(f"{initial}.sample-{logical}.pb"), result, moves,
+                        keyed_seed(run["spr_seed"], logical), run["spr_attempts"])
+                    for key, wanted in oracle.items():
+                        suffix = key if key == "final_rng_state" else "working_" + key
+                        self.assertEqual(int(values[p + "spr_" + suffix]), wanted)
+                        self.assertEqual(int(fresh[p + "spr_" + suffix]), wanted)
+            for slot in range(2):
+                for field, lower_bound in previous[slot].items():
+                    self.assertGreaterEqual(int(values[f"session_slot_{slot}_{field}"]), lower_bound)
+            self.assertEqual(source.read_bytes(), original)
+
     def test_checker_requires_complete_transcript_journals_and_all_consumer_fields(self):
         with tempfile.TemporaryDirectory(prefix="ogi-sampling-spr-checker-") as temporary:
             directory = Path(temporary)
