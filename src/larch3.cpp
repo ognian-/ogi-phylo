@@ -6826,8 +6826,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           report.query.current_bytes=0;report.reserved_bytes=workspace.reserved_bytes();
         }else if(!workspace.inspect_rs_spr_session(session,report,err))return failed();
       }
-      if(query!=grammar_detail::object_query::rs_spr_status&&
-          !(query==grammar_detail::object_query::rs_spr_advance&&!numbers[0]))++impl_->committed;
+      ++impl_->committed; // Count successful RS commands, including passive observations.
       if(output){
         const auto& progress=report.progress;const auto& sweep=progress.sweep;
         const char* command=query==grammar_detail::object_query::rs_spr_begin?"rs_spr_begin":
