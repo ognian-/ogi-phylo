@@ -1,5 +1,34 @@
 # Larch 3 RS implementation direction
 
+C316 / App348 implements the pulled MAT-import and corrected node-weighted
+policy parity workflow alongside RS. Import preserves exact full-alias leaf-set
+classes, separates only distinct disjoint classes using parent-wide fresh IDs,
+and stages dense remaps without relaxing later validation. Explicit
+`reference_weighted_best` uses subtractive node weighting, inclusive combined
+admission and the existing automatic K/3K route. Its novelty proof covers the
+checked uniquely named branching TREE family; direct collectors retain their
+whole-domain contract. Strict RS TOTAL/UA, older coefficient policies and fresh
+owned verification remain separate. Broader DAG metrics and reference trajectory
+equivalence remain unfinished.
+
+The required owned native round trip now preserves all full aliases and NUL
+bytes. It extends the previously documented primary projection while retaining
+the old present-compatibility validity guard, fixed-buffer ownership and
+graph/view equivalence. Annotations and provenance are still outside the wire
+projection. All 31 App parents pass Release/ASan/UBSan on final writer source;
+the four-track total is 67 per profile, with focused C TSan also passing.
+Zero old App tests changed. Preserved oracle corrections and the related writer
+extension/guard repair remain linked in the runtime record.
+
+Fresh full-seed science completes one bounded radius-2 reference-policy stage: 3,572 pairs, 2,380 scored, 600 eligible, three shortlisted/evaluated and one selected/imported alternative. The owned DAG has 1,791 nodes/2,390 edges. A separately observed TREE has a different topology from the input, retains TOTAL 1606/UA 0 and preserves all 17,852,091 masks and 1,110 complete weighted patterns. Its 279,391 B checkpoint reloads byte-identically. The initial native process remains exit 1: after successful optimization/publication, its script incorrectly folded an in-memory sample. A separately reviewed observation-only save/direct-reload path satisfies the existing raw-observation boundary; the optimizer ran exactly once with unchanged budgets.
+
+The strict durable control independently completes all 1,192 cuts/1,383,774 moves with unchanged cumulative WORK 6,372,685,118 and retained TOTAL 1606/UA 0. Archive and input-identical strict checkpoint bytes remain held. Final graph/fold/private/run ownership drains in both successful workflows, leaving 232 B metadata. The new bounded node-weighted stage establishes no strict-SPR plateau, parsimony gain, general-DAG metric or reference trajectory equivalence. Actual credit follows final documents and the preservation audit; remaining RS/non-ML parity and release qualification stay unfinished. No successor is selected here.
+
+[Fresh science and measured outputs](../ogi-phylo-results/campaign316-larch348.y91tnflz/science-result.json).
+[Runtime progress](../ogi-phylo-results/campaign316-larch348.y91tnflz/qualification-progress.json),
+[bounded science plan](../ogi-phylo-results/campaign316-larch348.y91tnflz/full-seed-parity/READY.json),
+[writer extension](../ogi-phylo-results/campaign316-larch348.y91tnflz/writer-alias-source-qualification.json).
+
 C315 / App347 adds durable unfinished full-pattern SPR continuation: actual cached planes, cursor/rank and frozen WORK survive save/drop/fresh-process restore. The real full 1,110-pattern seed completes 1,192 cuts/1,383,774 moves at a verified TOTAL 1606/UA 0 plateau with exact C314 logical WORK, unchanged archive and input-identical owned checkpoint. Independent full-domain verification is fresh. Saved computation remains trusted after strict integrity/shape/carrier checks; repeated descent, parallel stepping, remaining RS/non-ML parity and pulled MAT/weighted-policy obligations stay open.
 
 [Coordinated result](../ckit/CAMPAIGN-315.md), [qualification](../ogi-phylo-results/campaign315-larch347.06hratdq/qualification.json).

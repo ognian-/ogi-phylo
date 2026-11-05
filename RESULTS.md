@@ -1,5 +1,65 @@
 # ogi-phylo campaign results
 
+## C316 / App348 — MAT import, explicit reference policy and full-alias output
+
+Native import now repairs malformed raw sibling-clade groups using exact full
+logical leaf-set classes. Equal-set alternatives remain together; distinct
+classes split only when pairwise disjoint. One parent-wide checked fresh-ID
+allocator covers every repaired group, then dense numbering is staged before
+publication. Full aliases are retained. Partial overlaps remain unchanged until
+the established explicit semantic-validation boundary, and post-finalization
+validation remains strict. Separate repair work, group and changed-edge metrics
+record the actual import operation and its admitted prefixes.
+
+The new typed `reference_nodes` scoring and authored
+`rounds(reference_weighted_best,...)` route compute checked
+`PC * (after - before) - NC * novel_nodes` and admit combined cost `<= 0`.
+Raw-neutral candidates are eligible when NC is positive; NC0 retains the strict
+raw domain. Automatic rounds use the existing K/3K shortlist, while direct
+weighted collectors evaluate their whole admitted domain before final K.
+Negative counters still mean cost `< 0`. On the eligible uniquely named
+branching TREE family, the existing immutable-prefix child-clade partition
+query equals reference novel-node counting; it is not merely a descendant-union
+metric. Serial/wave evaluation and saved-run continuation reuse the existing
+optimizer, stable ties, fresh whole TOTAL/UA checks and owned publication.
+Existing signed coefficients, positive penalties and strict RS policies retain
+their meanings. General-DAG metric equality and full trajectory parity are
+unfinished.
+
+The independent owned MAT export/reload control exposed the writer's documented
+primary-name projection. A related two-file extension now emits every full alias
+in its original order, including embedded NUL bytes, using the existing repeated
+wire field and bounded buffer. Whole-list range/text and checked encoded-size
+validation precede each leaf record. Compatibility/empty fallback applies when
+there is no full list. The old malformed-view control then exposed a missing
+present-compatibility range guard; its source/ELF/raw failure was preserved
+before a two-line repair. Owned/view equivalence, single-alias bytes, reference,
+edges, UA, exclusive creation, partial-file and allocation/copy laws remain.
+Annotations and source provenance are still not archival output.
+
+All 31 affected App parents pass on final source `11adbe1f` in each of Release,
+ASan and nonrecovering UBSan, including the full eight-name owned round trip and
+old writer/view/checkpoint controls. All four tracks have 67 affected passes per
+profile; focused C TSan passes 12 groups at workers 1/4. New source-blind original
+failures and corrections preserve public preconditions, canonical node order
+and the inherited empty reference-ID convention. The MAT/policy kernels retain
+their source-first bytes; the writer capability and guard were independently
+reviewed, Release compiled and locally committed before their affected retries.
+Zero old App test files changed.
+
+Fresh full-seed science completes one bounded radius-2 reference-policy stage: 3,572 pairs, 2,380 scored, 600 eligible, three shortlisted/evaluated and one selected/imported alternative. The owned DAG has 1,791 nodes/2,390 edges. A separately observed TREE has a different topology from the input, retains TOTAL 1606/UA 0 and preserves all 17,852,091 masks and 1,110 complete weighted patterns. Its 279,391 B checkpoint reloads byte-identically. The initial native process remains exit 1: after successful optimization/publication, its script incorrectly folded an in-memory sample. A separately reviewed observation-only save/direct-reload path satisfies the existing raw-observation boundary; the optimizer ran exactly once with unchanged budgets.
+
+The strict durable control independently completes all 1,192 cuts/1,383,774 moves with unchanged cumulative WORK 6,372,685,118 and retained TOTAL 1606/UA 0. Archive and input-identical strict checkpoint bytes remain held. Final graph/fold/private/run ownership drains in both successful workflows, leaving 232 B metadata. The new bounded node-weighted stage establishes no strict-SPR plateau, parsimony gain, general-DAG metric or reference trajectory equivalence. Actual credit follows final documents and the preservation audit; remaining RS/non-ML parity and release qualification stay unfinished. No successor is selected here.
+
+[Fresh science and measured outputs](../ogi-phylo-results/campaign316-larch348.y91tnflz/science-result.json).
+
+[Runtime progress](../ogi-phylo-results/campaign316-larch348.y91tnflz/qualification-progress.json),
+[source first](../ogi-phylo-results/campaign316-larch348.y91tnflz/source-first.json),
+[writer qualification](../ogi-phylo-results/campaign316-larch348.y91tnflz/writer-alias-source-qualification.json),
+[preserved writer failure and frozen boundary](../ogi-phylo-results/campaign316-larch348.y91tnflz/writer-alias-approval.json),
+[public semantics](../ogi-phylo-results/campaign316-larch348.y91tnflz/App-public-contract-addendum3.json),
+[reserved science plan](../ogi-phylo-results/campaign316-larch348.y91tnflz/full-seed-parity/READY.json).
+
 ## C315 / App347 — fresh-process continuation of a full-pattern SPR sweep
 
 After 32 completed cut batches, the real seed saves a 6,352,706 B archive containing actual cached planes and frozen counters/cursor. A fresh process restores it without replay/refuel, completes all 1,192 cuts/1,383,774 moves over 1,110 patterns, and freshly verifies a TOTAL 1606/UA 0 plateau. Cumulative WORK 6,372,685,118 and search WORK 6,360,711,609 match the uninterrupted C314 workload. Independent validation compares all 597 names, 29,903 sites, 17,852,091 masks, 1,110 complete class vectors/weights and both actual trees. The owned 279,391 B PB is input-identical; archive bytes remain unchanged; sources/sessions and outputs retire to zero private ownership with 232 B metadata. Save and restore observations are 1.074234 s/16,420 KiB and 30.963878 s/22,208 KiB, not causal performance or biological gains. All 17 affected App parents pass each Release/ASan/UBSan. Four tool-bank owners use Libogi. [Science and measured fields](../ogi-phylo-results/campaign315-larch347.06hratdq/science-result.json), [independent peer](../ogi-phylo-results/campaign315-larch347.06hratdq/science-peer-review.json).
