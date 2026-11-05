@@ -1239,3 +1239,11 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
       --larch3 "$<TARGET_FILE:larch3>")
   set_tests_properties(test_larch3_rs_spr_session_cli PROPERTIES TIMEOUT 180)
 endif()
+
+# App347 independent persistence originals; native targets use the existing GLOB.
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
+  add_test(NAME test_larch3_rs_spr_session_persistence_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_spr_session_persistence_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_spr_session_persistence_cli PROPERTIES TIMEOUT 180)
+endif()
