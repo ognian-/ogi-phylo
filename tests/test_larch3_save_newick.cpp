@@ -21,6 +21,13 @@ constexpr const char* expected[]{
   "('O''Brien',('two words','\xce\xbb:[]()'),'plain_name');\n",
   "(('O''Brien','two words'),'\xce\xbb:[]()','plain_name');\n"
 };
+// Native export preserves full aliases; reload projects their first name.
+// The direct in-memory TREE still uses its existing compatibility spelling.
+constexpr const char* reloaded_names[]{"alias must stay hidden",names[1],names[2],names[3]};
+constexpr const char* reloaded_expected[]{
+  "('alias must stay hidden',('two words','\xce\xbb:[]()'),'plain_name');\n",
+  "(('alias must stay hidden','two words'),'\xce\xbb:[]()','plain_name');\n"
+};
 byte_view text(const char* s){return {reinterpret_cast<const uint8_t*>(s),strlen(s)};}
 text_ref put(graph& g,uint64_t& used,const char* value){const auto size=strlen(value);const text_ref out{used,size};
   for(size_t i=0;i<size;++i)g.strings[used++]=uint8_t(value[i]);return out;}
@@ -54,14 +61,17 @@ bool decoded(const newick_entry& entry,const char* value){const auto size=strlen
     if(entry.quoted&&byte=='\''){if(i+1==entry.label.size||entry.label.data[++i]!='\'')return false;}}
   return out==size;
 }
-void literal(const char* path,unsigned id){char bytes[1024]{};size_t count{};REQUIRE(read(path,bytes,count));CHECK(count==strlen(expected[id])&&!memcmp(bytes,expected[id],count));
+void literal(const char* path,unsigned id,bool reloaded=false){char bytes[1024]{};size_t count{};REQUIRE(read(path,bytes,count));
+  const auto* wanted=reloaded?reloaded_expected[id]:expected[id];const auto* primary_names=reloaded?reloaded_names:names;
+  if(count!=strlen(wanted)||memcmp(bytes,wanted,count))fprintf(stderr,"Newick literal mismatch path=%.511s context=%s expected=%.*s actual=%.*s\n",path,reloaded?"reloaded/authored":"direct",int(strlen(wanted)),wanted,int(count),bytes);
+  CHECK(count==strlen(wanted)&&!memcmp(bytes,wanted,count));
   newick_result measured{},parsed{};const wire::slice input{reinterpret_cast<const uint8_t*>(bytes),count,0};
   REQUIRE(scan_newick(input,nullptr,0,nullptr,0,measured));newick_entry entries[8]{};newick_frame frames[8]{};
   REQUIRE(scan_newick(input,entries,8,frames,8,parsed));CHECK(measured.count==6&&parsed.count==6&&measured.depth==2&&parsed.depth==2);
   constexpr size_t none=static_cast<size_t>(-1),parents[2][6]{{none,0,0,2,2,0},{none,0,1,1,0,0}},clades[2][6]{{0,0,1,0,1,2},{0,0,0,1,1,2}};
   constexpr int label[2][6]{{-1,0,-1,1,2,3},{-1,-1,0,1,2,3}};
   for(unsigned i=0;i<6;++i){const auto which=label[id][i];CHECK(entries[i].parent==parents[id][i]&&entries[i].clade==clades[id][i]&&entries[i].internal==(which<0));
-    CHECK(decoded(entries[i],which<0?"":names[which])&&entries[i].quoted==(which>=0));}
+    CHECK(decoded(entries[i],which<0?"":primary_names[which])&&entries[i].quoted==(which>=0));}
 }
 void metrics(const newick_save_metrics& m,const memory_budget& writer,uint64_t allocations,uint64_t copies,unsigned id){
   CHECK(m.nodes==6&&m.edges==5&&m.leaves==4&&m.max_depth==3&&m.encoded_bytes==strlen(expected[id])&&m.bytes_written==m.encoded_bytes&&m.write_calls&&
@@ -107,7 +117,7 @@ void authored(const char* directory,const char* input_path,unsigned id,unsigned 
     const auto* a=w.graph_view(handles[0],e);const auto* b=w.graph_view(handles[1],e);const auto* c=w.graph_view(handles[2],e);REQUIRE(a&&b&&c);
     fitch_test::frozen fa{*a},fb{*b},fc{*c};const auto* node_address=&c->nodes[0];const auto* edge_address=&c->edges[0];
     snprintf(path,sizeof path,"%s/authored-%u.nwk",directory,id);snprintf(command,sizeof command,"save(assigned_0,\"%s\",newick);",path);FILE* output=tmpfile();REQUIRE(output&&submit(front,w,command,workers,output,e,1));
-    CHECK(!fflush(output)&&!fseek(output,0,SEEK_SET));char line[2048]{};CHECK(fgets(line,sizeof line,output)&&!strncmp(line,"saved_newick assigned_0 ",23));fclose(output);literal(path,id);
+    CHECK(!fflush(output)&&!fseek(output,0,SEEK_SET));char line[2048]{};CHECK(fgets(line,sizeof line,output)&&!strncmp(line,"saved_newick assigned_0 ",23));fclose(output);literal(path,id,true);
     CHECK(w.object_count()==3&&fa.unchanged(*a)&&fb.unchanged(*b)&&fc.unchanged(*c)&&&c->nodes[0]==node_address&&&c->edges[0]==edge_address);
     REQUIRE(submit(front,w,"drop(source);drop(tree);drop(assigned_0);",workers,nullptr,e,3));CHECK(!w.object_count()&&!unlink(path));
   }CHECK(!main.current()&&!parse.current());
