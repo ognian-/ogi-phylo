@@ -1,5 +1,9 @@
 # ogi-phylo / larch 3 development plan
 
+C310 / App342 is selected from completed C309/App341 at **6/10 actual
+completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-310.md).
+This campaign is uncredited; completed results below remain history.
+
 C309 / App341 specializes hot nonneutral unit triples with mask-intersection
 algebra and one WORK gate, retiring the memo/probes/key writes. Neutral reuse,
 cold errors, weights, rank and ownership remain. Required Release/UBSan passed.

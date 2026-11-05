@@ -1,5 +1,9 @@
 # Larch 3 RS implementation direction
 
+C310 / App342 is selected from completed C309/App341 at **6/10 actual
+completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-310.md).
+This campaign is uncredited; completed results below remain history.
+
 C309 / App341 replaces hot nonneutral memoization with direct exact triples.
 Four complete TOTAL1606/UA0 scores remain; incomplete 1B search reaches
 177 cuts/210630 moves without improvement, sweep or plateau. Query/memo sizes
