@@ -1,5 +1,10 @@
 # Larch 3 RS implementation direction
 
+C309 / App341 is selected from completed C308/App340 at **5/10 actual
+completions**, after both midpoint profiles passed. Follow the
+[bounded four-track scope](../ckit/CAMPAIGN-309.md). This campaign is uncredited;
+completed results below remain history.
+
 C308 / App340 changes logical WORK through exact pair reuse. Four complete
 TOTAL1606/UA0 witnesses remain; incomplete 1B search reaches 173 cuts/205870 moves
 without improvement, sweep or plateau. Checkpoint bytes stay unchanged; the

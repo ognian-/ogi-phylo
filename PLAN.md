@@ -1,5 +1,10 @@
 # ogi-phylo / larch 3 development plan
 
+C309 / App341 is selected from completed C308/App340 at **5/10 actual
+completions**, after both midpoint profiles passed. Follow the
+[bounded four-track scope](../ckit/CAMPAIGN-309.md). This campaign is uncredited;
+completed results below remain history.
+
 C308 / App340 memoizes the last exact unordered response pair for hot nonneutral
 cuts after weighted success. Target order and ownership remain; WORK changes by
 P−4H and may increase. Wider logical coverage is not a CPU or biological gain.
