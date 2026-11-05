@@ -1,9 +1,10 @@
 # ogi-phylo / larch 3 development plan
 
-C309 / App341 is selected from completed C308/App340 at **5/10 actual
-completions**, after both midpoint profiles passed. Follow the
-[bounded four-track scope](../ckit/CAMPAIGN-309.md). This campaign is uncredited;
-completed results below remain history.
+C309 / App341 specializes hot nonneutral unit triples with mask-intersection
+algebra and one WORK gate, retiring the memo/probes/key writes. Neutral reuse,
+cold errors, weights, rank and ownership remain. Required Release/UBSan passed.
+Same-budget logical coverage increases without a CPU or score-gain claim.
+[Result](../ckit/CAMPAIGN-309.md), [science](../ogi-phylo-results/campaign309-larch341._lvjd8hk/science-review.json).
 
 C308 / App340 memoizes the last exact unordered response pair for hot nonneutral
 cuts after weighted success. Target order and ownership remain; WORK changes by

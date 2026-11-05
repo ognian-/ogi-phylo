@@ -1,9 +1,11 @@
 # Larch 3 RS implementation direction
 
-C309 / App341 is selected from completed C308/App340 at **5/10 actual
-completions**, after both midpoint profiles passed. Follow the
-[bounded four-track scope](../ckit/CAMPAIGN-309.md). This campaign is uncredited;
-completed results below remain history.
+C309 / App341 replaces hot nonneutral memoization with direct exact triples.
+Four complete TOTAL1606/UA0 scores remain; incomplete 1B search reaches
+177 cuts/210630 moves without improvement, sweep or plateau. Query/memo sizes
+remain unchanged; checkpoint bytes match the input, fresh reload/retirement
+passed, and mask proof is retained. Required Release/UBSan passed.
+[Result](../ckit/CAMPAIGN-309.md), [science](../ogi-phylo-results/campaign309-larch341._lvjd8hk/science-review.json).
 
 C308 / App340 changes logical WORK through exact pair reuse. Four complete
 TOTAL1606/UA0 witnesses remain; incomplete 1B search reaches 173 cuts/205870 moves
