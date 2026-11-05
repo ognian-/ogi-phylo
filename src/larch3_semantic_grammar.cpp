@@ -107,9 +107,9 @@ constexpr predicate rs_spr_session_matches[][4]{
 constexpr clause rs_spr_session_clauses[]{
   {rs_spr_session_matches[0],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
   {rs_spr_session_matches[1],4,uint16_t(expression_action::one_name),0,{},false,true,0},
-  {rs_spr_session_matches[2],4,uint16_t(expression_action::one_name),0,{},false,true,0},
-  {rs_spr_session_matches[3],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
-  {rs_spr_session_matches[4],4,uint16_t(expression_action::one_name),0,{},false,true,0}
+  {rs_spr_session_matches[2],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0},
+  {rs_spr_session_matches[3],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0},
+  {rs_spr_session_matches[4],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0}
 };
 constexpr semantic_description rs_spr_session_meaning{inputs,2,rs_spr_session_clauses,5,command_key,ckit::fact_domain::semantic};
 constexpr semantic_description rs_context_meaning{inputs,2,rs_context_clauses,14,command_key,ckit::fact_domain::semantic};
