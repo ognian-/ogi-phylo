@@ -244,10 +244,13 @@ void exhausted_sampler() {
   CHECK(digest(tree)==before && memory.allocation_count()==allocations);
 }
 void identities() {
+  {graph empty{};CHECK(empty.text_equal({},{}));
+    CHECK(!empty.text_equal({1,0},{}));CHECK(!empty.text_equal({__UINT64_MAX__,0},{}));}
   const uint8_t a[]{'a'}, a_zero[]{'a',0}, a_zero_b[]{'a',0,'b'}, unicode[]{0xc3,0xa9};
   const byte_view names[]{{a,1},{a_zero,2},{a_zero_b,3},{unicode,2}};
   for (unsigned collisions=0;collisions<2;++collisions) for (unsigned variant=0;variant<3;++variant) {
     memory_budget memory{uint64_t{8}<<20};
+    { graph retained{};
     {
       load_options options{.memory=&memory,.force_hash_collisions=collisions!=0}; error err{}; graph base{};
       graph_plan plan{.nodes=6,.edges=5,.strings=9,.samples=4};
@@ -266,12 +269,45 @@ void identities() {
       }
       CHECK(finalize_graph(base,options,err));working_tree tree{};
       if(!variant){
+        const auto held=memory.current(),allocations=memory.allocation_count(),copies=memory.tracked_copy_bytes(),peak=memory.peak();
+        const auto scratch=memory.scratch_current(),scratch_peak=memory.scratch_peak();
+        const uint8_t changed[]{'a',0,'z'};
+        CHECK(base.text_equal(base.samples[2],{a_zero_b,3}));
+        CHECK(!base.text_equal(base.samples[2],{changed,3}));
+        CHECK(!base.text_equal(base.samples[2],{a_zero_b,2}));
+        const auto end=base.strings.size();CHECK(base.text_equal({end,0},{}));
+        CHECK(!base.text_equal({end+1,0},{}));CHECK(!base.text_equal({__UINT64_MAX__,0},{}));
+        CHECK(!base.text_equal({end-1,2},{a_zero_b,2}));
+        CHECK(!base.text_equal({__UINT64_MAX__,1},{a,1}));
+        CHECK(!base.text_equal({0,__UINT64_MAX__},{a_zero_b,3}));
+        CHECK(!base.text_equal({0,0},{a_zero_b,3}));
+        CHECK(memory.current()==held&&memory.allocation_count()==allocations&&memory.tracked_copy_bytes()==copies&&
+          memory.peak()==peak&&memory.scratch_current()==scratch&&memory.scratch_peak()==scratch_peak);
         CHECK(tree.initialize(base,options,err));spr_result move{};CHECK(tree.apply(2,3,move,err));
         graph output{};CHECK(tree.snapshot(output,options,err));CHECK(tree.verify_snapshot(output,err));
+        uint64_t binary=none;
+        for(uint64_t i=0;i<output.samples.size();++i)if(output.samples[i].size==3){CHECK(binary==none);binary=i;}
+        CHECK(binary!=none);
+        if(binary!=none){const auto ref=output.samples[binary];
+          CHECK(output.strings[ref.offset]=='a'&&output.strings[ref.offset+1]==0&&output.strings[ref.offset+2]=='b');
+          output.strings[ref.offset+2]='z';err={};CHECK(!tree.verify_snapshot(output,err));
+          output.strings[ref.offset+2]='b';err={};CHECK(tree.verify_snapshot(output,err));}
+        const auto saved_id=output.reference_id;CHECK(!saved_id.size);
+        output.reference_id={output.strings.size(),0};err={};CHECK(tree.verify_snapshot(output,err));
+        output.reference_id={output.strings.size()+1,0};err={};CHECK(!tree.verify_snapshot(output,err));
+        output.reference_id={__UINT64_MAX__,0};err={};CHECK(!tree.verify_snapshot(output,err));
+        output.reference_id=saved_id;err={};CHECK(tree.verify_snapshot(output,err));
+        CHECK(tree.snapshot(retained,options,err));CHECK(tree.verify_snapshot(retained,err));
       }else{
         CHECK(!tree.initialize(base,options,err));CHECK(!tree.usable());
         CHECK(err.code==(variant==1 ? errc::invalid_graph : errc::unsupported));
       }
+    }
+    if(!variant){load_options options{.memory=&memory,.force_hash_collisions=collisions!=0};error err{};
+      CHECK(validate_semantics(retained,options,err));unsigned found{};
+      for(uint64_t i=0;i<retained.samples.size();++i)if(retained.samples[i].size==3){
+        CHECK(retained.text_equal(retained.samples[i],{a_zero_b,3}));++found;}
+      CHECK(found==1);}
     }
     CHECK(memory.current()==0 && memory.scratch_current()==0);
   }
