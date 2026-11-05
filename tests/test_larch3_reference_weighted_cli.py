@@ -106,13 +106,14 @@ def mat_fixture():
             if before != after:edge += message(5, integer(1, site) + integer(2, before) + message(3, varint(after)))
         data += message(1, edge + varint(6 << 3 | 5) + struct.pack('<f', weight))
     for node in range(6):data += message(2, integer(1, node) + (message(2, names[node]) if node in names else b''))
-    # Canonical sampled/Fitch tree numbers leaves in corrected clade order.
-    permutation = {0: 0, 1: 1, 2: 2, 4: 3, 3: 4, 5: 5}
-    m = Model();m.names = {permutation[n]: name for n, name in names.items()}
-    m.states = {permutation[n]: value for n, value in states.items()}
+    # Automatic rounds sample CURRENT from the canonical merger snapshot,
+    # not the repaired import's raw clade order. The closed merge rank fixture
+    # fixes leaf suffix IDs by full-name lexical rank and its clades likewise:
+    # UA0/root1/leaves2a,3b,4c,5d. Fresh Fitch preserves that runtime order.
+    m = Model();m.names = dict(names);m.states = dict(states)
     m.children = {0: [1], 1: [2, 3, 4, 5], 2: [], 3: [], 4: [], 5: []}
     m.next = 6;m.edge_slots = 5
-    weights = {(permutation[p], permutation[c]): w for p, c, _, w in edges}
+    weights = {(p, c): w for p, c, _, w in edges}
     return data, m, weights
 
 
@@ -161,6 +162,7 @@ class ReferenceWeightedCli(unittest.TestCase):
     def science(self, path, model, weights, selected, identity, baselines=2):
         graph, nodes, arcs = actual_projection(path)
         self.assertEqual((nodes, arcs), expected(model, weights, selected, baselines))
+        # Canonical merge snapshots retain reference DNA and omit source ID.
         self.assertEqual((graph['reference'], graph['reference_id']), (b'AAA', identity))
         self.assertEqual({name: graph['states'][node] for node, name in graph['nodes'].items() if name is not None},
                          {name: model.states[node] for node, name in model.names.items()})
@@ -225,9 +227,9 @@ class ReferenceWeightedCli(unittest.TestCase):
                 policies = [row for row in self.rows(actual) if row.get('cost_policy') == 'reference_nodes']
                 self.assertTrue(policies, actual.stdout)
                 for row in policies:self.assertEqual((row['move_policy'], row['combined_inclusive']), ('3', '1'))
-                self.science(target, model, weights, truth['selected'], b'mat-reference-pipeline', 3 if saved else 2)
+                self.science(target, model, weights, truth['selected'], b'', 3 if saved else 2)
                 fresh = self.invoke(f'load(owned,"{target}");validate(owned);drop(owned);objects;')
-                self.okay(fresh);self.science(target, model, weights, truth['selected'], b'mat-reference-pipeline', 3 if saved else 2)
+                self.okay(fresh);self.science(target, model, weights, truth['selected'], b'', 3 if saved else 2)
 
     def test_whole_plateau_shortlist_stable_ties_and_old_positive_policy(self):
         m = Model();weights = {(p, c): w for p, c, _, w in LINKS}
@@ -246,7 +248,7 @@ class ReferenceWeightedCli(unittest.TestCase):
                 actual = self.invoke(script, ('--workers', '4' if lanes > 1 else '1'))
                 self.okay(actual)
                 if saved:self.continued(actual)
-                self.science(target, m, weights, truth['selected'], b'budgeted-command-cli', 3 if saved else 2)
+                self.science(target, m, weights, truth['selected'], b'', 3 if saved else 2)
                 if not reference:self.assertNotIn('cost_policy=reference_nodes', actual.stdout)
 
     def test_policy_errors_preserve_prefix_and_partial_overlap_validation_boundary(self):

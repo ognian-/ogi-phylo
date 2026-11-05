@@ -44,16 +44,16 @@ fixture make(unsigned kind,bool aliases=false,bool overflow=false){
   fixture f{};f.aliases=aliases;char labels[16]{};bool alias[16]{};add(f,0,1,0,0,0);
   if(kind==0){for(unsigned i=0;i<4;++i){labels[2+i]=char('a'+i);alias[2+i]=aliases;add(f,1,2+i,i<2?4:9,(i+1)%4,i==0?0:i==1?2:i==2?1:3);}f.logical=aliases?8:4;f.groups=2;f.reassigned=4;f.total=6;f.valid=true;}
   if(kind==1){const uint64_t dense[]{0,0,2,1,1,3};for(unsigned i=0;i<6;++i)add(f,1,2+i,i<3?4:9,i==2?2:0,dense[i]);labels[4]='b';labels[7]='d';labels[8]='a';labels[9]='c';add(f,2,8,0,1,0);add(f,3,8,0,1,0);add(f,5,9,0,3,0);add(f,6,9,0,3,0);f.logical=4;f.groups=2;f.reassigned=6;f.total=6;f.valid=true;}
-  if(kind==2){labels[4]='a';add(f,1,2,4,0,4);add(f,1,3,4,0,4);add(f,2,4,0,1,0);add(f,3,4,0,1,0);f.logical=1;f.total=2;f.ua=2;f.valid=true;}
+  if(kind==2||kind==7){const uint64_t clade=kind==7?4:0;labels[4]='a';add(f,1,2,clade,0,clade);add(f,1,3,clade,0,clade);add(f,2,4,0,1,0);add(f,3,4,0,1,0);f.logical=1;f.total=2;f.ua=2;f.valid=true;}
   if(kind==3){labels[4]='b';labels[5]='a';add(f,1,2,4,0,0);add(f,1,3,4,0,0);add(f,1,4,4,2,1);add(f,2,5,0,1,0);add(f,3,5,0,1,0);f.logical=2;f.groups=1;f.reassigned=3;f.total=4;f.ua=2;f.valid=true;}
   if(kind==4||kind==5){
     // Same raw group A={a,b}, B={a,c}, optionally A,A,B: partial
     // DISTINCT-class overlap must remain untouched until explicit validate.
-    f.count=0;const unsigned alternatives=kind==5?3:2;for(unsigned i=0;i<alternatives;++i)add(f,0,1+i,7,0,7);
+    f.count=0;const unsigned alternatives=kind==5?3:2;for(unsigned i=0;i<alternatives;++i)add(f,0,1+i,0,0,0);
     const unsigned leaf=alternatives+1;labels[leaf]='a';labels[leaf+1]='b';labels[leaf+2]='c';
     for(unsigned i=0;i<alternatives;++i){add(f,1+i,leaf,0,1,0);add(f,1+i,leaf+(i+1==alternatives?2:1),1,i+1==alternatives?3:2,1);}f.logical=3;
   }
-  if(kind==6){f.shared_alias=true;labels[2]='a';labels[3]='b';alias[2]=alias[3]=true;add(f,1,2,4,1,4);add(f,1,3,4,1,4);f.logical=3;}
+  if(kind==6){f.shared_alias=true;labels[2]='a';labels[3]='b';alias[2]=alias[3]=true;add(f,1,2,0,1,0);add(f,1,3,0,1,0);f.logical=3;}
   if(overflow){CHECK(kind==3);for(unsigned i=1;i<=3;++i)f.edges[i].clade=__UINT64_MAX__;}
   encode(f,labels,aliases||f.shared_alias?alias:nullptr);return f;
 }
@@ -102,6 +102,18 @@ void limits(){
   for(unsigned mode=0;mode<5;++mode){memory_budget memory{mode==3?1u:32*mib};graph g{};error e{};ogi::stop_source stop{};load_options options{.memory=&memory};if(mode==0)options.max_native_clade_work=0;if(mode==1)options.max_native_clade_work=work-1;if(mode==2){CHECK(stop.request_stop());options.native_clade_cancellation=stop.get_token();}const auto input=mode==4?make(3,false,true):f;const auto before=input.bytes;CHECK(!load_native(input.bytes.view(),options,g,e));CHECK(e.code==(mode==4?errc::overflow:errc::resource_limit));unchanged(input,before);CHECK(!g.finalized&&!memory.scratch_current());if(mode!=3){edge_science(g,input,false);CHECK(!g.metrics.native_clade_groups_repaired&&!g.metrics.native_clade_edges_reassigned);}++denied;}
   {memory_budget memory{32*mib};graph g{};error e{};load_options options{.memory=&memory};options.max_native_clade_work=work;CHECK(load_native(f.bytes.view(),options,g,e)&&g.metrics.native_clade_repair_work==work&&g.metrics.native_clade_groups_repaired==2);}
 }
+void raw_gap(){
+  // Equal alternatives are deliberately NOT renumbered by MAT repair. A raw
+  // gap therefore imports unchanged, then fails the old finalization boundary.
+  stage="equal-only raw gap remains an explicit finalizer rejection";
+  const auto f=make(7);const auto before=f.bytes;memory_budget memory{32*mib};
+  {graph g{};error e{};const load_options options{.memory=&memory};
+    CHECK(load_native(f.bytes.view(),options,g,e)&&!g.finalized);
+    CHECK(!g.metrics.native_clade_groups_repaired&&!g.metrics.native_clade_edges_reassigned);
+    edge_science(g,f,false);unchanged(f,before);
+    CHECK(!finalize_graph(g,options,e)&&e.code==errc::invalid_graph);++denied;
+  }CHECK(!memory.current());
+}
 void owned_reload(){
   stage="owned native save/reload after repaired source retirement";char path[]="/tmp/ogi-mat-repaired-XXXXXX";const auto fd=mkstemp(path);CHECK(fd>=0&&!close(fd)&&!unlink(path));const auto f=make(0,true);memory_budget source{32*mib},writer{8*mib};
   {graph g{};error e{};const load_options options{.memory=&source};CHECK(load_native(f.bytes.view(),options,g,e)&&finalize_graph(g,options,e)&&validate_semantics(g,options,e));full_science(g,f);star_weights(g);CHECK(save_native(g,path,writer,e));}
@@ -110,4 +122,4 @@ void owned_reload(){
   CHECK(!memory.current()&&!unlink(path));
 }
 }
-int main(){constexpr storage_backend stores[]{storage_backend::chain,storage_backend::cdra};constexpr uint32_t workers[]{1,4};for(auto storage:stores)for(auto n:workers)for(unsigned kind=0;kind<7;++kind)positive(kind,false,storage,n);positive(0,true,storage_backend::chain,1);limits();owned_reload();printf("MAT repair imports=%llu denials=%llu owned_reloads=%llu\n",(unsigned long long)imported,(unsigned long long)denied,(unsigned long long)owned);}
+int main(){constexpr storage_backend stores[]{storage_backend::chain,storage_backend::cdra};constexpr uint32_t workers[]{1,4};for(auto storage:stores)for(auto n:workers)for(unsigned kind=0;kind<7;++kind)positive(kind,false,storage,n);positive(0,true,storage_backend::chain,1);limits();raw_gap();owned_reload();printf("MAT repair imports=%llu denials=%llu owned_reloads=%llu\n",(unsigned long long)imported,(unsigned long long)denied,(unsigned long long)owned);}
