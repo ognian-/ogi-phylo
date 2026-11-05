@@ -1,9 +1,11 @@
 # Larch 3 RS implementation direction
 
-C312 / App344 selects composed checked local addresses, cached RS weight
-limits and range equality in two concrete consumers. Ninth-campaign scope is
-selected; implementation, verification and credit remain pending.
-[Selected scope](../ckit/CAMPAIGN-312.md).
+C312 / App344 preserves all nineteen non-time science rows: four complete
+TOTAL1606/UA0 scores, incomplete 1B search at 179 cuts/213010 moves, no improvement,
+sweep or plateau. Query/memo sizes and input-identical checkpoint remain unchanged;
+reload/retirement passed and mask proof is retained, not fresh. Checked ceiling
+reuse passed Release/ASan/UBSan; no timing or biological gain is claimed.
+[Result](../ckit/CAMPAIGN-312.md), [science](../ogi-phylo-results/campaign312-larch344.gw2wwppe/science-review.json).
 
 C311 / App343 shares hot pairs across two consumers. Four complete
 TOTAL1606/UA0 scores remain; incomplete 1B search retains 179 cuts/213010 moves.
