@@ -97,9 +97,9 @@ bool rs_chart_session::begin(const rs_fold& carrier,const rs_fold* const* donors
         err.code==errc::resource_limit?rs_chart_optimize_stop::resource_limit:rs_chart_optimize_stop::invalid;
       s.progress.search.stop_error=err;
     }
-    (void)s.synchronize(err);report=s.progress;reset();return false;
+    (void)s.synchronize(err);report=s.progress;report.phase=rs_chart_session_phase::unavailable;reset();return false;
   }
-  if(!s.synchronize(err)){report=s.progress;reset();return false;}
+  if(!s.synchronize(err)){report=s.progress;report.phase=rs_chart_session_phase::unavailable;reset();return false;}
   if(s.progress.phase!=rs_chart_session_phase::paused)s.retire_domain();
   report=s.progress;return true;
 }
