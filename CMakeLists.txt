@@ -1269,3 +1269,12 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
       --larch3 "$<TARGET_FILE:larch3>")
   set_tests_properties(test_larch3_reference_weighted_cli PROPERTIES TIMEOUT 180)
 endif()
+
+# Independent App349 actual-CLI original; existing larch3 target, no new runner.
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
+  add_test(NAME test_larch3_rs_descent_session_cli
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_descent_session_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>")
+  set_tests_properties(test_larch3_rs_descent_session_cli PROPERTIES TIMEOUT 240)
+endif()
