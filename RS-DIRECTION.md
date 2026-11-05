@@ -1,5 +1,9 @@
 # Larch 3 RS implementation direction
 
+C311 / App343 is selected from completed C310/App342 at **7/10 actual
+completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-311.md).
+This campaign is uncredited; completed results below remain history.
+
 C310 / App342 uses direct hot ancestor pairs. Four complete TOTAL1606/UA0 scores
 remain; incomplete 1B search reaches 179 cuts/213010 moves without improvement,
 sweep or plateau. Query/memo sizes stay unchanged; input-identical checkpoint,

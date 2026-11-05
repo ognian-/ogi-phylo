@@ -1,5 +1,9 @@
 # ogi-phylo / larch 3 development plan
 
+C311 / App343 is selected from completed C310/App342 at **7/10 actual
+completions**. Follow the [bounded four-track scope](../ckit/CAMPAIGN-311.md).
+This campaign is uncredited; completed results below remain history.
+
 C310 / App342 specializes hot-unit ancestor pairs with direct mask algebra and
 one kernel WORK gate. Two checked reads, full masks, cold errors and
 incoming/target paths remain. Required Release/UBSan passed; ordinary RS ASan
