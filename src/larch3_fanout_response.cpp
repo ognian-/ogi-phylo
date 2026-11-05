@@ -1,6 +1,7 @@
 #include "larch3_fanout_response.hpp"
 #include "larch3_automatic_response.hpp"
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi/io/stdio_row.hpp>
 #include <string.h>
 
 namespace ogi_phylo::larch3 {
@@ -87,16 +88,16 @@ bool row(FILE* output, const char* tag, const char* builder,
          const resident_spr_budget* scoring=nullptr,bool inner_walk=false,
          const resident_walk_fanout_report* fanout=nullptr,
          const resident_parallel_walk_report* walk=nullptr) noexcept {
-  if (fprintf(output, "%s %s", tag, builder) < 0) return false;
+  ogi::io::stdio_row writer{output};
+  if (!writer.begin(tag,builder)) return false;
   for (size_t i = 0; i < count; ++i)
-    if (fprintf(output, " %s=%llu", fields[i].name,
-                static_cast<unsigned long long>(fields[i].value)) < 0) return false;
+    if (!writer.u64(fields[i].name,fields[i].value)) return false;
   const bool written=inner_walk ? write_walk_scoring_fields(output,"last_scan_",index,scoring)
     : (!index||(scoring&&write_radius_scoring_fields(output,"",*index,*scoring)));
   return written && (!fanout||write_fanout_materialization_fields(output,fanout->materialization,
     fanout->materialization_waves)) && (!fanout||write_fanout_parallel_scan_fields(output,
       fanout->materialization,fanout->parallel_scan)) && (!walk||write_parallel_walk_fields(output,
-      fanout->materialization,*walk)) && fputc('\n', output) != EOF;
+      fanout->materialization,*walk)) && writer.finish();
 }
 }
 

@@ -2,6 +2,7 @@
 #include "larch3_checkpoint_response.hpp"
 #include "larch3_fanout_response.hpp"
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi/io/stdio_row.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -29,14 +30,14 @@ bool bounded_fanout(uint64_t count,const resident_walk_fanout_report& fanout) no
 }
 bool row(FILE* output, const char* builder, const number* fields, size_t count,
          const resident_walk_fanout_report& fanout) noexcept {
-  if (fprintf(output, "merger_walk_checkpoints_fanout %s", builder) < 0) return false;
+  ogi::io::stdio_row writer{output};
+  if (!writer.begin("merger_walk_checkpoints_fanout",builder)) return false;
   for (size_t i = 0; i < count; ++i)
-    if (fprintf(output, " %s=%llu", fields[i].name,
-                static_cast<unsigned long long>(fields[i].value)) < 0) return false;
+    if (!writer.u64(fields[i].name,fields[i].value)) return false;
   return write_parallel_checkpoint_fields(output,fanout.materialization,fanout.checkpoint_walk)&&
     write_fanout_parallel_scan_fields(output,fanout.materialization,fanout.parallel_scan)&&
     write_fanout_materialization_fields(output,fanout.materialization,fanout.materialization_waves)&&
-    fputc('\n', output) != EOF;
+    writer.finish();
 }
 }
 

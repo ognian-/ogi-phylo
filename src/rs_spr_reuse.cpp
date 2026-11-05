@@ -530,20 +530,15 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
               // state sums are <=3N+3<MAX, not just the selected minimum.
               const bool packed_hot=active_frozen_words.count||active_frozen_small.count;
               const bool neutral_hot=packed_hot&&x.states==15;
-              const bool memo_hot=packed_hot&&!neutral_hot;
-              uint64_t pair_low{},pair_high{};bool pair_hit{};
-              if(memo_hot){
-                if(cut_seen&&!work.take())return false;
-                const auto& outside=incoming[size_t(target*width+col)];
-                // Hot unit bounds also make both full min/mask keys exact.
-                // The fixed cut's triple minimum is symmetric in this pair.
-                const auto a=(part.minimum<<4)|part.states;
-                const auto z=(outside.minimum<<4)|outside.states;
-                pair_low=a<z?a:z;pair_high=a<z?z:a;
-                pair_hit=cut_seen&&raw[size_t(col)].cost[2]==pair_low&&raw[size_t(col)].cost[3]==pair_high;
-              }
               uint64_t minimum{};
-              if((cut_seen&&neutral_hot)||pair_hit)minimum=raw[size_t(col)].cost[1];
+              if(packed_hot&&!neutral_hot){
+                if(!work.take())return false;
+                const auto& outside=incoming[size_t(target*width+col)];
+                const auto common=x.states&part.states&outside.states;
+                const auto paired=(x.states&part.states)|(x.states&outside.states)|(part.states&outside.states);
+                // Nonempty masks give a best-state penalty of 0, 1 or 2.
+                minimum=x.minimum+part.minimum+outside.minimum+uint64_t(common?0:paired?1:2);
+              }else if(cut_seen&&neutral_hot)minimum=raw[size_t(col)].cost[1];
               else{
                 const auto joined=rs_joint_detail::minimum_three_attached(x,part,incoming[size_t(target*width+col)]);
                 for(unsigned state=0;state<4;++state){
@@ -565,10 +560,6 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
               // First-target success publishes this cut/tile's derived value;
               // any earlier failure exits before another target can read it.
               if(!cut_seen&&neutral_hot)raw[size_t(col)].cost[1]=minimum;
-              if(memo_hot&&!pair_hit){
-                raw[size_t(col)].cost[1]=minimum;
-                raw[size_t(col)].cost[2]=pair_low;raw[size_t(col)].cost[3]=pair_high;
-              }
               if(!weight_ready){
                 raw[size_t(col)].cost[0]=weight;
                 ++checked_weight_columns;
