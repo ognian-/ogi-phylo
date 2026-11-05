@@ -229,6 +229,7 @@ struct rs_joint_metrics {
 // are serial operations on that budget.
 class rs_fold {
   friend class rs_spr_session;
+  friend class rs_spr_descent_session;
   friend class rs_locus_protection;
   friend class rs_locus_selection_index;
   friend class rs_context;

@@ -4,6 +4,7 @@
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi_phylo/rs_fold.hpp>
 #include <ogi_phylo/rs_spr.hpp>
+#include <ogi_phylo/rs_spr_descent_session.hpp>
 #include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
@@ -43,6 +44,7 @@ struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; con
 struct rs_fold_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
 struct rs_part_bank_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_spr_session_handle { uint64_t generation{}; const workspace* owner{}; };
+struct rs_descent_session_handle { uint64_t generation{}; const workspace* owner{}; };
 enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment, imported_tree, rs_fold };
 struct object_stats {
   object_handle handle{};
@@ -272,6 +274,22 @@ struct resident_rs_spr_persistence_report {
   rs_fold_handle source{};
   rs_spr_persistence_metrics persistence{};
   resident_sample_budget query{},io{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool source_current{},attempted{},published{};
+};
+struct resident_rs_descent_session_report {
+  rs_descent_session_handle session{};
+  rs_fold_handle source{},result{};
+  rs_spr_descent_session_metrics progress{};
+  resident_sample_budget query{},output{},alternate{}; // output is PRIMARY.
+  uint64_t reserved_bytes{},total_ns{};
+  bool source_current{},attempted{},published{};
+};
+struct resident_rs_descent_persistence_report {
+  rs_descent_session_handle session{};
+  rs_fold_handle source{};
+  rs_spr_descent_persistence_metrics persistence{};
+  resident_sample_budget query{},output{},alternate{},io{};
   uint64_t reserved_bytes{},total_ns{};
   bool source_current{},attempted{},published{};
 };
@@ -2680,6 +2698,7 @@ class workspace {
   struct merger_owner;
   struct rs_part_bank_owner;
   struct rs_spr_session_owner;
+  struct rs_descent_session_owner;
   struct feedback_step;
   struct fitch_verification_group;
   memory_budget* memory_{};
@@ -2689,6 +2708,15 @@ class workspace {
   rs_part_bank_owner* part_bank_{};
   rs_spr_session_owner* spr_session_{};
   uint64_t spr_session_generation_{1};
+  rs_descent_session_owner* descent_session_{};
+  uint64_t descent_session_generation_{1};
+  void clear_rs_descent_session() noexcept;
+  const char* rs_descent_session_name() const noexcept;
+  uint64_t rs_descent_session_reserved_bytes() const noexcept;
+  uint64_t rs_descent_session_owned_bytes() const noexcept;
+  uint64_t rs_descent_session_peak_bytes() const noexcept;
+  bool valid_rs_descent_session(rs_descent_session_handle,error&) const noexcept;
+  bool describe_rs_descent_session(resident_rs_descent_session_report&,error&) const noexcept;
   void clear_rs_spr_session() noexcept;
   const char* rs_spr_session_name() const noexcept;
   uint64_t rs_spr_session_reserved_bytes() const noexcept;
@@ -3117,6 +3145,22 @@ class workspace {
       resident_rs_spr_persistence_report&,error&) noexcept;
   bool restore_rs_spr_session(const char*,rs_fold_handle,const char*,rs_spr_persistence_limits,
       rs_spr_session_handle&,resident_rs_spr_persistence_report&,error&) noexcept;
+  // One lazy resident full-pattern descent controller, mutually exclusive with
+  // the single-sweep facade. Two linked output budget holders survive drop
+  // while any finished fold alias is live; QUERY belongs only to this owner.
+  bool begin_rs_descent_session(const char*,rs_fold_handle,rs_spr_descent_limits,
+      rs_descent_session_handle&,resident_rs_descent_session_report&,error&) noexcept;
+  bool lookup_rs_descent_session(const char*,rs_descent_session_handle&,error&) const noexcept;
+  bool advance_rs_descent_session(rs_descent_session_handle,uint64_t,
+      resident_rs_descent_session_report&,error&) noexcept;
+  bool inspect_rs_descent_session(rs_descent_session_handle,resident_rs_descent_session_report&,error&) const noexcept;
+  bool finish_rs_descent_session(const char*,rs_descent_session_handle,rs_fold_handle&,
+      resident_rs_descent_session_report&,error&) noexcept;
+  bool drop_rs_descent_session(rs_descent_session_handle,error&) noexcept;
+  bool checkpoint_rs_descent_session(rs_descent_session_handle,const char*,rs_spr_persistence_limits,
+      resident_rs_descent_persistence_report&,error&) const noexcept;
+  bool restore_rs_descent_session(const char*,rs_fold_handle,const char*,rs_spr_persistence_limits,
+      rs_descent_session_handle&,resident_rs_descent_persistence_report&,error&) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;

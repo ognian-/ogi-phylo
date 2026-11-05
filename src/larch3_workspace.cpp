@@ -1111,6 +1111,7 @@ workspace::workspace(memory_budget& memory, workspace_options options) noexcept 
 workspace::~workspace() { clear(); }
 void workspace::clear() noexcept {
   // Stop/join execution and retire every borrower before its graph/budget.
+  clear_rs_descent_session();
   clear_rs_spr_session();
   clear_rs_part_bank();
   clear_merger();
@@ -1138,6 +1139,7 @@ bool workspace::graph_slot(const char* name, uint32_t& slot, error& err,bool nee
   if (merger_name() && !strcmp(merger_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained merger");
   if (rs_part_bank_name() && !strcmp(rs_part_bank_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by an RS part bank");
   if (rs_spr_session_name() && !strcmp(rs_spr_session_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by an RS SPR session");
+  if (rs_descent_session_name() && !strcmp(rs_descent_session_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by an RS descent session");
   slot = 16;
   for (uint32_t i = 0; i < 16; ++i) {
     if (objects_[i].occupied() && !strcmp(objects_[i].name, name))
@@ -1172,6 +1174,7 @@ uint64_t workspace::reserved_bytes() const noexcept {
   if (!add(result, merger_reserved_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_part_bank_reserved_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_spr_session_reserved_bytes())) return __UINT64_MAX__;
+  if (!add(result, rs_descent_session_reserved_bytes())) return __UINT64_MAX__;
   return result;
 }
 bool workspace::admission(uint64_t extra, bool replacing_run, error& err) const noexcept {
@@ -1196,6 +1199,7 @@ uint64_t workspace::owned_bytes() const noexcept {
   if (!add(result, merger_owned_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_part_bank_owned_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_spr_session_owned_bytes())) return __UINT64_MAX__;
+  if (!add(result, rs_descent_session_owned_bytes())) return __UINT64_MAX__;
   return result;
 }
 uint64_t workspace::owned_peak_bytes() const noexcept {
@@ -1210,7 +1214,7 @@ uint64_t workspace::owned_peak_bytes() const noexcept {
         !add(result, metrics.owned_peak_upper_bound_bytes - source_peak)) return __UINT64_MAX__;
   }
   return add(result, merger_peak_bytes()) && add(result, rs_part_bank_peak_bytes()) &&
-    add(result, rs_spr_session_peak_bytes()) ? result : __UINT64_MAX__;
+    add(result, rs_spr_session_peak_bytes()) && add(result,rs_descent_session_peak_bytes()) ? result : __UINT64_MAX__;
 }
 bool workspace::list_objects(workspace_snapshot& result, error& err) const noexcept {
   workspace_snapshot snapshot{};
@@ -1246,6 +1250,9 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
   if (!add(snapshot.private_owned_bytes,rs_spr_session_owned_bytes()) ||
       !add(snapshot.private_reserved_bytes,rs_spr_session_reserved_bytes()))
     return fail(err,errc::overflow,0,"workspace RS SPR session inventory accounting overflow");
+  if (!add(snapshot.private_owned_bytes,rs_descent_session_owned_bytes()) ||
+      !add(snapshot.private_reserved_bytes,rs_descent_session_reserved_bytes()))
+    return fail(err,errc::overflow,0,"workspace RS descent session inventory accounting overflow");
   if (rs_part_bank_name()) {
     rs_part_bank_stats bank{};
     if (!inspect_rs_part_bank({part_bank_generation_,this},bank,err)) return false;
@@ -5231,6 +5238,8 @@ bool workspace::begin_run(const char* name, object_handle source_handle, const u
     return fail(err, errc::invalid_graph, 0, "search name is occupied by an RS part bank");
   if (rs_spr_session_name() && !strcmp(rs_spr_session_name(), name))
     return fail(err, errc::invalid_graph, 0, "search name is occupied by an RS SPR session");
+  if (rs_descent_session_name() && !strcmp(rs_descent_session_name(), name))
+    return fail(err,errc::invalid_graph,0,"search name is occupied by an RS descent session");
   if (run_ && run_->phase != run_phase::finalized) return fail(err, errc::invalid_graph, 0, "active or failed search cannot be replaced; cleanup required");
   for (const auto& object : objects_) if (object.occupied() && !strcmp(object.name, name))
     return fail(err, errc::invalid_graph, 0, object.fold?"search name is occupied by an RS fold":"search name is occupied by a graph");

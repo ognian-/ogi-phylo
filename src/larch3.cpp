@@ -2994,8 +2994,10 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     resolve_expression_command(context,delta,grammar_detail::rs_part_bank_triple_query(query)?
       grammar_detail::rs_part_bank_triple_semantics():grammar_detail::rs_part_bank_semantics());return;
   }
-  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_spr_begin)&&
-      value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_spr_drop)){
+  if(kind==command_kind::stats&&((value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_spr_begin)&&
+      value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_spr_drop))||
+      (value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_descent_begin)&&
+       value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_descent_drop)))){
     resolve_expression_command(context,delta,grammar_detail::rs_spr_session_semantics());return;
   }
   if(kind==command_kind::stats&&(value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_context)||
@@ -3035,7 +3037,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_search_restore));
     const auto spr_file=kind==command_kind::stats&&
       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_checkpoint)||
-       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_restore));
+       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_restore)||
+       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_descent_checkpoint)||
+       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_descent_restore));
     resolve_object_command(context,delta,imported?grammar_detail::text_import_semantics():
       bank_file?grammar_detail::rs_part_bank_file_semantics():
       search_file?grammar_detail::rs_search_file_semantics():
@@ -6049,6 +6053,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_spr_status||query==grammar_detail::object_query::rs_spr_drop){expected.names=1;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_spr_finish){expected.names=2;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_spr_restore){expected.names=2;expected.numbers=0;}
+    if(query==grammar_detail::object_query::rs_descent_begin){expected.names=2;expected.numbers=2;}
+    if(query==grammar_detail::object_query::rs_descent_advance){expected.names=1;expected.numbers=1;}
+    if(query==grammar_detail::object_query::rs_descent_status||query==grammar_detail::object_query::rs_descent_drop){expected.names=1;expected.numbers=0;}
+    if(query==grammar_detail::object_query::rs_descent_finish||query==grammar_detail::object_query::rs_descent_restore){expected.names=2;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_sampled_round){expected.names=3;expected.numbers=4;}
     if(query==grammar_detail::object_query::rs_sampled_search){expected.names=2;expected.numbers=5;}
     if(query==grammar_detail::object_query::rs_sampled_search_continue){expected.names=2;expected.numbers=1;}
@@ -6825,6 +6833,108 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if(!response_numbers(output,source_fields,1,false))written=-1;
         }
         if(written>=0&&fputc('\n',output)==EOF)written=-1;
+      }
+    } else if(kind==command_kind::stats&&(query==grammar_detail::object_query::rs_descent_checkpoint||
+        query==grammar_detail::object_query::rs_descent_restore)){
+      const bool restore=query==grammar_detail::object_query::rs_descent_restore;
+      auto path_value=value;
+      if(restore){path_value.words[path_begin_word]=value.words[9];path_value.words[path_end_word]=value.words[10];path_value.words[path_owner_word]=value.words[11];}
+      if(!decode_owned_path(impl_->graph,path_value,path,err))return failed();
+      rs_descent_session_handle session{};resident_rs_descent_persistence_report report{};rs_spr_persistence_limits limits{};
+      if(restore){
+        rs_fold_handle basis{};
+        if(!workspace.lookup_rs_fold(names[1],basis,err)||
+           !workspace.restore_rs_descent_session(names[0],basis,path,limits,session,report,err))return failed();
+      }else if(!workspace.lookup_rs_descent_session(names[0],session,err)||
+          !workspace.checkpoint_rs_descent_session(session,path,limits,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        const auto& persistence=report.persistence;const auto& storage=persistence.storage;
+        const auto& progress=persistence.session;const auto& descent=progress.descent;
+        written=fprintf(output,"%s %s status=incomplete phase=paused scope=unfinished_fullpattern_spr_descent trusted_saved_computation=1",
+          restore?"rs_descent_restore":"rs_descent_checkpoint",names[0]);
+        const response_number fields[]{
+          {"session",report.session.generation},{"source_slot",report.source.slot},{"source_generation",report.source.generation},
+          {"source_current",report.source_current},{"persistence_completed",storage.completed},
+          {"archive_published",storage.published},{"restored",storage.restored},{"integrity_checked",storage.integrity_checked},
+          {"carrier_matched",storage.carrier_matched},{"cancelled",storage.cancelled},
+          {"active_sweep",progress.active_sweep},{"advances",progress.advances},{"completed_batches",progress.completed_batches},
+          {"search_work",descent.work},{"search_max_work",persistence.search_limits.sweep.work.max_work},
+          {"max_sweeps",persistence.search_limits.max_sweeps},{"sweeps_attempted",descent.sweeps_attempted},
+          {"sweeps_completed",descent.sweeps_completed},{"improvements",descent.improvements},
+          {"cuts_completed",descent.cuts_completed},{"moves_scored",descent.moves_scored},{"target_class_cells",descent.target_class_cells},
+          {"retained",descent.retained},{"retained_is_seed",descent.retained_is_seed},{"retained_total",descent.score},{"retained_ua",descent.ua_score},
+          {"active_next_source",progress.active.next_source},{"active_work",progress.active.sweep.work},
+          {"work",storage.work},{"identity_work",storage.identity_work},{"structure_work",storage.structure_work},
+          {"cache_work",storage.cache_work},{"io_work",storage.io_work},{"rebuild_work",storage.rebuild_work},
+          {"retained_verification_work",persistence.retained_verification_work},
+          {"bytes",storage.bytes},{"mapped_bytes",storage.mapped_bytes},{"copy_bytes",storage.copy_bytes},
+          {"saved_query_limit_bytes",storage.saved_query_limit_bytes},{"io_peak_bytes",storage.io_peak_bytes},
+          {"primary_limit_bytes",persistence.primary_limit_bytes},{"alternate_limit_bytes",persistence.alternate_limit_bytes},
+          {"query_current_bytes",report.query.current_bytes},{"query_peak_bytes",report.query.peak_bytes},
+          {"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if(kind==command_kind::stats&&query>=grammar_detail::object_query::rs_descent_begin&&
+        query<=grammar_detail::object_query::rs_descent_drop){
+      rs_descent_session_handle session{};resident_rs_descent_session_report report{};rs_fold_handle fold{};
+      if(query==grammar_detail::object_query::rs_descent_begin){
+        rs_fold_handle carrier{};rs_spr_descent_limits limits{};
+        limits.sweep.reuse_inside=true;limits.sweep.cut_batch=numbers[0];limits.max_sweeps=numbers[1];
+        limits.sweep.work.max_work=__UINT64_MAX__;
+        if(!workspace.lookup_rs_fold(names[1],carrier,err)||
+           !workspace.begin_rs_descent_session(names[0],carrier,limits,session,report,err))return failed();
+      }else{
+        if(!workspace.lookup_rs_descent_session(names[0],session,err))return failed();
+        if(query==grammar_detail::object_query::rs_descent_advance){
+          if(!workspace.advance_rs_descent_session(session,numbers[0],report,err))return failed();
+        }else if(query==grammar_detail::object_query::rs_descent_finish){
+          if(!workspace.finish_rs_descent_session(names[1],session,fold,report,err))return failed();
+        }else if(query==grammar_detail::object_query::rs_descent_drop){
+          if(!workspace.inspect_rs_descent_session(session,report,err)||!workspace.drop_rs_descent_session(session,err))return failed();
+          report.query.current_bytes=0;report.reserved_bytes=workspace.reserved_bytes();
+        }else if(!workspace.inspect_rs_descent_session(session,report,err))return failed();
+      }
+      ++impl_->committed; // Count every successful authored command, including passive status/advance0.
+      if(output){
+        const auto& progress=report.progress;const auto& descent=progress.descent;
+        const char* command=query==grammar_detail::object_query::rs_descent_begin?"rs_descent_begin":
+          query==grammar_detail::object_query::rs_descent_advance?"rs_descent_advance":
+          query==grammar_detail::object_query::rs_descent_status?"rs_descent_status":
+          query==grammar_detail::object_query::rs_descent_finish?"rs_descent_finish":"rs_descent_drop";
+        const char* phase=progress.phase==rs_spr_descent_session_phase::paused?"paused":
+          progress.phase==rs_spr_descent_session_phase::complete?"complete":
+          progress.phase==rs_spr_descent_session_phase::stopped?"stopped":
+          progress.phase==rs_spr_descent_session_phase::finished?"finished":"unavailable";
+        const char* stop=descent.stop==rs_spr_descent_stop::sweep_limit?"sweep_limit":
+          descent.stop==rs_spr_descent_stop::resource_limit?"resource_limit":
+          descent.stop==rs_spr_descent_stop::cancelled?"cancelled":
+          descent.stop==rs_spr_descent_stop::invalid?"invalid":"none";
+        const char* outcome=descent.outcome==rs_spr_descent_outcome::plateau?"plateau":
+          descent.outcome==rs_spr_descent_outcome::no_eligible?"no_eligible":
+          descent.outcome==rs_spr_descent_outcome::retained_incomplete?"retained_incomplete":"unavailable";
+        written=fprintf(output,"%s %s phase=%s stop=%s status=%s outcome=%s scope=fullpattern_spr_descent session=%llu",
+          command,names[0],phase,stop,descent.completed?"complete":"incomplete",outcome,static_cast<unsigned long long>(session.generation));
+        const response_number fields[]{
+          {"source_slot",report.source.slot},{"source_generation",report.source.generation},{"source_current",report.source_current},
+          {"active_sweep",progress.active_sweep},{"advances",progress.advances},{"completed_batches",progress.completed_batches},
+          {"retained",descent.retained},{"retained_is_seed",descent.retained_is_seed},{"retained_total",descent.score},{"retained_ua",descent.ua_score},
+          {"seed_verified",descent.seed_verified},{"seed_total",descent.seed_score},{"seed_ua",descent.seed_ua_score},
+          {"total",descent.score},{"ua",descent.ua_score},{"completed",descent.completed},
+          {"plateau",descent.plateau},{"no_eligible",descent.no_eligible},{"cancelled",descent.cancelled},
+          {"stop_error",uint64_t(descent.stop_error.code)},{"stop_offset",descent.stop_error.offset},
+          {"work",descent.work},{"prepare_work",descent.prepare_work},{"seed_work",descent.seed_work},
+          {"controller_work",descent.controller_work},{"sweep_work",descent.sweep_work},
+          {"sweeps_attempted",descent.sweeps_attempted},{"sweeps_completed",descent.sweeps_completed},{"improvements",descent.improvements},
+          {"cuts_completed",descent.cuts_completed},{"moves_scored",descent.moves_scored},{"target_class_cells",descent.target_class_cells},
+          {"retained_budget",descent.retained_budget},{"active_next_source",progress.active.next_source},
+          {"active_work",progress.active.sweep.work},{"active_cuts_completed",progress.active.sweep.cuts_completed},
+          {"active_moves_scored",progress.active.sweep.moves_scored},{"query_current_bytes",report.query.current_bytes},
+          {"query_peak_bytes",report.query.peak_bytes},{"reserved_bytes",report.reserved_bytes},{"published",report.published},
+          {"result_slot",report.result.slot},{"result_generation",report.result.generation},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
     } else if(kind==command_kind::stats&&(query==grammar_detail::object_query::rs_spr_checkpoint||
         query==grammar_detail::object_query::rs_spr_restore)){
@@ -8791,6 +8901,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_spr_drop(SESSION); retire the search without revoking published outputs.\n"
         "rs_spr_checkpoint(SESSION,PATH); exclusively save an unfinished completed-batch boundary.\n"
         "rs_spr_restore(SESSION,CARRIER,PATH); validate saved computation against an exact owned carrier and resume its frozen WORK cap.\n"
+        "rs_descent_begin(SESSION,CARRIER,CUT_BATCH,MAX_SWEEPS); pin repeated full-pattern SPR under one cumulative WORK cap.\n"
+        "rs_descent_advance(SESSION,MAX_BATCHES); yield at whole batches or verified promotions; zero is passive.\n"
+        "rs_descent_status(SESSION); inspect current verified score and active sweep without advancing.\n"
+        "rs_descent_finish(SESSION,OUTPUT); publish verified current; only plateau/no-eligible is complete.\n"
+        "rs_descent_drop(SESSION); retire the controller without revoking owned results.\n"
+        "rs_descent_checkpoint(SESSION,PATH); save a paused completed-batch descent including promoted current.\n"
+        "rs_descent_restore(SESSION,BASIS,PATH); verify persisted current against the exact original observation basis and continue frozen limits.\n"
         "rs_part_display(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,LEFT,RIGHT); materialize one fixed two-slot family tuple in the carrier context.\n"
         "rs_part_joint(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); exact OR of ordered binary partition products in the original frozen context.\n"
         "rs_part_bnb(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); same search with admissible left-prefix pruning.\n"

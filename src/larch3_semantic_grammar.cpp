@@ -102,6 +102,16 @@ constexpr predicate rs_spr_session_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_finish)},
    {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_drop)},
+   {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_begin)},
+   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_advance)},
+   {0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_status)},
+   {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_finish)},
+   {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_drop)},
    {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}}
 };
 constexpr clause rs_spr_session_clauses[]{
@@ -109,9 +119,14 @@ constexpr clause rs_spr_session_clauses[]{
   {rs_spr_session_matches[1],4,uint16_t(expression_action::one_name),0,{},false,true,0},
   {rs_spr_session_matches[2],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0},
   {rs_spr_session_matches[3],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0},
-  {rs_spr_session_matches[4],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0}
+  {rs_spr_session_matches[4],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0},
+  {rs_spr_session_matches[5],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_spr_session_matches[6],4,uint16_t(expression_action::one_name),0,{},false,true,0},
+  {rs_spr_session_matches[7],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0},
+  {rs_spr_session_matches[8],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0},
+  {rs_spr_session_matches[9],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0}
 };
-constexpr semantic_description rs_spr_session_meaning{inputs,2,rs_spr_session_clauses,5,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_spr_session_meaning{inputs,2,rs_spr_session_clauses,10,command_key,ckit::fact_domain::semantic};
 constexpr semantic_description rs_context_meaning{inputs,2,rs_context_clauses,14,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_part_bank_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_begin)},
@@ -770,15 +785,27 @@ constexpr predicate rs_spr_file_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
    {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_restore)}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
-   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_restore)}}
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_restore)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_checkpoint)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_checkpoint)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_restore)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_restore)}}
 };
 constexpr clause rs_spr_file_clauses[]{
   {rs_spr_file_matches[0],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
   {rs_spr_file_matches[1],3,uint16_t(object_action::output_named),0,{},false,true,0},
   {rs_spr_file_matches[2],3,uint16_t(object_action::two_names_output_quoted),0,{},false,true,0},
-  {rs_spr_file_matches[3],3,uint16_t(object_action::two_names_output_named),0,{},false,true,0}
+  {rs_spr_file_matches[3],3,uint16_t(object_action::two_names_output_named),0,{},false,true,0},
+  {rs_spr_file_matches[4],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {rs_spr_file_matches[5],3,uint16_t(object_action::output_named),0,{},false,true,0},
+  {rs_spr_file_matches[6],3,uint16_t(object_action::two_names_output_quoted),0,{},false,true,0},
+  {rs_spr_file_matches[7],3,uint16_t(object_action::two_names_output_named),0,{},false,true,0}
 };
-constexpr semantic_description rs_spr_file_meaning{inputs,2,rs_spr_file_clauses,4,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_spr_file_meaning{inputs,2,rs_spr_file_clauses,8,command_key,ckit::fact_domain::semantic};
 constexpr predicate import_fasta_matches[]{
   {0,0,__UINT64_MAX__,load_kind},{0,15,__UINT64_MAX__,uint64_t(text_import_mode::fasta_newick)}
 };

@@ -137,6 +137,7 @@ struct rs_spr_persistence_metrics {
 // Requires reuse_inside and cut_batch1..64. Process continuation uses only the
 // validated paused checkpoint below; no mid-cut resume is supported.
 class rs_spr_session {
+  friend class rs_spr_descent_session;
   struct state;
   state* state_{};memory_budget* memory_{};
  public:

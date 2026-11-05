@@ -1,36 +1,38 @@
 #include <ogi_phylo/graph.hpp>
+#include <ogi/io/protobuf_reader.hpp>
 #include <ogi_phylo/newick.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/sort.hpp>
 
 namespace ogi_phylo {
+namespace protobuf=ogi::io::protobuf;
 namespace {
 
 struct write_positions {
   uint64_t mutation{}, allele{}, string{}, sample{}, annotation{};
 };
 struct condensed_group {
-  wire::slice message{}, name{};
+  protobuf::slice message{}, name{};
   uint64_t samples{}, target{__UINT64_MAX__};
 };
 struct label_index { uint64_t hash{}, node{}; };
 
-bool wire_error(const wire::reader& reader, error& err) {
-  return fail(err, errc::malformed, reader.error_offset(), wire::describe(reader.problem()));
+bool wire_error(const protobuf::reader& reader, error& err) {
+  return fail(err, errc::malformed, reader.error_offset(), protobuf::describe(reader.problem()));
 }
 bool add(uint64_t& value, uint64_t amount, error& err, uint64_t where) {
   if (!checked_add(value, amount, value))
     return fail(err, errc::overflow, where, "UShER storage count overflow");
   return true;
 }
-bool message(wire::reader& reader, const wire::field& field,
-             wire::slice& out, const load_options& options, error& err) {
+bool message(protobuf::reader& reader, const protobuf::field& field,
+             protobuf::slice& out, const load_options& options, error& err) {
   if (!reader.expect(field, 2) || !reader.bytes(out)) return wire_error(reader, err);
   if (out.size > options.max_record_bytes)
     return fail(err, errc::resource_limit, out.offset, "protobuf record exceeds configured limit");
   return true;
 }
-text_ref copy_text(graph& out, write_positions& positions, wire::slice value) {
+text_ref copy_text(graph& out, write_positions& positions, protobuf::slice value) {
   text_ref result{positions.string, value.size};
   if (value.size) {
     ogi::copy(ogi::span<const uint8_t>{value.data,value.size}, out.strings.iter_at(positions.string));
@@ -49,39 +51,39 @@ text_ref copy_label(graph& out, write_positions& positions, const newick_entry& 
   return result;
 }
 
-bool mutation_record(wire::slice input, const load_options& options,
+bool mutation_record(protobuf::slice input, const load_options& options,
                      graph_plan& plan, graph* out, write_positions& positions,
                      error& err) {
   mutation result{};
   result.has_reference = true;
   result.alleles_begin = positions.allele;
-  wire::slice chromosome{};
-  wire::reader reader(input);
-  wire::field field;
+  protobuf::slice chromosome{};
+  protobuf::reader reader(input);
+  protobuf::field field;
   while (reader.next(field)) {
     if (field.number >= 1 && field.number <= 3) {
       uint64_t value;
       if (!reader.expect(field, 0) || !reader.varint(value)) return wire_error(reader, err);
-      const auto signed_value = wire::as_int32(value);
+      const auto signed_value = protobuf::as_int32(value);
       if (field.number == 1) result.position = signed_value;
       else if (field.number == 2) result.reference = signed_value;
       else result.parent = signed_value;
     } else if (field.number == 4) {
       if (field.type == 2) {
-        wire::slice packed;
+        protobuf::slice packed;
         if (!message(reader, field, packed, options, err)) return false;
-        wire::reader scalars(packed);
+        protobuf::reader scalars(packed);
         while (!scalars.done()) {
           uint64_t value;
           if (!scalars.varint(value)) return wire_error(scalars, err);
-          if (out) out->alleles[positions.allele] = wire::as_int32(value);
+          if (out) out->alleles[positions.allele] = protobuf::as_int32(value);
           ++positions.allele;
           if (!add(result.allele_count, 1, err, field.offset)) return false;
         }
       } else {
         uint64_t value;
         if (!reader.expect(field, 0) || !reader.varint(value)) return wire_error(reader, err);
-        if (out) out->alleles[positions.allele] = wire::as_int32(value);
+        if (out) out->alleles[positions.allele] = protobuf::as_int32(value);
         ++positions.allele;
         if (!add(result.allele_count, 1, err, field.offset)) return false;
       }
@@ -101,14 +103,14 @@ bool mutation_record(wire::slice input, const load_options& options,
   return true;
 }
 
-bool mutation_list(wire::slice input, const load_options& options,
+bool mutation_list(protobuf::slice input, const load_options& options,
                    graph_plan& plan, graph* out, write_positions& positions,
                    error& err) {
-  wire::reader reader(input);
-  wire::field field;
+  protobuf::reader reader(input);
+  protobuf::field field;
   while (reader.next(field)) {
     if (field.number == 1) {
-      wire::slice nested;
+      protobuf::slice nested;
       if (!message(reader, field, nested, options, err) ||
           !mutation_record(nested, options, plan, out, positions, err)) return false;
     } else if (!reader.skip(field)) return wire_error(reader, err);
@@ -116,13 +118,13 @@ bool mutation_list(wire::slice input, const load_options& options,
   return reader.good() || wire_error(reader, err);
 }
 
-bool metadata(wire::slice input, const load_options& options, graph_plan& plan,
+bool metadata(protobuf::slice input, const load_options& options, graph_plan& plan,
               graph* out, write_positions& positions, error& err) {
-  wire::reader reader(input);
-  wire::field field;
+  protobuf::reader reader(input);
+  protobuf::field field;
   while (reader.next(field)) {
     if (field.number == 1) {
-      wire::slice annotation;
+      protobuf::slice annotation;
       if (!message(reader, field, annotation, options, err)) return false;
       if (out) out->annotations[positions.annotation++] = copy_text(*out, positions, annotation);
       else if (!add(plan.annotations, 1, err, field.offset) ||
@@ -132,17 +134,17 @@ bool metadata(wire::slice input, const load_options& options, graph_plan& plan,
   return reader.good() || wire_error(reader, err);
 }
 
-bool condensed(wire::slice input, const load_options& options, graph_plan& plan,
+bool condensed(protobuf::slice input, const load_options& options, graph_plan& plan,
                condensed_group& group, graph* out, write_positions& positions,
                error& err) {
   group.message = input;
-  wire::reader reader(input);
-  wire::field field;
+  protobuf::reader reader(input);
+  protobuf::field field;
   while (reader.next(field)) {
     if (field.number == 1) {
       if (!message(reader, field, group.name, options, err)) return false;
     } else if (field.number == 2) {
-      wire::slice sample;
+      protobuf::slice sample;
       if (!message(reader, field, sample, options, err)) return false;
       if (out) out->samples[positions.sample++] = copy_text(*out, positions, sample);
       else if (!add(group.samples, 1, err, field.offset) ||
@@ -162,12 +164,12 @@ uint64_t label_hash(const newick_entry& entry) {
   }
   return hash;
 }
-uint64_t label_hash(wire::slice label) {
+uint64_t label_hash(protobuf::slice label) {
   uint64_t hash = 1469598103934665603ULL;
   for (size_t i = 0; i < label.size; ++i) hash = (hash ^ label.data[i]) * 1099511628211ULL;
   return hash;
 }
-bool label_equal(const newick_entry& entry, wire::slice label) {
+bool label_equal(const newick_entry& entry, protobuf::slice label) {
   if (entry.label_size != label.size) return false;
   size_t position = 0;
   for (size_t i = 0; i < entry.label.size; ++i) {
@@ -190,15 +192,15 @@ bool load_usher(byte_view input, byte_view reference, const load_options& option
     return fail(err, errc::malformed, input.offset, "null UShER input or reference");
   const auto scan_start = clock_ns();
   graph_plan plan{};
-  wire::slice newick{};
+  protobuf::slice newick{};
   buffer<condensed_group> groups(*options.memory, true);
   uint64_t mutation_lists = 0, metadata_lists = 0;
   write_positions positions{};
-  wire::reader reader(input.data, input.size, input.offset);
-  wire::field field;
+  protobuf::reader reader(input.data, input.size, input.offset);
+  protobuf::field field;
   while (reader.next(field)) {
     if (field.number >= 1 && field.number <= 4) {
-      wire::slice nested;
+      protobuf::slice nested;
       if (!message(reader, field, nested, options, err)) return false;
       if (field.number == 1) newick = nested;
       else if (field.number == 2) {
@@ -302,11 +304,11 @@ bool load_usher(byte_view input, byte_view reference, const load_options& option
   entries = buffer<newick_entry>{*options.memory, true};
   // Preorder tables are decoded directly into final edge/node ranges. Missing
   // trailing records mean empty mutations/metadata; excess records were rejected.
-  wire::reader fill(input.data, input.size, input.offset);
+  protobuf::reader fill(input.data, input.size, input.offset);
   uint64_t mutation_node = 0, metadata_node = 0;
   while (fill.next(field)) {
     if (field.number >= 1 && field.number <= 4) {
-      wire::slice nested;
+      protobuf::slice nested;
       if (!message(fill, field, nested, options, err)) return false;
       if (field.number == 2) {
         auto& edge = out.edges[mutation_node++];

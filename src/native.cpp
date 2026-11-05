@@ -1,19 +1,20 @@
 #include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/wire.hpp>
+#include <ogi/io/protobuf_reader.hpp>
 #include <ogi/sort.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/pthread/thread.hpp>
 #include "native_clade_repair.hpp"
 
 namespace ogi_phylo {
+namespace protobuf=ogi::io::protobuf;
 namespace {
 
-bool wire_failure(const wire::reader& reader, error& err) {
+bool wire_failure(const protobuf::reader& reader, error& err) {
   return fail(err, errc::malformed, reader.error_offset(),
-              wire::describe(reader.problem()));
+              protobuf::describe(reader.problem()));
 }
 
-bool record_limit(wire::slice value, const load_options& options, error& err) {
+bool record_limit(protobuf::slice value, const load_options& options, error& err) {
   return value.size <= options.max_record_bytes ||
          fail(err, errc::resource_limit, value.offset,
               "protobuf record exceeds max_record_bytes");
@@ -27,15 +28,15 @@ bool add_count(uint64_t& count, uint64_t amount, uint64_t offset, error& err) {
   return true;
 }
 
-bool read_int(wire::reader& reader, const wire::field& field, uint64_t& result,
+bool read_int(protobuf::reader& reader, const protobuf::field& field, uint64_t& result,
               error& err) {
   if (!reader.expect(field, 0) || !reader.varint(result))
     return wire_failure(reader, err);
   return true;
 }
 
-bool read_message(wire::reader& reader, const wire::field& field,
-                  wire::slice& result, const load_options& options, error& err) {
+bool read_message(protobuf::reader& reader, const protobuf::field& field,
+                  protobuf::slice& result, const load_options& options, error& err) {
   if (!reader.expect(field, 2) || !reader.bytes(result))
     return wire_failure(reader, err);
   return record_limit(result, options, err);
@@ -66,7 +67,7 @@ struct decoder {
   graph_plan counts{};
   uint64_t edge_cursor{}, mutation_cursor{}, allele_cursor{}, string_cursor{};
   uint64_t mutation_string_count{};
-  wire::slice reference_id{}, reference_sequence{};
+  protobuf::slice reference_id{}, reference_sequence{};
   decode_batch pending_batch{};
   bool skip_edges{};
 
@@ -85,7 +86,7 @@ struct decoder {
     return true;
   }
 
-  bool copy_text(wire::slice value, text_ref& result) {
+  bool copy_text(protobuf::slice value, text_ref& result) {
     result = {string_cursor, value.size};
     if (!output) return true;
     if (string_cursor > output->strings.size() ||
@@ -101,33 +102,33 @@ struct decoder {
 
   bool allele(uint64_t value, uint64_t offset) {
     if (!add_count(counts.alleles, 1, offset, err)) return false;
-    if (output) output->alleles[allele_cursor++] = wire::as_int32(value);
+    if (output) output->alleles[allele_cursor++] = protobuf::as_int32(value);
     return true;
   }
 
-  bool parse_mutation(wire::slice payload) {
+  bool parse_mutation(protobuf::slice payload) {
     if (!add_count(counts.mutations, 1, payload.offset, err)) return false;
     mutation result{};
     result.alleles_begin = allele_cursor;
-    wire::slice chromosome{};
-    wire::reader reader(payload);
-    wire::field field;
+    protobuf::slice chromosome{};
+    protobuf::reader reader(payload);
+    protobuf::field field;
     while (reader.next(field)) {
       uint64_t value;
       switch (field.number) {
         case 1:
           if (!read_int(reader, field, value, err)) return false;
-          result.position = wire::as_int32(value);
+          result.position = protobuf::as_int32(value);
           break;
         case 2:
           if (!read_int(reader, field, value, err)) return false;
-          result.parent = wire::as_int32(value);
+          result.parent = protobuf::as_int32(value);
           break;
         case 3:
           if (field.type == 2) {
-            wire::slice packed;
+            protobuf::slice packed;
             if (!read_message(reader, field, packed, options, err)) return false;
-            wire::reader values(packed);
+            protobuf::reader values(packed);
             while (!values.done()) {
               if (!values.varint(value)) return wire_failure(values, err);
               if (!allele(value, field.offset)) return false;
@@ -154,25 +155,25 @@ struct decoder {
     return true;
   }
 
-  bool parse_edge(wire::slice payload) {
+  bool parse_edge(protobuf::slice payload) {
     if (!add_count(counts.edges, 1, payload.offset, err)) return false;
     if (counts.edges > options.max_edges)
       return fail(err, errc::resource_limit, payload.offset, "native edge limit exceeded");
     edge result{};
     int64_t parent = 0, child = 0;
     result.mutation_begin = mutation_cursor;
-    wire::reader reader(payload);
-    wire::field field;
+    protobuf::reader reader(payload);
+    protobuf::field field;
     while (reader.next(field)) {
       uint64_t value;
       switch (field.number) {
         case 1:
           if (!read_int(reader, field, value, err)) return false;
-          result.source_id = wire::as_int64(value);
+          result.source_id = protobuf::as_int64(value);
           break;
         case 2:
           if (!read_int(reader, field, value, err)) return false;
-          parent = wire::as_int64(value);
+          parent = protobuf::as_int64(value);
           break;
         case 3:
           if (!read_int(reader, field, value, err)) return false;
@@ -180,10 +181,10 @@ struct decoder {
           break;
         case 4:
           if (!read_int(reader, field, value, err)) return false;
-          child = wire::as_int64(value);
+          child = protobuf::as_int64(value);
           break;
         case 5: {
-          wire::slice nested;
+          protobuf::slice nested;
           if (!read_message(reader, field, nested, options, err) ||
               !parse_mutation(nested)) return false;
           ++result.mutation_count;
@@ -213,18 +214,18 @@ struct decoder {
     return true;
   }
 
-  bool parse_name(wire::slice payload, int64_t& source_id, uint64_t& sample_count) {
+  bool parse_name(protobuf::slice payload, int64_t& source_id, uint64_t& sample_count) {
     source_id = 0;
     sample_count = 0;
-    wire::reader reader(payload);
-    wire::field field;
+    protobuf::reader reader(payload);
+    protobuf::field field;
     while (reader.next(field)) {
       if (field.number == 1) {
         uint64_t value;
         if (!read_int(reader, field, value, err)) return false;
-        source_id = wire::as_int64(value);
+        source_id = protobuf::as_int64(value);
       } else if (field.number == 2) {
-        wire::slice value;
+        protobuf::slice value;
         if (!read_message(reader, field, value, options, err) ||
             !add_count(counts.samples, 1, field.offset, err) ||
             !add_count(counts.strings, value.size, value.offset, err) ||
@@ -234,12 +235,12 @@ struct decoder {
     return reader.good() || wire_failure(reader, err);
   }
 
-  bool parse(wire::slice input) {
-    wire::reader reader(input);
-    wire::field field;
+  bool parse(protobuf::slice input) {
+    protobuf::reader reader(input);
+    protobuf::field field;
     while (reader.next(field)) {
       if (field.number == 1) {
-        wire::slice payload;
+        protobuf::slice payload;
         if (!read_message(reader, field, payload, options, err)) return false;
         if (!skip_edges) {
           if (!parse_edge(payload)) return false;
@@ -247,7 +248,7 @@ struct decoder {
               !finish_batch(size_t(reader.offset() - input.offset))) return false;
         }
       } else if (field.number == 2) {
-        wire::slice payload;
+        protobuf::slice payload;
         int64_t source_id;
         uint64_t sample_count;
         if (!read_message(reader, field, payload, options, err) ||
@@ -261,7 +262,7 @@ struct decoder {
             return false;
         }
       } else if (field.number == 3 || field.number == 4) {
-        wire::slice& value = field.number == 3 ? reference_id : reference_sequence;
+        protobuf::slice& value = field.number == 3 ? reference_id : reference_sequence;
         if (!read_message(reader, field, value, options, err)) return false;
       } else if (!reader.skip(field)) return wire_failure(reader, err);
     }
@@ -275,17 +276,17 @@ struct decoder {
     return true;
   }
 
-  bool decode_edges(wire::slice input, const decode_batch& batch) {
+  bool decode_edges(protobuf::slice input, const decode_batch& batch) {
     edge_cursor = batch.edge_begin;
     mutation_cursor = batch.mutation_begin;
     allele_cursor = batch.allele_begin;
     string_cursor = batch.string_begin;
-    wire::reader reader(input.data + batch.begin, batch.end - batch.begin,
+    protobuf::reader reader(input.data + batch.begin, batch.end - batch.begin,
                         input.offset + batch.begin);
-    wire::field field;
+    protobuf::field field;
     while (reader.next(field)) {
       if (field.number == 1) {
-        wire::slice payload;
+        protobuf::slice payload;
         if (!read_message(reader, field, payload, options, err) || !parse_edge(payload))
           return false;
       } else if (!reader.skip(field)) return wire_failure(reader, err);
@@ -302,33 +303,33 @@ struct decoder {
 
   // Names can precede their source ID and multiple name records may target the
   // same node. A final cheap wire pass fills already-counted contiguous ranges.
-  bool fill_samples(wire::slice input) {
-    wire::reader reader(input);
-    wire::field field;
+  bool fill_samples(protobuf::slice input) {
+    protobuf::reader reader(input);
+    protobuf::field field;
     while (reader.next(field)) {
       if (field.number != 2) {
         if (!reader.skip(field)) return wire_failure(reader, err);
         continue;
       }
-      wire::slice payload;
+      protobuf::slice payload;
       if (!read_message(reader, field, payload, options, err)) return false;
       int64_t source_id = 0;
-      wire::reader names(payload);
-      wire::field name_field;
+      protobuf::reader names(payload);
+      protobuf::field name_field;
       while (names.next(name_field)) {
         if (name_field.number == 1) {
           uint64_t value;
           if (!read_int(names, name_field, value, err)) return false;
-          source_id = wire::as_int64(value);
+          source_id = protobuf::as_int64(value);
         } else if (!names.skip(name_field)) return wire_failure(names, err);
       }
       if (!names.good()) return wire_failure(names, err);
       auto& node = output->nodes[find_node(*output, source_id)];
-      wire::reader values(payload);
+      protobuf::reader values(payload);
       bool first_sample = true;
       while (values.next(name_field)) {
         if (name_field.number == 2) {
-          wire::slice value;
+          protobuf::slice value;
           text_ref stored;
           if (!read_message(values, name_field, value, options, err) ||
               !copy_text(value, stored)) return false;
@@ -350,7 +351,7 @@ struct native_worker {
   const load_options* options{};
   graph* output{};
   const buffer<decode_batch>* batches{};
-  wire::slice input{};
+  protobuf::slice input{};
   size_t first{}, stride{};
   error problem{};
   bool okay{true};
@@ -362,7 +363,7 @@ struct native_worker {
   }
 };
 
-bool decode_parallel(wire::slice input, const load_options& options, graph& output,
+bool decode_parallel(protobuf::slice input, const load_options& options, graph& output,
                      const buffer<decode_batch>& batches, uint32_t workers,
                      error& err) {
   constexpr size_t stack_bytes = 256 * 1024;
@@ -417,7 +418,7 @@ bool load_native(byte_view input, const load_options& options, graph& output,
   buffer<decode_batch> batches(*options.memory, true);
   decoder scan{options, err, nullptr, &source_ids,
                options.workers > 1 ? &batches : nullptr};
-  const wire::slice raw{input.data, input.size, input.offset};
+  const protobuf::slice raw{input.data, input.size, input.offset};
   if (!scan.parse(raw)) return false;
   if (source_ids.size() > 1) ogi::sort_in_place(source_ids.begin(), source_ids.end());
   size_t unique = 0;
