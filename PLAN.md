@@ -1,5 +1,19 @@
 # ogi-phylo / larch 3 development plan
 
+C314 / App346 selects a resident full-pattern SPR sweep that resumes at complete
+cut-batch boundaries through authored begin/advance/status/finish/drop commands.
+Retain the immutable carrier, owned numerical state, next source/rank and one
+cumulative WORK cap; no call-local meter/error/stop-source borrow may survive.
+Resumable yield differs from completed sweep and terminal resource/cancellation
+stop. Only fresh whole verification publishes a candidate; incomplete finish
+can retain the verified seed without a plateau claim. Factor one-call reuse
+through the same core. Process restore and repeated descent remain unfinished.
+The utility line separately replaces nine writer descriptor lifecycles with
+Libogi owned buffered output. Exact science, outputs, budgets and ownership
+remain explicit. Selected only, with Release/ASan/UBSan and independent stepped/
+one-shot, limit, retirement and checkpoint controls required before credit.
+[Shared scope](../ckit/PLAN.md#c314--app346-selected--owned-work-and-general-memory).
+
 ## Larch2 reference update — 2026-11-05
 
 After the completed C304–313 batch, the user's larch2 `vcf-bug` checkout was
