@@ -1,6 +1,7 @@
 #include "larch3_weighted_response.hpp"
 #include "larch3_automatic_response.hpp"
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi/io/stdio_row.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -11,13 +12,13 @@ bool row(FILE* output, const char* tag, const char* builder,
          const number* fields, size_t count,
          const real* floating = nullptr, size_t floating_count = 0,
          const working_fitch_index_metrics* index=nullptr,const resident_spr_budget* scoring=nullptr) noexcept {
-  if (fprintf(output, "%s %s", tag, builder) < 0) return false;
+  ogi::io::stdio_row writer{output};
+  if (!writer.begin(tag,builder)) return false;
   for (size_t i = 0; i < count; ++i)
-    if (fprintf(output, " %s=%llu", fields[i].name,
-                static_cast<unsigned long long>(fields[i].value)) < 0) return false;
+    if (!writer.u64(fields[i].name,fields[i].value)) return false;
   for (size_t i = 0; i < floating_count; ++i)
     if (fprintf(output, " %s=%a", floating[i].name, floating[i].value) < 0) return false;
-  return write_walk_scoring_fields(output,"last_scan_",index,scoring) && fputc('\n', output) != EOF;
+  return write_walk_scoring_fields(output,"last_scan_",index,scoring) && writer.finish();
 }
 
 bool assignment(FILE* output, const char* builder, uint64_t index, uint64_t id,

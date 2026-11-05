@@ -130,16 +130,27 @@ bool patch_tile(const fixed_tree& whole,uint64_t suppressed,uint64_t sibling,con
       message a{},b{};
       if(!view.get(whole.nodes[size_t(left)].source,col,left_row,a))return false;
       if(!view.get(whole.nodes[size_t(right)].source,col,right_row,b))return false;
-      const auto joined=rs_joint_detail::combine_two_attached(a,b);
-      for(unsigned state=0;state<4;++state){
+      message result{};
+      if(view.frozen_words.count||view.frozen_small.count){
+        // Hot unit-tree minima are <=N, with N<=MAX>>4. Every raw state
+        // sum is <=2N+2<MAX, including states outside the resulting mask.
         if(!work.take())return false;
-        if(joined.status!=rs_joint_detail::attached_pair_status::matched&&joined.failure_state==state){
-          if(joined.status==rs_joint_detail::attached_pair_status::invalid_response)
-            return fail(work.err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
-          return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
+        const auto intersection=uint8_t(a.states&b.states);
+        result={a.minimum+b.minimum+uint64_t(!intersection),
+          intersection?intersection:uint8_t(a.states|b.states)};
+      }else{
+        const auto joined=rs_joint_detail::combine_two_attached(a,b);
+        for(unsigned state=0;state<4;++state){
+          if(!work.take())return false;
+          if(joined.status!=rs_joint_detail::attached_pair_status::matched&&joined.failure_state==state){
+            if(joined.status==rs_joint_detail::attached_pair_status::invalid_response)
+              return fail(work.err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
+            return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
+          }
         }
+        result={joined.minimum,joined.states};
       }
-      patched[size_t(row*view.width+col)]={joined.minimum,joined.states};
+      patched[size_t(row*view.width+col)]=result;
     }
     view.ready=row+1;
   }
