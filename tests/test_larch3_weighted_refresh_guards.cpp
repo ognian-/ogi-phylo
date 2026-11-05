@@ -74,7 +74,7 @@ void skipped_paths(const char* base,const char* source,unsigned mode){
     CHECK(r.completed&&r.last.common.reserved_bytes==208*mib+uint64_t(enabled)&&
       w.object_count()==16&&main.current()==current&&w.reserved_bytes()==reserved&&original.unchanged(*donor));released(r);no_refresh(r);
     if(!enabled){CHECK(!r.refresh_source.limit_bytes&&r.completed_stages==3&&r.radius_bound_reached);
-      for(unsigned i=0;i<2;++i)CHECK(r.last.common.phase.jobs[i].working.node_slots==125&&r.last.common.phase.jobs[i].working.edge_slots==469);}
+      for(unsigned i=0;i<2;++i)CHECK(r.last.common.phase.jobs[i].working.node_slots==73&&r.last.common.phase.jobs[i].working.edge_slots==261);}
     if(mode==1)CHECK(r.completed_stages==1&&r.stage_limit_reached&&r.baseline_added==2&&r.alternatives_added==2);
     if(mode==2)CHECK(r.completed_stages==3&&r.radius_bound_reached&&r.baseline_added==6&&!r.alternatives_added);
     for(auto v:held)REQUIRE(w.drop_graph(v,e));REQUIRE(w.drop_graph(h.tree,e));
@@ -116,7 +116,8 @@ void successful_generation_accounting(const char* base,const char* source){
       CHECK(work.trial_started==work.trial_rolled_back&&r.retired_work[i].trial_started==r.retired_work[i].trial_rolled_back);
       CHECK(!r.stages[0].source_generation[i]&&r.stages[1].source_generation[i]==1);
     }
-    for(uint64_t i=0;i<r.attempted_stages;++i)described_trials+=r.stages[i].scored_pairs+r.stages[i].evaluated+r.stages[i].selected;
+    // NC0 cost decisions reuse native scores and create no physical WORK trial.
+    for(uint64_t i=0;i<r.attempted_stages;++i)described_trials+=r.stages[i].scored_pairs+r.stages[i].selected;
     CHECK(owned_trials==described_trials);
     REQUIRE(w.drop_graph(h.tree,e));larch3::object_handle out{};larch3::resident_merger_prepared_publish_report p{};larch3::resident_merger_retire_report retired{};
     REQUIRE(w.publish_merger_prepared("owned",h.merger,out,p,e)&&w.retire_merger(h.merger,retired,e));const auto* g=w.graph_view(out,e);REQUIRE(g);

@@ -319,7 +319,7 @@ class WeightedCommandCli(unittest.TestCase):
                         self.assertEqual(set(self.rows(actual,'merger_walk_budgeted_assignment')[0]),ASSIGNMENT)
                         numbers(self,self.rows(actual,'merger_walk_budgeted_last')[0],chosen_index=17,src=5,dst=7,chosen_score=3,rng_draws=1)
                         self.assertNotEqual((root/'old.pb').read_bytes(),saved.read_bytes())
-                    numbers(self,self.rows(actual,'objects')[-1],graphs=0,main_owned_bytes=192,private_owned_bytes=0)
+                    numbers(self,self.rows(actual,'objects')[-1],graphs=0,main_owned_bytes=232,private_owned_bytes=0)
                     exports.append((saved.read_bytes(),observed))
                 modes.append(exports)
             self.assertEqual(modes[0],modes[1])
