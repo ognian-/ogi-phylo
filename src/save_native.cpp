@@ -166,6 +166,8 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
     const auto& n = *payload;
     text_ref sample{};
     if (n.kind == node_kind::leaf) {
+      if (n.compat_sample_present && !valid_text(g, n.compat_sample))
+        return fail(err, errc::invalid_graph, i, "invalid native output sample");
       if (n.sample_count && (n.samples_begin > g.samples.size() || n.sample_count > g.samples.size() - n.samples_begin))
         return fail(err, errc::invalid_graph, i, "invalid native output sample range");
       if (!n.sample_count) {
