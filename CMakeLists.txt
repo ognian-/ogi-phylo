@@ -1279,3 +1279,14 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
       --larch3 "$<TARGET_FILE:larch3>")
   set_tests_properties(test_larch3_rs_descent_session_cli PROPERTIES TIMEOUT 240)
 endif()
+
+# App350 independently authored durable chart CLI; native original uses existing GLOB.
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
+  add_test(NAME ogi_phylo_larch3_rs_chart_session_cli
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_chart_session_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>"
+      --closed-helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  set_tests_properties(ogi_phylo_larch3_rs_chart_session_cli PROPERTIES
+    RUN_SERIAL TRUE TIMEOUT 1500)
+endif()
