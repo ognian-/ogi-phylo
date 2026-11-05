@@ -3,6 +3,7 @@
 #include "rs_spr_batch_fixture.hpp"
 #include <ogi_phylo/rs_spr.hpp>
 #include <ogi/coro/stop_token.hpp>
+#include <ogi/new.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +31,10 @@ void build(rs_fold& fold,memory_budget& owner,const f::domain& d,const char* top
   memory_budget raw{16*mib};graph g{};error e{};rs_fold_metrics m{};
   CHECK(f::fixture(g,{.memory=&raw},e,topology,d));
   CHECK(fold.initialize(g,{.memory=&owner,.force_hash_collisions=true},rs_normalization::input_order_left_comb,{},m,e));
+}
+void retire_source(rs_fold& fold){
+  auto* place=&fold;fold.~rs_fold();::new(static_cast<void*>(place)) rs_fold{};
+  CHECK(!fold.usable());
 }
 rs_spr_limits limits(uint64_t batch=1,uint64_t cap=1000000000){
   rs_spr_limits l{};l.reuse_inside=true;l.cut_batch=batch;l.tile_classes=2;l.work.max_work=cap;return l;
@@ -112,9 +117,9 @@ void roundtrip(const char* dir,uint64_t serial,unsigned variant,uint64_t batch,u
     rs_spr_persistence_metrics written{};CHECK(saved.checkpoint(archive,io,{},written,e));const auto file=read(archive);const auto decoded_payload=decoded_cache_payload(file);if(serial==1)CHECK(decoded_payload>0);report(written,false,file.size,l.work.max_work);same(written.session,a);same(inspect(saved),a);
     CHECK(q1.current()==live&&q1.allocation_count()==allocations&&!io.current()&&!io.scratch_current());
     rs_spr_persistence_metrics denied{};CHECK(!saved.checkpoint(archive,io,{},denied,e)&&e.code==errc::io&&equal(file,read(archive)));same(inspect(saved),a);
-    saved.reset();CHECK(!q1.current());source.reset();rs_spr_persistence_metrics loaded{};e={};
+    saved.reset();CHECK(!q1.current());retire_source(source);rs_spr_persistence_metrics loaded{};e={};
     CHECK(resumed.restore(fresh,archive,q2,io,{},loaded,e));CHECK(loaded.copy_bytes>=decoded_payload);report(loaded,true,file.size,l.work.max_work);same(loaded.session,a);same(inspect(resumed),a);
-    CHECK(!io.current()&&!io.scratch_current());fresh.reset();
+    CHECK(!io.current()&&!io.scratch_current());retire_source(fresh);
     while(a.phase==rs_spr_session_phase::paused){CHECK(resumed.advance(chunk,a,e)&&control.advance(chunk,b,e));same(a,b);}
     CHECK(a.phase==rs_spr_session_phase::scanned&&a.neighborhood_complete&&!a.sweep.verified);
     rs_fold first{},second{};CHECK(resumed.finish(first,{.memory=&out1},a,e)&&control.finish(second,{.memory=&out2},b,e));same(a,b);
@@ -176,7 +181,7 @@ void failure_matrix(const char* dir){
   // A successful restore cannot overwrite even an initialized owner.
   {memory_budget rq{query_cap},ri{16*mib};rs_spr_session restored{};CHECK(restored.restore(source,archive,rq,ri,{},p,e));const auto before=inspect(restored);CHECK(!restored.restore(source,archive,rq,ri,{},p,e)&&e.code==errc::invalid_graph);same(before,inspect(restored));}
   CHECK(session.advance(none,m,e)&&m.phase==rs_spr_session_phase::scanned);CHECK(!session.checkpoint(absent,io,{},p,e)&&e.code==errc::invalid_graph&&access(absent,F_OK));same(inspect(session),m);
-  CHECK(!unlink(archive)&&!unlink(bad));session.reset();source.reset();CHECK(!q.current()&&!io.current()&&!owner.current());
+  CHECK(!unlink(archive)&&!unlink(bad));session.reset();retire_source(source);CHECK(!q.current()&&!io.current()&&!owner.current());
 }
 void frozen_cap(const char* dir){
   stage="persistence never refuels frozen work; hard-stop suffix retains verified seed";
