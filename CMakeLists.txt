@@ -1292,3 +1292,13 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
 endif()
 
 target_sources(ogi_phylo PRIVATE src/rs_chart_execution.cpp)
+
+# C319 independent complete scratch-owner workflows use the existing test GLOB.
+if(TARGET test_rs_checkpoint_temporary_directory)
+  target_link_libraries(test_rs_checkpoint_temporary_directory PRIVATE ogi_larch3)
+  target_link_options(test_rs_checkpoint_temporary_directory PRIVATE
+    "LINKER:--wrap=mkdtemp" "LINKER:--wrap=open" "LINKER:--wrap=fstat"
+    "LINKER:--wrap=lstat" "LINKER:--wrap=close" "LINKER:--wrap=rmdir"
+    "LINKER:--wrap=fstatat" "LINKER:--wrap=unlinkat")
+  set_tests_properties(test_rs_checkpoint_temporary_directory PROPERTIES TIMEOUT 240)
+endif()
