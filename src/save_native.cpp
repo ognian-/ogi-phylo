@@ -166,14 +166,30 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
     const auto& n = *payload;
     text_ref sample{};
     if (n.kind == node_kind::leaf) {
-      if (n.compat_sample_present) sample = n.compat_sample;
-      else if (n.sample_count && n.samples_begin < g.samples.size()) sample = g.samples[n.samples_begin];
-      if (!valid_text(g, sample)) return fail(err, errc::invalid_graph, i, "invalid native output sample");
+      if (n.sample_count && (n.samples_begin > g.samples.size() || n.sample_count > g.samples.size() - n.samples_begin))
+        return fail(err, errc::invalid_graph, i, "invalid native output sample range");
+      if (!n.sample_count) {
+        if (n.compat_sample_present) sample = n.compat_sample;
+        if (!valid_text(g, sample)) return fail(err, errc::invalid_graph, i, "invalid native output sample");
+      }
     }
     uint64_t count = scalar_size(i);
-    if (n.kind == node_kind::leaf && !text_size(count, sample.size, err)) return false;
+    if (n.kind == node_kind::leaf) {
+      if (n.sample_count) {
+        for (uint64_t j = 0; j < n.sample_count; ++j) {
+          const auto alias = g.samples[n.samples_begin + j];
+          if (!valid_text(g, alias)) return fail(err, errc::invalid_graph, i, "invalid native output sample");
+          if (!text_size(count, alias.size, err)) return false;
+        }
+      } else if (!text_size(count, sample.size, err)) return false;
+    }
     if (!out.message(2, count) || !out.scalar(1, i)) return false;
-    if (n.kind == node_kind::leaf && !write_text(out, g, 2, sample)) return false;
+    if (n.kind == node_kind::leaf) {
+      if (n.sample_count) {
+        for (uint64_t j = 0; j < n.sample_count; ++j)
+          if (!write_text(out, g, 2, g.samples[n.samples_begin + j])) return false;
+      } else if (!write_text(out, g, 2, sample)) return false;
+    }
   }
   return (!g.reference_id.size || write_text(out, g, 3, g.reference_id)) && write_text(out, g, 4, g.reference_sequence) && out.finish();
 }

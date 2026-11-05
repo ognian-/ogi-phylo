@@ -22,9 +22,10 @@ struct native_save_metrics {
 };
 
 // Exclusive plain protobuf output. Serializes dense graph IDs, projected
-// primary sample identities, edge payloads/weights and reference. Not an
-// archival conversion of MAT-only annotations/labels. The finalized graph
-// remains untouched. A failure after creation can leave a new partial file.
+// full sample alias lists in original order, edge payloads/weights and reference.
+// Without a full list, the compatibility sample (or empty sample) is retained.
+// This is not an archival conversion of MAT-only annotations/labels. The
+// finalized graph remains untouched. A failure after creation can leave a new partial file.
 // One fixed 65,536-byte private scratch buffer (plus its budget header) is
 // acquired BEFORE exclusive creation and released on every return. No fsync or
 // rename/transactional publication is implied. The writer budget must not be
@@ -53,8 +54,8 @@ bool save_native_with_external_boundary(const graph&, root_genome_boundary,
 // materialization. Requires a previously verified view with its finalized
 // immutable source, payload/genome owners and budgets alive for the whole call.
 // Borrows selected payload directly: no materialization, genome traversal or
-// RNG. It retains the owned writer's wire limitations, including projected
-// primary samples rather than full aliases/annotations/source provenance.
+// RNG. It retains full sample aliases as the owned writer does, while still
+// omitting annotations and source provenance from this topology projection.
 // Dense view node0 must map to the source's actual UA; its fixed boundary obeys
 // the same pre-allocation guard, not an assumed empty/reference root.
 bool save_native(const sampled_tree_view&, const char* path, memory_budget&, error&) noexcept;
