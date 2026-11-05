@@ -1244,6 +1244,7 @@ endif()
 if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
   add_test(NAME test_larch3_rs_spr_session_persistence_cli
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_spr_session_persistence_cli.py"
-      --larch3 "$<TARGET_FILE:larch3>")
+      --larch3 "$<TARGET_FILE:larch3>"
+      --archive-producer "$<TARGET_FILE:test_rs_spr_session_persistence>")
   set_tests_properties(test_larch3_rs_spr_session_persistence_cli PROPERTIES TIMEOUT 180)
 endif()

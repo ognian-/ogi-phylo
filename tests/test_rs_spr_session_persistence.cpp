@@ -2,6 +2,7 @@
 // exhaustive prune/graft/state fixtures only. No selected producer bodies.
 #include "rs_spr_batch_fixture.hpp"
 #include <ogi_phylo/rs_spr.hpp>
+#include <ogi_phylo/input.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <ogi/new.hpp>
 #include <stdio.h>
@@ -151,7 +152,7 @@ void failure_matrix(const char* dir){
   };
   reject(archive,{},errc::resource_limit,query_cap-1);reject(archive,{},errc::resource_limit,query_cap+1);reject(archive,{},errc::invalid_graph,query_cap,1);
   {memory_budget rq{query_cap};rs_spr_session restored{};const auto held_owner=owner.current();e={};CHECK(!restored.restore(source,archive,rq,owner,{},p,e)&&e.code==errc::invalid_graph&&!rq.current()&&owner.current()==held_owner);++rejections;}
-  {memory_budget rq{query_cap},tiny_io{1};rs_spr_session restored{};e={};CHECK(!restored.restore(source,archive,rq,tiny_io,{},p,e)&&e.code==errc::resource_limit&&!rq.current()&&!tiny_io.current());++rejections;}
+  {memory_budget rq{query_cap},tiny_io{1};rs_spr_session restored{};e={};CHECK(restored.restore(source,archive,rq,tiny_io,{},p,e)&&p.completed&&p.restored&&p.integrity_checked&&p.carrier_matched&&!p.io_peak_bytes&&!tiny_io.current()&&!tiny_io.peak()&&p.bytes==good.size&&p.mapped_bytes==good.size&&p.copy_bytes>=decoded_cache_payload(good));same(p.session,initial);same(inspect(restored),initial);restored.reset();CHECK(!rq.current()&&!tiny_io.current());}
   for(unsigned mode=0;mode<4;++mode){rs_spr_persistence_limits l{};ogi::stop_source stop{};
     if(mode==0)l.work.max_work=1;if(mode==1)l.max_bytes=good.size-1;if(mode==2)l.max_record_bytes=1;
     if(mode==3){CHECK(stop.request_stop());l.cancellation=stop.get_token();}reject(archive,l,errc::resource_limit,query_cap,0,mode==3);
@@ -194,8 +195,31 @@ void frozen_cap(const char* dir){
   char stopped[512]{};name(stopped,sizeof stopped,dir,"stopped",0);const auto halted=m;CHECK(!restored.checkpoint(stopped,io,{},p,e)&&e.code==errc::invalid_graph&&access(stopped,F_OK));same(inspect(restored),halted);
   rs_fold result{};CHECK(restored.finish(result,{.memory=&out},m,e)&&m.retained_is_seed&&!m.sweep.completed&&!m.sweep.plateau);const auto seed=o::authored_tree(shape);const auto truth=o::full_assignments(seed,d);witness(result,d,seed,truth.total,truth.ua);CHECK(!unlink(archive));
 }
+// Optional producer for the CLI parent. Exactly argc4: executable,
+// --archive-producer, independently authored input PB, exclusive archive path.
+// It saves genuine paused computation, without modifying an archive's history.
+int archive_producer(const char* input_path,const char* archive_path){
+  stage="public API produces genuine low-search-cap archive under larger persistence allowance";
+  constexpr uint64_t cli_query_cap=8*mib;
+  memory_budget raw_memory{16*mib},owner{16*mib},query{cli_query_cap},io{16*mib};
+  uint64_t cap{},prefix_work{},persistence_work{},extent{},seed_total{},seed_ua{};
+  {input_source input{};graph raw{};rs_fold carrier{};error e{};rs_fold_metrics built{};const load_options raw_options{.memory=&raw_memory};
+    CHECK(input.open(input_path,{},raw_memory,e)&&load_native(input.view(),raw_options,raw,e)&&finalize_graph(raw,raw_options,e)&&validate_semantics(raw,raw_options,e));
+    CHECK(carrier.initialize(raw,{.memory=&owner},rs_normalization::input_order_left_comb,{},built,e));
+    rs_spr_session probe{};rs_spr_session_metrics m{};CHECK(probe.begin(carrier,query,limits(),m,e)&&probe.advance(1,m,e)&&m.phase==rs_spr_session_phase::paused&&m.completed_batches==1);
+    cap=m.sweep.work+1;probe.reset();CHECK(!query.current());
+    rs_spr_session actual{};CHECK(actual.begin(carrier,query,limits(1,cap),m,e)&&actual.advance(1,m,e)&&m.phase==rs_spr_session_phase::paused&&m.completed_batches==1&&m.sweep.work<cap);
+    const auto before=m;rs_spr_persistence_metrics p{};CHECK(actual.checkpoint(archive_path,io,{},p,e)&&p.completed&&p.published&&!p.restored&&p.search_limits.work.max_work==cap&&p.saved_query_limit_bytes==cli_query_cap);
+    same(p.session,before);same(inspect(actual),before);CHECK(!io.current());prefix_work=m.sweep.work;persistence_work=p.work;extent=p.bytes;seed_total=m.sweep.seed_score;seed_ua=m.sweep.seed_ua_score;
+    actual.reset();CHECK(!query.current());
+  }CHECK(!raw_memory.current()&&!owner.current()&&!query.current()&&!io.current());
+  printf("{\"status\":\"SAVED_GENUINE_PAUSED_LOW_CAP\",\"search_max_work\":%llu,\"search_work\":%llu,\"persistence_work\":%llu,\"saved_query_limit_bytes\":%llu,\"bytes\":%llu,\"seed_total\":%llu,\"seed_ua\":%llu}\n",(unsigned long long)cap,(unsigned long long)prefix_work,(unsigned long long)persistence_work,(unsigned long long)cli_query_cap,(unsigned long long)extent,(unsigned long long)seed_total,(unsigned long long)seed_ua);
+  return 0;
 }
-int main(){
+}
+int main(int argc,char** argv){
+  if(argc==4&&!strcmp(argv[1],"--archive-producer"))return archive_producer(argv[2],argv[3]);
+  CHECK(argc==1);
   char directory[]="/tmp/ogi-spr-persistence-XXXXXX";CHECK(mkdtemp(directory));uint64_t serial{};
   constexpr unsigned variants[]{0,4};constexpr uint64_t batches[]{1,2},chunks[]{1,2,7,none};
   for(unsigned variant:variants)for(uint64_t batch:batches)for(uint64_t chunk:chunks)roundtrip(directory,++serial,variant,batch,chunk);

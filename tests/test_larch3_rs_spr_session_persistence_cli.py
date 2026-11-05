@@ -7,6 +7,7 @@ An archive's checksum validates bytes, not a forged computation history.
 import argparse
 from functools import lru_cache
 import hashlib
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -263,13 +264,26 @@ class RsSprSessionPersistenceCli(unittest.TestCase):
                 self.assertFalse(absent.exists())
 
     def test_restored_frozen_work_hard_stop_is_verified_seed(self):
+        global ATTEMPTS
         with tempfile.TemporaryDirectory(prefix="ogi-spr-saved-cap-") as temporary:
             root = Path(temporary);source = root / "source.pb";source.write_bytes(encoded(held.SOURCE, *held.data()))
-            probe = self.invoke(prefix(source) + "rs_spr_begin(search,carrier,1);rs_spr_advance(search,1);rs_spr_status(search);rs_spr_drop(search);rs_drop(carrier);objects;")
-            self.retired(probe);cap = int(self.row(probe, "rs_spr_status")["work"]) + 1
             archive, owned = root / "limited.state", root / "seed.pb"
-            _, frame = self.producer(source, archive, flags=("--max-node-site-work", str(cap)))
+            ATTEMPTS += 1
+            produced = subprocess.run([str(OPTIONS.archive_producer), "--archive-producer", str(source), str(archive)],
+                                      text=True, capture_output=True, timeout=45)
+            print(f"rs_spr_persistence_archive_producer attempt={ATTEMPTS} exit={produced.returncode}", flush=True)
+            self.assertEqual((produced.returncode, produced.stderr), (0, ""), produced.stdout)
+            metadata = json.loads(produced.stdout)
+            self.assertEqual(metadata["status"], "SAVED_GENUINE_PAUSED_LOW_CAP")
+            cap = metadata["search_max_work"]
+            self.assertEqual(cap, metadata["search_work"] + 1)
+            self.assertLess(cap, WORK)
+            self.assertEqual((metadata["seed_total"], metadata["seed_ua"]), (7, 1))
+            frame = public_frame(archive)
             self.assertEqual(frame["limits"][1], cap)
+            self.assertEqual(frame["limits"][0], metadata["saved_query_limit_bytes"])
+            self.assertEqual((len(frame["bytes"]), frame["counters"][41]),
+                             (metadata["bytes"], metadata["search_work"]))
             actual = self.continuation(source, archive, owned, NONE)
             self.retired(actual);restored = self.row(actual, "rs_spr_restore");self.persistence(restored, True, frame)
             final = self.row(actual, "rs_spr_finish")
@@ -282,5 +296,6 @@ class RsSprSessionPersistenceCli(unittest.TestCase):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser();parser.add_argument("--larch3", type=Path, required=True)
+    parser.add_argument("--archive-producer", type=Path, required=True)
     OPTIONS, remaining = parser.parse_known_args()
     unittest.main(argv=[sys.argv[0], *remaining])
