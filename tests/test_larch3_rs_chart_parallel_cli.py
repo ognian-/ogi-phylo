@@ -542,13 +542,17 @@ class ParallelCli(unittest.TestCase):
         for _,base,runtime in pairs:
             self.assertLessEqual(int(base['reserved_bytes']),aggregate)
         self.scientific(actual,owned,104,8,0)
-        # These existing workspace caps may deny an earlier prerequisite. Preserve
-        # its honest committed prefix; do not claim worker-admission coverage.
+        # Positive output/score caps may deny an earlier runtime prerequisite.
+        # Controller0 is a usage boundary with no application execution.
         for label,flag in (('output',('--output-bytes',1)),('domain',('--controller-bytes',0)),('score',('--score-bytes',1))):
             absent=self.root/f'forbidden-{label}.pb'
-            actual=self.invoke('resource-'+label,setup(paths)+begin()+advance()+finish(absent),flags=flag,expected=1)
+            actual=self.invoke('resource-'+label,setup(paths)+begin()+advance()+finish(absent),flags=flag,expected=2 if label=='domain' else 1)
             self.assertFalse(absent.exists())
-            self.assertIn('committed_commands=',actual.stderr)
+            if label=='domain':
+                self.assertEqual(actual.stdout,'')
+                self.assertIn('usage: larch3',actual.stderr)
+                self.assertNotIn('committed_commands=',actual.stderr)
+            else:self.assertIn('committed_commands=',actual.stderr)
             self.assertNotIn('ownership imbalance',actual.stderr)
             self.assertNotIn('AddressSanitizer',actual.stderr)
             self.assertNotIn('runtime error:',actual.stderr)
@@ -563,7 +567,7 @@ class ParallelCli(unittest.TestCase):
                  'rs_chart_advance_parallel(search,1+2,workers);'
                  'rs_chart_advance_parallel(search,0,64);')
         actual=self.invoke('check-new-two-forms',grammar,check=True)
-        self.assertEqual(actual.stderr,'');self.assertIn('checked',actual.stdout)
+        self.assertEqual(actual.stderr,'');self.assertEqual(actual.stdout,'')
         self.assertEqual(self.rows(actual,'rs_chart_parallel_runtime'),[])
         actual=self.invoke('late-invalid-submission-atomicity','help;'+setup(paths)+begin()+advance(workers='0'),expected=1)
         self.assertEqual(actual.stdout,'');self.assertIn('committed_commands=0;',actual.stderr)
