@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+## C316 / App348 selected — MAT import and explicit node-weighted parity policy
+
+Repair only all-disjoint malformed sibling groups using one checked fresh-ID allocator per parent, preserving equal alternatives and existing partial-overlap validation staging. Add explicit subtractive/inclusive node-weighted weighted_best selection for eligible uniquely named branching trees, preserving immutable prefix, raw domain, stable ties and old strict/penalty policies. Independently verify repaired import through owned optimization/export/reload; no general-DAG metric or trajectory parity claim.
+
+Selected after completed/audited C315/App347; actual credit remains **2/10**. All four outcomes must be substantial. Root keeps four native jobs, serial profiles, CTest1, source-first production and independent originals. Immediate ASan/UBSan and focused C TSan apply. Old fixture windows are frozen before implementation; all other controls and both dirty larch2 files stay held.
+
+[Selected contract](../ogi-phylo-results/campaign316-larch348.y91tnflz/selection.json), [migration boundaries](../ogi-phylo-results/campaign316-larch348.y91tnflz/migration-approval.json).
+
 ## C315 / App347 implemented and verified — durable unfinished full-pattern SPR
 
 The authored rs_spr_checkpoint and rs_spr_restore commands persist a paused completed-batch boundary, exact carrier basis, cached planes, cursor/rank and frozen search WORK. Restore trusts unchanged saved computation after integrity/shape checks; fresh finish verifies the whole witness. The version 1 query limit must match exactly. Persistence has a separate counter capped by the current workspace work ceiling. A 6,352,706 B real archive resumes 32 batches in a fresh process and completes all 1,110 patterns/1,192 cuts/1,383,774 moves, retaining TOTAL 1606/UA 0. All 17,852,091 masks and full class vectors conserve independently. Repeated descent, parallel stepping, remaining RS/non-ML parity and both pulled MAT/weighted-policy obligations remain open. [Science](../ogi-phylo-results/campaign315-larch347.06hratdq/science-result.json).
