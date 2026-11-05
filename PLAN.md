@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+## C317 / App349 selected — resident repeated descent with durable promotions
+
+Compose the existing complete-batch SPR session into repeated full-pattern descent. Promote only freshly whole-verified strict improvements, rebuild topology-dependent caches and retain one cumulative search WORK ceiling. Yield, finish and hard stops retain the last verified carrier with honest plateau, sweep-limit and incomplete distinctions. A distinct descent envelope saves that promoted topology, observation basis and actual active cache/cursor for fresh-process continuation; old single-sweep v1 archives and one-call controls remain held.
+
+Bundle authored lifecycle/persistence commands, alternating persistent output budgets, source retirement, independent two-promotion fixtures and owned checkpoint/reload. The generic protobuf lift separately migrates native/UShER imports without changing schemas or scientific observations. Actual credit remains **3/10**; source work awaits Root's joint grant. Affected Release and immediate ASan/UBSan apply, with drained reserved real-data runs and no required score or timing gain.
+
+[Selected scope](../ogi-phylo-results/campaign317-larch349.xm5nmq8j/selection.json), [descent contract](../ogi-phylo-results/campaign317-larch349.xm5nmq8j/app-proposed-contract.json), [explicit lifetime clarification](../ogi-phylo-results/campaign317-larch349.xm5nmq8j/app-final-declarations.json).
+
 ## C316 / App348 implemented, runtime verified — MAT import through owned parity output
 
 Native MAT import groups exact full logical leaf sets, preserves equal-set alternatives, and separates distinct classes only when all are disjoint. One checked fresh-ID allocator spans every repaired group under a parent, followed by dense IDs. Remaps publish together after budget, work and cancellation checks. Partial overlaps retain the existing load/objects then explicit-validation failure boundary; the generic validator stays strict. Repair work and changed-group/edge metrics are available through native graphs and workspace inspection.
