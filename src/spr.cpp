@@ -94,8 +94,10 @@ bool finite(float value) noexcept {
 bool same_text(const graph& a, text_ref x, const graph& b, text_ref y) noexcept {
   if (x.size != y.size || x.offset > a.strings.size() || x.size > a.strings.size() - x.offset ||
       y.offset > b.strings.size() || y.size > b.strings.size() - y.offset) return false;
-  for (uint64_t i = 0; i < x.size; ++i) if (a.strings[x.offset + i] != b.strings[y.offset + i]) return false;
-  return true;
+  if (!x.size) return true;
+  const auto left = ogi::range{a.strings.iter_at(x.offset), a.strings.iter_at(x.offset + x.size)};
+  const auto right = ogi::range{b.strings.iter_at(y.offset), b.strings.iter_at(y.offset + y.size)};
+  return ogi::equal(left, right);
 }
 uint64_t random_value(uint64_t& state) noexcept {
   if (!state) state = 0x9e3779b97f4a7c15ULL;

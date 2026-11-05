@@ -1,7 +1,17 @@
 #include "rs_spr_internal.hpp"
 #include "rs_attached_minimum.hpp"
+#include "rs_weighted_product.hpp"
 
 namespace ogi_phylo::rs_spr_detail {
+ogi::uint64_t weight_limit(ogi::uint64_t weight) noexcept {
+  constexpr auto maximum=~ogi::uint64_t{0};
+  return weight?maximum/weight:maximum;
+}
+bool multiply_with_limit(ogi::uint64_t minimum,ogi::uint64_t weight,
+                        ogi::uint64_t valid_limit,ogi::uint64_t& out) noexcept {
+  if(minimum>valid_limit)return false;
+  out=minimum*weight;return true;
+}
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::fixed_tree;
@@ -576,13 +586,16 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
               const auto* cls=weight_ready?nullptr:source.observations().class_info(first+col);
               const auto weight=weight_ready?raw[size_t(col)].cost[0]:(cls?cls->weight:0);
               uint64_t weighted{};
-              if((!weight_ready&&!cls)||!checked_mul(minimum,weight,weighted)||!checked_add(total,weighted,total))
+              if((!weight_ready&&!cls)||
+                 !(weight_ready?multiply_with_limit(minimum,weight,raw[size_t(col)].cost[2],weighted):
+                   checked_mul(minimum,weight,weighted))||!checked_add(total,weighted,total))
                 return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
               // First-target success publishes this cut/tile's derived value;
               // any earlier failure exits before another target can read it.
               if(!cut_seen&&neutral_hot)raw[size_t(col)].cost[1]=minimum;
               if(!weight_ready){
                 raw[size_t(col)].cost[0]=weight;
+                raw[size_t(col)].cost[2]=weight_limit(weight);
                 ++checked_weight_columns;
               }
             }

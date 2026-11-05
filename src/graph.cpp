@@ -1,6 +1,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/leaf_set.hpp>
 #include <ogi/io/write_fd.hpp>
+#include <ogi/ranges.hpp>
 #include <ogi/sort.hpp>
 #include "graph_internal.hpp"
 #include "genome_transfer.hpp"
@@ -87,8 +88,9 @@ bool graph::initialize(const graph_plan& requested, const load_options& options,
 }
 bool graph::text_equal(text_ref text, byte_view bytes) const noexcept {
   if (text.size != bytes.size || text.offset > strings.size() || text.size > strings.size() - text.offset) return false;
-  for (uint64_t i = 0; i < text.size; ++i) if (strings[text.offset + i] != bytes.data[i]) return false;
-  return true;
+  if (!text.size) return true;
+  const auto input = ogi::range{strings.iter_at(text.offset), strings.iter_at(text.offset + text.size)};
+  return ogi::equal(input, ogi::span<const uint8_t>{bytes.data, bytes.size});
 }
 
 namespace {
