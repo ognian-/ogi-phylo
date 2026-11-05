@@ -346,9 +346,26 @@ void fragmented_dispatch(const char* path,storage_backend storage,uint32_t worke
           frontend.refine(workers,err)==l::parse_status::need_input);
     CHECK(!frontend.dispatch(w,output,dispatched,err)&&!dispatched.committed_commands);
     l::rs_spr_session_handle absent{};CHECK(!w.lookup_rs_spr_session("search",absent,err));
-    CHECK(frontend.append(text("1);rs_spr_status(search);"),err)&&
-          frontend.refine(workers,err)==l::parse_status::ready&&
-          frontend.dispatch(w,output,dispatched,err)&&dispatched.committed_commands==3);
+    const auto appended=frontend.append(text("1);rs_spr_status(search);"),err);
+    if(!appended)fprintf(stderr,"SPR session fragment append parse_status=not_called workers=%u storage=%u err=%u offset=%llu committed=%llu message=%s\n",
+        workers,unsigned(storage),unsigned(err.code),static_cast<unsigned long long>(err.offset),
+        static_cast<unsigned long long>(dispatched.committed_commands),err.message?err.message:"");
+    CHECK(appended);
+    const auto parsed=frontend.refine(workers,err);
+    if(parsed!=l::parse_status::ready)fprintf(stderr,"SPR session fragment refine parse_status=%u expected=%u workers=%u storage=%u err=%u offset=%llu committed=%llu message=%s\n",
+        unsigned(parsed),unsigned(l::parse_status::ready),workers,unsigned(storage),unsigned(err.code),
+        static_cast<unsigned long long>(err.offset),static_cast<unsigned long long>(dispatched.committed_commands),
+        err.message?err.message:"");
+    CHECK(parsed==l::parse_status::ready);
+    const auto dispatched_ok=frontend.dispatch(w,output,dispatched,err);
+    if(!dispatched_ok)fprintf(stderr,"SPR session fragment dispatch parse_status=%u workers=%u storage=%u err=%u offset=%llu committed=%llu message=%s\n",
+        unsigned(parsed),workers,unsigned(storage),unsigned(err.code),static_cast<unsigned long long>(err.offset),
+        static_cast<unsigned long long>(dispatched.committed_commands),err.message?err.message:"");
+    CHECK(dispatched_ok);
+    if(dispatched.committed_commands!=3)fprintf(stderr,"SPR session fragment count parse_status=%u workers=%u storage=%u err=%u offset=%llu committed=%llu expected=3 message=%s\n",
+        unsigned(parsed),workers,unsigned(storage),unsigned(err.code),static_cast<unsigned long long>(err.offset),
+        static_cast<unsigned long long>(dispatched.committed_commands),err.message?err.message:"");
+    CHECK(dispatched.committed_commands==3);
     l::rs_spr_session_handle h{};CHECK(w.lookup_rs_spr_session("search",h,err));
     const auto first=inspect(w,h);CHECK(first.progress.completed_batches==1);
     CHECK(!fflush(output));const auto first_bytes=ftell(output);CHECK(first_bytes>0);
