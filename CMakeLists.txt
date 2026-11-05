@@ -1259,6 +1259,9 @@ if(BUILD_TESTING AND TARGET test_input_archive_mapping_owner)
 endif()
 
 # App348 independent MAT/reference-policy pipeline originals.
+if(BUILD_TESTING AND TARGET test_reference_weighted_policy AND TARGET ogi_larch3)
+  target_link_libraries(test_reference_weighted_policy PRIVATE ogi_larch3)
+endif()
 if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
   add_test(NAME test_larch3_reference_weighted_cli
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_reference_weighted_cli.py"
