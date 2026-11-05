@@ -241,7 +241,11 @@ void shared_namespace(const char* path,const char* science) {
             w.sample("tree",loaded_science,1979,12,tree,err)&&w.drop_graph(loaded_science,err));
       named_owner named{};l::rs_spr_session_handle session{};l::resident_rs_spr_session_report report{};
       if(order==0) {
-        CHECK(create_named(w,kind,"shared",path,source,tree,named,err));
+        const auto created=create_named(w,kind,"shared",path,source,tree,named,err);
+        if(!created)fprintf(stderr,"SPR namespace initial create kind=%u order=%u err=%u offset=%llu message=%s\n",
+            unsigned(kind),order,unsigned(err.code),static_cast<unsigned long long>(err.offset),
+            err.message?err.message:"");
+        CHECK(created);
         const auto before=snapshot(w);l::rs_spr_session_handle held{991,nullptr};const auto old=held;
         CHECK(!w.begin_rs_spr_session("shared",source.carrier,limits(),held,report,err)&&same(held,old));
         const auto after=snapshot(w);
@@ -254,8 +258,12 @@ void shared_namespace(const char* path,const char* science) {
         const auto before=inspect(w,session);
         CHECK(!create_named(w,kind,"shared",path,source,tree,named,err));
         progress_same(before,inspect(w,session));
-        CHECK(w.drop_rs_spr_session(session,err)&&
-              create_named(w,kind,"shared",path,source,tree,named,err));
+        CHECK(w.drop_rs_spr_session(session,err));
+        const auto created=create_named(w,kind,"shared",path,source,tree,named,err);
+        if(!created)fprintf(stderr,"SPR namespace after-drop create kind=%u order=%u err=%u offset=%llu message=%s\n",
+            unsigned(kind),order,unsigned(err.code),static_cast<unsigned long long>(err.offset),
+            err.message?err.message:"");
+        CHECK(created);
         remove_named(w,kind,named);
       }
       w.clear();empty(w);++namespace_cases;
