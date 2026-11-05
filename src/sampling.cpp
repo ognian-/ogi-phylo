@@ -1,4 +1,5 @@
 #include <ogi_phylo/sampling.hpp>
+#include <ogi/ranges.hpp>
 #include <ogi/type_traits.hpp>
 #include "sampling_plan.hpp"
 
@@ -18,9 +19,10 @@ struct timer {
 bool same_text(const graph& left, text_ref a, const graph& right, text_ref b) noexcept {
   if (a.size != b.size || a.offset > left.strings.size() || a.size > left.strings.size() - a.offset ||
       b.offset > right.strings.size() || b.size > right.strings.size() - b.offset) return false;
-  for (uint64_t i = 0; i < a.size; ++i)
-    if (left.strings[a.offset + i] != right.strings[b.offset + i]) return false;
-  return true;
+  if (!a.size) return true;
+  const auto left_text = ogi::range{left.strings.iter_at(a.offset), left.strings.iter_at(a.offset + a.size)};
+  const auto right_text = ogi::range{right.strings.iter_at(b.offset), right.strings.iter_at(b.offset + b.size)};
+  return ogi::equal(left_text, right_text);
 }
 bool same_weight(float left, float right) noexcept {
   return ogi::bit_cast<uint32_t>(left) == ogi::bit_cast<uint32_t>(right);

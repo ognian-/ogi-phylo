@@ -584,18 +584,19 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
               }
               const bool weight_ready=col<checked_weight_columns;
               const auto* cls=weight_ready?nullptr:source.observations().class_info(first+col);
-              const auto weight=weight_ready?raw[size_t(col)].cost[0]:(cls?cls->weight:0);
+              if(!weight_ready&&!cls)
+                return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
+              const auto weight=weight_ready?raw[size_t(col)].cost[0]:cls->weight;
+              const auto limit=weight_ready?raw[size_t(col)].cost[2]:weight_limit(weight);
               uint64_t weighted{};
-              if((!weight_ready&&!cls)||
-                 !(weight_ready?multiply_with_limit(minimum,weight,raw[size_t(col)].cost[2],weighted):
-                   checked_mul(minimum,weight,weighted))||!checked_add(total,weighted,total))
+              if(!multiply_with_limit(minimum,weight,limit,weighted)||!checked_add(total,weighted,total))
                 return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
               // First-target success publishes this cut/tile's derived value;
               // any earlier failure exits before another target can read it.
               if(!cut_seen&&neutral_hot)raw[size_t(col)].cost[1]=minimum;
               if(!weight_ready){
                 raw[size_t(col)].cost[0]=weight;
-                raw[size_t(col)].cost[2]=weight_limit(weight);
+                raw[size_t(col)].cost[2]=limit;
                 ++checked_weight_columns;
               }
             }
