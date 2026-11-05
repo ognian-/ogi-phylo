@@ -5,6 +5,7 @@
 #include <ogi_phylo/rs_checkpoint.hpp>
 #include <ogi_phylo/input.hpp>
 #include "../src/rs_context_internal.hpp" // Held record sizes only.
+#include "../src/rs_weighted_product.hpp"
 
 using namespace ogi_phylo;
 namespace {
@@ -18,6 +19,69 @@ uint64_t successes{}, incomplete{}, geometries{}, cached_runs{}, checkpoints{};
   abort();
 }
 #define CHECK(x) do { if (!(x)) failed(#x, __LINE__); } while (false)
+
+void weighted_product_boundaries() {
+  namespace product = rs_spr_detail;
+  using limit_signature = ogi::uint64_t (*)(ogi::uint64_t) noexcept;
+  using multiply_signature = bool (*)(ogi::uint64_t, ogi::uint64_t,
+                                      ogi::uint64_t, ogi::uint64_t&) noexcept;
+  static_assert(ogi::is_same_v<decltype(&product::weight_limit), limit_signature>);
+  static_assert(ogi::is_same_v<decltype(&product::multiply_with_limit), multiply_signature>);
+  using wide = unsigned __int128;
+  constexpr uint64_t weights[]{0, 1, 2, 3, 5, 17, none/2, none-1, none};
+  constexpr uint64_t sentinel = 0x6d29f347a1b580ceULL;
+  uint64_t limits{}, references{}, overflow_cases{}, calls{}, max_products{};
+  stage = "weighted-product-full64";
+  for (const auto weight : weights) {
+    const auto limit = product::weight_limit(weight);
+    const auto expected_limit = weight ? static_cast<uint64_t>(wide{none}/weight) : none;
+    CHECK(limit == expected_limit);
+    if (weight) {
+      CHECK(wide{limit}*weight <= wide{none});
+      // Widen before +1, including the quotient MAX when weight is one.
+      CHECK((wide{limit}+1)*weight > wide{none});
+    } else CHECK(limit == none);
+    ++limits;
+    const uint64_t minima[]{0, 1, none, limit, limit ? limit-1 : 0,
+                            limit < none ? limit+1 : none};
+    for (size_t index = 0; index < sizeof(minima)/sizeof(minima[0]); ++index) {
+      bool duplicate{};
+      for (size_t prior = 0; prior < index; ++prior)
+        if (minima[prior] == minima[index]) duplicate = true;
+      if (duplicate) continue;
+      const auto minimum = minima[index];
+      // This oracle multiplies at 128 bits; it does not repeat the cached-limit
+      // admission comparison used by the production leaf.
+      const wide exact = wide{minimum}*weight;
+      const bool fits = exact <= wide{none};
+      const uint64_t expected = fits ? static_cast<uint64_t>(exact) : 0;
+      uint64_t out = sentinel;
+      CHECK(product::multiply_with_limit(minimum, weight, limit, out) == fits);
+      CHECK(out == (fits ? expected : sentinel));
+      ++calls;
+      // Each alias starts with fresh valid inputs. The function receives all
+      // three numeric arguments by value before it writes the referenced out.
+      uint64_t minimum_storage = minimum;
+      CHECK(product::multiply_with_limit(minimum_storage, weight, limit, minimum_storage) == fits);
+      CHECK(minimum_storage == (fits ? expected : minimum));
+      ++calls;
+      uint64_t weight_storage = weight;
+      CHECK(product::multiply_with_limit(minimum, weight_storage, limit, weight_storage) == fits);
+      CHECK(weight_storage == (fits ? expected : weight));
+      ++calls;
+      uint64_t limit_storage = limit;
+      CHECK(product::multiply_with_limit(minimum, weight, limit_storage, limit_storage) == fits);
+      CHECK(limit_storage == (fits ? expected : limit));
+      ++calls;
+      ++references;
+      if (!fits) ++overflow_cases;
+      if (fits && expected == none) ++max_products;
+    }
+  }
+  CHECK(limits == 9 && references == 45 && calls == 180 && overflow_cases == 14 && max_products == 5);
+  printf("spr_weighted_product limits=9 references=45 calls=180 overflow_cases=14 "
+         "staged_failures=56 alias_calls=135 exact_MAX_cases=5 signatures=2\n");
+}
 
 fixture::domain observations(unsigned variant) {
   fixture::domain out{};
@@ -471,6 +535,7 @@ void owned_checkpoint() {
 } // namespace
 
 int main() {
+  weighted_product_boundaries();
   weighted_sources();
   small_controls();
   owned_checkpoint();
