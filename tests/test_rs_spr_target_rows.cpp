@@ -236,7 +236,7 @@ void balanced(){
           cached.report.reused_message_reads==376&&cached.report.patched_message_reads==64&&
           cached.report.reuse_copy_bytes==tiled.report.reuse_copy_bytes&&
           cached.report.reuse_plan_work==tiled.report.reuse_plan_work&&
-          cached.report.reuse_patch_work==tiled.report.reuse_patch_work);
+          cached.report.reuse_patch_work+96==tiled.report.reuse_patch_work);
     CHECK(run(source,expected,data,policy(false,2)).ok);
     target_prefixes(source,expected,data,limits,4399,cached,1,30,6,true);
     target_prefixes(source,expected,data,limits,4398,tiled,1,30,6,true);

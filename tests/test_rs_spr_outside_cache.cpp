@@ -121,6 +121,7 @@ struct truth {
   // Per positive cut: hot-eligible direct cells,first cells,penalty0/1/2,
   // and cells with a nonzero sum of minima. No retired memo/history model.
   uint64_t direct_events[11][6]{};
+  uint64_t patch_cells[11]{};
   uint64_t grid[11][4]{};
   uint64_t first_hit_cell{},first_miss_cell{};
   truth(const char* shape,const fixture::domain& data):tree{oracle::authored_tree(shape)}{
@@ -157,6 +158,28 @@ struct truth {
       for(unsigned row=0;row<live;++row)for(unsigned c=0;c<4;++c){
         inside[ids[row]][c]=boundary(rest,data,representatives[c],ids[row],false);
         outside[ids[row]][c]=boundary(rest,data,representatives[c],ids[row],true);
+      }
+      // Existing changed ancestors may combine a patched full row with an
+      // unchanged frozen row. Independently retain every minimizing state.
+      for(unsigned id=0;id<rest.count;++id)if(patched[id]){
+        const auto& node=rest.nodes[id];
+        CHECK(node.live&&node.leaf<0&&node.left>=0&&node.right>=0&&
+              unsigned(node.left)<rest.count&&unsigned(node.right)<rest.count&&
+              rest.nodes[unsigned(node.left)].live&&rest.nodes[unsigned(node.right)].live);
+        for(unsigned c=0;c<4;++c){
+          const auto a=inside[unsigned(node.left)][c],b=inside[unsigned(node.right)][c];
+          CHECK(a.minimum<=tree.count&&b.minimum<=tree.count);
+          const auto base=a.minimum+b.minimum;uint64_t costs[4]{},minimum=none;
+          for(unsigned state=0;state<4;++state){
+            costs[state]=base+uint64_t(!(a.mask&(1u<<state)))+uint64_t(!(b.mask&(1u<<state)));
+            CHECK(costs[state]<=2*uint64_t(tree.count)+2);if(costs[state]<minimum)minimum=costs[state];
+          }
+          uint8_t states{};for(unsigned state=0;state<4;++state)if(costs[state]==minimum)states|=uint8_t(1u<<state);
+          const auto intersection=a.mask&b.mask;
+          const message direct{base+uint64_t(!intersection),uint8_t(intersection?intersection:(a.mask|b.mask))};
+          const message exhaustive{minimum,states};
+          CHECK(equal(direct,exhaustive)&&equal(exhaustive,inside[id][c]));++patch_cells[positive_ordinal];
+        }
       }
       // Full-mask cut responses are constant, including nonzero minima. Check
       // every legal target independently of the production triple/fast path.
@@ -256,6 +279,10 @@ struct truth {
   uint64_t hot_direct_count(uint64_t batch,unsigned event)const{
     CHECK(batch&&event<6);const auto cap=batch<best.eligible_cuts?batch:best.eligible_cuts;
     uint64_t out{};for(auto i=cap;i<best.eligible_cuts;++i)out+=direct_events[i][event];return out;
+  }
+  uint64_t hot_patch_cells(uint64_t batch)const{
+    CHECK(batch);const auto cap=batch<best.eligible_cuts?batch:best.eligible_cuts;
+    uint64_t out{};for(auto i=cap;i<best.eligible_cuts;++i)out+=patch_cells[i];return out;
   }
 };
 
@@ -427,6 +454,7 @@ void literals(const truth& value,unsigned kind){
           b.moves==18&&value.hits==25&&value.min_only==19&&value.wrong_output==15&&value.changed_geometry==4);
   }
   if(kind<3){
+    static constexpr uint64_t patch_hot[]{32,48,8};CHECK(value.hot_patch_cells(2)==patch_hot[kind]);
     static constexpr uint64_t saved_cells[3][4]{{26,19,19,0},{27,20,20,0},{7,4,4,0}};
     const uint64_t batch[]{1,2,3,64};
     for(unsigned i=0;i<4;++i)CHECK(value.hot_s(batch[i])==saved_cells[kind][i]);
@@ -526,6 +554,7 @@ void uniform_direct(){
   CHECK(value.best.baseline==4&&value.best.baseline_ua==4&&value.best.score==4&&value.best.ua==4&&
         value.best.cut==none&&value.best.moves==18&&!value.hot_s(2)&&
         value.hot_direct_count(2,0)==40&&value.hot_direct_count(2,1)==12);
+  CHECK(value.hot_patch_cells(2)==8);
   const uint64_t batch[]{1,2,3,64},counts[4][2]{{56,16},{40,12},{24,8},{0,0}};
   for(unsigned i=0;i<4;++i)for(unsigned event=0;event<2;++event)
     CHECK(value.hot_direct_count(batch[i],event)==counts[i][event]);
@@ -539,8 +568,8 @@ void uniform_direct(){
     CHECK(hot.ok&&cold.ok&&hot.report.plateau&&cold.report.plateau&&!hot.report.frozen_outside_cache_bytes);
     const auto& a=hot.report;const auto& b=cold.report;
     const auto saved_inside=(g.batches-1)*(5*value.tree.count-4)*4;
-    CHECK(a.work+saved_inside+3*value.hot_direct_count(2,0)==b.work+g.init+g.build&&
-          a.work+298==b.work&&a.reused_message_reads==b.reused_message_reads&&a.patched_message_reads==b.patched_message_reads&&
+    CHECK(a.work+saved_inside+3*value.hot_direct_count(2,0)+3*value.hot_patch_cells(2)==b.work+g.init+g.build&&
+          a.work+322==b.work&&a.reused_message_reads==b.reused_message_reads&&a.patched_message_reads==b.patched_message_reads&&
           a.reuse_plan_work==b.reuse_plan_work&&a.reuse_copy_bytes==b.reuse_copy_bytes&&
           a.materialized_nodes==b.materialized_nodes&&a.materialized_clade_members==b.materialized_clade_members&&
           a.topology_copy_bytes==b.topology_copy_bytes&&a.winner_materialized_nodes==b.winner_materialized_nodes&&
@@ -592,7 +621,7 @@ void boundaries(){
           !inside.report.frozen_outside_cache_bytes&&uncached.ok&&uncached.query_peak==4251&&
           !uncached.report.frozen_cache_bytes&&!uncached.report.frozen_outside_cache_bytes);
     const auto saved_inside=(g.batches-1)*(5*value.tree.count-4)*4;
-    CHECK(value.hot_s(2)==19&&inside.report.work+saved_inside+4*value.hot_s(2)+3*value.hot_direct_count(2,0)==
+    CHECK(value.hot_s(2)==19&&inside.report.work+saved_inside+4*value.hot_s(2)+3*value.hot_direct_count(2,0)+3*value.hot_patch_cells(2)==
           uncached.report.work+g.init+g.build);
     CHECK(run(source,value,data,limits,4251).ok&&!run(source,value,data,limits,4250).ok);
     auto exact=limits;exact.work.max_work=full.report.work;
