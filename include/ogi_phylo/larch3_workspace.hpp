@@ -7,6 +7,7 @@
 #include <ogi_phylo/rs_spr_descent_session.hpp>
 #include <ogi_phylo/rs_chart_session.hpp>
 #include <ogi_phylo/rs_chart_builder.hpp>
+#include <ogi_phylo/rs_conditional_chart.hpp>
 #include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
@@ -34,6 +35,7 @@
 #include <stdio.h>
 
 namespace ogi_phylo::larch3 {
+namespace detail {struct conditional_preorder_spec;struct conditional_plan_access;}
 
 class workspace;
 }
@@ -49,6 +51,8 @@ struct rs_spr_session_handle { uint64_t generation{}; const workspace* owner{}; 
 struct rs_descent_session_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_chart_session_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_chart_builder_handle { uint64_t generation{}; const workspace* owner{}; };
+struct rs_conditional_chart_builder_handle { uint64_t generation{}; const workspace* owner{}; };
+struct rs_conditional_chart_session_handle { uint64_t generation{}; const workspace* owner{}; };
 enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment, imported_tree, rs_fold };
 struct object_stats {
   object_handle handle{};
@@ -336,6 +340,36 @@ struct resident_rs_chart_builder_persistence_report {
   rs_chart_builder_handle builder{};rs_part_bank_handle bank{};
   rs_chart_builder_persistence_metrics persistence{};
   resident_sample_budget domain{},query{},io{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},published{};
+};
+struct resident_rs_conditional_builder_report {
+  rs_conditional_chart_builder_handle builder{};
+  rs_part_bank_handle bank{};rs_fold_handle source{};
+  rs_conditional_chart_update_metrics update{};
+  resident_sample_budget domain{},query{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},published{};
+};
+struct resident_rs_conditional_session_report {
+  rs_conditional_chart_session_handle session{};
+  rs_part_bank_handle bank{};rs_fold_handle result{};
+  rs_conditional_chart_session_metrics progress{};
+  resident_sample_budget primary{},alternate{},domain{},query{};
+  uint64_t version{},projection_work{},projection_copy_bytes{},shared_domain_bytes{};
+  uint64_t reserved_bytes{},total_ns{};
+  bool attempted{},published{};
+};
+struct resident_rs_conditional_parallel_report {
+  resident_rs_conditional_session_report session{};
+  rs_chart_execution_metrics execution{};
+};
+struct resident_rs_conditional_persistence_report {
+  rs_conditional_chart_builder_handle builder{};
+  rs_conditional_chart_session_handle session{};
+  rs_part_bank_handle bank{};
+  rs_conditional_chart_persistence_metrics persistence{};
+  resident_sample_budget primary{},alternate{},domain{},query{},io{};
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},published{};
 };
@@ -2730,6 +2764,7 @@ struct resident_text_import_report {
   bool attempted{},completed{},published{};
 };
 class workspace {
+  friend struct detail::conditional_plan_access;
   // One concrete budget owner per newly built immutable RS backing. Aliases
   // reuse its budget; holders outlive named slots and are counted once.
   struct rs_budget_holder {
@@ -2755,6 +2790,8 @@ class workspace {
   struct rs_descent_session_owner;
   struct rs_chart_session_owner;
   struct rs_chart_builder_owner;
+  struct rs_conditional_chart_builder_owner;
+  struct rs_conditional_chart_session_owner;
   struct feedback_step;
   struct fitch_verification_group;
   memory_budget* memory_{};
@@ -2769,9 +2806,34 @@ class workspace {
   rs_chart_session_owner* chart_session_{};
   uint64_t chart_session_generation_{1};
   rs_chart_builder_owner* chart_builder_{};
+  rs_conditional_chart_builder_owner* conditional_chart_builder_{};
+  rs_conditional_chart_session_owner* conditional_chart_session_{};
+  bool begin_rs_conditional_chart_builder_impl(const char*,rs_part_bank_handle,
+      const rs_conditional_port_spec*,const detail::conditional_preorder_spec*,size_t,
+      rs_chart_band,rs_part_family_limits,rs_conditional_chart_builder_handle&,
+      resident_rs_conditional_builder_report&,error&) noexcept;
+  bool restore_rs_conditional_chart_builder_impl(const char*,rs_part_bank_handle,
+      const rs_conditional_port_spec*,const detail::conditional_preorder_spec*,size_t,
+      rs_chart_band,const char*,rs_chart_persistence_limits,rs_conditional_chart_builder_handle&,
+      resident_rs_conditional_persistence_report&,error&) noexcept;
+  bool restore_rs_conditional_chart_session_impl(const char*,rs_part_bank_handle,
+      const rs_conditional_port_spec*,const detail::conditional_preorder_spec*,size_t,
+      rs_chart_band,const char*,rs_chart_persistence_limits,rs_conditional_chart_session_handle&,
+      resident_rs_conditional_persistence_report&,error&) noexcept;
   uint64_t chart_builder_generation_{1};
   void clear_rs_chart_builder() noexcept;
   const char* rs_chart_builder_name() const noexcept;
+  const char* rs_conditional_chart_builder_name() const noexcept;
+  const char* rs_conditional_chart_session_name() const noexcept;
+  void clear_rs_conditional_chart_builder() noexcept;
+  void clear_rs_conditional_chart_session() noexcept;
+  bool valid_rs_conditional_chart_builder(rs_conditional_chart_builder_handle,error&) const noexcept;
+  bool valid_rs_conditional_chart_session(rs_conditional_chart_session_handle,error&) const noexcept;
+  bool describe_rs_conditional_chart_session(resident_rs_conditional_session_report&,error&) const noexcept;
+  uint64_t rs_conditional_chart_session_reserved_bytes() const noexcept;
+  uint64_t rs_conditional_chart_session_owned_bytes() const noexcept;
+  uint64_t rs_conditional_chart_session_peak_bytes() const noexcept;
+  bool rs_conditional_chart_session_uses_budget(const memory_budget*) const noexcept;
   bool valid_rs_chart_builder(rs_chart_builder_handle,error&) const noexcept;
   bool copy_rs_chart_builder_sources(rs_part_bank_handle,const rs_fold**,size_t,size_t&,error&) const noexcept;
   bool clamp_rs_chart_builder_source_limits(rs_part_bank_handle,rs_part_family_limits&,error&) const noexcept;
@@ -3246,6 +3308,41 @@ class workspace {
       rs_descent_session_handle&,resident_rs_descent_persistence_report&,error&) noexcept;
   // One lazy resident chart owner; distinct domain/query and two persistent
   // output holders. The original bank may retire after immutable pinning.
+  bool begin_rs_conditional_chart_builder(const char*,rs_part_bank_handle,
+      const rs_conditional_port_spec*,size_t,rs_chart_band,rs_part_family_limits,
+      rs_conditional_chart_builder_handle&,resident_rs_conditional_builder_report&,error&) noexcept;
+  bool lookup_rs_conditional_chart_builder(const char*,rs_conditional_chart_builder_handle&,error&) const noexcept;
+  bool add_rs_conditional_chart_builder(rs_conditional_chart_builder_handle,rs_fold_handle,rs_context_limits,
+      resident_rs_conditional_builder_report&,error&) noexcept;
+  bool inspect_rs_conditional_chart_builder(rs_conditional_chart_builder_handle,
+      rs_conditional_chart_metrics&,error&) const noexcept;
+  bool inspect_rs_conditional_chart_builder_port(rs_conditional_chart_builder_handle,uint64_t,
+      rs_conditional_port_metrics&,error&) const noexcept;
+  bool drop_rs_conditional_chart_builder(rs_conditional_chart_builder_handle,error&) noexcept;
+  bool begin_rs_conditional_chart_search(const char*,rs_conditional_chart_builder_handle,rs_chart_session_limits,
+      rs_conditional_chart_session_handle&,resident_rs_conditional_session_report&,error&) noexcept;
+  bool lookup_rs_conditional_chart_session(const char*,rs_conditional_chart_session_handle&,error&) const noexcept;
+  bool inspect_rs_conditional_chart_session(rs_conditional_chart_session_handle,
+      resident_rs_conditional_session_report&,error&) const noexcept;
+  bool inspect_rs_conditional_chart_assignment(rs_conditional_chart_session_handle,rs_conditional_assignment_set,
+      uint64_t,rs_conditional_chart_assignment&,error&) const noexcept;
+  bool advance_rs_conditional_chart_session(rs_conditional_chart_session_handle,uint64_t,
+      resident_rs_conditional_session_report&,error&) noexcept;
+  bool advance_rs_conditional_chart_session_parallel(rs_conditional_chart_session_handle,uint64_t,uint32_t,
+      resident_rs_conditional_parallel_report&,error&) noexcept;
+  bool finish_rs_conditional_chart_session(const char*,rs_conditional_chart_session_handle,rs_fold_handle&,
+      resident_rs_conditional_session_report&,error&) noexcept;
+  bool drop_rs_conditional_chart_session(rs_conditional_chart_session_handle,error&) noexcept;
+  bool checkpoint_rs_conditional_chart_builder(rs_conditional_chart_builder_handle,const char*,
+      rs_chart_persistence_limits,resident_rs_conditional_persistence_report&,error&) const noexcept;
+  bool restore_rs_conditional_chart_builder(const char*,rs_part_bank_handle,
+      const rs_conditional_port_spec*,size_t,rs_chart_band,const char*,rs_chart_persistence_limits,
+      rs_conditional_chart_builder_handle&,resident_rs_conditional_persistence_report&,error&) noexcept;
+  bool checkpoint_rs_conditional_chart_session(rs_conditional_chart_session_handle,const char*,
+      rs_chart_persistence_limits,resident_rs_conditional_persistence_report&,error&) const noexcept;
+  bool restore_rs_conditional_chart_session(const char*,rs_part_bank_handle,
+      const rs_conditional_port_spec*,size_t,rs_chart_band,const char*,rs_chart_persistence_limits,
+      rs_conditional_chart_session_handle&,resident_rs_conditional_persistence_report&,error&) noexcept;
   bool begin_rs_chart_session(const char*,rs_part_bank_handle,rs_chart_band,rs_chart_session_limits,
       rs_chart_session_handle&,resident_rs_chart_session_report&,error&) noexcept;
   bool begin_rs_chart_session_parallel(const char*,rs_part_bank_handle,rs_chart_band,rs_chart_session_limits,uint32_t,

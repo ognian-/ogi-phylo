@@ -19,6 +19,8 @@ class owned_native_file {
   int release_descriptor() noexcept;
   const char* path() const noexcept{return temporary_.empty()?nullptr:temporary_.data();}
   bool publish_no_replace(error&) noexcept;
+  // The writer must finish/destruct first; this only cleans the owned path.
+  void cleanup_temporary() noexcept { file_.cleanup_temporary(); }
   bool temporary_created() const noexcept{return file_.temporary_created();}
   bool published() const noexcept{return file_.published();}
   bool temporary_cleaned() const noexcept{return file_.temporary_cleaned();}

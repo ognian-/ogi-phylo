@@ -1,0 +1,142 @@
+#pragma once
+#include <ogi_phylo/rs_conditional_chart.hpp>
+
+// Typed synchronous seam between the compiled scientific owner and its codecs.
+// All view pointers borrow their live owner only for the enclosing call.
+namespace ogi_phylo::rs_conditional_chart_detail {
+inline constexpr uint64_t no_index=__UINT64_MAX__;
+struct version;
+struct search;
+struct configuration {
+  rs_chart_band band{};
+  rs_part_family_limits limits{};
+  uint64_t number{},initial_donors{},donors{},domain_limit{},mandatory{},optional{};
+};
+struct output_configuration {
+  storage_backend storage{storage_backend::chain};
+  bool force_hash_collisions{};
+  uint64_t max_nodes{100000000},max_edges{400000000};
+};
+struct frame {
+  uint64_t port{},chosen{no_index},next{},rank{};
+  bool rank_available{true},identity{true};
+};
+struct builder_view {
+  const version* model{};
+  configuration config{};
+  const rs_fold* const* ordered{};
+  const uint64_t* aliases{};
+  size_t source_count{}; // Includes carrier0.
+};
+struct session_view {
+  builder_view builder{};
+  output_configuration output{};
+  rs_chart_session_limits limits{};
+  uint64_t primary_limit{},alternate_limit{},domain_limit{},query_limit{};
+  rs_conditional_chart_session_metrics progress{};
+  const frame* frames{};size_t frame_count{};
+  const rs_conditional_chart_choice* last{};size_t last_count{};
+  const rs_conditional_chart_choice* incumbent{};size_t incumbent_count{};
+};
+struct saved_lineage {
+  uint64_t initial_donors{},number{},outside_revision{};
+  const rs_conditional_port_metrics* ports{};size_t port_count{};
+};
+struct saved_plan {
+  const rs_conditional_port_metrics* ports{};size_t port_count{};
+  const uint64_t* member_offsets{};
+  const uint64_t* members{};size_t member_count{};
+};
+struct saved_search {
+  rs_conditional_chart_session_metrics progress{};
+  const frame* frames{};size_t frame_count{};
+  const rs_conditional_chart_choice* last{};size_t last_count{};
+  const rs_conditional_chart_choice* incumbent{};size_t incumbent_count{};
+};
+struct configuration_access {
+  static bool builder(const rs_conditional_chart_builder&,configuration&,error&) noexcept;
+  static bool restore_ceiling(rs_conditional_chart_builder&,const rs_part_family_limits&,error&) noexcept;
+  static bool session(const rs_conditional_chart_session&,configuration&,rs_chart_session_limits&,error&) noexcept;
+  static bool session_costs(const rs_conditional_chart_session&,uint64_t& projection_work,
+      uint64_t& projection_copy_bytes,uint64_t& shared_domain_bytes,error&) noexcept;
+};
+
+bool describe(const version&,rs_conditional_chart_metrics&,error&) noexcept;
+bool port(const version&,uint64_t,rs_conditional_port_metrics&,error&) noexcept;
+bool member(const version&,uint64_t,uint64_t,uint64_t&,error&) noexcept;
+bool partition(const version&,uint64_t,uint64_t,rs_conditional_partition_metrics&,error&) noexcept;
+bool partition_member(const version&,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t&,error&) noexcept;
+bool context(const version&,uint64_t,uint64_t,uint64_t,uint64_t,rs_conditional_context_metrics&,error&) noexcept;
+bool context_node(const version&,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,rs_conditional_annotation&,error&) noexcept;
+uint64_t outside_nodes(const version&) noexcept;
+bool outside_node(const version&,uint64_t,rs_conditional_annotation&,error&) noexcept;
+// revision,nodes,partitions,slots,alternatives; port==no_index means outside.
+bool fragment(const version&,uint64_t,uint64_t (&)[5],error&) noexcept;
+bool local_selector(const version&,const rs_conditional_chart_choice&,uint64_t&,error&) noexcept;
+bool local_choice(const version&,uint64_t port,uint64_t local,rs_conditional_chart_choice&,error&) noexcept;
+bool uses_budget(const version&,const memory_budget*) noexcept;
+bool io_sources(const rs_fold&,const rs_fold* const*,size_t,
+    const memory_budget* const*,size_t,error&) noexcept;
+void release(version*&) noexcept;
+void release(search*&) noexcept;
+} // namespace ogi_phylo::rs_conditional_chart_detail
+
+namespace ogi_phylo {
+struct rs_conditional_chart_builder::state {
+  memory_budget& domain;
+  rs_conditional_chart_detail::version* current{};
+  explicit state(memory_budget&) noexcept;
+  ~state();
+  static bool io_view(const state&,rs_conditional_chart_detail::builder_view&,error&) noexcept;
+  static bool prepare_restore(const rs_fold&,const rs_fold* const*,size_t,
+      const rs_conditional_port_spec*,size_t,rs_chart_band,const uint64_t* aliases,
+      const rs_conditional_chart_detail::saved_plan&,
+      const rs_conditional_chart_detail::configuration&,memory_budget& domain,memory_budget& query,
+      rs_chart_persistence_limits,state*&,rs_conditional_chart_persistence_metrics&,error&) noexcept;
+  static bool restore_lineage(state&,const rs_conditional_chart_detail::saved_lineage&,error&) noexcept;
+  static void discard(state*&) noexcept;
+};
+struct rs_conditional_chart_session::state {
+  memory_budget& primary;memory_budget& alternate;memory_budget& domain;memory_budget& query;
+  rs_conditional_chart_detail::search* current{};
+  state(memory_budget&,memory_budget&,memory_budget&,memory_budget&) noexcept;
+  ~state();
+  static bool io_view(const state&,rs_conditional_chart_detail::session_view&,error&) noexcept;
+  static bool prepare_restore(const rs_fold&,const rs_fold* const*,size_t,
+      const rs_conditional_port_spec*,size_t,rs_chart_band,const uint64_t* aliases,
+      const rs_conditional_chart_detail::saved_plan&,
+      const rs_conditional_chart_detail::configuration&,const load_options&,
+      memory_budget& alternate,memory_budget& domain,memory_budget& query,rs_chart_session_limits,
+      rs_chart_persistence_limits,state*&,rs_conditional_chart_persistence_metrics&,error&) noexcept;
+  static bool restore_lineage(state&,const rs_conditional_chart_detail::saved_lineage&,error&) noexcept;
+  static bool restore_history(state&,const rs_conditional_chart_detail::saved_search&,
+      rs_chart_persistence_limits,rs_conditional_chart_persistence_metrics&,error&) noexcept;
+  static void discard(state*&) noexcept;
+};
+} // namespace ogi_phylo
+
+namespace ogi_phylo::larch3 {
+class workspace;
+struct rs_part_bank_handle;
+struct rs_conditional_chart_builder_handle;
+struct rs_conditional_chart_session_handle;
+struct resident_rs_conditional_builder_report;
+struct resident_rs_conditional_persistence_report;
+namespace detail {
+// Authored PLAN coordinates are deliberately distinct from native form IDs.
+struct conditional_preorder_spec {
+  uint64_t preorder{};rs_conditional_port_role role{rs_conditional_port_role::mandatory};
+};
+struct conditional_plan_access {
+  static bool begin(workspace&,const char*,rs_part_bank_handle,const conditional_preorder_spec*,size_t,
+      rs_chart_band,rs_part_family_limits,rs_conditional_chart_builder_handle&,
+      resident_rs_conditional_builder_report&,error&) noexcept;
+  static bool restore_builder(workspace&,const char*,rs_part_bank_handle,const conditional_preorder_spec*,size_t,
+      rs_chart_band,const char*,rs_chart_persistence_limits,rs_conditional_chart_builder_handle&,
+      resident_rs_conditional_persistence_report&,error&) noexcept;
+  static bool restore_session(workspace&,const char*,rs_part_bank_handle,const conditional_preorder_spec*,size_t,
+      rs_chart_band,const char*,rs_chart_persistence_limits,rs_conditional_chart_session_handle&,
+      resident_rs_conditional_persistence_report&,error&) noexcept;
+};
+} // namespace detail
+} // namespace ogi_phylo::larch3

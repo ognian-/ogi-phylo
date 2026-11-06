@@ -142,6 +142,41 @@ constexpr clause rs_spr_session_clauses[]{
   {rs_spr_session_matches[14],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0}
 };
 constexpr semantic_description rs_spr_session_meaning{inputs,2,rs_spr_session_clauses,15,command_key,ckit::fact_domain::semantic};
+constexpr predicate conditional_matches[][4]{
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_builder_begin)},{0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_builder_add)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_builder_status)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_builder_drop)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_search)},{0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_advance)},{0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_advance_parallel)},{0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_status)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_finish)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_drop)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_builder_checkpoint)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_builder_restore)},{0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_checkpoint)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_restore)},{0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+};
+constexpr clause conditional_clauses[]{
+{conditional_matches[0],4,0,0,{},false,true,0},
+{conditional_matches[1],4,1,0,{},false,true,0},
+{conditional_matches[2],4,2,0,{},false,true,0},
+{conditional_matches[3],4,3,0,{},false,true,0},
+{conditional_matches[4],4,4,0,{},false,true,0},
+{conditional_matches[5],4,5,0,{},false,true,0},
+{conditional_matches[6],4,6,0,{},false,true,0},
+{conditional_matches[7],4,7,0,{},false,true,0},
+{conditional_matches[8],4,8,0,{},false,true,0},
+{conditional_matches[9],4,9,0,{},false,true,0},
+{conditional_matches[10],4,10,0,{},false,true,0},
+{conditional_matches[11],4,11,0,{},false,true,0},
+{conditional_matches[12],4,12,0,{},false,true,0},
+{conditional_matches[13],4,13,0,{},false,true,0},
+};
+constexpr semantic_description conditional_meaning{inputs,2,conditional_clauses,14,command_key,ckit::fact_domain::semantic};
+constexpr conditional_chart_policy conditional_policies[]{{2,2,1,true},{2,0,0,false},{1,0,0,false},{1,0,0,false},{2,2,0,false},{1,1,0,false},{1,2,0,false},{1,0,0,false},{2,0,0,false},{1,0,0,false},{1,0,1,false},{2,2,2,true},{1,0,1,false},{2,2,2,true}};
+
 constexpr predicate builder_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_chart_builder_begin)},
    {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
@@ -1305,6 +1340,14 @@ expression_policy expression_command_policy(expression_action action) noexcept {
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept {return rs_context_meaning;}
 ckit::grammar::semantic_description const& rs_spr_session_semantics() noexcept {return rs_spr_session_meaning;}
 ckit::grammar::semantic_description const& rs_chart_parallel_semantics() noexcept {return rs_chart_parallel_meaning;}
+bool conditional_chart_query(object_query q) noexcept {
+  return q>=object_query::rs_conditional_chart_builder_begin&&q<=object_query::rs_conditional_chart_restore;
+}
+conditional_chart_policy conditional_chart_command_policy(object_query q) noexcept {
+  return conditional_chart_query(q)?conditional_policies[size_t(q)-size_t(object_query::rs_conditional_chart_builder_begin)]:conditional_chart_policy{};
+}
+ckit::grammar::semantic_description const& conditional_chart_semantics() noexcept {return conditional_meaning;}
+
 ckit::grammar::semantic_description const& rs_chart_builder_semantics() noexcept {return builder_meaning;}
 ckit::grammar::semantic_description const& rs_chart_builder_file_semantics() noexcept {return builder_file_meaning;}
 const char* rs_chart_builder_numbers_error(object_query query,const uint64_t* numbers,size_t count) noexcept {

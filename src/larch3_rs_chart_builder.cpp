@@ -48,7 +48,7 @@ struct workspace::rs_chart_builder_owner {
   rs_part_family_limits limits{};
   rs_chart_builder value;
 };
-const char* workspace::rs_chart_builder_name() const noexcept {return chart_builder_?chart_builder_->name:nullptr;}
+const char* workspace::rs_chart_builder_name() const noexcept {return chart_builder_?chart_builder_->name:rs_conditional_chart_builder_name();}
 bool workspace::valid_rs_chart_builder(rs_chart_builder_handle h,error& err) const noexcept {
   return (h.owner==this&&chart_builder_&&h.generation==chart_builder_generation_)||
     fail(err,errc::invalid_graph,0,"invalid, foreign or stale RS chart builder handle");
@@ -59,6 +59,7 @@ bool workspace::lookup_rs_chart_builder(const char* name,rs_chart_builder_handle
   out={chart_builder_generation_,this};return true;
 }
 void workspace::clear_rs_chart_builder() noexcept {
+  if(conditional_chart_builder_){clear_rs_conditional_chart_builder();return;}
   if(chart_builder_){auto* owner=chart_builder_;chart_builder_=nullptr;owner->~rs_chart_builder_owner();memory_->deallocate(owner);}
   if(chart_builder_generation_!=__UINT64_MAX__)++chart_builder_generation_;
   // A search's immutable-version pin keeps DOMAIN.current()>0. Reclamation
@@ -78,7 +79,7 @@ bool workspace::inspect_rs_chart_builder_port(rs_chart_builder_handle h,uint64_t
 }
 bool workspace::begin_rs_chart_builder(const char* name,rs_part_bank_handle bank,rs_chart_band band,
     rs_part_family_limits limits,rs_chart_builder_handle& out,resident_rs_chart_builder_report& report,error& err) noexcept {
-  if(chart_builder_)return fail(err,errc::invalid_graph,0,"an RS chart builder already exists; drop it before begin");
+  if(chart_builder_||conditional_chart_builder_)return fail(err,errc::invalid_graph,0,"an RS chart builder already exists; drop it before begin");
   if(chart_builder_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS chart builder generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const rs_fold* sources[65]{};size_t count{};
@@ -156,7 +157,7 @@ bool workspace::checkpoint_rs_chart_builder(rs_chart_builder_handle h,const char
 }
 bool workspace::restore_rs_chart_builder(const char* name,rs_part_bank_handle bank,const char* path,
     rs_chart_persistence_limits limits,rs_chart_builder_handle& out,resident_rs_chart_builder_persistence_report& report,error& err) noexcept {
-  if(chart_builder_)return fail(err,errc::invalid_graph,0,"an RS chart builder already exists; drop it before restore");
+  if(chart_builder_||conditional_chart_builder_)return fail(err,errc::invalid_graph,0,"an RS chart builder already exists; drop it before restore");
   if(chart_builder_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS chart builder generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const rs_fold* sources[65]{};size_t count{};if(!copy_rs_chart_builder_sources(bank,sources,65,count,err))return false;

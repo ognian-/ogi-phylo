@@ -8,6 +8,7 @@
 #include <ckit/artifact.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include "larch3_grammar.hpp"
+#include "rs_conditional_chart_internal.hpp"
 #include "larch3_walk_response.hpp"
 #include "larch3_checkpoint_response.hpp"
 #include "larch3_fanout_response.hpp"
@@ -545,6 +546,36 @@ bool decode_path(ckit::text_view text, char* destination, error& err, bool allow
   if (destination) destination[count] = 0;
   return true;
 }
+// PLAN is decoded under the existing quoted-string escape vocabulary. Every
+// possible escaped byte (backslash, quote, newline or tab) is outside this
+// ASCII grammar, so rejection here is equivalent to decoding then validating.
+bool conditional_plan_literal(ckit::text_view text,
+    buffer<detail::conditional_preorder_spec>* rows,error& err) noexcept {
+  if(text.size<2||text.data[0]!='"'||text.data[text.size-1]!='"')
+    return fail(err,errc::malformed,0,"conditional PLAN must be a quoted string");
+  const auto end=text.size-1;size_t at=1;
+  for(size_t i=1;i<end;++i){const auto c=uint8_t(text.data[i]);
+    if(c<32||c>=127||c=='\\')return fail(err,errc::malformed,i,"conditional PLAN requires ASCII spaces and M:/O: decimal rows");}
+  const auto spaces=[&]() noexcept {while(at<end&&text.data[at]==' ')++at;};
+  spaces();if(at==end)return true;
+  for(;;){
+    const auto role=text.data[at]=='M'?rs_conditional_port_role::mandatory:rs_conditional_port_role::optional;
+    if(text.data[at]!='M'&&text.data[at]!='O')return fail(err,errc::malformed,at,"conditional PLAN row requires M or O");
+    ++at;spaces();if(at==end||text.data[at]!=':')return fail(err,errc::malformed,at,"conditional PLAN row requires ':'");
+    ++at;spaces();const auto first=at;uint64_t value{};
+    while(at<end&&text.data[at]>='0'&&text.data[at]<='9'){
+      const auto digit=uint64_t(text.data[at]-'0');
+      if(value>(__UINT64_MAX__-digit)/10)return fail(err,errc::overflow,at,"conditional PLAN ordinal exceeds uint64");
+      value=value*10+digit;++at;
+    }
+    if(at==first)return fail(err,errc::malformed,at,"conditional PLAN row requires decimal digits");
+    if(rows&&!rows->push({value,role},err))return false;
+    spaces();if(at==end)return true;
+    if(text.data[at]!=',')return fail(err,errc::malformed,at,"conditional PLAN rows require ','");
+    ++at;spaces();if(at==end)return fail(err,errc::malformed,at,"conditional PLAN has a trailing comma");
+  }
+}
+
 bool decode_owned_path(const ckit::graph& graph, const ckit::fact_value& value,
                        char* destination, error& err, bool allow_dash = true) noexcept {
   const auto owner = unpack_owner(value.words[path_owner_word]);
@@ -1024,6 +1055,29 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       syntax.words[grammar_detail::sampled_search_numeric_word+i]=uint64_t(capture.begin)|(uint64_t(capture.end)<<32);
     }
     delta.narrow(fanout.candidates);
+    if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
+    return;
+  }
+  grammar_detail::conditional_chart_syntax conditional{};
+  const auto conditional_status=grammar_detail::recognize_conditional_chart_command(context,begin,end,conditional);
+  if(conditional_status!=ckit::grammar::status::no_match){
+    if(conditional_status!=ckit::grammar::status::matched){
+      delta.fail(grammar_detail::conditional_chart_command_signature(conditional.query),conditional.problem);return;
+    }
+    ckit::fact_value syntax{};syntax.words[0]=grammar_detail::stats_kind;
+    syntax.words[grammar_detail::object_query_word]=uint64_t(conditional.query);syntax.words[numeric_count_word]=conditional.numbers;
+    const auto origin=context.subject().source.begin;
+    for(size_t i=0;i<conditional.names;++i){const auto token=context.token_at(conditional.name_ranges[i].begin);
+      syntax.words[1+2*i]=token.source.begin-origin;syntax.words[2+2*i]=token.source.end-origin;}
+    for(size_t i=0;i<conditional.numbers;++i){const auto capture=conditional.expressions[i];
+      const raw_token_range range{capture.begin,capture.end};uint64_t unused{};
+      if(!numeric_expression{context,diagnostics,range,false}.read(unused))return;
+      if(capture.begin>__UINT32_MAX__||capture.end>__UINT32_MAX__){delta.fail("numeric expression token range exceeds uint32",range_source(context,range));return;}
+      syntax.words[numeric_word+i]=uint64_t(capture.begin)|(uint64_t(capture.end)<<32);
+    }
+    for(size_t i=0;i<conditional.strings;++i){const auto token=context.token_at(conditional.literals[i].begin);
+      syntax.words[9+2*i]=token.source.begin-origin;syntax.words[10+2*i]=token.source.end-origin;}
+    delta.narrow(uint64_t{1}<<(grammar_detail::stats_kind-1));
     if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
     return;
   }
@@ -1548,6 +1602,47 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     }
   return native_result::ready;
 }
+ckit::grammar::native_result prepare_conditional_chart_command(ckit::context& context,void* opaque,
+    uint16_t action,const ckit::fact_value* inputs,size_t count,ckit::fact_value& value,ckit::diagnostic& problem) noexcept {
+  using result=ckit::grammar::native_result;using a=grammar_detail::expression_action;
+  const auto query=grammar_detail::object_query(value.words[grammar_detail::object_query_word]);
+  const auto policy=grammar_detail::conditional_chart_command_policy(query);
+  if(!policy.names||action>=14||size_t(query)-size_t(grammar_detail::object_query::rs_conditional_chart_builder_begin)!=action){
+    semantic_diagnostics diagnostics{};diagnostics.fail("invalid conditional chart native grammar binding",context.subject().source);
+    problem=diagnostics.problem;return result::error;
+  }
+  const auto mode=policy.numbers?(policy.names==2?a::plain_names:a::one_name):
+    (policy.names==2?a::bank_two_names:a::bank_one_name);
+  const auto prepared=prepare_expression_command(context,opaque,uint16_t(mode),inputs,count,value,problem);
+  if(prepared!=result::ready)return prepared;
+  const auto bytes=context.bytes();
+  const auto reject=[&](const char* message,ckit::span source) noexcept {
+    semantic_diagnostics diagnostics{};diagnostics.fail(message,source);problem=diagnostics.problem;return result::error;
+  };
+  if(policy.plan&&(!value.words[6]||value.words[6]>value.words[7]))
+    return reject("conditional chart band must be positive and ordered",context.subject().source);
+  if(query==grammar_detail::object_query::rs_conditional_chart_advance_parallel&&(!value.words[7]||value.words[7]>64))
+    return reject("conditional chart workers must be in 1..64",context.subject().source);
+  for(size_t i=0;i<policy.strings;++i){const auto begin=value.words[9+2*i],end=value.words[10+2*i];
+    if(begin>end||end>bytes.size)return reject("conditional chart literal range is invalid",context.subject().source);
+    const ckit::text_view text{bytes.data+size_t(begin),size_t(end-begin)};error err{};
+    const bool valid=policy.plan&&!i?conditional_plan_literal(text,nullptr,err):decode_path(text,nullptr,err,false);
+    if(!valid)return reject(err.message,{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)});
+  }
+  return result::ready;
+}
+void resolve_conditional_chart_command(ckit::context& context,ckit::delta& delta) noexcept {
+  expression_semantic_input native{};bool found{};
+  for(size_t i=0;i<context.owner().region_count();++i){const auto owner=context.owner().region(i).handle;
+    if(owner==context.subject().handle){found=true;break;}native.predecessor=owner;}
+  if(!found){delta.fail("command owner is not in source order",context.subject().source);return;}
+  const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_conditional_chart_command,&native,14};
+  const auto result=ckit::grammar::apply(grammar_detail::conditional_chart_semantics(),bindings,context,delta);
+  if(result!=ckit::grammar::status::matched&&result!=ckit::grammar::status::blocked&&result!=ckit::grammar::status::native_error)
+    delta.fail("conditional chart semantic grammar configuration failure",context.subject().source);
+}
+
 void resolve_expression_command(ckit::context& context, ckit::delta& delta,
     ckit::grammar::semantic_description const& semantics=grammar_detail::expression_command_semantics()) noexcept {
   expression_semantic_input native{};
@@ -3030,6 +3125,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     resolve_expression_command(context,delta,grammar_detail::rs_part_bank_triple_query(query)?
       grammar_detail::rs_part_bank_triple_semantics():grammar_detail::rs_part_bank_semantics());return;
   }
+  if(kind==command_kind::stats&&grammar_detail::conditional_chart_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
+    resolve_conditional_chart_command(context,delta);return;
+  }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_chart_builder_begin)&&
       value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_chart_builder_search)){
     resolve_expression_command(context,delta,grammar_detail::rs_chart_builder_semantics());return;
@@ -3888,6 +3986,219 @@ const char* chart_optimize_stop_name(rs_chart_optimize_stop stop) noexcept {
   }
   return "none";
 }
+bool conditional_builder_fields(FILE* output,const rs_conditional_chart_metrics& m,bool persistence=false) noexcept {
+  const response_number fields[]{
+    {"version",m.owner.version},
+    {"donors",m.owner.donors},
+    {"ports",m.owner.ports},
+    {"mandatory_ports",m.mandatory_ports},
+    {"optional_ports",m.optional_ports},
+    {"partitions",m.owner.partitions},
+    {"options",m.owner.options},
+    {"compiled_nodes",m.owner.compiled_nodes},
+    {"compiled_partitions",m.owner.compiled_partitions},
+    {"compiled_slots",m.owner.compiled_slots},
+    {"compiled_alternatives",m.owner.compiled_alternatives},
+    {"active_words_available",m.active_words_available},
+    {"active_words",m.active_words_available?m.active_words:0},
+    {"domain_current_bytes",m.owner.domain_current_bytes},
+    {persistence?"builder_domain_peak_bytes":"domain_peak_bytes",m.owner.domain_peak_bytes},
+    {"ready",m.owner.ready},
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
+bool conditional_update_response(FILE* output,const char* verb,const char* name,const rs_conditional_chart_update_metrics& c) noexcept {
+  const auto& u=c.update;
+  const rs_conditional_chart_metrics m{u.after,c.mandatory_ports,c.optional_ports,c.after_active_words,c.after_active_words_available};
+  if(fprintf(output,"%s %s",verb,name)<0||!conditional_builder_fields(output,m))return false;
+  const response_number fields[]{
+    {"before_version",u.before.version},
+    {"work",u.work},
+    {"compatibility_work",u.compatibility_work},
+    {"index_work",u.index_work},
+    {"selection_work",u.selection_work},
+    {"delta_work",u.delta_work},
+    {"family_work",u.family_work},
+    {"compile_work",u.compile_work},
+    {"control_work",u.control_work},
+    {"normalization_work",c.normalization_work},
+    {"copied_bytes",u.copied_bytes},
+    {"growth_copied_bytes",u.growth_copied_bytes},
+    {"changed_ports",u.changed_ports},
+    {"rebuilt_ports",u.rebuilt_ports},
+    {"reused_ports",u.reused_ports},
+    {"rebuilt_families",u.rebuilt_families},
+    {"reused_families",u.reused_families},
+    {"new_source_maps",u.new_source_maps},
+    {"reused_source_maps",u.reused_source_maps},
+    {"compiled_nodes_new",u.compiled_nodes_new},
+    {"compiled_nodes_shared",u.compiled_nodes_shared},
+    {"candidate_contexts",c.candidate_contexts},
+    {"canonical_contexts",c.canonical_contexts},
+    {"before_active_words_available",c.before_active_words_available},
+    {"before_active_words",c.before_active_words_available?c.before_active_words:0},
+    {"after_active_words_available",c.after_active_words_available},
+    {"after_active_words",c.after_active_words_available?c.after_active_words:0},
+    {"attempted",u.attempted},
+    {"completed",u.completed},
+    {"changed",u.changed},
+    {"source_added",u.source_added},
+    {"whole_duplicate",u.whole_duplicate},
+    {"domain_grew",u.domain_grew},
+    {"root_rebuilt",u.root_rebuilt},
+    {"cancelled",u.cancelled},
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
+bool conditional_builder_status_response(FILE* output,const char* name,workspace& w,rs_conditional_chart_builder_handle h,
+    const rs_conditional_chart_metrics& m,error& err) noexcept {
+  if(fprintf(output,"rs_conditional_chart_builder_status %s",name)<0||!conditional_builder_fields(output,m)||fputc('\n',output)==EOF)return false;
+  for(uint64_t i=0;i<m.owner.ports;++i){rs_conditional_port_metrics p{};
+    if(!w.inspect_rs_conditional_chart_builder_port(h,i,p,err)||fprintf(output,"rs_conditional_chart_port %s",name)<0)return false;
+  const response_number first[]{
+    {"ordinal",p.ordinal},
+    {"carrier_preorder",p.carrier_preorder},
+    {"carrier_cut",p.carrier_cut},
+  };
+    if(!response_numbers(output,first,sizeof(first)/sizeof(*first),false)||fprintf(output," role=%s",p.role==rs_conditional_port_role::mandatory?"mandatory":"optional")<0)return false;
+  const response_number last[]{
+    {"parent",p.parent},
+    {"depth",p.depth},
+    {"leaves",p.leaves},
+    {"partitions",p.partitions},
+    {"local_selectors",p.local_selectors},
+    {"active_words_available",p.active_words_available},
+    {"active_words",p.active_words_available?p.active_words:0},
+    {"family_revision",p.family_revision},
+    {"compiled_revision",p.compiled_revision},
+  };
+    if(!response_numbers(output,last,sizeof(last)/sizeof(*last)))return false;
+  }
+  return true;
+}
+const char* conditional_status_name(rs_status status) noexcept {
+  switch(status){case rs_status::unavailable:return "unavailable";case rs_status::ready:return "ready";
+    case rs_status::complete:return "complete";case rs_status::incomplete:return "incomplete";
+    case rs_status::invalid:return "invalid";case rs_status::unsupported:return "unsupported";}
+  return "unavailable";
+}
+const char* conditional_error_name(errc code) noexcept {
+  switch(code){case errc::none:return "none";case errc::io:return "io";case errc::malformed:return "malformed";
+    case errc::overflow:return "overflow";case errc::resource_limit:return "resource_limit";
+    case errc::unsupported:return "unsupported";case errc::invalid_graph:return "invalid_graph";}
+  return "invalid_graph";
+}
+bool conditional_session_fields(FILE* output,const rs_conditional_chart_session_metrics& s,
+    const resident_rs_conditional_session_report* initial=nullptr,bool persistence=false) noexcept {
+  const auto& r=s.search;
+  if(fprintf(output," version=%llu",(unsigned long long)s.version)<0)return false;
+  if(initial){const response_number fields[]{{"projection_work",initial->projection_work},
+      {"projection_copy_bytes",initial->projection_copy_bytes},{"shared_domain_bytes",initial->shared_domain_bytes}};
+    if(!response_numbers(output,fields,3,false))return false;}
+  const char* phase=s.phase==rs_chart_session_phase::paused?"paused":s.phase==rs_chart_session_phase::complete?"complete":
+    s.phase==rs_chart_session_phase::stopped?"stopped":s.phase==rs_chart_session_phase::finished?"finished":"unavailable";
+  const char* outcome=r.outcome==rs_scaffold_outcome::complete?"complete":r.outcome==rs_scaffold_outcome::retained_incomplete?"retained_incomplete":"unavailable";
+  if(fprintf(output," phase=%s status=%s outcome=%s stop=%s stop_error=%s",phase,conditional_status_name(r.status),outcome,
+       chart_optimize_stop_name(r.stop),conditional_error_name(r.stop_error.code))<0)return false;
+  const response_number fields[]{
+    {"stop_error_offset",r.stop_error.offset},
+    {persistence?"session_work":"work",s.work},
+    {"advances",s.advances},
+    {"prefixes_completed",s.prefixes_completed},
+    {"next_port",s.next_port==__UINT64_MAX__?0:s.next_port},
+    {"next_local_selector",s.next_port==__UINT64_MAX__?0:s.next_local_selector},
+    {"next_rank_available",s.next_rank_available},
+    {"next_rank",s.next_rank_available?s.next_rank:0},
+    {"active_words_available",s.active_words_available},
+    {"active_words",s.active_words_available?s.active_words:0},
+    {"lower_bound_available",r.lower_bound_available},
+    {"lower_bound",r.lower_bound_available?r.lower_bound:0},
+    {"selected_rank_available",r.selected_derivation_available},
+    {"selected_rank",r.selected_derivation_available?r.selected_derivation:0},
+    {"total",r.upper_bound},
+    {"ua",r.verification.ua_score},
+    {"retained_budget",s.retained_budget},
+    {persistence?"session_completed":"completed",r.completed},
+    {"optimal",r.optimal},
+    {"improved",r.improved},
+    {persistence?"session_cancelled":"cancelled",r.cancelled},
+    {"last_prefix_present",s.last_prefix.present},
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
+bool conditional_prefix_response(FILE* output,const char* name,const rs_conditional_prefix_interval& p) noexcept {
+  if(!p.present)return true;
+  if(fprintf(output,"rs_conditional_chart_prefix %s",name)<0)return false;
+  const response_number fields[]{{"depth",p.depth},{"interval_first_available",p.first_available},
+    {"interval_first",p.first_available?p.first:0},{"interval_word_count_available",p.words_available},
+    {"interval_word_count",p.words_available?p.words:0},{"lower_bound",p.lower_bound}};
+  return response_numbers(output,fields,6);
+}
+bool conditional_persistence_fields(FILE* output,const rs_conditional_chart_persistence_metrics& p) noexcept {
+  const response_number fields[]{
+    {"work",p.work},
+    {"io_work",p.io_work},
+    {"identity_work",p.identity_work},
+    {"structure_work",p.structure_work},
+    {"rebuild_work",p.rebuild_work},
+    {"verification_work",p.verification_work},
+    {"bytes",p.bytes},
+    {"mapped_bytes",p.mapped_bytes},
+    {"copy_bytes",p.copy_bytes},
+    {"io_peak_bytes",p.io_peak_bytes},
+    {"domain_peak_bytes",p.domain_peak_bytes},
+    {"query_peak_bytes",p.query_peak_bytes},
+    {"attempted",p.attempted},
+    {"completed",p.completed},
+    {"published",p.published},
+    {"restored",p.restored},
+    {"integrity_checked",p.integrity_checked},
+    {"snapshot_matched",p.snapshot_matched},
+    {"cancelled",p.cancelled},
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
+bool conditional_persistence_response(FILE* output,const char* verb,const char* name,
+    const rs_conditional_chart_persistence_metrics& p,bool builder) noexcept {
+  if(fprintf(output,"%s %s",verb,name)<0)return false;
+  if(builder?!conditional_builder_fields(output,p.builder,true):!conditional_session_fields(output,p.session,nullptr,true))return false;
+  if(!conditional_persistence_fields(output,p)||fputc('\n',output)==EOF)return false;
+  return builder||conditional_prefix_response(output,name,p.session.last_prefix);
+}
+bool conditional_runtime_response(FILE* output,const char* name,const rs_chart_execution_metrics& runtime,bool passive) noexcept {
+  if(fprintf(output,"rs_conditional_chart_parallel_runtime %s scope=same_prefix_class_tiles mode=%s",name,
+       runtime.parallel_tiles?"parallel":passive?"passive":"serial")<0)return false;
+  const response_number fields[]{
+    {"workers_requested",runtime.workers_requested},
+    {"workers_used",runtime.workers_used},
+    {"lanes_peak",runtime.lanes_peak},
+    {"parallel_tiles",runtime.parallel_tiles},
+    {"serial_tiles",runtime.serial_tiles},
+    {"serial_tail_tiles",runtime.serial_tail_tiles},
+    {"submitted",runtime.submitted},
+    {"succeeded",runtime.succeeded},
+    {"failed",runtime.failed},
+    {"peak_active_jobs",runtime.peak_active_jobs},
+    {"planning_work",runtime.planning_work},
+    {"kernel_work",runtime.kernel_work},
+    {"reduction_work",runtime.reduction_work},
+    {"scratch_peak_bytes",runtime.scratch_peak_bytes},
+    {"runtime_control_bytes",runtime.runtime_control_bytes},
+    {"runtime_stack_bytes",runtime.runtime_stack_bytes},
+    {"joins",runtime.joins},
+    {"drains",runtime.drains},
+    {"attempted",runtime.attempted},
+    {"prepared",runtime.prepared},
+    {"completed",runtime.completed},
+    {"cancelled",runtime.cancelled},
+    {"serial_fallback",runtime.serial_fallback},
+    {"joined",runtime.joined},
+    {"drained",runtime.drained},
+    {"total_ns",runtime.total_ns},
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
+
 bool chart_optimize_response(FILE* output,const char* name,const resident_rs_chart_optimize_report& report,
     const rs_chart_optimize_trace& trace) noexcept {
   for(const auto& part:trace.initial.domain.parts){
@@ -6291,6 +6602,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if (kind == command_kind::merge_clades_into) expected.numbers = uint8_t(expected.names - 3);
     if (kind == command_kind::merge_subdags_final || kind == command_kind::merge_subdags_final_prepared)
       expected.numbers = uint8_t(expected.names - 2);
+    if(grammar_detail::conditional_chart_query(query)){const auto policy=grammar_detail::conditional_chart_command_policy(query);
+      expected.names=policy.names;expected.numbers=policy.numbers;}
     for (size_t i = 0; i < expected.names; ++i)
       memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
     const auto* numbers = value.words + (part3?grammar_detail::part3_numeric_word:(query==grammar_detail::object_query::rs_part_display||
@@ -7025,6 +7338,87 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if(!response_numbers(output,source_fields,1,false))written=-1;
         }
         if(written>=0&&fputc('\n',output)==EOF)written=-1;
+      }
+    } else if(kind==command_kind::stats&&grammar_detail::conditional_chart_query(query)){
+      using q=grammar_detail::object_query;const auto* verb=grammar_detail::conditional_chart_command_name(query);
+      const auto policy=grammar_detail::conditional_chart_command_policy(query);
+      rs_conditional_chart_builder_handle builder{};rs_conditional_chart_session_handle session{};
+      if(policy.plan){
+        rs_part_bank_handle bank{};if(!workspace.lookup_rs_part_bank(names[1],bank,err))return failed();
+        buffer<detail::conditional_preorder_spec> plan{*memory_,true};
+        if(!conditional_plan_literal({source.data+size_t(value.words[9]),size_t(value.words[10]-value.words[9])},&plan,err))return failed();
+        if(query==q::rs_conditional_chart_builder_begin){
+          resident_rs_conditional_builder_report report{};rs_part_family_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;
+          if(!detail::conditional_plan_access::begin(workspace,names[0],bank,plan.data(),plan.size(),{numbers[0],numbers[1]},limits,builder,report,err))return failed();
+          ++impl_->committed;if(output)written=conditional_update_response(output,verb,names[0],report.update)?0:-1;
+        }else{
+          if(!decode_path({source.data+size_t(value.words[11]),size_t(value.words[12]-value.words[11])},path,err,false))return failed();
+          resident_rs_conditional_persistence_report report{};rs_chart_persistence_limits limits{};limits.work.max_work=__UINT64_MAX__;
+          const bool builder_restore=query==q::rs_conditional_chart_builder_restore;
+          const bool restored=builder_restore?detail::conditional_plan_access::restore_builder(workspace,names[0],bank,plan.data(),plan.size(),
+              {numbers[0],numbers[1]},path,limits,builder,report,err):
+            detail::conditional_plan_access::restore_session(workspace,names[0],bank,plan.data(),plan.size(),
+              {numbers[0],numbers[1]},path,limits,session,report,err);
+          if(!restored)return failed();
+          ++impl_->committed;if(output)written=conditional_persistence_response(output,verb,names[0],report.persistence,builder_restore)?0:-1;
+        }
+      }else if(query==q::rs_conditional_chart_builder_add||query==q::rs_conditional_chart_builder_status||
+          query==q::rs_conditional_chart_builder_drop||query==q::rs_conditional_chart_builder_checkpoint){
+        if(!workspace.lookup_rs_conditional_chart_builder(names[0],builder,err))return failed();
+        if(query==q::rs_conditional_chart_builder_add){rs_fold_handle donor{};resident_rs_conditional_builder_report report{};rs_context_limits limits{};limits.work.max_work=__UINT64_MAX__;
+          if(!workspace.lookup_rs_fold(names[1],donor,err)||!workspace.add_rs_conditional_chart_builder(builder,donor,limits,report,err))return failed();
+          ++impl_->committed;if(output)written=conditional_update_response(output,verb,names[0],report.update)?0:-1;
+        }else if(query==q::rs_conditional_chart_builder_status){rs_conditional_chart_metrics metrics{};
+          if(!workspace.inspect_rs_conditional_chart_builder(builder,metrics,err))return failed();
+          ++impl_->committed;if(output)written=conditional_builder_status_response(output,names[0],workspace,builder,metrics,err)?0:-1;
+        }else if(query==q::rs_conditional_chart_builder_drop){
+          if(!workspace.drop_rs_conditional_chart_builder(builder,err))return failed();
+          ++impl_->committed;if(output)written=fprintf(output,"%s %s dropped=1\n",verb,names[0]);
+        }else{
+          if(!decode_path({source.data+size_t(value.words[9]),size_t(value.words[10]-value.words[9])},path,err,false))return failed();
+          resident_rs_conditional_persistence_report report{};rs_chart_persistence_limits limits{};limits.work.max_work=__UINT64_MAX__;
+          if(!workspace.checkpoint_rs_conditional_chart_builder(builder,path,limits,report,err))return failed();
+          ++impl_->committed;if(output)written=conditional_persistence_response(output,verb,names[0],report.persistence,true)?0:-1;
+        }
+      }else if(query==q::rs_conditional_chart_search){
+        if(!workspace.lookup_rs_conditional_chart_builder(names[1],builder,err))return failed();
+        resident_rs_conditional_session_report report{};rs_chart_session_limits limits{};
+        limits.family.kernel.work.max_work=__UINT64_MAX__;limits.max_prefixes=numbers[0];limits.max_extra_witnesses=numbers[1];
+        if(!workspace.begin_rs_conditional_chart_search(names[0],builder,limits,session,report,err))return failed();
+        ++impl_->committed;
+        if(output){written=fprintf(output,"%s %s",verb,names[0]);
+          if(written>=0&&(!conditional_session_fields(output,report.progress,&report)||fputc('\n',output)==EOF||
+              !conditional_prefix_response(output,names[0],report.progress.last_prefix)))written=-1;}
+      }else{
+        const bool finish=query==q::rs_conditional_chart_finish;
+        const char* session_name=names[finish?1:0];
+        if(!workspace.lookup_rs_conditional_chart_session(session_name,session,err))return failed();
+        if(query==q::rs_conditional_chart_drop){
+          if(!workspace.drop_rs_conditional_chart_session(session,err))return failed();
+          ++impl_->committed;if(output)written=fprintf(output,"%s %s dropped=1\n",verb,names[0]);
+        }else if(query==q::rs_conditional_chart_checkpoint){
+          if(!decode_path({source.data+size_t(value.words[9]),size_t(value.words[10]-value.words[9])},path,err,false))return failed();
+          resident_rs_conditional_persistence_report report{};rs_chart_persistence_limits limits{};limits.work.max_work=__UINT64_MAX__;
+          if(!workspace.checkpoint_rs_conditional_chart_session(session,path,limits,report,err))return failed();
+          ++impl_->committed;if(output)written=conditional_persistence_response(output,verb,names[0],report.persistence,false)?0:-1;
+        }else{
+          resident_rs_conditional_session_report report{};resident_rs_conditional_parallel_report parallel{};bool passive{};
+          const bool is_parallel=query==q::rs_conditional_chart_advance_parallel;
+          if(query==q::rs_conditional_chart_advance){if(!workspace.advance_rs_conditional_chart_session(session,numbers[0],report,err))return failed();}
+          else if(is_parallel){resident_rs_conditional_session_report before{};
+            if(!workspace.inspect_rs_conditional_chart_session(session,before,err))return failed();
+            passive=!numbers[0]||before.progress.phase==rs_chart_session_phase::complete;
+            if(!workspace.advance_rs_conditional_chart_session_parallel(session,numbers[0],uint32_t(numbers[1]),parallel,err))return failed();
+            report=parallel.session;
+          }else if(finish){rs_fold_handle result{};if(!workspace.finish_rs_conditional_chart_session(names[0],session,result,report,err))return failed();}
+          else if(!workspace.inspect_rs_conditional_chart_session(session,report,err))return failed();
+          ++impl_->committed;
+          if(output){written=finish?fprintf(output,"%s %s session=%s",verb,names[0],session_name):fprintf(output,"%s %s",verb,names[0]);
+            if(written>=0&&(!conditional_session_fields(output,report.progress)||fputc('\n',output)==EOF))written=-1;
+            if(written>=0&&is_parallel&&!conditional_runtime_response(output,session_name,parallel.execution,passive))written=-1;
+            if(written>=0&&!conditional_prefix_response(output,session_name,report.progress.last_prefix))written=-1;
+          }
+        }
       }
     } else if(kind==command_kind::stats&&query>=grammar_detail::object_query::rs_chart_builder_begin&&
         query<=grammar_detail::object_query::rs_chart_builder_restore){
@@ -9322,6 +9716,21 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_chart_builder_drop(BUILDER); release the builder while existing search snapshots remain owned.\n"
         "rs_chart_builder_checkpoint(BUILDER,PATH); save a builder manifest paired with a separately saved matching BANK.\n"
         "rs_chart_builder_restore(BUILDER,BANK,PATH); verify the matching roster and reconstruct retained compilation.\n"
+        "rs_conditional_chart_builder_begin(BUILDER,BANK,MIN_LEAVES,MAX_LEAVES,\"PLAN\"); retain an explicit mandatory/optional plan.\n"
+        "rs_conditional_chart_builder_add(BUILDER,DONOR); append compatible conditional contexts.\n"
+        "rs_conditional_chart_builder_status(BUILDER); inspect the frozen plan and current version.\n"
+        "rs_conditional_chart_builder_drop(BUILDER); release the name while search snapshots stay owned.\n"
+        "rs_conditional_chart_search(SESSION,BUILDER,HARD_PREFIX_CAP,HARD_WITNESS_CAP); start a fresh active-language search.\n"
+        "rs_conditional_chart_advance(SESSION,MAX_PREFIXES); continue whole prefix transactions.\n"
+        "rs_conditional_chart_advance_parallel(SESSION,MAX_PREFIXES,WORKERS); use one through64 prepared workers.\n"
+        "rs_conditional_chart_status(SESSION); inspect current progress without advancing.\n"
+        "rs_conditional_chart_finish(DEST,SESSION); publish a freshly verified owned fold.\n"
+        "rs_conditional_chart_drop(SESSION); retire the conditional search binding.\n"
+        "rs_conditional_chart_builder_checkpoint(BUILDER,\"PATH\"); save the current plan/version manifest.\n"
+        "rs_conditional_chart_builder_restore(BUILDER,BANK,MIN_LEAVES,MAX_LEAVES,\"PLAN\",\"PATH\"); restore against the exact roster/plan.\n"
+        "rs_conditional_chart_checkpoint(SESSION,\"PATH\"); save an unfinished conditional continuation.\n"
+        "rs_conditional_chart_restore(SESSION,BANK,MIN_LEAVES,MAX_LEAVES,\"PLAN\",\"PATH\"); rebuild and continue frozen conditional history.\n"
+        "PLAN is empty or comma-separated M:PREORDER/O:PREORDER rows, with ASCII spaces around tokens; no implicit ports.\n"
         "rs_part_display(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,LEFT,RIGHT); materialize one fixed two-slot family tuple in the carrier context.\n"
         "rs_part_joint(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); exact OR of ordered binary partition products in the original frozen context.\n"
         "rs_part_bnb(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); same search with admissible left-prefix pruning.\n"

@@ -316,7 +316,7 @@ bool workspace::inspect_rs_spr_session(rs_spr_session_handle handle,resident_rs_
 bool workspace::begin_rs_spr_session(const char* name,rs_fold_handle source_handle,rs_spr_limits limits,
     rs_spr_session_handle& result,resident_rs_spr_session_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before begin");
+  if(spr_session_||descent_session_||chart_session_||conditional_chart_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before begin");
   if(spr_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS SPR session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
@@ -447,7 +447,7 @@ bool workspace::checkpoint_rs_spr_session(rs_spr_session_handle handle,const cha
 bool workspace::restore_rs_spr_session(const char* name,rs_fold_handle source_handle,const char* path,
     rs_spr_persistence_limits limits,rs_spr_session_handle& result,resident_rs_spr_persistence_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before restore");
+  if(spr_session_||descent_session_||chart_session_||conditional_chart_session_)return fail(err,errc::invalid_graph,0,"RS SPR session already exists; drop it before restore");
   if(spr_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS SPR session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
@@ -545,7 +545,7 @@ bool workspace::inspect_rs_descent_session(rs_descent_session_handle handle,
 bool workspace::begin_rs_descent_session(const char* name,rs_fold_handle source_handle,rs_spr_descent_limits limits,
     rs_descent_session_handle& result,resident_rs_descent_session_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"an RS SPR controller already exists; drop it before begin");
+  if(spr_session_||descent_session_||chart_session_||conditional_chart_session_)return fail(err,errc::invalid_graph,0,"an RS SPR controller already exists; drop it before begin");
   if(descent_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS descent session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
@@ -680,7 +680,7 @@ bool workspace::restore_rs_descent_session(const char* name,rs_fold_handle sourc
     rs_spr_persistence_limits limits,rs_descent_session_handle& result,
     resident_rs_descent_persistence_report& report,error& err) noexcept {
   report={};report.source=source_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"an RS SPR controller already exists; drop it before restore");
+  if(spr_session_||descent_session_||chart_session_||conditional_chart_session_)return fail(err,errc::invalid_graph,0,"an RS SPR controller already exists; drop it before restore");
   if(descent_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS descent session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
@@ -760,7 +760,7 @@ bool workspace::clamp_rs_chart_builder_source_limits(rs_part_bank_handle bank,rs
 bool workspace::begin_rs_chart_builder_search_impl(const char* name,const rs_chart_builder& builder,rs_part_bank_handle bank,
     rs_chart_band band,rs_chart_session_limits limits,rs_chart_session_handle& result,
     resident_rs_chart_session_report& report,rs_chart_builder_search_metrics& binding,error& err) noexcept {
-  if(spr_session_||descent_session_||chart_session_)
+  if(spr_session_||descent_session_||chart_session_||conditional_chart_session_)
     return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before begin");
   if(chart_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS chart session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
@@ -797,20 +797,21 @@ bool workspace::begin_rs_chart_builder_search_impl(const char* name,const rs_cha
   report.limits=owner->limits;report.band=band;report.reserved_bytes=reservation;
   chart_session_=owner;result=report.session;return true;
 }
-const char* workspace::rs_chart_session_name() const noexcept {return chart_session_?chart_session_->name:nullptr;}
+const char* workspace::rs_chart_session_name() const noexcept {return chart_session_?chart_session_->name:rs_conditional_chart_session_name();}
 uint64_t workspace::rs_chart_session_reserved_bytes() const noexcept {
-  uint64_t result{};return !chart_session_?0:checked_add(chart_session_->domain.limit(),chart_session_->query.limit(),result)?result:__UINT64_MAX__;
+  uint64_t result{};return !chart_session_?rs_conditional_chart_session_reserved_bytes():checked_add(chart_session_->domain.limit(),chart_session_->query.limit(),result)?result:__UINT64_MAX__;
 }
 uint64_t workspace::rs_chart_session_owned_bytes() const noexcept {
-  uint64_t result{};return !chart_session_?0:checked_add(chart_session_->domain.current(),chart_session_->query.current(),result)?result:__UINT64_MAX__;
+  uint64_t result{};return !chart_session_?rs_conditional_chart_session_owned_bytes():checked_add(chart_session_->domain.current(),chart_session_->query.current(),result)?result:__UINT64_MAX__;
 }
 uint64_t workspace::rs_chart_session_peak_bytes() const noexcept {
-  uint64_t result{};return !chart_session_?0:checked_add(chart_session_->domain.peak(),chart_session_->query.peak(),result)?result:__UINT64_MAX__;
+  uint64_t result{};return !chart_session_?rs_conditional_chart_session_peak_bytes():checked_add(chart_session_->domain.peak(),chart_session_->query.peak(),result)?result:__UINT64_MAX__;
 }
 bool workspace::rs_chart_session_uses_budget(const memory_budget* budget) const noexcept {
-  return chart_session_&&(budget==&chart_session_->primary->budget||budget==&chart_session_->alternate->budget);
+  return rs_conditional_chart_session_uses_budget(budget)||(chart_session_&&(budget==&chart_session_->primary->budget||budget==&chart_session_->alternate->budget));
 }
 void workspace::clear_rs_chart_session() noexcept {
+  if(conditional_chart_session_){clear_rs_conditional_chart_session();return;}
   if(chart_session_){auto* owner=chart_session_;chart_session_=nullptr;owner->~rs_chart_session_owner();memory_->deallocate(owner);}
   if(chart_session_generation_!=__UINT64_MAX__)++chart_session_generation_;
   reclaim_rs_budgets();
@@ -846,7 +847,7 @@ bool workspace::begin_rs_chart_session_impl(const char* name,rs_part_bank_handle
     rs_chart_session_handle& result,resident_rs_chart_session_report& report,error& err,sampling_executor* executor,
     uint32_t workers,rs_chart_execution_metrics* runtime,uint64_t runtime_reservation) noexcept {
   report={};report.bank=bank;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before begin");
+  if(spr_session_||descent_session_||chart_session_||conditional_chart_session_)return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before begin");
   if(chart_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS chart session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   rs_part_bank_stats basis{};if(!inspect_rs_part_bank(bank,basis,err))return false;
@@ -905,7 +906,7 @@ bool workspace::begin_rs_chart_session_parallel(const char* name,rs_part_bank_ha
   if(workers==1)return serial(false);
   // Validate namespace and the named snapshot before acquiring worker roots.
   // The shared admission repeats these guards at its publication boundary.
-  if(spr_session_||descent_session_||chart_session_)
+  if(spr_session_||descent_session_||chart_session_||conditional_chart_session_)
     return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before begin");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   rs_part_bank_stats basis{};if(!inspect_rs_part_bank(bank,basis,err))return false;
@@ -1011,7 +1012,7 @@ bool workspace::checkpoint_rs_chart_session(rs_chart_session_handle handle,const
 bool workspace::restore_rs_chart_session(const char* name,rs_part_bank_handle bank,const char* path,rs_chart_persistence_limits limits,
     rs_chart_session_handle& result,resident_rs_chart_persistence_report& report,error& err) noexcept {
   report={};report.bank=bank;timer elapsed{report.total_ns};reclaim_rs_budgets();
-  if(spr_session_||descent_session_||chart_session_)return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before restore");
+  if(spr_session_||descent_session_||chart_session_||conditional_chart_session_)return fail(err,errc::invalid_graph,0,"an RS controller already exists; drop it before restore");
   if(chart_session_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS chart session generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   rs_part_bank_stats basis{};if(!inspect_rs_part_bank(bank,basis,err))return false;

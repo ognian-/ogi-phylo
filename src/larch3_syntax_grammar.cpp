@@ -2039,6 +2039,75 @@ bool argument_role(void const* opaque, uint16_t terminal, token_stream const& st
   return terminal == 1 || (terminal == 0 && (input.diagnostic ||
     (range.end == range.begin+1 && input.context->token_at(range.begin).kind == ckit::token_kind::identifier)));
 }
+constexpr atom conditional_keyword_0{atom_kind::literal,{"rs_conditional_chart_builder_begin",sizeof("rs_conditional_chart_builder_begin")-1}};
+constexpr atom conditional_shape_0[]{conditional_keyword_0,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},0,1},comma,{atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,{atom_kind::native_terminal,{},{},2,4},closing};
+constexpr production conditional_production_0{1,uint64_t{1}<<(stats_kind-1),conditional_shape_0,sizeof(conditional_shape_0)/sizeof(*conditional_shape_0)};
+constexpr atom conditional_keyword_1{atom_kind::literal,{"rs_conditional_chart_builder_add",sizeof("rs_conditional_chart_builder_add")-1}};
+constexpr atom conditional_shape_1[]{conditional_keyword_1,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},0,1},closing};
+constexpr production conditional_production_1{2,uint64_t{1}<<(stats_kind-1),conditional_shape_1,sizeof(conditional_shape_1)/sizeof(*conditional_shape_1)};
+constexpr atom conditional_keyword_2{atom_kind::literal,{"rs_conditional_chart_builder_status",sizeof("rs_conditional_chart_builder_status")-1}};
+constexpr atom conditional_shape_2[]{conditional_keyword_2,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr production conditional_production_2{3,uint64_t{1}<<(stats_kind-1),conditional_shape_2,sizeof(conditional_shape_2)/sizeof(*conditional_shape_2)};
+constexpr atom conditional_keyword_3{atom_kind::literal,{"rs_conditional_chart_builder_drop",sizeof("rs_conditional_chart_builder_drop")-1}};
+constexpr atom conditional_shape_3[]{conditional_keyword_3,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr production conditional_production_3{4,uint64_t{1}<<(stats_kind-1),conditional_shape_3,sizeof(conditional_shape_3)/sizeof(*conditional_shape_3)};
+constexpr atom conditional_keyword_4{atom_kind::literal,{"rs_conditional_chart_search",sizeof("rs_conditional_chart_search")-1}};
+constexpr atom conditional_shape_4[]{conditional_keyword_4,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},0,1},comma,{atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},closing};
+constexpr production conditional_production_4{5,uint64_t{1}<<(stats_kind-1),conditional_shape_4,sizeof(conditional_shape_4)/sizeof(*conditional_shape_4)};
+constexpr atom conditional_keyword_5{atom_kind::literal,{"rs_conditional_chart_advance",sizeof("rs_conditional_chart_advance")-1}};
+constexpr atom conditional_shape_5[]{conditional_keyword_5,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},closing};
+constexpr production conditional_production_5{6,uint64_t{1}<<(stats_kind-1),conditional_shape_5,sizeof(conditional_shape_5)/sizeof(*conditional_shape_5)};
+constexpr atom conditional_keyword_6{atom_kind::literal,{"rs_conditional_chart_advance_parallel",sizeof("rs_conditional_chart_advance_parallel")-1}};
+constexpr atom conditional_shape_6[]{conditional_keyword_6,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,{atom_kind::native_terminal,{},{},1,2},closing};
+constexpr production conditional_production_6{7,uint64_t{1}<<(stats_kind-1),conditional_shape_6,sizeof(conditional_shape_6)/sizeof(*conditional_shape_6)};
+constexpr atom conditional_keyword_7{atom_kind::literal,{"rs_conditional_chart_status",sizeof("rs_conditional_chart_status")-1}};
+constexpr atom conditional_shape_7[]{conditional_keyword_7,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr production conditional_production_7{8,uint64_t{1}<<(stats_kind-1),conditional_shape_7,sizeof(conditional_shape_7)/sizeof(*conditional_shape_7)};
+constexpr atom conditional_keyword_8{atom_kind::literal,{"rs_conditional_chart_finish",sizeof("rs_conditional_chart_finish")-1}};
+constexpr atom conditional_shape_8[]{conditional_keyword_8,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},0,1},closing};
+constexpr production conditional_production_8{9,uint64_t{1}<<(stats_kind-1),conditional_shape_8,sizeof(conditional_shape_8)/sizeof(*conditional_shape_8)};
+constexpr atom conditional_keyword_9{atom_kind::literal,{"rs_conditional_chart_drop",sizeof("rs_conditional_chart_drop")-1}};
+constexpr atom conditional_shape_9[]{conditional_keyword_9,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr production conditional_production_9{10,uint64_t{1}<<(stats_kind-1),conditional_shape_9,sizeof(conditional_shape_9)/sizeof(*conditional_shape_9)};
+constexpr atom conditional_keyword_10{atom_kind::literal,{"rs_conditional_chart_builder_checkpoint",sizeof("rs_conditional_chart_builder_checkpoint")-1}};
+constexpr atom conditional_shape_10[]{conditional_keyword_10,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},2,1},closing};
+constexpr production conditional_production_10{11,uint64_t{1}<<(stats_kind-1),conditional_shape_10,sizeof(conditional_shape_10)/sizeof(*conditional_shape_10)};
+constexpr atom conditional_keyword_11{atom_kind::literal,{"rs_conditional_chart_builder_restore",sizeof("rs_conditional_chart_builder_restore")-1}};
+constexpr atom conditional_shape_11[]{conditional_keyword_11,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},0,1},comma,{atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,{atom_kind::native_terminal,{},{},2,4},comma,{atom_kind::native_terminal,{},{},2,5},closing};
+constexpr production conditional_production_11{12,uint64_t{1}<<(stats_kind-1),conditional_shape_11,sizeof(conditional_shape_11)/sizeof(*conditional_shape_11)};
+constexpr atom conditional_keyword_12{atom_kind::literal,{"rs_conditional_chart_checkpoint",sizeof("rs_conditional_chart_checkpoint")-1}};
+constexpr atom conditional_shape_12[]{conditional_keyword_12,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},2,1},closing};
+constexpr production conditional_production_12{13,uint64_t{1}<<(stats_kind-1),conditional_shape_12,sizeof(conditional_shape_12)/sizeof(*conditional_shape_12)};
+constexpr atom conditional_keyword_13{atom_kind::literal,{"rs_conditional_chart_restore",sizeof("rs_conditional_chart_restore")-1}};
+constexpr atom conditional_shape_13[]{conditional_keyword_13,opening,{atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},0,1},comma,{atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,{atom_kind::native_terminal,{},{},2,4},comma,{atom_kind::native_terminal,{},{},2,5},closing};
+constexpr production conditional_production_13{14,uint64_t{1}<<(stats_kind-1),conditional_shape_13,sizeof(conditional_shape_13)/sizeof(*conditional_shape_13)};
+constexpr production conditional_prefixes[]{{1,0,&conditional_keyword_0,1},{2,0,&conditional_keyword_1,1},{3,0,&conditional_keyword_2,1},{4,0,&conditional_keyword_3,1},{5,0,&conditional_keyword_4,1},{6,0,&conditional_keyword_5,1},{7,0,&conditional_keyword_6,1},{8,0,&conditional_keyword_7,1},{9,0,&conditional_keyword_8,1},{10,0,&conditional_keyword_9,1},{11,0,&conditional_keyword_10,1},{12,0,&conditional_keyword_11,1},{13,0,&conditional_keyword_12,1},{14,0,&conditional_keyword_13,1}};
+constexpr syntax_description conditional_keywords{conditional_prefixes,14,false};
+struct conditional_operation {object_query query;uint8_t names,numbers,strings;const char* name;const char* signature;syntax_description syntax;};
+constexpr conditional_operation conditional_operations[]{
+{object_query::rs_conditional_chart_builder_begin,2,2,1,"rs_conditional_chart_builder_begin","expected rs_conditional_chart_builder_begin(BUILDER, BANK, MIN_LEAVES, MAX_LEAVES, \"PLAN\")",{&conditional_production_0,1,true}},
+{object_query::rs_conditional_chart_builder_add,2,0,0,"rs_conditional_chart_builder_add","expected rs_conditional_chart_builder_add(BUILDER, DONOR)",{&conditional_production_1,1,true}},
+{object_query::rs_conditional_chart_builder_status,1,0,0,"rs_conditional_chart_builder_status","expected rs_conditional_chart_builder_status(BUILDER)",{&conditional_production_2,1,true}},
+{object_query::rs_conditional_chart_builder_drop,1,0,0,"rs_conditional_chart_builder_drop","expected rs_conditional_chart_builder_drop(BUILDER)",{&conditional_production_3,1,true}},
+{object_query::rs_conditional_chart_search,2,2,0,"rs_conditional_chart_search","expected rs_conditional_chart_search(SESSION, BUILDER, HARD_PREFIX_CAP, HARD_WITNESS_CAP)",{&conditional_production_4,1,true}},
+{object_query::rs_conditional_chart_advance,1,1,0,"rs_conditional_chart_advance","expected rs_conditional_chart_advance(SESSION, MAX_PREFIXES)",{&conditional_production_5,1,true}},
+{object_query::rs_conditional_chart_advance_parallel,1,2,0,"rs_conditional_chart_advance_parallel","expected rs_conditional_chart_advance_parallel(SESSION, MAX_PREFIXES, WORKERS)",{&conditional_production_6,1,true}},
+{object_query::rs_conditional_chart_status,1,0,0,"rs_conditional_chart_status","expected rs_conditional_chart_status(SESSION)",{&conditional_production_7,1,true}},
+{object_query::rs_conditional_chart_finish,2,0,0,"rs_conditional_chart_finish","expected rs_conditional_chart_finish(DEST, SESSION)",{&conditional_production_8,1,true}},
+{object_query::rs_conditional_chart_drop,1,0,0,"rs_conditional_chart_drop","expected rs_conditional_chart_drop(SESSION)",{&conditional_production_9,1,true}},
+{object_query::rs_conditional_chart_builder_checkpoint,1,0,1,"rs_conditional_chart_builder_checkpoint","expected rs_conditional_chart_builder_checkpoint(BUILDER, \"PATH\")",{&conditional_production_10,1,true}},
+{object_query::rs_conditional_chart_builder_restore,2,2,2,"rs_conditional_chart_builder_restore","expected rs_conditional_chart_builder_restore(BUILDER, BANK, MIN_LEAVES, MAX_LEAVES, \"PLAN\", \"PATH\")",{&conditional_production_11,1,true}},
+{object_query::rs_conditional_chart_checkpoint,1,0,1,"rs_conditional_chart_checkpoint","expected rs_conditional_chart_checkpoint(SESSION, \"PATH\")",{&conditional_production_12,1,true}},
+{object_query::rs_conditional_chart_restore,2,2,2,"rs_conditional_chart_restore","expected rs_conditional_chart_restore(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, \"PLAN\", \"PATH\")",{&conditional_production_13,1,true}},
+};
+bool conditional_argument_role(void const* opaque,uint16_t terminal,token_stream const& stream,size_t ordinal) noexcept {
+  if(terminal<2)return argument_role(opaque,terminal,stream,ordinal);
+  const auto& in=*static_cast<const argument_input*>(opaque);
+  if(terminal!=2||ordinal<2||ordinal+1>=stream.count||ordinal%2)return false;
+  const auto& range=in.arguments->ranges[(ordinal-2)/2];
+  return range.present&&range.end==range.begin+1&&in.context->token_at(range.begin).kind==ckit::token_kind::quoted;
+}
+
 struct object_diagnostic_input {
   token_view cells[12]{};
   token_range arguments[5]{};
@@ -2097,6 +2166,42 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
   output.cells[output.count++] = close;
   return true;
 }
+}
+
+const char* conditional_chart_command_name(object_query q) noexcept {
+  for(const auto& op:conditional_operations)if(op.query==q)return op.name;
+  return "invalid_conditional_chart_command";
+}
+const char* conditional_chart_command_signature(object_query q) noexcept {
+  for(const auto& op:conditional_operations)if(op.query==q)return op.signature;
+  return "invalid conditional chart command";
+}
+ckit::grammar::status recognize_conditional_chart_command(ckit::context& context,size_t begin,size_t end,
+    conditional_chart_syntax& out) noexcept {
+  lexical_input lexical{&context,begin,end};size_t count{};
+  for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
+  const token_stream lexical_stream{&lexical,count,token_at};syntax_matches prefixes{};
+  const auto targeted=match(conditional_keywords,lexical_stream,0,count,prefixes);
+  if(targeted!=status::matched)return targeted;
+  if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>14)return status::invalid;
+  const auto& op=conditional_operations[prefixes.matches[0].id-1];
+  out={};out.query=op.query;out.problem=context.subject().source;
+  original_arguments arguments{};const auto composed=compose_original_arguments(context,begin,end,arguments);
+  if(composed!=status::matched){out.problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const auto matched=match(op.syntax,stream,0,stream.count,matches,{conditional_argument_role,&input,3});
+  if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
+  if(matches.count!=1||arguments.count!=size_t(op.names+op.numbers+op.strings))return status::invalid;
+  out.names=op.names;out.numbers=op.numbers;out.strings=op.strings;
+  for(size_t i=0;i<arguments.count;++i){const auto& capture=matches.matches[0].captures[i];
+    if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+    if(i<op.names)out.name_ranges[i]=arguments.ranges[i];
+    else if(i<size_t(op.names+op.numbers))out.expressions[i-op.names]=arguments.ranges[i];
+    else out.literals[i-op.names-op.numbers]=arguments.ranges[i];
+  }
+  return status::matched;
 }
 
 ckit::grammar::syntax_description const& argument_boundary_syntax() noexcept {
@@ -3665,6 +3770,21 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_part_bank_checkpoint_continuation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", continuation)";
     case object_query::rs_part_bank_checkpoint_accumulation:return "expected rs_part_bank_checkpoint(BANK, \"PATH\", accumulation)";
     case object_query::rs_part_bank_restore:return "expected rs_part_bank_restore(BANK, \"PATH\")";
+    case object_query::rs_conditional_chart_builder_begin:
+    case object_query::rs_conditional_chart_builder_add:
+    case object_query::rs_conditional_chart_builder_status:
+    case object_query::rs_conditional_chart_builder_drop:
+    case object_query::rs_conditional_chart_search:
+    case object_query::rs_conditional_chart_advance:
+    case object_query::rs_conditional_chart_advance_parallel:
+    case object_query::rs_conditional_chart_status:
+    case object_query::rs_conditional_chart_finish:
+    case object_query::rs_conditional_chart_drop:
+    case object_query::rs_conditional_chart_builder_checkpoint:
+    case object_query::rs_conditional_chart_builder_restore:
+    case object_query::rs_conditional_chart_checkpoint:
+    case object_query::rs_conditional_chart_restore:
+      return conditional_chart_command_signature(query);
     case object_query::inventory:break;
   }
   switch (kind) {

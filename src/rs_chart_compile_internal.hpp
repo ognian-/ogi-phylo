@@ -9,7 +9,7 @@ struct configuration {
 };
 // Immutable owner-qualified source/compiled snapshot. No cursor, numerical
 // row, executor, meter, cancellation state or error survives these calls.
-void retain(version*) noexcept;
+[[nodiscard]] bool retain(version*) noexcept;
 void release(version*&) noexcept;
 bool create(version*&,const rs_fold&,const rs_fold* const*,size_t,const uint64_t*,
     rs_chart_band,memory_budget&,memory_budget&,rs_part_family_limits,

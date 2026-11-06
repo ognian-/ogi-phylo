@@ -5,6 +5,9 @@
 #include "rs_chart_session_internal.hpp"
 #include "rs_chart_execution_internal.hpp"
 #include "rs_chart_compile_internal.hpp"
+#include "rs_conditional_chart_internal.hpp"
+#include <ogi/intrusive_ref_count.hpp>
+#include <ogi/utility.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -221,9 +224,32 @@ bool context_tree(source_map& source,uint64_t root,uint64_t owner,const buffer<r
 // The one canonical context/partition compiler. Retained fragments write
 // local records with explicit external-port links; the legacy adapter writes
 // directly to its existing flat query without a second compiler or replay.
+bool compile_port_choices(const domain& bound,chart_query& data,uint64_t p,uint64_t& out,
+    meter& work,rs_chart_metrics& report) noexcept {
+  auto& grammar=data.grammar;
+  const auto& port=bound.ports[size_t(p)];
+  rs_envelope_detail::node node{};node.partitions_begin=grammar.partitions.size();node.partition_count=port.partition_count;
+  node.children_begin=grammar.children.size();
+  for(uint64_t part=0;part<port.partition_count;++part){
+    if(!work.take())return false;
+    const auto& row=bound.partitions[size_t(port.partition_begin+part)];const auto slots=grammar.slots.size();
+    for(unsigned s=0;s<2;++s){
+      const auto begin=grammar.children.size();
+      for(uint64_t a=0;a<row.count[s];++a){
+        if(!work.take()||!grammar.children.push(data.option_roots[size_t(row.begin[s]+a-data.option_base)],work.err)||
+           !copied(grammar.memory,sizeof(uint64_t),report.bounds,work.err))return false;
+      }
+      if(!grammar.slots.push({begin,row.count[s]},work.err)||
+         !copied(grammar.memory,sizeof(rs_envelope_detail::slot),report.bounds,work.err))return false;
+    }
+    if(!grammar.partitions.push({slots,2},work.err)||!copied(grammar.memory,sizeof(rs_fold_partition),report.bounds,work.err))return false;
+  }
+  node.child_count=grammar.children.size()-node.children_begin;out=grammar.nodes.size();
+  return grammar.nodes.push(node,work.err)&&grammar.order.push(out,work.err)&&
+    copied(grammar.memory,sizeof(node)+sizeof(uint64_t),report.bounds,work.err);
+}
 bool compile_port(const domain& bound,source_maps& maps,buffer<rs_chart_hierarchy_metrics>& hierarchy,
     chart_query& data,uint64_t p,uint64_t& out,meter& work,rs_chart_metrics& report) noexcept {
-  auto& grammar=data.grammar;
   const auto& port=bound.ports[size_t(p)];
   for(uint64_t part=0;part<port.partition_count;++part){
     const auto& row=bound.partitions[size_t(port.partition_begin+part)];
@@ -243,25 +269,7 @@ bool compile_port(const domain& bound,source_maps& maps,buffer<rs_chart_hierarch
            data.option_roots[size_t(option-data.option_base)],work,report))return false;
     }
   }
-  rs_envelope_detail::node node{};node.partitions_begin=grammar.partitions.size();node.partition_count=port.partition_count;
-  node.children_begin=grammar.children.size();
-  for(uint64_t part=0;part<port.partition_count;++part){
-    if(!work.take())return false;
-    const auto& row=bound.partitions[size_t(port.partition_begin+part)];const auto slots=grammar.slots.size();
-    for(unsigned s=0;s<2;++s){
-      const auto begin=grammar.children.size();
-      for(uint64_t a=0;a<row.count[s];++a){
-        if(!work.take()||!grammar.children.push(data.option_roots[size_t(row.begin[s]+a-data.option_base)],work.err)||
-           !copied(grammar.memory,sizeof(uint64_t),report.bounds,work.err))return false;
-      }
-      if(!grammar.slots.push({begin,row.count[s]},work.err)||
-         !copied(grammar.memory,sizeof(rs_envelope_detail::slot),report.bounds,work.err))return false;
-    }
-    if(!grammar.partitions.push({slots,2},work.err)||!copied(grammar.memory,sizeof(rs_fold_partition),report.bounds,work.err))return false;
-  }
-  node.child_count=grammar.children.size()-node.children_begin;out=grammar.nodes.size();
-  if(!grammar.nodes.push(node,work.err)||!grammar.order.push(out,work.err)||
-     !copied(grammar.memory,sizeof(node)+sizeof(uint64_t),report.bounds,work.err))return false;
+  if(!compile_port_choices(bound,data,p,out,work,report))return false;
   if(!data.fragment_mode){data.port_nodes[size_t(p)]=out;hierarchy[size_t(p)].compiled_node=out;}
   return true;
 }
@@ -531,17 +539,17 @@ bool validate_fragment(const fragment_owner& owner,uint64_t ports,bool outside,m
 }
 void drop_source(source_owner*& value) noexcept {
   if(!value)return;
-  auto* old=value;value=nullptr;if(--old->refs)return;
+  auto* old=ogi::exchange(value,nullptr);if(!ogi::confined_ref_count_ops::release_last(old->refs))return;
   auto& memory=old->memory;old->~source_owner();memory.deallocate(old);
 }
 void drop_family(family_owner*& value) noexcept {
   if(!value)return;
-  auto* old=value;value=nullptr;if(--old->refs)return;
+  auto* old=ogi::exchange(value,nullptr);if(!ogi::confined_ref_count_ops::release_last(old->refs))return;
   auto& memory=old->memory;old->~family_owner();memory.deallocate(old);
 }
 void drop_fragment(fragment_owner*& value) noexcept {
   if(!value)return;
-  auto* old=value;value=nullptr;if(--old->refs)return;
+  auto* old=ogi::exchange(value,nullptr);if(!ogi::confined_ref_count_ops::release_last(old->refs))return;
   // Version tables retain every child until its ancestors have retired.
   for(auto*& child:old->dependencies)drop_fragment(child);
   auto& memory=old->memory;old->~fragment_owner();memory.deallocate(old);
@@ -603,6 +611,20 @@ struct version {
     for(auto*& fragment:fragments)drop_fragment(fragment);
     for(auto*& family:families)drop_family(family);
     for(auto*& source:pins)drop_source(source);
+  }
+  // Compiled access seam: conditional control uses exactly these existing
+  // fixed-form admission/emission operations, without a second scorer.
+  static bool fixed(const rs_fold& value) noexcept {return value.fixed_storage();}
+  static bool empty(const rs_fold& value) noexcept {return !value.attempted_;}
+  static bool uses(const rs_fold& value,const memory_budget* owner) noexcept {
+    return value.storage_&&(owner==value.storage_->memory_||owner==value.storage_->observation_owner_->memory_);
+  }
+  static bool emit(rs_fold& out,const rs_fold& carrier,const rs_materialize_detail::tree& tree,
+      const load_options& options,memory_budget& query,meter& work,rs_joint_metrics& report,error& err) noexcept {
+    return out.emit_fixed_tree(carrier,tree,options,query,work,report,rs_normalization::explicit_binary,err);
+  }
+  static void swap(rs_fold& a,rs_fold& b) noexcept {
+    ogi::swap(a.storage_,b.storage_);ogi::swap(a.attempted_,b.attempted_);
   }
   bool arrange_maps(meter& work,copy_scope& copies) noexcept {
     maps.ordered=ordered.data();maps.aliases=aliases.data();maps.source_count=ordered.size();
@@ -703,8 +725,9 @@ struct version {
       auto* dependency=fragments[size_t(child)];bool seen{};
       for(auto* old:owner->dependencies){if(!work.take())return false;if(old==dependency){seen=true;break;}}
       if(!seen){
-        if(!owner->dependencies.push(dependency,work.err))return false;
-        ++dependency->refs;
+        if(!ogi::confined_ref_count_ops::try_retain(dependency->refs))
+          return fail(work.err,errc::resource_limit,child,"retained chart dependency reference limit reached");
+        if(!owner->dependencies.push(dependency,work.err)){drop_fragment(dependency);return false;}
         if(!copies.note(memory,sizeof(dependency),work.err))return false;
       }
     }
@@ -724,10 +747,10 @@ struct version {
     return work.take(0);
   }
 };
-void retain(version* value) noexcept {if(value)++value->refs;}
+bool retain(version* value) noexcept {return !value||ogi::confined_ref_count_ops::try_retain(value->refs);}
 void release(version*& value) noexcept {
   if(!value)return;
-  auto* old=value;value=nullptr;if(--old->refs)return;
+  auto* old=ogi::exchange(value,nullptr);if(!ogi::confined_ref_count_ops::release_last(old->refs))return;
   auto& memory=old->memory;old->~version();memory.deallocate(old);
 }
 void describe(const version& value,rs_chart_builder_metrics& report) noexcept {
@@ -806,7 +829,9 @@ bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,si
           if(staged->ordered[earlier]->shares_backing(source)){representative=staged->aliases[earlier];break;}
         }
         source_owner* owner{};
-        if(representative<i){owner=staged->pins[size_t(representative)];++owner->refs;}
+        if(representative<i){owner=staged->pins[size_t(representative)];
+          if(!ogi::confined_ref_count_ops::try_retain(owner->refs))
+            return fail(err,errc::resource_limit,i,"retained chart source reference limit reached");}
         else if(!staged->index_source(source,owner,work,copies)){drop_source(owner);return false;}
         if(!staged->pins.push(owner,err)){drop_source(owner);return false;}
         if(!staged->ordered.push(&owner->map.source,err))return false;
@@ -954,8 +979,9 @@ bool append(version*& out,const version& previous,const rs_fold& incoming,memory
       for(size_t i=0;i<previous.pins.size();++i){
         if(!work.take())return false;
         auto* owner=previous.pins[i];
-        if(!staged->pins.push(owner,err))return false;
-        ++owner->refs;
+        if(!ogi::confined_ref_count_ops::try_retain(owner->refs))
+          return fail(err,errc::resource_limit,i,"retained chart source reference limit reached");
+        if(!staged->pins.push(owner,err)){drop_source(owner);return false;}
         if(!staged->ordered.push(previous.ordered[i],err))return false;
         staged->aliases[i]=previous.aliases[i];
         if(!copies.note(previous.memory,sizeof(source_owner*)+sizeof(rs_fold*)+sizeof(uint64_t),err))return false;
@@ -971,9 +997,15 @@ bool append(version*& out,const version& previous,const rs_fold& incoming,memory
         staged->cuts[p]=previous.cuts[p];staged->hierarchy[p]=previous.hierarchy[p];
         staged->postorder[p]=previous.postorder[p];
         if(!copies.note(previous.memory,2*sizeof(uint64_t)+sizeof(rs_chart_hierarchy_metrics),err))return false;
-        if(!dirty[p]){staged->families[p]=previous.families[p];++staged->families[p]->refs;++report.reused_families;
+        if(!dirty[p]){auto* family=previous.families[p];
+          if(!ogi::confined_ref_count_ops::try_retain(family->refs))
+            return fail(err,errc::resource_limit,p,"retained chart family reference limit reached");
+          staged->families[p]=family;++report.reused_families;
           if(!copies.note(previous.memory,sizeof(family_owner*),err))return false;}
-        if(!closure[p]){staged->fragments[p]=previous.fragments[p];++staged->fragments[p]->refs;++report.reused_ports;
+        if(!closure[p]){auto* fragment=previous.fragments[p];
+          if(!ogi::confined_ref_count_ops::try_retain(fragment->refs))
+            return fail(err,errc::resource_limit,p,"retained chart fragment reference limit reached");
+          staged->fragments[p]=fragment;++report.reused_ports;
           if(!copies.note(previous.memory,sizeof(fragment_owner*),err))return false;}
       }
     }
@@ -996,7 +1028,10 @@ bool append(version*& out,const version& previous,const rs_fold& incoming,memory
         if(!staged->compile_fragment(none,work,copies))return false;
         report.root_rebuilt=true;
         report.compiled_nodes_new+=staged->outside->data.grammar.nodes.size();
-      }else{staged->outside=previous.outside;++staged->outside->refs;
+      }else{auto* outside=previous.outside;
+        if(!ogi::confined_ref_count_ops::try_retain(outside->refs))
+          return fail(err,errc::resource_limit,0,"retained chart outside reference limit reached");
+        staged->outside=outside;
         if(!copies.note(previous.memory,sizeof(fragment_owner*),err))return false;}
       if(!staged->summarize(work))return false;
       report.compiled_nodes_shared=staged->shape[0]-report.compiled_nodes_new;
@@ -2727,5 +2762,2091 @@ rs_scaffold_outcome rs_part_family::chart_prefix_fanout(const rs_fold& carrier,c
     rs_chart_fanout_metrics& report,error& err,rs_chart_fanout_trace* trace) noexcept {
   return chart_fanout_selected(carrier,sources,source_count,nullptr,0,&band,parent_count,parent_ordinal,max_children,destination,
     output,memory,query,limits,report,err,trace);
+}
+namespace rs_conditional_chart_detail {
+namespace {
+using source_owner=rs_chart_builder_detail::source_owner;
+using fragment_owner=rs_chart_builder_detail::fragment_owner;
+using copy_scope=rs_chart_builder_detail::copy_scope;
+using phase_scope=rs_chart_builder_detail::phase_scope;
+using access=rs_chart_builder_detail::version;
+struct count {uint64_t value{1};
+bool available{true};
+};
+count product(count a,count b) noexcept {
+  if((a.available&&!a.value)||(b.available&&!b.value))return {0,true};
+  count out{};
+  out.available=a.available&&b.available&&checked_mul(a.value,b.value,out.value);
+  if(!out.available)out.value=0;
+  return out;
+}
+count sum(count a,count b) noexcept {
+  count out{};
+  out.available=a.available&&b.available&&checked_add(a.value,b.value,out.value);
+  if(!out.available)out.value=0;
+  return out;
+}
+struct context_record {
+  uint64_t source{},preorder{};
+  buffer<rs_conditional_annotation> nodes;
+  explicit context_record(memory_budget& m) noexcept:nodes{m,true}{}
+};
+struct partition_record {
+  uint64_t source{},root[2]{},leaves[2]{};
+  buffer<context_record*> sides[2];
+  explicit partition_record(memory_budget& m) noexcept
+    :sides{buffer<context_record*>{m,true},buffer<context_record*>{m,true}}{}
+};
+struct family_record {
+  memory_budget& memory;
+  uint64_t refs{1},revision{};
+  buffer<partition_record*> parts;
+  explicit family_record(memory_budget& m,uint64_t r) noexcept:memory{m},revision{r},parts{m,true}{}
+  ~family_record(){for(auto* p:parts){for(auto& side:p->sides)for(auto* c:side){c->~context_record();
+  memory.deallocate(c);
+  }
+    p->~partition_record();
+    memory.deallocate(p);
+    }}
+};
+struct normalization_scope {
+  rs_conditional_chart_update_metrics& report;
+  ~normalization_scope(){auto& r=report.update;
+    // Normalization is compiled-language work even when discovered while
+    // constructing a persistent family. Keep the existing phase sum exact.
+    r.family_work-=report.normalization_work;
+    r.compile_work+=report.normalization_work;
+  }
+};
+void drop_family(family_record*& p) noexcept {
+  if(!p)return;
+  auto* old=ogi::exchange(p,nullptr);
+  if(!ogi::confined_ref_count_ops::release_last(old->refs))return;
+  auto& m=old->memory;
+  old->~family_record();
+  m.deallocate(old);
+}
+bool note(memory_budget& m,uint64_t bytes,meter& work,copy_scope& copies) noexcept {
+  return work.take()&&copies.note(m,bytes,work.err);
+}
+// Only values are copied; owner pointers are acquired separately before slots.
+bool copy_context(context_record& out,const context_record& in,memory_budget& m,meter& work,copy_scope& copies) noexcept {
+  out.source=in.source;
+  out.preorder=in.preorder;
+  for(const auto& node:in.nodes)
+    if(!work.take()||!out.nodes.push(node,work.err)||!copies.note(m,sizeof(node),work.err))return false;
+  return true;
+}
+bool same_context(const context_record& a,const context_record& b,meter& work,bool& equal) noexcept {
+  equal=false;
+  if(!work.take())return false;
+  if(a.nodes.size()!=b.nodes.size())return true;
+  for(size_t i=0;i<a.nodes.size();++i){if(!work.take())return false;
+    const auto& x=a.nodes[i];
+    const auto& y=b.nodes[i];
+    if(x.kind!=y.kind||x.value!=y.value||x.left!=y.left||x.right!=y.right)return true;
+    }
+  equal=true;
+  return true;
+}
+}
+struct version {
+  memory_budget& memory;
+  uint64_t refs{1};
+  configuration cfg{};
+  buffer<source_owner*> pins;
+  buffer<const rs_fold*> ordered;
+  buffer<uint64_t> aliases;
+  buffer<rs_conditional_port_metrics> ports;
+  buffer<family_record*> families;
+  buffer<fragment_owner*> fragments;
+  fragment_owner* outside{};
+  buffer<rs_conditional_annotation> outside_tree;
+  buffer<count> words;
+  count total{};
+  uint64_t shape[4]{};
+  explicit version(memory_budget& m) noexcept:memory{m},pins{m,true},ordered{m,true},aliases{m,true},
+    ports{m,true},families{m,true},fragments{m,true},outside_tree{m,true},words{m,true}{}
+  ~version(){rs_chart_builder_detail::drop_fragment(outside);
+    for(auto*& f:fragments)rs_chart_builder_detail::drop_fragment(f);
+    for(auto*& f:families)drop_family(f);
+    for(auto*& p:pins)rs_chart_builder_detail::drop_source(p);
+    }
+};
+void release(version*& p) noexcept {
+  if(!p)return;
+  auto* old=ogi::exchange(p,nullptr);
+  if(!ogi::confined_ref_count_ops::release_last(old->refs))return;
+  auto& m=old->memory;
+  old->~version();
+  m.deallocate(old);
+}
+bool uses_budget(const version& v,const memory_budget* m) noexcept {
+  if(m==&v.memory)return true;
+  for(const auto* s:v.ordered)if(access::uses(*s,m))return true;
+  return false;
+}
+bool io_sources(const rs_fold& carrier,const rs_fold* const* donors,size_t n,
+    const memory_budget* const* roles,size_t role_count,error& err) noexcept {
+  if(!access::fixed(carrier)||(n&&!donors)||(role_count&&!roles))
+    return fail(err,errc::invalid_graph,0,"conditional chart needs ready fixed sources and budget roles");
+  if(!n||n>64)return fail(err,errc::resource_limit,n,"conditional chart donor count is outside its limit");
+  for(size_t i=0;i<role_count;++i){
+    if(!roles[i]||access::uses(carrier,roles[i]))return fail(err,errc::invalid_graph,i,"conditional chart role aliases carrier backing");
+    for(size_t j=0;j<i;++j)if(roles[i]==roles[j])return fail(err,errc::invalid_graph,i,"conditional chart roles must be distinct");
+  }
+  for(size_t s=0;s<n;++s){if(!donors[s]||!access::fixed(*donors[s]))
+      return fail(err,errc::unsupported,s,"conditional chart contributor must be fixed");
+    for(size_t i=0;i<role_count;++i)if(access::uses(*donors[s],roles[i]))
+      return fail(err,errc::invalid_graph,s,"conditional chart role aliases contributor backing");
+      }
+  return true;
+}
+namespace {
+bool allocate_version(version*& out,memory_budget& m,meter& work) noexcept {
+  if(!work.take(2))return false;
+  void* p=m.allocate(sizeof(version),work.err);
+  if(!p)return false;
+  out=::new(p) version{m};
+  return true;
+}
+bool index_source(version& v,const rs_fold& input,source_owner*& out,meter& work,copy_scope& copies) noexcept {
+  if(!work.take(2))return false;
+  void* p=v.memory.allocate(sizeof(source_owner),work.err);
+  if(!p)return false;
+  out=::new(p) source_owner{v.memory};
+  if(!out->map.source.share_from(input,work.err)||!copies.note(v.memory,sizeof(rs_fold*),work.err))return false;
+  rs_scaffold_metrics r{};
+  const bool ok=walk_tree(out->map.source,out->map.tree,v.memory,work,r);
+  return copies.nested(r.source_copy_bytes,work.err)&&ok;
+}
+bool set_ports(const version& v,source_owner& owner,meter& work) noexcept {
+  auto& map=owner.map;
+  if(!map.ports.resize(size_t(map.source.node_count()),work.err))return false;
+  for(auto& p:map.ports){if(!work.take())return false;
+  p=none;
+  }
+  for(size_t p=0;p<v.ports.size();++p){uint64_t found{};
+    if(!locate(*v.ordered[0],v.ports[p].carrier_cut,map.source,map.tree,found,work))return false;
+    if(found==none){if(v.ports[p].role==rs_conditional_port_role::mandatory)
+        return fail(work.err,errc::unsupported,p,"conditional chart contributor removes a mandatory clade");
+      continue;
+      }
+    map.ports[size_t(found)]=p;
+    }
+  return work.take(0);
+}
+bool make_plan(version& v,const rs_conditional_port_spec* input,size_t n,meter& work,copy_scope& copies) noexcept {
+  if((n&&!input)||!v.cfg.band.min_leaves||v.cfg.band.min_leaves>v.cfg.band.max_leaves)
+    return fail(work.err,errc::invalid_graph,0,"conditional chart plan span or band is invalid");
+  const auto& carrier=*v.ordered[0];
+  const auto& tree=v.pins[0]->map.tree;
+  for(size_t i=0;i<n;++i){if(!work.take())return false;
+  const auto& p=input[i];
+  const auto* node=carrier.node(p.carrier_cut);
+    if(!node||p.carrier_cut==carrier.root()||node->logical_leaf!=none||node->clade.count<v.cfg.band.min_leaves||node->clade.count>v.cfg.band.max_leaves||
+       (p.role!=rs_conditional_port_role::mandatory&&p.role!=rs_conditional_port_role::optional))
+      return fail(work.err,errc::invalid_graph,i,"conditional chart plan needs proper internal clades in its band");
+    for(size_t j=0;j<i;++j){if(!work.take())return false;
+    if(input[j].carrier_cut==p.carrier_cut)
+        return fail(work.err,errc::invalid_graph,i,"conditional chart plan repeats a clade");
+        }}
+  for(size_t order=0;order<tree.preorder.size();++order){if(!work.take())return false;
+    const auto id=tree.preorder[order];
+    for(size_t i=0;i<n;++i){if(!work.take())return false;
+    if(input[i].carrier_cut!=id)continue;
+      rs_conditional_port_metrics p{};
+      p.ordinal=v.ports.size();
+      p.carrier_preorder=order;
+      p.carrier_cut=id;
+      p.depth=1;
+      p.leaves=carrier.node(id)->clade.count;
+      p.role=input[i].role;
+      auto ancestor=tree.parent[size_t(id)];
+      while(ancestor!=carrier.root()){
+        if(!work.take())return false;
+        bool found{};
+        for(size_t j=0;j<v.ports.size();++j){if(!work.take())return false;
+        if(v.ports[j].carrier_cut==ancestor){p.parent=j;
+        p.depth=v.ports[j].depth+1;
+        found=true;
+        break;
+        }}
+        if(found)break;
+        ancestor=tree.parent[size_t(ancestor)];
+        }
+      if(!v.ports.push(p,work.err)||!copies.note(v.memory,sizeof(p),work.err))return false;
+      if(p.role==rs_conditional_port_role::mandatory)++v.cfg.mandatory;
+      else ++v.cfg.optional;
+    }}
+  if(v.ports.size()!=n)return fail(work.err,errc::invalid_graph,0,"conditional chart plan includes an unreachable clade");
+  for(size_t p=0;p<n;++p){if(!work.take())return false;
+    if(v.ports[p].role!=rs_conditional_port_role::optional)continue;
+    const auto parent=v.ports[p].parent;
+    if(parent==none||v.ports[size_t(parent)].role!=rs_conditional_port_role::mandatory)
+      return fail(work.err,errc::invalid_graph,p,"optional chart clade needs an immediate mandatory parent");
+    for(size_t q=p+1;q<n;++q){if(!work.take())return false;
+      auto a=v.ports[q].parent;
+      while(a!=none){if(!work.take())return false;
+        if(a==p)
+          return fail(work.err,errc::invalid_graph,p,"optional chart clade cannot have selected descendants");
+        a=v.ports[size_t(a)].parent;
+      }}
+  }
+  return true;
+}
+bool annotate(const version& v,const source_map& source,uint64_t root,uint64_t owner,
+    context_record& out,memory_budget& memory,meter& work,copy_scope& copies) noexcept {
+  struct frame {uint64_t node{},child[2]{},ready[2]{},next{};
+  bool initialized{};
+  };
+  buffer<frame> pending{memory,true};
+  for(size_t i=0;i<source.tree.preorder.size();++i){if(!work.take())return false;
+  if(source.tree.preorder[i]==root){out.preorder=i;
+  break;
+  }}
+  if(!pending.push({root},work.err)||!copies.note(memory,sizeof(frame),work.err))return false;
+  const auto finish=[&](rs_conditional_annotation node) noexcept {
+    const auto id=out.nodes.size();
+    if(!out.nodes.push(node,work.err)||!copies.note(memory,sizeof(node),work.err))return false;
+    pending.pop();
+    if(!pending.empty())pending[pending.size()-1].ready[pending[pending.size()-1].next-1]=id;
+    return true;
+  };
+  while(!pending.empty()){
+    if(!work.take())return false;
+    auto& f=pending[pending.size()-1];
+    if(!f.initialized){
+      if(f.node>=source.ports.size())return fail(work.err,errc::invalid_graph,f.node,"conditional context source is unavailable");
+      const auto p=source.ports[size_t(f.node)];
+      if(p!=none){if(p==owner||v.ports[size_t(p)].parent!=owner)
+          return fail(work.err,errc::invalid_graph,p,"conditional context reference is not an immediate selected child");
+        if(!finish({rs_conditional_annotation_kind::selected_reference,p,0,0}))return false;
+        continue;
+        }
+      const auto* node=source.source.node(f.node);
+      if(!node)return fail(work.err,errc::invalid_graph,f.node,"conditional context node is absent");
+      if(node->logical_leaf!=none){if(!finish({rs_conditional_annotation_kind::logical_leaf,node->logical_leaf,0,0}))return false;
+      continue;
+      }
+      if(!children(source.source,f.node,f.child,work))return false;
+      f.initialized=true;
+    }
+    if(f.next<2){const auto child=f.child[f.next++];
+    if(!pending.push({child},work.err)||!copies.note(memory,sizeof(frame),work.err))return false;
+    }
+    else if(!finish({rs_conditional_annotation_kind::binary,0,f.ready[0],f.ready[1]}))return false;
+  }
+  return work.take(0);
+}
+bool new_family(family_record*& out,memory_budget& m,uint64_t revision,meter& work) noexcept {
+  if(!work.take(2))return false;
+  void* p=m.allocate(sizeof(family_record),work.err);
+  if(!p)return false;
+  out=::new(p) family_record{m,revision};
+  return true;
+}
+bool new_partition(family_record& f,partition_record*& out,meter& work,copy_scope& copies) noexcept {
+  if(!work.take(2))return false;
+  void* p=f.memory.allocate(sizeof(partition_record),work.err);
+  if(!p)return false;
+  out=::new(p) partition_record{f.memory};
+  if(!f.parts.push(out,work.err)){out->~partition_record();
+  f.memory.deallocate(out);
+  out=nullptr;
+  return false;
+  }
+  return copies.note(f.memory,sizeof(out),work.err);
+}
+bool append_context(family_record& f,partition_record& p,unsigned side,const context_record& in,
+    meter& work,copy_scope& copies,rs_conditional_chart_update_metrics& report) noexcept {
+  if(!work.take(2))return false;
+  void* raw=f.memory.allocate(sizeof(context_record),work.err);
+  if(!raw)return false;
+  auto* c=::new(raw) context_record{f.memory};
+  ++report.canonical_contexts;
+  if(!p.sides[side].push(c,work.err)){c->~context_record();
+  f.memory.deallocate(c);
+  return false;
+  }
+  return copies.note(f.memory,sizeof(c),work.err)&&copy_context(*c,in,f.memory,work,copies);
+}
+bool clone_family(family_record*& out,const family_record& old,memory_budget& m,uint64_t revision,
+    meter& work,copy_scope& copies,rs_conditional_chart_update_metrics& report) noexcept {
+  if(!new_family(out,m,revision,work))return false;
+  for(const auto* in:old.parts){partition_record* p{};
+  if(!new_partition(*out,p,work,copies))return false;
+    p->source=in->source;
+    for(unsigned s=0;s<2;++s){p->root[s]=in->root[s];
+    p->leaves[s]=in->leaves[s];
+      for(const auto* c:in->sides[s])if(!append_context(*out,*p,s,*c,work,copies,report))return false;
+      }}
+  return true;
+}
+bool local_count(const family_record& f,uint64_t& total,meter& work,uint64_t limit) noexcept {
+  total=0;
+  for(const auto* p:f.parts){if(!work.take())return false;
+  uint64_t words{};
+    if(!checked_mul(p->sides[0].size(),p->sides[1].size(),words)||!checked_add(total,words,total))
+      return fail(work.err,errc::overflow,0,"conditional local selector count overflows");
+      }
+  return total<=limit||fail(work.err,errc::resource_limit,total,"conditional local selector limit reached");
+}
+bool add_source_family(version& v,size_t port,uint64_t source_index,memory_budget& query,meter& work,
+    copy_scope& copies,rs_conditional_chart_update_metrics& report,bool& changed) noexcept {
+  auto& source=v.pins[size_t(source_index)]->map;
+  uint64_t cut=none;
+  for(size_t i=0;i<source.ports.size();++i){if(!work.take())return false;
+  if(source.ports[i]==port){cut=i;
+  break;
+  }}
+  if(cut==none){changed=false;
+  return true;
+  }
+  uint64_t roots[2]{};
+  if(!children(source.source,cut,roots,work))return false;
+  context_record candidates[2]{context_record{query},context_record{query}};
+  const auto normalization_begin=work.work;
+  for(unsigned s=0;s<2;++s){candidates[s].source=source_index;
+  ++report.candidate_contexts;
+    if(!annotate(v,source,roots[s],port,candidates[s],query,work,copies)){
+      report.normalization_work+=work.work-normalization_begin;
+      return false;
+      }}
+  report.normalization_work+=work.work-normalization_begin;
+  auto*& family=v.families[port];
+  partition_record* part{};
+  size_t ordinal{};
+  for(size_t p=0;p<family->parts.size();++p){if(!work.take())return false;
+  bool equal=true;
+    const auto* row=family->parts[p];
+    for(unsigned s=0;s<2&&equal;++s)
+      if(!same_clade(*v.ordered[size_t(row->source)],row->root[s],source.source,roots[s],equal,work))return false;
+    if(equal){part=family->parts[p];
+    ordinal=p;
+    break;
+    }}
+  bool fresh[2]{true,true};
+  if(part)for(unsigned s=0;s<2;++s)for(const auto* c:part->sides[s]){bool equal{};
+    if(!same_context(*c,candidates[s],work,equal))return false;
+    if(equal){fresh[s]=false;
+    break;
+    }}
+  changed=!part||fresh[0]||fresh[1];
+  if(!changed)return true;
+  if(family->refs>1){family_record* replacement{};
+    if(!clone_family(replacement,*family,v.memory,v.cfg.number,work,copies,report)){drop_family(replacement);
+    return false;
+    }
+    drop_family(family);
+    family=replacement;
+    part=part?family->parts[ordinal]:nullptr;
+    }
+  family->revision=v.cfg.number;
+  if(!part){if(!new_partition(*family,part,work,copies))return false;
+  part->source=source_index;
+    for(unsigned s=0;s<2;++s){part->root[s]=roots[s];
+    part->leaves[s]=source.source.node(roots[s])->clade.count;
+    }}
+  for(unsigned s=0;s<2;++s)if(fresh[s]){
+    if(part->sides[s].size()>=v.cfg.limits.max_options)
+      return fail(work.err,errc::resource_limit,port,"conditional slot context limit reached");
+    if(!append_context(*family,*part,s,candidates[s],work,copies,report))return false;
+    }
+  uint64_t selectors{};
+  return local_count(*family,selectors,work,v.cfg.limits.max_derivations);
+}
+count context_count(const version& v,const context_record& context) noexcept {
+  count result{};
+  for(const auto& n:context.nodes)if(n.kind==rs_conditional_annotation_kind::selected_reference)
+    result=product(result,v.words[size_t(n.value)]);
+  return result;
+}
+count side_count(const version& v,const partition_record& p,unsigned side) noexcept {
+  count total{0,true};
+  for(const auto* c:p.sides[side])total=sum(total,context_count(v,*c));
+  return total;
+}
+bool summarize(version& v,meter& work) noexcept {
+  if(!v.words.resize(v.ports.size(),work.err))return false;
+  for(size_t p=v.ports.size();p-- >0;){if(!work.take())return false;
+  count total{0,true};
+  uint64_t local{};
+    for(const auto* part:v.families[p]->parts){if(!work.take())return false;
+      for(const auto& side:part->sides)for(const auto* c:side){if(!work.take())return false;
+        for(const auto& node:c->nodes){(void)node;
+        if(!work.take())return false;
+        }}
+      total=sum(total,product(side_count(v,*part,0),side_count(v,*part,1)));
+      }
+    if(!local_count(*v.families[p],local,work,v.cfg.limits.max_derivations))return false;
+    v.words[p]=total;
+    auto& row=v.ports[p];
+    row.partitions=v.families[p]->parts.size();
+    row.local_selectors=local;
+    row.active_words=total.value;
+    row.active_words_available=total.available;
+    row.family_revision=v.families[p]->revision;
+    row.compiled_revision=v.fragments[p]->revision;
+  }
+  v.total={};
+  for(size_t p=0;p<v.ports.size();++p){if(!work.take())return false;
+  if(v.ports[p].parent==none)v.total=product(v.total,v.words[p]);
+  }
+  for(unsigned i=0;i<4;++i)v.shape[i]=0;
+  for(size_t p=0;p<=v.fragments.size();++p){if(!work.take())return false;
+  const auto* f=p==v.fragments.size()?v.outside:v.fragments[p];
+    const auto& g=f->data.grammar;
+    uint64_t shape[]{g.nodes.size(),g.partitions.size(),g.slots.size(),g.children.size()};
+    for(unsigned i=0;i<4;++i)if(!checked_add(v.shape[i],shape[i],v.shape[i]))return fail(work.err,errc::overflow,p,"conditional compiled extent overflows");
+    }
+  return true;
+}
+bool compile_annotations(const buffer<rs_conditional_annotation>& nodes,chart_query& data,uint64_t& root,
+    meter& work,rs_chart_metrics& report) noexcept {
+  buffer<uint64_t> ids{data.grammar.memory,true};
+  for(size_t i=0;i<nodes.size();++i){if(!work.take())return false;
+  const auto& n=nodes[i];
+  uint64_t id{};
+    if(n.kind==rs_conditional_annotation_kind::selected_reference)id=external_port|n.value;
+    else if(n.kind==rs_conditional_annotation_kind::logical_leaf){if(!append_node(data,n.value,nullptr,0,id,work,report.bounds))return false;
+    }
+    else{if(n.left>=i||n.right>=i)return fail(work.err,errc::invalid_graph,i,"conditional annotation child order differs");
+      uint64_t children[]{ids[size_t(n.left)],ids[size_t(n.right)]};
+      if(!append_node(data,none,children,2,id,work,report.bounds))return false;
+      }
+    if(!ids.push(id,work.err)||!copied(data.grammar.memory,sizeof(id),report.bounds,work.err))return false;
+    root=id;
+  }
+  return !nodes.empty()||fail(work.err,errc::invalid_graph,0,"conditional annotation is empty");
+}
+bool compile_fragment(version& v,uint64_t p,meter& work,copy_scope& copies) noexcept {
+  if(!work.take(2))return false;
+  void* raw=v.memory.allocate(sizeof(fragment_owner),work.err);
+  if(!raw)return false;
+  auto* f=::new(raw) fragment_owner{v.memory,v.cfg.number};
+  if(p==none)v.outside=f;
+  else v.fragments[size_t(p)]=f;
+  auto& data=f->data;
+  data.fragment_mode=true;
+  data.external_count=v.ports.size();
+  rs_chart_metrics report{};
+  if(p==none){if(!compile_annotations(v.outside_tree,data,data.root,work,report))return false;
+    if(data.root&external_port)return fail(work.err,errc::invalid_graph,0,"conditional outside root is selected");
+    data.grammar.nodes[size_t(data.root)].output_root=true;
+  }else{
+    domain local{v.memory};
+    rs_scaffold_detail::port row{};
+    row.partition_count=v.families[size_t(p)]->parts.size();
+    if(!local.ports.push(row,work.err)||!copies.note(v.memory,sizeof(row),work.err))return false;
+    for(const auto* part:v.families[size_t(p)]->parts){rs_scaffold_detail::partition q{};
+      for(unsigned s=0;s<2;++s){q.begin[s]=data.option_roots.size();
+      q.count[s]=part->sides[s].size();
+        for(const auto* c:part->sides[s]){uint64_t root{};
+        if(!compile_annotations(c->nodes,data,root,work,report)||
+             !data.option_roots.push(root,work.err)||!copies.note(v.memory,sizeof(root),work.err))return false;
+             }}
+      if(!local.partitions.push(q,work.err)||!copies.note(v.memory,sizeof(q),work.err))return false;
+    }
+    if(!compile_port_choices(local,data,0,data.root,work,report))return false;
+  }
+  if(!copies.nested(report.bounds.source_copy_bytes,work.err))return false;
+  for(const auto child:data.grammar.children){if(!(child&external_port))continue;
+  if(!work.take())return false;
+    const auto ordinal=child&~external_port;
+    if(ordinal>=v.fragments.size()||!v.fragments[size_t(ordinal)])
+      return fail(work.err,errc::invalid_graph,ordinal,"conditional child fragment is unavailable");
+    auto* dependency=v.fragments[size_t(ordinal)];
+    bool seen{};
+    for(auto* old:f->dependencies){if(!work.take())return false;
+    if(old==dependency){seen=true;
+    break;
+    }}
+    if(seen)continue;
+    if(!ogi::confined_ref_count_ops::try_retain(dependency->refs))return fail(work.err,errc::resource_limit,ordinal,"conditional fragment reference limit reached");
+    if(!f->dependencies.push(dependency,work.err)){rs_chart_builder_detail::drop_fragment(dependency);
+    return false;
+    }
+    if(!copies.note(v.memory,sizeof(dependency),work.err))return false;
+  }
+  if(!rs_chart_builder_detail::validate_fragment(*f,v.ports.size(),p==none,work))return false;
+  data.option_roots=buffer<uint64_t>{v.memory,true};
+  return true;
+}
+rs_part_family_limits clamp(rs_part_family_limits l) noexcept {
+  const rs_part_family_limits cap{};
+  if(l.max_sources>cap.max_sources)l.max_sources=cap.max_sources;
+  if(l.max_options>cap.max_options)l.max_options=cap.max_options;
+  if(l.max_derivations>cap.max_derivations)l.max_derivations=cap.max_derivations;
+  return l;
+}
+bool compatible(const rs_fold& carrier,const rs_fold& donor,memory_budget& query,meter& work) noexcept {
+  if(!work.take())return false;
+  rs_compat_metrics r{};
+  const bool ok=carrier.compatible_with(donor,query,{work.limits.work.max_work-work.work},r,work.err);
+  if(!rs_chart_builder_detail::absorb(work,r.work)||!ok||!work.take(0))return false;
+  return r.compatible||fail(work.err,errc::unsupported,0,"conditional chart observations or policy differ");
+}
+bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,size_t n,
+    const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,const uint64_t* aliases,
+    memory_budget& memory,memory_budget& query,rs_part_family_limits limits,
+    rs_conditional_chart_update_metrics& report,error& err,const saved_plan* saved=nullptr) noexcept {
+  limits=clamp(limits);
+  rs_envelope_limits allowance{.work=limits.kernel.work,.max_classes=limits.kernel.max_classes,
+    .tile_classes=limits.kernel.tile_classes,.cancellation=limits.kernel.cancellation,.retain_rows=false};
+  auto& r=report.update;
+  meter work{allowance,r.work,r.cancelled,err};
+  copy_scope copies{memory,query,r};
+  normalization_scope normalization{report};
+  version* v{};
+  const bool ok=[&]() noexcept {
+    if(n>limits.max_sources||!limits.kernel.tile_classes||!limits.max_options||!limits.max_derivations||
+       !carrier.observations().class_count()||carrier.observations().class_count()>limits.kernel.max_classes)
+      return fail(err,errc::resource_limit,n,"conditional chart capacity is unavailable");
+    {phase_scope phase{r.work,r.compatibility_work};
+    for(size_t i=0;i<n;++i)if(!compatible(carrier,*donors[i],query,work))return false;
+    }
+    {phase_scope phase{r.work,r.control_work};
+    if(!allocate_version(v,memory,work))return false;
+      v->cfg={band,limits,1,n,n,memory.limit(),0,0};
+      v->cfg.limits.kernel.cancellation={};
+      }
+    {phase_scope phase{r.work,r.index_work};
+      for(size_t i=0;i<=n;++i){const auto& input=i?*donors[i-1]:carrier;
+      uint64_t representative=i;
+        if(aliases){representative=aliases[i];
+        if(representative>i||aliases[size_t(representative)]!=representative)
+            return fail(err,errc::invalid_graph,i,"conditional source alias is not canonical");
+            }
+        else for(size_t j=0;j<i;++j){if(!work.take())return false;
+        if(v->ordered[j]->shares_backing(input)){representative=v->aliases[j];
+        break;
+        }}
+        source_owner* owner{};
+        if(representative<i){owner=v->pins[size_t(representative)];
+        if(!ogi::confined_ref_count_ops::try_retain(owner->refs))
+            return fail(err,errc::resource_limit,i,"conditional source reference limit reached");
+            }
+        else if(!index_source(*v,input,owner,work,copies)){rs_chart_builder_detail::drop_source(owner);
+        return false;
+        }
+        if(!v->pins.push(owner,err)){rs_chart_builder_detail::drop_source(owner);
+        return false;
+        }
+        if(!v->ordered.push(&owner->map.source,err)||!v->aliases.push(representative,err)||
+           !note(memory,sizeof(owner)+sizeof(rs_fold*)+sizeof(uint64_t),work,copies))return false;
+        if(representative==i)++r.new_source_maps;
+      }}
+    {phase_scope phase{r.work,r.selection_work};
+    if(!make_plan(*v,plan,plan_count,work,copies))return false;
+      if(saved){
+        if(saved->port_count!=v->ports.size()||(saved->port_count&&(!saved->ports||!saved->member_offsets))||
+           (saved->member_count&&!saved->members))return fail(err,errc::invalid_graph,0,"conditional saved plan span differs");
+        uint64_t offset{};
+        for(size_t p=0;p<saved->port_count;++p){if(!work.take())return false;
+        const auto& a=v->ports[p];
+        const auto& b=saved->ports[p];
+          if(saved->member_offsets[p]!=offset||a.ordinal!=b.ordinal||a.carrier_preorder!=b.carrier_preorder||a.parent!=b.parent||
+             a.depth!=b.depth||a.leaves!=b.leaves||a.role!=b.role||a.leaves>saved->member_count-offset)
+            return fail(err,errc::invalid_graph,p,"conditional saved plan does not match current caller plan");
+          auto cursor=carrier.begin_clade(a.carrier_cut);
+          for(uint64_t i=0;i<a.leaves;++i){uint64_t member{};
+            if(!work.take()||!carrier.next_clade(cursor,member))return false;
+            if(saved->members[size_t(offset+i)]!=member)return fail(err,errc::invalid_graph,p,"conditional saved plan members differ");
+            }
+          offset+=a.leaves;
+        }
+        if(offset!=saved->member_count||(saved->port_count&&saved->member_offsets[saved->port_count]!=offset))
+          return fail(err,errc::invalid_graph,0,"conditional saved plan member extent differs");
+      }
+      for(size_t i=0;i<v->pins.size();++i)if(v->aliases[i]==i&&!set_ports(*v,*v->pins[i],work))return false;
+      if(!v->families.resize(plan_count,err)||!v->fragments.resize(plan_count,err))return false;
+      }
+    {phase_scope phase{r.work,r.family_work};
+    for(size_t p=0;p<plan_count;++p){
+        if(!new_family(v->families[p],memory,1,work))return false;
+        for(size_t i=0;i<v->pins.size();++i){bool changed{};
+        if(!add_source_family(*v,p,i,query,work,copies,report,changed))return false;
+        }
+        ++r.rebuilt_families;
+        }}
+    {phase_scope phase{r.work,r.compile_work};
+    context_record outside{query};
+      if(!annotate(*v,v->pins[0]->map,carrier.root(),none,outside,query,work,copies))return false;
+      for(const auto& node:outside.nodes)if(!v->outside_tree.push(node,err)||!note(memory,sizeof(node),work,copies))return false;
+      for(size_t p=plan_count;p-- >0;){if(!compile_fragment(*v,p,work,copies))return false;
+      ++r.rebuilt_ports;
+      }
+      if(!compile_fragment(*v,none,work,copies)||!summarize(*v,work))return false;
+      r.root_rebuilt=true;
+      r.compiled_nodes_new=v->shape[0];
+      r.changed_ports=plan_count;
+      }
+    return work.take(0);
+  }();
+  if(!ok){release(v);
+  return false;
+  }out=v;
+  return true;
+}
+bool append(version*& out,const version& old,const rs_fold& incoming,memory_budget& query,
+    rs_context_limits requested,rs_conditional_chart_update_metrics& report,error& err) noexcept {
+  auto limits=requested;
+  if(limits.work.max_work>old.cfg.limits.kernel.work.max_work)limits.work=old.cfg.limits.kernel.work;
+  if(limits.max_classes>old.cfg.limits.kernel.max_classes)limits.max_classes=old.cfg.limits.kernel.max_classes;
+  if(limits.tile_classes>old.cfg.limits.kernel.tile_classes)limits.tile_classes=old.cfg.limits.kernel.tile_classes;
+  rs_envelope_limits allowance{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,
+    .cancellation=limits.cancellation,.retain_rows=false};
+    auto& r=report.update;
+  meter work{allowance,r.work,r.cancelled,err};
+  copy_scope copies{old.memory,query,r};
+  normalization_scope normalization{report};
+  version* v{};
+  source_owner* incoming_owner{};
+  const bool ok=[&]() noexcept {
+    {phase_scope phase{r.work,r.compatibility_work};
+    if(!limits.tile_classes||old.ordered[0]->observations().class_count()>limits.max_classes)
+        return fail(err,errc::resource_limit,0,"conditional append pattern cap reached");
+      if(!compatible(*old.ordered[0],incoming,query,work))return false;
+      }
+    {phase_scope phase{r.work,r.index_work};
+    if(!index_source(const_cast<version&>(old),incoming,incoming_owner,work,copies)||!set_ports(old,*incoming_owner,work))return false;
+      r.new_source_maps=1;
+      r.reused_source_maps=old.ordered.size();
+      }
+    {phase_scope phase{r.work,r.delta_work};
+    for(const auto* source:old.ordered){bool equal{};
+        if(!rs_chart_builder_detail::same_shape(*source,source->root(),incoming,incoming.root(),query,work,copies,equal))return false;
+        if(equal){r.whole_duplicate=true;
+        r.reused_ports=r.reused_families=old.ports.size();
+        r.compiled_nodes_shared=old.shape[0];
+        return true;
+        }}
+      if(old.cfg.donors>=old.cfg.limits.max_sources||old.cfg.donors>=64)
+        return fail(err,errc::resource_limit,old.cfg.donors,"conditional donor limit reached");
+        }
+    {phase_scope phase{r.work,r.control_work};
+    if(!allocate_version(v,old.memory,work))return false;
+    v->cfg=old.cfg;
+      if(!checked_add(v->cfg.number,1,v->cfg.number))return fail(err,errc::overflow,0,"conditional version overflows");
+      ++v->cfg.donors;
+      for(size_t i=0;i<old.pins.size();++i){auto* p=old.pins[i];
+      if(!ogi::confined_ref_count_ops::try_retain(p->refs))
+          return fail(err,errc::resource_limit,i,"conditional source reference limit reached");
+        if(!v->pins.push(p,err)){rs_chart_builder_detail::drop_source(p);
+        return false;
+        }
+        if(!v->ordered.push(old.ordered[i],err)||!v->aliases.push(old.aliases[i],err)||!note(v->memory,sizeof(p)+sizeof(rs_fold*)+sizeof(uint64_t),work,copies))return false;
+        }
+      if(!v->pins.push(incoming_owner,err))return false;
+      incoming_owner=nullptr;
+      if(!v->ordered.push(&v->pins[v->pins.size()-1]->map.source,err)||!v->aliases.push(v->pins.size()-1,err)||
+         !note(v->memory,sizeof(source_owner*)+sizeof(rs_fold*)+sizeof(uint64_t),work,copies))return false;
+      for(const auto& p:old.ports)if(!v->ports.push(p,err)||!note(v->memory,sizeof(p),work,copies))return false;
+      if(!v->families.resize(old.families.size(),err)||!v->fragments.resize(old.fragments.size(),err))return false;
+      for(size_t p=0;p<old.families.size();++p){auto* f=old.families[p];
+        if(!ogi::confined_ref_count_ops::try_retain(f->refs))
+          return fail(err,errc::resource_limit,p,"conditional family reference limit reached");
+        v->families[p]=f;
+      }
+      for(const auto& node:old.outside_tree)if(!v->outside_tree.push(node,err)||!note(v->memory,sizeof(node),work,copies))return false;
+      }
+    buffer<uint8_t> closure{query,true};
+    if(!closure.resize(old.ports.size(),err))return false;
+    {phase_scope phase{r.work,r.family_work};
+    for(size_t p=0;p<old.ports.size();++p){bool changed{};
+        if(!add_source_family(*v,p,v->pins.size()-1,query,work,copies,report,changed))return false;
+        if(changed){++r.changed_ports;
+        ++r.rebuilt_families;
+        auto a=uint64_t(p);
+        while(a!=none){if(!work.take())return false;
+        closure[size_t(a)]=1;
+        a=v->ports[size_t(a)].parent;
+        }}
+        else ++r.reused_families;
+        }}
+    {phase_scope phase{r.work,r.compile_work};
+    for(size_t p=old.ports.size();p-- >0;){
+        if(closure[p]){if(!compile_fragment(*v,p,work,copies))return false;
+        ++r.rebuilt_ports;
+        r.compiled_nodes_new+=v->fragments[p]->data.grammar.nodes.size();
+        }
+        else{auto* f=old.fragments[p];
+          if(!ogi::confined_ref_count_ops::try_retain(f->refs))
+            return fail(err,errc::resource_limit,p,"conditional fragment reference limit reached");
+          v->fragments[p]=f;
+          ++r.reused_ports;
+          r.compiled_nodes_shared+=f->data.grammar.nodes.size();
+        }}
+      if(r.changed_ports){if(!compile_fragment(*v,none,work,copies))return false;
+      r.root_rebuilt=true;
+      r.compiled_nodes_new+=v->outside->data.grammar.nodes.size();
+      }
+      else{auto* f=old.outside;
+      if(!ogi::confined_ref_count_ops::try_retain(f->refs))return fail(err,errc::resource_limit,0,"conditional outside reference limit reached");
+        v->outside=f;
+        r.compiled_nodes_shared+=f->data.grammar.nodes.size();
+        }
+      if(!summarize(*v,work))return false;
+      }
+    r.changed=r.source_added=true;
+    r.domain_grew=r.changed_ports!=0;
+    return work.take(0);
+  }();
+  rs_chart_builder_detail::drop_source(incoming_owner);
+  if(!ok){release(v);
+  return false;
+  }out=v;
+  return true;
+}
+}
+bool describe(const version& v,rs_conditional_chart_metrics& out,error&) noexcept {
+  uint64_t partitions{},contexts{};
+  for(const auto* f:v.families)for(const auto* p:f->parts){++partitions;
+  contexts+=p->sides[0].size()+p->sides[1].size();
+  }
+  out.owner={v.cfg.number,v.cfg.donors,v.ports.size(),partitions,contexts,v.shape[0],v.shape[1],v.shape[2],v.shape[3],v.memory.current(),v.memory.peak(),true};
+  out.mandatory_ports=v.cfg.mandatory;
+  out.optional_ports=v.cfg.optional;
+  out.active_words=v.total.value;
+  out.active_words_available=v.total.available;
+  return true;
+}
+bool port(const version& v,uint64_t p,rs_conditional_port_metrics& out,error& err) noexcept {
+  if(p>=v.ports.size())return fail(err,errc::invalid_graph,p,"conditional port ordinal is unavailable");
+  out=v.ports[size_t(p)];
+  return true;
+}
+bool member(const version& v,uint64_t p,uint64_t ordinal,uint64_t& out,error& err) noexcept {
+  if(p>=v.ports.size()||ordinal>=v.ports[size_t(p)].leaves)return fail(err,errc::invalid_graph,p,"conditional port member is unavailable");
+  auto c=v.ordered[0]->begin_clade(v.ports[size_t(p)].carrier_cut);
+  uint64_t value{};
+  for(uint64_t i=0;i<=ordinal;++i)if(!v.ordered[0]->next_clade(c,value))return fail(err,errc::invalid_graph,p,"conditional port clade ended early");
+  out=value;
+  return true;
+}
+bool partition(const version& v,uint64_t p,uint64_t q,rs_conditional_partition_metrics& out,error& err) noexcept {
+  if(p>=v.families.size()||q>=v.families[size_t(p)]->parts.size())return fail(err,errc::invalid_graph,p,"conditional partition is unavailable");
+  const auto& row=*v.families[size_t(p)]->parts[size_t(q)];
+  const auto words=product(side_count(v,row,0),side_count(v,row,1));
+  out={q,{row.leaves[0],row.leaves[1]},{row.sides[0].size(),row.sides[1].size()},words.value,words.available};
+  return true;
+}
+bool partition_member(const version& v,uint64_t p,uint64_t q,uint64_t s,uint64_t ordinal,uint64_t& out,error& err) noexcept {
+  rs_conditional_partition_metrics ignored{};
+  if(!partition(v,p,q,ignored,err)||s>1)return s>1?fail(err,errc::invalid_graph,s,"conditional side is unavailable"):false;
+  const auto& row=*v.families[size_t(p)]->parts[size_t(q)];
+  if(ordinal>=row.leaves[s])return fail(err,errc::invalid_graph,ordinal,"conditional slot member is unavailable");
+  const auto& source=*v.ordered[size_t(row.source)];
+  auto cursor=source.begin_clade(row.root[s]);
+  uint64_t value{};
+  for(uint64_t i=0;i<=ordinal;++i)if(!source.next_clade(cursor,value))return fail(err,errc::invalid_graph,ordinal,"conditional slot clade ended early");
+  out=value;
+  return true;
+}
+namespace {
+const context_record* get_context(const version& v,uint64_t p,uint64_t q,uint64_t side,uint64_t c,error& err) noexcept {
+  if(p>=v.families.size()||q>=v.families[size_t(p)]->parts.size()||side>1||c>=v.families[size_t(p)]->parts[size_t(q)]->sides[side].size()){
+    fail(err,errc::invalid_graph,p,"conditional context is unavailable");
+    return nullptr;
+    }
+  return v.families[size_t(p)]->parts[size_t(q)]->sides[side][size_t(c)];
+}
+}
+bool context(const version& v,uint64_t p,uint64_t q,uint64_t side,uint64_t c,rs_conditional_context_metrics& out,error& err) noexcept {
+  const auto* row=get_context(v,p,q,side,c,err);
+  if(!row)return false;
+  uint64_t refs{};
+  for(const auto& n:row->nodes)refs+=n.kind==rs_conditional_annotation_kind::selected_reference;
+  const auto words=context_count(v,*row);
+  out={c,row->source,row->preorder,row->nodes.size(),refs,words.value,words.available};
+  return true;
+}
+bool context_node(const version& v,uint64_t p,uint64_t q,uint64_t side,uint64_t c,uint64_t n,rs_conditional_annotation& out,error& err) noexcept {
+  const auto* row=get_context(v,p,q,side,c,err);
+  if(!row)return false;
+  if(n>=row->nodes.size())return fail(err,errc::invalid_graph,n,"conditional annotation is unavailable");
+  out=row->nodes[size_t(n)];
+  return true;
+}
+uint64_t outside_nodes(const version& v) noexcept {return v.outside_tree.size();
+}
+bool outside_node(const version& v,uint64_t n,rs_conditional_annotation& out,error& err) noexcept {
+  if(n>=v.outside_tree.size())return fail(err,errc::invalid_graph,n,"conditional outside annotation is unavailable");
+  out=v.outside_tree[size_t(n)];
+  return true;
+}
+bool fragment(const version& v,uint64_t p,uint64_t (&out)[5],error& err) noexcept {
+  if(p!=none&&p>=v.fragments.size())return fail(err,errc::invalid_graph,p,"conditional fragment is unavailable");
+  const auto* f=p==none?v.outside:v.fragments[size_t(p)];
+  const auto& g=f->data.grammar;
+  out[0]=f->revision;
+  out[1]=g.nodes.size();
+  out[2]=g.partitions.size();
+  out[3]=g.slots.size();
+  out[4]=g.children.size();
+  return true;
+}
+bool local_selector(const version& v,const rs_conditional_chart_choice& c,uint64_t& out,error& err) noexcept {
+  if(c.port>=v.families.size()||c.partition>=v.families[size_t(c.port)]->parts.size())return fail(err,errc::invalid_graph,c.port,"conditional selector partition is unavailable");
+  uint64_t local{};
+  const auto& family=*v.families[size_t(c.port)];
+  for(size_t q=0;q<c.partition;++q)local+=family.parts[q]->sides[0].size()*family.parts[q]->sides[1].size();
+  const auto& p=*family.parts[size_t(c.partition)];
+  if(c.left>=p.sides[0].size()||c.right>=p.sides[1].size())
+    return fail(err,errc::invalid_graph,c.port,"conditional selector context is unavailable");
+  out=local+c.left*p.sides[1].size()+c.right;
+  return true;
+}
+bool local_choice(const version& v,uint64_t p,uint64_t local,rs_conditional_chart_choice& out,error& err) noexcept {
+  if(p>=v.families.size())return fail(err,errc::invalid_graph,p,"conditional selector port is unavailable");
+  const auto& f=*v.families[size_t(p)];
+  for(size_t q=0;q<f.parts.size();++q){const auto& row=*f.parts[q];
+  const auto words=row.sides[0].size()*row.sides[1].size();
+    if(local<words){out={p,q,local/row.sides[1].size(),local%row.sides[1].size()};
+    return true;
+    }local-=words;
+    }
+  return fail(err,errc::invalid_graph,p,"conditional local selector is out of range");
+}
+namespace {
+struct projection {
+  chart_query data;
+  buffer<rs_envelope_detail::node> original_ports;
+  buffer<rs_envelope_detail::slot> original_slots;
+  explicit projection(memory_budget& m) noexcept:data{m},original_ports{m,true},original_slots{m,true}{}
+};
+bool project(const version& v,projection& out,meter& work,uint64_t& copy_bytes) noexcept {
+  auto& data=out.data;
+  auto& target=data.grammar;
+  auto& memory=target.memory;
+  const auto record=[&](uint64_t bytes) noexcept {memory.note_copy(bytes);
+  return add(copy_bytes,bytes,work.err);
+  };
+  if(!data.port_nodes.resize(v.ports.size(),work.err))return false;
+  for(auto& p:data.port_nodes){if(!work.take())return false;
+  p=none;
+  }
+  const auto append=[&](const fragment_owner& f,uint64_t p) noexcept {
+    const auto& input=f.data.grammar;
+    const auto node_base=target.nodes.size(),partition_base=target.partitions.size();
+    const auto slot_base=target.slots.size(),child_base=target.children.size();
+    for(const auto& original:input.partitions){if(!work.take())return false;
+    auto row=original;
+    row.slots_begin+=slot_base;
+      if(!target.partitions.push(row,work.err)||!record(sizeof(row)))return false;
+      }
+    for(const auto& original:input.slots){if(!work.take())return false;
+    auto row=original;
+    row.children_begin+=child_base;
+      if(!target.slots.push(row,work.err)||!record(sizeof(row)))return false;
+      }
+    for(const auto original:input.children){if(!work.take())return false;
+    uint64_t child{};
+      if(original&external_port){const auto index=original&~external_port;
+        if(index>=data.port_nodes.size()||data.port_nodes[size_t(index)]==none)return fail(work.err,errc::invalid_graph,index,"conditional projection child is unavailable");
+        child=data.port_nodes[size_t(index)];
+        }else child=node_base+original;
+      if(!target.children.push(child,work.err)||!record(sizeof(child)))return false;
+      }
+    for(size_t i=0;i<input.nodes.size();++i){if(!work.take())return false;
+    auto row=input.nodes[i];
+    row.partitions_begin+=partition_base;
+    row.children_begin+=child_base;
+      if(!target.nodes.push(row,work.err)||!target.order.push(node_base+i,work.err)||!record(sizeof(row)+sizeof(uint64_t)))return false;
+      }
+    if(p==none)data.root=node_base+f.data.root;
+    else data.port_nodes[size_t(p)]=node_base+f.data.root;
+    return true;
+  };
+  for(size_t p=v.ports.size();p-- >0;)if(!append(*v.fragments[p],p))return false;
+  if(!append(*v.outside,none)||!target.seeds.push(data.root,work.err)||!record(sizeof(uint64_t)))return false;
+  for(const auto id:data.port_nodes)if(!work.take()||!out.original_ports.push(target.nodes[size_t(id)],work.err)||!record(sizeof(rs_envelope_detail::node)))return false;
+  for(const auto& slot:target.slots)if(!work.take()||!out.original_slots.push(slot,work.err)||!record(sizeof(slot)))return false;
+  rs_chart_metrics report{};
+  report.bounds.logical_leaves=v.ordered[0]->observations().leaf_count();
+  return validate_chart(data,work,report);
+}
+struct prefix_state {
+  buffer<uint8_t> state;
+  uint64_t next{none};
+  count first{0,true},words{};
+  bool complete{};
+  explicit prefix_state(memory_budget& m) noexcept:state{m,true}{}
+};
+count choice_words(const version& v,const rs_conditional_chart_choice& choice) noexcept {
+  const auto& p=*v.families[size_t(choice.port)]->parts[size_t(choice.partition)];
+  return product(context_count(v,*p.sides[0][size_t(choice.left)]),context_count(v,*p.sides[1][size_t(choice.right)]));
+}
+bool prefix(const version& v,const rs_conditional_chart_choice* choices,size_t n,prefix_state& out,meter& work) noexcept {
+  if((n&&!choices)||n>v.ports.size())return fail(work.err,errc::invalid_graph,n,"conditional prefix span is invalid");
+  if(!out.state.resize(v.ports.size(),work.err))return false;
+  for(size_t p=0;p<v.ports.size();++p){if(!work.take())return false;
+  out.state[p]=v.ports[p].parent==none?2:0;
+  }
+  size_t used{};
+  out.first={0,true};
+  out.next=none;
+  for(size_t p=0;p<v.ports.size();++p){if(!work.take())return false;
+    if(v.ports[p].parent!=none&&out.state[size_t(v.ports[p].parent)]==1)out.state[p]=1;
+    if(out.state[p]!=2)continue;
+    if(used==n){if(out.next==none)out.next=p;
+    continue;
+    }
+    if(out.next!=none||choices[used].port!=p)return fail(work.err,errc::invalid_graph,used,"conditional prefix must be the active canonical initial segment");
+    uint64_t local{};
+    if(!local_selector(v,choices[used],local,work.err))return false;
+    count preceding{0,true};
+    for(uint64_t i=0;i<local;++i){if(!work.take())return false;
+    rs_conditional_chart_choice c{};
+      if(!local_choice(v,p,i,c,work.err))return false;
+      const auto& row=*v.families[p]->parts[size_t(c.partition)];
+      const context_record* contexts[]{row.sides[0][size_t(c.left)],row.sides[1][size_t(c.right)]};
+      for(const auto* context:contexts)for(const auto& node:context->nodes){(void)node;
+      if(!work.take())return false;
+      }
+      preceding=sum(preceding,choice_words(v,c));
+      }
+    count rest{};
+    for(size_t q=p+1;q<v.ports.size();++q){if(!work.take())return false;
+    if(out.state[q]==2)rest=product(rest,v.words[q]);
+    }
+    out.first=sum(out.first,product(preceding,rest));
+    out.state[p]=3;
+    for(size_t q=p+1;q<v.ports.size();++q){if(!work.take())return false;
+    if(v.ports[q].parent==p)out.state[q]=1;
+    }
+    const auto& row=*v.families[p]->parts[size_t(choices[used].partition)];
+    const context_record* selected[]{row.sides[0][size_t(choices[used].left)],row.sides[1][size_t(choices[used].right)]};
+    for(const auto* c:selected)for(const auto& node:c->nodes){if(!work.take())return false;
+      if(node.kind==rs_conditional_annotation_kind::selected_reference){
+        if(node.value>=v.ports.size()||v.ports[size_t(node.value)].parent!=p||out.state[size_t(node.value)]!=1)
+          return fail(work.err,errc::invalid_graph,p,"conditional context repeats or misowns a selected reference");
+        out.state[size_t(node.value)]=2;
+        }}
+    ++used;
+  }
+  if(used!=n)return fail(work.err,errc::invalid_graph,used,"conditional prefix has inactive or trailing choices");
+  out.words={};
+  for(size_t p=0;p<v.ports.size();++p){if(!work.take())return false;
+  if(out.state[p]==2)out.words=product(out.words,v.words[p]);
+  }
+  out.complete=out.next==none;
+  return true;
+}
+bool identity(const version& v,buffer<rs_conditional_chart_choice>& out,memory_budget& memory,meter& work) noexcept {
+  prefix_state state{memory};
+  // Temporary activation uses the caller's meter; the resulting vector is
+  // the carrier's actual active word, rather than one digit for every port.
+  for(;;){if(!prefix(v,out.data(),out.size(),state,work))return false;
+  if(state.complete)return true;
+    if(!out.push({state.next,0,0,0},work.err))return false;
+    memory.note_copy(sizeof(rs_conditional_chart_choice));
+    }
+}
+bool condition(const version& v,projection& out,const rs_conditional_chart_choice* choices,size_t n,meter& work) noexcept {
+  auto& data=out.data;
+  auto& g=data.grammar;
+  for(size_t i=0;i<g.slots.size();++i){if(!work.take())return false;
+  g.slots[i]=out.original_slots[i];
+  g.memory.note_copy(sizeof(rs_envelope_detail::slot));
+  }
+  for(size_t p=0;p<v.ports.size();++p){if(!work.take())return false;
+  g.nodes[size_t(data.port_nodes[p])]=out.original_ports[p];
+  g.memory.note_copy(sizeof(rs_envelope_detail::node));
+  }
+  for(size_t i=0;i<n;++i){if(!work.take())return false;
+  const auto& c=choices[i];
+  uint64_t local{};
+    if(!local_selector(v,c,local,work.err))return false;
+    auto& node=g.nodes[size_t(data.port_nodes[size_t(c.port)])];
+    node.partitions_begin+=c.partition;
+    node.partition_count=1;
+    const auto& part=g.partitions[size_t(node.partitions_begin)];
+    for(unsigned s=0;s<2;++s){auto& slot=g.slots[size_t(part.slots_begin+s)];
+    slot.children_begin+=s?c.right:c.left;
+    slot.child_count=1;
+    }
+  }
+  return work.take(0);
+}
+bool pass(const version& v,projection& projected,buffer<rs_envelope_detail::message>& plane,
+    buffer<rs_envelope_detail::cost_row>& inside,meter& work,uint64_t& total,
+    uint64_t& tiles,uint64_t& classes_completed,uint64_t& cells,rs_chart_execution_detail::context* execution=nullptr) noexcept {
+  const auto& carrier=*v.ordered[0];
+  const auto classes=carrier.observations().class_count();
+  const auto width=classes<work.limits.tile_classes?classes:work.limits.tile_classes;
+  auto& data=projected.data;
+  if(execution)return rs_chart_execution_detail::pass(*execution,carrier,carrier.observations(),data.grammar,
+    data.root,classes,width,plane,inside,work,total,tiles,classes_completed,cells);
+  uint64_t extent{};
+  if(!width||!checked_mul(data.grammar.nodes.size(),width,extent)||extent>__SIZE_MAX__||width>__SIZE_MAX__)
+    return fail(work.err,errc::overflow,0,"conditional chart class tile extent overflows");
+  if(!work.take()||!plane.resize(size_t(extent),work.err)||!inside.resize(size_t(width),work.err))return false;
+  uint64_t sum{};
+  for(uint64_t first=0;first<classes;){if(!work.take())return false;
+  const auto count=classes-first<width?classes-first:width;
+  ++tiles;
+    if(!rs_chart_execution_detail::lane::serial(carrier,carrier.observations(),data.grammar,first,count,width,plane,inside,work,cells))return false;
+    for(uint64_t c=0;c<count;++c){if(!work.take())return false;
+    const auto* cls=carrier.observations().class_info(first+c);
+      const auto response=plane[size_t(data.root*width+c)];
+      if(!cls||cls->reference>3||!cls->weight||!response.states||response.states>15||response.minimum==rs_envelope_infinity)
+        return fail(work.err,errc::invalid_graph,first+c,"conditional root response is invalid");
+      uint64_t closed{},weighted{};
+      if(!checked_add(response.minimum,uint64_t(!(response.states&(1u<<cls->reference))),closed)||
+         !checked_mul(closed,cls->weight,weighted)||!checked_add(sum,weighted,sum))return fail(work.err,errc::overflow,first+c,"conditional weighted bound overflows");
+      ++classes_completed;
+    }first+=count;
+  }
+  if(!work.take(0))return false;
+  total=sum;
+  return true;
+}
+bool emit(const version& v,const projection& projected,rs_fold& out,const load_options& options,memory_budget& query,
+    meter& work,rs_joint_metrics& emission,rs_score_metrics& verification,uint64_t* emissions_completed=nullptr,
+    uint64_t* score_attempts=nullptr,uint64_t* scores_completed=nullptr) noexcept {
+  const auto& data=projected.data;
+  const auto& g=data.grammar;
+  rs_materialize_detail::tree tree{query};
+  buffer<uint64_t> pending{query,true};
+  if(!pending.push(data.root,work.err))return false;
+  query.note_copy(sizeof(uint64_t));
+  const auto expected=v.ordered[0]->node_count();
+  for(size_t i=0;i<pending.size();++i){if(!work.take())return false;
+  const auto id=pending[i];
+    if(id>=g.nodes.size())return fail(work.err,errc::invalid_graph,id,"conditional selected node is unavailable");
+    const auto& node=g.nodes[size_t(id)];
+    rs_materialize_detail::node selected{};
+    selected.logical_leaf=node.logical_leaf;
+    selected.children_begin=tree.children.size();
+    if(node.logical_leaf==none){if(node.partition_count!=1)return fail(work.err,errc::invalid_graph,id,"conditional selected tree is unresolved");
+      const auto& part=g.partitions[size_t(node.partitions_begin)];
+      if(part.slot_count!=2)return fail(work.err,errc::invalid_graph,id,"conditional selected tree is not binary");
+      selected.child_count=2;
+      for(unsigned s=0;s<2;++s){if(!work.take())return false;
+      const auto& slot=g.slots[size_t(part.slots_begin+s)];
+        if(slot.child_count!=1||pending.size()>=expected)return fail(work.err,errc::invalid_graph,id,"conditional selected geometry differs");
+        const auto next=pending.size();
+        if(!pending.push(g.children[size_t(slot.children_begin)],work.err)||!tree.children.push(next,work.err))return false;
+        query.note_copy(sizeof(uint64_t)*2);
+        }}
+    if(!tree.nodes.push(selected,work.err))return false;
+    query.note_copy(sizeof(selected));
+  }
+  if(tree.nodes.size()!=expected)return fail(work.err,errc::invalid_graph,0,"conditional selected tree changed whole geometry");
+  if(!access::emit(out,*v.ordered[0],tree,options,query,work,emission,work.err))return false;
+  if(emissions_completed)++*emissions_completed;
+  if(score_attempts)++*score_attempts;
+  const bool scored=out.score({work.limits.work.max_work-work.work},verification,work.err,&query);
+  if(scored&&scores_completed)++*scores_completed;
+  return rs_chart_builder_detail::absorb(work,verification.work)&&scored&&work.take(0);
+}
+bool roles(const version& v,const memory_budget* const* values,size_t n,error& err) noexcept {
+  for(size_t i=0;i<n;++i){if(!values[i]||uses_budget(v,values[i]))return fail(err,errc::invalid_graph,i,"conditional private role aliases retained domain or source");
+    for(size_t j=0;j<i;++j)if(values[i]==values[j])return fail(err,errc::invalid_graph,i,"conditional private roles must be distinct");
+    }
+  return true;
+}
+}
+struct search {
+  memory_budget& primary;
+  memory_budget& alternate;
+  memory_budget& domain;
+  memory_budget& query;
+  version* model{};
+  output_configuration output{};
+  rs_chart_session_limits limits{};
+  projection projected;
+  buffer<rs_envelope_detail::message> plane;
+  buffer<rs_envelope_detail::cost_row> inside;
+  buffer<frame> frames,committed_frames;
+  buffer<rs_conditional_chart_choice> last,incumbent,choices,staged_prefix;
+  rs_fold witness;
+  rs_conditional_chart_session_metrics progress{};
+  uint64_t projection_work{},projection_copy_bytes{},shared_domain_bytes{};
+  uint64_t query_copies{},primary_copies{},alternate_copies{},past_copies{};
+  uint64_t initial_copies{};
+  search(memory_budget& p,memory_budget& a,memory_budget& d,memory_budget& q) noexcept
+    :primary{p},alternate{a},domain{d},query{q},projected{q},plane{q,true},inside{q,true},frames{q,true},committed_frames{q,true},last{q,true},incumbent{q,true},choices{q,true},staged_prefix{q,true},
+     query_copies{q.tracked_copy_bytes()},primary_copies{p.tracked_copy_bytes()},alternate_copies{a.tracked_copy_bytes()}{}
+  ~search(){release(model);
+  }
+  load_options options(uint64_t role) noexcept {load_options o{};
+  o.memory=role==1?&primary:&alternate;
+  o.storage=output.storage;
+    o.force_hash_collisions=output.force_hash_collisions;
+    o.max_nodes=output.max_nodes;
+    o.max_edges=output.max_edges;
+    return o;
+    }
+};
+void release(search*& s) noexcept {if(!s)return;
+auto* old=ogi::exchange(s,nullptr);
+auto& m=old->domain;
+old->~search();
+m.deallocate(old);
+}
+namespace {
+rs_envelope_limits allowance(const search& s,ogi::stop_token token={}) noexcept {
+  return {.work=s.limits.family.kernel.work,.max_classes=s.limits.family.kernel.max_classes,
+    .tile_classes=s.limits.family.kernel.tile_classes,.cancellation=token,.retain_rows=false};
+}
+bool refresh(search& s,error& err) noexcept {
+  auto& p=s.progress;
+  auto& r=p.search;
+  if(!checked_add(p.initial.work,r.setup_work,r.work)||!add(r.work,r.control_work,err)||!add(r.work,r.restore_work,err)||
+     !add(r.work,r.bound_work,err)||!add(r.work,r.witness_work,err)||!checked_add(p.admission_work,r.work,p.work))return false;
+  uint64_t copies=s.past_copies;
+  if(!add(copies,s.query.tracked_copy_bytes()-s.query_copies,err)||!add(copies,s.primary.tracked_copy_bytes()-s.primary_copies,err)||
+     !add(copies,s.alternate.tracked_copy_bytes()-s.alternate_copies,err))return false;
+  if(copies<s.initial_copies)return fail(err,errc::overflow,0,"conditional initial copy observation exceeds total copies");
+  r.source_copy_bytes=copies;r.extra_copy_bytes=copies-s.initial_copies;
+  p.next_port=none;
+  p.next_local_selector=0;
+  if((p.phase==rs_chart_session_phase::paused||p.phase==rs_chart_session_phase::stopped)&&!s.frames.empty()){const auto& f=s.frames[s.frames.size()-1];
+  p.next_port=f.port;
+  p.next_local_selector=f.next;
+  }else{p.next_rank=0;
+  p.next_rank_available=false;
+  }
+  return true;
+}
+void complete(search& s,rs_chart_optimize_stop stop) noexcept {
+  auto& p=s.progress;
+  auto& r=p.search;
+  p.phase=rs_chart_session_phase::complete;
+  r.stop=stop;
+  r.status=rs_status::complete;
+  r.outcome=rs_scaffold_outcome::complete;
+  r.completed=r.optimal=r.lower_bound_available=true;
+  r.lower_bound=r.upper_bound;
+  r.improved=r.improvements!=0;
+  s.frames.clear();
+}
+void stop(search& s,error problem) noexcept {
+  auto& p=s.progress;
+  auto& r=p.search;
+  p.phase=rs_chart_session_phase::stopped;
+  r.completed=r.optimal=false;
+  r.improved=r.improvements!=0;
+  r.stop_error=problem;
+  r.stop=r.cancelled?rs_chart_optimize_stop::cancelled:
+    problem.code==errc::resource_limit?rs_chart_optimize_stop::resource_limit:rs_chart_optimize_stop::invalid;
+  r.status=problem.code==errc::resource_limit?rs_status::incomplete:rs_status::invalid;
+  r.outcome=r.witness_verified?rs_scaffold_outcome::retained_incomplete:rs_scaffold_outcome::unavailable;
+}
+bool compatible_search_limits(const version& v,const rs_part_family_limits& limits,error& err) noexcept {
+  if(!limits.kernel.tile_classes||!limits.kernel.max_classes||!limits.max_sources||!limits.max_options||!limits.max_derivations||
+     limits.max_sources>64||limits.max_options>64||limits.max_derivations>100000)
+    return fail(err,errc::invalid_graph,0,"conditional search family limits are invalid");
+  if(v.ordered[0]->observations().class_count()>limits.kernel.max_classes||limits.max_sources<v.cfg.donors)
+    return fail(err,errc::resource_limit,0,"conditional search limits do not cover its compiled sources or classes");
+  for(size_t p=0;p<v.ports.size();++p){
+    if(v.ports[p].local_selectors>limits.max_derivations)
+      return fail(err,errc::resource_limit,p,"conditional search local selector limit reached");
+    for(const auto* part:v.families[p]->parts)for(const auto& side:part->sides)
+      if(side.size()>limits.max_options)return fail(err,errc::resource_limit,p,"conditional search context limit reached");
+  }
+  return true;
+}
+bool effective_search_limits(const version& v,rs_part_family_limits& limits,error& err) noexcept {
+  const auto& bound=v.cfg.limits;
+  if(!limits.kernel.tile_classes||!limits.kernel.max_classes||!limits.max_sources||!limits.max_options||!limits.max_derivations||
+     limits.max_sources>64||limits.max_options>64||limits.max_derivations>100000)
+    return fail(err,errc::invalid_graph,0,"conditional search family limits are invalid");
+  if(limits.kernel.work.max_work>bound.kernel.work.max_work)limits.kernel.work=bound.kernel.work;
+  if(limits.kernel.max_classes>bound.kernel.max_classes)limits.kernel.max_classes=bound.kernel.max_classes;
+  if(limits.kernel.tile_classes>bound.kernel.tile_classes)limits.kernel.tile_classes=bound.kernel.tile_classes;
+  if(limits.max_sources>bound.max_sources)limits.max_sources=bound.max_sources;
+  if(limits.max_options>bound.max_options)limits.max_options=bound.max_options;
+  if(limits.max_derivations>bound.max_derivations)limits.max_derivations=bound.max_derivations;
+  return compatible_search_limits(v,limits,err);
+}
+bool initial_copy_observation(search& s,error& err) noexcept {
+  uint64_t copies=s.query.tracked_copy_bytes()-s.query_copies;
+  if(!add(copies,s.primary.tracked_copy_bytes()-s.primary_copies,err)||
+     !add(copies,s.alternate.tracked_copy_bytes()-s.alternate_copies,err))return false;
+  s.initial_copies=copies;return true;
+}
+bool prepare_search(search*& out,version& v,const load_options& primary,memory_budget& alternate,memory_budget& domain,
+    memory_budget& query,rs_chart_session_limits limits,rs_conditional_chart_search_metrics& report,error& err,
+    ogi::stop_token token={}) noexcept {
+  if(!compatible_search_limits(v,limits.family,err))return false;
+  if(limits.family.kernel.work.max_work<2)return fail(err,errc::resource_limit,0,"conditional search admission work limit reached");
+  auto* raw=domain.allocate(sizeof(search),err);
+  if(!raw)return false;
+  auto* s=::new(raw) search{*primary.memory,alternate,domain,query};
+  uint64_t work_count=2;
+  const bool ok=[&]() noexcept {
+    if(!ogi::confined_ref_count_ops::try_retain(v.refs))return fail(err,errc::resource_limit,0,"conditional version reference limit reached");
+    s->model=&v;
+    s->limits=limits;
+    s->limits.family.kernel.cancellation={};
+    s->output={primary.storage,primary.force_hash_collisions,primary.max_nodes,primary.max_edges};
+    auto& p=s->progress;
+    auto& r=p.search;
+    p.version=v.cfg.number;
+    p.active_words=v.total.value;
+    p.active_words_available=v.total.available;
+    p.admission_work=2;
+    r.max_prefixes=limits.max_prefixes;
+    r.max_extra_witnesses=limits.max_extra_witnesses;
+    auto cap=allowance(*s,token);
+    meter work{cap,work_count,r.cancelled,err};
+    if(!s->frames.reserve(v.ports.size(),err)||!s->committed_frames.reserve(v.ports.size(),err)||!s->last.reserve(v.ports.size(),err)||!s->incumbent.reserve(v.ports.size(),err)||
+       !s->choices.reserve(v.ports.size(),err)||!s->staged_prefix.reserve(v.ports.size(),err))return false;
+    uint64_t copies{};
+    const auto projection_begin=work_count;
+    const auto projection_copies=query.tracked_copy_bytes();
+    if(!project(v,s->projected,work,copies))return false;
+    p.initial.projection_work=work_count-projection_begin;
+    copies=query.tracked_copy_bytes()-projection_copies;
+    s->projection_work=report.projection_work=p.initial.projection_work;
+    s->projection_copy_bytes=report.projection_copy_bytes=copies;
+    const auto seed_begin=work_count;
+    if(!identity(v,s->incumbent,query,work)||!condition(v,s->projected,s->incumbent.data(),s->incumbent.size(),work))return false;
+    ++r.seed_emission_attempts;
+    rs_joint_metrics emitted{};
+    rs_score_metrics verified{};
+    if(!emit(v,s->projected,s->witness,s->options(1),query,work,emitted,verified,
+        &r.seed_emissions_completed,&r.seed_score_attempts,&r.seed_scores_completed))return false;
+    r.verification=verified;
+    r.verification_work=verified.work;
+    r.materialized_nodes=emitted.materialized_nodes;
+    r.materialized_clade_members=emitted.materialized_clade_members;
+    r.topology_copy_bytes=emitted.topology_copy_bytes;
+    r.witness_verified=r.returned_identity=r.selected_derivation_available=true;
+    r.upper_bound=verified.score;
+    p.retained_budget=1;
+    p.initial.seed_work=work_count-seed_begin;
+    const auto bound_begin=work_count;
+    if(!condition(v,s->projected,nullptr,0,work))return false;
+    uint64_t lower{};
+    if(!pass(v,s->projected,s->plane,s->inside,work,lower,r.bound_tiles,r.bound_classes_completed,r.bound_node_class_cells))return false;
+    p.initial.root_bound_work=work_count-bound_begin;
+    if(lower>r.upper_bound)return fail(err,errc::invalid_graph,0,"conditional root relaxation exceeds its verified carrier");
+    r.lower_bound=lower;
+    r.lower_bound_available=true;
+    r.status=rs_status::incomplete;
+    r.outcome=rs_scaffold_outcome::retained_incomplete;
+    p.phase=rs_chart_session_phase::paused;
+    if(lower==r.upper_bound)complete(*s,rs_chart_optimize_stop::root_bound);
+    else{prefix_state state{query};
+    if(!prefix(v,nullptr,0,state,work)||state.complete)return fail(err,errc::invalid_graph,0,"conditional open root has no active port");
+      if(!s->frames.push({state.next,none,0,0,true,true},err))return false;
+      query.note_copy(sizeof(frame));
+      p.next_rank=0;
+      p.next_rank_available=true;
+      if(!limits.max_prefixes){fail(err,errc::resource_limit,0,"conditional prefix transaction limit reached");
+      stop(*s,err);
+      s->progress.search.stop=rs_chart_optimize_stop::prefix_limit;
+      err={};
+      }}
+    p.initial.work=work_count-p.admission_work;
+    p.initial.control_work=p.initial.work-p.initial.projection_work-p.initial.seed_work-p.initial.root_bound_work;
+    return initial_copy_observation(*s,err)&&refresh(*s,err);
+  }();
+  if(!ok){
+    auto& p=s->progress;
+    auto& r=p.search;
+    p.admission_work=2;
+    p.initial.work=work_count-2;
+    const uint64_t classified=p.initial.projection_work+p.initial.seed_work+p.initial.root_bound_work;
+    p.initial.control_work=p.initial.work>=classified?p.initial.work-classified:0;
+    const auto problem=err;
+    error accounting{};
+    if(!initial_copy_observation(*s,accounting)){err=accounting;report.session=p;release(s);return false;}
+    if(r.witness_verified&&problem.code==errc::resource_limit){stop(*s,problem);
+      if(!refresh(*s,accounting)){err=accounting;
+      report.session=p;
+      release(s);
+      return false;
+      }
+      err={};
+      out=s;
+      report.session=p;
+      report.version=v.cfg.number;
+      s->shared_domain_bytes=report.shared_domain_bytes=v.memory.current();
+      return true;
+      }
+    (void)refresh(*s,accounting);
+    report.session=p;
+    release(s);
+    return false;
+  }
+  out=s;
+  report.session=s->progress;
+  report.version=v.cfg.number;
+  s->shared_domain_bytes=report.shared_domain_bytes=v.memory.current();
+  return true;
+}
+bool save_choices(search& s,buffer<rs_conditional_chart_choice>& out,meter& work) noexcept {
+  out.clear();
+  for(const auto& f:s.frames){if(!work.take())return false;
+  if(f.chosen==none)break;
+  rs_conditional_chart_choice c{};
+    if(!local_choice(*s.model,f.port,f.chosen,c,work.err)||!out.push(c,work.err))return false;
+    s.query.note_copy(sizeof(c));
+    }return true;
+}
+bool cursor_rank(search& s,meter& work) noexcept {
+  if(s.frames.empty())return true;
+  s.choices.clear();
+  bool identity_prefix=true;
+  for(size_t i=0;i<s.frames.size();++i){auto& f=s.frames[i];
+  rs_conditional_chart_choice c{};
+    prefix_state before{s.query};
+    if(!prefix(*s.model,s.choices.data(),s.choices.size(),before,work))return false;
+    f.rank=before.first.value;
+    f.rank_available=before.first.available;
+    f.identity=identity_prefix;
+    const auto local=f.chosen==none?f.next:f.chosen;
+    if(!work.take()||!local_choice(*s.model,f.port,local,c,work.err)||!s.choices.push(c,work.err))return false;
+    s.query.note_copy(sizeof(c));
+    identity_prefix=identity_prefix&&!local;
+    prefix_state state{s.query};
+    if(!prefix(*s.model,s.choices.data(),s.choices.size(),state,work))return false;
+    if(i+1==s.frames.size()){s.progress.next_rank=state.first.value;
+    s.progress.next_rank_available=state.first.available;
+    }
+  }
+  return true;
+}
+bool advance(search& s,uint64_t quota,error& err,ogi::stop_token token,rs_chart_execution_detail::context* execution) noexcept {
+  auto& p=s.progress;
+  auto& r=p.search;
+  if(!quota||p.phase==rs_chart_session_phase::complete)return true;
+  if(p.phase!=rs_chart_session_phase::paused)return fail(err,errc::invalid_graph,0,"conditional search cannot advance in this phase");
+  if(!checked_add(p.advances,1,p.advances))return fail(err,errc::overflow,0,"conditional advance count overflows");
+  auto cap=allowance(s,token);
+  uint64_t spent=p.work;
+  meter work{cap,spent,r.cancelled,err};
+  uint64_t completed{};
+  const auto full_work_limit=cap.work.max_work;
+  bool transaction_started{};
+  uint64_t committed_rank{};bool committed_rank_available{};
+  const auto charge_phase=[&](uint64_t start,uint64_t& phase) noexcept {return add(phase,spent-start,err);
+  };
+  const auto failed=[&]() noexcept {
+    const auto problem=err;
+    error accounting{};
+    cap.work.max_work=full_work_limit;
+    if(transaction_started){
+      // Space was allocated at admission and WORK was reserved before this
+      // transaction. Cleanup cannot be interrupted by a cancellation token.
+      if(!s.frames.resize(s.committed_frames.size(),accounting)){err=accounting;return false;}
+      for(size_t i=0;i<s.committed_frames.size();++i){
+        if(!rs_chart_builder_detail::absorb(work,1))return false;
+        s.frames[i]=s.committed_frames[i];s.query.note_copy(sizeof(frame));
+      }
+      p.next_rank=committed_rank;p.next_rank_available=committed_rank_available;
+      transaction_started=false;
+    }
+    if(refresh(s,accounting)&&spent>p.work)(void)add(r.control_work,spent-p.work,accounting);
+    stop(s,problem);
+    if(!refresh(s,accounting)){err=accounting;
+    return false;
+    }
+    if(problem.code==errc::resource_limit&&r.witness_verified){err={};
+    return true;
+    }err=problem;
+    return false;
+  };
+  while(completed<quota&&!s.frames.empty()){
+    if(r.prefix_transactions>=r.max_prefixes){fail(err,errc::resource_limit,0,"conditional prefix transaction limit reached");
+    stop(s,err);
+    r.stop=rs_chart_optimize_stop::prefix_limit;
+    err={};
+    return refresh(s,err);
+    }
+    const auto control_begin=spent;
+    // Leave enough of the EXISTING allowance for a real rollback. Reserving
+    // this headroom does not charge work that is never executed.
+    const uint64_t rollback_work=s.frames.size();
+    if(spent>full_work_limit||rollback_work>full_work_limit-spent){
+      fail(err,errc::resource_limit,spent,"conditional cursor rollback allowance is unavailable");return failed();
+    }
+    cap.work.max_work=full_work_limit-rollback_work;
+    s.committed_frames.clear();
+    for(const auto& frame:s.frames){
+      if(!work.take()||!s.committed_frames.push(frame,err))return failed();
+      s.query.note_copy(sizeof(frame));
+    }
+    committed_rank=p.next_rank;committed_rank_available=p.next_rank_available;
+    transaction_started=true;
+    if(!work.take())return failed();
+    auto& f=s.frames[s.frames.size()-1];
+    if(f.next>=s.model->ports[size_t(f.port)].local_selectors){
+      fail(err,errc::invalid_graph,f.port,"conditional cursor was not exhausted before yield");return failed();
+    }
+    f.chosen=f.next++;
+    if(!save_choices(s,s.choices,work))return failed();
+    prefix_state state{s.query};
+    if(!prefix(*s.model,s.choices.data(),s.choices.size(),state,work))return failed();
+    if(!charge_phase(control_begin,r.control_work))return failed();
+    ++r.prefix_transactions;
+    if(s.choices.size()>r.max_prefix_depth)r.max_prefix_depth=s.choices.size();
+    const auto restore_begin=spent;
+    if(!condition(*s.model,s.projected,s.choices.data(),s.choices.size(),work)){
+      (void)charge_phase(restore_begin,r.restore_work);
+      return failed();
+      }
+    if(!charge_phase(restore_begin,r.restore_work))return failed();
+    uint64_t lower{};
+    ++r.dp_attempts;
+    const auto bound_begin=spent;
+    const bool bounded=pass(*s.model,s.projected,s.plane,s.inside,work,lower,r.bound_tiles,r.bound_classes_completed,r.bound_node_class_cells,execution);
+    if(!charge_phase(bound_begin,r.bound_work)||!bounded)return failed();
+    ++r.bounds_completed;
+    if(lower<r.lower_bound){fail(err,errc::invalid_graph,0,"conditional prefix relaxation is below its root");return failed();}
+    bool pruned=lower>=r.upper_bound;
+    if(pruned)++r.pruned_prefixes;
+    else if(state.complete){++r.exact_leaves_completed;
+    bool identity_word=true;
+      for(const auto& c:s.choices)identity_word=identity_word&&!c.partition&&!c.left&&!c.right;
+      if(identity_word)++r.identity_skipped;
+      else{
+        if(r.witness_attempts>=r.max_extra_witnesses){fail(err,errc::resource_limit,0,"conditional witness limit reached");
+        const bool retained=failed();
+        r.stop=rs_chart_optimize_stop::witness_limit;
+        return retained;
+        }
+        ++r.provisional_gains;
+        ++r.witness_attempts;
+        ++r.emission_attempts;
+        const auto witness_begin=spent;
+        rs_fold candidate;
+        rs_joint_metrics emitted{};
+        rs_score_metrics verified{};
+        const uint64_t role=p.retained_budget==1?2:1;
+        const bool emitted_ok=emit(*s.model,s.projected,candidate,s.options(role),s.query,work,emitted,verified,
+          &r.emissions_completed,&r.whole_score_attempts,&r.whole_scores_completed);
+        if(!charge_phase(witness_begin,r.witness_work)||!add(r.verification_work,verified.work,err)||
+           !add(r.materialized_nodes,emitted.materialized_nodes,err)||!add(r.materialized_clade_members,emitted.materialized_clade_members,err)||
+           !add(r.topology_copy_bytes,emitted.topology_copy_bytes,err)||!emitted_ok)return failed();
+        if(verified.score!=lower){fail(err,errc::invalid_graph,0,"conditional exact rows disagree with whole verification");return failed();}
+        if(verified.score<r.upper_bound){const auto selection_begin=spent;
+        s.staged_prefix.clear();
+          for(const auto& c:s.choices){if(!work.take()||!s.staged_prefix.push(c,err))return failed();
+          s.query.note_copy(sizeof(c));
+          }
+          if(!work.take(0)||!charge_phase(selection_begin,r.control_work))return failed();
+          ogi::swap(s.incumbent,s.staged_prefix);
+          access::swap(s.witness,candidate);
+          p.retained_budget=role;
+          r.verification=verified;
+          r.upper_bound=verified.score;
+          r.selected_derivation=state.first.value;
+          r.selected_derivation_available=state.first.available;
+          r.returned_identity=false;
+          ++r.improvements;
+          r.improved=true;
+          }
+      }
+      pruned=true;
+    }
+    const auto unwind_begin=spent;
+    s.staged_prefix.clear();
+    for(const auto& c:s.choices){if(!work.take()||!s.staged_prefix.push(c,err))return failed();
+    s.query.note_copy(sizeof(c));
+    }
+    const rs_conditional_prefix_interval committed{s.choices.size(),state.first.value,state.words.value,lower,true,state.first.available,state.words.available};
+    if(!pruned){if(!work.take()||!s.frames.push({state.next,none,0,state.first.value,state.first.available,false},err))return failed();
+    s.query.note_copy(sizeof(frame));
+    }
+    else{
+      s.frames[s.frames.size()-1].chosen=none;
+      while(!s.frames.empty()&&s.frames[s.frames.size()-1].next>=s.model->ports[size_t(s.frames[s.frames.size()-1].port)].local_selectors){
+        if(!work.take())return failed();
+        s.frames.pop();
+        if(!s.frames.empty())s.frames[s.frames.size()-1].chosen=none;
+      }
+    }
+    if(!s.frames.empty()&&!cursor_rank(s,work))return failed();
+    if(!work.take(0)||!charge_phase(unwind_begin,r.control_work))return failed();
+    transaction_started=false;cap.work.max_work=full_work_limit;
+    ogi::swap(s.last,s.staged_prefix);
+    p.last_prefix=committed;
+    ++completed;
+    ++p.prefixes_completed;
+    if(s.frames.empty())complete(s,rs_chart_optimize_stop::exhausted);
+    if(!refresh(s,err))return failed();
+  }
+  return refresh(s,err);
+}
+bool query_model(const version& v,const rs_conditional_chart_choice* choices,size_t n,rs_fold* destination,
+    const load_options* output,memory_budget& query,rs_context_limits limits,
+    rs_conditional_chart_query_metrics& report,error& err) noexcept {
+  if((n&&!choices)||!limits.tile_classes)return fail(err,errc::invalid_graph,0,"conditional query span or tile width is invalid");
+  if(output&&(output->root_boundary.storage||output->root_boundary.genome.id||output->root_boundary.genome.count))
+    return fail(err,errc::unsupported,0,"conditional display keeps ordinary reference UA");
+  const memory_budget* budgets[]{&query,output?output->memory:nullptr};
+  if(!roles(v,budgets,output?2:1,err))return false;
+  if(destination&&!access::empty(*destination))return fail(err,errc::invalid_graph,0,"conditional display destination is not empty");
+  report={};
+  report.attempted=true;
+  rs_envelope_limits cap{.work=limits.work,.max_classes=limits.max_classes,
+    .tile_classes=limits.tile_classes,.cancellation=limits.cancellation,.retain_rows=false};
+  meter work{cap,report.work,report.cancelled,err};
+  const auto before=query.tracked_copy_bytes();
+  const auto output_before=output?output->memory->tracked_copy_bytes():0;
+  const bool ok=[&]() noexcept {
+    if(v.ordered[0]->observations().class_count()>limits.max_classes)return fail(err,errc::resource_limit,0,"conditional query pattern cap reached");
+    prefix_state state{query};
+    if(!prefix(v,choices,n,state,work))return false;
+    if(destination&&!state.complete)return fail(err,errc::invalid_graph,n,"conditional display requires a complete active word");
+    projection projected{query};
+    const auto projection_begin=report.work;
+    const auto projection_copies=query.tracked_copy_bytes();
+    const bool projected_ok=project(v,projected,work,report.projection_copy_bytes);
+    report.projection_work=report.work-projection_begin;
+    report.projection_copy_bytes=query.tracked_copy_bytes()-projection_copies;
+    if(!projected_ok)return false;
+    if(!condition(v,projected,choices,n,work))return false;
+    buffer<rs_envelope_detail::message> plane{query,true};
+    buffer<rs_envelope_detail::cost_row> inside{query,true};
+    uint64_t lower{},tiles{},classes{},cells{};
+    const auto bound_begin=report.work;
+    const bool bounded=pass(v,projected,plane,inside,work,lower,tiles,classes,cells);
+    report.bound_work=report.work-bound_begin;
+    if(!bounded)return false;
+    rs_fold candidate;
+    rs_score_metrics verified{};
+    if(destination){rs_joint_metrics emitted{};
+    const auto materialize_begin=report.work;
+      const bool materialized=emit(v,projected,candidate,*output,query,work,emitted,verified);
+      report.verification_work=verified.work;
+      const auto elapsed=report.work-materialize_begin;
+      if(verified.work>elapsed)return fail(err,errc::overflow,0,"conditional verification work exceeds its materialization phase");
+      report.materialization_work=elapsed-verified.work;
+      if(!materialized)return false;
+      if(verified.score!=lower)return fail(err,errc::invalid_graph,0,"conditional display rows disagree with whole verification");
+    }else{
+      const bool verified_ok=v.ordered[0]->score({cap.work.max_work-report.work},verified,err,&query);
+      report.verification_work=verified.work;
+      if(!rs_chart_builder_detail::absorb(work,verified.work)||!verified_ok||!work.take(0))return false;
+    }
+    uint64_t copies=query.tracked_copy_bytes()-before;
+    if(output&&!checked_add(copies,output->memory->tracked_copy_bytes()-output_before,copies))return fail(err,errc::overflow,0,"conditional query copy count overflows");
+    report.copied_bytes=copies;
+    if(!work.take(0))return false;
+    report.prefix={n,state.first.value,state.words.value,lower,true,state.first.available,state.words.available};
+    report.rank=state.first.value;report.rank_available=state.first.available;
+    report.total=verified.score;report.ua=verified.ua_score;report.verified=true;
+    if(destination)access::swap(*destination,candidate);
+    report.completed=true;
+    return true;
+  }();
+  if(!ok){report.completed=false;
+    const auto problem=err;uint64_t copies=query.tracked_copy_bytes()-before;
+    if(output&&!checked_add(copies,output->memory->tracked_copy_bytes()-output_before,copies))
+      fail(err,errc::overflow,0,"conditional failed query copy count overflows");
+    else{report.copied_bytes=copies;err=problem;}
+  }return ok;
+}
+bool restore_lineage(version& v,const saved_lineage& saved,error& err) noexcept {
+  if(!saved.initial_donors||saved.initial_donors>v.cfg.donors||saved.number!=1+v.cfg.donors-saved.initial_donors||
+     saved.port_count!=v.ports.size()||(saved.port_count&&!saved.ports)||!saved.outside_revision||saved.outside_revision>saved.number)
+    return fail(err,errc::invalid_graph,0,"conditional saved lineage is invalid");
+  for(size_t p=0;p<saved.port_count;++p){const auto& row=saved.ports[p];
+    if(!row.family_revision||row.family_revision>row.compiled_revision||row.compiled_revision>saved.number)
+      return fail(err,errc::invalid_graph,p,"conditional saved family revision is invalid");
+      }
+  v.cfg.initial_donors=saved.initial_donors;
+  v.cfg.number=saved.number;
+  v.outside->revision=saved.outside_revision;
+  for(size_t p=0;p<saved.port_count;++p){v.families[p]->revision=saved.ports[p].family_revision;
+  v.fragments[p]->revision=saved.ports[p].compiled_revision;
+    v.ports[p].family_revision=saved.ports[p].family_revision;
+    v.ports[p].compiled_revision=saved.ports[p].compiled_revision;
+    }
+  return true;
+}
+bool persistence_absorb(rs_conditional_chart_persistence_metrics& report,uint64_t amount,uint64_t& phase,
+    rs_chart_persistence_limits limits,error& err) noexcept {
+  if(report.work>limits.work.max_work||amount>limits.work.max_work-report.work)
+    return fail(err,errc::overflow,report.work,"conditional nested persistence work exceeds its allowance");
+  return add(report.work,amount,err)&&add(phase,amount,err);
+}
+}
+} // namespace rs_conditional_chart_detail
+rs_conditional_chart_builder::state::state(memory_budget& memory) noexcept:domain{memory}{}
+bool rs_conditional_chart_detail::configuration_access::builder(const rs_conditional_chart_builder& owner,
+    configuration& out,error& err) noexcept {
+  if(!owner.state_)return fail(err,errc::invalid_graph,0,"conditional builder configuration is unavailable");
+  out=owner.state_->current->cfg;
+  return true;
+}
+bool rs_conditional_chart_detail::configuration_access::session(const rs_conditional_chart_session& owner,
+    configuration& out,rs_chart_session_limits& limits,error& err) noexcept {
+  if(!owner.state_)return fail(err,errc::invalid_graph,0,"conditional session configuration is unavailable");
+  out=owner.state_->current->model->cfg;
+  limits=owner.state_->current->limits;
+  return true;
+}
+bool rs_conditional_chart_detail::configuration_access::session_costs(const rs_conditional_chart_session& owner,
+    uint64_t& work,uint64_t& copies,uint64_t& shared,error& err) noexcept {
+  if(!owner.state_)return fail(err,errc::invalid_graph,0,"conditional session costs are unavailable");
+  const auto& s=*owner.state_->current;
+  work=s.projection_work;
+  copies=s.projection_copy_bytes;
+  shared=s.shared_domain_bytes;
+  return true;
+}
+bool rs_conditional_chart_detail::configuration_access::restore_ceiling(rs_conditional_chart_builder& owner,
+    const rs_part_family_limits& limits,error& err) noexcept {
+  if(!owner.state_)return fail(err,errc::invalid_graph,0,"conditional builder configuration is unavailable");
+  auto& current=owner.state_->current->cfg.limits;
+  if(limits.kernel.work.max_work<current.kernel.work.max_work||limits.kernel.max_classes!=current.kernel.max_classes||
+     limits.kernel.tile_classes!=current.kernel.tile_classes||limits.max_sources!=current.max_sources||
+     limits.max_options!=current.max_options||limits.max_derivations!=current.max_derivations)
+    return fail(err,errc::invalid_graph,0,"conditional prepublication ceiling changes compiled policy");
+  current=limits;current.kernel.cancellation={};return true;
+}
+rs_conditional_chart_builder::state::~state(){rs_conditional_chart_detail::release(current);
+}
+void rs_conditional_chart_builder::state::discard(state*& value) noexcept {
+  if(!value)return;
+  auto* old=ogi::exchange(value,nullptr);
+  auto& memory=old->domain;
+  old->~state();
+  memory.deallocate(old);
+}
+rs_conditional_chart_session::state::state(memory_budget& p,memory_budget& a,memory_budget& d,memory_budget& q) noexcept
+  :primary{p},alternate{a},domain{d},query{q}{}
+rs_conditional_chart_session::state::~state(){rs_conditional_chart_detail::release(current);
+}
+void rs_conditional_chart_session::state::discard(state*& value) noexcept {
+  if(!value)return;
+  auto* old=ogi::exchange(value,nullptr);
+  auto& memory=old->domain;
+  old->~state();
+  memory.deallocate(old);
+}
+bool rs_conditional_chart_builder::initialize(const rs_fold& carrier,const rs_fold* const* donors,size_t n,
+    const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,memory_budget& domain,memory_budget& query,
+    rs_part_family_limits limits,rs_conditional_chart_update_metrics& report,error& err) noexcept {
+  using namespace rs_conditional_chart_detail;
+  if(state_)return fail(err,errc::invalid_graph,0,"conditional builder initialized twice");
+  const memory_budget* roles[]{&domain,&query};
+  if(!io_sources(carrier,donors,n,roles,2,err))return false;
+  if((plan_count&&!plan)||plan_count>carrier.node_count()||n>limits.max_sources||!band.min_leaves||band.min_leaves>band.max_leaves||!limits.max_sources||limits.max_sources>64||
+     !limits.max_options||limits.max_options>64||!limits.max_derivations||limits.max_derivations>100000||!limits.kernel.tile_classes||!limits.kernel.max_classes)
+    return fail(err,errc::invalid_graph,0,"conditional builder plan or limits are invalid");
+  report={};
+  report.update.attempted=true;
+  if(limits.kernel.work.max_work<2)return fail(err,errc::resource_limit,0,"conditional builder admission work limit reached");
+  report.update.work=report.update.control_work=2;
+  void* raw=domain.allocate(sizeof(state),err);
+  if(!raw)return false;
+  auto* staged=::new(raw) state{domain};
+  if(!create(staged->current,carrier,donors,n,plan,plan_count,band,nullptr,domain,query,limits,report,err)){state::discard(staged);
+  return false;
+  }
+  rs_conditional_chart_metrics after{};
+  if(!describe(*staged->current,after,err)){state::discard(staged);
+  return false;
+  }
+  report.update.after=after.owner;
+  report.mandatory_ports=after.mandatory_ports;
+  report.optional_ports=after.optional_ports;
+  report.after_active_words=after.active_words;
+  report.after_active_words_available=after.active_words_available;
+  report.update.completed=report.update.changed=report.update.source_added=true;
+  state_=staged;
+  memory_=&domain;
+  return true;
+}
+bool rs_conditional_chart_builder::add(const rs_fold& source,memory_budget& query,rs_context_limits limits,
+    rs_conditional_chart_update_metrics& report,error& err) noexcept {
+  using namespace rs_conditional_chart_detail;
+  if(!state_)return fail(err,errc::invalid_graph,0,"conditional builder is unavailable");
+  auto& old=*state_->current;
+  if(!access::fixed(source))return fail(err,errc::unsupported,0,"conditional append needs a fixed contributor");
+  if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"conditional append needs a positive tile");
+  if(access::uses(source,&state_->domain)||access::uses(source,&query)||uses_budget(old,&query))
+    return fail(err,errc::invalid_graph,0,"conditional append role aliases retained or incoming source storage");
+  report={};
+  report.update.attempted=true;
+  rs_conditional_chart_metrics before{};
+  describe(old,before,err);
+  report.update.before=report.update.after=before.owner;
+  report.before_active_words=report.after_active_words=before.active_words;
+  report.before_active_words_available=report.after_active_words_available=before.active_words_available;
+  report.mandatory_ports=before.mandatory_ports;
+  report.optional_ports=before.optional_ports;
+  version* staged{};
+  if(!append(staged,old,source,query,limits,report,err)){release(staged);
+  describe(old,before,err);
+  report.update.after=before.owner;
+  return false;
+  }
+  if(staged){state_->current=staged;
+  auto* retired=&old;
+  release(retired);
+  }
+  rs_conditional_chart_metrics after{};
+  describe(*state_->current,after,err);
+  report.update.after=after.owner;
+  report.after_active_words=after.active_words;
+  report.after_active_words_available=after.active_words_available;
+  report.update.completed=true;
+  return true;
+}
+bool rs_conditional_chart_builder::bound_prefix(const rs_conditional_chart_choice* choices,size_t n,memory_budget& query,
+    rs_context_limits limits,rs_conditional_chart_query_metrics& report,error& err) const noexcept {
+  if(!state_)return fail(err,errc::invalid_graph,0,"conditional builder is unavailable");
+  return rs_conditional_chart_detail::query_model(*state_->current,choices,n,nullptr,nullptr,query,limits,report,err);
+}
+bool rs_conditional_chart_builder::display(const rs_conditional_chart_choice* choices,size_t n,rs_fold& out,const load_options& options,
+    memory_budget& query,rs_context_limits limits,rs_conditional_chart_query_metrics& report,error& err) const noexcept {
+  if(!state_)return fail(err,errc::invalid_graph,0,"conditional builder is unavailable");
+  return rs_conditional_chart_detail::query_model(*state_->current,choices,n,&out,&options,query,limits,report,err);
+}
+bool rs_conditional_chart_builder::begin_search(rs_conditional_chart_session& fresh,const load_options& primary,
+    memory_budget& alternate,memory_budget& domain,memory_budget& query,rs_chart_session_limits limits,
+    rs_conditional_chart_search_metrics& report,error& err) const noexcept {
+  using namespace rs_conditional_chart_detail;
+  if(!state_||fresh.state_)return fail(err,errc::invalid_graph,0,"conditional search needs a live builder and fresh controller");
+  const memory_budget* values[]{primary.memory,&alternate,&domain,&query};
+  if(!roles(*state_->current,values,4,err))return false;
+  if(primary.root_boundary.storage||primary.root_boundary.genome.id||primary.root_boundary.genome.count)
+    return fail(err,errc::unsupported,0,"conditional search keeps ordinary reference UA");
+  if(!effective_search_limits(*state_->current,limits.family,err))return false;
+  report={};
+  report.attempted=true;
+  void* raw=domain.allocate(sizeof(rs_conditional_chart_session::state),err);
+  if(!raw)return false;
+  auto* staged=::new(raw) rs_conditional_chart_session::state{*primary.memory,alternate,domain,query};
+  if(!prepare_search(staged->current,*state_->current,primary,alternate,domain,query,limits,report,err,limits.family.kernel.cancellation)){
+    rs_conditional_chart_session::state::discard(staged);
+    return false;
+    }
+  report.completed=true;
+  fresh.state_=staged;
+  fresh.memory_=&domain;
+  return true;
+}
+bool rs_conditional_chart_session::advance(uint64_t quota,rs_conditional_chart_session_metrics& out,error& err,ogi::stop_token token) noexcept {
+  if(!state_)return fail(err,errc::invalid_graph,0,"conditional session is unavailable");
+  const bool ok=rs_conditional_chart_detail::advance(*state_->current,quota,err,token,nullptr);
+  out=state_->current->progress;
+  return ok;
+}
+bool rs_conditional_chart_session::advance_parallel(uint64_t quota,sampling_executor& executor,rs_chart_execution_limits limits,
+    rs_conditional_chart_session_metrics& out,rs_chart_execution_metrics& runtime,error& err,ogi::stop_token token) noexcept {
+  if(!state_)return fail(err,errc::invalid_graph,0,"conditional session is unavailable");
+  if(!limits.max_lanes||limits.max_lanes>64||!limits.max_scratch_bytes)
+    return fail(err,errc::invalid_graph,0,"conditional parallel execution limits are invalid");
+  runtime={};
+  runtime.attempted=true;
+  runtime.workers_requested=limits.max_lanes;
+  const auto start=clock_ns();
+  bool ok{};
+  {rs_chart_execution_detail::context execution{executor,limits,runtime,state_->query};
+    ok=rs_conditional_chart_detail::advance(*state_->current,quota,err,token,&execution);
+    execution.retire();
+    }
+  runtime.completed=ok;
+  runtime.total_ns=clock_ns()-start;
+  out=state_->current->progress;
+  return ok;
+}
+bool rs_conditional_chart_session::inspect_assignment(rs_conditional_assignment_set set,uint64_t p,
+    rs_conditional_chart_assignment& out,error& err) const noexcept {
+  using namespace rs_conditional_chart_detail;
+  if(!state_||p>=state_->current->model->ports.size())return fail(err,errc::invalid_graph,p,"conditional assignment is unavailable");
+  const auto& s=*state_->current;
+  if(s.progress.phase==rs_chart_session_phase::finished)
+    return fail(err,errc::invalid_graph,0,"conditional finished session has no assignment view");
+  const rs_conditional_chart_choice* choices{};
+  size_t n{};
+  if(set==rs_conditional_assignment_set::last_prefix){choices=s.last.data();
+  n=s.last.size();
+  }
+  else if(set==rs_conditional_assignment_set::incumbent){choices=s.incumbent.data();
+  n=s.incumbent.size();
+  }
+  else if(set!=rs_conditional_assignment_set::cursor)return fail(err,errc::invalid_graph,0,"conditional assignment set is invalid");
+  rs_conditional_chart_assignment result{};
+  result.choice.port=p;
+  const auto selected=[&](uint64_t port,rs_conditional_chart_choice& c) noexcept {
+    if(set==rs_conditional_assignment_set::cursor){if(s.progress.phase!=rs_chart_session_phase::paused&&s.progress.phase!=rs_chart_session_phase::stopped)return false;
+      for(const auto& f:s.frames)if(f.port==port&&f.chosen!=none){error ignored{};
+      return local_choice(*s.model,port,f.chosen,c,ignored);
+      }return false;
+      }
+    for(size_t i=0;i<n;++i)if(choices[i].port==port){c=choices[i];
+    return true;
+    }return false;
+  };
+  rs_conditional_chart_choice current{};
+  if(selected(p,current)){result.state=rs_conditional_assignment_state::fixed;
+  result.choice=current;
+  }
+  else{
+    auto parent=s.model->ports[size_t(p)].parent;
+    uint64_t child=p;
+    while(parent!=none){rs_conditional_chart_choice c{};
+    if(!selected(parent,c))break;
+      const auto& row=*s.model->families[size_t(parent)]->parts[size_t(c.partition)];
+      bool referenced{};
+      const context_record* contexts[]{row.sides[0][size_t(c.left)],row.sides[1][size_t(c.right)]};
+      for(const auto* context:contexts)for(const auto& node:context->nodes)if(node.kind==rs_conditional_annotation_kind::selected_reference&&node.value==child)referenced=true;
+      if(!referenced){result.state=rs_conditional_assignment_state::inactive;
+      break;
+      }child=parent;
+      parent=s.model->ports[size_t(parent)].parent;
+    }
+  }
+  out=result;
+  return true;
+}
+bool rs_conditional_chart_session::finish(rs_fold& out,rs_conditional_chart_session_metrics& report,error& err,ogi::stop_token token) noexcept {
+  using namespace rs_conditional_chart_detail;
+  if(!state_||!access::empty(out))return fail(err,errc::invalid_graph,0,"conditional finish needs a live session and empty destination");
+  auto& s=*state_->current;
+  auto& p=s.progress;
+  if(p.phase==rs_chart_session_phase::finished)return fail(err,errc::invalid_graph,0,"conditional session already finished");
+  if(p.phase==rs_chart_session_phase::paused&&token.stop_requested()){p.search.cancelled=true;
+  error problem{};
+  fail(problem,errc::resource_limit,0,"conditional finish cancelled");
+  stop(s,problem);
+  }
+  if(!p.search.witness_verified)return fail(err,errc::invalid_graph,0,"conditional session has no verified incumbent");
+  if(!out.share_from(s.witness,err))return false;
+  if(p.phase==rs_chart_session_phase::paused){p.search.status=rs_status::incomplete;
+  p.search.outcome=rs_scaffold_outcome::retained_incomplete;
+  p.search.completed=p.search.optimal=false;
+  }
+  p.phase=rs_chart_session_phase::finished;
+  p.next_port=none;
+  p.next_rank_available=false;
+  report=p;
+  return true;
+}
+bool rs_conditional_chart_builder::state::io_view(const state& owner,rs_conditional_chart_detail::builder_view& out,error& err) noexcept {
+  if(!owner.current)return fail(err,errc::invalid_graph,0,"conditional builder view is unavailable");
+  const auto& v=*owner.current;
+  out={&v,v.cfg,v.ordered.data(),v.aliases.data(),v.ordered.size()};
+  return true;
+}
+bool rs_conditional_chart_session::state::io_view(const state& owner,rs_conditional_chart_detail::session_view& out,error& err) noexcept {
+  if(!owner.current)return fail(err,errc::invalid_graph,0,"conditional session view is unavailable");
+  const auto& s=*owner.current;
+  const auto& v=*s.model;
+  out.builder={&v,v.cfg,v.ordered.data(),v.aliases.data(),v.ordered.size()};
+  out.output=s.output;
+  out.limits=s.limits;
+  out.primary_limit=owner.primary.limit();
+  out.alternate_limit=owner.alternate.limit();
+  out.domain_limit=owner.domain.limit();
+  out.query_limit=owner.query.limit();
+  out.progress=s.progress;
+  out.frames=s.frames.data();
+  out.frame_count=s.frames.size();
+  out.last=s.last.data();
+  out.last_count=s.last.size();
+  out.incumbent=s.incumbent.data();
+  out.incumbent_count=s.incumbent.size();
+  return true;
+}
+bool rs_conditional_chart_builder::state::restore_lineage(state& owner,const rs_conditional_chart_detail::saved_lineage& saved,error& err) noexcept {
+  return rs_conditional_chart_detail::restore_lineage(*owner.current,saved,err);
+}
+bool rs_conditional_chart_session::state::restore_lineage(state& owner,const rs_conditional_chart_detail::saved_lineage& saved,error& err) noexcept {
+  if(!rs_conditional_chart_detail::restore_lineage(*owner.current->model,saved,err))return false;
+  owner.current->progress.version=saved.number;
+  return true;
+}
+bool rs_conditional_chart_builder::state::prepare_restore(const rs_fold& carrier,const rs_fold* const* donors,size_t n,
+    const rs_conditional_port_spec* plan,size_t count,rs_chart_band band,const uint64_t* aliases,
+    const rs_conditional_chart_detail::saved_plan& saved,const rs_conditional_chart_detail::configuration& cfg,
+    memory_budget& domain,memory_budget& query,rs_chart_persistence_limits limits,state*& out,
+    rs_conditional_chart_persistence_metrics& report,error& err) noexcept {
+  using namespace rs_conditional_chart_detail;
+  if(report.work>limits.work.max_work||cfg.domain_limit!=domain.limit()||cfg.donors!=n)
+    return fail(err,errc::invalid_graph,0,"conditional restored configuration does not match caller budgets or sources");
+  auto build=cfg.limits;
+  build.kernel.work.max_work=limits.work.max_work-report.work;
+  build.kernel.cancellation=limits.cancellation;
+  void* raw=domain.allocate(sizeof(state),err);
+  if(!raw)return false;
+  auto* staged=::new(raw) state{domain};
+  rs_conditional_chart_update_metrics r{};
+  const bool ok=create(staged->current,carrier,donors,n,plan,count,band,aliases,domain,query,build,r,err,&saved);
+  report.cancelled=report.cancelled||r.update.cancelled;
+  if(!persistence_absorb(report,r.update.work,report.rebuild_work,limits,err)||!ok){discard(staged);
+  return false;
+  }
+  staged->current->cfg.limits=cfg.limits;
+  staged->current->cfg.limits.kernel.cancellation={};
+  out=staged;
+  return true;
+}
+bool rs_conditional_chart_session::state::prepare_restore(const rs_fold& carrier,const rs_fold* const* donors,size_t n,
+    const rs_conditional_port_spec* plan,size_t count,rs_chart_band band,const uint64_t* aliases,
+    const rs_conditional_chart_detail::saved_plan& saved,const rs_conditional_chart_detail::configuration& cfg,
+    const load_options& primary,memory_budget& alternate,memory_budget& domain,memory_budget& query,
+    rs_chart_session_limits search_limits,rs_chart_persistence_limits limits,state*& out,
+    rs_conditional_chart_persistence_metrics& report,error& err) noexcept {
+  using namespace rs_conditional_chart_detail;
+  const auto& future=search_limits.family;
+  if(future.kernel.work.max_work>cfg.limits.kernel.work.max_work||future.kernel.max_classes>cfg.limits.kernel.max_classes||
+     future.kernel.tile_classes>cfg.limits.kernel.tile_classes||future.max_sources>cfg.limits.max_sources||
+     future.max_options>cfg.limits.max_options||future.max_derivations>cfg.limits.max_derivations)
+    return fail(err,errc::invalid_graph,0,"conditional saved search caps exceed construction ceilings");
+  if(report.work>limits.work.max_work||cfg.donors!=n)return fail(err,errc::invalid_graph,0,"conditional restored source configuration differs");
+  auto build=cfg.limits;
+  build.kernel.work.max_work=limits.work.max_work-report.work;
+  build.kernel.cancellation=limits.cancellation;
+  version* model{};
+  rs_conditional_chart_update_metrics update{};
+  const bool built=create(model,carrier,donors,n,plan,count,band,aliases,domain,query,build,update,err,&saved);
+  report.cancelled=report.cancelled||update.update.cancelled;
+  if(!persistence_absorb(report,update.update.work,report.rebuild_work,limits,err)||!built){release(model);
+  return false;
+  }
+  model->cfg.limits=cfg.limits;
+  model->cfg.limits.kernel.cancellation={};
+  model->cfg.domain_limit=cfg.domain_limit;
+  if(!compatible_search_limits(*model,search_limits.family,err)){
+    if(err.code==errc::resource_limit)err.code=errc::invalid_graph;
+    release(model);return false;
+  }
+  void* raw=domain.allocate(sizeof(state),err);
+  if(!raw){release(model);
+  return false;
+  }auto* staged=::new(raw) state{*primary.memory,alternate,domain,query};
+  auto preparation=search_limits;
+  preparation.family.kernel.work.max_work=limits.work.max_work-report.work;
+  preparation.family.kernel.cancellation=limits.cancellation;
+  rs_conditional_chart_search_metrics initialized{};
+  const bool ready=prepare_search(staged->current,*model,primary,alternate,domain,query,preparation,initialized,err,limits.cancellation);
+  release(model);
+  report.cancelled=report.cancelled||initialized.session.search.cancelled;
+  if(!persistence_absorb(report,initialized.session.work,report.rebuild_work,limits,err)||!ready){discard(staged);
+  return false;
+  }
+  staged->current->limits=search_limits;
+  staged->current->limits.family.kernel.cancellation={};
+  out=staged;
+  return true;
+}
+bool rs_conditional_chart_session::state::restore_history(state& owner,const rs_conditional_chart_detail::saved_search& saved,
+    rs_chart_persistence_limits limits,rs_conditional_chart_persistence_metrics& report,error& err) noexcept {
+  using namespace rs_conditional_chart_detail;
+  auto& s=*owner.current;
+  const auto& v=*s.model;
+  const auto& p=saved.progress;
+  const auto& r=p.search;
+  if(report.work>limits.work.max_work||p.phase!=rs_chart_session_phase::paused||p.version!=v.cfg.number||
+     p.active_words_available!=v.total.available||p.active_words!=v.total.value||!saved.frames||!saved.frame_count||saved.frame_count>v.ports.size()||
+     (saved.last_count&&!saved.last)||(saved.incumbent_count&&!saved.incumbent)||saved.last_count>v.ports.size()||saved.incumbent_count>v.ports.size()||
+     r.status!=rs_status::incomplete||r.outcome!=rs_scaffold_outcome::retained_incomplete||r.stop!=rs_chart_optimize_stop::none||r.stop_error.code!=errc::none||
+     !r.witness_verified||r.completed||r.optimal||r.cancelled||!r.lower_bound_available||r.lower_bound>=r.upper_bound||
+     r.verification.status!=rs_status::complete||!r.verification.prepared||!r.verification.completed||
+     r.max_prefixes!=s.limits.max_prefixes||r.max_extra_witnesses!=s.limits.max_extra_witnesses||p.work>s.limits.family.kernel.work.max_work||
+     r.prefix_transactions>=r.max_prefixes||r.prefix_transactions!=p.prefixes_completed||r.dp_attempts!=r.bounds_completed||r.bounds_completed!=p.prefixes_completed||
+     r.witness_attempts>r.max_extra_witnesses||r.witness_attempts!=r.emission_attempts||r.emission_attempts!=r.emissions_completed||
+     r.emissions_completed!=r.whole_score_attempts||r.whole_score_attempts!=r.whole_scores_completed||r.improvements>r.whole_scores_completed||
+     r.seed_emission_attempts!=1||r.seed_emissions_completed!=1||r.seed_score_attempts!=1||r.seed_scores_completed!=1||
+     r.improved!=(r.improvements!=0)||r.returned_identity!=(r.improvements==0)||p.retained_budget!=1+(r.improvements&1)||
+     !s.progress.search.lower_bound_available||r.lower_bound!=s.progress.search.lower_bound||r.upper_bound>s.progress.search.upper_bound||
+     r.source_copy_bytes<r.extra_copy_bytes||r.verification.score!=r.upper_bound||r.verification.ua_score>r.verification.score||p.last_prefix.present!=(p.prefixes_completed!=0)||
+     p.last_prefix.depth!=saved.last_count||(!p.last_prefix.present&&saved.last_count))
+    return fail(err,errc::invalid_graph,0,"conditional saved paused history is inconsistent");
+  uint64_t initial{},search_work{},full{};
+  const uint64_t initial_phases[]{p.initial.compatibility_work,p.initial.plan_work,p.initial.projection_work,p.initial.seed_work,p.initial.root_bound_work,p.initial.control_work};
+  for(const auto x:initial_phases)if(!checked_add(initial,x,initial))return fail(err,errc::overflow,0,"conditional saved initial work overflows");
+  search_work=initial;
+  const uint64_t phases[]{r.setup_work,r.control_work,r.restore_work,r.bound_work,r.witness_work};
+  for(const auto x:phases)if(!checked_add(search_work,x,search_work))return fail(err,errc::overflow,0,"conditional saved search work overflows");
+  if(initial!=p.initial.work||search_work!=r.work||!checked_add(p.admission_work,search_work,full)||full!=p.work||
+     r.pruned_prefixes>p.prefixes_completed||r.exact_leaves_completed>p.prefixes_completed-r.pruned_prefixes||r.max_prefix_depth>v.ports.size()||
+     r.identity_skipped>r.exact_leaves_completed||r.improvements>r.provisional_gains||r.provisional_gains>r.exact_leaves_completed||
+     r.trace_capacity_bytes||r.trace_charge_bytes||r.trace_copy_bytes||r.prefix_trace_rows)
+    return fail(err,errc::invalid_graph,0,"conditional saved work or counter equations differ");
+  rs_envelope_limits cap{.work={limits.work.max_work-report.work},.max_classes=s.limits.family.kernel.max_classes,
+    .tile_classes=s.limits.family.kernel.tile_classes,.cancellation=limits.cancellation,.retain_rows=false};
+  uint64_t work_count{};
+  bool cancelled{};
+  meter work{cap,work_count,cancelled,err};
+  const bool ok=[&]() noexcept {
+    prefix_state incumbent_state{s.query};
+    if(!prefix(v,saved.incumbent,saved.incumbent_count,incumbent_state,work)||!incumbent_state.complete)
+      return fail(err,errc::invalid_graph,0,"conditional saved incumbent is not a complete active word");
+    bool identity_word=true;
+    for(size_t i=0;i<saved.incumbent_count;++i){if(!work.take())return false;
+    const auto& c=saved.incumbent[i];
+    identity_word=identity_word&&!c.partition&&!c.left&&!c.right;
+    }
+    if(identity_word!=r.returned_identity||incumbent_state.first.available!=r.selected_derivation_available||incumbent_state.first.value!=r.selected_derivation)
+      return fail(err,errc::invalid_graph,0,"conditional saved incumbent identity or rank differs");
+    if(p.last_prefix.present){prefix_state last{s.query};
+    if(!prefix(v,saved.last,saved.last_count,last,work))return false;
+      if(last.first.available!=p.last_prefix.first_available||last.first.value!=p.last_prefix.first||last.words.available!=p.last_prefix.words_available||
+         last.words.value!=p.last_prefix.words||p.last_prefix.lower_bound<r.lower_bound)
+        return fail(err,errc::invalid_graph,0,"conditional saved last prefix interval differs");
+        }
+    s.choices.clear();
+    bool identity_prefix=true;
+    for(size_t i=0;i<saved.frame_count;++i){if(!work.take())return false;
+    const auto& f=saved.frames[i];
+    prefix_state before{s.query};
+      if(!prefix(v,s.choices.data(),s.choices.size(),before,work)||before.complete||f.port!=before.next||f.port>=v.ports.size())
+        return fail(err,errc::invalid_graph,i,"conditional saved cursor activation differs");
+      const auto local_limit=v.ports[size_t(f.port)].local_selectors;
+      const bool pending=i+1==saved.frame_count;
+      if((pending&&(f.chosen!=none||f.next>=local_limit))||(!pending&&(f.chosen==none||f.chosen>=local_limit||f.next!=f.chosen+1))||(!f.rank_available&&f.rank))
+        return fail(err,errc::invalid_graph,i,"conditional saved cursor local selector differs");
+      if(f.rank_available!=before.first.available||f.rank!=before.first.value||f.identity!=identity_prefix)
+        return fail(err,errc::invalid_graph,i,"conditional saved cursor ancestor rank differs");
+      const auto local=pending?f.next:f.chosen;
+      rs_conditional_chart_choice c{};
+      if(!local_choice(v,f.port,local,c,err)||!s.choices.push(c,err))return false;
+      s.query.note_copy(sizeof(c));
+      identity_prefix=identity_prefix&&!local;
+      prefix_state selected{s.query};
+      if(!prefix(v,s.choices.data(),s.choices.size(),selected,work))return false;
+    }
+    // Source/observation pins are already retained by this private version.
+    // Retire the preparation seed before using its role for the saved point.
+    {rs_fold retired;
+    access::swap(s.witness,retired);
+    }
+    if(!condition(v,s.projected,saved.incumbent,saved.incumbent_count,work))return false;
+    rs_fold candidate;
+    rs_joint_metrics emitted{};
+    rs_score_metrics verified{};
+    if(!emit(v,s.projected,candidate,s.options(p.retained_budget),s.query,work,emitted,verified))return false;
+    if(verified.score!=r.upper_bound||verified.ua_score!=r.verification.ua_score)
+      return fail(err,errc::invalid_graph,0,"conditional saved incumbent failed fresh whole verification");
+    if(!work.take(0))return false;
+    s.frames.clear();
+    for(size_t i=0;i<saved.frame_count;++i){if(!work.take()||!s.frames.push(saved.frames[i],err))return false;
+    s.query.note_copy(sizeof(frame));
+    }
+    s.last.clear();
+    for(size_t i=0;i<saved.last_count;++i){if(!work.take()||!s.last.push(saved.last[i],err))return false;
+    s.query.note_copy(sizeof(rs_conditional_chart_choice));
+    }
+    s.incumbent.clear();
+    for(size_t i=0;i<saved.incumbent_count;++i){if(!work.take()||!s.incumbent.push(saved.incumbent[i],err))return false;
+    s.query.note_copy(sizeof(rs_conditional_chart_choice));
+    }
+    access::swap(s.witness,candidate);
+    s.progress=p;
+    if(!cursor_rank(s,work)||!work.take(0))return false;
+    s.past_copies=r.source_copy_bytes;
+    s.initial_copies=r.source_copy_bytes-r.extra_copy_bytes;
+    s.query_copies=s.query.tracked_copy_bytes();
+    s.primary_copies=s.primary.tracked_copy_bytes();
+    s.alternate_copies=s.alternate.tracked_copy_bytes();
+    return refresh(s,err);
+  }();
+  report.cancelled=report.cancelled||cancelled;
+  return persistence_absorb(report,work_count,report.verification_work,limits,err)&&ok;
 }
 } // namespace ogi_phylo

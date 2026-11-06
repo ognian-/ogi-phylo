@@ -81,7 +81,10 @@ bool rs_chart_session::begin_impl(const rs_fold& carrier,const rs_fold* const* d
   }
   auto* allocation=domain.allocate(sizeof(state),err);if(!allocation)return false;
   memory_=&domain;state_=::new(allocation) state{*primary.memory,alternate,domain,query};auto& s=*state_;
-  s.compiled=compiled;rs_chart_builder_detail::retain(compiled);
+  if(!rs_chart_builder_detail::retain(compiled)){
+    reset();return fail(err,errc::resource_limit,0,"RS chart version reference limit reached");
+  }
+  s.compiled=compiled;
   s.output={primary.storage,primary.force_hash_collisions,primary.max_nodes,primary.max_edges};s.band=band;
   s.limits=limits;s.limits.family.kernel.cancellation={};
   bool cancelled{};
