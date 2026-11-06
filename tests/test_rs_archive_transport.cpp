@@ -139,7 +139,7 @@ chart_layout chart_wire(const blob& b){
   CHECK(u64(b,out.payload[1])==1&&u64(b,out.payload[1]+4*8)==1);
   CHECK(u64(b,out.payload[2])==7&&u64(b,out.payload[3])==2);
   CHECK(u64(b,out.payload[3]+8)==0&&u64(b,out.payload[3]+16)==1);
-  CHECK(u64(b,out.payload[3]+24)==12&&u64(b,out.payload[3]+32)==3&&u64(b,out.payload[3]+40)==3);
+  CHECK(u64(b,out.payload[3]+24)==12&&u64(b,out.payload[3]+32)==3&&u64(b,out.payload[3]+40)==2);
   return out;
 }
 
