@@ -1321,3 +1321,11 @@ add_test(NAME ogi_phylo_larch3_rs_spr_parallel_cli
     --larch3 $<TARGET_FILE:larch3>)
 set_tests_properties(ogi_phylo_larch3_rs_spr_parallel_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 2500)
 endif()
+
+# C320 independent actual SPR/descent/chart archive transport workflows.
+if(TARGET test_rs_archive_transport)
+  target_link_options(test_rs_archive_transport PRIVATE
+    "LINKER:--wrap=mkstemp" "LINKER:--wrap=open" "LINKER:--wrap=write"
+    "LINKER:--wrap=close" "LINKER:--wrap=mmap" "LINKER:--wrap=munmap")
+  set_tests_properties(test_rs_archive_transport PROPERTIES TIMEOUT 240)
+endif()
