@@ -50,6 +50,15 @@ void clamp_persistence(rs_chart_persistence_limits& limits,const workspace_optio
   if(limits.work.max_work>options.max_node_site_work)limits.work.max_work=options.max_node_site_work;
   if(limits.max_bytes>options.input.max_input_bytes)limits.max_bytes=options.input.max_input_bytes;
 }
+rs_part_family_limits workspace_ceiling(const workspace_options& options) noexcept {
+  // Policy ceilings differ from the default per-operation request. Keep the
+  // held source/option/derivation limits and use current numerical policy.
+  rs_part_family_limits ceiling{};
+  ceiling.kernel.work.max_work=options.max_node_site_work;
+  ceiling.kernel.max_classes=options.max_active_sites;
+  ceiling.kernel.tile_classes=options.tile_sites;
+  return ceiling;
+}
 bool within_ceiling(const rs_part_family_limits& value,const rs_part_family_limits& ceiling) noexcept {
   return value.kernel.work.max_work<=ceiling.kernel.work.max_work&&value.kernel.max_classes<=ceiling.kernel.max_classes&&
     value.kernel.tile_classes<=ceiling.kernel.tile_classes&&value.max_sources<=ceiling.max_sources&&
@@ -478,7 +487,7 @@ bool workspace::restore_rs_conditional_chart_builder_impl(const char* name,rs_pa
   if(!checked_mul(options_.score_bytes,2,queries)||!checked_add(queries,options_.controller_bytes,extra)||
      !checked_add(reserved_bytes(),extra,reservation))return fail(err,errc::overflow,0,"conditional chart restore reservation overflows");
   if(!admission(extra,false,err))return false;
-  rs_part_family_limits ceiling{};clamp_family(ceiling,options_);
+  auto ceiling=workspace_ceiling(options_);
   if(!clamp_rs_chart_builder_source_limits(bank,ceiling,err))return false;
   clamp_persistence(limits,options_);report={};report.bank=bank;report.attempted=true;report.reserved_bytes=reservation;
   conditional_timer timer{report.total_ns};memory_budget query{options_.score_bytes},io{options_.score_bytes};
@@ -565,7 +574,7 @@ bool workspace::restore_rs_conditional_chart_session_impl(const char* name,rs_pa
      !checked_add(outputs,queries,extra)||!checked_add(extra,options_.controller_bytes,extra)||
      !checked_add(reserved_bytes(),extra,reservation))return fail(err,errc::overflow,0,"conditional chart session restore reservation overflows");
   if(!admission(extra,false,err))return false;
-  rs_part_family_limits ceiling{};clamp_family(ceiling,options_);
+  auto ceiling=workspace_ceiling(options_);
   if(!clamp_rs_chart_builder_source_limits(bank,ceiling,err))return false;
   clamp_persistence(limits,options_);report={};report.bank=bank;report.attempted=true;report.reserved_bytes=reservation;
   conditional_timer timer{report.total_ns};
