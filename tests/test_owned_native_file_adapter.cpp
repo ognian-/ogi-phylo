@@ -16,7 +16,7 @@ using file=native_detail::owned_native_file;
   fprintf(stderr,"owned native file adapter:%d %s\n",line,expression);abort();
 }
 #define CHECK(value) do{if(!(value))failed(#value,__LINE__);}while(false)
-int inspection_error{},protection_error{};
+int inspection_error{},protection_error{},created_descriptor{-1};
 struct paths {
   char root[64]{"/tmp/ogi-native-file-adapter-XXXXXX"};
   char destination[112]{},other[112]{},temporary[128]{};
@@ -64,9 +64,12 @@ bool contents(const char* path,const uint8_t* expected,size_t size){
   return !close(descriptor)&&valid&&total==size&&(!size||!memcmp(bytes,expected,size));
 }
 void finish(file& output){
-  const auto descriptor=output.release_descriptor();CHECK(descriptor>=0);
-  CHECK((fcntl(descriptor,F_GETFD)&FD_CLOEXEC)!=0);
-  write_exact(descriptor,payload,sizeof payload);CHECK(!close(descriptor));
+  CHECK(output.output().owns_descriptor()&&created_descriptor>=0);
+  CHECK((fcntl(created_descriptor,F_GETFD)&FD_CLOEXEC)!=0);
+  uint8_t scratch[8]{};
+  CHECK(!output.output().bind_buffer({scratch,sizeof scratch}));
+  CHECK(!output.output().raw({payload,sizeof payload})&&!output.output().finish());
+  CHECK(!output.output().owns_descriptor());
 }
 uint64_t path_copy_charge(size_t length){return 2*length+1+suffix_bytes;}
 
@@ -84,7 +87,7 @@ void copied_paths_exact_accounting_and_local_states(){
     CHECK(!output.create(p.other,err));error_is(err,errc::invalid_graph,"native temporary initialized twice");
     CHECK(!output.publish_no_replace(err));error_is(err,errc::io,"native publication needs its closed owned temporary");
     CHECK(access(p.destination,F_OK)&&access(p.other,F_OK));finish(output);
-    CHECK(output.release_descriptor()==-1&&output.publish_no_replace(err)&&output.published()&&output.temporary_cleaned());
+    CHECK(!output.output().owns_descriptor()&&output.publish_no_replace(err)&&output.published()&&output.temporary_cleaned());
     CHECK(contents(p.destination,payload,sizeof payload)&&access(p.temporary,F_OK)&&access(p.other,F_OK));
     CHECK(!output.publish_no_replace(err));error_is(err,errc::invalid_graph,"native temporary already published");
     CHECK(memory.allocation_count()==2&&memory.tracked_copy_bytes()==charge&&memory.current()==charge+32);
@@ -130,7 +133,7 @@ void failed_creation_keeps_local_error_and_retires_buffers(){
   {file output{memory};error err{};CHECK(!output.create(missing,err));
     error_is(err,errc::io,"cannot exclusively create native sibling temporary");
     CHECK(memory.allocation_count()==2&&memory.tracked_copy_bytes()==path_copy_charge(strlen(missing)));
-    CHECK(!output.temporary_created()&&output.temporary_cleaned()&&output.release_descriptor()==-1);
+    CHECK(!output.temporary_created()&&output.temporary_cleaned()&&!output.output().owns_descriptor());
   }
   CHECK(!memory.current()&&!memory.scratch_current()&&access(p.destination,F_OK));
 }
@@ -158,6 +161,7 @@ void existing_output_retains_bytes_and_local_error(){
 }
 
 extern "C" int __wrap_fstat(int descriptor,struct stat* state){
+  created_descriptor=descriptor;
   if(inspection_error){errno=inspection_error;return -1;}
   return __real_fstat(descriptor,state);
 }
