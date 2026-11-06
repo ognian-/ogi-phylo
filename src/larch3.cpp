@@ -1076,6 +1076,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       syntax.words[numeric_word+i]=uint64_t(capture.begin)|(uint64_t(capture.end)<<32);
     }
     for(size_t i=0;i<conditional.strings;++i){const auto token=context.token_at(conditional.literals[i].begin);
+      const auto form=token.kind==ckit::token_kind::quoted?grammar_detail::object_path::quoted:grammar_detail::object_path::named;
+      syntax.words[8]|=uint64_t(form)<<(2*i);
       syntax.words[9+2*i]=token.source.begin-origin;syntax.words[10+2*i]=token.source.end-origin;}
     delta.narrow(uint64_t{1}<<(grammar_detail::stats_kind-1));
     if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
@@ -1615,19 +1617,38 @@ ckit::grammar::native_result prepare_conditional_chart_command(ckit::context& co
     (policy.names==2?a::bank_two_names:a::bank_one_name);
   const auto prepared=prepare_expression_command(context,opaque,uint16_t(mode),inputs,count,value,problem);
   if(prepared!=result::ready)return prepared;
+  semantic_diagnostics diagnostics{};
+  const auto failed=[&]() noexcept {
+    problem=diagnostics.problem;
+    return diagnostics.blocked&&!diagnostics.failed?result::blocked:result::error;
+  };
   const auto bytes=context.bytes();
   const auto reject=[&](const char* message,ckit::span source) noexcept {
-    semantic_diagnostics diagnostics{};diagnostics.fail(message,source);problem=diagnostics.problem;return result::error;
+    diagnostics.fail(message,source);return failed();
   };
   if(policy.plan&&(!value.words[6]||value.words[6]>value.words[7]))
     return reject("conditional chart band must be positive and ordered",context.subject().source);
   if(query==grammar_detail::object_query::rs_conditional_chart_advance_parallel&&(!value.words[7]||value.words[7]>64))
     return reject("conditional chart workers must be in 1..64",context.subject().source);
+  const auto forms=value.words[8];
+  if(forms>>(2*policy.strings))return reject("invalid conditional chart string forms",context.subject().source);
+  value.words[8]=value.words[15]=0;
   for(size_t i=0;i<policy.strings;++i){const auto begin=value.words[9+2*i],end=value.words[10+2*i];
     if(begin>end||end>bytes.size)return reject("conditional chart literal range is invalid",context.subject().source);
-    const ckit::text_view text{bytes.data+size_t(begin),size_t(end-begin)};error err{};
+    const ckit::span use{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)};
+    constant_value literal{};const auto form=grammar_detail::object_path((forms>>(2*i))&3);
+    if(form==grammar_detail::object_path::named){
+      if(!named_constant(context,diagnostics,value.words[environment_word],
+          {bytes.data+size_t(begin),size_t(end-begin)},use,literal))return failed();
+      if(literal.type!=constant_type::path)return reject("conditional chart string requires a path constant",use);
+    }else if(form==grammar_detail::object_path::quoted)
+      literal={constant_type::path,0,begin,end,pack_owner(context.subject().handle)};
+    else return reject("invalid conditional chart string form",use);
+    ckit::text_view text{};error err{};
+    if(!anchored_path(context,diagnostics,literal,use,text))return failed();
     const bool valid=policy.plan&&!i?conditional_plan_literal(text,nullptr,err):decode_path(text,nullptr,err,false);
-    if(!valid)return reject(err.message,{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)});
+    if(!valid)return reject(err.message,use);
+    value.words[9+2*i]=literal.begin;value.words[10+2*i]=literal.end;value.words[i?15:8]=literal.owner;
   }
   return result::ready;
 }
@@ -7342,17 +7363,27 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     } else if(kind==command_kind::stats&&grammar_detail::conditional_chart_query(query)){
       using q=grammar_detail::object_query;const auto* verb=grammar_detail::conditional_chart_command_name(query);
       const auto policy=grammar_detail::conditional_chart_command_policy(query);
+      ckit::text_view strings[2]{};
+      for(size_t i=0;i<policy.strings;++i){
+        const auto owner=unpack_owner(value.words[i?15:8]);
+        if(!owner||!impl_->graph.contains(owner)){
+          fail(err,errc::malformed,0,"invalid conditional chart literal owner");return failed();
+        }
+        const auto bytes=impl_->graph.bytes(owner);const auto begin=value.words[9+2*i],end=value.words[10+2*i];
+        if(begin>end||end>bytes.size){fail(err,errc::malformed,0,"invalid conditional chart literal span");return failed();}
+        strings[i]={bytes.data+size_t(begin),size_t(end-begin)};
+      }
       rs_conditional_chart_builder_handle builder{};rs_conditional_chart_session_handle session{};
       if(policy.plan){
         rs_part_bank_handle bank{};if(!workspace.lookup_rs_part_bank(names[1],bank,err))return failed();
         buffer<detail::conditional_preorder_spec> plan{*memory_,true};
-        if(!conditional_plan_literal({source.data+size_t(value.words[9]),size_t(value.words[10]-value.words[9])},&plan,err))return failed();
+        if(!conditional_plan_literal(strings[0],&plan,err))return failed();
         if(query==q::rs_conditional_chart_builder_begin){
           resident_rs_conditional_builder_report report{};rs_part_family_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;
           if(!detail::conditional_plan_access::begin(workspace,names[0],bank,plan.data(),plan.size(),{numbers[0],numbers[1]},limits,builder,report,err))return failed();
           ++impl_->committed;if(output)written=conditional_update_response(output,verb,names[0],report.update)?0:-1;
         }else{
-          if(!decode_path({source.data+size_t(value.words[11]),size_t(value.words[12]-value.words[11])},path,err,false))return failed();
+          if(!decode_path(strings[1],path,err,false))return failed();
           resident_rs_conditional_persistence_report report{};rs_chart_persistence_limits limits{};limits.work.max_work=__UINT64_MAX__;
           const bool builder_restore=query==q::rs_conditional_chart_builder_restore;
           const bool restored=builder_restore?detail::conditional_plan_access::restore_builder(workspace,names[0],bank,plan.data(),plan.size(),
@@ -7375,7 +7406,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if(!workspace.drop_rs_conditional_chart_builder(builder,err))return failed();
           ++impl_->committed;if(output)written=fprintf(output,"%s %s dropped=1\n",verb,names[0]);
         }else{
-          if(!decode_path({source.data+size_t(value.words[9]),size_t(value.words[10]-value.words[9])},path,err,false))return failed();
+          if(!decode_path(strings[0],path,err,false))return failed();
           resident_rs_conditional_persistence_report report{};rs_chart_persistence_limits limits{};limits.work.max_work=__UINT64_MAX__;
           if(!workspace.checkpoint_rs_conditional_chart_builder(builder,path,limits,report,err))return failed();
           ++impl_->committed;if(output)written=conditional_persistence_response(output,verb,names[0],report.persistence,true)?0:-1;
@@ -7397,7 +7428,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if(!workspace.drop_rs_conditional_chart_session(session,err))return failed();
           ++impl_->committed;if(output)written=fprintf(output,"%s %s dropped=1\n",verb,names[0]);
         }else if(query==q::rs_conditional_chart_checkpoint){
-          if(!decode_path({source.data+size_t(value.words[9]),size_t(value.words[10]-value.words[9])},path,err,false))return failed();
+          if(!decode_path(strings[0],path,err,false))return failed();
           resident_rs_conditional_persistence_report report{};rs_chart_persistence_limits limits{};limits.work.max_work=__UINT64_MAX__;
           if(!workspace.checkpoint_rs_conditional_chart_session(session,path,limits,report,err))return failed();
           ++impl_->committed;if(output)written=conditional_persistence_response(output,verb,names[0],report.persistence,false)?0:-1;

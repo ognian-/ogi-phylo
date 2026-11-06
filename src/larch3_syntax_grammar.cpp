@@ -2105,7 +2105,9 @@ bool conditional_argument_role(void const* opaque,uint16_t terminal,token_stream
   const auto& in=*static_cast<const argument_input*>(opaque);
   if(terminal!=2||ordinal<2||ordinal+1>=stream.count||ordinal%2)return false;
   const auto& range=in.arguments->ranges[(ordinal-2)/2];
-  return range.present&&range.end==range.begin+1&&in.context->token_at(range.begin).kind==ckit::token_kind::quoted;
+  if(!range.present||range.end!=range.begin+1)return false;
+  const auto kind=in.context->token_at(range.begin).kind;
+  return kind==ckit::token_kind::quoted||kind==ckit::token_kind::identifier;
 }
 
 struct object_diagnostic_input {
