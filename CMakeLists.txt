@@ -1313,3 +1313,11 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND TARGET test
       --artifacts "${CMAKE_CURRENT_BINARY_DIR}/chart-parallel-artifacts")
   set_tests_properties(ogi_phylo_larch3_rs_chart_parallel_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1500)
 endif()
+
+# Independent App352 authored parallel SPR/descent CLI workflows.
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3)
+add_test(NAME ogi_phylo_larch3_rs_spr_parallel_cli
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_spr_parallel_cli.py
+    --larch3 $<TARGET_FILE:larch3>)
+set_tests_properties(ogi_phylo_larch3_rs_spr_parallel_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 2500)
+endif()
