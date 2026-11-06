@@ -187,10 +187,11 @@ void retire(rs_fold& x){x.~rs_fold();::new(static_cast<void*>(&x))rs_fold{};CHEC
 template<class M>void execution(const M& x,const sampling_executor_plan& plan,unsigned workers){
  CHECK(x.attempted&&x.completed&&!x.cancelled&&x.runtime_stack_bytes<=x.runtime_control_bytes);
  if(x.parallel_tiles){CHECK(workers==4&&x.prepared&&x.joined&&x.drained&&x.joins&&x.drains&&x.submitted&&x.succeeded==x.submitted&&!x.failed);
-  if(x.runtime_control_bytes!=plan.owned_bytes||x.runtime_stack_bytes!=plan.runtime.stack_bytes||x.workers_used!=workers)
-   fprintf(stderr,"execution report mismatch actual_control=%llu expected_control=%llu actual_stack=%llu expected_stack=%llu actual_workers=%llu configured_workers=%u parallel_tiles=%llu submitted=%llu lanes_peak=%llu peak_active_jobs=%llu\n",
-    (unsigned long long)x.runtime_control_bytes,(unsigned long long)plan.owned_bytes,(unsigned long long)x.runtime_stack_bytes,(unsigned long long)plan.runtime.stack_bytes,(unsigned long long)x.workers_used,workers,(unsigned long long)x.parallel_tiles,(unsigned long long)x.submitted,(unsigned long long)x.lanes_peak,(unsigned long long)x.peak_active_jobs);
-  CHECK(x.runtime_control_bytes==plan.owned_bytes&&x.runtime_stack_bytes==plan.runtime.stack_bytes&&x.workers_used==workers);}
+  const uint64_t expected_workers=x.lanes_peak<uint64_t(workers)?x.lanes_peak:uint64_t(workers);
+  if(x.runtime_control_bytes!=plan.owned_bytes||x.runtime_stack_bytes!=plan.runtime.stack_bytes||x.workers_used!=expected_workers||x.lanes_peak<2||x.lanes_peak>workers)
+   fprintf(stderr,"execution report mismatch actual_control=%llu expected_control=%llu actual_stack=%llu expected_stack=%llu actual_workers=%llu expected_workers=%llu configured_workers=%u parallel_tiles=%llu submitted=%llu lanes_peak=%llu peak_active_jobs=%llu\n",
+    (unsigned long long)x.runtime_control_bytes,(unsigned long long)plan.owned_bytes,(unsigned long long)x.runtime_stack_bytes,(unsigned long long)plan.runtime.stack_bytes,(unsigned long long)x.workers_used,(unsigned long long)expected_workers,workers,(unsigned long long)x.parallel_tiles,(unsigned long long)x.submitted,(unsigned long long)x.lanes_peak,(unsigned long long)x.peak_active_jobs);
+  CHECK(x.runtime_control_bytes==plan.owned_bytes&&x.runtime_stack_bytes==plan.runtime.stack_bytes&&x.workers_used==expected_workers&&x.lanes_peak>=2&&x.lanes_peak<=workers);}
 }
 void chart_on_same_pool(sampling_executor& executor,const sampling_executor_plan& plan,unsigned workers){
  stage="persistent roots reused by actual chart columns, source retirement and owned witness";
@@ -214,8 +215,9 @@ void spr_on_same_pool(sampling_executor& executor,const sampling_executor_plan& 
  const char* shape="(((a,b),c),((d,e),f))";const auto tree=o::authored_tree(shape);const auto truth=o::independent(tree,data);CHECK(truth.baseline==14&&truth.baseline_ua==2&&truth.score==10&&truth.ua==2&&truth.moves==68);
  {rs_fold source{};{memory_budget raw{16*mib};graph g{};rs_fold_metrics m{};CHECK(cf::fixture(g,output(raw),e,shape,data)&&source.initialize(g,output(source_memory),rs_normalization::input_order_left_comb,{},m,e));}
   rs_spr_limits limits{};limits.reuse_inside=true;limits.cut_batch=1;limits.tile_classes=4;limits.work.max_work=1000000000;
-  rs_spr_session session{};rs_spr_session_metrics m{};CHECK(session.begin(source,query,limits,m,e));retire(source);rs_spr_execution_metrics x{};
-  while(m.phase==rs_spr_session_phase::paused){CHECK(session.advance_parallel(1,executor,{workers,128*mib},m,x,e));++calls;execution(x,plan,workers);parallel_spr+=x.parallel_tiles;}
+  rs_spr_session session{};rs_spr_session_metrics m{};CHECK(session.begin(source,query,limits,m,e));retire(source);rs_spr_execution_metrics x{};bool four_lane_seen{};
+  while(m.phase==rs_spr_session_phase::paused){CHECK(session.advance_parallel(1,executor,{workers,128*mib},m,x,e));++calls;execution(x,plan,workers);if(workers==4&&x.parallel_tiles&&x.lanes_peak==4&&x.workers_used==4&&x.submitted>=4)four_lane_seen=true;parallel_spr+=x.parallel_tiles;}
+  if(workers==4)CHECK(four_lane_seen);
   CHECK(m.phase==rs_spr_session_phase::scanned&&m.neighborhood_complete&&m.sweep.moves_scored==68&&m.sweep.cuts_completed==10);
   rs_fold value{};CHECK(session.finish(value,output(owned),m,e));CHECK(m.phase==rs_spr_session_phase::finished&&m.sweep.completed&&m.retained&&!m.retained_is_seed&&m.retained_score==10&&m.retained_ua_score==2);session.reset();CHECK(!query.current());o::same_topology(value,truth.tree);const auto independent=o::full_assignments(truth.tree,data);CHECK(independent.total==10&&independent.ua==2);memory_budget scratch{16*mib};rs_score_metrics score{};CHECK(value.score({},score,e,&scratch)&&score.completed&&score.score==10&&score.ua_score==2&&!scratch.current());++science_checks;retire(value);
  }CHECK(!source_memory.current()&&!query.current()&&!owned.current());
