@@ -410,7 +410,7 @@ class ParallelSprCli(unittest.TestCase):
                     self.assertEqual(a[key],b[key],key)
             self.pure(self.one(actual,f'rs_{family}_status',f'{family}_one'),new[0]);self.pure(new[-2],new[-1])
             for mode in ('old','one'):
-                end = self.one(actual,f'rs_{family}_finish',f'{family}_{mode}')
+                end = self.one(actual,f'rs_{family}_finish',f'{family}_{mode}_out' if family=='spr' else f'{family}_{mode}')
                 self.finished(end,family,10 if family=='spr' else 8)
                 self.scientific(actual,outputs[family,mode],10 if family=='spr' else 8,FIRST if family=='spr' else FINAL)
                 owned.append((outputs[family,mode],10 if family=='spr' else 8,FIRST if family=='spr' else FINAL))
@@ -461,7 +461,7 @@ class ParallelSprCli(unittest.TestCase):
             self.values(row,phase='paused',completed_batches=1)
             self.assertEqual(int(row['cuts_completed']),1)
             framed = archive(path,family,row);immutable[path] = digest(path)
-            end = self.one(producer,f'rs_{family}_finish',name)
+            end = self.one(producer,f'rs_{family}_finish',name+'_out' if family=='spr' else name)
             self.finished(end,family,10 if family=='spr' else 8)
             self.scientific(producer,direct_outputs[key],10 if family=='spr' else 8,FIRST if family=='spr' else FINAL)
             histories[key] = (row,framed,end)
