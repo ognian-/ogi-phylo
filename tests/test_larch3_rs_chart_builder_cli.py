@@ -618,7 +618,7 @@ class BuilderCli(unittest.TestCase):
                     improvements=truth['gains'],witness_attempts=truth['witnesses'],whole_scores_completed=truth['witnesses'],
                     identity_skipped=truth['skipped'],max_prefixes=prefixes,max_extra_witnesses=witnesses,
                     lower_bound=truth['score'][0] if complete else domain.lower,upper_bound=truth['score'][0],
-                    cancelled=0,stop_error=4 if count is None and truth['stop'] in ('prefix_limit','witness_limit') else 0,stop_offset=0,published=int(finished))
+                    cancelled=0,stop_error=4 if count is None and truth['stop'] in ('prefix_limit','witness_limit') else 0,stop_offset=len(truth['rows']) if count is None and truth['stop']=='prefix_limit' else truth['witnesses'] if count is None and truth['stop']=='witness_limit' else 0,published=int(finished))
         if complete:self.values(row,selected_derivation_available=1,selected_derivation=truth['rank'])
         if count is None or complete:
             self.values(row,stop=truth['stop'],status='complete' if complete else 'incomplete')
