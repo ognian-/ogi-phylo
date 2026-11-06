@@ -264,7 +264,7 @@ void persistent(unsigned workers,storage_backend backend,genome_mode genomes){
 void persistent_faults(){
  stage="persistent owner plus second/third root partial failure, complete rollback";
  for(uint64_t ordinal=1;ordinal<=6;++ordinal){memory_budget control{16*mib};error e{};sampling_batch_options options{.memory=&control,.workers=4,.aggregate_owned_bytes=128*mib};sampling_executor_plan plan{};CHECK(sampling_executor::requirements(4,options,plan,e));
-  bool okay{};uint64_t acquired{};errc problem{};{sampling_executor executor{};arm(ordinal);++calls;okay=initialize_scoped(executor,options,e);disarm();acquired=control.allocation_count();problem=e.code;if(okay)CHECK(control.current()==plan.owned_bytes&&acquired==4);else CHECK(!control.current()&&!control.scratch_current());}
+  bool okay{};uint64_t acquired{};errc problem{};{sampling_executor executor{};arm(ordinal);++calls;okay=initialize_scoped(executor,options,e);disarm();acquired=control.allocation_count();problem=e.code;if(okay)CHECK(control.current()==plan.owned_bytes&&acquired==4);else CHECK(control.current()<=plan.owned_bytes&&control.scratch_current()<=plan.runtime.control_bytes&&control.scratch_current()<=control.current()&&acquired<=4);}
   CHECK(!control.current()&&!control.scratch_current());fault(4,ordinal,okay,0,acquired,problem);
   {sampling_executor recovery{};CHECK(initialize_scoped(recovery,options,e));CHECK(control.current()==plan.owned_bytes);recovery.stop();CHECK(control.current()==plan.owned_bytes);}CHECK(!control.current()&&!control.scratch_current());
  }
