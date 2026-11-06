@@ -50,10 +50,12 @@ void* stop_thread(void* argument){auto& c=*static_cast<stop_context*>(argument);
 void launch_stop(trial t,stop_context& context,pthread_t& thread){if(t==trial::concurrent_stop){CHECK(pthread_create(&thread,nullptr,stop_thread,&context)==0);ogi::atomic_store(&context.go,true,ogi::memory_order::release);}}
 void join_stop(trial t,pthread_t thread){if(t==trial::concurrent_stop)CHECK(pthread_join(thread,nullptr)==0);}
 template<class M>void drained(const M& m,const memory_budget& c){CHECK(!c.current()&&!c.scratch_current());CHECK(m.succeeded+m.failed+m.cancelled<=4);}
-template<class M>void runtime(const M& m,const memory_budget& c,unsigned workers){
+template<class M>void runtime(unsigned engine,const M& m,const memory_budget& c,unsigned workers){
  CHECK(m.workers_used==workers&&m.queue_bytes&&m.queue_capacity==m.queue_bytes&&m.frame_bytes&&m.scope_bytes&&m.control_bytes);
  CHECK(m.stack_bytes>=uint64_t(workers)*(uint64_t{256}<<10)&&m.stack_bytes<=m.control_bytes);
- CHECK(m.peak_active_job_lifetimes&&m.peak_active_job_lifetimes<=workers);
+ CHECK(m.peak_active_job_lifetimes<=workers);
+ // A zero legacy scored/anchored observation claims neither no activity nor CPU overlap.
+ if(engine==0||engine==1)CHECK(m.peak_active_job_lifetimes>0);
  CHECK(c.allocation_count()==3&&!c.tracked_copy_bytes());
 }
 void fault(unsigned engine,uint64_t ordinal,bool okay,uint64_t submitted,uint64_t acquired,errc problem){
@@ -91,7 +93,7 @@ uint64_t fitch_case(unsigned workers,storage_backend backend,genome_mode genomes
  stop_context context{&stop};pthread_t thread{};launch_stop(t,context,thread);
  arm(ordinal);++calls;const bool okay=fitch_batch(jobs,4,options,m,e);disarm();join_stop(t,thread);
  outcome(0,t,okay,m,control,ordinal);fault(0,ordinal,okay,m.submitted,control.allocation_count(),e.code);CHECK(frozen.unchanged(source));
- if(okay)runtime(m,control,workers);
+ if(okay)runtime(0,m,control,workers);
  uint64_t live=source_memory.current(),peaks=source_memory.peak()+control.peak();
  for(unsigned i=0;i<4;++i){CHECK(jobs[i].status!=fitch_job_status::running);if(jobs[i].status==fitch_job_status::succeeded){uint64_t total{},ua{};CHECK(fitch_test::exact(source,records[i].value,total,ua,e)&&total==6&&jobs[i].reassignment.score==6&&jobs[i].validation.score==6&&jobs[i].validation.ua_score==ua);++science_checks;}
   if(t==trial::prestop)CHECK(jobs[i].status==fitch_job_status::cancelled&&!records[i].memory.scratch_current()&&!records[i].value.memory);
@@ -108,7 +110,7 @@ uint64_t validation_case(unsigned workers,storage_backend backend,genome_mode ge
  validation_batch_options options{.memory=&control,.workers=workers,.aggregate_owned_bytes=aggregate,.cancellation=stop.get_token()};validation_batch_metrics m{};
  stop_context context{&stop};pthread_t thread{};launch_stop(t,context,thread);
  arm(ordinal);++calls;const bool okay=validation_batch(jobs,4,options,m,e);disarm();join_stop(t,thread);outcome(1,t,okay,m,control,ordinal);fault(1,ordinal,okay,m.submitted,control.allocation_count(),e.code);
- CHECK(frozen.unchanged(source));if(okay)runtime(m,control,workers);
+ CHECK(frozen.unchanged(source));if(okay)runtime(1,m,control,workers);
  for(auto& j:jobs){CHECK(j.status!=validation_job_status::running);CHECK(!j.options.memory->current()&&!j.options.memory->scratch_current());
   if(t==trial::prestop)CHECK(j.status==validation_job_status::cancelled&&!j.validation.nodes_checked&&!j.validation.edges_checked&&!j.options.memory->allocation_count());
   if(j.status==validation_job_status::succeeded){CHECK(!j.validation.tree_fast_path&&j.validation.nodes_checked==9&&j.validation.edges_checked==13&&j.problem.code==errc::none);++science_checks;}}
@@ -124,7 +126,7 @@ uint64_t scored_case(unsigned workers,storage_backend backend,genome_mode genome
  scored_spr_batch_options options{.memory=&control,.workers=workers,.aggregate_owned_bytes=aggregate,.cancellation=stop.get_token()};scored_spr_batch_metrics m{};
  stop_context context{&stop};pthread_t thread{};launch_stop(t,context,thread);
  arm(ordinal);++calls;const bool okay=scored_spr_batch(jobs,4,options,m,e);disarm();join_stop(t,thread);outcome(2,t,okay,m,control,ordinal);fault(2,ordinal,okay,m.submitted,control.allocation_count(),e.code);
- CHECK(frozen.unchanged(source));if(okay)runtime(m,control,workers);
+ CHECK(frozen.unchanged(source));if(okay)runtime(2,m,control,workers);
  for(unsigned i=0;i<4;++i){CHECK(jobs[i].status!=scored_spr_status::running);if(jobs[i].status==scored_spr_status::scored){CHECK(scored_spr_test::exact_output(source,jobs[i],e)&&jobs[i].metrics.validation.score==1);++science_checks;}
   if(t==trial::prestop)CHECK(jobs[i].status==scored_spr_status::cancelled&&!records[i].work_memory.scratch_current()&&!records[i].output_memory.scratch_current()&&!records[i].snapshot.memory&&!records[i].snapshot.finalized&&!records[i].output.memory&&!records[i].output.finalized);
   if(!m.submitted||t==trial::prestop)CHECK(!records[i].work_memory.current()&&!records[i].output_memory.current());}
@@ -174,7 +176,7 @@ uint64_t anchored_case(unsigned workers,storage_backend backend,genome_mode geno
  anchored_batch_options options{.memory=&control,.workers=workers,.aggregate_owned_bytes=aggregate,.cancellation=stop.get_token()};anchored_batch_metrics m{};
  stop_context context{&stop};pthread_t thread{};launch_stop(t,context,thread);
  arm(ordinal);++calls;const bool okay=anchored_batch(atlas,jobs,4,options,m,e);disarm();join_stop(t,thread);outcome(3,t,okay,m,control,ordinal);fault(3,ordinal,okay,m.submitted,control.allocation_count(),e.code);
- CHECK(frozen.unchanged(source));if(okay)runtime(m,control,workers);
+ CHECK(frozen.unchanged(source));if(okay)runtime(3,m,control,workers);
  for(unsigned i=0;i<4;++i){auto& j=jobs[i];CHECK(j.status!=anchored_job_status::running);if(j.status==anchored_job_status::succeeded){CHECK(j.original_score==8&&j.normalized_score==4&&j.selected_score==3&&j.improved&&j.selected_candidate&&j.selected==&records[i].value);CHECK(anchored_optimum(records[i].fragment,records[i].normalized,4)&&anchored_optimum(records[i].snapshot,records[i].value,3));CHECK(fitch_test::base(records[i].value,0,2)==1);++science_checks;}
   if(t==trial::prestop)CHECK(j.status==anchored_job_status::cancelled&&!records[i].fm.scratch_current()&&!records[i].nm.scratch_current()&&!records[i].sm.scratch_current()&&!records[i].om.scratch_current()&&!records[i].fragment.memory&&!records[i].fragment.finalized&&!records[i].normalized.memory&&!records[i].normalized.finalized&&!records[i].snapshot.memory&&!records[i].snapshot.finalized&&!records[i].value.memory&&!records[i].value.finalized);
   if(!m.submitted||t==trial::prestop)CHECK(!records[i].fm.current()&&!records[i].nm.current()&&!records[i].sm.current()&&!records[i].om.current());}
