@@ -647,14 +647,10 @@ bool rs_chart_session::checkpoint(const char* path,memory_budget& io,rs_chart_pe
   auto progress=s.progress;uint64_t active_depth=view.depth,role=progress.retained_budget;
   uint64_t total=progress.search.verification.score,ua=progress.search.verification.ua_score;
   native_save_metrics written{};
+  native_detail::owned_native_file file{io};
   const bool completed=[&]() noexcept {
-    native_detail::owned_native_file file{io};
-    struct publisher_observation {
-      native_detail::owned_native_file& file;rs_chart_persistence_metrics& report;
-      ~publisher_observation(){report.temporary_created=file.temporary_created();report.temporary_cleaned=file.temporary_cleaned();}
-    } publication{file,report};
-    native_detail::writer output{io,err,written};
-    if(!meter.take(1,report.structure_work)||!output.prepare()||!file.create(path,err)||!output.attach(file.release_descriptor()))return false;
+    native_detail::writer output{io,err,written,file.output()};
+    if(!meter.take(1,report.structure_work)||!output.prepare()||!file.create(path,err)||!output.attach())return false;
     codec wire{meter,&output};
     if(!wire.bytes({magic,8},report.structure_work)||!wire.same(1,report.structure_work)||!wire.same(7,report.structure_work)||
        !section(wire,1,[&](codec& c){return config_payload(c,config);})||
@@ -672,6 +668,8 @@ bool rs_chart_session::checkpoint(const char* path,memory_budget& io,rs_chart_pe
     if(!wire.raw(tail)||!output.finish()||!meter.take(0,report.io_work)||!file.publish_no_replace(err))return false;
     report.completed=report.published=true;return true;
   }();
+  file.cancel();
+  report.temporary_created=file.temporary_created();report.temporary_cleaned=file.temporary_cleaned();
   report.bytes=written.encoded_bytes;return completed;
 }
 bool rs_chart_session::restore(const rs_fold& carrier,const rs_fold* const* donors,size_t count,const char* path,

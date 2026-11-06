@@ -4,13 +4,13 @@
 #include <unistd.h>
 
 namespace ogi_phylo::native_detail {
-writer::writer(memory_budget& memory,error& err,native_save_metrics& metrics) noexcept
-  :data_{memory,true},memory_{memory},err_{err},metrics_{metrics}{}
+writer::writer(memory_budget& memory,error& err,native_save_metrics& metrics,ogi::io::prepared_output& output) noexcept
+  :data_{memory,true},sink_{output},memory_{memory},err_{err},metrics_{metrics}{}
 void writer::synchronize() noexcept {
   const auto& actual=sink_.metrics();metrics_.encoded_bytes=actual.accepted_bytes;
   metrics_.bytes_written=actual.bytes_written;metrics_.write_calls=actual.write_calls;
 }
-writer::~writer(){synchronize();}
+writer::~writer(){if(sink_.owns_descriptor())(void)sink_.cancel();synchronize();}
 bool writer::prepare() noexcept {
   if(!data_.empty())return true;
   const auto live=memory_.current();if(!data_.resize(writer_buffer_bytes,err_))return false;
@@ -23,12 +23,7 @@ bool writer::open(const char* path) noexcept {
   return !sink_.bind_buffer({data_.data(),data_.size()})||
     fail(err_,errc::invalid_graph,0,"native output buffer could not bind");
 }
-bool writer::attach(int descriptor) noexcept {
-  if(sink_.owns_descriptor()){
-    (void)sink_.adopt(descriptor);
-    return fail(err_,errc::invalid_graph,0,"native output writer already open");
-  }
-  if(sink_.adopt(descriptor))return fail(err_,errc::invalid_graph,0,"native output descriptor is invalid");
+bool writer::attach() noexcept {
   return prepare()&&(!sink_.bind_buffer({data_.data(),data_.size()})||
     fail(err_,errc::invalid_graph,0,"native output buffer could not bind"));
 }
@@ -55,7 +50,7 @@ bool writer::text(uint8_t field,byte_view value) noexcept{return message(field,v
 bool writer::finish() noexcept {
   const auto problem=sink_.finish();synchronize();
   return !problem||fail(err_,errc::io,0,
-    sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?
+    sink_.error_operation()==ogi::io::prepared_output_operation::close?
       "native output close failed":"native output write failed");
 }
 } // namespace ogi_phylo::native_detail

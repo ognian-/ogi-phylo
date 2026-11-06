@@ -1,5 +1,5 @@
 #include <ogi_phylo/save_newick.hpp>
-#include <ogi/io/owned_buffered_fd_sink.hpp>
+#include <ogi/io/prepared_output.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -101,7 +101,7 @@ bool preflight(const graph& g, const char* path, buffer<frame>& stack,
 
 class writer {
   buffer<uint8_t> data_;
-  ogi::io::owned_buffered_fd_sink sink_{};
+  ogi::io::prepared_output sink_{};
   error& err_;
   newick_save_metrics& metrics_;
   void synchronize() noexcept {
@@ -111,7 +111,7 @@ class writer {
  public:
   writer(memory_budget& memory, error& err, newick_save_metrics& metrics) noexcept
     : data_{memory,true}, err_{err}, metrics_{metrics} {}
-  ~writer() { synchronize(); }
+  ~writer() { if(sink_.owns_descriptor())(void)sink_.cancel();synchronize(); }
   bool open(const char* path, memory_budget& memory, uint64_t initial_charge) noexcept {
     if (!data_.resize(65536, err_)) return false;
     metrics_.buffer_bytes = data_.size();
@@ -138,7 +138,7 @@ class writer {
   bool finish() noexcept {
     const auto problem=sink_.finish();synchronize();
     return !problem||fail(err_,errc::io,0,
-      sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?
+      sink_.error_operation()==ogi::io::prepared_output_operation::close?
         "Newick output close failed":"Newick output write failed");
   }
 };

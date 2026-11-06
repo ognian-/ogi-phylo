@@ -3,7 +3,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/sampling_view.hpp>
-#include <ogi/io/owned_buffered_fd_sink.hpp>
+#include <ogi/io/prepared_output.hpp>
 #include "retained_spr_paths.hpp"
 #include <stdio.h>
 #include <sys/resource.h>
@@ -126,14 +126,14 @@ bool global_path(buffer<char>& out,const char* prefix,const char* suffix,error& 
     "anchored retained export path overflow");
 }
 class map_writer {
-  buffer<uint8_t> data_;ogi::io::owned_buffered_fd_sink sink_{};error& err_;
+  buffer<uint8_t> data_;ogi::io::prepared_output sink_{};error& err_;
  public:
   map_writer(memory_budget& memory,error& err):data_{memory,true},err_{err}{}
   bool open(const char* name){if(!data_.resize(65536,err_))return false;if(sink_.open_exclusive(name))return fail(err_,errc::io,0,"cannot exclusively create anchor map");return !sink_.bind_buffer({data_.data(),data_.size()})||fail(err_,errc::io,0,"anchor map write failed");}
   bool flush(){return !sink_.flush()||fail(err_,errc::io,0,"anchor map write failed");}
   bool byte(uint8_t n){return !sink_.byte(n)||fail(err_,errc::io,0,"anchor map write failed");}
   bool number(uint64_t n){for(unsigned shift=0;shift<64;shift+=8)if(!byte(uint8_t(n>>shift)))return false;return true;}
-  bool finish(){return !sink_.finish()||fail(err_,errc::io,0,sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?"anchor map close failed":"anchor map write failed");}
+  bool finish(){return !sink_.finish()||fail(err_,errc::io,0,sink_.error_operation()==ogi::io::prepared_output_operation::close?"anchor map close failed":"anchor map write failed");}
 };
 bool save_map(const anchored_source& atlas,const anchored_retained_job& job,const char* name,memory_budget& memory,error& err) {
   map_writer out{memory,err};if(!out.open(name))return false;

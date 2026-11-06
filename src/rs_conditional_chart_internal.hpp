@@ -1,5 +1,10 @@
 #pragma once
 #include <ogi_phylo/rs_conditional_chart.hpp>
+namespace ogi_phylo::larch3 {
+struct rs_conditional_accumulation_state;
+struct resident_rs_conditional_accumulation_persistence_report;
+namespace detail {struct conditional_bank_binding;}
+}
 
 // Typed synchronous seam between the compiled scientific owner and its codecs.
 // All view pointers borrow their live owner only for the enclosing call.
@@ -54,6 +59,22 @@ struct saved_search {
   const rs_conditional_chart_choice* incumbent{};size_t incumbent_count{};
 };
 struct configuration_access {
+  static bool fork(const rs_conditional_chart_builder&,rs_conditional_chart_builder&,error&) noexcept;
+  static void exchange(rs_conditional_chart_builder&,rs_conditional_chart_builder&) noexcept;
+  static bool roster(const rs_conditional_chart_builder&,const rs_fold* const*&,const uint64_t*&,size_t&,error&) noexcept;
+  static bool matches_roster(const rs_conditional_chart_builder&,const rs_fold* const*,size_t,
+      memory_budget&,rs_context_limits,uint64_t&,bool&,error&) noexcept;
+  static bool uses_budget(const rs_conditional_chart_builder&,const memory_budget*) noexcept;
+  static bool append_candidate(rs_conditional_chart_builder&,const rs_fold&,memory_budget&,rs_context_limits,
+      rs_conditional_chart_update_metrics&,error&,const rs_part_family_limits* = nullptr) noexcept;
+  static bool checkpoint_archive(const rs_conditional_chart_builder&,const char*,memory_budget&,
+      rs_chart_persistence_limits,rs_conditional_chart_persistence_metrics&,error&,
+      const larch3::detail::conditional_bank_binding* = nullptr,const larch3::rs_conditional_accumulation_state* = nullptr) noexcept;
+  static bool restore_archive(rs_conditional_chart_builder&,const rs_fold&,const rs_fold* const*,size_t,
+      const rs_conditional_port_spec*,size_t,rs_chart_band,const char*,memory_budget&,memory_budget&,memory_budget&,
+      rs_chart_persistence_limits,rs_conditional_chart_persistence_metrics&,error&,
+      const larch3::detail::conditional_bank_binding* = nullptr,larch3::rs_conditional_accumulation_state* = nullptr,
+      const rs_part_family_limits* current_ceiling = nullptr,uint64_t proposal_output_limit = 0) noexcept;
   static bool builder(const rs_conditional_chart_builder&,configuration&,error&) noexcept;
   static bool restore_ceiling(rs_conditional_chart_builder&,const rs_part_family_limits&,error&) noexcept;
   static bool session(const rs_conditional_chart_session&,configuration&,rs_chart_session_limits&,error&) noexcept;
@@ -122,12 +143,15 @@ struct rs_conditional_chart_builder_handle;
 struct rs_conditional_chart_session_handle;
 struct resident_rs_conditional_builder_report;
 struct resident_rs_conditional_persistence_report;
+struct resident_rs_conditional_accumulation_report;
 namespace detail {
 // Authored PLAN coordinates are deliberately distinct from native form IDs.
 struct conditional_preorder_spec {
   uint64_t preorder{};rs_conditional_port_role role{rs_conditional_port_role::mandatory};
 };
 struct conditional_plan_access {
+  static bool begin_accumulation(workspace&,rs_conditional_chart_builder_handle,uint64_t,uint64_t,rs_chart_band,uint64_t,
+      resident_rs_conditional_accumulation_report&,error&) noexcept;
   static bool begin(workspace&,const char*,rs_part_bank_handle,const conditional_preorder_spec*,size_t,
       rs_chart_band,rs_part_family_limits,rs_conditional_chart_builder_handle&,
       resident_rs_conditional_builder_report&,error&) noexcept;
@@ -137,6 +161,9 @@ struct conditional_plan_access {
   static bool restore_session(workspace&,const char*,rs_part_bank_handle,const conditional_preorder_spec*,size_t,
       rs_chart_band,const char*,rs_chart_persistence_limits,rs_conditional_chart_session_handle&,
       resident_rs_conditional_persistence_report&,error&) noexcept;
+  static bool restore_accumulation(workspace&,const char*,rs_part_bank_handle,const conditional_preorder_spec*,size_t,
+      rs_chart_band,const char*,rs_chart_persistence_limits,rs_conditional_chart_builder_handle&,
+      resident_rs_conditional_accumulation_persistence_report&,error&) noexcept;
 };
 } // namespace detail
 } // namespace ogi_phylo::larch3

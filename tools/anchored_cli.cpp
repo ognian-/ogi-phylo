@@ -6,7 +6,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi/c_string_build.hpp>
-#include <ogi/io/owned_buffered_fd_sink.hpp>
+#include <ogi/io/prepared_output.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -65,14 +65,14 @@ struct text_file {
   bool finish(error& err){const bool bad=ferror(value);auto* file=value;value=nullptr;const auto result=fclose(file);return (!bad&&!result)||fail(err,errc::io,0,"anchored ledger write failed");}
 };
 class map_writer {
-  buffer<uint8_t> data_;ogi::io::owned_buffered_fd_sink sink_{};error& err_;
+  buffer<uint8_t> data_;ogi::io::prepared_output sink_{};error& err_;
  public:
   map_writer(memory_budget& memory,error& err):data_{memory,true},err_{err}{}
   bool open(const char* path){if(!data_.resize(65536,err_))return false;if(sink_.open_exclusive(path))return fail(err_,errc::io,0,"cannot exclusively create anchor map");return !sink_.bind_buffer({data_.data(),data_.size()})||fail(err_,errc::io,0,"anchor map write failed");}
   bool flush(){return !sink_.flush()||fail(err_,errc::io,0,"anchor map write failed");}
   bool byte(uint8_t value){return !sink_.byte(value)||fail(err_,errc::io,0,"anchor map write failed");}
   bool number(uint64_t value){for(unsigned shift=0;shift<64;shift+=8)if(!byte(uint8_t(value>>shift)))return false;return true;}
-  bool finish(){return !sink_.finish()||fail(err_,errc::io,0,sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?"anchor map close failed":"anchor map write failed");}
+  bool finish(){return !sink_.finish()||fail(err_,errc::io,0,sink_.error_operation()==ogi::io::prepared_output_operation::close?"anchor map close failed":"anchor map write failed");}
 };
 bool save_map(const anchored_source& source,const anchored_job& job,const char* path,memory_budget& memory,error& err){
   map_writer out{memory,err};if(!out.open(path))return false;

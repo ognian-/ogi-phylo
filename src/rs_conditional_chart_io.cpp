@@ -1,4 +1,4 @@
-#include "rs_conditional_chart_internal.hpp"
+#include "larch3_rs_conditional_internal.hpp"
 #include "rs_chart_identity_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
@@ -15,6 +15,8 @@ constexpr uint8_t builder_magic[8]{'L','3','C','C','B','L','1',0};
 constexpr uint8_t builder_ending[8]{'L','3','C','C','B','E','1',0};
 constexpr uint8_t session_magic[8]{'L','3','C','C','S','T','1',0};
 constexpr uint8_t session_ending[8]{'L','3','C','C','S','E','1',0};
+constexpr uint8_t accumulation_magic[8]{'L','3','C','C','A','C','1',0};
+constexpr uint8_t accumulation_ending[8]{'L','3','C','C','A','E','1',0};
 
 struct persistence_meter {
   const rs_chart_persistence_limits& limits;
@@ -303,6 +305,91 @@ bool session_configuration_payload(wire& value,session_configuration& config) no
     return value.invalid("conditional chart saved search configuration is invalid");
   return value.complete();
 }
+using accumulation_state=larch3::rs_conditional_accumulation_state;
+using bank_binding=larch3::detail::conditional_bank_binding;
+constexpr uint64_t accumulation_state::* accumulation_fields[]{
+  &accumulation_state::initial_rng_state,&accumulation_state::next_rng_state,&accumulation_state::draws_per_locus,
+  &accumulation_state::min_leaves,&accumulation_state::max_leaves,
+  &accumulation_state::initial_bank_version,&accumulation_state::initial_builder_version,
+  &accumulation_state::basis_bank_version,&accumulation_state::basis_builder_version,
+  &accumulation_state::max_work,&accumulation_state::work,&accumulation_state::max_classes,&accumulation_state::tile_classes,
+  &accumulation_state::max_sources,&accumulation_state::max_options,&accumulation_state::max_derivations,
+  &accumulation_state::bank_controller_limit_bytes,&accumulation_state::domain_limit_bytes,
+  &accumulation_state::query_limit_bytes,&accumulation_state::proposal_output_limit_bytes,
+  &accumulation_state::batches_committed,&accumulation_state::loci_committed,&accumulation_state::proposals_committed,
+  &accumulation_state::sources_committed,&accumulation_state::control_work,&accumulation_state::plan_work,
+  &accumulation_state::selection_work,&accumulation_state::protection_work,&accumulation_state::proposal_work,
+  &accumulation_state::bank_work,&accumulation_state::builder_work,&accumulation_state::trace_work};
+bool accumulation_valid(const conditional::builder_view& view,const bank_binding& bank,
+    const accumulation_state& stream,persistence_meter& meter) noexcept {
+  const auto invalid=[&](const char* text) noexcept {return fail(meter.err,errc::invalid_graph,0,text);};
+  uint64_t bank_version{},builder_version{},sum{};
+  const uint64_t phases[]{stream.control_work,stream.plan_work,stream.selection_work,stream.protection_work,
+    stream.proposal_work,stream.bank_work,stream.builder_work,stream.trace_work};
+  for(const auto phase:phases)if(!checked_add(sum,phase,sum))return invalid("conditional stream phase sum overflows");
+  if(!stream.configured||!stream.draws_per_locus||stream.draws_per_locus>64||!stream.min_leaves||stream.min_leaves>stream.max_leaves||
+     !stream.initial_bank_version||!stream.initial_builder_version||!stream.max_work||stream.work>stream.max_work||sum!=stream.work||
+     !checked_add(stream.initial_bank_version,stream.sources_committed,bank_version)||bank_version!=stream.basis_bank_version||
+     !checked_add(stream.initial_builder_version,stream.sources_committed,builder_version)||builder_version!=stream.basis_builder_version||
+     stream.basis_bank_version!=bank.version||stream.basis_builder_version!=view.config.number||bank.donors!=view.config.donors||
+     stream.sources_committed>stream.proposals_committed||stream.batches_committed>stream.loci_committed||
+     !stream.max_classes||!stream.tile_classes||!stream.max_sources||stream.max_sources>64||view.config.donors>stream.max_sources||
+     view.ordered[0]->observations().class_count()>stream.max_classes||
+     !stream.max_options||stream.max_options>64||!stream.max_derivations||stream.max_derivations>100000||
+     !stream.bank_controller_limit_bytes||stream.bank_controller_limit_bytes!=bank.controller_limit||
+     !stream.domain_limit_bytes||stream.domain_limit_bytes!=view.config.domain_limit||
+     !stream.query_limit_bytes||!stream.proposal_output_limit_bytes)
+    return invalid("conditional saved stream boundary is inconsistent");
+  const auto fits=[&](const rs_part_family_limits& limits) noexcept {
+    return stream.max_work<=limits.kernel.work.max_work&&stream.max_classes<=limits.kernel.max_classes&&
+      stream.tile_classes<=limits.kernel.tile_classes&&stream.max_sources<=limits.max_sources&&
+      stream.max_options<=limits.max_options&&stream.max_derivations<=limits.max_derivations;
+  };
+  if(!fits(bank.limits)||!fits(view.config.limits)||bank.primary_options[0]>stream.max_options||
+     bank.primary_options[1]>stream.max_options||bank.primary_derivations>stream.max_derivations)
+    return invalid("conditional saved stream caps differ from its current pair");
+  if(view.model){
+    rs_conditional_chart_metrics metrics{};if(!conditional::describe(*view.model,metrics,meter.err))return false;
+    for(uint64_t p=0;p<metrics.owner.ports;++p){
+      if(!meter.take(1,meter.report.structure_work))return false;
+      rs_conditional_port_metrics row{};if(!conditional::port(*view.model,p,row,meter.err))return false;
+      if(row.local_selectors>stream.max_derivations)return invalid("conditional stream selector cap undercuts its grammar");
+      if(row.role==rs_conditional_port_role::optional&&(row.carrier_cut==bank.anchor||
+         (bank.mode==larch3::rs_part_bank_mode::strict&&(row.carrier_cut==bank.children[0]||row.carrier_cut==bank.children[1]))))
+        return invalid("conditional optional clade conflicts with saved BANK policy");
+      for(uint64_t q=0;q<row.partitions;++q){
+        if(!meter.take(1,meter.report.structure_work))return false;
+        rs_conditional_partition_metrics part{};if(!conditional::partition(*view.model,p,q,part,meter.err))return false;
+        if(part.slot_contexts[0]>stream.max_options||part.slot_contexts[1]>stream.max_options)
+          return invalid("conditional stream option cap undercuts its grammar");
+      }
+    }
+  }
+  return true;
+}
+bool accumulation_payload(wire& value,const conditional::builder_view& view,const bank_binding& bank,
+    accumulation_state& stream) noexcept {
+  const auto mode=bank.mode==larch3::rs_part_bank_mode::strict?0u:1u;
+  if(!value.same(1)||!value.same(1)||!value.same(1)||!value.same(mode))return false;
+  const uint64_t caps[]{bank.limits.kernel.work.max_work,bank.limits.kernel.max_classes,bank.limits.kernel.tile_classes,
+    bank.limits.max_sources,bank.limits.max_options,bank.limits.max_derivations};
+  for(auto cap:caps)if(!value.same(cap))return false;
+  const auto members=[&](uint64_t cut) noexcept {
+    const auto& carrier=*view.ordered[0];const auto* node=carrier.node(cut);
+    if(!node)return value.invalid("conditional saved BANK clade is absent");
+    if(!value.same(node->clade.count))return false;
+    auto cursor=carrier.begin_clade(cut);uint64_t seen{},rank{};
+    while(carrier.next_clade(cursor,rank)){
+      if(!value.meter.take(1,value.meter.report.structure_work)||!value.same(rank))return false;
+      ++seen;
+    }
+    return seen==node->clade.count||value.invalid("conditional saved BANK member count differs");
+  };
+  if(!members(bank.anchor)||!members(bank.children[0])||!members(bank.children[1]))return false;
+  for(auto field:accumulation_fields)if(!value.number(stream.*field))return false;
+  stream.configured=true;
+  return accumulation_valid(view,bank,stream,value.meter)&&value.complete();
+}
 bool annotation_payload(wire& value,const rs_conditional_annotation& node) noexcept {
   if(!exact_enumeration(value,node.kind))return false;
   if(node.kind==rs_conditional_annotation_kind::binary)return value.same(node.left)&&value.same(node.right);
@@ -482,6 +569,73 @@ struct decoded_plan {
     return {ports.data(),ports.size(),offsets.data(),members.data(),members.size()};
   }
 };
+bool match_expected_plan(const rs_fold& carrier,const rs_conditional_port_spec* expected,size_t count,
+    const decoded_plan& decoded,const bank_binding& bank,memory_budget& query,persistence_meter& meter) noexcept {
+  const auto invalid=[&](const char* text) noexcept {return fail(meter.err,errc::invalid_graph,0,text);};
+  const auto take=[&]() noexcept {return meter.take(1,meter.report.structure_work);};
+  if(count!=decoded.ports.size()||(count&&!expected))return invalid("conditional stream caller PLAN extent differs");
+  for(size_t i=0;i<count;++i){
+    if(!take())return false;
+    const auto& spec=expected[i];const auto* node=carrier.node(spec.carrier_cut);
+    if(!node||spec.carrier_cut==carrier.root()||node->logical_leaf!=none||
+       (spec.role!=rs_conditional_port_role::mandatory&&spec.role!=rs_conditional_port_role::optional))
+      return invalid("conditional stream caller PLAN clade or role is invalid");
+    if(spec.role==rs_conditional_port_role::optional&&(spec.carrier_cut==bank.anchor||
+       (bank.mode==larch3::rs_part_bank_mode::strict&&(spec.carrier_cut==bank.children[0]||spec.carrier_cut==bank.children[1]))))
+      return invalid("conditional stream optional clade conflicts with BANK primary policy");
+    for(size_t j=0;j<i;++j){if(!take())return false;
+      if(expected[j].carrier_cut==spec.carrier_cut)return invalid("conditional stream caller PLAN repeats a clade");}
+  }
+  struct frame {uint64_t id{},parent{none};};
+  buffer<frame> pending{query,true};
+  const auto push=[&](frame value) noexcept {
+    if(!take()||!pending.push(value,meter.err))return false;
+    query.note_copy(sizeof(value));return true;
+  };
+  if(!push({carrier.root(),none}))return false;
+  uint64_t preorder{},selected{};
+  while(!pending.empty()){
+    if(!take())return false;
+    auto current=pending[pending.size()-1];pending.pop();
+    const auto* node=carrier.node(current.id);if(!node)return invalid("conditional stream current carrier form is absent");
+    for(size_t i=0;i<count;++i){
+      if(!take())return false;
+      if(expected[i].carrier_cut!=current.id)continue;
+      if(selected>=decoded.ports.size())return invalid("conditional stream caller PLAN has extra clades");
+      const auto& saved=decoded.ports[size_t(selected)];
+      const auto depth=current.parent==none?uint64_t{1}:decoded.ports[size_t(current.parent)].depth+1;
+      if(saved.ordinal!=selected||saved.carrier_preorder!=preorder||saved.role!=expected[i].role||
+         saved.parent!=current.parent||saved.depth!=depth||saved.leaves!=node->clade.count||
+         (current.parent!=none&&decoded.ports[size_t(current.parent)].role==rs_conditional_port_role::optional)||
+         (saved.role==rs_conditional_port_role::optional&&current.parent==none))
+        return invalid("conditional stream caller PLAN geometry differs");
+      auto members=carrier.begin_clade(current.id);uint64_t logical{},seen{};
+      while(carrier.next_clade(members,logical)){
+        if(!take())return false;
+        if(seen>=saved.leaves||decoded.members[size_t(decoded.offsets[size_t(selected)]+seen)]!=logical)
+          return invalid("conditional stream caller PLAN members differ");
+        ++seen;
+      }
+      if(seen!=saved.leaves)return invalid("conditional stream caller PLAN member count differs");
+      current.parent=selected++;break;
+    }
+    ++preorder;
+    if(node->logical_leaf!=none)continue;
+    if(!take())return false;
+    if(node->partition_count!=1)return invalid("conditional stream current carrier is not fixed binary");
+    const auto* partition=carrier.partition(node->partitions_begin);
+    if(!partition||partition->slot_count!=2)return invalid("conditional stream current carrier has no binary partition");
+    uint64_t children[2]{};
+    for(unsigned side=0;side<2;++side){
+      if(!take())return false;
+      const auto* slot=carrier.slot(partition->slots_begin+side);
+      if(!slot||slot->alternative_count!=1)return invalid("conditional stream current carrier child is not fixed");
+      children[side]=carrier.alternative(slot->alternatives_begin);
+    }
+    if(!push({children[1],current.parent})||!push({children[0],current.parent}))return false;
+  }
+  return selected==count||invalid("conditional stream caller PLAN contains unreachable clades");
+}
 bool decode_plan(wire& value,const conditional::configuration& config,uint64_t expected,
     uint64_t carrier_nodes,uint64_t logical_leaves,decoded_plan& decoded) noexcept {
   uint64_t count{},offset_count{};
@@ -650,9 +804,9 @@ template<class Payload> bool save_archive(const char* path,memory_budget& io,per
     const uint8_t (&magic)[8],const uint8_t (&ending)[8],uint64_t sections,Payload payload) noexcept {
   native_save_metrics written{};native_detail::owned_native_file file{io};
   const bool completed=[&]() noexcept {
-    native_detail::writer output{io,meter.err,written};
+    native_detail::writer output{io,meter.err,written,file.output()};
     if(!meter.take(1,meter.report.structure_work)||!output.prepare()||!file.create(path,meter.err)||
-       !output.attach(file.release_descriptor()))return false;
+       !output.attach())return false;
     wire value{meter,output};
     if(!value.bytes({magic,8},meter.report.structure_work)||!value.same(1)||!value.same(1)||!value.same(sections)||!payload(value))return false;
     ogi::io::binary_trailer trailer{};
@@ -665,7 +819,7 @@ template<class Payload> bool save_archive(const char* path,memory_budget& io,per
   }();
   // The writer has retired its descriptor before existing path cleanup runs.
   // Read cleanup observations from the still-live owner, including failures.
-  file.cleanup_temporary();
+  file.cancel();
   meter.report.temporary_created=file.temporary_created();meter.report.temporary_cleaned=file.temporary_cleaned();
   meter.report.bytes=written.encoded_bytes;return completed;
 }
@@ -673,6 +827,14 @@ template<class Payload> bool save_archive(const char* path,memory_budget& io,per
 
 bool rs_conditional_chart_builder::checkpoint(const char* path,memory_budget& io,rs_chart_persistence_limits limits,
     rs_conditional_chart_persistence_metrics& report,error& err) const noexcept {
+  return conditional::configuration_access::checkpoint_archive(*this,path,io,limits,report,err);
+}
+bool conditional::configuration_access::checkpoint_archive(const rs_conditional_chart_builder& owner,
+    const char* path,memory_budget& io,rs_chart_persistence_limits limits,
+    rs_conditional_chart_persistence_metrics& report,error& err,const bank_binding* bank,const accumulation_state* stream) noexcept {
+  using state=rs_conditional_chart_builder::state;const auto* state_=owner.state_;
+  if(bool(bank)!=bool(stream))return fail(err,errc::invalid_graph,0,"conditional accumulation codec binding is incomplete");
+  if(stream&&!stream->configured)return fail(err,errc::unsupported,0,"conditional accumulation stream is not configured");
   if(!state_)return fail(err,errc::invalid_graph,0,"conditional chart builder is unavailable");
   if(!valid_path(path,err))return false;
   conditional::builder_view view{};
@@ -688,18 +850,35 @@ bool rs_conditional_chart_builder::checkpoint(const char* path,memory_budget& io
   auto config=view.config;auto ports=report.builder.owner.ports;uint64_t aliases[65]{};
   for(size_t i=0;i<view.source_count;++i)aliases[i]=view.aliases[i];
   io.note_copy(view.source_count*sizeof(uint64_t));
-  return save_archive(path,io,meter,builder_magic,builder_ending,4,[&](wire& value) noexcept {
+  auto sampled=stream?*stream:accumulation_state{};
+  const auto payload=[&](wire& value) noexcept {
     return section(value,1,[&](wire& c) noexcept {return configuration_payload(c,config,ports,false)&&c.complete();})&&
       section(value,2,[&](wire& c) noexcept {return identity_payload(c,view.ordered,view.source_count,aliases);})&&
       section(value,3,[&](wire& c) noexcept {return plan_payload(c,view,nullptr);})&&
-      section(value,4,[&](wire& c) noexcept {return grammar_payload(c,view,nullptr);});
-  });
+      section(value,4,[&](wire& c) noexcept {return grammar_payload(c,view,nullptr);})&&
+      (!stream||section(value,5,[&](wire& c) noexcept {return accumulation_payload(c,view,*bank,sampled);}));
+  };
+  if(stream)return save_archive(path,io,meter,accumulation_magic,accumulation_ending,5,payload);
+  return save_archive(path,io,meter,builder_magic,builder_ending,4,payload);
 }
 
 bool rs_conditional_chart_builder::restore(const rs_fold& carrier,const rs_fold* const* donors,size_t count,
     const rs_conditional_port_spec* expected,size_t expected_count,rs_chart_band band,const char* path,
     memory_budget& domain,memory_budget& query,memory_budget& io,rs_chart_persistence_limits limits,
     rs_conditional_chart_persistence_metrics& report,error& err) noexcept {
+  return conditional::configuration_access::restore_archive(*this,carrier,donors,count,expected,expected_count,band,path,
+    domain,query,io,limits,report,err);
+}
+bool conditional::configuration_access::restore_archive(rs_conditional_chart_builder& owner,const rs_fold& carrier,
+    const rs_fold* const* donors,size_t count,const rs_conditional_port_spec* expected,size_t expected_count,
+    rs_chart_band band,const char* path,memory_budget& domain,memory_budget& query,memory_budget& io,
+    rs_chart_persistence_limits limits,rs_conditional_chart_persistence_metrics& report,error& err,
+    const bank_binding* bank,accumulation_state* stream,const rs_part_family_limits* current_ceiling,
+    uint64_t proposal_output_limit) noexcept {
+  using state=rs_conditional_chart_builder::state;
+  if(bool(bank)!=bool(stream)||bool(stream)!=bool(current_ceiling))
+    return fail(err,errc::invalid_graph,0,"conditional accumulation codec binding is incomplete");
+  const auto* state_=owner.state_;
   if(state_)return fail(err,errc::invalid_graph,0,"conditional chart restore needs an empty builder");
   if(!valid_path(path,err))return false;
   if(!count||count>64||!donors||(expected_count&&!expected)||!band.min_leaves||band.min_leaves>band.max_leaves||
@@ -707,10 +886,13 @@ bool rs_conditional_chart_builder::restore(const rs_fold& carrier,const rs_fold*
   const memory_budget* roles[]{&domain,&query,&io};
   if(!conditional::io_sources(carrier,donors,count,roles,3,err))return false;
   report={};report.attempted=true;copy_observer copies{report,io,&domain,&query};persistence_meter meter{limits,report,err};
-  staged_owner<state> staged;rs_conditional_chart_metrics completed{};
+  staged_owner<state> staged;rs_conditional_chart_metrics completed{};accumulation_state sampled{};
   const bool prepared=[&]() noexcept {
-    archive_input input;byte_view sections[4]{};
-    if(!input.open(path,io,meter,120)||!decode_sections(input,sections,builder_magic,builder_ending,meter))return false;
+    archive_input input;byte_view sections[5]{};
+    if(!input.open(path,io,meter,stream?136:120))return false;
+    if(stream){if(!decode_sections(input,sections,accumulation_magic,accumulation_ending,meter))return false;}
+    else{byte_view old[4]{};if(!decode_sections(input,old,builder_magic,builder_ending,meter))return false;
+      for(size_t i=0;i<4;++i)sections[i]=old[i];}
     conditional::configuration config{};uint64_t ports{};wire configuration{meter,sections[0]};
     if(!configuration_payload(configuration,config,ports,false)||!configuration.complete())return false;
     if(config.donors!=count||ports!=expected_count||config.band.min_leaves!=band.min_leaves||config.band.max_leaves!=band.max_leaves||
@@ -721,6 +903,21 @@ bool rs_conditional_chart_builder::restore(const rs_fold& carrier,const rs_fold*
     report.snapshot_matched=true;
     decoded_plan plan{query};wire marked{meter,sections[2]};
     if(!decode_plan(marked,config,ports,carrier.node_count(),carrier.observations().leaf_count(),plan))return false;
+    if(stream){conditional::builder_view matched{nullptr,config,ordered,aliases,count+1};wire continuation{meter,sections[4]};
+      if(!accumulation_payload(continuation,matched,*bank,sampled))return false;
+      const auto fits=[&](const rs_part_family_limits& policy) noexcept {
+        return policy.kernel.work.max_work<=current_ceiling->kernel.work.max_work&&
+          policy.kernel.max_classes<=current_ceiling->kernel.max_classes&&policy.kernel.tile_classes<=current_ceiling->kernel.tile_classes&&
+          policy.max_sources<=current_ceiling->max_sources&&policy.max_options<=current_ceiling->max_options&&
+          policy.max_derivations<=current_ceiling->max_derivations;
+      };
+      const rs_part_family_limits frozen{{.work={sampled.max_work},.max_classes=sampled.max_classes,.tile_classes=sampled.tile_classes},
+        sampled.max_sources,sampled.max_options,sampled.max_derivations};
+      if(!fits(config.limits)||!fits(frozen)||sampled.query_limit_bytes!=query.limit()||
+         sampled.proposal_output_limit_bytes!=proposal_output_limit)
+        return fail(err,errc::resource_limit,0,"conditional accumulation saved caps or byte roles differ from this workspace");
+      if(!match_expected_plan(carrier,expected,expected_count,plan,*bank,query,meter))return false;
+    }
     const auto saved_plan=plan.view();
     if(!state::prepare_restore(carrier,donors,count,expected,expected_count,band,aliases,saved_plan,config,
          domain,query,limits,staged.value,report,err))return false;
@@ -729,14 +926,15 @@ bool rs_conditional_chart_builder::restore(const rs_fold& carrier,const rs_fold*
     conditional::saved_lineage lineage{config.initial_donors,config.number,0,plan.ports.data(),plan.ports.size()};
     wire grammar{meter,sections[3]};
     if(!grammar_payload(grammar,rebuilt,&lineage,config.number)||!state::restore_lineage(*staged.value,lineage,err)||
-       !state::io_view(*staged.value,rebuilt,err)||!conditional::describe(*rebuilt.model,completed,err)||
-       !meter.take(0,report.structure_work)||!input.finish(err))return false;
+       !state::io_view(*staged.value,rebuilt,err)||!conditional::describe(*rebuilt.model,completed,err))return false;
+    if(stream&&!accumulation_valid(rebuilt,*bank,sampled,meter))return false;
+    if(!meter.take(0,report.structure_work)||!input.finish(err))return false;
     for(auto& span:sections)span={};
     return true;
   }();
   // Decoded/query/mapping borrows are gone before this final publication.
   if(!prepared||!meter.take(0,report.structure_work))return false;
-  state_=staged.value;memory_=&domain;staged.value=nullptr;
+  owner.state_=staged.value;owner.memory_=&domain;staged.value=nullptr;if(stream)*stream=sampled;
   report.builder=completed;report.completed=report.restored=report.published=true;return true;
 }
 

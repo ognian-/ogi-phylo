@@ -3390,7 +3390,8 @@ bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,si
   return true;
 }
 bool append(version*& out,const version& old,const rs_fold& incoming,memory_budget& query,
-    rs_context_limits requested,rs_conditional_chart_update_metrics& report,error& err) noexcept {
+    rs_context_limits requested,rs_conditional_chart_update_metrics& report,error& err,
+    const rs_part_family_limits* policy=nullptr) noexcept {
   auto limits=requested;
   if(limits.work.max_work>old.cfg.limits.kernel.work.max_work)limits.work=old.cfg.limits.kernel.work;
   if(limits.max_classes>old.cfg.limits.kernel.max_classes)limits.max_classes=old.cfg.limits.kernel.max_classes;
@@ -3422,12 +3423,17 @@ bool append(version*& out,const version& old,const rs_fold& incoming,memory_budg
         r.compiled_nodes_shared=old.shape[0];
         return true;
         }}
-      if(old.cfg.donors>=old.cfg.limits.max_sources||old.cfg.donors>=64)
+      if(old.cfg.donors>=old.cfg.limits.max_sources||old.cfg.donors>=64||
+         (policy&&old.cfg.donors>=policy->max_sources))
         return fail(err,errc::resource_limit,old.cfg.donors,"conditional donor limit reached");
         }
     {phase_scope phase{r.work,r.control_work};
     if(!allocate_version(v,old.memory,work))return false;
     v->cfg=old.cfg;
+    if(policy){
+      if(v->cfg.limits.max_options>policy->max_options)v->cfg.limits.max_options=policy->max_options;
+      if(v->cfg.limits.max_derivations>policy->max_derivations)v->cfg.limits.max_derivations=policy->max_derivations;
+    }
       if(!checked_add(v->cfg.number,1,v->cfg.number))return fail(err,errc::overflow,0,"conditional version overflows");
       ++v->cfg.donors;
       for(size_t i=0;i<old.pins.size();++i){auto* p=old.pins[i];
@@ -3496,7 +3502,9 @@ bool append(version*& out,const version& old,const rs_fold& incoming,memory_budg
   rs_chart_builder_detail::drop_source(incoming_owner);
   if(!ok){release(v);
   return false;
-  }out=v;
+  }
+  if(v)v->cfg.limits=old.cfg.limits;
+  out=v;
   return true;
 }
 }
@@ -4372,6 +4380,63 @@ bool persistence_absorb(rs_conditional_chart_persistence_metrics& report,uint64_
 }
 } // namespace rs_conditional_chart_detail
 rs_conditional_chart_builder::state::state(memory_budget& memory) noexcept:domain{memory}{}
+bool rs_conditional_chart_detail::configuration_access::fork(const rs_conditional_chart_builder& from,
+    rs_conditional_chart_builder& fresh,error& err) noexcept {
+  if(!from.state_||fresh.state_)return fail(err,errc::invalid_graph,0,"conditional staging needs a live source and fresh candidate");
+  auto& memory=from.state_->domain;
+  void* raw=memory.allocate(sizeof(rs_conditional_chart_builder::state),err);if(!raw)return false;
+  auto* state=::new(raw) rs_conditional_chart_builder::state{memory};
+  if(!ogi::confined_ref_count_ops::try_retain(from.state_->current->refs)){
+    rs_conditional_chart_builder::state::discard(state);
+    return fail(err,errc::resource_limit,0,"conditional staging reference limit reached");
+  }
+  state->current=from.state_->current;memory.note_copy(sizeof(state->current));
+  fresh.state_=state;fresh.memory_=&memory;return true;
+}
+void rs_conditional_chart_detail::configuration_access::exchange(rs_conditional_chart_builder& a,
+    rs_conditional_chart_builder& b) noexcept {
+  auto* state=a.state_;a.state_=b.state_;b.state_=state;
+  auto* memory=a.memory_;a.memory_=b.memory_;b.memory_=memory;
+}
+bool rs_conditional_chart_detail::configuration_access::roster(const rs_conditional_chart_builder& owner,
+    const rs_fold* const*& sources,const uint64_t*& aliases,size_t& count,error& err) noexcept {
+  if(!owner.state_)return fail(err,errc::invalid_graph,0,"conditional roster is unavailable");
+  const auto& v=*owner.state_->current;sources=v.ordered.data();aliases=v.aliases.data();count=v.ordered.size();return true;
+}
+bool rs_conditional_chart_detail::configuration_access::matches_roster(const rs_conditional_chart_builder& owner,
+    const rs_fold* const* sources,size_t count,memory_budget& query_memory,rs_context_limits limits,
+    uint64_t& spent,bool& cancelled,error& err) noexcept {
+  if(!owner.state_||!sources||count!=owner.state_->current->ordered.size())
+    return fail(err,errc::invalid_graph,0,"conditional sampling requires the exact current BANK roster");
+  const auto& v=*owner.state_->current;
+  rs_envelope_limits allowance{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,
+    .cancellation=limits.cancellation,.retain_rows=false};
+  meter work{allowance,spent,cancelled,err};
+  for(size_t i=0;i<count;++i){
+    if(!work.take())return false;
+    if(!sources[i])return fail(err,errc::invalid_graph,i,"conditional sampling source is absent");
+    const auto& a=*v.ordered[i];const auto& b=*sources[i];rs_compat_metrics comparison{};
+    const bool compatible=a.compatible_with(b,query_memory,{limits.work.max_work-spent},comparison,err);
+    if(!add(spent,comparison.work,err)||!compatible||!work.take(0))return false;
+    if(!comparison.compatible||a.node_count()!=b.node_count()||a.root()!=b.root())
+      return fail(err,errc::invalid_graph,i,"conditional sampling BANK source identity differs");
+    for(uint64_t id=0;id<a.node_count();++id){
+      if(!work.take())return false;
+      const auto* x=a.node(id);const auto* y=b.node(id);
+      if(!x||!y||x->logical_leaf!=y->logical_leaf)
+        return fail(err,errc::invalid_graph,i,"conditional sampling BANK form identity differs");
+      if(x->logical_leaf!=none)continue;
+      uint64_t ac[2]{},bc[2]{};
+      if(!children(a,id,ac,work)||!children(b,id,bc,work))return false;
+      if(ac[0]!=bc[0]||ac[1]!=bc[1])return fail(err,errc::invalid_graph,i,"conditional sampling BANK source coordinates differ");
+    }
+  }
+  return work.take(0);
+}
+bool rs_conditional_chart_detail::configuration_access::uses_budget(const rs_conditional_chart_builder& owner,
+    const memory_budget* memory) noexcept {
+  return owner.state_&&rs_conditional_chart_detail::uses_budget(*owner.state_->current,memory);
+}
 bool rs_conditional_chart_detail::configuration_access::builder(const rs_conditional_chart_builder& owner,
     configuration& out,error& err) noexcept {
   if(!owner.state_)return fail(err,errc::invalid_graph,0,"conditional builder configuration is unavailable");
@@ -4460,12 +4525,18 @@ bool rs_conditional_chart_builder::initialize(const rs_fold& carrier,const rs_fo
 }
 bool rs_conditional_chart_builder::add(const rs_fold& source,memory_budget& query,rs_context_limits limits,
     rs_conditional_chart_update_metrics& report,error& err) noexcept {
+  return rs_conditional_chart_detail::configuration_access::append_candidate(*this,source,query,limits,report,err);
+}
+bool rs_conditional_chart_detail::configuration_access::append_candidate(rs_conditional_chart_builder& owner,
+    const rs_fold& source,memory_budget& query,rs_context_limits limits,
+    rs_conditional_chart_update_metrics& report,error& err,const rs_part_family_limits* policy) noexcept {
+  auto* state_=owner.state_;
   using namespace rs_conditional_chart_detail;
   if(!state_)return fail(err,errc::invalid_graph,0,"conditional builder is unavailable");
   auto& old=*state_->current;
   if(!access::fixed(source))return fail(err,errc::unsupported,0,"conditional append needs a fixed contributor");
   if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"conditional append needs a positive tile");
-  if(access::uses(source,&state_->domain)||access::uses(source,&query)||uses_budget(old,&query))
+  if(access::uses(source,&state_->domain)||access::uses(source,&query)||rs_conditional_chart_detail::uses_budget(old,&query))
     return fail(err,errc::invalid_graph,0,"conditional append role aliases retained or incoming source storage");
   report={};
   report.update.attempted=true;
@@ -4477,7 +4548,7 @@ bool rs_conditional_chart_builder::add(const rs_fold& source,memory_budget& quer
   report.mandatory_ports=before.mandatory_ports;
   report.optional_ports=before.optional_ports;
   version* staged{};
-  if(!append(staged,old,source,query,limits,report,err)){release(staged);
+  if(!append(staged,old,source,query,limits,report,err,policy)){release(staged);
   describe(old,before,err);
   report.update.after=before.owner;
   return false;

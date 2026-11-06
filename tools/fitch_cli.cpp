@@ -4,7 +4,7 @@
 #include <ogi/c_string_build.hpp>
 #include <ogi/owned_object_array.hpp>
 #include <ogi/format.hpp>
-#include <ogi/io/owned_buffered_fd_sink.hpp>
+#include <ogi/io/prepared_output.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -60,7 +60,7 @@ using job_owner=ogi::owned_object_array<owned_job>;
 
 class map_writer {
   buffer<uint8_t> bytes_;
-  ogi::io::owned_buffered_fd_sink sink_{};
+  ogi::io::prepared_output sink_{};
   error& err_;
  public:
   map_writer(memory_budget& memory, error& err) : bytes_{memory, true}, err_{err} {}
@@ -83,7 +83,7 @@ class map_writer {
   }
   bool finish() {
     return !sink_.finish()||fail(err_,errc::io,0,
-      sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?
+      sink_.error_operation()==ogi::io::prepared_output_operation::close?
         "Fitch provenance map close failed":"Fitch provenance map write failed");
   }
 };

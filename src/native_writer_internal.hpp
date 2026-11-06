@@ -1,6 +1,6 @@
 #pragma once
 #include <ogi_phylo/save_native.hpp>
-#include <ogi/io/owned_buffered_fd_sink.hpp>
+#include <ogi/io/prepared_output.hpp>
 
 namespace ogi_phylo::native_detail {
 inline constexpr uint64_t writer_buffer_bytes=65536;
@@ -8,17 +8,18 @@ inline constexpr uint64_t writer_buffer_bytes=65536;
 // buffer's one exact allocation therefore has this current owned charge.
 inline constexpr uint64_t writer_budget_bytes=writer_buffer_bytes+2*sizeof(uint64_t);
 class writer {
-  buffer<uint8_t> data_;ogi::io::owned_buffered_fd_sink sink_{};
+  buffer<uint8_t> data_;ogi::io::prepared_output& sink_;
   memory_budget& memory_;error& err_;native_save_metrics& metrics_;
   void synchronize() noexcept;
  public:
-  writer(memory_budget&,error&,native_save_metrics&) noexcept;
+  writer(memory_budget&,error&,native_save_metrics&,ogi::io::prepared_output&) noexcept;
   ~writer();
   writer(const writer&)=delete;writer& operator=(const writer&)=delete;
   bool prepare() noexcept;
   bool open(const char*) noexcept;
-  // Takes ownership of descriptor even if buffer preparation fails.
-  bool attach(int descriptor) noexcept;
+  // The borrowed prepared output already owns its descriptor. Binding may
+  // allocate scratch; failed encoder destruction cancels before scratch dies.
+  bool attach() noexcept;
   bool flush() noexcept;
   bool byte(uint8_t) noexcept;
   bool raw(byte_view) noexcept;

@@ -133,7 +133,8 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
   } else if (ua->genome.count)
     return fail(err, errc::unsupported, g.root, "native output cannot encode a nonreference universal ancestor");
   metrics.nodes = projection.nodes(); metrics.edges = projection.edges();
-  writer out{memory, err, metrics};
+  ogi::io::prepared_output prepared{};
+  writer out{memory, err, metrics, prepared};
   if (!out.open(path)) return false;
   for (uint64_t i = 0; i < projection.edges(); ++i) {
     const edge* payload{}; uint64_t parent{}, child{};

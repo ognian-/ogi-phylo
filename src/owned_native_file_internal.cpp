@@ -19,18 +19,17 @@ bool owned_native_file::create(const char* destination,error& err) noexcept {
       !ogi::try_build_c_string(temporary_.data(),temporary_.size(),temporary_parts,2))
     return fail(err,errc::overflow,0,"native temporary path construction overflow");
   memory_.note_copy(length*2+1+sizeof suffix);
-  if(!file_.create(destination_.data(),temporary_.data()))return true;
-  if(file_.error_operation()==ogi::io::owned_temporary_operation::inspect)
+  if(!file_.create_temporary(destination_.data(),temporary_.data()))return true;
+  if(file_.error_operation()==ogi::io::prepared_output_operation::inspect)
     return fail(err,errc::io,0,"cannot inspect owned native temporary");
-  if(file_.error_operation()==ogi::io::owned_temporary_operation::protect)
+  if(file_.error_operation()==ogi::io::prepared_output_operation::protect)
     return fail(err,errc::io,0,"cannot protect native temporary descriptor");
   return fail(err,errc::io,0,"cannot exclusively create native sibling temporary");
 }
-int owned_native_file::release_descriptor() noexcept {return file_.release_descriptor();}
 bool owned_native_file::publish_no_replace(error& err) noexcept {
   const auto problem=file_.publish_no_replace();
   if(!problem)return true;
-  if(file_.error_operation()==ogi::io::owned_temporary_operation::state){
+  if(file_.error_operation()==ogi::io::prepared_output_operation::state){
     if(problem==EALREADY)return fail(err,errc::invalid_graph,0,"native temporary already published");
     return fail(err,errc::io,0,"native publication needs its closed owned temporary");
   }

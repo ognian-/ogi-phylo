@@ -35,7 +35,7 @@
 #include <stdio.h>
 
 namespace ogi_phylo::larch3 {
-namespace detail {struct conditional_preorder_spec;struct conditional_plan_access;}
+namespace detail {struct conditional_preorder_spec;struct conditional_plan_access;struct conditional_bank_binding;}
 
 class workspace;
 }
@@ -372,6 +372,72 @@ struct resident_rs_conditional_persistence_report {
   resident_sample_budget primary{},alternate{},domain{},query{},io{};
   uint64_t reserved_bytes{},total_ns{};
   bool attempted{},published{};
+};
+enum class rs_conditional_accumulation_stop : uint8_t {
+  none, initialized, locus_limit, no_eligible, observed, resource_limit, cancelled, invalid
+};
+// Copied scalar history. No pointers, tokens, numerical rows or score authority.
+struct rs_conditional_accumulation_state {
+  uint64_t initial_rng_state{}, next_rng_state{}, draws_per_locus{}, min_leaves{}, max_leaves{};
+  uint64_t initial_bank_version{}, initial_builder_version{}, basis_bank_version{}, basis_builder_version{};
+  uint64_t max_work{}, work{}, max_classes{}, tile_classes{}, max_sources{}, max_options{}, max_derivations{};
+  uint64_t bank_controller_limit_bytes{}, domain_limit_bytes{}, query_limit_bytes{}, proposal_output_limit_bytes{};
+  uint64_t batches_committed{}, loci_committed{}, proposals_committed{}, sources_committed{};
+  uint64_t control_work{}, plan_work{}, selection_work{}, protection_work{}, proposal_work{}, bank_work{}, builder_work{}, trace_work{};
+  bool configured{};
+};
+struct rs_conditional_accumulation_info {
+  rs_conditional_chart_builder_handle builder{}; rs_part_bank_handle bank{};
+  rs_conditional_accumulation_state stream{};
+  uint64_t current_bank_version{}, current_builder_version{};
+  bool current{};
+};
+struct rs_conditional_accumulation_locus_row {
+  uint64_t ordinal{}, first_proposal{}, proposals_attempted{}, proposals_completed{};
+  rs_locus_selection_metrics selection{};
+  bool completed{}, cancelled{};
+};
+struct rs_conditional_accumulation_proposal_row {
+  uint64_t locus{}, draw{}, bank_before_version{}, bank_candidate_version{};
+  uint64_t builder_before_version{}, builder_candidate_version{};
+  rs_locus_preserving_metrics generation{};
+  rs_chart_builder_update_metrics update{};
+  bool whole_duplicate{}, staged{}, completed{}, cancelled{};
+};
+// Caller-owned bounded value rows; no source/graph/budget pointer except its
+// explicit allocator. reset occurs only after an admitted positive operation.
+struct rs_conditional_accumulation_trace {
+  memory_budget* memory{};
+  buffer<rs_conditional_accumulation_locus_row> loci;
+  buffer<rs_conditional_accumulation_proposal_row> proposals;
+  uint64_t copy_bytes{}, capacity_bytes{}, charge_bytes{};
+  bool completed{};
+  explicit rs_conditional_accumulation_trace(memory_budget&) noexcept;
+  void reset() noexcept;
+};
+struct resident_rs_conditional_accumulation_report {
+  rs_conditional_chart_builder_handle builder{}; rs_part_bank_handle bank{};
+  rs_conditional_accumulation_info before{}, after{};
+  rs_status status{rs_status::unavailable};
+  rs_conditional_accumulation_stop stop{rs_conditional_accumulation_stop::none};
+  error stop_error{};
+  rs_conditional_chart_update_metrics update{};
+  rs_locus_selection_index_metrics selection_index{};
+  rs_locus_protection_metrics protection{};
+  rs_locus_selection_metrics last_locus{};
+  rs_locus_preserving_metrics last_proposal{};
+  resident_sample_budget controller{}, domain{}, query{};
+  uint64_t requested_work{}, effective_work{}, requested_loci{}, requested_proposals{};
+  uint64_t loci_attempted{}, loci_completed{}, proposals_attempted{}, proposals_completed{};
+  uint64_t materialized{}, whole_duplicates{}, no_preserving_pairs{}, sources_staged{}, sources_published{};
+  uint64_t initial_rng_state{}, attempted_rng_state{}, next_rng_state{}, rng_draws{};
+  uint64_t work{}, control_work{}, plan_work{}, selection_work{}, protection_work{}, proposal_work{}, bank_work{}, builder_work{}, trace_work{};
+  uint64_t copied_bytes{}, growth_copy_bytes{}, trace_copy_bytes{}, proposal_peak_bytes{}, reserved_bytes{}, total_ns{};
+  bool requested_proposals_available{}, attempted{}, completed{}, published{}, stream_committed{}, cancelled{};
+};
+struct resident_rs_conditional_accumulation_persistence_report {
+  resident_rs_conditional_persistence_report persistence{};
+  rs_conditional_accumulation_info stream{};
 };
 struct resident_rs_spr_parallel_report {
   resident_rs_spr_session_report session{};
@@ -2815,7 +2881,8 @@ class workspace {
   bool restore_rs_conditional_chart_builder_impl(const char*,rs_part_bank_handle,
       const rs_conditional_port_spec*,const detail::conditional_preorder_spec*,size_t,
       rs_chart_band,const char*,rs_chart_persistence_limits,rs_conditional_chart_builder_handle&,
-      resident_rs_conditional_persistence_report&,error&) noexcept;
+      resident_rs_conditional_persistence_report&,error&,bool accumulation=false,
+      rs_conditional_accumulation_info* stream_output=nullptr) noexcept;
   bool restore_rs_conditional_chart_session_impl(const char*,rs_part_bank_handle,
       const rs_conditional_port_spec*,const detail::conditional_preorder_spec*,size_t,
       rs_chart_band,const char*,rs_chart_persistence_limits,rs_conditional_chart_session_handle&,
@@ -2872,9 +2939,11 @@ class workspace {
   uint64_t rs_part_bank_owned_bytes() const noexcept;
   uint64_t rs_part_bank_peak_bytes() const noexcept;
   void reclaim_rs_budgets() noexcept;
+  struct conditional_accumulation_batch;
+  bool describe_conditional_accumulation_bank(rs_part_bank_handle,detail::conditional_bank_binding&,error&) const noexcept;
   bool accumulate_rs_part_bank_chart_selected(rs_part_bank_handle,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,
       rs_context_limits,resident_rs_part_bank_accumulate_report&,error&,rs_part_bank_accumulate_trace*,
-      resident_rs_part_bank_preserving_report*,rs_part_bank_preserving_trace*) noexcept;
+      resident_rs_part_bank_preserving_report*,rs_part_bank_preserving_trace*,conditional_accumulation_batch* = nullptr) noexcept;
   bool create_rs_part_display_selected(const char*,rs_fold_handle,uint64_t,const byte_view*,
       rs_fold_handle,rs_fold_handle,uint64_t,uint64_t,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;
@@ -3343,6 +3412,17 @@ class workspace {
   bool restore_rs_conditional_chart_session(const char*,rs_part_bank_handle,
       const rs_conditional_port_spec*,size_t,rs_chart_band,const char*,rs_chart_persistence_limits,
       rs_conditional_chart_session_handle&,resident_rs_conditional_persistence_report&,error&) noexcept;
+  bool begin_rs_conditional_chart_accumulation(rs_conditional_chart_builder_handle,uint64_t,uint64_t,
+      rs_chart_band,rs_context_limits,resident_rs_conditional_accumulation_report&,error&) noexcept;
+  bool continue_rs_conditional_chart_accumulation(rs_conditional_chart_builder_handle,uint64_t,
+      resident_rs_conditional_accumulation_report&,error&,ogi::stop_token={},rs_conditional_accumulation_trace* = nullptr) noexcept;
+  bool inspect_rs_conditional_chart_accumulation(rs_conditional_chart_builder_handle,
+      rs_conditional_accumulation_info&,error&) const noexcept;
+  bool checkpoint_rs_conditional_chart_accumulation(rs_conditional_chart_builder_handle,const char*,
+      rs_chart_persistence_limits,resident_rs_conditional_accumulation_persistence_report&,error&) const noexcept;
+  bool restore_rs_conditional_chart_accumulation(const char*,rs_part_bank_handle,const rs_conditional_port_spec*,size_t,
+      rs_chart_band,const char*,rs_chart_persistence_limits,rs_conditional_chart_builder_handle&,
+      resident_rs_conditional_accumulation_persistence_report&,error&) noexcept;
   bool begin_rs_chart_session(const char*,rs_part_bank_handle,rs_chart_band,rs_chart_session_limits,
       rs_chart_session_handle&,resident_rs_chart_session_report&,error&) noexcept;
   bool begin_rs_chart_session_parallel(const char*,rs_part_bank_handle,rs_chart_band,rs_chart_session_limits,uint32_t,

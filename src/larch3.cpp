@@ -1505,7 +1505,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_begin_parallel)))||
      (mode==expression_action::one_name&&
        (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulate)||
-        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulate_preserving))));
+        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulate_preserving)||
+        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_conditional_chart_accumulation_begin))));
   if((bank_names?number_count!=0:!number_count)||number_count>(local_five?5u:4u)||(local_five&&number_count!=5)){
     diagnostics.fail("invalid expression command native grammar binding",context.subject().source); return failed();
   }
@@ -1609,7 +1610,7 @@ ckit::grammar::native_result prepare_conditional_chart_command(ckit::context& co
   using result=ckit::grammar::native_result;using a=grammar_detail::expression_action;
   const auto query=grammar_detail::object_query(value.words[grammar_detail::object_query_word]);
   const auto policy=grammar_detail::conditional_chart_command_policy(query);
-  if(!policy.names||action>=14||size_t(query)-size_t(grammar_detail::object_query::rs_conditional_chart_builder_begin)!=action){
+  if(!policy.names||action>=19||size_t(query)-size_t(grammar_detail::object_query::rs_conditional_chart_builder_begin)!=action){
     semantic_diagnostics diagnostics{};diagnostics.fail("invalid conditional chart native grammar binding",context.subject().source);
     problem=diagnostics.problem;return result::error;
   }
@@ -1626,6 +1627,13 @@ ckit::grammar::native_result prepare_conditional_chart_command(ckit::context& co
   const auto reject=[&](const char* message,ckit::span source) noexcept {
     diagnostics.fail(message,source);return failed();
   };
+  if(query==grammar_detail::object_query::rs_conditional_chart_accumulation_begin){
+    if(!value.words[7]||value.words[7]>64||!value.words[8]||value.words[8]>value.words[9])
+      return reject("conditional accumulation needs draws1..64 and a positive ordered sampling band",context.subject().source);
+    // This no-string layout owns words6..10. Word8 is a folded numeric
+    // argument, never the text-form tag belonging to the string commands.
+    return result::ready;
+  }
   if(policy.plan&&(!value.words[6]||value.words[6]>value.words[7]))
     return reject("conditional chart band must be positive and ordered",context.subject().source);
   if(query==grammar_detail::object_query::rs_conditional_chart_advance_parallel&&(!value.words[7]||value.words[7]>64))
@@ -1658,7 +1666,7 @@ void resolve_conditional_chart_command(ckit::context& context,ckit::delta& delta
     if(owner==context.subject().handle){found=true;break;}native.predecessor=owner;}
   if(!found){delta.fail("command owner is not in source order",context.subject().source);return;}
   const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
-  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_conditional_chart_command,&native,14};
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_conditional_chart_command,&native,19};
   const auto result=ckit::grammar::apply(grammar_detail::conditional_chart_semantics(),bindings,context,delta);
   if(result!=ckit::grammar::status::matched&&result!=ckit::grammar::status::blocked&&result!=ckit::grammar::status::native_error)
     delta.fail("conditional chart semantic grammar configuration failure",context.subject().source);
@@ -4185,6 +4193,122 @@ bool conditional_persistence_response(FILE* output,const char* verb,const char* 
   if(builder?!conditional_builder_fields(output,p.builder,true):!conditional_session_fields(output,p.session,nullptr,true))return false;
   if(!conditional_persistence_fields(output,p)||fputc('\n',output)==EOF)return false;
   return builder||conditional_prefix_response(output,name,p.session.last_prefix);
+}
+const char* conditional_accumulation_stop_name(rs_conditional_accumulation_stop stop) noexcept {
+  switch(stop){
+    case rs_conditional_accumulation_stop::initialized:return "initialized";
+    case rs_conditional_accumulation_stop::no_eligible:return "no_eligible";
+    case rs_conditional_accumulation_stop::observed:return "observed";
+    case rs_conditional_accumulation_stop::locus_limit:return "locus_limit";
+    default:return "invalid";
+  }
+}
+bool conditional_accumulation_response(FILE* output,const char* verb,const char* name,
+    const resident_rs_conditional_accumulation_report& r,bool inspection=false) noexcept {
+  const auto& info=r.after;const auto& s=info.stream;
+  const auto* status=inspection?(!s.configured?"unconfigured":info.current?"ready":"stale"):conditional_accumulation_stop_name(r.stop);
+  if(fprintf(output,"%s %s status=%s scope=sampled_mandatory_preserving_conditional mode=serial bound_authority=none",verb,name,status)<0)return false;
+  const response_number fields[]{
+    {"configured",s.configured},
+    {"current",info.current},
+    {"current_bank_version",info.current_bank_version},
+    {"current_builder_version",info.current_builder_version},
+    {"basis_bank_version",s.basis_bank_version},
+    {"basis_builder_version",s.basis_builder_version},
+    {"initial_rng_state",s.initial_rng_state},
+    {"next_rng_state",s.next_rng_state},
+    {"draws_per_locus",s.draws_per_locus},
+    {"min_leaves",s.min_leaves},
+    {"max_leaves",s.max_leaves},
+    {"max_work",s.max_work},
+    {"cumulative_work",s.work},
+    {"max_classes",s.max_classes},
+    {"tile_classes",s.tile_classes},
+    {"max_sources",s.max_sources},
+    {"max_options",s.max_options},
+    {"max_derivations",s.max_derivations},
+    {"batches_committed",s.batches_committed},
+    {"loci_committed",s.loci_committed},
+    {"proposals_committed",s.proposals_committed},
+    {"sources_committed",s.sources_committed},
+    {"requested_work",r.requested_work},
+    {"effective_work",r.effective_work},
+    {"requested_loci",r.requested_loci},
+    {"loci_attempted",r.loci_attempted},
+    {"loci_completed",r.loci_completed},
+    {"proposals_attempted",r.proposals_attempted},
+    {"proposals_completed",r.proposals_completed},
+    {"materialized",r.materialized},
+    {"whole_duplicates",r.whole_duplicates},
+    {"no_preserving_pairs",r.no_preserving_pairs},
+    {"sources_staged",r.sources_staged},
+    {"sources_published",r.sources_published},
+    {"changed_ports",r.update.update.changed_ports},
+    {"rebuilt_ports",r.update.update.rebuilt_ports},
+    {"compiled_nodes_new",r.update.update.compiled_nodes_new},
+    {"compiled_nodes_shared",r.update.update.compiled_nodes_shared},
+    {"work_delta",r.work},
+    {"control_work",r.control_work},
+    {"plan_work",r.plan_work},
+    {"selection_work",r.selection_work},
+    {"protection_work",r.protection_work},
+    {"proposal_work",r.proposal_work},
+    {"bank_work",r.bank_work},
+    {"builder_work",r.builder_work},
+    {"trace_work",r.trace_work},
+    {"copied_bytes",r.copied_bytes},
+    {"growth_copy_bytes",r.growth_copy_bytes},
+    {"trace_copy_bytes",r.trace_copy_bytes},
+    {"attempted_rng_state",r.attempted_rng_state},
+    {"rng_draws",r.rng_draws},
+    {"attempted",r.attempted},
+    {"completed",r.completed},
+    {"published",r.published},
+    {"stream_committed",r.stream_committed},
+    {"cancelled",r.cancelled},
+    {"controller_current_bytes",r.controller.current_bytes},
+    {"controller_peak_bytes",r.controller.peak_bytes},
+    {"domain_current_bytes",r.domain.current_bytes},
+    {"domain_peak_bytes",r.domain.peak_bytes},
+    {"query_peak_bytes",r.query.peak_bytes},
+    {"proposal_peak_bytes",r.proposal_peak_bytes},
+    {"total_ns",r.total_ns}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&fputc('\n',output)!=EOF;
+}
+bool conditional_accumulation_persistence_response(FILE* output,const char* verb,const char* name,
+    const resident_rs_conditional_accumulation_persistence_report& r) noexcept {
+  const auto& p=r.persistence.persistence;const auto& s=r.stream.stream;
+  if(fprintf(output,"%s %s status=complete artifact=conditional_accumulation format=1 paired_bank=required",verb,name)<0)return false;
+  const response_number fields[]{
+    {"configured",s.configured},
+    {"current",r.stream.current},
+    {"bank_version",r.stream.current_bank_version},
+    {"builder_version",r.stream.current_builder_version},
+    {"next_rng_state",s.next_rng_state},
+    {"stream_work",s.work},
+    {"stream_max_work",s.max_work},
+    {"bytes",p.bytes},
+    {"work",p.work},
+    {"io_work",p.io_work},
+    {"identity_work",p.identity_work},
+    {"structure_work",p.structure_work},
+    {"rebuild_work",p.rebuild_work},
+    {"verification_work",p.verification_work},
+    {"published",p.published},
+    {"restored",p.restored},
+    {"integrity_checked",p.integrity_checked},
+    {"snapshot_matched",p.snapshot_matched},
+    {"temporary_created",p.temporary_created},
+    {"temporary_cleaned",p.temporary_cleaned},
+    {"mapped_bytes",p.mapped_bytes},
+    {"copy_bytes",p.copy_bytes},
+    {"io_peak_bytes",p.io_peak_bytes},
+    {"domain_peak_bytes",p.domain_peak_bytes},
+    {"query_peak_bytes",p.query_peak_bytes},
+    {"total_ns",r.persistence.total_ns}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&fputc('\n',output)!=EOF;
 }
 bool conditional_runtime_response(FILE* output,const char* name,const rs_chart_execution_metrics& runtime,bool passive) noexcept {
   if(fprintf(output,"rs_conditional_chart_parallel_runtime %s scope=same_prefix_class_tiles mode=%s",name,
@@ -7374,7 +7498,53 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         strings[i]={bytes.data+size_t(begin),size_t(end-begin)};
       }
       rs_conditional_chart_builder_handle builder{};rs_conditional_chart_session_handle session{};
-      if(policy.plan){
+      if(query>=q::rs_conditional_chart_accumulation_begin){
+        if(query==q::rs_conditional_chart_accumulation_restore){
+          rs_part_bank_handle bank{};if(!workspace.lookup_rs_part_bank(names[1],bank,err))return failed();
+          buffer<detail::conditional_preorder_spec> plan{*memory_,true};
+          if(!conditional_plan_literal(strings[0],&plan,err)||!decode_path(strings[1],path,err,false))return failed();
+          resident_rs_conditional_accumulation_persistence_report report{};rs_chart_persistence_limits limits{};
+          limits.work.max_work=__UINT64_MAX__;
+          if(!detail::conditional_plan_access::restore_accumulation(workspace,names[0],bank,plan.data(),plan.size(),
+              {numbers[0],numbers[1]},path,limits,builder,report,err))return failed();
+          ++impl_->committed;
+          if(output)written=conditional_accumulation_persistence_response(output,verb,names[0],report)?0:-1;
+        }else{
+          if(!workspace.lookup_rs_conditional_chart_builder(names[0],builder,err))return failed();
+          if(query==q::rs_conditional_chart_accumulation_checkpoint){
+            if(!decode_path(strings[0],path,err,false))return failed();
+            resident_rs_conditional_accumulation_persistence_report report{};rs_chart_persistence_limits limits{};
+            limits.work.max_work=__UINT64_MAX__;
+            if(!workspace.checkpoint_rs_conditional_chart_accumulation(builder,path,limits,report,err))return failed();
+            ++impl_->committed;
+            if(output)written=conditional_accumulation_persistence_response(output,verb,names[0],report)?0:-1;
+          }else{
+            resident_rs_conditional_accumulation_report report{};
+            const bool inspection=query==q::rs_conditional_chart_accumulation_status;
+            if(query==q::rs_conditional_chart_accumulation_begin){
+              if(!detail::conditional_plan_access::begin_accumulation(workspace,builder,numbers[0],numbers[1],
+                  {numbers[2],numbers[3]},numbers[4],report,err))return failed();
+            }else if(query==q::rs_conditional_chart_accumulation_next){
+              if(!workspace.continue_rs_conditional_chart_accumulation(builder,numbers[0],report,err))return failed();
+            }else{
+              if(!workspace.inspect_rs_conditional_chart_accumulation(builder,report.after,err))return failed();
+              report.builder=builder;report.bank=report.after.bank;report.before=report.after;
+              report.effective_work=report.after.stream.max_work;report.completed=true;
+              report.initial_rng_state=report.after.stream.initial_rng_state;
+              report.attempted_rng_state=report.next_rng_state=report.after.stream.next_rng_state;
+              report.status=rs_status::complete;report.stop=rs_conditional_accumulation_stop::observed;
+              rs_conditional_chart_metrics metrics{};
+              if(!workspace.inspect_rs_conditional_chart_builder(builder,metrics,err))return failed();
+              report.domain.current_bytes=metrics.owner.domain_current_bytes;report.domain.peak_bytes=metrics.owner.domain_peak_bytes;
+              if(report.after.current_bank_version){rs_part_bank_stats bank_status{};
+                if(!workspace.inspect_rs_part_bank(report.bank,bank_status,err))return failed();
+                report.controller=bank_status.controller;}
+            }
+            ++impl_->committed;
+            if(output)written=conditional_accumulation_response(output,verb,names[0],report,inspection)?0:-1;
+          }
+        }
+      }else if(policy.plan){
         rs_part_bank_handle bank{};if(!workspace.lookup_rs_part_bank(names[1],bank,err))return failed();
         buffer<detail::conditional_preorder_spec> plan{*memory_,true};
         if(!conditional_plan_literal(strings[0],&plan,err))return failed();
@@ -9749,6 +9919,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_chart_builder_restore(BUILDER,BANK,PATH); verify the matching roster and reconstruct retained compilation.\n"
         "rs_conditional_chart_builder_begin(BUILDER,BANK,MIN_LEAVES,MAX_LEAVES,\"PLAN\"); retain an explicit mandatory/optional plan.\n"
         "rs_conditional_chart_builder_add(BUILDER,DONOR); append compatible conditional contexts.\n"
+        "rs_conditional_chart_accumulation_begin(BUILDER,SEED,DRAWS,MIN_LEAVES,MAX_LEAVES,MAX_WORK); freeze a sampled mandatory-preserving stream and explicit total WORK.\n"
+        "rs_conditional_chart_accumulation_next(BUILDER,MAX_LOCI); atomically extend its raw BANK, builder and completed RNG boundary.\n"
+        "rs_conditional_chart_accumulation_status(BUILDER); inspect current, stale or exhausted sampling history.\n"
+        "rs_conditional_chart_accumulation_checkpoint(BUILDER,\"PATH\"); save the distinct configured stream manifest.\n"
+        "rs_conditional_chart_accumulation_restore(BUILDER,BANK,MIN_LEAVES,MAX_LEAVES,\"PLAN\",\"PATH\"); restore the exact paired BANK/builder/RNG boundary.\n"
         "rs_conditional_chart_builder_status(BUILDER); inspect the frozen plan and current version.\n"
         "rs_conditional_chart_builder_drop(BUILDER); release the name while search snapshots stay owned.\n"
         "rs_conditional_chart_search(SESSION,BUILDER,HARD_PREFIX_CAP,HARD_WITNESS_CAP); start a fresh active-language search.\n"

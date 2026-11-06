@@ -1,5 +1,5 @@
 #include <ogi_phylo/larch3_workspace.hpp>
-#include "rs_conditional_chart_internal.hpp"
+#include "larch3_rs_conditional_internal.hpp"
 #include <ogi/new.hpp>
 #include <string.h>
 
@@ -150,11 +150,6 @@ bool absorb_mapping(rs_conditional_chart_persistence_metrics& report,const plan_
 }
 }
 
-struct workspace::rs_conditional_chart_builder_owner {
-  char name[64]{};rs_part_bank_handle bank{};rs_budget_holder* domain{};
-  rs_chart_band band{};rs_part_family_limits limits{};
-  rs_conditional_chart_builder value;
-};
 struct workspace::rs_conditional_chart_session_owner {
   char name[64]{};rs_part_bank_handle bank{};
   rs_budget_holder* primary{};rs_budget_holder* alternate{};
@@ -472,7 +467,8 @@ bool workspace::restore_rs_conditional_chart_builder(const char* name,rs_part_ba
 bool workspace::restore_rs_conditional_chart_builder_impl(const char* name,rs_part_bank_handle bank,
     const rs_conditional_port_spec* plan,const detail::conditional_preorder_spec* preorder,size_t plan_count,
     rs_chart_band band,const char* path,rs_chart_persistence_limits limits,
-    rs_conditional_chart_builder_handle& output,resident_rs_conditional_persistence_report& report,error& err) noexcept {
+    rs_conditional_chart_builder_handle& output,resident_rs_conditional_persistence_report& report,error& err,
+    bool accumulation,rs_conditional_accumulation_info* stream_output) noexcept {
   if(chart_builder_||conditional_chart_builder_)return fail(err,errc::invalid_graph,0,"an RS chart builder already exists; drop it before restore");
   if(chart_builder_generation_==__UINT64_MAX__)return fail(err,errc::resource_limit,0,"RS chart builder generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false)||!conditional_path(path,err))return false;
@@ -481,6 +477,8 @@ bool workspace::restore_rs_conditional_chart_builder_impl(const char* name,rs_pa
   if(count<2)return fail(err,errc::unsupported,0,"conditional chart builder needs a carrier and donor");
   if((plan_count&&((plan!=nullptr)==(preorder!=nullptr)))||plan_count>sources[0]->node_count()||!band.min_leaves||band.min_leaves>band.max_leaves)
     return fail(err,errc::invalid_graph,0,"invalid conditional chart marked plan or band");
+  detail::conditional_bank_binding binding{};
+  if(accumulation&&(!stream_output||!describe_conditional_accumulation_bank(bank,binding,err)))return false;
   if(!options_.controller_bytes||!options_.score_bytes)
     return fail(err,errc::resource_limit,0,"conditional chart restore needs positive domain, query and IO limits");
   uint64_t queries{},extra{},reservation{};
@@ -507,13 +505,26 @@ bool workspace::restore_rs_conditional_chart_builder_impl(const char* name,rs_pa
   auto* owner=::new(allocation) rs_conditional_chart_builder_owner{};
   owner->bank=bank;owner->domain=backing;memcpy(owner->name,name,strlen(name)+1);
   rs_conditional_chart_persistence_metrics native_report{};
-  bool restored=owner->value.restore(*sources[0],sources+1,count-1,selected,plan_count,band,path,backing->budget,query,io,limits,native_report,err);
+  rs_conditional_accumulation_state sampled{};
+  bool restored=rs_conditional_chart_detail::configuration_access::restore_archive(owner->value,*sources[0],sources+1,count-1,
+    selected,plan_count,band,path,backing->budget,query,io,limits,native_report,err,
+    accumulation?&binding:nullptr,accumulation?&sampled:nullptr,accumulation?&ceiling:nullptr,
+    accumulation?options_.output_bytes:0);
   report.persistence=native_report;mapped=buffer<rs_conditional_port_spec>{query,true};
   if(preorder&&!absorb_mapping(report.persistence,mapping,err))restored=false;
   rs_conditional_chart_detail::configuration configuration{};
   if(restored)restored=rs_conditional_chart_detail::configuration_access::builder(owner->value,configuration,err);
   if(restored&&!within_ceiling(configuration.limits,ceiling)) {
     restored=false;fail(err,errc::resource_limit,0,"conditional chart restored builder exceeds current workspace or bank limits");
+  }
+  if(restored&&accumulation){
+    rs_part_family_limits frozen{{.work={sampled.max_work},.max_classes=sampled.max_classes,.tile_classes=sampled.tile_classes},
+      sampled.max_sources,sampled.max_options,sampled.max_derivations};
+    if(!within_ceiling(frozen,ceiling)||!within_ceiling(frozen,configuration.limits)||
+       sampled.bank_controller_limit_bytes!=binding.controller_limit||sampled.domain_limit_bytes!=backing->budget.limit()||
+       sampled.query_limit_bytes!=options_.score_bytes||sampled.proposal_output_limit_bytes!=options_.output_bytes){
+      restored=false;fail(err,errc::resource_limit,0,"conditional accumulation frozen caps or byte roles differ from this workspace");
+    }
   }
   if(restored&&cancellation.stop_requested()) {
     restored=false;report.persistence.cancelled=true;
@@ -526,8 +537,45 @@ bool workspace::restore_rs_conditional_chart_builder_impl(const char* name,rs_pa
     report.persistence.builder.owner.ready=false;return false;
   }
   owner->band=configuration.band;owner->limits=configuration.limits;owner->limits.kernel.cancellation={};
+  if(accumulation){
+    owner->accumulation=sampled;rs_conditional_accumulation_info info{};
+    info.builder={chart_builder_generation_,this};info.bank=bank;info.stream=sampled;
+    info.current_bank_version=binding.version;info.current_builder_version=configuration.number;info.current=true;
+    *stream_output=info;
+  }
   conditional_chart_builder_=owner;output={chart_builder_generation_,this};report.builder=output;
   report.reserved_bytes=reserved_bytes();report.published=true;return true;
+}
+bool workspace::checkpoint_rs_conditional_chart_accumulation(rs_conditional_chart_builder_handle handle,const char* path,
+    rs_chart_persistence_limits limits,resident_rs_conditional_accumulation_persistence_report& report,error& err) const noexcept {
+  rs_conditional_accumulation_info info{};
+  if(!inspect_rs_conditional_chart_accumulation(handle,info,err)||!conditional_path(path,err))return false;
+  if(!info.stream.configured)return fail(err,errc::unsupported,0,"conditional accumulation is not configured");
+  if(!info.current)return fail(err,errc::invalid_graph,0,"conditional accumulation checkpoint basis is stale");
+  detail::conditional_bank_binding binding{};if(!describe_conditional_accumulation_bank(info.bank,binding,err))return false;
+  if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"conditional accumulation checkpoint needs IO storage");
+  uint64_t reserved{};if(!checked_add(reserved_bytes(),options_.score_bytes,reserved))
+    return fail(err,errc::overflow,0,"conditional accumulation checkpoint reservation overflows");
+  if(!admission(options_.score_bytes,false,err))return false;
+  clamp_persistence(limits,options_);report={};report.stream=info;
+  auto& result=report.persistence;result.bank=info.bank;result.builder=handle;result.attempted=true;result.reserved_bytes=reserved;
+  conditional_timer timer{result.total_ns};memory_budget io{options_.score_bytes};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};limits.cancellation=cancellation.get_token();
+  const auto& owner=*conditional_chart_builder_;
+  const bool saved=rs_conditional_chart_detail::configuration_access::checkpoint_archive(owner.value,path,io,limits,
+    result.persistence,err,&binding,&info.stream);
+  result.io=observed_budget(io);result.domain=observed_budget(owner.domain->budget);
+  result.published=saved&&result.persistence.published;return saved;
+}
+bool workspace::restore_rs_conditional_chart_accumulation(const char* name,rs_part_bank_handle bank,
+    const rs_conditional_port_spec* plan,size_t count,rs_chart_band band,const char* path,rs_chart_persistence_limits limits,
+    rs_conditional_chart_builder_handle& output,resident_rs_conditional_accumulation_persistence_report& report,error& err) noexcept {
+  resident_rs_conditional_persistence_report observed{};rs_conditional_accumulation_info stream{};
+  const bool restored=restore_rs_conditional_chart_builder_impl(name,bank,plan,nullptr,count,band,path,limits,
+    output,observed,err,true,&stream);
+  if(!restored&&!observed.attempted)return false;
+  report.persistence=observed;report.stream=stream;return restored;
 }
 bool workspace::checkpoint_rs_conditional_chart_session(rs_conditional_chart_session_handle handle,const char* path,
     rs_chart_persistence_limits limits,resident_rs_conditional_persistence_report& report,error& err) const noexcept {
@@ -629,6 +677,12 @@ bool detail::conditional_plan_access::begin(workspace& owner,const char* name,rs
     rs_conditional_chart_builder_handle& output,resident_rs_conditional_builder_report& report,error& err) noexcept {
   return owner.begin_rs_conditional_chart_builder_impl(name,bank,nullptr,plan,count,band,limits,output,report,err);
 }
+bool detail::conditional_plan_access::begin_accumulation(workspace& owner,rs_conditional_chart_builder_handle builder,
+    uint64_t seed,uint64_t draws,rs_chart_band band,uint64_t max_work,
+    resident_rs_conditional_accumulation_report& report,error& err) noexcept {
+  rs_context_limits request{.work={max_work},.max_classes=owner.options_.max_active_sites,.tile_classes=owner.options_.tile_sites};
+  return owner.begin_rs_conditional_chart_accumulation(builder,seed,draws,band,request,report,err);
+}
 bool detail::conditional_plan_access::restore_builder(workspace& owner,const char* name,rs_part_bank_handle bank,
     const conditional_preorder_spec* plan,size_t count,rs_chart_band band,const char* path,rs_chart_persistence_limits limits,
     rs_conditional_chart_builder_handle& output,resident_rs_conditional_persistence_report& report,error& err) noexcept {
@@ -638,5 +692,14 @@ bool detail::conditional_plan_access::restore_session(workspace& owner,const cha
     const conditional_preorder_spec* plan,size_t count,rs_chart_band band,const char* path,rs_chart_persistence_limits limits,
     rs_conditional_chart_session_handle& output,resident_rs_conditional_persistence_report& report,error& err) noexcept {
   return owner.restore_rs_conditional_chart_session_impl(name,bank,nullptr,plan,count,band,path,limits,output,report,err);
+}
+bool detail::conditional_plan_access::restore_accumulation(workspace& owner,const char* name,rs_part_bank_handle bank,
+    const conditional_preorder_spec* plan,size_t count,rs_chart_band band,const char* path,rs_chart_persistence_limits limits,
+    rs_conditional_chart_builder_handle& output,resident_rs_conditional_accumulation_persistence_report& report,error& err) noexcept {
+  resident_rs_conditional_persistence_report observed{};rs_conditional_accumulation_info stream{};
+  const bool restored=owner.restore_rs_conditional_chart_builder_impl(name,bank,nullptr,plan,count,band,path,limits,
+    output,observed,err,true,&stream);
+  if(!restored&&!observed.attempted)return false;
+  report.persistence=observed;report.stream=stream;return restored;
 }
 } // namespace ogi_phylo::larch3

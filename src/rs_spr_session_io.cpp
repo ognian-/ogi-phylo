@@ -355,14 +355,10 @@ bool rs_spr_session::checkpoint(const char* path,memory_budget& io,rs_spr_persis
   report.saved_query_limit_bytes=s.query.limit();
   if(!s.engine||!boundary(s.source,s.limits,s.progress,s.whole,s.index,s.subtree,*s.engine,s.rank,s.search_begin,meter))return false;
   const auto copy_before=io.tracked_copy_bytes();native_save_metrics written{};
+  native_detail::owned_native_file file{io};
   const bool completed=[&]() noexcept {
-    native_detail::owned_native_file file{io};
-    struct temporary_observation {
-      native_detail::owned_native_file& file;rs_spr_persistence_metrics& report;
-      ~temporary_observation(){report.temporary_created=file.temporary_created();report.temporary_cleaned=file.temporary_cleaned();}
-    } observed{file,report};
-    native_detail::writer output{io,err,written};
-    if(!meter.take(0,report.io_work)||!output.prepare()||!file.create(path,err)||!output.attach(file.release_descriptor()))return false;
+    native_detail::writer output{io,err,written,file.output()};
+    if(!meter.take(0,report.io_work)||!output.prepare()||!file.create(path,err)||!output.attach())return false;
     wire codec{meter,&output};byte_view signature{magic,8};if(!codec.raw(signature)||!codec.same(1,report.structure_work)||!codec.tag(1))return false;
     uint64_t config[]{s.query.limit(),s.limits.work.max_work,s.limits.max_classes,s.limits.tile_classes,s.limits.max_cuts,
       s.limits.max_moves,s.limits.cut_batch,s.source.root()};
@@ -387,6 +383,8 @@ bool rs_spr_session::checkpoint(const char* path,memory_budget& io,rs_spr_persis
     if(!codec.raw(tail)||!output.finish()||!meter.take(0,report.io_work)||!file.publish_no_replace(err))return false;
     report.completed=report.published=true;return true;
   }();
+  file.cancel();
+  report.temporary_created=file.temporary_created();report.temporary_cleaned=file.temporary_cleaned();
   report.bytes=written.encoded_bytes;
   report.copy_bytes=io.tracked_copy_bytes()-copy_before;report.io_peak_bytes=io.peak();report.query_peak_bytes=s.query.peak();
   return completed;
@@ -687,6 +685,7 @@ bool rs_spr_descent_session::checkpoint(const char* path,memory_budget& io,rs_sp
   }else if(s.inner.state_)return fail(err,errc::invalid_graph,0,"RS descent between-sweep checkpoint retained an active owner");
   const auto io_copy=io.tracked_copy_bytes(),query_copy=s.query.tracked_copy_bytes();
   native_save_metrics written{};
+  native_detail::owned_native_file file{io};bool file_phase{};
   const bool completed=[&]() noexcept {
     rs_context_detail::fixed_tree topology{io};
     const rs_context_limits tree_limits{.work=limits.work,.cancellation=limits.cancellation};
@@ -695,13 +694,9 @@ bool rs_spr_descent_session::checkpoint(const char* path,memory_budget& io,rs_sp
     const bool prepared=rs_context_detail::prepare_tree(s.current,s.current.root(),s.current.root(),topology,tree_work);
     stored.rebuild_work+=stored.work-before;
     if(!prepared||!validate_topology(topology,s.current.observations().leaf_count(),io,meter))return false;
-    native_detail::owned_native_file file{io};
-    struct temporary_observation {
-      native_detail::owned_native_file& file;rs_spr_persistence_metrics& report;
-      ~temporary_observation(){report.temporary_created=file.temporary_created();report.temporary_cleaned=file.temporary_cleaned();}
-    } observed{file,stored};
-    native_detail::writer output{io,err,written};
-    if(!meter.take(0,stored.io_work)||!output.prepare()||!file.create(path,err)||!output.attach(file.release_descriptor()))return false;
+    file_phase=true;
+    native_detail::writer output{io,err,written,file.output()};
+    if(!meter.take(0,stored.io_work)||!output.prepare()||!file.create(path,err)||!output.attach())return false;
     wire codec{meter,&output};byte_view signature{descent_magic,8};
     if(!codec.raw(signature)||!codec.same(1,stored.structure_work)||!codec.tag(1))return false;
     uint64_t config[]{s.query.limit(),s.primary.limit(),s.alternate.limit(),s.limits.sweep.work.max_work,
@@ -744,6 +739,8 @@ bool rs_spr_descent_session::checkpoint(const char* path,memory_budget& io,rs_sp
     if(!codec.raw(tail)||!output.finish()||!meter.take(0,stored.io_work)||!file.publish_no_replace(err))return false;
     stored.completed=stored.published=true;return true;
   }();
+  file.cancel();
+  if(file_phase){stored.temporary_created=file.temporary_created();stored.temporary_cleaned=file.temporary_cleaned();}
   stored.bytes=written.encoded_bytes;stored.copy_bytes=io.tracked_copy_bytes()-io_copy+s.query.tracked_copy_bytes()-query_copy;
   stored.io_peak_bytes=io.peak();stored.query_peak_bytes=s.query.peak();
   return completed;

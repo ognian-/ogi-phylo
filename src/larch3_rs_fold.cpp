@@ -2,6 +2,7 @@
 #include <ogi_phylo/rs_part_family.hpp>
 #include <ogi_phylo/rs_chart_builder.hpp>
 #include "larch3_workspace_detail.hpp"
+#include "larch3_rs_conditional_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi_phylo/input.hpp>
@@ -93,6 +94,81 @@ bool bank_work(const rs_context_limits& limits,uint64_t& work,bool& cancelled,er
   }
   if(work==limits.work.max_work)return fail(err,errc::resource_limit,work,"RS part bank work limit reached");
   ++work;return true;
+}
+bool fixed_children(const rs_fold&,uint64_t,uint64_t (&)[2],error&) noexcept;
+bool conditional_sum(uint64_t& value,uint64_t amount,error& err) noexcept {
+  return checked_add(value,amount,value)||fail(err,errc::overflow,0,"conditional accumulation counter overflows");
+}
+bool conditional_update(rs_conditional_chart_update_metrics& total,const rs_conditional_chart_update_metrics& next,error& err) noexcept {
+  auto& a=total.update;const auto& b=next.update;
+  if(!a.attempted&&!a.before.ready){a.before=b.before;total.before_active_words=next.before_active_words;
+    total.before_active_words_available=next.before_active_words_available;}
+  a.after=b.after;
+  constexpr uint64_t rs_chart_builder_update_metrics::* fields[]{
+    &rs_chart_builder_update_metrics::work,&rs_chart_builder_update_metrics::compatibility_work,
+    &rs_chart_builder_update_metrics::index_work,&rs_chart_builder_update_metrics::selection_work,
+    &rs_chart_builder_update_metrics::delta_work,&rs_chart_builder_update_metrics::family_work,
+    &rs_chart_builder_update_metrics::compile_work,&rs_chart_builder_update_metrics::control_work,
+    &rs_chart_builder_update_metrics::copied_bytes,&rs_chart_builder_update_metrics::growth_copied_bytes,
+    &rs_chart_builder_update_metrics::changed_ports,&rs_chart_builder_update_metrics::rebuilt_ports,
+    &rs_chart_builder_update_metrics::reused_ports,&rs_chart_builder_update_metrics::rebuilt_families,
+    &rs_chart_builder_update_metrics::reused_families,&rs_chart_builder_update_metrics::new_source_maps,
+    &rs_chart_builder_update_metrics::reused_source_maps,&rs_chart_builder_update_metrics::compiled_nodes_new,
+    &rs_chart_builder_update_metrics::compiled_nodes_shared};
+  for(auto field:fields)if(!conditional_sum(a.*field,b.*field,err))return false;
+  a.attempted|=b.attempted;a.completed=b.completed;a.changed|=b.changed;a.source_added|=b.source_added;
+  a.whole_duplicate|=b.whole_duplicate;a.domain_grew|=b.domain_grew;a.root_rebuilt|=b.root_rebuilt;a.cancelled|=b.cancelled;
+  total.mandatory_ports=next.mandatory_ports;total.optional_ports=next.optional_ports;
+  if(!conditional_sum(total.normalization_work,next.normalization_work,err)||
+     !conditional_sum(total.candidate_contexts,next.candidate_contexts,err)||
+     !conditional_sum(total.canonical_contexts,next.canonical_contexts,err))return false;
+  total.after_active_words=next.after_active_words;total.after_active_words_available=next.after_active_words_available;
+  return true;
+}
+bool conditional_protected_cuts(const rs_conditional_chart_builder& builder,const rs_fold& carrier,
+    const detail::conditional_bank_binding& bank,memory_budget& query,rs_context_limits limits,
+    uint64_t& work,bool& cancelled,buffer<uint64_t>& cuts,error& err) noexcept {
+  const auto take=[&]() noexcept {return bank_work(limits,work,cancelled,err);};
+  const auto push=[&](buffer<uint64_t>& values,uint64_t id) noexcept {
+    if(!take()||!values.push(id,err))return false;
+    query.note_copy(sizeof(id));return true;
+  };
+  if(carrier.node_count()>__SIZE_MAX__)return fail(err,errc::overflow,0,"conditional protection extent overflows");
+  buffer<uint8_t> marked{query,true};buffer<uint64_t> pending{query,true};
+  if(!marked.resize(size_t(carrier.node_count()),err))return false;
+  for(auto& m:marked){if(!take())return false;m=0;}
+  rs_conditional_chart_metrics metrics{};if(!builder.inspect(metrics,err))return false;
+  for(uint64_t p=0;p<metrics.owner.ports;++p){
+    if(!take())return false;
+    rs_conditional_port_metrics row{};if(!builder.inspect_port(p,row,err))return false;
+    if(row.carrier_cut>=marked.size())return fail(err,errc::invalid_graph,p,"conditional mandatory clade is not current");
+    if(row.role==rs_conditional_port_role::mandatory)marked[size_t(row.carrier_cut)]=1;
+  }
+  if(bank.anchor>=marked.size())return fail(err,errc::invalid_graph,bank.anchor,"conditional BANK anchor is unavailable");
+  marked[size_t(bank.anchor)]=1;
+  if(bank.mode==rs_part_bank_mode::strict)for(const auto id:bank.children){
+    if(!take())return false;
+    if(id>=marked.size())return fail(err,errc::invalid_graph,id,"conditional BANK child is unavailable");
+    marked[size_t(id)]=1;
+  }
+  for(uint64_t p=0;p<metrics.owner.ports;++p){
+    if(!take())return false;
+    rs_conditional_port_metrics row{};if(!builder.inspect_port(p,row,err))return false;
+    if(row.role==rs_conditional_port_role::optional&&marked[size_t(row.carrier_cut)])
+      return fail(err,errc::invalid_graph,p,"conditional optional clade is required by the BANK primary policy");
+  }
+  if(!push(pending,carrier.root()))return false;
+  while(!pending.empty()){
+    if(!take())return false;
+    const auto id=pending[pending.size()-1];pending.pop();
+    if(id>=marked.size())return fail(err,errc::invalid_graph,id,"conditional protected traversal is unavailable");
+    if(marked[size_t(id)]&&!push(cuts,id))return false;
+    const auto* node=carrier.node(id);if(!node)return fail(err,errc::invalid_graph,id,"conditional protected form is absent");
+    if(node->logical_leaf==__UINT64_MAX__){uint64_t child[2]{};if(!fixed_children(carrier,id,child,err))return false;
+      if(!push(pending,child[1])||!push(pending,child[0]))return false;}
+  }
+  return !limits.cancellation.stop_requested()||
+    (cancelled=true,fail(err,errc::resource_limit,work,"conditional protection cancelled"));
 }
 void clamp_stream_kernel(rs_context_limits& kernel,const workspace_options& options,
     const rs_part_family_limits& limits) noexcept {
@@ -224,13 +300,18 @@ struct workspace::rs_part_bank_owner {
     if(value){value->~version();controller.deallocate(value);}
   }
   bool prepare(version& staged,rs_context_limits kernel,memory_budget& query,
-      resident_rs_part_bank_report& report,error& err) noexcept {
+      resident_rs_part_bank_report& report,error& err,const rs_part_family_limits* policy=nullptr) noexcept {
     buffer<const rs_fold*> sources{query,true};
     for(const auto* donor:staged.donors){
       if(!bank_work(kernel,report.work,report.cancelled,err)||!sources.push(donor,err))return false;
       query.note_copy(sizeof(rs_fold*));
     }
     auto construction=limits;construction.kernel=kernel;
+    if(policy){
+      if(construction.max_sources>policy->max_sources)construction.max_sources=policy->max_sources;
+      if(construction.max_options>policy->max_options)construction.max_options=policy->max_options;
+      if(construction.max_derivations>policy->max_derivations)construction.max_derivations=policy->max_derivations;
+    }
     construction.kernel.work.max_work=kernel.work.max_work-report.work;
     const bool built=mode==rs_part_bank_mode::partitioned?
       staged.family.initialize_partitioned(staged.carrier,staged.cut,sources.data(),sources.size(),controller,query,
@@ -249,7 +330,7 @@ struct workspace::rs_part_bank_owner {
   }
   bool stage(const rs_fold& carrier,const version* previous,const rs_fold* incoming,uint64_t cut,
       rs_context_limits kernel,memory_budget& query,version*& staged,resident_rs_part_bank_report& report,error& err,
-      const verified_whole* incoming_objective=nullptr) noexcept {
+      const verified_whole* incoming_objective=nullptr,const rs_part_family_limits* policy=nullptr) noexcept {
     if(previous&&previous->donors.size()>64)
       return fail(err,errc::invalid_graph,previous->donors.size(),"RS bank donor source ceiling is inconsistent");
     auto* allocation=controller.allocate(sizeof(version),err);if(!allocation)return false;
@@ -270,9 +351,152 @@ struct workspace::rs_part_bank_owner {
     if(previous)for(size_t i=0;i<previous->donors.size();++i)
       if(!pin(*previous->donors[i],previous->donor_objectives[i]))return false;
     if(incoming&&!pin(*incoming,incoming_objective?*incoming_objective:verified_whole{}))return false;
-    return prepare(*staged,kernel,query,report,err);
+    return prepare(*staged,kernel,query,report,err,policy);
   }
 };
+
+struct workspace::conditional_accumulation_batch {
+  rs_part_bank_owner& bank;
+  rs_conditional_chart_builder_owner& builder;
+  rs_conditional_chart_builder candidate;
+  rs_part_bank_owner::version* bank_candidate{};
+  resident_rs_conditional_accumulation_report& report;
+  rs_conditional_accumulation_trace* trace{};
+  detail::conditional_bank_binding binding{};
+  rs_part_family_limits limits{};
+  rs_conditional_chart_update_metrics proposal_update{};
+  uint64_t builder_work{},plan_work{},trace_work{},proposal_baseline_current{};
+  explicit conditional_accumulation_batch(rs_part_bank_owner& b,rs_conditional_chart_builder_owner& c,
+      resident_rs_conditional_accumulation_report& r,rs_conditional_accumulation_trace* t) noexcept
+    :bank{b},builder{c},report{r},trace{t}{}
+  ~conditional_accumulation_batch(){bank.destroy(bank_candidate);}
+};
+rs_conditional_accumulation_trace::rs_conditional_accumulation_trace(memory_budget& budget) noexcept
+  :memory{&budget},loci{budget,true},proposals{budget,true}{}
+void rs_conditional_accumulation_trace::reset() noexcept {
+  loci.clear();proposals.clear();copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
+}
+bool workspace::describe_conditional_accumulation_bank(rs_part_bank_handle handle,
+    detail::conditional_bank_binding& value,error& err) const noexcept {
+  rs_part_bank_stats checked{};if(!inspect_rs_part_bank(handle,checked,err))return false;
+  const auto& bank=*part_bank_;const auto& current=*bank.active;
+  if(bank.mode!=rs_part_bank_mode::strict&&bank.mode!=rs_part_bank_mode::partitioned)
+    return fail(err,errc::unsupported,0,"conditional accumulation BANK mode is unsupported");
+  uint64_t child[2]{};if(!fixed_children(current.carrier,current.cut,child,err))return false;
+  value={bank.limits,bank.mode,current.number,uint64_t(current.donors.size()),bank.controller.limit(),current.cut,{child[0],child[1]}};
+  value.primary_options[0]=current.metrics.slot_options[0];value.primary_options[1]=current.metrics.slot_options[1];
+  value.primary_derivations=current.metrics.derivations;
+  return true;
+}
+bool workspace::inspect_rs_conditional_chart_accumulation(rs_conditional_chart_builder_handle handle,
+    rs_conditional_accumulation_info& output,error& err) const noexcept {
+  if(!valid_rs_conditional_chart_builder(handle,err))return false;
+  const auto& owner=*conditional_chart_builder_;rs_conditional_chart_metrics metrics{};
+  if(!owner.value.inspect(metrics,err))return false;
+  rs_conditional_accumulation_info value{};value.builder=handle;value.bank=owner.bank;value.stream=owner.accumulation;
+  value.current_builder_version=metrics.owner.version;
+  if(part_bank_&&owner.bank.owner==this&&owner.bank.generation==part_bank_generation_&&part_bank_->active)
+    value.current_bank_version=part_bank_->active->number;
+  value.current=value.stream.configured&&value.current_bank_version==value.stream.basis_bank_version&&
+    value.current_builder_version==value.stream.basis_builder_version;
+  output=value;return true;
+}
+bool workspace::begin_rs_conditional_chart_accumulation(rs_conditional_chart_builder_handle handle,
+    uint64_t seed,uint64_t draws,rs_chart_band band,rs_context_limits request,
+    resident_rs_conditional_accumulation_report& report,error& err) noexcept {
+  using access=rs_conditional_chart_detail::configuration_access;
+  if(!valid_rs_conditional_chart_builder(handle,err))return false;
+  auto& owner=*conditional_chart_builder_;
+  if(owner.accumulation.configured)return fail(err,errc::invalid_graph,0,"conditional accumulation is already configured");
+  if(!draws||draws>64||!band.min_leaves||band.min_leaves>band.max_leaves||!request.max_classes||!request.tile_classes)
+    return fail(err,errc::invalid_graph,0,"conditional accumulation needs positive band/classes/tile and draws1..64");
+  detail::conditional_bank_binding binding{};if(!describe_conditional_accumulation_bank(owner.bank,binding,err))return false;
+  rs_conditional_chart_detail::configuration config{};if(!access::builder(owner.value,config,err))return false;
+  if(config.donors!=binding.donors)return fail(err,errc::invalid_graph,0,"conditional accumulation BANK roster count differs");
+  if(!options_.score_bytes||!options_.output_bytes)return fail(err,errc::resource_limit,0,"conditional accumulation needs query and proposal budgets");
+  uint64_t reservation{};
+  if(!checked_add(reserved_bytes(),options_.score_bytes,reservation))
+    return fail(err,errc::overflow,0,"conditional accumulation QUERY reservation overflows");
+  if(!admission(options_.score_bytes,false,err))return false;
+  auto effective=request;clamp_stream_kernel(effective,options_,binding.limits);
+  if(effective.work.max_work>config.limits.kernel.work.max_work)effective.work=config.limits.kernel.work;
+  if(effective.max_classes>config.limits.kernel.max_classes)effective.max_classes=config.limits.kernel.max_classes;
+  if(effective.tile_classes>config.limits.kernel.tile_classes)effective.tile_classes=config.limits.kernel.tile_classes;
+  if(!effective.max_classes||!effective.tile_classes)
+    return fail(err,errc::invalid_graph,0,"conditional accumulation effective classes and tile must be positive");
+  report={};report.builder=handle;report.bank=owner.bank;report.requested_work=request.work.max_work;
+  report.reserved_bytes=reservation;
+  report.initial_rng_state=report.attempted_rng_state=report.next_rng_state=seed;
+  report.effective_work=effective.work.max_work;report.attempted=true;timer elapsed{report.total_ns};
+  (void)inspect_rs_conditional_chart_accumulation(handle,report.before,err);report.after=report.before;
+  memory_budget query{options_.score_bytes};ogi::stop_source cancellation{};
+  const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{request.cancellation,stop},workspace_stop{options_.cancellation,stop};effective.cancellation=cancellation.get_token();
+  const auto failed=[&]() noexcept {
+    report.stop_error=err;report.status=err.code==errc::resource_limit?rs_status::incomplete:rs_status::invalid;
+    report.stop=report.cancelled?rs_conditional_accumulation_stop::cancelled:
+      err.code==errc::resource_limit?rs_conditional_accumulation_stop::resource_limit:rs_conditional_accumulation_stop::invalid;
+    return false;
+  };
+  const bool completed=[&]() noexcept {
+  if(!bank_work(effective,report.work,report.cancelled,err))return failed();
+  report.control_work=report.work;
+  if(part_bank_->active->carrier.observations().class_count()>effective.max_classes){
+    fail(err,errc::resource_limit,report.work,"conditional accumulation complete class domain exceeds its cap");return failed();}
+  const rs_fold* sources[65]{};const auto roster_start=report.work;
+  for(size_t i=0;i<=part_bank_->active->donors.size();++i){
+    if(!bank_work(effective,report.work,report.cancelled,err)){report.plan_work+=report.work-roster_start;return failed();}
+    sources[i]=i?part_bank_->active->donors[i-1]:&part_bank_->active->carrier;query.note_copy(sizeof(rs_fold*));
+  }
+  report.plan_work+=report.work-roster_start;
+  const auto before=report.work;
+  const bool matched=access::matches_roster(owner.value,sources,size_t(binding.donors+1),query,effective,report.work,report.cancelled,err);
+  report.plan_work+=report.work-before;if(!matched)return failed();
+  const auto source_cap=binding.limits.max_sources<config.limits.max_sources?binding.limits.max_sources:config.limits.max_sources;
+  const auto option_cap=binding.limits.max_options<config.limits.max_options?binding.limits.max_options:config.limits.max_options;
+  const auto derivation_cap=binding.limits.max_derivations<config.limits.max_derivations?binding.limits.max_derivations:config.limits.max_derivations;
+  if(binding.donors>source_cap||part_bank_->active->metrics.derivations>derivation_cap||
+     part_bank_->active->metrics.slot_options[0]>option_cap||part_bank_->active->metrics.slot_options[1]>option_cap){
+    fail(err,errc::resource_limit,report.work,"conditional accumulation caps undercut the current primary family");return failed();}
+  {const auto start=report.work;rs_conditional_chart_metrics metrics{};
+    if(!owner.value.inspect(metrics,err))return failed();
+    for(uint64_t p=0;p<metrics.owner.ports;++p){
+      if(!bank_work(effective,report.work,report.cancelled,err)){report.plan_work+=report.work-start;return failed();}
+      rs_conditional_port_metrics row{};if(!owner.value.inspect_port(p,row,err))return failed();
+      if(row.local_selectors>derivation_cap){fail(err,errc::resource_limit,p,"conditional accumulation selector cap undercuts its builder");report.plan_work+=report.work-start;return failed();}
+      for(uint64_t q=0;q<row.partitions;++q){
+        if(!bank_work(effective,report.work,report.cancelled,err)){report.plan_work+=report.work-start;return failed();}
+        rs_conditional_partition_metrics part{};if(!owner.value.inspect_partition(p,q,part,err))return failed();
+        if(part.slot_contexts[0]>option_cap||part.slot_contexts[1]>option_cap){
+          fail(err,errc::resource_limit,p,"conditional accumulation option cap undercuts its builder");report.plan_work+=report.work-start;return failed();}
+      }
+    }
+    report.plan_work+=report.work-start;}
+  {buffer<uint64_t> cuts{query,true};const auto start=report.work;
+    const bool protected_ok=conditional_protected_cuts(owner.value,*sources[0],binding,query,effective,report.work,report.cancelled,cuts,err);
+    report.plan_work+=report.work-start;if(!protected_ok)return failed();}
+  const auto finish=report.work;
+  if(!bank_work(effective,report.work,report.cancelled,err))return failed();
+  report.control_work+=report.work-finish;
+  rs_conditional_accumulation_state next{};next.initial_rng_state=next.next_rng_state=seed;next.draws_per_locus=draws;
+  next.min_leaves=band.min_leaves;next.max_leaves=band.max_leaves;
+  next.initial_bank_version=next.basis_bank_version=binding.version;
+  next.initial_builder_version=next.basis_builder_version=config.number;
+  next.max_work=effective.work.max_work;next.work=report.work;next.max_classes=effective.max_classes;next.tile_classes=effective.tile_classes;
+  next.max_sources=source_cap;next.max_options=option_cap;next.max_derivations=derivation_cap;
+  next.bank_controller_limit_bytes=binding.controller_limit;next.domain_limit_bytes=owner.domain->budget.limit();
+  next.query_limit_bytes=options_.score_bytes;next.proposal_output_limit_bytes=options_.output_bytes;
+  next.control_work=report.control_work;next.plan_work=report.plan_work;next.configured=true;
+  report.after=report.before;report.after.stream=next;report.after.current=true;
+  report.initial_rng_state=report.attempted_rng_state=report.next_rng_state=seed;
+  report.status=rs_status::complete;report.stop=rs_conditional_accumulation_stop::initialized;
+  report.completed=report.stream_committed=true;owner.accumulation=next;err={};return true;
+  }();
+  // Observe both outcomes after all operation-owned QUERY temporaries retire.
+  report.query=budget_metrics(query);report.domain=budget_metrics(owner.domain->budget);report.controller=budget_metrics(part_bank_->controller);
+  report.copied_bytes=query.tracked_copy_bytes();
+  return completed;
+}
 
 struct workspace::rs_spr_session_owner {
   char name[64]{};
@@ -1387,7 +1611,8 @@ bool workspace::continue_rs_part_bank_accumulation_stream(rs_part_bank_handle ha
 bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handle,uint64_t seed,uint64_t max_loci,
     uint64_t draws,uint64_t min_leaves,uint64_t max_leaves,rs_context_limits kernel,
     resident_rs_part_bank_accumulate_report& report,error& err,rs_part_bank_accumulate_trace* trace,
-    resident_rs_part_bank_preserving_report* preserving,rs_part_bank_preserving_trace* preserving_trace) noexcept {
+    resident_rs_part_bank_preserving_report* preserving,rs_part_bank_preserving_trace* preserving_trace,
+    conditional_accumulation_batch* coupled) noexcept {
   report={};report.bank=handle;report.initial_rng_state=report.attempted_rng_state=seed;
   report.max_loci=max_loci;report.draws_per_locus=draws;report.min_leaves=min_leaves;report.max_leaves=max_leaves;
   report.requested_proposals_available=checked_mul(max_loci,draws,report.requested_proposals);
@@ -1451,6 +1676,23 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
     report.work=total;phase=part;return true;
   };
   const auto remaining=[&]() noexcept {auto next=kernel;next.work.max_work-=report.work;next.work.max_work-=prepare_spent();return next;};
+  const auto trace_take=[&]() noexcept {
+    if(!coupled||!coupled->trace)return true;
+    if(!take())return false;
+    return conditional_sum(coupled->trace_work,1,err);
+  };
+  const auto conditional_push=[&](auto& rows,const auto& row) noexcept {
+    if(!trace_take())return false;
+    auto& memory=*coupled->trace->memory;const auto before=memory.current(),copies=memory.tracked_copy_bytes();
+    const bool pushed=rows.push(row,err);if(pushed)memory.note_copy(sizeof(row));
+    if(!conditional_sum(coupled->trace->copy_bytes,memory.tracked_copy_bytes()-copies,err)||
+       !conditional_sum(coupled->trace->charge_bytes,memory.current()-before,err))return false;
+    return pushed;
+  };
+  const auto conditional_row=[&](auto& rows,size_t index,const auto& row) noexcept {
+    if(!trace_take()||!conditional_sum(coupled->trace->copy_bytes,sizeof(row),err))return false;
+    rows[index]=row;coupled->trace->memory->note_copy(sizeof(row));return true;
+  };
   const auto check_preparation=[&]() noexcept {
     uint64_t prepared{},total{};
     return (checked_add(preserving->collection_work,preserving->protection_work,prepared)&&
@@ -1470,16 +1712,23 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
       if(!take())return false;
       sources[i]=previous->donors[i];if(!copied(sizeof(rs_fold*)))return false;
     }
-    auto limits=owner.limits;limits.kernel=remaining();
-    const bool collected=rs_part_family::collect_chart_common_clades(previous->carrier,sources,previous->donors.size(),
-      {min_leaves,max_leaves},query,limits,cuts,preserving->common,err);
-    preserving->collection_work=preserving->common.work;report.cancelled=report.cancelled||preserving->common.cancelled;
-    if(!check_preparation()||!collected)return false;
-    if(!preserving->common.completed||!preserving->common.observations_compatible||cuts.size()!=preserving->common.common_ports)
-      return fail(err,errc::invalid_graph,0,"RS preserving common-clade collection is incomplete");
+    if(coupled){
+      const bool collected=conditional_protected_cuts(coupled->builder.value,previous->carrier,coupled->binding,
+        query,remaining(),preserving->collection_work,report.cancelled,cuts,err);
+      coupled->plan_work=preserving->collection_work;
+      if(!check_preparation()||!collected)return false;
+    }else{
+      auto limits=owner.limits;limits.kernel=remaining();
+      const bool collected=rs_part_family::collect_chart_common_clades(previous->carrier,sources,previous->donors.size(),
+        {min_leaves,max_leaves},query,limits,cuts,preserving->common,err);
+      preserving->collection_work=preserving->common.work;report.cancelled=report.cancelled||preserving->common.cancelled;
+      if(!check_preparation()||!collected)return false;
+      if(!preserving->common.completed||!preserving->common.observations_compatible||cuts.size()!=preserving->common.common_ports)
+        return fail(err,errc::invalid_graph,0,"RS preserving common-clade collection is incomplete");
+    }
     const auto append=[&](uint64_t cut) noexcept {return take()&&cuts.push(cut,err)&&copied(sizeof(cut));};
-    if(!append(previous->cut))return false;
-    if(owner.mode==rs_part_bank_mode::strict){
+    if(!coupled&&!append(previous->cut))return false;
+    if(!coupled&&owner.mode==rs_part_bank_mode::strict){
       const auto* node=previous->carrier.node(previous->cut);
       if(!node||node->partition_count!=1)return fail(err,errc::invalid_graph,previous->cut,"RS preserving primary anchor is not fixed");
       const auto* part=previous->carrier.partition(node->partitions_begin);
@@ -1553,6 +1802,9 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
       locus_row.initial_rng_state=locus_row.final_rng_state=report.attempted_rng_state;
       locus_row.first_proposal=report.draws_attempted;const auto locus_index=trace?trace->loci.size():0;
       if(trace&&!push_row(trace->loci,locus_row))return false;
+      const auto conditional_locus_index=coupled&&coupled->trace?coupled->trace->loci.size():0;
+      if(coupled&&coupled->trace){rs_conditional_accumulation_locus_row initial{};initial.ordinal=locus;
+        initial.first_proposal=report.draws_attempted;if(!conditional_push(coupled->trace->loci,initial))return false;}
       const auto locus_ok=[&]() noexcept {
         ++report.loci_attempted;locus_row.attempted=true;
         uint64_t preparation_work{};bool selected{};
@@ -1560,6 +1812,7 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
           if(!index_ready){
             rs_locus_selection_index_metrics preparation{};
             index_ready=selection_index->initialize(previous->carrier,min_leaves,max_leaves,remaining(),preparation,err);
+            if(coupled)coupled->report.selection_index=preparation;
             preparation_work=preparation.work;report.cancelled=report.cancelled||preparation.cancelled;
             // Spend preparation before obtaining the next allowance. Failure
             // never retries the scan or refuels the draw/row-read phase.
@@ -1600,6 +1853,16 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
           row.initial_rng_state=row.final_rng_state=report.attempted_rng_state;
           const auto row_index=trace?trace->proposals.size():0;
           if(trace&&!push_row(trace->proposals,row))return false;
+          const auto conditional_proposal_index=coupled&&coupled->trace?coupled->trace->proposals.size():0;
+          rs_conditional_accumulation_proposal_row conditional_proposal{};
+          if(coupled){
+            coupled->proposal_update={};conditional_proposal.locus=locus;conditional_proposal.draw=draw;
+            conditional_proposal.bank_before_version=previous->number+report.sources_staged;
+            conditional_proposal.builder_before_version=coupled->builder.accumulation.basis_builder_version+report.sources_staged;
+            conditional_proposal.bank_candidate_version=conditional_proposal.bank_before_version;
+            conditional_proposal.builder_candidate_version=conditional_proposal.builder_before_version;
+            if(coupled->trace&&!conditional_push(coupled->trace->proposals,conditional_proposal))return false;
+          }
           rs_part_bank_preserving_proposal preserving_row{};preserving_row.proposal_index=report.draws_attempted;
           const auto preserving_index=preserving_trace?preserving_trace->preserving.size():0;
           if(!push_preserving(preserving_row))return false;
@@ -1610,6 +1873,16 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
               return fail(err,errc::overflow,draw,"RS accumulation output reservations overflow");
             if(reserved>report.reserved_bytes)report.reserved_bytes=reserved;
             if(!admission(extra,false,err))return false;
+            uint64_t proposal_live_before{};
+            if(coupled){
+              for(const auto* h=rs_budgets_;h;h=h->next){
+                if(&h->budget==&coupled->builder.domain->budget)continue;
+                if(!take()||!conditional_sum(proposal_live_before,h->budget.current(),err))return false;
+              }
+              if(proposal_live_before<coupled->proposal_baseline_current)
+                return fail(err,errc::invalid_graph,draw,"conditional proposal roots retired outside their transaction");
+              proposal_live_before-=coupled->proposal_baseline_current;
+            }
             auto* allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!allocation)return false;
             auto* holder=::new(allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;
             rs_fold proposal{};++report.draws_attempted;++locus_row.proposals_attempted;row.attempted=true;
@@ -1640,6 +1913,11 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
             row.cut=report.proposal.selected_cut;row.target=report.proposal.selected_target;
             row.rng_draws=report.proposal.rng_draws;row.generation_work=report.proposal.work;
             row.materialized=report.proposal.materialized;row.no_eligible=report.proposal.no_eligible;
+            if(coupled){uint64_t peak{};
+              if(!checked_add(proposal_live_before,holder->budget.peak(),peak))
+                return fail(err,errc::overflow,draw,"conditional proposal peak overflows");
+              if(peak>coupled->report.proposal_peak_bytes)coupled->report.proposal_peak_bytes=peak;
+            }
             report.cancelled=report.cancelled||report.proposal.cancelled;
             if(!checked_add(report.rng_draws,row.rng_draws,report.rng_draws)||
                !checked_add(report.proposal_output_peak_sum,holder->budget.peak(),report.proposal_output_peak_sum)||
@@ -1665,7 +1943,18 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
               sources[i]=base->donors[i];query.note_copy(sizeof(rs_fold*));
             }
             auto inspection_limits=owner.limits;inspection_limits.kernel=remaining();
-            const bool inspected=rs_part_family::inspect_chart_source(previous->carrier,sources,base->donors.size(),proposal,
+            bool inspected{};
+            if(coupled){
+              rs_conditional_chart_update_metrics update{};
+              inspected=rs_conditional_chart_detail::configuration_access::append_candidate(
+                coupled->candidate,proposal,query,remaining(),update,err,&coupled->limits);
+              report.inspection={};report.inspection.work=update.update.work;
+              report.inspection.completed=inspected;report.inspection.observations_compatible=inspected;
+              report.inspection.admissible=inspected;report.inspection.whole_duplicate=update.update.whole_duplicate;
+              if(!conditional_sum(coupled->builder_work,update.update.work,err)||
+                 !conditional_update(coupled->report.update,update,err))inspected=false;
+              coupled->proposal_update=update;
+            }else inspected=rs_part_family::inspect_chart_source(previous->carrier,sources,base->donors.size(),proposal,
               {min_leaves,max_leaves},query,inspection_limits,report.inspection,err);
             row.inspection_work=report.inspection.work;row.inspection_completed=report.inspection.completed;
             row.observations_compatible=report.inspection.observations_compatible;row.admissible=report.inspection.admissible;
@@ -1687,7 +1976,8 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
             uint64_t next_version{};
             if(!checked_add(base->number,1,next_version))return fail(err,errc::overflow,draw,"RS accumulation version exhausted");
             rs_part_bank_owner::version* next{};resident_rs_part_bank_report addition{};
-            const bool added=owner.stage(previous->carrier,base,&proposal,previous->cut,remaining(),query,next,addition,err);
+            const bool added=owner.stage(previous->carrier,base,&proposal,previous->cut,remaining(),query,next,addition,err,
+              nullptr,coupled?&coupled->limits:nullptr);
             row.stage_work=addition.work;report.preparation=addition.preparation;
             report.report_copy_bytes+=sizeof(report.preparation);memory_->note_copy(sizeof(report.preparation));
             report.cancelled=report.cancelled||addition.cancelled||addition.preparation.cancelled;
@@ -1708,8 +1998,19 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
           if(proposed){++report.proposals_completed;++locus_row.proposals_completed;}
           const auto saved_error=err;const bool recorded=trace?update_row(trace->proposals,row_index,row):true;
           const bool preserving_recorded=update_preserving(preserving_index,preserving_row);
+          bool conditional_recorded=true;
+          if(coupled&&coupled->trace){
+            if(preserving_row.attempted)conditional_proposal.generation=preserving->proposal;
+            conditional_proposal.update=coupled->proposal_update.update;
+            conditional_proposal.whole_duplicate=row.whole_duplicate;conditional_proposal.staged=row.staged;
+            conditional_proposal.completed=proposed;conditional_proposal.cancelled=report.cancelled;
+            conditional_proposal.bank_candidate_version+=uint64_t(row.staged);
+            if(coupled->proposal_update.update.attempted)
+              conditional_proposal.builder_candidate_version=coupled->proposal_update.update.after.version;
+            conditional_recorded=conditional_row(coupled->trace->proposals,conditional_proposal_index,conditional_proposal);
+          }
           if(!proposed)err=saved_error;
-          reclaim_rs_budgets();if(!proposed||!recorded||!preserving_recorded)return false;
+          reclaim_rs_budgets();if(!proposed||!recorded||!preserving_recorded||!conditional_recorded)return false;
           if(row.no_eligible||(preserving&&preserving_row.no_preserving_pair))break;
         }
         return true;
@@ -1718,15 +2019,24 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
       if(locus_ok)++report.loci_completed;
       const auto saved_error=err;
       const bool recorded=trace?update_row(trace->loci,locus_index,locus_row):true;
+      bool conditional_recorded=true;
+      if(coupled&&coupled->trace){rs_conditional_accumulation_locus_row value{};
+        value.ordinal=locus;value.first_proposal=locus_row.first_proposal;
+        value.proposals_attempted=locus_row.proposals_attempted;value.proposals_completed=locus_row.proposals_completed;
+        value.selection=report.selection;value.completed=locus_ok;value.cancelled=report.cancelled;
+        conditional_recorded=conditional_row(coupled->trace->loci,conditional_locus_index,value);}
       if(!locus_ok)err=saved_error;
-      if(!locus_ok||!recorded)return false;
+      if(!locus_ok||!recorded||!conditional_recorded)return false;
       if(report.no_eligible_loci)break;
     }
     if(!seal_preserving_trace()||!take())return false;
     // Nothing fallible follows joint publication. The proposal stream is
     // returned metadata; this bank's primary-anchor continuation is unchanged.
-    if(staged){owner.active=staged;staged=previous;report.sources_published=report.sources_staged;
-      report.published=report.source_added=true;report.primary_changed=owner.active->metrics.derivations>previous->metrics.derivations;}
+    if(staged){
+      if(coupled){coupled->bank_candidate=staged;staged=nullptr;}
+      else{owner.active=staged;staged=previous;report.sources_published=report.sources_staged;
+        report.published=report.source_added=true;report.primary_changed=owner.active->metrics.derivations>previous->metrics.derivations;}
+    }
     return true;
   };
   const bool completed=[&]() noexcept {
@@ -1759,6 +2069,188 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
   report.completed=report.next_rng_available=true;report.next_rng_state=report.attempted_rng_state;
   report.status=rs_status::complete;report.stop=report.no_eligible_loci?
     rs_part_bank_accumulate_stop::no_eligible:rs_part_bank_accumulate_stop::locus_limit;err={};return true;
+}
+
+bool workspace::continue_rs_conditional_chart_accumulation(rs_conditional_chart_builder_handle handle,uint64_t max_loci,
+    resident_rs_conditional_accumulation_report& report,error& err,ogi::stop_token token,
+    rs_conditional_accumulation_trace* trace) noexcept {
+  using access=rs_conditional_chart_detail::configuration_access;
+  rs_conditional_accumulation_info before{};
+  if(!inspect_rs_conditional_chart_accumulation(handle,before,err))return false;
+  if(!before.stream.configured)return fail(err,errc::unsupported,0,"conditional accumulation is not configured");
+  if(!before.current)return fail(err,errc::invalid_graph,0,"conditional accumulation basis is stale");
+  auto& builder=*conditional_chart_builder_;auto& bank=*part_bank_;const auto saved=builder.accumulation;
+  if(saved.work>saved.max_work)return fail(err,errc::invalid_graph,0,"conditional accumulation used WORK is invalid");
+  if(!max_loci){
+    resident_rs_conditional_accumulation_report value{};value.builder=handle;value.bank=builder.bank;
+    value.before=value.after=before;value.effective_work=saved.max_work;
+    value.controller=budget_metrics(bank.controller);value.domain=budget_metrics(builder.domain->budget);
+    value.initial_rng_state=value.attempted_rng_state=value.next_rng_state=saved.next_rng_state;
+    value.status=rs_status::complete;value.stop=rs_conditional_accumulation_stop::observed;value.completed=true;
+    report=value;err={};return true;
+  }
+  detail::conditional_bank_binding binding{};if(!describe_conditional_accumulation_bank(builder.bank,binding,err))return false;
+  rs_conditional_chart_detail::configuration config{};if(!access::builder(builder.value,config,err))return false;
+  const auto fits=[&](const rs_part_family_limits& limits) noexcept {
+    return saved.max_work<=limits.kernel.work.max_work&&saved.max_classes<=limits.kernel.max_classes&&
+      saved.tile_classes<=limits.kernel.tile_classes&&saved.max_sources<=limits.max_sources&&
+      saved.max_options<=limits.max_options&&saved.max_derivations<=limits.max_derivations;
+  };
+  if(saved.max_work>options_.max_node_site_work||saved.max_classes>options_.max_active_sites||
+     saved.tile_classes>options_.tile_sites||!fits(binding.limits)||!fits(config.limits)||
+     saved.bank_controller_limit_bytes!=bank.controller.limit()||saved.domain_limit_bytes!=builder.domain->budget.limit()||
+     saved.query_limit_bytes!=options_.score_bytes||saved.proposal_output_limit_bytes!=options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"conditional accumulation frozen policy differs from current workspace roles");
+  if(trace){
+    if(!trace->memory||trace->memory==memory_||trace->memory==&bank.controller||access::uses_budget(builder.value,trace->memory))
+      return fail(err,errc::invalid_graph,0,"conditional accumulation trace aliases a retained owner");
+    for(const auto* h=rs_budgets_;h;h=h->next)if(trace->memory==&h->budget)
+      return fail(err,errc::invalid_graph,0,"conditional accumulation trace aliases source or output storage");
+  }
+  if(!admission(options_.score_bytes,false,err))return false;
+  report={};report.builder=handle;report.bank=builder.bank;report.before=report.after=before;
+  report.requested_loci=max_loci;report.requested_proposals_available=checked_mul(max_loci,saved.draws_per_locus,report.requested_proposals);
+  if(!report.requested_proposals_available)report.requested_proposals=0;
+  report.effective_work=saved.max_work;report.initial_rng_state=report.attempted_rng_state=report.next_rng_state=saved.next_rng_state;
+  report.attempted=true;timer elapsed{report.total_ns};if(trace)trace->reset();
+  rs_conditional_chart_metrics original{};
+  if(!builder.value.inspect(original,err))return false;
+  report.update.update.before=report.update.update.after=original.owner;
+  report.update.before_active_words=report.update.after_active_words=original.active_words;
+  report.update.before_active_words_available=report.update.after_active_words_available=original.active_words_available;
+  report.update.mandatory_ports=original.mandatory_ports;report.update.optional_ports=original.optional_ports;
+  const auto bank_copies=bank.controller.tracked_copy_bytes(),domain_copies=builder.domain->budget.tracked_copy_bytes();
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{token,stop},workspace_stop{options_.cancellation,stop};
+  rs_context_limits allowance{.work={saved.max_work-saved.work},.max_classes=saved.max_classes,
+    .tile_classes=saved.tile_classes,.cancellation=cancellation.get_token()};
+  resident_rs_part_bank_preserving_report native{};
+  const auto control=[&]() noexcept {
+    const auto start=report.work;const bool result=bank_work(allowance,report.work,report.cancelled,err);
+    report.control_work+=report.work-start;return result;
+  };
+  bool committed{};
+  const bool completed=[&]() noexcept {
+    conditional_accumulation_batch batch{bank,builder,report,trace};batch.binding=binding;
+    batch.limits={{.work={saved.max_work},.max_classes=saved.max_classes,.tile_classes=saved.tile_classes},
+      saved.max_sources,saved.max_options,saved.max_derivations};
+    if(!control()||!control())return false;
+    if(!access::fork(builder.value,batch.candidate,err))return false;
+    for(const auto* h=rs_budgets_;h;h=h->next){
+      if(!control())return false;
+      if(&h->budget!=&builder.domain->budget&&!conditional_sum(batch.proposal_baseline_current,h->budget.current(),err))return false;
+    }
+    // Keep room for the three actual final validation/commit control gates.
+    // Reservation is not WORK until those gates are actually executed.
+    if(allowance.work.max_work-report.work<3)
+      return fail(err,errc::resource_limit,report.work,"conditional accumulation cannot admit a complete transaction boundary");
+    auto delegated=allowance;delegated.work.max_work-=report.work+3;
+    const bool accumulated=accumulate_rs_part_bank_chart_selected(builder.bank,saved.next_rng_state,max_loci,
+      saved.draws_per_locus,saved.min_leaves,saved.max_leaves,delegated,native.accumulation,err,
+      nullptr,&native,nullptr,&batch);
+    const auto& a=native.accumulation;
+    if(!conditional_sum(report.work,native.work,err))return false;
+    if(a.control_work<batch.trace_work||a.inspection_work!=batch.builder_work)
+      return fail(err,errc::invalid_graph,0,"conditional accumulation nested phase accounting differs");
+    report.control_work+=a.control_work-batch.trace_work;report.plan_work=native.collection_work;
+    report.selection_work=a.selection_work;report.protection_work=native.protection_work;
+    report.proposal_work=a.proposal_work;report.bank_work=a.stage_work;report.builder_work=batch.builder_work;
+    report.trace_work=batch.trace_work;report.initial_rng_state=a.initial_rng_state;report.attempted_rng_state=a.attempted_rng_state;
+    report.rng_draws=a.rng_draws;report.loci_attempted=a.loci_attempted;report.loci_completed=a.loci_completed;
+    report.proposals_attempted=a.draws_attempted;report.proposals_completed=a.proposals_completed;
+    report.materialized=a.materialized;report.whole_duplicates=a.duplicates;report.no_preserving_pairs=native.no_preserving_proposals;
+    report.sources_staged=a.sources_staged;report.last_locus=a.selection;report.last_proposal=native.proposal;
+    report.protection=native.protection;report.reserved_bytes=a.reserved_bytes;report.cancelled=report.cancelled||a.cancelled;
+    report.query=a.query;
+    if(trace){
+      uint64_t left{},right{};
+      if(!checked_mul(trace->loci.capacity(),sizeof(rs_conditional_accumulation_locus_row),left)||
+         !checked_mul(trace->proposals.capacity(),sizeof(rs_conditional_accumulation_proposal_row),right)||
+         !checked_add(left,right,trace->capacity_bytes))return fail(err,errc::overflow,0,"conditional trace capacity overflows");
+      report.trace_copy_bytes=trace->copy_bytes;
+    }
+    uint64_t copies=bank.controller.tracked_copy_bytes()-bank_copies;
+    if(!conditional_sum(copies,builder.domain->budget.tracked_copy_bytes()-domain_copies,err)||
+       !conditional_sum(copies,a.query.tracked_copy_bytes,err)||
+       !conditional_sum(copies,a.proposal_output_copy_bytes,err)||
+       !conditional_sum(copies,report.trace_copy_bytes,err))return false;
+    report.copied_bytes=copies;
+    // Measured retained-builder relocation subset, not global growth.
+    report.growth_copy_bytes=report.update.update.growth_copied_bytes;
+    if(!accumulated)return false;
+    if(!control())return false;
+    rs_conditional_chart_metrics candidate{};if(!batch.candidate.inspect(candidate,err))return false;
+    auto* selected=batch.bank_candidate?batch.bank_candidate:bank.active;
+    if(selected->number!=binding.version+a.sources_staged||candidate.owner.version!=config.number+a.sources_staged||
+       selected->donors.size()!=binding.donors+a.sources_staged||candidate.owner.donors!=selected->donors.size())
+      return fail(err,errc::invalid_graph,0,"conditional accumulation staged rosters or versions diverge");
+    if(!control())return false;
+    auto next=saved;
+    if(!conditional_sum(next.batches_committed,1,err)||!conditional_sum(next.loci_committed,a.loci_completed,err)||
+       !conditional_sum(next.proposals_committed,a.proposals_completed,err)||!conditional_sum(next.sources_committed,a.sources_staged,err))return false;
+    next.basis_bank_version=selected->number;next.basis_builder_version=candidate.owner.version;next.next_rng_state=a.next_rng_state;
+    if(!control())return false;
+    // Scalar phase sums cannot exceed the already enforced remaining cap.
+    uint64_t phase_sum{};
+    const uint64_t phases[]{report.control_work,report.plan_work,report.selection_work,report.protection_work,
+      report.proposal_work,report.bank_work,report.builder_work,report.trace_work};
+    for(auto value:phases)if(!conditional_sum(phase_sum,value,err))return false;
+    if(phase_sum!=report.work||report.work>saved.max_work-saved.work)
+      return fail(err,errc::invalid_graph,0,"conditional accumulation final phase sum differs");
+    uint64_t* targets[]{&next.control_work,&next.plan_work,&next.selection_work,&next.protection_work,
+      &next.proposal_work,&next.bank_work,&next.builder_work,&next.trace_work};
+    for(size_t i=0;i<8;++i)if(!conditional_sum(*targets[i],phases[i],err))return false;
+    if(!conditional_sum(next.work,report.work,err))return false;
+    report.after=before;report.after.stream=next;report.after.current_bank_version=next.basis_bank_version;
+    report.after.current_builder_version=next.basis_builder_version;report.after.current=true;
+    report.update.update.after=candidate.owner;report.next_rng_state=next.next_rng_state;
+    report.sources_published=a.sources_staged;report.published=a.sources_staged!=0;
+    report.status=rs_status::complete;report.stop=a.no_eligible_loci?rs_conditional_accumulation_stop::no_eligible:
+      rs_conditional_accumulation_stop::locus_limit;report.completed=report.stream_committed=true;
+    if(trace)trace->completed=true;
+    // One serial nonfallible boundary. Candidate destructors retire old pins
+    // after all three owners have been assigned; no callback/error follows.
+    if(batch.bank_candidate){auto* retired=bank.active;bank.active=batch.bank_candidate;batch.bank_candidate=retired;}
+    access::exchange(builder.value,batch.candidate);builder.accumulation=next;committed=true;err={};return true;
+  }();
+  if(!committed){
+    // Failed attempts debit only executed WORK, preserving completed RNG and
+    // both published domains. All candidate owners are already destroyed.
+    auto next=saved;uint64_t sum{};
+    const uint64_t phases[]{report.control_work,report.plan_work,report.selection_work,report.protection_work,
+      report.proposal_work,report.bank_work,report.builder_work,report.trace_work};
+    uint64_t* targets[]{&next.control_work,&next.plan_work,&next.selection_work,&next.protection_work,
+      &next.proposal_work,&next.bank_work,&next.builder_work,&next.trace_work};
+    bool valid=report.work<=saved.max_work-saved.work;
+    for(size_t i=0;i<8;++i)valid=checked_add(sum,phases[i],sum)&&checked_add(*targets[i],phases[i],*targets[i])&&valid;
+    valid=valid&&sum==report.work&&checked_add(next.work,report.work,next.work);
+    if(valid)builder.accumulation=next;
+    else fail(err,errc::invalid_graph,0,"conditional failed-prefix accounting is inconsistent");
+    report.after=before;report.after.stream=builder.accumulation;report.sources_published=0;
+    report.update.update.after=report.update.update.before;report.completed=report.published=report.stream_committed=false;
+    report.update.update.completed=false;
+    report.stop_error=err;report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    report.stop=report.cancelled?rs_conditional_accumulation_stop::cancelled:
+      err.code==errc::resource_limit?rs_conditional_accumulation_stop::resource_limit:rs_conditional_accumulation_stop::invalid;
+    uint64_t copies=bank.controller.tracked_copy_bytes()-bank_copies;
+    const auto& a=native.accumulation;
+    bool copied=checked_add(copies,builder.domain->budget.tracked_copy_bytes()-domain_copies,copies)&&
+      checked_add(copies,a.query.tracked_copy_bytes,copies)&&checked_add(copies,a.proposal_output_copy_bytes,copies);
+    if(trace){
+      report.trace_copy_bytes=trace->copy_bytes;uint64_t left{},right{};
+      copied=copied&&checked_mul(trace->loci.capacity(),sizeof(rs_conditional_accumulation_locus_row),left)&&
+        checked_mul(trace->proposals.capacity(),sizeof(rs_conditional_accumulation_proposal_row),right)&&
+        checked_add(left,right,trace->capacity_bytes)&&checked_add(copies,trace->copy_bytes,copies);
+    }
+    if(copied)report.copied_bytes=copies;
+    else{fail(err,errc::overflow,0,"conditional failed copy accounting overflows");report.stop_error=err;}
+    report.growth_copy_bytes=report.update.update.growth_copied_bytes;
+  }
+  reclaim_rs_budgets();report.controller=budget_metrics(bank.controller);report.domain=budget_metrics(builder.domain->budget);
+  report.update.update.after.domain_current_bytes=builder.domain->budget.current();
+  report.update.update.after.domain_peak_bytes=builder.domain->budget.peak();
+  return completed;
 }
 
 bool workspace::add_rs_part_bank_pair(rs_part_bank_handle handle,rs_fold_handle donor_handle,
@@ -3668,11 +4160,11 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
     if(!temporary_path.resize(path_size+sizeof ".tmp.XXXXXX",err))return false;
     bank_scratch scratch{query};native_detail::owned_native_file file{query};native_save_metrics wire{};
     const bool written=[&]() noexcept {
-      native_detail::writer writer{writer_memory,err,wire};
+      native_detail::writer writer{writer_memory,err,wire,file.output()};
       if(!writer.prepare()||!scratch.create(path,err)||!file.create(path,err))return false;
       report.temp_created=true;const auto temporary=file.path();const auto length=strlen(temporary);
       memcpy(temporary_path.data(),temporary,length+1);query.note_copy(length+1);
-      if(!writer.attach(file.release_descriptor()))return false;
+      if(!writer.attach())return false;
       const auto room=[&](uint64_t bytes) noexcept {
         if(bytes>limits.max_output_bytes-report.wire_bytes)return fail(err,errc::resource_limit,report.wire_bytes,"RS part bank output byte limit reached");
         report.wire_bytes+=bytes;return true;
@@ -4016,7 +4508,7 @@ bool workspace::checkpoint_rs_sampled_search(rs_fold_handle handle,const char* p
     bank_scratch scratch{query};native_detail::owned_native_file file{query};native_save_metrics wire{};
     uint64_t expected[24]{};
     const bool written=[&]() noexcept {
-      native_detail::writer writer{writer_memory,err,wire};
+      native_detail::writer writer{writer_memory,err,wire,file.output()};
       if(!writer.prepare()||!scratch.create(path,err))return false;
       const bool created=file.create(path,err);report.temp_created=file.temporary_created();
       if(report.temp_created&&file.path()){
@@ -4024,7 +4516,7 @@ bool workspace::checkpoint_rs_sampled_search(rs_fold_handle handle,const char* p
         memcpy(temporary_path.data(),temporary,length+1);query.note_copy(length+1);
       }
       if(!created)return false;
-      if(!writer.attach(file.release_descriptor()))return false;
+      if(!writer.attach())return false;
       if(limits.max_output_bytes<=search_frame_bytes)
         return fail(err,errc::resource_limit,0,"RS sampled-search frame exceeds output limit");
       auto native_limits=limits;native_limits.work.max_work-=report.work;native_limits.max_output_bytes-=search_frame_bytes;

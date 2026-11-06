@@ -1,6 +1,6 @@
 #include <ogi_phylo/sampling_export.hpp>
 #include <ogi_phylo/sampling_view.hpp>
-#include <ogi/io/owned_buffered_fd_sink.hpp>
+#include <ogi/io/prepared_output.hpp>
 #include "sampling_output_path_internal.hpp"
 
 #include <fcntl.h>
@@ -26,7 +26,7 @@ struct map_observation {
 };
 class map_writer {
   buffer<uint8_t> bytes_;
-  ogi::io::owned_buffered_fd_sink sink_{};
+  ogi::io::prepared_output sink_{};
   memory_budget& memory_;
   map_save_metrics& metrics_;
   error& err_;
@@ -39,7 +39,7 @@ class map_writer {
  public:
   map_writer(memory_budget& memory, map_save_metrics& metrics, error& err) noexcept
     : bytes_{memory, true}, memory_{memory}, metrics_{metrics}, err_{err} {}
-  ~map_writer() { synchronize(); }
+  ~map_writer() { if(sink_.owns_descriptor())(void)sink_.cancel();synchronize(); }
   bool open(const char* path) noexcept {
     const auto before = memory_.current();
     if (!bytes_.resize(65536, err_)) return false;
@@ -65,7 +65,7 @@ class map_writer {
   bool finish() noexcept {
     const auto problem=sink_.finish();synchronize();
     return !problem||fail(err_,errc::io,0,
-      sink_.error_operation()==ogi::io::owned_buffered_fd_operation::close?
+      sink_.error_operation()==ogi::io::prepared_output_operation::close?
         "sampling provenance map close failed":"sampling provenance map write failed");
   }
 };

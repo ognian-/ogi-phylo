@@ -183,8 +183,8 @@ bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,r
     const auto write_begin=clock_ns();
     const auto writer_allocations=budgets.writer->allocation_count(),writer_copies=budgets.writer->tracked_copy_bytes();
     const bool written=[&]() noexcept {
-      native_detail::writer writer{*budgets.writer,err,report.wire};
-      if(!writer.prepare()||!file.create(path,err)||!writer.attach(file.release_descriptor()))return false;
+      native_detail::writer writer{*budgets.writer,err,report.wire,file.output()};
+      if(!writer.prepare()||!file.create(path,err)||!writer.attach())return false;
       const auto write_edge=[&](uint64_t id,uint64_t index) noexcept {
         if(!take(1,report.write_work))return false;
         if(!writer.message(1,edge_sizes[size_t(id)])||!writer.scalar(1,index)||!writer.scalar(2,id==root()?0:parents[size_t(id)]+1)||
@@ -288,6 +288,7 @@ bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,r
     if(!file.publish_no_replace(err))return false;
     report.published=true;return true;
   }();
+  file.cancel();
   report.completed=completed;report.verified=completed;
   report.status=completed?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:
     err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;

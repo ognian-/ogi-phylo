@@ -157,6 +157,11 @@ constexpr predicate conditional_matches[][4]{
 {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_builder_restore)},{0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
 {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_checkpoint)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
 {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_restore)},{0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_accumulation_begin)},{0,5,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_accumulation_next)},{0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_accumulation_status)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_accumulation_checkpoint)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+{{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_accumulation_restore)},{0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
 };
 constexpr clause conditional_clauses[]{
 {conditional_matches[0],4,0,0,{},false,true,0},
@@ -173,9 +178,14 @@ constexpr clause conditional_clauses[]{
 {conditional_matches[11],4,11,0,{},false,true,0},
 {conditional_matches[12],4,12,0,{},false,true,0},
 {conditional_matches[13],4,13,0,{},false,true,0},
+{conditional_matches[14],4,14,0,{},false,true,0},
+{conditional_matches[15],4,15,0,{},false,true,0},
+{conditional_matches[16],4,16,0,{},false,true,0},
+{conditional_matches[17],4,17,0,{},false,true,0},
+{conditional_matches[18],4,18,0,{},false,true,0},
 };
-constexpr semantic_description conditional_meaning{inputs,2,conditional_clauses,14,command_key,ckit::fact_domain::semantic};
-constexpr conditional_chart_policy conditional_policies[]{{2,2,1,true},{2,0,0,false},{1,0,0,false},{1,0,0,false},{2,2,0,false},{1,1,0,false},{1,2,0,false},{1,0,0,false},{2,0,0,false},{1,0,0,false},{1,0,1,false},{2,2,2,true},{1,0,1,false},{2,2,2,true}};
+constexpr semantic_description conditional_meaning{inputs,2,conditional_clauses,19,command_key,ckit::fact_domain::semantic};
+constexpr conditional_chart_policy conditional_policies[]{{2,2,1,true},{2,0,0,false},{1,0,0,false},{1,0,0,false},{2,2,0,false},{1,1,0,false},{1,2,0,false},{1,0,0,false},{2,0,0,false},{1,0,0,false},{1,0,1,false},{2,2,2,true},{1,0,1,false},{2,2,2,true},{1,5,0,false},{1,1,0,false},{1,0,0,false},{1,0,1,false},{2,2,2,true}};
 
 constexpr predicate builder_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_chart_builder_begin)},
@@ -1341,7 +1351,7 @@ ckit::grammar::semantic_description const& rs_context_semantics() noexcept {retu
 ckit::grammar::semantic_description const& rs_spr_session_semantics() noexcept {return rs_spr_session_meaning;}
 ckit::grammar::semantic_description const& rs_chart_parallel_semantics() noexcept {return rs_chart_parallel_meaning;}
 bool conditional_chart_query(object_query q) noexcept {
-  return q>=object_query::rs_conditional_chart_builder_begin&&q<=object_query::rs_conditional_chart_restore;
+  return q>=object_query::rs_conditional_chart_builder_begin&&q<=object_query::rs_conditional_chart_accumulation_restore;
 }
 conditional_chart_policy conditional_chart_command_policy(object_query q) noexcept {
   return conditional_chart_query(q)?conditional_policies[size_t(q)-size_t(object_query::rs_conditional_chart_builder_begin)]:conditional_chart_policy{};

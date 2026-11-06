@@ -230,8 +230,8 @@ bool rs_chart_builder::checkpoint(const char* path,memory_budget& io,rs_chart_pe
   for(size_t i=0;i<count;++i)saved_aliases[i]=aliases[i];
   io.note_copy(count*sizeof(uint64_t));
   if(!meter.take(0,report.structure_work))return false;
-  native_detail::owned_native_file file{io};native_save_metrics metrics{};native_detail::writer output{io,err,metrics};
-  if(!output.prepare()||!file.create(path,err)||!output.attach(file.release_descriptor()))return false;
+  native_detail::owned_native_file file{io};native_save_metrics metrics{};native_detail::writer output{io,err,metrics,file.output()};
+  if(!output.prepare()||!file.create(path,err)||!output.attach())return false;
   io_wire wire{meter,output};
   if(!wire.bytes({magic,8},report.structure_work)||!wire.same(1,report.structure_work)||!wire.same(1,report.structure_work)||
      !wire.same(4,report.structure_work)||
