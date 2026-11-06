@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+## App352 selected — parallel resident SPR and descent
+
+Execute costly full-pattern SPR batch scoring in disjoint bounded columns on the existing executor, keeping cut/rank/promotion deterministic and serial. Share numerical kernels, account actual planning/kernel/reduction and ownership, join/drain accepted work, and carry old durable sessions across worker changes. Authored parallel advances complete the usable workflow. Independently verify full names/reference/pattern weights/TOTAL/UA and retained/reloaded output; no timing or biological win is required.
+
+Actual completed count is **6/10** after audited C319/App351. These are selected outcomes; no implementation or campaign credit is claimed. Source admission stays closed until public contracts, disjoint path ownership and independent old-oracle inventories are frozen. Root retains source-first review/Release compilation/local commits before new independent-original reads, four native jobs, serial profiles and guarded CTest1. Relevant immediate sanitizers and focused concurrency checks apply. Final C323/App355 requires the accumulated whole-batch ASan/UBSan checkpoint. Local commits only; preserve all user changes; stop after ten actual completions.
+
+[Four outcomes](../ogi-phylo-results/campaign320-larch352.56d0x3gf/selection.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
+
 ## C319 / App351 — parallel full-pattern durable chart execution
 
 Explicit parallel chart begin/advance operations score independent pattern columns inside one prefix with preallocated lanes and the existing executor. Complete-tile WORK admission, actual ordered reduction and join/drain preserve serial DFS, ranks and whole-witness publication. Serial tails remain metered; runtime ownership is call-scoped, full controller backing is charged once, and old serial/v1 contracts stay held. Authored worker-domain checks reject invalid whole submissions before effects.
