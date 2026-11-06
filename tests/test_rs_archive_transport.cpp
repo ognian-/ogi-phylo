@@ -359,10 +359,10 @@ void coherent_chart(const files& paths){
       drained(xa);drained(xb);drained(xd);drained(xq);drained(xi);++denials;return report;
     };
     auto corrupt=file;corrupt.bytes[corrupt.size-1]^=1;write_file(bad,corrupt);auto failed_report=reject(bad,{});
-    CHECK(failed_report.work==27&&failed_report.io_work==24&&failed_report.structure_work==3&&!failed_report.identity_work&&!failed_report.rebuild_work&&!failed_report.verification_work);
-    corrupt=file;corrupt.bytes[24]^=1;write_file(bad,corrupt);failed_report=reject(bad,{});CHECK(failed_report.work==file.size+3&&failed_report.io_work==file.size&&failed_report.structure_work==3&&!failed_report.identity_work&&!failed_report.rebuild_work&&!failed_report.verification_work);
-    corrupt=file;put(corrupt,wire.tag[0]+8,143);seal(corrupt);write_file(bad,corrupt);failed_report=reject(bad,{});CHECK(failed_report.structure_work>3&&!failed_report.rebuild_work);
-    rs_chart_persistence_limits l{};l.work.max_work=27;failed_report=reject(valid,l);CHECK(failed_report.work==27&&failed_report.io_work==24&&failed_report.structure_work==3&&!failed_report.identity_work&&!failed_report.rebuild_work&&!failed_report.verification_work);
+    CHECK(failed_report.work==29&&failed_report.io_work==24&&failed_report.structure_work==5&&!failed_report.identity_work&&!failed_report.rebuild_work&&!failed_report.verification_work);
+    corrupt=file;corrupt.bytes[24]^=1;write_file(bad,corrupt);failed_report=reject(bad,{});CHECK(failed_report.work==file.size+5&&failed_report.io_work==file.size&&failed_report.structure_work==5&&!failed_report.identity_work&&!failed_report.rebuild_work&&!failed_report.verification_work);
+    corrupt=file;put(corrupt,wire.tag[0]+8,143);seal(corrupt);write_file(bad,corrupt);failed_report=reject(bad,{});CHECK(failed_report.structure_work>5&&!failed_report.rebuild_work);
+    rs_chart_persistence_limits l{};l.work.max_work=29;failed_report=reject(valid,l);CHECK(failed_report.work==29&&failed_report.io_work==24&&failed_report.structure_work==5&&!failed_report.identity_work&&!failed_report.rebuild_work&&!failed_report.verification_work);
     l={};l.max_record_bytes=1;(void)reject(valid,l);(void)reject(valid,{},true);(void)reject(valid,{},false,1);
     saved.reset();drained(a);drained(b);drained(domain);drained(query);retire(carrier);retire(donor);drained(source_memory);
     reading(valid);++restores;CHECK(resumed.restore(fresh_carrier,fresh,1,valid,output(ra),rb,rd,rq,io,{},p,e));mapped_and_retired(stop());
