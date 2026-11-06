@@ -1,5 +1,15 @@
 # Larch 3 RS implementation direction
 
+## App352 application — shared numerical lanes, stable durable semantics
+
+Parallel resident full-pattern SPR and repeated descent score disjoint pattern columns on the existing prepared executor. Shared compiled kernels, complete WORK admission, deterministic ordered reduction and join/drain retain serial cut/rank/promotion/whole-verification control. Runtime ownership is call-scoped and fully charged; serial APIs, source identity and version 1 archive formats remain held across worker changes.
+
+Fixed full-seed SPR1→4 and descent4→1 fresh continuations both complete 1,192 cuts and 1,383,774 moves and retain TOTAL 1606 / UA 0. Each of eight independent checks preserves 597 names, 29,903 sites, 1,110 weighted patterns and 17,852,091 masks. SPR saves at WORK 5,891,825,955, scans at 6,894,623,292 and completes only after FINISH at 6,900,610,023. Descent saves at 6,576,584,997 and completes one plateau sweep at 7,473,025,785 with no promotion. Actual four-lane calls submit 47,040 and 286,720 successful joined/drained jobs. Both v1 archives retain 5,344,640 decoded cache bytes and frozen WORK; output/reload recovers the source PB byte-for-byte. All graph/private/run ownership drains, leaving 232 B metadata. These are new parallel durable workflows, with no new-best, global-optimum or timing claim.
+
+Continue useful RS construction/scaling and unfinished parity from this verified result. Domain expansion needs a fresh search history; old pruning does not prove coverage of a larger domain. Keep source/schema policy local, runtime state call-scoped, exact whole-witness verification and explicit ownership/costs.
+
+[Shared account](../ckit/CAMPAIGN-320.md), [qualification](../ogi-phylo-results/campaign320-larch352.56d0x3gf/qualification.json), [science](../ogi-phylo-results/campaign320-larch352.56d0x3gf/science-result.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
+
 ## App351 application — pattern lanes with serial coherent control
 
 Explicit parallel chart begin/advance operations score independent pattern columns inside one prefix with preallocated lanes and the existing executor. Complete-tile WORK admission, actual ordered reduction and join/drain preserve serial DFS, ranks and whole-witness publication. Serial tails remain metered; runtime ownership is call-scoped, full controller backing is charged once, and old serial/v1 contracts stay held. Authored worker-domain checks reject invalid whole submissions before effects.

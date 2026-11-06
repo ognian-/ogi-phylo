@@ -1,5 +1,17 @@
 # ogi-phylo campaign results
 
+## C320 / App352 — parallel resident full-pattern SPR and descent
+
+Parallel resident full-pattern SPR and repeated descent score disjoint pattern columns on the existing prepared executor. Shared compiled kernels, complete WORK admission, deterministic ordered reduction and join/drain retain serial cut/rank/promotion/whole-verification control. Runtime ownership is call-scoped and fully charged; serial APIs, source identity and version 1 archive formats remain held across worker changes.
+
+The independent numeric matrix passes all four profiles: 49 completed comparisons, 439 real parallel calls, 8 no-cache calls, 4 wide-cache prefix cases, 605 tail calls, 4 controller malloc failures/resource stops, 1,382 controls, 6 cross-worker round trips and 6 owned checkpoints. The 6-leaf math remains 14/2 → 10/2 → 8/2 at ranks 1/28; the separate 4,097-node case exercises wide words and complete owned observation reload. A musl TSan TLS-containment failure is preserved. A reviewed test-only controller filter removes 32 B of executable TLS; all 193 assertions, allocation ordinals, worker stacks and caps stay exact, and the affected R/AS/UB/TS retries pass. All 60 affected App parents pass Release/ASan/UBSan.
+
+Fixed full-seed SPR1→4 and descent4→1 fresh continuations both complete 1,192 cuts and 1,383,774 moves and retain TOTAL 1606 / UA 0. Each of eight independent checks preserves 597 names, 29,903 sites, 1,110 weighted patterns and 17,852,091 masks. SPR saves at WORK 5,891,825,955, scans at 6,894,623,292 and completes only after FINISH at 6,900,610,023. Descent saves at 6,576,584,997 and completes one plateau sweep at 7,473,025,785 with no promotion. Actual four-lane calls submit 47,040 and 286,720 successful joined/drained jobs. Both v1 archives retain 5,344,640 decoded cache bytes and frozen WORK; output/reload recovers the source PB byte-for-byte. All graph/private/run ownership drains, leaving 232 B metadata. These are new parallel durable workflows, with no new-best, global-optimum or timing claim.
+
+Full C/grammar migration, full RS, non-ML/NN parity and release qualification remain unfinished. Existing caps, scalar ABI and v1 schemas stay held. This is one campaign; the actual ledger binds credit after the closing audit. Stop after ten actual completions at C323/App355, including its whole-batch ASan/UBSan checkpoint. Local commits only; all user changes and both dirty larch2 benchmark edits remain preserved.
+
+[Shared account](../ckit/CAMPAIGN-320.md), [qualification](../ogi-phylo-results/campaign320-larch352.56d0x3gf/qualification.json), [science](../ogi-phylo-results/campaign320-larch352.56d0x3gf/science-result.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
+
 ## C319 / App351 — parallel full-pattern durable chart execution
 
 Explicit parallel chart begin/advance operations score independent pattern columns inside one prefix with preallocated lanes and the existing executor. Complete-tile WORK admission, actual ordered reduction and join/drain preserve serial DFS, ranks and whole-witness publication. Serial tails remain metered; runtime ownership is call-scoped, full controller backing is charged once, and old serial/v1 contracts stay held. Authored worker-domain checks reject invalid whole submissions before effects.
