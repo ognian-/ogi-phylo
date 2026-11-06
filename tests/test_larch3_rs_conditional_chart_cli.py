@@ -480,7 +480,7 @@ class ConditionalCli(unittest.TestCase):
             rank=domain.best;wanted=domain.scores[rank]
             self.values(row,status='complete',outcome='complete',completed=1,optimal=1,lower_bound_available=1,lower_bound=wanted[0],selected_rank_available=1,selected_rank=rank,total=wanted[0],ua=wanted[1],improved=int(wanted[0]<domain.identity[0]),stop_error='none',stop_error_offset=0)
             self.assertIn(row['stop'],('root_bound','exhausted'))
-            self.values(row,next_port=MAX64)
+            self.values(row,next_port=0,next_local_selector=0,next_rank_available=0,next_rank=0)
         else:
             self.assertLessEqual(int(row['lower_bound']),min(v[0] for v in domain.scores))
         self.assertLessEqual(int(row['ua']),int(row['total']))
