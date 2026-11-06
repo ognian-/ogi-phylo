@@ -1660,14 +1660,15 @@ ckit::grammar::native_result prepare_conditional_chart_command(ckit::context& co
   }
   return result::ready;
 }
-void resolve_conditional_chart_command(ckit::context& context,ckit::delta& delta) noexcept {
+void resolve_conditional_chart_command(ckit::context& context,ckit::delta& delta,
+    grammar_detail::object_query query) noexcept {
   expression_semantic_input native{};bool found{};
   for(size_t i=0;i<context.owner().region_count();++i){const auto owner=context.owner().region(i).handle;
     if(owner==context.subject().handle){found=true;break;}native.predecessor=owner;}
   if(!found){delta.fail("command owner is not in source order",context.subject().source);return;}
   const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
   const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_conditional_chart_command,&native,19};
-  const auto result=ckit::grammar::apply(grammar_detail::conditional_chart_semantics(),bindings,context,delta);
+  const auto result=ckit::grammar::apply(grammar_detail::conditional_chart_semantics(query),bindings,context,delta);
   if(result!=ckit::grammar::status::matched&&result!=ckit::grammar::status::blocked&&result!=ckit::grammar::status::native_error)
     delta.fail("conditional chart semantic grammar configuration failure",context.subject().source);
 }
@@ -3155,7 +3156,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       grammar_detail::rs_part_bank_triple_semantics():grammar_detail::rs_part_bank_semantics());return;
   }
   if(kind==command_kind::stats&&grammar_detail::conditional_chart_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
-    resolve_conditional_chart_command(context,delta);return;
+    resolve_conditional_chart_command(context,delta,grammar_detail::object_query(value.words[grammar_detail::object_query_word]));return;
   }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_chart_builder_begin)&&
       value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_chart_builder_search)){

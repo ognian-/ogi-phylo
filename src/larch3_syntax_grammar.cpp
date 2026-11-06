@@ -2098,7 +2098,10 @@ constexpr atom conditional_shape_18[]{conditional_keyword_18,opening,{atom_kind:
 constexpr production conditional_production_18{19,uint64_t{1}<<(stats_kind-1),conditional_shape_18,sizeof(conditional_shape_18)/sizeof(*conditional_shape_18)};
 static_assert(6<=max_captures&&sizeof(conditional_shape_14)/sizeof(*conditional_shape_14)<=max_atoms);
 constexpr production conditional_prefixes[]{{1,0,&conditional_keyword_0,1},{2,0,&conditional_keyword_1,1},{3,0,&conditional_keyword_2,1},{4,0,&conditional_keyword_3,1},{5,0,&conditional_keyword_4,1},{6,0,&conditional_keyword_5,1},{7,0,&conditional_keyword_6,1},{8,0,&conditional_keyword_7,1},{9,0,&conditional_keyword_8,1},{10,0,&conditional_keyword_9,1},{11,0,&conditional_keyword_10,1},{12,0,&conditional_keyword_11,1},{13,0,&conditional_keyword_12,1},{14,0,&conditional_keyword_13,1},{15,0,&conditional_keyword_14,1},{16,0,&conditional_keyword_15,1},{17,0,&conditional_keyword_16,1},{18,0,&conditional_keyword_17,1},{19,0,&conditional_keyword_18,1}};
-constexpr syntax_description conditional_keywords{conditional_prefixes,19,false};
+// Each authored description stays within the held per-description bound.
+constexpr syntax_description conditional_keywords{conditional_prefixes,14,false};
+constexpr syntax_description conditional_accumulation_keywords{conditional_prefixes+14,5,false};
+static_assert(14<=max_alternatives&&5<=max_alternatives);
 struct conditional_operation {object_query query;uint8_t names,numbers,strings;const char* name;const char* signature;syntax_description syntax;};
 constexpr conditional_operation conditional_operations[]{
 {object_query::rs_conditional_chart_builder_begin,2,2,1,"rs_conditional_chart_builder_begin","expected rs_conditional_chart_builder_begin(BUILDER, BANK, MIN_LEAVES, MAX_LEAVES, \"PLAN\")",{&conditional_production_0,1,true}},
@@ -2204,7 +2207,9 @@ ckit::grammar::status recognize_conditional_chart_command(ckit::context& context
   lexical_input lexical{&context,begin,end};size_t count{};
   for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
   const token_stream lexical_stream{&lexical,count,token_at};syntax_matches prefixes{};
-  const auto targeted=match(conditional_keywords,lexical_stream,0,count,prefixes);
+  auto targeted=match(conditional_keywords,lexical_stream,0,count,prefixes);
+  if(targeted==status::no_match)
+    targeted=match(conditional_accumulation_keywords,lexical_stream,0,count,prefixes);
   if(targeted!=status::matched)return targeted;
   if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>19)return status::invalid;
   const auto& op=conditional_operations[prefixes.matches[0].id-1];

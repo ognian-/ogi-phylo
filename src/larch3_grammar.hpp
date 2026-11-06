@@ -128,7 +128,7 @@ const char* conditional_chart_command_signature(object_query) noexcept;
 const char* conditional_chart_command_name(object_query) noexcept;
 ckit::grammar::status recognize_conditional_chart_command(ckit::context&,size_t,size_t,
     conditional_chart_syntax&) noexcept;
-ckit::grammar::semantic_description const& conditional_chart_semantics() noexcept;
+ckit::grammar::semantic_description const& conditional_chart_semantics(object_query) noexcept;
 bool rs_part_bank_begin_query(object_query) noexcept;
 bool rs_part_bank_triple_query(object_query) noexcept;
 bool rs_part_query(object_query) noexcept;

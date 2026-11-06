@@ -184,7 +184,9 @@ constexpr clause conditional_clauses[]{
 {conditional_matches[17],4,17,0,{},false,true,0},
 {conditional_matches[18],4,18,0,{},false,true,0},
 };
-constexpr semantic_description conditional_meaning{inputs,2,conditional_clauses,19,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description conditional_meaning{inputs,2,conditional_clauses,14,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description conditional_accumulation_meaning{inputs,2,conditional_clauses+14,5,command_key,ckit::fact_domain::semantic};
+static_assert(14<=max_alternatives&&5<=max_alternatives);
 constexpr conditional_chart_policy conditional_policies[]{{2,2,1,true},{2,0,0,false},{1,0,0,false},{1,0,0,false},{2,2,0,false},{1,1,0,false},{1,2,0,false},{1,0,0,false},{2,0,0,false},{1,0,0,false},{1,0,1,false},{2,2,2,true},{1,0,1,false},{2,2,2,true},{1,5,0,false},{1,1,0,false},{1,0,0,false},{1,0,1,false},{2,2,2,true}};
 
 constexpr predicate builder_matches[][4]{
@@ -1356,7 +1358,9 @@ bool conditional_chart_query(object_query q) noexcept {
 conditional_chart_policy conditional_chart_command_policy(object_query q) noexcept {
   return conditional_chart_query(q)?conditional_policies[size_t(q)-size_t(object_query::rs_conditional_chart_builder_begin)]:conditional_chart_policy{};
 }
-ckit::grammar::semantic_description const& conditional_chart_semantics() noexcept {return conditional_meaning;}
+ckit::grammar::semantic_description const& conditional_chart_semantics(object_query q) noexcept {
+  return q>=object_query::rs_conditional_chart_accumulation_begin?conditional_accumulation_meaning:conditional_meaning;
+}
 
 ckit::grammar::semantic_description const& rs_chart_builder_semantics() noexcept {return builder_meaning;}
 ckit::grammar::semantic_description const& rs_chart_builder_file_semantics() noexcept {return builder_file_meaning;}
