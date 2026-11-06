@@ -1,0 +1,87 @@
+{
+  "status": "INDEPENDENT_ORIGINAL_AUTHORED_NOT_EXECUTED_HOLD_FOR_REVIEW_AND_LOCAL_COMMIT",
+  "campaign": 323,
+  "application": 355,
+  "authority": "Frozen public App declarations, workspace fragment, wire, authored grammar and declaration-only RNG/copy/ordered-SPR/trace-role clarifications. This file supplies independent test mathematics, never producer authority.",
+  "fixture": {
+    "reference_identity": "conditional355-sampled-eight-weighted-v1",
+    "names": ["scaffold-leaf-000", "scaffold-leaf-001", "scaffold-leaf-002", "scaffold-leaf-003", "scaffold-leaf-004", "scaffold-leaf-005", "scaffold-leaf-006", "scaffold-leaf-007"],
+    "carrier": [[[[0, 1], 2], [[3, 4], 5]], [6, 7]],
+    "initial_donor": [[[[0, 2], 1], [[3, 4], 5]], [6, 7]],
+    "creation_ids": [[8, 0, 1], [9, 8, 2], [10, 3, 4], [11, 10, 5], [12, 9, 11], [13, 6, 7], [14, 12, 13]],
+    "coordinate_law": "Creation IDs are fixture-local nodes. The provider and native test prove the entire literal topology through public fixed-fold node/partition/slot/leaf accessors, then copy ONLY its source-form coordinates. The Python oracle independently uses those coordinates to order its own cut/residual-target pairs. No form-ID ordering or output numerical-ID persistence is assumed; the provider emits no move, RNG, score, grammar, expected trajectory or winner.",
+    "patterns": [
+      {"reference": 0, "weight": 3, "masks": [2, 2, 1, 1, 1, 1, 1, 1]},
+      {"reference": 0, "weight": 2, "masks": [2, 1, 2, 1, 1, 1, 1, 1]},
+      {"reference": 0, "weight": 2, "masks": [4, 4, 4, 4, 4, 4, 4, 4]},
+      {"reference": 0, "weight": 1, "masks": [8, 8, 8, 8, 8, 8, 8, 8]},
+      {"reference": 0, "weight": 1, "masks": [5, 1, 1, 1, 1, 1, 1, 1]}
+    ],
+    "sites": 9,
+    "classes": 5,
+    "representative_sites": [1, 4, 6, 8, 9],
+    "site_class": [0, 0, 0, 1, 1, 2, 2, 3, 4],
+    "carrier_total_ua": [10, 3],
+    "initial_donor_total_ua": [11, 3],
+    "objective_math": "Each four-state node vector sums the two independent minima child_cost[y]+(x!=y). Leaves admit the complete original bit mask. For each of all9 expanded weighted sites, TOTAL adds min_x(root_cost[x]+(x!=A)); UA adds whether root_cost[A] differs from min_x root_cost[x]. No chart/profile/envelope/producer score supplies an expectation. Pair01 contributes3 on carrier, pair02 contributes4, uniform G/T contribute3, ambiguity contributes0; UA is2 uniformG+1 uniformT.",
+    "plan_band": [2, 6],
+    "plan": [
+      {"port": 0, "role": "mandatory", "carrier_preorder": 1, "parent": null, "depth": 1, "members": [0, 1, 2, 3, 4, 5]},
+      {"port": 1, "role": "optional", "carrier_preorder": 3, "parent": 0, "depth": 2, "members": [0, 1]},
+      {"port": 2, "role": "optional", "carrier_preorder": 8, "parent": 0, "depth": 2, "members": [3, 4]},
+      {"port": 3, "role": "mandatory", "carrier_preorder": 12, "parent": null, "depth": 1, "members": [6, 7]}
+    ],
+    "authored_plan": "M:1,O:3,O:8,M:12",
+    "native_bank": {"mode": "STRICT", "primary": [6, 7], "ordered_children": [[6], [7]], "protection_preorder": [[0, 1, 2, 3, 4, 5], [6, 7], [6], [7]], "initial_add": "ordinary chart-add retains whole-new left-alt donor although primary family does not grow"},
+    "cli_bank": {"mode": "PARTITIONED", "primary": [0, 1, 2, 3, 4, 5], "ordered_children": [[0, 1, 2], [3, 4, 5]], "protected": [[0, 1, 2, 3, 4, 5], [6, 7]], "initial_add": "ordinary primary-family add"},
+    "initial_bank_version": 2,
+    "initial_builder_version": 1,
+    "initial_roster": ["carrier", "initial_donor"]
+  },
+  "sampled_spr": {
+    "sampling_band": [6, 6],
+    "eligible_loci": 1,
+    "locus_children": [[0, 1, 2], [3, 4, 5]],
+    "locus_rng_draws": 0,
+    "draws_per_locus": 8,
+    "loci_main_batch": 4,
+    "proposals_main_batch": 32,
+    "preferred_child": "per-locus draw ordinal modulo2",
+    "pairs_per_child": 6,
+    "pair_derivation": "In each original ((a,b),c) child, each of3 singleton cuts has2 residual targets after excluding the exact identity bridge; the cherry cut leaves only its excluded bridge and has0. Source-form cut ID then target ID orders all6 pairs. Fully enumerated protected subsets are the same6 here.",
+    "graft": ["target", "pruned_subtree"],
+    "left_distinct_outputs": [[1, [2, 0]], [[1, 2], 0], [0, [2, 1]], [[0, 2], 1], [0, [1, 2]]],
+    "left_output_total_ua": [[11, 3], [13, 3], [13, 3], [11, 3], [13, 3]],
+    "right_output_total_ua": [10, 3],
+    "optional_disappearance": "Every nonidentity generated move in a triple destroys its original optional cherry. Every mandatory clade and genuine primary protection remains. Rooted child member sets and all outside topology are independently checked.",
+    "duplicates": "Two pairs can yield the same exact ordered whole topology. Exact first-seen whole-tree equality compares against carrier, initial donor and earlier staged donors. No score/hash/family-growth oracle. At most10 distinct sampled whole trees, including the already-held left-alt donor;32 proposals therefore include at least22 duplicates regardless of coordinates, with exact counts/order independently derived.",
+    "retention": "Right-child whole-new outputs are neutral atTOTAL10/UA3. Left-child whole-new outputs are worse atTOTAL11 or13/UA3. No proposed donor has individual gain, and every whole-new compatible donor must enter both raw BANK and builder in first-seen order.",
+    "rng": {"arithmetic": "u64 modulo2^64", "increment": "0x9e3779b97f4a7c15", "mix_multipliers": ["0xbf58476d1ce4e5b9", "0x94d049bb133111eb"], "bound": 6, "rejection_threshold": 4, "seeds": [0, 7046029254386353131], "seed0_main_raw_draws": 32, "negative_increment_seed_main_raw_draws": 33, "negative_increment_reason": "First increment produces raw state0, whose mixed value0 is below threshold4 and must be counted/rejected; the next accepted value starts the same suffix of draws as seed0."}
+  },
+  "conditional_language": {
+    "construction": "For every exact ordered roster source, collect the mandatory6 root partition and independently annotate each actual immediate optional-child reference. Otherwise retain all ordinary topology; absent optional ports create no synthetic hole. Deduplicate exact annotated structures in first-source/preorder order separately in each ordered partition side. Optional families and outside mandatory2 are identity-only; all numerical full trees are products of independently collected left/right contexts.",
+    "initial_words": 2,
+    "maximum_words": 36,
+    "best_total_ua": [10, 3],
+    "permitted_winners": "Any exact member of the corresponding old/current independently enumerated language whose full TOTAL is10 and UA is3; no host tiebreaker is imposed. Its owned reload must preserve that chosen exact topology.",
+    "initial_class_floor": 8,
+    "initial_whole_minimum": 10,
+    "paused_old_search": "Opposing pair01/pair02 patterns make initial per-class completion floor8 less than coherent whole minimum10. Old search begins paused, pins version1, and remains exactly unchanged across accumulation. It later completes independently. A fresh current-version search pays a fresh private projection and reuses its prepared parallel runtime across advances; neither transfers an old proof nor requires a timing/parallel win."
+  },
+  "verification": {
+    "native": ["exact32-proposal traces for seed0 and the raw-rejection seed", "joint BANK/builder/RNG first-seen publication and version offsets", "zero NEXT purity with pre-requested cancellation and untouched trace", "phase-sum/cumulative WORK, actual copy and builder-only growth-copy accounting", "late one-unit-short measured WORK rollback under identical legacy-stream/old-search ownership environment; retained inspected WORK and all8 phases equal before+report deltas after failure and retry", "cheap invalid_graph main-provider trace alias, unavailable null trace and admitted tiny-trace allocation failure", "pre-requested cancellation rollback", "zero WORK admitted BEGIN and reseed rejection; explicit frozen WORK/class/tile/source/option/derivation minima and differing BANK/builder/request policy", "empty locus domain/no RNG", "locked mandatory cherries give no preserving pair/no RNG", "asymmetric left-mandatory/right-optional0/6 domains force preferred-left fallback to right, with8 exact pair draws/no extra locus draw and full ordered retained source snapshot", "optional/primary overlap admitted rejection", "stale builder-only publication remains stale after manual BANK roster catch-up", "old pinned and fresh current search/parallel reuse/owned checkpoints/reloads", "exact ordinary four-section payload preservation/unconfigured ordinary restore", "fresh paired restore, frozen four roles and numeric cap pre-rebuild admission", "24 resealed/unsealed framing/identity/plan/grammar/stream mutations including leaf-order and same-aggregate fragment-shape changes, valid caller PLAN/band mismatch, caller reorder acceptance and four bounded persistence failures"],
+    "cli": ["all five authored forms", "arithmetic expressions and earlier typed PATH/PLAN constants", "original stream seed printed separately from operation boundary", "whole-submission negative grammar before any dispatch", "actual sampled source roster/order and every logical annotated grammar record", "five-section stream paired with ordinary BANK and ordinary builder payload", "fresh restore and exact completed continuation without refuel", "mixed pair, changed source order, alias/plan/role/policy/phase/corruption/no-replace rejection", "9-site complete masks/names/weights/class mapping andTOTAL/UA owned reloads", "46 bounded individually logged/reaped children including timeout/final returncode receipts"],
+    "native_caps": {"work": 1000000000, "max_classes": 5, "tile_classes": 2, "max_sources": 16, "max_options": 16, "max_derivations": 1000},
+    "roles_bytes": {"main": 67108864, "bank_controller": 33554432, "builder_domain": 33554432, "query": 16777216, "future_proposal_output": 16777216},
+    "sanitizers": "Root owns affected Release and immediate/focused checks plus final accumulated ASan/UBSan. No author execution or completion credit.",
+    "claims_excluded": ["forced gain", "trimming", "timing win", "positive parallel speedup", "release qualification", "full parity", "new larch2 comparison", "replayed computational history proof"]
+  },
+  "provenance": {
+    "source_blind": true,
+    "author_executed_native_or_python_import": false,
+    "closed_reference_helpers": ["rs_scaffold_fixture.hpp", "rs_chart_fixture.hpp", "rs_checkpoint_fixture.hpp", "their public fixture includes"],
+    "closed_reference_tests": ["test_rs_conditional_chart.cpp", "test_larch3_rs_conditional_chart_cli.py", "rs_conditional_chart_public_contract.json", "preserved App-old-adapter-fixture-epoch1/test_owned_native_file_adapter.cpp"],
+    "peer_math_exchange": "After SOURCE gate, assigned ordinary peer sent public-law provisional8-leaf math before coherent sealing. Root explicitly permitted this declaration/math-only exchange. Those provisional data lacked the later independently added opposing pair02 column and donor. Final bodies derive all expected moves/RNG/grammar/scoring afresh from public laws. No source/runtime/original body was received from a peer.",
+    "hold": "Require source-blind ordinary and Root full body review plus local commit before any Root runtime. Preserve every draft before fixes."
+  }
+}
