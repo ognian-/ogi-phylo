@@ -1,5 +1,13 @@
 # Larch 3 RS implementation direction
 
+## App351 application — pattern lanes with serial coherent control
+
+Explicit parallel chart begin/advance operations score independent pattern columns inside one prefix with preallocated lanes and the existing executor. Complete-tile WORK admission, actual ordered reduction and join/drain preserve serial DFS, ranks and whole-witness publication. Serial tails remain metered; runtime ownership is call-scoped, full controller backing is charged once, and old serial/v1 contracts stay held. Authored worker-domain checks reject invalid whole submissions before effects.
+
+Fixed full-seed1→4 and4→1 fresh continuations both complete165 prefixes at finite-chart root bound1606/UA0 and rank39,366. Actual WORK is1,214,866,834 versus1,214,275,843; planning explains the difference. Four-lane calls submit45,920 and840 successful joined/drained jobs. Eight independent checks preserve597 names,29,903 sites,1,110 weighted patterns and17,852,091 leaf-state masks each. Retained/reloaded PBs recover the held source0 tree; this is no new-best, global-optimality or timing claim.
+
+Retain this synchronous lane/ordered-reduction boundary. Different execution choices retain their real WORK costs; a finite chart does not establish a global tree optimum. Broader families, incremental construction, SPR/descent scaling and parity remain working frontiers. [shared account](../ckit/CAMPAIGN-319.md), [qualification](../ogi-phylo-results/campaign319-larch351.ev28vzz8/qualification.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
+
 ## App350 checkpoint — resident and durable coherent charts
 
 A resident coherent chart/BnB controller now owns an immutable ordered source snapshot, compiled domain, local DFS cursor, numerical state and independently verified incumbent across bounded completed-prefix advances. Seven authored begin/advance/status/finish/drop/checkpoint/restore commands use one lazy facade and four distinct persistent budgets. The paired old BANK plus new version-1 seven-section archive restores in a fresh process without refueling searched history; exact observations/source form, logical alias classes, local cursors, optional global ranks and current incumbent consistency are checked. Persistence rebuild/verification has a separate budget. Saved computation is trusted after these checks, not a forged-history proof. FINISH may retain bounded controller metadata; DROP drains it.
