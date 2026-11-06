@@ -1329,3 +1329,9 @@ if(TARGET test_rs_archive_transport)
     "LINKER:--wrap=close" "LINKER:--wrap=mmap" "LINKER:--wrap=munmap")
   set_tests_properties(test_rs_archive_transport PROPERTIES TIMEOUT 240)
 endif()
+
+# App352 independent actual parallel scoring and persistence original.
+if(TARGET test_rs_spr_parallel)
+  target_link_options(test_rs_spr_parallel PRIVATE "LINKER:--wrap=malloc")
+  set_tests_properties(test_rs_spr_parallel PROPERTIES TIMEOUT 420)
+endif()
