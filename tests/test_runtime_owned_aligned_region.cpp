@@ -212,8 +212,8 @@ void spr_on_same_pool(sampling_executor& executor,const sampling_executor_plan& 
   rs_spr_limits limits{};limits.reuse_inside=true;limits.cut_batch=1;limits.tile_classes=4;limits.work.max_work=1000000000;
   rs_spr_session session{};rs_spr_session_metrics m{};CHECK(session.begin(source,query,limits,m,e));retire(source);rs_spr_execution_metrics x{};
   while(m.phase==rs_spr_session_phase::paused){CHECK(session.advance_parallel(1,executor,{workers,128*mib},m,x,e));++calls;execution(x,plan,workers);parallel_spr+=x.parallel_tiles;}
-  CHECK(m.phase==rs_spr_session_phase::scanned&&m.neighborhood_complete&&m.sweep.completed&&m.sweep.moves_scored==68&&m.sweep.cuts_completed==10&&m.retained_score==10&&m.retained_ua_score==2);
-  rs_fold value{};CHECK(session.finish(value,output(owned),m,e));session.reset();CHECK(!query.current());o::same_topology(value,truth.tree);const auto independent=o::full_assignments(truth.tree,data);CHECK(independent.total==10&&independent.ua==2);memory_budget scratch{16*mib};rs_score_metrics score{};CHECK(value.score({},score,e,&scratch)&&score.completed&&score.score==10&&score.ua_score==2&&!scratch.current());++science_checks;retire(value);
+  CHECK(m.phase==rs_spr_session_phase::scanned&&m.neighborhood_complete&&m.sweep.moves_scored==68&&m.sweep.cuts_completed==10);
+  rs_fold value{};CHECK(session.finish(value,output(owned),m,e));CHECK(m.phase==rs_spr_session_phase::finished&&m.sweep.completed&&m.retained&&!m.retained_is_seed&&m.retained_score==10&&m.retained_ua_score==2);session.reset();CHECK(!query.current());o::same_topology(value,truth.tree);const auto independent=o::full_assignments(truth.tree,data);CHECK(independent.total==10&&independent.ua==2);memory_budget scratch{16*mib};rs_score_metrics score{};CHECK(value.score({},score,e,&scratch)&&score.completed&&score.score==10&&score.ua_score==2&&!scratch.current());++science_checks;retire(value);
  }CHECK(!source_memory.current()&&!query.current()&&!owned.current());
 }
 
