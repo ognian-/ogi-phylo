@@ -1,4 +1,5 @@
 #include "rs_spr_descent_session_internal.hpp"
+#include "rs_spr_execution_internal.hpp"
 #include "rs_fold_internal.hpp"
 
 namespace ogi_phylo {
@@ -222,6 +223,24 @@ bool rs_spr_descent_session::begin(const rs_fold& source,const load_options& pri
 }
 bool rs_spr_descent_session::advance(uint64_t max_batches,rs_spr_descent_session_metrics& report,error& err,
     ogi::stop_token cancellation) noexcept {
+  return advance_impl(max_batches,report,err,cancellation,nullptr);
+}
+bool rs_spr_descent_session::advance_parallel(uint64_t max_batches,sampling_executor& executor,rs_spr_execution_limits limits,
+    rs_spr_descent_session_metrics& report,rs_spr_execution_metrics& runtime,error& err,ogi::stop_token cancellation) noexcept {
+  runtime={};runtime.attempted=true;runtime.workers_requested=limits.max_lanes;
+  const auto started=clock_ns();
+  struct elapsed {uint64_t start;uint64_t& out;~elapsed(){out=clock_ns()-start;}} timer{started,runtime.total_ns};
+  if(!limits.max_lanes||limits.max_lanes>64||!limits.max_scratch_bytes)
+    return fail(err,errc::invalid_graph,0,"invalid RS SPR execution limits");
+  if(!state_||!max_batches||state_->progress.phase!=rs_spr_descent_session_phase::paused){
+    runtime.completed=advance_impl(max_batches,report,err,cancellation,nullptr);return runtime.completed;
+  }
+  rs_spr_execution_detail::context call{executor,limits,runtime,state_->query};
+  runtime.completed=advance_impl(max_batches,report,err,cancellation,&call);
+  runtime.cancelled=runtime.cancelled||report.descent.cancelled;return runtime.completed;
+}
+bool rs_spr_descent_session::advance_impl(uint64_t max_batches,rs_spr_descent_session_metrics& report,error& err,
+    ogi::stop_token cancellation,rs_spr_execution_detail::context* execution) noexcept {
   if(!state_)return fail(err,errc::invalid_graph,0,"RS SPR descent session is unavailable");
   auto& s=*state_;
   if(!max_batches||s.progress.phase==rs_spr_descent_session_phase::complete)return inspect(report,err);
@@ -236,7 +255,7 @@ bool rs_spr_descent_session::advance(uint64_t max_batches,rs_spr_descent_session
     }
     if(s.progress.active.phase==rs_spr_session_phase::paused) {
       const auto before=s.progress.completed_batches;rs_spr_session_metrics observed{};
-      const bool advanced=s.inner.advance(max_batches-completed,observed,err,cancellation);
+      const bool advanced=s.inner.advance_impl(max_batches-completed,observed,err,cancellation,execution);
       if(!s.synchronize(observed,err)){s.invalid(err);report=s.progress;return false;}
       const auto added=s.progress.completed_batches-before;
       if(added>max_batches-completed||!accumulate(completed,added,err)) {
@@ -249,7 +268,7 @@ bool rs_spr_descent_session::advance(uint64_t max_batches,rs_spr_descent_session
         // moves leave only root/zero-target entries, whose old checked suffix
         // must finish before the final positive batch can yield or promote.
         const auto before_drain=s.progress.completed_batches;
-        const bool drained=s.inner.advance(1,observed,err,cancellation);
+        const bool drained=s.inner.advance_impl(1,observed,err,cancellation,execution);
         if(!s.synchronize(observed,err)){s.invalid(err);report=s.progress;return false;}
         if(s.progress.completed_batches!=before_drain) {
           fail(err,errc::invalid_graph,0,"RS SPR session descent exhausted moves gained a positive batch");

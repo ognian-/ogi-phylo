@@ -1,6 +1,9 @@
 #include "rs_spr_internal.hpp"
+#include "rs_spr_execution_internal.hpp"
 #include "rs_attached_minimum.hpp"
 #include "rs_weighted_product.hpp"
+#include <ogi_phylo/sampling.hpp>
+#include <ogi/atomic.hpp>
 
 namespace ogi_phylo::rs_spr_detail {
 ogi::uint64_t weight_limit(ogi::uint64_t weight) noexcept {
@@ -80,8 +83,10 @@ struct responses {
   bool frozen_only{};
   ogi::span<const uint64_t> frozen_words{};
   ogi::span<const ogi::uint16_t> frozen_small{};
+  uint64_t frozen_stride{},frozen_column{};
+  uint64_t shared_stride() const noexcept {return frozen_stride?frozen_stride:width;}
   response_row frozen_row(uint64_t local) const noexcept {
-    const auto offset=size_t(local*width);
+    const auto offset=size_t(local*shared_stride()+frozen_column);
     if(frozen_small.count)return {nullptr,nullptr,frozen_small.data+offset};
     return frozen_words.count?response_row{nullptr,frozen_words.data+offset}:
       response_row{frozen.data+offset,nullptr};
@@ -241,9 +246,9 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
           const auto original_sibling=a==original?b:a;
           if((a!=original&&b!=original)||original_sibling>=view.whole.nodes.size())
             return fail(work.err,errc::invalid_graph,id,"RS SPR cached outside sibling is invalid");
-          original_parent_row=original_parent*view.width;
+          original_parent_row=original_parent*view.shared_stride()+view.frozen_column;
           original_sibling_row=view.frozen_row(original_sibling);
-          original_target_row=original*view.width;
+          original_target_row=original*view.shared_stride()+view.frozen_column;
           original_sibling_same=sibling_row.row.same_storage(original_sibling_row);
           original_rows_ready=true;
         }
@@ -281,6 +286,253 @@ bool incoming_tile(const fixed_tree& residual,const rs_tree& classes,uint64_t fi
     }
   }
   return work.take(0);
+}
+struct total_view {
+  uint64_t* scalar{};
+  rs_spr_execution_detail::target_total* partial{};
+  uint64_t base{};
+  uint64_t& at(uint64_t id) const noexcept {return scalar?scalar[size_t(base+id)]:partial[size_t(id)].value;}
+  void ready(uint64_t id) const noexcept {if(partial)partial[size_t(id)].present=true;}
+};
+// The common numerical body has no allocator, owner mutation or rank update.
+// Shared frozen rows retain the original tile stride; only private rows narrow.
+bool numeric_tile(const rs_spr_execution_detail::cut_plan& plan,uint64_t offset,uint64_t columns,uint64_t width,
+    buffer<message>& patched,buffer<message>& incoming,buffer<cost_row>& raw,total_view totals,
+    bool reset_totals,uint64_t& checked_weight_columns,meter& work,rs_spr_metrics& report) noexcept {
+  const auto& whole=plan.whole;const auto& source=plan.source;const auto& residual=plan.residual;
+  const auto& path=plan.path;const auto parent=plan.parent,sibling=plan.sibling,bridge=plan.bridge,first=plan.first+offset;
+  responses view{whole,plan.source_index,plan.patch_index,plan.frozen,patched,width,columns,0,work,report,
+    false,plan.frozen_words,plan.frozen_small,plan.width,offset};
+  const outside_tile_view frozen_outside_tile{plan.outside_small,plan.outside_words};
+  const auto patch_begin=report.work;
+  const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
+  if(!count(report.reuse_patch_work,report.work-patch_begin,work.err))return false;
+  if(!patch_ready||!incoming_tile(residual,source.observations(),first,
+       {incoming.data(),incoming.size()},view,work,report,frozen_outside_tile))return false;
+  checked_response_row checked_cut_row{};uint64_t checked_cut_columns{};
+  for(size_t target=0;target<residual.nodes.size();++target){
+    const auto target_source=residual.nodes[target].source;
+    if(target_source==bridge)continue;
+    response_row checked_target_row{};
+    checked_response_row checked_root_row{};
+    for(uint64_t col=0;col<columns;++col){
+      if(!work.take()||!count(report.target_class_cells,1,work.err))return false;
+      auto& total=totals.at(target_source);
+      if(reset_totals&&!col){total=0;totals.ready(target_source);}
+      message x{};
+      const bool cut_seen=col<checked_cut_columns;
+      if(cut_seen)x=checked_cut_row.row.load(col);
+      else{
+        // The first target validates columns at their original use.
+        // This immutable row belongs only to the current cut/tile.
+        // Row readiness does not admit unvisited columns.
+        if(!view.get(plan.cut,col,checked_cut_row,x))return false;
+        ++checked_cut_columns;
+      }
+      message part{};
+      if(!target){
+        if(!view.get(target_source,col,checked_root_row,part))return false;
+      }else{
+        // Incoming propagation checked each nonroot row as a sibling.
+        if(!checked_target_row.available())checked_target_row=view.borrowed_row(target_source);
+        part=checked_target_row.load(col);
+      }
+      // A mask15 cut adds its constant minimum to the whole residual
+      // optimum at every legal target, including the fixed-UA edge.
+      // Hot unit-tree messages have minima<=N and N<=MAX>>4, so ALL
+      // state sums are <=3N+3<MAX, not just the selected minimum.
+      const bool packed_hot=plan.frozen_words.count||plan.frozen_small.count;
+      const bool neutral_hot=packed_hot&&x.states==15;
+      uint64_t minimum{};
+      if(packed_hot&&!neutral_hot){
+        if(!work.take())return false;
+        const auto& outside=incoming[size_t(target*width+col)];
+        const auto common=x.states&part.states&outside.states;
+        const auto paired=(x.states&part.states)|(x.states&outside.states)|(part.states&outside.states);
+        // Nonempty masks give a best-state penalty of 0, 1 or 2.
+        minimum=x.minimum+part.minimum+outside.minimum+uint64_t(common?0:paired?1:2);
+      }else if(cut_seen&&neutral_hot)minimum=raw[size_t(col)].cost[1];
+      else{
+        const auto joined=rs_joint_detail::minimum_three_attached(x,part,incoming[size_t(target*width+col)]);
+        for(unsigned state=0;state<4;++state){
+          if(!work.take())return false;
+          if(joined.status!=rs_joint_detail::attached_triple_status::matched&&joined.failure_state==state){
+            if(joined.status==rs_joint_detail::attached_triple_status::invalid_response)
+              return fail(work.err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
+            return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
+          }
+        }
+        minimum=joined.minimum;
+      }
+      const bool weight_ready=col<checked_weight_columns;
+      const auto* cls=weight_ready?nullptr:source.observations().class_info(first+col);
+      if(!weight_ready&&!cls)
+        return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
+      const auto weight=weight_ready?raw[size_t(col)].cost[0]:cls->weight;
+      const auto limit=weight_ready?raw[size_t(col)].cost[2]:weight_limit(weight);
+      uint64_t weighted{};
+      if(!multiply_with_limit(minimum,weight,limit,weighted)||!checked_add(total,weighted,total))
+        return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
+      // First-target success publishes this cut/tile's derived value;
+      // any earlier failure exits before another target can read it.
+      if(!cut_seen&&neutral_hot)raw[size_t(col)].cost[1]=minimum;
+      if(!weight_ready){
+        raw[size_t(col)].cost[0]=weight;
+        raw[size_t(col)].cost[2]=limit;
+        ++checked_weight_columns;
+      }
+    }
+  }
+  return true;
+}
+bool charged(uint64_t payload,uint64_t& sum) noexcept {
+  return checked_add(payload,16,payload)&&checked_add(sum,payload,sum);
+}
+bool scratch_plan(uint64_t nodes,uint64_t width,size_t lanes,uint64_t& bytes) noexcept {
+  using namespace rs_spr_execution_detail;
+  bytes=0;uint64_t records{},jobs{};
+  if(!checked_mul(lanes,sizeof(lane),records)||!checked_mul(lanes,sizeof(job),jobs)||
+      records>__SIZE_MAX__||jobs>__SIZE_MAX__||!charged(records,bytes)||!charged(jobs,bytes))return false;
+  for(size_t i=0;i<lanes;++i){
+    const auto stride=width/lanes+uint64_t(i<width%lanes);
+    uint64_t cells{},plane{},raw{},totals{};
+    if(!checked_mul(nodes,stride,cells)||!checked_mul(cells,sizeof(message),plane)||
+       !checked_mul(stride,sizeof(cost_row),raw)||!checked_mul(nodes,sizeof(target_total),totals)||
+       plane>__SIZE_MAX__||raw>__SIZE_MAX__||totals>__SIZE_MAX__||
+       !charged(plane,bytes)||!charged(plane,bytes)||!charged(raw,bytes)||!charged(totals,bytes))return false;
+  }
+  return true;
+}
+bool prepare(rs_spr_execution_detail::context& c,uint64_t nodes,uint64_t width,error& err) noexcept {
+  using rs_spr_execution_detail::lane;
+  if(c.lanes&&c.nodes==nodes&&c.width==width)return true;
+  c.retire();
+  const auto maximum=uint64_t(c.limits.max_lanes)<width?uint64_t(c.limits.max_lanes):width;
+  const auto available=c.query.limit()-c.query.current();size_t selected{};uint64_t expected{};
+  for(uint64_t candidate=maximum;candidate>=2;--candidate){
+    uint64_t required{};
+    if(scratch_plan(nodes,width,size_t(candidate),required)&&required<=c.limits.max_scratch_bytes&&required<=available){
+      selected=size_t(candidate);expected=required;break;
+    }
+  }
+  if(!selected){c.report.serial_fallback=true;return true;}
+  const auto baseline=c.query.current();
+  const auto observe=[&]() noexcept {
+    c.owned_bytes=c.query.current()-baseline;
+    if(c.owned_bytes>c.report.scratch_peak_bytes)c.report.scratch_peak_bytes=c.owned_bytes;
+  };
+  auto* allocation=c.query.allocate(selected*sizeof(lane),err,true);
+  if(!allocation)return false;
+  c.lanes=static_cast<lane*>(allocation);observe();
+  for(size_t i=0;i<selected;++i){::new(static_cast<void*>(c.lanes+i)) lane{c.query};++c.lane_capacity;}
+  if(!c.jobs.resize(selected,err)){observe();return false;}observe();
+  for(size_t i=0;i<selected;++i){
+    auto& current=c.lanes[i];current.stride=width/selected+uint64_t(i<width%selected);uint64_t cells{};
+    if(!checked_mul(nodes,current.stride,cells)||cells>__SIZE_MAX__||nodes>__SIZE_MAX__)
+      return fail(err,errc::overflow,0,"RS SPR lane extent overflows");
+    if(!current.patched.resize(size_t(cells),err)){observe();return false;}observe();
+    if(!current.incoming.resize(size_t(cells),err)){observe();return false;}observe();
+    if(!current.raw.resize(size_t(current.stride),err)){observe();return false;}observe();
+    if(!current.totals.resize(size_t(nodes),err)){observe();return false;}observe();
+  }
+  if(c.owned_bytes!=expected)return fail(err,errc::invalid_graph,0,"RS SPR lane backing differs from admission plan");
+  c.nodes=nodes;c.width=width;return true;
+}
+bool absorb(meter& work,uint64_t amount) noexcept {
+  if(work.work>work.limits.work.max_work||amount>work.limits.work.max_work-work.work)
+    return fail(work.err,errc::overflow,work.work,"RS SPR admitted lane exceeded its work allowance");
+  work.work+=amount;return true;
+}
+bool absorb_counters(rs_spr_metrics& destination,const rs_spr_metrics& lane,error& err) noexcept {
+  return count(destination.inside_node_class_cells,lane.inside_node_class_cells,err)&&
+    count(destination.outside_node_class_cells,lane.outside_node_class_cells,err)&&
+    count(destination.target_class_cells,lane.target_class_cells,err)&&
+    count(destination.patched_node_class_cells,lane.patched_node_class_cells,err)&&
+    count(destination.reused_message_reads,lane.reused_message_reads,err)&&
+    count(destination.patched_message_reads,lane.patched_message_reads,err)&&
+    count(destination.frozen_outside_reuse_cells,lane.frozen_outside_reuse_cells,err)&&
+    count(destination.reuse_patch_work,lane.reuse_patch_work,err);
+}
+bool execute_tile(rs_spr_execution_detail::context* execution,const rs_spr_execution_detail::cut_plan& plan,
+    uint64_t columns,buffer<message>& patched,buffer<message>& incoming,buffer<cost_row>& raw,
+    buffer<uint64_t>& totals,uint64_t total_row,uint64_t& checked_weight_columns,meter& work,rs_spr_metrics& report) noexcept {
+  using rs_spr_execution_detail::lane_status;
+  const auto serial=[&]() noexcept {
+    if(!execution)return numeric_tile(plan,0,columns,plan.width,patched,incoming,raw,
+      {totals.data(),nullptr,total_row},!plan.first,checked_weight_columns,work,report);
+    auto& runtime=execution->report;
+    if(!runtime.workers_used)runtime.workers_used=1;
+    if(!count(runtime.serial_tiles,1,work.err))return false;
+    const auto before=work.work;
+    const bool computed=numeric_tile(plan,0,columns,plan.width,patched,incoming,raw,
+      {totals.data(),nullptr,total_row},!plan.first,checked_weight_columns,work,report);
+    return count(runtime.kernel_work,work.work-before,work.err)&&computed;
+  };
+  if(!execution||execution->limits.max_lanes==1||columns<2)return serial();
+  auto& c=*execution;auto& runtime=c.report;
+  if(!prepare(c,plan.whole.nodes.size(),plan.width,work.err))return false;
+  const auto active=c.lane_capacity<columns?c.lane_capacity:size_t(columns);
+  if(active<2)return serial();
+  if(!work.take()||!count(runtime.planning_work,1,work.err))return false;
+  const auto n=uint64_t(plan.whole.nodes.size()),r=uint64_t(plan.residual.nodes.size());
+  uint64_t hwork{},rwork{},twork{},per_class{},kernel{},initial{},reduction{},metadata{},required{};
+  const bool bounded=r&&checked_mul(plan.path.size(),7,hwork)&&checked_mul(r,6,rwork)&&
+    checked_mul(r-1,5,twork)&&checked_add(hwork,rwork,per_class)&&checked_add(per_class,twork,per_class)&&
+    checked_add(per_class,2,per_class)&&checked_mul(columns,per_class,kernel)&&checked_mul(n,active,initial)&&
+    checked_add(kernel,initial,kernel)&&checked_mul(n,active,reduction)&&checked_mul(active,2,metadata)&&
+    checked_add(kernel,reduction,required)&&checked_add(required,metadata,required);
+  if(!bounded||work.work>work.limits.work.max_work||required>work.limits.work.max_work-work.work){
+    if(!count(runtime.serial_tail_tiles,1,work.err))return false;
+    return serial();
+  }
+  // Every admitted worker and its immutable plan lease end at this join.
+  struct release_views {
+    rs_spr_execution_detail::context& c;
+    ~release_views(){for(size_t i=0;i<c.lane_capacity;++i)c.lanes[i].plan=nullptr;}
+  } views{c};
+  uint64_t offset{};
+  for(size_t i=0;i<active;++i){
+    if(!work.take()||!count(runtime.planning_work,1,work.err))return false;
+    auto& lane=c.lanes[i];lane.plan=&plan;lane.offset=offset;
+    lane.count=columns/active+uint64_t(i<columns%active);offset+=lane.count;
+    lane.report={};lane.problem={};lane.status=lane_status::pending;
+    uint64_t numeric{};
+    if(lane.count>lane.stride||!checked_mul(lane.count,per_class,numeric)||!checked_add(numeric,n,lane.limit))
+      return fail(work.err,errc::overflow,plan.first,"RS SPR lane bound overflows");
+    c.jobs[i]={&lane,&c.active,&c.peak};
+  }
+  if(!work.take(0))return false;
+  const bool executed=c.executor.run_rs_spr_tiles(c.jobs.data(),active,runtime,work.err);
+  const auto cause=work.err;
+  if(c.peak>runtime.peak_active_jobs)runtime.peak_active_jobs=c.peak;
+  bool accounted=true;
+  for(size_t i=0;i<active;++i){
+    const auto& lane=c.lanes[i];
+    const bool observed=absorb(work,1)&&count(runtime.planning_work,1,work.err);
+    const bool numerical=absorb(work,lane.report.work)&&count(runtime.kernel_work,lane.report.work,work.err)&&
+      absorb_counters(report,lane.report,work.err);
+    accounted=observed&&numerical&&accounted;
+  }
+  if(!accounted)return false;
+  if(!executed){work.err=cause;if(runtime.cancelled)work.cancelled=true;return false;}
+  for(uint64_t target=0;target<n;++target){
+    const auto present=c.lanes[0].totals[size_t(target)].present;
+    for(size_t i=0;i<active;++i){
+      if(!absorb(work,1)||!count(runtime.reduction_work,1,work.err))return false;
+      const auto& part=c.lanes[i].totals[size_t(target)];
+      if(part.present!=present)return fail(work.err,errc::invalid_graph,target,"RS SPR lane target domains disagree");
+      if(!present)continue;
+      auto& total=totals[size_t(total_row+target)];
+      if(!plan.first&&!i)total=0;
+      if(!checked_add(total,part.value,total))
+        return fail(work.err,errc::overflow,plan.first,"RS SPR parallel weighted total overflows");
+    }
+  }
+  if(runtime.cancelled){
+    work.cancelled=true;return fail(work.err,errc::resource_limit,work.work,"RS SPR cancelled after bounded tile");
+  }
+  if(!work.take(0)){runtime.cancelled=runtime.cancelled||work.cancelled;return false;}
+  return true;
 }
 } // namespace
 reuse_state::reuse_state(memory_budget& memory) noexcept
@@ -397,7 +649,7 @@ bool reuse_prepare(reuse_state& state,const fixed_tree& whole,const buffer<uint6
 }
 bool reuse_advance(reuse_state& state,const rs_fold& source,const fixed_tree& whole,
     const buffer<uint64_t>& source_index,const buffer<uint64_t>& subtree,const rs_spr_limits&,
-    memory_budget& memory,meter& work,rs_spr_metrics& report,sweep_rank& rank,uint64_t max_batches) noexcept {
+    memory_budget& memory,meter& work,rs_spr_metrics& report,sweep_rank& rank,uint64_t max_batches,rs_spr_execution_detail::context* execution) noexcept {
   if(!state.prepared||state.failed)return fail(work.err,errc::invalid_graph,0,"RS SPR reuse cursor is not resumable");
   if(state.complete||!max_batches)return true;
   const auto begin=report.work;
@@ -546,87 +798,10 @@ bool reuse_advance(reuse_state& state,const rs_fold& source,const fixed_tree& wh
             if(!copied(bytes,memory,report,work.err))return false;
             if(!planned)return false;
           }
-          responses view{whole,source_index,patch_index,{frozen_tile.data,frozen_tile.count},patched,width,columns,0,work,report,
-            false,active_frozen_words,active_frozen_small};
-          const auto patch_begin=report.work;
-          const bool patch_ready=patch_tile(whole,parent,sibling,path,patched,view,work,report);
-          if(!count(report.reuse_patch_work,report.work-patch_begin,work.err))return false;
-          if(!patch_ready||!incoming_tile(residual,source.observations(),first,
-               {incoming.data(),incoming.size()},view,work,report,frozen_outside_tile))return false;
-          checked_response_row checked_cut_row{};uint64_t checked_cut_columns{};
-          for(size_t target=0;target<residual.nodes.size();++target){
-            const auto target_source=residual.nodes[target].source;
-            if(target_source==bridge)continue;
-            response_row checked_target_row{};
-            checked_response_row checked_root_row{};
-            for(uint64_t col=0;col<columns;++col){
-              if(!work.take()||!count(report.target_class_cells,1,work.err))return false;
-              auto& total=totals[size_t(b*n+target_source)];
-              if(!first&&!col)total=0;
-              message x{};
-              const bool cut_seen=col<checked_cut_columns;
-              if(cut_seen)x=checked_cut_row.row.load(col);
-              else{
-                // The first target validates columns at their original use.
-                // This immutable row belongs only to the current cut/tile.
-                // Row readiness does not admit unvisited columns.
-                if(!view.get(cuts[size_t(b)],col,checked_cut_row,x))return false;
-                ++checked_cut_columns;
-              }
-              message part{};
-              if(!target){
-                if(!view.get(target_source,col,checked_root_row,part))return false;
-              }else{
-                // Incoming propagation checked each nonroot row as a sibling.
-                if(!checked_target_row.available())checked_target_row=view.borrowed_row(target_source);
-                part=checked_target_row.load(col);
-              }
-              // A mask15 cut adds its constant minimum to the whole residual
-              // optimum at every legal target, including the fixed-UA edge.
-              // Hot unit-tree messages have minima<=N and N<=MAX>>4, so ALL
-              // state sums are <=3N+3<MAX, not just the selected minimum.
-              const bool packed_hot=active_frozen_words.count||active_frozen_small.count;
-              const bool neutral_hot=packed_hot&&x.states==15;
-              uint64_t minimum{};
-              if(packed_hot&&!neutral_hot){
-                if(!work.take())return false;
-                const auto& outside=incoming[size_t(target*width+col)];
-                const auto common=x.states&part.states&outside.states;
-                const auto paired=(x.states&part.states)|(x.states&outside.states)|(part.states&outside.states);
-                // Nonempty masks give a best-state penalty of 0, 1 or 2.
-                minimum=x.minimum+part.minimum+outside.minimum+uint64_t(common?0:paired?1:2);
-              }else if(cut_seen&&neutral_hot)minimum=raw[size_t(col)].cost[1];
-              else{
-                const auto joined=rs_joint_detail::minimum_three_attached(x,part,incoming[size_t(target*width+col)]);
-                for(unsigned state=0;state<4;++state){
-                  if(!work.take())return false;
-                  if(joined.status!=rs_joint_detail::attached_triple_status::matched&&joined.failure_state==state){
-                    if(joined.status==rs_joint_detail::attached_triple_status::invalid_response)
-                      return fail(work.err,errc::invalid_graph,0,"RS SPR reuse response is invalid");
-                    return fail(work.err,errc::overflow,0,"RS context finite cost overflows");
-                  }
-                }
-                minimum=joined.minimum;
-              }
-              const bool weight_ready=col<checked_weight_columns;
-              const auto* cls=weight_ready?nullptr:source.observations().class_info(first+col);
-              if(!weight_ready&&!cls)
-                return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
-              const auto weight=weight_ready?raw[size_t(col)].cost[0]:cls->weight;
-              const auto limit=weight_ready?raw[size_t(col)].cost[2]:weight_limit(weight);
-              uint64_t weighted{};
-              if(!multiply_with_limit(minimum,weight,limit,weighted)||!checked_add(total,weighted,total))
-                return fail(work.err,errc::overflow,first+col,"RS SPR reused weighted total overflows");
-              // First-target success publishes this cut/tile's derived value;
-              // any earlier failure exits before another target can read it.
-              if(!cut_seen&&neutral_hot)raw[size_t(col)].cost[1]=minimum;
-              if(!weight_ready){
-                raw[size_t(col)].cost[0]=weight;
-                raw[size_t(col)].cost[2]=limit;
-                ++checked_weight_columns;
-              }
-            }
-          }
+          const rs_spr_execution_detail::cut_plan plan{source,whole,source_index,patch_index,path,residual,
+            {frozen_tile.data,frozen_tile.count},active_frozen_words,frozen_outside_tile.wide,
+            active_frozen_small,frozen_outside_tile.narrow,cuts[size_t(b)],parent,sibling,bridge,first,width};
+          if(!execute_tile(execution,plan,columns,patched,incoming,raw,totals,b*n,checked_weight_columns,work,report))return false;
           if(!work.take(0))return false;
           if(first+columns>report.classes_completed)report.classes_completed=first+columns;
         }
@@ -661,3 +836,35 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
     reuse_advance(state,source,whole,source_index,subtree,limits,memory,work,report,rank,none);
 }
 } // namespace ogi_phylo::rs_spr_detail
+
+namespace ogi_phylo::rs_spr_execution_detail {
+void lane::run() noexcept {
+  status=lane_status::running;report={};problem={};bool cancelled{};
+  rs_context_limits limits{.work={limit}};
+  rs_context_detail::meter work{limits,report.work,cancelled,problem};
+  const bool completed=[&]() noexcept {
+    if(!plan||!count||count>stride||offset>plan->width||count>plan->width-offset||
+       totals.size()!=plan->whole.nodes.size())
+      return fail(problem,errc::invalid_graph,0,"RS SPR lane column lease is invalid");
+    for(auto& total:totals){if(!work.take())return false;total={};}
+    uint64_t checked_weight_columns{};
+    return rs_spr_detail::numeric_tile(*plan,offset,count,stride,patched,incoming,raw,
+      {nullptr,totals.data(),0},true,checked_weight_columns,work,report)&&work.take(0);
+  }();
+  status=completed?lane_status::succeeded:lane_status::failed;
+}
+void job::run() noexcept {
+  const auto running=ogi::atomic_fetch_add(active,uint64_t{1},ogi::memory_order::relaxed)+1;
+  auto largest=ogi::atomic_load(peak,ogi::memory_order::relaxed);
+  while(largest<running&&!ogi::atomic_compare_exchange_weak(peak,&largest,running,
+      ogi::memory_order::relaxed,ogi::memory_order::relaxed)){}
+  input->run();
+  (void)ogi::atomic_fetch_sub(active,uint64_t{1},ogi::memory_order::relaxed);
+}
+context::~context(){retire();}
+void context::retire() noexcept {
+  for(size_t i=0;i<lane_capacity;++i)lanes[i].~lane();
+  query.deallocate(lanes);lanes=nullptr;lane_capacity=0;
+  jobs=buffer<job>{query,true};nodes=width=owned_bytes=0;
+}
+}

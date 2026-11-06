@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/rs_fold.hpp>
+#include <ogi_phylo/rs_spr_execution.hpp>
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
@@ -140,6 +141,8 @@ class rs_spr_session {
   friend class rs_spr_descent_session;
   struct state;
   state* state_{};memory_budget* memory_{};
+  bool advance_impl(uint64_t,rs_spr_session_metrics&,error&,ogi::stop_token,
+      rs_spr_execution_detail::context*) noexcept;
  public:
   rs_spr_session() noexcept=default;
   ~rs_spr_session();
@@ -151,6 +154,14 @@ class rs_spr_session {
   // Resource/cancel stops return true with phase stopped and a copied cause;
   // invalid admitted work returns false/terminal. Neither path refuels WORK.
   bool advance(uint64_t max_batches,rs_spr_session_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Same batch/cursor/strict-rank semantics. Lanes own private numerical
+  // scratch; runtime and all views retire before return. max_lanes1 accepts
+  // an unprepared executor and preserves serial WORK. Positive nonterminal
+  // work at >1 requires a ready executor with capacity >=max_lanes. Passive
+  // zero/scanned observations need no executor even at >1. Complete-unit
+  // admission reserves a conservative bound but absorbs only executed WORK.
+  bool advance_parallel(uint64_t max_batches,sampling_executor&,rs_spr_execution_limits,
+      rs_spr_session_metrics&,rs_spr_execution_metrics&,error&,ogi::stop_token={}) noexcept;
   bool inspect(rs_spr_session_metrics&,error&) const noexcept;
   // Complete scans publish a freshly whole-verified owned result. Early/hard
   // stops publish only the verified seed, honestly incomplete. Rank is never

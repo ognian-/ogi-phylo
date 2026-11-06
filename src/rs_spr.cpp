@@ -1,6 +1,7 @@
 #include <ogi_phylo/rs_spr.hpp>
 #include "rs_spr_internal.hpp"
 #include "rs_spr_session_internal.hpp"
+#include "rs_spr_execution_internal.hpp"
 #include "rs_fold_internal.hpp"
 #include "rs_envelope_internal.hpp"
 #include "rs_attached_minimum.hpp"
@@ -446,6 +447,24 @@ bool rs_spr_session::begin(const rs_fold& source,memory_budget& query,rs_spr_lim
   report=s.progress;return true;
 }
 bool rs_spr_session::advance(uint64_t max_batches,rs_spr_session_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
+  return advance_impl(max_batches,report,err,cancellation,nullptr);
+}
+bool rs_spr_session::advance_parallel(uint64_t max_batches,sampling_executor& executor,rs_spr_execution_limits limits,
+    rs_spr_session_metrics& report,rs_spr_execution_metrics& runtime,error& err,ogi::stop_token cancellation) noexcept {
+  runtime={};runtime.attempted=true;runtime.workers_requested=limits.max_lanes;
+  const auto started=clock_ns();
+  struct elapsed {uint64_t start;uint64_t& out;~elapsed(){out=clock_ns()-start;}} timer{started,runtime.total_ns};
+  if(!limits.max_lanes||limits.max_lanes>64||!limits.max_scratch_bytes)
+    return fail(err,errc::invalid_graph,0,"invalid RS SPR execution limits");
+  if(!state_||!max_batches||state_->progress.phase!=rs_spr_session_phase::paused){
+    runtime.completed=advance_impl(max_batches,report,err,cancellation,nullptr);return runtime.completed;
+  }
+  rs_spr_execution_detail::context call{executor,limits,runtime,state_->query};
+  runtime.completed=advance_impl(max_batches,report,err,cancellation,&call);
+  runtime.cancelled=runtime.cancelled||report.sweep.cancelled;return runtime.completed;
+}
+bool rs_spr_session::advance_impl(uint64_t max_batches,rs_spr_session_metrics& report,error& err,
+    ogi::stop_token cancellation,rs_spr_execution_detail::context* execution) noexcept {
   if(!state_)return fail(err,errc::invalid_graph,0,"RS SPR session is unavailable");
   auto& s=*state_;if(!max_batches||s.progress.phase==rs_spr_session_phase::scanned)return inspect(report,err);
   if(s.progress.phase!=rs_spr_session_phase::paused)
@@ -458,7 +477,7 @@ bool rs_spr_session::advance(uint64_t max_batches,rs_spr_session_metrics& report
     s.progress.stop_error=err;sweep.status=rs_status::invalid;s.retire_engine();s.retire_tree();report=s.progress;return false;
   }
   const bool advanced=rs_spr_detail::reuse_advance(*s.engine,s.source,s.whole,s.index,s.subtree,s.limits,
-    s.query,work,sweep,s.rank,max_batches);
+    s.query,work,sweep,s.rank,max_batches,execution);
   s.synchronize();
   if(!advanced){
     s.progress.phase=rs_spr_session_phase::stopped;s.progress.stop_error=err;

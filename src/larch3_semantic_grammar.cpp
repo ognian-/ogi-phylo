@@ -146,13 +146,19 @@ constexpr predicate rs_chart_parallel_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_chart_begin_parallel)},
    {0,5,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_chart_advance_parallel)},
+   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_spr_advance_parallel)},
+   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_descent_advance_parallel)},
    {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}}
 };
 constexpr clause rs_chart_parallel_clauses[]{
   {rs_chart_parallel_matches[0],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
-  {rs_chart_parallel_matches[1],4,uint16_t(expression_action::one_name),0,{},false,true,0}
+  {rs_chart_parallel_matches[1],4,uint16_t(expression_action::one_name),0,{},false,true,0},
+  {rs_chart_parallel_matches[2],4,uint16_t(expression_action::one_name),0,{},false,true,0},
+  {rs_chart_parallel_matches[3],4,uint16_t(expression_action::one_name),0,{},false,true,0}
 };
-constexpr semantic_description rs_chart_parallel_meaning{inputs,2,rs_chart_parallel_clauses,2,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_chart_parallel_meaning{inputs,2,rs_chart_parallel_clauses,4,command_key,ckit::fact_domain::semantic};
 constexpr semantic_description rs_context_meaning{inputs,2,rs_context_clauses,14,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_part_bank_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_begin)},
@@ -1263,14 +1269,16 @@ ckit::grammar::semantic_description const& rs_context_semantics() noexcept {retu
 ckit::grammar::semantic_description const& rs_spr_session_semantics() noexcept {return rs_spr_session_meaning;}
 ckit::grammar::semantic_description const& rs_chart_parallel_semantics() noexcept {return rs_chart_parallel_meaning;}
 const char* rs_chart_parallel_number_error(object_query query,size_t source_order,uint64_t value) noexcept {
-  struct worker_rule {object_query query;size_t source_order;};
+  struct worker_rule {object_query query;size_t source_order;const char* error;};
   static constexpr worker_rule rules[]{
-    {object_query::rs_chart_begin_parallel,4},
-    {object_query::rs_chart_advance_parallel,1}
+    {object_query::rs_chart_begin_parallel,4,"RS chart workers must be in 1..64"},
+    {object_query::rs_chart_advance_parallel,1,"RS chart workers must be in 1..64"},
+    {object_query::rs_spr_advance_parallel,1,"RS SPR workers must be in 1..64"},
+    {object_query::rs_descent_advance_parallel,1,"RS SPR workers must be in 1..64"}
   };
   for(const auto& rule:rules)
     if(query==rule.query&&source_order==rule.source_order&&(!value||value>64))
-      return "RS chart workers must be in 1..64";
+      return rule.error;
   return nullptr;
 }
 ckit::grammar::semantic_description const& rs_spr_file_semantics() noexcept {return rs_spr_file_meaning;}

@@ -3,10 +3,12 @@
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi/io/owned_readonly_file.hpp>
+#include <ogi/io/binary_cursor.hpp>
+#include <ogi/fnv1a.hpp>
 
 namespace ogi_phylo {
 namespace {
-constexpr uint64_t none=__UINT64_MAX__,hash_seed=14695981039346656037ULL,hash_prime=1099511628211ULL;
+constexpr uint64_t none=__UINT64_MAX__;
 constexpr uint8_t magic[8]{'L','3','C','H','A','R','T',0},ending[8]{'L','3','C','H','E','N','D',0};
 struct persistence_meter {
   const rs_chart_persistence_limits& limits;rs_chart_persistence_metrics& report;error& err;
@@ -22,55 +24,70 @@ struct persistence_meter {
     return absorb(amount,phase);
   }
 };
-uint64_t read64(const uint8_t* bytes) noexcept {
-  uint64_t value{};for(unsigned i=0;i<8;++i)value|=uint64_t(bytes[i])<<(8*i);return value;
-}
 struct codec {
-  persistence_meter& meter;native_detail::writer* writer{};byte_view input{};
-  uint64_t at{},hash{hash_seed};bool reading{},measuring{};
+  persistence_meter& meter;bool reading{},measuring{};ogi::io::binary_cursor transport;
+  static bool write(void* context,ogi::span<const ogi::uint8_t> bytes) noexcept {
+    return static_cast<native_detail::writer*>(context)->raw({bytes.data,size_t(bytes.count)});
+  }
+  explicit codec(persistence_meter& work) noexcept
+    :meter{work},measuring{true},transport{ogi::io::binary_cursor_mode::measure,work.limits.max_bytes}{}
+  codec(persistence_meter& work,native_detail::writer* output) noexcept
+    :meter{work},transport{ogi::io::binary_cursor_mode::write,work.limits.max_bytes,{output,write}}{}
+  codec(persistence_meter& work,byte_view input) noexcept
+    :meter{work},reading{true},transport{{input.data,input.size,input.offset},work.limits.max_bytes}{}
+  uint64_t at() const noexcept {return transport.position();}
+  uint64_t remaining() const noexcept {return transport.remaining();}
+  bool checked(ogi::io::binary_cursor_error result) noexcept {
+    using problem=ogi::io::binary_cursor_error;
+    if(result==problem::none)return true;
+    if(result==problem::sink)return false; // Preserve the existing writer's precise error.
+    if(result==problem::limit)return fail(meter.err,errc::resource_limit,at(),"RS chart archive byte limit reached");
+    if(result==problem::truncated)return fail(meter.err,errc::malformed,at(),"RS chart section is truncated");
+    return fail(meter.err,errc::invalid_graph,at(),"RS chart archive bytes are unavailable");
+  }
   bool raw(byte_view& value) noexcept {
-    uint64_t next{};
-    if(!checked_add(at,value.size,next)||next>meter.limits.max_bytes)
-      return fail(meter.err,errc::resource_limit,at,"RS chart archive byte limit reached");
-    if(reading&&next>input.size)return fail(meter.err,errc::malformed,at,"RS chart section is truncated");
+    if(!checked(transport.preflight(value.size)))return false;
     if(!measuring&&!meter.take(value.size,meter.report.io_work))return false;
-    if(reading)value={input.data+size_t(at),value.size,input.offset+at};
-    else if(!measuring){
-      if(value.size&&!value.data)return fail(meter.err,errc::invalid_graph,at,"RS chart archive bytes are unavailable");
-      for(size_t i=0;i<value.size;++i)hash=(hash^value.data[i])*hash_prime;
-      if(!writer->raw(value))return false;
-    }
-    at=next;return true;
+    ogi::io::binary_slice bytes{value.data,value.size,value.offset};
+    if(!checked(transport.raw(bytes)))return false;
+    if(reading)value={bytes.data,bytes.size,bytes.offset};
+    return true;
   }
   bool number(uint64_t& value,uint64_t& phase) noexcept {
-    if(!meter.take(1,phase))return false;
-    uint8_t encoded[8]{};if(!reading&&!measuring)for(unsigned i=0;i<8;++i)encoded[i]=uint8_t(value>>(8*i));
-    byte_view bytes{encoded,8};if(!raw(bytes))return false;
-    if(reading)value=read64(bytes.data);
-    return true;
+    if(!meter.take(1,phase)||!checked(transport.preflight(8)))return false;
+    if(!measuring&&!meter.take(8,meter.report.io_work))return false;
+    return checked(transport.fixed64(value));
   }
   bool same(uint64_t expected,uint64_t& phase) noexcept {
     uint64_t value=expected;if(!number(value,phase))return false;
-    return value==expected||fail(meter.err,errc::malformed,input.offset+at-8,"RS chart archive exact field differs");
+    return value==expected||fail(meter.err,errc::malformed,transport.offset()-8,"RS chart archive exact field differs");
   }
   bool bytes(byte_view expected,uint64_t& phase) noexcept {
     if(!meter.take(measuring?1:expected.size,phase))return false;
     byte_view value=expected;if(!raw(value))return false;
     return !reading||!expected.size||!memcmp(value.data,expected.data,expected.size)||
-      fail(meter.err,errc::malformed,input.offset+at-expected.size,"RS chart archive identity bytes differ");
+      fail(meter.err,errc::malformed,transport.offset()-expected.size,"RS chart archive identity bytes differ");
   }
   bool named(byte_view expected) noexcept {
     if(expected.size>meter.limits.max_record_bytes)
-      return fail(meter.err,errc::resource_limit,at,"RS chart archive name record limit reached");
+      return fail(meter.err,errc::resource_limit,at(),"RS chart archive name record limit reached");
     return same(expected.size,meter.report.identity_work)&&bytes(expected,meter.report.identity_work);
   }
+  bool skip(uint64_t count,byte_view& output) noexcept {
+    ogi::io::binary_slice bytes{};
+    if(!checked(transport.skip(count,bytes)))return false;
+    output={bytes.data,bytes.size,bytes.offset};return true;
+  }
   bool complete() noexcept {
-    return !reading||at==input.size||fail(meter.err,errc::malformed,input.offset+at,"RS chart section has trailing bytes");
+    const auto result=transport.complete();
+    return result==ogi::io::binary_cursor_error::none||
+      (result==ogi::io::binary_cursor_error::trailing?
+        fail(meter.err,errc::malformed,transport.offset(),"RS chart section has trailing bytes"):checked(result));
   }
 };
 template<class E> bool enumeration(codec& wire,E& value,uint64_t maximum) noexcept {
   uint64_t numeric=uint64_t(value);if(!wire.number(numeric,wire.meter.report.structure_work))return false;
-  if(numeric>maximum)return fail(wire.meter.err,errc::malformed,wire.at,"RS chart archive enum is invalid");
+  if(numeric>maximum)return fail(wire.meter.err,errc::malformed,wire.at(),"RS chart archive enum is invalid");
   if(wire.reading)value=E(numeric);
   return true;
 }
@@ -79,7 +96,7 @@ template<class T,size_t N,size_t F> bool numeric_record(codec& wire,T& value,
   uint64_t bits{};
   if(!wire.reading)for(size_t i=0;i<F;++i)if(value.*flags[i])bits|=uint64_t{1}<<i;
   if(!wire.number(bits,wire.meter.report.structure_work))return false;
-  if(bits>=(uint64_t{1}<<F))return fail(wire.meter.err,errc::malformed,wire.at,"RS chart archive flags are invalid");
+  if(bits>=(uint64_t{1}<<F))return fail(wire.meter.err,errc::malformed,wire.at(),"RS chart archive flags are invalid");
   if(!wire.same(N,wire.meter.report.structure_work))return false;
   if(wire.reading)for(size_t i=0;i<F;++i)value.*flags[i]=bits&(uint64_t{1}<<i);
   for(auto member:members)if(!wire.number(value.*member,wire.meter.report.structure_work))return false;
@@ -300,7 +317,7 @@ bool config_payload(codec& wire,configuration& config) noexcept {
   if(!wire.number(storage,phase)||!wire.number(collision,phase))return false;
   if(storage>uint64_t(storage_backend::cdra)||collision>1||!f.kernel.tile_classes||!config.band.min_leaves||
      config.band.min_leaves>config.band.max_leaves)
-    return fail(wire.meter.err,errc::malformed,wire.at,"RS chart saved configuration is invalid");
+    return fail(wire.meter.err,errc::malformed,wire.at(),"RS chart saved configuration is invalid");
   if(wire.reading){config.output.storage=storage_backend(storage);config.output.force_hash_collisions=collision;}
   return wire.complete();
 }
@@ -513,37 +530,38 @@ bool boundary(const rs_chart_session_metrics& progress,const rs_chart_session_li
   return true;
 }
 template<class Function> bool section(codec& output,uint64_t tag,Function payload) noexcept {
-  codec measure{output.meter};measure.measuring=true;
+  codec measure{output.meter};
   if(!payload(measure))return false;
-  if(measure.at>output.meter.limits.max_record_bytes)
+  if(measure.at()>output.meter.limits.max_record_bytes)
     return fail(output.meter.err,errc::resource_limit,tag,"RS chart section record limit reached");
-  auto length=measure.at;
+  auto length=measure.at();
   if(!output.same(tag,output.meter.report.structure_work)||!output.number(length,output.meter.report.structure_work))return false;
-  const auto begin=output.at;
-  return payload(output)&&(output.at-begin==length||fail(output.meter.err,errc::invalid_graph,tag,"RS chart encoded section extent changed"));
+  const auto begin=output.at();
+  return payload(output)&&(output.at()-begin==length||fail(output.meter.err,errc::invalid_graph,tag,"RS chart encoded section extent changed"));
 }
 bool decode_sections(archive_input& input,byte_view (&sections)[7],persistence_meter& meter) noexcept {
   const auto mapping=input.file.view();const byte_view file{mapping.data,mapping.count};
-  const auto body=file.size-24;const auto* trailer=file.data+body;
+  const auto body=file.size-24;ogi::io::binary_frame frame{};
   if(!meter.take(24,meter.report.io_work))return false;
-  if(read64(trailer)!=body||memcmp(trailer+16,ending,8))return fail(meter.err,errc::malformed,body,"RS chart archive trailer differs");
-  uint64_t hash=hash_seed;
+  if(ogi::io::inspect_binary_trailer({file.data,file.size,file.offset},{ending,8},frame)!=ogi::io::binary_cursor_error::none)
+    return fail(meter.err,errc::malformed,body,"RS chart archive trailer differs");
+  uint64_t hash=ogi::fnv1a_init();
   for(size_t at=0;at<body;){
     const auto count=body-at<size_t(4096)?body-at:size_t(4096);
     if(!meter.take(count,meter.report.io_work))return false;
-    for(size_t i=0;i<count;++i)hash=(hash^file.data[at+i])*hash_prime;
+    hash=ogi::fnv1a_fold(hash,reinterpret_cast<const char*>(file.data+at),count);
     at+=count;
   }
-  if(hash!=read64(trailer+8))return fail(meter.err,errc::malformed,body,"RS chart archive integrity check failed");
+  if(hash!=frame.expected_hash)return fail(meter.err,errc::malformed,body,"RS chart archive integrity check failed");
   meter.report.integrity_checked=true;
-  codec wire{meter,nullptr,{file.data,body},0,hash_seed,true};
+  codec wire{meter,{frame.body.data,frame.body.size,frame.body.offset}};
   if(!wire.bytes({magic,8},meter.report.structure_work)||!wire.same(1,meter.report.structure_work)||
      !wire.same(7,meter.report.structure_work))return false;
   for(uint64_t tag=1;tag<=7;++tag){uint64_t length{};
     if(!wire.same(tag,meter.report.structure_work)||!wire.number(length,meter.report.structure_work))return false;
-    if(length>meter.limits.max_record_bytes)return fail(meter.err,errc::resource_limit,wire.at,"RS chart section record limit reached");
-    if(length>body-wire.at)return fail(meter.err,errc::malformed,wire.at,"RS chart section extent is invalid");
-    sections[tag-1]={file.data+size_t(wire.at),size_t(length),wire.at};wire.at+=length;
+    if(length>meter.limits.max_record_bytes)return fail(meter.err,errc::resource_limit,wire.at(),"RS chart section record limit reached");
+    if(length>wire.remaining())return fail(meter.err,errc::malformed,wire.at(),"RS chart section extent is invalid");
+    if(!wire.skip(length,sections[tag-1]))return false;
   }
   return wire.complete();
 }
@@ -609,10 +627,11 @@ bool rs_chart_session::checkpoint(const char* path,memory_budget& io,rs_chart_pe
        !section(wire,5,[&](codec& c){return domain_payload(c,*s.engine,view);})||
        !section(wire,6,[&](codec& c){return dfs_payload(c,view,nullptr,nullptr,active_depth);})||
        !section(wire,7,[&](codec& c){return incumbent_payload(c,view,role,nullptr,total,ua);}))return false;
-    uint8_t trailer[24]{};const uint64_t values[]{wire.at,wire.hash};
+    ogi::io::binary_trailer trailer{};
     if(!meter.take(3,report.structure_work))return false;
-    for(unsigned n=0;n<2;++n)for(unsigned byte=0;byte<8;++byte)trailer[n*8+byte]=uint8_t(values[n]>>(8*byte));
-    memcpy(trailer+16,ending,8);byte_view tail{trailer,24};
+    if(ogi::io::make_binary_trailer(wire.at(),wire.transport.hash(),{ending,8},trailer)!=ogi::io::binary_cursor_error::none)
+      return fail(err,errc::invalid_graph,wire.at(),"RS chart archive trailer could not encode");
+    byte_view tail{trailer.bytes,sizeof trailer.bytes};
     if(!wire.raw(tail)||!output.finish()||!meter.take(0,report.io_work)||!file.publish_no_replace(err))return false;
     report.completed=report.published=true;return true;
   }();
@@ -651,7 +670,7 @@ bool rs_chart_session::restore(const rs_fold& carrier,const rs_fold* const* dono
   archive_input input{};byte_view sections[7]{};
   if(!input.open(path,io,meter)||!decode_sections(input,sections,meter))return false;
   configuration config{};rs_chart_session_metrics saved{};
-  codec config_wire{meter,nullptr,sections[0],0,hash_seed,true};
+  codec config_wire{meter,sections[0]};
   if(!config_payload(config_wire,config))return false;
   report.search_limits=config.limits;report.band=config.band;
   report.saved_domain_limit_bytes=config.domain;report.saved_query_limit_bytes=config.query;
@@ -662,8 +681,8 @@ bool rs_chart_session::restore(const rs_fold& carrier,const rs_fold* const* dono
      config.output.max_nodes!=primary.max_nodes||config.output.max_edges!=primary.max_edges)
     return fail(err,errc::invalid_graph,0,"RS chart restored output configuration differs from saved configuration");
   if(count>config.limits.family.max_sources)return fail(err,errc::resource_limit,count,"RS chart restored source count exceeds frozen limit");
-  codec controller_wire{meter,nullptr,sections[1],0,hash_seed,true};
-  codec metrics_wire{meter,nullptr,sections[2],0,hash_seed,true};
+  codec controller_wire{meter,sections[1]};
+  codec metrics_wire{meter,sections[2]};
   if(!controller_payload(controller_wire,saved)||!metric_records(metrics_wire,saved)||
      !meter.take(64,report.structure_work)||!boundary(saved,config.limits,err))return false;
   if(saved.search.initial.min_leaves!=config.band.min_leaves||saved.search.initial.max_leaves!=config.band.max_leaves||
@@ -672,7 +691,7 @@ bool rs_chart_session::restore(const rs_fold& carrier,const rs_fold* const* dono
      saved.search.initial.bounds.logical_leaves!=carrier.observations().leaf_count()||
      saved.search.initial.bounds.classes>config.limits.family.kernel.max_classes)
     return fail(err,errc::malformed,0,"RS chart saved domain dimensions or band disagree");
-  codec snapshot_wire{meter,nullptr,sections[3],0,hash_seed,true};
+  codec snapshot_wire{meter,sections[3]};
   if(!snapshot_payload(snapshot_wire,original.data(),original.size(),aliases.data()))return false;
   for(size_t i=1;i<original.size();++i){
     rs_compat_metrics compatibility{};
@@ -722,7 +741,7 @@ bool rs_chart_session::restore(const rs_fold& carrier,const rs_fold* const* dono
      saved.search.initial.bounds.compiled_slots!=rebuilt.compiled_slots||
      saved.search.initial.bounds.compiled_alternatives!=rebuilt.compiled_alternatives)
     return fail(err,errc::malformed,0,"RS chart saved compiled dimensions differ from rebuilt chart");
-  codec domain_wire{meter,nullptr,sections[4],0,hash_seed,true};
+  codec domain_wire{meter,sections[4]};
   if(!domain_payload(domain_wire,*s.engine,view))return false;
   const auto ports=view.domain->ports.size();
   if(!ports||ports>__SIZE_MAX__/sizeof(rs_chart_session_detail::frame))
@@ -730,8 +749,8 @@ bool rs_chart_session::restore(const rs_fold& carrier,const rs_fold* const* dono
   buffer<rs_chart_session_detail::frame> frames{io,true};buffer<rs_scaffold_part> selection{io,true},incumbent{io,true};
   if(!meter.take(ports,report.structure_work)||!frames.resize(ports,err)||!selection.resize(ports,err)||!incumbent.resize(ports,err))return false;
   uint64_t depth{},role{},total{},ua{};
-  codec dfs_wire{meter,nullptr,sections[5],0,hash_seed,true};
-  codec incumbent_wire{meter,nullptr,sections[6],0,hash_seed,true};
+  codec dfs_wire{meter,sections[5]};
+  codec incumbent_wire{meter,sections[6]};
   if(!dfs_payload(dfs_wire,view,frames.data(),selection.data(),depth)||
      !incumbent_payload(incumbent_wire,view,role,incumbent.data(),total,ua))return false;
   if(role!=saved.retained_budget||total!=saved.search.upper_bound||total!=saved.search.verification.score||

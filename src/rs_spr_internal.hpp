@@ -31,7 +31,7 @@ bool reuse_prepare(reuse_state&,const rs_context_detail::fixed_tree&,const buffe
     const buffer<uint64_t>&,const rs_spr_limits&,memory_budget&,rs_context_detail::meter&,rs_spr_metrics&) noexcept;
 bool reuse_advance(reuse_state&,const rs_fold&,const rs_context_detail::fixed_tree&,const buffer<uint64_t>&,
     const buffer<uint64_t>&,const rs_spr_limits&,memory_budget&,rs_context_detail::meter&,rs_spr_metrics&,
-    sweep_rank&,uint64_t max_batches) noexcept;
+    sweep_rank&,uint64_t max_batches,rs_spr_execution_detail::context* =nullptr) noexcept;
 bool reuse_search(const rs_fold&,const rs_context_detail::fixed_tree&,const buffer<uint64_t>& source_index,
     const buffer<uint64_t>& subtree,const rs_spr_limits&,memory_budget&,rs_context_detail::meter&,
     rs_spr_metrics&,sweep_rank&) noexcept;

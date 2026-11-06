@@ -353,6 +353,40 @@ bool workspace::advance_rs_spr_session(rs_spr_session_handle handle,uint64_t bat
   error ignored{};if(describe_rs_spr_session(observed,ignored)){observed.progress=progress;observed.attempted=batches!=0;}
   observed.total_ns=clock_ns()-start;report=observed;err=cause;return advanced;
 }
+bool workspace::advance_rs_spr_session_parallel(rs_spr_session_handle handle,uint64_t quota,uint32_t workers,
+    resident_rs_spr_parallel_report& report,error& err) noexcept {
+  if(!valid_rs_spr_session(handle,err))return false;
+  if(!workers||workers>64)return fail(err,errc::malformed,0,"RS SPR workers must be in 1..64");
+  rs_spr_session_metrics before{};if(!spr_session_->value.inspect(before,err))return false;
+  if(quota&&before.phase!=rs_spr_session_phase::paused&&before.phase!=rs_spr_session_phase::scanned)
+    return fail(err,errc::invalid_graph,0,"RS SPR session is terminal, not resumable");
+  report={};timer elapsed{report.execution.total_ns};report.execution.attempted=true;
+  report.execution.workers_requested=workers;
+  const auto serial=[&](bool fallback) noexcept {
+    sampling_executor unused;const auto started=clock_ns();
+    const bool advanced=spr_session_->value.advance_parallel(quota,unused,{1,options_.score_bytes},
+      report.session.progress,report.execution,err,options_.cancellation);
+    const auto cause=err;const auto progress=report.session.progress;error ignored{};
+    if(describe_rs_spr_session(report.session,ignored)){report.session.progress=progress;report.session.attempted=quota!=0;}
+    report.session.total_ns=clock_ns()-started;report.execution.workers_requested=workers;
+    report.execution.serial_fallback=fallback;err=cause;return advanced;
+  };
+  if(workers==1||!quota||before.phase==rs_spr_session_phase::scanned)return serial(false);
+  memory_budget controller{options_.controller_bytes};sampling_batch_options options{};
+  options.memory=&controller;options.workers=workers;options.aggregate_owned_bytes=options_.aggregate_bytes;
+  options.cancellation=options_.cancellation;
+  sampling_executor_plan plan{};if(!sampling_executor::requirements(workers,options,plan,err))return false;
+  error nofit{};
+  if(plan.owned_bytes>controller.limit()||!admission(controller.limit(),false,nofit))return serial(true);
+  sampling_executor executor;if(!executor.initialize(workers,options,err))return false;
+  const auto started=clock_ns();
+  const bool advanced=spr_session_->value.advance_parallel(quota,executor,{workers,options_.score_bytes},
+    report.session.progress,report.execution,err,options_.cancellation);
+  const auto cause=err;const auto progress=report.session.progress;error ignored{};
+  if(describe_rs_spr_session(report.session,ignored)){report.session.progress=progress;report.session.attempted=true;}
+  report.session.total_ns=clock_ns()-started;report.execution.runtime_control_bytes=plan.owned_bytes;
+  report.execution.runtime_stack_bytes=plan.runtime.stack_bytes;err=cause;return advanced;
+}
 bool workspace::finish_rs_spr_session(const char* destination,rs_spr_session_handle handle,rs_fold_handle& result,
     resident_rs_spr_session_report& report,error& err) noexcept {
   if(!valid_rs_spr_session(handle,err))return false;
@@ -561,6 +595,40 @@ bool workspace::advance_rs_descent_session(rs_descent_session_handle handle,uint
   const auto cause=err;const auto progress=observed.progress;error ignored{};
   if(describe_rs_descent_session(observed,ignored)){observed.progress=progress;observed.attempted=batches!=0;}
   observed.total_ns=clock_ns()-start;report=observed;err=cause;return advanced;
+}
+bool workspace::advance_rs_descent_session_parallel(rs_descent_session_handle handle,uint64_t quota,uint32_t workers,
+    resident_rs_descent_parallel_report& report,error& err) noexcept {
+  if(!valid_rs_descent_session(handle,err))return false;
+  if(!workers||workers>64)return fail(err,errc::malformed,0,"RS SPR workers must be in 1..64");
+  rs_spr_descent_session_metrics before{};if(!descent_session_->value.inspect(before,err))return false;
+  if(quota&&before.phase!=rs_spr_descent_session_phase::paused&&before.phase!=rs_spr_descent_session_phase::complete)
+    return fail(err,errc::invalid_graph,0,"RS descent session is terminal, not resumable");
+  report={};timer elapsed{report.execution.total_ns};report.execution.attempted=true;
+  report.execution.workers_requested=workers;
+  const auto serial=[&](bool fallback) noexcept {
+    sampling_executor unused;const auto started=clock_ns();
+    const bool advanced=descent_session_->value.advance_parallel(quota,unused,{1,options_.score_bytes},
+      report.session.progress,report.execution,err,options_.cancellation);
+    const auto cause=err;const auto progress=report.session.progress;error ignored{};
+    if(describe_rs_descent_session(report.session,ignored)){report.session.progress=progress;report.session.attempted=quota!=0;}
+    report.session.total_ns=clock_ns()-started;report.execution.workers_requested=workers;
+    report.execution.serial_fallback=fallback;err=cause;return advanced;
+  };
+  if(workers==1||!quota||before.phase==rs_spr_descent_session_phase::complete)return serial(false);
+  memory_budget controller{options_.controller_bytes};sampling_batch_options options{};
+  options.memory=&controller;options.workers=workers;options.aggregate_owned_bytes=options_.aggregate_bytes;
+  options.cancellation=options_.cancellation;
+  sampling_executor_plan plan{};if(!sampling_executor::requirements(workers,options,plan,err))return false;
+  error nofit{};
+  if(plan.owned_bytes>controller.limit()||!admission(controller.limit(),false,nofit))return serial(true);
+  sampling_executor executor;if(!executor.initialize(workers,options,err))return false;
+  const auto started=clock_ns();
+  const bool advanced=descent_session_->value.advance_parallel(quota,executor,{workers,options_.score_bytes},
+    report.session.progress,report.execution,err,options_.cancellation);
+  const auto cause=err;const auto progress=report.session.progress;error ignored{};
+  if(describe_rs_descent_session(report.session,ignored)){report.session.progress=progress;report.session.attempted=true;}
+  report.session.total_ns=clock_ns()-started;report.execution.runtime_control_bytes=plan.owned_bytes;
+  report.execution.runtime_stack_bytes=plan.runtime.stack_bytes;err=cause;return advanced;
 }
 bool workspace::finish_rs_descent_session(const char* destination,rs_descent_session_handle handle,
     rs_fold_handle& result,resident_rs_descent_session_report& report,error& err) noexcept {

@@ -3025,7 +3025,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       grammar_detail::rs_part_bank_triple_semantics():grammar_detail::rs_part_bank_semantics());return;
   }
   if(kind==command_kind::stats&&(value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_begin_parallel)||
-      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_advance_parallel))){
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_advance_parallel)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_advance_parallel)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_descent_advance_parallel))){
     resolve_expression_command(context,delta,grammar_detail::rs_chart_parallel_semantics());return;
   }
   if(kind==command_kind::stats&&((value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_spr_begin)&&
@@ -3119,6 +3121,20 @@ bool response_numbers(FILE* output, const response_number* fields, size_t count,
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].key, (unsigned long long)fields[i].value) < 0) return false;
   return !newline || fputc('\n', output) != EOF;
+}
+bool spr_execution_response(FILE* output,const char* prefix,const rs_spr_execution_metrics& runtime) noexcept {
+  const response_number fields[]{
+    {"attempted",runtime.attempted},{"prepared",runtime.prepared},{"completed",runtime.completed},
+    {"cancelled",runtime.cancelled},{"serial_fallback",runtime.serial_fallback},
+    {"workers_requested",runtime.workers_requested},{"workers_used",runtime.workers_used},{"lanes_peak",runtime.lanes_peak},
+    {"parallel_tiles",runtime.parallel_tiles},{"serial_tiles",runtime.serial_tiles},{"serial_tail_tiles",runtime.serial_tail_tiles},
+    {"submitted",runtime.submitted},{"succeeded",runtime.succeeded},{"failed",runtime.failed},
+    {"peak_active_jobs",runtime.peak_active_jobs},{"planning_work",runtime.planning_work},{"kernel_work",runtime.kernel_work},
+    {"reduction_work",runtime.reduction_work},{"scratch_peak_bytes",runtime.scratch_peak_bytes},
+    {"runtime_control_bytes",runtime.runtime_control_bytes},{"runtime_stack_bytes",runtime.runtime_stack_bytes},
+    {"joins",runtime.joins},{"drains",runtime.drains},{"joined",runtime.joined},{"drained",runtime.drained},{"total_ns",runtime.total_ns}
+  };
+  return fprintf(output,"%s",prefix)>=0&&response_numbers(output,fields,sizeof fields/sizeof *fields);
 }
 bool part_bank_response_rows(FILE* output,const workspace& owner,const rs_part_bank_stats& bank) noexcept {
   for(uint64_t p=0;p<bank.family.partition_count;++p){
@@ -6097,6 +6113,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_descent_finish||query==grammar_detail::object_query::rs_descent_restore){expected.names=2;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_chart_begin_parallel){expected.names=2;expected.numbers=5;}
     if(query==grammar_detail::object_query::rs_chart_advance_parallel){expected.names=1;expected.numbers=2;}
+    if(query==grammar_detail::object_query::rs_spr_advance_parallel||
+       query==grammar_detail::object_query::rs_descent_advance_parallel){expected.names=1;expected.numbers=2;}
     if(query==grammar_detail::object_query::rs_chart_begin){expected.names=2;expected.numbers=4;}
     if(query==grammar_detail::object_query::rs_chart_advance){expected.names=1;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_chart_status||query==grammar_detail::object_query::rs_chart_drop){expected.names=1;expected.numbers=0;}
@@ -7056,9 +7074,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
-    } else if(kind==command_kind::stats&&query>=grammar_detail::object_query::rs_descent_begin&&
-        query<=grammar_detail::object_query::rs_descent_drop){
+    } else if(kind==command_kind::stats&&((query>=grammar_detail::object_query::rs_descent_begin&&
+        query<=grammar_detail::object_query::rs_descent_drop)||query==grammar_detail::object_query::rs_descent_advance_parallel)){
       rs_descent_session_handle session{};resident_rs_descent_session_report report{};rs_fold_handle fold{};
+      resident_rs_descent_parallel_report parallel{};
+      const bool parallel_command=query==grammar_detail::object_query::rs_descent_advance_parallel;
       if(query==grammar_detail::object_query::rs_descent_begin){
         rs_fold_handle carrier{};rs_spr_descent_limits limits{};
         limits.sweep.reuse_inside=true;limits.sweep.cut_batch=numbers[0];limits.max_sweeps=numbers[1];
@@ -7067,7 +7087,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
            !workspace.begin_rs_descent_session(names[0],carrier,limits,session,report,err))return failed();
       }else{
         if(!workspace.lookup_rs_descent_session(names[0],session,err))return failed();
-        if(query==grammar_detail::object_query::rs_descent_advance){
+        if(parallel_command){
+          if(!numbers[1]||numbers[1]>64){fail(err,errc::malformed,0,"RS SPR workers must be in 1..64");return failed();}
+          if(!workspace.advance_rs_descent_session_parallel(session,numbers[0],uint32_t(numbers[1]),parallel,err))return failed();
+          report=parallel.session;
+        }else if(query==grammar_detail::object_query::rs_descent_advance){
           if(!workspace.advance_rs_descent_session(session,numbers[0],report,err))return failed();
         }else if(query==grammar_detail::object_query::rs_descent_finish){
           if(!workspace.finish_rs_descent_session(names[1],session,fold,report,err))return failed();
@@ -7079,7 +7103,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed; // Count every successful authored command, including passive status/advance0.
       if(output){
         const auto& progress=report.progress;const auto& descent=progress.descent;
-        const char* command=query==grammar_detail::object_query::rs_descent_begin?"rs_descent_begin":
+        const char* command=parallel_command?"rs_descent_advance_parallel":
+          query==grammar_detail::object_query::rs_descent_begin?"rs_descent_begin":
           query==grammar_detail::object_query::rs_descent_advance?"rs_descent_advance":
           query==grammar_detail::object_query::rs_descent_status?"rs_descent_status":
           query==grammar_detail::object_query::rs_descent_finish?"rs_descent_finish":"rs_descent_drop";
@@ -7115,6 +7140,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"result_slot",report.result.slot},{"result_generation",report.result.generation},{"total_ns",report.total_ns}
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
+        if(written>=0&&parallel_command&&!spr_execution_response(output,"rs_descent_execution",parallel.execution))written=-1;
       }
     } else if(kind==command_kind::stats&&(query==grammar_detail::object_query::rs_spr_checkpoint||
         query==grammar_detail::object_query::rs_spr_restore)){
@@ -7155,9 +7181,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
       }
-    } else if(kind==command_kind::stats&&query>=grammar_detail::object_query::rs_spr_begin&&
-        query<=grammar_detail::object_query::rs_spr_drop){
+    } else if(kind==command_kind::stats&&((query>=grammar_detail::object_query::rs_spr_begin&&
+        query<=grammar_detail::object_query::rs_spr_drop)||query==grammar_detail::object_query::rs_spr_advance_parallel)){
       rs_spr_session_handle session{};resident_rs_spr_session_report report{};rs_fold_handle fold{};
+      resident_rs_spr_parallel_report parallel{};
+      const bool parallel_command=query==grammar_detail::object_query::rs_spr_advance_parallel;
       if(query==grammar_detail::object_query::rs_spr_begin){
         rs_fold_handle carrier{};rs_spr_limits limits{};limits.reuse_inside=true;limits.cut_batch=numbers[0];
         limits.work.max_work=__UINT64_MAX__;
@@ -7166,7 +7194,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       }else{
         const auto* name=query==grammar_detail::object_query::rs_spr_finish?names[1]:names[0];
         if(!workspace.lookup_rs_spr_session(name,session,err))return failed();
-        if(query==grammar_detail::object_query::rs_spr_advance){
+        if(parallel_command){
+          if(!numbers[1]||numbers[1]>64){fail(err,errc::malformed,0,"RS SPR workers must be in 1..64");return failed();}
+          if(!workspace.advance_rs_spr_session_parallel(session,numbers[0],uint32_t(numbers[1]),parallel,err))return failed();
+          report=parallel.session;
+        }else if(query==grammar_detail::object_query::rs_spr_advance){
           if(!workspace.advance_rs_spr_session(session,numbers[0],report,err))return failed();
         }else if(query==grammar_detail::object_query::rs_spr_finish){
           if(!workspace.finish_rs_spr_session(names[0],session,fold,report,err))return failed();
@@ -7178,7 +7210,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed; // Count successful RS commands, including passive observations.
       if(output){
         const auto& progress=report.progress;const auto& sweep=progress.sweep;
-        const char* command=query==grammar_detail::object_query::rs_spr_begin?"rs_spr_begin":
+        const char* command=parallel_command?"rs_spr_advance_parallel":
+          query==grammar_detail::object_query::rs_spr_begin?"rs_spr_begin":
           query==grammar_detail::object_query::rs_spr_advance?"rs_spr_advance":
           query==grammar_detail::object_query::rs_spr_status?"rs_spr_status":
           query==grammar_detail::object_query::rs_spr_finish?"rs_spr_finish":"rs_spr_drop";
@@ -7214,6 +7247,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"published",report.published},{"total_ns",report.total_ns}
         };
         if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||fputc('\n',output)==EOF))written=-1;
+        if(written>=0&&parallel_command&&!spr_execution_response(output,"rs_spr_execution",parallel.execution))written=-1;
       }
     } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_spr_descent||
         query==grammar_detail::object_query::rs_spr_descent_reuse)) {
@@ -9076,6 +9110,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_spr_descent_reuse(DEST,CARRIER,MAX_SWEEPS,CUT_BATCH); opt-in inside reuse with batches of 1..64 cuts.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"
+        "rs_spr_advance_parallel(SESSION,MAX_BATCHES,WORKERS); same-batch pattern lanes, ordered totals and frozen WORK.\n"
         "rs_spr_status(SESSION); inspect copied progress, source currentness and resource state.\n"
         "rs_spr_finish(DEST,SESSION); verify the full winner or retain the seed as incomplete.\n"
         "rs_spr_drop(SESSION); retire the search without revoking published outputs.\n"
@@ -9083,6 +9118,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_spr_restore(SESSION,CARRIER,PATH); validate saved computation against an exact owned carrier and resume its frozen WORK cap.\n"
         "rs_descent_begin(SESSION,CARRIER,CUT_BATCH,MAX_SWEEPS); pin repeated full-pattern SPR under one cumulative WORK cap.\n"
         "rs_descent_advance(SESSION,MAX_BATCHES); yield at whole batches or verified promotions; zero is passive.\n"
+        "rs_descent_advance_parallel(SESSION,MAX_BATCHES,WORKERS); same-batch pattern lanes, ordered totals and frozen WORK.\n"
         "rs_descent_status(SESSION); inspect current verified score and active sweep without advancing.\n"
         "rs_descent_finish(SESSION,OUTPUT); publish verified current; only plateau/no-eligible is complete.\n"
         "rs_descent_drop(SESSION); retire the controller without revoking owned results.\n"

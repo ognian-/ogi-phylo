@@ -5,6 +5,8 @@
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
+namespace rs_spr_execution_detail {struct job;}
+struct rs_spr_execution_metrics;
 
 // Per-attempt observations, reset on entry; never stored in the frozen source.
 // Signature is diagnostic only, not proof of embedding/scientific equality.
@@ -641,6 +643,9 @@ class sampling_executor {
   // Accepted kernels finish their bounded tile without sibling cancellation.
   bool run_rs_chart_tiles(rs_chart_execution_detail::job*,size_t,
       rs_chart_execution_metrics&,error&) noexcept;
+  // Concrete preallocated SPR column jobs on the same synchronous scope.
+  bool run_rs_spr_tiles(rs_spr_execution_detail::job*,size_t,
+      rs_spr_execution_metrics&,error&) noexcept;
   // Prescribed/random scored candidates on this SAME prepared pool. Every
   // accepted task joins/drains; callers inspect ordered results even when a
   // later independent candidate fails. Graphs/logs/private budgets stay live.

@@ -33,6 +33,8 @@ class rs_spr_descent_session {
   struct state;
   state* state_{};
   memory_budget* memory_{};
+  bool advance_impl(uint64_t,rs_spr_descent_session_metrics&,error&,ogi::stop_token,
+      rs_spr_execution_detail::context*) noexcept;
  public:
   rs_spr_descent_session() noexcept=default;
   ~rs_spr_descent_session();
@@ -60,6 +62,12 @@ class rs_spr_descent_session {
   // cancel after seed verification returns true/stopped with a copied cause;
   // scientific invalidity returns false/terminal. Tokens are call-scoped.
   bool advance(uint64_t max_batches,rs_spr_descent_session_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Execution is call-scoped; the same owned inner sweep, cumulative cap and
+  // fresh promotion protocol serve serial and parallel advances. Passive
+  // zero/complete observations accept an unprepared executor at any valid
+  // lane count; >1 positive work requires its prepared lane capacity.
+  bool advance_parallel(uint64_t max_batches,sampling_executor&,rs_spr_execution_limits,
+      rs_spr_descent_session_metrics&,rs_spr_execution_metrics&,error&,ogi::stop_token={}) noexcept;
   bool inspect(rs_spr_descent_session_metrics&,error&) const noexcept;
   // Share the last verified carrier into an empty destination, then consume
   // this controller. Complete means plateau/noeligible; early, sweep-limit,

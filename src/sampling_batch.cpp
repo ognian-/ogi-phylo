@@ -17,6 +17,7 @@
 #include "fitch_verify_internal.hpp"
 #include "fitch_generate_internal.hpp"
 #include "rs_chart_execution_internal.hpp"
+#include "rs_spr_execution_internal.hpp"
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -29,6 +30,9 @@ struct job_traits : ogi::planned_io_trait {
 using scope_type = ogi::task_scope<job_traits>;
 using pool_type = ogi::thread_pool<>;
 ogi::task<void,job_traits> run_rs_chart_tile(rs_chart_execution_detail::job* job) {
+  job->run();co_return;
+}
+ogi::task<void,job_traits> run_rs_spr_tile(rs_spr_execution_detail::job* job) {
   job->run();co_return;
 }
 uint64_t add(uint64_t a, uint64_t b) noexcept {
@@ -1098,6 +1102,71 @@ bool sampling_executor::run_rs_chart_tiles(rs_chart_execution_detail::job* jobs,
   }
   if(earliest!=count){err=jobs[earliest].input->problem;return false;}
   if(admission.code!=errc::none){err=admission;return false;}
+  if(s.options.cancellation.stop_requested())report.cancelled=true;
+  return true;
+}
+bool sampling_executor::run_rs_spr_tiles(rs_spr_execution_detail::job* jobs,size_t count,
+    rs_spr_execution_metrics& report,error& err) noexcept {
+  if(!impl_||!impl_->ready||!jobs||!count||count>impl_->capacity||count>64)
+    return fail(err,errc::invalid_graph,0,"RS SPR executor is unprepared or lane capacity is exceeded");
+  auto& s=*impl_;
+  for(size_t i=0;i<count;++i){
+    const auto* lane=jobs[i].input;
+    if(!lane||!jobs[i].active||!jobs[i].peak||!lane->plan||
+       !lane->count||lane->count>lane->stride||lane->status!=rs_spr_execution_detail::lane_status::pending)
+      return fail(err,errc::invalid_graph,i,"RS SPR lane is not a prepared private column span");
+    for(size_t earlier=0;earlier<i;++earlier)if(jobs[earlier].input==lane)
+      return fail(err,errc::invalid_graph,i,"RS SPR lanes cannot share mutable scratch");
+  }
+  report.prepared=true;
+  if(!report.workers_requested)report.workers_requested=s.options.workers;
+  report.runtime_stack_bytes=s.geometry.stack_bytes;
+  if(!checked_add(sizeof(sampling_executor_impl)+16,s.geometry.control_bytes,report.runtime_control_bytes))
+    return fail(err,errc::overflow,0,"RS SPR executor ownership charge overflows");
+  if(s.options.cancellation.stop_requested()){
+    report.cancelled=true;return fail(err,errc::resource_limit,0,"RS SPR executor cancelled before tile admission");
+  }
+  auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
+  const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
+    s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+  if(!reservation||!region)return fail(err,errc::resource_limit,0,"RS SPR scope reservation failed");
+  auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
+  if(!scope)return fail(err,errc::resource_limit,0,"RS SPR scope preparation failed");
+  error admission{};size_t accepted_count{};
+  for(size_t i=0;i<count;++i){
+    const auto accepted=scope->try_spawn([job=jobs+i](){return run_rs_spr_tile(job);});
+    if(!accepted){admission={errc::resource_limit,i,"RS SPR lane admission failed"};break;}
+    ++accepted_count;
+    if(!checked_add(report.submitted,1,report.submitted)){
+      admission={errc::overflow,i,"RS SPR submitted-lane counter overflows"};break;
+    }
+  }
+  // No stop callback cancels accepted siblings. Every admitted synchronous
+  // kernel completes its bounded tile before cancellation is observed again.
+  scope->join();report.joined=true;
+  const bool joined=checked_add(report.joins,1,report.joins);
+  while(s.pool->drain_destroy(s.capacity)){}
+  report.drained=true;const bool drained=checked_add(report.drains,1,report.drains);
+  if(!joined||!drained)return fail(err,errc::overflow,0,"RS SPR join/drain counter overflows");
+  if(accepted_count){
+    if(!checked_add(report.parallel_tiles,1,report.parallel_tiles))
+      return fail(err,errc::overflow,0,"RS SPR parallel-tile counter overflows");
+    if(accepted_count>report.lanes_peak)report.lanes_peak=accepted_count;
+    const auto used=accepted_count<s.options.workers?uint64_t(accepted_count):uint64_t(s.options.workers);
+    if(used>report.workers_used)report.workers_used=used;
+  }
+  size_t earliest=count;
+  for(size_t i=0;i<count;++i){
+    const auto& lane=*jobs[i].input;
+    if(lane.status==rs_spr_execution_detail::lane_status::succeeded){
+      if(!checked_add(report.succeeded,1,report.succeeded))return fail(err,errc::overflow,i,"RS SPR succeeded-lane counter overflows");
+    }else if(lane.status==rs_spr_execution_detail::lane_status::failed){
+      if(!checked_add(report.failed,1,report.failed))return fail(err,errc::overflow,i,"RS SPR failed-lane counter overflows");
+      if(earliest==count)earliest=i;
+    }
+  }
+  if(admission.code!=errc::none){err=admission;return false;}
+  if(earliest!=count){err=jobs[earliest].input->problem;return false;}
   if(s.options.cancellation.stop_requested())report.cancelled=true;
   return true;
 }

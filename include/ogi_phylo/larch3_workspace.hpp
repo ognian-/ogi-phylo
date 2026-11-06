@@ -318,6 +318,14 @@ struct resident_rs_chart_parallel_report {
   resident_rs_chart_session_report session{};
   rs_chart_execution_metrics execution{};
 };
+struct resident_rs_spr_parallel_report {
+  resident_rs_spr_session_report session{};
+  rs_spr_execution_metrics execution{};
+};
+struct resident_rs_descent_parallel_report {
+  resident_rs_descent_session_report session{};
+  rs_spr_execution_metrics execution{};
+};
 struct resident_rs_context_optimize_report {
   rs_fold_handle carrier{},grammar{},result{};
   uint64_t cut{},root_partition{},root_slot{};
@@ -3176,6 +3184,8 @@ class workspace {
   bool lookup_rs_spr_session(const char*,rs_spr_session_handle&,error&) const noexcept;
   bool advance_rs_spr_session(rs_spr_session_handle,uint64_t,
       resident_rs_spr_session_report&,error&) noexcept;
+  bool advance_rs_spr_session_parallel(rs_spr_session_handle,uint64_t,uint32_t workers,
+      resident_rs_spr_parallel_report&,error&) noexcept;
   bool inspect_rs_spr_session(rs_spr_session_handle,resident_rs_spr_session_report&,error&) const noexcept;
   bool finish_rs_spr_session(const char*,rs_spr_session_handle,rs_fold_handle&,
       resident_rs_spr_session_report&,error&) noexcept;
@@ -3192,6 +3202,8 @@ class workspace {
   bool lookup_rs_descent_session(const char*,rs_descent_session_handle&,error&) const noexcept;
   bool advance_rs_descent_session(rs_descent_session_handle,uint64_t,
       resident_rs_descent_session_report&,error&) noexcept;
+  bool advance_rs_descent_session_parallel(rs_descent_session_handle,uint64_t,uint32_t workers,
+      resident_rs_descent_parallel_report&,error&) noexcept;
   bool inspect_rs_descent_session(rs_descent_session_handle,resident_rs_descent_session_report&,error&) const noexcept;
   bool finish_rs_descent_session(const char*,rs_descent_session_handle,rs_fold_handle&,
       resident_rs_descent_session_report&,error&) noexcept;

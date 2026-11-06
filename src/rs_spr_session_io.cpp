@@ -5,13 +5,14 @@
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi/io/owned_readonly_file.hpp>
+#include <ogi/io/binary_cursor.hpp>
+#include <ogi/fnv1a.hpp>
 
 namespace ogi_phylo {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 constexpr uint8_t magic[8]{'L','3','S','P','R','S','T',0};
 constexpr uint8_t ending[8]{'L','3','S','P','E','N','D',0};
-constexpr uint64_t hash_seed=14695981039346656037ULL,hash_prime=1099511628211ULL;
 using metric_member=uint64_t rs_spr_metrics::*;
 // Explicit version1 order, independent of padding, ABI and future members.
 constexpr metric_member fields[]{
@@ -72,45 +73,54 @@ struct archive_input {
     meter.report.mapped_bytes=size;return true;
   }
 };
-uint64_t read64(const uint8_t* p) noexcept {
-  uint64_t value{};for(unsigned i=0;i<8;++i)value|=uint64_t(p[i])<<(8*i);return value;
-}
 struct wire {
-  persistence_meter& meter;native_detail::writer* output{};byte_view input{};uint64_t at{},hash{hash_seed};
-  bool reading{};
+  persistence_meter& meter;bool reading{};ogi::io::binary_cursor transport;
+  static bool write(void* context,ogi::span<const ogi::uint8_t> bytes) noexcept {
+    return static_cast<native_detail::writer*>(context)->raw({bytes.data,size_t(bytes.count)});
+  }
+  wire(persistence_meter& work,native_detail::writer* output) noexcept
+    :meter{work},transport{ogi::io::binary_cursor_mode::write,work.limits.max_bytes,{output,write}}{}
+  wire(persistence_meter& work,byte_view input) noexcept
+    :meter{work},reading{true},transport{{input.data,input.size,input.offset},work.limits.max_bytes}{}
+  uint64_t at() const noexcept {return transport.position();}
+  uint64_t remaining() const noexcept {return transport.remaining();}
+  bool checked(ogi::io::binary_cursor_error result) noexcept {
+    using problem=ogi::io::binary_cursor_error;
+    if(result==problem::none)return true;
+    if(result==problem::sink)return false; // The existing writer owns its precise error.
+    if(result==problem::limit)return fail(meter.err,errc::resource_limit,at(),"RS SPR archive byte limit reached");
+    if(result==problem::truncated)return fail(meter.err,errc::malformed,at(),"RS SPR archive is truncated");
+    return fail(meter.err,errc::invalid_graph,at(),"RS SPR archive bytes are unavailable");
+  }
   bool raw(byte_view& bytes) noexcept {
-    uint64_t next{};
-    if(!checked_add(at,bytes.size,next)||next>meter.limits.max_bytes)
-      return fail(meter.err,errc::resource_limit,at,"RS SPR archive byte limit reached");
-    if(reading&&next>input.size)return fail(meter.err,errc::malformed,at,"RS SPR archive is truncated");
-    if(!meter.take(bytes.size,meter.report.io_work))return false;
-    if(reading)bytes={input.data+size_t(at),bytes.size,input.offset+at};
-    else{
-      if(bytes.size&&!bytes.data)return fail(meter.err,errc::invalid_graph,at,"RS SPR archive bytes are unavailable");
-      for(size_t i=0;i<bytes.size;++i)hash=(hash^bytes.data[i])*hash_prime;
-      if(!output->raw(bytes))return false;
-    }
-    at=next;if(!reading)meter.report.bytes=at;return true;
+    if(!checked(transport.preflight(bytes.size))||!meter.take(bytes.size,meter.report.io_work))return false;
+    ogi::io::binary_slice value{bytes.data,bytes.size,bytes.offset};
+    if(!checked(transport.raw(value)))return false;
+    if(reading)bytes={value.data,value.size,value.offset};else meter.report.bytes=at();
+    return true;
   }
   bool integer(uint64_t& value) noexcept {
-    uint8_t encoded[8]{};
-    if(!reading)for(unsigned i=0;i<8;++i)encoded[i]=uint8_t(value>>(8*i));
-    byte_view bytes{encoded,8};if(!raw(bytes))return false;
-    if(reading)value=read64(bytes.data);
+    if(!checked(transport.preflight(8))||!meter.take(8,meter.report.io_work)||!checked(transport.fixed64(value)))return false;
+    if(!reading)meter.report.bytes=at();
+    return true;
+  }
+  bool small_integer(ogi::uint16_t& value) noexcept {
+    if(!checked(transport.preflight(2))||!meter.take(2,meter.report.io_work)||!checked(transport.fixed16(value)))return false;
+    if(!reading)meter.report.bytes=at();
     return true;
   }
   bool same(uint64_t expected,uint64_t& phase) noexcept {
     uint64_t value=expected;if(!integer(value)||!meter.take(1,phase))return false;
-    return value==expected||fail(meter.err,errc::malformed,at-8,"RS SPR archive field differs from its exact carrier or version");
+    return value==expected||fail(meter.err,errc::malformed,at()-8,"RS SPR archive field differs from its exact carrier or version");
   }
   bool exact(byte_view expected,uint64_t& phase) noexcept {
     byte_view actual=expected;if(!raw(actual)||!meter.take(expected.size,phase))return false;
     return !expected.size||!memcmp(actual.data,expected.data,expected.size)||
-      fail(meter.err,errc::malformed,at-expected.size,"RS SPR archive carrier bytes differ");
+      fail(meter.err,errc::malformed,at()-expected.size,"RS SPR archive carrier bytes differ");
   }
   bool named(byte_view expected) noexcept {
     if(expected.size>meter.limits.max_record_bytes)
-      return fail(meter.err,errc::resource_limit,at,"RS SPR archive name/reference record limit reached");
+      return fail(meter.err,errc::resource_limit,at(),"RS SPR archive name/reference record limit reached");
     return same(expected.size,meter.report.identity_work)&&exact(expected,meter.report.identity_work);
   }
   bool tag(uint64_t value) noexcept {return same(value,meter.report.structure_work);}
@@ -282,20 +292,21 @@ bool plane(wire& codec,uint64_t tag,uint64_t n,uint64_t classes,uint64_t tile,
      (!width&&(ready||recorded_charge))||
      (width&&(!checked_mul(count,width,payload)||!checked_add(payload,16,charge)||charge!=recorded_charge))||
      count>__SIZE_MAX__||payload>codec.meter.limits.max_bytes||
-     (codec.reading&&payload>codec.input.size-codec.at))
-    return fail(codec.meter.err,errc::malformed,codec.at,"RS SPR saved cache geometry is invalid");
+     (codec.reading&&payload>codec.remaining()))
+    return fail(codec.meter.err,errc::malformed,codec.at(),"RS SPR saved cache geometry is invalid");
   if(codec.reading&&width){
     if(!query||!codec.meter.take(count,codec.meter.report.rebuild_work))return false;
     if(!(width==2?small.resize(size_t(count),codec.meter.err):wide.resize(size_t(count),codec.meter.err)))return false;
   }
   if(!codec.reading&&!wide.empty()&&!small.empty())
-    return fail(codec.meter.err,errc::invalid_graph,codec.at,"RS SPR saved cache has two active owners");
+    return fail(codec.meter.err,errc::invalid_graph,codec.at(),"RS SPR saved cache has two active owners");
   for(uint64_t i=0;i<count;++i){
     if(!codec.meter.take(1,codec.meter.report.cache_work))return false;
     uint64_t value=codec.reading?0:width==2?small[size_t(i)]:wide[size_t(i)];
-    uint8_t bytes[8]{};if(!codec.reading)for(unsigned b=0;b<width;++b)bytes[b]=uint8_t(value>>(8*b));
-    byte_view encoded{bytes,size_t(width)};if(!codec.raw(encoded))return false;
-    if(codec.reading){value=0;for(unsigned b=0;b<width;++b)value|=uint64_t(encoded.data[b])<<(8*b);}
+    if(width==2){
+      auto narrow=ogi::uint16_t(value);if(!codec.small_integer(narrow))return false;
+      if(codec.reading)value=narrow;
+    }else if(!codec.integer(value))return false;
     const auto col=i%tile,block=i/cells;const bool actual=block*tile+col<classes;
     if((actual&&(!(value&15)||(value>>4)>n))||(!actual&&value))
       return fail(codec.meter.err,errc::malformed,i,"RS SPR saved cache cell or padding is invalid");
@@ -369,9 +380,10 @@ bool rs_spr_session::checkpoint(const char* path,memory_budget& io,rs_spr_persis
          e.frozen_cache,e.frozen_small_cache,s.progress.sweep.frozen_cache_bytes,s.progress.sweep.frozen_cache_ready,nullptr)||
        !plane(codec,7,s.whole.nodes.size(),s.progress.sweep.classes,s.progress.sweep.max_tile_classes,
          e.frozen_outside_cache,e.frozen_outside_small,s.progress.sweep.frozen_outside_cache_bytes,s.progress.sweep.frozen_outside_cache_ready,nullptr))return false;
-    uint8_t trailer[24]{};const uint64_t values[]{codec.at,codec.hash};
-    for(unsigned j=0;j<2;++j)for(unsigned i=0;i<8;++i)trailer[j*8+i]=uint8_t(values[j]>>(8*i));
-    memcpy(trailer+16,ending,8);byte_view tail{trailer,sizeof trailer};
+    ogi::io::binary_trailer trailer{};
+    if(ogi::io::make_binary_trailer(codec.at(),codec.transport.hash(),{ending,8},trailer)!=ogi::io::binary_cursor_error::none)
+      return fail(err,errc::invalid_graph,codec.at(),"RS SPR archive trailer could not encode");
+    byte_view tail{trailer.bytes,sizeof trailer.bytes};
     if(!codec.raw(tail)||!output.finish()||!meter.take(0,report.io_work)||!file.publish_no_replace(err))return false;
     report.completed=report.published=true;return true;
   }();
@@ -395,17 +407,18 @@ bool rs_spr_session::restore(const rs_fold& source,const char* path,memory_budge
     archive_input input{};
     if(!meter.take(0,report.io_work)||!input.open(path,meter))return false;
     const auto mapped=input.file.view();const byte_view bytes{mapped.data,mapped.count};
-    const auto body=bytes.size-24;const auto* trailer=bytes.data+body;
+    const auto body=bytes.size-24;ogi::io::binary_frame frame{};
     if(!meter.take(24,report.io_work))return false;
-    if(read64(trailer)!=body||memcmp(trailer+16,ending,8))return fail(err,errc::malformed,body,"RS SPR archive trailer length or magic differs");
-    uint64_t hash=hash_seed;
+    if(ogi::io::inspect_binary_trailer({bytes.data,bytes.size,bytes.offset},{ending,8},frame)!=ogi::io::binary_cursor_error::none)
+      return fail(err,errc::malformed,body,"RS SPR archive trailer length or magic differs");
+    uint64_t hash=ogi::fnv1a_init();
     for(size_t at=0;at<body;){
       const auto count=body-at<4096?body-at:size_t(4096);if(!meter.take(count,report.io_work))return false;
-      for(size_t i=0;i<count;++i)hash=(hash^bytes.data[at+i])*hash_prime;
+      hash=ogi::fnv1a_fold(hash,reinterpret_cast<const char*>(bytes.data+at),count);
       at+=count;
     }
-    if(hash!=read64(trailer+8))return fail(err,errc::malformed,body,"RS SPR archive integrity check failed");
-    report.integrity_checked=true;wire codec{meter,nullptr,{bytes.data,body,bytes.offset},0,hash_seed,true};
+    if(hash!=frame.expected_hash)return fail(err,errc::malformed,body,"RS SPR archive integrity check failed");
+    report.integrity_checked=true;wire codec{meter,{frame.body.data,frame.body.size,frame.body.offset}};
     byte_view signature{magic,8};if(!codec.exact(signature,report.structure_work)||!codec.same(1,report.structure_work)||!codec.tag(1))return false;
     uint64_t config[8]{};for(auto& value:config)if(!codec.integer(value))return false;
     report.saved_query_limit_bytes=config[0];
@@ -422,7 +435,7 @@ bool rs_spr_session::restore(const rs_fold& source,const char* path,memory_budge
     saved.sweep.status=rs_status::incomplete;
     for(auto member:fields)if(!codec.integer(saved.sweep.*member))return false;
     uint64_t flags{};if(!codec.integer(flags))return false;
-    if((flags&7)!=7||(flags&~uint64_t(31)))return fail(err,errc::malformed,codec.at,"RS SPR archive flags are invalid");
+    if((flags&7)!=7||(flags&~uint64_t(31)))return fail(err,errc::malformed,codec.at(),"RS SPR archive flags are invalid");
     saved.sweep.prepared=saved.sweep.seed_verified=saved.sweep.reuse_enabled=true;
     saved.sweep.frozen_cache_ready=flags&8;saved.sweep.frozen_outside_cache_ready=flags&16;
     if(!carrier_identity(codec,source))return false;
@@ -443,8 +456,8 @@ bool rs_spr_session::restore(const rs_fold& source,const char* path,memory_budge
          e.frozen_cache,e.frozen_small_cache,saved.sweep.frozen_cache_bytes,saved.sweep.frozen_cache_ready,&query)||
        !plane(codec,7,s.whole.nodes.size(),saved.sweep.classes,saved.sweep.max_tile_classes,
          e.frozen_outside_cache,e.frozen_outside_small,saved.sweep.frozen_outside_cache_bytes,saved.sweep.frozen_outside_cache_ready,&query))return false;
-    if(query.scratch_current()-base!=saved.sweep.reuse_buffer_bytes||codec.at!=body)
-      return fail(err,errc::malformed,codec.at,"RS SPR archive scratch charge or exact extent differs");
+    if(query.scratch_current()-base!=saved.sweep.reuse_buffer_bytes||codec.at()!=body)
+      return fail(err,errc::malformed,codec.at(),"RS SPR archive scratch charge or exact extent differs");
     if(!meter.take(0,report.structure_work)||!input.finish(err))return false;
     report.bytes=bytes.size;return true;
   }();
@@ -495,13 +508,13 @@ bool score_record(wire& codec,rs_score_metrics& value) noexcept {
   if(!codec.integer(status)||!codec.integer(resolution)||!codec.integer(flags)||
      !codec.same(sizeof score_fields/sizeof *score_fields,codec.meter.report.structure_work))return false;
   if(status>uint64_t(rs_status::unsupported)||resolution>uint64_t(rs_resolution::fixed_binary)||(flags&~uint64_t{3}))
-    return fail(codec.meter.err,errc::malformed,codec.at,"RS descent saved verification state is invalid");
+    return fail(codec.meter.err,errc::malformed,codec.at(),"RS descent saved verification state is invalid");
   if(codec.reading){value.status=rs_status(status);value.resolution=rs_resolution(resolution);
     value.prepared=flags&1;value.completed=flags&2;}
   for(auto member:score_fields)if(!codec.integer(value.*member))return false;
   if((value.completed&&(!value.prepared||value.status!=rs_status::complete||value.ua_score>value.score))||
      (!value.completed&&(value.score||value.ua_score)))
-    return fail(codec.meter.err,errc::malformed,codec.at,"RS descent saved verification flags and totals disagree");
+    return fail(codec.meter.err,errc::malformed,codec.at(),"RS descent saved verification flags and totals disagree");
   return true;
 }
 bool sweep_record(wire& codec,rs_spr_metrics& value) noexcept {
@@ -509,7 +522,7 @@ bool sweep_record(wire& codec,rs_spr_metrics& value) noexcept {
   if(!codec.integer(status)||!codec.integer(flags)||
      !codec.same(sizeof fields/sizeof *fields,codec.meter.report.structure_work))return false;
   if(status>uint64_t(rs_status::unsupported)||(flags&~uint64_t{2047}))
-    return fail(codec.meter.err,errc::malformed,codec.at,"RS descent saved sweep state is invalid");
+    return fail(codec.meter.err,errc::malformed,codec.at(),"RS descent saved sweep state is invalid");
   if(codec.reading){
     value.status=rs_status(status);value.prepared=flags&1;value.seed_verified=flags&2;
     value.completed=flags&4;value.verified=flags&8;value.improved=flags&16;value.plateau=flags&32;
@@ -581,15 +594,15 @@ bool topology_record(wire& codec,rs_context_detail::fixed_tree& tree,uint64_t ex
   if(n!=expected_nodes||!n||n>__SIZE_MAX__||!checked_mul(n,40,node_bytes)||
      !checked_mul(n-1,8,edge_bytes)||!checked_add(node_bytes,edge_bytes,minimum)||
      !checked_add(minimum,8,minimum)||
-     (codec.reading&&minimum>codec.input.size-codec.at))
-    return fail(codec.meter.err,errc::malformed,codec.at,"RS descent saved current topology dimensions differ");
+     (codec.reading&&minimum>codec.remaining()))
+    return fail(codec.meter.err,errc::malformed,codec.at(),"RS descent saved current topology dimensions differ");
   if(codec.reading&&(!codec.meter.take(n,codec.meter.report.rebuild_work)||!tree.nodes.resize(size_t(n),codec.meter.err)))return false;
   for(auto& node:tree.nodes){
     if(!codec.integer(node.source)||!codec.integer(node.parent)||!codec.integer(node.logical_leaf)||
        !codec.integer(node.children_begin)||!codec.integer(node.child_count))return false;
   }
   uint64_t count=tree.children.size();if(!codec.integer(count))return false;
-  if(count!=n-1)return fail(codec.meter.err,errc::malformed,codec.at,"RS descent saved current child count differs");
+  if(count!=n-1)return fail(codec.meter.err,errc::malformed,codec.at(),"RS descent saved current child count differs");
   if(codec.reading&&(!codec.meter.take(count,codec.meter.report.rebuild_work)||!tree.children.resize(size_t(count),codec.meter.err)))return false;
   for(auto& value:tree.children)if(!codec.integer(value))return false;
   return true;
@@ -724,9 +737,10 @@ bool rs_spr_descent_session::checkpoint(const char* path,memory_budget& io,rs_sp
            e.frozen_outside_cache,e.frozen_outside_small,a.progress.sweep.frozen_outside_cache_bytes,
            a.progress.sweep.frozen_outside_cache_ready,nullptr))return false;
     }
-    uint8_t trailer[24]{};const uint64_t values[]{codec.at,codec.hash};
-    for(unsigned j=0;j<2;++j)for(unsigned i=0;i<8;++i)trailer[j*8+i]=uint8_t(values[j]>>(8*i));
-    memcpy(trailer+16,descent_ending,8);byte_view tail{trailer,sizeof trailer};
+    ogi::io::binary_trailer trailer{};
+    if(ogi::io::make_binary_trailer(codec.at(),codec.transport.hash(),{descent_ending,8},trailer)!=ogi::io::binary_cursor_error::none)
+      return fail(err,errc::invalid_graph,codec.at(),"RS SPR archive trailer could not encode");
+    byte_view tail{trailer.bytes,sizeof trailer.bytes};
     if(!codec.raw(tail)||!output.finish()||!meter.take(0,stored.io_work)||!file.publish_no_replace(err))return false;
     stored.completed=stored.published=true;return true;
   }();
@@ -759,20 +773,20 @@ bool rs_spr_descent_session::restore(const rs_fold& basis,const char* path,const
     archive_input input{};
     if(!meter.take(0,stored.io_work)||!input.open(path,meter))return false;
     const auto mapped=input.file.view();const byte_view bytes{mapped.data,mapped.count};
-    const auto body=bytes.size-24;const auto* trailer=bytes.data+body;
+    const auto body=bytes.size-24;ogi::io::binary_frame archive_frame{};
     if(!meter.take(24,stored.io_work))return false;
-    if(read64(trailer)!=body||memcmp(trailer+16,descent_ending,8))
+    if(ogi::io::inspect_binary_trailer({bytes.data,bytes.size,bytes.offset},{descent_ending,8},archive_frame)!=ogi::io::binary_cursor_error::none)
       return fail(err,errc::malformed,body,"RS descent archive trailer length or magic differs");
-    uint64_t hash=hash_seed;
+    uint64_t hash=ogi::fnv1a_init();
     for(size_t at=0;at<body;){
       const auto count=body-at<4096?body-at:size_t(4096);
       if(!meter.take(count,stored.io_work))return false;
-      for(size_t i=0;i<count;++i)hash=(hash^bytes.data[at+i])*hash_prime;
+      hash=ogi::fnv1a_fold(hash,reinterpret_cast<const char*>(bytes.data+at),count);
       at+=count;
     }
-    if(hash!=read64(trailer+8))return fail(err,errc::malformed,body,"RS descent archive integrity check failed");
+    if(hash!=archive_frame.expected_hash)return fail(err,errc::malformed,body,"RS descent archive integrity check failed");
     stored.integrity_checked=true;
-    wire codec{meter,nullptr,{bytes.data,body,bytes.offset},0,hash_seed,true};
+    wire codec{meter,{archive_frame.body.data,archive_frame.body.size,archive_frame.body.offset}};
     byte_view signature{descent_magic,8};
     if(!codec.exact(signature,stored.structure_work)||!codec.same(1,stored.structure_work)||!codec.tag(1))return false;
     uint64_t config[16]{};for(auto& value:config)if(!codec.integer(value))return false;
@@ -790,7 +804,7 @@ bool rs_spr_descent_session::restore(const rs_fold& basis,const char* path,const
     stored.search_limits=report.search_limits.sweep;
     if(!codec.tag(2))return false;
     uint64_t outer[3]{};for(auto& value:outer)if(!codec.integer(value))return false;
-    if(outer[2]>1)return fail(err,errc::malformed,codec.at,"RS descent archive active flag differs");
+    if(outer[2]>1)return fail(err,errc::malformed,codec.at(),"RS descent archive active flag differs");
     if(!codec.same(sizeof descent_fields/sizeof *descent_fields,stored.structure_work))return false;
     rs_spr_descent_session_metrics saved{};saved.phase=rs_spr_descent_session_phase::paused;
     saved.advances=outer[0];saved.completed_batches=outer[1];saved.active_sweep=outer[2];
@@ -802,7 +816,7 @@ bool rs_spr_descent_session::restore(const rs_fold& basis,const char* path,const
        total.sites!=basis.observations().site_count()||total.logical_leaves!=basis.observations().leaf_count()||
        total.work>config[3]||total.classes>config[4]||
        (total.improvements&&total.retained_budget==0))
-      return fail(err,errc::malformed,codec.at,"RS descent archive current dimensions or role are invalid");
+      return fail(err,errc::malformed,codec.at(),"RS descent archive current dimensions or role are invalid");
     if(!codec.tag(3)||!sweep_record(codec,total.last_sweep)||!carrier_identity(codec,basis))return false;
     stored.carrier_matched=true;
     rs_context_detail::fixed_tree topology{io};
@@ -918,7 +932,7 @@ bool rs_spr_descent_session::restore(const rs_fold& basis,const char* path,const
 
     if(!codec.tag(6))return false;
     uint64_t active{};if(!codec.integer(active))return false;
-    if(active!=outer[2])return fail(err,errc::malformed,codec.at,"RS descent saved active presence differs");
+    if(active!=outer[2])return fail(err,errc::malformed,codec.at(),"RS descent saved active presence differs");
     if(active){
       if(!codec.tag(1))return false;
       uint64_t config_active[8]{};for(auto& value:config_active)if(!codec.integer(value))return false;
@@ -927,7 +941,7 @@ bool rs_spr_descent_session::restore(const rs_fold& basis,const char* path,const
          config_active[0]!=query.limit()||config_active[1]!=config[3]-(d.work-d.last_sweep.work)||
          config_active[2]!=config[4]||config_active[3]!=config[5]||config_active[4]!=config[6]||
          config_active[5]!=config[7]||config_active[6]!=config[8]||config_active[7]!=s.current.root())
-        return fail(err,errc::malformed,codec.at,"RS descent saved active limits differ from the frozen remainder");
+        return fail(err,errc::malformed,codec.at(),"RS descent saved active limits differ from the frozen remainder");
       stored.search_limits={.work={config_active[1]},.max_classes=config_active[2],.tile_classes=config_active[3],
         .max_cuts=config_active[4],.max_moves=config_active[5],.reuse_inside=true,.cut_batch=config_active[6]};
       if(!codec.tag(2))return false;
@@ -938,7 +952,7 @@ bool rs_spr_descent_session::restore(const rs_fold& basis,const char* path,const
       saved_active.sweep.status=rs_status::incomplete;
       for(auto member:fields)if(!codec.integer(saved_active.sweep.*member))return false;
       uint64_t flags{};if(!codec.integer(flags))return false;
-      if((flags&7)!=7||(flags&~uint64_t(31)))return fail(err,errc::malformed,codec.at,"RS descent saved active flags differ");
+      if((flags&7)!=7||(flags&~uint64_t(31)))return fail(err,errc::malformed,codec.at(),"RS descent saved active flags differ");
       saved_active.sweep.prepared=saved_active.sweep.seed_verified=saved_active.sweep.reuse_enabled=true;
       saved_active.sweep.frozen_cache_ready=flags&8;saved_active.sweep.frozen_outside_cache_ready=flags&16;
       if(!carrier_identity(codec,s.current))return false;
@@ -961,11 +975,11 @@ bool rs_spr_descent_session::restore(const rs_fold& basis,const char* path,const
            e.frozen_outside_cache,e.frozen_outside_small,saved_active.sweep.frozen_outside_cache_bytes,
            saved_active.sweep.frozen_outside_cache_ready,&query))return false;
       if(query.scratch_current()-base!=saved_active.sweep.reuse_buffer_bytes)
-        return fail(err,errc::malformed,codec.at,"RS descent restored active scratch charge differs");
+        return fail(err,errc::malformed,codec.at(),"RS descent restored active scratch charge differs");
       s.progress.active=saved_active;s.accounted=saved_active.sweep;s.accounted_batches=saved_active.completed_batches;
       stored.session=saved_active;
     }
-    if(codec.at!=body)return fail(err,errc::malformed,codec.at,"RS descent archive exact extent differs");
+    if(codec.at()!=body)return fail(err,errc::malformed,codec.at(),"RS descent archive exact extent differs");
     if(!descent_boundary(s.current,s.limits,s.progress,meter))return false;
     if(!meter.take(0,stored.structure_work)||!input.finish(err))return false;
     stored.bytes=bytes.size;return true;

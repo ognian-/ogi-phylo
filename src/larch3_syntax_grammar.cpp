@@ -86,6 +86,8 @@ constexpr atom rs_descent_finish_keyword{atom_kind::literal,{"rs_descent_finish"
 constexpr atom rs_descent_drop_keyword{atom_kind::literal,{"rs_descent_drop",15}};
 constexpr atom rs_chart_begin_keyword{atom_kind::literal,{"rs_chart_begin",14}};
 constexpr atom rs_chart_begin_parallel_keyword{atom_kind::literal,{"rs_chart_begin_parallel",23}};
+constexpr atom rs_spr_advance_parallel_keyword{atom_kind::literal,{"rs_spr_advance_parallel",23}};
+constexpr atom rs_descent_advance_parallel_keyword{atom_kind::literal,{"rs_descent_advance_parallel",27}};
 constexpr atom rs_chart_advance_parallel_keyword{atom_kind::literal,{"rs_chart_advance_parallel",25}};
 constexpr atom rs_chart_advance_keyword{atom_kind::literal,{"rs_chart_advance",16}};
 constexpr atom rs_chart_status_keyword{atom_kind::literal,{"rs_chart_status",15}};
@@ -717,6 +719,8 @@ constexpr atom rs_chart_begin_arguments[]{rs_chart_begin_keyword,opening,range_n
 constexpr atom rs_descent_advance_arguments[]{rs_descent_advance_keyword,opening,range_name0,comma,expression0,closing};
 constexpr atom rs_chart_advance_arguments[]{rs_chart_advance_keyword,opening,range_name0,comma,expression0,closing};
 constexpr atom rs_chart_begin_parallel_arguments[]{rs_chart_begin_parallel_keyword,opening,range_name0,comma,range_name1,comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,expression4,closing};
+constexpr atom rs_spr_advance_parallel_arguments[]{rs_spr_advance_parallel_keyword,opening,range_name0,comma,expression0,comma,expression1,closing};
+constexpr atom rs_descent_advance_parallel_arguments[]{rs_descent_advance_parallel_keyword,opening,range_name0,comma,expression0,comma,expression1,closing};
 constexpr atom rs_chart_advance_parallel_arguments[]{rs_chart_advance_parallel_keyword,opening,range_name0,comma,expression0,comma,expression1,closing};
 constexpr atom rs_descent_status_arguments[]{rs_descent_status_keyword,opening,range_name0,closing};
 constexpr atom rs_chart_status_arguments[]{rs_chart_status_keyword,opening,range_name0,closing};
@@ -791,6 +795,11 @@ constexpr production rs_descent_drop_alternatives[]{
 constexpr uint32_t rs_chart_begin_syntax_id=253,rs_chart_advance_syntax_id=254,rs_chart_status_syntax_id=255,
   rs_chart_finish_syntax_id=256,rs_chart_drop_syntax_id=257;
 constexpr uint32_t rs_chart_begin_parallel_syntax_id=258,rs_chart_advance_parallel_syntax_id=259;
+constexpr uint32_t rs_spr_advance_parallel_syntax_id=260,rs_descent_advance_parallel_syntax_id=261;
+constexpr production rs_spr_advance_parallel_alternatives[]{
+  {rs_spr_advance_parallel_syntax_id,uint64_t{1}<<(stats_kind-1),rs_spr_advance_parallel_arguments,8}};
+constexpr production rs_descent_advance_parallel_alternatives[]{
+  {rs_descent_advance_parallel_syntax_id,uint64_t{1}<<(stats_kind-1),rs_descent_advance_parallel_arguments,8}};
 constexpr production rs_chart_begin_parallel_alternatives[]{
   {rs_chart_begin_parallel_syntax_id,uint64_t{1}<<(stats_kind-1),rs_chart_begin_parallel_arguments,16}};
 constexpr production rs_chart_begin_parallel_prefix[]{
@@ -941,6 +950,10 @@ constexpr expression_operation expression_operations[]{
     "expected rs_descent_finish(SESSION, OUTPUT)",2,object_query::rs_descent_finish},
   {rs_descent_drop_syntax_id,stats_kind,{rs_descent_drop_alternatives,1,true},
     "expected rs_descent_drop(SESSION)",1,object_query::rs_descent_drop},
+  {rs_spr_advance_parallel_syntax_id,stats_kind,{rs_spr_advance_parallel_alternatives,1,true},
+    "expected rs_spr_advance_parallel(SESSION, MAX_BATCHES, WORKERS)",1,object_query::rs_spr_advance_parallel},
+  {rs_descent_advance_parallel_syntax_id,stats_kind,{rs_descent_advance_parallel_alternatives,1,true},
+    "expected rs_descent_advance_parallel(SESSION, MAX_BATCHES, WORKERS)",1,object_query::rs_descent_advance_parallel},
   {rs_chart_advance_parallel_syntax_id,stats_kind,{rs_chart_advance_parallel_alternatives,1,true},
     "expected rs_chart_advance_parallel(SESSION, COMPLETED_PREFIX_QUOTA, WORKERS)",1,object_query::rs_chart_advance_parallel},
   {rs_chart_begin_syntax_id,stats_kind,{rs_chart_begin_alternatives,1,true},
@@ -1091,7 +1104,9 @@ constexpr production expression_spr_session_prefix[]{
   {rs_chart_drop_syntax_id,0,rs_chart_drop_arguments,1}
 };
 constexpr production expression_chart_parallel_prefix[]{
-  {rs_chart_advance_parallel_syntax_id,0,rs_chart_advance_parallel_arguments,1}
+  {rs_chart_advance_parallel_syntax_id,0,rs_chart_advance_parallel_arguments,1},
+  {rs_spr_advance_parallel_syntax_id,0,rs_spr_advance_parallel_arguments,1},
+  {rs_descent_advance_parallel_syntax_id,0,rs_descent_advance_parallel_arguments,1}
 };
 // Local authored groups retain the existing per-description matcher limits.
 // Selection only routes a keyword; each operation's existing WHOLE grammar still
@@ -1103,7 +1118,7 @@ constexpr syntax_description expression_keyword_groups[]{
   {expression_bank_prefix,12,false},
   {expression_stream_prefix,sizeof expression_stream_prefix/sizeof *expression_stream_prefix,false},
   {expression_spr_session_prefix,sizeof expression_spr_session_prefix/sizeof *expression_spr_session_prefix,false},
-  {expression_chart_parallel_prefix,1,false}
+  {expression_chart_parallel_prefix,3,false}
 };
 status select_expression_operation(token_stream const& words,
     const expression_operation*& output) noexcept {
@@ -3512,6 +3527,8 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_descent_checkpoint:return "expected rs_descent_checkpoint(SESSION, PATH)";
     case object_query::rs_descent_restore:return "expected rs_descent_restore(SESSION, BASIS, PATH)";
     case object_query::rs_chart_begin_parallel:return "expected rs_chart_begin_parallel(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP, WORKERS)";
+    case object_query::rs_spr_advance_parallel:return "expected rs_spr_advance_parallel(SESSION, MAX_BATCHES, WORKERS)";
+    case object_query::rs_descent_advance_parallel:return "expected rs_descent_advance_parallel(SESSION, MAX_BATCHES, WORKERS)";
     case object_query::rs_chart_advance_parallel:return "expected rs_chart_advance_parallel(SESSION, COMPLETED_PREFIX_QUOTA, WORKERS)";
     case object_query::rs_chart_begin:return "expected rs_chart_begin(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP)";
     case object_query::rs_chart_advance:return "expected rs_chart_advance(SESSION, COMPLETED_PREFIX_QUOTA)";
