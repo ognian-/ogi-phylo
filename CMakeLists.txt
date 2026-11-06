@@ -1359,3 +1359,10 @@ if(TARGET test_rs_spr_parallel)
   target_link_options(test_rs_spr_parallel PRIVATE "LINKER:--wrap=malloc")
   set_tests_properties(test_rs_spr_parallel PROPERTIES TIMEOUT 420)
 endif()
+
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND TARGET test_rs_chart_builder)
+add_test(NAME ogi_phylo_larch3_rs_chart_builder_cli
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_chart_builder_cli.py
+    --larch3 $<TARGET_FILE:larch3> --provider $<TARGET_FILE:test_rs_chart_builder>)
+set_tests_properties(ogi_phylo_larch3_rs_chart_builder_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 3600)
+endif()
