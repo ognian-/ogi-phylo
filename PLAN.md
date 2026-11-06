@@ -1,5 +1,11 @@
 # ogi-phylo / larch 3 development plan
 
+## C323 / App355 — selected final substantial campaign
+
+The final selected RS milestone accumulates actual sampled SPR donors in one atomic BANK/conditional-builder/completed-RNG transaction. Preserve the explicit mandatory trunk and genuine BANK requirements while allowing optional clades to disappear; retain useful neutral/worse donors without a per-donor gain filter. Reuse existing scoring/BnB/parallel kernels, persist paired identity and continuation, and keep old searches pinned. Whole-pattern observations, TOTAL/UA, owned outputs and honest failure/budget distinctions remain required; no forced biological or timing win.
+
+[Shared selected scope](../ckit/PLAN.md), [actual ledger](../ogi-phylo-results/ten314-state.json), [selection and verification](../ogi-phylo-results/campaign323-larch355.jcw22zf3/selection.json).
+
 ## App354 / C322 — qualified retained conditional language
 
 Production now contains a frozen mandatory common trunk with a general optional leaf-port layer. A parent context references an optional child only when it exists; an absent child contributes complete ordinary source context. Exact canonical annotations deduplicate contexts and define active count/rank/DFS without dormant-choice multiplicity. Optional ports have mandatory parents and no selected descendants; multiple siblings and mandatory ancestors are supported within this family.
