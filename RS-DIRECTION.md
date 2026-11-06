@@ -1,5 +1,19 @@
 # Larch 3 RS implementation direction
 
+## App354 application — active conditional choices and whole-verified outputs
+
+The implemented source frontier extends the retained chart language to compatible donors missing selected optional clades. Keep the mandatory trunk explicit, replace actual selected descendants by references, and deduplicate the complete annotated contexts. Canonical DFS visits only reached ports; absent optional ports have no frame or rank digit. Bounds range over every legitimate completion, and strict TOTAL improvement requires a fresh whole witness.
+
+Retain raw source indexes and immutable D/C compilation reuse while charging canonical comparison, metadata, staged overlap and the private O(all-records) search projection. No previous numerical planes, pruning or exhausted history qualify a new domain. Distinct conditional persistence reconstructs current logical identity and verified continuation under frozen independent caps. Full RS/scaling and non-ML/NN parity remain unfinished; the next scope remains unselected until Root closes this qualified campaign.
+
+Full-pattern science qualifies the explicit M907/O902 language with source-count growth3→4→5 and activewords1→2→3. Word totals are1606/1612/1616,all UA0. First append D=[1],C=[0,1]; second D=[0],C=[0], revisions[3,2],60 compiled nodes shared/1,195 new and1,188,096Bdomain peak. Old v1 WORK12,618,335 is unchanged; fresh/restored v3 WORK12,963,075 completes immediately at root_bound 1606/UA0/rank0. All4 advance calls use0 workers/0 parallel tiles/0 workdelta. Six whole verifiers each compare1,110 weighted vectors and17,852,091 masks; retained/reloaded checkpoints are byte-exact source 0. No biological,timing,unrestricted-optimum or actual science four-lane claim follows.
+
+C322/App354 is the **qualified ninth campaign** of the exact-ten batch. The actual ledger is authoritative; Root records ninth credit only after closing documents and audit. C323/App355 remains unselected until Root closes C322. Final accumulated whole-batch ASan/UBSan remains mandatory before ten actual completions.
+
+The six independent verifiers freshly re-sum full weighted vectors and preserve observations; fresh_native_rows_compared=false, so no new native per-class vector comparison is claimed. Science restores a builder and starts a fresh search; unfinished-session continuation is qualified separately by bounded unit/CLI originals.
+
+[Qualification](../ogi-phylo-results/campaign322-larch354.sr5jm40x/qualification.json), [actual science](../ogi-phylo-results/campaign322-larch354.sr5jm40x/science-repair1/result.json), [Actual science review](../ogi-phylo-results/campaign322-larch354.sr5jm40x/science-repair1/Root-support-actual-result-review.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
+
 ## App353 application — retain compilation, separate search histories
 
 Retain immutable source indexes and compiled family/context fragments across compatible appends. Rebuild families only for actual D and port fragments only for their ancestor closure C, plus the root outside context when D is nonempty; share independent owners and pin versions through old/new searches. The established one-call and retained routes use one compiled construction kernel.

@@ -1,12 +1,18 @@
 # ogi-phylo / larch 3 development plan
 
-## C322 / App354 selected — owned calls, fixed arrays and conditional charts
+## App354 / C322 — qualified retained conditional language
 
-Add an explicit frozen mandatory trunk plus optional leaf-port chart layer. Missing optional clades contribute complete source contexts; actual child references govern active choices, coherent ranks and bounds. Preserve strict v1 mode, independent old/new histories, charged construction/projection, owned outputs and distinct conditional persistence.
+Production now contains a frozen mandatory common trunk with a general optional leaf-port layer. A parent context references an optional child only when it exists; an absent child contributes complete ordinary source context. Exact canonical annotations deduplicate contexts and define active count/rank/DFS without dormant-choice multiplicity. Optional ports have mandatory parents and no selected descendants; multiple siblings and mandatory ancestors are supported within this family.
 
-Actual completion is **8/10**, after audited C321/App353. C322/App354 is the selected ninth campaign and has no completion credit. Public contracts/declarations, disjoint file ownership and independent old-fixture inventories must freeze before source work. Root owns four native jobs globally, serial profiles and guarded CTest1; authors do not build. Immediate relevant ASan/UBSan and focused concurrency checks apply, followed by reserved science after native drain. C323/App355 still requires the final accumulated whole-batch ASan/UBSan checkpoint. Preserve all user changes and both dirty larch2 files; local commits only, no push. No C323 scope is preassigned; stop after ten actual completions.
+Native and authored begin/add/search/pause/checkpoint/drop/restore/continue/finish paths retain immutable versions, real D-family/ancestor-C fragment sharing and independent old/new histories. The existing four-state kernels, BnB bounds, fixed emitter and whole scorer remain shared. Private full projections still cost O(all compiled records), and restore within four roles can need more budget than a live shared snapshot. Full RS and non-ML/NN parity remain unfinished; no further frontier is selected here.
 
-[Selected four outcomes](../ogi-phylo-results/campaign322-larch354.sr5jm40x/selection.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
+Full-pattern science qualifies the explicit M907/O902 language with source-count growth3→4→5 and activewords1→2→3. Word totals are1606/1612/1616,all UA0. First append D=[1],C=[0,1]; second D=[0],C=[0], revisions[3,2],60 compiled nodes shared/1,195 new and1,188,096Bdomain peak. Old v1 WORK12,618,335 is unchanged; fresh/restored v3 WORK12,963,075 completes immediately at root_bound 1606/UA0/rank0. All4 advance calls use0 workers/0 parallel tiles/0 workdelta. Six whole verifiers each compare1,110 weighted vectors and17,852,091 masks; retained/reloaded checkpoints are byte-exact source 0. No biological,timing,unrestricted-optimum or actual science four-lane claim follows.
+
+C322/App354 is the **qualified ninth campaign** of the exact-ten batch. The actual ledger is authoritative; Root records ninth credit only after closing documents and audit. C323/App355 remains unselected until Root closes C322. Final accumulated whole-batch ASan/UBSan remains mandatory before ten actual completions.
+
+The six independent verifiers freshly re-sum full weighted vectors and preserve observations; fresh_native_rows_compared=false, so no new native per-class vector comparison is claimed. Science restores a builder and starts a fresh search; unfinished-session continuation is qualified separately by bounded unit/CLI originals.
+
+[Qualification](../ogi-phylo-results/campaign322-larch354.sr5jm40x/qualification.json), [actual science](../ogi-phylo-results/campaign322-larch354.sr5jm40x/science-repair1/result.json), [Actual science review](../ogi-phylo-results/campaign322-larch354.sr5jm40x/science-repair1/Root-support-actual-result-review.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
 
 ## C321 / App353 — retained chart construction and immutable search versions
 

@@ -1,5 +1,19 @@
 # ogi-phylo campaign results
 
+## App354 / C322 — full-pattern conditional chart and owned reload
+
+The committed retained chart owns exact marked-plan/source identity, canonical annotated contexts, actual reached optional references and weighted active-word counts/ranks. Global count/rank overflow becomes unavailable while local continuation remains bounded and usable. It is not a unique-whole-topology count. A changed language starts a fresh history; old versions retain only their own DFS/pruning coverage and frozen WORK.
+
+The new distinct conditional builder/search formats have four/eight ordered sections, exact paired BANK/plan/grammar identity, independent effective search caps and checked active cursor/last-prefix/incumbent history. Restore rematerializes and freshly whole-scores the saved incumbent before IO retirement and publication. Failed prefixes preserve the committed cursor. Strict old defaults/v1 formats stay held. Bounded native/CLI Release 73 / ASan 73 / UBSan 73 and focused TSan 2 qualification covers conditional histories and fresh-process ownership; fresh full-pattern objectives and D/C/WORK/copy measurements are independently verified.
+
+Full-pattern science qualifies the explicit M907/O902 language with source-count growth3→4→5 and activewords1→2→3. Word totals are1606/1612/1616,all UA0. First append D=[1],C=[0,1]; second D=[0],C=[0], revisions[3,2],60 compiled nodes shared/1,195 new and1,188,096Bdomain peak. Old v1 WORK12,618,335 is unchanged; fresh/restored v3 WORK12,963,075 completes immediately at root_bound 1606/UA0/rank0. All4 advance calls use0 workers/0 parallel tiles/0 workdelta. Six whole verifiers each compare1,110 weighted vectors and17,852,091 masks; retained/reloaded checkpoints are byte-exact source 0. No biological,timing,unrestricted-optimum or actual science four-lane claim follows.
+
+C322/App354 is the **qualified ninth campaign** of the exact-ten batch. The actual ledger is authoritative; Root records ninth credit only after closing documents and audit. C323/App355 remains unselected until Root closes C322. Final accumulated whole-batch ASan/UBSan remains mandatory before ten actual completions.
+
+The six independent verifiers freshly re-sum full weighted vectors and preserve observations; fresh_native_rows_compared=false, so no new native per-class vector comparison is claimed. Science restores a builder and starts a fresh search; unfinished-session continuation is qualified separately by bounded unit/CLI originals.
+
+[Qualification](../ogi-phylo-results/campaign322-larch354.sr5jm40x/qualification.json), [actual science](../ogi-phylo-results/campaign322-larch354.sr5jm40x/science-repair1/result.json), [Actual science review](../ogi-phylo-results/campaign322-larch354.sr5jm40x/science-repair1/Root-support-actual-result-review.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
+
 ## C321 / App353 — retained compatible chart appends
 
 The chart builder now retains source indexes, per-port families and real compiled context fragments. A compatible append rebuilds the families of actual changed ports D and the port fragments of their ancestor closure C, plus the root outside context when D is nonempty; independent fragments remain shared by old/new immutable versions. Duplicate whole sources, distinct sources with no domain growth and contributing appends keep their separate version/domain meanings. Staged failure or cancellation preserves the published owner and usable snapshots.
