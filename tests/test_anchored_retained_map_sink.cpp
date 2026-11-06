@@ -127,7 +127,7 @@ void adapter_wire_and_reachable_abort(const char* directory){
   };
   static_assert(sizeof expected==152);
   ADAPTER_CHECK(adapter_contents(name,expected,sizeof expected)&&!unlink(name));
-  // Real save_map aborts its first failed finish and destructor closes once.
+  // Real save_map aborts its first failed finish; ownership retires once.
   // The tool preserves the partial file; only this test later removes it.
   ADAPTER_CHECK(adapter_path(name,sizeof name,directory,"save-map-abort"));
   memory_budget partial{65552};error partial_error{};adapter_arm(name,adapter_fault::partial_error);
@@ -183,7 +183,7 @@ void adapter_faults_and_cleanup(const char* directory){
   adapter_disarm();adapter_retired(short_memory);const uint8_t abcdef[]{'a','b','c','d','e','f'};
   ADAPTER_CHECK(adapter_contents(name,abcdef,sizeof abcdef)&&!unlink(name));
   // After an error production aborts. These additional private retries check
-  // the mature sink's sticky guarantee, not old-helper retry equivalence.
+  // the sticky guarantee; failed prepared finish retires its descriptor once.
   const adapter_fault faults[]{adapter_fault::partial_error,adapter_fault::zero,adapter_fault::io_error};
   const char* leaves[]{"partial","zero","eio"};
   for(unsigned fault=0;fault<3;++fault){
@@ -194,7 +194,8 @@ void adapter_faults_and_cleanup(const char* directory){
       ADAPTER_CHECK(!out.flush());adapter_write_error(err);
       const uint64_t calls=fault?1:2,bytes=fault?0:3;
       ADAPTER_CHECK(adapter_io.writes==calls&&adapter_io.written==bytes&&!adapter_io.closes);
-      ADAPTER_CHECK(!out.byte('g')&&!out.flush()&&!out.finish()&&adapter_io.writes==calls&&!adapter_io.closes);
+      ADAPTER_CHECK(!out.byte('g')&&!out.flush()&&adapter_io.writes==calls&&!adapter_io.closes);
+      ADAPTER_CHECK(!out.finish()&&adapter_io.writes==calls&&adapter_io.closes==1);
     }
     ADAPTER_CHECK(adapter_io.closes==1);adapter_write_error(err);adapter_disarm();adapter_retired(memory);
     ADAPTER_CHECK(adapter_contents(name,abcdef,fault?0:3)&&!unlink(name));
