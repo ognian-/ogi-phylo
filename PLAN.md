@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+## C322 / App354 selected — owned calls, fixed arrays and conditional charts
+
+Add an explicit frozen mandatory trunk plus optional leaf-port chart layer. Missing optional clades contribute complete source contexts; actual child references govern active choices, coherent ranks and bounds. Preserve strict v1 mode, independent old/new histories, charged construction/projection, owned outputs and distinct conditional persistence.
+
+Actual completion is **8/10**, after audited C321/App353. C322/App354 is the selected ninth campaign and has no completion credit. Public contracts/declarations, disjoint file ownership and independent old-fixture inventories must freeze before source work. Root owns four native jobs globally, serial profiles and guarded CTest1; authors do not build. Immediate relevant ASan/UBSan and focused concurrency checks apply, followed by reserved science after native drain. C323/App355 still requires the final accumulated whole-batch ASan/UBSan checkpoint. Preserve all user changes and both dirty larch2 files; local commits only, no push. No C323 scope is preassigned; stop after ten actual completions.
+
+[Selected four outcomes](../ogi-phylo-results/campaign322-larch354.sr5jm40x/selection.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
+
 ## C321 / App353 — retained chart construction and immutable search versions
 
 The retained chart builder indexes each incoming compatible source once and keeps earlier source indexes. Actual changed ports D rebuild their families; D and their selected-port ancestors C rebuild port fragments; the root outside context also rebuilds when D is nonempty. Independent family/fragment owners are shared across immutable versions. One compiled construction kernel also serves the established chart APIs.
