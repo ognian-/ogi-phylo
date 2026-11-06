@@ -93,6 +93,14 @@ constexpr atom rs_chart_advance_keyword{atom_kind::literal,{"rs_chart_advance",1
 constexpr atom rs_chart_status_keyword{atom_kind::literal,{"rs_chart_status",15}};
 constexpr atom rs_chart_finish_keyword{atom_kind::literal,{"rs_chart_finish",15}};
 constexpr atom rs_chart_drop_keyword{atom_kind::literal,{"rs_chart_drop",13}};
+constexpr atom rs_chart_builder_begin_keyword{atom_kind::literal,{"rs_chart_builder_begin",sizeof("rs_chart_builder_begin")-1}};
+constexpr atom rs_chart_builder_add_keyword{atom_kind::literal,{"rs_chart_builder_add",sizeof("rs_chart_builder_add")-1}};
+constexpr atom rs_chart_builder_status_keyword{atom_kind::literal,{"rs_chart_builder_status",sizeof("rs_chart_builder_status")-1}};
+constexpr atom rs_chart_builder_drop_keyword{atom_kind::literal,{"rs_chart_builder_drop",sizeof("rs_chart_builder_drop")-1}};
+constexpr atom rs_chart_builder_search_keyword{atom_kind::literal,{"rs_chart_builder_search",sizeof("rs_chart_builder_search")-1}};
+constexpr atom rs_chart_builder_checkpoint_keyword{atom_kind::literal,{"rs_chart_builder_checkpoint",sizeof("rs_chart_builder_checkpoint")-1}};
+constexpr atom rs_chart_builder_restore_keyword{atom_kind::literal,{"rs_chart_builder_restore",sizeof("rs_chart_builder_restore")-1}};
+
 constexpr atom rs_part_display_keyword{atom_kind::literal, {"rs_part_display", 15}};
 constexpr atom rs_part_joint_keyword{atom_kind::literal, {"rs_part_joint", 13}};
 constexpr atom rs_part_bnb_keyword{atom_kind::literal, {"rs_part_bnb", 11}};
@@ -306,6 +314,17 @@ constexpr production rs_chart_file_alternatives[]{
   {37,uint64_t{1}<<(stats_kind-1),rs_chart_restore_named,8}
 };
 constexpr syntax_description rs_chart_file_syntax{rs_chart_file_alternatives,4,true};
+constexpr atom builder_checkpoint_quoted[]{rs_chart_builder_checkpoint_keyword,opening,name,comma,quoted,closing};
+constexpr atom builder_checkpoint_named[]{rs_chart_builder_checkpoint_keyword,opening,name,comma,alias_name,closing};
+constexpr atom builder_restore_quoted[]{rs_chart_builder_restore_keyword,opening,name,comma,base_name,comma,spr_path_quoted,closing};
+constexpr atom builder_restore_named[]{rs_chart_builder_restore_keyword,opening,name,comma,base_name,comma,spr_path_named,closing};
+constexpr production builder_file_alternatives[]{
+  {38,uint64_t{1}<<(stats_kind-1),builder_checkpoint_quoted,6},
+  {39,uint64_t{1}<<(stats_kind-1),builder_checkpoint_named,6},
+  {40,uint64_t{1}<<(stats_kind-1),builder_restore_quoted,8},
+  {41,uint64_t{1}<<(stats_kind-1),builder_restore_named,8}
+};
+constexpr syntax_description builder_file_syntax{builder_file_alternatives,4,true};
 constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::none,save_format::native,object_query::rs_score},
   {stats_kind,2,object_path::none,save_format::native,object_query::rs_fold},
@@ -343,7 +362,11 @@ constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_chart_checkpoint},
   {stats_kind,1,object_path::named,save_format::native,object_query::rs_chart_checkpoint},
   {stats_kind,2,object_path::quoted,save_format::native,object_query::rs_chart_restore,2,9,11},
-  {stats_kind,2,object_path::named,save_format::native,object_query::rs_chart_restore,2,9,11}
+  {stats_kind,2,object_path::named,save_format::native,object_query::rs_chart_restore,2,9,11},
+  {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_chart_builder_checkpoint},
+  {stats_kind,1,object_path::named,save_format::native,object_query::rs_chart_builder_checkpoint},
+  {stats_kind,2,object_path::quoted,save_format::native,object_query::rs_chart_builder_restore,2,9,11},
+  {stats_kind,2,object_path::named,save_format::native,object_query::rs_chart_builder_restore,2,9,11}
 };
 constexpr production rs_prefix[]{
   {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
@@ -358,9 +381,10 @@ constexpr syntax_description rs_keywords{rs_prefix,15,false};
 constexpr production rs_spr_file_prefix[]{
   {26,0,rs_spr_checkpoint_quoted,1},{28,0,rs_spr_restore_quoted,1},
   {30,0,rs_descent_checkpoint_quoted,1},{32,0,rs_descent_restore_quoted,1},
-  {34,0,rs_chart_checkpoint_quoted,1},{36,0,rs_chart_restore_quoted,1}
+  {34,0,rs_chart_checkpoint_quoted,1},{36,0,rs_chart_restore_quoted,1},
+  {38,0,builder_checkpoint_quoted,1},{40,0,builder_restore_quoted,1}
 };
-constexpr syntax_description rs_spr_file_keywords{rs_spr_file_prefix,6,false};
+constexpr syntax_description rs_spr_file_keywords{rs_spr_file_prefix,8,false};
 constexpr production object_prefix[]{
   {uint32_t(load_kind),0,load_quoted,1}, {uint32_t(stats_kind),0,stats_named,1},
   {uint32_t(save_kind),0,save_quoted,1}, {uint32_t(drop_kind),0,drop_named,1},
@@ -455,6 +479,12 @@ constexpr production rs_spr_file_probes[]{
   {33,0,rs_chart_checkpoint_bad,6},{35,0,rs_chart_restore_bad,8}
 };
 constexpr syntax_description rs_spr_file_diagnostics{rs_spr_file_probes,6,true};
+constexpr atom builder_checkpoint_bad[]{rs_chart_builder_checkpoint_keyword,opening,role0,comma,role1,closing};
+constexpr atom builder_restore_bad[]{rs_chart_builder_restore_keyword,opening,role0,comma,role1,comma,role2,closing};
+constexpr production builder_file_probes[]{
+  {37,0,builder_checkpoint_bad,6},{39,0,builder_restore_bad,8}
+};
+constexpr syntax_description builder_file_diagnostics{builder_file_probes,2,true};
 constexpr atom help_keyword{atom_kind::literal,{"help",4}};
 constexpr atom quit_keyword{atom_kind::literal,{"quit",4}};
 constexpr atom objects_keyword{atom_kind::literal,{"objects",7}};
@@ -728,6 +758,17 @@ constexpr atom rs_descent_finish_arguments[]{rs_descent_finish_keyword,opening,r
 constexpr atom rs_chart_finish_arguments[]{rs_chart_finish_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr atom rs_descent_drop_arguments[]{rs_descent_drop_keyword,opening,range_name0,closing};
 constexpr atom rs_chart_drop_arguments[]{rs_chart_drop_keyword,opening,range_name0,closing};
+constexpr atom builder_begin_arguments[]{rs_chart_builder_begin_keyword,opening,range_name0,comma,range_name1,comma,expression0,comma,expression1,closing};
+constexpr atom builder_add_arguments[]{rs_chart_builder_add_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr atom builder_status_arguments[]{rs_chart_builder_status_keyword,opening,range_name0,closing};
+constexpr atom builder_drop_arguments[]{rs_chart_builder_drop_keyword,opening,range_name0,closing};
+constexpr atom builder_search_arguments[]{rs_chart_builder_search_keyword,opening,range_name0,comma,range_name1,comma,expression0,comma,expression1,closing};
+constexpr uint32_t builder_begin_id=262,builder_add_id=263,builder_status_id=264,builder_drop_id=265,builder_search_id=266;
+constexpr production builder_begin_alternatives[]{{builder_begin_id,uint64_t{1}<<(stats_kind-1),builder_begin_arguments,10}};
+constexpr production builder_add_alternatives[]{{builder_add_id,uint64_t{1}<<(stats_kind-1),builder_add_arguments,6}};
+constexpr production builder_status_alternatives[]{{builder_status_id,uint64_t{1}<<(stats_kind-1),builder_status_arguments,4}};
+constexpr production builder_drop_alternatives[]{{builder_drop_id,uint64_t{1}<<(stats_kind-1),builder_drop_arguments,4}};
+constexpr production builder_search_alternatives[]{{builder_search_id,uint64_t{1}<<(stats_kind-1),builder_search_arguments,10}};
 constexpr atom rs_context_envelopes_arguments[]{rs_context_envelopes_keyword,opening,range_name0,comma,expression0,
   comma,range_name1,comma,expression1,comma,expression2,closing};
 constexpr atom rs_context_optimize_arguments[]{rs_context_optimize_keyword,opening,range_name0,comma,range_name1,
@@ -956,6 +997,16 @@ constexpr expression_operation expression_operations[]{
     "expected rs_descent_advance_parallel(SESSION, MAX_BATCHES, WORKERS)",1,object_query::rs_descent_advance_parallel},
   {rs_chart_advance_parallel_syntax_id,stats_kind,{rs_chart_advance_parallel_alternatives,1,true},
     "expected rs_chart_advance_parallel(SESSION, COMPLETED_PREFIX_QUOTA, WORKERS)",1,object_query::rs_chart_advance_parallel},
+  {builder_begin_id,stats_kind,{builder_begin_alternatives,1,true},
+    "expected rs_chart_builder_begin(BUILDER, BANK, MIN_LEAVES, MAX_LEAVES)",2,object_query::rs_chart_builder_begin},
+  {builder_add_id,stats_kind,{builder_add_alternatives,1,true},
+    "expected rs_chart_builder_add(BUILDER, DONOR)",2,object_query::rs_chart_builder_add},
+  {builder_status_id,stats_kind,{builder_status_alternatives,1,true},
+    "expected rs_chart_builder_status(BUILDER)",1,object_query::rs_chart_builder_status},
+  {builder_drop_id,stats_kind,{builder_drop_alternatives,1,true},
+    "expected rs_chart_builder_drop(BUILDER)",1,object_query::rs_chart_builder_drop},
+  {builder_search_id,stats_kind,{builder_search_alternatives,1,true},
+    "expected rs_chart_builder_search(SESSION, BUILDER, HARD_PREFIX_CAP, HARD_WITNESS_CAP)",2,object_query::rs_chart_builder_search},
   {rs_chart_begin_syntax_id,stats_kind,{rs_chart_begin_alternatives,1,true},
     "expected rs_chart_begin(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP)",2,object_query::rs_chart_begin},
   {rs_chart_advance_syntax_id,stats_kind,{rs_chart_advance_alternatives,1,true},
@@ -1103,6 +1154,13 @@ constexpr production expression_spr_session_prefix[]{
   {rs_chart_finish_syntax_id,0,rs_chart_finish_arguments,1},
   {rs_chart_drop_syntax_id,0,rs_chart_drop_arguments,1}
 };
+constexpr production expression_builder_prefix[]{
+  {builder_begin_id,0,builder_begin_arguments,1},
+  {builder_add_id,0,builder_add_arguments,1},
+  {builder_status_id,0,builder_status_arguments,1},
+  {builder_drop_id,0,builder_drop_arguments,1},
+  {builder_search_id,0,builder_search_arguments,1},
+};
 constexpr production expression_chart_parallel_prefix[]{
   {rs_chart_advance_parallel_syntax_id,0,rs_chart_advance_parallel_arguments,1},
   {rs_spr_advance_parallel_syntax_id,0,rs_spr_advance_parallel_arguments,1},
@@ -1118,7 +1176,8 @@ constexpr syntax_description expression_keyword_groups[]{
   {expression_bank_prefix,12,false},
   {expression_stream_prefix,sizeof expression_stream_prefix/sizeof *expression_stream_prefix,false},
   {expression_spr_session_prefix,sizeof expression_spr_session_prefix/sizeof *expression_spr_session_prefix,false},
-  {expression_chart_parallel_prefix,3,false}
+  {expression_chart_parallel_prefix,3,false},
+  {expression_builder_prefix,5,false}
 };
 status select_expression_operation(token_stream const& words,
     const expression_operation*& output) noexcept {
@@ -3295,9 +3354,10 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   const bool spr_file=output.query==object_query::rs_spr_checkpoint||output.query==object_query::rs_spr_restore||
     output.query==object_query::rs_descent_checkpoint||output.query==object_query::rs_descent_restore;
   const bool chart_file=output.query==object_query::rs_chart_checkpoint||output.query==object_query::rs_chart_restore;
+  const bool builder_file=output.query==object_query::rs_chart_builder_checkpoint||output.query==object_query::rs_chart_builder_restore;
   const auto& description = rs ? (output.query==object_query::rs_fold_input?rs_input_syntax:
                                  output.query==object_query::rs_spr_sweep?rs_spr_syntax:bank_file?rs_bank_file_syntax:
-                                 search_file?rs_search_file_syntax:chart_file?rs_chart_file_syntax:
+                                 search_file?rs_search_file_syntax:chart_file?rs_chart_file_syntax:builder_file?builder_file_syntax:
                                  spr_file?rs_spr_file_syntax:rs_syntax)
                                : output.kind == save_kind ? save_syntax : object_syntax;
   const auto* signatures=rs ? rs_signatures : object_signatures;
@@ -3343,14 +3403,14 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   }
   syntax_matches probes{};
   const auto diagnostic = match(rs ? (bank_file?rs_bank_file_diagnostics:
-    search_file?rs_search_file_diagnostics:(spr_file||chart_file)?rs_spr_file_diagnostics:rs_diagnostics) : object_diagnostics,
+    search_file?rs_search_file_diagnostics:builder_file?builder_file_diagnostics:(spr_file||chart_file)?rs_spr_file_diagnostics:rs_diagnostics) : object_diagnostics,
     diagnostic_stream,0,locations.count,probes,{any_role_token,nullptr,1});
   if (diagnostic == status::invalid || diagnostic == status::exhausted) return diagnostic;
   if (diagnostic == status::matched && probes.count == 1) {
     const auto& probe = probes.matches[0];
     if (probe.id >= signature_count) return status::invalid;
     const auto& signature = signatures[probe.id];
-    if(search_file||bank_file||spr_file||chart_file)output.query=signature.query;
+    if(search_file||bank_file||spr_file||chart_file||builder_file)output.query=signature.query;
     const auto roles = size_t(signature.names) + size_t(signature.path != object_path::none);
     for (size_t i = 0; i < roles; ++i) {
       const auto& capture = probe.captures[i];
@@ -3535,6 +3595,13 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_chart_status:return "expected rs_chart_status(SESSION)";
     case object_query::rs_chart_finish:return "expected rs_chart_finish(SESSION, OUTPUT)";
     case object_query::rs_chart_drop:return "expected rs_chart_drop(SESSION)";
+    case object_query::rs_chart_builder_begin:return "expected rs_chart_builder_begin(BUILDER, BANK, MIN_LEAVES, MAX_LEAVES)";
+    case object_query::rs_chart_builder_add:return "expected rs_chart_builder_add(BUILDER, DONOR)";
+    case object_query::rs_chart_builder_status:return "expected rs_chart_builder_status(BUILDER)";
+    case object_query::rs_chart_builder_drop:return "expected rs_chart_builder_drop(BUILDER)";
+    case object_query::rs_chart_builder_search:return "expected rs_chart_builder_search(SESSION, BUILDER, HARD_PREFIX_CAP, HARD_WITNESS_CAP)";
+    case object_query::rs_chart_builder_checkpoint:return "expected rs_chart_builder_checkpoint(BUILDER, PATH)";
+    case object_query::rs_chart_builder_restore:return "expected rs_chart_builder_restore(BUILDER, BANK, PATH)";
     case object_query::rs_chart_checkpoint:return "expected rs_chart_checkpoint(SESSION, PATH)";
     case object_query::rs_chart_restore:return "expected rs_chart_restore(SESSION, BANK, PATH)";
     case object_query::rs_part_display:return "expected rs_part_display(DEST, CARRIER, PART_LEAVES, SOURCE0, SOURCE1, LEFT, RIGHT)";

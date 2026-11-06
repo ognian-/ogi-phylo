@@ -1540,6 +1540,12 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
       }
     }
   }
+  if(value.words[0]==grammar_detail::stats_kind)
+    if(const auto message=grammar_detail::rs_chart_builder_numbers_error(
+        grammar_detail::object_query(value.words[grammar_detail::object_query_word]),
+        value.words+policy.number_word,size_t(number_count))) {
+      diagnostics.fail(message,context.subject().source);return failed();
+    }
   return native_result::ready;
 }
 void resolve_expression_command(ckit::context& context, ckit::delta& delta,
@@ -3024,6 +3030,14 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     resolve_expression_command(context,delta,grammar_detail::rs_part_bank_triple_query(query)?
       grammar_detail::rs_part_bank_triple_semantics():grammar_detail::rs_part_bank_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_chart_builder_begin)&&
+      value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_chart_builder_search)){
+    resolve_expression_command(context,delta,grammar_detail::rs_chart_builder_semantics());return;
+  }
+  if(kind==command_kind::stats&&(value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_builder_checkpoint)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_builder_restore))){
+    resolve_object_command(context,delta,grammar_detail::rs_chart_builder_file_semantics());return;
+  }
   if(kind==command_kind::stats&&(value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_begin_parallel)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_advance_parallel)||
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_spr_advance_parallel)||
@@ -3570,6 +3584,119 @@ bool scaffold_response(FILE* output,const char* name,const resident_rs_scaffold_
     part_bank_response_file_budget(output,report.controller,"controller")&&
     part_bank_response_file_budget(output,report.query,"query")&&
     part_bank_response_file_budget(output,report.output,"output")&&fputc('\n',output)!=EOF;
+}
+bool builder_fields(FILE* output,const rs_chart_builder_metrics& b) noexcept {
+  const response_number fields[]{
+    {"version",b.version},
+    {"donors",b.donors},
+    {"ports",b.ports},
+    {"partitions",b.partitions},
+    {"options",b.options},
+    {"compiled_nodes",b.compiled_nodes},
+    {"compiled_partitions",b.compiled_partitions},
+    {"compiled_slots",b.compiled_slots},
+    {"compiled_alternatives",b.compiled_alternatives},
+    {"domain_current_bytes",b.domain_current_bytes},
+    {"domain_peak_bytes",b.domain_peak_bytes},
+    {"ready",b.ready},
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
+bool builder_update_response(FILE* output,const char* verb,const char* name,const rs_chart_builder_update_metrics& u) noexcept {
+  if(fprintf(output,"%s %s",verb,name)<0||!builder_fields(output,u.after))return false;
+  const response_number fields[]{
+    {"before_version",u.before.version},
+    {"work",u.work},
+    {"compatibility_work",u.compatibility_work},
+    {"index_work",u.index_work},
+    {"selection_work",u.selection_work},
+    {"delta_work",u.delta_work},
+    {"family_work",u.family_work},
+    {"compile_work",u.compile_work},
+    {"control_work",u.control_work},
+    {"copied_bytes",u.copied_bytes},
+    {"growth_copied_bytes",u.growth_copied_bytes},
+    {"changed_ports",u.changed_ports},
+    {"rebuilt_ports",u.rebuilt_ports},
+    {"reused_ports",u.reused_ports},
+    {"rebuilt_families",u.rebuilt_families},
+    {"reused_families",u.reused_families},
+    {"new_source_maps",u.new_source_maps},
+    {"reused_source_maps",u.reused_source_maps},
+    {"compiled_nodes_new",u.compiled_nodes_new},
+    {"compiled_nodes_shared",u.compiled_nodes_shared},
+    {"attempted",u.attempted},
+    {"completed",u.completed},
+    {"changed",u.changed},
+    {"source_added",u.source_added},
+    {"whole_duplicate",u.whole_duplicate},
+    {"domain_grew",u.domain_grew},
+    {"root_rebuilt",u.root_rebuilt},
+    {"cancelled",u.cancelled},
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
+bool builder_persistence_response(FILE* output,const char* verb,const char* name,const rs_chart_builder_persistence_metrics& p) noexcept {
+  if(fprintf(output,"%s %s",verb,name)<0||!builder_fields(output,p.builder))return false;
+  const response_number fields[]{
+    {"work",p.work},
+    {"io_work",p.io_work},
+    {"identity_work",p.identity_work},
+    {"structure_work",p.structure_work},
+    {"rebuild_work",p.rebuild_work},
+    {"bytes",p.bytes},
+    {"mapped_bytes",p.mapped_bytes},
+    {"copy_bytes",p.copy_bytes},
+    {"io_peak_bytes",p.io_peak_bytes},
+    {"attempted",p.attempted},
+    {"completed",p.completed},
+    {"published",p.published},
+    {"restored",p.restored},
+    {"integrity_checked",p.integrity_checked},
+    {"snapshot_matched",p.snapshot_matched},
+    {"cancelled",p.cancelled},
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
+bool builder_status_response(FILE* output,const char* name,workspace& w,rs_chart_builder_handle h,
+    const rs_chart_builder_metrics& b,error& err) noexcept {
+  if(fprintf(output,"rs_chart_builder_status %s",name)<0||!builder_fields(output,b)||fputc('\n',output)==EOF)return false;
+  for(uint64_t i=0;i<b.ports;++i){
+    rs_chart_builder_port_metrics p{};if(!w.inspect_rs_chart_builder_port(h,i,p,err))return false;
+    if(fprintf(output,"rs_chart_builder_port %s",name)<0)return false;
+    const response_number fields[]{
+      {"ordinal",p.ordinal},
+      {"carrier_cut",p.carrier_cut},
+      {"parent",p.parent},
+      {"depth",p.depth},
+      {"leaves",p.leaves},
+      {"partitions",p.partitions},
+      {"options",p.options},
+      {"derivations",p.derivations},
+      {"family_revision",p.family_revision},
+      {"compiled_revision",p.compiled_revision},
+    };
+    if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
+  }
+  return true;
+}
+bool builder_search_response(FILE* output,const char* name,const resident_rs_chart_builder_search_report& r) noexcept {
+  if(fprintf(output,"rs_chart_builder_search %s",name)<0)return false;
+  const response_number domain[]{
+    {"version",r.version},{"projection_work",r.projection_work},
+    {"projection_copy_bytes",r.projection_copy_bytes},{"shared_domain_bytes",r.shared_domain_bytes}
+  };
+  if(!response_numbers(output,domain,sizeof(domain)/sizeof(*domain),false))return false;
+  const auto& s=r.session.progress;
+  const auto phase=s.phase==rs_chart_session_phase::paused?"paused":s.phase==rs_chart_session_phase::complete?"complete":
+    s.phase==rs_chart_session_phase::stopped?"stopped":s.phase==rs_chart_session_phase::finished?"finished":"unavailable";
+  if(fprintf(output," phase=%s",phase)<0)return false;
+  const response_number fields[]{
+    {"work",s.work},{"prefixes_completed",s.prefixes_completed},{"next_depth",s.next_depth},
+    {"next_ordinal",s.next_ordinal},{"retained_budget",s.retained_budget},
+    {"total",s.search.upper_bound},{"ua",s.search.verification.ua_score}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
 }
 bool chart_response(FILE* output,const char* name,const resident_rs_chart_report& report,const rs_chart_trace& trace) noexcept {
   for(const auto& part:trace.domain.parts){
@@ -6115,6 +6242,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_chart_advance_parallel){expected.names=1;expected.numbers=2;}
     if(query==grammar_detail::object_query::rs_spr_advance_parallel||
        query==grammar_detail::object_query::rs_descent_advance_parallel){expected.names=1;expected.numbers=2;}
+    if(query==grammar_detail::object_query::rs_chart_builder_begin||query==grammar_detail::object_query::rs_chart_builder_search){expected.names=2;expected.numbers=2;}
+    if(query==grammar_detail::object_query::rs_chart_builder_add||query==grammar_detail::object_query::rs_chart_builder_restore){expected.names=2;expected.numbers=0;}
+    if(query==grammar_detail::object_query::rs_chart_builder_status||query==grammar_detail::object_query::rs_chart_builder_drop||query==grammar_detail::object_query::rs_chart_builder_checkpoint){expected.names=1;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_chart_begin){expected.names=2;expected.numbers=4;}
     if(query==grammar_detail::object_query::rs_chart_advance){expected.names=1;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_chart_status||query==grammar_detail::object_query::rs_chart_drop){expected.names=1;expected.numbers=0;}
@@ -6895,6 +7025,58 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if(!response_numbers(output,source_fields,1,false))written=-1;
         }
         if(written>=0&&fputc('\n',output)==EOF)written=-1;
+      }
+    } else if(kind==command_kind::stats&&query>=grammar_detail::object_query::rs_chart_builder_begin&&
+        query<=grammar_detail::object_query::rs_chart_builder_restore){
+      using q=grammar_detail::object_query;
+      rs_chart_builder_handle builder{};
+      if(query==q::rs_chart_builder_begin){
+        rs_part_bank_handle bank{};resident_rs_chart_builder_report report{};rs_part_family_limits limits{};
+        limits.kernel.work.max_work=__UINT64_MAX__;
+        if(!workspace.lookup_rs_part_bank(names[1],bank,err)||
+           !workspace.begin_rs_chart_builder(names[0],bank,{numbers[0],numbers[1]},limits,builder,report,err))return failed();
+        ++impl_->committed;
+        if(output)written=builder_update_response(output,"rs_chart_builder_begin",names[0],report.update)?0:-1;
+      }else if(query==q::rs_chart_builder_restore){
+        auto path_value=value;path_value.words[path_begin_word]=value.words[9];
+        path_value.words[path_end_word]=value.words[10];path_value.words[path_owner_word]=value.words[11];
+        if(!decode_owned_path(impl_->graph,path_value,path,err))return failed();
+        rs_part_bank_handle bank{};resident_rs_chart_builder_persistence_report report{};rs_chart_persistence_limits limits{};
+        limits.work.max_work=__UINT64_MAX__;
+        if(!workspace.lookup_rs_part_bank(names[1],bank,err)||
+           !workspace.restore_rs_chart_builder(names[0],bank,path,limits,builder,report,err))return failed();
+        ++impl_->committed;
+        if(output)written=builder_persistence_response(output,"rs_chart_builder_restore",names[0],report.persistence)?0:-1;
+      }else if(query==q::rs_chart_builder_search){
+        if(!workspace.lookup_rs_chart_builder(names[1],builder,err))return failed();
+        rs_chart_session_handle session{};resident_rs_chart_builder_search_report report{};rs_chart_session_limits limits{};
+        limits.family.kernel.work.max_work=__UINT64_MAX__;limits.max_prefixes=numbers[0];limits.max_extra_witnesses=numbers[1];
+        if(!workspace.begin_rs_chart_builder_search(names[0],builder,limits,session,report,err))return failed();
+        ++impl_->committed;
+        if(output)written=builder_search_response(output,names[0],report)?0:-1;
+      }else{
+        if(!workspace.lookup_rs_chart_builder(names[0],builder,err))return failed();
+        if(query==q::rs_chart_builder_add){
+          rs_fold_handle donor{};resident_rs_chart_builder_report report{};rs_context_limits limits{};
+          limits.work.max_work=__UINT64_MAX__;
+          if(!workspace.lookup_rs_fold(names[1],donor,err)||!workspace.add_rs_chart_builder(builder,donor,limits,report,err))return failed();
+          ++impl_->committed;
+          if(output)written=builder_update_response(output,"rs_chart_builder_add",names[0],report.update)?0:-1;
+        }else if(query==q::rs_chart_builder_status){
+          rs_chart_builder_metrics metrics{};if(!workspace.inspect_rs_chart_builder(builder,metrics,err))return failed();
+          ++impl_->committed;
+          if(output)written=builder_status_response(output,names[0],workspace,builder,metrics,err)?0:-1;
+        }else if(query==q::rs_chart_builder_drop){
+          if(!workspace.drop_rs_chart_builder(builder,err))return failed();
+          ++impl_->committed;
+          if(output)written=fprintf(output,"rs_chart_builder_drop %s dropped=1\n",names[0]);
+        }else{
+          if(!decode_owned_path(impl_->graph,value,path,err))return failed();
+          resident_rs_chart_builder_persistence_report report{};rs_chart_persistence_limits limits{};limits.work.max_work=__UINT64_MAX__;
+          if(!workspace.checkpoint_rs_chart_builder(builder,path,limits,report,err))return failed();
+          ++impl_->committed;
+          if(output)written=builder_persistence_response(output,"rs_chart_builder_checkpoint",names[0],report.persistence)?0:-1;
+        }
       }
     } else if(kind==command_kind::stats&&(query==grammar_detail::object_query::rs_chart_checkpoint||
         query==grammar_detail::object_query::rs_chart_restore)){
@@ -9133,6 +9315,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_chart_drop(SESSION); retire chart state without revoking owned outputs.\n"
         "rs_chart_checkpoint(SESSION,PATH); save a prepared paused chart, requiring its matching separately saved BANK on restore.\n"
         "rs_chart_restore(SESSION,BANK,PATH); validate the exact ordered snapshot, freshly verify the incumbent and continue frozen search.\n"
+        "rs_chart_builder_begin(BUILDER,BANK,MIN_LEAVES,MAX_LEAVES); retain a compiled chart with a frozen selected-port band.\n"
+        "rs_chart_builder_add(BUILDER,DONOR); append compatible alternatives, rebuilding changed ports and their ancestors.\n"
+        "rs_chart_builder_status(BUILDER); inspect retained versions and per-port content revisions.\n"
+        "rs_chart_builder_search(SESSION,BUILDER,HARD_PREFIX_CAP,HARD_WITNESS_CAP); start a fresh frozen-domain search; existing chart commands advance it.\n"
+        "rs_chart_builder_drop(BUILDER); release the builder while existing search snapshots remain owned.\n"
+        "rs_chart_builder_checkpoint(BUILDER,PATH); save a builder manifest paired with a separately saved matching BANK.\n"
+        "rs_chart_builder_restore(BUILDER,BANK,PATH); verify the matching roster and reconstruct retained compilation.\n"
         "rs_part_display(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1,LEFT,RIGHT); materialize one fixed two-slot family tuple in the carrier context.\n"
         "rs_part_joint(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); exact OR of ordered binary partition products in the original frozen context.\n"
         "rs_part_bnb(DEST,CARRIER,PART_LEAVES,SOURCE0,SOURCE1); same search with admissible left-prefix pruning.\n"

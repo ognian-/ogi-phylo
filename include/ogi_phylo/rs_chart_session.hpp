@@ -4,6 +4,8 @@
 #include <ogi_phylo/rs_chart_execution.hpp>
 namespace ogi_phylo {
 namespace rs_chart_execution_detail {struct context;}
+namespace rs_chart_builder_detail {struct version;}
+class rs_chart_builder;
 enum class rs_chart_session_phase : uint8_t { unavailable,paused,complete,stopped,finished };
 struct rs_chart_session_limits {
   rs_part_family_limits family{};
@@ -36,10 +38,12 @@ struct rs_chart_persistence_metrics {
 // returned aliases. No call-local options, token, diagnostics, executor, trace or
 // row view survives a call. Old chart/SPR/bank APIs retain their contracts.
 class rs_chart_session {
+  friend class rs_chart_builder;
   struct state; state* state_{}; memory_budget* memory_{};
   bool begin_impl(const rs_fold&,const rs_fold* const*,size_t,rs_chart_band,
       const load_options&,memory_budget&,memory_budget&,memory_budget&,rs_chart_session_limits,
-      rs_chart_session_metrics&,error&,rs_chart_execution_detail::context*) noexcept;
+      rs_chart_session_metrics&,error&,rs_chart_execution_detail::context*,rs_chart_builder_detail::version* =nullptr,
+      uint64_t* projection_work=nullptr,uint64_t* projection_copy_bytes=nullptr) noexcept;
   bool advance_impl(uint64_t,rs_chart_session_metrics&,error&,ogi::stop_token,
       rs_chart_execution_detail::context*) noexcept;
  public:

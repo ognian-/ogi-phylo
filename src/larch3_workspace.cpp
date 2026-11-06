@@ -1112,6 +1112,7 @@ workspace::~workspace() { clear(); }
 void workspace::clear() noexcept {
   // Stop/join execution and retire every borrower before its graph/budget.
   clear_rs_chart_session();
+  clear_rs_chart_builder();
   clear_rs_descent_session();
   clear_rs_spr_session();
   clear_rs_part_bank();
@@ -1142,6 +1143,7 @@ bool workspace::graph_slot(const char* name, uint32_t& slot, error& err,bool nee
   if (rs_spr_session_name() && !strcmp(rs_spr_session_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by an RS SPR session");
   if (rs_descent_session_name() && !strcmp(rs_descent_session_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by an RS descent session");
   if (rs_chart_session_name() && !strcmp(rs_chart_session_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by an RS chart session");
+  if (rs_chart_builder_name() && !strcmp(rs_chart_builder_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by an RS chart builder");
   slot = 16;
   for (uint32_t i = 0; i < 16; ++i) {
     if (objects_[i].occupied() && !strcmp(objects_[i].name, name))
@@ -5247,6 +5249,8 @@ bool workspace::begin_run(const char* name, object_handle source_handle, const u
     return fail(err,errc::invalid_graph,0,"search name is occupied by an RS descent session");
   if (rs_chart_session_name() && !strcmp(rs_chart_session_name(), name))
     return fail(err,errc::invalid_graph,0,"search name is occupied by an RS chart session");
+  if (rs_chart_builder_name() && !strcmp(rs_chart_builder_name(), name))
+    return fail(err,errc::invalid_graph,0,"search name is occupied by an RS chart builder");
   if (run_ && run_->phase != run_phase::finalized) return fail(err, errc::invalid_graph, 0, "active or failed search cannot be replaced; cleanup required");
   for (const auto& object : objects_) if (object.occupied() && !strcmp(object.name, name))
     return fail(err, errc::invalid_graph, 0, object.fold?"search name is occupied by an RS fold":"search name is occupied by a graph");

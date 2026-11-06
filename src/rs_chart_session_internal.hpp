@@ -1,6 +1,7 @@
 #pragma once
 #include <ogi_phylo/rs_chart_session.hpp>
 #include "rs_scaffold_internal.hpp"
+#include "rs_chart_compile_internal.hpp"
 
 namespace ogi_phylo::rs_chart_session_detail {
 struct core;
@@ -25,7 +26,8 @@ struct core_view {
 bool create(core*&,const rs_fold* const* ordered,size_t count,const uint64_t* aliases,rs_chart_band,
     output_configuration,memory_budget& primary,memory_budget& alternate,memory_budget& domain,memory_budget& query,
     rs_chart_session_limits,rs_chart_optimize_metrics&,rs_fold& incumbent,uint64_t& role,error&,
-    rs_chart_execution_detail::context* =nullptr) noexcept;
+    rs_chart_execution_detail::context* =nullptr,rs_chart_builder_detail::version* =nullptr,
+    uint64_t* projection_work=nullptr,uint64_t* projection_copy_bytes=nullptr) noexcept;
 void destroy(core*&) noexcept;
 bool advance(core&,uint64_t quota,uint64_t& completed,error&,ogi::stop_token,
     rs_chart_execution_detail::context* =nullptr) noexcept;
@@ -51,6 +53,7 @@ struct rs_chart_session::state {
   // map/family/option consumer. Identity still retains ALL ordered sources.
   buffer<const rs_fold*> qualified;
   rs_fold incumbent;rs_chart_session_detail::core* engine{};
+  rs_chart_builder_detail::version* compiled{};
   state(memory_budget& p,memory_budget& a,memory_budget& d,memory_budget& q) noexcept
     :primary{p},alternate{a},domain{d},query{q},sources{d,true},aliases{d,true},qualified{d,true}{}
   ~state();

@@ -1,4 +1,5 @@
 #include <ogi_phylo/sampling.hpp>
+#include <ogi/owned_aligned_region.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/sampling_export.hpp>
 #include <ogi_phylo/sampling_spr.hpp>
@@ -43,29 +44,28 @@ bool overlap(const void* left, uint64_t bytes, const void* right, uint64_t other
   const auto a = reinterpret_cast<uintptr_t>(left), b = reinterpret_cast<uintptr_t>(right);
   return a <= b ? b - a < bytes : a - b < other;
 }
-bool root_charge(const ogi::resource_requirements& required,
-                 uint64_t& payload, uint64_t& charge, error& err) noexcept {
-  return (checked_add(required.backing_bytes, required.alignment - 1, payload) &&
-          checked_add(payload, 16, charge) && payload <= __SIZE_MAX__) ||
-    fail(err, errc::overflow, 0, "sampling control-root charge overflow");
+bool control_root_charge(const ogi::resource_requirements& required,
+                         uint64_t& payload,uint64_t& charge,error& err) noexcept {
+  const auto plan=ogi::plan_aligned_region(required.backing_bytes,required.alignment);
+  if(!plan)return fail(err,errc::overflow,0,"sampling control-root charge overflow");
+  payload=plan->allocation_bytes;
+  return checked_add(payload,16,charge)||
+    fail(err,errc::overflow,0,"sampling control-root charge overflow");
 }
-class aligned_root {
-  memory_budget* memory_{};
-  void* allocation_{};
- public:
-  void* data{};
-  ~aligned_root() { if (memory_) memory_->deallocate(allocation_); }
-  bool allocate(memory_budget& memory, const ogi::resource_requirements& required,
-                uint64_t payload, error& err) noexcept {
-    allocation_ = memory.allocate(size_t(payload), err, true);
-    if (!allocation_) return false;
-    memory_ = &memory;
-    const auto address = reinterpret_cast<uintptr_t>(allocation_);
-    data = reinterpret_cast<void*>((address + required.alignment - 1) &
-                                   ~(uintptr_t(required.alignment) - 1));
-    return true;
-  }
-};
+void release_control_root(void* context,void* allocation) noexcept {
+  static_cast<memory_budget*>(context)->deallocate(allocation);
+}
+bool acquire_control_root(ogi::owned_aligned_region& owner,memory_budget& memory,
+    const ogi::resource_requirements& required,uint64_t payload,error& err) noexcept {
+  void* allocation=memory.allocate(size_t(payload),err,true);
+  if(!allocation)return false;
+  if(owner.adopt_fresh(allocation,{required.backing_bytes,required.alignment,size_t(payload)},
+       {&memory,release_control_root}))return true;
+  // Adoption does not consume a rejected fresh allocation. Keep the budget
+  // itself as the only release context retained by a successful owner.
+  memory.deallocate(allocation);
+  return fail(err,errc::resource_limit,0,"sampling runtime root binding failed");
+}
 struct runtime_plan {
   ogi::thread_pool_options pool_options{};
   ogi::frame_class_options frame_class{};
@@ -102,9 +102,9 @@ bool make_plan(size_t capacity, const sampling_batch_options& options,
     return fail(err, errc::resource_limit, 0, "unsupported or excessive sampling runtime plan");
   plan.pool = *pool; plan.frames = *frames; plan.scope = *scope;
   uint64_t pool_charge{}, frame_charge{}, scope_charge{};
-  if (!root_charge(plan.pool, plan.pool_payload, pool_charge, err) ||
-      !root_charge(plan.frames, plan.frame_payload, frame_charge, err) ||
-      !root_charge(plan.scope, plan.scope_payload, scope_charge, err) ||
+  if (!control_root_charge(plan.pool, plan.pool_payload, pool_charge, err) ||
+      !control_root_charge(plan.frames, plan.frame_payload, frame_charge, err) ||
+      !control_root_charge(plan.scope, plan.scope_payload, scope_charge, err) ||
       !checked_add(pool_charge, frame_charge, metrics.control_bytes) ||
       !checked_add(metrics.control_bytes, scope_charge, metrics.control_bytes))
     return fail(err, errc::overflow, 0, "sampling aggregate control plan overflow");
@@ -984,7 +984,7 @@ struct sampling_executor_impl {
   size_t capacity;
   runtime_plan plan{};
   sampling_batch_metrics geometry{};
-  aligned_root pool_root{}, frame_root{}, scope_root{};
+  ogi::owned_aligned_region pool_root{}, frame_root{}, scope_root{};
   ogi::frame_domain_ref domain{};
   alignas(pool_type) uint8_t pool_storage[sizeof(pool_type)]{};
   pool_type* pool{};
@@ -994,13 +994,13 @@ struct sampling_executor_impl {
   ~sampling_executor_impl() { if (pool) pool->~pool_type(); }
   bool prepare(error& err) noexcept {
     if (!make_plan(capacity, options, plan, geometry, err) ||
-        !pool_root.allocate(controller, plan.pool, plan.pool_payload, err) ||
-        !frame_root.allocate(controller, plan.frames, plan.frame_payload, err) ||
-        !scope_root.allocate(controller, plan.scope, plan.scope_payload, err)) return false;
+        !acquire_control_root(pool_root,controller, plan.pool, plan.pool_payload, err) ||
+        !acquire_control_root(frame_root,controller, plan.frames, plan.frame_payload, err) ||
+        !acquire_control_root(scope_root,controller, plan.scope, plan.scope_payload, err)) return false;
     const auto pool_region = ogi::borrowed_region<pool_type::storage_tag>::try_make(
-        pool_root.data, plan.pool.backing_bytes, plan.pool.alignment);
+        pool_root.data(), plan.pool.backing_bytes, plan.pool.alignment);
     const auto frame_region = ogi::borrowed_region<ogi::frame_domain_storage_tag>::try_make(
-        frame_root.data, plan.frames.backing_bytes, plan.frames.alignment);
+        frame_root.data(), plan.frames.backing_bytes, plan.frames.alignment);
     if (!pool_region || !frame_region)
       return fail(err, errc::resource_limit, 0, "sampling runtime root binding failed");
     const auto prepared_domain = ogi::frame_domain::try_prepare(*frame_region, plan.frame_options);
@@ -1071,7 +1071,7 @@ bool sampling_executor::run_rs_chart_tiles(rs_chart_execution_detail::job* jobs,
   }
   auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
   const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-    s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+    s.scope_root.data(),s.plan.scope.backing_bytes,s.plan.scope.alignment);
   if(!reservation||!region)return fail(err,errc::resource_limit,0,"RS chart scope reservation failed");
   auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
   if(!scope)return fail(err,errc::resource_limit,0,"RS chart scope preparation failed");
@@ -1128,7 +1128,7 @@ bool sampling_executor::run_rs_spr_tiles(rs_spr_execution_detail::job* jobs,size
   }
   auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
   const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-    s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+    s.scope_root.data(),s.plan.scope.backing_bytes,s.plan.scope.alignment);
   if(!reservation||!region)return fail(err,errc::resource_limit,0,"RS SPR scope reservation failed");
   auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
   if(!scope)return fail(err,errc::resource_limit,0,"RS SPR scope preparation failed");
@@ -1179,7 +1179,7 @@ bool sampling_executor::run(const tree_sampler& sampler, uint64_t seed, sampling
   if (!check_jobs(sampler, jobs, count, s.options, 0, metrics.aggregate_reserved_bytes, err)) return false;
   auto reservation = s.domain.try_reserve(count, size_t(s.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      s.scope_root.data, s.plan.scope.backing_bytes, s.plan.scope.alignment);
+      s.scope_root.data(), s.plan.scope.backing_bytes, s.plan.scope.alignment);
   if (!reservation || !region)
     return fail(err, errc::resource_limit, 0, "sampling reusable scope reservation failed");
   auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*s.pool}, ogi::move(*reservation), count);
@@ -1237,7 +1237,7 @@ bool sampling_executor::run_exports(const tree_sampler& sampler, uint64_t seed, 
   if (!check_exports(sampler, prefix, jobs, count, s.options, metrics.aggregate_reserved_bytes, err)) return false;
   auto reservation = s.domain.try_reserve(count, size_t(s.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      s.scope_root.data, s.plan.scope.backing_bytes, s.plan.scope.alignment);
+      s.scope_root.data(), s.plan.scope.backing_bytes, s.plan.scope.alignment);
   if (!reservation || !region)
     return fail(err, errc::resource_limit, 0, "sampling export reusable scope reservation failed");
   auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*s.pool}, ogi::move(*reservation), count);
@@ -1290,7 +1290,7 @@ bool sampling_executor::run_spr(const tree_sampler& sampler, const sampling_spr_
   if (!check_spr_jobs(sampler, requested, jobs, count, s.options, metrics.aggregate_reserved_bytes, err)) return false;
   auto reservation = s.domain.try_reserve(count, size_t(s.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      s.scope_root.data, s.plan.scope.backing_bytes, s.plan.scope.alignment);
+      s.scope_root.data(), s.plan.scope.backing_bytes, s.plan.scope.alignment);
   if (!reservation || !region)
     return fail(err, errc::resource_limit, 0, "sampled SPR reusable scope reservation failed");
   auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*s.pool}, ogi::move(*reservation), count);
@@ -1344,7 +1344,7 @@ bool sampling_executor::run_spr_merge(const tree_sampler& sampler, const spr_mer
   if (!check_spr_merge_jobs(sampler, requested, jobs, count, s.options, metrics.aggregate_reserved_bytes, err)) return false;
   auto reservation = s.domain.try_reserve(count, size_t(s.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      s.scope_root.data, s.plan.scope.backing_bytes, s.plan.scope.alignment);
+      s.scope_root.data(), s.plan.scope.backing_bytes, s.plan.scope.alignment);
   if (!reservation || !region)
     return fail(err, errc::resource_limit, 0, "retained SPR scope reservation failed");
   auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*s.pool}, ogi::move(*reservation), count);
@@ -1443,7 +1443,7 @@ bool sampling_executor::run_fitch_verification(const tree_fitch& owner,const gra
   if (metrics.active_lanes) {
     auto reservation=s.domain.try_reserve(size_t(metrics.active_lanes),size_t(s.options.maximum_frame_bytes));
     const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+      s.scope_root.data(),s.plan.scope.backing_bytes,s.plan.scope.alignment);
     if (!reservation || !region) {
       fail(err,errc::resource_limit,0,"parallel Fitch scope reservation failed"); return finish(false);
     }
@@ -1537,7 +1537,7 @@ bool sampling_executor::run_fitch_generation(const tree_fitch& owner,graph& outp
   if (metrics.active_lanes) {
     auto reservation=s.domain.try_reserve(size_t(metrics.active_lanes),size_t(s.options.maximum_frame_bytes));
     const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+      s.scope_root.data(),s.plan.scope.backing_bytes,s.plan.scope.alignment);
     if (!reservation || !region) {
       fail(err,errc::resource_limit,0,"parallel Fitch scope reservation failed"); return finish(false);
     }
@@ -1905,7 +1905,7 @@ bool sampling_executor::run_working_fitch_stage(working_fitch_job* jobs,size_t c
   if(!check_working_fitch_jobs(jobs,count,s.options,metrics.aggregate_reserved_bytes,err))return false;
   auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
   const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-    s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+    s.scope_root.data(),s.plan.scope.backing_bytes,s.plan.scope.alignment);
   if(!reservation||!region)return fail(err,errc::resource_limit,0,"working Fitch scope reservation failed");
   auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
   if(!scope)return fail(err,errc::resource_limit,0,"working Fitch scope preparation failed");
@@ -1958,7 +1958,7 @@ bool sampling_executor::run_retained_spr(retained_spr_job* jobs,size_t count,
   if(!check_retained_spr_jobs(jobs,count,s.options,metrics.aggregate_reserved_bytes,err))return false;
   auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
   const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-    s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+    s.scope_root.data(),s.plan.scope.backing_bytes,s.plan.scope.alignment);
   if(!reservation||!region)return fail(err,errc::resource_limit,0,"retained SPR scope reservation failed");
   auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
   if(!scope)return fail(err,errc::resource_limit,0,"retained SPR scope preparation failed");
@@ -2005,7 +2005,7 @@ bool sampling_executor::run_radius_spr(radius_spr_job* jobs, size_t count,
                                      metrics.aggregate_reserved_bytes, err)) return false;
   auto reservation = state.domain.try_reserve(count, size_t(state.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      state.scope_root.data, state.plan.scope.backing_bytes, state.plan.scope.alignment);
+      state.scope_root.data(), state.plan.scope.backing_bytes, state.plan.scope.alignment);
   if (!reservation || !region) return fail(err, errc::resource_limit, 0, "radius SPR scope reservation failed");
   auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*state.pool}, ogi::move(*reservation), count);
   if (!scope) return fail(err, errc::resource_limit, 0, "radius SPR scope preparation failed");
@@ -2056,7 +2056,7 @@ bool sampling_executor::run_radius_spr_descent(radius_spr_descent_job* jobs, siz
                                              metrics.aggregate_reserved_bytes, err)) return false;
   auto reservation = state.domain.try_reserve(count, size_t(state.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      state.scope_root.data, state.plan.scope.backing_bytes, state.plan.scope.alignment);
+      state.scope_root.data(), state.plan.scope.backing_bytes, state.plan.scope.alignment);
   if (!reservation || !region) return fail(err, errc::resource_limit, 0, "radius descent scope reservation failed");
   auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*state.pool}, ogi::move(*reservation), count);
   if (!scope) return fail(err, errc::resource_limit, 0, "radius descent scope preparation failed");
@@ -2105,7 +2105,7 @@ bool sampling_executor::run_radius_spr_collect(radius_spr_collect_job* jobs, siz
                                              metrics.aggregate_reserved_bytes, err)) return false;
   auto reservation = state.domain.try_reserve(count, size_t(state.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      state.scope_root.data, state.plan.scope.backing_bytes, state.plan.scope.alignment);
+      state.scope_root.data(), state.plan.scope.backing_bytes, state.plan.scope.alignment);
   if (!reservation || !region) return fail(err, errc::resource_limit, 0, "radius collect scope reservation failed");
   auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*state.pool}, ogi::move(*reservation), count);
   if (!scope) return fail(err, errc::resource_limit, 0, "radius collect scope preparation failed");
@@ -2212,7 +2212,7 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
     metrics.workers_used = count < state.options.workers ? uint32_t(count) : state.options.workers;
     auto reservation = state.domain.try_reserve(count,size_t(state.options.maximum_frame_bytes));
     const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-        state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+        state.scope_root.data(),state.plan.scope.backing_bytes,state.plan.scope.alignment);
     if (!reservation || !region)
       return fail(err,errc::resource_limit,job.id,"parallel radius SPR scope reservation failed");
     auto scope = scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),count);
@@ -2393,7 +2393,7 @@ bool prepare_packet_index(sampling_executor_impl& state,radius_spr_parallel_job&
   else{
     auto reservation=state.domain.try_reserve(active,size_t(state.options.maximum_frame_bytes));
     const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+      state.scope_root.data(),state.plan.scope.backing_bytes,state.plan.scope.alignment);
     if(!reservation||!region)admission_problem={errc::resource_limit,0,"scan Fitch preparation scope reservation failed"};
     else{
       auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),active);
@@ -2602,7 +2602,7 @@ class packet_execution {
       if(stopped())return false;
       auto reservation=state.domain.try_reserve(count,size_t(state.options.maximum_frame_bytes));
       const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-        state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+        state.scope_root.data(),state.plan.scope.backing_bytes,state.plan.scope.alignment);
       if(!reservation||!region)return fail(err,errc::resource_limit,job.id,"ranked packet scope reservation failed");
       auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),count);
       if(!scope)return fail(err,errc::resource_limit,job.id,"ranked packet scope preparation failed");
@@ -3363,7 +3363,7 @@ bool sampling_executor::run_radius_spr_walk(radius_spr_walk_job* jobs, size_t co
                                              metrics.aggregate_reserved_bytes, err)) return false;
   auto reservation = state.domain.try_reserve(count, size_t(state.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      state.scope_root.data, state.plan.scope.backing_bytes, state.plan.scope.alignment);
+      state.scope_root.data(), state.plan.scope.backing_bytes, state.plan.scope.alignment);
   if (!reservation || !region) return fail(err, errc::resource_limit, 0, "radius walk scope reservation failed");
   auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*state.pool}, ogi::move(*reservation), count);
   if (!scope) return fail(err, errc::resource_limit, 0, "radius walk scope preparation failed");
@@ -3411,7 +3411,7 @@ bool sampling_executor::run_scored_spr(scored_spr_job* jobs,size_t count,
       metrics.aggregate_reserved_bytes,err))return false;
   auto reservation=state.domain.try_reserve(count,size_t(state.options.maximum_frame_bytes));
   auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-    state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+    state.scope_root.data(),state.plan.scope.backing_bytes,state.plan.scope.alignment);
   if(!reservation||!region)return fail(err,errc::resource_limit,0,"scored-SPR scope reservation failed");
   auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),count);
   if(!scope)return fail(err,errc::resource_limit,0,"scored-SPR scope preparation failed");
@@ -3461,7 +3461,7 @@ bool sampling_executor::run_merge_preparation(merge_preparation_job* jobs, size_
         state.options.aggregate_owned_bytes, metrics.aggregate_reserved_bytes, err)) return false;
   auto reservation = state.domain.try_reserve(count, size_t(state.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-      state.scope_root.data, state.plan.scope.backing_bytes, state.plan.scope.alignment);
+      state.scope_root.data(), state.plan.scope.backing_bytes, state.plan.scope.alignment);
   if (!reservation || !region) return fail(err, errc::resource_limit, 0, "merge preparation scope reservation failed");
   auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*state.pool}, ogi::move(*reservation), count);
   if (!scope) return fail(err, errc::resource_limit, 0, "merge preparation scope preparation failed");
@@ -3510,7 +3510,7 @@ bool sampling_executor::run_anchored_extraction(anchored_extraction_job* jobs, s
         metrics.aggregate_reserved_bytes,err)) return false;
   auto reservation = state.domain.try_reserve(count,size_t(state.options.maximum_frame_bytes));
   const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-    state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+    state.scope_root.data(),state.plan.scope.backing_bytes,state.plan.scope.alignment);
   if (!reservation || !region) return fail(err,errc::resource_limit,0,"extraction scope reservation failed");
   auto scope = scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),count);
   if (!scope) return fail(err,errc::resource_limit,0,"extraction scope preparation failed");
@@ -3559,7 +3559,7 @@ bool sampling_executor::run_anchored_retained(anchored_retained_job* jobs,size_t
                                           metrics.aggregate_reserved_bytes,err))return false;
   auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
   const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
-    s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+    s.scope_root.data(),s.plan.scope.backing_bytes,s.plan.scope.alignment);
   if(!reservation||!region)return fail(err,errc::resource_limit,0,"anchored retained scope reservation failed");
   auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
   if(!scope)return fail(err,errc::resource_limit,0,"anchored retained scope preparation failed");

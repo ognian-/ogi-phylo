@@ -10,6 +10,7 @@ void rs_chart_session::state::retire_domain() noexcept {
   for(auto* source:sources){source->~rs_fold();domain.deallocate(source);}
   sources=buffer<rs_fold*>{domain,true};aliases=buffer<uint64_t>{domain,true};
   qualified=buffer<const rs_fold*>{domain,true};
+  rs_chart_builder_detail::release(compiled);
 }
 bool rs_chart_session::state::synchronize(error& err) noexcept {
   if(!checked_add(progress.admission_work,progress.search.work,progress.work)||progress.work>limits.family.kernel.work.max_work)
@@ -52,7 +53,8 @@ bool rs_chart_session::begin_parallel(const rs_fold& carrier,const rs_fold* cons
 }
 bool rs_chart_session::begin_impl(const rs_fold& carrier,const rs_fold* const* donors,size_t count,rs_chart_band band,
     const load_options& primary,memory_budget& alternate,memory_budget& domain,memory_budget& query,
-    rs_chart_session_limits limits,rs_chart_session_metrics& report,error& err,rs_chart_execution_detail::context* execution) noexcept {
+    rs_chart_session_limits limits,rs_chart_session_metrics& report,error& err,rs_chart_execution_detail::context* execution,
+    rs_chart_builder_detail::version* compiled,uint64_t* projection_work,uint64_t* projection_copy_bytes) noexcept {
   report={};
   if(state_)return fail(err,errc::invalid_graph,0,"RS chart session initialized twice");
   if(!primary.memory||primary.memory==&alternate||primary.memory==&domain||primary.memory==&query||
@@ -79,6 +81,7 @@ bool rs_chart_session::begin_impl(const rs_fold& carrier,const rs_fold* const* d
   }
   auto* allocation=domain.allocate(sizeof(state),err);if(!allocation)return false;
   memory_=&domain;state_=::new(allocation) state{*primary.memory,alternate,domain,query};auto& s=*state_;
+  s.compiled=compiled;rs_chart_builder_detail::retain(compiled);
   s.output={primary.storage,primary.force_hash_collisions,primary.max_nodes,primary.max_edges};s.band=band;
   s.limits=limits;s.limits.family.kernel.cancellation={};
   bool cancelled{};
@@ -107,7 +110,8 @@ bool rs_chart_session::begin_impl(const rs_fold& carrier,const rs_fold* const* d
   if(admitted){
     auto remaining=limits;remaining.family.kernel.work.max_work-=s.progress.admission_work;
     prepared=rs_chart_session_detail::create(s.engine,s.qualified.data(),s.qualified.size(),s.aliases.data(),band,s.output,
-      s.primary,s.alternate,s.domain,s.query,remaining,s.progress.search,s.incumbent,s.progress.retained_budget,err,execution);
+      s.primary,s.alternate,s.domain,s.query,remaining,s.progress.search,s.incumbent,s.progress.retained_budget,err,execution,
+      compiled,projection_work,projection_copy_bytes);
   }
   if(!admitted||!prepared){
     if(s.progress.search.outcome==rs_scaffold_outcome::unavailable){

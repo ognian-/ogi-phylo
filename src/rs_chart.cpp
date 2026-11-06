@@ -4,10 +4,12 @@
 #include "rs_materialize_internal.hpp"
 #include "rs_chart_session_internal.hpp"
 #include "rs_chart_execution_internal.hpp"
+#include "rs_chart_compile_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
+constexpr uint64_t external_port=uint64_t{1}<<63;
 using rs_envelope_detail::meter;
 using rs_envelope_detail::query;
 using rs_scaffold_detail::domain;
@@ -113,9 +115,10 @@ struct source_map {
 struct source_maps {
   memory_budget& memory;buffer<source_map*> entries;buffer<uint64_t> keys;
   const rs_fold* const* ordered{};const uint64_t* aliases{};size_t source_count{};
+  bool owns_entries{true};
   explicit source_maps(memory_budget& owner,const rs_fold* const* roster=nullptr,const uint64_t* normalized=nullptr,size_t count=0) noexcept
     :memory{owner},entries{owner,true},keys{owner,true},ordered{roster},aliases{normalized},source_count{count}{}
-  ~source_maps(){for(auto* entry:entries){entry->~source_map();memory.deallocate(entry);}}
+  ~source_maps(){if(owns_entries)for(auto* entry:entries){entry->~source_map();memory.deallocate(entry);}}
   uint64_t key(const rs_fold& source) const noexcept {
     if(!aliases)return none;
     // Exact-shape part-family dedup keeps the first source option. A restored
@@ -148,6 +151,7 @@ struct source_maps {
 struct chart_query {
   query grammar;buffer<uint64_t> port_nodes,option_roots,option_maps;
   uint64_t root{none};
+  bool fragment_mode{};uint64_t external_count{},option_base{};
   explicit chart_query(memory_budget& memory) noexcept
     :grammar{memory},port_nodes{memory,true},option_roots{memory,true},option_maps{memory,true}{}
 };
@@ -161,7 +165,9 @@ bool append_node(chart_query& data,uint64_t leaf,const uint64_t* children,size_t
     const auto slots=grammar.slots.size();
     for(unsigned s=0;s<2;++s){
       if(!work.take())return false;
-      if(children[s]>=grammar.nodes.size())return fail(work.err,errc::invalid_graph,s,"RS chart context dependency is unavailable");
+      if(children[s]>=grammar.nodes.size()&&!(data.fragment_mode&&(children[s]&external_port)&&
+          (children[s]&~external_port)<data.external_count))
+        return fail(work.err,errc::invalid_graph,s,"RS chart context dependency is unavailable");
       const auto begin=grammar.children.size();
       if(!grammar.children.push(children[s],work.err)||!grammar.slots.push({begin,1},work.err)||
          !copied(grammar.memory,sizeof(uint64_t)+sizeof(rs_envelope_detail::slot),report,work.err))return false;
@@ -188,9 +194,10 @@ bool context_tree(source_map& source,uint64_t root,uint64_t owner,const buffer<r
       if(current.node>=source.ports.size())return fail(work.err,errc::invalid_graph,current.node,"RS chart source context is unavailable");
       const auto port=source.ports[size_t(current.node)];
       if(port!=none){
-        if(port==owner||hierarchy[size_t(port)].parent!=owner||data.port_nodes[size_t(port)]==none)
+        const auto dependency=data.fragment_mode?(external_port|port):data.port_nodes[size_t(port)];
+        if(port==owner||hierarchy[size_t(port)].parent!=owner||dependency==none)
           return fail(work.err,errc::invalid_graph,port,"RS chart context child dependency is invalid");
-        ++report.child_references;finish(data.port_nodes[size_t(port)]);continue;
+        ++report.child_references;finish(dependency);continue;
       }
       const auto* node=source.source.node(current.node);
       if(!node)return fail(work.err,errc::invalid_graph,current.node,"RS chart context form is unavailable");
@@ -211,60 +218,55 @@ bool context_tree(source_map& source,uint64_t root,uint64_t owner,const buffer<r
   }
   return work.take(0);
 }
-bool compile_chart(const domain& bound,source_maps& maps,buffer<rs_chart_hierarchy_metrics>& hierarchy,
-    chart_query& data,meter& work,rs_chart_metrics& report) noexcept {
+// The one canonical context/partition compiler. Retained fragments write
+// local records with explicit external-port links; the legacy adapter writes
+// directly to its existing flat query without a second compiler or replay.
+bool compile_port(const domain& bound,source_maps& maps,buffer<rs_chart_hierarchy_metrics>& hierarchy,
+    chart_query& data,uint64_t p,uint64_t& out,meter& work,rs_chart_metrics& report) noexcept {
   auto& grammar=data.grammar;
-  if(!data.port_nodes.resize(bound.ports.size(),work.err)||!data.option_roots.resize(bound.options.size(),work.err)||
-     !data.option_maps.resize(bound.options.size(),work.err))return false;
-  for(auto& port:data.port_nodes){if(!work.take())return false;port=none;}
-  for(size_t i=0;i<bound.options.size();++i){
-    if(!work.take())return false;
-    uint64_t index=none;
-    for(size_t s=0;s<maps.entries.size();++s){
+  const auto& port=bound.ports[size_t(p)];
+  for(uint64_t part=0;part<port.partition_count;++part){
+    const auto& row=bound.partitions[size_t(port.partition_begin+part)];
+    for(unsigned s=0;s<2;++s)for(uint64_t a=0;a<row.count[s];++a){
       if(!work.take())return false;
-      if(maps.matches(s,*bound.options[i].source)){index=s;break;}
-    }
-    if(index==none)return fail(work.err,errc::invalid_graph,i,"RS chart option has an unmapped backing");
-    data.option_maps[i]=index;
-  }
-  // Every option refers to one already checked stable backing group.
-  for(const auto id:maps.entries[0]->tree.postorder){
-    const auto p=maps.entries[0]->ports[size_t(id)];if(p==none)continue;
-    if(!work.take())return false;
-    const auto& port=bound.ports[size_t(p)];
-    for(uint64_t part=0;part<port.partition_count;++part){
-      const auto& row=bound.partitions[size_t(port.partition_begin+part)];
-      for(unsigned s=0;s<2;++s)for(uint64_t a=0;a<row.count[s];++a){
-        if(!work.take())return false;
-        const auto option=row.begin[s]+a;const auto& source=bound.options[size_t(option)];
-        if(!context_tree(*maps.entries[size_t(data.option_maps[size_t(option)])],source.node,p,hierarchy,data,
-             data.option_roots[size_t(option)],work,report))return false;
-      }
-    }
-    rs_envelope_detail::node node{};node.partitions_begin=grammar.partitions.size();node.partition_count=port.partition_count;
-    node.children_begin=grammar.children.size();
-    for(uint64_t part=0;part<port.partition_count;++part){
-      if(!work.take())return false;
-      const auto& row=bound.partitions[size_t(port.partition_begin+part)];const auto slots=grammar.slots.size();
-      for(unsigned s=0;s<2;++s){
-        const auto begin=grammar.children.size();
-        for(uint64_t a=0;a<row.count[s];++a){
-          if(!work.take()||!grammar.children.push(data.option_roots[size_t(row.begin[s]+a)],work.err)||
-             !copied(grammar.memory,sizeof(uint64_t),report.bounds,work.err))return false;
+      const auto option=row.begin[s]+a;const auto& source=bound.options[size_t(option)];
+      uint64_t mapped{};
+      if(data.fragment_mode){
+        mapped=none;
+        for(size_t i=0;i<maps.entries.size();++i){
+          if(!work.take())return false;
+          if(maps.matches(i,*source.source)){mapped=i;break;}
         }
-        if(!grammar.slots.push({begin,row.count[s]},work.err)||
-           !copied(grammar.memory,sizeof(rs_envelope_detail::slot),report.bounds,work.err))return false;
-      }
-      if(!grammar.partitions.push({slots,2},work.err)||!copied(grammar.memory,sizeof(rs_fold_partition),report.bounds,work.err))return false;
+        if(mapped==none)return fail(work.err,errc::invalid_graph,option,"RS chart fragment option has no source map");
+      }else mapped=data.option_maps[size_t(option)];
+      if(!context_tree(*maps.entries[size_t(mapped)],source.node,p,hierarchy,data,
+           data.option_roots[size_t(option-data.option_base)],work,report))return false;
     }
-    node.child_count=grammar.children.size()-node.children_begin;data.port_nodes[size_t(p)]=grammar.nodes.size();
-    if(!grammar.nodes.push(node,work.err)||!grammar.order.push(data.port_nodes[size_t(p)],work.err)||
-       !copied(grammar.memory,sizeof(node)+sizeof(uint64_t),report.bounds,work.err))return false;
-    hierarchy[size_t(p)].compiled_node=data.port_nodes[size_t(p)];
   }
-  if(!context_tree(*maps.entries[0],maps.entries[0]->source.root(),none,hierarchy,data,data.root,work,report))return false;
-  grammar.nodes[size_t(data.root)].output_root=true;
-  if(!grammar.seeds.push(data.root,work.err)||!copied(grammar.memory,sizeof(uint64_t),report.bounds,work.err))return false;
+  rs_envelope_detail::node node{};node.partitions_begin=grammar.partitions.size();node.partition_count=port.partition_count;
+  node.children_begin=grammar.children.size();
+  for(uint64_t part=0;part<port.partition_count;++part){
+    if(!work.take())return false;
+    const auto& row=bound.partitions[size_t(port.partition_begin+part)];const auto slots=grammar.slots.size();
+    for(unsigned s=0;s<2;++s){
+      const auto begin=grammar.children.size();
+      for(uint64_t a=0;a<row.count[s];++a){
+        if(!work.take()||!grammar.children.push(data.option_roots[size_t(row.begin[s]+a-data.option_base)],work.err)||
+           !copied(grammar.memory,sizeof(uint64_t),report.bounds,work.err))return false;
+      }
+      if(!grammar.slots.push({begin,row.count[s]},work.err)||
+         !copied(grammar.memory,sizeof(rs_envelope_detail::slot),report.bounds,work.err))return false;
+    }
+    if(!grammar.partitions.push({slots,2},work.err)||!copied(grammar.memory,sizeof(rs_fold_partition),report.bounds,work.err))return false;
+  }
+  node.child_count=grammar.children.size()-node.children_begin;out=grammar.nodes.size();
+  if(!grammar.nodes.push(node,work.err)||!grammar.order.push(out,work.err)||
+     !copied(grammar.memory,sizeof(node)+sizeof(uint64_t),report.bounds,work.err))return false;
+  if(!data.fragment_mode){data.port_nodes[size_t(p)]=out;hierarchy[size_t(p)].compiled_node=out;}
+  return true;
+}
+bool validate_chart(chart_query& data,meter& work,rs_chart_metrics& report) noexcept {
+  auto& grammar=data.grammar;
   buffer<uint8_t> reached{grammar.memory,true};if(!reached.resize(grammar.nodes.size(),work.err))return false;
   reached[size_t(data.root)]=1;uint64_t roots{};
   for(size_t id=grammar.nodes.size();id-- >0;){
@@ -301,6 +303,33 @@ bool compile_chart(const domain& bound,source_maps& maps,buffer<rs_chart_hierarc
   report.bounds.compiled_nodes=grammar.nodes.size();report.bounds.compiled_partitions=grammar.partitions.size();
   report.bounds.compiled_slots=grammar.slots.size();report.bounds.compiled_alternatives=grammar.children.size();
   return work.take(0);
+}
+bool compile_chart(const domain& bound,source_maps& maps,buffer<rs_chart_hierarchy_metrics>& hierarchy,
+    chart_query& data,meter& work,rs_chart_metrics& report) noexcept {
+  auto& grammar=data.grammar;
+  if(!data.port_nodes.resize(bound.ports.size(),work.err)||!data.option_roots.resize(bound.options.size(),work.err)||
+     !data.option_maps.resize(bound.options.size(),work.err))return false;
+  for(auto& port:data.port_nodes){if(!work.take())return false;port=none;}
+  for(size_t i=0;i<bound.options.size();++i){
+    if(!work.take())return false;
+    uint64_t index=none;
+    for(size_t s=0;s<maps.entries.size();++s){
+      if(!work.take())return false;
+      if(maps.matches(s,*bound.options[i].source)){index=s;break;}
+    }
+    if(index==none)return fail(work.err,errc::invalid_graph,i,"RS chart option has an unmapped backing");
+    data.option_maps[i]=index;
+  }
+  // Every option refers to one already checked stable backing group.
+  for(const auto id:maps.entries[0]->tree.postorder){
+    const auto p=maps.entries[0]->ports[size_t(id)];if(p==none)continue;
+    if(!work.take())return false;
+    uint64_t compiled{};if(!compile_port(bound,maps,hierarchy,data,p,compiled,work,report))return false;
+  }
+  if(!context_tree(*maps.entries[0],maps.entries[0]->source.root(),none,hierarchy,data,data.root,work,report))return false;
+  grammar.nodes[size_t(data.root)].output_root=true;
+  if(!grammar.seeds.push(data.root,work.err)||!copied(grammar.memory,sizeof(uint64_t),report.bounds,work.err))return false;
+  return validate_chart(data,work,report);
 }
 bool map_sources(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,const domain& bound,
     source_maps& maps,meter& work,rs_chart_metrics& report) noexcept {
@@ -439,6 +468,643 @@ bool collect_common(const rs_fold& carrier,const source_maps& maps,const buffer<
 }
 } // namespace
 
+namespace rs_chart_builder_detail {
+namespace {
+struct source_owner {
+  memory_budget& memory;uint64_t refs{1};source_map map;
+  explicit source_owner(memory_budget& m) noexcept:memory{m},map{m}{}
+};
+struct family_owner {
+  memory_budget& memory;uint64_t refs{1},revision{};domain binding;
+  explicit family_owner(memory_budget& m,uint64_t r) noexcept:memory{m},revision{r},binding{m}{}
+};
+struct fragment_owner {
+  memory_budget& memory;uint64_t refs{1},revision{};chart_query data;
+  buffer<fragment_owner*> dependencies;
+  explicit fragment_owner(memory_budget& m,uint64_t r) noexcept:memory{m},revision{r},data{m},dependencies{m,true}{}
+};
+bool validate_fragment(const fragment_owner& owner,uint64_t ports,bool outside,meter& work) noexcept {
+  const auto& data=owner.data;const auto& grammar=data.grammar;
+  if(data.root>=grammar.nodes.size()||grammar.order.size()!=grammar.nodes.size())
+    return fail(work.err,errc::invalid_graph,0,"retained chart fragment root/order is invalid");
+  buffer<uint8_t> reached{owner.memory,true};if(!reached.resize(grammar.nodes.size(),work.err))return false;
+  reached[size_t(data.root)]=1;uint64_t roots{};
+  for(size_t id=grammar.nodes.size();id-- >0;){
+    if(!work.take())return false;
+    const auto& node=grammar.nodes[id];roots+=uint64_t(node.output_root);
+    if(node.logical_leaf!=none){
+      if(node.partition_count||node.child_count)return fail(work.err,errc::invalid_graph,id,"retained chart fragment leaf has children");
+    }else if(!node.partition_count||node.partitions_begin>grammar.partitions.size()||
+             node.partition_count>grammar.partitions.size()-node.partitions_begin)
+      return fail(work.err,errc::invalid_graph,id,"retained chart fragment partitions are invalid");
+    if(node.children_begin>grammar.children.size()||node.child_count>grammar.children.size()-node.children_begin)
+      return fail(work.err,errc::invalid_graph,id,"retained chart fragment children are invalid");
+    for(uint64_t c=0;c<node.child_count;++c){
+      if(!work.take())return false;
+      const auto child=grammar.children[size_t(node.children_begin+c)];
+      if(child&external_port){if((child&~external_port)>=ports)return fail(work.err,errc::invalid_graph,id,"retained chart external port is invalid");}
+      else{
+        if(child>=id)return fail(work.err,errc::invalid_graph,id,"retained chart local dependency order is invalid");
+        if(reached[id])reached[size_t(child)]=1;
+      }
+    }
+    for(uint64_t p=0;p<node.partition_count;++p){
+      if(!work.take())return false;
+      const auto& partition=grammar.partitions[size_t(node.partitions_begin+p)];
+      if(partition.slot_count!=2||partition.slots_begin>grammar.slots.size()||
+          partition.slot_count>grammar.slots.size()-partition.slots_begin)
+        return fail(work.err,errc::invalid_graph,id,"retained chart fragment slots are invalid");
+      for(unsigned s=0;s<2;++s){
+        if(!work.take())return false;
+        const auto& slot=grammar.slots[size_t(partition.slots_begin+s)];
+        if(!slot.child_count||slot.children_begin<node.children_begin||slot.children_begin>grammar.children.size()||
+           slot.child_count>grammar.children.size()-slot.children_begin||
+           slot.children_begin+slot.child_count>node.children_begin+node.child_count)
+          return fail(work.err,errc::invalid_graph,id,"retained chart fragment alternatives are invalid");
+      }
+    }
+  }
+  if(roots!=uint64_t(outside)||grammar.nodes[size_t(data.root)].output_root!=outside)
+    return fail(work.err,errc::invalid_graph,0,"retained chart fragment output root differs");
+  for(const auto present:reached){if(!work.take())return false;if(!present)return fail(work.err,errc::invalid_graph,0,"retained chart fragment has unreachable records");}
+  return work.take(0);
+}
+void drop_source(source_owner*& value) noexcept {
+  if(!value)return;
+  auto* old=value;value=nullptr;if(--old->refs)return;
+  auto& memory=old->memory;old->~source_owner();memory.deallocate(old);
+}
+void drop_family(family_owner*& value) noexcept {
+  if(!value)return;
+  auto* old=value;value=nullptr;if(--old->refs)return;
+  auto& memory=old->memory;old->~family_owner();memory.deallocate(old);
+}
+void drop_fragment(fragment_owner*& value) noexcept {
+  if(!value)return;
+  auto* old=value;value=nullptr;if(--old->refs)return;
+  // Version tables retain every child until its ancestors have retired.
+  for(auto*& child:old->dependencies)drop_fragment(child);
+  auto& memory=old->memory;old->~fragment_owner();memory.deallocate(old);
+}
+struct phase_scope {
+  uint64_t& total;uint64_t start;uint64_t& phase;
+  phase_scope(uint64_t& t,uint64_t& p) noexcept:total{t},start{t},phase{p}{}
+  ~phase_scope(){phase+=total-start;}
+};
+struct copy_scope {
+  memory_budget& domain;memory_budget& query;rs_chart_builder_update_metrics& report;
+  uint64_t domain_begin,query_begin,explicit_bytes{};
+  copy_scope(memory_budget& d,memory_budget& q,rs_chart_builder_update_metrics& r) noexcept
+    :domain{d},query{q},report{r},domain_begin{d.tracked_copy_bytes()},query_begin{q.tracked_copy_bytes()}{}
+  ~copy_scope(){
+    const auto first=domain.tracked_copy_bytes()-domain_begin,second=query.tracked_copy_bytes()-query_begin;
+    report.copied_bytes=second>none-first?none:first+second;
+    report.growth_copied_bytes=report.copied_bytes>=explicit_bytes?report.copied_bytes-explicit_bytes:0;
+  }
+  bool note(memory_budget& owner,uint64_t bytes,error& err) noexcept {
+    if(!add(explicit_bytes,bytes,err))return false;
+    owner.note_copy(bytes);return true;
+  }
+  bool nested(uint64_t bytes,error& err) noexcept {return add(explicit_bytes,bytes,err);}
+};
+bool absorb(meter& work,uint64_t amount) noexcept {
+  if(work.work>work.limits.work.max_work||amount>work.limits.work.max_work-work.work)
+    return fail(work.err,errc::overflow,work.work,"retained chart nested work exceeds allowance");
+  work.work+=amount;return true;
+}
+bool same_shape(const rs_fold& a,uint64_t ar,const rs_fold& b,uint64_t br,memory_budget& query,
+    meter& work,copy_scope& copies,bool& equal) noexcept {
+  struct pair {uint64_t a{},b{};};buffer<pair> pending{query,true};equal=false;
+  if(!pending.push({ar,br},work.err)||!copies.note(query,sizeof(pair),work.err))return false;
+  while(!pending.empty()){
+    if(!work.take())return false;
+    const auto current=pending[pending.size()-1];pending.pop();
+    const auto* x=a.node(current.a);const auto* y=b.node(current.b);
+    if(!x||!y)return fail(work.err,errc::invalid_graph,0,"retained chart shape source is unavailable");
+    if(x->logical_leaf!=none||y->logical_leaf!=none){if(x->logical_leaf!=y->logical_leaf)return true;continue;}
+    uint64_t ac[2]{},bc[2]{};if(!children(a,current.a,ac,work)||!children(b,current.b,bc,work))return false;
+    for(unsigned s=0;s<2;++s)
+      if(!pending.push({ac[s],bc[s]},work.err)||!copies.note(query,sizeof(pair),work.err))return false;
+  }
+  equal=true;return work.take(0);
+}
+}
+struct version {
+  memory_budget& memory;uint64_t refs{1};configuration cfg{};
+  buffer<source_owner*> pins;buffer<const rs_fold*> ordered;buffer<uint64_t> aliases,cuts,postorder;
+  source_maps maps;buffer<rs_chart_hierarchy_metrics> hierarchy;
+  buffer<family_owner*> families;buffer<fragment_owner*> fragments;fragment_owner* outside{};
+  domain binding;uint64_t shape[4]{};
+  explicit version(memory_budget& m) noexcept:memory{m},pins{m,true},ordered{m,true},aliases{m,true},cuts{m,true},postorder{m,true},
+    maps{m},hierarchy{m,true},families{m,true},fragments{m,true},binding{m}{maps.owns_entries=false;}
+  ~version(){
+    drop_fragment(outside);
+    // Carrier preorder releases parents while every descendant table pin is live.
+    for(auto*& fragment:fragments)drop_fragment(fragment);
+    for(auto*& family:families)drop_family(family);
+    for(auto*& source:pins)drop_source(source);
+  }
+  bool arrange_maps(meter& work,copy_scope& copies) noexcept {
+    maps.ordered=ordered.data();maps.aliases=aliases.data();maps.source_count=ordered.size();
+    for(size_t i=0;i<pins.size();++i){
+      if(!work.take())return false;
+      if(aliases[i]!=i)continue;
+      if(!maps.entries.push(&pins[i]->map,work.err)||!maps.keys.push(i,work.err)||
+         !copies.note(memory,sizeof(source_map*)+sizeof(uint64_t),work.err))return false;
+    }
+    return true;
+  }
+  bool index_source(const rs_fold& input,source_owner*& out,meter& work,copy_scope& copies) const noexcept {
+    if(!work.take(2))return false;
+    auto* allocation=memory.allocate(sizeof(source_owner),work.err);if(!allocation)return false;
+    out=::new(allocation) source_owner{memory};
+    if(!out->map.source.share_from(input,work.err)||!copies.note(memory,sizeof(rs_fold*),work.err))return false;
+    rs_scaffold_metrics metrics{};const bool walked=walk_tree(out->map.source,out->map.tree,memory,work,metrics);
+    return copies.nested(metrics.source_copy_bytes,work.err)&&walked;
+  }
+  bool set_ports(source_owner& owner,meter& work) noexcept {
+    auto& source=owner.map;
+    if(!source.ports.resize(size_t(source.source.node_count()),work.err))return false;
+    for(auto& value:source.ports){if(!work.take())return false;value=none;}
+    for(size_t p=0;p<cuts.size();++p){
+      if(!work.take())return false;
+      uint64_t found{};
+      if(!locate(*ordered[0],cuts[p],source.source,source.tree,found,work))return false;
+      if(found==none)return fail(work.err,errc::unsupported,cuts[p],"retained chart donor removes a selected common clade");
+      if(source.ports[size_t(found)]!=none)return fail(work.err,errc::invalid_graph,p,"retained chart source repeats a selected clade");
+      source.ports[size_t(found)]=p;
+    }
+    return work.take(0);
+  }
+  bool build_family(size_t p,memory_budget& query,meter& work,copy_scope& copies) noexcept {
+    if(!work.take(2))return false;
+    auto* allocation=memory.allocate(sizeof(family_owner),work.err);if(!allocation)return false;
+    auto* owner=::new(allocation) family_owner{memory,cfg.number};families[p]=owner;
+    if(!copies.note(memory,sizeof(owner),work.err))return false;
+    auto limits=cfg.limits;limits.kernel.work.max_work=work.limits.work.max_work-work.work;
+    limits.kernel.cancellation=work.limits.cancellation;
+    rs_scaffold_metrics report{};const rs_scaffold_part selected{cuts[p],0,0,0};
+    const bool bound=rs_part_family::bind_closed_parts(*ordered[0],ordered.data()+1,ordered.size()-1,&selected,1,
+      memory,query,limits,owner->binding,report,work.err,nullptr,false);
+    work.cancelled=work.cancelled||report.cancelled;
+    return copies.nested(report.source_copy_bytes,work.err)&&absorb(work,report.work)&&bound;
+  }
+  bool assemble(meter& work,copy_scope& copies) noexcept {
+    for(size_t p=0;p<families.size();++p){
+      if(!work.take())return false;
+      const auto& local=families[p]->binding;
+      if(local.ports.size()!=1)return fail(work.err,errc::invalid_graph,p,"retained chart family has no unique port");
+      auto row=local.ports[0];row.partition_begin=binding.partitions.size();
+      if(!binding.ports.push(row,work.err)||!copies.note(memory,sizeof(row),work.err))return false;
+      for(const auto& original:local.partitions){
+        if(!work.take())return false;
+        auto partition=original;
+        for(unsigned s=0;s<2;++s){
+          partition.begin[s]=binding.options.size();
+          for(uint64_t i=0;i<original.count[s];++i){
+            if(!work.take()||!binding.options.push(local.options[size_t(original.begin[s]+i)],work.err)||
+               !copies.note(memory,sizeof(rs_scaffold_detail::option),work.err))return false;
+          }
+        }
+        if(!binding.partitions.push(partition,work.err)||!copies.note(memory,sizeof(partition),work.err))return false;
+      }
+    }
+    return work.take(0);
+  }
+  bool compile_fragment(uint64_t p,meter& work,copy_scope& copies) noexcept {
+    if(!work.take(2))return false;
+    auto* allocation=memory.allocate(sizeof(fragment_owner),work.err);if(!allocation)return false;
+    auto* owner=::new(allocation) fragment_owner{memory,cfg.number};
+    if(p==none)outside=owner;else fragments[size_t(p)]=owner;
+    if(!copies.note(memory,sizeof(owner),work.err))return false;
+    auto& data=owner->data;data.fragment_mode=true;data.external_count=cuts.size();
+    rs_chart_metrics report{};report.bounds.logical_leaves=ordered[0]->observations().leaf_count();
+    bool compiled{};
+    if(p==none){
+      compiled=context_tree(*maps.entries[0],ordered[0]->root(),none,hierarchy,data,data.root,work,report);
+      if(compiled)data.grammar.nodes[size_t(data.root)].output_root=true;
+    }else{
+      const auto& port=binding.ports[size_t(p)];data.option_base=binding.partitions[size_t(port.partition_begin)].begin[0];
+      uint64_t count{};
+      for(uint64_t i=0;i<port.partition_count;++i){const auto& part=binding.partitions[size_t(port.partition_begin+i)];
+        if(!checked_add(count,part.count[0],count)||!checked_add(count,part.count[1],count))
+          return fail(work.err,errc::overflow,p,"retained chart option extent overflows");}
+      if(count>__SIZE_MAX__||!data.option_roots.resize(size_t(count),work.err))return false;
+      compiled=compile_port(binding,maps,hierarchy,data,p,data.root,work,report);
+    }
+    if(!copies.nested(report.bounds.source_copy_bytes,work.err)||!compiled)return false;
+    // Explicit immutable dependency links qualify tagged local references.
+    for(const auto reference:data.grammar.children){
+      if(!(reference&external_port))continue;
+      if(!work.take())return false;
+      const auto child=reference&~external_port;
+      if(child>=fragments.size()||!fragments[size_t(child)])
+        return fail(work.err,errc::invalid_graph,child,"retained chart child fragment is unavailable");
+      auto* dependency=fragments[size_t(child)];bool seen{};
+      for(auto* old:owner->dependencies){if(!work.take())return false;if(old==dependency){seen=true;break;}}
+      if(!seen){
+        if(!owner->dependencies.push(dependency,work.err))return false;
+        ++dependency->refs;
+        if(!copies.note(memory,sizeof(dependency),work.err))return false;
+      }
+    }
+    if(!validate_fragment(*owner,cuts.size(),p==none,work))return false;
+    data.option_roots=buffer<uint64_t>{memory,true};
+    return work.take(0);
+  }
+  bool summarize(meter& work) noexcept {
+    for(size_t i=0;i<=fragments.size();++i){
+      if(!work.take())return false;
+      const auto* owner=i==fragments.size()?outside:fragments[i];
+      if(!owner)return fail(work.err,errc::invalid_graph,i,"retained chart fragment set is incomplete");
+      const auto& data=owner->data.grammar;const uint64_t values[]{data.nodes.size(),data.partitions.size(),data.slots.size(),data.children.size()};
+      for(unsigned n=0;n<4;++n)if(!checked_add(shape[n],values[n],shape[n]))
+        return fail(work.err,errc::overflow,i,"retained chart compiled shape overflows");
+    }
+    return work.take(0);
+  }
+};
+void retain(version* value) noexcept {if(value)++value->refs;}
+void release(version*& value) noexcept {
+  if(!value)return;
+  auto* old=value;value=nullptr;if(--old->refs)return;
+  auto& memory=old->memory;old->~version();memory.deallocate(old);
+}
+void describe(const version& value,rs_chart_builder_metrics& report) noexcept {
+  report={value.cfg.number,value.cfg.donors,value.cuts.size(),value.binding.partitions.size(),value.binding.options.size(),
+    value.shape[0],value.shape[1],value.shape[2],value.shape[3],value.memory.current(),value.memory.peak(),true};
+}
+configuration config(const version& value) noexcept {return value.cfg;}
+void roster(const version& value,const rs_fold* const*& ordered,const uint64_t*& aliases,size_t& count) noexcept {
+  ordered=value.ordered.data();aliases=value.aliases.data();count=value.ordered.size();
+}
+bool port(const version& value,uint64_t p,rs_chart_builder_port_metrics& report,error& err) noexcept {
+  if(p>=value.cuts.size())return fail(err,errc::invalid_graph,p,"retained chart port ordinal is unavailable");
+  const auto& row=value.binding.ports[size_t(p)];const auto& hierarchy=value.hierarchy[size_t(p)];uint64_t options{};
+  const auto& local=value.families[size_t(p)]->binding;
+  for(const auto& partition:local.partitions)options+=partition.count[0]+partition.count[1];
+  report={p,value.cuts[size_t(p)],hierarchy.parent,hierarchy.depth,row.leaves,row.partition_count,options,row.derivations,
+    value.families[size_t(p)]->revision,value.fragments[size_t(p)]->revision};return true;
+}
+bool fragment(const version& value,uint64_t p,uint64_t (&out)[4],error& err) noexcept {
+  if(p>value.fragments.size())return fail(err,errc::invalid_graph,p,"retained chart fragment ordinal is unavailable");
+  const auto& data=(p==value.fragments.size()?value.outside:value.fragments[size_t(p)])->data.grammar;
+  out[0]=data.nodes.size();out[1]=data.partitions.size();out[2]=data.slots.size();out[3]=data.children.size();return true;
+}
+bool lineage(version& value,uint64_t initial,uint64_t number,const rs_chart_builder_port_metrics* rows,size_t count,error& err) noexcept {
+  if(!initial||initial>value.cfg.donors||number!=1+value.cfg.donors-initial||count!=value.cuts.size()||(count&&!rows))
+    return fail(err,errc::malformed,0,"retained chart manifest lineage differs");
+  for(size_t p=0;p<count;++p)
+    if(!rows[p].family_revision||rows[p].family_revision>rows[p].compiled_revision||rows[p].compiled_revision>number)
+      return fail(err,errc::malformed,p,"retained chart manifest revision is invalid");
+  value.cfg.initial_donors=initial;value.cfg.number=number;
+  for(size_t p=0;p<count;++p){value.families[p]->revision=rows[p].family_revision;value.fragments[p]->revision=rows[p].compiled_revision;}
+  value.outside->revision=number;return true;
+}
+void restore_ceiling(version& value,rs_part_family_limits limits) noexcept {
+  value.cfg.limits=limits;value.cfg.limits.kernel.cancellation={};
+}
+bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,size_t count,const uint64_t* supplied_aliases,
+    rs_chart_band band,memory_budget& memory,memory_budget& query,rs_part_family_limits limits,
+    rs_chart_builder_update_metrics& report,error& err) noexcept {
+  rs_envelope_limits allowance{.work=limits.kernel.work,.max_classes=limits.kernel.max_classes,
+    .tile_classes=limits.kernel.tile_classes,.cancellation=limits.kernel.cancellation,.retain_rows=false};
+  meter work{allowance,report.work,report.cancelled,err};copy_scope copies{memory,query,report};
+  version* staged{};
+  const bool ready=[&]() noexcept {
+    {
+      phase_scope phase{report.work,report.compatibility_work};
+      if(!carrier.observations().class_count()||carrier.observations().class_count()>limits.kernel.max_classes)
+        return fail(err,errc::resource_limit,0,"retained chart complete pattern domain exceeds its cap");
+      for(size_t i=0;i<count;++i){
+        if(!work.take())return false;
+        rs_compat_metrics checked{};
+        const bool compatible=carrier.compatible_with(*donors[i],query,{allowance.work.max_work-report.work},checked,err);
+        if(!absorb(work,checked.work)||!compatible||!work.take(0))return false;
+        if(!checked.compatible)return fail(err,errc::unsupported,i,"retained chart source observations or policy differ");
+      }
+    }
+    {
+      phase_scope phase{report.work,report.control_work};if(!work.take(2))return false;
+      auto* allocation=memory.allocate(sizeof(version),err);if(!allocation)return false;
+      staged=::new(allocation) version{memory};
+      staged->cfg={band,limits,count,count,1,memory.limit()};staged->cfg.limits.kernel.cancellation={};
+      if(!staged->pins.reserve(count+1,err)||!staged->ordered.reserve(count+1,err)||!staged->aliases.resize(count+1,err))return false;
+    }
+    {
+      phase_scope phase{report.work,report.index_work};
+      for(size_t i=0;i<=count;++i){
+        if(!work.take())return false;
+        const auto& source=i?*donors[i-1]:carrier;
+        uint64_t representative=i;
+        if(supplied_aliases){
+          representative=supplied_aliases[i];
+          if(representative>i||supplied_aliases[size_t(representative)]!=representative)
+            return fail(err,errc::malformed,i,"retained chart source alias is not canonical");
+        }else for(size_t earlier=0;earlier<i;++earlier){
+          if(!work.take())return false;
+          if(staged->ordered[earlier]->shares_backing(source)){representative=staged->aliases[earlier];break;}
+        }
+        source_owner* owner{};
+        if(representative<i){owner=staged->pins[size_t(representative)];++owner->refs;}
+        else if(!staged->index_source(source,owner,work,copies)){drop_source(owner);return false;}
+        if(!staged->pins.push(owner,err)){drop_source(owner);return false;}
+        if(!staged->ordered.push(&owner->map.source,err))return false;
+        staged->aliases[i]=representative;
+        if(!copies.note(memory,sizeof(source_owner*)+sizeof(rs_fold*)+sizeof(uint64_t),err))return false;
+        if(representative==i)++report.new_source_maps;
+      }
+      if(!staged->arrange_maps(work,copies))return false;
+    }
+    {
+      phase_scope phase{report.work,report.selection_work};buffer<uint64_t> indices{query,true};
+      for(size_t i=0;i<staged->ordered.size();++i){
+        uint64_t mapped=none;
+        for(size_t j=0;j<staged->maps.keys.size();++j){if(!work.take())return false;if(staged->maps.keys[j]==staged->aliases[i]){mapped=j;break;}}
+        if(mapped==none||!indices.push(mapped,err)||!copies.note(query,sizeof(mapped),err))return false;
+      }
+      rs_scaffold_metrics selected{};uint64_t candidates{},ports{};
+      const bool collected=collect_common(carrier,staged->maps,indices,count,band,staged->cuts,work,selected,candidates,ports);
+      if(!copies.nested(selected.source_copy_bytes,err)||!collected)return false;
+      for(size_t i=0;i<staged->pins.size();++i)if(staged->aliases[i]==i&&!staged->set_ports(*staged->pins[i],work))return false;
+      if(!staged->families.resize(staged->cuts.size(),err)||!staged->fragments.resize(staged->cuts.size(),err))return false;
+    }
+    {
+      phase_scope phase{report.work,report.family_work};
+      for(size_t p=0;p<staged->cuts.size();++p){if(!staged->build_family(p,query,work,copies))return false;++report.rebuilt_families;}
+      if(!staged->assemble(work,copies))return false;
+    }
+    {
+      phase_scope phase{report.work,report.compile_work};rs_chart_metrics metrics{};
+      if(!make_hierarchy(staged->binding,staged->maps,staged->hierarchy,work,metrics)||
+         !copies.nested(metrics.bounds.source_copy_bytes,err))return false;
+      for(const auto id:staged->maps.entries[0]->tree.postorder){
+        const auto p=staged->maps.entries[0]->ports[size_t(id)];if(p==none)continue;
+        if(!work.take()||!staged->postorder.push(p,err)||!copies.note(memory,sizeof(p),err)||
+           !staged->compile_fragment(p,work,copies))return false;
+        ++report.rebuilt_ports;
+      }
+      if(!staged->compile_fragment(none,work,copies)||!staged->summarize(work))return false;
+      report.root_rebuilt=true;report.compiled_nodes_new=staged->shape[0];report.changed_ports=staged->cuts.size();
+    }
+    {phase_scope phase{report.work,report.control_work};if(!work.take())return false;}
+    return true;
+  }();
+  if(!ready){release(staged);return false;}
+  out=staged;return true;
+}
+bool append(version*& out,const version& previous,const rs_fold& incoming,memory_budget& query,rs_context_limits requested,
+    rs_chart_builder_update_metrics& report,error& err) noexcept {
+  auto limits=requested;
+  if(limits.work.max_work>previous.cfg.limits.kernel.work.max_work)limits.work=previous.cfg.limits.kernel.work;
+  if(limits.max_classes>previous.cfg.limits.kernel.max_classes)limits.max_classes=previous.cfg.limits.kernel.max_classes;
+  if(limits.tile_classes>previous.cfg.limits.kernel.tile_classes)limits.tile_classes=previous.cfg.limits.kernel.tile_classes;
+  rs_envelope_limits allowance{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,
+    .cancellation=limits.cancellation,.retain_rows=false};
+  meter work{allowance,report.work,report.cancelled,err};copy_scope copies{previous.memory,query,report};
+  source_owner* added{};version* staged{};
+  const bool ready=[&]() noexcept {
+    {
+      phase_scope phase{report.work,report.compatibility_work};if(!work.take())return false;
+      if(previous.ordered[0]->observations().class_count()>limits.max_classes)
+        return fail(err,errc::resource_limit,0,"retained chart append pattern cap reached");
+      rs_compat_metrics checked{};
+      const bool compatible=previous.ordered[0]->compatible_with(incoming,query,{allowance.work.max_work-report.work},checked,err);
+      if(!absorb(work,checked.work)||!compatible||!work.take(0))return false;
+      if(!checked.compatible)return fail(err,errc::unsupported,0,"retained chart donor observations or policy differ");
+    }
+    {
+      phase_scope phase{report.work,report.index_work};
+      // Only incoming topology is indexed. No retained source is walked again.
+      if(!previous.index_source(incoming,added,work,copies))return false;
+      report.new_source_maps=1;report.reused_source_maps=previous.maps.entries.size();
+      if(!added->map.ports.resize(size_t(incoming.node_count()),err))return false;
+      for(auto& port:added->map.ports){if(!work.take())return false;port=none;}
+      for(size_t p=0;p<previous.cuts.size();++p){
+        if(!work.take())return false;
+        uint64_t found{};
+        if(!locate(*previous.ordered[0],previous.cuts[p],incoming,added->map.tree,found,work))return false;
+        if(found==none)return fail(err,errc::unsupported,previous.cuts[p],"retained chart donor removes a selected common clade");
+        added->map.ports[size_t(found)]=p;
+      }
+    }
+    buffer<uint8_t> dirty{query,true},closure{query,true};
+    {
+      phase_scope phase{report.work,report.delta_work};
+      for(const auto* source:previous.maps.entries){
+        bool equal{};
+        if(!same_shape(source->source,source->source.root(),incoming,incoming.root(),query,work,copies,equal))return false;
+        if(equal){
+          report.whole_duplicate=true;report.reused_ports=report.reused_families=previous.cuts.size();
+          report.compiled_nodes_shared=previous.shape[0];return work.take(0);
+        }
+      }
+      if(previous.cfg.donors>=64||previous.cfg.donors>=previous.cfg.limits.max_sources)
+        return fail(err,errc::resource_limit,previous.cfg.donors,"retained chart donor cap reached");
+      if(!dirty.resize(previous.cuts.size(),err)||!closure.resize(previous.cuts.size(),err))return false;
+      for(size_t p=0;p<previous.cuts.size();++p){
+        if(!work.take())return false;
+        uint64_t found{};
+        if(!locate(*previous.ordered[0],previous.cuts[p],incoming,added->map.tree,found,work))return false;
+        uint64_t candidate[2]{};if(found==none||!children(incoming,found,candidate,work))return false;
+        const auto& family=previous.families[p]->binding;bool matched_partition{};bool changed{};
+        for(const auto& partition:family.partitions){
+          if(!work.take())return false;
+          bool members_match=true;
+          for(unsigned s=0;s<2;++s){
+            const auto& first=family.options[size_t(partition.begin[s])];bool equal{};
+            if(!same_clade(*first.source,first.node,incoming,candidate[s],equal,work))return false;
+            members_match=members_match&&equal;
+          }
+          if(!members_match)continue;
+          matched_partition=true;
+          for(unsigned s=0;s<2;++s){
+            bool found_option{};
+            for(uint64_t a=0;a<partition.count[s];++a){
+              const auto& option=family.options[size_t(partition.begin[s]+a)];bool equal{};
+              if(!same_shape(*option.source,option.node,incoming,candidate[s],query,work,copies,equal))return false;
+              if(equal){found_option=true;break;}
+            }
+            changed=changed||!found_option;
+          }
+          break;
+        }
+        dirty[p]=uint8_t(changed||!matched_partition);
+        if(dirty[p]){
+          ++report.changed_ports;auto ancestor=uint64_t(p);size_t steps{};
+          while(ancestor!=none){
+            if(!work.take())return false;
+            if(ancestor>=closure.size()||++steps>closure.size())return fail(err,errc::invalid_graph,ancestor,"retained chart ancestor closure is invalid");
+            closure[size_t(ancestor)]=1;ancestor=previous.hierarchy[size_t(ancestor)].parent;
+          }
+        }
+      }
+    }
+    {
+      phase_scope phase{report.work,report.control_work};if(!work.take(2))return false;
+      uint64_t next{};if(!checked_add(previous.cfg.number,1,next))return fail(err,errc::overflow,0,"retained chart version overflows");
+      auto* allocation=previous.memory.allocate(sizeof(version),err);if(!allocation)return false;
+      staged=::new(allocation) version{previous.memory};staged->cfg=previous.cfg;
+      staged->cfg.number=next;++staged->cfg.donors;
+      if(!staged->pins.reserve(previous.pins.size()+1,err)||!staged->ordered.reserve(previous.ordered.size()+1,err)||
+         !staged->aliases.resize(previous.aliases.size()+1,err)||!staged->cuts.resize(previous.cuts.size(),err)||
+         !staged->hierarchy.resize(previous.hierarchy.size(),err)||!staged->postorder.resize(previous.postorder.size(),err)||
+         !staged->families.resize(previous.families.size(),err)||!staged->fragments.resize(previous.fragments.size(),err))return false;
+      for(size_t i=0;i<previous.pins.size();++i){
+        if(!work.take())return false;
+        auto* owner=previous.pins[i];
+        if(!staged->pins.push(owner,err))return false;
+        ++owner->refs;
+        if(!staged->ordered.push(previous.ordered[i],err))return false;
+        staged->aliases[i]=previous.aliases[i];
+        if(!copies.note(previous.memory,sizeof(source_owner*)+sizeof(rs_fold*)+sizeof(uint64_t),err))return false;
+      }
+      auto* incoming_owner=added;
+      if(!staged->pins.push(incoming_owner,err))return false;
+      added=nullptr;
+      if(!staged->ordered.push(&incoming_owner->map.source,err))return false;
+      staged->aliases[staged->aliases.size()-1]=staged->aliases.size()-1;
+      if(!copies.note(previous.memory,sizeof(source_owner*)+sizeof(rs_fold*)+sizeof(uint64_t),err)||!staged->arrange_maps(work,copies))return false;
+      for(size_t p=0;p<previous.cuts.size();++p){
+        if(!work.take())return false;
+        staged->cuts[p]=previous.cuts[p];staged->hierarchy[p]=previous.hierarchy[p];
+        staged->postorder[p]=previous.postorder[p];
+        if(!copies.note(previous.memory,2*sizeof(uint64_t)+sizeof(rs_chart_hierarchy_metrics),err))return false;
+        if(!dirty[p]){staged->families[p]=previous.families[p];++staged->families[p]->refs;++report.reused_families;
+          if(!copies.note(previous.memory,sizeof(family_owner*),err))return false;}
+        if(!closure[p]){staged->fragments[p]=previous.fragments[p];++staged->fragments[p]->refs;++report.reused_ports;
+          if(!copies.note(previous.memory,sizeof(fragment_owner*),err))return false;}
+      }
+    }
+    {
+      phase_scope phase{report.work,report.family_work};
+      for(size_t p=0;p<dirty.size();++p)if(dirty[p]){
+        if(!staged->build_family(p,query,work,copies))return false;
+        ++report.rebuilt_families;
+      }
+      if(!staged->assemble(work,copies))return false;
+    }
+    {
+      phase_scope phase{report.work,report.compile_work};
+      for(const auto p:staged->postorder)if(closure[size_t(p)]){
+        if(!staged->compile_fragment(p,work,copies))return false;
+        ++report.rebuilt_ports;
+        report.compiled_nodes_new+=staged->fragments[size_t(p)]->data.grammar.nodes.size();
+      }
+      if(report.changed_ports){
+        if(!staged->compile_fragment(none,work,copies))return false;
+        report.root_rebuilt=true;
+        report.compiled_nodes_new+=staged->outside->data.grammar.nodes.size();
+      }else{staged->outside=previous.outside;++staged->outside->refs;
+        if(!copies.note(previous.memory,sizeof(fragment_owner*),err))return false;}
+      if(!staged->summarize(work))return false;
+      report.compiled_nodes_shared=staged->shape[0]-report.compiled_nodes_new;
+    }
+    {phase_scope phase{report.work,report.control_work};if(!work.take())return false;}
+    report.source_added=report.changed=true;report.domain_grew=report.changed_ports!=0;return true;
+  }();
+  drop_source(added);
+  if(!ready){release(staged);return false;}
+  out=staged;return true;
+}
+// Flatten/link already compiled immutable records into one private mutable
+// conditioning query. This copies records; it never walks donor subtrees or
+// invokes compile_port/context_tree/family preparation.
+bool project(const version& value,domain& bound,source_maps& maps,
+    buffer<rs_chart_hierarchy_metrics>& hierarchy,chart_query& data,meter& work,rs_chart_metrics& report) noexcept {
+  auto& accounting=report.bounds;
+  const auto copied_record=[&](memory_budget& owner,uint64_t bytes) noexcept {
+    return copied(owner,bytes,accounting,work.err);
+  };
+  maps.owns_entries=false;
+  for(size_t i=0;i<value.maps.entries.size();++i){
+    if(!work.take()||!maps.entries.push(value.maps.entries[i],work.err)||!maps.keys.push(value.maps.keys[i],work.err)||
+       !copied_record(maps.memory,sizeof(source_map*)+sizeof(uint64_t)))return false;
+  }
+  for(const auto& row:value.binding.ports)
+    if(!work.take()||!bound.ports.push(row,work.err)||!copied_record(bound.memory,sizeof(row)))return false;
+  for(const auto& row:value.binding.partitions)
+    if(!work.take()||!bound.partitions.push(row,work.err)||!copied_record(bound.memory,sizeof(row)))return false;
+  for(const auto& row:value.binding.options)
+    if(!work.take()||!bound.options.push(row,work.err)||!copied_record(bound.memory,sizeof(row)))return false;
+  for(const auto& row:value.hierarchy)
+    if(!work.take()||!hierarchy.push(row,work.err)||!copied_record(maps.memory,sizeof(row)))return false;
+  if(!data.port_nodes.resize(value.cuts.size(),work.err)||!data.option_maps.resize(bound.options.size(),work.err))return false;
+  for(auto& id:data.port_nodes){if(!work.take())return false;id=none;}
+  for(size_t option=0;option<bound.options.size();++option){
+    bool found{};
+    for(size_t i=0;i<maps.entries.size();++i){
+      if(!work.take())return false;
+      if(maps.matches(i,*bound.options[option].source)){data.option_maps[option]=i;found=true;break;}
+    }
+    if(!found)return fail(work.err,errc::invalid_graph,option,"retained chart option lost its source map");
+  }
+  auto& target=data.grammar;
+  const auto append=[&](const fragment_owner& fragment,uint64_t port) noexcept {
+    const auto& input=fragment.data.grammar;
+    const uint64_t node_base=target.nodes.size(),partition_base=target.partitions.size(),
+      slot_base=target.slots.size(),child_base=target.children.size();
+    for(const auto& original:input.partitions){
+      if(!work.take())return false;
+      auto row=original;row.slots_begin+=slot_base;
+      if(!target.partitions.push(row,work.err)||!copied_record(target.memory,sizeof(row)))return false;
+    }
+    for(const auto& original:input.slots){
+      if(!work.take())return false;
+      auto row=original;row.children_begin+=child_base;
+      if(!target.slots.push(row,work.err)||!copied_record(target.memory,sizeof(row)))return false;
+    }
+    for(const auto original:input.children){
+      if(!work.take())return false;
+      uint64_t child{};
+      if(original&external_port){
+        const auto p=original&~external_port;
+        if(p>=data.port_nodes.size()||data.port_nodes[size_t(p)]==none)
+          return fail(work.err,errc::invalid_graph,p,"retained chart projection dependency is unavailable");
+        child=data.port_nodes[size_t(p)];++report.child_references;
+      }else{
+        if(original>=input.nodes.size())return fail(work.err,errc::invalid_graph,original,"retained chart local dependency is invalid");
+        child=node_base+original;
+      }
+      if(!target.children.push(child,work.err)||!copied_record(target.memory,sizeof(child)))return false;
+    }
+    for(size_t i=0;i<input.nodes.size();++i){
+      if(!work.take())return false;
+      auto row=input.nodes[i];
+      row.partitions_begin+=partition_base;row.children_begin+=child_base;
+      if(!target.nodes.push(row,work.err)||!target.order.push(node_base+i,work.err)||
+         !copied_record(target.memory,sizeof(row)+sizeof(uint64_t)))return false;
+    }
+    if(fragment.data.root>=input.nodes.size())return fail(work.err,errc::invalid_graph,port,"retained chart fragment root is invalid");
+    if(port==none)data.root=node_base+fragment.data.root;
+    else{data.port_nodes[size_t(port)]=node_base+fragment.data.root;hierarchy[size_t(port)].compiled_node=data.port_nodes[size_t(port)];}
+    return true;
+  };
+  for(const auto p:value.postorder)if(!append(*value.fragments[size_t(p)],p))return false;
+  if(!append(*value.outside,none)||!target.seeds.push(data.root,work.err)||!copied_record(target.memory,sizeof(uint64_t)))return false;
+  accounting.requested_identity=accounting.count_available=true;accounting.derivations=1;
+  accounting.part_count=accounting.parts_completed=bound.ports.size();accounting.source_count=value.cfg.donors;
+  accounting.partitions=bound.partitions.size();accounting.slot_options=bound.options.size();accounting.domain_complete=true;
+  for(const auto& port:bound.ports)if(accounting.count_available){
+    if(!work.take())return false;
+    uint64_t product{};
+    if(checked_mul(accounting.derivations,port.derivations,product))accounting.derivations=product;
+    else{accounting.count_available=false;accounting.derivations=0;}
+  }
+  report.source_maps=maps.entries.size();report.carrier_nodes=value.ordered[0]->node_count();
+  for(const auto* source:maps.entries)report.source_map_nodes+=source->tree.postorder.size();
+  report.source_map_matches=value.cuts.size()*maps.entries.size();
+  report.common_ports=report.candidates=value.cuts.size();report.selection_completed=true;
+  report.context_nodes=target.nodes.size()-value.cuts.size();
+  report.max_depth=report.maximal_ports=report.nested_ports=report.covered_leaves=0;
+  for(size_t p=0;p<hierarchy.size();++p){
+    const auto& row=hierarchy[p];if(row.depth>report.max_depth)report.max_depth=row.depth;
+    if(row.parent==none){++report.maximal_ports;report.covered_leaves+=bound.ports[p].leaves;}else ++report.nested_ports;
+  }
+  report.outside_leaves=accounting.logical_leaves-report.covered_leaves;
+  return validate_chart(data,work,report);
+}
+} // namespace rs_chart_builder_detail
 bool rs_part_family::collect_chart_common_clades(const rs_fold& carrier,const rs_fold* const* sources,size_t count,
     rs_chart_band band,memory_budget& query_memory,rs_part_family_limits limits,buffer<uint64_t>& cuts,
     rs_chart_common_metrics& report,error& err) noexcept {
@@ -752,6 +1418,8 @@ struct core {
   // Set only while initialize borrows a synchronous execution context; the
   // scope below clears it before any native call can return or persist state.
   rs_chart_execution_detail::context* execution{};
+  const rs_chart_builder_detail::version* prepared{};
+  uint64_t projection_work{},projection_copy_bytes{};
   core(memory_budget& d,memory_budget& q,memory_budget& p,memory_budget& a,
       const rs_fold* const* roster,const uint64_t* normalized,size_t n,output_configuration o,
       rs_chart_session_limits l,rs_chart_optimize_metrics& r,rs_fold& retained,uint64_t& retained_role) noexcept
@@ -871,6 +1539,8 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
     .cancellation=limits.kernel.cancellation,.retain_rows=false};
   buffer<rs_scaffold_part> selected_parts{query_memory,true};
   const rs_scaffold_part* parts=input_parts;size_t part_count=input_count;
+  const auto* retained=search&&search->resident?search->resident->prepared:nullptr;
+  if(retained){part_count=retained->cuts.size();bounds.part_count=part_count;}
   if(search&&!band){
     meter setup{numerical,search->result.setup_work,search->result.cancelled,err};
     for(size_t p=0;p<input_count;++p){
@@ -903,7 +1573,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
     if(!admitted)return failure();
     limits.kernel.work.max_work-=result.setup_work;numerical.work.max_work-=result.setup_work;
   }
-  if(band){
+  if(band&&!retained){
     rs_scaffold_metrics selection_copies{};meter selection{numerical,report.selection_work,report.cancelled,err};
     const bool selected=[&]() noexcept {
       if(!selection.take())return false;
@@ -956,16 +1626,30 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
     if(!bounds.classes||bounds.classes>numerical.max_classes)return fail(err,errc::resource_limit,bounds.classes,"RS chart complete class domain exceeds its limit");
     if(output.root_boundary.storage||output.root_boundary.genome.id||output.root_boundary.genome.count)
       return fail(err,errc::unsupported,0,"RS chart retains the original fixed-reference UA");
-    domain local_bound{memory};auto& bound=search&&search->resident?search->resident->bound:local_bound;const auto bind_begin=bounds.work;
-    const bool bound_ready=bind_closed_parts(carrier,sources,source_count,parts,part_count,memory,query_memory,limits,
-      bound,bounds,err,trace?&trace->domain:nullptr,false);
-    bounds.binding_work=bounds.work-bind_begin;
-    if(!bound_ready)return false;
+    domain local_bound{memory};auto& bound=search&&search->resident?search->resident->bound:local_bound;
+    if(!retained){
+      const auto bind_begin=bounds.work;
+      const bool bound_ready=bind_closed_parts(carrier,sources,source_count,parts,part_count,memory,query_memory,limits,
+        bound,bounds,err,trace?&trace->domain:nullptr,false);
+      bounds.binding_work=bounds.work-bind_begin;
+      if(!bound_ready)return false;
+    }
     if(trace){trace->domain.completed=true;if(!refresh())return false;domain_trace_frozen=true;}
     source_maps local_maps{query_memory};buffer<rs_chart_hierarchy_metrics> local_hierarchy{query_memory,true};chart_query local_data{query_memory};
     auto& maps=search&&search->resident?search->resident->maps:local_maps;
     auto& hierarchy=search&&search->resident?search->resident->hierarchy:local_hierarchy;
     auto& data=search&&search->resident?search->resident->data:local_data;
+    if(retained){
+      auto projection_limits=numerical;projection_limits.work.max_work-=bounds.work;
+      uint64_t projection{};meter projection_meter{projection_limits,projection,bounds.cancelled,err};
+      const auto domain_copy=memory.tracked_copy_bytes(),query_copy=query_memory.tracked_copy_bytes();
+      const bool projected=rs_chart_builder_detail::project(*retained,bound,maps,hierarchy,data,projection_meter,report);
+      search->resident->projection_work=projection;
+      if(!checked_add(memory.tracked_copy_bytes()-domain_copy,query_memory.tracked_copy_bytes()-query_copy,
+          search->resident->projection_copy_bytes)||!add(search->result.setup_work,projection,err))return false;
+      numerical.work.max_work-=projection;limits.kernel.work.max_work-=projection;
+      if(!projected)return false;
+    }else{
     const auto compile_begin=bounds.work;
     const bool compiled=[&]() noexcept {
       const auto map_begin=bounds.work;const bool mapped=map_sources(carrier,sources,source_count,bound,maps,work,report);
@@ -984,6 +1668,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
       return work.take(0);
     }();
     bounds.compile_work=bounds.work-compile_begin;if(!compiled)return false;
+    }
     uint64_t controls{},trace_return_copy{},trace_selected_copy{};
     if(!checked_add(part_count,2,controls))return fail(err,errc::overflow,0,"RS chart retirement controls overflow");
     if(trace&&(!checked_mul(trace->domain.parts.size(),3*sizeof(uint64_t),trace_return_copy)||
@@ -1773,19 +2458,24 @@ bool rs_chart_session_detail::create(core*& out,const rs_fold* const* ordered,si
     rs_chart_band band,output_configuration output,memory_budget& primary,memory_budget& alternate,
     memory_budget& domain_memory,memory_budget& query,rs_chart_session_limits limits,
     rs_chart_optimize_metrics& report,rs_fold& incumbent,uint64_t& role,error& err,
-    rs_chart_execution_detail::context* execution) noexcept {
+    rs_chart_execution_detail::context* execution,rs_chart_builder_detail::version* compiled,
+    uint64_t* projection_work,uint64_t* projection_copy_bytes) noexcept {
   if(out||!count||!ordered||!aliases)return fail(err,errc::invalid_graph,0,"RS chart resident core has invalid snapshot");
   for(size_t i=0;i<count;++i)if(!ordered[i]||aliases[i]>i||aliases[aliases[i]]!=aliases[i])
     return fail(err,errc::invalid_graph,i,"RS chart resident alias ordinal is invalid");
   const auto cancellation=limits.family.kernel.cancellation;limits.family.kernel.cancellation={};
   auto* allocation=domain_memory.allocate(sizeof(core),err);if(!allocation)return false;
   out=::new(allocation) core{domain_memory,query,primary,alternate,ordered,aliases,count,output,limits,report,incumbent,role};
+  out->prepared=compiled;
   struct execution_scope {
     core& value;
     ~execution_scope(){value.execution=nullptr;}
   } borrowed{*out};
   out->execution=execution;
-  return out->initialize(band,err,cancellation);
+  const bool initialized=out->initialize(band,err,cancellation);
+  if(projection_work)*projection_work=out->projection_work;
+  if(projection_copy_bytes)*projection_copy_bytes=out->projection_copy_bytes;
+  return initialized;
 }
 void rs_chart_session_detail::destroy(core*& value) noexcept {
   if(!value)return;

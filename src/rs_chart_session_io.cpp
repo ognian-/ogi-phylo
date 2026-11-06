@@ -1,4 +1,5 @@
 #include "rs_chart_session_internal.hpp"
+#include "rs_chart_identity_internal.hpp"
 #include "rs_fold_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
@@ -343,7 +344,23 @@ bool fixed_children(const rs_fold& source,uint64_t id,uint64_t (&children)[2],ui
   }
   count=2;return true;
 }
-bool same_tree(const rs_fold& a,const rs_fold& b,persistence_meter& meter) noexcept {
+// The schema body below is compiled once for old chart and new builder
+// archives. Each local binding preserves its own exact phase/I/O semantics.
+struct identity_meter {
+  rs_chart_identity_detail::codec& binding;error& err;
+  struct {uint64_t identity_work{};} report;
+  bool take(uint64_t amount,uint64_t&) noexcept {return binding.take(binding.context,amount);}
+};
+struct identity_stream {
+  rs_chart_identity_detail::codec& binding;identity_meter meter;
+  explicit identity_stream(rs_chart_identity_detail::codec& b) noexcept:binding{b},meter{b,*b.problem,{}}{}
+  bool number(uint64_t& value,uint64_t&) noexcept {return binding.number(binding.context,value);}
+  bool same(uint64_t value,uint64_t&) noexcept {return binding.same(binding.context,value);}
+  bool bytes(byte_view value,uint64_t&) noexcept {return binding.bytes(binding.context,value);}
+  bool named(byte_view value) noexcept {return binding.named(binding.context,value);}
+  bool complete() noexcept {return binding.complete(binding.context);}
+};
+bool same_tree(const rs_fold& a,const rs_fold& b,identity_meter& meter) noexcept {
   if(a.node_count()!=b.node_count()||a.root()!=b.root())return fail(meter.err,errc::malformed,0,"RS chart alias tree dimensions differ");
   for(uint64_t id=0;id<a.node_count();++id){
     if(!meter.take(1,meter.report.identity_work))return false;
@@ -356,7 +373,7 @@ bool same_tree(const rs_fold& a,const rs_fold& b,persistence_meter& meter) noexc
   }
   return true;
 }
-bool observation_identity(codec& wire,const rs_fold& source) noexcept {
+bool observation_identity(identity_stream& wire,const rs_fold& source) noexcept {
   auto& phase=wire.meter.report.identity_work;const auto& observations=source.observations();
   if(!wire.same(observations.leaf_count(),phase)||!wire.same(observations.site_count(),phase)||
      !wire.same(observations.class_count(),phase)||!wire.named(observations.reference_identity()))return false;
@@ -387,7 +404,7 @@ bool observation_identity(codec& wire,const rs_fold& source) noexcept {
   }
   return sites==observations.site_count()||fail(wire.meter.err,errc::invalid_graph,sites,"RS chart pattern weights do not conserve sites");
 }
-bool snapshot_payload(codec& wire,const rs_fold* const* sources,size_t count,uint64_t* aliases) noexcept {
+bool snapshot_identity(identity_stream& wire,const rs_fold* const* sources,size_t count,uint64_t* aliases) noexcept {
   auto& phase=wire.meter.report.identity_work;
   if(!wire.same(count,phase))return false;
   for(size_t i=0;i<count;++i){
@@ -410,6 +427,18 @@ bool snapshot_payload(codec& wire,const rs_fold* const* sources,size_t count,uin
   // saved topology and observation compatibility have been checked.
   for(size_t i=0;i<count;++i)if(aliases[i]!=i&&!same_tree(*sources[i],*sources[size_t(aliases[i])],wire.meter))return false;
   return wire.complete();
+}
+bool snapshot_payload(codec& wire,const rs_fold* const* sources,size_t count,uint64_t* aliases) noexcept {
+  rs_chart_identity_detail::codec binding{
+    &wire,&wire.meter.err,
+    [](void* context,uint64_t& value) noexcept {auto& c=*static_cast<codec*>(context);return c.number(value,c.meter.report.identity_work);},
+    [](void* context,uint64_t value) noexcept {auto& c=*static_cast<codec*>(context);return c.same(value,c.meter.report.identity_work);},
+    [](void* context,byte_view value) noexcept {auto& c=*static_cast<codec*>(context);return c.bytes(value,c.meter.report.identity_work);},
+    [](void* context,byte_view value) noexcept {return static_cast<codec*>(context)->named(value);},
+    [](void* context,uint64_t count) noexcept {auto& c=*static_cast<codec*>(context);return c.meter.take(count,c.meter.report.identity_work);},
+    [](void* context) noexcept {return static_cast<codec*>(context)->complete();}
+  };
+  return rs_chart_identity_detail::snapshot(binding,sources,count,aliases);
 }
 bool domain_payload(codec& wire,const rs_chart_session_detail::core& core,const rs_chart_session_detail::core_view& view) noexcept {
   auto& phase=wire.meter.report.structure_work;const auto& domain=*view.domain;
@@ -582,6 +611,14 @@ struct report_scope {
     report.copy_bytes=total;report.io_peak_bytes=budgets[0]->peak();report.domain_peak_bytes=budgets[1]->peak();report.query_peak_bytes=budgets[2]->peak();
   }
 };
+}
+
+bool rs_chart_identity_detail::snapshot(rs_chart_identity_detail::codec binding,const rs_fold* const* sources,
+    size_t count,uint64_t* aliases) noexcept {
+  if(!binding.problem)return false;
+  if(!binding.context||!binding.number||!binding.same||!binding.bytes||!binding.named||!binding.take||!binding.complete||
+      !count||!sources||!aliases)return fail(*binding.problem,errc::invalid_graph,0,"invalid RS chart identity codec binding");
+  identity_stream wire{binding};return snapshot_identity(wire,sources,count,aliases);
 }
 
 bool rs_chart_session::checkpoint(const char* path,memory_budget& io,rs_chart_persistence_limits limits,

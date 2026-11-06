@@ -7,6 +7,8 @@
 namespace ogi_phylo {
 namespace rs_chart_session_detail {struct core;struct batch;}
 namespace rs_chart_execution_detail {struct lane;}
+namespace rs_chart_builder_detail {struct version;}
+class rs_chart_builder;
 // Construction provenance, separate from the shared binary objective.
 enum class rs_normalization : uint8_t { lexical_left_comb, input_order_left_comb, explicit_binary };
 namespace rs_envelope_detail {struct query;struct meter;struct message;struct cost_row;}
@@ -230,6 +232,8 @@ struct rs_joint_metrics {
 // successful initialization. The private budget outlives this owner and scores
 // are serial operations on that budget.
 class rs_fold {
+  friend class rs_chart_builder;
+  friend struct rs_chart_builder_detail::version;
   friend class rs_spr_session;
   friend class rs_spr_descent_session;
   friend class rs_chart_session;

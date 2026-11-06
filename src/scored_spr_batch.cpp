@@ -1,4 +1,5 @@
 #include "scored_spr_internal.hpp"
+#include <ogi/owned_aligned_region.hpp>
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -13,29 +14,28 @@ using pool_type = ogi::thread_pool<>;
 uint64_t add(uint64_t a, uint64_t b) noexcept {
   return b > __UINT64_MAX__ - a ? __UINT64_MAX__ : a + b;
 }
-bool root_charge(const ogi::resource_requirements& required,
-                 uint64_t& payload, uint64_t& charge, error& err) noexcept {
-  return (checked_add(required.backing_bytes, required.alignment - 1, payload) &&
-          checked_add(payload, 16, charge) && payload <= __SIZE_MAX__) ||
-    fail(err, errc::overflow, 0, "scored-SPR control-root charge overflow");
+bool control_root_charge(const ogi::resource_requirements& required,
+                         uint64_t& payload,uint64_t& charge,error& err) noexcept {
+  const auto plan=ogi::plan_aligned_region(required.backing_bytes,required.alignment);
+  if(!plan)return fail(err,errc::overflow,0,"scored-SPR control-root charge overflow");
+  payload=plan->allocation_bytes;
+  return checked_add(payload,16,charge)||
+    fail(err,errc::overflow,0,"scored-SPR control-root charge overflow");
 }
-class aligned_root {
-  memory_budget* memory_{};
-  void* allocation_{};
- public:
-  void* data{};
-  ~aligned_root() { if (memory_) memory_->deallocate(allocation_); }
-  bool allocate(memory_budget& memory, const ogi::resource_requirements& required,
-                uint64_t payload, error& err) noexcept {
-    allocation_ = memory.allocate(size_t(payload), err, true);
-    if (!allocation_) return false;
-    memory_ = &memory;
-    const auto address = reinterpret_cast<uintptr_t>(allocation_);
-    data = reinterpret_cast<void*>((address + required.alignment - 1) &
-                                  ~(uintptr_t(required.alignment) - 1));
-    return true;
-  }
-};
+void release_control_root(void* context,void* allocation) noexcept {
+  static_cast<memory_budget*>(context)->deallocate(allocation);
+}
+bool acquire_control_root(ogi::owned_aligned_region& owner,memory_budget& memory,
+    const ogi::resource_requirements& required,uint64_t payload,error& err) noexcept {
+  void* allocation=memory.allocate(size_t(payload),err,true);
+  if(!allocation)return false;
+  if(owner.adopt_fresh(allocation,{required.backing_bytes,required.alignment,size_t(payload)},
+       {&memory,release_control_root}))return true;
+  // Adoption does not consume a rejected fresh allocation. Keep the budget
+  // itself as the only release context retained by a successful owner.
+  memory.deallocate(allocation);
+  return fail(err,errc::resource_limit,0,"scored-SPR runtime root binding failed");
+}
 struct address_span { uintptr_t begin{}, end{}; };
 bool span(const void* pointer, uint64_t bytes, address_span& out) noexcept {
   const auto at = reinterpret_cast<uintptr_t>(pointer);
@@ -179,9 +179,9 @@ bool scored_spr_batch(scored_spr_job* jobs, size_t count, const scored_spr_batch
   if (!pool_required || !frame_required || !scope_required)
     return fail(err, errc::resource_limit, 0, "unsupported scored-SPR runtime plan");
   uint64_t pool_payload{}, frame_payload{}, scope_payload{}, pool_charge{}, frame_charge{}, scope_charge{};
-  if (!root_charge(*pool_required, pool_payload, pool_charge, err) ||
-      !root_charge(*frame_required, frame_payload, frame_charge, err) ||
-      !root_charge(*scope_required, scope_payload, scope_charge, err) ||
+  if (!control_root_charge(*pool_required, pool_payload, pool_charge, err) ||
+      !control_root_charge(*frame_required, frame_payload, frame_charge, err) ||
+      !control_root_charge(*scope_required, scope_payload, scope_charge, err) ||
       !checked_add(pool_charge, frame_charge, metrics.control_bytes) ||
       !checked_add(metrics.control_bytes, scope_charge, metrics.control_bytes) ||
       !checked_add(admission, metrics.control_bytes, admission))
@@ -196,17 +196,17 @@ bool scored_spr_batch(scored_spr_job* jobs, size_t count, const scored_spr_batch
   metrics.scope_bytes = scope_required->backing_bytes;
   error admission_problem{}; bool prepared{};
   {
-    aligned_root pool_root{}, frame_root{}, scope_root{};
+    ogi::owned_aligned_region pool_root{}, frame_root{}, scope_root{};
     auto execute = [&]() noexcept {
-      if (!pool_root.allocate(*options.memory, *pool_required, pool_payload, err) ||
-          !frame_root.allocate(*options.memory, *frame_required, frame_payload, err) ||
-          !scope_root.allocate(*options.memory, *scope_required, scope_payload, err)) return false;
+      if (!acquire_control_root(pool_root,*options.memory, *pool_required, pool_payload, err) ||
+          !acquire_control_root(frame_root,*options.memory, *frame_required, frame_payload, err) ||
+          !acquire_control_root(scope_root,*options.memory, *scope_required, scope_payload, err)) return false;
       auto pool_region = ogi::borrowed_region<pool_type::storage_tag>::try_make(
-          pool_root.data, pool_required->backing_bytes, pool_required->alignment);
+          pool_root.data(), pool_required->backing_bytes, pool_required->alignment);
       auto frame_region = ogi::borrowed_region<ogi::frame_domain_storage_tag>::try_make(
-          frame_root.data, frame_required->backing_bytes, frame_required->alignment);
+          frame_root.data(), frame_required->backing_bytes, frame_required->alignment);
       auto scope_region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-          scope_root.data, scope_required->backing_bytes, scope_required->alignment);
+          scope_root.data(), scope_required->backing_bytes, scope_required->alignment);
       if (!pool_region || !frame_region || !scope_region)
         return fail(err, errc::resource_limit, 0, "scored-SPR runtime root binding failed");
       auto domain = ogi::frame_domain::try_prepare(*frame_region, frame_options);
