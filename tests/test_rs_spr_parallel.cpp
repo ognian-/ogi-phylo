@@ -6,16 +6,19 @@
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/input.hpp>
 #include <errno.h>
+#include <ogi/atomic.hpp>
 #include <ogi/new.hpp>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-// Closed malloc-wrapper pattern; arm only this controller thread.
-static thread_local bool allocation_armed{};
-static thread_local uint64_t allocation_calls{},allocation_ordinal{},allocation_failure{};
+// Publish one controller identity; workers never read its injection state.
+static bool allocation_armed{},allocation_ready{};
+static uint64_t allocation_calls{},allocation_ordinal{},allocation_failure{};
+static pthread_t allocation_owner{};
 extern "C" void* __real_malloc(size_t);
-extern "C" void* __wrap_malloc(size_t n){if(allocation_armed&&++allocation_calls==allocation_ordinal){++allocation_failure;errno=ENOMEM;return nullptr;}return __real_malloc(n);}
+extern "C" void* __wrap_malloc(size_t n){if(!ogi::atomic_load(&allocation_ready,ogi::memory_order::acquire)||!pthread_equal(pthread_self(),allocation_owner))return __real_malloc(n);if(allocation_armed&&++allocation_calls==allocation_ordinal){++allocation_failure;errno=ENOMEM;return nullptr;}return __real_malloc(n);}
 using namespace ogi_phylo;
 namespace {
 namespace cf=rs_context_test;namespace oracle=rs_spr_batch_test;
@@ -213,4 +216,4 @@ void wide(const char* dir){stage="actual4097node u64 cache cold/warm columns, in
  CHECK(!source_memory.current());const unsigned lanes[]{1,1,2,4};for(unsigned i=0;i<4;++i){char path[512]{};CHECK(snprintf(path,sizeof path,"%s/wide-%s%u.pb",dir,i==0?"old-":"",lanes[i])>0);wide_reload(path);}CHECK(wide_cases==4);
 }
 } // namespace
-int main(){char directory[]="/tmp/ogi-spr-parallel352-XXXXXX";CHECK(mkdtemp(directory));printf("spr_parallel_artifacts=%s\n",directory);fflush(stdout);const auto truth=independent();CHECK(truth.sweep[0].ordinal==1&&truth.sweep[1].ordinal==28);matrix(truth);descent_matrix(truth);controls(truth);work_stops(truth);allocation_controls(truth);single_durable(truth,directory,1,4);single_durable(truth,directory,4,1);for(unsigned promoted=0;promoted<2;++promoted){descent_durable(truth,directory,1,4,promoted);descent_durable(truth,directory,4,1,promoted);}wide(directory);CHECK(parallel_calls&&tails&&nocache_parallel_calls&&wide_cases==4&&roundtrips==6&&checkpoints==6);printf("SPR352 complete=%llu real_parallel_calls=%llu nocache_parallel_calls=%llu wide_prefix_cases=%llu work_tail_calls=%llu controller_malloc_hits=%llu resource_stops=%llu absorbed_optional_or_other_successes=%llu controls=%llu crossworker=%llu owned_checkpoints=%llu math14/2-10/2-8/2 rank1/28:PASS\n",(unsigned long long)stepped,(unsigned long long)parallel_calls,(unsigned long long)nocache_parallel_calls,(unsigned long long)wide_cases,(unsigned long long)tails,(unsigned long long)faults,(unsigned long long)allocation_resource_stops,(unsigned long long)allocation_survivors,(unsigned long long)denied,(unsigned long long)roundtrips,(unsigned long long)checkpoints);}
+int main(){allocation_owner=pthread_self();ogi::atomic_store(&allocation_ready,true,ogi::memory_order::release);char directory[]="/tmp/ogi-spr-parallel352-XXXXXX";CHECK(mkdtemp(directory));printf("spr_parallel_artifacts=%s\n",directory);fflush(stdout);const auto truth=independent();CHECK(truth.sweep[0].ordinal==1&&truth.sweep[1].ordinal==28);matrix(truth);descent_matrix(truth);controls(truth);work_stops(truth);allocation_controls(truth);single_durable(truth,directory,1,4);single_durable(truth,directory,4,1);for(unsigned promoted=0;promoted<2;++promoted){descent_durable(truth,directory,1,4,promoted);descent_durable(truth,directory,4,1,promoted);}wide(directory);CHECK(parallel_calls&&tails&&nocache_parallel_calls&&wide_cases==4&&roundtrips==6&&checkpoints==6);printf("SPR352 complete=%llu real_parallel_calls=%llu nocache_parallel_calls=%llu wide_prefix_cases=%llu work_tail_calls=%llu controller_malloc_hits=%llu resource_stops=%llu absorbed_optional_or_other_successes=%llu controls=%llu crossworker=%llu owned_checkpoints=%llu math14/2-10/2-8/2 rank1/28:PASS\n",(unsigned long long)stepped,(unsigned long long)parallel_calls,(unsigned long long)nocache_parallel_calls,(unsigned long long)wide_cases,(unsigned long long)tails,(unsigned long long)faults,(unsigned long long)allocation_resource_stops,(unsigned long long)allocation_survivors,(unsigned long long)denied,(unsigned long long)roundtrips,(unsigned long long)checkpoints);}
