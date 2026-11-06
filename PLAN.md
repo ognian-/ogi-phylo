@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+## C321 / App353 selected — owned dispatch, retained charts and captured aliases
+
+Retain compiled chart ownership across compatible source appends. Rebuild genuinely changed ports and their ancestor closure, reuse independent compiled fragments and publish immutable search snapshots. Give each search honest private flat-projection/copy costs and separate history. Complete authored build/add/search and paired BANK/manifest persistence with owned reload; retain source/carrier/band/common-clade rules and old kernels.
+
+Actual completed count is **7/10**, after audited C320/App352. These are selected outcomes; source admission remains closed until all four public contracts, exact path ownership and independent old-oracle inventories are frozen. Root reviews, Release-compiles and locally commits coherent production on all four tracks before reading new original bodies. Root owns four native jobs, serial profiles and guarded CTest1; authors do not build. Relevant immediate sanitizers apply; final C323/App355 still requires the accumulated whole-batch ASan/UBSan checkpoint and audit. Preserve user changes and both dirty larch2 files; local commits only; stop after ten actual completions.
+
+[Selected outcomes](../ogi-phylo-results/campaign321-larch353.xn5fcg41/selection.json), [actual ledger](../ogi-phylo-results/ten314-state.json).
+
 ## C320 / App352 — parallel resident full-pattern SPR and descent
 
 Parallel resident full-pattern SPR and repeated descent score disjoint pattern columns on the existing prepared executor. Shared compiled kernels, complete WORK admission, deterministic ordered reduction and join/drain retain serial cut/rank/promotion/whole-verification control. Runtime ownership is call-scoped and fully charged; serial APIs, source identity and version 1 archive formats remain held across worker changes.
