@@ -276,6 +276,9 @@ if(BUILD_TESTING)
     if(name STREQUAL "test_rs_chart_builder")
       target_link_options("${name}" PRIVATE "LINKER:--wrap=malloc")
     endif()
+    if(name STREQUAL "test_rs_conditional_chart")
+      target_link_options("${name}" PRIVATE "LINKER:--wrap=malloc")
+    endif()
     if(name STREQUAL "test_owned_native_file_adapter")
       target_link_options("${name}" PRIVATE
         "LINKER:--wrap=fstat" "LINKER:--wrap=fcntl")
@@ -293,6 +296,9 @@ if(BUILD_TESTING)
     endif()
     if(name STREQUAL "test_rs_chart_builder")
       set_tests_properties("${name}" PROPERTIES TIMEOUT 180)
+    endif()
+    if(name STREQUAL "test_rs_conditional_chart")
+      set_tests_properties("${name}" PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
     endif()
     if(name MATCHES "^test_larch3_(science|lifecycle|drop|objects|save|fitch|merge|sample_batch|spr_batch|feedback|numeric|constants|paths|stay|validate|extract)$" OR name MATCHES "^test_fitch_(stream|journal|events|bulk)$" OR name STREQUAL "test_validation_batch")
       set_tests_properties("${name}" PROPERTIES TIMEOUT 180)
@@ -1367,4 +1373,11 @@ add_test(NAME ogi_phylo_larch3_rs_chart_builder_cli
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_chart_builder_cli.py
     --larch3 $<TARGET_FILE:larch3> --provider $<TARGET_FILE:test_rs_chart_builder>)
 set_tests_properties(ogi_phylo_larch3_rs_chart_builder_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 3600)
+endif()
+
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND TARGET test_rs_conditional_chart)
+  add_test(NAME ogi_phylo_larch3_rs_conditional_chart_cli
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_conditional_chart_cli.py
+      --larch3 $<TARGET_FILE:larch3> --provider $<TARGET_FILE:test_rs_conditional_chart>)
+  set_tests_properties(ogi_phylo_larch3_rs_conditional_chart_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 3600)
 endif()
