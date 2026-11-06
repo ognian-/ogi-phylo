@@ -527,18 +527,28 @@ class ParallelSprCli(unittest.TestCase):
             self.assertGreater(int(runtime['serial_tiles']),0)
         for family in ('spr','descent'):self.scientific(nofit,paths[family],10 if family=='spr' else 8,FIRST if family=='spr' else FINAL)
         self.controller_cap = 32*MIB
-        aggregate = int(self.begin_rows['spr']['reserved_bytes'])+1;output = self.root/'aggregate.pb'
+        # Keep every begin reservation, admit the new finish OUTPUT, then cover
+        # the OLD checkpoint writer +two WORKING holders +one SCORE holder.
+        # The full runtime-controller LIMIT remains larger than this headroom.
+        begin_reserved = int(self.begin_rows['spr']['reserved_bytes'])
+        output_limit = working_limit = score_limit = 16*MIB
+        checkpoint_reserve = 65552+2*working_limit+score_limit
+        self.controller_cap = 128*MIB
+        aggregate = begin_reserved+output_limit+checkpoint_reserve+1;output = self.root/'aggregate.pb'
+        self.assertLess(aggregate,begin_reserved+self.controller_cap)
         program = begin('spr',source)+advance('spr',1)+f'rs_spr_status(search);rs_drop(carrier);'+advance('spr')+finish('spr',output)
-        bounded = self.invoke('aggregate-call-scoped-admission',program,('--aggregate-bytes',aggregate));self.empty(bounded)
+        bounded = self.invoke('aggregate-call-scoped-admission',program,('--aggregate-bytes',aggregate,'--controller-bytes',self.controller_cap));self.empty(bounded)
+        self.assertEqual(int(self.one(bounded,'rs_spr_begin')['reserved_bytes']),begin_reserved)
         pairs = self.execution_pairs(bounded)
         self.values(pairs[0][2],serial_fallback=1,submitted=0,parallel_tiles=0,runtime_control_bytes=0,runtime_stack_bytes=0,
                     prepared=0,lanes_peak=0,scratch_peak_bytes=0,planning_work=0,reduction_work=0,joined=0,drained=0)
         for _,base,runtime in pairs:self.assertLessEqual(int(base['reserved_bytes']),aggregate)
         # Retirement can alter full-LIMIT fit; it is not promised to do so for
         # every source owner. The actual public reservation decides this case.
-        if int(pairs[-1][1]['reserved_bytes'])+32*MIB <= aggregate:self.numerical(pairs[-1][2],4)
+        if int(pairs[-1][1]['reserved_bytes'])+self.controller_cap <= aggregate:self.numerical(pairs[-1][2],4)
         else:self.values(pairs[-1][2],serial_fallback=1,submitted=0,runtime_control_bytes=0)
         self.scientific(bounded,output,10,FIRST)
+        self.controller_cap = 32*MIB
 
         for label,flag,code in (('output',('--output-bytes',1),1),('score',('--score-bytes',1),1),('controller-zero',('--controller-bytes',0),2)):
             absent = self.root/f'forbidden-{label}.pb'
