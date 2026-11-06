@@ -92,14 +92,16 @@ int scored_run(const char* directory){
   {map_writer out{partial,partial_error};SCORED_CHECK(out.open(path));for(unsigned i=0;i<6;++i)SCORED_CHECK(out.byte(uint8_t('a'+i)));
     SCORED_CHECK(!out.flush()&&proof_map_metric(2)==2&&proof_map_metric(5)==3);
     SCORED_CHECK(partial_error.code==errc::io&&!partial_error.offset&&!strcmp(partial_error.message,"scored-SPR map write failed"));
-    SCORED_CHECK(!out.byte('g')&&!out.flush()&&!out.finish()&&proof_map_metric(2)==2&&!proof_map_metric(3));
+    SCORED_CHECK(!out.byte('g')&&!out.flush()&&proof_map_metric(2)==2&&!proof_map_metric(3));
+    SCORED_CHECK(!out.finish()&&proof_map_metric(2)==2&&proof_map_metric(3)==1);
   }
   SCORED_CHECK(proof_map_metric(3)==1);proof_map_disarm();scored_retired(partial);SCORED_CHECK(scored_contents(path,abc,sizeof abc)&&!unlink(path));
   SCORED_CHECK(scored_path(path,sizeof path,directory,"zero"));
   memory_budget zero{65552};error zero_error{};proof_map_arm(path,4);
   {map_writer out{zero,zero_error};SCORED_CHECK(out.open(path)&&out.byte('a')&&!out.flush());
     SCORED_CHECK(zero_error.code==errc::io&&!zero_error.offset&&!strcmp(zero_error.message,"scored-SPR map write failed"));
-    SCORED_CHECK(!out.flush()&&!out.byte('b')&&!out.finish()&&proof_map_metric(2)==1&&!proof_map_metric(5)&&!proof_map_metric(3));
+    SCORED_CHECK(!out.flush()&&!out.byte('b')&&proof_map_metric(2)==1&&!proof_map_metric(5)&&!proof_map_metric(3));
+    SCORED_CHECK(!out.finish()&&proof_map_metric(2)==1&&!proof_map_metric(5)&&proof_map_metric(3)==1);
   }
   SCORED_CHECK(proof_map_metric(3)==1);proof_map_disarm();scored_retired(zero);SCORED_CHECK(scored_contents(path,nullptr,0)&&!unlink(path));
   SCORED_CHECK(scored_path(path,sizeof path,directory,"close"));

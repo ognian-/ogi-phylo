@@ -144,7 +144,8 @@ int session_probe_run(const char* directory){
     SESSION_CHECK(!out.flush()&&proof_map_metric(2)==2&&proof_map_metric(5)==3);
     SESSION_CHECK(partial_error.code==errc::io&&!partial_error.offset&&
       !strcmp(partial_error.message,"retained anchor map write failed"));
-    SESSION_CHECK(!out.byte('g')&&!out.flush()&&!out.finish()&&proof_map_metric(2)==2&&!proof_map_metric(3));
+    SESSION_CHECK(!out.byte('g')&&!out.flush()&&proof_map_metric(2)==2&&!proof_map_metric(3));
+    SESSION_CHECK(!out.finish()&&proof_map_metric(2)==2&&proof_map_metric(3)==1);
   }
   SESSION_CHECK(proof_map_metric(3)==1);proof_map_disarm();session_probe_retired(partial);
   SESSION_CHECK(session_probe_contents(path,abc,sizeof abc)&&!unlink(path));
@@ -153,8 +154,9 @@ int session_probe_run(const char* directory){
   {map_writer out{zero,zero_error};SESSION_CHECK(out.open(path)&&out.byte('a')&&!out.flush());
     SESSION_CHECK(zero_error.code==errc::io&&!zero_error.offset&&
       !strcmp(zero_error.message,"retained anchor map write failed"));
-    SESSION_CHECK(!out.byte('b')&&!out.flush()&&!out.finish()&&
+    SESSION_CHECK(!out.byte('b')&&!out.flush()&&
       proof_map_metric(2)==1&&!proof_map_metric(5)&&!proof_map_metric(3));
+    SESSION_CHECK(!out.finish()&&proof_map_metric(2)==1&&!proof_map_metric(5)&&proof_map_metric(3)==1);
   }
   SESSION_CHECK(proof_map_metric(3)==1);proof_map_disarm();session_probe_retired(zero);
   SESSION_CHECK(session_probe_contents(path,nullptr,0)&&!unlink(path));

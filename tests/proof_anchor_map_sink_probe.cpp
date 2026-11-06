@@ -77,7 +77,8 @@ int anchor_run(const char* directory){
     anchor_CHECK(out.byte('a')&&out.byte('b')&&out.byte('c')&&out.byte('d')&&out.byte('e')&&out.byte('f'));
     anchor_CHECK(!out.flush()&&proof_map_metric(2)==2&&proof_map_metric(5)==3);
     anchor_CHECK(partial_error.code==errc::io&&!strcmp(partial_error.message,"anchor map write failed"));
-    anchor_CHECK(!out.byte('g')&&!out.flush()&&!out.finish()&&proof_map_metric(2)==2&&!proof_map_metric(3));}
+    anchor_CHECK(!out.byte('g')&&!out.flush()&&proof_map_metric(2)==2&&!proof_map_metric(3));
+    anchor_CHECK(!out.finish()&&proof_map_metric(2)==2&&proof_map_metric(3)==1);}
   anchor_CHECK(proof_map_metric(3)==1);proof_map_disarm();anchor_retired(partial);
   anchor_CHECK(anchor_contents(path,3,false)&&!unlink(path));
   // Real close succeeds, wrapper reports EIO: finish owns this one close attempt.

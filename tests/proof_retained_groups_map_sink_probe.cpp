@@ -144,7 +144,8 @@ int groups_probe_run(const char* directory){
     GROUPS_CHECK(!out.flush()&&proof_map_metric(2)==2&&proof_map_metric(5)==3);
     GROUPS_CHECK(partial_error.code==errc::io&&!partial_error.offset&&
       !strcmp(partial_error.message,"retained anchor map write failed"));
-    GROUPS_CHECK(!out.byte('g')&&!out.flush()&&!out.finish()&&proof_map_metric(2)==2&&!proof_map_metric(3));
+    GROUPS_CHECK(!out.byte('g')&&!out.flush()&&proof_map_metric(2)==2&&!proof_map_metric(3));
+    GROUPS_CHECK(!out.finish()&&proof_map_metric(2)==2&&proof_map_metric(3)==1);
   }
   GROUPS_CHECK(proof_map_metric(3)==1);proof_map_disarm();groups_probe_retired(partial);
   GROUPS_CHECK(groups_probe_contents(path,abc,sizeof abc)&&!unlink(path));
@@ -153,8 +154,9 @@ int groups_probe_run(const char* directory){
   {map_writer out{zero,zero_error};GROUPS_CHECK(out.open(path)&&out.byte('a')&&!out.flush());
     GROUPS_CHECK(zero_error.code==errc::io&&!zero_error.offset&&
       !strcmp(zero_error.message,"retained anchor map write failed"));
-    GROUPS_CHECK(!out.byte('b')&&!out.flush()&&!out.finish()&&
+    GROUPS_CHECK(!out.byte('b')&&!out.flush()&&
       proof_map_metric(2)==1&&!proof_map_metric(5)&&!proof_map_metric(3));
+    GROUPS_CHECK(!out.finish()&&proof_map_metric(2)==1&&!proof_map_metric(5)&&proof_map_metric(3)==1);
   }
   GROUPS_CHECK(proof_map_metric(3)==1);proof_map_disarm();groups_probe_retired(zero);
   GROUPS_CHECK(groups_probe_contents(path,nullptr,0)&&!unlink(path));

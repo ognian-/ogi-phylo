@@ -122,7 +122,8 @@ int fitch_run(const char* directory){
     fitch_CHECK(out.byte('a')&&out.byte('b')&&out.byte('c')&&out.byte('d')&&out.byte('e')&&out.byte('f'));
     fitch_CHECK(!out.flush()&&proof_map_metric(2)==2&&proof_map_metric(5)==3);
     fitch_CHECK(partial_error.code==errc::io&&!strcmp(partial_error.message,"Fitch provenance map write failed"));
-    fitch_CHECK(!out.byte('g')&&!out.flush()&&!out.finish()&&proof_map_metric(2)==2&&!proof_map_metric(3));}
+    fitch_CHECK(!out.byte('g')&&!out.flush()&&proof_map_metric(2)==2&&!proof_map_metric(3));
+    fitch_CHECK(!out.finish()&&proof_map_metric(2)==2&&proof_map_metric(3)==1);}
   fitch_CHECK(proof_map_metric(3)==1);proof_map_disarm();fitch_retired(partial);
   fitch_CHECK(fitch_contents(path,3,false)&&!unlink(path));
   // Real close succeeds, wrapper reports EIO: finish owns this one close attempt.
