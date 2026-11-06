@@ -321,13 +321,21 @@ def owned(path,allowed):
     return tree
 
 def no_core():resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+def argv_options(flags):
+    result=list(LIMITS);keys=result[::2];requested=list(map(str,flags))
+    assert len(result)%2==0 and len(set(keys))==len(keys) and len(requested)%2==0
+    assert len(set(requested[::2]))==len(requested)//2
+    for flag,value in zip(requested[::2],requested[1::2]):
+        assert flag in keys;result[2*keys.index(flag)+1]=value
+    assert len(set(result[::2]))==len(result)//2
+    return result
 class Runner:
     def __init__(self,args):self.args=args;self.root=args.artifacts;self.root.mkdir(parents=True,exist_ok=False);self.children=0
     def invoke(self,label,script=None,flags=(),expected=0,check=False,provider=False):
         self.children+=1;folder=self.root/f'{self.children:02d}-{label}';folder.mkdir()
         if provider:command=[str(self.args.provider),'--emit',str(self.root/'inputs')]
         else:
-            path=folder/'submission.larch';path.write_text(script,encoding='ascii');command=[str(self.args.larch3),*LIMITS,*map(str,flags),'--script-mode','submission','--script',str(path)]
+            path=folder/'submission.larch';path.write_text(script,encoding='ascii');command=[str(self.args.larch3),*argv_options(flags),'--script-mode','submission','--script',str(path)]
             if check:command.append('--check')
         (folder/'argv.json').write_text(json.dumps(command,indent=2)+'\n');(folder/'binary.json').write_text(json.dumps(dict(bytes=Path(command[0]).stat().st_size,sha256=hashlib.sha256(Path(command[0]).read_bytes()).hexdigest()),indent=2)+'\n')
         (folder/'environment.json').write_text(json.dumps({k:os.environ.get(k) for k in ('ASAN_OPTIONS','UBSAN_OPTIONS','TSAN_OPTIONS','OGI_SANITIZER_EFFECTIVE')},indent=2)+'\n')
@@ -452,7 +460,15 @@ def run(args):
     actual=r.invoke('mixed-pair',restore(oldbank,state)+forbidden,expected=1);rejection(actual,'rs_conditional_chart_accumulation_restore')
     for index,flag in enumerate(('--controller-bytes','--merge-bytes','--score-bytes','--output-bytes','--max-node-site-work')):
         value=(32*MIB+4096 if index<2 else 16*MIB+4096) if index<4 else WORK-1
-        actual=r.invoke('frozen-policy-'+str(index),restore(bank,state)+forbidden,flags=(flag,value),expected=1);rejection(actual,'rs_conditional_chart_accumulation_restore')
+        if flag=='--merge-bytes':
+            actual=r.invoke('unrelated-merge-option',restore(bank,state)+'rs_conditional_chart_accumulation_status(builder);rs_conditional_chart_accumulation_next(builder,0);rs_conditional_chart_builder_drop(builder);rs_part_bank_retire(bank);objects;',flags=(flag,value))
+            persist_row(one(actual,'rs_conditional_chart_accumulation_restore'),saved,True)
+            status=one(actual,'rs_conditional_chart_accumulation_status');accumulation(status,'ready');boundary(status,math)
+            zero=one(actual,'rs_conditional_chart_accumulation_next');accumulation(zero,'observed');boundary(zero,math)
+            for row in (status,zero):
+                for printed,key in (('cumulative_work','work'),('max_work','max_work'),('max_classes','max_classes'),('tile_classes','tile_classes'),('max_sources','max_sources'),('max_options','max_options'),('max_derivations','max_derivations')):values(row,**{printed:saved['boundary'][key]})
+        else:
+            actual=r.invoke('frozen-policy-'+str(index),restore(bank,state)+forbidden,flags=(flag,value),expected=1);rejection(actual,'rs_conditional_chart_accumulation_restore')
     original=state.read_bytes();actual=r.invoke('checkpoint-no-replace',restore(bank,state)+f'rs_conditional_chart_accumulation_checkpoint(builder,{quote(state)});'+forbidden,expected=1);rejection(actual,'rs_conditional_chart_accumulation_checkpoint');assert state.read_bytes()==original
     mutations=[]
     def mutate(label,offset,value,seal=True):
