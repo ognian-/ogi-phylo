@@ -836,6 +836,7 @@ bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,si
     }
     {
       phase_scope phase{report.work,report.compile_work};rs_chart_metrics metrics{};
+      metrics.bounds.logical_leaves=staged->ordered[0]->observations().leaf_count();
       if(!make_hierarchy(staged->binding,staged->maps,staged->hierarchy,work,metrics)||
          !copies.nested(metrics.bounds.source_copy_bytes,err))return false;
       for(const auto id:staged->maps.entries[0]->tree.postorder){
