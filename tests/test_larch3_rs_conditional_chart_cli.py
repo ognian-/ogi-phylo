@@ -495,7 +495,7 @@ class ConditionalCli(unittest.TestCase):
             self.shape(base,S,('phase','status','outcome','stop','stop_error'))
             self.assertEqual(row['_line'],base['_line']+1);self.assertEqual(row['_name'],base['_name'])
             self.shape(row,('scope','mode')+RUNTIME,('scope','mode'))
-            self.values(row,scope='same_prefix_class_tiles',workers_requested=workers,completed=1,cancelled=0)
+            self.values(row,scope='same_prefix_class_tiles',workers_requested=workers,attempted=1,completed=1,cancelled=0)
             self.assertEqual(row['mode']=='parallel',int(row['parallel_tiles'])>0)
             self.assertIn(row['mode'],('parallel','serial','passive'))
             count=int(row['submitted']);jobs+=count
@@ -510,7 +510,7 @@ class ConditionalCli(unittest.TestCase):
             else:self.values(row,succeeded=0,failed=0)
             if row['mode']=='passive':
                 for key in RUNTIME:
-                    if key not in ('workers_requested','workers_used','completed','total_ns'):self.values(row,**{key:0})
+                    if key not in ('workers_requested','workers_used','attempted','completed','total_ns'):self.values(row,**{key:0})
             if workers==1:self.values(row,submitted=0,parallel_tiles=0,prepared=0,runtime_control_bytes=0,runtime_stack_bytes=0,scratch_peak_bytes=0,planning_work=0,joins=0,drains=0,joined=0,drained=0)
         if required:self.assertTrue(jobs>=4 and four)
 
