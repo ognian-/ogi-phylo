@@ -186,7 +186,11 @@ uint64_t anchored_case(unsigned workers,storage_backend backend,genome_mode geno
 void retire(rs_fold& x){x.~rs_fold();::new(static_cast<void*>(&x))rs_fold{};CHECK(!x.usable());}
 template<class M>void execution(const M& x,const sampling_executor_plan& plan,unsigned workers){
  CHECK(x.attempted&&x.completed&&!x.cancelled&&x.runtime_stack_bytes<=x.runtime_control_bytes);
- if(x.parallel_tiles){CHECK(workers==4&&x.prepared&&x.joined&&x.drained&&x.joins&&x.drains&&x.submitted&&x.succeeded==x.submitted&&!x.failed);CHECK(x.runtime_control_bytes==plan.owned_bytes&&x.runtime_stack_bytes==plan.runtime.stack_bytes&&x.workers_used==workers);}
+ if(x.parallel_tiles){CHECK(workers==4&&x.prepared&&x.joined&&x.drained&&x.joins&&x.drains&&x.submitted&&x.succeeded==x.submitted&&!x.failed);
+  if(x.runtime_control_bytes!=plan.owned_bytes||x.runtime_stack_bytes!=plan.runtime.stack_bytes||x.workers_used!=workers)
+   fprintf(stderr,"execution report mismatch actual_control=%llu expected_control=%llu actual_stack=%llu expected_stack=%llu actual_workers=%llu configured_workers=%u parallel_tiles=%llu submitted=%llu lanes_peak=%llu peak_active_jobs=%llu\n",
+    (unsigned long long)x.runtime_control_bytes,(unsigned long long)plan.owned_bytes,(unsigned long long)x.runtime_stack_bytes,(unsigned long long)plan.runtime.stack_bytes,(unsigned long long)x.workers_used,workers,(unsigned long long)x.parallel_tiles,(unsigned long long)x.submitted,(unsigned long long)x.lanes_peak,(unsigned long long)x.peak_active_jobs);
+  CHECK(x.runtime_control_bytes==plan.owned_bytes&&x.runtime_stack_bytes==plan.runtime.stack_bytes&&x.workers_used==workers);}
 }
 void chart_on_same_pool(sampling_executor& executor,const sampling_executor_plan& plan,unsigned workers){
  stage="persistent roots reused by actual chart columns, source retirement and owned witness";
