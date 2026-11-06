@@ -911,7 +911,9 @@ class BuilderCli(unittest.TestCase):
         script=setup(paths['open'])+builder_begin(True);hard_paths=[]
         for prefix_cap,witness_cap in ((0,0),(7,WITNESSES),(PREFIXES,0)):
             output=self.root/f'hard-{prefix_cap}-{witness_cap}.pb';hard_paths.append(output)
-            script+=builder_search(prefix_cap,witness_cap)+f'rs_chart_advance(search,{MAX64});'+finish(output,objects=False)
+            script+=builder_search(prefix_cap,witness_cap)
+            if prefix_cap:script+=f'rs_chart_advance(search,{MAX64});'
+            script+=finish(output,objects=False)
         script+='rs_chart_builder_drop(builder);rs_part_bank_retire(bank);objects;'
         actual=self.invoke('hard-prefix-and-witness-stops',script);self.empty(actual)
         for row,path,(pc,wc) in zip(self.rows(actual,'rs_chart_finish'),hard_paths,((0,0),(7,WITNESSES),(PREFIXES,0))):
