@@ -187,7 +187,7 @@ def negative(r,root,inputs):
     script=prefix+f'rs_part_bank_add_chart(bank,wrong,6,6);rs_part_bank_checkpoint(bank,{q(forbidden)});'
     bad=r.invoke("wrong-nonprimary-observation",script,"chain",1,1)
     assert not forbidden.exists() and not rows(bad.stdout,"rs_part_bank_add_chart")
-    assert one(bad.stdout,"rs_part_bank_stats")["version"]=="1"
+    assert one(bad.stdout,"rs_part_bank_stats")["bank_version"]=="1"
     script=begin(inputs[0])+load(inputs[1],"same")+f'rs_part_bank_add_chart(bank,same,6);rs_part_bank_checkpoint(bank,{q(forbidden)});'
     bad=r.invoke("malformed-command-no-publication",script,"chain",4,1)
     assert not forbidden.exists() and not rows(bad.stdout,"rs_part_bank_add_chart")

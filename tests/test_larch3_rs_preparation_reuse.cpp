@@ -202,7 +202,8 @@ uint64_t coupled(const files& paths,uint64_t work_limit,bool cancelled=false,boo
     const auto bank_before=bank(w,h);rs_conditional_chart_metrics builder_before{};
     REQUIRE356(w.inspect_rs_conditional_chart_builder(builder,builder_before,e));
     ogi::stop_source stop{};if(cancelled)REQUIRE356(stop.request_stop());
-    memory_budget trace_memory{trace_failure?0u:16*p::mib};l::rs_conditional_accumulation_trace trace{trace_memory};
+    memory_budget trace_memory{trace_failure?0u:16*p::mib};
+    {l::rs_conditional_accumulation_trace trace{trace_memory};
     l::resident_rs_conditional_accumulation_report r{};
     const bool ok=w.continue_rs_conditional_chart_accumulation(builder,1,r,e,stop.get_token(),&trace);
     // Calibration includes initialization: it is one cumulative stream cap.
@@ -238,7 +239,9 @@ uint64_t coupled(const files& paths,uint64_t work_limit,bool cancelled=false,boo
         REQUIRE356(row.builder_candidate_version==row.builder_before_version+unsigned(row.staged));
       }
     }
-    trace.reset();REQUIRE356(!trace_memory.current());
+    trace.reset();
+    }
+    REQUIRE356(!trace_memory.current()&&!trace_memory.scratch_current());
     REQUIRE356(w.drop_rs_conditional_chart_builder(builder,e)&&w.retire_rs_part_bank(h,e));empty(w);
   }
   REQUIRE356(!memory.current());return observed;
