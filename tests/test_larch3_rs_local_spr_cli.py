@@ -85,10 +85,16 @@ class Oracle:
             outside=[join(outside[i],outside[i+1]) if i+1<len(outside) else outside[i]
                      for i in range(0,len(outside),2)]
         self.base=join(anchor,outside[0]);assert next_id==43
+        leaf_paths={node:path for path,node in nodes(self.base) if isinstance(node,int)}
+        self.donor=replace(replace(self.base,leaf_paths[11],12),leaf_paths[12],11)
+        assert unordered(self.donor)!=unordered(self.base)
+        for path in ((0,),(0,0),(0,0,0,0)):
+            assert at(self.donor,path)==at(self.base,path)
         assert sorted(coordinates)==list(range(43)) and len(set(coordinates.values()))==43
         self.ids={path:coordinates[creation[node]] for path,node in nodes(self.base)}
         preorders={path:i for i,(path,_) in enumerate(nodes(self.base))}
         outside_pair=next(path for path,node in nodes(self.base) if node==(6,7))
+        assert at(self.donor,outside_pair)==(6,7)
         self.plan=','.join(f'{role}:{preorders[path]}' for role,path in
                            (('M',(0,)),('M',(0,0)),('O',(0,0,0,0)),('M',outside_pair)))
         self.moves=[];cuts=stems=0
@@ -100,7 +106,14 @@ class Oracle:
                 if old_path[:len(cut_path)]==cut_path or old_path==parent:continue
                 new_path=(parent+old_path[len(sibling_path):]
                           if old_path[:len(sibling_path)]==sibling_path else old_path)
-                assert at(residual,new_path)==node;survivors[old_path]=new_path
+                # Identity paths survive even when a removed descendant alters
+                # the ancestor's current shape. Recompute exactly that expected
+                # shape; sibling descendants merely shift one path step.
+                expected=(replace(node,parent[len(old_path):],at(local,sibling_path))
+                          if parent[:len(old_path)]==old_path else node)
+                assert at(residual,new_path)==expected;survivors[old_path]=new_path
+            assert len(survivors)==len(set(survivors.values()))
+            assert set(survivors.values())=={path for path,_ in nodes(residual)}
             for target_path,target in nodes(local):
                 if target_path not in survivors or target_path==sibling_path:continue
                 residual_path=survivors[target_path]
@@ -219,9 +232,10 @@ def report(row,math,full=True,leaf=False):
         assert int(row[prefix+'_current_bytes'])==0 and 0<=int(row[prefix+'_peak_bytes'])<=int(row[prefix+'_limit_bytes'])
     assert 0<=int(row['output_current_bytes'])<=int(row['output_limit_bytes'])
 
-def good(r,folder,source,math,storage,workers):
+def good(r,folder,source,donor,math,storage,workers):
     paths={name:folder/(name+'.pb') for name in ('full','early','leaf','old')}
     script=load(source,'carrier')+f'rs_part_bank_begin(bank,carrier,clade({quote(NAMES[6])},2),partitioned);'
+    script+=load(donor,'outside_donor')+'rs_part_bank_add_chart(bank,outside_donor,22,22);rs_drop(outside_donor);'
     script+=f'rs_conditional_chart_builder_begin(builder,bank,2,5,{quote(math.plan)});'
     script+='rs_conditional_chart_search(old,builder,10000,100);rs_conditional_chart_status(old);'
     script+='const anchor=2+3;const trials=3*6;'
@@ -237,11 +251,13 @@ def good(r,folder,source,math,storage,workers):
     result=r.invoke(f'produce-{storage}-{workers}',script,storage,workers)
     results=rows(result.stdout,'rs_locus_spr');assert len(results)==3
     report(results[0],math);report(results[1],math,False);report(results[2],math,True,True)
-    addition=one(result.stdout,'rs_part_bank_add_chart')
-    values(addition,source_added=1,published=1,whole_duplicate=0,primary_changed=0,
-           append_attempted=1,append_completed=1,family_reused=1,context_reused=1,seed_reused=1)
-    assert int(addition['stage_work'])>=int(addition['append_work'])>0
+    additions=rows(result.stdout,'rs_part_bank_add_chart');assert len(additions)==2
+    for addition in additions:
+        values(addition,source_added=1,published=1,whole_duplicate=0,primary_changed=0,
+               append_attempted=1,append_completed=1,family_reused=1,context_reused=1,seed_reused=1)
+        assert int(addition['stage_work'])>=int(addition['append_work'])>0
     statuses=rows(result.stdout,'rs_conditional_chart_status');assert len(statuses)==2
+    for status in statuses:values(status,active_words_available=1,active_words=1)
     for key in ('version','work','prefixes_completed'):assert statuses[0][key]==statuses[1][key]
     scores=rows(result.stdout,'rs_score');assert len(scores)==4
     for index,name in enumerate(('full','early','leaf','old')):
@@ -285,8 +301,9 @@ def main():
         coordinate_rows=[tuple(map(int,line.split())) for line in (inputs/'coordinates.tsv').read_text().splitlines()]
         assert len(coordinate_rows)==len(dict(coordinate_rows))==43
         math=Oracle(dict(coordinate_rows));assert unordered(decode((inputs/'locus.pb').read_bytes()))==unordered(math.base)
+        assert unordered(decode((inputs/'outside-donor.pb').read_bytes()))==unordered(math.donor)
         for storage,workers in itertools.product(('chain','cdra'),(1,4)):
-            folder=root/f'{storage}-{workers}';folder.mkdir();good(r,folder,inputs/'locus.pb',math,storage,workers)
+            folder=root/f'{storage}-{workers}';folder.mkdir();good(r,folder,inputs/'locus.pb',inputs/'outside-donor.pb',math,storage,workers)
         negative(r,root,inputs/'locus.pb');assert r.children==12
     except BaseException:
         print(f'local357_cli_failure_artifacts={root}',file=sys.stderr,flush=True);raise

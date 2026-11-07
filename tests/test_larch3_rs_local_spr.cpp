@@ -7,13 +7,20 @@ namespace f=local357;namespace p=preparation356;namespace l=ogi_phylo::larch3;
 namespace {
 uint64_t commands{},complete{},prefix{},owned_checks{},denials{},grammar_checks{},builder_adds{};
 struct files {
-  char source[768]{},wrong[768]{},owned[768]{},old[768]{},coordinates[768]{};
+  char source[768]{},donor[768]{},wrong[768]{},owned[768]{},old[768]{},coordinates[768]{};
   explicit files(const char* dir){CHECK357(snprintf(source,sizeof source,"%s/locus.pb",dir)>0);
+    CHECK357(snprintf(donor,sizeof donor,"%s/outside-donor.pb",dir)>0);
     CHECK357(snprintf(wrong,sizeof wrong,"%s/wrong.pb",dir)>0);
     CHECK357(snprintf(owned,sizeof owned,"%s/owned.pb",dir)>0);CHECK357(snprintf(old,sizeof old,"%s/old.pb",dir)>0);
     CHECK357(snprintf(coordinates,sizeof coordinates,"%s/coordinates.tsv",dir)>0);}
 };
+f::tree outside_donor(){auto donor=f::workspace_tree();const int a=donor.nodes[11].parent,b=donor.nodes[12].parent;
+  CHECK357(a>=0&&b>=0&&a!=b&&donor.nodes[unsigned(a)].right==11&&donor.nodes[unsigned(b)].left==12);
+  donor.nodes[unsigned(a)].right=12;donor.nodes[unsigned(b)].left=11;donor.nodes[11].parent=b;donor.nodes[12].parent=a;
+  CHECK357(f::members(donor,donor.part)==15&&f::members(donor,donor.anchor)==31);
+  CHECK357(!f::same_unordered(donor,donor.root,f::workspace_tree(),f::workspace_tree().root));return donor;}
 void emit(const files& q){const auto source=f::workspace_tree();const f::data data{};f::write(q.source,source,data);
+  f::write(q.donor,outside_donor(),data);
   auto wrong=data;wrong.wrong_mask=true;f::write(q.wrong,source,wrong);
   memory_budget memory{128*f::mib};
   {rs_fold fold{};f::initialize(fold,memory,source,data);uint64_t ids[f::max_nodes]{};
@@ -60,12 +67,24 @@ void run(const files& q,storage_backend storage,bool full){
    f::coordinates(*input,input->root(),oracle.source,oracle.source.root,ids);
    l::rs_part_bank_handle bank{};l::resident_rs_part_bank_report started{};
    CHECK357(w.begin_rs_part_bank("bank",source,{p::text("local357-leaf-006"),2},{},l::rs_part_bank_mode::partitioned,bank,started,e));
+   // Held workspace builders require at least one donor. This whole-new source
+   // changes only frozen outside topology: every selected port is identical.
+   const auto initial=p::load(w,"outside_donor",q.donor);const auto* donor=w.rs_fold_view(initial,e);CHECK357(donor);
+   f::verify(*donor,outside_donor(),{});l::resident_rs_part_bank_chart_add_report seeded{};
+   CHECK357(w.add_rs_part_bank_chart(bank,initial,22,22,{},seeded,e)&&seeded.published&&seeded.source_added&&!seeded.primary_changed);
+   CHECK357(seeded.after.donor_count==1&&w.drop_rs_fold(initial,e));
    const rs_conditional_port_spec plan[]{{ids[unsigned(oracle.source.anchor)],rs_conditional_port_role::mandatory},
      {ids[unsigned(oracle.source.part)],rs_conditional_port_role::mandatory},
      {ids[literal_cut(oracle.source,3)],rs_conditional_port_role::optional},
      {ids[literal_cut(oracle.source,192)],rs_conditional_port_role::mandatory}};
    l::rs_conditional_chart_builder_handle builder{};l::resident_rs_conditional_builder_report built{};
-   CHECK357(w.begin_rs_conditional_chart_builder("builder",bank,plan,4,{2,5},{},builder,built,e));
+   const bool prepared=w.begin_rs_conditional_chart_builder("builder",bank,plan,4,{2,5},{},builder,built,e);
+   if(!prepared){fprintf(stderr,"local357 builder begin code=%u offset=%llu message=%s donor_count=%llu work=%llu plan=",
+     unsigned(e.code),(unsigned long long)e.offset,e.message?e.message:"",(unsigned long long)seeded.after.donor_count,
+     (unsigned long long)built.update.update.work);
+     for(const auto& port:plan){fprintf(stderr," %llu:%u",(unsigned long long)port.carrier_cut,unsigned(port.role));}
+     fputc('\n',stderr);}
+   CHECK357(prepared&&built.update.after_active_words_available&&built.update.after_active_words==1);
    l::rs_conditional_chart_session_handle old{};l::resident_rs_conditional_session_report old_before{};
    CHECK357(w.begin_rs_conditional_chart_search("old",builder,{},old,old_before,e));
    const uint64_t trials=full?18:0;rs_local_spr_limits limits{};limits.max_trials=trials;
