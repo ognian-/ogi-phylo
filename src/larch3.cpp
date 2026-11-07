@@ -3282,6 +3282,18 @@ bool response_numbers(FILE* output, const response_number* fields, size_t count,
     if (fprintf(output, " %s=%llu", fields[i].key, (unsigned long long)fields[i].value) < 0) return false;
   return !newline || fputc('\n', output) != EOF;
 }
+bool part_bank_append_response(FILE* output,const rs_part_family_append_metrics& append) noexcept {
+  const response_number fields[]{
+    {"append_attempted",append.attempted},{"append_completed",append.completed},
+    {"append_work",append.work},{"append_compatibility_work",append.compatibility_work},
+    {"append_classification_work",append.classification_work},{"append_metadata_copy_bytes",append.metadata_copy_bytes},
+    {"append_sources_before",append.sources_before},{"append_sources_after",append.sources_after},
+    {"append_new_options",append.new_options},{"append_new_partitions",append.new_partitions},
+    {"append_context_rows_reused",append.context_rows_reused},{"family_reused",append.family_reused},
+    {"context_reused",append.context_reused},{"seed_reused",append.seed_reused},{"append_cancelled",append.cancelled}
+  };
+  return response_numbers(output,fields,sizeof fields/sizeof *fields,false);
+}
 bool spr_execution_response(FILE* output,const char* prefix,const rs_spr_execution_metrics& runtime) noexcept {
   const response_number fields[]{
     {"attempted",runtime.attempted},{"prepared",runtime.prepared},{"completed",runtime.completed},
@@ -3388,12 +3400,16 @@ bool part_bank_chart_add_response(FILE* output,const char* name,const resident_r
     {"preservation_work",inspection.preservation_work},{"duplicate_work",inspection.duplicate_work},
     {"inspection_source_copy_bytes",inspection.source_copy_bytes},{"input_copy_bytes",report.input_copy_bytes},
     {"report_copy_bytes",report.report_copy_bytes},{"preparation_source_copy_bytes",family.source_copy_bytes},
-    {"preparation_work_subset",family.work},{"primary_prepared",family.prepared},{"primary_seed_verified",family.seed_verified},
+    {"preparation_work_subset",report.append.attempted?report.append.work:family.work},
+    {"preparation_origin_work",family.work},{"preparation_origin_context_work",family.context_work},
+    {"preparation_origin_seed_work",family.seed_verification.work},
+    {"primary_prepared",family.prepared},{"primary_seed_verified",family.seed_verified},
     {"primary_seed_total",family.seed_verification.score},{"primary_seed_ua",family.seed_verification.ua_score},
     {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},
     {"reserved_bytes",report.reserved_bytes},{"total_ns",report.total_ns}
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
+    part_bank_append_response(output,report.append)&&
     part_bank_response_file_budget(output,report.controller,"controller")&&
     part_bank_response_file_budget(output,report.query,"query")&&fputc('\n',output)!=EOF;
 }
@@ -3438,8 +3454,16 @@ bool part_bank_accumulate_response(FILE* output,const char* name,
     {"no_eligible_loci",report.no_eligible_loci},{"cancelled",report.cancelled},
     {"work",preserving?preserving->work:report.work},{"control_work",report.control_work},{"selection_work",report.selection_work},
     {"proposal_work",report.proposal_work},{"inspection_work",report.inspection_work},{"stage_work",report.stage_work},
+    {"append_work",report.append_work},{"append_copy_bytes",report.append_copy_bytes},
+    {"family_reuses",report.family_reuses},{"context_reuses",report.context_reuses},{"seed_reuses",report.seed_reuses},
+    {"context_rows_reused",report.context_rows_reused},
+    {"new_primary_options",report.new_primary_options},{"new_primary_partitions",report.new_primary_partitions},
     {"last_selection_work",report.selection.work},{"last_proposal_work",report.proposal.work},
-    {"last_inspection_work",report.inspection.work},{"last_preparation_work",report.preparation.work},
+    {"last_inspection_work",report.inspection.work},
+    {"last_preparation_work",report.append.attempted?report.append.work:report.preparation.work},
+    {"last_preparation_origin_work",report.preparation.work},{"last_append_work",report.append.work},
+    {"last_append_family_reused",report.append.family_reused},{"last_append_context_reused",report.append.context_reused},
+    {"last_append_seed_reused",report.append.seed_reused},
     {"input_copy_bytes",report.input_copy_bytes},{"report_copy_bytes",report.report_copy_bytes},
     {"trace_copy_bytes",preserving?preserving->trace_copy_bytes:report.trace_copy_bytes},
     {"trace_capacity_bytes",preserving?preserving->trace_capacity_bytes:report.trace_capacity_bytes},
@@ -3509,7 +3533,8 @@ bool part_bank_accumulate_response(FILE* output,const char* name,
       {"whole_duplicate",row.whole_duplicate},{"staged",row.staged},{"primary_changed",row.primary_changed},
       {"no_eligible",row.no_eligible},{"completed",row.completed},{"cancelled",row.cancelled}
     };
-    if(!response_numbers(output,values,sizeof(values)/sizeof(*values)))return false;
+    if(!response_numbers(output,values,sizeof(values)/sizeof(*values),false)||
+       !part_bank_append_response(output,row.append)||fputc('\n',output)==EOF)return false;
   }
   if(preserving_trace)for(const auto& row:preserving_trace->preserving){
     if(fprintf(output,"%s_domain %s",command,name)<0)return false;
@@ -3573,15 +3598,22 @@ bool part_bank_response_update(FILE* output,const workspace& owner,const residen
   const auto& family=report.preparation;const auto& query=report.query;
   const response_number fields[]{
     {"before_version",report.before.version},{"completed",report.completed},{"published",report.published},
-    {"changed",report.changed},{"work",report.work},{"selector_work",report.selector_work},{"family_work",family.work},
-    {"family_context_work",family.context_work},{"family_compatibility_work",family.compatibility_work},
-    {"family_dedup_work",family.dedup_work},{"source_copy_bytes",family.source_copy_bytes},
+    {"changed",report.changed},{"work",report.work},{"selector_work",report.selector_work},
+    {"family_work",report.append.attempted?report.append.work:family.work},
+    {"family_context_work",report.append.attempted?0:family.context_work},
+    {"family_compatibility_work",report.append.attempted?report.append.compatibility_work:family.compatibility_work},
+    {"family_dedup_work",report.append.attempted?report.append.classification_work:family.dedup_work},
+    {"source_copy_bytes",report.append.attempted?report.append.metadata_copy_bytes:family.source_copy_bytes},
+    {"family_origin_work",family.work},{"family_origin_context_work",family.context_work},
+    {"family_origin_seed_work",family.seed_verification.work},
     {"query_limit_bytes",query.limit_bytes},{"query_current_bytes",query.current_bytes},{"query_peak_bytes",query.peak_bytes},
     {"query_scratch_peak_bytes",query.scratch_peak_bytes},{"query_allocations",query.allocations},
     {"query_tracked_copy_bytes",query.tracked_copy_bytes},{"max_work",report.max_work},
     {"max_classes",report.max_classes},{"tile_classes",report.tile_classes},{"total_ns",report.total_ns}
   };
-  return part_bank_response_status(output,owner,report.after,false,report.reserved_bytes)&&response_numbers(output,fields,sizeof(fields)/sizeof(*fields),newline);
+  return part_bank_response_status(output,owner,report.after,false,report.reserved_bytes)&&
+    response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&part_bank_append_response(output,report.append)&&
+    (!newline||fputc('\n',output)!=EOF);
 }
 bool part_bank_response_pair_add(FILE* output,const workspace& owner,const resident_rs_part_bank_pair_add_report& report) noexcept {
   const auto& before=report.secondary_before;const auto& after=report.secondary_after;

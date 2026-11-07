@@ -504,6 +504,7 @@ struct resident_rs_part_bank_report {
   rs_fold_handle source{};
   rs_part_bank_stats before{},after{};
   rs_part_family_metrics preparation{};
+  rs_part_family_append_metrics append{};
   resident_sample_budget controller{},query{};
   uint64_t work{},selector_work{},max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
   bool attempted{},completed{},published{},changed{},cancelled{};
@@ -517,6 +518,7 @@ struct resident_rs_part_bank_chart_add_report {
   rs_part_bank_handle bank{};rs_fold_handle source{};rs_part_bank_stats before{},after{};
   rs_normalization normalization{rs_normalization::lexical_left_comb},incoming_normalization{rs_normalization::lexical_left_comb};
   rs_chart_source_metrics inspection{};rs_part_family_metrics preparation{};
+  rs_part_family_append_metrics append{};
   error stop_error{};
   resident_sample_budget controller{},query{};
   uint64_t min_leaves{},max_leaves{},work{},control_work{},inspection_work{},stage_work{},report_copy_bytes{},input_copy_bytes{};
@@ -536,6 +538,7 @@ struct rs_part_bank_accumulate_proposal {
   uint64_t locus{},draw{},slot{__UINT64_MAX__},ordinal{__UINT64_MAX__},cut{__UINT64_MAX__},target{__UINT64_MAX__};
   uint64_t initial_rng_state{},final_rng_state{},rng_draws{},generation_work{},inspection_work{},stage_work{};
   uint64_t common_ports{},preserved_ports{},missing_cut{__UINT64_MAX__};
+  rs_part_family_append_metrics append{};
   bool attempted{},materialized{},inspection_completed{},observations_compatible{},admissible{},rejected{};
   bool whole_duplicate{},staged{},primary_changed{},no_eligible{},completed{},cancelled{};
 };
@@ -560,6 +563,7 @@ struct resident_rs_part_bank_accumulate_report {
   rs_part_bank_handle bank{};rs_part_bank_stats before{},after{};
   rs_locus_selection_metrics selection{};rs_locus_proposal_metrics proposal{};
   rs_chart_source_metrics inspection{};rs_part_family_metrics preparation{};
+  rs_part_family_append_metrics append{};
   rs_status status{rs_status::unavailable};rs_part_bank_accumulate_stop stop{rs_part_bank_accumulate_stop::none};
   error stop_error{};resident_sample_budget controller{},query{};
   uint64_t min_leaves{},max_leaves{},max_loci{},draws_per_locus{},requested_proposals{};
@@ -567,6 +571,8 @@ struct resident_rs_part_bank_accumulate_report {
   uint64_t admissible{},rejected{},duplicates{},sources_staged{},sources_published{},primary_changes{};
   uint64_t initial_rng_state{},attempted_rng_state{},next_rng_state{},rng_draws{};
   uint64_t work{},control_work{},selection_work{},proposal_work{},inspection_work{},stage_work{};
+  uint64_t append_work{},append_copy_bytes{},family_reuses{},context_reuses{},seed_reuses{},context_rows_reused{};
+  uint64_t new_primary_options{},new_primary_partitions{};
   uint64_t input_copy_bytes{},report_copy_bytes{},trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
   uint64_t proposal_output_peak_sum{},proposal_output_copy_bytes{},proposal_output_allocations{};
   uint64_t max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};

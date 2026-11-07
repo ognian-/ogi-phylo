@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/rs_fold.hpp>
+#include <ogi/intrusive_owner.hpp>
 
 namespace ogi_phylo {
 struct rs_context_limits {
@@ -93,8 +94,15 @@ struct rs_context_joint_metrics {
 // until destruction; no rows, totals or carrier pin are published by failure.
 class rs_part_family;
 class rs_context {
-  struct state;state* data_{};bool attempted_{};
+  struct state;
+  struct state_policy {
+    static bool try_retain(state*) noexcept;
+    static void release(state*) noexcept;
+  };
+  ogi::intrusive_owner<state,state_policy> data_{};bool attempted_{};
   friend class rs_part_family;
+  // Only the family append path may retain a complete immutable context.
+  bool share_ready_from(const rs_context&,error&) noexcept;
   enum class profile_role : uint8_t {none,capture,replay};
   struct profile_binding {
     const rs_part_family* family{};const rs_fold* original{};const rs_fold* sources[2]{};

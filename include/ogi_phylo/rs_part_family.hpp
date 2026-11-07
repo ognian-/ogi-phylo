@@ -83,7 +83,14 @@ class rs_part_family {
   friend class rs_chart_session;
   friend struct rs_chart_session_detail::core;
   friend struct rs_chart_session_detail::batch;
-  struct state;state* data_{};bool attempted_{};
+  struct state;
+  struct state_policy {
+    static bool try_retain(state*) noexcept;
+    static void release(state*) noexcept;
+  };
+  ogi::intrusive_owner<state,state_policy> data_{};bool attempted_{};
+  // Roster metadata belongs to the wrapper, not the shared prepared domain.
+  uint64_t source_count_{};
   using pair_display=rs_part_pair_display_metrics;
   enum class finish_policy : uint8_t {owned_display,numeric_selection,prepared_numeric_selection};
   enum class seed_policy : uint8_t {verify_preparation,immediate_search,topology_only};
@@ -162,6 +169,15 @@ class rs_part_family {
   ~rs_part_family();
   rs_part_family(const rs_part_family&)=delete;
   rs_part_family& operator=(const rs_part_family&)=delete;
+  // One exact compatible donor on the predecessor's unchanged carrier/cut and
+  // original family budget. Ready immutable states only: duplicate projected
+  // topology shares the family; changed topology clones bounded metadata and
+  // shares its fixed context/verified preparation seed. Fresh counters are in
+  // append, never inferred from retained preparation-origin work. The family,
+  // source/observation and release-provider budgets outlive both wrappers.
+  bool append_from(const rs_part_family& previous,const rs_fold& incoming,
+      memory_budget& family,memory_budget& query,rs_part_family_limits,
+      rs_part_family_metrics& preparation,rs_part_family_append_metrics& append,error&) noexcept;
   // Output owns current carrier IDs in carrier preorder under the query owner.
   // Success includes an empty complete list; no numeric/context authority is
   // produced. Failure clears the list while retaining actual partial metrics.

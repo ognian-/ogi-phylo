@@ -262,8 +262,8 @@ void withdraw_bank_preparation(rs_part_family_metrics& preparation,const error& 
 }
 
 // The version owns stable wrappers, never workspace source handles. All old
-// and staged version allocations share this one controller limit. Native
-// family construction remains unchanged and owns its own contributor pins.
+// and staged version allocations share this one controller limit. The roster
+// is version-owned; immutable prepared domains/contexts can span versions.
 struct workspace::rs_part_bank_owner {
   struct verified_whole {
     uint64_t total{},ua{};
@@ -299,26 +299,37 @@ struct workspace::rs_part_bank_owner {
   void destroy(version* value) noexcept {
     if(value){value->~version();controller.deallocate(value);}
   }
-  bool prepare(version& staged,rs_context_limits kernel,memory_budget& query,
+  bool prepare(version& staged,const version* previous,const rs_fold* incoming,rs_context_limits kernel,memory_budget& query,
       resident_rs_part_bank_report& report,error& err,const rs_part_family_limits* policy=nullptr) noexcept {
-    buffer<const rs_fold*> sources{query,true};
-    for(const auto* donor:staged.donors){
-      if(!bank_work(kernel,report.work,report.cancelled,err)||!sources.push(donor,err))return false;
-      query.note_copy(sizeof(rs_fold*));
-    }
     auto construction=limits;construction.kernel=kernel;
     if(policy){
       if(construction.max_sources>policy->max_sources)construction.max_sources=policy->max_sources;
       if(construction.max_options>policy->max_options)construction.max_options=policy->max_options;
       if(construction.max_derivations>policy->max_derivations)construction.max_derivations=policy->max_derivations;
     }
-    construction.kernel.work.max_work=kernel.work.max_work-report.work;
-    const bool built=mode==rs_part_bank_mode::partitioned?
-      staged.family.initialize_partitioned(staged.carrier,staged.cut,sources.data(),sources.size(),controller,query,
-        construction,report.preparation,err):
-      staged.family.initialize(staged.carrier,staged.cut,sources.data(),sources.size(),controller,query,
-        construction,report.preparation,err);
-    if(!checked_add(report.work,report.preparation.work,report.work))
+    report.append={};
+    const bool incremental=previous&&incoming&&previous->family.usable()&&
+      previous->cut==staged.cut&&previous->carrier.shares_backing(staged.carrier);
+    const bool built=[&]() noexcept {
+      if(incremental){
+        construction.kernel.work.max_work=kernel.work.max_work-report.work;
+        return staged.family.append_from(previous->family,*incoming,controller,query,construction,
+          report.preparation,report.append,err);
+      }
+      buffer<const rs_fold*> sources{query,true};
+      for(const auto* donor:staged.donors){
+        if(!bank_work(kernel,report.work,report.cancelled,err)||!sources.push(donor,err))return false;
+        query.note_copy(sizeof(rs_fold*));
+      }
+      construction.kernel.work.max_work=kernel.work.max_work-report.work;
+      return mode==rs_part_bank_mode::partitioned?
+        staged.family.initialize_partitioned(staged.carrier,staged.cut,sources.data(),sources.size(),controller,query,
+          construction,report.preparation,err):
+        staged.family.initialize(staged.carrier,staged.cut,sources.data(),sources.size(),controller,query,
+          construction,report.preparation,err);
+    }();
+    const auto preparation_work=report.append.attempted?report.append.work:report.preparation.work;
+    if(!checked_add(report.work,preparation_work,report.work))
       return fail(err,errc::overflow,0,"RS part bank construction work overflows");
     if(report.work>kernel.work.max_work)return fail(err,errc::overflow,0,"RS part bank exceeded work cap");
     if(!built)return false;
@@ -351,7 +362,7 @@ struct workspace::rs_part_bank_owner {
     if(previous)for(size_t i=0;i<previous->donors.size();++i)
       if(!pin(*previous->donors[i],previous->donor_objectives[i]))return false;
     if(incoming&&!pin(*incoming,incoming_objective?*incoming_objective:verified_whole{}))return false;
-    return prepare(*staged,kernel,query,report,err,policy);
+    return prepare(*staged,previous,incoming,kernel,query,report,err,policy);
   }
 };
 
@@ -1502,7 +1513,8 @@ bool workspace::add_rs_part_bank_chart(rs_part_bank_handle handle,rs_fold_handle
     staging.work=report.work;const auto stage_begin=staging.work;
     const bool prepared=owner.stage(previous->carrier,previous,donor,previous->cut,kernel,query,staged,staging,err);
     report.stage_work=staging.work-stage_begin;report.work=staging.work;
-    report.preparation=staging.preparation;report.report_copy_bytes+=sizeof(report.preparation);memory_->note_copy(sizeof(report.preparation));
+    report.preparation=staging.preparation;report.append=staging.append;
+    report.report_copy_bytes+=sizeof(report.preparation)+sizeof(report.append);memory_->note_copy(sizeof(report.preparation)+sizeof(report.append));
     report.cancelled=report.cancelled||staging.cancelled||staging.preparation.cancelled;
     if(!prepared)return false;
     if(report.work>kernel.work.max_work||staged->donors.size()!=previous->donors.size()+1||
@@ -1979,7 +1991,19 @@ bool workspace::accumulate_rs_part_bank_chart_selected(rs_part_bank_handle handl
             const bool added=owner.stage(previous->carrier,base,&proposal,previous->cut,remaining(),query,next,addition,err,
               nullptr,coupled?&coupled->limits:nullptr);
             row.stage_work=addition.work;report.preparation=addition.preparation;
-            report.report_copy_bytes+=sizeof(report.preparation);memory_->note_copy(sizeof(report.preparation));
+            row.append=report.append=addition.append;
+            report.report_copy_bytes+=sizeof(report.preparation)+2*sizeof(report.append);
+            memory_->note_copy(sizeof(report.preparation)+2*sizeof(report.append));
+            if(!checked_add(report.append_work,addition.append.work,report.append_work)||
+               !checked_add(report.append_copy_bytes,addition.append.metadata_copy_bytes,report.append_copy_bytes)||
+               !checked_add(report.family_reuses,uint64_t(addition.append.family_reused),report.family_reuses)||
+               !checked_add(report.context_reuses,uint64_t(addition.append.context_reused),report.context_reuses)||
+               !checked_add(report.seed_reuses,uint64_t(addition.append.seed_reused),report.seed_reuses)||
+               !checked_add(report.context_rows_reused,addition.append.context_rows_reused,report.context_rows_reused)||
+               !checked_add(report.new_primary_options,addition.append.new_options,report.new_primary_options)||
+               !checked_add(report.new_primary_partitions,addition.append.new_partitions,report.new_primary_partitions)){
+              owner.destroy(next);return fail(err,errc::overflow,draw,"RS accumulation preparation reuse counters overflow");
+            }
             report.cancelled=report.cancelled||addition.cancelled||addition.preparation.cancelled;
             if(!consume(addition.work,report.stage_work)||!added){owner.destroy(next);return false;}
             if(next->donors.size()!=base->donors.size()+1||next_version!=next->donors.size()+1||
@@ -4374,7 +4398,7 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
     auto kernel=owner->limits.kernel;kernel.work=limits.work;kernel.cancellation=limits.cancellation;
     if(kernel.max_classes>options_.max_active_sites)kernel.max_classes=options_.max_active_sites;
     if(kernel.tile_classes>options_.tile_sites)kernel.tile_classes=options_.tile_sites;
-    const bool prepared=owner->prepare(*staged,kernel,query,preparation,err);
+    const bool prepared=owner->prepare(*staged,nullptr,nullptr,kernel,query,preparation,err);
     report.work=preparation.work;report.cancelled=report.cancelled||preparation.cancelled;
     if(!prepared||!meter.take(0))return false;
     const auto& family=staged->metrics;

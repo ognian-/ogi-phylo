@@ -4,6 +4,7 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_materialize_internal.hpp"
 #include "rs_scaffold_internal.hpp"
+#include <ogi/intrusive_ref_count.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -74,12 +75,47 @@ bool response(const rs_context_detail::message& m,unsigned a,uint64_t& out,error
   if(!m.states||m.states>15||m.minimum==none)return fail(err,errc::invalid_graph,0,"RS part attached message is invalid");
   return rs_context_detail::sum_cost(m.minimum,uint64_t(!(m.states&(1u<<a))),out,err);
 }
+bool same_clade(const rs_fold& a,uint64_t na,const rs_fold& b,uint64_t nb,bool& equal,meter& work) noexcept {
+  equal=false;
+  if(!work.take())return false;
+  const auto* x=a.node(na);const auto* y=b.node(nb);
+  if(!x||!y)return fail(work.err,errc::invalid_graph,0,"RS part clade source is invalid");
+  if(x->clade.count!=y->clade.count)return true;
+  auto ac=a.begin_clade(na),bc=b.begin_clade(nb);uint64_t seen{};
+  for(;;){
+    if(!work.take())return false;
+    uint64_t av{},bv{};const auto ar=a.next_clade(ac,av),br=b.next_clade(bc,bv);
+    if(ar!=br)return true;
+    if(!ar){
+      if(seen!=x->clade.count)return fail(work.err,errc::invalid_graph,na,"RS part clade member count is invalid");
+      equal=true;return true;
+    }
+    if(av!=bv)return true;
+    ++seen;
+  }
+}
+bool same_shape(const rs_fold& a,uint64_t na,const rs_fold& b,uint64_t nb,
+    memory_budget& query,bool& equal,meter& work) noexcept {
+  struct pair {uint64_t a{},b{};};buffer<pair> pending{query,true};equal=false;
+  if(!pending.push({na,nb},work.err))return false;
+  while(!pending.empty()){
+    if(!work.take())return false;
+    const auto p=pending[pending.size()-1];pending.pop();
+    const auto* x=a.node(p.a);const auto* y=b.node(p.b);
+    if(!x||!y)return fail(work.err,errc::invalid_graph,0,"RS part shape source is invalid");
+    if(x->logical_leaf!=none||y->logical_leaf!=none){if(x->logical_leaf!=y->logical_leaf)return true;continue;}
+    uint64_t xc[2]{},yc[2]{};if(!children(a,p.a,xc,work)||!children(b,p.b,yc,work))return false;
+    for(unsigned s=0;s<2;++s)if(!pending.push({xc[s],yc[s]},work.err))return false;
+  }
+  equal=true;return work.take(0);
+}
+struct source_selection {uint64_t partition{none},child[2]{};bool fresh[2]{};};
 }
 struct rs_part_family::state {
-  memory_budget* memory{};rs_context context{};
+  uint64_t references{1};memory_budget* memory{};rs_context context{};
   buffer<rs_fold*> pins;part_partition first;buffer<part_partition*> other;
   uint64_t partition_count{1};
-  rs_part_family_metrics metrics{};bool ready{};
+  rs_part_family_metrics metrics{};bool ready{},partitioned{};
   explicit state(memory_budget& owner) noexcept
     :memory{&owner},pins{owner},first{owner},other{owner}{}
   ~state(){
@@ -104,6 +140,105 @@ struct rs_part_family::state {
     if(index>pins.size()){fail(err,errc::invalid_graph,index,"RS part source pin is unavailable");return nullptr;}
     return pins[size_t(index-1)];
   }
+  bool classify(const rs_fold& carrier,uint64_t cut,const rs_fold& incoming,uint64_t source_index,memory_budget& query,
+      source_selection& selected,meter& work) const noexcept {
+    selected={};uint64_t source_cut=none;
+    for(uint64_t id=0;id<incoming.node_count();++id){
+      if(!work.take())return false;
+      if(incoming.node(id)->clade.count!=carrier.node(cut)->clade.count)continue;
+      bool equal{};if(!same_clade(carrier,cut,incoming,id,equal,work))return false;
+      if(!equal)continue;
+      if(source_cut!=none)return fail(work.err,errc::invalid_graph,id,"RS part donor clade is ambiguous");
+      source_cut=id;
+    }
+    if(source_cut==none)return fail(work.err,errc::unsupported,source_index,"RS part donor lacks the exact anchor clade");
+    if(!children(incoming,source_cut,selected.child,work))return false;
+    for(uint64_t p=0;p<partition_count;++p){
+      const auto* part=partition(p);bool matching=true;
+      for(unsigned s=0;s<2;++s){
+        const auto option=part->options[s][0];const auto* pinned=source(option.source,work.err);if(!pinned)return false;
+        bool equal{};if(!same_clade(*pinned,option.node,incoming,selected.child[s],equal,work))return false;
+        if(!equal){
+          if(!partitioned)return fail(work.err,errc::unsupported,s,"RS part donor ordered child clades differ");
+          matching=false;break;
+        }
+      }
+      if(matching){selected.partition=p;break;}
+    }
+    {
+      rs_context_detail::fixed_tree tree{query};
+      if(!rs_context_detail::prepare_tree(incoming,source_cut,source_cut,tree,work))return false;
+      for(const auto& node:tree.nodes){
+        if(!work.take())return false;
+        if(node.logical_leaf==none&&node.child_count!=2)
+          return fail(work.err,errc::unsupported,node.source,"RS part donor descendants must be fixed binary forms");
+      }
+    }
+    const auto* part=selected.partition==none?nullptr:partition(selected.partition);
+    for(unsigned s=0;s<2;++s){
+      bool duplicate{};
+      if(part)for(const auto& option:part->options[s]){
+        const auto* pinned=source(option.source,work.err);if(!pinned)return false;
+        bool equal{};if(!same_shape(*pinned,option.node,incoming,selected.child[s],query,equal,work))return false;
+        if(equal){duplicate=true;break;}
+      }
+      selected.fresh[s]=!duplicate;
+    }
+    return work.take(0);
+  }
+  bool add_source(const rs_fold& incoming,uint64_t source_index,const source_selection& selected,const rs_part_family_limits& limits,
+      rs_part_family_metrics& report,meter& work) noexcept {
+    auto* part=selected.partition==none?nullptr:partition(selected.partition);
+    const uint64_t left=part?part->options[0].size():0,right=part?part->options[1].size():0;
+    for(unsigned s=0;s<2;++s)
+      if(selected.fresh[s]&&part&&part->options[s].size()>=limits.max_options)
+        return fail(work.err,errc::resource_limit,s,"RS part option limit reached");
+    uint64_t product{},old_product{},derivations{};
+    if(!checked_mul(left,right,old_product)||
+       !checked_mul(left+uint64_t(selected.fresh[0]),right+uint64_t(selected.fresh[1]),product)||
+       report.derivations<old_product||!checked_add(report.derivations-old_product,product,derivations))
+      return fail(work.err,errc::overflow,source_index,"RS part derivation count overflows");
+    if(derivations>limits.max_derivations)return fail(work.err,errc::resource_limit,derivations,"RS part derivation limit reached");
+    const auto copy=[&](uint64_t bytes) noexcept {
+      if(!add(report.source_copy_bytes,bytes,work.err))return false;
+      memory->note_copy(bytes);return true;
+    };
+    if(selected.fresh[0]||selected.fresh[1]){
+      if(!part){
+        if(partition_count>=65)return fail(work.err,errc::resource_limit,partition_count,"RS part partition limit reached");
+        auto* allocation=memory->allocate(sizeof(part_partition),work.err);if(!allocation)return false;
+        part=::new(allocation) part_partition{*memory};
+        if(!other.push(part,work.err)){part->~part_partition();memory->deallocate(part);return false;}
+        if(!copy(sizeof(part_partition*)))return false;
+        ++partition_count;report.partition_count=partition_count;
+      }
+      auto* allocation=memory->allocate(sizeof(rs_fold),work.err);if(!allocation)return false;
+      auto* pin=::new(allocation) rs_fold{};
+      if(!pin->share_from(incoming,work.err)){pin->~rs_fold();memory->deallocate(pin);return false;}
+      if(!pins.push(pin,work.err)){pin->~rs_fold();memory->deallocate(pin);return false;}
+      if(!copy(sizeof(rs_fold*)))return false;
+      report.pinned_sources=pins.size()+uint64_t(context.usable());
+      for(unsigned s=0;s<2;++s)if(selected.fresh[s]){
+        if(!work.take()||!part->options[s].push({pins.size(),selected.child[s]},work.err)||!copy(sizeof(part_option)))return false;
+        if(!selected.partition)report.slot_options[s]=part->options[s].size();
+      }
+    }
+    report.derivations=derivations;return work.take(0);
+  }
+  bool finish_partitions(rs_part_family_metrics& report,error& err) noexcept {
+    uint64_t offset{};
+    for(uint64_t p=0;p<partition_count;++p){
+      auto* part=partition(p);auto& declared=part->metrics;declared.derivation_offset=offset;
+      for(unsigned s=0;s<2;++s){
+        const auto option=part->options[s][0];const auto* pinned=source(option.source,err);if(!pinned)return false;
+        declared.slot_leaves[s]=pinned->node(option.node)->clade.count;declared.slot_options[s]=part->options[s].size();
+      }
+      if(!checked_mul(declared.slot_options[0],declared.slot_options[1],declared.derivations)||
+         !checked_add(offset,declared.derivations,offset))return fail(err,errc::overflow,p,"RS part partition ordinal overflows");
+    }
+    if(offset!=report.derivations)return fail(err,errc::invalid_graph,offset,"RS part partition count differs from its declared domain");
+    return true;
+  }
 };
 namespace {
 struct left_cache_partition {rs_part_partition_metrics row{};uint64_t begin[2]{};};
@@ -125,7 +260,15 @@ struct rs_part_left_cache::state {
 };
 rs_part_left_cache::~rs_part_left_cache(){if(data_){data_->~state();memory_->deallocate(data_);}}
 void rs_part_left_cache::inspect(rs_part_left_cache_metrics& out) const noexcept {out=metrics_;}
-rs_part_family::~rs_part_family(){if(data_){auto* memory=data_->memory;data_->~state();memory->deallocate(data_);}}
+bool rs_part_family::state_policy::try_retain(state* value) noexcept {
+  return ogi::confined_ref_count_ops::try_retain(value->references);
+}
+void rs_part_family::state_policy::release(state* value) noexcept {
+  if(ogi::confined_ref_count_ops::release_last(value->references)){
+    auto* memory=value->memory;value->~state();memory->deallocate(value);
+  }
+}
+rs_part_family::~rs_part_family()=default;
 bool rs_part_family::usable() const noexcept{return data_&&data_->ready;}
 bool rs_part_family::inspect(rs_part_family_metrics& report,error& err) const noexcept {
   if(!usable())return fail(err,errc::invalid_graph,0,"RS part family is unavailable");
@@ -151,6 +294,125 @@ bool rs_part_family::initialize(const rs_fold& anchor,uint64_t cut,const rs_fold
 bool rs_part_family::initialize_partitioned(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,error& err) noexcept {
   return initialize_selected(anchor,cut,sources,source_count,family,query,limits,report,true,seed_policy::verify_preparation,err);
+}
+bool rs_part_family::append_from(const rs_part_family& previous,const rs_fold& incoming,
+    memory_budget& family,memory_budget& query,rs_part_family_limits limits,
+    rs_part_family_metrics& report,rs_part_family_append_metrics& fresh,error& err) noexcept {
+  report={};fresh={};
+  if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS part family initialized twice");}
+  attempted_=true;fresh.attempted=true;fresh.sources_before=previous.source_count_;
+  meter work{limits.kernel,fresh.work,fresh.cancelled,err};
+  const auto copy=[&](uint64_t bytes) noexcept {
+    if(!add(fresh.metadata_copy_bytes,bytes,err))return false;
+    family.note_copy(bytes);return true;
+  };
+  const bool completed=[&]() noexcept {
+    if(!work.take())return false;
+    if(!previous.usable()||!previous.data_->metrics.seed_verified)
+      return fail(err,errc::invalid_graph,0,"RS part append needs a complete verified immutable predecessor");
+    if(previous.data_->memory!=&family||&family==&query)
+      return fail(err,errc::invalid_graph,0,"RS part append needs the original family and distinct query budgets");
+    if(!limits.kernel.tile_classes||!limits.max_options)
+      return fail(err,errc::invalid_graph,0,"RS part append options/tile request is invalid");
+    uint64_t count{};
+    if(!checked_add(previous.source_count_,1,count))return fail(err,errc::overflow,0,"RS part append source count overflows");
+    if(count>limits.max_sources)return fail(err,errc::resource_limit,count,"RS part source limit reached");
+    if(previous.data_->partitioned&&count>64)
+      return fail(err,errc::resource_limit,count,"RS partitioned part source limit reached");
+    if(previous.data_->metrics.classes>limits.kernel.max_classes)
+      return fail(err,errc::resource_limit,previous.data_->metrics.classes,"RS part append class limit reached");
+    if(previous.data_->metrics.derivations>limits.max_derivations)
+      return fail(err,errc::resource_limit,previous.data_->metrics.derivations,"RS part derivation limit reached");
+    const auto* anchor=previous.data_->source(0,err);if(!anchor)return false;
+    const auto guard=[&](const rs_fold& source) noexcept {
+      if(!source.fixed_storage())return fail(err,errc::unsupported,0,"RS part donor must be fixed");
+      if(&family==source.storage_->memory_||&query==source.storage_->memory_||
+         &family==source.storage_->observation_owner_->memory_||&query==source.storage_->observation_owner_->memory_)
+        return fail(err,errc::invalid_graph,0,"RS part family/query aliases a source budget");
+      return true;
+    };
+    if(!guard(*anchor)||!guard(incoming))return false;
+    for(const auto* pin:previous.data_->pins)if(!work.take()||!guard(*pin))return false;
+    for(uint64_t p=0;p<previous.data_->partition_count;++p){
+      if(!work.take())return false;
+      const auto* part=previous.data_->partition(p);
+      for(unsigned side=0;side<2;++side)if(part->options[side].size()>limits.max_options)
+        return fail(err,errc::resource_limit,side,"RS part option limit reached");
+    }
+    rs_compat_metrics compatibility{};
+    const bool compatible=anchor->compatible_with(incoming,query,
+      {limits.kernel.work.max_work-fresh.work},compatibility,err);
+    fresh.compatibility_work=compatibility.work;
+    if(!add(fresh.work,compatibility.work,err)||!compatible||!work.take(0))return false;
+    if(!compatibility.compatible)
+      return fail(err,errc::unsupported,previous.source_count_,"RS part donor observations differ from the full carrier domain");
+    source_selection selection{};const auto classification_begin=fresh.work;
+    const bool classified=previous.data_->classify(*anchor,previous.data_->metrics.anchor_cut,incoming,previous.source_count_,query,selection,work);
+    fresh.classification_work=fresh.work-classification_begin;
+    if(!classified)return false;
+    report=previous.data_->metrics;if(!copy(sizeof(report)))return false;
+    const bool unchanged=!selection.fresh[0]&&!selection.fresh[1];
+    if(unchanged){
+      if(!work.take())return false;
+      if(!data_.try_share_from(previous.data_))return fail(err,errc::resource_limit,0,"RS part family reference count exhausted");
+      if(!copy(sizeof(state*)))return false;
+    }else{
+      auto* allocation=family.allocate(sizeof(state),err);if(!allocation)return false;
+      data_.reset_adopt(::new(allocation) state{family});data_->partitioned=previous.data_->partitioned;
+      if(!work.take()||!data_->context.share_ready_from(previous.data_->context,err)||!copy(sizeof(rs_context*)))return false;
+      for(const auto* old:previous.data_->pins){
+        if(!work.take())return false;
+        auto* pin_allocation=family.allocate(sizeof(rs_fold),err);if(!pin_allocation)return false;
+        auto* pin=::new(pin_allocation) rs_fold{};
+        if(!pin->share_from(*old,err)){pin->~rs_fold();family.deallocate(pin);return false;}
+        if(!data_->pins.push(pin,err)){pin->~rs_fold();family.deallocate(pin);return false;}
+        if(!copy(sizeof(rs_fold*))||!add(report.source_copy_bytes,sizeof(rs_fold*),err))return false;
+      }
+      for(uint64_t p=0;p<previous.data_->partition_count;++p){
+        if(!work.take())return false;
+        part_partition* part=&data_->first;
+        if(p){
+          auto* part_allocation=family.allocate(sizeof(part_partition),err);if(!part_allocation)return false;
+          part=::new(part_allocation) part_partition{family};
+          if(!data_->other.push(part,err)){part->~part_partition();family.deallocate(part);return false;}
+          if(!copy(sizeof(part_partition*))||!add(report.source_copy_bytes,sizeof(part_partition*),err))return false;
+        }
+        const auto* old=previous.data_->partition(p);part->metrics=old->metrics;
+        if(!copy(sizeof(part->metrics)))return false;
+        for(unsigned side=0;side<2;++side)for(const auto option:old->options[side]){
+          if(!work.take()||!part->options[side].push(option,err)||!copy(sizeof(part_option))||
+             !add(report.source_copy_bytes,sizeof(part_option),err))return false;
+        }
+      }
+      data_->partition_count=previous.data_->partition_count;
+      const auto before_copy=report.source_copy_bytes;
+      if(!data_->add_source(incoming,previous.source_count_,selection,limits,report,work)){
+        // add_source already charged its successful explicit metadata copies.
+        if(!add(fresh.metadata_copy_bytes,report.source_copy_bytes-before_copy,err))return false;
+        return false;
+      }
+      if(!add(fresh.metadata_copy_bytes,report.source_copy_bytes-before_copy,err)||!data_->finish_partitions(report,err))return false;
+      if(!add(report.work,fresh.work,err)||!add(report.compatibility_work,fresh.compatibility_work,err)||
+         !add(report.dedup_work,fresh.classification_work,err))return false;
+      report.sources_checked=count;report.prepared=report.seed_verified=true;report.cancelled=false;report.status=rs_status::ready;
+      data_->metrics=report;if(!copy(sizeof(report)))return false;
+    }
+    if(!work.take(0))return false;
+    source_count_=count;
+    if(!unchanged)data_->ready=true;
+    fresh.sources_after=count;fresh.family_reused=unchanged;fresh.context_reused=fresh.seed_reused=true;
+    fresh.context_rows_reused=previous.data_->context.row_count();
+    fresh.new_options=uint64_t(selection.fresh[0])+uint64_t(selection.fresh[1]);
+    fresh.new_partitions=uint64_t(selection.partition==none);
+    fresh.completed=true;return true;
+  }();
+  if(!completed){
+    data_.clear();source_count_=0;
+    report={};report.status=part_failure(err);report.cancelled=fresh.cancelled;
+    fresh.completed=fresh.family_reused=fresh.context_reused=fresh.seed_reused=false;
+    fresh.sources_after=fresh.context_rows_reused=fresh.new_options=fresh.new_partitions=0;
+  }
+  return completed;
 }
 bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,const rs_fold* const* sources,size_t source_count,
     memory_budget& family,memory_budget& query,rs_part_family_limits limits,rs_part_family_metrics& report,
@@ -197,7 +459,7 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
     }
     auto* allocation=family.allocate(sizeof(state),err);
     if(!allocation)return false;
-    data_=::new(allocation) state{family};
+    data_.reset_adopt(::new(allocation) state{family});data_->partitioned=partitioned;
     if(topology_only){
       if(!work.take())return false;
       auto* pinned=family.allocate(sizeof(rs_fold),err);if(!pinned)return false;
@@ -238,38 +500,6 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
       report.slot_leaves[s]=anchor.node(anchor_children[s])->clade.count;report.slot_options[s]=1;
     }
     report.partition_count=1;report.derivations=1;
-    const auto same_clade=[&](const rs_fold& a,uint64_t na,const rs_fold& b,uint64_t nb,bool& equal) noexcept {
-      equal=false;
-      if(!work.take())return false;
-      const auto* x=a.node(na);const auto* y=b.node(nb);
-      if(!x||!y)return fail(err,errc::invalid_graph,0,"RS part clade source is invalid");
-      if(x->clade.count!=y->clade.count)return true;
-      auto ac=a.storage_->clades_.begin(x->clade),bc=b.storage_->clades_.begin(y->clade);
-      uint64_t seen{};
-      for(;;){
-        if(!work.take())return false;
-        uint64_t av{},bv{};
-        const auto ar=a.storage_->clades_.next(ac,av),br=b.storage_->clades_.next(bc,bv);
-        if(ar!=br)return true;
-        if(!ar){if(seen!=x->clade.count)return fail(err,errc::invalid_graph,na,"RS part clade member count is invalid");equal=true;return true;}
-        if(av!=bv)return true;
-        ++seen;
-      }
-    };
-    const auto same_shape=[&](const rs_fold& a,uint64_t na,const rs_fold& b,uint64_t nb,bool& equal) noexcept {
-      struct pair {uint64_t a{},b{};};buffer<pair> pending{query,true};equal=false;
-      if(!pending.push({na,nb},err))return false;
-      while(!pending.empty()){
-        if(!work.take())return false;
-        const auto p=pending[pending.size()-1];pending.pop();
-        const auto* x=a.node(p.a);const auto* y=b.node(p.b);
-        if(!x||!y)return fail(err,errc::invalid_graph,0,"RS part shape source is invalid");
-        if(x->logical_leaf!=none||y->logical_leaf!=none){if(x->logical_leaf!=y->logical_leaf)return true;continue;}
-        uint64_t xc[2]{},yc[2]{};if(!children(a,p.a,xc,work)||!children(b,p.b,yc,work))return false;
-        for(unsigned s=0;s<2;++s)if(!pending.push({xc[s],yc[s]},err))return false;
-      }
-      equal=true;return work.take(0);
-    };
     for(size_t i=0;i<source_count;++i){
       if(!work.take()||!add(report.sources_checked,1,err))return false;
       const auto& source=*sources[i];rs_compat_metrics compatibility{};
@@ -278,104 +508,19 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
       if(!compatible||!work.take(0))return false;
       if(!compatibility.compatible)return fail(err,errc::unsupported,i,"RS part donor observations differ from the full carrier domain");
       const auto dedup_begin=report.work;
-      const bool selected=[&]() noexcept {
-        uint64_t source_cut=none;
-        for(uint64_t id=0;id<source.node_count();++id){
-          if(!work.take())return false;
-          if(source.node(id)->clade.count!=report.part_leaves)continue;
-          bool equal{};if(!same_clade(anchor,cut,source,id,equal))return false;
-          if(!equal)continue;
-          if(source_cut!=none)return fail(err,errc::invalid_graph,id,"RS part donor clade is ambiguous");
-          source_cut=id;
-        }
-        if(source_cut==none)return fail(err,errc::unsupported,i,"RS part donor lacks the exact anchor clade");
-        uint64_t child[2]{};if(!children(source,source_cut,child,work))return false;
-        uint64_t selected_partition=none;
-        for(uint64_t p=0;p<data_->partition_count;++p){
-          const auto* part=data_->partition(p);bool matching=true;
-          for(unsigned s=0;s<2;++s){
-            const auto option=part->options[s][0];const auto* pinned=data_->source(option.source,err);if(!pinned)return false;
-            bool equal{};if(!same_clade(*pinned,option.node,source,child[s],equal))return false;
-            if(!equal){
-              if(!partitioned)return fail(err,errc::unsupported,s,"RS part donor ordered child clades differ");
-              matching=false;break;
-            }
-          }
-          if(matching){selected_partition=p;break;}
-        }
-        {
-          rs_context_detail::fixed_tree tree{query};
-          if(!rs_context_detail::prepare_tree(source,source_cut,source_cut,tree,work))return false;
-          for(const auto& node:tree.nodes){
-            if(!work.take())return false;
-            if(node.logical_leaf==none&&node.child_count!=2)
-              return fail(err,errc::unsupported,node.source,"RS part donor descendants must be fixed binary forms");
-          }
-        }
-        auto* part=selected_partition==none?nullptr:data_->partition(selected_partition);
-        bool fresh[2]{};
-        for(unsigned s=0;s<2;++s){
-          bool duplicate{};
-          if(part)for(const auto& option:part->options[s]){
-            const auto* pinned=data_->source(option.source,err);if(!pinned)return false;
-            bool equal{};if(!same_shape(*pinned,option.node,source,child[s],equal))return false;
-            if(equal){duplicate=true;break;}
-          }
-          fresh[s]=!duplicate;
-          if(fresh[s]&&part&&part->options[s].size()>=limits.max_options)
-            return fail(err,errc::resource_limit,s,"RS part option limit reached");
-        }
-        const uint64_t left=part?part->options[0].size():0,right=part?part->options[1].size():0;
-        uint64_t product{},old_product{},derivations{};
-        if(!checked_mul(left,right,old_product)||
-           !checked_mul(left+uint64_t(fresh[0]),right+uint64_t(fresh[1]),product)||
-           report.derivations<old_product||!checked_add(report.derivations-old_product,product,derivations))
-          return fail(err,errc::overflow,i,"RS part derivation count overflows");
-        if(derivations>limits.max_derivations)return fail(err,errc::resource_limit,derivations,"RS part derivation limit reached");
-        if(fresh[0]||fresh[1]){
-          if(!part){
-            if(data_->partition_count>=65)return fail(err,errc::resource_limit,data_->partition_count,"RS part partition limit reached");
-            auto* allocation=family.allocate(sizeof(part_partition),err);if(!allocation)return false;
-            part=::new(allocation) part_partition{family};
-            if(!data_->other.push(part,err)){part->~part_partition();family.deallocate(part);return false;}
-            if(!copy(sizeof(part_partition*)))return false;
-            selected_partition=data_->partition_count++;
-            report.partition_count=data_->partition_count;
-          }
-          auto* allocation=family.allocate(sizeof(rs_fold),err);if(!allocation)return false;
-          auto* pin=::new(allocation) rs_fold{};
-          if(!pin->share_from(source,err)){pin->~rs_fold();family.deallocate(pin);return false;}
-          if(!data_->pins.push(pin,err)){pin->~rs_fold();family.deallocate(pin);return false;}
-          if(!copy(sizeof(rs_fold*)))return false;
-          report.pinned_sources=data_->pins.size()+uint64_t(!topology_only);
-          for(unsigned s=0;s<2;++s)if(fresh[s]){
-            if(!work.take()||!part->options[s].push({data_->pins.size(),child[s]},err)||!copy(sizeof(part_option)))return false;
-            if(!selected_partition)report.slot_options[s]=part->options[s].size();
-          }
-        }
-        report.derivations=derivations;
-        return work.take(0);
-      }();
+      source_selection selection{};
+      const bool selected=data_->classify(anchor,cut,source,i,query,selection,work)&&
+        data_->add_source(source,i,selection,limits,report,work);
       if(!add(report.dedup_work,report.work-dedup_begin,err)||!selected)return false;
     }
-    uint64_t offset{};
-    for(uint64_t p=0;p<data_->partition_count;++p){
-      auto* part=data_->partition(p);auto& declared=part->metrics;declared.derivation_offset=offset;
-      for(unsigned s=0;s<2;++s){
-        const auto option=part->options[s][0];const auto* source=data_->source(option.source,err);if(!source)return false;
-        declared.slot_leaves[s]=source->node(option.node)->clade.count;declared.slot_options[s]=part->options[s].size();
-      }
-      if(!checked_mul(declared.slot_options[0],declared.slot_options[1],declared.derivations)||
-         !checked_add(offset,declared.derivations,offset))return fail(err,errc::overflow,p,"RS part partition ordinal overflows");
-    }
-    if(offset!=report.derivations)return fail(err,errc::invalid_graph,offset,"RS part partition count differs from its declared domain");
+    if(!data_->finish_partitions(report,err))return false;
     if(report.derivations>limits.max_derivations)
       return fail(err,errc::resource_limit,report.derivations,"RS part derivation limit reached");
     return work.take(0);
   }();
   report.cancelled=report.cancelled||report.context.cancelled;
   report.status=prepared?rs_status::ready:part_failure(err);report.prepared=prepared;
-  if(prepared){data_->metrics=report;data_->ready=seed==seed_policy::verify_preparation;}
+  if(prepared){data_->metrics=report;data_->ready=seed==seed_policy::verify_preparation;source_count_=source_count;}
   return prepared;
 }
 bool rs_part_family::bind_scaffold(const rs_fold& carrier,const rs_fold* const* sources,size_t source_count,
@@ -1204,7 +1349,7 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
       // The genuine current query whole verifies these SAME-carrier originals.
       // Earlier preparation snapshots remain unseeded: no duplicate whole call
       // or work is claimed. Hidden owners retire before the owning entry returns.
-      for(unsigned side=1;side<3;++side){auto* hidden=families[side]->data_;
+      for(unsigned side=1;side<3;++side){auto* hidden=families[side]->data_.get();
         hidden->metrics.seed_score=report.identity_verification.score;
         hidden->metrics.seed_ua_score=report.identity_verification.ua_score;
         hidden->metrics.seed_verified=true;hidden->ready=true;

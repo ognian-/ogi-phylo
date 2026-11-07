@@ -2,6 +2,7 @@
 #include "rs_fold_internal.hpp"
 #include "rs_context_internal.hpp"
 #include "rs_context_owner.hpp"
+#include <ogi/intrusive_ref_count.hpp>
 
 namespace ogi_phylo {
 using namespace rs_context_detail;
@@ -40,7 +41,22 @@ bool rs_context::active_profile::commit(profile_role role,error& err) noexcept {
   }else return fail(err,errc::invalid_graph,0,"RS active A commit role is invalid");
   data_->stage_complete=false;return true;
 }
-rs_context::~rs_context(){if(data_){auto* memory=data_->memory;data_->~state();memory->deallocate(data_);}}
+bool rs_context::state_policy::try_retain(state* value) noexcept {
+  return ogi::confined_ref_count_ops::try_retain(value->references);
+}
+void rs_context::state_policy::release(state* value) noexcept {
+  if(ogi::confined_ref_count_ops::release_last(value->references)){
+    auto* memory=value->memory;value->~state();memory->deallocate(value);
+  }
+}
+rs_context::~rs_context()=default;
+bool rs_context::share_ready_from(const rs_context& source,error& err) noexcept {
+  if(attempted_)return fail(err,errc::invalid_graph,0,"RS context initialized twice");
+  attempted_=true;
+  if(!source.usable())return fail(err,errc::invalid_graph,0,"RS context sharing needs a complete immutable source");
+  if(!data_.try_share_from(source.data_))return fail(err,errc::resource_limit,0,"RS context reference count exhausted");
+  return true;
+}
 bool rs_context::usable() const noexcept{return data_&&data_->ready;}
 uint64_t rs_context::row_count() const noexcept{return usable()?data_->rows.size():0;}
 const rs_context_row* rs_context::row(uint64_t id) const noexcept{return usable()&&id<data_->rows.size()?&data_->rows[id]:nullptr;}
@@ -107,7 +123,7 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
     if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"RS context tile width must be positive");
     if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"RS context class limit reached");
     if(cut>=carrier.node_count())return fail(err,errc::invalid_graph,cut,"RS context cut is outside the fixed carrier");
-    auto* allocation=output.allocate(sizeof(state),err);if(!allocation)return false;data_=::new(allocation) state{output};
+    auto* allocation=output.allocate(sizeof(state),err);if(!allocation)return false;data_.reset_adopt(::new(allocation) state{output});
     fixed_tree tree{query};if(!prepare_tree(carrier,carrier.root(),cut,tree,work))return false;
     report.carrier_forms=tree.nodes.size();report.part_leaves=tree.members.size();
     if(inside){
@@ -599,7 +615,7 @@ bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carr
       if(observed.class_count()>limits.max_classes)return fail(err,errc::resource_limit,observed.class_count(),"RS context class limit reached");
       for(auto* owner:owners){
         auto* allocation=output.allocate(sizeof(state),err);if(!allocation)return false;
-        owner->data_=::new(allocation) state{output};
+        owner->data_.reset_adopt(::new(allocation) state{output});
       }
       return true;
     }();
@@ -759,7 +775,7 @@ bool rs_context::adopt_pair_context(rs_context& source,const rs_fold& carrier,ui
      stored.rows.size()!=carrier.observations().class_count()||stored.metrics.sites!=carrier.observations().site_count()||
      stored.metrics.logical_leaves!=carrier.observations().leaf_count())
     return fail(err,errc::invalid_graph,cut,"RS paired context transfer cut/carrier/class/budget differs");
-  attempted_=true;data_=source.data_;source.data_=nullptr;
+  attempted_=true;data_.reset_adopt(source.data_.release());
   return true;
 }
 bool rs_context::score_fixed_candidate(const rs_fold& candidate,uint64_t cut,memory_budget& query,

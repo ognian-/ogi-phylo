@@ -23,6 +23,14 @@ struct rs_part_family_metrics {
   uint64_t seed_score{},seed_ua_score{};
   bool prepared{},seed_verified{},cancelled{};
 };
+// Fresh incremental-append execution only. The separate family preparation
+// snapshot describes retained/cumulative construction origin; its historical
+// context/seed work must not be added to this operation's work allowance.
+struct rs_part_family_append_metrics {
+  uint64_t work{},compatibility_work{},classification_work{},metadata_copy_bytes{};
+  uint64_t sources_before{},sources_after{},new_options{},new_partitions{},context_rows_reused{};
+  bool attempted{},completed{},family_reused{},context_reused{},seed_reused{},cancelled{};
+};
 struct rs_part_display_metrics {
   rs_status status{rs_status::unavailable};
   uint64_t choices[2]{},derivation{},classes{},classes_completed{},sites{},logical_leaves{},part_leaves{};
