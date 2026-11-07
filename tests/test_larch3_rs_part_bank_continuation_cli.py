@@ -402,8 +402,12 @@ class RsPartBankContinuationCli(unittest.TestCase):
                 self.assertNotIn("ownership imbalance", actual.stderr)
 
     def test_continued_round_cumulative_work_cap(self):
-        after, report, _ = oracle.run(self.first)
-        prefix = f'rs_part_bank_restore(bank,"{self.saved}");rs_part_bank_round(out,bank,2);'
+        # Reused primary preparation makes a two-draw round cheaper than the
+        # preceding cold restore. Keep one cap per operation and the exact /
+        # one-less round boundary, using a larger fixed independent workload.
+        draws = 16
+        after, report, _ = oracle.run(self.first, draws=draws)
+        prefix = f'rs_part_bank_restore(bank,"{self.saved}");rs_part_bank_round(out,bank,{draws});'
         finish = 'rs_part_bank_retire(bank);rs_drop(out);objects;'
         baseline = invoke(prefix + finish)
         self.success(baseline)

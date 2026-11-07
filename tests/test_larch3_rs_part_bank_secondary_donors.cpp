@@ -20,7 +20,16 @@ l::resident_rs_part_bank_pair_add_report add(l::workspace& w,l::rs_part_bank_han
   l::resident_rs_part_bank_pair_add_report r{};CHECK(w.add_rs_part_bank_pair(bank,source,f::selector(1),limits,r,e));const auto& p=r.primary;
   CHECK(p.attempted&&p.completed&&p.changed==changed&&p.published==changed&&!p.query.current_bytes&&p.work<=p.max_work&&r.secondary_selector_work&&r.secondary_cut!=before.anchor_cut);
   CHECK(p.before.family.derivations==a_before&&p.after.family.derivations==a_after&&p.preparation.derivations==a_after&&r.secondary_before.derivations==b_before&&r.secondary_after.derivations==b_after&&p.preparation.prepared&&p.preparation.seed_verified&&r.secondary_before.prepared&&r.secondary_before.seed_verified&&r.secondary_after.prepared&&r.secondary_after.seed_verified);
-  CHECK(p.work>=p.preparation.work+r.secondary_before.work+r.secondary_after.work+r.secondary_selector_work&&p.after.version==before.version+uint64_t(changed)&&p.after.donor_count==before.donor_count+uint64_t(changed)&&p.controller.current_bytes==p.after.controller.current_bytes);
+  // Primary preparation is an immutable construction-origin snapshot. The
+  // current append validates just this donor; both secondary builds are fresh.
+  CHECK(p.append.attempted&&p.append.completed&&p.append.context_reused&&p.append.seed_reused&&
+    p.append.family_reused==(a_before==a_after)&&p.append.sources_before==before.donor_count&&
+    p.append.sources_after==before.donor_count+1);
+  CHECK(p.work>=p.append.work+r.secondary_before.work+r.secondary_after.work+r.secondary_selector_work);
+  CHECK(p.after.version==before.version+uint64_t(changed));
+  CHECK(p.after.donor_count==before.donor_count+uint64_t(changed));
+  CHECK(p.controller.current_bytes==p.after.controller.current_bytes);
+  if(p.append.family_reused)CHECK(p.preparation.work==before.family.work&&p.preparation.sources_checked==before.family.sources_checked);
   if(!changed)h::stable(before,h::stats(w,bank));
   rs_part_partition_metrics row{};CHECK(w.inspect_rs_part_bank_partition(bank,0,row,e)&&row.slot_leaves[0]==1&&row.slot_leaves[1]==3&&row.slot_options[0]==1&&row.slot_options[1]==a_after&&!row.derivation_offset&&row.derivations==a_after);
   CHECK(w.drop_rs_fold(source,e)&&!h::snapshot(w).fold_count&&!h::snapshot(w).graph_count);return r;
@@ -54,8 +63,8 @@ void checkpoint(l::workspace& w,l::rs_part_bank_handle bank,const char* path){er
 void finish(l::workspace& w,l::rs_part_bank_handle bank,const fixture& x,const char* path){query(w,bank,x,2,2,x.original,x.original,2,true);error e{};l::rs_fold_handle output{};CHECK(w.lookup_rs_fold("winner",output,e)&&w.retire_rs_part_bank(bank,e));const auto t=expected(x,2,2,x.original,x.original);h::verified(*w.rs_fold_view(output,e),tree(x.original^t.a,x.original^t.b),data(x),t.total,t.ua);l::resident_rs_checkpoint_report r{};CHECK(w.rs_checkpoint(output,path,{},r,e)&&r.checkpoint.verified&&r.checkpoint.published&&w.drop_rs_fold(output,e));h::empty(w);}
 void core(const char* const* paths,const fixture& x){stage="separate B-only and A-only donors yield the full independent joint winner in either order";write(paths,x);const unsigned first=x.reverse?2:1,last=x.reverse?1:2,da=x.reverse?2:1,db=x.reverse?1:2;memory_budget memory{64*mib};{
   l::workspace w{memory,f::options(x.storage,x.storage==storage_backend::chain?1:4)};const auto bank=begin(w,paths[0],x.partitioned);h::add(w,bank,paths[1],false);
-  add(w,bank,paths[3],1,1,1,1,false);add(w,bank,paths[first],1,da,1,db);const auto first_stats=h::stats(w,bank);CHECK(first_stats.version==2&&first_stats.donor_count==1&&first_stats.family.pinned_sources==da&&first_stats.family.sources_checked==1);primary_only(w,bank,x,da);modes(w,bank,x,da,db,x.original,x.original);checkpoint(w,bank,paths[4]);
-  add(w,bank,paths[last],da,2,db,2);add(w,bank,paths[first],2,2,2,2,false);const auto full=h::stats(w,bank);CHECK(full.version==3&&full.donor_count==2&&full.family.pinned_sources==2&&full.family.sources_checked==2);modes(w,bank,x,2,2,x.original,x.original);finish(w,bank,x,paths[5]);
+  add(w,bank,paths[3],1,1,1,1,false);add(w,bank,paths[first],1,da,1,db);const auto first_stats=h::stats(w,bank);CHECK(first_stats.version==2&&first_stats.donor_count==1&&first_stats.family.pinned_sources==da&&first_stats.family.sources_checked==uint64_t(da>1));primary_only(w,bank,x,da);modes(w,bank,x,da,db,x.original,x.original);checkpoint(w,bank,paths[4]);
+  add(w,bank,paths[last],da,2,db,2);add(w,bank,paths[first],2,2,2,2,false);const auto full=h::stats(w,bank);CHECK(full.version==3&&full.donor_count==2&&full.family.pinned_sources==2&&full.family.sources_checked==(x.reverse?1u:2u));modes(w,bank,x,2,2,x.original,x.original);finish(w,bank,x,paths[5]);
 }CHECK(!memory.current());memory_budget restored_memory{64*mib};{
   l::workspace w{restored_memory,f::options(x.storage)};l::rs_part_bank_handle bank{};l::resident_rs_part_bank_restore_report r{};error e{};CHECK(w.restore_rs_part_bank("restored",paths[4],{},bank,r,e)&&r.completed&&r.published);const auto before=h::stats(w,bank);CHECK(before.version==2&&before.donor_count==1&&before.family.derivations==da&&before.family.pinned_sources==da&&before.family.sources_checked==1);modes(w,bank,x,da,db,x.original,x.original);add(w,bank,paths[last],da,2,db,2);add(w,bank,paths[first],2,2,2,2,false);modes(w,bank,x,2,2,x.original,x.original);finish(w,bank,x,paths[6]);
 }CHECK(!restored_memory.current());for(unsigned i=5;i<7;++i){memory_budget fresh_memory{64*mib};{
