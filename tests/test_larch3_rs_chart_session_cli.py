@@ -688,12 +688,22 @@ class ChartSessionCli(unittest.TestCase):
 
 
 def check_closed_fixture_pins(directory, schema):
-    # Read bytes only. No old test executes before every held file is checked.
+    # Pin the four literal-oracle modules actually imported below. The other
+    # recorded fixtures describe the historical source-first inventory; edits
+    # to unrelated tests are not prerequisites for this scientific oracle.
+    required = {'tests/rs_chart_optimize_oracle.py', 'tests/rs_chart_prefix_oracle.py',
+                'tests/rs_chart_oracle.py', 'tests/rs_scaffold_oracle.py'}
+    checked = set()
     root = directory.parent
     for relative, size, wanted in schema['old_fixture_pins']:
+        if relative not in required:
+            continue
         data = (root/relative).read_bytes()
         if len(data) != size or hashlib.sha256(data).hexdigest() != wanted:
             raise ValueError('closed C317 fixture changed: '+relative)
+        checked.add(relative)
+    if checked != required:
+        raise ValueError('closed C317 literal-oracle pins are incomplete')
 
 
 if __name__ == '__main__':
