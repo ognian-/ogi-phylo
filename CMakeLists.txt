@@ -1457,3 +1457,16 @@ if(TARGET test_buffer_backing_owner)
   target_link_options(test_buffer_backing_owner PRIVATE "LINKER:--wrap=malloc")
   set_tests_properties(test_buffer_backing_owner PROPERTIES RUN_SERIAL TRUE TIMEOUT 120)
 endif()
+
+# App359 source-blind current-carrier round originals.
+if(TARGET test_larch3_rs_locus_round)
+  target_link_options(test_larch3_rs_locus_round PRIVATE "LINKER:--wrap=malloc")
+  set_tests_properties(test_larch3_rs_locus_round PROPERTIES RUN_SERIAL TRUE TIMEOUT 600)
+endif()
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND TARGET test_larch3_rs_locus_round)
+  add_test(NAME ogi_phylo_larch3_rs_locus_round_cli
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_locus_round_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>" --fixture "$<TARGET_FILE:test_larch3_rs_locus_round>"
+      --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  set_tests_properties(ogi_phylo_larch3_rs_locus_round_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
+endif()
