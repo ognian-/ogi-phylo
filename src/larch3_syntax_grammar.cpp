@@ -1194,7 +1194,7 @@ constexpr syntax_description expression_keyword_groups[]{
   {expression_base_prefix,sizeof expression_base_prefix/sizeof *expression_base_prefix,false},
   {expression_part_prefix,5,false},
   {expression_part3_prefix,4,false},
-  {expression_bank_prefix,12,false},
+  {expression_bank_prefix,sizeof expression_bank_prefix/sizeof *expression_bank_prefix,false},
   {expression_stream_prefix,sizeof expression_stream_prefix/sizeof *expression_stream_prefix,false},
   {expression_spr_session_prefix,sizeof expression_spr_session_prefix/sizeof *expression_spr_session_prefix,false},
   {expression_chart_parallel_prefix,3,false},
