@@ -89,6 +89,28 @@ bool incoming_tile(const fixed_tree& tree,const rs_tree& classes,uint64_t first,
 } // namespace
 
 namespace rs_spr_detail {
+// Keep the existing App sampling stream without bringing graph/sampling-plan
+// machinery into this separately compiled proposal kernel.
+static uint64_t mix(uint64_t value) noexcept {
+  value=(value^(value>>30))*uint64_t{0xbf58476d1ce4e5b9ULL};
+  value=(value^(value>>27))*uint64_t{0x94d049bb133111ebULL};
+  return value^(value>>31);
+}
+bool draw_ordinal(uint64_t& state,uint64_t bound,uint64_t& ordinal,uint64_t& draws,uint64_t& final_state,
+    meter& work) noexcept {
+  if(!bound)return fail(work.err,errc::invalid_graph,0,"RS locus proposal has no sampled pair domain");
+  if(bound==1){ordinal=0;return true;}
+  const auto threshold=(uint64_t{0}-bound)%bound;
+  for(;;){
+    if(!work.take())return false;
+    if(draws==none)return fail(work.err,errc::overflow,0,"RS locus RNG draw count overflows");
+    state+=uint64_t{0x9e3779b97f4a7c15ULL};
+    ++draws;final_state=state;
+    const auto value=mix(state);
+    if(value>=threshold){ordinal=value%bound;return true;}
+  }
+}
+
 bool prepare_residual(const fixed_tree& whole,uint64_t cut,fixed_tree& residual,uint64_t& bridge,meter& work) noexcept {
   if(!work.take())return false;
   if(!cut||cut>=whole.nodes.size())return fail(work.err,errc::invalid_graph,cut,"RS SPR residual cut is invalid");
@@ -105,7 +127,12 @@ bool prepare_residual(const fixed_tree& whole,uint64_t cut,fixed_tree& residual,
 
 bool snapshot(const fixed_tree& whole,uint64_t source_cut,uint64_t target,
     rs_materialize_detail::tree& out,memory_budget& memory,meter& work) noexcept {
-  out.nodes.clear();out.children.clear();
+  buffer<uint64_t> queue{memory,true};
+  return snapshot(whole,source_cut,target,out,queue,work);
+}
+bool snapshot(const fixed_tree& whole,uint64_t source_cut,uint64_t target,
+    rs_materialize_detail::tree& out,buffer<uint64_t>& queue,meter& work) noexcept {
+  out.nodes.clear();out.children.clear();queue.clear();
   uint64_t cut=none,parent=none,sibling=none,target_local=none;
   if(source_cut!=none){
     for(size_t id=0;id<whole.nodes.size();++id){
@@ -120,7 +147,6 @@ bool snapshot(const fixed_tree& whole,uint64_t source_cut,uint64_t target,
   const auto root=parent==0?sibling:uint64_t{0};
   // Queue MAX is a fresh graft, not UA. It replaces exactly one residual
   // incoming edge, including the virtual UA stem when target is the root.
-  buffer<uint64_t> queue{memory,true};
   if(!queue.push(source_cut!=none&&root==target_local?none:root,work.err))return false;
   for(size_t id=0;id<queue.size();++id){
     if(!work.take())return false;

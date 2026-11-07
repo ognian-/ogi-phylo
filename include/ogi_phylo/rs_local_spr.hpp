@@ -2,6 +2,14 @@
 #include <ogi_phylo/rs_context.hpp>
 
 namespace ogi_phylo {
+struct rs_local_spr_search_limits;
+struct rs_local_spr_search_metrics;
+class rs_local_spr_collection;
+class rs_local_spr;
+enum class rs_local_spr_outcome : uint8_t;
+rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr&,uint64_t,
+    memory_budget&,const load_options&,rs_local_spr_search_limits,
+    rs_local_spr_collection&,rs_local_spr_search_metrics&,error&) noexcept;
 struct rs_local_spr_limits {
   rs_context_limits kernel{.tile_classes=64};
   uint64_t max_nodes{100000},max_moves{100000000},max_trials{100000000};
@@ -39,6 +47,12 @@ struct rs_local_spr_metrics {
 // in scope; contextual TOTAL alone grants no witness-UA authority.
 class rs_local_spr {
   struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
+  friend rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr&,uint64_t,
+      memory_budget&,const load_options&,rs_local_spr_search_limits,
+      rs_local_spr_collection&,rs_local_spr_search_metrics&,error&) noexcept;
+  static bool valid_output(const state&,const load_options&,error&) noexcept;
+  static bool emit_state(const state&,rs_local_spr_pair,rs_fold&,const load_options&,
+      rs_context_limits,uint64_t& work,bool& cancelled,rs_joint_metrics&,error&) noexcept;
  public:
   rs_local_spr() noexcept=default;
   ~rs_local_spr();

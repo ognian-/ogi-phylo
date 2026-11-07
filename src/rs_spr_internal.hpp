@@ -3,6 +3,10 @@
 #include "rs_materialize_internal.hpp"
 #include <ogi_phylo/rs_spr.hpp>
 namespace ogi_phylo::rs_spr_detail {
+// Existing SplitMix64/rejection stream, shared by locus selection/proposals
+// and bounded local multistarts. Empty is invalid; singleton draws no word.
+bool draw_ordinal(uint64_t& state,uint64_t bound,uint64_t& ordinal,uint64_t& draws,
+    uint64_t& final_state,rs_context_detail::meter&) noexcept;
 struct cut_tree {
   rs_context_detail::fixed_tree pruned,residual;
   buffer<uint64_t> residual_index;
@@ -39,4 +43,8 @@ bool reuse_search(const rs_fold&,const rs_context_detail::fixed_tree&,const buff
 // Pseudo-UA is a scoring boundary, never an emitted logical terminal.
 bool snapshot(const rs_context_detail::fixed_tree&,uint64_t cut,uint64_t target,
               rs_materialize_detail::tree&,memory_budget&,rs_context_detail::meter&) noexcept;
+// The caller owns reusable queue capacity; the same checked graft leaf serves
+// repeated local moves without allocating one queue for every accepted step.
+bool snapshot(const rs_context_detail::fixed_tree&,uint64_t cut,uint64_t target,
+              rs_materialize_detail::tree&,buffer<uint64_t>& queue,rs_context_detail::meter&) noexcept;
 } // namespace ogi_phylo::rs_spr_detail

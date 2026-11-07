@@ -428,6 +428,163 @@ rs_conditional_accumulation_trace::rs_conditional_accumulation_trace(memory_budg
 void rs_conditional_accumulation_trace::reset() noexcept {
   loci.clear();proposals.clear();copy_bytes=capacity_bytes=charge_bytes=0;completed=false;
 }
+rs_local_spr_outcome workspace::create_rs_locus_search(const char* destination,rs_fold_handle source_handle,
+    rs_conditional_chart_builder_handle builder_handle,rs_part_anchor_selector selector,uint64_t selected_slot,
+    uint64_t seed,rs_local_spr_search_limits limits,rs_fold_handle& result,
+    resident_rs_locus_search_report& report,error& err) noexcept {
+  using access=rs_conditional_chart_detail::configuration_access;
+  report={};report.source=source_handle;report.builder=builder_handle;report.slot=selected_slot;
+  report.anchor_cut=report.part_cut=__UINT64_MAX__;report.anchor_leaves=selector.leaves;
+  report.initial_rng_state=report.attempted_rng_state=report.next_rng_state=seed;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();uint32_t output_slot{};
+  if(!graph_slot(destination,output_slot,err)||!valid_rs_conditional_chart_builder(builder_handle,err))
+    return rs_local_spr_outcome::unavailable;
+  auto& builder=*conditional_chart_builder_;detail::conditional_bank_binding binding{};
+  if(!describe_conditional_accumulation_bank(builder.bank,binding,err))return rs_local_spr_outcome::unavailable;
+  auto& bank=*part_bank_;auto* previous=bank.active;report.bank=builder.bank;
+  const auto* source=rs_fold_view(source_handle,err);if(!source)return rs_local_spr_outcome::unavailable;
+  if(!source->shares_backing(previous->carrier)){
+    fail(err,errc::invalid_graph,0,"RS local search SOURCE must be the current BANK carrier");return rs_local_spr_outcome::unavailable;}
+  auto* source_budget=objects_[source_handle.slot].private_budget;
+  rs_conditional_chart_detail::configuration config{};rs_conditional_chart_metrics original{};
+  if(!access::builder(builder.value,config,err)||!builder.value.inspect(original,err)||
+     !inspect_rs_part_bank(builder.bank,report.before,err))return rs_local_spr_outcome::unavailable;
+  report.after=report.before;report.update.update.before=report.update.update.after=original.owner;
+  report.update.before_active_words=report.update.after_active_words=original.active_words;
+  report.update.before_active_words_available=report.update.after_active_words_available=original.active_words_available;
+  report.update.mandatory_ports=original.mandatory_ports;report.update.optional_ports=original.optional_ports;
+  if(config.donors!=binding.donors||!selector.leaves||selected_slot>1||source->metrics().root_union||
+     !limits.starts||limits.starts>16||!limits.max_sweeps||limits.max_sweeps>64||limits.perturbations>64||limits.max_donors>16){
+    fail(err,errc::invalid_graph,0,"RS local search builder, anchor or bounded start policy is invalid");return rs_local_spr_outcome::unavailable;}
+  auto& kernel=limits.local.kernel;clamp_bank_kernel(kernel,options_);
+  if(kernel.work.max_work>binding.limits.kernel.work.max_work)kernel.work.max_work=binding.limits.kernel.work.max_work;
+  if(kernel.work.max_work>config.limits.kernel.work.max_work)kernel.work.max_work=config.limits.kernel.work.max_work;
+  if(kernel.max_classes>binding.limits.kernel.max_classes)kernel.max_classes=binding.limits.kernel.max_classes;
+  if(kernel.max_classes>config.limits.kernel.max_classes)kernel.max_classes=config.limits.kernel.max_classes;
+  if(kernel.tile_classes>binding.limits.kernel.tile_classes)kernel.tile_classes=binding.limits.kernel.tile_classes;
+  if(kernel.tile_classes>config.limits.kernel.tile_classes)kernel.tile_classes=config.limits.kernel.tile_classes;
+  if(limits.local.max_nodes>options_.max_search_nodes)limits.local.max_nodes=options_.max_search_nodes;
+  if(!kernel.max_classes||!kernel.tile_classes||kernel.tile_classes>64||!options_.working_bytes||
+     !options_.controller_bytes||!options_.score_bytes||!options_.output_bytes){
+    fail(err,errc::resource_limit,0,"RS local search needs positive bounded context/owner/control/query/output roles");return rs_local_spr_outcome::unavailable;}
+  uint64_t extra{},owners{},queries{};
+  if(!checked_mul(options_.controller_bytes,2,owners)||!checked_mul(options_.score_bytes,2,queries)||
+     !checked_add(options_.working_bytes,owners,extra)||!checked_add(extra,queries,extra)||
+     !checked_add(extra,options_.output_bytes,extra)||!checked_add(reserved_bytes(),extra,report.reserved_bytes)){
+    fail(err,errc::overflow,0,"RS local search reservations overflow");return rs_local_spr_outcome::unavailable;}
+  if(!admission(extra,false,err))return rs_local_spr_outcome::unavailable;
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};kernel.cancellation=cancellation.get_token();
+  report.limits=limits;report.limits.local.kernel.cancellation={};report.attempted=true;
+  memory_budget context_memory{options_.working_bytes},owner_memory{options_.controller_bytes};
+  memory_budget scratch{options_.score_bytes},control{options_.controller_bytes},query{options_.score_bytes};
+  memory_budget* output{};rs_fold* value{};rs_part_bank_owner::version* staged{};
+  const auto remaining=[&]() noexcept {auto next=kernel;next.work.max_work-=report.work;return next;};
+  const auto take=[&](uint64_t& phase) noexcept {
+    const auto before=report.work;const bool taken=bank_work(kernel,report.work,report.cancelled,err);phase+=report.work-before;return taken;};
+  const auto consume=[&](uint64_t amount,uint64_t& phase) noexcept {
+    return conditional_sum(phase,amount,err)&&conditional_sum(report.work,amount,err)&&
+      (report.work<=kernel.work.max_work||fail(err,errc::overflow,0,"RS local search phase exceeded command WORK"));};
+  auto outcome=rs_local_spr_outcome::unavailable;
+  const bool committed=[&]() noexcept {
+    const rs_fold* sources[65]{};
+    for(size_t i=0;i<=previous->donors.size();++i){
+      if(!take(report.selector_work))return false;
+      sources[i]=i?previous->donors[i-1]:&previous->carrier;query.note_copy(sizeof(rs_fold*));}
+    const auto match_begin=report.work;
+    const bool matched=access::matches_roster(builder.value,sources,previous->donors.size()+1,query,kernel,report.work,report.cancelled,err);
+    report.selector_work+=report.work-match_begin;if(!matched)return false;
+    if(!select_part_anchor(*source,selector.leaves,&selector.descendant,kernel,report.anchor_cut,
+         report.work,report.selector_work,report.cancelled,false,err)||!take(report.selector_work))return false;
+    const auto* anchor=source->node(report.anchor_cut);
+    if(!anchor||anchor->partition_count!=1)return fail(err,errc::unsupported,report.anchor_cut,"RS local search anchor must be fixed binary");
+    const auto* partition=source->partition(anchor->partitions_begin);
+    if(!partition||partition->slot_count!=2)return fail(err,errc::unsupported,report.anchor_cut,"RS local search anchor needs two ordered children");
+    for(uint64_t side=0;side<2;++side){
+      if(!take(report.selector_work))return false;
+      const auto* child=source->slot(partition->slots_begin+side);
+      if(!child||child->alternative_count!=1)return fail(err,errc::unsupported,side,"RS local search anchor child must be fixed");
+      if(side==selected_slot)report.part_cut=source->alternative(child->alternatives_begin);}
+    const auto* part=source->node(report.part_cut);
+    if(!part||part->clade.count>options_.max_search_leaves)return fail(err,errc::resource_limit,report.part_cut,"RS local search selected child exceeds the leaf limit");
+    report.part_leaves=part->clade.count;::ogi_phylo::rs_context context{};rs_local_spr problem{};
+    const bool contextual=context.initialize(*source,report.part_cut,context_memory,scratch,remaining(),report.context,err);
+    if(!consume(report.context.work,report.context_work)||!contextual)return false;
+    auto preparation=limits.local;preparation.kernel=remaining();
+    const bool prepared=problem.initialize(context,owner_memory,scratch,preparation,report.preparation,err);
+    if(!consume(report.preparation.work,report.preparation_work)||!prepared)return false;
+    auto* holder_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder_allocation)return false;
+    auto* holder=::new(holder_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
+    const load_options owned{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    rs_local_spr_collection endpoints{};auto search=limits;search.local.kernel=remaining();
+    if(search.local.kernel.tile_classes>report.preparation.tile_classes)search.local.kernel.tile_classes=report.preparation.tile_classes;
+    outcome=rs_local_spr_multistart(problem,seed,control,owned,search,endpoints,report.optimization,err);
+    report.attempted_rng_state=report.optimization.attempted_rng_state;
+    if(!consume(report.optimization.work,report.search_work)||outcome==rs_local_spr_outcome::unavailable)return false;
+    // Prepare best output before staging either published domain.
+    const auto* best=endpoints.best_view(err);if(!best)return false;
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};if(!value->share_from(*best,err))return false;
+    rs_conditional_chart_builder candidate{};
+    if(!take(report.bank_work)||!access::fork(builder.value,candidate,err))return false;
+    auto policy=binding.limits;policy.kernel=kernel;
+    if(policy.max_sources>config.limits.max_sources)policy.max_sources=config.limits.max_sources;
+    if(policy.max_options>config.limits.max_options)policy.max_options=config.limits.max_options;
+    if(policy.max_derivations>config.limits.max_derivations)policy.max_derivations=config.limits.max_derivations;
+    for(uint64_t donor=0;donor<endpoints.donor_count();++donor){
+      if(!take(report.bank_work))return false;
+      const auto* endpoint=endpoints.donor_at(donor,err);if(!endpoint)return false;
+      rs_conditional_chart_update_metrics update{};
+      const bool appended=access::append_candidate(candidate,*endpoint,query,remaining(),update,err,&policy);
+      report.cancelled=report.cancelled||update.update.cancelled;
+      if(!consume(update.update.work,report.builder_work)||!conditional_update(report.update,update,err)||!appended)return false;
+      if(update.update.whole_duplicate){++report.whole_duplicates;continue;}
+      auto* base=staged?staged:previous;
+      if(base->donors.size()>=64||base->donors.size()>=policy.max_sources)return fail(err,errc::resource_limit,base->donors.size(),"RS local search BANK source ceiling reached");
+      uint64_t number{};if(!checked_add(base->number,1,number))return fail(err,errc::overflow,0,"RS local search BANK version exhausted");
+      rs_part_bank_owner::verified_whole objective{};
+      for(uint64_t start=0;start<report.optimization.starts_finished;++start){
+        const auto& row=report.optimization.start[size_t(start)];
+        if(row.verified&&row.donor==donor){objective={row.score,row.ua_score,true};break;}}
+      if(!objective.valid)return fail(err,errc::invalid_graph,donor,"RS local search endpoint has no verified objective");
+      rs_part_bank_owner::version* next{};resident_rs_part_bank_report addition{};
+      const bool added=bank.stage(previous->carrier,base,endpoint,previous->cut,remaining(),query,next,addition,err,&objective,&policy);
+      report.cancelled=report.cancelled||addition.cancelled||addition.preparation.cancelled;
+      if(!consume(addition.work,report.bank_work)||!added){bank.destroy(next);return false;}
+      if(next->donors.size()!=base->donors.size()+1||number!=next->donors.size()+1||next->metrics.derivations<base->metrics.derivations){
+        bank.destroy(next);return fail(err,errc::invalid_graph,donor,"RS local search staged BANK family is inconsistent");}
+      next->number=number;bank.destroy(staged);staged=next;++report.donors_staged;
+    }
+    if(!take(report.bank_work))return false;
+    rs_conditional_chart_metrics candidate_metrics{};if(!candidate.inspect(candidate_metrics,err))return false;
+    auto* selected=staged?staged:previous;
+    if(selected->number!=binding.version+report.donors_staged||candidate_metrics.owner.version!=config.number+report.donors_staged||
+       selected->donors.size()!=binding.donors+report.donors_staged||candidate_metrics.owner.donors!=selected->donors.size())
+      return fail(err,errc::invalid_graph,0,"RS local search staged BANK/builder rosters diverge");
+    if(!take(report.bank_work))return false;
+    // One nonfallible boundary; destructors subsequently retire old pins.
+    if(staged){bank.active=staged;staged=previous;}
+    access::exchange(builder.value,candidate);auto& object=objects_[output_slot];memcpy(object.name,destination,strlen(destination)+1);
+    object.fold=value;object.private_budget=value->shares_backing(*source)?source_budget:output;object.kind=object_kind::rs_fold;object.load_number=0;
+    result={output_slot,object.generation,this};report.result=result;value=nullptr;
+    report.published=report.domains_committed=true;report.donors_published=report.donors_staged;
+    report.next_rng_state=report.optimization.next_rng_state;err={};return true;
+  }();
+  bank.destroy(staged);if(value){value->~rs_fold();memory_->deallocate(value);}
+  report.context_owner=budget_metrics(context_memory);report.owner=budget_metrics(owner_memory);report.scratch=budget_metrics(scratch);
+  report.control=budget_metrics(control);report.query=budget_metrics(query);report.bank_controller=budget_metrics(bank.controller);
+  report.domain=budget_metrics(builder.domain->budget);if(output)report.output=budget_metrics(*output);
+  report.cancelled=report.cancelled||report.context.cancelled||report.preparation.cancelled||report.optimization.cancelled;
+  if(!committed){
+    report.update.update.after=report.update.update.before;report.update.after_active_words=report.update.before_active_words;
+    report.update.after_active_words_available=report.update.before_active_words_available;
+    report.update.update.completed=false;
+    report.update.update.changed=report.update.update.source_added=report.update.update.domain_grew=false;
+    report.next_rng_state=seed;report.donors_published=0;}
+  error ignored{};(void)inspect_rs_part_bank(builder.bank,report.after,ignored);reclaim_rs_budgets();
+  return committed?outcome:rs_local_spr_outcome::unavailable;
+}
+
 bool workspace::describe_conditional_accumulation_bank(rs_part_bank_handle handle,
     detail::conditional_bank_binding& value,error& err) const noexcept {
   rs_part_bank_stats checked{};if(!inspect_rs_part_bank(handle,checked,err))return false;

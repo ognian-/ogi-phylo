@@ -117,6 +117,7 @@ constexpr atom rs_part_bank_round_keyword{atom_kind::literal, {"rs_part_bank_rou
 constexpr atom rs_sampled_round_keyword{atom_kind::literal, {"rs_sampled_round",16}};
 constexpr atom rs_sampled_search_keyword{atom_kind::literal, {"rs_sampled_search",17}};
 constexpr atom rs_locus_spr_keyword{atom_kind::literal,{"rs_locus_spr",12}};
+constexpr atom rs_locus_search_keyword{atom_kind::literal,{"rs_locus_search",15}};
 constexpr atom rs_scaffold_bounds_keyword{atom_kind::literal,{"rs_scaffold_bounds",18}};
 constexpr atom rs_scaffold_optimize_keyword{atom_kind::literal,{"rs_scaffold_optimize",20}};
 constexpr atom rs_scaffold_optimize_bnb_keyword{atom_kind::literal,{"rs_scaffold_optimize_bnb",24}};
@@ -601,6 +602,12 @@ constexpr atom sampled_round_number2{atom_kind::native_terminal,{}, {},1,5};
 constexpr atom sampled_round_number3{atom_kind::native_terminal,{}, {},1,6};
 constexpr atom rs_sampled_round_arguments[]{rs_sampled_round_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
   comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,closing};
+constexpr atom rs_locus_search_arguments[]{rs_locus_search_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
+  comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,closing};
+constexpr uint32_t rs_locus_search_syntax_id=268;
+constexpr production rs_locus_search_alternatives[]{
+  {rs_locus_search_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_search_arguments,16}
+};
 constexpr atom sampled_search_number4{atom_kind::native_terminal,{}, {},1,6};
 constexpr atom rs_sampled_search_arguments[]{rs_sampled_search_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,sampled_search_number4,closing};
@@ -1016,6 +1023,9 @@ constexpr expression_operation expression_operations[]{
     "expected rs_chart_builder_search(SESSION, BUILDER, HARD_PREFIX_CAP, HARD_WITNESS_CAP)",2,object_query::rs_chart_builder_search},
   {rs_locus_spr_syntax_id,stats_kind,{rs_locus_spr_alternatives,1,true},
     "expected rs_locus_spr(DEST, SOURCE, \"ANCHOR_NAME\", ANCHOR_LEAVES, SLOT, MAX_TRIALS)",2,object_query::rs_locus_spr},
+  {rs_locus_search_syntax_id,stats_kind,{rs_locus_search_alternatives,1,true},
+    "expected rs_locus_search(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)",3,object_query::rs_locus_search,
+    3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word)},
   {rs_chart_begin_syntax_id,stats_kind,{rs_chart_begin_alternatives,1,true},
     "expected rs_chart_begin(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP)",2,object_query::rs_chart_begin},
   {rs_chart_advance_syntax_id,stats_kind,{rs_chart_advance_alternatives,1,true},
@@ -1132,6 +1142,7 @@ constexpr production expression_bank_prefix[]{
   {rs_part_bank_add_syntax_id,0,rs_part_bank_add_arguments,1},
   {rs_part_bank_round_syntax_id,0,rs_part_bank_round_arguments,1},
   {rs_sampled_round_syntax_id,0,rs_sampled_round_arguments,1},
+  {rs_locus_search_syntax_id,0,rs_locus_search_arguments,1},
   {rs_part_bank_add_pair_syntax_id,0,rs_part_bank_add_pair_arguments,1},
   {rs_part_bank_joint_syntax_id,0,rs_part_bank_joint_arguments,1},
   {rs_part_bank_bnb_syntax_id,0,rs_part_bank_bnb_arguments,1},
@@ -2391,6 +2402,7 @@ bool rs_part_bank_triple_query(object_query query) noexcept {
 }
 bool rs_part_query(object_query query) noexcept {
   switch(query){
+    case object_query::rs_locus_search:
     case object_query::rs_locus_spr:
     case object_query::rs_part_display:case object_query::rs_part_joint:
     case object_query::rs_part_bnb:case object_query::rs_part_bnb_cached:
@@ -3750,6 +3762,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_spr_descent:return "expected rs_spr_descent(DEST, CARRIER, MAX_SWEEPS)";
     case object_query::rs_spr_descent_reuse:return "expected rs_spr_descent_reuse(DEST, CARRIER, MAX_SWEEPS, CUT_BATCH)";
     case object_query::rs_locus_spr:return "expected rs_locus_spr(DEST, SOURCE, \"ANCHOR_NAME\", ANCHOR_LEAVES, SLOT, MAX_TRIALS)";
+    case object_query::rs_locus_search:return "expected rs_locus_search(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)";
     case object_query::rs_spr_begin:return "expected rs_spr_begin(SESSION, CARRIER, CUT_BATCH)";
     case object_query::rs_spr_advance:return "expected rs_spr_advance(SESSION, MAX_BATCHES)";
     case object_query::rs_spr_status:return "expected rs_spr_status(SESSION)";

@@ -9,27 +9,6 @@ constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::meter;
 using rs_context_detail::fixed_tree;
 
-// Keep the existing App sampling stream without bringing graph/sampling-plan
-// machinery into this separately compiled proposal kernel.
-uint64_t mix(uint64_t value) noexcept {
-  value=(value^(value>>30))*uint64_t{0xbf58476d1ce4e5b9ULL};
-  value=(value^(value>>27))*uint64_t{0x94d049bb133111ebULL};
-  return value^(value>>31);
-}
-bool draw(uint64_t& state,uint64_t bound,uint64_t& ordinal,uint64_t& draws,uint64_t& final_state,
-    meter& work) noexcept {
-  if(!bound)return fail(work.err,errc::invalid_graph,0,"RS locus proposal has no sampled pair domain");
-  if(bound==1){ordinal=0;return true;}
-  const auto threshold=(uint64_t{0}-bound)%bound;
-  for(;;){
-    if(!work.take())return false;
-    if(draws==none)return fail(work.err,errc::overflow,0,"RS locus RNG draw count overflows");
-    state+=uint64_t{0x9e3779b97f4a7c15ULL};
-    ++draws;final_state=state;
-    const auto value=mix(state);
-    if(value>=threshold){ordinal=value%bound;return true;}
-  }
-}
 bool children(const rs_fold& source,uint64_t id,uint64_t (&out)[2],meter& work) noexcept {
   if(!work.take())return false;
   const auto* node=source.node(id);
@@ -207,7 +186,7 @@ bool rs_locus_selection_index::select(uint64_t& rng_state,rs_context_limits limi
     if(!work.take(0))return false;
     if(!report.eligible_loci){report.no_eligible=true;return true;}
     const auto draw_begin=report.work;
-    const bool drawn=work.take()&&draw(rng_state,report.eligible_loci,report.selected_ordinal,
+    const bool drawn=work.take()&&rs_spr_detail::draw_ordinal(rng_state,report.eligible_loci,report.selected_ordinal,
       report.rng_draws,report.final_rng_state,work);
     report.draw_work=report.work-draw_begin;
     if(!drawn)return false;
@@ -411,7 +390,7 @@ bool rs_fold::select_spr_locus(uint64_t min_leaves,uint64_t max_leaves,uint64_t&
     if(!work.take(0))return false;
     if(!report.eligible_loci){report.no_eligible=true;return true;}
     const auto draw_begin=report.work;
-    const bool drawn=work.take()&&draw(rng_state,report.eligible_loci,report.selected_ordinal,
+    const bool drawn=work.take()&&rs_spr_detail::draw_ordinal(rng_state,report.eligible_loci,report.selected_ordinal,
       report.rng_draws,report.final_rng_state,work);
     report.draw_work=report.work-draw_begin;
     if(!drawn)return false;
@@ -550,7 +529,7 @@ bool rs_fold::spr_locus_selected_from(const rs_fold& source,uint64_t anchor,uint
     report.selected_slot=slot;
     const auto draw_begin=report.work;
     const bool selected=[&]() noexcept {
-      if(!work.take()||!draw(rng_state,report.eligible_moves[slot],report.selected_ordinal,
+      if(!work.take()||!rs_spr_detail::draw_ordinal(rng_state,report.eligible_moves[slot],report.selected_ordinal,
           report.rng_draws,report.final_rng_state,work))return false;
       auto ordinal=report.selected_ordinal;uint64_t local_cut=none,targets{};
       for(uint64_t source_id=0;source_id<source.node_count();++source_id){
@@ -705,7 +684,7 @@ bool rs_fold::spr_locus_preserving_materialize_from(const rs_locus_protection& p
     const auto slot=report.preserving_moves[preferred_slot]?preferred_slot:1-preferred_slot;base.selected_slot=slot;
     const auto draw_begin=base.work;
     const bool selected=[&]() noexcept {
-      if(!work.take()||!draw(rng_state,report.preserving_moves[slot],report.selected_preserving_ordinal,
+      if(!work.take()||!rs_spr_detail::draw_ordinal(rng_state,report.preserving_moves[slot],report.selected_preserving_ordinal,
           base.rng_draws,base.final_rng_state,work))return false;
       const auto select_begin=base.work;
       const bool found=[&]() noexcept {

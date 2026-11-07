@@ -331,6 +331,14 @@ constexpr clause rs_locus_spr_clauses[]{
   {rs_locus_spr_matches,4,uint16_t(expression_action::plain_names),0,{},false,true,0}
 };
 constexpr semantic_description rs_locus_spr_meaning{inputs,2,rs_locus_spr_clauses,1,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_locus_search_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search)},
+  {0,sampled_round_count_word,__UINT64_MAX__,4},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause rs_locus_search_clauses[]{
+  {rs_locus_search_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0}
+};
+constexpr semantic_description rs_locus_search_meaning{inputs,2,rs_locus_search_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_scaffold_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_scaffold_bounds)},
   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}
@@ -1413,6 +1421,18 @@ ckit::grammar::semantic_description const& rs_sampled_round_semantics() noexcept
 ckit::grammar::semantic_description const& rs_sampled_search_semantics() noexcept {return rs_sampled_search_meaning;}
 ckit::grammar::semantic_description const& rs_sampled_search_continue_semantics() noexcept {return rs_sampled_search_continue_meaning;}
 ckit::grammar::semantic_description const& rs_locus_spr_semantics() noexcept {return rs_locus_spr_meaning;}
+ckit::grammar::semantic_description const& rs_locus_search_semantics() noexcept {return rs_locus_search_meaning;}
+const char* rs_locus_search_number_error(size_t source_order,uint64_t value) noexcept {
+  struct rule {size_t source_order;uint64_t minimum,maximum;const char* message;};
+  static constexpr rule rules[]{
+    {0,1,__UINT64_MAX__,"RS local search anchor leaves must be positive"},
+    {1,0,1,"RS local search slot must be 0 or 1"},
+    {3,1,16,"RS local search starts must be 1..16"}
+  };
+  for(const auto& entry:rules)
+    if(source_order==entry.source_order&&(value<entry.minimum||value>entry.maximum))return entry.message;
+  return nullptr;
+}
 const char* rs_locus_spr_number_error(size_t source_order,uint64_t value) noexcept {
   struct rule {size_t source_order;uint64_t minimum,maximum;const char* message;};
   static constexpr rule rules[]{

@@ -10,6 +10,7 @@
 #include <ogi_phylo/rs_conditional_chart.hpp>
 #include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/rs_local_spr.hpp>
+#include <ogi_phylo/rs_local_spr_search.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
 #include <ogi_phylo/rs_checkpoint.hpp>
@@ -510,6 +511,19 @@ struct rs_part_bank_stats {
   // Scheduling metadata only, independent of family version and score authority.
   uint64_t next_rng_state{},lineage_rounds{};
   bool cursor_available{};
+};
+struct resident_rs_locus_search_report {
+  rs_fold_handle source{},result{};rs_conditional_chart_builder_handle builder{};rs_part_bank_handle bank{};
+  rs_local_spr_search_limits limits{};
+  rs_context_metrics context{};rs_local_spr_preparation_metrics preparation{};
+  rs_local_spr_search_metrics optimization{};
+  rs_part_bank_stats before{},after{};rs_conditional_chart_update_metrics update{};
+  resident_sample_budget context_owner{},owner{},scratch{},control{},output{},bank_controller{},domain{},query{};
+  uint64_t anchor_cut{},part_cut{},slot{},anchor_leaves{},part_leaves{};
+  uint64_t work{},selector_work{},context_work{},preparation_work{},search_work{},bank_work{},builder_work{};
+  uint64_t initial_rng_state{},attempted_rng_state{},next_rng_state{};
+  uint64_t donors_staged{},donors_published{},whole_duplicates{},reserved_bytes{},total_ns{};
+  bool attempted{},published{},domains_committed{},cancelled{};
 };
 struct resident_rs_part_bank_report {
   rs_part_bank_handle bank{};
@@ -3481,6 +3495,9 @@ class workspace {
   // seed on an incomplete stop. This grants no whole-SPR plateau authority.
   rs_local_spr_outcome create_rs_locus_spr(const char*,rs_fold_handle,rs_part_anchor_selector,
       uint64_t slot,rs_local_spr_limits,rs_fold_handle&,resident_rs_locus_spr_report&,error&) noexcept;
+  rs_local_spr_outcome create_rs_locus_search(const char*,rs_fold_handle,
+      rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t slot,uint64_t seed,
+      rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_search_report&,error&) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;

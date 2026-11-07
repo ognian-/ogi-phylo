@@ -1169,7 +1169,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
           expression.query!=grammar_detail::object_query::rs_part_bank_add_pair&&expression.query!=grammar_detail::object_query::rs_locus_spr){
         grammar_detail::part_anchor_syntax anchor{};
         const auto status=grammar_detail::recognize_part_anchor(context,capture,expression.arguments.wrapper,anchor);
-        if((grammar_detail::rs_part_bank_begin_query(expression.query)||expression.query==grammar_detail::object_query::rs_part_bank_pair||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early||grammar_detail::rs_part_bank_triple_query(expression.query))&&status==ckit::grammar::status::no_match){
+        if((expression.query==grammar_detail::object_query::rs_locus_search||grammar_detail::rs_part_bank_begin_query(expression.query)||expression.query==grammar_detail::object_query::rs_part_bank_pair||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early||grammar_detail::rs_part_bank_triple_query(expression.query))&&status==ckit::grammar::status::no_match){
           delta.fail(grammar_detail::part_anchor_signature(),range_source(context,range));return;
         }
         if(status!=ckit::grammar::status::no_match){
@@ -1518,6 +1518,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
   const auto number_count=value.words[policy.count_word];
   const bool local_spr=value.words[0]==grammar_detail::stats_kind&&
     value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_spr);
+  const bool local_search=value.words[0]==grammar_detail::stats_kind&&
+    value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_search);
   const bool bank_names=mode==expression_action::bank_two_names||mode==expression_action::bank_one_name;
   const bool local_five=value.words[0]==grammar_detail::stats_kind&&
     ((mode==expression_action::plain_names&&
@@ -1585,7 +1587,7 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
       }
       grammar_detail::part_anchor_syntax anchor{};
       const auto selected=grammar_detail::recognize_part_anchor(context,original.expressions[i],original.arguments.wrapper,anchor);
-      if((grammar_detail::rs_part_bank_begin_query(original.query)||original.query==grammar_detail::object_query::rs_part_bank_pair||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early||grammar_detail::rs_part_bank_triple_query(original.query))&&selected==ckit::grammar::status::no_match){
+      if((original.query==grammar_detail::object_query::rs_locus_search||grammar_detail::rs_part_bank_begin_query(original.query)||original.query==grammar_detail::object_query::rs_part_bank_pair||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||original.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early||grammar_detail::rs_part_bank_triple_query(original.query))&&selected==ckit::grammar::status::no_match){
         diagnostics.fail(grammar_detail::part_anchor_signature(),range_source(context,range));return failed();
       }
       if(selected!=ckit::grammar::status::no_match){
@@ -1608,6 +1610,9 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
     value.words[policy.number_word+i] = number;
     if(local_spr)if(const auto message=grammar_detail::rs_locus_spr_number_error(i,number)){
+      diagnostics.fail(message,range_source(context,range));return failed();
+    }
+    if(local_search)if(const auto message=grammar_detail::rs_locus_search_number_error(i,number)){
       diagnostics.fail(message,range_source(context,range));return failed();
     }
     if(value.words[0]==grammar_detail::stats_kind)
@@ -3141,6 +3146,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_spr)){
     resolve_expression_command(context,delta,grammar_detail::rs_locus_spr_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_search)){
+    resolve_expression_command(context,delta,grammar_detail::rs_locus_search_semantics());return;
+  }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_scaffold_bounds)){
     resolve_expression_command(context,delta,grammar_detail::rs_scaffold_semantics());return;
   }
@@ -4217,6 +4225,80 @@ bool local_spr_response(FILE* output,const char* name,const resident_rs_locus_sp
     part_bank_response_file_budget(output,report.owner,"local_owner")&&
     part_bank_response_file_budget(output,report.scratch,"scratch")&&
     part_bank_response_file_budget(output,report.output,"output")&&fputc('\n',output)!=EOF;
+}
+const char* local_search_stop_name(rs_local_spr_search_stop stop) noexcept {
+  switch(stop){
+    case rs_local_spr_search_stop::none:return "none";
+    case rs_local_spr_search_stop::sweep_limit:return "sweep_limit";
+    case rs_local_spr_search_stop::trial_limit:return "trial_limit";
+    case rs_local_spr_search_stop::key_limit:return "key_limit";
+    case rs_local_spr_search_stop::donor_limit:return "donor_limit";
+    case rs_local_spr_search_stop::resource_limit:return "resource_limit";
+    case rs_local_spr_search_stop::cancelled:return "cancelled";
+    case rs_local_spr_search_stop::invalid:return "invalid";
+  }
+  return "invalid";
+}
+bool local_search_response(FILE* output,const char* name,const resident_rs_locus_search_report& report) noexcept {
+  const auto& r=report.optimization;const auto& p=report.preparation;const auto& l=report.limits;
+  if(fprintf(output,"rs_locus_search %s status=%s scope=fixed_context_local_multistart stop=%s stop_error=%s handle=%u:%llu",
+      name,r.outcome==rs_local_spr_outcome::complete?"complete":"retained_incomplete",local_search_stop_name(r.stop),
+      conditional_error_name(r.stop_error.code),report.result.slot,(unsigned long long)report.result.generation)<0)return false;
+  const response_number fields[]{
+    {"anchor_cut",report.anchor_cut},{"anchor_leaves",report.anchor_leaves},{"slot",report.slot},
+    {"part_cut",report.part_cut},{"part_leaves",report.part_leaves},{"local_nodes",p.nodes},
+    {"classes",p.classes},{"sites",p.sites},{"moves",p.moves},{"starts",l.starts},{"max_sweeps",l.max_sweeps},
+    {"perturbations",l.perturbations},{"max_keys",l.max_keys},{"max_donors",l.max_donors},
+    {"max_nodes",l.local.max_nodes},{"max_moves",l.local.max_moves},{"max_trials",l.local.max_trials},
+    {"max_work",l.local.kernel.work.max_work},{"max_classes",l.local.kernel.max_classes},
+    {"tile_classes",l.local.kernel.tile_classes},{"prepared_tile_classes",p.tile_classes},
+    {"baseline_total",report.context.baseline_total},{"baseline_ua",report.context.baseline_ua},
+    {"identity_total",report.context.identity_total},{"total",r.score},{"ua",r.ua_score},
+    {"seed_verified",r.seed_verification.completed},{"prepared",r.prepared},{"retained",r.retained},
+    {"retained_is_seed",r.retained_is_seed},{"completed",r.completed},{"improved",r.improved},{"no_eligible",r.no_eligible},
+    {"initial_rng_state",report.initial_rng_state},{"attempted_rng_state",report.attempted_rng_state},{"next_rng_state",report.next_rng_state},
+    {"rng_draws",r.rng_draws},{"starts_attempted",r.starts_attempted},{"starts_finished",r.starts_finished},
+    {"start_duplicates",r.start_duplicates},{"endpoint_duplicates",r.endpoint_duplicates},
+    {"sweeps_attempted",r.sweeps_attempted},{"sweeps_completed",r.sweeps_completed},{"strict_steps",r.strict_steps},
+    {"plateaus",r.plateaus},{"moves_scored",r.moves_scored},{"keys",r.keys},{"key_bytes",r.key_bytes},
+    {"key_peak_bytes",r.key_peak_bytes},{"visited_duplicates",r.visited_duplicates},{"donors",r.donors},{"best_donor",r.best_donor},
+    {"endpoint_materializations",r.endpoint_materializations},{"endpoint_verifications",r.endpoint_verifications},
+    {"topology_rebuilds",r.topology_rebuilds},{"topology_work",r.topology_work},{"copy_bytes",r.copy_bytes},
+    {"tiles",r.tiles},{"frozen_cells",r.frozen_cells},{"patched_cells",r.patched_cells},{"reused_rows",r.reused_rows},
+    {"work",report.work},{"selector_work",report.selector_work},{"context_work",report.context_work},
+    {"preparation_work",report.preparation_work},{"search_work",report.search_work},{"bank_work",report.bank_work},{"builder_work",report.builder_work},
+    {"local_work",r.work},{"seed_work",r.seed_work},{"start_work",r.start_work},{"sweep_work",r.sweep_work},
+    {"key_work",r.key_work},{"publication_work",r.publication_work},
+    {"bank_before_version",report.before.version},{"bank_after_version",report.after.version},
+    {"bank_before_donors",report.before.donor_count},{"bank_after_donors",report.after.donor_count},
+    {"builder_before_version",report.update.update.before.version},{"builder_after_version",report.update.update.after.version},
+    {"donors_staged",report.donors_staged},{"donors_published",report.donors_published},{"whole_duplicates",report.whole_duplicates},
+    {"reserved_bytes",report.reserved_bytes},{"published",report.published},{"domains_committed",report.domains_committed},
+    {"cancelled",report.cancelled},{"total_ns",report.total_ns}
+  };
+  if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||
+     !part_bank_response_file_budget(output,report.context_owner,"context_owner")||
+     !part_bank_response_file_budget(output,report.owner,"local_owner")||
+     !part_bank_response_file_budget(output,report.scratch,"scratch")||
+     !part_bank_response_file_budget(output,report.control,"control")||
+     !part_bank_response_file_budget(output,report.output,"output")||
+     !part_bank_response_file_budget(output,report.bank_controller,"bank_controller")||
+     !part_bank_response_file_budget(output,report.domain,"domain")||
+     !part_bank_response_file_budget(output,report.query,"query")||fputc('\n',output)==EOF)return false;
+  for(uint64_t i=0;i<r.starts_attempted;++i){
+    const auto& s=r.start[size_t(i)];
+    if(fprintf(output,"rs_locus_search_start %s stop=%s",name,local_search_stop_name(s.stop))<0)return false;
+    const response_number row[]{
+      {"ordinal",s.ordinal},{"duplicate_of",s.duplicate_of},{"initial_rng_state",s.initial_rng_state},
+      {"attempted_rng_state",s.attempted_rng_state},{"next_rng_state",s.next_rng_state},{"rng_draws",s.rng_draws},
+      {"perturbations",s.perturbations},{"sweeps",s.sweeps},{"moves_scored",s.moves_scored},{"strict_steps",s.strict_steps},
+      {"contextual_total",s.contextual_total},{"total",s.score},{"ua",s.ua_score},{"donor",s.donor},
+      {"attempted",s.attempted},{"start_duplicate",s.start_duplicate},{"endpoint_duplicate",s.endpoint_duplicate},
+      {"verified",s.verified},{"completed",s.completed},{"plateau",s.plateau},{"no_eligible",s.no_eligible}
+    };
+    if(!response_numbers(output,row,sizeof(row)/sizeof(*row),false)||fputc('\n',output)==EOF)return false;
+  }
+  return true;
 }
 bool conditional_session_fields(FILE* output,const rs_conditional_chart_session_metrics& s,
     const resident_rs_conditional_session_report* initial=nullptr,bool persistence=false) noexcept {
@@ -6806,7 +6888,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_chart_advance){expected.names=1;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_chart_status||query==grammar_detail::object_query::rs_chart_drop){expected.names=1;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_chart_finish||query==grammar_detail::object_query::rs_chart_restore){expected.names=2;expected.numbers=0;}
-    if(query==grammar_detail::object_query::rs_sampled_round){expected.names=3;expected.numbers=4;}
+    if(query==grammar_detail::object_query::rs_sampled_round||query==grammar_detail::object_query::rs_locus_search){expected.names=3;expected.numbers=4;}
     if(query==grammar_detail::object_query::rs_sampled_search){expected.names=2;expected.numbers=5;}
     if(query==grammar_detail::object_query::rs_sampled_search_continue){expected.names=2;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_locus_spr){expected.names=2;expected.numbers=3;}
@@ -6856,7 +6938,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const auto* numbers = value.words + (part3?grammar_detail::part3_numeric_word:(query==grammar_detail::object_query::rs_part_display||
       query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
       query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early)?grammar_detail::part_numeric_word:
-      query==grammar_detail::object_query::rs_sampled_round?grammar_detail::sampled_round_numeric_word:
+      (query==grammar_detail::object_query::rs_sampled_round||query==grammar_detail::object_query::rs_locus_search)?grammar_detail::sampled_round_numeric_word:
       (query==grammar_detail::object_query::rs_sampled_search||query==grammar_detail::object_query::rs_sampled_search_continue)?grammar_detail::sampled_search_numeric_word:
       reference_rf||query==grammar_detail::object_query::rs_context_optimize?grammar_detail::rf_numeric_word:first_number_word(kind));
     buffer<uint8_t> part_name{*memory_,true},third_name{*memory_,true};
@@ -6865,7 +6947,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(kind==command_kind::stats&&grammar_detail::rs_part_query(query)){
       const auto anchor=impl_->graph.fact(region.handle,grammar_detail::part_anchor_key);
       if((triple?value.words[15]!=2:value.words[15]>1)||anchor.present!=bool(value.words[15])||
-          (query==grammar_detail::object_query::rs_locus_spr&&value.words[15]!=1)){
+          ((query==grammar_detail::object_query::rs_locus_spr||query==grammar_detail::object_query::rs_locus_search)&&value.words[15]!=1)){
         fail(err,errc::malformed,region.source.begin,"RS part anchor refinement did not complete");return failed();
       }
       if(anchor.present){
@@ -7219,6 +7301,15 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(outcome==rs_scaffold_outcome::unavailable)return failed();
       ++impl_->committed;
       if(output&&!chart_fanout_response(output,names[0],report,trace))written=-1;
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_locus_search) {
+      rs_fold_handle carrier{},fold{};rs_conditional_chart_builder_handle builder{};resident_rs_locus_search_report report{};
+      rs_local_spr_search_limits limits{};limits.local.kernel.work.max_work=__UINT64_MAX__;limits.starts=numbers[3];
+      if(!named_part){fail(err,errc::malformed,region.source.begin,"RS local search needs a named anchor");return failed();}
+      if(!workspace.lookup_rs_fold(names[1],carrier,err)||!workspace.lookup_rs_conditional_chart_builder(names[2],builder,err))return failed();
+      const auto outcome=workspace.create_rs_locus_search(names[0],carrier,builder,part_anchor,numbers[1],numbers[2],limits,fold,report,err);
+      if(outcome==rs_local_spr_outcome::unavailable)return failed();
+      ++impl_->committed;
+      if(output&&!local_search_response(output,names[0],report))written=-1;
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_locus_spr) {
       rs_fold_handle carrier{},fold{};resident_rs_locus_spr_report report{};
       rs_local_spr_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;limits.max_trials=numbers[2];
@@ -10001,6 +10092,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_spr_descent(DEST,CARRIER,MAX_SWEEPS); bounded full legal descent; retain verified progress on an incomplete stop.\n"
         "rs_spr_descent_reuse(DEST,CARRIER,MAX_SWEEPS,CUT_BATCH); opt-in inside reuse with batches of 1..64 cuts.\n"
         "rs_locus_spr(DEST,SOURCE,\"ANCHOR_NAME\",ANCHOR_LEAVES,SLOT,MAX_TRIALS); exact local SPR sweep inside ordered child0/1; retain a verified seed on an incomplete stop.\n"
+        "rs_locus_search(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS); deterministic local descent/multistart; stage every verified endpoint into the paired BANK/builder; default three sweeps/start.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"
         "rs_spr_advance_parallel(SESSION,MAX_BATCHES,WORKERS); same-batch pattern lanes, ordered totals and frozen WORK.\n"
