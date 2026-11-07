@@ -20,8 +20,8 @@ REFS=(0,1,3,0,0,0,0,3)
 REFERENCE=bytes(b'ACGT'[r] for r,w in zip(REFS,WEIGHTS) for _ in range(w))
 NAMES=tuple(f'descent358-leaf-{leaf:03d}' for leaf in range(32))
 LIMITS=('--memory-bytes',str(128*MIB),'--aggregate-bytes',str(512*MIB),
- '--controller-bytes',str(32*MIB),'--score-bytes',str(32*MIB),'--output-bytes',str(32*MIB),
- '--merge-bytes',str(32*MIB),'--seed-bytes',str(32*MIB),'--working-bytes',str(32*MIB),
+ '--controller-bytes',str(16*MIB),'--score-bytes',str(16*MIB),'--output-bytes',str(16*MIB),
+ '--merge-bytes',str(16*MIB),'--seed-bytes',str(16*MIB),'--working-bytes',str(16*MIB),
  '--max-node-site-work','1000000000','--tile-sites','3')
 
 def nodes(t,path=()):
@@ -239,10 +239,16 @@ def good(r,folder,inputs,flat,storage,workers):
     scores=rows(result.stdout,'rs_score');assert len(scores)==2;values(scores[0],total=truth.optimum[0],ua=truth.optimum[1]);values(scores[1],total=truth.seed[0],ua=truth.seed[1])
     values(one(result.stdout,'objects'),graphs=0,folds=0,has_part_bank=0,private_owned_bytes=0,private_reserved_bytes=0)
 def negatives(r,root,inputs):
-    for label,command in (('missing-anchor','rs_locus_search(forbidden,carrier,builder,clade("missing",7),0,19,4);'),
-                          ('mirror-backing',load(inputs/'strict.pb','mirror')+'rs_locus_search(forbidden,mirror,builder,clade("descent358-leaf-000",7),0,19,4);')):
+    for label,command,category,reason,committed in (
+        ('missing-anchor','rs_locus_search(forbidden,carrier,builder,clade("missing",7),0,19,4);',5,
+         'RS part descendant name is absent from the carrier',10),
+        ('mirror-backing',load(inputs/'strict.pb','mirror')+'rs_locus_search(forbidden,mirror,builder,clade("descent358-leaf-000",7),0,19,4);',6,
+         'RS local search SOURCE must be the current BANK carrier',13)):
         path=root/(label+'.pb');result=r.invoke(label,setup(inputs,False)+command+f'rs_checkpoint(forbidden,{quote(path)});','chain',1,1)
-        assert not rows(result.stdout,'rs_locus_search') and not path.exists()
+        assert not rows(result.stdout,'rs_locus_search') and not rows(result.stdout,'rs_locus_search_start') and not path.exists()
+        assert reason in result.stderr and f'(code {category},' in result.stderr,(label,result.stderr)
+        assert f'committed_commands={committed};' in result.stderr,(label,result.stderr)
+        assert 'aggregate reserved limits exceed cap' not in result.stderr and '(code 4,' not in result.stderr,(label,result.stderr)
     path=root/'malformed.pb';result=r.invoke('malformed-whole-submission','help;'+setup(inputs,False)+'rs_locus_search(forbidden,carrier,builder,clade("x",7),0,19);'+f'rs_checkpoint(forbidden,{quote(path)});','chain',4,1)
     assert not result.stdout and not path.exists() and 'committed_commands=0;' in result.stderr
 def main():
