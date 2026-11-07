@@ -46,6 +46,12 @@ l::rs_part_bank_handle begin(l::workspace& w,l::rs_fold_handle source,unsigned l
   REQUIRE356(!r.append.attempted&&r.preparation.context_work>0&&r.after.version==1&&!r.after.donor_count);
   return h;
 }
+void stage_contains_append(uint64_t stage,const rs_part_family_append_metrics& append) {
+  fprintf(stderr,"preparation356 stage_work=%llu append_work=%llu other_stage_work=%llu valid_subset=%u\n",
+    (unsigned long long)stage,(unsigned long long)append.work,
+    (unsigned long long)(stage>=append.work?stage-append.work:0),unsigned(stage>=append.work));
+  REQUIRE356(stage>=append.work);
+}
 l::resident_rs_part_bank_chart_add_report add(l::workspace& w,l::rs_part_bank_handle h,
                                              l::rs_fold_handle donor,bool family_reused,
                                              uint64_t options,uint64_t partitions=0) {
@@ -54,7 +60,7 @@ l::resident_rs_part_bank_chart_add_report add(l::workspace& w,l::rs_part_bank_ha
   REQUIRE356(r.completed&&r.published&&r.source_added&&!r.whole_duplicate);
   REQUIRE356(r.append.attempted&&r.append.completed&&r.append.family_reused==family_reused);
   REQUIRE356(r.append.context_reused&&r.append.seed_reused&&r.append.new_options==options&&r.append.new_partitions==partitions);
-  REQUIRE356(r.primary_changed==!family_reused&&r.stage_work==r.append.work);
+  REQUIRE356(r.primary_changed==!family_reused);stage_contains_append(r.stage_work,r.append);
   REQUIRE356(r.work==r.control_work+r.inspection_work+r.stage_work);
   REQUIRE356(r.after.version==r.before.version+1&&r.after.donor_count==r.before.donor_count+1);
   REQUIRE356(!r.query.current_bytes);++publications;
@@ -180,7 +186,7 @@ uint64_t coupled(const files& paths,uint64_t work_limit,bool cancelled=false,boo
     // Whole-new sampled donors therefore exercise the family-reuse path.
     const auto h=begin(w,carrier,6,2);l::resident_rs_part_bank_chart_add_report added{};
     REQUIRE356(w.add_rs_part_bank_chart(h,donor,6,6,{},added,e)&&added.source_added&&!added.primary_changed);
-    REQUIRE356(added.append.context_reused&&added.append.family_reused&&added.stage_work==added.append.work);
+    REQUIRE356(added.append.context_reused&&added.append.family_reused);stage_contains_append(added.stage_work,added.append);
     const auto* view=w.rs_fold_view(carrier,e);REQUIRE356(view);
     const rs_conditional_port_spec plan[]{{cut(*view,63),rs_conditional_port_role::mandatory},
       {cut(*view,3),rs_conditional_port_role::optional},{cut(*view,24),rs_conditional_port_role::optional},

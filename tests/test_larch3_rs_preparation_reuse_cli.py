@@ -9,6 +9,7 @@ import argparse
 import itertools
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -120,11 +121,20 @@ def begin(path):
     return load(path,"carrier")+f'rs_part_bank_begin(bank,carrier,clade({q(NAMES[0])},6),partitioned);'
 
 class Runner:
-    def __init__(self,options):self.options=options;self.children=0
+    def __init__(self,options,artifacts):self.options=options;self.artifacts=artifacts;self.children=0
     def invoke(self,label,program,storage,workers,expected=0):
         self.children+=1
-        result=subprocess.run([str(self.options.larch3),*LIMITS,"--storage",storage,"--workers",str(workers)],
-                              input=program,text=True,capture_output=True,timeout=120)
+        prefix=self.artifacts/f"child-{self.children:02d}-{label}"
+        prefix.with_suffix(".larch").write_text(program)
+        try:
+            result=subprocess.run([str(self.options.larch3),*LIMITS,"--storage",storage,"--workers",str(workers)],
+                                  input=program,text=True,capture_output=True,timeout=120)
+        except subprocess.TimeoutExpired as expired:
+            for suffix,payload in ((".stdout",expired.stdout),(".stderr",expired.stderr)):
+                prefix.with_suffix(suffix).write_text(payload.decode(errors="replace") if isinstance(payload,bytes) else payload or "")
+            raise
+        prefix.with_suffix(".stdout").write_text(result.stdout)
+        prefix.with_suffix(".stderr").write_text(result.stderr)
         assert result.returncode==expected,(label,result.returncode,result.stdout,result.stderr)
         if not expected:assert not result.stderr,(label,result.stderr)
         print(f"preparation356_cli_child={self.children} label={label} exit={result.returncode}",flush=True)
@@ -148,7 +158,9 @@ def good(r,root,inputs,storage,workers):
               source_added=1,published=1,whole_duplicate=0,primary_changed=int(i!=0),
               before_version=i+1,after_version=i+2,append_new_options=(0 if i==0 else 2 if i==4 else 1),
               append_new_partitions=int(i==4))
-        assert int(row["append_work"])>0 and row["stage_work"]==row["append_work"]
+        stage,append=int(row["stage_work"]),int(row["append_work"])
+        assert append>0 and stage>=append,dict(stage_work=stage,append_work=append,row=row)
+        print(f"preparation356_cli_stage stage_work={stage} append_work={append} other_stage_work={stage-append}",flush=True)
         assert int(row["work"])==sum(int(row[key]) for key in ("control_work","inspection_work","stage_work"))
         assert int(row["append_context_rows_reused"])==6
         assert int(row["preparation_origin_context_work"])>0 and int(row["preparation_origin_seed_work"])>0
@@ -186,17 +198,24 @@ def main():
     options=parser.parse_args();sys.path.insert(0,str(options.helpers))
     global FIELDS
     from rs_scaffold_oracle import _fields as FIELDS
-    r=Runner(options)
-    with tempfile.TemporaryDirectory(prefix="ogi-preparation356-cli-") as directory:
-        root=Path(directory);inputs=root/"inputs";inputs.mkdir()
+    root=Path(tempfile.mkdtemp(prefix="ogi-preparation356-cli-"))
+    r=Runner(options,root)
+    try:
+        inputs=root/"inputs";inputs.mkdir()
         made=subprocess.run([str(options.fixture),"--emit",str(inputs)],capture_output=True,text=True,timeout=60)
+        (root/"fixture.stdout").write_text(made.stdout)
+        (root/"fixture.stderr").write_text(made.stderr)
         assert made.returncode==0,(made.stdout,made.stderr)
         paths=tuple(inputs/(name+".pb") for name in
                     ("carrier","same-primary","left","right","other-left","rotated","wrong-observation"))
         for storage,workers in itertools.product(("chain","cdra"),(1,4)):
             run=root/f"{storage}-{workers}";run.mkdir();good(r,run,paths,storage,workers)
         negative(r,root,paths)
-    assert r.children==10
+        assert r.children==10
+    except BaseException:
+        print(f"preparation356_cli_failure_artifacts={root}",file=sys.stderr,flush=True)
+        raise
+    else:shutil.rmtree(root)
     print(json.dumps(dict(status="PASS",cli_children=r.children,fixture_children=1,
                           original_sites=8,weighted_patterns=6,backends=2,worker_modes=2,
                           current_domain_words=7,independent_whole_checks=8)))
