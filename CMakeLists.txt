@@ -1450,3 +1450,10 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND
       --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
   set_tests_properties(test_larch3_rs_locus_search_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 3600)
 endif()
+
+# C327 buffer original uses the established native-test discovery.
+if(TARGET test_buffer_backing_owner)
+  target_link_libraries(test_buffer_backing_owner PRIVATE Threads::Threads)
+  target_link_options(test_buffer_backing_owner PRIVATE "LINKER:--wrap=malloc")
+  set_tests_properties(test_buffer_backing_owner PROPERTIES RUN_SERIAL TRUE TIMEOUT 120)
+endif()
