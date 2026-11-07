@@ -1236,6 +1236,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (object_status != ckit::grammar::status::matched) {
       delta.fail(object_status == ckit::grammar::status::native_error
         ? control ? grammar_detail::control_command_signature(object.kind)
+                  : object.checkpoint_work.present ? "expected rs_part_bank_checkpoint(BANK, PATH, WORK)"
                   : grammar_detail::object_command_signature(object.kind,object.query)
         : "object command syntax grammar configuration failure", object.problem);
       return;
@@ -1260,6 +1261,15 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       syntax.words[constant_type_word] = uint64_t(object.path_form);
       if (object.path_form == grammar_detail::object_path::quoted)
         syntax.words[object.path_owner_word] = pack_owner(context.subject().handle);
+    }
+    if(object.checkpoint_work.present){
+      const raw_token_range range{object.checkpoint_work.begin,object.checkpoint_work.end};uint64_t unused{};
+      if(!numeric_expression{context,diagnostics,range,false}.read(unused))return;
+      if(range.begin>__UINT32_MAX__||range.end>__UINT32_MAX__){
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range));return;
+      }
+      syntax.words[numeric_count_word]=1;
+      syntax.words[numeric_word]=uint64_t(range.begin)|(uint64_t(range.end)<<32);
     }
     delta.narrow(object.candidates);
     if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
@@ -1457,7 +1467,13 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
   value.words[begin_word+1] = path.end;
   value.words[owner_word] = path.owner;
   value.words[constant_type_word] = uint64_t(constant_type::path);
-  value.words[numeric_count_word] = value.words[numeric_word] = 0;
+  if(value.words[0]==grammar_detail::stats_kind&&value.words[grammar_detail::object_query_word]==
+      uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint)&&value.words[numeric_count_word]==1){
+    const auto packed=value.words[numeric_word];
+    const raw_token_range range{uint32_t(packed),uint32_t(packed>>32)};uint64_t work{};
+    if(!numeric_expression{context,diagnostics,range,true,environment}.read(work))return failed();
+    value.words[numeric_word]=work;
+  }else value.words[numeric_count_word] = value.words[numeric_word] = 0;
   return native_result::ready;
 }
 void resolve_object_command(ckit::context& context, ckit::delta& delta,
@@ -3212,6 +3228,8 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint_continuation)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint_accumulation)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_restore));
+    const auto bank_checkpoint_work=bank_file&&value.words[grammar_detail::object_query_word]==
+      uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint)&&value.words[numeric_count_word]==1;
     const auto search_file=kind==command_kind::stats&&
       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_checkpoint_continuation)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_search_restore));
@@ -3223,7 +3241,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_checkpoint)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_restore));
     resolve_object_command(context,delta,imported?grammar_detail::text_import_semantics():
-      bank_file?grammar_detail::rs_part_bank_file_semantics():
+      bank_file?(bank_checkpoint_work?grammar_detail::rs_part_bank_checkpoint_work_semantics():grammar_detail::rs_part_bank_file_semantics()):
       search_file?grammar_detail::rs_search_file_semantics():
       spr_file?grammar_detail::rs_spr_file_semantics():
       rs?grammar_detail::rs_command_semantics():grammar_detail::object_command_semantics()); return;
@@ -8279,8 +8297,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       const auto policy=query==grammar_detail::object_query::rs_part_bank_checkpoint_continuation?
         rs_part_bank_checkpoint_policy::continuation:query==grammar_detail::object_query::rs_part_bank_checkpoint_accumulation?
         rs_part_bank_checkpoint_policy::accumulation:rs_part_bank_checkpoint_policy::family;
+      rs_checkpoint_limits limits{};
+      if(query==grammar_detail::object_query::rs_part_bank_checkpoint&&value.words[numeric_count_word]==1)
+        limits.work.max_work=value.words[numeric_word];
       if(!decode_owned_path(impl_->graph,value,path,err,false)||!workspace.lookup_rs_part_bank(names[0],bank_handle,err)||
-          !workspace.checkpoint_rs_part_bank(bank_handle,path,policy,{},report,err))return failed();
+          !workspace.checkpoint_rs_part_bank(bank_handle,path,policy,limits,report,err))return failed();
       ++impl_->committed;
       if(output){
         written=fprintf(output,"rs_part_bank_checkpoint %s status=complete scope=part_family_process_persistent format=%s between_operations=1",names[0],
@@ -9961,6 +9982,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_part_bank_bnb_cached_early(DEST,BANK,clade(\"NAME\",N)); the same conditioned cached BnB with admissible current-D tile-prefix cutoff.\n"
         "rs_part_bank_stats(BANK); inspect all partition rows, family/version/budgets. rs_part_bank_retire(BANK); release the bank.\n"
         "rs_part_bank_checkpoint(BANK,\"PATH\"); exclusively save the frozen carrier and ordered donors; strict uses version1, partitioned version2.\n"
+        "rs_part_bank_checkpoint(BANK,PATH,WORK); request separate persistence WORK, clipped to the workspace ceiling; PATH may be an earlier path constant.\n"
         "rs_part_bank_round(DEST,BANK,DRAWS); continue the last published proposal stream at this bank's anchor; an explicit SEED starts a new lineage.\n"
         "rs_part_bank_checkpoint(BANK,\"PATH\",continuation); opt in to version3 with the last published between-round RNG cursor.\n"
         "rs_part_bank_checkpoint(BANK,\"PATH\",accumulation); save a current preserving stream and its complete bank for continuation after restore.\n"

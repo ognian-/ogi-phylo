@@ -2133,6 +2133,35 @@ bool conditional_argument_role(void const* opaque,uint16_t terminal,token_stream
   const auto kind=in.context->token_at(range.begin).kind;
   return kind==ckit::token_kind::quoted||kind==ckit::token_kind::identifier;
 }
+constexpr atom bank_checkpoint_work_shape[]{rs_part_bank_checkpoint_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},2,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},closing};
+constexpr production bank_checkpoint_work_production{1,uint64_t{1}<<(stats_kind-1),bank_checkpoint_work_shape,8};
+constexpr syntax_description bank_checkpoint_work_syntax{&bank_checkpoint_work_production,1,true};
+status recognize_bank_checkpoint_work(ckit::context& context,size_t begin,size_t end,object_command_syntax& out) noexcept {
+  original_arguments arguments{};
+  if(compose_original_arguments(context,begin,end,arguments)!=status::matched||arguments.count!=3)return status::no_match;
+  const auto third=arguments.ranges[2];
+  if(third.end==third.begin+1){const auto token=context.token_at(third.begin);
+    if(token.kind==ckit::token_kind::identifier&&(ckit::equal(context.text(token),ckit::literal("continuation"))||
+       ckit::equal(context.text(token),ckit::literal("accumulation"))))return status::no_match;
+  }
+  out.checkpoint_work=third;
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  while(input.first<end&&context.token_at(input.first).kind==ckit::token_kind::newline)++input.first;
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const auto matched=match(bank_checkpoint_work_syntax,stream,0,stream.count,matches,{conditional_argument_role,&input,3});
+  if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
+  if(matches.count!=1)return status::invalid;
+  for(size_t i=0;i<3;++i){const auto& capture=matches.matches[0].captures[i];
+    if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+  }
+  out.kind=stats_kind;out.candidates=uint64_t{1}<<(stats_kind-1);out.name_count=1;
+  out.names[0]=arguments.ranges[0];out.path=arguments.ranges[1];out.checkpoint_work=third;
+  out.path_form=context.token_at(out.path.begin).kind==ckit::token_kind::quoted?object_path::quoted:object_path::named;
+  return status::matched;
+}
 
 struct object_diagnostic_input {
   token_view cells[12]{};
@@ -3483,6 +3512,10 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   output.problem = context.subject().source;
   syntax_matches matches{};
   const bool bank_file=output.query==object_query::rs_part_bank_checkpoint||output.query==object_query::rs_part_bank_restore;
+  if(output.query==object_query::rs_part_bank_checkpoint){
+    const auto explicit_work=recognize_bank_checkpoint_work(context,begin,end,output);
+    if(explicit_work!=status::no_match)return explicit_work;
+  }
   const bool search_file=output.query==object_query::rs_checkpoint||output.query==object_query::rs_search_restore;
   const bool spr_file=output.query==object_query::rs_spr_checkpoint||output.query==object_query::rs_spr_restore||
     output.query==object_query::rs_descent_checkpoint||output.query==object_query::rs_descent_restore;

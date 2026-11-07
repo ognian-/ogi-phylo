@@ -859,6 +859,17 @@ constexpr clause rs_part_bank_file_clauses[]{
 constexpr semantic_description rs_part_bank_file_meaning{
   inputs,2,rs_part_bank_file_clauses,sizeof(rs_part_bank_file_clauses)/sizeof(*rs_part_bank_file_clauses),command_key,ckit::fact_domain::semantic
 };
+constexpr predicate bank_checkpoint_work_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint)},{0,5,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},
+   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint)},{0,5,__UINT64_MAX__,1}}
+};
+constexpr clause bank_checkpoint_work_clauses[]{
+  {bank_checkpoint_work_matches[0],4,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {bank_checkpoint_work_matches[1],4,uint16_t(object_action::output_named),0,{},false,true,0}
+};
+constexpr semantic_description bank_checkpoint_work_meaning{inputs,2,bank_checkpoint_work_clauses,2,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_search_file_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
    {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_checkpoint_continuation)}},
@@ -1443,6 +1454,7 @@ ckit::grammar::semantic_description const& object_command_semantics() noexcept {
 }
 ckit::grammar::semantic_description const& rs_command_semantics() noexcept {return rs_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_file_semantics() noexcept {return rs_part_bank_file_meaning;}
+ckit::grammar::semantic_description const& rs_part_bank_checkpoint_work_semantics() noexcept {return bank_checkpoint_work_meaning;}
 ckit::grammar::semantic_description const& text_import_semantics() noexcept {return import_meaning;}
 
 ckit::grammar::semantic_description const& control_command_semantics() noexcept {
