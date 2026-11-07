@@ -49,7 +49,22 @@ rs_local_spr_search_metrics search(prepared& p,const f::tree& t,const f::data& d
    b::verify(*best,truth.best,d);REQUIRE360(m.donors==truth.donor_count&&m.best_donor==truth.best_donor&&m.moves_scored==truth.moves&&m.strict_steps==truth.steps);
    REQUIRE360(m.rng_draws==truth.draws&&m.next_rng_state==truth.rng&&m.attempted_rng_state==truth.rng&&m.start_duplicates==truth.start_duplicates&&m.endpoint_duplicates==truth.endpoint_duplicates);
    REQUIRE360(m.sweeps_completed==truth.sweeps&&m.endpoint_materializations==truth.materializations&&m.endpoint_verifications==truth.materializations);
-   for(unsigned i=0;i<l.starts;++i){const auto& a=m.start[i];const auto& z=truth.starts[i];REQUIRE360(a.verified&&a.completed==z.completed&&a.plateau==z.plateau&&a.perturbations==z.perturbations&&a.moves_scored==z.moves&&a.strict_steps==z.steps);
+   for(unsigned i=0;i<l.starts;++i){const auto& a=m.start[i];const auto& z=truth.starts[i];
+    if(!(a.verified&&a.completed==z.completed&&a.plateau==z.plateau&&a.perturbations==z.perturbations&&a.moves_scored==z.moves&&a.strict_steps==z.steps&&a.initial_rng_state==z.initial&&a.attempted_rng_state==z.attempted&&a.next_rng_state==z.next&&a.rng_draws==z.draws&&a.score==z.value.total&&a.ua_score==z.value.ua)){
+     fprintf(stderr,"protected360 start mismatch phase=%s ordinal=%u actual_ordinal=%llu binding_count=%u seed=%llu starts=%llu sweeps=%llu perturbations=%llu flat=%u part=0x%016llx\n",
+      f::phase,i,(unsigned long long)a.ordinal,marks.count,(unsigned long long)seed,(unsigned long long)l.starts,(unsigned long long)l.max_sweeps,(unsigned long long)l.perturbations,unsigned(d.flat),(unsigned long long)old::members(t,t.part));
+     for(unsigned k=0;k<marks.count;++k)fprintf(stderr,"protected360 binding[%u]=0x%016llx\n",k,(unsigned long long)marks.sets[k]);
+     fprintf(stderr,"protected360 actual verified=%u completed=%u plateau=%u no_eligible=%u perturbations=%llu moves=%llu steps=%llu duplicate_of=%llu start_duplicate=%u endpoint_duplicate=%u donor=%llu\n",
+      unsigned(a.verified),unsigned(a.completed),unsigned(a.plateau),unsigned(a.no_eligible),(unsigned long long)a.perturbations,(unsigned long long)a.moves_scored,(unsigned long long)a.strict_steps,(unsigned long long)a.duplicate_of,unsigned(a.start_duplicate),unsigned(a.endpoint_duplicate),(unsigned long long)a.donor);
+     fprintf(stderr,"protected360 oracle verified=1 completed=%u plateau=%u perturbations=%llu moves=%llu steps=%llu duplicate_of=%llu start_duplicate=%u endpoint_duplicate=%u donor=%llu\n",
+      unsigned(z.completed),unsigned(z.plateau),(unsigned long long)z.perturbations,(unsigned long long)z.moves,(unsigned long long)z.steps,(unsigned long long)z.duplicate,unsigned(z.start_duplicate),unsigned(z.endpoint_duplicate),(unsigned long long)z.donor);
+     fprintf(stderr,"protected360 actual rng initial=%llu attempted=%llu next=%llu draws=%llu total=%llu ua=%llu\nprotected360 oracle rng initial=%llu attempted=%llu next=%llu draws=%llu total=%llu ua=%llu\n",
+      (unsigned long long)a.initial_rng_state,(unsigned long long)a.attempted_rng_state,(unsigned long long)a.next_rng_state,(unsigned long long)a.rng_draws,(unsigned long long)a.score,(unsigned long long)a.ua_score,
+      (unsigned long long)z.initial,(unsigned long long)z.attempted,(unsigned long long)z.next,(unsigned long long)z.draws,(unsigned long long)z.value.total,(unsigned long long)z.value.ua);
+     fprintf(stderr,"protected360 protection relevant=%llu initial_raw=%llu initial_eligible=%llu current_raw=%llu current_eligible=%llu counts_complete=%u\n",
+      (unsigned long long)p.p.protection.relevant,(unsigned long long)p.p.protection.initial_raw_moves,(unsigned long long)p.p.protection.initial_eligible_moves,(unsigned long long)m.protection.current_raw_moves,(unsigned long long)m.protection.current_eligible_moves,unsigned(m.protection.counts_complete));fflush(stderr);
+    }
+    REQUIRE360(a.verified&&a.completed==z.completed&&a.plateau==z.plateau&&a.perturbations==z.perturbations&&a.moves_scored==z.moves&&a.strict_steps==z.steps);
     REQUIRE360(a.initial_rng_state==z.initial&&a.attempted_rng_state==z.attempted&&a.next_rng_state==z.next&&a.rng_draws==z.draws&&a.score==z.value.total&&a.ua_score==z.value.ua);}}
   else{REQUIRE360(status==rs_local_spr_outcome::retained_incomplete&&!m.completed);uint64_t completed_rng=seed;auto expected=t;auto expected_value=b::score(t,d);bool prefix_ended{};
    for(unsigned i=0;i<m.starts_attempted&&i<16;++i){if(m.start[i].verified){REQUIRE360(!prefix_ended);const auto& independent=truth.starts[i];completed_rng=independent.next;
