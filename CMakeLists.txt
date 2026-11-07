@@ -1398,6 +1398,27 @@ endif()
 if(BUILD_TESTING AND TARGET test_rs_part_preparation_reuse)
   set_tests_properties(test_rs_part_preparation_reuse PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
 endif()
+
+# C325 independently authored local-context SPR and persistent BANK owners.
+foreach(_local357_test test_rs_local_spr test_larch3_rs_local_spr
+    test_larch3_rs_bank_array_ownership)
+  if(TARGET ${_local357_test})
+    set_tests_properties(${_local357_test} PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+  endif()
+endforeach()
+if(TARGET test_larch3_rs_bank_array_ownership)
+  target_link_options(test_larch3_rs_bank_array_ownership PRIVATE "LINKER:--wrap=malloc")
+endif()
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND
+   TARGET test_larch3_rs_local_spr)
+  add_test(NAME test_larch3_rs_local_spr_cli
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_local_spr_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>"
+      --fixture "$<TARGET_FILE:test_larch3_rs_local_spr>"
+      --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  set_tests_properties(test_larch3_rs_local_spr_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
+endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_preparation_reuse)
   set_tests_properties(test_larch3_rs_preparation_reuse PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
   if(Python3_Interpreter_FOUND AND TARGET larch3)
