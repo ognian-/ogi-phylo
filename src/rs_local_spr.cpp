@@ -1131,7 +1131,12 @@ rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr& prepared,uint64_t see
         if(!counted||!complete){if(trial_limited)cause=rs_local_spr_search_stop::trial_limit;return stopped();}
         ++report.sweeps_completed;++row.sweeps;
       }
-      if(cut==none){row.completed=row.plateau=true;row.no_eligible=!current.eligible_moves();break;}
+      if(cut==none){
+        row.completed=true;row.no_eligible=!current.eligible_moves();
+        // A completed empty protected domain has no eligible descent plateau.
+        // Keep the older unrestricted report convention for existing callers.
+        row.plateau=!current.protection.enabled||!row.no_eligible;break;
+      }
       if(!rebuild(false,{cut,target}))return stopped();
       total=best;row.contextual_total=total;++report.strict_steps;++row.strict_steps;
       if(!intern(true,current_key))return stopped();
