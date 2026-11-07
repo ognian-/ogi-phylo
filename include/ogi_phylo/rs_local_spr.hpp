@@ -15,6 +15,13 @@ struct rs_local_spr_limits {
   uint64_t max_nodes{100000},max_moves{100000000},max_trials{100000000};
 };
 struct rs_local_spr_pair {uint64_t cut{__UINT64_MAX__},target{__UINT64_MAX__};};
+struct rs_local_spr_protection_metrics {
+  uint64_t requested{},unique{},relevant{},trivial{};
+  uint64_t initial_raw_moves{},initial_eligible_moves{},current_raw_moves{},current_eligible_moves{};
+  uint64_t rebuilds{},pair_tests{},excluded_pairs{};
+  uint64_t work{},binding_work{},index_work{},count_work{},copy_bytes{},capacity_bytes{};
+  bool enabled{},bound{},counts_complete{},raw_empty{},no_eligible{},cancelled{};
+};
 struct rs_local_spr_preparation_metrics {
   rs_status status{rs_status::unavailable};
   uint64_t anchor_cut{},nodes{},leaves{},classes{},sites{},cuts{},moves{};
@@ -22,6 +29,7 @@ struct rs_local_spr_preparation_metrics {
   // derived numerical stores are not input/topology copies.
   uint64_t work{},copy_bytes{},tile_classes{},scratch_bytes{};
   bool prepared{},cancelled{};
+  rs_local_spr_protection_metrics protection{};
 };
 struct rs_local_spr_score_metrics {
   rs_status status{rs_status::unavailable};rs_local_spr_pair pair{};
@@ -37,6 +45,7 @@ struct rs_local_spr_metrics {
   uint64_t cuts_completed{},moves_scored{},tiles{},frozen_cells{},patched_cells{},reused_rows{};
   uint64_t materialized_nodes{},topology_copy_bytes{},score{},ua_score{};
   bool prepared{},retained{},retained_is_seed{},completed{},improved{},no_eligible{},cancelled{};
+  rs_local_spr_protection_metrics protection{};
 };
 // One exact immutable context/local topology with serial reusable scratch.
 // The supplied budgets and source/observation allocator/provider domains
@@ -53,6 +62,8 @@ class rs_local_spr {
   static bool valid_output(const state&,const load_options&,error&) noexcept;
   static bool emit_state(const state&,rs_local_spr_pair,rs_fold&,const load_options&,
       rs_context_limits,uint64_t& work,bool& cancelled,rs_joint_metrics&,error&) noexcept;
+  bool initialize_selected(const rs_context&,const uint64_t*,size_t,bool,memory_budget&,memory_budget&,
+      rs_local_spr_limits,rs_local_spr_preparation_metrics&,error&) noexcept;
  public:
   rs_local_spr() noexcept=default;
   ~rs_local_spr();
@@ -60,6 +71,9 @@ class rs_local_spr {
   rs_local_spr& operator=(const rs_local_spr&)=delete;
   bool initialize(const rs_context&,memory_budget& owner,memory_budget& scratch,
       rs_local_spr_limits,rs_local_spr_preparation_metrics&,error&) noexcept;
+  bool initialize_protected(const rs_context&,const uint64_t* current_carrier_cuts,size_t count,
+      memory_budget& owner,memory_budget& scratch,rs_local_spr_limits,
+      rs_local_spr_preparation_metrics&,error&) noexcept;
   bool usable() const noexcept;
   bool inspect(rs_local_spr_preparation_metrics&,error&) const noexcept;
   // Stable original source cut/target ID order. Identity is not a legal pair.

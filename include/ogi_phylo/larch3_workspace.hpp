@@ -3008,7 +3008,7 @@ class workspace {
   rs_local_spr_outcome create_rs_locus_search_selected(const char*,rs_fold_handle,
       rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t,uint64_t,
       rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_search_report&,
-      resident_rs_locus_round_report*,error&) noexcept;
+      resident_rs_locus_round_report*,error&,bool protected_mode=false) noexcept;
   bool prepare_rs_sampled_round(const char*,const rs_fold&,uint64_t,uint64_t,uint64_t,uint64_t,
       rs_part_joint_limits,rs_sampled_prepared&,resident_rs_sampled_round_report&,error&,
       const rs_search_seed_witness* seed_witness=nullptr) noexcept;
@@ -3512,6 +3512,9 @@ class workspace {
       rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t slot,uint64_t seed,
       rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_search_report&,error&) noexcept;
   rs_local_spr_outcome create_rs_locus_round(const char*,rs_fold_handle,
+      rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t slot,uint64_t seed,
+      rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_round_report&,error&) noexcept;
+  rs_local_spr_outcome create_rs_locus_round_protected(const char*,rs_fold_handle,
       rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t slot,uint64_t seed,
       rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_round_report&,error&) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,

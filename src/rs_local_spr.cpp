@@ -4,6 +4,7 @@
 #include "rs_fold_internal.hpp"
 #include "rs_spr_internal.hpp"
 #include "rs_envelope_internal.hpp"
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -68,12 +69,233 @@ struct rs_local_spr::state {
   buffer<rs_context_detail::message> compact;
   buffer<cost_row> raw,frozen,prune;
   buffer<uint64_t> targets,totals;
+  // The immutable complete member descriptor scopes every per-call key bank.
+  // Dynamic node sets/nearest ancestry belong only to the current local tree.
+  buffer<uint64_t> bound_cuts,bound_offsets,bound_members,protected_sets,protected_order;
+  buffer<uint64_t> node_sets,protected_ancestor,eligible_counts;
+  buffer<uint8_t> protection_marks;
+  uint64_t protection_words{};
+  rs_local_spr_protection_metrics protection{};
   rs_local_spr_preparation_metrics metrics{};
   bool ready{};
   explicit state(memory_budget& owned,memory_budget& work) noexcept
     :owner{&owned},scratch{&work},tree{owned},order{owned},enter{owned},leave{owned},subtree{owned},path{work,true},
      patched{work,true},compact{work,true},raw{work,true},frozen{work,true},prune{work,true},
-     targets{work,true},totals{work,true}{}
+     targets{work,true},totals{work,true},bound_cuts{owned},bound_offsets{owned},bound_members{owned},
+     protected_sets{owned},protected_order{owned},node_sets{work,true},protected_ancestor{work,true},
+     eligible_counts{work,true},protection_marks{work,true}{}
+  rs_local_spr_protection_metrics protection_observation() const noexcept {
+    auto result=protection;result.work=result.binding_work+result.index_work+result.count_work;return result;
+  }
+  struct protection_scope {
+    const state& source;rs_local_spr_protection_metrics& output;rs_local_spr_protection_metrics before{};
+    protection_scope(const state& s,rs_local_spr_protection_metrics& out,bool include_preparation=false) noexcept
+      :source{s},output{out},before{include_preparation?rs_local_spr_protection_metrics{}:s.protection_observation()}{}
+    ~protection_scope(){
+      output=source.protection_observation();
+      output.work-=before.work;output.binding_work-=before.binding_work;output.index_work-=before.index_work;
+      output.count_work-=before.count_work;output.rebuilds-=before.rebuilds;output.pair_tests-=before.pair_tests;
+      output.excluded_pairs-=before.excluded_pairs;output.copy_bytes-=before.copy_bytes;
+    }
+  };
+  uint64_t eligible_moves() const noexcept {
+    return protection.enabled?protection.current_eligible_moves:metrics.moves;
+  }
+  uint64_t cut_moves(uint64_t cut) const noexcept {
+    return protection.relevant?eligible_counts[size_t(cut)]:tree.nodes.size()-subtree[size_t(cut)]-2;
+  }
+  bool preserves(uint64_t cut,uint64_t target) const noexcept {
+    return !protection.relevant||rs_spr_detail::preserves_clades(protected_ancestor[size_t(cut)],
+      protected_ancestor[size_t(target)],cut,target,enter.data(),leave.data());
+  }
+  bool admitted(uint64_t cut,uint64_t target,meter& work,bool& allowed) noexcept {
+    allowed=true;if(!protection.relevant)return true;
+    phase_charge phase{work.work,protection.count_work};
+    if(!work.take()){protection.cancelled|=work.cancelled;return false;}
+    ++protection.pair_tests;allowed=preserves(cut,target);if(!allowed)++protection.excluded_pairs;return true;
+  }
+  bool protection_capacity(error& err) noexcept {
+    uint64_t words{};
+    const uint64_t capacities[]{bound_cuts.capacity(),bound_offsets.capacity(),bound_members.capacity(),
+      protected_sets.capacity(),protected_order.capacity(),node_sets.capacity(),protected_ancestor.capacity(),eligible_counts.capacity()};
+    for(const auto capacity:capacities)if(!add(words,capacity,err))return false;
+    return (checked_mul(words,sizeof(uint64_t),protection.capacity_bytes)&&
+      checked_add(protection.capacity_bytes,protection_marks.capacity(),protection.capacity_bytes))||
+      fail(err,errc::overflow,0,"RS local protection capacity overflows");
+  }
+  bool rebuild_protection(meter& work) noexcept {
+    if(!protection.enabled)return true;
+    protection.counts_complete=protection.raw_empty=protection.no_eligible=false;
+    protection.current_raw_moves=protection.current_eligible_moves=0;
+    const auto completed=[&]() noexcept {
+      if(!protection.relevant){
+        if(!work.take(0))return false;
+        protection.current_raw_moves=protection.current_eligible_moves=metrics.moves;
+        protection.counts_complete=true;protection.raw_empty=protection.no_eligible=!metrics.moves;
+        ++protection.rebuilds;return true;
+      }
+      {
+        phase_charge phase{work.work,protection.index_work};
+        for(auto& word:node_sets){if(!work.take())return false;word=0;}
+        for(auto& marked:protection_marks){if(!work.take())return false;marked=0;}
+        for(size_t id=tree.nodes.size();id-- >0;){
+          if(!work.take())return false;
+          const auto& node=tree.nodes[id];const auto first=id*size_t(protection_words);
+          if(node.logical_leaf!=none){
+            size_t lo{},hi=tree.members.size();
+            while(lo<hi){if(!work.take())return false;const auto mid=lo+(hi-lo)/2;
+              if(tree.members[mid]<node.logical_leaf)lo=mid+1;else hi=mid;}
+            if(lo==tree.members.size()||tree.members[lo]!=node.logical_leaf)
+              return fail(work.err,errc::invalid_graph,node.logical_leaf,"RS local protection leaf identity differs");
+            node_sets[first+lo/64]=uint64_t{1}<<(lo%64);
+          }else for(uint64_t side=0;side<node.child_count;++side){
+            const auto child=tree.children[size_t(node.children_begin+side)];
+            for(uint64_t word=0;word<protection_words;++word){
+              if(!work.take())return false;
+              const auto value=node_sets[size_t(child*protection_words+word)];
+              if(node_sets[first+size_t(word)]&value)return fail(work.err,errc::invalid_graph,id,"RS local protection child sets overlap");
+              node_sets[first+size_t(word)]|=value;
+            }
+          }
+        }
+        uint64_t found{};
+        for(size_t id=0;id<tree.nodes.size();++id){
+          size_t lo{},hi=protected_order.size();
+          while(lo<hi){
+            const auto mid=lo+(hi-lo)/2,set=protected_order[mid];int comparison{};
+            for(uint64_t word=0;word<protection_words;++word){
+              if(!work.take())return false;
+              const auto a=node_sets[id*size_t(protection_words)+size_t(word)],b=protected_sets[size_t(set*protection_words+word)];
+              if(a!=b){comparison=a<b?-1:1;break;}
+            }
+            if(!comparison){protection_marks[id]=1;++found;break;}
+            if(comparison<0)hi=mid;else lo=mid+1;
+          }
+          if(!work.take())return false;
+          protected_ancestor[id]=id?(protection_marks[size_t(tree.nodes[id].parent)]?
+            tree.nodes[id].parent:protected_ancestor[size_t(tree.nodes[id].parent)]):none;
+        }
+        if(found!=protection.relevant)return fail(work.err,errc::invalid_graph,found,"RS local move lost an exact protected clade");
+      }
+      uint64_t eligible{},raw_total{};
+      {
+        phase_charge phase{work.work,protection.count_work};
+        for(auto& count:eligible_counts)count=0;
+        for(auto cut:order){
+          if(!work.take())return false;
+          if(!cut)continue;
+          uint64_t raw_count{};
+          for(auto target:order){
+            if(!work.take())return false;
+            if(!legal(cut,target))continue;
+            ++raw_count;if(!add(raw_total,1,work.err))return false;
+            ++protection.pair_tests;
+            if(preserves(cut,target)){++eligible_counts[size_t(cut)];if(!add(eligible,1,work.err))return false;}
+            else ++protection.excluded_pairs;
+          }
+          if(raw_count!=tree.nodes.size()-subtree[size_t(cut)]-2)
+            return fail(work.err,errc::invalid_graph,cut,"RS protected raw cut geometry disagrees");
+        }
+        if(raw_total!=metrics.moves)return fail(work.err,errc::invalid_graph,raw_total,"RS protected raw neighborhood count differs");
+        if(!work.take(0))return false;
+      }
+      protection.current_raw_moves=metrics.moves;protection.current_eligible_moves=eligible;
+      protection.counts_complete=true;protection.raw_empty=!metrics.moves;protection.no_eligible=!eligible;
+      ++protection.rebuilds;return true;
+    }();
+    protection.cancelled|=work.cancelled;return completed;
+  }
+  bool prepare_protection_storage(meter& work) noexcept {
+    if(!protection.relevant)return rebuild_protection(work);
+    uint64_t cells{};
+    if(!checked_mul(tree.nodes.size(),protection_words,cells)||cells>__SIZE_MAX__)
+      return fail(work.err,errc::overflow,0,"RS local protection plane extent overflows");
+    if(!node_sets.resize(size_t(cells),work.err)||!protected_ancestor.resize(tree.nodes.size(),work.err)||
+       !eligible_counts.resize(tree.nodes.size(),work.err)||!protection_marks.resize(tree.nodes.size(),work.err))return false;
+    return protection_capacity(work.err)&&rebuild_protection(work);
+  }
+  bool bind_protection(const uint64_t* cuts,size_t count,meter& work) noexcept {
+    protection.enabled=true;protection.requested=count;
+    const auto owner_copies=owner->tracked_copy_bytes(),scratch_copies=scratch->tracked_copy_bytes();
+    const auto bound=[&]() noexcept {
+      {
+        phase_charge phase{work.work,protection.binding_work};
+        if(count&&!cuts)return fail(work.err,errc::invalid_graph,0,"RS local protection cut span is absent");
+        if(!checked_add(tree.members.size(),63,protection_words))return fail(work.err,errc::overflow,0,"RS local protection word count overflows");
+        protection_words/=64;
+        if(!bound_cuts.reserve(count,work.err)||!bound_offsets.push(0,work.err))return false;
+        for(size_t i=0;i<count;++i){if(!work.take()||!bound_cuts.push(cuts[i],work.err))return false;owner->note_copy(sizeof(uint64_t));}
+        const auto compare=[](void* opaque,uint64_t a,uint64_t b,int& order) noexcept {
+          auto& meter=*static_cast<rs_context_detail::meter*>(opaque);if(!meter.take())return false;order=a<b?-1:a>b?1:0;return true;};
+        if(!ogi::fallible_sort_u64(bound_cuts.data(),bound_cuts.size(),compare,&work))return false;
+        const auto* source=context.carrier_view(work.err);if(!source)return false;
+        buffer<uint64_t> words{*scratch,true};if(!words.resize(size_t(protection_words),work.err))return false;
+        size_t kept{};uint64_t last=none;
+        for(size_t i=0;i<bound_cuts.size();++i){
+          const auto cut=bound_cuts[i];if(i&&cut==last)continue;last=cut;
+          if(!work.take())return false;
+          const auto* node=source->node(cut);if(!node)return fail(work.err,errc::invalid_graph,cut,"RS local protection cut is not current");
+          for(auto& word:words){if(!work.take())return false;word=0;}
+          const auto members_begin=bound_members.size();
+          uint64_t overlap{},members{};auto cursor=source->begin_clade(cut);uint64_t rank{};
+          while(source->next_clade(cursor,rank)){
+            if(!work.take()||!bound_members.push(rank,work.err))return false;
+            owner->note_copy(sizeof(uint64_t));++members;size_t lo{},hi=tree.members.size();
+            while(lo<hi){if(!work.take())return false;const auto mid=lo+(hi-lo)/2;
+              if(tree.members[mid]<rank)lo=mid+1;else hi=mid;}
+            if(lo<tree.members.size()&&tree.members[lo]==rank){++overlap;words[lo/64]|=uint64_t{1}<<(lo%64);}
+          }
+          if(members!=node->clade.count||!members)return fail(work.err,errc::invalid_graph,cut,"RS local protection clade members differ");
+          // Distinct carrier cuts can have identical logical clades (for
+          // example along an outside unary chain). Bind full sets once,
+          // retaining the first sorted-cut representative without hash
+          // authority or a borrowed source-member span.
+          bool duplicate{};
+          for(size_t previous=0;previous<kept&&!duplicate;++previous){
+            if(!work.take())return false;
+            const auto begin=bound_offsets[previous],end=bound_offsets[previous+1];
+            if(end-begin!=members)continue;
+            duplicate=true;
+            for(uint64_t member=0;member<members;++member){
+              if(!work.take())return false;
+              if(bound_members[size_t(begin+member)]!=bound_members[members_begin+size_t(member)]){
+                duplicate=false;break;
+              }
+            }
+          }
+          if(duplicate){if(!bound_members.resize(members_begin,work.err))return false;continue;}
+          bound_cuts[kept++]=cut;
+          if(!bound_offsets.push(bound_members.size(),work.err))return false;
+          owner->note_copy(sizeof(uint64_t));++protection.unique;
+          if(overlap&&overlap<tree.members.size()&&overlap!=members)
+            return fail(work.err,errc::invalid_graph,cut,"RS local protection intersects part nonlaminarly");
+          if(overlap>1&&overlap==members&&overlap<tree.members.size()){
+            for(const auto word:words){if(!work.take()||!protected_sets.push(word,work.err))return false;owner->note_copy(sizeof(uint64_t));}
+            if(!protected_order.push(protection.relevant++,work.err))return false;
+          }else ++protection.trivial;
+        }
+        if(!bound_cuts.resize(kept,work.err))return false;
+        struct set_ordering {state& s;meter& w;} ordering{*this,work};
+        const auto compare_sets=[](void* opaque,uint64_t a,uint64_t b,int& result) noexcept {
+          auto& input=*static_cast<set_ordering*>(opaque);result=0;
+          for(uint64_t word=0;word<input.s.protection_words;++word){
+            if(!input.w.take())return false;
+            const auto x=input.s.protected_sets[size_t(a*input.s.protection_words+word)],y=input.s.protected_sets[size_t(b*input.s.protection_words+word)];
+            if(x!=y){result=x<y?-1:1;break;}
+          }return true;};
+        if(!ogi::fallible_sort_u64(protected_order.data(),protected_order.size(),compare_sets,&ordering))return false;
+        protection.bound=true;
+      }
+      if(!prepare_protection_storage(work)||!protection_capacity(work.err))return false;
+      protection.initial_raw_moves=protection.current_raw_moves;protection.initial_eligible_moves=protection.current_eligible_moves;
+      return true;
+    }();
+    protection.cancelled|=work.cancelled;
+    uint64_t copies{};
+    if(!checked_add(owner->tracked_copy_bytes()-owner_copies,scratch->tracked_copy_bytes()-scratch_copies,copies)||
+       !add(protection.copy_bytes,copies,work.err))return false;
+    return bound;
+  }
   uint64_t lookup(uint64_t source) const noexcept {
     size_t lo{},hi=order.size();
     while(lo<hi){const auto mid=lo+(hi-lo)/2;
@@ -204,7 +426,7 @@ struct rs_local_spr::state {
       for(auto cut:s.order){
         if(!work.take())return false;
         if(!cut)continue;
-        const auto count=s.tree.nodes.size()-s.subtree[size_t(cut)]-2;
+        const auto count=s.cut_moves(cut);
         if(!count){if(!add(report.cuts_completed,1,err))return false;continue;}
         if(report.moves_scored>=limits.max_trials){
           if(trial_limited)*trial_limited=true;
@@ -215,7 +437,10 @@ struct rs_local_spr::state {
         uint64_t used{};
         for(auto target:s.order){
           if(!work.take())return false;
-          if(s.legal(cut,target)&&used<admitted){s.targets[size_t(used)]=target;s.totals[size_t(used++)]=0;s.scratch->note_copy(sizeof(uint64_t));}
+          if(s.legal(cut,target)&&used<admitted){
+            bool allowed{};if(!s.admitted(cut,target,work,allowed))return false;
+            if(allowed){s.targets[size_t(used)]=target;s.totals[size_t(used++)]=0;s.scratch->note_copy(sizeof(uint64_t));}
+          }
         }
         if(used!=admitted)return fail(err,errc::invalid_graph,cut,"RS local SPR target count disagrees");
         if(!s.select_cut(cut,work))return false;
@@ -248,13 +473,17 @@ struct rs_local_spr::state {
         }
         if(!add(report.cuts_completed,1,err))return false;
       }
-      if(report.moves_scored!=s.metrics.moves||report.cuts_completed!=s.metrics.cuts)
+      if(report.moves_scored!=s.eligible_moves()||report.cuts_completed!=s.metrics.cuts)
         return fail(err,errc::invalid_graph,0,"RS local SPR complete neighborhood coverage disagrees");
       return work.take(0);
     }();
   }
   bool adopt(const rs_materialize_detail::tree& candidate,rs_local_spr_limits limits,meter& work) noexcept {
     const auto n=tree.nodes.size(),leaves=tree.members.size();
+    if(protection.enabled){
+      protection.counts_complete=protection.raw_empty=protection.no_eligible=false;
+      protection.current_raw_moves=protection.current_eligible_moves=0;
+    }
     if(candidate.nodes.size()!=n||candidate.children.size()+1!=n)
       return fail(work.err,errc::invalid_graph,0,"RS local descent changed the local extent");
     for(size_t id=0;id<n;++id){
@@ -332,7 +561,7 @@ struct rs_local_spr::state {
     if(!checked_mul(n,sizeof(rs_context_detail::fixed_node),copied)||
        !checked_mul(n-1,sizeof(uint64_t),edges)||!checked_add(copied,edges,copied))
       return fail(work.err,errc::overflow,0,"RS local descent topology copy count overflows");
-    owner->note_copy(copied);return work.take(0);
+    owner->note_copy(copied);return work.take(0)&&rebuild_protection(work);
   }
   bool key_into(buffer<uint64_t>& key,memory_budget& memory,meter& work) noexcept {
     key.clear();path.clear();if(!path.push(0,work.err))return false;
@@ -382,6 +611,16 @@ bool rs_local_spr::inspect(rs_local_spr_preparation_metrics& report,error& err) 
 }
 bool rs_local_spr::initialize(const rs_context& context,memory_budget& owner,memory_budget& scratch,
     rs_local_spr_limits limits,rs_local_spr_preparation_metrics& report,error& err) noexcept {
+  return initialize_selected(context,nullptr,0,false,owner,scratch,limits,report,err);
+}
+bool rs_local_spr::initialize_protected(const rs_context& context,const uint64_t* cuts,size_t count,
+    memory_budget& owner,memory_budget& scratch,rs_local_spr_limits limits,
+    rs_local_spr_preparation_metrics& report,error& err) noexcept {
+  return initialize_selected(context,cuts,count,true,owner,scratch,limits,report,err);
+}
+bool rs_local_spr::initialize_selected(const rs_context& context,const uint64_t* cuts,size_t count,bool protected_mode,
+    memory_budget& owner,memory_budget& scratch,rs_local_spr_limits limits,
+    rs_local_spr_preparation_metrics& report,error& err) noexcept {
   report={};err={};
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS local SPR initialized twice");}
   attempted_=true;meter work{limits.kernel,report.work,report.cancelled,err};
@@ -457,10 +696,13 @@ bool rs_local_spr::initialize(const rs_context& context,memory_budget& owner,mem
        !s.frozen.resize(size_t(cells),err)||!s.prune.resize(size_t(cells),err))return false;
     uint64_t explicit_copies{};
     if(!checked_mul(n,4*sizeof(uint64_t),explicit_copies))return fail(err,errc::overflow,0,"RS local SPR copy count overflows");
-    owner.note_copy(explicit_copies);report.scratch_bytes=scratch.current()-scratch_begin;
+    owner.note_copy(explicit_copies);s.metrics=report;
+    if(protected_mode&&!s.bind_protection(cuts,count,work))return false;
+    report.scratch_bytes=scratch.current()-scratch_begin;
     if(!work.take(0))return false;
     report.prepared=true;report.status=rs_status::ready;s.metrics=report;s.ready=true;return true;
   }();
+  if(data_)report.protection=data_->protection_observation();
   if(!prepared&&data_){data_->~state();owner.deallocate(data_);data_=nullptr;}
   if(!checked_add(owner.tracked_copy_bytes()-owned_copies,scratch.tracked_copy_bytes()-scratch_copies,report.copy_bytes)){
     if(data_){data_->~state();owner.deallocate(data_);data_=nullptr;}
@@ -472,13 +714,13 @@ bool rs_local_spr::initialize(const rs_context& context,memory_budget& owner,mem
 }
 bool rs_local_spr::pair_at(uint64_t ordinal,rs_local_spr_pair& out,error& err) const noexcept {
   err={};
-  if(!usable()||ordinal>=data_->metrics.moves)return fail(err,errc::invalid_graph,ordinal,"RS local SPR pair ordinal is unavailable");
-  const auto& s=*data_;const auto n=s.tree.nodes.size();
+  if(!usable()||ordinal>=data_->eligible_moves())return fail(err,errc::invalid_graph,ordinal,"RS local SPR pair ordinal is unavailable");
+  const auto& s=*data_;
   for(auto cut:s.order){
     if(!cut)continue;
-    const auto count=n-s.subtree[size_t(cut)]-2;
+    const auto count=s.cut_moves(cut);
     if(ordinal>=count){ordinal-=count;continue;}
-    for(auto target:s.order)if(s.legal(cut,target)){
+    for(auto target:s.order)if(s.legal(cut,target)&&s.preserves(cut,target)){
       if(!ordinal){out={s.tree.nodes[size_t(cut)].source,s.tree.nodes[size_t(target)].source};return true;}
       --ordinal;
     }
@@ -499,6 +741,8 @@ bool rs_local_spr::score_pair(rs_local_spr_pair pair,rs_context_limits limits,
     if(s.metrics.classes>limits.max_classes)return fail(err,errc::resource_limit,s.metrics.classes,"RS local SPR query class limit reached");
     const auto cut=s.lookup(pair.cut),target=s.lookup(pair.target);
     if(cut==none||target==none||!s.legal(cut,target))return fail(err,errc::invalid_graph,pair.cut,"RS local SPR pair is not legal in this local domain");
+    bool allowed{};if(!s.admitted(cut,target,work,allowed))return false;
+    if(!allowed)return fail(err,errc::invalid_graph,pair.cut,"RS local SPR pair removes a protected clade");
     if(!s.select_cut(cut,work))return false;
     uint64_t total{};
     for(uint64_t first=0;first<s.metrics.classes;){
@@ -575,6 +819,7 @@ rs_local_spr_outcome rs_local_spr::sweep(rs_fold& destination,const load_options
   }
   auto& s=*data_;const auto* source=s.context.carrier_view(err);if(!source)return report.outcome;
   if(!valid_output(s,output,err))return report.outcome;
+  state::protection_scope protection_observation{s,report.protection};
   meter work{limits.kernel,report.work,report.cancelled,err};uint64_t best{};
   uint64_t chosen_cut=none,chosen_target=none;
   bool seed_verified{};
@@ -610,7 +855,7 @@ rs_local_spr_outcome rs_local_spr::sweep(rs_fold& destination,const load_options
     report.search_work=report.work-search_begin;return complete;
   }();
   if(!searched)return stopped();
-  report.selected={chosen_cut,chosen_target};report.no_eligible=!s.metrics.moves;
+  report.selected={chosen_cut,chosen_target};report.no_eligible=!s.eligible_moves();
   if(chosen_cut==none){
     if(!destination.share_from(*source,err))return report.outcome;
     report.verification=report.seed_verification;report.score=report.seed_verification.score;report.ua_score=report.seed_verification.ua_score;
@@ -710,6 +955,12 @@ rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr& prepared,uint64_t see
     if(!consume(working_preparation.work)||!built)return report.outcome;
   }
   auto& current=*working.data_;
+  rs_local_spr::state::protection_scope protection_observation{current,report.protection,true};
+  if(original.protection.enabled){
+    phase_charge phase{report.work,report.start_work};
+    if(!current.bind_protection(original.bound_cuts.data(),original.bound_cuts.size(),work))return report.outcome;
+    current.protection.requested=original.protection.requested;
+  }
   rs_materialize_detail::tree next{control};
   if(!next.nodes.reserve(n,err)||!next.children.reserve(n-1,err))return report.outcome;
   auto* allocation=control.allocate(sizeof(rs_local_spr_collection::state),err);if(!allocation)return report.outcome;
@@ -814,20 +1065,22 @@ rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr& prepared,uint64_t see
     row.attempted=true;++report.starts_attempted;
     if(!rebuild(true,{}))return stopped();
     if(start)for(uint64_t step=0;step<limits.perturbations;++step){
-      if(!current.metrics.moves)break;
+      if(!current.eligible_moves())break;
       rs_local_spr_pair selected{};
       {
         phase_charge phase{report.work,report.start_work};uint64_t ordinal{};
-        if(!work.take()||!rs_spr_detail::draw_ordinal(rng,current.metrics.moves,ordinal,draws,rng,work))return stopped();
+        if(!work.take()||!rs_spr_detail::draw_ordinal(rng,current.eligible_moves(),ordinal,draws,rng,work))return stopped();
         bool found{};
         for(auto cut:current.order){
           if(!work.take())return stopped();
           if(!cut)continue;
-          const auto count=n-current.subtree[size_t(cut)]-2;
+          const auto count=current.cut_moves(cut);
           if(ordinal>=count){ordinal-=count;continue;}
           for(auto target:current.order){
             if(!work.take())return stopped();
             if(current.legal(cut,target)){
+              bool allowed{};if(!current.admitted(cut,target,work,allowed))return stopped();
+              if(!allowed)continue;
               if(!ordinal){selected={current.tree.nodes[size_t(cut)].source,current.tree.nodes[size_t(target)].source};found=true;break;}
               --ordinal;
             }
@@ -878,7 +1131,7 @@ rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr& prepared,uint64_t see
         if(!counted||!complete){if(trial_limited)cause=rs_local_spr_search_stop::trial_limit;return stopped();}
         ++report.sweeps_completed;++row.sweeps;
       }
-      if(cut==none){row.completed=row.plateau=true;row.no_eligible=!current.metrics.moves;break;}
+      if(cut==none){row.completed=row.plateau=true;row.no_eligible=!current.eligible_moves();break;}
       if(!rebuild(false,{cut,target}))return stopped();
       total=best;row.contextual_total=total;++report.strict_steps;++row.strict_steps;
       if(!intern(true,current_key))return stopped();
@@ -916,7 +1169,7 @@ rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr& prepared,uint64_t see
     }
     active=nullptr;
   }
-  observe();report.no_eligible=!original.metrics.moves;
+  observe();report.no_eligible=!current.eligible_moves();
   report.completed=!capped;report.stop=capped?rs_local_spr_search_stop::sweep_limit:rs_local_spr_search_stop::none;
   report.outcome=capped?rs_local_spr_outcome::retained_incomplete:rs_local_spr_outcome::complete;
   return report.outcome;

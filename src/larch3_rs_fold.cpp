@@ -130,7 +130,7 @@ bool conditional_update(rs_conditional_chart_update_metrics& total,const rs_cond
 }
 bool conditional_protected_cuts(const rs_conditional_chart_builder& builder,const rs_fold& carrier,
     const detail::conditional_bank_binding& bank,memory_budget& query,rs_context_limits limits,
-    uint64_t& work,bool& cancelled,buffer<uint64_t>& cuts,error& err) noexcept {
+    uint64_t& work,bool& cancelled,buffer<uint64_t>& cuts,error& err,bool all_marked=false) noexcept {
   const auto take=[&]() noexcept {return bank_work(limits,work,cancelled,err);};
   const auto push=[&](buffer<uint64_t>& values,uint64_t id) noexcept {
     if(!take()||!values.push(id,err))return false;
@@ -145,7 +145,7 @@ bool conditional_protected_cuts(const rs_conditional_chart_builder& builder,cons
     if(!take())return false;
     rs_conditional_port_metrics row{};if(!builder.inspect_port(p,row,err))return false;
     if(row.carrier_cut>=marked.size())return fail(err,errc::invalid_graph,p,"conditional mandatory clade is not current");
-    if(row.role==rs_conditional_port_role::mandatory)marked[size_t(row.carrier_cut)]=1;
+    if(all_marked||row.role==rs_conditional_port_role::mandatory)marked[size_t(row.carrier_cut)]=1;
   }
   if(bank.anchor>=marked.size())return fail(err,errc::invalid_graph,bank.anchor,"conditional BANK anchor is unavailable");
   marked[size_t(bank.anchor)]=1;
@@ -154,7 +154,7 @@ bool conditional_protected_cuts(const rs_conditional_chart_builder& builder,cons
     if(id>=marked.size())return fail(err,errc::invalid_graph,id,"conditional BANK child is unavailable");
     marked[size_t(id)]=1;
   }
-  for(uint64_t p=0;p<metrics.owner.ports;++p){
+  if(!all_marked)for(uint64_t p=0;p<metrics.owner.ports;++p){
     if(!take())return false;
     rs_conditional_port_metrics row{};if(!builder.inspect_port(p,row,err))return false;
     if(row.role==rs_conditional_port_role::optional&&marked[size_t(row.carrier_cut)])
@@ -444,10 +444,18 @@ rs_local_spr_outcome workspace::create_rs_locus_round(const char* destination,rs
   return create_rs_locus_search_selected(destination,source_handle,builder_handle,selector,selected_slot,seed,
     limits,result,report.search,&report,err);
 }
+rs_local_spr_outcome workspace::create_rs_locus_round_protected(const char* destination,rs_fold_handle source_handle,
+    rs_conditional_chart_builder_handle builder_handle,rs_part_anchor_selector selector,uint64_t selected_slot,
+    uint64_t seed,rs_local_spr_search_limits limits,rs_fold_handle& result,
+    resident_rs_locus_round_report& report,error& err) noexcept {
+  report={};
+  return create_rs_locus_search_selected(destination,source_handle,builder_handle,selector,selected_slot,seed,
+    limits,result,report.search,&report,err,true);
+}
 rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* destination,rs_fold_handle source_handle,
     rs_conditional_chart_builder_handle builder_handle,rs_part_anchor_selector selector,uint64_t selected_slot,
     uint64_t seed,rs_local_spr_search_limits limits,rs_fold_handle& result,
-    resident_rs_locus_search_report& report,resident_rs_locus_round_report* round,error& err) noexcept {
+    resident_rs_locus_search_report& report,resident_rs_locus_round_report* round,error& err,bool protected_mode) noexcept {
   using access=rs_conditional_chart_detail::configuration_access;
   report={};report.source=source_handle;report.builder=builder_handle;report.slot=selected_slot;
   report.anchor_cut=report.part_cut=__UINT64_MAX__;report.anchor_leaves=selector.leaves;
@@ -536,10 +544,19 @@ rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* dest
     const auto* part=source->node(report.part_cut);
     if(!part||part->clade.count>options_.max_search_leaves)return fail(err,errc::resource_limit,report.part_cut,"RS local search selected child exceeds the leaf limit");
     report.part_leaves=part->clade.count;::ogi_phylo::rs_context context{};rs_local_spr problem{};
+    buffer<uint64_t> protected_cuts{query,true};
+    if(protected_mode){
+      const auto before=report.work;
+      const bool collected=conditional_protected_cuts(builder.value,*source,binding,query,kernel,
+        report.work,report.cancelled,protected_cuts,err,true);
+      report.selector_work+=report.work-before;if(!collected)return false;
+    }
     const bool contextual=context.initialize(*source,report.part_cut,context_memory,scratch,remaining(),report.context,err);
     if(!consume(report.context.work,report.context_work)||!contextual)return false;
     auto preparation=limits.local;preparation.kernel=remaining();
-    const bool prepared=problem.initialize(context,owner_memory,scratch,preparation,report.preparation,err);
+    const bool prepared=protected_mode?
+      problem.initialize_protected(context,protected_cuts.data(),protected_cuts.size(),owner_memory,scratch,preparation,report.preparation,err):
+      problem.initialize(context,owner_memory,scratch,preparation,report.preparation,err);
     if(!consume(report.preparation.work,report.preparation_work)||!prepared)return false;
     auto* holder_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder_allocation)return false;
     auto* holder=::new(holder_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;

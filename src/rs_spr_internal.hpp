@@ -3,6 +3,10 @@
 #include "rs_materialize_internal.hpp"
 #include <ogi_phylo/rs_spr.hpp>
 namespace ogi_phylo::rs_spr_detail {
+// Both indices name nearest PROPER protected ancestors. Exact clade bindings
+// are owned/remapped by the caller; these Euler arrays belong to CURRENT tree.
+bool preserves_clades(uint64_t a,uint64_t b,uint64_t cut,uint64_t target,
+    const uint64_t* enter,const uint64_t* leave) noexcept;
 // Existing SplitMix64/rejection stream, shared by locus selection/proposals
 // and bounded local multistarts. Empty is invalid; singleton draws no word.
 bool draw_ordinal(uint64_t& state,uint64_t bound,uint64_t& ordinal,uint64_t& draws,

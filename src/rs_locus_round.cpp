@@ -214,6 +214,14 @@ bool rs_locus_selection_index::select(uint64_t& rng_state,rs_context_limits limi
   report.status=rs_status::complete;report.completed=true;report.selected=!report.no_eligible;return true;
 }
 
+bool rs_spr_detail::preserves_clades(uint64_t a,uint64_t b,uint64_t cut,uint64_t target,
+    const uint64_t* enter,const uint64_t* leave) noexcept {
+  const auto inside=[&](uint64_t node,uint64_t root) noexcept {
+    return enter[size_t(root)]<=enter[size_t(node)]&&enter[size_t(node)]<leave[size_t(root)];
+  };
+  return (a==none||inside(target,a))&&(b==none||inside(cut,b));
+}
+
 struct rs_locus_protection::state {
   rs_fold source;fixed_tree whole;
   buffer<uint64_t> index,subtree,tin,tout,ancestor;
@@ -229,7 +237,7 @@ struct rs_locus_protection::state {
   }
   bool preserves(uint64_t cut,uint64_t target) const noexcept {
     const auto a=ancestor[size_t(cut)],b=ancestor[size_t(target)];
-    return (a==none||inside(target,a))&&(b==none||inside(cut,b));
+    return rs_spr_detail::preserves_clades(a,b,cut,target,tin.data(),tout.data());
   }
 };
 

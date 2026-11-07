@@ -30,6 +30,7 @@ struct rs_local_spr_search_metrics {
   uint64_t endpoint_materializations{},endpoint_verifications{},score{},ua_score{};
   rs_local_spr_start_metrics start[16]{};
   bool prepared{},retained{},retained_is_seed{},completed{},improved{},no_eligible{},cancelled{};
+  rs_local_spr_protection_metrics protection{};
 };
 class rs_local_spr_collection {
   struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
