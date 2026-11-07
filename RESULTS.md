@@ -1,5 +1,70 @@
 # ogi-phylo campaign results
 
+## C326 / App358 — local multistart descent and paired donor publication
+
+`rs_local_spr_multistart` preserves the prepared problem while one private local
+trajectory performs deterministic perturbations and repeated steepest strict
+SPR descent. Leaves use canonical observation ranks and internals ordered DFS
+postorder IDs; exact ordered topology keys retain child order and leaf labels.
+Only a prior identical start can reuse its deterministic trajectory. Visited
+states do not establish pruning or completion. Full u64 four-state outside
+costs, every global weighted class, checked sums and stable ties remain intact.
+The seed is freshly whole-verified, and only endpoint boundaries emit and
+whole-score new witnesses. Trial/work/key/donor/cancel interruptions retain the
+preceding verified checkpoint and completed RNG prefix; capped verified starts
+remain incomplete. Finite local completion gives no whole-SPR/global claim.
+
+The authored `rs_locus_search` command uses the existing three-name/four-value
+grammar transport and stages all retained endpoints through the current
+conditional builder PLAN/BAND and BANK constraints. Neutral/worse endpoints can
+be donors. Best output, BANK and builder publish together after all fallible
+work; any inadmissible donor rolls the batch back. Old sampling histories and
+RNG are unchanged. Shared scan/snapshot/emission leaves preserve one-sweep and
+whole-SPR consumers; the duplicate locus RNG implementation is retired.
+
+Drained real seedtree acquisition completes four starts, seven sweeps and 948
+full-pattern pairs over 597 leaves, 29,903 sites and 1,110 patterns. Start0 is a
+plateau; three perturbed starts take three strict recovery moves back to TOTAL
+1606 / UA 0. Two distinct ordered verified endpoints publish as donors, expanding BANK
+versions 2→4 and builder versions 1→3. The best retains the original seed, with no
+biological gain. Requested tile64 is clamped to tile16 by the existing builder;
+all classes remain present. Context, scratch and control owners retire to zero.
+Scratch peak is 453,600 B, key capacity 37,152 B, control peak 56,328 B and retained
+endpoint output 678,688 B; these are separate actual ownership scopes.
+
+Both new donors are persisted through the existing BANK v2 checkpoint. The held
+independent decoder extracts all four unique payloads, each independently
+preserving 17,852,091 original masks, all 1,110 classes/weights and whole weighted
+Fitch scores. The winner and both new donors score 1606 / UA 0; the prior outside
+donor scores 1613 / UA 0. Endpoint0 is distinct in ordered identity but has the
+seed's rooted unordered topology; endpoint1 has a different rooted unordered
+topology. Thus two ordered donors do not mean two new biological topologies.
+Seven fresh reload TOTAL/UA/classes rows agree and private owners drain. Fresh
+native per-class score vectors are not exported or compared.
+The extra acquisition including BANK persistence takes 1.147 s with 18,976 KiB
+child-subtree peak; this is neither isolated kernel RSS nor a timing-win claim.
+Search counters match the earlier acquisition.
+
+Release, ASan and nonrecovering UBSan each pass all 168 affected parents,
+including 49 App parents per profile, through the valid unions. Production
+commit `4ded954` and narrow authored-prefix count repair `ae59190` are integrated;
+actual failures remain preserved. Four focused C TSan parents pass in the shared
+integration. The actual ledger governs third credit after closing documents,
+audit and local commits.
+Automatic outer rebase, protected move generation, parallel starts, durable
+inner continuation, startmat acquisition, full RS and non-ML/NN parity remain
+unfinished. No successor campaign is selected here.
+
+[Source-first record](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/source-first.json),
+[Release union](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/Release-valid-pass-union.json),
+[ASan union](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/ASan-valid-pass-union.json),
+[UBSan union](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/UBSan-valid-pass-union.json),
+[science](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/science-result.json),
+[production account](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/App-production-notes.md),
+[actual ledger](../ogi-phylo-results/ten324-state.json).
+
+[Qualification](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/qualification.json).
+
 ## C325 / App357 — local SPR trials and retained BANK ownership
 
 Prepared `rs_local_spr` retains its own immutable context/backing after source

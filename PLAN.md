@@ -1,5 +1,55 @@
 # ogi-phylo / larch 3 development plan
 
+## C326 / App358 — deterministic local descent and verified endpoint donors
+
+Prepared local SPR now supports repeated steepest strict descent and bounded
+deterministic multistarts within one fixed outside context and exact local leaf
+set. Canonical local IDs and exact ordered leaf-labeled keys make ties and
+duplicate-start reuse independent of transient array IDs. Full four-state u64
+outside responses and all weighted patterns remain in scope. One private local
+topology/index owner and reusable tile scratch serve inner steps; only endpoint
+boundaries materialize and whole-score new witnesses. Interrupted work retains
+the preceding verified checkpoint and completed RNG prefix.
+
+The authored `rs_locus_search` command stages every distinct verified endpoint,
+including useful neutral/worse donors, through the existing BANK and conditional
+builder preservation rules. A forked builder, staged BANK and prepared best
+output publish at one nonfallible boundary. Failed staging rolls the batch back
+without rewriting sampling-stream RNG or accumulation history. Existing scan,
+snapshot, emission and RNG leaves are shared with their compatibility consumers.
+
+Release, ASan and nonrecovering UBSan each pass all 168 affected parents,
+including 49 App parents per profile, through the valid unions. Drained real
+seedtree acquisition keeps all 1,110 patterns over 597 leaves and 29,903 sites:
+four starts complete seven sweeps and 948 pairs, with three strict recovery
+moves after perturbations. Two distinct ordered verified endpoints expand BANK
+2→4 and builder 1→3, while the best remains the seed at TOTAL 1606 / UA 0.
+Endpoint0 has the seed's rooted unordered topology; endpoint1 differs. Requested
+tile64 is clamped to tile16 by the existing builder policy. All four unique BANK
+payloads independently preserve 17,852,091 original masks, all 1,110 weighted
+classes and whole scores; seven fresh reload TOTAL/UA/classes rows agree
+and private owners drain. Fresh native per-class score vectors are not exported
+or compared. Four focused C TSan parents pass in the shared integration. The
+actual ledger governs third credit after closing documents, audit and local
+commits. No biological gain, timing win or whole-SPR/global plateau is claimed.
+
+Remaining substantial work includes dependent-context refresh after outer
+rebase, protected local move generation, parallel starts, durable inner-search
+continuation and matched bounded startmat acquisition with both observation and
+independent Sankoff verification. Full RS/scaling and non-ML/NN larch2 parity
+remain unfinished. No successor campaign is selected here; the actual ledger
+governs credit after Root's closing audit.
+
+[Source-first record](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/source-first.json),
+[Release union](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/Release-valid-pass-union.json),
+[ASan union](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/ASan-valid-pass-union.json),
+[UBSan union](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/UBSan-valid-pass-union.json),
+[science](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/science-result.json),
+[production account](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/App-production-notes.md),
+[actual ledger](../ogi-phylo-results/ten324-state.json).
+
+[Qualification](../ogi-phylo-results/campaign326-larch358.s7nzw8l3/qualification.json).
+
 ## C325 / App357 — exact prepared local SPR
 
 An opaque prepared local SPR problem now pins its own immutable context and
