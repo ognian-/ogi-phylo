@@ -3,10 +3,12 @@
 #include <ogi_phylo/rs_chart_builder.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "larch3_rs_conditional_internal.hpp"
+#include "larch3_rs_anchor_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi_phylo/input.hpp>
 #include <ogi/load_le_u64.hpp>
+#include <ogi/owned_object_array.hpp>
 #include <ogi/io/owned_temporary_directory.hpp>
 #include <errno.h>
 #include <fcntl.h>
@@ -261,6 +263,13 @@ void withdraw_bank_preparation(rs_part_family_metrics& preparation,const error& 
 }
 }
 
+bool detail::select_part_anchor(const rs_fold& carrier,uint64_t leaves,const byte_view* descendant,
+    const rs_context_limits& limits,uint64_t& cut,uint64_t& work,uint64_t& selector_work,
+    bool& cancelled,bool joint,error& err) noexcept {
+  return ::ogi_phylo::larch3::select_part_anchor(carrier,leaves,descendant,limits,
+    cut,work,selector_work,cancelled,joint,err);
+}
+
 // The version owns stable wrappers, never workspace source handles. All old
 // and staged version allocations share this one controller limit. The roster
 // is version-owned; immutable prepared domains/contexts can span versions.
@@ -271,7 +280,13 @@ struct workspace::rs_part_bank_owner {
   };
   struct version {
     memory_budget* memory{};
+    // The callback context is this immovable version, not a caller's error or
+    // report. These fields remain live until both backing owners have retired.
+    error donor_allocation_problem{};
     rs_fold carrier{};
+    ogi::owned_object_array<rs_fold> donor_roots;
+    // Borrowed addresses into donor_roots; only initialized pins enter this
+    // contiguous table. Existing chart/session APIs consume this exact view.
     buffer<rs_fold*> donors;
     // Co-owned with these exact immutable pins. No record is serialized or
     // inferred from part/context metrics. Restored/manual donors start invalid.
@@ -280,7 +295,31 @@ struct workspace::rs_part_bank_owner {
     rs_part_family_metrics metrics{};
     uint64_t number{},cut{};
     explicit version(memory_budget& budget) noexcept:memory{&budget},donors{budget}{}
-    ~version(){for(auto* donor:donors){donor->~rs_fold();memory->deallocate(donor);}}
+    version(const version&)=delete;
+    version& operator=(const version&)=delete;
+    version(version&&)=delete;
+    version& operator=(version&&)=delete;
+    bool prepare_donors(size_t count,error& err) noexcept {
+      if(count>64)return fail(err,errc::resource_limit,count,"RS bank verified donor source ceiling reached");
+      donor_allocation_problem={};
+      const ogi::byte_callback_allocator provider{this,
+        [](void* context,size_t bytes) noexcept -> void* {
+          auto& value=*static_cast<version*>(context);
+          return value.memory->allocate(bytes,value.donor_allocation_problem);
+        },[](void* context,void* allocation) noexcept {
+          static_cast<version*>(context)->memory->deallocate(allocation);
+        }};
+      const auto allocated=donor_roots.try_allocate(count,provider);
+      if(!allocated){
+        if(donor_allocation_problem.code!=errc::none){err=donor_allocation_problem;return false;}
+        return fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::resource_limit,
+          count,"RS bank donor storage cannot be prepared");
+      }
+      // Exact capacity is known for both staged append/rebase and restoration.
+      // The budget charges this table and padded roots together, including all
+      // overlap with still-live predecessor versions.
+      return donors.reserve(count,err);
+    }
   };
   char name[64]{};
   memory_budget controller;
@@ -348,14 +387,16 @@ struct workspace::rs_part_bank_owner {
     staged=::new(allocation) version{controller};staged->cut=cut;
     if(!bank_work(kernel,report.work,report.cancelled,err)||!staged->carrier.share_from(carrier,err))return false;
     controller.note_copy(sizeof(rs_fold*));
+    const auto donor_count=(previous?previous->donors.size():size_t{0})+size_t(incoming!=nullptr);
     const auto pin=[&](const rs_fold& source,verified_whole objective) noexcept {
       if(!bank_work(kernel,report.work,report.cancelled,err))return false;
       const auto index=staged->donors.size();
       if(index>=64)return fail(err,errc::resource_limit,index,"RS bank verified donor source ceiling reached");
-      auto* donor_allocation=controller.allocate(sizeof(rs_fold),err);if(!donor_allocation)return false;
-      auto* shared=::new(donor_allocation) rs_fold{};
-      if(!shared->share_from(source,err)){shared->~rs_fold();controller.deallocate(shared);return false;}
-      if(!staged->donors.push(shared,err)){shared->~rs_fold();controller.deallocate(shared);return false;}
+      if(!index&&!staged->prepare_donors(donor_count,err))return false;
+      const auto root=staged->donor_roots.try_emplace_back();
+      if(!root)return fail(err,errc::invalid_graph,index,"RS bank donor prefix exceeds its prepared storage");
+      auto* shared=*root;
+      if(!shared->share_from(source,err)||!staged->donors.push(shared,err))return false;
       staged->donor_objectives[index]=objective;
       controller.note_copy(sizeof(rs_fold*)+sizeof(verified_whole));return true;
     };
@@ -4358,10 +4399,11 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
     for(uint64_t i=0;i<=v[3];++i){
       if(!meter.take())return false;
       rs_fold* destination=&staged->carrier;
-      if(i){auto* donor_allocation=owner->controller.allocate(sizeof(rs_fold),err);if(!donor_allocation)return false;
-        destination=::new(donor_allocation) rs_fold{};
-        if(!staged->donors.push(destination,err)){destination->~rs_fold();owner->controller.deallocate(destination);return false;}
-        owner->controller.note_copy(sizeof(rs_fold*));
+      if(i){
+        if(i==1&&!staged->prepare_donors(size_t(v[3]),err))return false;
+        const auto root=staged->donor_roots.try_emplace_back();
+        if(!root)return fail(err,errc::invalid_graph,i,"RS bank restore donor prefix exceeds its prepared storage");
+        destination=*root;
       }
       graph loaded{};const load_options graph_options{.memory=&reload_graph,.storage=limits.storage,.workers=1,
         .max_record_bytes=limits.max_record_bytes,.max_nodes=limits.max_nodes-total_nodes,.max_edges=limits.max_edges-total_edges};
@@ -4379,6 +4421,10 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
       if(!prepared||!meter.take(0))return false;
       if(destination->observations().leaf_count()!=v[10]||destination->observations().site_count()!=v[11]||
          destination->observations().class_count()!=v[12])return fail(err,errc::malformed,i,"RS part bank source observation counts differ");
+      if(i){
+        if(!staged->donors.push(destination,err))return false;
+        owner->controller.note_copy(sizeof(rs_fold*));
+      }
     }
     staged->cut=__UINT64_MAX__;
     for(uint64_t cut=0;cut<staged->carrier.node_count();++cut){

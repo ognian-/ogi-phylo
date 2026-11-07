@@ -1155,15 +1155,18 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     for (size_t i = 0; i < expression.number_count; ++i) {
       const auto capture = expression.expressions[i];
       raw_token_range range{capture.begin,capture.end};
-      if(expression.query==grammar_detail::object_query::rs_part_bank_add_pair&&i==1){
+      if((expression.query==grammar_detail::object_query::rs_part_bank_add_pair&&i==1)||
+          (expression.query==grammar_detail::object_query::rs_locus_spr&&!i)){
         error err{};
         if(capture.end!=capture.begin+1||!decode_part_name(context.text(context.token_at(capture.begin)),nullptr,err)){
-          delta.fail(err.message?err.message:"RS part bank pair add requires a quoted descendant name",range_source(context,range));return;
+          delta.fail(err.message?err.message:expression.query==grammar_detail::object_query::rs_locus_spr?
+            "RS local SPR requires a quoted anchor name":"RS part bank pair add requires a quoted descendant name",range_source(context,range));return;
         }
         syntax.words[expression.number_word+i]=uint64_t(capture.begin)|(uint64_t(capture.end)<<32);
         continue;
       }
-      if((!i||grammar_detail::rs_part_bank_triple_query(expression.query))&&grammar_detail::rs_part_query(expression.query)&&expression.query!=grammar_detail::object_query::rs_part_bank_add_pair){
+      if((!i||grammar_detail::rs_part_bank_triple_query(expression.query))&&grammar_detail::rs_part_query(expression.query)&&
+          expression.query!=grammar_detail::object_query::rs_part_bank_add_pair&&expression.query!=grammar_detail::object_query::rs_locus_spr){
         grammar_detail::part_anchor_syntax anchor{};
         const auto status=grammar_detail::recognize_part_anchor(context,capture,expression.arguments.wrapper,anchor);
         if((grammar_detail::rs_part_bank_begin_query(expression.query)||expression.query==grammar_detail::object_query::rs_part_bank_pair||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached||expression.query==grammar_detail::object_query::rs_part_bank_pair_bnb_cached_early||grammar_detail::rs_part_bank_triple_query(expression.query))&&status==ckit::grammar::status::no_match){
@@ -1513,6 +1516,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
   const auto mode = expression_action(action);
   const auto policy=grammar_detail::expression_command_policy(mode);
   const auto number_count=value.words[policy.count_word];
+  const bool local_spr=value.words[0]==grammar_detail::stats_kind&&
+    value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_spr);
   const bool bank_names=mode==expression_action::bank_two_names||mode==expression_action::bank_one_name;
   const bool local_five=value.words[0]==grammar_detail::stats_kind&&
     ((mode==expression_action::plain_names&&
@@ -1549,10 +1554,11 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     const auto packed = value.words[policy.number_word+i];
     raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))};
     if(value.words[0]==grammar_detail::stats_kind&&
-        grammar_detail::object_query(value.words[grammar_detail::object_query_word])==grammar_detail::object_query::rs_part_bank_add_pair&&i==1){
+        ((grammar_detail::object_query(value.words[grammar_detail::object_query_word])==grammar_detail::object_query::rs_part_bank_add_pair&&i==1)||
+         (local_spr&&!i))){
       error err{};
       if(range.end!=range.begin+1||range.end>context.token_count()){
-        diagnostics.fail("RS part bank pair add requires a quoted descendant name",context.subject().source);return failed();
+        diagnostics.fail(local_spr?"RS local SPR requires a quoted anchor name":"RS part bank pair add requires a quoted descendant name",context.subject().source);return failed();
       }
       const auto token=context.token_at(range.begin);
       if(!decode_part_name(context.text(token),nullptr,err)){diagnostics.fail(err.message,token.source);return failed();}
@@ -1560,12 +1566,13 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
       native.anchor.words[2]=token.source.begin-context.subject().source.begin;
       native.anchor.words[3]=token.source.end-context.subject().source.begin;
       native.anchor.words[4]=pack_owner(context.subject().handle);native.anchor_ready=true;
-      value.words[15]=1;value.words[policy.number_word+i]=0;value.words[policy.count_word]=1;
+      value.words[15]=1;value.words[policy.number_word+i]=0;
+      if(!local_spr)value.words[policy.count_word]=1;
       continue;
     }
     if((!i||grammar_detail::rs_part_bank_triple_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word])))&&
         value.words[0]==grammar_detail::stats_kind&&
-        grammar_detail::object_query(value.words[grammar_detail::object_query_word])!=grammar_detail::object_query::rs_part_bank_add_pair&&
+        grammar_detail::object_query(value.words[grammar_detail::object_query_word])!=grammar_detail::object_query::rs_part_bank_add_pair&&!local_spr&&
         grammar_detail::rs_part_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
       auto begin=next_meaningful(context,0,context.token_count());
       auto end=meaningful_end(context,begin,context.token_count());
@@ -1600,6 +1607,9 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     uint64_t number{};
     if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
     value.words[policy.number_word+i] = number;
+    if(local_spr)if(const auto message=grammar_detail::rs_locus_spr_number_error(i,number)){
+      diagnostics.fail(message,range_source(context,range));return failed();
+    }
     if(value.words[0]==grammar_detail::stats_kind)
       if(const auto message=grammar_detail::rs_chart_parallel_number_error(
            grammar_detail::object_query(value.words[grammar_detail::object_query_word]),i,number)) {
@@ -1612,6 +1622,10 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
         diagnostics.fail("START + COUNT - 1 exceeds uint64 range",use); return failed();
       }
     }
+  }
+  if(local_spr){
+    for(size_t i=0;i<3;++i)value.words[policy.number_word+i]=value.words[policy.number_word+i+1];
+    value.words[policy.number_word+3]=0;value.words[policy.count_word]=3;
   }
   if(value.words[0]==grammar_detail::stats_kind)
     if(const auto message=grammar_detail::rs_chart_builder_numbers_error(
@@ -3124,6 +3138,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_sampled_search_continue)){
     resolve_expression_command(context,delta,grammar_detail::rs_sampled_search_continue_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_spr)){
+    resolve_expression_command(context,delta,grammar_detail::rs_locus_spr_semantics());return;
+  }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_scaffold_bounds)){
     resolve_expression_command(context,delta,grammar_detail::rs_scaffold_semantics());return;
   }
@@ -4167,6 +4184,39 @@ const char* conditional_error_name(errc code) noexcept {
     case errc::overflow:return "overflow";case errc::resource_limit:return "resource_limit";
     case errc::unsupported:return "unsupported";case errc::invalid_graph:return "invalid_graph";}
   return "invalid_graph";
+}
+bool local_spr_response(FILE* output,const char* name,const resident_rs_locus_spr_report& report) noexcept {
+  const auto& r=report.optimization;const auto& p=report.preparation;
+  const char* status=r.outcome==rs_local_spr_outcome::complete?"complete":"retained_incomplete";
+  if(fprintf(output,"rs_locus_spr %s status=%s scope=fixed_context_local_spr_neighborhood stop_error=%s handle=%u:%llu",
+      name,status,conditional_error_name(r.stop_error.code),report.result.slot,
+      static_cast<unsigned long long>(report.result.generation))<0)return false;
+  const response_number fields[]{
+    {"anchor_cut",report.anchor_cut},{"anchor_leaves",report.anchor_leaves},{"slot",report.slot},
+    {"part_cut",report.part_cut},{"part_leaves",report.part_leaves},{"local_nodes",p.nodes},
+    {"classes",p.classes},{"sites",p.sites},{"cuts",p.cuts},{"moves",p.moves},
+    {"cuts_completed",r.cuts_completed},{"moves_scored",r.moves_scored},{"max_trials",report.max_trials},
+    {"selected_cut",r.selected.cut},{"selected_target",r.selected.target},
+    {"baseline_total",report.context.baseline_total},{"baseline_ua",report.context.baseline_ua},
+    {"identity_total",report.context.identity_total},{"total",r.score},{"ua",r.ua_score},
+    {"seed_verified",r.seed_verification.completed},{"verification_completed",r.verification.completed},
+    {"prepared",r.prepared},{"retained",r.retained},{"retained_is_seed",r.retained_is_seed},
+    {"completed",r.completed},{"improved",r.improved},{"no_eligible",r.no_eligible},
+    {"tiles",r.tiles},{"frozen_cells",r.frozen_cells},{"patched_cells",r.patched_cells},{"reused_rows",r.reused_rows},
+    {"materialized_nodes",r.materialized_nodes},{"topology_copy_bytes",r.topology_copy_bytes},
+    {"preparation_copy_bytes",p.copy_bytes},{"prepared_scratch_bytes",p.scratch_bytes},
+    {"work",report.work},{"selector_work",report.selector_work},{"context_work",report.context_work},
+    {"preparation_work",report.preparation_work},{"sweep_work",report.sweep_work},
+    {"seed_work",r.seed_work},{"search_work",r.search_work},{"emit_work",r.emit_work},{"verification_work",r.verification_work},
+    {"max_work",report.max_work},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},
+    {"prepared_tile_classes",p.tile_classes},{"reserved_bytes",report.reserved_bytes},
+    {"published",report.published},{"cancelled",report.cancelled},{"total_ns",report.total_ns}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
+    part_bank_response_file_budget(output,report.context_owner,"context_owner")&&
+    part_bank_response_file_budget(output,report.owner,"local_owner")&&
+    part_bank_response_file_budget(output,report.scratch,"scratch")&&
+    part_bank_response_file_budget(output,report.output,"output")&&fputc('\n',output)!=EOF;
 }
 bool conditional_session_fields(FILE* output,const rs_conditional_chart_session_metrics& s,
     const resident_rs_conditional_session_report* initial=nullptr,bool persistence=false) noexcept {
@@ -6759,6 +6809,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_sampled_round){expected.names=3;expected.numbers=4;}
     if(query==grammar_detail::object_query::rs_sampled_search){expected.names=2;expected.numbers=5;}
     if(query==grammar_detail::object_query::rs_sampled_search_continue){expected.names=2;expected.numbers=1;}
+    if(query==grammar_detail::object_query::rs_locus_spr){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_scaffold_bounds){expected.names=2;expected.numbers=2;}
     if(query==grammar_detail::object_query::rs_scaffold_optimize){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_scaffold_optimize_bnb){expected.names=2;expected.numbers=3;}
@@ -6813,7 +6864,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const bool triple=grammar_detail::rs_part_bank_triple_query(query);
     if(kind==command_kind::stats&&grammar_detail::rs_part_query(query)){
       const auto anchor=impl_->graph.fact(region.handle,grammar_detail::part_anchor_key);
-      if((triple?value.words[15]!=2:value.words[15]>1)||anchor.present!=bool(value.words[15])){
+      if((triple?value.words[15]!=2:value.words[15]>1)||anchor.present!=bool(value.words[15])||
+          (query==grammar_detail::object_query::rs_locus_spr&&value.words[15]!=1)){
         fail(err,errc::malformed,region.source.begin,"RS part anchor refinement did not complete");return failed();
       }
       if(anchor.present){
@@ -7167,6 +7219,15 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(outcome==rs_scaffold_outcome::unavailable)return failed();
       ++impl_->committed;
       if(output&&!chart_fanout_response(output,names[0],report,trace))written=-1;
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_locus_spr) {
+      rs_fold_handle carrier{},fold{};resident_rs_locus_spr_report report{};
+      rs_local_spr_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;limits.max_trials=numbers[2];
+      if(!named_part){fail(err,errc::malformed,region.source.begin,"RS local SPR needs a named anchor");return failed();}
+      if(!workspace.lookup_rs_fold(names[1],carrier,err))return failed();
+      const auto outcome=workspace.create_rs_locus_spr(names[0],carrier,part_anchor,numbers[1],limits,fold,report,err);
+      if(outcome==rs_local_spr_outcome::unavailable)return failed();
+      ++impl_->committed;
+      if(output&&!local_spr_response(output,names[0],report))written=-1;
     } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_sampled_search||
         query==grammar_detail::object_query::rs_sampled_search_continue)) {
       rs_fold_handle carrier{},fold{};resident_rs_sampled_search_report report{};
@@ -9939,6 +10000,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_spr_sweep(DEST,CARRIER); one full legal fixed-binary SPR sweep; exact full-pattern score, at most one move.\n"
         "rs_spr_descent(DEST,CARRIER,MAX_SWEEPS); bounded full legal descent; retain verified progress on an incomplete stop.\n"
         "rs_spr_descent_reuse(DEST,CARRIER,MAX_SWEEPS,CUT_BATCH); opt-in inside reuse with batches of 1..64 cuts.\n"
+        "rs_locus_spr(DEST,SOURCE,\"ANCHOR_NAME\",ANCHOR_LEAVES,SLOT,MAX_TRIALS); exact local SPR sweep inside ordered child0/1; retain a verified seed on an incomplete stop.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"
         "rs_spr_advance_parallel(SESSION,MAX_BATCHES,WORKERS); same-batch pattern lanes, ordered totals and frozen WORK.\n"

@@ -1,0 +1,62 @@
+#pragma once
+#include <ogi_phylo/rs_context.hpp>
+
+namespace ogi_phylo {
+struct rs_local_spr_limits {
+  rs_context_limits kernel{.tile_classes=64};
+  uint64_t max_nodes{100000},max_moves{100000000},max_trials{100000000};
+};
+struct rs_local_spr_pair {uint64_t cut{__UINT64_MAX__},target{__UINT64_MAX__};};
+struct rs_local_spr_preparation_metrics {
+  rs_status status{rs_status::unavailable};
+  uint64_t anchor_cut{},nodes{},leaves{},classes{},sites{},cuts{},moves{};
+  // Logical compiled topology/index snapshots plus observed buffer growth;
+  // derived numerical stores are not input/topology copies.
+  uint64_t work{},copy_bytes{},tile_classes{},scratch_bytes{};
+  bool prepared{},cancelled{};
+};
+struct rs_local_spr_score_metrics {
+  rs_status status{rs_status::unavailable};rs_local_spr_pair pair{};
+  uint64_t work{},tiles{},classes_completed{},frozen_cells{},patched_cells{},reused_rows{},contextual_total{};
+  bool completed{},cancelled{};
+};
+enum class rs_local_spr_outcome : uint8_t {unavailable,retained_incomplete,complete};
+struct rs_local_spr_metrics {
+  rs_local_spr_outcome outcome{rs_local_spr_outcome::unavailable};
+  error stop_error{};rs_local_spr_pair selected{};
+  rs_score_metrics seed_verification{},verification{};
+  uint64_t work{},seed_work{},search_work{},emit_work{},verification_work{};
+  uint64_t cuts_completed{},moves_scored{},tiles{},frozen_cells{},patched_cells{},reused_rows{};
+  uint64_t materialized_nodes{},topology_copy_bytes{},score{},ua_score{};
+  bool prepared{},retained{},retained_is_seed{},completed{},improved{},no_eligible{},cancelled{};
+};
+// One exact immutable context/local topology with serial reusable scratch.
+// The supplied budgets and source/observation allocator/provider domains
+// outlive this owner. Original source AND context wrappers may retire: the
+// problem pins its own immutable context/backing, never either wrapper address.
+// No whole candidate or mutable
+// shared context is created by pair scoring. All global weighted classes stay
+// in scope; contextual TOTAL alone grants no witness-UA authority.
+class rs_local_spr {
+  struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
+ public:
+  rs_local_spr() noexcept=default;
+  ~rs_local_spr();
+  rs_local_spr(const rs_local_spr&)=delete;
+  rs_local_spr& operator=(const rs_local_spr&)=delete;
+  bool initialize(const rs_context&,memory_budget& owner,memory_budget& scratch,
+      rs_local_spr_limits,rs_local_spr_preparation_metrics&,error&) noexcept;
+  bool usable() const noexcept;
+  bool inspect(rs_local_spr_preparation_metrics&,error&) const noexcept;
+  // Stable original source cut/target ID order. Identity is not a legal pair.
+  bool pair_at(uint64_t ordinal,rs_local_spr_pair&,error&) const noexcept;
+  bool score_pair(rs_local_spr_pair,rs_context_limits,rs_local_spr_score_metrics&,error&) noexcept;
+  // Strict TOTAL ties retain identity, then original cut/target order. Only a
+  // complete local neighborhood grants complete; no whole-SPR plateau follows.
+  // On a resource/cancel stop after seed verification, retain that verified
+  // seed, not an unverified provisional candidate. One cap includes search and
+  // final emission/verification. Output and scratch budgets must be distinct.
+  rs_local_spr_outcome sweep(rs_fold&,const load_options&,rs_local_spr_limits,
+      rs_local_spr_metrics&,error&) noexcept;
+};
+} // namespace ogi_phylo

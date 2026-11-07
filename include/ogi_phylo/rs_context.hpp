@@ -93,6 +93,7 @@ struct rs_context_joint_metrics {
 // its named slot retires. A failed owner may hold private partial allocations
 // until destruction; no rows, totals or carrier pin are published by failure.
 class rs_part_family;
+class rs_local_spr;
 class rs_context {
   struct state;
   struct state_policy {
@@ -101,6 +102,7 @@ class rs_context {
   };
   ogi::intrusive_owner<state,state_policy> data_{};bool attempted_{};
   friend class rs_part_family;
+  friend class rs_local_spr;
   // Only the family append path may retain a complete immutable context.
   bool share_ready_from(const rs_context&,error&) noexcept;
   enum class profile_role : uint8_t {none,capture,replay};

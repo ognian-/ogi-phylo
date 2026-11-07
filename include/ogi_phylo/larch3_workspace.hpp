@@ -9,6 +9,7 @@
 #include <ogi_phylo/rs_chart_builder.hpp>
 #include <ogi_phylo/rs_conditional_chart.hpp>
 #include <ogi_phylo/rs_context.hpp>
+#include <ogi_phylo/rs_local_spr.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
 #include <ogi_phylo/rs_checkpoint.hpp>
@@ -473,6 +474,17 @@ struct resident_rs_part_display_report {
 struct rs_part_anchor_selector {
   byte_view descendant{};
   uint64_t leaves{};
+};
+struct resident_rs_locus_spr_report {
+  rs_fold_handle source{},result{};
+  rs_context_metrics context{};
+  rs_local_spr_preparation_metrics preparation{};
+  rs_local_spr_metrics optimization{};
+  resident_sample_budget context_owner{},owner{},scratch{},output{};
+  uint64_t anchor_cut{__UINT64_MAX__},part_cut{__UINT64_MAX__},slot{},anchor_leaves{},part_leaves{};
+  uint64_t work{},selector_work{},context_work{},preparation_work{},sweep_work{};
+  uint64_t max_trials{},max_work{},max_classes{},tile_classes{},reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
 };
 struct resident_rs_part_joint_report {
   rs_fold_handle carrier{},sources[3]{},result{};
@@ -3463,6 +3475,12 @@ class workspace {
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,uint64_t part_leaves,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;
+  // One exact local-neighborhood sweep within the selected ordered child of
+  // the named proper anchor. Trial scoring keeps the fixed outside context;
+  // publication owns a whole-verified output, including a retained verified
+  // seed on an incomplete stop. This grants no whole-SPR plateau authority.
+  rs_local_spr_outcome create_rs_locus_spr(const char*,rs_fold_handle,rs_part_anchor_selector,
+      uint64_t slot,rs_local_spr_limits,rs_fold_handle&,resident_rs_locus_spr_report&,error&) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;

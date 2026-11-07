@@ -232,6 +232,7 @@ struct rs_joint_metrics {
 // successful initialization. The private budget outlives this owner and scores
 // are serial operations on that budget.
 class rs_fold {
+  friend class rs_local_spr;
   friend class rs_chart_builder;
   friend struct rs_chart_builder_detail::version;
   friend class rs_spr_session;
