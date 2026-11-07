@@ -1430,3 +1430,23 @@ if(BUILD_TESTING AND TARGET test_larch3_rs_preparation_reuse)
     set_tests_properties(test_larch3_rs_preparation_reuse_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
   endif()
 endif()
+
+# App358 source-blind multistart and paired-publication originals.
+foreach(_local358_test test_rs_local_spr_multistart test_larch3_rs_locus_search)
+  if(TARGET ${_local358_test})
+    set_tests_properties(${_local358_test} PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+  endif()
+endforeach()
+if(TARGET test_larch3_rs_locus_search)
+  target_link_options(test_larch3_rs_locus_search PRIVATE "LINKER:--wrap=malloc")
+endif()
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND
+   TARGET test_larch3_rs_locus_search)
+  add_test(NAME test_larch3_rs_locus_search_cli
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_locus_search_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>"
+      --fixture "$<TARGET_FILE:test_larch3_rs_locus_search>"
+      --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  set_tests_properties(test_larch3_rs_locus_search_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 3600)
+endif()
