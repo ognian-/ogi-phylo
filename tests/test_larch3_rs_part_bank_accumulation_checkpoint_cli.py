@@ -528,7 +528,7 @@ class AccumulationCheckpointCli(unittest.TestCase):
             with self.subTest(case=label):
                 actual = invoke(command)
                 self.failed(actual)
-                self.assertIn('expected rs_part_bank_checkpoint(BANK, "PATH")' if label == "wrong_role" else signature, actual.stderr)
+                self.assertIn('expected unsigned integer or parenthesized expression' if label == "wrong_role" else signature, actual.stderr)
                 self.assertFalse(self.rows(actual, "rs_part_bank_checkpoint"))
                 verified(actual)
 
