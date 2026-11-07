@@ -80,7 +80,7 @@ def pairs(local):
         assert len(survivors)==len(set(survivors.values())) and set(survivors.values())=={p for p,_ in nodes(residual)}
         for target,new in survivors.items():
             if target==sibling:continue
-            result.append((ids[path],ids[target],replace(residual,new,(cut,at(residual,new))),not new))
+            result.append((ids[path],ids[target],replace(residual,new,(at(residual,new),cut)),not new))
     return sorted(result,key=lambda row:row[:2])
 class Random:
     def __init__(self,state):self.state=state;self.draws=0

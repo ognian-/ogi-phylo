@@ -29,14 +29,14 @@ inline model predict(const tree& original,const data& d,uint64_t seed,model_limi
     CHECK358(out.key_count<2048);out.keys[out.key_count]=value;return out.key_count++;};
   for(unsigned start=0;start<limits.starts;++start){auto& row=out.starts[start];tree current=original;row.initial=rng.state;const auto before=rng.draws;
     if(start)for(unsigned p=0;p<limits.perturbations;++p){const auto pairs=canonical(current);if(!pairs.legal.count)break;const auto chosen=pairs.legal.rows[pairs.order[rng.ordinal(pairs.legal.count)]];
-      int bridge{};current=old::graft(current,old::residual(current,chosen.cut,bridge),chosen.cut,chosen.target);++row.perturbations;}
+      int bridge{};current=ordered_graft(current,old::residual(current,chosen.cut,bridge),chosen.cut,chosen.target);++row.perturbations;}
     row.attempted=rng.state;row.draws=rng.draws-before;out.start_key[start]=remember(current);
     for(unsigned previous=0;previous<start;++previous)if(out.start_key[previous]==out.start_key[start]){row.duplicate=previous;break;}
     if(row.duplicate!=none){const auto& prior=out.starts[row.duplicate];row.start_duplicate=row.endpoint_duplicate=true;row.endpoint=prior.endpoint;row.value=prior.value;
       row.completed=prior.completed;row.plateau=prior.plateau;row.donor=prior.donor;++out.start_duplicates;++out.endpoint_duplicates;}
     else{
       for(unsigned sweep=0;sweep<limits.sweeps;++sweep){const auto pairs=canonical(current);auto best=score(current,d);tree next=current;
-        for(unsigned n=0;n<pairs.legal.count;++n){const auto pair=pairs.legal.rows[pairs.order[n]];int bridge{};const auto trial=old::graft(current,old::residual(current,pair.cut,bridge),pair.cut,pair.target);const auto value=score(trial,d);
+        for(unsigned n=0;n<pairs.legal.count;++n){const auto pair=pairs.legal.rows[pairs.order[n]];int bridge{};const auto trial=ordered_graft(current,old::residual(current,pair.cut,bridge),pair.cut,pair.target);const auto value=score(trial,d);
           if(value.total<best.total){best=value;next=trial;}}
         ++row.sweeps;row.moves+=pairs.legal.count;++out.sweeps;out.moves+=pairs.legal.count;
         if(best.total==score(current,d).total){row.completed=row.plateau=true;++out.plateaus;break;}

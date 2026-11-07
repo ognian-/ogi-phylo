@@ -40,6 +40,14 @@ inline tree literal(){
 inline tree outside_donor(){auto t=literal();const int a=t.nodes[13].parent,b=t.nodes[14].parent;
   CHECK358(a>=0&&b>=0&&a!=b&&t.nodes[unsigned(a)].right==13&&t.nodes[unsigned(b)].left==14);
   t.nodes[unsigned(a)].right=14;t.nodes[unsigned(b)].left=13;t.nodes[13].parent=b;t.nodes[14].parent=a;return t;}
+// App358 ordered law: retain the residual target on LEFT and attach the cut
+// on RIGHT. The held App357 helper supplies tested suppression/edge geometry;
+// its fresh cut-first pair is adjusted only at that newly inserted graft.
+inline tree ordered_graft(const tree& source,const tree& residual,unsigned cut,unsigned target){
+  auto out=old::graft(source,residual,cut,target);const int inserted=source.nodes[cut].parent;
+  CHECK358(inserted>=0&&out.nodes[unsigned(inserted)].left==int(cut)&&out.nodes[unsigned(inserted)].right==int(target));
+  out.nodes[unsigned(inserted)].left=int(target);out.nodes[unsigned(inserted)].right=int(cut);return out;
+}
 inline bool same_ordered(const tree& a,int ai,const tree& b,int bi){const auto& x=a.nodes[unsigned(ai)];const auto& y=b.nodes[unsigned(bi)];
   if(x.leaf>=0||y.leaf>=0)return x.leaf==y.leaf;
   return same_ordered(a,x.left,b,y.left)&&same_ordered(a,x.right,b,y.right);}
