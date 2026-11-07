@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/graph.hpp>
+#include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/rs_local_spr.hpp>
 #include <stdio.h>
