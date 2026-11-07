@@ -67,6 +67,9 @@ struct configuration_access {
   static bool uses_budget(const rs_conditional_chart_builder&,const memory_budget*) noexcept;
   static bool append_candidate(rs_conditional_chart_builder&,const rs_fold&,memory_budget&,rs_context_limits,
       rs_conditional_chart_update_metrics&,error&,const rs_part_family_limits* = nullptr) noexcept;
+  static bool rebase_candidate(rs_conditional_chart_builder&,const rs_fold&,const rs_fold* const*,size_t,
+      memory_budget&,rs_context_limits,rs_conditional_chart_update_metrics&,uint64_t& marked_ports,error&,
+      const rs_part_family_limits* = nullptr) noexcept;
   static bool checkpoint_archive(const rs_conditional_chart_builder&,const char*,memory_budget&,
       rs_chart_persistence_limits,rs_conditional_chart_persistence_metrics&,error&,
       const larch3::detail::conditional_bank_binding* = nullptr,const larch3::rs_conditional_accumulation_state* = nullptr) noexcept;

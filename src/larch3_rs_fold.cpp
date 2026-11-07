@@ -4,6 +4,7 @@
 #include "larch3_workspace_detail.hpp"
 #include "larch3_rs_conditional_internal.hpp"
 #include "larch3_rs_anchor_internal.hpp"
+#include "rs_clade_remap_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi_phylo/input.hpp>
@@ -432,6 +433,21 @@ rs_local_spr_outcome workspace::create_rs_locus_search(const char* destination,r
     rs_conditional_chart_builder_handle builder_handle,rs_part_anchor_selector selector,uint64_t selected_slot,
     uint64_t seed,rs_local_spr_search_limits limits,rs_fold_handle& result,
     resident_rs_locus_search_report& report,error& err) noexcept {
+  return create_rs_locus_search_selected(destination,source_handle,builder_handle,selector,selected_slot,seed,
+    limits,result,report,nullptr,err);
+}
+rs_local_spr_outcome workspace::create_rs_locus_round(const char* destination,rs_fold_handle source_handle,
+    rs_conditional_chart_builder_handle builder_handle,rs_part_anchor_selector selector,uint64_t selected_slot,
+    uint64_t seed,rs_local_spr_search_limits limits,rs_fold_handle& result,
+    resident_rs_locus_round_report& report,error& err) noexcept {
+  report={};
+  return create_rs_locus_search_selected(destination,source_handle,builder_handle,selector,selected_slot,seed,
+    limits,result,report.search,&report,err);
+}
+rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* destination,rs_fold_handle source_handle,
+    rs_conditional_chart_builder_handle builder_handle,rs_part_anchor_selector selector,uint64_t selected_slot,
+    uint64_t seed,rs_local_spr_search_limits limits,rs_fold_handle& result,
+    resident_rs_locus_search_report& report,resident_rs_locus_round_report* round,error& err) noexcept {
   using access=rs_conditional_chart_detail::configuration_access;
   report={};report.source=source_handle;report.builder=builder_handle;report.slot=selected_slot;
   report.anchor_cut=report.part_cut=__UINT64_MAX__;report.anchor_leaves=selector.leaves;
@@ -456,6 +472,11 @@ rs_local_spr_outcome workspace::create_rs_locus_search(const char* destination,r
   if(config.donors!=binding.donors||!selector.leaves||selected_slot>1||source->metrics().root_union||
      !limits.starts||limits.starts>16||!limits.max_sweeps||limits.max_sweeps>64||limits.perturbations>64||limits.max_donors>16){
     fail(err,errc::invalid_graph,0,"RS local search builder, anchor or bounded start policy is invalid");return rs_local_spr_outcome::unavailable;}
+  const auto source_ceiling=binding.limits.max_sources<config.limits.max_sources?
+    binding.limits.max_sources:config.limits.max_sources;
+  if(round&&(previous->donors.size()>=source_ceiling||previous->donors.size()>=64)){
+    fail(err,errc::resource_limit,previous->donors.size(),"RS local round cannot reserve the old-carrier source slot");
+    return rs_local_spr_outcome::unavailable;}
   auto& kernel=limits.local.kernel;clamp_bank_kernel(kernel,options_);
   if(kernel.work.max_work>binding.limits.kernel.work.max_work)kernel.work.max_work=binding.limits.kernel.work.max_work;
   if(kernel.work.max_work>config.limits.kernel.work.max_work)kernel.work.max_work=config.limits.kernel.work.max_work;
@@ -485,7 +506,14 @@ rs_local_spr_outcome workspace::create_rs_locus_search(const char* destination,r
   const auto consume=[&](uint64_t amount,uint64_t& phase) noexcept {
     return conditional_sum(phase,amount,err)&&conditional_sum(report.work,amount,err)&&
       (report.work<=kernel.work.max_work||fail(err,errc::overflow,0,"RS local search phase exceeded command WORK"));};
-  auto outcome=rs_local_spr_outcome::unavailable;
+  auto outcome=rs_local_spr_outcome::unavailable;bool adopted{};uint64_t round_extra_work{};
+  const auto account_round=[&]() noexcept {
+    if(!round)return true;
+    return (checked_add(round->mapping_work,round->rebase_work,round_extra_work)&&
+      checked_add(round_extra_work,round->builder_refresh_work,round_extra_work)&&
+      checked_add(round_extra_work,round->final_work,round_extra_work)&&round_extra_work<=report.work)||
+      fail(err,errc::overflow,0,"RS local round phase accounting differs");
+  };
   const bool committed=[&]() noexcept {
     const rs_fold* sources[65]{};
     for(size_t i=0;i<=previous->donors.size();++i){
@@ -531,43 +559,99 @@ rs_local_spr_outcome workspace::create_rs_locus_search(const char* destination,r
     if(policy.max_sources>config.limits.max_sources)policy.max_sources=config.limits.max_sources;
     if(policy.max_options>config.limits.max_options)policy.max_options=config.limits.max_options;
     if(policy.max_derivations>config.limits.max_derivations)policy.max_derivations=config.limits.max_derivations;
-    for(uint64_t donor=0;donor<endpoints.donor_count();++donor){
+    auto endpoint_policy=policy;if(round)--endpoint_policy.max_sources;
+    // Both retained endpoints and a strict best pass this actual current
+    // PLAN/BAND admission; native numerical authority never substitutes for it.
+    const auto stage_endpoint=[&](const rs_fold& endpoint,rs_part_bank_owner::verified_whole objective,
+        bool endpoint_row) noexcept {
       if(!take(report.bank_work))return false;
-      const auto* endpoint=endpoints.donor_at(donor,err);if(!endpoint)return false;
       rs_conditional_chart_update_metrics update{};
-      const bool appended=access::append_candidate(candidate,*endpoint,query,remaining(),update,err,&policy);
+      const bool appended=access::append_candidate(candidate,endpoint,query,remaining(),update,err,&endpoint_policy);
       report.cancelled=report.cancelled||update.update.cancelled;
       if(!consume(update.update.work,report.builder_work)||!conditional_update(report.update,update,err)||!appended)return false;
-      if(update.update.whole_duplicate){++report.whole_duplicates;continue;}
+      if(update.update.whole_duplicate){if(endpoint_row)++report.whole_duplicates;return true;}
       auto* base=staged?staged:previous;
-      if(base->donors.size()>=64||base->donors.size()>=policy.max_sources)return fail(err,errc::resource_limit,base->donors.size(),"RS local search BANK source ceiling reached");
+      if(base->donors.size()>=64||base->donors.size()>=endpoint_policy.max_sources)return fail(err,errc::resource_limit,base->donors.size(),"RS local search BANK source ceiling reached");
       uint64_t number{};if(!checked_add(base->number,1,number))return fail(err,errc::overflow,0,"RS local search BANK version exhausted");
+      if(!objective.valid)return fail(err,errc::invalid_graph,0,"RS local search endpoint has no verified objective");
+      rs_part_bank_owner::version* next{};resident_rs_part_bank_report addition{};
+      const bool added=bank.stage(previous->carrier,base,&endpoint,previous->cut,remaining(),query,next,addition,err,&objective,&endpoint_policy);
+      report.cancelled=report.cancelled||addition.cancelled||addition.preparation.cancelled;
+      if(!consume(addition.work,report.bank_work)||!added){bank.destroy(next);return false;}
+      if(next->donors.size()!=base->donors.size()+1||number!=next->donors.size()+1||next->metrics.derivations<base->metrics.derivations){
+        bank.destroy(next);return fail(err,errc::invalid_graph,0,"RS local search staged BANK family is inconsistent");}
+      next->number=number;bank.destroy(staged);staged=next;++report.donors_staged;return true;
+    };
+    for(uint64_t donor=0;donor<endpoints.donor_count();++donor){
+      const auto* endpoint=endpoints.donor_at(donor,err);if(!endpoint)return false;
       rs_part_bank_owner::verified_whole objective{};
       for(uint64_t start=0;start<report.optimization.starts_finished;++start){
         const auto& row=report.optimization.start[size_t(start)];
         if(row.verified&&row.donor==donor){objective={row.score,row.ua_score,true};break;}}
-      if(!objective.valid)return fail(err,errc::invalid_graph,donor,"RS local search endpoint has no verified objective");
-      rs_part_bank_owner::version* next{};resident_rs_part_bank_report addition{};
-      const bool added=bank.stage(previous->carrier,base,endpoint,previous->cut,remaining(),query,next,addition,err,&objective,&policy);
-      report.cancelled=report.cancelled||addition.cancelled||addition.preparation.cancelled;
-      if(!consume(addition.work,report.bank_work)||!added){bank.destroy(next);return false;}
-      if(next->donors.size()!=base->donors.size()+1||number!=next->donors.size()+1||next->metrics.derivations<base->metrics.derivations){
-        bank.destroy(next);return fail(err,errc::invalid_graph,donor,"RS local search staged BANK family is inconsistent");}
-      next->number=number;bank.destroy(staged);staged=next;++report.donors_staged;
+      if(!stage_endpoint(*endpoint,objective,true))return false;
+    }
+    adopted=round&&report.optimization.score<report.optimization.seed_verification.score;
+    if(adopted&&!stage_endpoint(*best,{report.optimization.score,report.optimization.ua_score,true},false))return false;
+    if(adopted){
+      const auto mapping_begin=report.work;uint64_t new_cut=__UINT64_MAX__;
+      const bool mapped=rs_context_detail::remap_clade(previous->carrier,previous->cut,*value,new_cut,
+        kernel,report.work,report.cancelled,err);
+      round->mapping_work+=report.work-mapping_begin;
+      if(!mapped)return false;
+      if(new_cut==__UINT64_MAX__||new_cut==value->root())
+        return fail(err,errc::unsupported,previous->cut,"RS local round adopted carrier lost the primary anchor");
+      auto* base=staged?staged:previous;const rs_fold* donors[64]{};
+      for(size_t i=0;i<base->donors.size();++i){
+        if(!take(round->builder_refresh_work))return false;
+        donors[i]=base->donors[i];query.note_copy(sizeof(rs_fold*));
+      }
+      if(!take(round->builder_refresh_work))return false;
+      donors[base->donors.size()]=&previous->carrier;query.note_copy(sizeof(rs_fold*));
+      // Remap every marked anchor before cold carrier-dependent preparation.
+      const bool compiled=access::rebase_candidate(candidate,*value,donors,base->donors.size()+1,query,
+        remaining(),round->builder_refresh,round->marked_ports,err,&policy);
+      report.cancelled=report.cancelled||round->builder_refresh.update.cancelled;
+      if(!consume(round->builder_refresh.update.work,round->builder_refresh_work)||!compiled)return false;
+      rs_part_bank_owner::version* rebased{};resident_rs_part_bank_report refreshed{};
+      const rs_part_bank_owner::verified_whole old_objective{
+        report.optimization.seed_verification.score,report.optimization.seed_verification.ua_score,true};
+      const bool prepared=bank.stage(*value,base,&previous->carrier,new_cut,remaining(),query,rebased,refreshed,err,&old_objective,&policy);
+      round->rebase_preparation=refreshed.preparation;
+      report.cancelled=report.cancelled||refreshed.cancelled||refreshed.preparation.cancelled;
+      if(!consume(refreshed.work,round->rebase_work)||!prepared){bank.destroy(rebased);return false;}
+      if(rebased->metrics.derivations!=base->metrics.derivations||
+         rebased->metrics.context.identity_total!=report.optimization.score||
+         rebased->metrics.context.baseline_ua!=report.optimization.ua_score||
+         !checked_add(rebased->donors.size(),1,rebased->number)){
+        bank.destroy(rebased);return fail(err,errc::invalid_graph,0,"RS local round cold preparation changed domain or whole authority");}
+      bank.destroy(staged);staged=rebased;round->rebased_cut=new_cut;
+    }
+    if(round){
+      const bool verified=value->score({kernel.work.max_work-report.work},round->final_verification,err,&query);
+      if(!consume(round->final_verification.work,round->final_work)||!verified)return false;
+      if(round->final_verification.score!=report.optimization.score||round->final_verification.ua_score!=report.optimization.ua_score)
+        return fail(err,errc::invalid_graph,0,"RS local round final whole TOTAL/UA differs");
     }
     if(!take(report.bank_work))return false;
     rs_conditional_chart_metrics candidate_metrics{};if(!candidate.inspect(candidate_metrics,err))return false;
     auto* selected=staged?staged:previous;
-    if(selected->number!=binding.version+report.donors_staged||candidate_metrics.owner.version!=config.number+report.donors_staged||
-       selected->donors.size()!=binding.donors+report.donors_staged||candidate_metrics.owner.donors!=selected->donors.size())
+    const auto additions=report.donors_staged+uint64_t(adopted);
+    if(selected->number!=binding.version+additions||candidate_metrics.owner.version!=config.number+additions||
+       selected->donors.size()!=binding.donors+additions||candidate_metrics.owner.donors!=selected->donors.size())
       return fail(err,errc::invalid_graph,0,"RS local search staged BANK/builder rosters diverge");
-    if(!take(report.bank_work))return false;
+    if(adopted){
+      report.update.update.after=candidate_metrics.owner;report.update.after_active_words=candidate_metrics.active_words;
+      report.update.after_active_words_available=candidate_metrics.active_words_available;
+    }
+    if(!take(report.bank_work)||!account_round())return false;
     // One nonfallible boundary; destructors subsequently retire old pins.
     if(staged){bank.active=staged;staged=previous;}
     access::exchange(builder.value,candidate);auto& object=objects_[output_slot];memcpy(object.name,destination,strlen(destination)+1);
     object.fold=value;object.private_budget=value->shares_backing(*source)?source_budget:output;object.kind=object_kind::rs_fold;object.load_number=0;
     result={output_slot,object.generation,this};report.result=result;value=nullptr;
     report.published=report.domains_committed=true;report.donors_published=report.donors_staged;
+    if(round){round->adopted=round->context_rebuilt=round->plan_remapped=round->old_carrier_retained=adopted;
+      round->logical_sources_added=additions;}
     report.next_rng_state=report.optimization.next_rng_state;err={};return true;
   }();
   bank.destroy(staged);if(value){value->~rs_fold();memory_->deallocate(value);}
@@ -581,6 +665,20 @@ rs_local_spr_outcome workspace::create_rs_locus_search(const char* destination,r
     report.update.update.completed=false;
     report.update.update.changed=report.update.update.source_added=report.update.update.domain_grew=false;
     report.next_rng_state=seed;report.donors_published=0;}
+  if(round){
+    if(!committed)(void)account_round();
+    round->work=report.work;
+    if(round_extra_work<=report.work)report.work-=round_extra_work;
+    if(!committed){
+      round->rebased_cut=__UINT64_MAX__;round->marked_ports=0;
+      if(round->rebase_preparation.prepared)withdraw_bank_preparation(round->rebase_preparation,err,report.cancelled);
+      auto& refresh=round->builder_refresh;
+      refresh.update.after=refresh.update.before;refresh.after_active_words=refresh.before_active_words;
+      refresh.after_active_words_available=refresh.before_active_words_available;
+      refresh.update.completed=refresh.update.changed=refresh.update.source_added=refresh.update.domain_grew=false;
+      round->final_verification.completed=false;
+    }
+  }
   error ignored{};(void)inspect_rs_part_bank(builder.bank,report.after,ignored);reclaim_rs_budgets();
   return committed?outcome:rs_local_spr_outcome::unavailable;
 }
@@ -3122,20 +3220,11 @@ bool workspace::create_rs_part_bank_round_selected(const char* destination,rs_pa
       return fail(err,errc::invalid_graph,0,"RS round collective probe lost its verified identity");
     adopt=report.optimization.score<report.seed_total;
     if(adopt){
-      uint64_t new_cut=__UINT64_MAX__;const auto* original=previous->carrier.node(previous->cut);
-      if(!original)return fail(err,errc::invalid_graph,previous->cut,"RS round original anchor is unavailable");
-      // Exact original logical members, never a carried numeric cut ID.
-      for(uint64_t id=0;id<value->node_count();++id){
-        if(!control())return false;
-        const auto* node=value->node(id);if(node->clade.count!=original->clade.count)continue;
-        auto before=previous->carrier.begin_clade(previous->cut),after=value->begin_clade(id);bool equal=true;
-        for(;;){
-          if(!control())return false;
-          uint64_t a{},b{};const bool x=previous->carrier.next_clade(before,a),y=value->next_clade(after,b);
-          if(x!=y||(x&&a!=b)){equal=false;break;}if(!x)break;
-        }
-        if(equal){if(new_cut!=__UINT64_MAX__)return fail(err,errc::invalid_graph,id,"RS round adopted anchor is ambiguous");new_cut=id;}
-      }
+      uint64_t new_cut=__UINT64_MAX__;const auto mapping_begin=report.work;
+      const bool mapped=rs_context_detail::remap_clade(previous->carrier,previous->cut,*value,new_cut,
+        kernel,report.work,report.cancelled,err);
+      report.control_work+=report.work-mapping_begin;
+      if(!mapped)return false;
       if(new_cut==__UINT64_MAX__||new_cut==value->root())
         return fail(err,errc::invalid_graph,0,"RS round adopted carrier lost its proper anchor");
       rs_part_bank_owner::version* rebased{};resident_rs_part_bank_report rebase{};

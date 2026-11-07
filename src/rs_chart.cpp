@@ -6,6 +6,7 @@
 #include "rs_chart_execution_internal.hpp"
 #include "rs_chart_compile_internal.hpp"
 #include "rs_conditional_chart_internal.hpp"
+#include "rs_clade_remap_internal.hpp"
 #include <ogi/intrusive_ref_count.hpp>
 #include <ogi/utility.hpp>
 
@@ -4523,6 +4524,79 @@ bool rs_conditional_chart_builder::initialize(const rs_fold& carrier,const rs_fo
   memory_=&domain;
   return true;
 }
+bool rs_conditional_chart_detail::configuration_access::rebase_candidate(rs_conditional_chart_builder& owner,
+    const rs_fold& carrier,const rs_fold* const* donors,size_t n,memory_budget& query,rs_context_limits limits,
+    rs_conditional_chart_update_metrics& report,uint64_t& marked_ports,error& err,const rs_part_family_limits* policy) noexcept {
+  using namespace rs_conditional_chart_detail;
+  report={};marked_ports=0;
+  if(!owner.state_)return fail(err,errc::invalid_graph,0,"conditional rebase needs a live candidate");
+  const auto& old=*owner.state_->current;rs_conditional_chart_metrics before{};
+  if(!describe(old,before,err))return false;
+  report.update.attempted=true;report.update.before=report.update.after=before.owner;
+  report.before_active_words=report.after_active_words=before.active_words;
+  report.before_active_words_available=report.after_active_words_available=before.active_words_available;
+  report.mandatory_ports=before.mandatory_ports;report.optional_ports=before.optional_ports;
+  if(limits.work.max_work>old.cfg.limits.kernel.work.max_work)limits.work=old.cfg.limits.kernel.work;
+  if(limits.max_classes>old.cfg.limits.kernel.max_classes)limits.max_classes=old.cfg.limits.kernel.max_classes;
+  if(limits.tile_classes>old.cfg.limits.kernel.tile_classes)limits.tile_classes=old.cfg.limits.kernel.tile_classes;
+  uint64_t number{};
+  if(!checked_add(old.cfg.number,1,number))return fail(err,errc::overflow,0,"conditional rebase version exhausted");
+  if(n!=old.cfg.donors+1||n>old.cfg.limits.max_sources||n>64||(policy&&n>policy->max_sources))
+    return fail(err,errc::resource_limit,n,"conditional rebase needs the retained roster plus old carrier");
+  const memory_budget* roles[]{&old.memory,&query};
+  if(!io_sources(carrier,donors,n,roles,2,err))return false;
+  buffer<rs_conditional_port_spec> plan{query,true};
+  uint64_t mapping{};bool cancelled{};
+  const auto mapped=[&]() noexcept {
+    if(!plan.reserve(old.ports.size(),err))return false;
+    for(const auto& port:old.ports){
+      uint64_t cut=none;
+      if(!rs_context_detail::remap_clade(*old.ordered[0],port.carrier_cut,carrier,cut,limits,mapping,cancelled,err))return false;
+      if(cut==none||cut==carrier.root())
+        return fail(err,errc::unsupported,port.ordinal,"conditional rebase lost a marked plan anchor");
+      if(!plan.push({cut,port.role},err))return false;
+      query.note_copy(sizeof(rs_conditional_port_spec));++marked_ports;
+    }
+    return true;
+  }();
+  report.update.work=report.update.index_work=mapping;report.update.cancelled=cancelled;
+  uint64_t mapping_bytes{};
+  if(!checked_mul(marked_ports,sizeof(rs_conditional_port_spec),mapping_bytes))
+    return fail(err,errc::overflow,0,"conditional rebase plan copy count overflows");
+  report.update.copied_bytes=mapping_bytes;
+  if(!mapped)return false;
+  auto construction=old.cfg.limits;construction.kernel=limits;construction.kernel.work.max_work-=mapping;
+  if(policy){
+    if(construction.max_sources>policy->max_sources)construction.max_sources=policy->max_sources;
+    if(construction.max_options>policy->max_options)construction.max_options=policy->max_options;
+    if(construction.max_derivations>policy->max_derivations)construction.max_derivations=policy->max_derivations;
+  }
+  rs_conditional_chart_builder fresh{};rs_conditional_chart_update_metrics built{};
+  const bool prepared=fresh.initialize(carrier,donors,n,plan.data(),plan.size(),old.cfg.band,
+    old.memory,query,construction,built,err);
+  report=built;report.update.before=before.owner;
+  report.before_active_words=before.active_words;report.before_active_words_available=before.active_words_available;
+  if(!add(report.update.work,mapping,err)||!add(report.update.index_work,mapping,err)||
+     !add(report.update.copied_bytes,mapping_bytes,err))return false;
+  if(!prepared){report.update.after=before.owner;report.after_active_words=before.active_words;
+    report.after_active_words_available=before.active_words_available;return false;}
+  rs_envelope_limits boundary_limits{.work=limits.work,.max_classes=limits.max_classes,
+    .tile_classes=limits.tile_classes,.cancellation=limits.cancellation,.retain_rows=false};
+  rs_envelope_detail::meter boundary{boundary_limits,report.update.work,report.update.cancelled,err};
+  if(!boundary.take(0)){
+    report.update.completed=report.update.changed=report.update.source_added=false;
+    report.update.after=before.owner;report.after_active_words=before.active_words;
+    report.after_active_words_available=before.active_words_available;return false;
+  }
+  fresh.state_->current->cfg.number=number;
+  fresh.state_->current->cfg.initial_donors=old.cfg.initial_donors;
+  fresh.state_->current->cfg.limits=old.cfg.limits;
+  rs_conditional_chart_metrics after{};if(!fresh.inspect(after,err))return false;
+  report.update.after=after.owner;report.after_active_words=after.active_words;
+  report.after_active_words_available=after.active_words_available;
+  exchange(owner,fresh);return true;
+}
+
 bool rs_conditional_chart_builder::add(const rs_fold& source,memory_budget& query,rs_context_limits limits,
     rs_conditional_chart_update_metrics& report,error& err) noexcept {
   return rs_conditional_chart_detail::configuration_access::append_candidate(*this,source,query,limits,report,err);

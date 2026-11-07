@@ -2,6 +2,7 @@
 
 #include <ogi/type_traits.hpp>
 #include <ogi/new.hpp>
+#include <ogi/owned_byte_storage.hpp>
 #include <stdint.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -105,73 +106,87 @@ class memory_budget {
   void uncharge(uint64_t bytes) noexcept { current_ -= bytes; }
 };
 
+namespace buffer_detail {
+inline void release(void* context,void* data) noexcept {
+  static_cast<memory_budget*>(context)->deallocate(data);
+}
+struct acquisition {memory_budget* memory;error* problem;bool scratch;};
+inline void* allocate(void* context,size_t bytes) noexcept {
+  auto& value=*static_cast<acquisition*>(context);
+  return value.memory->allocate(bytes,*value.problem,value.scratch);
+}
+inline void observe_growth(void* context,size_t copied) noexcept {
+  if(copied)static_cast<acquisition*>(context)->memory->note_copy(copied);
+}
+} // namespace buffer_detail
+
 template<class T> class buffer {
   static_assert(ogi::is_trivially_copyable_v<T>);
-  memory_budget* memory_{};
-  T* data_{};
+  ogi::owned_byte_storage storage_{};
   size_t size_{};
-  size_t capacity_{};
   bool scratch_{};
  public:
-  explicit buffer(memory_budget& memory, bool scratch = false) noexcept : memory_{&memory}, scratch_{scratch} {}
+  explicit buffer(memory_budget& memory, bool scratch = false) noexcept
+      :storage_{ogi::byte_storage_release{&memory,buffer_detail::release}},scratch_{scratch}{}
   buffer() noexcept = default;
-  ~buffer() { if (memory_) memory_->deallocate(data_); }
+  ~buffer() = default;
   buffer(const buffer&) = delete;
   buffer& operator=(const buffer&) = delete;
-  buffer(buffer&& other) noexcept : memory_{other.memory_}, data_{other.data_}, size_{other.size_}, capacity_{other.capacity_}, scratch_{other.scratch_} {
-    other.data_ = nullptr; other.size_ = other.capacity_ = 0;
+  buffer(buffer&& other) noexcept
+      :storage_{static_cast<ogi::owned_byte_storage&&>(other.storage_)},size_{other.size_},scratch_{other.scratch_}{
+    other.size_=0;
   }
   buffer& operator=(buffer&& other) noexcept {
     if (this != &other) {
-      if (memory_) memory_->deallocate(data_);
-      memory_ = other.memory_; data_ = other.data_; size_ = other.size_; capacity_ = other.capacity_;
-      scratch_ = other.scratch_;
-      other.data_ = nullptr; other.size_ = other.capacity_ = 0;
+      size_=0;storage_=static_cast<ogi::owned_byte_storage&&>(other.storage_);
+      size_=other.size_;scratch_=other.scratch_;other.size_=0;
     }
     return *this;
   }
   bool reserve(size_t count, error& err) noexcept {
-    if (count <= capacity_) return true;
+    if (count <= capacity()) return true;
+    auto* memory=static_cast<memory_budget*>(storage_.release_binding().context);
     uint64_t byte_count{};
-    if (!memory_ || !checked_mul(count, sizeof(T), byte_count) || byte_count > __SIZE_MAX__)
+    if (!memory || !checked_mul(count, sizeof(T), byte_count) || byte_count > __SIZE_MAX__)
       return fail(err, errc::overflow, 0, "scratch capacity overflow");
-    auto* next = static_cast<T*>(memory_->allocate(size_t(byte_count), err, scratch_));
-    if (!next) return false;
-    if (size_) {
-      memcpy(next, data_, size_ * sizeof(T));
-      memory_->note_copy(size_ * sizeof(T));
-    }
-    memory_->deallocate(data_);
-    data_ = next; capacity_ = count;
-    return true;
+    buffer_detail::acquisition current{memory,&err,scratch_};
+    return bool(storage_.reserve_exact(size_t(byte_count),size_*sizeof(T),
+      {&current,buffer_detail::allocate,buffer_detail::observe_growth}));
   }
   bool resize(size_t count, error& err) noexcept {
     if (!reserve(count, err)) return false;
-    for (size_t i = size_; i < count; ++i) ::new (static_cast<void*>(data_ + i)) T{};
+    for (size_t i = size_; i < count; ++i) ::new (static_cast<void*>(data() + i)) T{};
     size_ = count;
     return true;
   }
   bool push(const T& value, error& err) noexcept {
-    if (size_ == capacity_) {
-      if (capacity_ > __SIZE_MAX__ / 2) return fail(err, errc::overflow, 0, "scratch growth overflow");
-      if (!reserve(capacity_ ? capacity_ * 2 : 16, err)) return false;
+    const auto available=capacity();
+    if (size_ == available) {
+      if (available > __SIZE_MAX__ / 2) return fail(err, errc::overflow, 0, "scratch growth overflow");
+      // Keep the existing direct-copy requirement without adding a callable
+      // destructor requirement for trivially copyable T with private teardown.
+      alignas(T) unsigned char staged_bytes[sizeof(T)];
+      const auto* staged=::new(static_cast<void*>(staged_bytes)) T(value);
+      if (!reserve(available ? available * 2 : 16, err)) return false;
+      ::new (static_cast<void*>(data() + size_++)) T(*staged);
+      return true;
     }
-    ::new (static_cast<void*>(data_ + size_++)) T(value);
+    ::new (static_cast<void*>(data() + size_++)) T(value);
     return true;
   }
   void pop() noexcept { if (size_) --size_; }
   void clear() noexcept { size_ = 0; }
   size_t size() const noexcept { return size_; }
   bool empty() const noexcept { return !size_; }
-  size_t capacity() const noexcept { return capacity_; }
-  T* data() noexcept { return data_; }
-  const T* data() const noexcept { return data_; }
-  T& operator[](size_t i) noexcept { return data_[i]; }
-  const T& operator[](size_t i) const noexcept { return data_[i]; }
-  T* begin() noexcept { return data_; }
-  T* end() noexcept { return size_ ? data_ + size_ : data_; }
-  const T* begin() const noexcept { return data_; }
-  const T* end() const noexcept { return size_ ? data_ + size_ : data_; }
+  size_t capacity() const noexcept { return storage_.capacity_bytes()/sizeof(T); }
+  T* data() noexcept { return static_cast<T*>(storage_.data()); }
+  const T* data() const noexcept { return static_cast<const T*>(storage_.data()); }
+  T& operator[](size_t i) noexcept { return data()[i]; }
+  const T& operator[](size_t i) const noexcept { return data()[i]; }
+  T* begin() noexcept { return data(); }
+  T* end() noexcept { return size_ ? data() + size_ : data(); }
+  const T* begin() const noexcept { return data(); }
+  const T* end() const noexcept { return size_ ? data() + size_ : data(); }
 };
 
 }  // namespace ogi_phylo

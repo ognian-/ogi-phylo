@@ -525,6 +525,15 @@ struct resident_rs_locus_search_report {
   uint64_t donors_staged{},donors_published{},whole_duplicates{},reserved_bytes{},total_ns{};
   bool attempted{},published{},domains_committed{},cancelled{};
 };
+struct resident_rs_locus_round_report {
+  resident_rs_locus_search_report search{};
+  rs_part_family_metrics rebase_preparation{};
+  rs_conditional_chart_update_metrics builder_refresh{};
+  rs_score_metrics final_verification{};
+  uint64_t work{},mapping_work{},rebase_work{},builder_refresh_work{},final_work{};
+  uint64_t rebased_cut{__UINT64_MAX__},marked_ports{},logical_sources_added{};
+  bool adopted{},context_rebuilt{},plan_remapped{},old_carrier_retained{};
+};
 struct resident_rs_part_bank_report {
   rs_part_bank_handle bank{};
   rs_fold_handle source{};
@@ -2996,6 +3005,10 @@ class workspace {
   rs_sampled_search_outcome create_rs_sampled_search_selected(const char*,rs_fold_handle,uint64_t,uint64_t,
       uint64_t,uint64_t,uint64_t,rs_part_joint_limits,const rs_sampled_search_cursor*,rs_fold_handle&,
       resident_rs_sampled_search_report&,error&) noexcept;
+  rs_local_spr_outcome create_rs_locus_search_selected(const char*,rs_fold_handle,
+      rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t,uint64_t,
+      rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_search_report&,
+      resident_rs_locus_round_report*,error&) noexcept;
   bool prepare_rs_sampled_round(const char*,const rs_fold&,uint64_t,uint64_t,uint64_t,uint64_t,
       rs_part_joint_limits,rs_sampled_prepared&,resident_rs_sampled_round_report&,error&,
       const rs_search_seed_witness* seed_witness=nullptr) noexcept;
@@ -3498,6 +3511,9 @@ class workspace {
   rs_local_spr_outcome create_rs_locus_search(const char*,rs_fold_handle,
       rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t slot,uint64_t seed,
       rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_search_report&,error&) noexcept;
+  rs_local_spr_outcome create_rs_locus_round(const char*,rs_fold_handle,
+      rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t slot,uint64_t seed,
+      rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_round_report&,error&) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;

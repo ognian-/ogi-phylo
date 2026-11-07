@@ -1,4 +1,5 @@
 #include "rs_context_internal.hpp"
+#include "rs_clade_remap_internal.hpp"
 
 namespace ogi_phylo::rs_context_detail {
 namespace {
@@ -62,6 +63,28 @@ bool sum_cost(uint64_t a,uint64_t b,uint64_t& out,error& err) noexcept {
   if(a==infinity||b==infinity){out=infinity;return true;}
   if(!checked_add(a,b,out)||out==infinity)
     return fail(err,errc::overflow,0,"RS context finite cost overflows");
+  return true;
+}
+
+bool remap_clade(const rs_fold& before,uint64_t cut,const rs_fold& after,uint64_t& mapped,
+    rs_context_limits limits,uint64_t& spent,bool& cancelled,error& err) noexcept {
+  mapped=none;meter work{limits,spent,cancelled,err};const auto* original=before.node(cut);
+  if(!original||!after.usable())return fail(err,errc::invalid_graph,cut,"RS exact clade remap source is unavailable");
+  for(uint64_t id=0;id<after.node_count();++id){
+    if(!work.take())return false;
+    const auto* node=after.node(id);if(node->clade.count!=original->clade.count)continue;
+    auto a=before.begin_clade(cut),b=after.begin_clade(id);bool equal=true;
+    for(;;){
+      if(!work.take())return false;
+      uint64_t x{},y{};const bool have_x=before.next_clade(a,x),have_y=after.next_clade(b,y);
+      if(have_x!=have_y||(have_x&&x!=y)){equal=false;break;}
+      if(!have_x)break;
+    }
+    if(equal){
+      if(mapped!=none)return fail(err,errc::invalid_graph,id,"RS exact clade remap is ambiguous");
+      mapped=id;
+    }
+  }
   return true;
 }
 

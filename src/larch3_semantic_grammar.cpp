@@ -335,10 +335,15 @@ constexpr predicate rs_locus_search_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search)},
   {0,sampled_round_count_word,__UINT64_MAX__,4},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
 };
-constexpr clause rs_locus_search_clauses[]{
-  {rs_locus_search_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0}
+constexpr predicate rs_locus_round_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_round)},
+  {0,sampled_round_count_word,__UINT64_MAX__,4},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
 };
-constexpr semantic_description rs_locus_search_meaning{inputs,2,rs_locus_search_clauses,1,command_key,ckit::fact_domain::semantic};
+constexpr clause rs_locus_search_clauses[]{
+  {rs_locus_search_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0},
+  {rs_locus_round_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0}
+};
+constexpr semantic_description rs_locus_search_meaning{inputs,2,rs_locus_search_clauses,2,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_scaffold_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_scaffold_bounds)},
   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}
