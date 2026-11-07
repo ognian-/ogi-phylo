@@ -127,7 +127,25 @@ inline void initialize(rs_fold& fold,memory_budget& owner,const tree& t,const da
 inline tree read(const rs_fold& fold){auto out=old::read_tree(fold);out.part=out.anchor=-1;
   for(unsigned id=0;id<out.count;++id){const auto set=old::members(out,int(id));if(set==63)out.part=int(id);if(set==127)out.anchor=int(id);}
   CHECK358(out.part>=0&&out.anchor>=0);return out;}
+// Diagnostic only: retain the normative ordered key/oracle above. Sorting by
+// exact logical member masks distinguishes physical slot order from a changed
+// rooted labeled topology without changing any acceptance condition.
+inline void diagnostic_canonical_node(key& out,const tree& t,int id){const auto& n=t.nodes[unsigned(id)];
+  if(n.leaf>=0){key_node(out,t,id);return;}int a=n.left,b=n.right;
+  if(old::members(t,a)>old::members(t,b)){const int swap=a;a=b;b=swap;}
+  key_byte(out,'(');diagnostic_canonical_node(out,t,a);key_byte(out,',');diagnostic_canonical_node(out,t,b);key_byte(out,')');}
 inline objective verify(const rs_fold& actual,const tree& expected,const data& d,bool ordered=true){const auto observed=read(actual);
+  if(!(ordered?same_ordered(observed,observed.root,expected,expected.root):old::same_unordered(observed,observed.root,expected,expected.root))){
+    key expected_whole{},actual_whole{},expected_canonical{},actual_canonical{};
+    key_node(expected_whole,expected,expected.root);key_node(actual_whole,observed,observed.root);
+    diagnostic_canonical_node(expected_canonical,expected,expected.root);diagnostic_canonical_node(actual_canonical,observed,observed.root);
+    const auto want=score(expected,d),got=score(observed,d);const auto expected_local=topology_key(expected),actual_local=topology_key(observed);
+    fprintf(stderr,"descent358 publication-topology phase=%s ordered_required=%u unordered_equal=%u expected_nodes=%u actual_nodes=%u\n"
+      "expected_whole=%s\nactual_whole=%s\nexpected_local=%s\nactual_local=%s\nexpected_member_canonical=%s\nactual_member_canonical=%s\n"
+      "expected_topology_oracle_total=%llu expected_topology_oracle_ua=%llu actual_topology_oracle_total=%llu actual_topology_oracle_ua=%llu\n",
+      phase,unsigned(ordered),unsigned(old::same_unordered(observed,observed.root,expected,expected.root)),expected.count,observed.count,
+      expected_whole.bytes,actual_whole.bytes,expected_local.bytes,actual_local.bytes,expected_canonical.bytes,actual_canonical.bytes,
+      (unsigned long long)want.total,(unsigned long long)want.ua,(unsigned long long)got.total,(unsigned long long)got.ua);fflush(stderr);}
   CHECK358(ordered?same_ordered(observed,observed.root,expected,expected.root):old::same_unordered(observed,observed.root,expected,expected.root));observations(actual,expected,d);
   const auto truth=score(expected,d);memory_budget query{64*mib};rs_score_metrics r{};error e{};
   CHECK358(actual.score({},r,e,&query)&&r.completed&&r.score==truth.total&&r.ua_score==truth.ua&&!query.current()&&!query.scratch_current());return truth;}
