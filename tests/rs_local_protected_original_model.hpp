@@ -70,7 +70,7 @@ inline binding mixed(){binding out{};out.add(3);return out;}
 inline binding quartet(){binding out{};out.add(15);return out;}
 inline binding complete(const tree& t){binding out{};const auto local=old::members(t,t.part);for(unsigned i=0;i<t.count;++i){const auto s=old::members(t,int(i));if((s&local)==s)out.add(s);}return out;}
 inline binding rich(const tree& t){binding out{};const uint64_t sets[]{3,12,48,15,63,127,uint64_t{1}<<7,old::members(t,t.root),3};for(auto s:sets)out.add(s);return out;}
-inline void protection(const rs_local_spr_protection_metrics& p){REQUIRE360(p.enabled&&p.bound&&p.work==p.binding_work+p.index_work+p.count_work&&p.excluded_pairs<=p.pair_tests);
+inline void protection(const ogi_phylo::rs_local_spr_protection_metrics& p){REQUIRE360(p.enabled&&p.bound&&p.work==p.binding_work+p.index_work+p.count_work&&p.excluded_pairs<=p.pair_tests);
  if(!p.counts_complete)REQUIRE360(!p.current_raw_moves&&!p.current_eligible_moves&&!p.raw_empty&&!p.no_eligible);
  else REQUIRE360(p.raw_empty==!p.current_raw_moves&&p.no_eligible==!p.current_eligible_moves&&p.current_eligible_moves<=p.current_raw_moves);}
 } // namespace protected360
