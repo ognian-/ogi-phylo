@@ -46,7 +46,7 @@ observed one(const files& q,bool flat,storage_backend backend,uint64_t failure=0
   target=failure;allocation=0;hit=false;CHECK358(!armed);armed=true;
   const auto outcome=w.create_rs_locus_search("best",s.source,s.builder,{p::text("descent358-leaf-000"),7},0,seed,policy,point,r,e);
   armed=false;result={allocation,r.work,r.bank_work,r.builder_work,r.domains_committed,r.published};++calls;
-  CHECK358(r.work<=allowance&&r.initial_rng_state==seed);history(w,s);l::rs_conditional_accumulation_info current{};CHECK358(w.inspect_rs_conditional_accumulation(s.builder,current,e));stream_same(s.stream,current);
+  CHECK358(r.work<=allowance&&r.initial_rng_state==seed);history(w,s);l::rs_conditional_accumulation_info current{};CHECK358(w.inspect_rs_conditional_chart_accumulation(s.builder,current,e));stream_same(s.stream,current);
   if(outcome==rs_local_spr_outcome::unavailable){if(failure)CHECK358(hit);CHECK358(!r.published&&!r.domains_committed&&!point.generation&&r.next_rng_state==seed);same(s.before,stats(w,s.bank));
     rs_conditional_chart_metrics owner{};CHECK358(w.inspect_rs_conditional_chart_builder(s.builder,owner,e)&&owner.owner.version==s.owner.owner.version&&owner.owner.donors==s.owner.owner.donors);CHECK358(current.current==s.stream.current);++rollback;late+=r.bank_work||r.builder_work;}
   else{CHECK358(r.published&&r.domains_committed&&point.generation&&r.optimization.retained);const auto* actual=w.rs_fold_view(point,e);CHECK358(actual);f::observations(*actual,f::literal(),data);
@@ -73,11 +73,16 @@ observed one(const files& q,bool flat,storage_backend backend,uint64_t failure=0
  }
  CHECK358(!memory.current()&&!armed);return result;
 }
+uint64_t history_cut(const rs_fold& fold,uint64_t bits){uint64_t result=p::none;
+ for(uint64_t id=0;id<fold.node_count();++id){auto cursor=fold.begin_clade(id);uint64_t leaf{},members{};
+  while(fold.next_clade(cursor,leaf)){CHECK358(leaf<8);members|=uint64_t{1}<<leaf;}
+  if(members==bits){CHECK358(result==p::none);result=id;}}
+ CHECK358(result!=p::none);return result;}
 void paused_history(const files& q){f::phase="genuine held LB18<UB20 paused query survives new-operation denials";memory_budget memory{128*f::mib};
  {l::workspace w{memory,p::options()};error e{};const auto source=p::load(w,"carrier",q.history[0]);l::rs_part_bank_handle bank{};l::resident_rs_part_bank_report begun{};
   CHECK358(w.begin_rs_part_bank("bank",source,{p::text("family-complete-original-leaf-a"),6},{},l::rs_part_bank_mode::partitioned,bank,begun,e));
   for(unsigned i=1;i<4;++i){const auto donor=p::load(w,"donor",q.history[i]);l::resident_rs_part_bank_chart_add_report r{};CHECK358(w.add_rs_part_bank_chart(bank,donor,6,6,{},r,e)&&r.source_added&&w.drop_rs_fold(donor,e));}
-  const auto* view=w.rs_fold_view(source,e);CHECK358(view);const rs_conditional_port_spec plan[]{{p::cut(*view,63),rs_conditional_port_role::mandatory},{p::cut(*view,3),rs_conditional_port_role::optional},{p::cut(*view,24),rs_conditional_port_role::optional}};
+  const auto* view=w.rs_fold_view(source,e);CHECK358(view);const rs_conditional_port_spec plan[]{{history_cut(*view,63),rs_conditional_port_role::mandatory},{history_cut(*view,3),rs_conditional_port_role::optional},{history_cut(*view,24),rs_conditional_port_role::optional}};
   l::rs_conditional_chart_builder_handle builder{};l::resident_rs_conditional_builder_report built{};CHECK358(w.begin_rs_conditional_chart_builder("builder",bank,plan,3,{2,6},{},builder,built,e));
   l::rs_conditional_chart_session_handle old{};l::resident_rs_conditional_session_report before{};CHECK358(w.begin_rs_conditional_chart_search("old",builder,{},old,before,e));
   CHECK358(before.progress.phase==rs_chart_session_phase::paused&&before.progress.search.lower_bound==18&&before.progress.search.upper_bound==20);
