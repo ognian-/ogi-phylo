@@ -1,5 +1,28 @@
 # Larch 3 RS implementation direction
 
+## C327 / App359 — explicit outer rounds now compose
+
+Local multistart can feed a strict verified adoption, exact primary/all-marked
+clade remap and cold carrier-dependent BANK/context/conditional-builder refresh.
+Endpoint donors, the reserved old-carrier slot, configured limits and completed
+RNG publish with output only after the full transaction. Named output aliases
+the actual current BANK carrier for the next explicit same-process round.
+
+Tiny independent controls establish strict adoption, changed-outside scoring
+and rollback. Real two-locus/all1,110-pattern chaining retains1606/0 without
+carrier adoption and adds one neutral donor with a different rooted unordered
+topology. Three unique full-observation/weighted whole checks and10 fresh
+aggregate reload rows pass; post-restore BANK/builder resave is
+all four BANK/builder wire comparisons are byte-exact. This is no global plateau or gain claim.
+
+Next substantial gaps include protected local move generation, parallel starts,
+durable inner-search continuation, explicit restored-carrier naming and matched
+startmat verification. Full RS/scaling and non-ML/NN parity remain unfinished.
+Qualification all runtime and scientific gates pass; campaign credit follows closing audit; no successor is selected here.
+[Campaign account](../ckit/CAMPAIGN-327.md),
+[science](../ogi-phylo-results/campaign327-larch359.0x2673kq/science-result.json).
+
+
 ## App356 application — exact preparation reuse before local search scaling
 
 Retain immutable ready primary families when exact ordered topology is unchanged;

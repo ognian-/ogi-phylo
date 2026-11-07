@@ -1,5 +1,33 @@
 # ogi-phylo campaign results
 
+## C327 / App359 — verified two-locus chaining and transactional refresh
+
+The new local round shares endpoint admission/staging, exact-member remapping
+and cold builder initialization with existing consumers. Only a retained
+whole-verified strict improvement changes the carrier; ties can retain donors.
+Primary/all-marked mappings, configured persistent limits, old-carrier capacity
+and final whole verification precede one output/domain/RNG commit. An incomplete
+verified best can publish only through that transaction and remains incomplete.
+
+Real597-leaf/29,903-site seedtree uses two starts/three sweeps at each explicit
+locus:406 and382 full-pattern pairs and one strict recovery each. Zero carrier
+adoptions retain1606/0. RoundB publishes one new ordered donor whose rooted
+unordered topology differs; BANK2→3/builder1→2. All three unique payloads preserve
+17,852,091 original masks and1,110 weighted patterns; independent totals are
+1606/1613/1606 with UA0. Ten fresh native TOTAL/UA/classes rows agree; no native
+per-class-vector comparison is claimed. Old charts were root-bound complete,
+not paused. Exact post-restore resave: all four BANK/builder wire comparisons are byte-exact.
+
+Reported WORK is63,273,487/69,993,892, copies11,024/391,792B and scratch peak
+453,600B. Chain acquisition including two BANK/builder checkpoints takes
+1.331s/18,944KiB child-subtree peak, not kernel RSS or a timing win. Real remap/
+rebase phases are0 because neither carrier adopts; tiny controls cover that law.
+Qualification all runtime and scientific gates pass; campaign credit follows closing audit; Release 205 selected parents pass;
+ASan 205 selected parents pass; nonrecovering UBSan 205 selected parents pass; TSan five focused C parents pass.
+Full RS/parity/release remain open. [Account](../ckit/CAMPAIGN-327.md),
+[science](../ogi-phylo-results/campaign327-larch359.0x2673kq/science-result.json).
+
+
 ## C326 / App358 — local multistart descent and paired donor publication
 
 `rs_local_spr_multistart` preserves the prepared problem while one private local

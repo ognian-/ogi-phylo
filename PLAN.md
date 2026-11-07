@@ -1,5 +1,31 @@
 # ogi-phylo / larch 3 development plan
 
+## C327 / App359 — chainable local rounds with cold adoption refresh
+
+Authored `rs_locus_round` chains explicitly selected loci through local
+multistart, verified strict TOTAL adoption, exact clade remapping and cold
+carrier-dependent BANK/context/conditional-builder preparation. Every marked
+PLAN anchor, including optional ones, must map uniquely. The full staged donor
+roster and one reserved old-carrier slot survive adoption; logical slots are
+not unique topology counts. One fallible staging phase precedes joint output,
+BANK/builder and completed-RNG publication. Old paused owners retain their own
+domains. The append-only command shares this implementation.
+
+Real two-locus acquisition covers all1,110 weighted patterns. No carrier adopts;
+RoundB adds one neutral donor with a different rooted unordered topology at
+TOTAL1606/UA0. Independent tiny controls establish strict adoption, changed
+outside-context scoring and rollback. Three unique full-mask/whole-score checks
+and10 fresh aggregate reload rows pass; exact restored-domain resave is
+all four BANK/builder wire comparisons are byte-exact. Fresh native per-class vectors are not compared.
+
+Qualification all runtime and scientific gates pass; campaign credit follows closing audit; Release 205 selected parents pass;
+ASan 205 selected parents pass; nonrecovering UBSan 205 selected parents pass; TSan five focused C parents pass.
+Protected moves, parallel/durable inner search, explicit restored-carrier naming,
+matched startmat, full RS and non-ML/NN parity remain. No successor is selected.
+[Account](../ckit/CAMPAIGN-327.md),
+[science](../ogi-phylo-results/campaign327-larch359.0x2673kq/science-result.json).
+
+
 ## C326 / App358 — deterministic local descent and verified endpoint donors
 
 Prepared local SPR now supports repeated steepest strict descent and bounded
