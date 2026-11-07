@@ -1,5 +1,33 @@
 # Larch 3 RS implementation direction
 
+## App356 application — exact preparation reuse before local search scaling
+
+Retain immutable ready primary families when exact ordered topology is unchanged;
+extend changed option metadata while sharing the same fixed-carrier context and
+verified preparation seed. Validate each incoming full observation domain and
+keep fresh append WORK/copies distinct from retained construction history.
+Logical roster counts, source budgets and old search versions remain separate.
+Changing the carrier/cut or restoring a checkpoint still requires cold preparation.
+
+Real seedtree exercises two extensions and three unchanged-family reuses, all
+sharing 1,110 context rows. Four independent full-pattern weighted checks and
+owned reloads preserve TOTAL 1606 / UA 0 and every original observation. The
+retained real search was already root-bound complete; paused-history coverage
+comes from independent tiny originals. All 120 affected parents pass each
+Release, ASan and nonrecovering UBSan; campaign credit follows Root's audit.
+
+Continue the ordered [implementation handoff](../ogi-phylo-results/startmat-rs-drewqsup/implementation-handoff.json):
+exact local-context SPR candidate scoring with complete four-state responses and
+weighted baselines, then deterministic multistart/topology dedup/donor retention/
+rebase, then matched bounded startmat profiling with both observation and
+independent Sankoff verification. Preserve bounded tiles/scratch and honest
+budget/incomplete/finite-domain distinctions. Full RS and non-ML/NN parity remain
+unfinished; no timing, biological gain or global optimum follows from App356.
+
+[Shared account](../ckit/CAMPAIGN-324.md),
+[qualification](../ogi-phylo-results/campaign324-larch356.qolwpgta/qualification.json),
+[science](../ogi-phylo-results/campaign324-larch356.qolwpgta/science-result.json).
+
 ## App355 application — protected transaction boundaries and exact paired restore
 
 Protected ordered sampled-SPR accumulation publishes raw BANK, retained conditional builder/version and completed RNG as one logical transaction. Mandatory trunk and genuine primary protection remain explicit; optional clades may disappear and useful score-neutral/worse donors are retained. Old pinned languages/search histories remain independent. A configured five-section stream restores against a separately saved exact BANK with saved caps, byte limits, WORK and RNG/version checks; files publish independently and mismatched pairs reject.

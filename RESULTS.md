@@ -1,5 +1,50 @@
 # ogi-phylo campaign results
 
+## C324 / App356 — retained preparation and verified real-data continuation
+
+Exact incoming-source validation now separates unchanged primary-family reuse
+from changed-domain metadata extension. Both reuse the immutable fixed-carrier
+context and verified seed; fresh append counters do not recount preparation
+history. BANK manual/chart/coupled routes share this stage. Separate logical
+source counts preserve hard64 admission, and immutable old searches retain
+their original domain/history. Family/context roots use Libogi's fallible
+intrusive owner; cold preparation still serves changed carriers/cuts and restore.
+
+The real manual sequence expands derivations 1→2→4→4→4→4 with two extensions
+and three unchanged-family reuses. Every append reuses all 1,110 context rows
+and the preparation seed. Fresh WORK is 61,304 / 61,314 / 61,526 / 61,503 /
+61,511; explicit metadata copies are 1,184 / 1,208 / 544 / 544 / 544 bytes.
+Retained origin WORK is separately 13,235,865–13,297,179, including unchanged
+context WORK 7,218,295 and seed WORK 5,956,260. These counters describe actual
+execution and retained history, without establishing a timing comparison.
+
+Paired save/fresh-process continuation grows source counts and BANK versions
+5→7→9, builder versions 3→5→7 and cumulative stream WORK 412,649→834,986.
+No per-append reuse counters are exposed by this coupled report; explicit reuse
+evidence comes from the manual path. The old real search retains version3 and
+WORK 12,963,075 unchanged but was already root-bound complete, not paused.
+Tiny independent originals separately test paused histories and rollback.
+
+Four independent full-pattern weighted Fitch verifiers compare all 597 names,
+29,903 sites, 1,110 weighted patterns and 17,852,091 leaf/site masks, preserving
+reference identity and whole TOTAL 1606 / UA 0. Four fresh owned-output reloads
+agree. Fresh native per-class rows were not independently compared. CLI requests
+tile64 while preparation/restored operation policy reports effective tile16;
+stream and explicit BANK persistence each retain their separate 1e9 WORK caps.
+Finite root-bound closure gives no full-SPR/global-convergence, biological-gain
+or timing claim. The later two-verifier startmat acquisition remains outstanding.
+
+All 120 affected parents pass each Release, ASan and nonrecovering UBSan
+(Core8/C35/App50/Native7/Driver17/Libogi3). Initial failures remain preserved;
+narrow reviewed repairs and retained valid passes form the qualification union.
+Full RS/scaling, non-ML/NN larch2 parity and release qualification remain unfinished.
+Closing audit and actual campaign credit remain Root-owned; local commits only.
+
+[Shared account](../ckit/CAMPAIGN-324.md),
+[qualification](../ogi-phylo-results/campaign324-larch356.qolwpgta/qualification.json),
+[science](../ogi-phylo-results/campaign324-larch356.qolwpgta/science-result.json),
+[actual ledger](../ogi-phylo-results/ten324-state.json).
+
 ## C323 / App355 — integrated accumulation transaction and durable stream
 
 Protected ordered sampled-SPR accumulation publishes raw BANK, retained conditional builder/version and completed RNG as one logical transaction. Mandatory trunk and genuine primary protection remain explicit; optional clades may disappear and useful score-neutral/worse donors are retained. Old pinned languages/search histories remain independent. A configured five-section stream restores against a separately saved exact BANK with saved caps, byte limits, WORK and RNG/version checks; files publish independently and mismatched pairs reject.

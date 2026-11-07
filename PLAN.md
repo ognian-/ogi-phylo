@@ -1,5 +1,44 @@
 # ogi-phylo / larch 3 development plan
 
+## C324 / App356 — exact retained primary preparation
+
+Ready primary-family appends now validate the incoming observations and exact
+ordered topology, share the unchanged immutable family, or copy changed option
+metadata while sharing its fixed-carrier context and verified seed. BANK add,
+CHART_ADD and coupled accumulation use the same staging path. Fresh append
+WORK/copies remain separate from retained preparation history; logical donor
+counts still enforce the partitioned hard64 limit. Libogi intrusive ownership
+replaces the family/context disposal engines. Old search versions retain only
+their own domain and history; changed carriers/cuts and restore prepare cold.
+
+All 120 selected parents pass Release, ASan and nonrecovering UBSan, including
+50 App parents per profile. Preserved failures received narrow reviewed repairs;
+valid unaffected passes remain retained. Tiny independent originals cover actual
+paused histories, rollback, exact warm/cold results and owned output retirement.
+The real retained seedtree search was already root-bound complete before append
+and remains identical afterward; it is not paused-search evidence.
+
+Five real seedtree adds exercise two primary extensions and three unchanged-family
+reuses, all sharing 1,110 context rows and the verified seed. Fresh append WORK
+is 61,304–61,526 versus separately reported preparation-origin WORK of
+13,235,865–13,297,179. Coupled fresh-process continuation grows sources and BANK
+versions 5→7→9 and builder versions 3→5→7 at cumulative WORK 412,649→834,986.
+Its report exposes no per-append reuse counters. Four independent full-pattern
+weighted Fitch checks preserve all 597 names, 29,903 sites and 17,852,091 masks
+at TOTAL 1606 / UA 0; owned fresh reloads agree. Requested tile64 has effective
+preparation/restored tile16. No timing, biological gain or global optimum is claimed.
+
+Continue the ordered handoff toward exact local-context SPR scoring, then
+deterministic multistart/dedup/retention/rebase and matched bounded startmat
+profiling with both observation and independent Sankoff checks. Full RS/scaling
+and non-ML/NN larch2 parity remain unfinished. Campaign credit follows Root's
+closing audit and the actual ledger; no successor is selected here.
+
+[Shared account](../ckit/CAMPAIGN-324.md),
+[qualification](../ogi-phylo-results/campaign324-larch356.qolwpgta/qualification.json),
+[science](../ogi-phylo-results/campaign324-larch356.qolwpgta/science-result.json),
+[actual ledger](../ogi-phylo-results/ten324-state.json).
+
 ## C323 / App355 — protected sampled-SPR accumulation with paired continuation
 
 Protected ordered sampled-SPR accumulation publishes raw BANK, retained conditional builder/version and completed RNG as one logical transaction. Mandatory trunk and genuine primary protection remain explicit; optional clades may disappear and useful score-neutral/worse donors are retained. Old pinned languages/search histories remain independent. A configured five-section stream restores against a separately saved exact BANK with saved caps, byte limits, WORK and RNG/version checks; files publish independently and mismatched pairs reject.
