@@ -1,5 +1,19 @@
 # Larch 3 RS implementation direction
 
+## App355 application — protected transaction boundaries and exact paired restore
+
+Protected ordered sampled-SPR accumulation publishes raw BANK, retained conditional builder/version and completed RNG as one logical transaction. Mandatory trunk and genuine primary protection remain explicit; optional clades may disappear and useful score-neutral/worse donors are retained. Old pinned languages/search histories remain independent. A configured five-section stream restores against a separately saved exact BANK with saved caps, byte limits, WORK and RNG/version checks; files publish independently and mismatched pairs reject.
+
+On real seedtree, BANK/builder versions 5/3→7/5→9/7 and sources 5→7→9 expanded active words 3→8. Saved sampling WORK 27314539→54884790 and RNG 13064056694810536062 replay exactly. Six independent complete witnesses check all 1,110 weighted patterns and 17,852,091 leaf/site masks at TOTAL 1606/UA 0, including owned output reload. Finite chart root-bound completion gives no global tree-optimum or improvement claim; science ran serially. Compiled fragment physical layout is not independently recompiled.
+
+The larger BANK correctly exceeded the old 100,000,000 checkpoint WORK default. An authored optional explicit per-operation WORK argument now saves it at actual 117,209,757 under requested 1e9, preserving the old default, sampling budgets and history. The valid first save is retained; four fresh native processes and six fresh verifiers qualify the repair. Shared prepared_output retires duplicate writer/archive lifecycle code. Full RS/scaling and non-ML/NN larch2 parity remain unfinished.
+
+Continue using the existing coherent chart/BnB engines. Completed sampling-boundary persistence reconstructs a fresh builder and searches; it does not imply unfinished-search continuation by itself, cross-file atomicity or crash durability.
+
+C323/App355 closes the tenth substantial four-track campaign in C314–323/App346–355. Final current accumulated checkpoint: 386 ASan and 386 nonrecovering UBSan parents passed (C178/App145/U18/Driver25/MIR14/Native6), plus two focused TSan parents. Reviewed affected-only retries retain the other valid passes; actual failures remain preserved. Host support is instrumented; generated assembly is outside ordinary host sanitizer instrumentation.
+
+[Shared account](../ckit/CAMPAIGN-323.md), [qualification](../ogi-phylo-results/campaign323-larch355.jcw22zf3/qualification.json), [science](../ogi-phylo-results/campaign323-larch355.jcw22zf3/science-result.json), [closing audit](../ogi-phylo-results/campaign323-larch355.jcw22zf3/closing-audit.json), [actual ledger](../ogi-phylo-results/ten314-state.json). No C324 or successor feature work; local commits only, no push.
+
 ## App354 application — active conditional choices and whole-verified outputs
 
 The implemented source frontier extends the retained chart language to compatible donors missing selected optional clades. Keep the mandatory trunk explicit, replace actual selected descendants by references, and deduplicate the complete annotated contexts. Canonical DFS visits only reached ports; absent optional ports have no frame or rank digit. Bounds range over every legitimate completion, and strict TOTAL improvement requires a fresh whole witness.

@@ -1,10 +1,16 @@
 # ogi-phylo / larch 3 development plan
 
-## C323 / App355 — selected final substantial campaign
+## C323 / App355 — protected sampled-SPR accumulation with paired continuation
 
-The final selected RS milestone accumulates actual sampled SPR donors in one atomic BANK/conditional-builder/completed-RNG transaction. Preserve the explicit mandatory trunk and genuine BANK requirements while allowing optional clades to disappear; retain useful neutral/worse donors without a per-donor gain filter. Reuse existing scoring/BnB/parallel kernels, persist paired identity and continuation, and keep old searches pinned. Whole-pattern observations, TOTAL/UA, owned outputs and honest failure/budget distinctions remain required; no forced biological or timing win.
+Protected ordered sampled-SPR accumulation publishes raw BANK, retained conditional builder/version and completed RNG as one logical transaction. Mandatory trunk and genuine primary protection remain explicit; optional clades may disappear and useful score-neutral/worse donors are retained. Old pinned languages/search histories remain independent. A configured five-section stream restores against a separately saved exact BANK with saved caps, byte limits, WORK and RNG/version checks; files publish independently and mismatched pairs reject.
 
-[Shared selected scope](../ckit/PLAN.md), [actual ledger](../ogi-phylo-results/ten314-state.json), [selection and verification](../ogi-phylo-results/campaign323-larch355.jcw22zf3/selection.json).
+On real seedtree, BANK/builder versions 5/3→7/5→9/7 and sources 5→7→9 expanded active words 3→8. Saved sampling WORK 27314539→54884790 and RNG 13064056694810536062 replay exactly. Six independent complete witnesses check all 1,110 weighted patterns and 17,852,091 leaf/site masks at TOTAL 1606/UA 0, including owned output reload. Finite chart root-bound completion gives no global tree-optimum or improvement claim; science ran serially. Compiled fragment physical layout is not independently recompiled.
+
+The larger BANK correctly exceeded the old 100,000,000 checkpoint WORK default. An authored optional explicit per-operation WORK argument now saves it at actual 117,209,757 under requested 1e9, preserving the old default, sampling budgets and history. The valid first save is retained; four fresh native processes and six fresh verifiers qualify the repair. Shared prepared_output retires duplicate writer/archive lifecycle code. Full RS/scaling and non-ML/NN larch2 parity remain unfinished.
+
+C323/App355 closes the tenth substantial four-track campaign in C314–323/App346–355. Final current accumulated checkpoint: 386 ASan and 386 nonrecovering UBSan parents passed (C178/App145/U18/Driver25/MIR14/Native6), plus two focused TSan parents. Reviewed affected-only retries retain the other valid passes; actual failures remain preserved. Host support is instrumented; generated assembly is outside ordinary host sanitizer instrumentation.
+
+[Shared account](../ckit/CAMPAIGN-323.md), [qualification](../ogi-phylo-results/campaign323-larch355.jcw22zf3/qualification.json), [science](../ogi-phylo-results/campaign323-larch355.jcw22zf3/science-result.json), [closing audit](../ogi-phylo-results/campaign323-larch355.jcw22zf3/closing-audit.json), [actual ledger](../ogi-phylo-results/ten314-state.json). No C324 or successor feature work; local commits only, no push.
 
 ## App354 / C322 — qualified retained conditional language
 
