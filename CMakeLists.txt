@@ -1392,3 +1392,19 @@ if(BUILD_TESTING AND TARGET test_larch3_rs_conditional_accumulation)
     set_tests_properties(ogi_phylo_larch3_rs_conditional_accumulation_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 3600)
   endif()
 endif()
+
+# The existing test GLOB supplies both independently authored native parents.
+if(BUILD_TESTING AND TARGET test_rs_part_preparation_reuse)
+  set_tests_properties(test_rs_part_preparation_reuse PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+endif()
+if(BUILD_TESTING AND TARGET test_larch3_rs_preparation_reuse)
+  set_tests_properties(test_larch3_rs_preparation_reuse PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+  if(Python3_Interpreter_FOUND AND TARGET larch3)
+    add_test(NAME test_larch3_rs_preparation_reuse_cli
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_preparation_reuse_cli.py"
+        --larch3 "$<TARGET_FILE:larch3>"
+        --fixture "$<TARGET_FILE:test_larch3_rs_preparation_reuse>"
+        --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    set_tests_properties(test_larch3_rs_preparation_reuse_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+  endif()
+endif()
