@@ -407,6 +407,69 @@ def rejection(result,command):
     assert not rows(result,command) and 'committed_commands=' in result.stderr
     assert 'loaded forbidden ' not in result.stdout
 
+def bank_checkpoint_work_cases(r,bank,state,math,saved):
+    """One persistence request, distinct from every retained construction cap.
+
+    The old two-argument row supplies its held formatter key order relationally;
+    only the public max_work/work fields acquire numerical expectations here.
+    """
+    input_bank=Path(bank).read_bytes();input_stream=Path(state).read_bytes()
+    root=r.root/'bank-checkpoint-WORK';root.mkdir()
+    ordinary=root/'ordinary-default.bank';explicit=root/'explicit-million.bank';clipped=root/'explicit-clipped.bank';after=root/'observed.accumulation'
+    declarations=f'const thousand=10*100;const million=thousand*thousand;const request=million;const saved_path={quote(explicit)};const output_path=saved_path;'
+    script=declarations+restore(bank,state)+'rs_conditional_chart_accumulation_status(builder);'
+    script+=f'rs_part_bank_checkpoint(bank,{quote(ordinary)});rs_conditional_chart_accumulation_status(builder);'
+    script+='rs_part_bank_checkpoint(bank,output_path,request+0);rs_conditional_chart_accumulation_status(builder);'
+    script+=f'rs_part_bank_checkpoint(bank,{quote(clipped)},{MASK64}-0);rs_conditional_chart_accumulation_status(builder);'
+    script+=f'rs_conditional_chart_accumulation_checkpoint(builder,{quote(after)});rs_conditional_chart_builder_drop(builder);rs_part_bank_retire(bank);objects;'
+    actual=r.invoke('BANK-explicit-WORK-default-expression-clamp',script)
+    checkpoint_rows=rows(actual,'rs_part_bank_checkpoint');assert len(checkpoint_rows)==3
+    assert [line.split()[1] for line in actual.stdout.splitlines() if line.split() and line.split()[0]=='rs_part_bank_checkpoint']==['bank']*3
+    old_order=tuple(checkpoint_rows[0]);assert 'max_work' in old_order and 'work' in old_order
+    for row,effective in zip(checkpoint_rows,(100000000,1000000,WORK)):
+        assert tuple(row)==old_order
+        assert row['max_work'].isdigit() and row['work'].isdigit()
+        assert int(row['max_work'])==effective and 0<int(row['work'])<=effective
+    assert 1000000!=saved['config']['construction_max_work']==WORK
+    ordinary_bytes=ordinary.read_bytes();assert ordinary_bytes and explicit.read_bytes()==ordinary_bytes and clipped.read_bytes()==ordinary_bytes
+    # All source topology/order, construction policy and committed histories
+    # remain unchanged, independently of the three persistence allowances.
+    observations=rows(actual,'rs_conditional_chart_accumulation_status');assert len(observations)==4
+    for row in observations:
+        accumulation(row,'ready');boundary(row,math)
+        for printed,key in (('cumulative_work','work'),('max_work','max_work'),('max_classes','max_classes'),('tile_classes','tile_classes'),('max_sources','max_sources'),('max_options','max_options'),('max_derivations','max_derivations')):values(row,**{printed:saved['boundary'][key]})
+    unchanged=archive(after,math);assert unchanged['raw']==saved['raw']
+    persist_row(one(actual,'rs_conditional_chart_accumulation_checkpoint'),unchanged,False)
+    forbidden='load(forbidden,"must-never-open.pb");'
+    for allowance in (0,1):
+        folder=root/f'exhausted-{allowance}';folder.mkdir();destination=folder/'must-not-publish.bank'
+        script=restore(bank,state)+'rs_conditional_chart_accumulation_status(builder);'+f'rs_part_bank_checkpoint(bank,{quote(destination)},{allowance});'+forbidden
+        actual=r.invoke('BANK-explicit-WORK-exhausted-'+str(allowance),script,expected=1)
+        rejection(actual,'rs_part_bank_checkpoint');assert 'committed_commands=3;' in actual.stderr
+        persist_row(one(actual,'rs_conditional_chart_accumulation_restore'),saved,True)
+        observation=one(actual,'rs_conditional_chart_accumulation_status');accumulation(observation,'ready');boundary(observation,math)
+        # Native may create and clean an owned temporary before exhausting its
+        # allowance. Only final publication and surviving owned files are barred.
+        assert not destination.exists() and list(folder.iterdir())==[]
+    check_folder=root/'check-only';check_folder.mkdir();check_path=check_folder/'no-native-effects.bank'
+    constants=f'const path={quote(check_path)};const continuation={quote(check_folder/"reserved-continuation")};const accumulation={quote(check_folder/"reserved-accumulation")};const million=1000*1000;'
+    # Bare third-argument policy words retain priority even when their names
+    # exist as earlier PATH constants; composed expressions use normal typing.
+    check_script=constants+'rs_part_bank_checkpoint(bank,path);rs_part_bank_checkpoint(bank,path,continuation);rs_part_bank_checkpoint(bank,path,accumulation);rs_part_bank_checkpoint(bank,path,million+0);'
+    actual=r.invoke('BANK-old-default-reserved-policies-explicit-check',check_script,check=True)
+    assert not rows(actual,'rs_part_bank_checkpoint') and list(check_folder.iterdir())==[]
+    negative=[
+        ('wrong-type-composed-policy-name','rs_part_bank_checkpoint(bank,path,continuation+0);'),
+        ('future-NUM','rs_part_bank_checkpoint(bank,path,later+0);const later=1000000;'),
+        ('overflow',f'rs_part_bank_checkpoint(bank,path,{MASK64}+1);'),
+        ('policy-plus-WORK-arity','rs_part_bank_checkpoint(bank,path,continuation,million);'),
+        ('four-numeric-arity','rs_part_bank_checkpoint(bank,path,million,1);'),
+    ]
+    for label,command in negative:
+        actual=r.invoke('BANK-WORK-whole-submission-'+label,'help;'+constants+command+forbidden,expected=1)
+        assert not actual.stdout and 'committed_commands=0;' in actual.stderr and list(check_folder.iterdir())==[]
+    assert Path(bank).read_bytes()==input_bank and Path(state).read_bytes()==input_stream
+
 def run(args):
     r=Runner(args);inputs=r.root/'inputs';inputs.mkdir();r.invoke('provider',provider=True)
     coordinates={int(a):int(b) for a,b in (line.split() for line in (inputs/'carrier-coordinates.txt').read_text().splitlines())}
@@ -519,7 +582,9 @@ def run(args):
     result=r.invoke('rejected-raw-RNG-zero',setup(inputs)+builder()+f'rs_conditional_chart_accumulation_begin(builder,{rejected_seed},8,6,6,{WORK});rs_conditional_chart_accumulation_next(builder,4);rs_conditional_chart_accumulation_status(builder);rs_conditional_chart_builder_drop(builder);rs_part_bank_retire(bank);objects;')
     rr=one(result,'rs_conditional_chart_accumulation_next');accumulation(rr,'locus_limit');boundary(rr,reject_math);values(rr,rng_draws=33,initial_rng_state=rejected_seed)
     assert r.children==1+1+1+1+5+1+len(mutations)+1+len(bad_commands)+1+1
-    (r.root/'summary.json').write_text(json.dumps(dict(status='PASS',children=r.children,all_children_reaped=True,source_blind_original=True,fixture_sites=9,fixture_classes=5,seed_total=10,seed_ua=3,seed0_raw_draws=32,rejection_seed_raw_draws=33,words=len(math.language()),forced_gain=False,forced_timing=False),indent=2)+'\n')
+    original_children=r.children;assert original_children==46
+    bank_checkpoint_work_cases(r,bank,state,math,saved);assert r.children==original_children+9
+    (r.root/'summary.json').write_text(json.dumps(dict(status='PASS',children=r.children,original_children=original_children,explicit_BANK_WORK_children=9,all_children_reaped=True,source_blind_original=True,fixture_sites=9,fixture_classes=5,seed_total=10,seed_ua=3,seed0_raw_draws=32,rejection_seed_raw_draws=33,words=len(math.language()),forced_gain=False,forced_timing=False),indent=2)+'\n')
     print(f'conditional355_cli children={r.children} words={len(math.language())}:PASS',flush=True)
 
 if __name__=='__main__':
