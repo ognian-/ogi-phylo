@@ -1470,3 +1470,22 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND TARGET test
       --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
   set_tests_properties(ogi_phylo_larch3_rs_locus_round_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
 endif()
+
+# App360 independent originals. Existing BUILD_TESTING campaign_tests GLOB
+# registers both C++ files; this stanza adds their ownership/CLI properties.
+if(TARGET test_rs_local_spr_protected)
+  set_tests_properties(test_rs_local_spr_protected PROPERTIES RUN_SERIAL TRUE TIMEOUT 1200)
+endif()
+if(TARGET test_larch3_rs_locus_round_protected)
+  target_link_options(test_larch3_rs_locus_round_protected PRIVATE "LINKER:--wrap=malloc")
+  set_tests_properties(test_larch3_rs_locus_round_protected PROPERTIES RUN_SERIAL TRUE TIMEOUT 1200)
+endif()
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND TARGET test_larch3_rs_locus_round_protected)
+  add_test(NAME ogi_phylo_larch3_rs_locus_round_protected_cli
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_locus_round_protected_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>"
+      --fixture "$<TARGET_FILE:test_larch3_rs_locus_round_protected>"
+      --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  set_tests_properties(ogi_phylo_larch3_rs_locus_round_protected_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
+endif()
