@@ -710,12 +710,12 @@
     [
       "tests/test_larch3_rs_part_bank_accumulation_checkpoint.cpp",
       32113,
-      "1ae3447ee3fef5c56cc5200818556d6a4f97c3ce91141e2df0cbb947fa469dfe"
+      "2668d540d5f4d4926d178b2ee9605ea46def5126f74e5861e04b2de1d4a15c31"
     ],
     [
       "tests/test_larch3_rs_part_bank_accumulation_checkpoint_cli.py",
-      32322,
-      "86808d1f1e182d1cb6ca134a689d46f309d7cd4593f85f5b44d97657d045ceec"
+      32329,
+      "fee3adad9d6d583ee9005942a7f36e310b365979ae05bdaa94a15dd8b23a9923"
     ],
     [
       "tests/test_larch3_rs_part_bank_accumulation_status.cpp",

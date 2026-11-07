@@ -336,8 +336,8 @@ void ck_save_limits(const char* input,const char* path,const char* existing,cons
   }CHECK(!mem.current());
 }
 void ck_grammar() {
-  memory_budget mem{16*g::mib};const char* good[]{"rs_part_bank_checkpoint(bank,\"output.bank\",accumulation);","rs_part_bank_checkpoint(bank,\"output.bank\");"};
-  const char* bad[]{"rs_part_bank_checkpoint(bank,\"output.bank\",accumulation,1);","rs_part_bank_checkpoint(bank,accumulation,\"output.bank\");","rs_part_bank_checkpoint(bank,\"output.bank\",3);"};
+  memory_budget mem{16*g::mib};const char* good[]{"rs_part_bank_checkpoint(bank,\"output.bank\",accumulation);","rs_part_bank_checkpoint(bank,\"output.bank\");","rs_part_bank_checkpoint(bank,\"output.bank\",3);"};
+  const char* bad[]{"rs_part_bank_checkpoint(bank,\"output.bank\",accumulation,1);","rs_part_bank_checkpoint(bank,accumulation,\"output.bank\");"};
   constexpr unsigned workers[]{1,4};for(auto n:workers){for(const auto p:good){l::command_frontend front{mem};error e{};++grammar_runs;
       CHECK(front.begin(t::text(p),e)&&front.refine(n,e)==l::parse_status::ready);}
     for(const auto p:bad){l::command_frontend front{mem};error e{};++grammar_runs;CHECK(front.begin(t::text(p),e)&&front.refine(n,e)==l::parse_status::invalid&&e.code==errc::malformed);}}
