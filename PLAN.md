@@ -1,5 +1,44 @@
 # ogi-phylo / larch 3 development plan
 
+## C325 / App357 — exact prepared local SPR
+
+An opaque prepared local SPR problem now pins its own immutable context and
+compiles one local topology and stable legal cut/target order. Pair scoring and
+a bounded best-neighbor sweep reuse preallocated tiled scratch, frozen inside
+responses and repaired prune/graft paths. Full-width four-state outside costs
+and checked weighted sums retain every original pattern. Inner trials create
+no whole candidate, compatibility pass or topology recompilation. The authored
+`rs_locus_spr` workspace command publishes a freshly whole-verified result for
+existing CHART_ADD/builder consumers; incomplete stops retain the verified seed.
+Whole-tree SPR and random sampling remain separate working consumers.
+
+Persistent BANK donor wrappers now use Libogi's existing `owned_object_array`
+with a stable version-owned allocator context and a reserved borrowed pointer
+roster. Stage, restore, rebase and coupled paths retire their manual per-wrapper
+allocation/destruction engines while preserving source pins and rollback.
+
+Release, ASan and nonrecovering UBSan pass the four new and 40 selected old App
+parents through the valid union. The ledger governs credit after audit.
+Drained real seedtree science exhausts all 134 pairs and 14 cuts of
+an eight-leaf local subtree within a nine-leaf anchor, retaining TOTAL 1606 /
+UA 0 without gain. Three independent whole weighted Fitch/observation checks
+preserve all 1,110 patterns and 17,852,091 masks, including fresh owned reload.
+The zero-trial control is retained incomplete. The old real chart was already
+root-bound complete and remains unchanged; it is not paused-search evidence.
+
+The next substantial frontier is repeated local descent and deterministic
+multistart/topology dedup, useful donor retention and dependent-context refresh
+after rebase, followed by matched bounded startmat profiling with both observation
+and independent Sankoff verification. Frozen inside tiles currently rebuild per
+cut, and one sweep covers one fixed local starting topology. Local exhaustion
+does not establish whole-SPR plateau/global convergence. Full RS/scaling and
+non-ML/NN larch2 parity remain unfinished; the ledger governs campaign credit.
+
+[Source-first record](../ogi-phylo-results/campaign325-larch357.hn4d0voz/source-first.json),
+[science](../ogi-phylo-results/campaign325-larch357.hn4d0voz/science-result.json),
+[old affected scope](../ogi-phylo-results/campaign325-larch357.hn4d0voz/old-App-scope.json),
+[actual ledger](../ogi-phylo-results/ten324-state.json).
+
 ## C324 / App356 — exact retained primary preparation
 
 Ready primary-family appends now validate the incoming observations and exact

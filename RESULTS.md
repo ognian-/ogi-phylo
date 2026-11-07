@@ -1,5 +1,54 @@
 # ogi-phylo campaign results
 
+## C325 / App357 — local SPR trials and retained BANK ownership
+
+Prepared `rs_local_spr` retains its own immutable context/backing after source
+and context wrappers retire. One compiled local topology supplies stable legal
+pairs, allocation-free pair scoring and a bounded best-neighbor sweep. Existing
+inside and suppression/graft mechanics serve four-state local response/path
+updates; the full outside costs and weighted baselines remain intact. Hard node/
+move admission limits differ from the sweep's trial-prefix cap. Only a complete
+local neighborhood is complete; resource/cancel stops retain a freshly verified
+seed, never an unverified provisional winner. Strict terminal winners alone
+materialize one whole output for fresh TOTAL/UA verification. The authored
+`rs_locus_spr` command publishes ordinary owned folds usable by CHART_ADD and
+builder APIs. No old random sampler or whole-tree SPR loop was retired.
+
+The shared ownership line replaces persistent BANK per-donor placement/free
+loops with `owned_object_array`, constructed-prefix cleanup, a stable version
+allocator context and the existing contiguous borrowed pointer roster. Manual,
+pair, chart, coupled, rebase and restore routes keep exact histories, limits,
+publication and rollback. Actual padded owner/table storage and overlap remain
+charged; no memory or timing win is inferred from the migration.
+
+Real drained seedtree science uses an eight-leaf/15-node subtree under a proper
+nine-leaf anchor in the 597-leaf, 29,903-site carrier. It completes all 14 cuts
+and 134 legal pairs, including 12 local-stem moves, across all 1,110 weighted
+patterns. The retained seed remains TOTAL 1606 / UA 0 with no gain. WORK is
+27,681,397: selector 1,391, context 7,023,146, preparation 296 and sweep
+20,656,564. Prepared kernel scratch is 79,351 B; the command's 1,371,360 B scratch
+peak also includes context/query phases. These scopes are distinct. The real
+identity result performs no whole candidate materialization; independent tiny
+originals separately cover strict materialized winners and changed donor use.
+
+A zero-trial control retains the verified seed as incomplete. Three independent
+whole weighted Fitch/observation checks each compare 17,852,091 masks and all
+1,110 patterns at TOTAL 1606 / UA 0; fresh owned reloads agree. Source, BANK and
+builder retire before checkpoints, and private ownership drains. The old chart
+history is unchanged but was already root-bound complete, not paused. No timing,
+biological gain, whole-SPR plateau, global optimum or startmat scaling claim follows.
+
+Release, ASan and nonrecovering UBSan pass four new and 40 selected old App
+parents, preserving actual failures and retaining valid passes after narrow
+reviewed retries. The ledger governs credit after audit. Further work includes
+repeated local descent, multistart/dedup, donor retention/rebase and matched
+two-verifier startmat acquisition; full RS/non-ML parity remains unfinished.
+
+[Source-first record](../ogi-phylo-results/campaign325-larch357.hn4d0voz/source-first.json),
+[science](../ogi-phylo-results/campaign325-larch357.hn4d0voz/science-result.json),
+[old affected scope](../ogi-phylo-results/campaign325-larch357.hn4d0voz/old-App-scope.json),
+[actual ledger](../ogi-phylo-results/ten324-state.json).
+
 ## C324 / App356 — retained preparation and verified real-data continuation
 
 Exact incoming-source validation now separates unchanged primary-family reuse
