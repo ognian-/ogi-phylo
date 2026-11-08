@@ -55,8 +55,12 @@ bool freeze(const cut_plan& plan,uint64_t offset,uint64_t columns,numeric_buffer
   const auto first=plan.first+offset;
 
     const auto* source=&plan.source;
-    if(!rs_context_detail::inside_tile(*source,source->observations(),tree,first,columns,stride,
-        compact,raw,work,report.frozen_cells))return false;
+    const bool loaded=plan.indexed?
+      rs_context_detail::inside_tile_indexed(*source,source->observations(),tree,plan.global_classes,
+        first,columns,stride,compact,raw,work,report.frozen_cells):
+      rs_context_detail::inside_tile(*source,source->observations(),tree,first,columns,stride,
+        compact,raw,work,report.frozen_cells);
+    if(!loaded)return false;
     // Existing fixed-inside leaves calculate exact unit-edge responses. Expand
     // those into four full-width costs; outside rows are never compressed.
     for(size_t id=0;id<tree.nodes.size();++id)for(uint64_t col=0;col<columns;++col){
@@ -128,7 +132,13 @@ bool target_cost(const cut_plan& plan,uint64_t target,uint64_t column,numeric_bu
          !combine(carried,residual(other,col),next,work))return false;
       carried=next;child=ancestor;ancestor=parent(ancestor);
     }
-    const auto* row=context.row(first+col);if(!row)return fail(work.err,errc::invalid_graph,first+col,"RS local SPR context row is unavailable");
+    auto class_id=first+col;
+    if(plan.indexed){
+      if(class_id>=plan.global_classes.size())return fail(work.err,errc::invalid_graph,class_id,"RS local outside class map is unavailable");
+      if(!work.take())return false;
+      class_id=plan.global_classes[size_t(class_id)];
+    }
+    const auto* row=context.row(class_id);if(!row)return fail(work.err,errc::invalid_graph,class_id,"RS local SPR context row is unavailable");
     // carried includes the part's incoming unit edge, so join against O at
     // its parent state. Every full outside cost and its weighted baseline is
     // retained, including the root's fixed-reference 0/INF boundary.
@@ -251,12 +261,12 @@ bool execute_tile(context* execution,const cut_plan& plan,numeric_buffers serial
   const auto active=c.lanes.size()<plan.columns?c.lanes.size():size_t(plan.columns);
   if(active<2)return scalar();
   if(!work.take()||!add(runtime.planning_work,1,work.err))return false;
-  // Per class: inside<=9N, expanded frozen=4N, prune<=21P;
-  // each target's graft<=21N+4. Initialization/reduction add T per lane.
+  // Contiguous inside<=9N, expanded frozen=4N, prune<=21P;
+  // indexed inside adds N map reads; each target adds one outside map read.
   uint64_t inside{},path{},target{},per_class{},kernel{},rows{},metadata{},required{};
   const auto n=uint64_t(plan.tree.nodes.size()),t=uint64_t(plan.targets.size());
-  const bool bounded=checked_mul(n,13,inside)&&checked_mul(plan.path.size(),21,path)&&
-    checked_mul(n,21,target)&&checked_add(target,4,target)&&checked_mul(t,target,target)&&
+  const bool bounded=checked_mul(n,plan.indexed?14:13,inside)&&checked_mul(plan.path.size(),21,path)&&
+    checked_mul(n,21,target)&&checked_add(target,plan.indexed?5:4,target)&&checked_mul(t,target,target)&&
     checked_add(inside,path,per_class)&&checked_add(per_class,target,per_class)&&
     checked_mul(plan.columns,per_class,kernel)&&checked_mul(t,active,rows)&&checked_mul(rows,2,rows)&&
     checked_mul(active,2,metadata)&&checked_add(kernel,rows,required)&&checked_add(required,metadata,required);

@@ -19,19 +19,20 @@ bool charge(uint64_t payload,uint64_t& sum) noexcept {
   return checked_add(payload,16,payload)&&checked_add(sum,payload,sum);
 }
 bool scratch_plan(uint64_t nodes,uint64_t width,size_t lanes,uint64_t& bytes) noexcept {
-  bytes=0;uint64_t records{},jobs{};
-  if(!checked_mul(lanes,sizeof(lane),records)||!checked_mul(lanes,sizeof(job),jobs)||
-     !charge(records,bytes)||!charge(jobs,bytes))return false;
+  const auto records=ogi::owned_object_array<lane>::allocation_bytes(lanes);
+  bytes=0;uint64_t jobs{};
+  if(!records||!checked_mul(lanes,sizeof(job),jobs)||jobs>__SIZE_MAX__||
+     !charge(*records,bytes)||!charge(jobs,bytes))return false;
   for(size_t i=0;i<lanes;++i){
     const auto columns=width/lanes+uint64_t(i<width%lanes);uint64_t cells{},plane{},inside{};
     if(!checked_mul(nodes,columns,cells)||!checked_mul(cells,sizeof(rs_envelope_detail::message),plane)||
        !checked_mul(columns,sizeof(rs_envelope_detail::cost_row),inside)||plane>__SIZE_MAX__||inside>__SIZE_MAX__||
        !charge(plane,bytes)||!charge(inside,bytes))return false;
   }
-  return records<=__SIZE_MAX__&&jobs<=__SIZE_MAX__;
+  return true;
 }
 bool prepare(context& c,uint64_t nodes,uint64_t width,error& err) noexcept {
-  if(c.lanes&&c.nodes==nodes&&c.width==width)return true;
+  if(c.lanes.size()&&c.nodes==nodes&&c.width==width)return true;
   c.retire();
   const auto maximum=uint64_t(c.limits.max_lanes)<width?uint64_t(c.limits.max_lanes):width;
   size_t selected{};uint64_t planned{};
@@ -48,10 +49,17 @@ bool prepare(context& c,uint64_t nodes,uint64_t width,error& err) noexcept {
     c.owned_bytes=c.query.current()-before;
     if(c.owned_bytes>c.report.scratch_peak_bytes)c.report.scratch_peak_bytes=c.owned_bytes;
   };
-  auto* allocation=c.query.allocate(selected*sizeof(lane),err,true);
-  if(!allocation)return false;
-  c.lanes=static_cast<lane*>(allocation);observe();
-  for(size_t i=0;i<selected;++i){::new(static_cast<void*>(c.lanes+i)) lane{c.query};++c.lane_capacity;}
+  c.allocation_error={};
+  const auto allocated=c.lanes.try_allocate(selected,{&c,context::acquire,context::release});
+  if(!allocated){
+    if(c.allocation_error.code!=errc::none)err=c.allocation_error;
+    else fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::invalid_graph,
+      selected,"RS chart parallel lane backing cannot be prepared");
+    return false;
+  }
+  observe();
+  for(size_t i=0;i<selected;++i)if(!c.lanes.try_emplace_back(c.query))
+    return fail(err,errc::invalid_graph,i,"RS chart parallel constructed lane prefix differs");
   if(!c.jobs.resize(selected,err)){observe();return false;}
   observe();
   for(size_t i=0;i<selected;++i){
@@ -123,10 +131,16 @@ void job::run() noexcept {
   input->run();
   (void)ogi::atomic_fetch_sub(active,uint64_t{1},ogi::memory_order::relaxed);
 }
+void* context::acquire(void* opaque,size_t bytes) noexcept {
+  auto& owner=*static_cast<context*>(opaque);
+  return owner.query.allocate(bytes,owner.allocation_error,true);
+}
+void context::release(void* opaque,void* allocation) noexcept {
+  static_cast<context*>(opaque)->query.deallocate(allocation);
+}
 context::~context(){retire();}
 void context::retire() noexcept {
-  for(size_t i=0;i<lane_capacity;++i)lanes[i].~lane();
-  query.deallocate(lanes);lanes=nullptr;lane_capacity=0;
+  lanes.reset();
   jobs=buffer<job>{query,true};nodes=width=owned_bytes=0;
 }
 
@@ -146,7 +160,7 @@ bool pass(context& c,const rs_fold& carrier,const rs_tree& observed,const rs_env
   const bool eligible=c.limits.max_lanes>1&&width>1;
   if(eligible&&!prepare(c,data.nodes.size(),width,work.err))return false;
   uint64_t per_class{};bool cost_available=false;
-  if(eligible&&c.lanes){
+  if(eligible&&c.lanes.size()){
     const auto before=work.work;const bool ready=geometry(data,work,per_class,cost_available);
     if(!add(c.report.planning_work,work.work-before,work.err)||!ready)return false;
   }
@@ -155,7 +169,7 @@ bool pass(context& c,const rs_fold& carrier,const rs_tree& observed,const rs_env
     if(!work.take())return false;
     if(!add(tiles,1,work.err))return false;
     const auto count=classes-first<width?classes-first:width;
-    const auto active=c.lane_capacity<count?c.lane_capacity:size_t(count);
+    const auto active=c.lanes.size()<count?c.lanes.size():size_t(count);
     uint64_t kernel{},reduction{},metadata{},required{};
     const bool parallel=active>=2&&cost_available&&checked_mul(per_class,count,kernel)&&
       checked_add(kernel,count,reduction)&&checked_mul(active,2,metadata)&&checked_add(reduction,metadata,required)&&
@@ -174,6 +188,15 @@ bool pass(context& c,const rs_fold& carrier,const rs_tree& observed,const rs_env
            !add(classes_completed,1,work.err))return false;
       }
     }else{
+      // The immutable source/grammar lease ends after every accepted task has
+      // joined/drained and reduction has consumed its private numerical rows.
+      struct release_views {
+        context& owner;
+        ~release_views(){for(size_t i=0;i<owner.lanes.size();++i){
+          auto& current=owner.lanes[i];current.carrier=nullptr;
+          current.observed=nullptr;current.grammar=nullptr;
+        }}
+      } views{c};
       uint64_t begin=first;
       for(size_t i=0;i<active;++i){
         if(!work.take())return false;

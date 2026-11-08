@@ -544,6 +544,7 @@ struct resident_rs_locus_round_report {
 };
 // Attempted/private work is distinct from the aggregate's published prefix.
 struct rs_locus_trajectory_locus_metrics {
+  rs_local_spr_pattern_metrics patterns{};
   rs_spr_execution_metrics execution{};
   rs_locus_selection_metrics selection{};
   rs_local_spr_outcome outcome{rs_local_spr_outcome::unavailable};

@@ -390,9 +390,10 @@ bool charged(uint64_t payload,uint64_t& sum) noexcept {
 }
 bool scratch_plan(uint64_t nodes,uint64_t width,size_t lanes,uint64_t& bytes) noexcept {
   using namespace rs_spr_execution_detail;
-  bytes=0;uint64_t records{},jobs{};
-  if(!checked_mul(lanes,sizeof(lane),records)||!checked_mul(lanes,sizeof(job),jobs)||
-      records>__SIZE_MAX__||jobs>__SIZE_MAX__||!charged(records,bytes)||!charged(jobs,bytes))return false;
+  const auto records=ogi::owned_object_array<lane>::allocation_bytes(lanes);
+  bytes=0;uint64_t jobs{};
+  if(!records||!checked_mul(lanes,sizeof(job),jobs)||jobs>__SIZE_MAX__||
+      !charged(*records,bytes)||!charged(jobs,bytes))return false;
   for(size_t i=0;i<lanes;++i){
     const auto stride=width/lanes+uint64_t(i<width%lanes);
     uint64_t cells{},plane{},raw{},totals{};
@@ -405,7 +406,7 @@ bool scratch_plan(uint64_t nodes,uint64_t width,size_t lanes,uint64_t& bytes) no
 }
 bool prepare(rs_spr_execution_detail::context& c,uint64_t nodes,uint64_t width,error& err) noexcept {
   using rs_spr_execution_detail::lane;
-  if(c.lanes&&c.nodes==nodes&&c.width==width)return true;
+  if(c.lanes.size()&&c.nodes==nodes&&c.width==width)return true;
   c.retire();
   const auto maximum=uint64_t(c.limits.max_lanes)<width?uint64_t(c.limits.max_lanes):width;
   const auto available=c.query.limit()-c.query.current();size_t selected{};uint64_t expected{};
@@ -421,10 +422,18 @@ bool prepare(rs_spr_execution_detail::context& c,uint64_t nodes,uint64_t width,e
     c.owned_bytes=c.query.current()-baseline;
     if(c.owned_bytes>c.report.scratch_peak_bytes)c.report.scratch_peak_bytes=c.owned_bytes;
   };
-  auto* allocation=c.query.allocate(selected*sizeof(lane),err,true);
-  if(!allocation)return false;
-  c.lanes=static_cast<lane*>(allocation);observe();
-  for(size_t i=0;i<selected;++i){::new(static_cast<void*>(c.lanes+i)) lane{c.query};++c.lane_capacity;}
+  c.allocation_error={};
+  const auto allocated=c.lanes.try_allocate(selected,{&c,rs_spr_execution_detail::context::acquire,
+    rs_spr_execution_detail::context::release});
+  if(!allocated){
+    if(c.allocation_error.code!=errc::none)err=c.allocation_error;
+    else fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::invalid_graph,
+      selected,"RS SPR lane backing cannot be prepared");
+    return false;
+  }
+  observe();
+  for(size_t i=0;i<selected;++i)if(!c.lanes.try_emplace_back(c.query))
+    return fail(err,errc::invalid_graph,i,"RS SPR constructed lane prefix differs");
   if(!c.jobs.resize(selected,err)){observe();return false;}observe();
   for(size_t i=0;i<selected;++i){
     auto& current=c.lanes[i];current.stride=width/selected+uint64_t(i<width%selected);uint64_t cells{};
@@ -471,7 +480,7 @@ bool execute_tile(rs_spr_execution_detail::context* execution,const rs_spr_execu
   if(!execution||execution->limits.max_lanes==1||columns<2)return serial();
   auto& c=*execution;auto& runtime=c.report;
   if(!prepare(c,plan.whole.nodes.size(),plan.width,work.err))return false;
-  const auto active=c.lane_capacity<columns?c.lane_capacity:size_t(columns);
+  const auto active=c.lanes.size()<columns?c.lanes.size():size_t(columns);
   if(active<2)return serial();
   if(!work.take()||!count(runtime.planning_work,1,work.err))return false;
   const auto n=uint64_t(plan.whole.nodes.size()),r=uint64_t(plan.residual.nodes.size());
@@ -488,7 +497,7 @@ bool execute_tile(rs_spr_execution_detail::context* execution,const rs_spr_execu
   // Every admitted worker and its immutable plan lease end at this join.
   struct release_views {
     rs_spr_execution_detail::context& c;
-    ~release_views(){for(size_t i=0;i<c.lane_capacity;++i)c.lanes[i].plan=nullptr;}
+    ~release_views(){for(size_t i=0;i<c.lanes.size();++i)c.lanes[i].plan=nullptr;}
   } views{c};
   uint64_t offset{};
   for(size_t i=0;i<active;++i){
@@ -861,10 +870,16 @@ void job::run() noexcept {
   input->run();
   (void)ogi::atomic_fetch_sub(active,uint64_t{1},ogi::memory_order::relaxed);
 }
+void* context::acquire(void* opaque,size_t bytes) noexcept {
+  auto& owner=*static_cast<context*>(opaque);
+  return owner.query.allocate(bytes,owner.allocation_error,true);
+}
+void context::release(void* opaque,void* allocation) noexcept {
+  static_cast<context*>(opaque)->query.deallocate(allocation);
+}
 context::~context(){retire();}
 void context::retire() noexcept {
-  for(size_t i=0;i<lane_capacity;++i)lanes[i].~lane();
-  query.deallocate(lanes);lanes=nullptr;lane_capacity=0;
+  lanes.reset();
   jobs=buffer<job>{query,true};nodes=width=owned_bytes=0;
 }
 }

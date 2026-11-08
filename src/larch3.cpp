@@ -4219,6 +4219,17 @@ const char* conditional_error_name(errc code) noexcept {
     case errc::unsupported:return "unsupported";case errc::invalid_graph:return "invalid_graph";}
   return "invalid_graph";
 }
+bool local_pattern_response(FILE* output,const rs_local_spr_pattern_metrics& p) noexcept {
+  const response_number fields[]{
+    {"pattern_classes",p.classes},{"pattern_active_classes",p.active_classes},
+    {"pattern_invariant_classes",p.invariant_classes},{"pattern_constant_total",p.constant_total},
+    {"pattern_classification_work",p.classification_work},{"pattern_mask_reads",p.mask_reads},
+    {"pattern_copy_bytes",p.copy_bytes},{"pattern_capacity_bytes",p.capacity_bytes},
+    {"pattern_numeric_tile_classes",p.numeric_tile_classes},{"pattern_enabled",p.enabled},
+    {"pattern_prepared",p.prepared},{"pattern_reused",p.reused},{"pattern_cancelled",p.cancelled}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
 bool local_spr_response(FILE* output,const char* name,const resident_rs_locus_spr_report& report) noexcept {
   const auto& r=report.optimization;const auto& p=report.preparation;
   const char* status=r.outcome==rs_local_spr_outcome::complete?"complete":"retained_incomplete";
@@ -4239,6 +4250,7 @@ bool local_spr_response(FILE* output,const char* name,const resident_rs_locus_sp
     {"tiles",r.tiles},{"frozen_cells",r.frozen_cells},{"patched_cells",r.patched_cells},{"reused_rows",r.reused_rows},
     {"materialized_nodes",r.materialized_nodes},{"topology_copy_bytes",r.topology_copy_bytes},
     {"preparation_copy_bytes",p.copy_bytes},{"prepared_scratch_bytes",p.scratch_bytes},
+    {"search_pattern_reused",r.patterns.reused},
     {"work",report.work},{"selector_work",report.selector_work},{"context_work",report.context_work},
     {"preparation_work",report.preparation_work},{"sweep_work",report.sweep_work},
     {"seed_work",r.seed_work},{"search_work",r.search_work},{"emit_work",r.emit_work},{"verification_work",r.verification_work},
@@ -4247,6 +4259,7 @@ bool local_spr_response(FILE* output,const char* name,const resident_rs_locus_sp
     {"published",report.published},{"cancelled",report.cancelled},{"total_ns",report.total_ns}
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)&&
+    local_pattern_response(output,p.patterns)&&
     part_bank_response_file_budget(output,report.context_owner,"context_owner")&&
     part_bank_response_file_budget(output,report.owner,"local_owner")&&
     part_bank_response_file_budget(output,report.scratch,"scratch")&&
@@ -4302,6 +4315,7 @@ bool local_search_response(FILE* output,const char* name,const resident_rs_locus
     {"preparation_work",report.preparation_work},{"search_work",report.search_work},{"bank_work",report.bank_work},{"builder_work",report.builder_work},
     {"local_work",r.work},{"seed_work",r.seed_work},{"start_work",r.start_work},{"sweep_work",r.sweep_work},
     {"key_work",r.key_work},{"publication_work",r.publication_work},
+    {"search_pattern_reused",r.patterns.reused},
     {"bank_before_version",report.before.version},{"bank_after_version",report.after.version},
     {"bank_before_donors",report.before.donor_count},{"bank_after_donors",report.after.donor_count},
     {"builder_before_version",report.update.update.before.version},{"builder_after_version",report.update.update.after.version},
@@ -4310,6 +4324,7 @@ bool local_search_response(FILE* output,const char* name,const resident_rs_locus
     {"cancelled",report.cancelled},{"total_ns",report.total_ns}
   };
   if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||
+     !local_pattern_response(output,p.patterns)||
      !part_bank_response_file_budget(output,report.context_owner,"context_owner")||
      !part_bank_response_file_budget(output,report.owner,"local_owner")||
      !part_bank_response_file_budget(output,report.scratch,"scratch")||
@@ -4403,6 +4418,7 @@ bool locus_trajectory_response(FILE* output,const char* name,const resident_rs_l
   const response_number fields[]{
     {"stop_error_offset",r.stop_error.offset},{"requested_loci",r.limits.max_loci},{"starts",l.starts},
     {"max_sweeps",l.max_sweeps},{"perturbations",l.perturbations},{"max_keys",l.max_keys},{"max_donors",l.max_donors},
+    {"factor_invariant_patterns",l.local.factor_invariant_patterns},
     {"max_nodes",l.local.max_nodes},{"max_moves",l.local.max_moves},{"max_trials",l.local.max_trials},
     {"max_work",l.local.kernel.work.max_work},{"max_classes",l.local.kernel.max_classes},{"tile_classes",l.local.kernel.tile_classes},
     {"total",r.score},{"ua",r.ua_score},{"seed_verified",r.seed_verification.completed},
@@ -4457,7 +4473,8 @@ bool locus_trajectory_response(FILE* output,const char* name,const resident_rs_l
       {"attempted",s.attempted},{"committed",s.committed},{"completed",s.completed},{"adopted",s.adopted},
       {"seed_reused",s.seed_reused},{"context_reused",s.context_reused},{"no_eligible",s.no_eligible}
     };
-    if(!response_numbers(output,row,sizeof(row)/sizeof(*row),false)||fputc('\n',output)==EOF)return false;
+    if(!response_numbers(output,row,sizeof(row)/sizeof(*row),false)||
+       !local_pattern_response(output,s.patterns)||fputc('\n',output)==EOF)return false;
     if(l.local.workers>1&&
        (fprintf(output,"rs_locus_trajectory_runtime %s ordinal=%llu scope=local_pattern_columns",name,
           static_cast<unsigned long long>(s.ordinal))<0||

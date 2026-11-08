@@ -13,6 +13,9 @@ struct cut_plan {
   ogi::span<const uint8_t> patched;
   ogi::span<const uint64_t> targets;
   uint64_t cut{},first{},columns{};
+  // An indexed empty map is distinct from the contiguous full-class control.
+  ogi::span<const uint64_t> global_classes{};
+  bool indexed{};
 };
 struct numeric_buffers {
   buffer<rs_context_detail::message>& compact;

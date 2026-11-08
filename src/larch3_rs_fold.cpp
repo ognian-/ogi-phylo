@@ -433,7 +433,7 @@ struct workspace::rs_locus_round_cache {
   rs_local_spr_execution_detail::pool execution;
   rs_context_metrics context_metrics{};rs_local_spr_preparation_metrics preparation_metrics{};
   uint64_t cut{__UINT64_MAX__},max_nodes{},max_moves{},max_classes{},tile{};
-  bool prepared{},protected_mode{};
+  bool prepared{},protected_mode{},factor_policy{};
   explicit rs_locus_round_cache(const workspace_options& options) noexcept
     :context_memory{options.working_bytes},owner_memory{options.controller_bytes},scratch{options.score_bytes},
      control{options.controller_bytes},query{options.score_bytes},protected_cuts{query,true},execution{control}{}
@@ -447,7 +447,8 @@ struct workspace::rs_locus_round_cache {
       rs_local_spr_limits limits,bool protection) const noexcept {
     if(!prepared||!source.shares_backing(value)||cut!=part||protected_mode!=protection||
         max_nodes!=limits.max_nodes||max_moves!=limits.max_moves||max_classes!=limits.kernel.max_classes||
-        tile!=limits.kernel.tile_classes||protected_cuts.size()!=cuts.size())return false;
+        tile!=limits.kernel.tile_classes||factor_policy!=limits.factor_invariant_patterns||
+        protected_cuts.size()!=cuts.size())return false;
     for(size_t i=0;i<cuts.size();++i)if(protected_cuts[i]!=cuts[i])return false;
     return true;
   }
@@ -648,6 +649,8 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
     if(state.trajectory&&cache.matches(*source,report.part_cut,protected_cuts,preparation,protected_mode)){
       report.context=cache.context_metrics;report.context.work=0;
       report.preparation=cache.preparation_metrics;report.preparation.work=0;state.context_reused=true;
+      report.preparation.patterns.classification_work=report.preparation.patterns.mask_reads=report.preparation.patterns.copy_bytes=0;
+      report.preparation.patterns.reused=report.preparation.patterns.enabled&&report.preparation.patterns.prepared;
     }else{
       cache.clear();
       const bool contextual=context.initialize(*source,report.part_cut,context_memory,scratch,remaining(),report.context,err);
@@ -662,6 +665,7 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
         owner_memory.note_copy(sizeof(rs_fold*));cache.cut=report.part_cut;cache.protected_mode=protected_mode;
         cache.max_nodes=preparation.max_nodes;cache.max_moves=preparation.max_moves;
         cache.max_classes=preparation.kernel.max_classes;cache.tile=preparation.kernel.tile_classes;
+        cache.factor_policy=preparation.factor_invariant_patterns;
         cache.context_metrics=report.context;cache.preparation_metrics=report.preparation;
         cache.protected_cuts=static_cast<buffer<uint64_t>&&>(protected_cuts);cache.prepared=true;
       }
@@ -1008,6 +1012,7 @@ rs_local_spr_outcome workspace::create_rs_locus_trajectory(const char* destinati
       const auto outcome=execute_rs_locus_round(state,row.selection.selected_cut,row.slot,rng,child,local.search,&local,err,true);
       row.outcome=outcome;row.local_stop=local.search.optimization.stop;
       row.execution=local.search.optimization.execution;
+      row.patterns=local.search.preparation.patterns;
       row.round_work=local.work;row.context_work=local.search.context_work;row.preparation_work=local.search.preparation_work;
       row.search_work=local.search.search_work;row.bank_work=local.search.bank_work;row.builder_work=local.search.builder_work;
       row.mapping_work=local.mapping_work;row.rebase_work=local.rebase_work;row.refresh_work=local.builder_refresh_work;

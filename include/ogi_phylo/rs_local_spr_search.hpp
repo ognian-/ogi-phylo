@@ -18,6 +18,7 @@ struct rs_local_spr_start_metrics {
   bool attempted{},start_duplicate{},endpoint_duplicate{},verified{},completed{},plateau{},no_eligible{};
 };
 struct rs_local_spr_search_metrics {
+  rs_local_spr_pattern_metrics patterns{};
   rs_local_spr_outcome outcome{rs_local_spr_outcome::unavailable};
   rs_local_spr_search_stop stop{rs_local_spr_search_stop::none};error stop_error{};
   rs_score_metrics seed_verification{};
@@ -58,6 +59,8 @@ class rs_local_spr_collection {
 // the preceding verified endpoint/seed and its completed RNG prefix.
 // Parallel planning/reduction add actual WORK; complete runs preserve serial
 // endpoints/ties/RNG, while tight-cap verified prefixes may differ.
+// The requested factor policy must match preparation. False skips profile
+// classification; the default exact factoring changes numerical WORK.
 rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr&,uint64_t seed,
     memory_budget& control,const load_options& output,rs_local_spr_search_limits,
     rs_local_spr_collection&,rs_local_spr_search_metrics&,error&) noexcept;

@@ -1,4 +1,5 @@
 #pragma once
+#include <ogi/owned_object_array.hpp>
 #include "rs_spr_internal.hpp"
 
 namespace ogi_phylo::rs_spr_execution_detail {
@@ -40,7 +41,9 @@ struct context {
   rs_spr_execution_limits limits;
   rs_spr_execution_metrics& report;
   memory_budget& query;
-  lane* lanes{};size_t lane_capacity{};
+  // Stable allocation diagnostics/provider context, retained through cleanup.
+  error allocation_error{};
+  ogi::owned_object_array<lane> lanes;
   uint64_t nodes{},width{},owned_bytes{},active{},peak{};
   buffer<job> jobs;
   context(sampling_executor& e,rs_spr_execution_limits l,rs_spr_execution_metrics& r,memory_budget& q) noexcept
@@ -48,6 +51,10 @@ struct context {
   ~context();
   context(const context&)=delete;
   context& operator=(const context&)=delete;
+  context(context&&)=delete;
+  context& operator=(context&&)=delete;
+  static void* acquire(void*,size_t) noexcept;
+  static void release(void*,void*) noexcept;
   void retire() noexcept;
 };
 }

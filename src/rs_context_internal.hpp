@@ -58,6 +58,12 @@ bool inside_tile(const rs_fold& mask_owner,const rs_tree& global_classes,
                  const fixed_tree&,uint64_t first_class,uint64_t count,uint64_t stride,
                  buffer<message>&,buffer<cost_row>& selected_inside,meter&,
                  uint64_t& node_class_cells) noexcept;
+// Dense scratch columns borrow explicitly selected global class IDs. An empty
+// index is an empty domain, distinct from the contiguous identity overloads.
+// Each mapped node/class read charges one additional WORK unit.
+bool inside_tile_indexed(const rs_fold&,const rs_tree&,const fixed_tree&,
+    ogi::span<const uint64_t> global_ids,uint64_t first_index,uint64_t count,uint64_t stride,
+    buffer<message>&,buffer<cost_row>& selected_inside,meter&,uint64_t& node_class_cells) noexcept;
 // One physical traversal extracts both raw selected-cut rows. The caller
 // accounts the completed second-row copies, including a failed tile prefix.
 bool inside_pair_tile(const rs_fold&,const rs_tree&,const fixed_tree&,uint64_t second_cut,

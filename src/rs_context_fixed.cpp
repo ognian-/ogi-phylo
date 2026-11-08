@@ -190,11 +190,14 @@ bool fixed_members(const fixed_tree& tree,uint64_t cut,buffer<uint64_t>& members
 static bool inside_tile_selected(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
     uint64_t first_class,uint64_t count,uint64_t stride,ogi::span<message> plane,
     buffer<cost_row>& selected_inside,buffer<cost_row>* second_inside,uint64_t second_cut,
-    uint64_t* second_rows,meter& work,uint64_t& node_class_cells) noexcept {
+    uint64_t* second_rows,meter& work,uint64_t& node_class_cells,
+    const ogi::span<const uint64_t>* global_ids=nullptr) noexcept {
   if(!work.take(0))return false;
   if(!mask_owner.usable()||!global_classes.usable()||tree.nodes.empty()||tree.cut>=tree.nodes.size())
     return fail(work.err,errc::invalid_graph,0,"RS context inside inputs are unavailable");
-  if(first_class>global_classes.class_count()||count>global_classes.class_count()-first_class||count>stride)
+  const auto class_limit=global_ids?uint64_t(global_ids->size()):global_classes.class_count();
+  if((global_ids&&global_ids->size()&&!global_ids->data)||
+     first_class>class_limit||count>class_limit-first_class||count>stride)
     return fail(work.err,errc::invalid_graph,first_class,"RS context inside class span is invalid");
   if(!count)return true;
   uint64_t cells{};
@@ -215,7 +218,9 @@ static bool inside_tile_selected(const rs_fold& mask_owner,const rs_tree& global
       if(!work.take())return false;
       if(!checked_add(node_class_cells,1,node_class_cells))
         return fail(work.err,errc::overflow,node.source,"RS context inside cell counter overflows");
-      const auto class_id=first_class+column;const auto* cls=global_classes.class_info(class_id);
+      if(global_ids&&!work.take())return false;
+      const auto class_id=global_ids?(*global_ids)[size_t(first_class+column)]:first_class+column;
+      const auto* cls=global_classes.class_info(class_id);
       if(!cls)return fail(work.err,errc::invalid_graph,class_id,"RS context global class is invalid");
       cost_row inside{};for(unsigned state=0;state<4;++state)inside.cost[state]=infinity;
       if(node.logical_leaf!=none){
@@ -278,6 +283,14 @@ bool inside_pair_tile(const rs_fold& mask_owner,const rs_tree& global_classes,co
   return inside_tile_selected(mask_owner,global_classes,tree,first_class,count,stride,
     ogi::span<message>{plane.data(),plane.size()},first_inside,
     &second_inside,second_cut,&second_rows,work,node_class_cells);
+}
+
+bool inside_tile_indexed(const rs_fold& mask_owner,const rs_tree& global_classes,const fixed_tree& tree,
+    ogi::span<const uint64_t> global_ids,uint64_t first_index,uint64_t count,uint64_t stride,
+    buffer<message>& plane,buffer<cost_row>& selected_inside,meter& work,uint64_t& node_class_cells) noexcept {
+  return inside_tile_selected(mask_owner,global_classes,tree,first_index,count,stride,
+    ogi::span<message>{plane.data(),plane.size()},selected_inside,
+    nullptr,none,nullptr,work,node_class_cells,&global_ids);
 }
 
 bool inside_dag_tile(const rs_fold& mask_owner,const rs_tree& global_classes,const inside_dag& dag,

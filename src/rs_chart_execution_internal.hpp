@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/rs_chart_execution.hpp>
+#include <ogi/owned_object_array.hpp>
 #include "rs_envelope_internal.hpp"
 
 namespace ogi_phylo::rs_chart_execution_detail {
@@ -28,12 +29,19 @@ struct job {
 struct context {
   sampling_executor& executor;rs_chart_execution_limits limits;
   rs_chart_execution_metrics& report;memory_budget& query;
-  lane* lanes{};size_t lane_capacity{};uint64_t nodes{},width{},owned_bytes{};
+  // Stable callback context: query and this error slot outlive every bank.
+  // The owner stores its provider facade by value, never a caller error borrow.
+  error allocation_error{};
+  ogi::owned_object_array<lane> lanes;
+  uint64_t nodes{},width{},owned_bytes{};
   buffer<job> jobs;uint64_t active{},peak{};
   context(sampling_executor& e,rs_chart_execution_limits l,rs_chart_execution_metrics& r,memory_budget& q) noexcept
     :executor{e},limits{l},report{r},query{q},jobs{q,true}{report.workers_requested=l.max_lanes;}
   ~context();
   context(const context&)=delete;context& operator=(const context&)=delete;
+  context(context&&)=delete;context& operator=(context&&)=delete;
+  static void* acquire(void*,size_t) noexcept;
+  static void release(void*,void*) noexcept;
   void retire() noexcept;
 };
 bool pass(context&,const rs_fold&,const rs_tree&,const rs_envelope_detail::query&,
