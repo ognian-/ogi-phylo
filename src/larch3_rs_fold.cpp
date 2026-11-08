@@ -6,6 +6,7 @@
 #include "larch3_rs_anchor_internal.hpp"
 #include "rs_clade_remap_internal.hpp"
 #include "rs_locus_trajectory_internal.hpp"
+#include "rs_local_spr_execution_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi_phylo/input.hpp>
@@ -429,12 +430,13 @@ struct workspace::rs_locus_round_cache {
   using context_type=::ogi_phylo::rs_context;
   memory_budget context_memory,owner_memory,scratch,control,query;
   rs_fold source;context_type context;rs_local_spr problem;buffer<uint64_t> protected_cuts;
+  rs_local_spr_execution_detail::pool execution;
   rs_context_metrics context_metrics{};rs_local_spr_preparation_metrics preparation_metrics{};
   uint64_t cut{__UINT64_MAX__},max_nodes{},max_moves{},max_classes{},tile{};
   bool prepared{},protected_mode{};
   explicit rs_locus_round_cache(const workspace_options& options) noexcept
     :context_memory{options.working_bytes},owner_memory{options.controller_bytes},scratch{options.score_bytes},
-     control{options.controller_bytes},query{options.score_bytes},protected_cuts{query,true}{}
+     control{options.controller_bytes},query{options.score_bytes},protected_cuts{query,true},execution{control}{}
   void clear() noexcept {
     problem.~rs_local_spr();::new(static_cast<void*>(&problem)) rs_local_spr{};
     context.~context_type();::new(static_cast<void*>(&context)) context_type{};
@@ -555,7 +557,8 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
   report.update.before_active_words_available=report.update.after_active_words_available=original.active_words_available;
   report.update.mandatory_ports=original.mandatory_ports;report.update.optional_ports=original.optional_ports;
   if(config.donors!=binding.donors||(selected_anchor==__UINT64_MAX__&&!state.selector.leaves)||selected_slot>1||source->metrics().root_union||
-     !limits.starts||limits.starts>16||!limits.max_sweeps||limits.max_sweeps>64||limits.perturbations>64||limits.max_donors>16){
+     !limits.starts||limits.starts>16||!limits.max_sweeps||limits.max_sweeps>64||limits.perturbations>64||limits.max_donors>16||
+     !limits.local.workers||limits.local.workers>64){
     fail(err,errc::invalid_graph,0,"RS local search builder, anchor or bounded start policy is invalid");return rs_local_spr_outcome::unavailable;}
   const auto source_ceiling=binding.limits.max_sources<config.limits.max_sources?
     binding.limits.max_sources:config.limits.max_sources;
@@ -668,10 +671,8 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
     const load_options owned{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
     rs_local_spr_collection endpoints{};auto search=limits;search.local.kernel=remaining();
     if(search.local.kernel.tile_classes>report.preparation.tile_classes)search.local.kernel.tile_classes=report.preparation.tile_classes;
-    outcome=state.seed_witness?
-      rs_locus_trajectory_detail::access::multistart(problem,seed,control,owned,search,endpoints,report.optimization,
-        err,state.seed_witness,state.seed_reused):
-      rs_local_spr_multistart(problem,seed,control,owned,search,endpoints,report.optimization,err);
+    outcome=rs_locus_trajectory_detail::access::multistart(problem,seed,control,owned,search,endpoints,report.optimization,
+      err,state.seed_witness,state.seed_reused,&cache.execution);
     report.attempted_rng_state=report.optimization.attempted_rng_state;
     if(!consume(report.optimization.work,report.search_work)||outcome==rs_local_spr_outcome::unavailable)return false;
     // Prepare best output before staging either published domain.
@@ -844,7 +845,8 @@ rs_local_spr_outcome workspace::create_rs_locus_trajectory(const char* destinati
   if(!access::builder(builder.value,config,err))return unavailable(stop::invalid);
   if(!limits.max_loci||limits.max_loci>16||!limits.search.starts||limits.search.starts>16||
       !limits.search.max_sweeps||limits.search.max_sweeps>64||limits.search.perturbations>64||
-      limits.search.max_donors>16||config.donors!=binding.donors||original->carrier.metrics().root_union){
+      limits.search.max_donors>16||!limits.search.local.workers||limits.search.local.workers>64||
+      config.donors!=binding.donors||original->carrier.metrics().root_union){
     fail(err,errc::invalid_graph,0,"RS locus trajectory needs a current fixed pair and bounded locus/start policy");
     return unavailable(stop::invalid);
   }
@@ -1005,6 +1007,7 @@ rs_local_spr_outcome workspace::create_rs_locus_trajectory(const char* destinati
       resident_rs_locus_round_report local{};
       const auto outcome=execute_rs_locus_round(state,row.selection.selected_cut,row.slot,rng,child,local.search,&local,err,true);
       row.outcome=outcome;row.local_stop=local.search.optimization.stop;
+      row.execution=local.search.optimization.execution;
       row.round_work=local.work;row.context_work=local.search.context_work;row.preparation_work=local.search.preparation_work;
       row.search_work=local.search.search_work;row.bank_work=local.search.bank_work;row.builder_work=local.search.builder_work;
       row.mapping_work=local.mapping_work;row.rebase_work=local.rebase_work;row.refresh_work=local.builder_refresh_work;

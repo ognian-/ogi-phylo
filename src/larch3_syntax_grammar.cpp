@@ -608,28 +608,44 @@ constexpr atom rs_sampled_round_arguments[]{rs_sampled_round_keyword,opening,ran
   comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,closing};
 constexpr atom rs_locus_search_arguments[]{rs_locus_search_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
   comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,closing};
+constexpr atom locus_number4{atom_kind::native_terminal,{}, {},1,7};
+constexpr atom rs_locus_search_workers_arguments[]{rs_locus_search_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
+  comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,
+  comma,locus_number4,closing};
 constexpr uint32_t rs_locus_search_syntax_id=268;
 constexpr production rs_locus_search_alternatives[]{
-  {rs_locus_search_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_search_arguments,16}
+  {rs_locus_search_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_search_arguments,16},
+  {rs_locus_search_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_search_workers_arguments,18}
 };
 constexpr atom rs_locus_round_arguments[]{rs_locus_round_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
   comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,closing};
+constexpr atom rs_locus_round_workers_arguments[]{rs_locus_round_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
+  comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,
+  comma,locus_number4,closing};
 constexpr uint32_t rs_locus_round_syntax_id=269;
 constexpr production rs_locus_round_alternatives[]{
-  {rs_locus_round_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_round_arguments,16}
+  {rs_locus_round_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_round_arguments,16},
+  {rs_locus_round_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_round_workers_arguments,18}
 };
 constexpr atom rs_locus_round_protected_arguments[]{rs_locus_round_protected_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
   comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,closing};
+constexpr atom rs_locus_round_protected_workers_arguments[]{rs_locus_round_protected_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
+  comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,
+  comma,locus_number4,closing};
 constexpr uint32_t rs_locus_round_protected_syntax_id=270;
 constexpr production rs_locus_round_protected_alternatives[]{
-  {rs_locus_round_protected_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_round_protected_arguments,16}
+  {rs_locus_round_protected_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_round_protected_arguments,16},
+  {rs_locus_round_protected_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_round_protected_workers_arguments,18}
 };
 constexpr atom rs_locus_trajectory_arguments[]{rs_locus_trajectory_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,comma,expression2,closing};
+constexpr atom rs_locus_trajectory_workers_arguments[]{rs_locus_trajectory_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,comma,expression2,comma,expression3,closing};
 constexpr atom rs_part_bank_carrier_arguments[]{rs_part_bank_carrier_keyword,opening,range_name0,comma,range_name1,closing};
 constexpr uint32_t rs_locus_trajectory_syntax_id=271,rs_part_bank_carrier_syntax_id=272;
 constexpr production rs_locus_trajectory_alternatives[]{
-  {rs_locus_trajectory_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_trajectory_arguments,12}
+  {rs_locus_trajectory_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_trajectory_arguments,12},
+  {rs_locus_trajectory_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_trajectory_workers_arguments,14}
 };
 constexpr production rs_part_bank_carrier_alternatives[]{
   {rs_part_bank_carrier_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_carrier_arguments,6}
@@ -641,9 +657,12 @@ constexpr atom rs_sampled_search_continue_arguments[]{rs_sampled_search_keyword,
   comma,expression0,closing};
 constexpr atom rs_locus_spr_arguments[]{rs_locus_spr_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,comma,expression2,comma,expression3,closing};
+constexpr atom rs_locus_spr_workers_arguments[]{rs_locus_spr_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,sampled_search_number4,closing};
 constexpr uint32_t rs_locus_spr_syntax_id=267;
 constexpr production rs_locus_spr_alternatives[]{
-  {rs_locus_spr_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_spr_arguments,14}
+  {rs_locus_spr_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_spr_arguments,14},
+  {rs_locus_spr_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_spr_workers_arguments,16}
 };
 constexpr production rs_sampled_search_prefix[]{
   {1,0,&rs_sampled_search_keyword,1}
@@ -1047,19 +1066,19 @@ constexpr expression_operation expression_operations[]{
     "expected rs_chart_builder_drop(BUILDER)",1,object_query::rs_chart_builder_drop},
   {builder_search_id,stats_kind,{builder_search_alternatives,1,true},
     "expected rs_chart_builder_search(SESSION, BUILDER, HARD_PREFIX_CAP, HARD_WITNESS_CAP)",2,object_query::rs_chart_builder_search},
-  {rs_locus_spr_syntax_id,stats_kind,{rs_locus_spr_alternatives,1,true},
-    "expected rs_locus_spr(DEST, SOURCE, \"ANCHOR_NAME\", ANCHOR_LEAVES, SLOT, MAX_TRIALS)",2,object_query::rs_locus_spr},
-  {rs_locus_search_syntax_id,stats_kind,{rs_locus_search_alternatives,1,true},
-    "expected rs_locus_search(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)",3,object_query::rs_locus_search,
+  {rs_locus_spr_syntax_id,stats_kind,{rs_locus_spr_alternatives,2,true},
+    "expected rs_locus_spr(DEST, SOURCE, \"ANCHOR_NAME\", ANCHOR_LEAVES, SLOT, MAX_TRIALS[, WORKERS])",2,object_query::rs_locus_spr},
+  {rs_locus_search_syntax_id,stats_kind,{rs_locus_search_alternatives,2,true},
+    "expected rs_locus_search(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS[, WORKERS])",3,object_query::rs_locus_search,
     3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word)},
-  {rs_locus_round_syntax_id,stats_kind,{rs_locus_round_alternatives,1,true},
-    "expected rs_locus_round(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)",3,object_query::rs_locus_round,
+  {rs_locus_round_syntax_id,stats_kind,{rs_locus_round_alternatives,2,true},
+    "expected rs_locus_round(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS[, WORKERS])",3,object_query::rs_locus_round,
     3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word)},
-  {rs_locus_round_protected_syntax_id,stats_kind,{rs_locus_round_protected_alternatives,1,true},
-    "expected rs_locus_round_protected(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)",3,object_query::rs_locus_round_protected,
+  {rs_locus_round_protected_syntax_id,stats_kind,{rs_locus_round_protected_alternatives,2,true},
+    "expected rs_locus_round_protected(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS[, WORKERS])",3,object_query::rs_locus_round_protected,
     3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word)},
-  {rs_locus_trajectory_syntax_id,stats_kind,{rs_locus_trajectory_alternatives,1,true},
-    "expected rs_locus_trajectory(OUT, BUILDER, SEED, LOCI, STARTS)",2,object_query::rs_locus_trajectory},
+  {rs_locus_trajectory_syntax_id,stats_kind,{rs_locus_trajectory_alternatives,2,true},
+    "expected rs_locus_trajectory(OUT, BUILDER, SEED, LOCI, STARTS[, WORKERS])",2,object_query::rs_locus_trajectory},
   {rs_part_bank_carrier_syntax_id,stats_kind,{rs_part_bank_carrier_alternatives,1,true},
     "expected rs_part_bank_carrier(OUT, BANK)",2,object_query::rs_part_bank_carrier},
   {rs_chart_begin_syntax_id,stats_kind,{rs_chart_begin_alternatives,1,true},
@@ -3343,6 +3362,11 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,
 }
 ckit::grammar::status recognize_expression_command(ckit::context& context,size_t begin,size_t end,
     expression_command_syntax& output,token_range* names,size_t capacity) noexcept {
+  return recognize_expression_command(context,begin,end,output,names,capacity,nullptr);
+}
+ckit::grammar::status recognize_expression_command(ckit::context& context,size_t begin,size_t end,
+    expression_command_syntax& output,token_range* names,size_t capacity,rs_locus_expression_tail* local_tail) noexcept {
+  if(local_tail)*local_tail={};
   lexical_input lexical{&context,begin,end};
   size_t count{};
   for (size_t i = begin; i < end; ++i)
@@ -3405,10 +3429,19 @@ ckit::grammar::status recognize_expression_command(ckit::context& context,size_t
       if(!capture_range(i,names[i]))return status::invalid;
       if(i<3)prepared.names[i]=names[i];
     }
-    for(size_t i=0;i<4&&operation->capture_base+i<max_captures&&selected.captures[operation->capture_base+i].present;++i){
-      if(!capture_range(operation->capture_base+i,prepared.expressions[prepared.number_count]))return status::invalid;
+    const bool local=operation->query==object_query::rs_locus_spr||operation->query==object_query::rs_locus_search||
+      rs_locus_round_query(operation->query);
+    const auto captures=local?size_t{5}:size_t{4};
+    for(size_t i=0;i<captures&&operation->capture_base+i<max_captures&&selected.captures[operation->capture_base+i].present;++i){
+      token_range range{};
+      if(!capture_range(operation->capture_base+i,range))return status::invalid;
+      if(i<4)prepared.expressions[i]=range;
+      else if(local_tail)local_tail->fifth=range;
+      else return status::native_error;
       ++prepared.number_count;
     }
+    if(local&&prepared.number_count==5&&operation->query!=object_query::rs_locus_spr)
+      prepared.count_word=uint8_t(locus_parallel_count_word);
     output = prepared; return status::matched;
   }
   if (result == status::invalid || result == status::exhausted) return result;

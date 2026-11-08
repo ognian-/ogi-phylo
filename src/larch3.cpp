@@ -1134,8 +1134,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     return;
   }
   grammar_detail::expression_command_syntax expression{};
+  grammar_detail::rs_locus_expression_tail local_tail{};
   ckit::grammar::token_range expression_names[5]{};
-  const auto expression_status = grammar_detail::recognize_expression_command(context,begin,end,expression,expression_names,5);
+  const auto expression_status = grammar_detail::recognize_expression_command(context,begin,end,expression,expression_names,5,&local_tail);
   if (expression_status != ckit::grammar::status::no_match) {
     if (expression_status != ckit::grammar::status::matched) {
       delta.fail(expression_status == ckit::grammar::status::native_error
@@ -1153,7 +1154,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     syntax.words[expression.count_word] = expression.number_count;
     for (size_t i = 0; i < expression.number_count; ++i) {
-      const auto capture = expression.expressions[i];
+      const auto capture = i<4?expression.expressions[i]:local_tail.fifth;
       raw_token_range range{capture.begin,capture.end};
       if((expression.query==grammar_detail::object_query::rs_part_bank_add_pair&&i==1)||
           (expression.query==grammar_detail::object_query::rs_locus_spr&&!i)){
@@ -1519,7 +1520,7 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (!opaque || !inputs || count != 2 || action > uint16_t(expression_action::sampled_round_names)) {
+  if (!opaque || !inputs || count != 2 || action > uint16_t(expression_action::locus_parallel_names)) {
     diagnostics.fail("invalid expression command native grammar binding",context.subject().source); return failed();
   }
   const auto mode = expression_action(action);
@@ -1532,7 +1533,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
      grammar_detail::rs_locus_round_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word])));
   const bool bank_names=mode==expression_action::bank_two_names||mode==expression_action::bank_one_name;
   const bool local_five=value.words[0]==grammar_detail::stats_kind&&
-    ((mode==expression_action::plain_names&&
+    ((local_spr&&number_count==5)||(local_search&&mode==expression_action::locus_parallel_names)||
+     (mode==expression_action::plain_names&&
       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_sampled_search)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_prefix_fanout)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_begin_parallel)))||
@@ -1589,8 +1591,9 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
       auto begin=next_meaningful(context,0,context.token_count());
       auto end=meaningful_end(context,begin,context.token_count());
       if(end>begin&&punctuation(context,end-1,";"))end=meaningful_end(context,begin,end-1);
-      grammar_detail::expression_command_syntax original{};ckit::grammar::token_range names[5]{};
-      const auto status=grammar_detail::recognize_expression_command(context,begin,end,original,names,5);
+      grammar_detail::expression_command_syntax original{};grammar_detail::rs_locus_expression_tail local_tail{};
+      ckit::grammar::token_range names[5]{};
+      const auto status=grammar_detail::recognize_expression_command(context,begin,end,original,names,5,&local_tail);
       if(status!=ckit::grammar::status::matched||original.query!=grammar_detail::object_query(value.words[grammar_detail::object_query_word])||
           original.number_count<=i||original.expressions[i].begin!=range.begin||original.expressions[i].end!=range.end){
         diagnostics.fail("invalid RS part original selector range",context.subject().source);return failed();
@@ -1644,8 +1647,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     }
   }
   if(local_spr){
-    for(size_t i=0;i<3;++i)value.words[policy.number_word+i]=value.words[policy.number_word+i+1];
-    value.words[policy.number_word+3]=0;value.words[policy.count_word]=3;
+    for(size_t i=0;i+1<size_t(number_count);++i)value.words[policy.number_word+i]=value.words[policy.number_word+i+1];
+    value.words[policy.number_word+size_t(number_count)-1]=0;value.words[policy.count_word]=number_count-1;
   }
   if(value.words[0]==grammar_detail::stats_kind)
     if(const auto message=grammar_detail::rs_chart_builder_numbers_error(
@@ -1737,7 +1740,7 @@ void resolve_expression_command(ckit::context& context, ckit::delta& delta,
     {context.subject().handle,true},{native.predecessor,bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_expression_command,&native,
-    uint16_t(grammar_detail::expression_action::sampled_round_names)+1};
+    uint16_t(grammar_detail::expression_action::locus_parallel_names)+1};
   const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
   if(result==ckit::grammar::status::matched&&native.anchor_ready&&
       !delta.emit(grammar_detail::part_anchor_key,native.anchor,ckit::fact_domain::semantic))
@@ -4247,7 +4250,10 @@ bool local_spr_response(FILE* output,const char* name,const resident_rs_locus_sp
     part_bank_response_file_budget(output,report.context_owner,"context_owner")&&
     part_bank_response_file_budget(output,report.owner,"local_owner")&&
     part_bank_response_file_budget(output,report.scratch,"scratch")&&
-    part_bank_response_file_budget(output,report.output,"output")&&fputc('\n',output)!=EOF;
+    part_bank_response_file_budget(output,report.output,"output")&&fputc('\n',output)!=EOF&&
+    (r.execution.workers_requested<=1||
+     (fprintf(output,"rs_locus_spr_runtime %s scope=local_pattern_columns",name)>=0&&
+      spr_execution_response(output,"",r.execution)&&fputc('\n',output)!=EOF));
 }
 const char* local_search_stop_name(rs_local_spr_search_stop stop) noexcept {
   switch(stop){
@@ -4361,7 +4367,9 @@ bool local_search_response(FILE* output,const char* name,const resident_rs_locus
     };
     if(!response_numbers(output,row,sizeof(row)/sizeof(*row),false)||fputc('\n',output)==EOF)return false;
   }
-  return true;
+  return r.execution.workers_requested<=1||
+    (fprintf(output,"%s_runtime %s scope=local_pattern_columns",command,name)>=0&&
+     spr_execution_response(output,"",r.execution)&&fputc('\n',output)!=EOF);
 }
 const char* locus_trajectory_outcome_name(rs_local_spr_outcome outcome) noexcept {
   switch(outcome){
@@ -4450,6 +4458,10 @@ bool locus_trajectory_response(FILE* output,const char* name,const resident_rs_l
       {"seed_reused",s.seed_reused},{"context_reused",s.context_reused},{"no_eligible",s.no_eligible}
     };
     if(!response_numbers(output,row,sizeof(row)/sizeof(*row),false)||fputc('\n',output)==EOF)return false;
+    if(l.local.workers>1&&
+       (fprintf(output,"rs_locus_trajectory_runtime %s ordinal=%llu scope=local_pattern_columns",name,
+          static_cast<unsigned long long>(s.ordinal))<0||
+        !spr_execution_response(output,"",s.execution)||fputc('\n',output)==EOF))return false;
   }
   return true;
 }
@@ -7010,6 +7022,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     auto expected = shape(kind);
     const auto query=kind==command_kind::stats?grammar_detail::object_query(value.words[grammar_detail::object_query_word]):
       grammar_detail::object_query::inventory;
+    const bool local_workers=(query==grammar_detail::object_query::rs_locus_search||grammar_detail::rs_locus_round_query(query))&&
+      value.words[grammar_detail::locus_parallel_count_word]==5;
     const bool part3=query==grammar_detail::object_query::rs_part_joint3||query==grammar_detail::object_query::rs_part_bnb_cached_early3||
       query==grammar_detail::object_query::rs_part_bnb3||query==grammar_detail::object_query::rs_part_bnb_cached3;
     if(query==grammar_detail::object_query::rs_score)expected.numbers=uint8_t(value.words[numeric_count_word]);
@@ -7018,7 +7032,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         query==grammar_detail::object_query::rs_spr_sweep)expected.names=2;
     if(query==grammar_detail::object_query::rs_union)expected.names=3;
     if(query==grammar_detail::object_query::rs_part_bank_carrier){expected.names=2;expected.numbers=0;}
-    if(query==grammar_detail::object_query::rs_locus_trajectory){expected.names=2;expected.numbers=3;}
+    if(query==grammar_detail::object_query::rs_locus_trajectory){expected.names=2;expected.numbers=uint8_t(value.words[numeric_count_word]);}
     if(query==grammar_detail::object_query::rs_context)expected.numbers=1;
     if(query==grammar_detail::object_query::rs_context_envelopes){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_context_optimize){expected.names=3;expected.numbers=3;}
@@ -7045,10 +7059,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if(query==grammar_detail::object_query::rs_chart_status||query==grammar_detail::object_query::rs_chart_drop){expected.names=1;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_chart_finish||query==grammar_detail::object_query::rs_chart_restore){expected.names=2;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_sampled_round||query==grammar_detail::object_query::rs_locus_search||
-       grammar_detail::rs_locus_round_query(query)){expected.names=3;expected.numbers=4;}
+       grammar_detail::rs_locus_round_query(query)){expected.names=3;expected.numbers=local_workers?5:4;}
     if(query==grammar_detail::object_query::rs_sampled_search){expected.names=2;expected.numbers=5;}
     if(query==grammar_detail::object_query::rs_sampled_search_continue){expected.names=2;expected.numbers=1;}
-    if(query==grammar_detail::object_query::rs_locus_spr){expected.names=2;expected.numbers=3;}
+    if(query==grammar_detail::object_query::rs_locus_spr){expected.names=2;expected.numbers=uint8_t(value.words[numeric_count_word]);}
     if(query==grammar_detail::object_query::rs_scaffold_bounds){expected.names=2;expected.numbers=2;}
     if(query==grammar_detail::object_query::rs_scaffold_optimize){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_scaffold_optimize_bnb){expected.names=2;expected.numbers=3;}
@@ -7487,6 +7501,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       rs_conditional_chart_builder_handle builder{};rs_fold_handle fold{};resident_rs_locus_trajectory_report report{};
       rs_locus_trajectory_limits limits{};limits.search.local.kernel.work.max_work=__UINT64_MAX__;
       limits.max_loci=numbers[1];limits.search.starts=numbers[2];
+      if(expected.numbers==4)limits.search.local.workers=uint32_t(numbers[3]);
       if(!workspace.lookup_rs_conditional_chart_builder(names[1],builder,err))return failed();
       const auto outcome=workspace.create_rs_locus_trajectory(names[0],builder,numbers[0],limits,fold,report,err);
       if(outcome==rs_local_spr_outcome::unavailable){
@@ -7499,6 +7514,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       rs_fold_handle carrier{},fold{};rs_conditional_chart_builder_handle builder{};resident_rs_locus_round_report report{};
       const bool protected_mode=query==grammar_detail::object_query::rs_locus_round_protected;
       rs_local_spr_search_limits limits{};limits.local.kernel.work.max_work=__UINT64_MAX__;limits.starts=numbers[3];
+      if(local_workers)limits.local.workers=uint32_t(numbers[4]);
       if(!named_part){fail(err,errc::malformed,region.source.begin,"RS local round needs a named anchor");return failed();}
       if(!workspace.lookup_rs_fold(names[1],carrier,err)||!workspace.lookup_rs_conditional_chart_builder(names[2],builder,err))return failed();
       const auto outcome=protected_mode?
@@ -7510,6 +7526,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_locus_search) {
       rs_fold_handle carrier{},fold{};rs_conditional_chart_builder_handle builder{};resident_rs_locus_search_report report{};
       rs_local_spr_search_limits limits{};limits.local.kernel.work.max_work=__UINT64_MAX__;limits.starts=numbers[3];
+      if(local_workers)limits.local.workers=uint32_t(numbers[4]);
       if(!named_part){fail(err,errc::malformed,region.source.begin,"RS local search needs a named anchor");return failed();}
       if(!workspace.lookup_rs_fold(names[1],carrier,err)||!workspace.lookup_rs_conditional_chart_builder(names[2],builder,err))return failed();
       const auto outcome=workspace.create_rs_locus_search(names[0],carrier,builder,part_anchor,numbers[1],numbers[2],limits,fold,report,err);
@@ -7519,6 +7536,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_locus_spr) {
       rs_fold_handle carrier{},fold{};resident_rs_locus_spr_report report{};
       rs_local_spr_limits limits{};limits.kernel.work.max_work=__UINT64_MAX__;limits.max_trials=numbers[2];
+      if(expected.numbers==4)limits.workers=uint32_t(numbers[3]);
       if(!named_part){fail(err,errc::malformed,region.source.begin,"RS local SPR needs a named anchor");return failed();}
       if(!workspace.lookup_rs_fold(names[1],carrier,err))return failed();
       const auto outcome=workspace.create_rs_locus_spr(names[0],carrier,part_anchor,numbers[1],limits,fold,report,err);
@@ -10297,11 +10315,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_spr_sweep(DEST,CARRIER); one full legal fixed-binary SPR sweep; exact full-pattern score, at most one move.\n"
         "rs_spr_descent(DEST,CARRIER,MAX_SWEEPS); bounded full legal descent; retain verified progress on an incomplete stop.\n"
         "rs_spr_descent_reuse(DEST,CARRIER,MAX_SWEEPS,CUT_BATCH); opt-in inside reuse with batches of 1..64 cuts.\n"
-        "rs_locus_spr(DEST,SOURCE,\"ANCHOR_NAME\",ANCHOR_LEAVES,SLOT,MAX_TRIALS); exact local SPR sweep inside ordered child0/1; retain a verified seed on an incomplete stop.\n"
-        "rs_locus_search(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS); deterministic local descent/multistart; stage every verified endpoint into the paired BANK/builder; default three sweeps/start.\n"
-        "rs_locus_round(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS); local search, strict whole-verified adoption and exact marked-plan BANK/builder refresh; chain outputs across explicit loci.\n"
-        "rs_locus_round_protected(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS); preserve all marked PLAN clades while searching the local domain, with verified transactional adoption and refresh.\n"
-        "rs_locus_trajectory(OUT,BUILDER,SEED,LOCI,STARTS); execute 1..16 protected selected loci with 1..16 starts, one shared WORK allowance and verified prefix publication.\n"
+        "rs_locus_spr(DEST,SOURCE,\"ANCHOR_NAME\",ANCHOR_LEAVES,SLOT,MAX_TRIALS[,WORKERS]); exact local SPR sweep inside ordered child0/1; retain a verified seed on an incomplete stop.\n"
+        "rs_locus_search(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS[,WORKERS]); deterministic local descent/multistart; stage every verified endpoint into the paired BANK/builder; default three sweeps/start.\n"
+        "rs_locus_round(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS[,WORKERS]); local search, strict whole-verified adoption and exact marked-plan BANK/builder refresh; chain outputs across explicit loci.\n"
+        "rs_locus_round_protected(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS[,WORKERS]); preserve all marked PLAN clades while searching the local domain, with verified transactional adoption and refresh.\n"
+        "rs_locus_trajectory(OUT,BUILDER,SEED,LOCI,STARTS[,WORKERS]); execute 1..16 protected selected loci with 1..16 starts, one shared WORK allowance and verified prefix publication; WORKERS defaults1, range1..64.\n"
         "rs_part_bank_carrier(OUT,BANK); name an immutable alias of the exact current BANK carrier, including after restore.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"

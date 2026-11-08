@@ -31,6 +31,7 @@ struct rs_local_spr_search_metrics {
   rs_local_spr_start_metrics start[16]{};
   bool prepared{},retained{},retained_is_seed{},completed{},improved{},no_eligible{},cancelled{};
   rs_local_spr_protection_metrics protection{};
+  rs_spr_execution_metrics execution{};
 };
 class rs_local_spr_collection {
   friend struct rs_locus_trajectory_detail::access;
@@ -48,12 +49,15 @@ class rs_local_spr_collection {
   const rs_fold* donor_at(uint64_t,error&) const noexcept;
   const rs_fold* best_view(error&) const noexcept;
 };
-// One temporary serial multistart call, not a durable session. The prepared
+// One temporary multistart call, not a durable session. Starts/RNG/keys remain
+// serial; optional joined numerical columns use one existing executor. The prepared
 // problem remains unchanged. Control/output and original source/observation
 // allocator/provider domains outlive retained backings; the original source
 // and context wrappers may retire. Returned views borrow the collection.
 // Only verified start endpoints become donors. Failure within a start retains
 // the preceding verified endpoint/seed and its completed RNG prefix.
+// Parallel planning/reduction add actual WORK; complete runs preserve serial
+// endpoints/ties/RNG, while tight-cap verified prefixes may differ.
 rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr&,uint64_t seed,
     memory_budget& control,const load_options& output,rs_local_spr_search_limits,
     rs_local_spr_collection&,rs_local_spr_search_metrics&,error&) noexcept;

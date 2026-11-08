@@ -44,7 +44,8 @@ constexpr expression_policy expression_policies[]{
   {4,uint8_t(part_numeric_word),uint8_t(part_numeric_count_word),false},
   {5,uint8_t(part3_numeric_word),uint8_t(part_numeric_count_word),false},
   {2,6,5,false},{1,6,5,false},
-  {3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word),false}
+  {3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word),false},
+  {3,uint8_t(sampled_round_numeric_word),uint8_t(locus_parallel_count_word),false}
 };
 constexpr predicate rs_context_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_context)},
@@ -320,17 +321,20 @@ constexpr clause rs_sampled_search_continue_clauses[]{
   {rs_sampled_search_continue_matches,6,uint16_t(expression_action::plain_names),0,{},false,true,0}
 };
 constexpr semantic_description rs_sampled_search_continue_meaning{inputs,2,rs_sampled_search_continue_clauses,1,command_key,ckit::fact_domain::semantic};
-// The existing two-name/four-expression transport owns a quoted anchor first,
-// followed by three numeric leaves. The compiled literal leaf retains its
-// exact source owner separately before the numeric values are compacted.
-constexpr predicate rs_locus_spr_matches[]{
-  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_spr)},
-  {0,5,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}
+// The old two-name/four-expression form owns a quoted anchor first,
+// followed by three numeric leaves. Its local fifth capture appends WORKERS.
+// The compiled literal leaf retains the exact source owner before compaction.
+constexpr predicate rs_locus_spr_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_spr)},
+   {0,5,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_spr)},
+   {0,5,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}}
 };
 constexpr clause rs_locus_spr_clauses[]{
-  {rs_locus_spr_matches,4,uint16_t(expression_action::plain_names),0,{},false,true,0}
+  {rs_locus_spr_matches[0],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_locus_spr_matches[1],4,uint16_t(expression_action::plain_names),0,{},false,true,0}
 };
-constexpr semantic_description rs_locus_spr_meaning{inputs,2,rs_locus_spr_clauses,1,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_locus_spr_meaning{inputs,2,rs_locus_spr_clauses,2,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_locus_search_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search)},
   {0,sampled_round_count_word,__UINT64_MAX__,4},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
@@ -343,25 +347,39 @@ constexpr predicate rs_locus_round_protected_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_round_protected)},
   {0,sampled_round_count_word,__UINT64_MAX__,4},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
 };
+constexpr predicate rs_locus_parallel_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search)},
+   {0,locus_parallel_count_word,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_round)},
+   {0,locus_parallel_count_word,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_round_protected)},
+   {0,locus_parallel_count_word,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}}
+};
 constexpr clause rs_locus_search_clauses[]{
   {rs_locus_search_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0},
   {rs_locus_round_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0},
-  {rs_locus_round_protected_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0}
+  {rs_locus_round_protected_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0},
+  {rs_locus_parallel_matches[0],4,uint16_t(expression_action::locus_parallel_names),0,{},false,true,0},
+  {rs_locus_parallel_matches[1],4,uint16_t(expression_action::locus_parallel_names),0,{},false,true,0},
+  {rs_locus_parallel_matches[2],4,uint16_t(expression_action::locus_parallel_names),0,{},false,true,0}
 };
-constexpr semantic_description rs_locus_search_meaning{inputs,2,rs_locus_search_clauses,3,command_key,ckit::fact_domain::semantic};
-constexpr predicate rs_locus_trajectory_matches[]{
-  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_trajectory)},
-  {0,5,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,0}
+constexpr semantic_description rs_locus_search_meaning{inputs,2,rs_locus_search_clauses,6,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_locus_trajectory_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_trajectory)},
+   {0,5,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_trajectory)},
+   {0,5,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}}
 };
 constexpr predicate rs_part_bank_carrier_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_carrier)},
   {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
 };
 constexpr clause rs_locus_trajectory_clauses[]{
-  {rs_locus_trajectory_matches,4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_locus_trajectory_matches[0],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_locus_trajectory_matches[1],4,uint16_t(expression_action::plain_names),0,{},false,true,0},
   {rs_part_bank_carrier_matches,4,uint16_t(expression_action::bank_two_names),0,{},false,true,0}
 };
-constexpr semantic_description rs_locus_trajectory_meaning{inputs,2,rs_locus_trajectory_clauses,2,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_locus_trajectory_meaning{inputs,2,rs_locus_trajectory_clauses,3,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_scaffold_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_scaffold_bounds)},
   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}
@@ -1458,7 +1476,8 @@ const char* rs_locus_trajectory_number_error(size_t source_order,uint64_t value)
   struct rule {size_t source_order;uint64_t minimum,maximum;const char* message;};
   static constexpr rule rules[]{
     {1,1,16,"RS locus trajectory LOCI must be 1..16"},
-    {2,1,16,"RS locus trajectory STARTS must be 1..16"}
+    {2,1,16,"RS locus trajectory STARTS must be 1..16"},
+    {3,1,64,"RS locus trajectory WORKERS must be 1..64"}
   };
   for(const auto& entry:rules)
     if(source_order==entry.source_order&&(value<entry.minimum||value>entry.maximum))return entry.message;
@@ -1469,7 +1488,8 @@ const char* rs_locus_search_number_error(size_t source_order,uint64_t value) noe
   static constexpr rule rules[]{
     {0,1,__UINT64_MAX__,"RS local search anchor leaves must be positive"},
     {1,0,1,"RS local search slot must be 0 or 1"},
-    {3,1,16,"RS local search starts must be 1..16"}
+    {3,1,16,"RS local search starts must be 1..16"},
+    {4,1,64,"RS local search WORKERS must be 1..64"}
   };
   for(const auto& entry:rules)
     if(source_order==entry.source_order&&(value<entry.minimum||value>entry.maximum))return entry.message;
@@ -1479,7 +1499,8 @@ const char* rs_locus_spr_number_error(size_t source_order,uint64_t value) noexce
   struct rule {size_t source_order;uint64_t minimum,maximum;const char* message;};
   static constexpr rule rules[]{
     {1,1,__UINT64_MAX__,"RS local SPR anchor leaves must be positive"},
-    {2,0,1,"RS local SPR slot must be 0 or 1"}
+    {2,0,1,"RS local SPR slot must be 0 or 1"},
+    {4,1,64,"RS local SPR WORKERS must be 1..64"}
   };
   for(const auto& entry:rules)
     if(source_order==entry.source_order&&(value<entry.minimum||value>entry.maximum))return entry.message;

@@ -591,6 +591,7 @@ struct sampling_fitch_generation_metrics {
 struct sampling_executor_impl;
 struct rs_chart_execution_metrics;
 namespace rs_chart_execution_detail {struct job;}
+namespace rs_local_spr_execution_detail {struct job;}
 struct sampling_export_job;
 struct sampling_export_batch_metrics;
 struct sampling_spr_options;
@@ -645,6 +646,9 @@ class sampling_executor {
       rs_chart_execution_metrics&,error&) noexcept;
   // Concrete preallocated SPR column jobs on the same synchronous scope.
   bool run_rs_spr_tiles(rs_spr_execution_detail::job*,size_t,
+      rs_spr_execution_metrics&,error&) noexcept;
+  // Private preallocated local-context SPR column leases on the same pool.
+  bool run_rs_local_spr_tiles(rs_local_spr_execution_detail::job*,size_t,
       rs_spr_execution_metrics&,error&) noexcept;
   // Prescribed/random scored candidates on this SAME prepared pool. Every
   // accepted task joins/drains; callers inspect ordered results even when a

@@ -102,6 +102,9 @@ inline constexpr size_t rf_numeric_word = 7, rf_numeric_count_word = 10;
 // Sampled RS round: three name spans1..6 and four numbers7..10/count11.
 // This local policy leaves RF's three-number/count10 layout unchanged.
 inline constexpr size_t sampled_round_numeric_word=7,sampled_round_count_word=11;
+// Local SPR search/round alone may append WORKERS as number5 at word11;
+// that form moves count to12. Omitted-worker forms keep count11 unchanged.
+inline constexpr size_t locus_parallel_count_word=12;
 // Local sampled search: two names1..4, count5 and five numbers6..10.
 inline constexpr size_t sampled_search_numeric_word=6,sampled_search_count_word=5;
 inline constexpr bool reference_rf_operation(uint64_t mode) noexcept {return mode==2||mode==3;}
@@ -432,6 +435,9 @@ struct expression_command_syntax {
   original_arguments arguments{};
   ckit::span problem{};
 };
+// Only the four local SPR commands may extend the shared four captures.
+// A quoted fixed-sweep anchor also occupies one expression capture.
+struct rs_locus_expression_tail { ckit::grammar::token_range fifth{}; };
 // These local full/continuation signatures do not enlarge the generic
 // four-expression command record or any shared syntax capture bound.
 struct rs_sampled_search_syntax {
@@ -459,7 +465,7 @@ struct rs_part_bank_accumulate_syntax {
   ckit::span problem{};
   bool preserving{};
 };
-enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names, four_names, five_names, bank_two_names, bank_one_name, sampled_round_names };
+enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names, four_names, five_names, bank_two_names, bank_one_name, sampled_round_names, locus_parallel_names };
 struct expression_policy {uint8_t names{},number_word{},count_word{};bool prefix{};};
 expression_policy expression_command_policy(expression_action) noexcept;
 const char* rs_chart_parallel_number_error(object_query,size_t source_order,uint64_t) noexcept;
@@ -510,6 +516,9 @@ ckit::grammar::status recognize_expression_command(ckit::context&, size_t begin,
     size_t end, expression_command_syntax&) noexcept;
 ckit::grammar::status recognize_expression_command(ckit::context&,size_t begin,size_t end,
     expression_command_syntax&,ckit::grammar::token_range* names,size_t capacity) noexcept;
+ckit::grammar::status recognize_expression_command(ckit::context&,size_t begin,size_t end,
+    expression_command_syntax&,ckit::grammar::token_range* names,size_t capacity,
+    rs_locus_expression_tail*) noexcept;
 ckit::grammar::status recognize_rs_sampled_search_command(ckit::context&,size_t begin,size_t end,
     rs_sampled_search_syntax&) noexcept;
 ckit::grammar::status recognize_rs_chart_fanout_command(ckit::context&,size_t begin,size_t end,

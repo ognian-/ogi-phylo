@@ -2,6 +2,7 @@
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/anchored_retained_session.hpp>
+#include <ogi/owned_object_array.hpp>
 #include "larch3_workspace_detail.hpp"
 
 namespace ogi_phylo::larch3 {
@@ -397,6 +398,41 @@ struct staged_fitch_output {
   }
   ~staged_fitch_output() { discard(); }
 };
+// Immovable callback context for the complete request-local worker banks below.
+// Each array stores its facade by value, so no borrowed caller error escapes an
+// allocation call. The controller and this context outlive every owned bank.
+class worker_bank_provider {
+  memory_budget& controller_;
+  error allocation_error_{};
+  static void* allocate(void* context,size_t bytes) noexcept {
+    auto& self=*static_cast<worker_bank_provider*>(context);
+    return self.controller_.allocate(bytes,self.allocation_error_);
+  }
+  static void release(void* context,void* allocation) noexcept {
+    static_cast<worker_bank_provider*>(context)->controller_.deallocate(allocation);
+  }
+ public:
+  explicit worker_bank_provider(memory_budget& controller) noexcept:controller_{controller}{}
+  worker_bank_provider(const worker_bank_provider&)=delete;
+  worker_bank_provider& operator=(const worker_bank_provider&)=delete;
+  worker_bank_provider(worker_bank_provider&&)=delete;
+  worker_bank_provider& operator=(worker_bank_provider&&)=delete;
+  template<class T> bool prepare(ogi::owned_object_array<T>& bank,size_t count,error& err) noexcept {
+    allocation_error_={};
+    // The existing owner requests count*sizeof(T)+alignment-1. The controller
+    // charges that full padded request and its usual header, without a cap lift.
+    const auto prepared=bank.try_allocate(count,{this,allocate,release});
+    if(prepared)return true;
+    if(allocation_error_.code!=errc::none){err=allocation_error_;return false;}
+    return fail(err,prepared.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::invalid_graph,
+      count,"worker owner-bank storage cannot be prepared");
+  }
+  template<class T,class... Args> static bool construct(ogi::owned_object_array<T>& bank,
+      error& err,Args&&... args) noexcept {
+    if(bank.try_emplace_back(static_cast<Args&&>(args)...))return true;
+    return fail(err,errc::invalid_graph,bank.size(),"worker owner-bank constructed prefix exceeds capacity");
+  }
+};
 // Request-local budgets persist; auxiliary WORK borrowers retire after EVERY
 // joined row, before another row or selected-source generation can replace it.
 class parallel_scan_group {
@@ -404,58 +440,57 @@ class parallel_scan_group {
     memory_budget working, scoring;
     budgets(uint64_t w,uint64_t s) noexcept : working{w},scoring{s} {}
   };
-  memory_budget& controller_;
+  worker_bank_provider storage_;
   const workspace_options& options_;
   resident_parallel_scan_report* report_{};
-  size_t count_{}, budget_count_{}, work_count_{}, lane_count_{};
-  budgets* budgets_{};
-  working_tree* working_{};
-  radius_spr_parallel_lane* lanes_{};
+  size_t count_{};
+  ogi::owned_object_array<budgets> budgets_;
+  ogi::owned_object_array<working_tree> working_;
+  ogi::owned_object_array<radius_spr_parallel_lane> lanes_;
   static void sum(uint64_t& a,uint64_t b) noexcept { if (!add(a,b)) a=__UINT64_MAX__; }
-  void destroy_work() noexcept {
-    for (size_t i=0;i<work_count_;++i) working_[i].~working_tree();
-    work_count_=0;
-  }
+  void destroy_work() noexcept {working_.clear();}
   bool initialize(error& err) noexcept {
-    if (lanes_) return true;
-    budgets_=static_cast<budgets*>(controller_.allocate(count_*sizeof(budgets),err));
-    if (!budgets_) return false;
-    for (;budget_count_<count_;++budget_count_)
-      ::new(static_cast<void*>(budgets_+budget_count_)) budgets{options_.working_bytes,options_.score_bytes};
-    working_=static_cast<working_tree*>(controller_.allocate(count_*sizeof(working_tree),err));
-    if (!working_) return false;
-    lanes_=static_cast<radius_spr_parallel_lane*>(controller_.allocate(count_*sizeof(radius_spr_parallel_lane),err));
-    if (!lanes_) return false;
-    for (;lane_count_<count_;++lane_count_) ::new(static_cast<void*>(lanes_+lane_count_)) radius_spr_parallel_lane{};
+    if (lanes_.size()==count_) return true;
+    if (!storage_.prepare(budgets_,count_,err)) return false;
+    while (budgets_.size()<count_)
+      if(!storage_.construct(budgets_,err,options_.working_bytes,options_.score_bytes))return false;
+    if (!storage_.prepare(working_,count_,err)) return false;
+    if (!storage_.prepare(lanes_,count_,err)) return false;
+    while (lanes_.size()<count_)
+      if(!storage_.construct(lanes_,err))return false;
     return true;
   }
  public:
   parallel_scan_group(memory_budget& controller,const workspace_options& options,
-      resident_merger_auto_best_report* weighted) noexcept : controller_{controller},options_{options} {
+      resident_merger_auto_best_report* weighted) noexcept : storage_{controller},options_{options} {
     if (weighted && weighted->operation.scan_lanes>1) {
       report_=&weighted->parallel; count_=size_t(weighted->operation.scan_lanes);
       report_->lanes=count_; report_->lane_reserved_bytes=uint64_t(count_)*(options.working_bytes+options.score_bytes);
     }
   }
+  parallel_scan_group(const parallel_scan_group&)=delete;
+  parallel_scan_group& operator=(const parallel_scan_group&)=delete;
+  parallel_scan_group(parallel_scan_group&&)=delete;
+  parallel_scan_group& operator=(parallel_scan_group&&)=delete;
   ~parallel_scan_group();
   bool run(sampling_executor&,const graph&,radius_spr_collect_job&,size_t row,
            uint64_t stage,uint64_t generation,sampling_spr_batch_metrics&,error&) noexcept;
 };
 parallel_scan_group::~parallel_scan_group() {
   if (!report_) return;
-  if (!budgets_ && !working_ && !lanes_) return;
+  if (!budgets_.capacity() && !working_.capacity() && !lanes_.capacity()) return;
   const auto began=clock_ns(); destroy_work();
-  for (size_t i=0;i<budget_count_;++i) {
+  for (size_t i=0;i<budgets_.size();++i) {
     const auto account=[&](resident_parallel_budget_totals& out,const memory_budget& owner) noexcept {
       ++out.owners; sum(out.limit_bytes,owner.limit()); sum(out.current_bytes,owner.current());
       sum(out.peak_upper_bound_bytes,owner.peak()); sum(out.scratch_peak_upper_bound_bytes,owner.scratch_peak());
       sum(out.allocations,owner.allocation_count()); sum(out.tracked_copy_bytes,owner.tracked_copy_bytes());
     };
     account(report_->working,budgets_[i].working); account(report_->scoring,budgets_[i].scoring);
-    budgets_[i].~budgets();
   }
-  for (size_t i=0;i<lane_count_;++i) lanes_[i].~radius_spr_parallel_lane();
-  controller_.deallocate(lanes_); controller_.deallocate(working_); controller_.deallocate(budgets_);
+  // Report in ascending lane order after joined WORK drainage. The generic
+  // owners then retire their prefixes in reverse order, before their provider.
+  lanes_.reset();working_.reset();budgets_.reset();
   sum(report_->total_ns,clock_ns()-began);
 }
 bool parallel_scan_group::run(sampling_executor& executor,const graph& source,
@@ -467,10 +502,12 @@ bool parallel_scan_group::run(sampling_executor& executor,const graph& source,
     target.status=sampling_job_status::failed; target.problem=err;
     sum(report_->total_ns,clock_ns()-began); return false;
   }
-  for (;work_count_<count_;++work_count_) {
-    ::new(static_cast<void*>(working_+work_count_)) working_tree{};
-    auto& lane=lanes_[work_count_]; lane={}; lane.working=working_+work_count_;
-    lane.working_memory=&budgets_[work_count_].working; lane.memory=&budgets_[work_count_].scoring;
+  while (working_.size()<count_) {
+    const auto index=working_.size();
+    if(!storage_.construct(working_,err)){target.status=sampling_job_status::failed;target.problem=err;
+      destroy_work();sum(report_->total_ns,clock_ns()-began);return false;}
+    auto& lane=lanes_[index]; lane={}; lane.working=working_.data()+index;
+    lane.working_memory=&budgets_[index].working; lane.memory=&budgets_[index].scoring;
   }
   radius_spr_parallel_job job{};
   job.id=target.id; job.source=&source; job.options=target.options; job.options.memory=nullptr;
@@ -478,7 +515,7 @@ bool parallel_scan_group::run(sampling_executor& executor,const graph& source,
   job.algorithm=target.algorithm;
   job.operation={target.operation.radius,target.operation.pair_cap,target.operation.scoring};
   job.max_moves=0; job.mode=radius_spr_collect_mode::all_profitable; job.leaf_access=target.leaf_access;
-  job.lanes=lanes_; job.lane_count=count_; job.candidates=target.candidates;
+  job.lanes=lanes_.data(); job.lane_count=count_; job.candidates=target.candidates;
   job.candidate_capacity=target.candidate_capacity; job.ranks=target.ranks; job.rank_capacity=target.rank_capacity;
   ++report_->attempted_scans; report_->last_row=row; report_->last_stage=stage; report_->last_generation=generation;
   const bool complete=executor.run_radius_spr_parallel(job,batch,err);
@@ -593,25 +630,24 @@ class evaluation_wave_group {
     merge_preparation preparation{};
     lane(uint64_t work,uint64_t assigned) noexcept : working_memory{work},assigned_memory{assigned} {}
   };
-  memory_budget& controller_;
+  worker_bank_provider storage_;
   uint64_t work_bytes_{}, output_bytes_{};
   resident_parallel_evaluation_report* report_{};
   resident_parallel_evaluation_report* history_{};
-  lane* lanes_{};
-  size_t count_{}, constructed_{}, used_{};
+  ogi::owned_object_array<lane> lanes_;
+  size_t count_{}, used_{};
   fanout_materialization_options scan_options_{};
   static void sum(uint64_t& total,uint64_t value) noexcept { if (!add(total,value)) total=__UINT64_MAX__; }
   bool initialize(error& err) noexcept {
-    if (lanes_) return true;
-    lanes_=static_cast<lane*>(controller_.allocate(count_*sizeof(lane),err));
-    if (!lanes_) return false;
-    for (;constructed_<count_;++constructed_)
-      ::new(static_cast<void*>(lanes_+constructed_)) lane{work_bytes_,output_bytes_};
+    if (lanes_.size()==count_) return true;
+    if (!storage_.prepare(lanes_,count_,err)) return false;
+    while (lanes_.size()<count_)
+      if(!storage_.construct(lanes_,err,work_bytes_,output_bytes_))return false;
     return true;
   }
  public:
   evaluation_wave_group(memory_budget& controller,resident_merger_auto_best_report* weighted) noexcept
-    : controller_{controller} {
+    : storage_{controller} {
     if (!weighted || weighted->operation.evaluation_lanes==1) return;
     const auto& options=weighted->operation; report_=history_=&weighted->evaluation_waves;
     work_bytes_=options.evaluation_work_bytes; output_bytes_=options.evaluation_output_bytes;
@@ -619,13 +655,17 @@ class evaluation_wave_group {
     report_->lane_reserved_bytes=uint64_t(count_)*(work_bytes_+output_bytes_);
   }
   evaluation_wave_group(memory_budget& controller,const fanout_materialization_options& options,
-      resident_parallel_evaluation_report* report) noexcept : controller_{controller} {
+      resident_parallel_evaluation_report* report) noexcept : storage_{controller} {
     scan_options_=options;
     if (!report || options.lanes==1) return;
     report_=history_=report; count_=size_t(options.lanes);
     work_bytes_=options.work_bytes; output_bytes_=options.output_bytes;
     report_->lanes=count_; report_->lane_reserved_bytes=uint64_t(count_)*(work_bytes_+output_bytes_);
   }
+  evaluation_wave_group(const evaluation_wave_group&)=delete;
+  evaluation_wave_group& operator=(const evaluation_wave_group&)=delete;
+  evaluation_wave_group(evaluation_wave_group&&)=delete;
+  evaluation_wave_group& operator=(evaluation_wave_group&&)=delete;
   void retire() noexcept {
     for (size_t i=0;i<used_;++i) {
       auto& value=lanes_[i]; value.job={};
@@ -639,17 +679,16 @@ class evaluation_wave_group {
   }
   ~evaluation_wave_group() {
     retire();
-    if (!history_ || !lanes_) return;
-    for (size_t i=0;i<constructed_;++i) {
+    if (!history_ || !lanes_.size()) return;
+    for (size_t i=0;i<lanes_.size();++i) {
       const auto account=[&](resident_parallel_budget_totals& out,const memory_budget& owner) noexcept {
         ++out.owners; sum(out.limit_bytes,owner.limit()); sum(out.current_bytes,owner.current());
         sum(out.peak_upper_bound_bytes,owner.peak()); sum(out.scratch_peak_upper_bound_bytes,owner.scratch_peak());
         sum(out.allocations,owner.allocation_count()); sum(out.tracked_copy_bytes,owner.tracked_copy_bytes());
       };
       account(history_->working,lanes_[i].working_memory); account(history_->assigned,lanes_[i].assigned_memory);
-      lanes_[i].~lane();
     }
-    controller_.deallocate(lanes_);
+    lanes_.reset();
   }
   const graph& output(size_t i) const noexcept { return lanes_[i].output; }
   const merge_preparation& preparation(size_t i) const noexcept { return lanes_[i].preparation; }
@@ -1021,46 +1060,47 @@ struct workspace::feedback_step {
 
 // Joined G and V phases reuse the same budget prefix; record arrays are distinct.
 struct workspace::fitch_verification_group {
-  memory_budget& controller;
+  worker_bank_provider storage;
   const workspace_options& options;
   resident_parallel_verification_report* report{};
   resident_parallel_generation_report* generated{};
-  memory_budget* budgets{};
-  fitch_verify_lane* lanes{};
-  fitch_generate_lane* generation_lanes{};
-  size_t count{}, constructed{}, verify_count{}, generate_count{};
+  ogi::owned_object_array<memory_budget> budgets;
+  ogi::owned_object_array<fitch_verify_lane> lanes;
+  ogi::owned_object_array<fitch_generate_lane> generation_lanes;
+  size_t count{}, verify_count{}, generate_count{};
   bool initialized{};
   fitch_verification_group(memory_budget& owner,const workspace_options& opts,
       resident_parallel_verification_report* observation,
       resident_parallel_generation_report* generation=nullptr) noexcept
-      : controller{owner},options{opts},report{observation},generated{generation},
+      : storage{owner},options{opts},report{observation},generated{generation},
         verify_count{observation ? size_t(opts.fitch_verify_lanes) : 0},
         generate_count{generation ? size_t(opts.fitch_generate_lanes) : 0} {
     count=verify_count>generate_count ? verify_count : generate_count;
   }
+  fitch_verification_group(const fitch_verification_group&)=delete;
+  fitch_verification_group& operator=(const fitch_verification_group&)=delete;
+  fitch_verification_group(fitch_verification_group&&)=delete;
+  fitch_verification_group& operator=(fitch_verification_group&&)=delete;
   static void sum(uint64_t& target,uint64_t value) noexcept {
     if (!checked_add(target,value,target)) target=__UINT64_MAX__;
   }
   bool initialize(error& err) noexcept {
     if (!count || initialized) return true;
-    budgets=static_cast<memory_budget*>(controller.allocate(count*sizeof(memory_budget),err));
-    if (!budgets) return false;
-    for (;constructed<count;++constructed)
-      ::new(static_cast<void*>(budgets+constructed)) memory_budget{options.score_bytes};
+    if (!storage.prepare(budgets,count,err)) return false;
+    while (budgets.size()<count)
+      if(!storage.construct(budgets,err,options.score_bytes))return false;
     if (verify_count) {
-      lanes=static_cast<fitch_verify_lane*>(controller.allocate(verify_count*sizeof(fitch_verify_lane),err));
-      if (!lanes) return false;
+      if (!storage.prepare(lanes,verify_count,err)) return false;
       for (size_t i=0;i<verify_count;++i) {
-        ::new(static_cast<void*>(lanes+i)) fitch_verify_lane{};
-        lanes[i].memory=budgets+i;
+        if(!storage.construct(lanes,err))return false;
+        lanes[i].memory=budgets.data()+i;
       }
     }
     if (generate_count) {
-      generation_lanes=static_cast<fitch_generate_lane*>(controller.allocate(generate_count*sizeof(fitch_generate_lane),err));
-      if (!generation_lanes) return false;
+      if (!storage.prepare(generation_lanes,generate_count,err)) return false;
       for (size_t i=0;i<generate_count;++i) {
-        ::new(static_cast<void*>(generation_lanes+i)) fitch_generate_lane{};
-        generation_lanes[i].memory=budgets+i;
+        if(!storage.construct(generation_lanes,err))return false;
+        generation_lanes[i].memory=budgets.data()+i;
       }
     }
     initialized=true;
@@ -1082,16 +1122,15 @@ struct workspace::fitch_verification_group {
     report->last_row=row; report->last_generation=generation;
   }
   ~fitch_verification_group() {
-    for (size_t i=0;i<constructed;++i) {
+    for (size_t i=0;i<budgets.size();++i) {
       auto& out=generated ? generated->scoring : report->scoring; const auto& owner=budgets[i];
       ++out.owners; sum(out.limit_bytes,owner.limit()); sum(out.current_bytes,owner.current());
       sum(out.peak_upper_bound_bytes,owner.peak()); sum(out.scratch_peak_upper_bound_bytes,owner.scratch_peak());
       sum(out.allocations,owner.allocation_count()); sum(out.tracked_copy_bytes,owner.tracked_copy_bytes());
-      budgets[i].~memory_budget();
     }
-    if (lanes) for (size_t i=0;i<verify_count;++i) lanes[i].~fitch_verify_lane();
-    if (generation_lanes) for (size_t i=0;i<generate_count;++i) generation_lanes[i].~fitch_generate_lane();
-    controller.deallocate(generation_lanes); controller.deallocate(lanes); controller.deallocate(budgets);
+    // These are joined, nonowning records. End them before their budget
+    // descriptors, preserving the original backing release order.
+    generation_lanes.reset();lanes.reset();budgets.reset();
   }
 };
 
@@ -2504,10 +2543,10 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     observed.assignment_source_current_bytes = current.memory->current();
     observed.assignment_controller_current_bytes = controller.current();
     const bool assigned = verification && verification->generate_count
-      ? executor.run_working_fitch(jobs,size,verification->generation_lanes,verification->generate_count,
-          verification->lanes,verification->verify_count ? verification->verify_count : 1,observed.assignment,err)
+      ? executor.run_working_fitch(jobs,size,verification->generation_lanes.data(),verification->generate_count,
+          verification->lanes.data(),verification->verify_count ? verification->verify_count : 1,observed.assignment,err)
       : verification
-        ? executor.run_working_fitch(jobs,size,verification->lanes,verification->verify_count,observed.assignment,err)
+        ? executor.run_working_fitch(jobs,size,verification->lanes.data(),verification->verify_count,observed.assignment,err)
         : executor.run_working_fitch(jobs,size,observed.assignment,err);
     for (size_t j = 0; j < size; ++j) {
       const auto i = rows[j]; const auto& job = jobs[j]; auto& row = observed.rows[i];

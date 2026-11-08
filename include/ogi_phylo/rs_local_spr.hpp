@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/rs_context.hpp>
+#include <ogi_phylo/rs_spr_execution.hpp>
 
 namespace ogi_phylo {
 struct rs_local_spr_search_limits;
@@ -13,6 +14,9 @@ rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr&,uint64_t,
 struct rs_local_spr_limits {
   rs_context_limits kernel{.tile_classes=64};
   uint64_t max_nodes{100000},max_moves{100000000},max_trials{100000000};
+  // Workers1..64. One preserves the existing serial route; larger requests are bounded by
+  // actual columns, byte admission and the same operation WORK allowance.
+  uint32_t workers{1};
 };
 struct rs_local_spr_pair {uint64_t cut{__UINT64_MAX__},target{__UINT64_MAX__};};
 struct rs_local_spr_protection_metrics {
@@ -46,8 +50,11 @@ struct rs_local_spr_metrics {
   uint64_t materialized_nodes{},topology_copy_bytes{},score{},ua_score{};
   bool prepared{},retained{},retained_is_seed{},completed{},improved{},no_eligible{},cancelled{};
   rs_local_spr_protection_metrics protection{};
+  rs_spr_execution_metrics execution{};
 };
-// One exact immutable context/local topology with serial reusable scratch.
+// One exact immutable context/local topology with reusable serial scratch.
+// Requested numerical workers borrow it only inside joined call-local leases;
+// topology/protection/adoption control and source retention remain serial.
 // The supplied budgets and source/observation allocator/provider domains
 // outlive this owner. Original source AND context wrappers may retire: the
 // problem pins its own immutable context/backing, never either wrapper address.

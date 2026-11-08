@@ -5,6 +5,7 @@
 #include "rs_fold_internal.hpp"
 #include "rs_spr_internal.hpp"
 #include "rs_envelope_internal.hpp"
+#include "rs_local_spr_execution_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
@@ -13,6 +14,7 @@ constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::cost_row;
 using rs_context_detail::meter;
 using rs_context_detail::sum_cost;
+using rs_local_spr_execution_detail::close_context;
 bool add(uint64_t& value,uint64_t amount,error& err) noexcept {
   uint64_t next{};
   if(!checked_add(value,amount,next))return fail(err,errc::overflow,0,"RS local SPR counter overflows");
@@ -29,36 +31,6 @@ struct phase_charge {
   phase_charge(uint64_t& value,uint64_t& phase) noexcept:total{value},bucket{phase},before{value}{}
   ~phase_charge(){bucket+=total-before;}
 };
-// Full four-state attached responses. No local-node bound, packing or
-// argmin-only representation is imposed on these contextual state costs.
-bool combine(const cost_row& left,const cost_row& right,cost_row& out,meter& work) noexcept {
-  uint64_t inside[4]{};
-  for(unsigned t=0;t<4;++t){
-    if(!work.take()||!sum_cost(left.cost[t],right.cost[t],inside[t],work.err))return false;
-  }
-  for(unsigned a=0;a<4;++a){
-    auto best=none;
-    for(unsigned t=0;t<4;++t){
-      uint64_t value{};
-      if(!work.take()||!sum_cost(inside[t],uint64_t(a!=t),value,work.err))return false;
-      if(value<best)best=value;
-    }
-    if(best==none)return fail(work.err,errc::invalid_graph,0,"RS local SPR response has no finite state");
-    out.cost[a]=best;
-  }
-  return true;
-}
-bool close_context(const cost_row& attached,const rs_context_row& row,uint64_t& weighted,meter& work) noexcept {
-  auto best=none;
-  for(unsigned a=0;a<4;++a){
-    uint64_t value{};
-    if(!work.take()||!sum_cost(attached.cost[a],row.outside[a],value,work.err))return false;
-    if(value<best)best=value;
-  }
-  if(best==none)return fail(work.err,errc::invalid_graph,row.class_id,"RS local SPR contextual candidate is infeasible");
-  if(!checked_mul(best,row.weight,weighted))return fail(work.err,errc::overflow,row.class_id,"RS local SPR weighted score overflows");
-  return true;
-}
 }
 
 struct rs_local_spr::state {
@@ -351,77 +323,30 @@ struct rs_local_spr::state {
     }
     return true;
   }
-  const cost_row& residual(uint64_t local,uint64_t column) const noexcept {
-    return patched[size_t(local)]?prune[size_t(local*metrics.tile_classes+column)]:
-      frozen[size_t(local*metrics.tile_classes+column)];
+  rs_local_spr_execution_detail::numeric_buffers numeric_rows() noexcept {
+    return {compact,raw,frozen,prune,metrics.tile_classes,0};
   }
   bool freeze(uint64_t first,uint64_t columns,meter& work,rs_local_spr_score_metrics& report) noexcept {
     const auto* source=context.carrier_view(work.err);if(!source)return false;
-    if(!rs_context_detail::inside_tile(*source,source->observations(),tree,first,columns,metrics.tile_classes,
-        compact,raw,work,report.frozen_cells))return false;
-    // Existing fixed-inside leaves calculate exact unit-edge responses. Expand
-    // those into four full-width costs; outside rows are never compressed.
-    for(size_t id=0;id<tree.nodes.size();++id)for(uint64_t col=0;col<columns;++col){
-      const auto& message=compact[size_t(id*metrics.tile_classes+col)];
-      if(!message.states||message.states>15||message.minimum==none)
-        return fail(work.err,errc::invalid_graph,id,"RS local SPR frozen inside response is invalid");
-      auto& row=frozen[size_t(id*metrics.tile_classes+col)];
-      for(unsigned a=0;a<4;++a)
-        if(!work.take()||!sum_cost(message.minimum,uint64_t(!(message.states&(1u<<a))),row.cost[a],work.err))return false;
-    }
-    return work.take(0);
+    const rs_local_spr_execution_detail::cut_plan plan{*source,context,tree,
+      {path.data(),path.size()},{patched.data(),patched.size()},{},0,first,columns};
+    return rs_local_spr_execution_detail::freeze(plan,0,columns,numeric_rows(),work,report);
   }
   bool tile(uint64_t cut,uint64_t first,uint64_t columns,meter& work,rs_local_spr_score_metrics& report) noexcept {
-    if(!freeze(first,columns,work,report))return false;
-    const auto suppressed=tree.nodes[size_t(cut)].parent,bridge=sibling(cut);
-    // Only the suppressed parent's proper ancestors change after pruning.
-    // Every other local response is read directly from the frozen tile.
-    for(auto ancestor:path){
-      const auto& node=tree.nodes[size_t(ancestor)];
-      auto a=tree.children[size_t(node.children_begin)],b=tree.children[size_t(node.children_begin+1)];
-      if(a==suppressed)a=bridge;
-      if(b==suppressed)b=bridge;
-      for(uint64_t col=0;col<columns;++col){
-        if(!work.take()||!add(report.patched_cells,1,work.err)||
-           !add(report.reused_rows,uint64_t(!patched[size_t(a)])+uint64_t(!patched[size_t(b)]),work.err)||
-           !combine(residual(a,col),residual(b,col),prune[size_t(ancestor*metrics.tile_classes+col)],work))return false;
-      }
-    }
-    ++report.tiles;return work.take(0);
+    const auto* source=context.carrier_view(work.err);if(!source)return false;
+    const rs_local_spr_execution_detail::cut_plan plan{*source,context,tree,
+      {path.data(),path.size()},{patched.data(),patched.size()},{},cut,first,columns};
+    return rs_local_spr_execution_detail::tile(plan,0,columns,numeric_rows(),work,report);
   }
-  bool target_cost(uint64_t cut,uint64_t target,uint64_t first,uint64_t col,
-      uint64_t& weighted,meter& work,rs_local_spr_score_metrics& report) noexcept {
-    const auto suppressed=tree.nodes[size_t(cut)].parent,bridge=sibling(cut);
-    const auto grand=tree.nodes[size_t(suppressed)].parent;
-    const auto parent=[&](uint64_t id) noexcept {
-      const auto p=tree.nodes[size_t(id)].parent;return p==suppressed?grand:p;
-    };
-    cost_row carried{};
-    if(!work.take()||!add(report.patched_cells,1,work.err)||!add(report.reused_rows,2,work.err)||
-       !combine(frozen[size_t(cut*metrics.tile_classes+col)],residual(target,col),carried,work))return false;
-    auto child=target,ancestor=parent(target);uint64_t depth{};
-    while(ancestor!=none){
-      if(!work.take())return false;
-      if(ancestor>=tree.nodes.size()||++depth>tree.nodes.size())
-        return fail(work.err,errc::invalid_graph,target,"RS local SPR graft path is invalid");
-      const auto& node=tree.nodes[size_t(ancestor)];
-      auto a=tree.children[size_t(node.children_begin)],b=tree.children[size_t(node.children_begin+1)];
-      if(a==suppressed)a=bridge;
-      if(b==suppressed)b=bridge;
-      if(a!=child&&b!=child)return fail(work.err,errc::invalid_graph,target,"RS local SPR graft is not on the residual path");
-      const auto other=a==child?b:a;cost_row next{};
-      if(!add(report.patched_cells,1,work.err)||!add(report.reused_rows,1,work.err)||
-         !combine(carried,residual(other,col),next,work))return false;
-      carried=next;child=ancestor;ancestor=parent(ancestor);
-    }
-    const auto* row=context.row(first+col);if(!row)return fail(work.err,errc::invalid_graph,first+col,"RS local SPR context row is unavailable");
-    // carried includes the part's incoming unit edge, so join against O at
-    // its parent state. Every full outside cost and its weighted baseline is
-    // retained, including the root's fixed-reference 0/INF boundary.
-    return close_context(carried,*row,weighted,work);
+  bool target_cost(uint64_t cut,uint64_t target,uint64_t first,uint64_t col,uint64_t& weighted,meter& work,rs_local_spr_score_metrics& report) noexcept {
+    const auto* source=context.carrier_view(work.err);if(!source)return false;
+    const rs_local_spr_execution_detail::cut_plan plan{*source,context,tree,
+      {path.data(),path.size()},{patched.data(),patched.size()},{},cut,first,metrics.tile_classes};
+    return rs_local_spr_execution_detail::target_cost(plan,target,col,numeric_rows(),weighted,work,report);
   }
   bool scan(rs_local_spr_limits limits,uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,
-      rs_local_spr_metrics& report,error& err,bool* trial_limited=nullptr) noexcept {
+      rs_local_spr_metrics& report,error& err,bool* trial_limited=nullptr,
+      rs_local_spr_execution_detail::context* execution=nullptr) noexcept {
     auto& s=*this;meter work{limits.kernel,report.work,report.cancelled,err};
     return [&]() noexcept {
       for(auto cut:s.order){
@@ -449,13 +374,11 @@ struct rs_local_spr::state {
         const bool scored=[&]() noexcept {
           for(uint64_t first=0;first<s.metrics.classes;){
             const auto left=s.metrics.classes-first,columns=left<limits.kernel.tile_classes?left:limits.kernel.tile_classes;
-            if(!s.tile(cut,first,columns,phase_work,phase))return false;
-            for(uint64_t target=0;target<used;++target)for(uint64_t col=0;col<columns;++col){
-              uint64_t weighted{};
-              if(!s.target_cost(cut,s.targets[size_t(target)],first,col,weighted,phase_work,phase))return false;
-              if(!checked_add(s.totals[size_t(target)],weighted,s.totals[size_t(target)]))
-                return fail(err,errc::overflow,first+col,"RS local SPR target total overflows");
-            }
+            const auto* source=s.context.carrier_view(err);if(!source)return false;
+            const rs_local_spr_execution_detail::cut_plan plan{*source,s.context,s.tree,
+              {s.path.data(),s.path.size()},{s.patched.data(),s.patched.size()},
+              {s.targets.data(),size_t(used)},cut,first,columns};
+            if(!rs_local_spr_execution_detail::execute_tile(execution,plan,s.numeric_rows(),s.totals,phase_work,phase))return false;
             first+=columns;
           }
           return phase_work.take(0);
@@ -628,6 +551,8 @@ bool rs_local_spr::initialize_selected(const rs_context& context,const uint64_t*
   const auto owned_copies=owner.tracked_copy_bytes(),scratch_copies=scratch.tracked_copy_bytes(),scratch_begin=scratch.current();
   const bool prepared=[&]() noexcept {
     if(!work.take())return false;
+    if(!limits.workers||limits.workers>64)
+      return fail(err,errc::invalid_graph,limits.workers,"RS local workers must be1..64");
     if(!context.usable())return fail(err,errc::invalid_graph,0,"RS local SPR needs a ready context");
     const auto* source=context.carrier_view(err);if(!source)return false;
     if(&owner==&scratch||&owner==context.data_->memory||&scratch==context.data_->memory||
@@ -815,13 +740,21 @@ bool rs_local_spr::emit_state(const state& s,rs_local_spr_pair pair,rs_fold& sel
 rs_local_spr_outcome rs_local_spr::sweep(rs_fold& destination,const load_options& output,
     rs_local_spr_limits limits,rs_local_spr_metrics& report,error& err) noexcept {
   report={};err={};
-  if(!usable()||destination.attempted_){
+  if(!usable()||destination.attempted_||!limits.workers||limits.workers>64){
     fail(err,errc::invalid_graph,0,"RS local SPR sweep needs a ready problem and fresh output");return report.outcome;
   }
   auto& s=*data_;const auto* source=s.context.carrier_view(err);if(!source)return report.outcome;
   if(!valid_output(s,output,err))return report.outcome;
   state::protection_scope protection_observation{s,report.protection};
   meter work{limits.kernel,report.work,report.cancelled,err};uint64_t best{};
+  rs_local_spr_execution_detail::pool runtime{*s.owner};
+  rs_local_spr_execution_detail::context execution{runtime,*s.scratch,report.execution};
+  struct runtime_observation {
+    rs_local_spr_metrics& value;uint64_t started;
+    ~runtime_observation(){if(value.execution.attempted){
+      value.execution.completed=value.completed;value.execution.cancelled=value.cancelled;
+      value.execution.total_ns=clock_ns()-started;}}
+  } runtime_observed{report,limits.workers>1?clock_ns():0};
   uint64_t chosen_cut=none,chosen_target=none;
   bool seed_verified{};
   const auto retain_seed=[&]() noexcept {
@@ -851,8 +784,14 @@ rs_local_spr_outcome rs_local_spr::sweep(rs_fold& destination,const load_options
       return fail(err,errc::invalid_graph,0,"RS local SPR seed differs from its frozen exact context");
     seed_verified=true;best=report.seed_verification.score;
     if(!work.take(0))return false;
+    if(limits.workers>1){
+      report.execution.attempted=true;report.execution.workers_requested=limits.workers;
+      if(!runtime.ensure(limits.workers,s.metrics.classes,err))return false;
+      report.execution.prepared=runtime.prepared;report.execution.serial_fallback=runtime.fallback;
+      report.execution.runtime_control_bytes=runtime.owned_bytes;report.execution.runtime_stack_bytes=runtime.stack_bytes;
+    }
     const auto search_begin=report.work;
-    const bool complete=s.scan(limits,best,chosen_cut,chosen_target,report,err);
+    const bool complete=s.scan(limits,best,chosen_cut,chosen_target,report,err,nullptr,limits.workers>1?&execution:nullptr);
     report.search_work=report.work-search_begin;return complete;
   }();
   if(!searched)return stopped();
@@ -912,16 +851,25 @@ rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr& prepared,uint64_t see
 rs_local_spr_outcome rs_locus_trajectory_detail::access::multistart(rs_local_spr& prepared,uint64_t seed,
     memory_budget& control,const load_options& output,rs_local_spr_search_limits limits,
     rs_local_spr_collection& collection,rs_local_spr_search_metrics& report,error& err,
-    const seed_witness* witness,bool& seed_reused) noexcept {
+    const seed_witness* witness,bool& seed_reused,rs_local_spr_execution_detail::pool* borrowed) noexcept {
   seed_reused=false;
   report={};err={};report.initial_rng_state=report.attempted_rng_state=report.next_rng_state=seed;
   if(collection.attempted_){fail(err,errc::invalid_graph,0,"RS local endpoint collection initialized twice");return report.outcome;}
   collection.attempted_=true;
   if(!prepared.usable()||!limits.starts||limits.starts>16||!limits.max_sweeps||limits.max_sweeps>64||
-     limits.perturbations>64||limits.max_donors>16){
+     limits.perturbations>64||limits.max_donors>16||!limits.local.workers||limits.local.workers>64){
     fail(err,errc::invalid_graph,0,"RS local multistart limits or prepared problem are invalid");return report.outcome;
   }
   auto& original=*prepared.data_;
+  rs_local_spr_execution_detail::pool owned_runtime{control};
+  auto& runtime=borrowed?*borrowed:owned_runtime;
+  rs_local_spr_execution_detail::context execution{runtime,*original.scratch,report.execution};
+  struct runtime_observation {
+    rs_local_spr_search_metrics& value;uint64_t started;
+    ~runtime_observation(){if(value.execution.attempted){
+      value.execution.completed=value.completed;value.execution.cancelled=value.cancelled;
+      value.execution.total_ns=clock_ns()-started;}}
+  } runtime_observed{report,limits.local.workers>1?clock_ns():0};
   const auto width=limits.local.kernel.tile_classes<original.metrics.classes?
     limits.local.kernel.tile_classes:original.metrics.classes;
   if(!limits.local.kernel.tile_classes||limits.local.kernel.tile_classes>64||width>original.metrics.tile_classes||
@@ -1031,6 +979,14 @@ rs_local_spr_outcome rs_locus_trajectory_detail::access::multistart(rs_local_spr
     report.stop=stop;report.stop_error=err;err={};report.outcome=rs_local_spr_outcome::retained_incomplete;
     return report.outcome;
   };
+  if(limits.local.workers>1){
+    report.execution.attempted=true;report.execution.workers_requested=limits.local.workers;
+    const bool ready=runtime.ensure(limits.local.workers,original.metrics.classes,err);
+    key_baseline=control.current();
+    report.execution.prepared=runtime.prepared;report.execution.serial_fallback=runtime.fallback;
+    report.execution.runtime_control_bytes=runtime.owned_bytes;report.execution.runtime_stack_bytes=runtime.stack_bytes;
+    if(!ready)return stopped();
+  }
   if(!limits.max_keys){cause=rs_local_spr_search_stop::key_limit;fail(err,errc::resource_limit,0,"RS local multistart key limit reached");return stopped();}
   {
     phase_charge phase{report.work,report.key_work};
@@ -1146,7 +1102,8 @@ rs_local_spr_outcome rs_locus_trajectory_detail::access::multistart(rs_local_spr
         phase_charge phase{report.work,report.sweep_work};auto scan_limits=limits.local;scan_limits.kernel=remaining();
         scan_limits.max_trials=limits.local.max_trials-report.moves_scored;
         ++report.sweeps_attempted;
-        const bool complete=current.scan(scan_limits,best,cut,target,scan,err,&trial_limited);
+        const bool complete=current.scan(scan_limits,best,cut,target,scan,err,&trial_limited,
+          limits.local.workers>1?&execution:nullptr);
         report.cancelled=report.cancelled||scan.cancelled;
         const bool counted=consume(scan.work)&&add(report.moves_scored,scan.moves_scored,err)&&
           add(row.moves_scored,scan.moves_scored,err)&&add(report.tiles,scan.tiles,err)&&add(report.frozen_cells,scan.frozen_cells,err)&&

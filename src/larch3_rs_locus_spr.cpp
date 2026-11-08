@@ -26,6 +26,10 @@ rs_local_spr_outcome workspace::create_rs_locus_spr(const char* destination,rs_f
   uint32_t output_slot{};
   if(!graph_slot(destination,output_slot,err))return rs_local_spr_outcome::unavailable;
   const auto* source=rs_fold_view(source_handle,err);if(!source)return rs_local_spr_outcome::unavailable;
+  if(!limits.workers||limits.workers>64){
+    fail(err,errc::invalid_graph,limits.workers,"RS local workers must be1..64");
+    return rs_local_spr_outcome::unavailable;
+  }
   auto* source_budget=objects_[source_handle.slot].private_budget;
   if(!selector.leaves||selected_slot>1||source->metrics().root_union){
     fail(err,errc::unsupported,selector.leaves,"RS local SPR needs a proper fixed anchor and slot 0 or 1");
