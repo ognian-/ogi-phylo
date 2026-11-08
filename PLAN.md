@@ -1,5 +1,51 @@
 # ogi-phylo / larch 3 development plan
 
+## C331 / App363 — verified parallel local columns
+
+Reviewed production is implemented, Release-compiled and source-first committed
+at `dcbdf5e`. Fixed local sweep, multistart, protected rounds and automatic
+trajectories share one compiled numerical leaf and the existing executor.
+Authored optional WORKERS1..64 reaches all five commands; omitted1 retains the
+serial numerical order, WORK and response rows. Starts, topology keys, RNG,
+protection, strict ties, donor decisions and adoption remain serial. Generic
+captures4, original arguments9 and facts16 remain held through one local fifth
+capture seam.
+
+Coordinator-owned immutable leases and preallocated private lanes avoid worker
+allocation, shared budget mutation and confined reference operations. Every
+accepted job joins and deferred frames drain before topology changes,
+retirement or publication. Caller cancellation stays on joined coordinator
+boundaries. One trajectory reuses one pool across starts/loci. Parallel planning,
+actual attempted kernels and checked reduction share the unrefueled WORK cap;
+serial tails and byte admission preserve hard limits. Existing verified-prefix,
+coupled BANK/builder/output/RNG rollback and fresh whole-gate reserve remain.
+
+App/U70 Release,70 ASan,70 nonrecovering UBSan and six focused TSan parents
+pass. Release provenance retains63 old
+selected parents through61 valid passes and two arity-negative retries, plus
+all seven new parents through two valid passes and five narrowly corrected
+original-fixture retries. The coordinated affected unions pass283 Release,
+135 ASan,135 nonrecovering UBSan and nine focused TSan parents.
+
+Paired full-pattern seedtree worker1/4 trajectories produce identical whole
+PB/BANK/builder artifacts, retained endpoints and completed RNG. Each completes
+two loci,90 moves and two donor additions without adoption at1606/UA0. All five
+distinct payloads covering12 aliases pass BOTH fresh original-observation and
+independent whole-score gates, comparing17852091 masks per payload. Configured
+locus-limit completion remains globally incomplete. Runtime/science gates pass;
+closing audit and the actual ledger govern eighth credit; no C332 is selected
+here. Full RS,
+durable inner continuation and non-ML/NN parity remain unfinished. Final C333
+whole-batch sanitizer coverage is still required.
+
+[Source account](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/App-source-report.md),
+[contract](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/public/App-contract.md),
+[Release](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/Release-summary.json),
+[ASan](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/AS-summary.json),
+[UBSan](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/UB-summary.json),
+[TSan](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/TS-summary.json),
+[science](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/science-result.json).
+
 ## C330 / App362 — verified protected trajectories
 
 One invocation selects from a complete canonical admitted index, protects every PLAN clade and shares one WORK/trial/generated-endpoint allowance. Exact backing qualifies seed reuse; context reuse also requires the same cut, observations, policy and protection. Strict adoption invalidates old preparation. Fresh whole verification and paired publication protect verified prefixes; cancellation, invalidity and required-gate failure roll back public domains/RNG. Actual carrier aliases and ordinary BANK+CB2 boundary continuation are supported, without an inner cursor or permanent cache. Full-pattern seedtree/STARTMAT controls and BOTH fresh scientific gates pass. Each two-locus prefix completes at its configured locus limit; global search remains incomplete. Closing audit and ledger govern seventh credit. Full RS/non-ML parity/release qualification remain unfinished. [Scopes](../ogi-phylo-results/campaign330-larch362.gdudrskt/public/App-metric-scope-supplement.md), [science](../ogi-phylo-results/campaign330-larch362.gdudrskt/science-result.json).

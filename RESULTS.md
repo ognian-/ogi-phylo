@@ -1,5 +1,72 @@
 # ogi-phylo campaign results
 
+## C331 / App363 — verified runtime and paired full-pattern science
+
+The shared compiled local leaf replaces embedded freeze/prune/graft and inner
+target loops. Serial and optional parallel columns preserve full four-state
+responses, original weights and attachment/reference boundaries. Only complete
+numerical results feed the serial search controller and existing fresh whole
+gates. All five authored commands expose optional workers with default1 held.
+
+Actual App/U Release selection:63 old parents pass through61 retained passes
+plus two independently reviewed arity-negative fixture retries. All seven new
+parents pass through two retained lifecycle/Fitch passes and five corrected
+original-fixture retries. Preserved failures concern the fixture's omitted held
+one-unit WORK charge, strict-delta expectation, CURRENT baseline and peak scope;
+App production needed no repair. All70 App/U parents also pass ASan and
+nonrecovering UBSan; six focused App TSan parents pass. The full four-track
+affected unions pass283 Release,135 ASan,135 nonrecovering UBSan and nine focused
+TSan parents. The reviewed diagnostic repair belongs to the C track, outside
+App. Runtime and scientific gates pass; closing audit and actual ledger govern
+eighth credit. No C332 is selected here.
+
+Fresh production compilation passes143 visible CXX actions in191.064s wall,
+330.015s child-user/36.194s child-system, with310136KiB child-subtree high-water
+and two unchanged indentation warnings. That high-water is nonadditive and is
+not isolated compiler RSS or numerical runtime. Root's actual layouts expose
+local limits56→64B, local metrics752→912B, search metrics2608→2768B, trajectory
+locus448→608B and trajectory report9800→12368B; workspace3576B holds. New pool56B,
+lane context192B, each lane400B and typed array owner64B are metadata costs.
+
+Lanes collectively cover at most64 columns, while existing serial scratch
+remains live for fallback. Numeric rows, lane/job/target records, alignment and
+allocation headers overlap that scratch and executor/control/stacks. Runtime
+fields separate planning/kernel/reduction WORK, physical pieces, admitted jobs,
+joined/drained scopes and actual overlap. Repeated per-locus pool observations
+describe one shared owner. No allocation, memory, copy or timing saving is
+inferred.
+
+Fresh paired worker1/4 science covers597 seedtree leaves,29903 sites and all1110
+weighted patterns. Whole PB/BANK/builder bytes, retained roster endpoints and
+completed RNG match. Both two-locus prefixes score90 moves, add two donors and
+make zero adoptions at1606/UA0. All five distinct full payloads covering12 aliases
+pass fresh original-observation and independent whole Sankoff gates; each
+preserves17852091 original leaf/site masks. The source-roster1613/UA0 payload
+retains its actual score. Locus-limit completion remains globally incomplete.
+
+Worker1/4 trajectory WORK is58393295/58458185, with search WORK20002363/20067253.
+Parallel executes6440 accepted/successful jobs through1610 joined/drained scopes;
+actual peak-active jobs is4. One reused pool's maximum1157149B includes1048576B
+stack, and additional lane scratch peaks14375B. These are reused maxima, never
+fresh per-locus allocations to add. Trajectory call walls0.224311493/0.224976172s
+are observations, without a timing or biological improvement claim.
+
+The first host-observer snapshot assertion remains failed. Reviewed host-only
+repair `55983cd` recognizes copied pre-destruction control CURRENT as the one
+runtime-pool charge; the other five local role snapshots are zero. MAIN zero
+proves MAIN only. Separate Release/ASan/UBSan/TSan lifecycle checks establish
+actual pool/provider retirement. Full RS, durable inner continuation, non-ML/NN
+parity and final C333 whole-batch sanitizer qualification remain unfinished.
+
+[Build](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/App-R-production-build.json),
+[layouts](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/App-U-layout-observations.json),
+[Release](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/Release-summary.json),
+[ASan](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/AS-summary.json),
+[UBSan](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/UB-summary.json),
+[focused TSan](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/TS-summary.json),
+[science](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/science-result.json),
+[host observation repair](../ogi-phylo-results/campaign331-larch363.t5uy8m4x/science331-observation-repair-installed.json).
+
 ## C330 / App362 — verified runtime and real matched controls
 
 App/U43 Release/ASan/UBSan and three diverse TSan parents pass, with fence-instrumentation limits recorded. Main coverage reports55 calls,44 publications,10 rollbacks,27 strict checks,176 exhaustive candidates, two changed-outside and34 prefix controls; fresh boundary/paused restores, warm reuse, immutable aliases and owner drainage pass. Five actual allocation-failure rollbacks, three final-gate failures and three attempted-RNG rollbacks are retained. Attempted donors and committed publication reconcile by row; TOTAL ties retain identity.
