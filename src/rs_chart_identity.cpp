@@ -156,5 +156,11 @@ bool rs_chart_identity_detail::snapshot(codec binding,const rs_fold* const* sour
 bool rs_chart_identity_detail::snapshot_compact(codec binding,const rs_fold* const* sources,size_t count,uint64_t* aliases) noexcept {
   return snapshot_selected(binding,sources,count,aliases,true);
 }
+bool rs_chart_identity_detail::observation_snapshot(codec binding,const rs_fold& source,bool compact) noexcept {
+  if(!binding.problem)return false;
+  if(!binding.context||!binding.number||!binding.same||!binding.bytes||!binding.named||!binding.take||!binding.complete||
+      !source.usable())return fail(*binding.problem,errc::invalid_graph,0,"invalid RS observation identity codec binding");
+  identity_stream wire{binding};return observation_identity(wire,source,compact)&&wire.complete();
+}
 
 } // namespace ogi_phylo

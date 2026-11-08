@@ -532,6 +532,86 @@ rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* dest
   return execute_rs_locus_round(state,__UINT64_MAX__,selected_slot,seed,limits,report,round,err,protected_mode);
 }
 
+bool workspace::begin_rs_local_spr_session(const char* name,rs_fold_handle source_handle,
+    rs_conditional_chart_builder_handle builder_handle,rs_part_anchor_selector selector,uint64_t slot,uint64_t seed,
+    rs_local_spr_search_limits limits,rs_local_spr_session_handle& result,
+    resident_rs_local_spr_session_report& report,error& err) noexcept {
+  using access=rs_conditional_chart_detail::configuration_access;
+  report={};report.source=source_handle;report.builder=builder_handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  if(local_spr_session_)return fail(err,errc::invalid_graph,0,"local SPR session already exists; drop it before begin");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false)||!valid_rs_conditional_chart_builder(builder_handle,err))return false;
+  const auto* source=rs_fold_view(source_handle,err);if(!source)return false;
+  auto& builder=*conditional_chart_builder_;detail::conditional_bank_binding binding{};
+  if(!describe_conditional_accumulation_bank(builder.bank,binding,err))return false;
+  auto* previous=part_bank_->active;
+  rs_conditional_chart_detail::configuration config{};
+  if(!previous||!source->shares_backing(previous->carrier)||!access::builder(builder.value,config,err))
+    return fail(err,errc::invalid_graph,0,"local SPR session needs the current paired BANK carrier");
+  if(config.donors!=binding.donors||!selector.leaves||slot>1||source->metrics().root_union||
+     !limits.starts||limits.starts>16||!limits.max_sweeps||limits.max_sweeps>64||limits.perturbations>64||
+     limits.max_donors>16||!limits.local.workers||limits.local.workers>64)
+    return fail(err,errc::invalid_graph,0,"local SPR session builder or selected child is invalid");
+  auto& kernel=limits.local.kernel;clamp_bank_kernel(kernel,options_);
+  if(kernel.work.max_work>binding.limits.kernel.work.max_work)kernel.work.max_work=binding.limits.kernel.work.max_work;
+  if(kernel.work.max_work>config.limits.kernel.work.max_work)kernel.work.max_work=config.limits.kernel.work.max_work;
+  if(kernel.max_classes>binding.limits.kernel.max_classes)kernel.max_classes=binding.limits.kernel.max_classes;
+  if(kernel.max_classes>config.limits.kernel.max_classes)kernel.max_classes=config.limits.kernel.max_classes;
+  if(kernel.tile_classes>binding.limits.kernel.tile_classes)kernel.tile_classes=binding.limits.kernel.tile_classes;
+  if(kernel.tile_classes>config.limits.kernel.tile_classes)kernel.tile_classes=config.limits.kernel.tile_classes;
+  if(limits.local.max_nodes>options_.max_search_nodes)limits.local.max_nodes=options_.max_search_nodes;
+  if(!kernel.max_classes||!kernel.tile_classes||kernel.tile_classes>64||!options_.working_bytes||
+     !options_.controller_bytes||!options_.score_bytes||!options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"local SPR session needs positive bounded provider roles");
+  // Temporary source preparation and the detached persistent roles coexist.
+  uint64_t extra{},outputs{},controllers{},working{},scores{};
+  if(!checked_mul(options_.output_bytes,2,outputs)||!checked_mul(options_.controller_bytes,3,controllers)||
+     !checked_mul(options_.working_bytes,2,working)||!checked_mul(options_.score_bytes,2,scores)||
+     !checked_add(outputs,controllers,extra)||!checked_add(extra,working,extra)||!checked_add(extra,scores,extra))
+    return fail(err,errc::overflow,0,"local SPR source/preparation overlap reservation overflows");
+  if(!admission(extra,false,err))return false;
+  memory_budget context_memory{options_.working_bytes},owner_memory{options_.controller_bytes},query{options_.score_bytes};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};kernel.cancellation=cancellation.get_token();
+  bool cancelled{};uint64_t work{},selector_work{},anchor{__UINT64_MAX__},part{};
+  struct work_observation {uint64_t& output;const uint64_t& value;~work_observation(){output=value;}} observed_work{report.initialization_work,work};
+  const auto remaining=[&]() noexcept {auto next=kernel;next.work.max_work-=work;return next;};
+  const auto consume=[&](uint64_t amount) noexcept {
+    return (checked_add(work,amount,work)&&work<=kernel.work.max_work)||
+      fail(err,errc::overflow,0,"local SPR session preparation exceeded command WORK");
+  };
+  const rs_fold* roster[65]{};
+  for(size_t i=0;i<=previous->donors.size();++i){
+    if(!bank_work(kernel,work,cancelled,err))return false;
+    roster[i]=i?previous->donors[i-1]:&previous->carrier;
+    query.note_copy(sizeof(rs_fold*));
+  }
+  if(!access::matches_roster(builder.value,roster,previous->donors.size()+1,query,kernel,work,cancelled,err)||
+     !select_part_anchor(*source,selector.leaves,&selector.descendant,kernel,anchor,work,selector_work,cancelled,false,err))return false;
+  const auto* node=source->node(anchor);if(!node||node->partition_count!=1)
+    return fail(err,errc::unsupported,anchor,"local SPR session anchor must be fixed binary");
+  const auto* partition=source->partition(node->partitions_begin);
+  if(!partition||partition->slot_count!=2)return fail(err,errc::unsupported,anchor,"local SPR session anchor needs two children");
+  for(uint64_t side=0;side<2;++side){
+    if(!bank_work(kernel,work,cancelled,err))return false;
+    const auto* child=source->slot(partition->slots_begin+side);
+    if(!child||child->alternative_count!=1)return fail(err,errc::unsupported,side,"local SPR session child must be fixed");
+    if(side==slot)part=source->alternative(child->alternatives_begin);
+  }
+  const auto* selected=source->node(part);
+  if(!selected||selected->clade.count>options_.max_search_leaves)
+    return fail(err,errc::resource_limit,part,"local SPR session part exceeds the leaf limit");
+  buffer<uint64_t> protected_cuts{query,true};
+  if(!conditional_protected_cuts(builder.value,*source,binding,query,kernel,work,cancelled,protected_cuts,err,true))return false;
+  ::ogi_phylo::rs_context context{};const bool contextual=context.initialize(*source,part,context_memory,query,remaining(),report.initial_context,err);
+  if(!consume(report.initial_context.work)||!contextual)return false;
+  rs_local_spr prepared{};auto preparation=limits.local;preparation.kernel=remaining();
+  const bool ready=prepared.initialize_protected(context,protected_cuts.data(),protected_cuts.size(),owner_memory,query,
+    preparation,report.initial_preparation,err);
+  if(!consume(report.initial_preparation.work)||!ready)return false;
+  report.initialization_work=work;limits.local.kernel=remaining();
+  return initialize_rs_local_spr_session(name,prepared,seed,limits,result,report,err);
+}
+
 rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& state,uint64_t selected_anchor,
     uint64_t selected_slot,uint64_t seed,rs_local_spr_search_limits limits,resident_rs_locus_search_report& report,
     resident_rs_locus_round_report* round,error& err,bool protected_mode) noexcept {
@@ -5159,7 +5239,7 @@ void workspace::reclaim_rs_budgets() noexcept {
   auto** link=&rs_budgets_;
   while(*link){
     auto* holder=*link;
-    if(holder->budget.current()||rs_chart_session_uses_budget(&holder->budget)||(descent_session_&&
+    if(holder->budget.current()||rs_chart_session_uses_budget(&holder->budget)||rs_local_spr_session_uses_budget(&holder->budget)||(descent_session_&&
        (holder==descent_session_->primary||holder==descent_session_->alternate||
         &holder->budget==descent_session_->source_budget))){link=&holder->next;continue;}
     *link=holder->next;holder->~rs_budget_holder();memory_->deallocate(holder);

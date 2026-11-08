@@ -3,6 +3,7 @@
 #include <ogi/intrusive_owner.hpp>
 
 namespace ogi_phylo {
+namespace rs_local_spr_session_detail {struct access;}
 struct rs_context_limits {
   // Work counts compiled traversal, logical mask lookup and state operations;
   // allocation/zero-fill and mask lookup's sparse probes follow rs_limits.
@@ -95,6 +96,7 @@ struct rs_context_joint_metrics {
 class rs_part_family;
 class rs_local_spr;
 class rs_context {
+  friend struct rs_local_spr_session_detail::access;
   struct state;
   struct state_policy {
     static bool try_retain(state*) noexcept;

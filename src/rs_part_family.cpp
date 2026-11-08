@@ -5,6 +5,7 @@
 #include "rs_materialize_internal.hpp"
 #include "rs_scaffold_internal.hpp"
 #include <ogi/intrusive_ref_count.hpp>
+#include <ogi/owned_object_array.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -112,16 +113,44 @@ bool same_shape(const rs_fold& a,uint64_t na,const rs_fold& b,uint64_t nb,
 struct source_selection {uint64_t partition{none},child[2]{};bool fresh[2]{};};
 }
 struct rs_part_family::state {
-  uint64_t references{1};memory_budget* memory{};rs_context context{};
+  uint64_t references{1};memory_budget* memory{};error pin_allocation_problem{};rs_context context{};
+  ogi::owned_object_array<rs_fold> pin_roots;
+  // Borrowed views into the fixed bank; only successfully shared roots enter.
   buffer<rs_fold*> pins;part_partition first;buffer<part_partition*> other;
   uint64_t partition_count{1};
   rs_part_family_metrics metrics{};bool ready{},partitioned{};
   explicit state(memory_budget& owner) noexcept
     :memory{&owner},pins{owner},first{owner},other{owner}{}
+  state(const state&)=delete;state& operator=(const state&)=delete;
+  state(state&&)=delete;state& operator=(state&&)=delete;
   ~state(){
     first.options[0].clear();first.options[1].clear();
     for(auto* part:other)if(part){part->~part_partition();memory->deallocate(part);}
-    for(auto* pin:pins){pin->~rs_fold();memory->deallocate(pin);}
+    pins.clear();pin_roots.reset();
+  }
+  bool prepare_pins(size_t capacity,error& err) noexcept {
+    if(pin_roots.capacity())return pin_roots.capacity()==capacity?true:
+      fail(err,errc::invalid_graph,capacity,"RS part pin bank capacity differs");
+    pin_allocation_problem={};
+    const ogi::byte_callback_allocator provider{this,
+      [](void* context,size_t bytes) noexcept -> void* {
+        auto& value=*static_cast<state*>(context);
+        return value.memory->allocate(bytes,value.pin_allocation_problem);
+      },[](void* context,void* allocation) noexcept {
+        static_cast<state*>(context)->memory->deallocate(allocation);
+      }};
+    const auto allocated=pin_roots.try_allocate(capacity,provider);
+    if(allocated)return true;
+    if(pin_allocation_problem.code!=errc::none){err=pin_allocation_problem;return false;}
+    return fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::resource_limit,
+      capacity,"RS part pin storage cannot be prepared");
+  }
+  bool pin_source(const rs_fold& source,error& err) noexcept {
+    const auto root=pin_roots.try_emplace_back();
+    if(!root)return fail(err,errc::invalid_graph,pin_roots.size(),"RS part pin prefix exceeds prepared storage");
+    auto* pin=*root;
+    // A failed share or view publication stays privately owned until teardown.
+    return pin->share_from(source,err)&&pins.push(pin,err);
   }
   part_partition* partition(uint64_t id) noexcept {
     return id>=partition_count?nullptr:id?other[id-1]:&first;
@@ -186,7 +215,7 @@ struct rs_part_family::state {
     }
     return work.take(0);
   }
-  bool add_source(const rs_fold& incoming,uint64_t source_index,const source_selection& selected,const rs_part_family_limits& limits,
+  bool add_source(const rs_fold& incoming,uint64_t source_index,const source_selection& selected,size_t pin_capacity,const rs_part_family_limits& limits,
       rs_part_family_metrics& report,meter& work) noexcept {
     auto* part=selected.partition==none?nullptr:partition(selected.partition);
     const uint64_t left=part?part->options[0].size():0,right=part?part->options[1].size():0;
@@ -212,10 +241,7 @@ struct rs_part_family::state {
         if(!copy(sizeof(part_partition*)))return false;
         ++partition_count;report.partition_count=partition_count;
       }
-      auto* allocation=memory->allocate(sizeof(rs_fold),work.err);if(!allocation)return false;
-      auto* pin=::new(allocation) rs_fold{};
-      if(!pin->share_from(incoming,work.err)){pin->~rs_fold();memory->deallocate(pin);return false;}
-      if(!pins.push(pin,work.err)){pin->~rs_fold();memory->deallocate(pin);return false;}
+      if(!prepare_pins(pin_capacity,work.err)||!pin_source(incoming,work.err))return false;
       if(!copy(sizeof(rs_fold*)))return false;
       report.pinned_sources=pins.size()+uint64_t(context.usable());
       for(unsigned s=0;s<2;++s)if(selected.fresh[s]){
@@ -249,13 +275,39 @@ struct left_cache_entry {
 };
 }
 struct rs_part_left_cache::state {
-  memory_budget* memory{};rs_fold carrier{};buffer<left_cache_partition> partitions;
+  memory_budget* memory{};error pin_allocation_problem{};rs_fold carrier{};
+  ogi::owned_object_array<rs_fold> pin_roots;buffer<left_cache_partition> partitions;
+  // Ordered occurrences borrow distinct wrappers, including repeated backings.
   buffer<left_cache_binding> bindings[2];buffer<left_cache_entry*> entries;bool bound{};
   explicit state(memory_budget& m) noexcept:memory{&m},partitions{m},
     bindings{buffer<left_cache_binding>{m},buffer<left_cache_binding>{m}},entries{m}{}
+  state(const state&)=delete;state& operator=(const state&)=delete;
+  state(state&&)=delete;state& operator=(state&&)=delete;
   ~state(){
     for(auto* entry:entries)if(entry){entry->~left_cache_entry();memory->deallocate(entry);}
-    for(auto& side:bindings)for(auto binding:side)if(binding.source){binding.source->~rs_fold();memory->deallocate(binding.source);}
+    bindings[0].clear();bindings[1].clear();pin_roots.reset();
+  }
+  bool prepare_pins(size_t capacity,error& err) noexcept {
+    if(pin_roots.capacity())return pin_roots.capacity()==capacity?true:
+      fail(err,errc::invalid_graph,capacity,"RS LEFT pin bank capacity differs");
+    pin_allocation_problem={};
+    const ogi::byte_callback_allocator provider{this,
+      [](void* context,size_t bytes) noexcept -> void* {
+        auto& value=*static_cast<state*>(context);
+        return value.memory->allocate(bytes,value.pin_allocation_problem);
+      },[](void* context,void* allocation) noexcept {
+        static_cast<state*>(context)->memory->deallocate(allocation);
+      }};
+    const auto allocated=pin_roots.try_allocate(capacity,provider);
+    if(allocated)return true;
+    if(pin_allocation_problem.code!=errc::none){err=pin_allocation_problem;return false;}
+    return fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::resource_limit,
+      capacity,"RS LEFT pin storage cannot be prepared");
+  }
+  rs_fold* pin_source(const rs_fold& source,error& err) noexcept {
+    const auto root=pin_roots.try_emplace_back();
+    if(!root){fail(err,errc::invalid_graph,pin_roots.size(),"RS LEFT pin prefix exceeds prepared storage");return nullptr;}
+    auto* pin=*root;return pin->share_from(source,err)?pin:nullptr;
   }
 };
 rs_part_left_cache::~rs_part_left_cache(){if(data_){data_->~state();memory_->deallocate(data_);}}
@@ -357,15 +409,16 @@ bool rs_part_family::append_from(const rs_part_family& previous,const rs_fold& i
       if(!data_.try_share_from(previous.data_))return fail(err,errc::resource_limit,0,"RS part family reference count exhausted");
       if(!copy(sizeof(state*)))return false;
     }else{
+      if(previous.data_->pins.size()==__SIZE_MAX__)
+        return fail(err,errc::overflow,0,"RS part append pin capacity overflows");
+      const auto pin_capacity=previous.data_->pins.size()+size_t{1};
       auto* allocation=family.allocate(sizeof(state),err);if(!allocation)return false;
       data_.reset_adopt(::new(allocation) state{family});data_->partitioned=previous.data_->partitioned;
       if(!work.take()||!data_->context.share_ready_from(previous.data_->context,err)||!copy(sizeof(rs_context*)))return false;
+      if(!data_->prepare_pins(pin_capacity,err))return false;
       for(const auto* old:previous.data_->pins){
         if(!work.take())return false;
-        auto* pin_allocation=family.allocate(sizeof(rs_fold),err);if(!pin_allocation)return false;
-        auto* pin=::new(pin_allocation) rs_fold{};
-        if(!pin->share_from(*old,err)){pin->~rs_fold();family.deallocate(pin);return false;}
-        if(!data_->pins.push(pin,err)){pin->~rs_fold();family.deallocate(pin);return false;}
+        if(!data_->pin_source(*old,err))return false;
         if(!copy(sizeof(rs_fold*))||!add(report.source_copy_bytes,sizeof(rs_fold*),err))return false;
       }
       for(uint64_t p=0;p<previous.data_->partition_count;++p){
@@ -386,7 +439,7 @@ bool rs_part_family::append_from(const rs_part_family& previous,const rs_fold& i
       }
       data_->partition_count=previous.data_->partition_count;
       const auto before_copy=report.source_copy_bytes;
-      if(!data_->add_source(incoming,previous.source_count_,selection,limits,report,work)){
+      if(!data_->add_source(incoming,previous.source_count_,selection,pin_capacity,limits,report,work)){
         // add_source already charged its successful explicit metadata copies.
         if(!add(fresh.metadata_copy_bytes,report.source_copy_bytes-before_copy,err))return false;
         return false;
@@ -457,15 +510,15 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
       if(!sources[i])return fail(err,errc::invalid_graph,i,"RS part donor is null");
       if(!guard(*sources[i]))return false;
     }
+    if(topology_only&&source_count==__SIZE_MAX__)
+      return fail(err,errc::overflow,source_count,"RS topology-only pin capacity overflows");
+    const auto pin_capacity=source_count+size_t(topology_only);
     auto* allocation=family.allocate(sizeof(state),err);
     if(!allocation)return false;
     data_.reset_adopt(::new(allocation) state{family});data_->partitioned=partitioned;
     if(topology_only){
       if(!work.take())return false;
-      auto* pinned=family.allocate(sizeof(rs_fold),err);if(!pinned)return false;
-      auto* carrier_pin=::new(pinned) rs_fold{};
-      if(!carrier_pin->share_from(anchor,err)){carrier_pin->~rs_fold();family.deallocate(carrier_pin);return false;}
-      if(!data_->pins.push(carrier_pin,err)){carrier_pin->~rs_fold();family.deallocate(carrier_pin);return false;}
+      if(!data_->prepare_pins(pin_capacity,err)||!data_->pin_source(anchor,err))return false;
       if(!add(report.source_copy_bytes,sizeof(rs_fold*),err))return false;
       family.note_copy(sizeof(rs_fold*));report.part_leaves=anchor.node(cut)->clade.count;report.pinned_sources=1;
     }else{
@@ -510,7 +563,7 @@ bool rs_part_family::initialize_selected(const rs_fold& anchor,uint64_t cut,cons
       const auto dedup_begin=report.work;
       source_selection selection{};
       const bool selected=data_->classify(anchor,cut,source,i,query,selection,work)&&
-        data_->add_source(source,i,selection,limits,report,work);
+        data_->add_source(source,i,selection,pin_capacity,limits,report,work);
       if(!add(report.dedup_work,report.work-dedup_begin,err)||!selected)return false;
     }
     if(!data_->finish_partitions(report,err))return false;
@@ -2139,7 +2192,9 @@ bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination
                 if(!checked_add(counts[side],expected->data_->partition(p)->options[side].size(),counts[side]))
                   return fail(err,errc::overflow,p,"RS LEFT cache option span overflows");
             }
-            if(counts[0]>__SIZE_MAX__||counts[1]>__SIZE_MAX__||expected->data_->partition_count>__SIZE_MAX__)
+            uint64_t pin_count{};
+            if(!checked_add(counts[0],counts[1],pin_count)||pin_count>__SIZE_MAX__||
+               counts[0]>__SIZE_MAX__||counts[1]>__SIZE_MAX__||expected->data_->partition_count>__SIZE_MAX__)
               return fail(err,errc::overflow,0,"RS LEFT cache binding span overflows");
             if(!stored.partitions.resize(size_t(expected->data_->partition_count),err)||
                !stored.bindings[0].resize(size_t(counts[0]),err)||!stored.bindings[1].resize(size_t(counts[1]),err)||
@@ -2154,10 +2209,10 @@ bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination
               for(unsigned side=0;side<2;++side)for(auto option:row->options[side]){
                 if(!work.take())return false;
                 const auto* source=expected->data_->source(option.source,err);if(!source)return false;
-                auto* pin=query.allocate(sizeof(rs_fold),err);if(!pin)return false;
+                if(!stored.prepare_pins(size_t(pin_count),err))return false;
+                auto* pin=stored.pin_source(*source,err);if(!pin)return false;
                 auto& binding=stored.bindings[side][size_t(at[side]++)];
-                binding={::new(pin) rs_fold{},option.node};query.note_copy(sizeof(left_cache_binding));
-                if(!binding.source->share_from(*source,err))return false;
+                binding={pin,option.node};query.note_copy(sizeof(left_cache_binding));
               }
             }
             if(!work.take(0))return false;

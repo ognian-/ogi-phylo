@@ -91,6 +91,10 @@ class rs_tree {
 
   uint8_t payload_mask(uint64_t, uint64_t) const noexcept;
   bool prepare_site_classes(bool force_collisions,rs_limits,rs_score_metrics&,error&) noexcept;
+  // Private exact representation copy. Class IDs and sparse observation
+  // payloads retain their original identity; no graph/provider is retained.
+  bool clone_exact(const rs_tree&,memory_budget&,rs_limits,uint64_t& work,
+      bool& cancelled,uint64_t& copied,error&,ogi::stop_token) noexcept;
   void summary(rs_score_metrics&) const noexcept;
  public:
   rs_tree() noexcept = default;

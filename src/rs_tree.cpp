@@ -65,6 +65,52 @@ const rs_site_class* rs_tree::class_info(uint64_t id) const noexcept {
   return ready_&&id<classes_.size()?&classes_[size_t(id)]:nullptr;
 }
 
+bool rs_tree::clone_exact(const rs_tree& source,memory_budget& memory,rs_limits limits,
+    uint64_t& work,bool& cancelled,uint64_t& copied,error& err,ogi::stop_token cancellation) noexcept {
+  if(attempted_)return fail(err,errc::invalid_graph,0,"RS observation clone initialized twice");
+  attempted_=true;
+  if(!source.ready_||!source.memory_||source.memory_==&memory)
+    return fail(err,errc::invalid_graph,0,"RS observation clone needs a distinct ready provider");
+  memory_=&memory;
+  const auto take=[&](uint64_t count=1) noexcept {
+    if(cancellation.stop_requested()){
+      cancelled=true;return fail(err,errc::resource_limit,work,"RS observation clone cancelled");
+    }
+    if(work>limits.max_work||count>limits.max_work-work)
+      return fail(err,errc::resource_limit,work,"RS observation clone work limit reached");
+    work+=count;return true;
+  };
+  // Charge each copied live record/byte once. Buffer allocation and zero-fill
+  // retain the ordinary byte-budget scope, rather than pretending to be DP.
+  const auto copy=[&](auto& destination,const auto& input) noexcept {
+    using element=ogi::remove_cv_t<ogi::remove_reference_t<decltype(input[0])>>;
+    uint64_t bytes{},total{};
+    if(!checked_mul(input.size(),sizeof(element),bytes)||!checked_add(copied,bytes,total))
+      return fail(err,errc::overflow,0,"RS observation clone copy bytes overflow");
+    destination=buffer<element>{memory};
+    if(!take(0)||!destination.resize(input.size(),err))return false;
+    for(size_t i=0;i<input.size();++i){
+      if(!take())return false;
+      destination[i]=input[i];copied+=sizeof(element);memory.note_copy(sizeof(element));
+    }
+    return true;
+  };
+  if(!copy(nodes_,source.nodes_)||!copy(children_,source.children_)||
+     !copy(topological_,source.topological_)||!copy(physical_,source.physical_)||
+     !copy(site_classes_,source.site_classes_)||!copy(entries_,source.entries_)||
+     !copy(payloads_,source.payloads_)||!copy(leaves_,source.leaves_)||
+     !copy(names_,source.names_)||!copy(reference_,source.reference_)||
+     !copy(reference_identity_,source.reference_identity_)||!copy(classes_,source.classes_))return false;
+  uint64_t total{};
+  if(!checked_add(copied,3*sizeof(uint64_t),total))
+    return fail(err,errc::overflow,0,"RS observation clone scalar bytes overflow");
+  if(!take(3))return false;
+  root_=source.root_;ua_=source.ua_;edges_=source.edges_;
+  copied=total;memory.note_copy(3*sizeof(uint64_t));
+  if(!take(0))return false;
+  ready_=true;return true;
+}
+
 bool rs_tree::initialize(const graph& source,const load_options& options,rs_limits limits,rs_score_metrics& report,error& err) noexcept {
   report={};if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS observation owner initialized twice");}
   attempted_=true;

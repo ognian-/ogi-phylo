@@ -11,6 +11,7 @@
 #include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/rs_local_spr.hpp>
 #include <ogi_phylo/rs_local_spr_search.hpp>
+#include <ogi_phylo/rs_local_spr_session.hpp>
 #include <ogi_phylo/rs_locus_trajectory.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
@@ -51,6 +52,7 @@ struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; con
 struct rs_fold_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
 struct rs_part_bank_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_spr_session_handle { uint64_t generation{}; const workspace* owner{}; };
+struct rs_local_spr_session_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_descent_session_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_chart_session_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_chart_builder_handle { uint64_t generation{}; const workspace* owner{}; };
@@ -541,6 +543,20 @@ struct resident_rs_locus_round_report {
   uint64_t work{},mapping_work{},rebase_work{},builder_refresh_work{},final_work{};
   uint64_t rebased_cut{__UINT64_MAX__},marked_ports{},logical_sources_added{};
   bool adopted{},context_rebuilt{},plan_remapped{},old_carrier_retained{};
+};
+struct resident_rs_local_spr_session_report {
+  rs_local_spr_session_handle session{};rs_fold_handle source{},result{};
+  rs_conditional_chart_builder_handle builder{};
+  rs_local_spr_session_metrics progress{};
+  rs_context_metrics initial_context{};rs_local_spr_preparation_metrics initial_preparation{};
+  resident_sample_budget observations{},context_owner{},owner{},scratch{},control{},output{};
+  uint64_t initialization_work{},reserved_bytes{},total_ns{};
+  bool source_current{},attempted{},published{};
+};
+struct resident_rs_local_spr_persistence_report {
+  rs_local_spr_session_handle session{};rs_fold_handle source{};
+  rs_local_spr_persistence_metrics persistence{};resident_sample_budget io{};
+  uint64_t reserved_bytes{},total_ns{};bool attempted{},published{};
 };
 // Attempted/private work is distinct from the aggregate's published prefix.
 struct rs_locus_trajectory_locus_metrics {
@@ -2936,6 +2952,7 @@ class workspace {
   struct rs_locus_round_state;
   memory_budget* rs_fold_backing_budget(const rs_fold&,error&) const noexcept;
   struct rs_spr_session_owner;
+  struct rs_local_spr_session_owner;
   struct rs_descent_session_owner;
   struct rs_chart_session_owner;
   struct rs_chart_builder_owner;
@@ -2950,6 +2967,8 @@ class workspace {
   rs_part_bank_owner* part_bank_{};
   rs_spr_session_owner* spr_session_{};
   uint64_t spr_session_generation_{1};
+  rs_local_spr_session_owner* local_spr_session_{};
+  uint64_t local_spr_session_generation_{1};
   rs_descent_session_owner* descent_session_{};
   uint64_t descent_session_generation_{1};
   rs_chart_session_owner* chart_session_{};
@@ -3015,6 +3034,14 @@ class workspace {
   uint64_t rs_spr_session_peak_bytes() const noexcept;
   bool valid_rs_spr_session(rs_spr_session_handle,error&) const noexcept;
   bool describe_rs_spr_session(resident_rs_spr_session_report&,error&) const noexcept;
+  void clear_rs_local_spr_session() noexcept;
+  const char* rs_local_spr_session_name() const noexcept;
+  bool rs_local_spr_session_uses_budget(const memory_budget*) const noexcept;
+  bool valid_rs_local_spr_session(rs_local_spr_session_handle,error&) const noexcept;
+  bool describe_rs_local_spr_session(resident_rs_local_spr_session_report&,error&) const noexcept;
+  bool initialize_rs_local_spr_session(const char*,const rs_local_spr&,uint64_t,
+      rs_local_spr_search_limits,rs_local_spr_session_handle&,
+      resident_rs_local_spr_session_report&,error&) noexcept;
   uint64_t part_bank_generation_{1};
   void clear_rs_part_bank() noexcept;
   const char* rs_part_bank_name() const noexcept;
@@ -3558,6 +3585,21 @@ class workspace {
   rs_local_spr_outcome create_rs_locus_search(const char*,rs_fold_handle,
       rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t slot,uint64_t seed,
       rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_search_report&,error&) noexcept;
+  bool begin_rs_local_spr_session(const char*,rs_fold_handle,rs_conditional_chart_builder_handle,
+      rs_part_anchor_selector,uint64_t slot,uint64_t seed,rs_local_spr_search_limits,
+      rs_local_spr_session_handle&,resident_rs_local_spr_session_report&,error&) noexcept;
+  bool lookup_rs_local_spr_session(const char*,rs_local_spr_session_handle&,error&) const noexcept;
+  bool advance_rs_local_spr_session(rs_local_spr_session_handle,uint64_t,
+      resident_rs_local_spr_session_report&,error&) noexcept;
+  bool inspect_rs_local_spr_session(rs_local_spr_session_handle,
+      resident_rs_local_spr_session_report&,error&) const noexcept;
+  bool finish_rs_local_spr_session(const char*,rs_local_spr_session_handle,rs_fold_handle&,
+      resident_rs_local_spr_session_report&,error&) noexcept;
+  bool drop_rs_local_spr_session(rs_local_spr_session_handle,error&) noexcept;
+  bool checkpoint_rs_local_spr_session(rs_local_spr_session_handle,const char*,rs_spr_persistence_limits,
+      resident_rs_local_spr_persistence_report&,error&) noexcept;
+  bool restore_rs_local_spr_session(const char*,rs_fold_handle,const char*,rs_spr_persistence_limits,
+      rs_local_spr_session_handle&,resident_rs_local_spr_persistence_report&,error&) noexcept;
   rs_local_spr_outcome create_rs_locus_round(const char*,rs_fold_handle,
       rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t slot,uint64_t seed,
       rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_round_report&,error&) noexcept;

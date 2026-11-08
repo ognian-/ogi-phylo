@@ -6,6 +6,7 @@
 
 namespace ogi_phylo {
 namespace rs_locus_trajectory_detail {struct access;}
+namespace rs_local_spr_session_detail {struct access;}
 namespace rs_chart_session_detail {struct core;struct batch;}
 namespace rs_chart_execution_detail {struct lane;}
 namespace rs_chart_builder_detail {struct version;}
@@ -234,6 +235,7 @@ struct rs_joint_metrics {
 // are serial operations on that budget.
 class rs_fold {
   friend struct rs_locus_trajectory_detail::access;
+  friend struct rs_local_spr_session_detail::access;
   friend class rs_local_spr;
   friend class rs_chart_builder;
   friend struct rs_chart_builder_detail::version;
@@ -249,6 +251,12 @@ class rs_fold {
   friend class rs_part_family;
   bool emit_fixed_tree(const rs_fold& observation_source,const rs_materialize_detail::tree&,
       const load_options&,memory_budget& query,rs_envelope_detail::meter&,rs_joint_metrics&,rs_normalization,error&) noexcept;
+  // Fresh fixed output whose complete observation backing belongs to OUTPUT.
+  // The input provider remains pinned until observation and canonical-map
+  // copies complete; only the returned private provider domains survive it.
+  bool detach_fixed_from(const rs_fold&,const rs_materialize_detail::tree&,
+      const load_options&,memory_budget& query,rs_context_limits,uint64_t& work,
+      bool& cancelled,uint64_t& copied,error&) noexcept;
   bool spr_locus_selected_from(const rs_fold&,uint64_t,uint64_t,uint64_t&,const load_options&,
       memory_budget&,rs_context_limits,rs_locus_proposal_metrics&,bool verify_whole,error&) noexcept;
   bool materialize_root_choice(const rs_fold&,uint64_t root_partition,const buffer<uint64_t>& alternatives,

@@ -3,6 +3,7 @@
 #include <ogi_phylo/rs_spr_execution.hpp>
 
 namespace ogi_phylo {
+namespace rs_local_spr_session_detail {struct engine;struct access;}
 struct rs_local_spr_search_limits;
 struct rs_local_spr_search_metrics;
 class rs_local_spr_collection;
@@ -82,6 +83,8 @@ struct rs_local_spr_metrics {
 // All global weighted classes stay in scope; contextual TOTAL alone grants
 // no witness-UA authority.
 class rs_local_spr {
+  friend struct rs_local_spr_session_detail::engine;
+  friend struct rs_local_spr_session_detail::access;
   friend struct rs_locus_trajectory_detail::access;
   struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
   friend rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr&,uint64_t,

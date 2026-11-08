@@ -1154,6 +1154,7 @@ void workspace::clear() noexcept {
   clear_rs_chart_builder();
   clear_rs_descent_session();
   clear_rs_spr_session();
+  clear_rs_local_spr_session();
   clear_rs_part_bank();
   clear_merger();
   if (run_) { run_->~run_owner(); memory_->deallocate(run_); run_ = nullptr; }
@@ -1180,6 +1181,7 @@ bool workspace::graph_slot(const char* name, uint32_t& slot, error& err,bool nee
   if (merger_name() && !strcmp(merger_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained merger");
   if (rs_part_bank_name() && !strcmp(rs_part_bank_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by an RS part bank");
   if (rs_spr_session_name() && !strcmp(rs_spr_session_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by an RS SPR session");
+  if (rs_local_spr_session_name() && !strcmp(rs_local_spr_session_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by a local SPR session");
   if (rs_descent_session_name() && !strcmp(rs_descent_session_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by an RS descent session");
   if (rs_chart_session_name() && !strcmp(rs_chart_session_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by an RS chart session");
   if (rs_chart_builder_name() && !strcmp(rs_chart_builder_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by an RS chart builder");

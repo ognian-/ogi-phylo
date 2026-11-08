@@ -142,7 +142,20 @@ constexpr clause rs_spr_session_clauses[]{
   {rs_spr_session_matches[13],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0},
   {rs_spr_session_matches[14],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0}
 };
+constexpr predicate local_search_session_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_advance)},{0,5,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_status)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_finish)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_drop)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}}
+};
+constexpr clause local_search_session_clauses[]{
+  {local_search_session_matches[0],4,uint16_t(expression_action::one_name),0,{},false,true,0},
+  {local_search_session_matches[1],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0},
+  {local_search_session_matches[2],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0},
+  {local_search_session_matches[3],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0}
+};
 constexpr semantic_description rs_spr_session_meaning{inputs,2,rs_spr_session_clauses,15,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description local_search_session_meaning{inputs,2,local_search_session_clauses,4,command_key,ckit::fact_domain::semantic};
 constexpr predicate conditional_matches[][4]{
 {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_builder_begin)},{0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
 {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_conditional_chart_builder_add)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
@@ -339,6 +352,14 @@ constexpr predicate rs_locus_search_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search)},
   {0,sampled_round_count_word,__UINT64_MAX__,4},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
 };
+constexpr predicate local_search_begin_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_begin)},
+  {0,sampled_round_count_word,__UINT64_MAX__,4},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
+};
+constexpr predicate local_search_begin_parallel_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_begin)},
+  {0,locus_parallel_count_word,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}
+};
 constexpr predicate rs_locus_round_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_round)},
   {0,sampled_round_count_word,__UINT64_MAX__,4},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
@@ -361,9 +382,11 @@ constexpr clause rs_locus_search_clauses[]{
   {rs_locus_round_protected_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0},
   {rs_locus_parallel_matches[0],4,uint16_t(expression_action::locus_parallel_names),0,{},false,true,0},
   {rs_locus_parallel_matches[1],4,uint16_t(expression_action::locus_parallel_names),0,{},false,true,0},
-  {rs_locus_parallel_matches[2],4,uint16_t(expression_action::locus_parallel_names),0,{},false,true,0}
+  {rs_locus_parallel_matches[2],4,uint16_t(expression_action::locus_parallel_names),0,{},false,true,0},
+  {local_search_begin_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0},
+  {local_search_begin_parallel_matches,4,uint16_t(expression_action::locus_parallel_names),0,{},false,true,0}
 };
-constexpr semantic_description rs_locus_search_meaning{inputs,2,rs_locus_search_clauses,6,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description rs_locus_search_meaning{inputs,2,rs_locus_search_clauses,8,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_locus_trajectory_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_trajectory)},
    {0,5,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,0}},
@@ -996,6 +1019,19 @@ constexpr clause rs_spr_file_clauses[]{
   {rs_spr_file_matches[11],3,uint16_t(object_action::two_names_output_named),0,{},false,true,0}
 };
 constexpr semantic_description rs_spr_file_meaning{inputs,2,rs_spr_file_clauses,12,command_key,ckit::fact_domain::semantic};
+constexpr predicate local_search_file_matches[][3]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_checkpoint)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_checkpoint)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_restore)}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::named)},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_search_restore)}}
+};
+constexpr clause local_search_file_clauses[]{
+  {local_search_file_matches[0],3,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {local_search_file_matches[1],3,uint16_t(object_action::output_named),0,{},false,true,0},
+  {local_search_file_matches[2],3,uint16_t(object_action::two_names_output_quoted),0,{},false,true,0},
+  {local_search_file_matches[3],3,uint16_t(object_action::two_names_output_named),0,{},false,true,0}
+};
+constexpr semantic_description local_search_file_meaning{inputs,2,local_search_file_clauses,4,command_key,ckit::fact_domain::semantic};
 constexpr predicate builder_file_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
    {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_chart_builder_checkpoint)}},
@@ -1430,6 +1466,8 @@ expression_policy expression_command_policy(expression_action action) noexcept {
 }
 ckit::grammar::semantic_description const& rs_context_semantics() noexcept {return rs_context_meaning;}
 ckit::grammar::semantic_description const& rs_spr_session_semantics() noexcept {return rs_spr_session_meaning;}
+ckit::grammar::semantic_description const& rs_local_spr_session_semantics() noexcept {return local_search_session_meaning;}
+ckit::grammar::semantic_description const& rs_local_spr_file_semantics() noexcept {return local_search_file_meaning;}
 ckit::grammar::semantic_description const& rs_chart_parallel_semantics() noexcept {return rs_chart_parallel_meaning;}
 bool conditional_chart_query(object_query q) noexcept {
   return q>=object_query::rs_conditional_chart_builder_begin&&q<=object_query::rs_conditional_chart_accumulation_restore;
