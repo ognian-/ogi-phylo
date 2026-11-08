@@ -1,5 +1,41 @@
 # ogi-phylo / larch 3 development plan
 
+## C332 / App364 — runtime and science verified
+
+Proper-part SPR intersects complete local allowed masks per original weighted
+class. Nonempty intersections retain attached four-state unit-edge costs0 on
+intersection/1 outside; each weighted class independently minimizes its full
+attached plus exact outside response. Ordered active IDs feed the same serial/
+parallel kernel. Empty intersections stay active; root/missing-parent and
+explicit-false contexts retain the dense route. Tiny zero-active checks retain
+structure/sweeps/keys/RNG/whole gates with no numerical jobs. Fresh preparation
+costs and reuse snapshots remain distinct; requested64 may clamp to captured16.
+
+Fresh seedtree optimized workers1/4 and dense worker1 complete two loci/90 moves,
+publish two donors/adopt none, retain1606/UA0 and match full PB/BANK/CB2/roster/RNG.
+Active classes7 then6 of1110 retain1103/1104 invariants; zero-active coverage is
+tiny-only. WORK50506559/50507486 versus dense58393295 is an observation, not a
+speed or convergence claim. Five distinct payloads/18 aliases pass fresh original
+observation and independent whole Sankoff over17852091 masks. Locus-limit prefix
+completion leaves global search incomplete. The first acquisition stays failed
+on its actual64 tile assumption; a host-only ceiling fix and fully fresh retry
+pass. Full RS, durable inner continuation and non-ML/NN parity remain unfinished.
+
+Release209, immediate ASan127, nonrecovering UBSan127 and focused TSan10 pass
+with exact named-test provenance. Actual compile/object/image/loader audits pass;
+the inherited sampling atomic_thread_fence TSan limitation remains explicit.
+Fresh three-arm seedtree and all five distinct-payload BOTH checks pass.
+Closing qualification and the actual ledger govern ninth credit before successor
+selection. Final C333 requires the integrated whole-batch sanitizer union,
+including pre-midpoint work. Local commits/no push; preserve user changes and
+stop after exactly ten substantial four-track campaigns.
+[Release](../ogi-phylo-results/campaign332-larch364.4jdghupn/Release-summary.json),
+[ASan](../ogi-phylo-results/campaign332-larch364.4jdghupn/AS-summary.json),
+[UBSan](../ogi-phylo-results/campaign332-larch364.4jdghupn/UB-summary.json),
+[TSan](../ogi-phylo-results/campaign332-larch364.4jdghupn/TS-summary.json).
+
+[Scope](../ogi-phylo-results/campaign332-larch364.4jdghupn/selection.json), [source-first](../ogi-phylo-results/campaign332-larch364.4jdghupn/source-first.json), [science](../ogi-phylo-results/campaign332-larch364.4jdghupn/science332-retry2-result.json), [ledger](../ogi-phylo-results/ten324-state.json).
+
 ## C331 / App363 — verified parallel local columns
 
 Reviewed production is implemented, Release-compiled and source-first committed
