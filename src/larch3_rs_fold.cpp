@@ -5725,7 +5725,9 @@ bool workspace::rs_score(rs_fold_handle handle,rs_limits limits,resident_rs_scor
   report={};report.fold=handle;timer elapsed{report.total_ns};
   reclaim_rs_budgets();
   report.scoring.resolution=rs_resolution::canonical_left_comb;
+  report.requested_work=limits.max_work;
   if(limits.max_work>options_.max_node_site_work)limits.max_work=options_.max_node_site_work;
+  report.effective_work=limits.max_work;
   const auto* source=rs_fold_view(handle,err);if(!source)return false;
   report.normalization=source->metrics().normalization;
   if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"RS fold scoring needs a positive query limit");

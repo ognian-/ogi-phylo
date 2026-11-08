@@ -2181,6 +2181,28 @@ constexpr atom bank_checkpoint_work_shape[]{rs_part_bank_checkpoint_keyword,open
   {atom_kind::native_terminal,{},{},1,2},closing};
 constexpr production bank_checkpoint_work_production{1,uint64_t{1}<<(stats_kind-1),bank_checkpoint_work_shape,8};
 constexpr syntax_description bank_checkpoint_work_syntax{&bank_checkpoint_work_production,1,true};
+constexpr atom score_work_shape[]{rs_score_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,
+  {atom_kind::native_terminal,{},{},1,1},closing};
+constexpr production score_work_production{1,uint64_t{1}<<(stats_kind-1),score_work_shape,6};
+constexpr syntax_description score_work_syntax{&score_work_production,1,true};
+status recognize_score_work(ckit::context& context,size_t begin,size_t end,object_command_syntax& out) noexcept {
+  original_arguments arguments{};
+  if(compose_original_arguments(context,begin,end,arguments)!=status::matched||arguments.count!=2)return status::no_match;
+  out.operation_work=arguments.ranges[1];
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  while(input.first<end&&context.token_at(input.first).kind==ckit::token_kind::newline)++input.first;
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const auto matched=match(score_work_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
+  if(matches.count!=1)return status::invalid;
+  for(size_t i=0;i<2;++i){const auto& capture=matches.matches[0].captures[i];
+    if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+  }
+  out.kind=stats_kind;out.candidates=uint64_t{1}<<(stats_kind-1);out.name_count=1;
+  out.names[0]=arguments.ranges[0];return status::matched;
+}
 status recognize_bank_checkpoint_work(ckit::context& context,size_t begin,size_t end,object_command_syntax& out) noexcept {
   original_arguments arguments{};
   if(compose_original_arguments(context,begin,end,arguments)!=status::matched||arguments.count!=3)return status::no_match;
@@ -2189,7 +2211,7 @@ status recognize_bank_checkpoint_work(ckit::context& context,size_t begin,size_t
     if(token.kind==ckit::token_kind::identifier&&(ckit::equal(context.text(token),ckit::literal("continuation"))||
        ckit::equal(context.text(token),ckit::literal("accumulation"))))return status::no_match;
   }
-  out.checkpoint_work=third;
+  out.operation_work=third;
   const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
   argument_input input{&context,&arguments,begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
   while(input.first<end&&context.token_at(input.first).kind==ckit::token_kind::newline)++input.first;
@@ -2201,7 +2223,7 @@ status recognize_bank_checkpoint_work(ckit::context& context,size_t begin,size_t
     if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
   }
   out.kind=stats_kind;out.candidates=uint64_t{1}<<(stats_kind-1);out.name_count=1;
-  out.names[0]=arguments.ranges[0];out.path=arguments.ranges[1];out.checkpoint_work=third;
+  out.names[0]=arguments.ranges[0];out.path=arguments.ranges[1];out.operation_work=third;
   out.path_form=context.token_at(out.path.begin).kind==ckit::token_kind::quoted?object_path::quoted:object_path::named;
   return status::matched;
 }
@@ -3562,6 +3584,10 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   output.problem = context.subject().source;
   syntax_matches matches{};
   const bool bank_file=output.query==object_query::rs_part_bank_checkpoint||output.query==object_query::rs_part_bank_restore;
+  if(output.query==object_query::rs_score){
+    const auto explicit_work=recognize_score_work(context,begin,end,output);
+    if(explicit_work!=status::no_match)return explicit_work;
+  }
   if(output.query==object_query::rs_part_bank_checkpoint){
     const auto explicit_work=recognize_bank_checkpoint_work(context,begin,end,output);
     if(explicit_work!=status::no_match)return explicit_work;
@@ -3782,7 +3808,7 @@ char const* named_graph_command_signature(uint64_t kind) noexcept {
 
 char const* object_command_signature(uint64_t kind,object_query query) noexcept {
   if(kind==stats_kind)switch(query){
-    case object_query::rs_score:return "expected rs_score(NAME)";
+    case object_query::rs_score:return "expected rs_score(NAME[, WORK])";
     case object_query::rs_fold:return "expected rs_fold(DEST, SOURCE)";
     case object_query::rs_fold_input:return "expected rs_fold_input(DEST, SOURCE)";
     case object_query::rs_spr_sweep:return "expected rs_spr_sweep(DEST, CARRIER)";

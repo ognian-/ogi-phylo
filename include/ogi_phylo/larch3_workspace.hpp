@@ -215,6 +215,7 @@ struct resident_rs_score_report {
   rs_fold_handle fold{};
   rs_score_metrics preparation{}, scoring{};
   resident_sample_budget score{};
+  uint64_t requested_work{}, effective_work{};
   uint64_t reserved_bytes{}, total_ns{};
   bool attempted{}, completed{}, cancelled{};
 };

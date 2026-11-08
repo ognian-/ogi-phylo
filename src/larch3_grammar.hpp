@@ -170,7 +170,7 @@ enum class object_action : uint16_t {
 };
 struct object_command_syntax {
   uint64_t kind{}, candidates{}, name_count{};
-  ckit::grammar::token_range names[4]{}, path{}, checkpoint_work{};
+  ckit::grammar::token_range names[4]{}, path{}, operation_work{};
   object_path path_form{};
   uint8_t path_word{3},path_owner_word{7};
   save_format format{};
@@ -562,6 +562,7 @@ ckit::grammar::status recognize_object_command(ckit::context&, size_t begin,
 char const* object_command_signature(uint64_t kind,object_query query=object_query::inventory) noexcept;
 ckit::grammar::semantic_description const& object_command_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_command_semantics() noexcept;
+ckit::grammar::semantic_description const& rs_score_work_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_part_bank_file_semantics() noexcept;
 ckit::grammar::semantic_description const& rs_part_bank_checkpoint_work_semantics() noexcept;
 ckit::grammar::status recognize_control_command(ckit::context&, size_t begin,

@@ -3,7 +3,7 @@
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi/io/binary_cursor.hpp>
-#include <ogi/io/owned_readonly_file.hpp>
+#include <ogi/io/bounded_readonly_mapping.hpp>
 #include <ogi/fnv1a.hpp>
 #include <string.h>
 
@@ -13,6 +13,8 @@ namespace conditional=rs_conditional_chart_detail;
 constexpr uint64_t none=__UINT64_MAX__;
 constexpr uint8_t builder_magic[8]{'L','3','C','C','B','L','1',0};
 constexpr uint8_t builder_ending[8]{'L','3','C','C','B','E','1',0};
+constexpr uint8_t compact_builder_magic[8]{'L','3','C','C','B','L','2',0};
+constexpr uint8_t compact_builder_ending[8]{'L','3','C','C','B','E','2',0};
 constexpr uint8_t session_magic[8]{'L','3','C','C','S','T','1',0};
 constexpr uint8_t session_ending[8]{'L','3','C','C','S','E','1',0};
 constexpr uint8_t accumulation_magic[8]{'L','3','C','C','A','C','1',0};
@@ -111,8 +113,9 @@ rs_chart_identity_detail::codec identity_binding(wire& value) noexcept {
     [](void* p,uint64_t n) noexcept {auto& c=*static_cast<wire*>(p);return c.meter.take(n,c.meter.report.identity_work);},
     [](void* p) noexcept {return static_cast<wire*>(p)->complete();}};
 }
-bool identity_payload(wire& value,const rs_fold* const* ordered,size_t count,uint64_t* aliases) noexcept {
-  const bool matched=rs_chart_identity_detail::snapshot(identity_binding(value),ordered,count,aliases);
+bool identity_payload(wire& value,const rs_fold* const* ordered,size_t count,uint64_t* aliases,bool compact=false) noexcept {
+  const bool matched=compact?rs_chart_identity_detail::snapshot_compact(identity_binding(value),ordered,count,aliases):
+    rs_chart_identity_detail::snapshot(identity_binding(value),ordered,count,aliases);
   // The shared strict codec keeps its legacy diagnostics. Only this new
   // envelope maps its malformed logical records to the conditional category.
   if(!matched&&value.meter.err.code==errc::malformed)value.meter.err.code=errc::invalid_graph;
@@ -197,38 +200,54 @@ struct copy_observer {
     if(owners[2])report.query_peak_bytes=owners[2]->peak();
   }
 };
-struct mapping_charge {
-  memory_budget* owner{};uint64_t bytes{};
-  ~mapping_charge(){release();}
-  void release() noexcept {if(owner){owner->uncharge(bytes);owner=nullptr;bytes=0;}}
-};
 struct archive_input {
-  mapping_charge charge;ogi::io::owned_readonly_file file;
+  ogi::io::bounded_readonly_mapping file;
+  bool failure(error& err) const noexcept {
+    using problem=ogi::io::readonly_mapping_error;
+    const auto result=file.failure();
+    switch(result.code) {
+      case problem::progress:case problem::charge:return false;
+      case problem::invalid_file:return fail(err,errc::invalid_graph,0,"conditional chart restore needs a plain regular file");
+      case problem::byte_limit:case problem::address_space:
+        return fail(err,errc::resource_limit,file.status().bytes,"conditional chart archive byte cap reached");
+      case problem::truncated:return fail(err,errc::invalid_graph,0,"conditional chart archive is truncated");
+      case problem::file:
+        switch(result.operation) {
+          case ogi::io::owned_readonly_file_operation::inspect:
+            return fail(err,errc::io,0,"cannot inspect conditional chart archive");
+          case ogi::io::owned_readonly_file_operation::map:
+            return fail(err,errc::io,0,"cannot map conditional chart archive");
+          default:break;
+        }
+        break;
+      default:break;
+    }
+    return fail(err,errc::io,0,"cannot open conditional chart archive");
+  }
   bool open(const char* path,memory_budget& io,persistence_meter& meter,uint64_t minimum) noexcept {
-    if(!meter.take(1,meter.report.structure_work))return false;
-    if(file.open_readonly(path,true))return fail(meter.err,errc::io,0,"cannot open conditional chart archive");
-    ogi::io::readonly_file_status status{};
-    if(!meter.take(1,meter.report.structure_work))return false;
-    if(file.inspect(status))return fail(meter.err,errc::io,0,"cannot inspect conditional chart archive");
-    meter.report.bytes=status.bytes;
-    if(!status.regular||status.negative_size)
-      return fail(meter.err,errc::invalid_graph,0,"conditional chart restore needs a plain regular file");
-    if(status.bytes>meter.limits.max_bytes||status.bytes>__SIZE_MAX__)
-      return fail(meter.err,errc::resource_limit,status.bytes,"conditional chart archive byte cap reached");
-    if(status.bytes<minimum)return fail(meter.err,errc::invalid_graph,0,"conditional chart archive is truncated");
-    if(!io.charge(status.bytes,meter.err))return false;
-    charge.owner=&io;charge.bytes=status.bytes;
-    if(!meter.take(1,meter.report.structure_work))return false;
-    if(file.map_readonly(size_t(status.bytes)))return fail(meter.err,errc::io,0,"cannot map conditional chart archive");
-    meter.report.mapped_bytes=status.bytes;return true;
+    struct request {memory_budget& io;persistence_meter& meter;} context{io,meter};
+    const auto result=file.open(path,{minimum,meter.limits.max_bytes},{&context,
+      [](void* p,ogi::io::readonly_mapping_step) noexcept {
+        auto& value=*static_cast<request*>(p);
+        return value.meter.take(1,value.meter.report.structure_work);
+      },
+      [](void* p,size_t bytes) noexcept {
+        auto& value=*static_cast<request*>(p);return value.io.charge(bytes,value.meter.err);
+      },
+      [](void* p,ogi::io::readonly_file_status status) noexcept {
+        static_cast<request*>(p)->meter.report.bytes=status.bytes;
+      },ogi::io::readonly_mapping_observation::inspected},
+      {&io,[](void* p,size_t bytes) noexcept {static_cast<memory_budget*>(p)->uncharge(bytes);}});
+    if(result!=ogi::io::readonly_mapping_error::none)return failure(meter.err);
+    meter.report.mapped_bytes=file.status().bytes;return true;
   }
   bool finish(error& err) noexcept {
-    if(file.finish())return fail(err,errc::io,0,"cannot retire conditional chart archive mapping or descriptor");
-    charge.release();return true;
+    if(file.finish()!=ogi::io::readonly_mapping_error::none)return fail(err,errc::io,0,"cannot retire conditional chart archive mapping or descriptor");
+    return true;
   }
 };
 template<size_t N> bool decode_sections(archive_input& input,byte_view (&sections)[N],
-    const uint8_t (&magic)[8],const uint8_t (&ending)[8],persistence_meter& meter) noexcept {
+    const uint8_t (&magic)[8],const uint8_t (&ending)[8],persistence_meter& meter,uint64_t version=1) noexcept {
   const auto mapped=input.file.view();ogi::io::binary_frame frame{};
   if(!meter.take(24,meter.report.io_work))return false;
   if(ogi::io::inspect_binary_trailer({mapped.data,mapped.count,0},{ending,8},frame)!=ogi::io::binary_cursor_error::none)
@@ -242,7 +261,7 @@ template<size_t N> bool decode_sections(archive_input& input,byte_view (&section
   if(hash!=frame.expected_hash)
     return fail(meter.err,errc::invalid_graph,frame.body.size,"conditional chart archive integrity differs");
   meter.report.integrity_checked=true;wire value{meter,{frame.body.data,frame.body.size,frame.body.offset}};
-  if(!value.bytes({magic,8},meter.report.structure_work)||!value.same(1)||!value.same(1)||!value.same(N))return false;
+  if(!value.bytes({magic,8},meter.report.structure_work)||!value.same(version)||!value.same(1)||!value.same(N))return false;
   for(size_t i=0;i<N;++i) {
     uint64_t length{};
     if(!value.same(i+1)||!value.number(length))return false;
@@ -801,14 +820,14 @@ template<class State> struct staged_owner {
   ~staged_owner(){State::discard(value);}
 };
 template<class Payload> bool save_archive(const char* path,memory_budget& io,persistence_meter& meter,
-    const uint8_t (&magic)[8],const uint8_t (&ending)[8],uint64_t sections,Payload payload) noexcept {
+    const uint8_t (&magic)[8],const uint8_t (&ending)[8],uint64_t sections,Payload payload,uint64_t version=1) noexcept {
   native_save_metrics written{};native_detail::owned_native_file file{io};
   const bool completed=[&]() noexcept {
     native_detail::writer output{io,meter.err,written,file.output()};
     if(!meter.take(1,meter.report.structure_work)||!output.prepare()||!file.create(path,meter.err)||
        !output.attach())return false;
     wire value{meter,output};
-    if(!value.bytes({magic,8},meter.report.structure_work)||!value.same(1)||!value.same(1)||!value.same(sections)||!payload(value))return false;
+    if(!value.bytes({magic,8},meter.report.structure_work)||!value.same(version)||!value.same(1)||!value.same(sections)||!payload(value))return false;
     ogi::io::binary_trailer trailer{};
     if(!meter.take(3,meter.report.structure_work))return false;
     if(ogi::io::make_binary_trailer(value.at(),value.transport.hash(),{ending,8},trailer)!=ogi::io::binary_cursor_error::none)
@@ -853,13 +872,13 @@ bool conditional::configuration_access::checkpoint_archive(const rs_conditional_
   auto sampled=stream?*stream:accumulation_state{};
   const auto payload=[&](wire& value) noexcept {
     return section(value,1,[&](wire& c) noexcept {return configuration_payload(c,config,ports,false)&&c.complete();})&&
-      section(value,2,[&](wire& c) noexcept {return identity_payload(c,view.ordered,view.source_count,aliases);})&&
+      section(value,2,[&](wire& c) noexcept {return identity_payload(c,view.ordered,view.source_count,aliases,!stream);})&&
       section(value,3,[&](wire& c) noexcept {return plan_payload(c,view,nullptr);})&&
       section(value,4,[&](wire& c) noexcept {return grammar_payload(c,view,nullptr);})&&
       (!stream||section(value,5,[&](wire& c) noexcept {return accumulation_payload(c,view,*bank,sampled);}));
   };
   if(stream)return save_archive(path,io,meter,accumulation_magic,accumulation_ending,5,payload);
-  return save_archive(path,io,meter,builder_magic,builder_ending,4,payload);
+  return save_archive(path,io,meter,compact_builder_magic,compact_builder_ending,4,payload,2);
 }
 
 bool rs_conditional_chart_builder::restore(const rs_fold& carrier,const rs_fold* const* donors,size_t count,
@@ -890,16 +909,23 @@ bool conditional::configuration_access::restore_archive(rs_conditional_chart_bui
   const bool prepared=[&]() noexcept {
     archive_input input;byte_view sections[5]{};
     if(!input.open(path,io,meter,stream?136:120))return false;
+    bool compact{};
     if(stream){if(!decode_sections(input,sections,accumulation_magic,accumulation_ending,meter))return false;}
-    else{byte_view old[4]{};if(!decode_sections(input,old,builder_magic,builder_ending,meter))return false;
-      for(size_t i=0;i<4;++i)sections[i]=old[i];}
+    else{
+      const auto mapped=input.file.view();
+      compact=mapped.count>=sizeof(compact_builder_magic)&&!memcmp(mapped.data,compact_builder_magic,sizeof(compact_builder_magic));
+      byte_view old[4]{};
+      if(compact){if(!decode_sections(input,old,compact_builder_magic,compact_builder_ending,meter,2))return false;}
+      else if(!decode_sections(input,old,builder_magic,builder_ending,meter))return false;
+      for(size_t i=0;i<4;++i)sections[i]=old[i];
+    }
     conditional::configuration config{};uint64_t ports{};wire configuration{meter,sections[0]};
     if(!configuration_payload(configuration,config,ports,false)||!configuration.complete())return false;
     if(config.donors!=count||ports!=expected_count||config.band.min_leaves!=band.min_leaves||config.band.max_leaves!=band.max_leaves||
        config.domain_limit!=domain.limit())return fail(err,errc::invalid_graph,0,"conditional chart saved roster, plan, band or domain limit differs");
     const rs_fold* ordered[65]{};ordered[0]=&carrier;for(size_t i=0;i<count;++i)ordered[i+1]=donors[i];
     uint64_t aliases[65]{};wire identity{meter,sections[1]};
-    if(!identity_payload(identity,ordered,count+1,aliases))return false;
+    if(!identity_payload(identity,ordered,count+1,aliases,compact))return false;
     report.snapshot_matched=true;
     decoded_plan plan{query};wire marked{meter,sections[2]};
     if(!decode_plan(marked,config,ports,carrier.node_count(),carrier.observations().leaf_count(),plan))return false;

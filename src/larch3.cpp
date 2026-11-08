@@ -1239,7 +1239,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (object_status != ckit::grammar::status::matched) {
       delta.fail(object_status == ckit::grammar::status::native_error
         ? control ? grammar_detail::control_command_signature(object.kind)
-                  : object.checkpoint_work.present ? "expected rs_part_bank_checkpoint(BANK, PATH, WORK)"
+                  : object.operation_work.present ? object.query==grammar_detail::object_query::rs_score?
+                      "expected rs_score(NAME, WORK)":"expected rs_part_bank_checkpoint(BANK, PATH, WORK)"
                   : grammar_detail::object_command_signature(object.kind,object.query)
         : "object command syntax grammar configuration failure", object.problem);
       return;
@@ -1265,8 +1266,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       if (object.path_form == grammar_detail::object_path::quoted)
         syntax.words[object.path_owner_word] = pack_owner(context.subject().handle);
     }
-    if(object.checkpoint_work.present){
-      const raw_token_range range{object.checkpoint_work.begin,object.checkpoint_work.end};uint64_t unused{};
+    if(object.operation_work.present){
+      const raw_token_range range{object.operation_work.begin,object.operation_work.end};uint64_t unused{};
       if(!numeric_expression{context,diagnostics,range,false}.read(unused))return;
       if(range.begin>__UINT32_MAX__||range.end>__UINT32_MAX__){
         delta.fail("numeric expression token range exceeds uint32",range_source(context,range));return;
@@ -1442,6 +1443,14 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
       value.words[word]=path.begin;value.words[word+1]=path.end;value.words[word+2]=path.owner;
     }
     return native_result::ready;
+  }
+  if(mode==object_action::one_name&&value.words[0]==grammar_detail::stats_kind&&
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_score)&&
+      value.words[numeric_count_word]==1){
+    const auto packed=value.words[numeric_word];
+    const raw_token_range range{uint32_t(packed),uint32_t(packed>>32)};uint64_t work{};
+    if(!numeric_expression{context,diagnostics,range,true,environment}.read(work))return failed();
+    value.words[numeric_word]=work;
   }
   if (mode == object_action::one_name || mode == object_action::fixed_two_names || list)
     return native_result::ready;
@@ -3250,6 +3259,8 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     const auto imported=kind==command_kind::load&&(selector==uint64_t(grammar_detail::text_import_mode::fasta_newick)||
       selector==uint64_t(grammar_detail::text_import_mode::vcf));
     const auto rs=kind==command_kind::stats&&value.words[grammar_detail::object_query_word];
+    const auto score_work=rs&&value.words[grammar_detail::object_query_word]==
+      uint64_t(grammar_detail::object_query::rs_score)&&value.words[numeric_count_word]==1;
     const auto bank_file=kind==command_kind::stats&&
       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_checkpoint_continuation)||
@@ -3271,6 +3282,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       bank_file?(bank_checkpoint_work?grammar_detail::rs_part_bank_checkpoint_work_semantics():grammar_detail::rs_part_bank_file_semantics()):
       search_file?grammar_detail::rs_search_file_semantics():
       spr_file?grammar_detail::rs_spr_file_semantics():
+      score_work?grammar_detail::rs_score_work_semantics():
       rs?grammar_detail::rs_command_semantics():grammar_detail::object_command_semantics()); return;
   }
   if (kind == command_kind::merge || kind == command_kind::fitch || kind == command_kind::merge_prepared ||
@@ -6901,6 +6913,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       grammar_detail::object_query::inventory;
     const bool part3=query==grammar_detail::object_query::rs_part_joint3||query==grammar_detail::object_query::rs_part_bnb_cached_early3||
       query==grammar_detail::object_query::rs_part_bnb3||query==grammar_detail::object_query::rs_part_bnb_cached3;
+    if(query==grammar_detail::object_query::rs_score)expected.numbers=uint8_t(value.words[numeric_count_word]);
     if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_fold_input||query==grammar_detail::object_query::rs_share||
         query==grammar_detail::object_query::rs_compatible||query==grammar_detail::object_query::rs_optimize||
         query==grammar_detail::object_query::rs_spr_sweep)expected.names=2;
@@ -7192,13 +7205,15 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       }
     } else if (kind == command_kind::stats&&query==grammar_detail::object_query::rs_score) {
       resident_rs_score_report report{};
+      const bool explicit_work=value.words[numeric_count_word]==1;rs_limits limits{};
+      if(explicit_work)limits.max_work=value.words[numeric_word];
       error lookup_error{};
       if(workspace.lookup(names[0],handle,lookup_error)){
-        if(!workspace.rs_score(handle,{},report,err))return failed();
+        if(!workspace.rs_score(handle,limits,report,err))return failed();
       }else{
         if(lookup_error.code!=errc::unsupported){err=lookup_error;return failed();}
         rs_fold_handle fold{};
-        if(!workspace.lookup_rs_fold(names[0],fold,err)||!workspace.rs_score(fold,{},report,err))return failed();
+        if(!workspace.lookup_rs_fold(names[0],fold,err)||!workspace.rs_score(fold,limits,report,err))return failed();
       }
       ++impl_->committed;
       if(output){
@@ -7217,7 +7232,12 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"score_scratch_peak_bytes",report.score.scratch_peak_bytes},{"tracked_copy_bytes",report.score.tracked_copy_bytes},
           {"completed",report.completed},{"total_ns",report.total_ns}
         };
-        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
+        if(written>=0&&!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),!explicit_work))written=-1;
+        if(written>=0&&explicit_work){
+          const response_number work_fields[]{{"requested_work",report.requested_work},{"effective_work",report.effective_work}};
+          if(!response_numbers(output,work_fields,sizeof(work_fields)/sizeof(*work_fields),false))written=-1;
+        }
+        if(written>=0&&fputc('\n',output)==EOF)written=-1;
       }
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_envelopes) {
       rs_fold_handle fold{};resident_rs_envelopes_report report{};
@@ -10139,7 +10159,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     } else if (kind == command_kind::help) {
       ++impl_->committed;
       if (output) written = fprintf(output,
-        "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE_OR_FOLD); sample(TREE, DAG, SEED, ID);\n"
+        "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE_OR_FOLD[, WORK]); sample(TREE, DAG, SEED, ID);\n"
         "rs_fold(DEST,SOURCE); lexical-clade left comb. rs_fold_input(DEST,SOURCE); explicit input-child-order left comb.\n"
         "rs_fold_stats(FOLD); rs_drop(FOLD); owned folds retain original raw TREE observations.\n"
         "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"

@@ -3,7 +3,7 @@
 #include "rs_fold_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
-#include <ogi/io/owned_readonly_file.hpp>
+#include <ogi/io/bounded_readonly_mapping.hpp>
 #include <ogi/io/binary_cursor.hpp>
 #include <ogi/fnv1a.hpp>
 
@@ -103,34 +103,51 @@ template<class T,size_t N,size_t F> bool numeric_record(codec& wire,T& value,
   for(auto member:members)if(!wire.number(value.*member,wire.meter.report.structure_work))return false;
   return true;
 }
-struct mapping_charge {
-  memory_budget* memory{};uint64_t bytes{};
-  ~mapping_charge(){release();}
-  void release() noexcept {if(memory){memory->uncharge(bytes);memory=nullptr;bytes=0;}}
-};
 struct archive_input {
-  mapping_charge charge;ogi::io::owned_readonly_file file;
+  ogi::io::bounded_readonly_mapping file;
+  bool failure(error& err) const noexcept {
+    using problem=ogi::io::readonly_mapping_error;
+    const auto result=file.failure();
+    switch(result.code) {
+      case problem::progress:case problem::charge:return false;
+      case problem::invalid_file:return fail(err,errc::malformed,0,"RS chart restore needs a plain regular archive");
+      case problem::byte_limit:case problem::address_space:
+        return fail(err,errc::resource_limit,file.status().bytes,"RS chart archive byte limit reached");
+      case problem::truncated:return fail(err,errc::malformed,0,"RS chart archive is truncated");
+      case problem::file:
+        switch(result.operation) {
+          case ogi::io::owned_readonly_file_operation::inspect:
+            return fail(err,errc::io,0,"cannot inspect RS chart archive");
+          case ogi::io::owned_readonly_file_operation::map:
+            return fail(err,errc::io,0,"cannot map RS chart archive");
+          default:break;
+        }
+        break;
+      default:break;
+    }
+    return fail(err,errc::io,0,"cannot open RS chart archive");
+  }
   bool open(const char* path,memory_budget& io,persistence_meter& meter) noexcept {
-    if(!meter.take(1,meter.report.structure_work))return false;
-    if(file.open_readonly(path,true))return fail(meter.err,errc::io,0,"cannot open RS chart archive");
-    ogi::io::readonly_file_status status{};
-    if(!meter.take(1,meter.report.structure_work))return false;
-    if(file.inspect(status))return fail(meter.err,errc::io,0,"cannot inspect RS chart archive");
-    if(!status.regular||status.negative_size)return fail(meter.err,errc::malformed,0,"RS chart restore needs a plain regular archive");
-    meter.report.bytes=status.bytes;
-    if(status.bytes>meter.limits.max_bytes||status.bytes>__SIZE_MAX__)
-      return fail(meter.err,errc::resource_limit,status.bytes,"RS chart archive byte limit reached");
-    if(status.bytes<160)return fail(meter.err,errc::malformed,0,"RS chart archive is truncated");
-    if(!io.charge(status.bytes,meter.err))return false;
-    charge.memory=&io;charge.bytes=status.bytes;
-    if(!meter.take(1,meter.report.structure_work))return false;
-    if(file.map_readonly(size_t(status.bytes)))return fail(meter.err,errc::io,0,"cannot map RS chart archive");
-    meter.report.mapped_bytes=status.bytes;return true;
+    struct request {memory_budget& io;persistence_meter& meter;} context{io,meter};
+    const auto result=file.open(path,{160,meter.limits.max_bytes},{&context,
+      [](void* p,ogi::io::readonly_mapping_step) noexcept {
+        auto& value=*static_cast<request*>(p);
+        return value.meter.take(1,value.meter.report.structure_work);
+      },
+      [](void* p,size_t bytes) noexcept {
+        auto& value=*static_cast<request*>(p);return value.io.charge(bytes,value.meter.err);
+      },
+      [](void* p,ogi::io::readonly_file_status status) noexcept {
+        static_cast<request*>(p)->meter.report.bytes=status.bytes;
+      },ogi::io::readonly_mapping_observation::regular},
+      {&io,[](void* p,size_t bytes) noexcept {static_cast<memory_budget*>(p)->uncharge(bytes);}});
+    if(result!=ogi::io::readonly_mapping_error::none)return failure(meter.err);
+    meter.report.mapped_bytes=file.status().bytes;return true;
   }
   bool finish(error& err) noexcept {
-    if(file.finish())return fail(err,errc::io,0,file.error_operation()==ogi::io::owned_readonly_file_operation::unmap?
+    if(file.finish()!=ogi::io::readonly_mapping_error::none)return fail(err,errc::io,0,file.failure().operation==ogi::io::owned_readonly_file_operation::unmap?
       "cannot unmap RS chart archive":"cannot close RS chart archive");
-    charge.release();return true;
+    return true;
   }
 };
 bool valid_path(const char* path,error& err) noexcept {
@@ -329,105 +346,6 @@ bool controller_payload(codec& wire,rs_chart_session_metrics& progress) noexcept
   for(auto* value:numbers)if(!wire.number(*value,wire.meter.report.structure_work))return false;
   return wire.complete();
 }
-bool fixed_children(const rs_fold& source,uint64_t id,uint64_t (&children)[2],uint64_t& count,error& err) noexcept {
-  const auto* node=source.node(id);
-  if(!node)return fail(err,errc::invalid_graph,id,"RS chart snapshot form is unavailable");
-  if(node->logical_leaf!=none){count=0;return true;}
-  if(node->partition_count!=1)return fail(err,errc::unsupported,id,"RS chart snapshot needs fixed binary forms");
-  const auto* partition=source.partition(node->partitions_begin);
-  if(!partition||partition->slot_count!=2)return fail(err,errc::unsupported,id,"RS chart snapshot form is not binary");
-  for(unsigned s=0;s<2;++s){
-    const auto* slot=source.slot(partition->slots_begin+s);
-    if(!slot||slot->alternative_count!=1)return fail(err,errc::unsupported,id,"RS chart snapshot has form choices");
-    children[s]=source.alternative(slot->alternatives_begin);
-    if(children[s]>=id)return fail(err,errc::invalid_graph,id,"RS chart snapshot child order is invalid");
-  }
-  count=2;return true;
-}
-// The schema body below is compiled once for old chart and new builder
-// archives. Each local binding preserves its own exact phase/I/O semantics.
-struct identity_meter {
-  rs_chart_identity_detail::codec& binding;error& err;
-  struct {uint64_t identity_work{};} report;
-  bool take(uint64_t amount,uint64_t&) noexcept {return binding.take(binding.context,amount);}
-};
-struct identity_stream {
-  rs_chart_identity_detail::codec& binding;identity_meter meter;
-  explicit identity_stream(rs_chart_identity_detail::codec& b) noexcept:binding{b},meter{b,*b.problem,{}}{}
-  bool number(uint64_t& value,uint64_t&) noexcept {return binding.number(binding.context,value);}
-  bool same(uint64_t value,uint64_t&) noexcept {return binding.same(binding.context,value);}
-  bool bytes(byte_view value,uint64_t&) noexcept {return binding.bytes(binding.context,value);}
-  bool named(byte_view value) noexcept {return binding.named(binding.context,value);}
-  bool complete() noexcept {return binding.complete(binding.context);}
-};
-bool same_tree(const rs_fold& a,const rs_fold& b,identity_meter& meter) noexcept {
-  if(a.node_count()!=b.node_count()||a.root()!=b.root())return fail(meter.err,errc::malformed,0,"RS chart alias tree dimensions differ");
-  for(uint64_t id=0;id<a.node_count();++id){
-    if(!meter.take(1,meter.report.identity_work))return false;
-    uint64_t ac[2]{},bc[2]{},an{},bn{};
-    if(!fixed_children(a,id,ac,an,meter.err)||!fixed_children(b,id,bc,bn,meter.err))return false;
-    if(a.node(id)->logical_leaf!=b.node(id)->logical_leaf||an!=bn)
-      return fail(meter.err,errc::malformed,id,"RS chart alias tree form differs");
-    for(uint64_t c=0;c<an;++c){if(!meter.take(1,meter.report.identity_work))return false;
-      if(ac[c]!=bc[c])return fail(meter.err,errc::malformed,id,"RS chart alias source coordinates differ");}
-  }
-  return true;
-}
-bool observation_identity(identity_stream& wire,const rs_fold& source) noexcept {
-  auto& phase=wire.meter.report.identity_work;const auto& observations=source.observations();
-  if(!wire.same(observations.leaf_count(),phase)||!wire.same(observations.site_count(),phase)||
-     !wire.same(observations.class_count(),phase)||!wire.named(observations.reference_identity()))return false;
-  for(uint64_t i=0;i<observations.leaf_count();++i)if(!wire.named(source.name(i)))return false;
-  for(uint64_t site=1;site<=observations.site_count();++site){
-    if(!wire.meter.take(1,phase))return false;
-    const auto* cls=observations.class_info(observations.site_class(site));
-    if(!cls||cls->reference>3)return fail(wire.meter.err,errc::invalid_graph,site,"RS chart reference site is invalid");
-    const uint8_t state=cls->reference;if(!wire.bytes({&state,1},phase))return false;
-  }
-  for(uint64_t site=1;site<=observations.site_count();++site){
-    const auto cls=observations.site_class(site);
-    if(cls>=observations.class_count())return fail(wire.meter.err,errc::invalid_graph,site,"RS chart site class is invalid");
-    if(!wire.same(cls,phase))return false;
-  }
-  uint64_t sites{};
-  for(uint64_t c=0;c<observations.class_count();++c){
-    const auto* cls=observations.class_info(c);
-    if(!cls||!cls->weight||cls->reference>3||!cls->representative_site||cls->representative_site>observations.site_count()||
-       !checked_add(sites,cls->weight,sites))return fail(wire.meter.err,errc::invalid_graph,c,"RS chart class record is invalid");
-    if(!wire.same(cls->representative_site,phase)||!wire.same(cls->weight,phase)||!wire.same(cls->reference,phase))return false;
-    for(uint64_t leaf=0;leaf<observations.leaf_count();++leaf){
-      uint8_t mask{};
-      if(!wire.meter.take(1,phase)||!source.mask(leaf,cls->representative_site,mask,wire.meter.err))return false;
-      if(!mask||mask>15)return fail(wire.meter.err,errc::invalid_graph,leaf,"RS chart class mask is invalid");
-      if(!wire.bytes({&mask,1},phase))return false;
-    }
-  }
-  return sites==observations.site_count()||fail(wire.meter.err,errc::invalid_graph,sites,"RS chart pattern weights do not conserve sites");
-}
-bool snapshot_identity(identity_stream& wire,const rs_fold* const* sources,size_t count,uint64_t* aliases) noexcept {
-  auto& phase=wire.meter.report.identity_work;
-  if(!wire.same(count,phase))return false;
-  for(size_t i=0;i<count;++i){
-    if(!wire.number(aliases[i],phase))return false;
-    if(aliases[i]>i||aliases[size_t(aliases[i])]!=aliases[i])
-      return fail(wire.meter.err,errc::malformed,i,"RS chart alias representative is not canonical");
-  }
-  if(!observation_identity(wire,*sources[0]))return false;
-  for(size_t s=0;s<count;++s){
-    const auto& source=*sources[s];
-    if(!wire.same(source.node_count(),phase)||!wire.same(source.root(),phase))return false;
-    for(uint64_t id=0;id<source.node_count();++id){
-      uint64_t child[2]{},children{};
-      if(!wire.meter.take(1,phase)||!fixed_children(source,id,child,children,wire.meter.err)||
-         !wire.same(source.node(id)->logical_leaf,phase)||!wire.same(children,phase))return false;
-      for(uint64_t c=0;c<children;++c)if(!wire.same(child[c],phase))return false;
-    }
-  }
-  // Alias qualification never becomes authority before every source's exact
-  // saved topology and observation compatibility have been checked.
-  for(size_t i=0;i<count;++i)if(aliases[i]!=i&&!same_tree(*sources[i],*sources[size_t(aliases[i])],wire.meter))return false;
-  return wire.complete();
-}
 bool snapshot_payload(codec& wire,const rs_fold* const* sources,size_t count,uint64_t* aliases) noexcept {
   rs_chart_identity_detail::codec binding{
     &wire,&wire.meter.err,
@@ -611,14 +529,6 @@ struct report_scope {
     report.copy_bytes=total;report.io_peak_bytes=budgets[0]->peak();report.domain_peak_bytes=budgets[1]->peak();report.query_peak_bytes=budgets[2]->peak();
   }
 };
-}
-
-bool rs_chart_identity_detail::snapshot(rs_chart_identity_detail::codec binding,const rs_fold* const* sources,
-    size_t count,uint64_t* aliases) noexcept {
-  if(!binding.problem)return false;
-  if(!binding.context||!binding.number||!binding.same||!binding.bytes||!binding.named||!binding.take||!binding.complete||
-      !count||!sources||!aliases)return fail(*binding.problem,errc::invalid_graph,0,"invalid RS chart identity codec binding");
-  identity_stream wire{binding};return snapshot_identity(wire,sources,count,aliases);
 }
 
 bool rs_chart_session::checkpoint(const char* path,memory_budget& io,rs_chart_persistence_limits limits,

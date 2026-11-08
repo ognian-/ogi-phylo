@@ -14,4 +14,6 @@ struct codec {
   bool (*complete)(void*) noexcept{};
 };
 bool snapshot(codec,const rs_fold* const*,size_t,uint64_t*) noexcept;
+// Conditional-builder version2 only. Legacy callers keep the dense schema.
+bool snapshot_compact(codec,const rs_fold* const*,size_t,uint64_t*) noexcept;
 }

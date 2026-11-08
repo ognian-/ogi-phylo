@@ -3,7 +3,9 @@
 namespace ogi_phylo::larch3 {
 bool workspace::rs_score(object_handle handle,rs_limits limits,resident_rs_score_report& report,error& err) noexcept {
   report={};report.source=handle;
+  report.requested_work=limits.max_work;
   if(limits.max_work>options_.max_node_site_work)limits.max_work=options_.max_node_site_work;
+  report.effective_work=limits.max_work;
   struct timer {uint64_t& out;uint64_t start{clock_ns()};~timer(){out=clock_ns()-start;}} elapsed{report.total_ns};
   const auto* source=graph_view(handle,err);if(!source)return false;
   if(objects_[handle.slot].kind!=object_kind::loaded_dag){

@@ -855,6 +855,14 @@ constexpr clause rs_clauses[]{
   {rs_matches[12],3,uint16_t(object_action::fixed_two_names),0,{},false,true,0}
 };
 constexpr semantic_description rs_meaning{inputs,2,rs_clauses,13,command_key,ckit::fact_domain::semantic};
+constexpr predicate score_work_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,0},
+  {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_score)},{0,5,__UINT64_MAX__,1}
+};
+constexpr clause score_work_clauses[]{
+  {score_work_matches,4,uint16_t(object_action::one_name),0,{},false,true,0}
+};
+constexpr semantic_description score_work_meaning{inputs,2,score_work_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_part_bank_file_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
    {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint)}},
@@ -1505,6 +1513,7 @@ ckit::grammar::semantic_description const& object_command_semantics() noexcept {
   return object_meaning;
 }
 ckit::grammar::semantic_description const& rs_command_semantics() noexcept {return rs_meaning;}
+ckit::grammar::semantic_description const& rs_score_work_semantics() noexcept {return score_work_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_file_semantics() noexcept {return rs_part_bank_file_meaning;}
 ckit::grammar::semantic_description const& rs_part_bank_checkpoint_work_semantics() noexcept {return bank_checkpoint_work_meaning;}
 ckit::grammar::semantic_description const& text_import_semantics() noexcept {return import_meaning;}

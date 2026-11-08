@@ -4,7 +4,7 @@
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi/io/binary_cursor.hpp>
-#include <ogi/io/owned_readonly_file.hpp>
+#include <ogi/io/bounded_readonly_mapping.hpp>
 #include <ogi/fnv1a.hpp>
 
 namespace ogi_phylo {
@@ -159,34 +159,52 @@ bool shapes_payload(io_wire& wire,const rs_chart_builder_detail::version& versio
   }
   return wire.complete();
 }
-struct mapping_charge {
-  memory_budget* owner{};uint64_t bytes{};
-  ~mapping_charge(){release();}
-  void release() noexcept {if(owner){owner->uncharge(bytes);owner=nullptr;bytes=0;}}
-};
 struct archive_input {
-  memory_budget& io;mapping_charge charge;ogi::io::owned_readonly_file file;
+  ogi::io::bounded_readonly_mapping file;
+  memory_budget& io;
   explicit archive_input(memory_budget& memory) noexcept:io{memory}{}
+  bool failure(error& err) const noexcept {
+    using problem=ogi::io::readonly_mapping_error;
+    const auto result=file.failure();
+    switch(result.code) {
+      case problem::progress:case problem::charge:return false;
+      case problem::invalid_file:return fail(err,errc::malformed,0,"retained chart restore needs a plain regular file");
+      case problem::byte_limit:case problem::address_space:
+        return fail(err,errc::resource_limit,file.status().bytes,"retained chart manifest byte cap reached");
+      case problem::truncated:return fail(err,errc::malformed,0,"retained chart manifest is truncated");
+      case problem::file:
+        switch(result.operation) {
+          case ogi::io::owned_readonly_file_operation::inspect:
+            return fail(err,errc::io,0,"cannot inspect retained chart manifest");
+          case ogi::io::owned_readonly_file_operation::map:
+            return fail(err,errc::io,0,"cannot map retained chart manifest");
+          default:break;
+        }
+        break;
+      default:break;
+    }
+    return fail(err,errc::io,0,"cannot open retained chart manifest");
+  }
   bool open(const char* path,io_meter& meter) noexcept {
-    if(!meter.take(1,meter.report.structure_work))return false;
-    if(file.open_readonly(path,true))return fail(meter.err,errc::io,0,"cannot open retained chart manifest");
-    ogi::io::readonly_file_status status{};
-    if(!meter.take(1,meter.report.structure_work))return false;
-    if(file.inspect(status))return fail(meter.err,errc::io,0,"cannot inspect retained chart manifest");
-    meter.report.bytes=status.bytes;
-    if(!status.regular||status.negative_size)return fail(meter.err,errc::malformed,0,"retained chart restore needs a plain regular file");
-    if(status.bytes>meter.limits.max_bytes||status.bytes>__SIZE_MAX__)
-      return fail(meter.err,errc::resource_limit,status.bytes,"retained chart manifest byte cap reached");
-    if(status.bytes<120)return fail(meter.err,errc::malformed,0,"retained chart manifest is truncated");
-    if(!io.charge(status.bytes,meter.err))return false;
-    charge.owner=&io;charge.bytes=status.bytes;
-    if(!meter.take(1,meter.report.structure_work))return false;
-    if(file.map_readonly(size_t(status.bytes)))return fail(meter.err,errc::io,0,"cannot map retained chart manifest");
-    meter.report.mapped_bytes=status.bytes;return true;
+    struct request {memory_budget& io;io_meter& meter;} context{io,meter};
+    const auto result=file.open(path,{120,meter.limits.max_bytes},{&context,
+      [](void* p,ogi::io::readonly_mapping_step) noexcept {
+        auto& value=*static_cast<request*>(p);
+        return value.meter.take(1,value.meter.report.structure_work);
+      },
+      [](void* p,size_t bytes) noexcept {
+        auto& value=*static_cast<request*>(p);return value.io.charge(bytes,value.meter.err);
+      },
+      [](void* p,ogi::io::readonly_file_status status) noexcept {
+        static_cast<request*>(p)->meter.report.bytes=status.bytes;
+      },ogi::io::readonly_mapping_observation::inspected},
+      {&io,[](void* p,size_t bytes) noexcept {static_cast<memory_budget*>(p)->uncharge(bytes);}});
+    if(result!=ogi::io::readonly_mapping_error::none)return failure(meter.err);
+    meter.report.mapped_bytes=file.status().bytes;return true;
   }
   bool finish(error& err) noexcept {
-    if(file.finish())return fail(err,errc::io,0,"cannot retire retained chart manifest mapping or descriptor");
-    charge.release();return true;
+    if(file.finish()!=ogi::io::readonly_mapping_error::none)return fail(err,errc::io,0,"cannot retire retained chart manifest mapping or descriptor");
+    return true;
   }
 };
 bool decode_sections(archive_input& input,byte_view (&sections)[4],io_meter& meter) noexcept {
