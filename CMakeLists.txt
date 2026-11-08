@@ -1523,3 +1523,25 @@ target_link_libraries(startmat361_adapter PRIVATE ogi_larch3)
 # originals for conditional chart/session/accumulation and retained chart/session,
 # including their exact old wire/WORK assertions. New fixtures do not replace them.
 endif()
+
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  set(APP362_ORIGINALS "${CMAKE_CURRENT_SOURCE_DIR}/tests/app362")
+  add_executable(test_app362_trajectory "${APP362_ORIGINALS}/test_app362_trajectory.cpp")
+  target_include_directories(test_app362_trajectory PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  target_link_libraries(test_app362_trajectory PRIVATE ogi_larch3)
+  target_link_options(test_app362_trajectory PRIVATE "LINKER:--wrap=malloc")
+  add_test(NAME app362_trajectory COMMAND test_app362_trajectory)
+  set_tests_properties(app362_trajectory PROPERTIES RUN_SERIAL TRUE TIMEOUT 1200)
+
+  add_test(NAME app362_trajectory_cli COMMAND "${Python3_EXECUTABLE}"
+    "${APP362_ORIGINALS}/test_app362_trajectory_cli.py"
+    --larch3 "$<TARGET_FILE:larch3>" --fixture "$<TARGET_FILE:test_app362_trajectory>"
+    --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  set_tests_properties(app362_trajectory_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
+
+  add_executable(test_app362_total_ties "${APP362_ORIGINALS}/test_app362_total_ties.cpp")
+  target_include_directories(test_app362_total_ties PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  target_link_libraries(test_app362_total_ties PRIVATE ogi_phylo)
+  add_test(NAME app362_total_ties COMMAND test_app362_total_ties)
+  set_tests_properties(app362_total_ties PROPERTIES RUN_SERIAL TRUE TIMEOUT 120)
+endif()
