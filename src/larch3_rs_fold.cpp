@@ -650,7 +650,7 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
       report.context=cache.context_metrics;report.context.work=0;
       report.preparation=cache.preparation_metrics;report.preparation.work=0;state.context_reused=true;
       report.preparation.patterns.classification_work=report.preparation.patterns.mask_reads=report.preparation.patterns.copy_bytes=0;
-      report.preparation.patterns.reused=report.preparation.patterns.enabled&&report.preparation.patterns.prepared;
+      report.preparation.patterns.reused=report.preparation.patterns.prepared;
     }else{
       cache.clear();
       const bool contextual=context.initialize(*source,report.part_cut,context_memory,scratch,remaining(),report.context,err);

@@ -75,7 +75,7 @@ struct rs_local_spr::state {
   }
   rs_local_spr_pattern_metrics pattern_observation() const noexcept {
     auto out=metrics.patterns;out.classification_work=out.mask_reads=out.copy_bytes=0;
-    out.reused=out.enabled&&out.prepared;return out;
+    out.reused=out.prepared;return out;
   }
   bool prepare_patterns(const rs_fold& source,uint64_t classes,meter& work,
       rs_local_spr_pattern_metrics& out) noexcept {
@@ -619,7 +619,7 @@ rs_local_spr::~rs_local_spr(){if(data_){data_->~state();memory_->deallocate(data
 bool rs_local_spr::usable() const noexcept{return data_&&data_->ready;}
 bool rs_local_spr::inspect(rs_local_spr_preparation_metrics& report,error& err) const noexcept {
   report={};err={};if(!usable())return fail(err,errc::invalid_graph,0,"RS local SPR problem is unavailable");
-  report=data_->metrics;return true;
+  report=data_->metrics;report.patterns=data_->pattern_observation();return true;
 }
 bool rs_local_spr::active_class_at(uint64_t ordinal,uint64_t& global_class,error& err) const noexcept {
   err={};
@@ -1036,7 +1036,7 @@ rs_local_spr_outcome rs_locus_trajectory_detail::access::multistart(rs_local_spr
     phase_charge phase{report.work,report.start_work};auto initial=limits.local;initial.kernel=remaining();
     const bool built=working.initialize_selected(original.context,nullptr,0,false,control,*original.scratch,
       initial,working_preparation,err,&original);
-    report.patterns=working_preparation.patterns;
+    if(built)report.patterns=working.data_->pattern_observation();
     report.cancelled=report.cancelled||working_preparation.cancelled;
     if(!consume(working_preparation.work)||!built)return report.outcome;
   }
