@@ -1,5 +1,19 @@
 # ogi-phylo / larch 3 development plan
 
+## C328/App360: exact protected-clade local multistart and round
+
+Prepared protected local SPR and the authored seven-argument round preserve exact marked
+PLAN/primary/strict-child sets while reusing numerical and transaction/rebase leaves.
+Runtime and bounded science gates pass, including all 14,966 patterns, three
+original-observation/Sankoff witnesses, paired restores and fresh explicit-budget
+scores. Finish closing audit/local commits before selecting a successor. Concrete
+candidates are the protected builder's actual 501,730,670-byte identity section/default
+64MiB failure/external 512MiB override and 503MB wire cost, plus explicit CLI
+operation-budget friction (RS default 100m despite global 3e11; existing API explicit
+3e11 succeeds). Preserve exact masks/full context/budget/retirement laws; do not presume
+larger ordinary defaults. No C329 scope, unrestricted optimum, timing win or biological
+improvement is claimed.
+
 ## C327 / App359 — chainable local rounds with cold adoption refresh
 
 Authored `rs_locus_round` chains explicitly selected loci through local

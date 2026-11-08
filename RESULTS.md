@@ -1,5 +1,21 @@
 # ogi-phylo campaign results
 
+## C328/App360: protected local search composed with existing verified transactions
+
+Production `e60f11a` plus reporting repair `dc920e0` binds exact member constraints and
+reuses one compiled preservation predicate, scorer and transaction. App95 passes
+Release/ASan/nonrecovering UBSan within each 305-parent checkpoint. Protected completes
+two starts/476 moves with one neutral donor; unprotected hits 512 trials in its second
+start. Three hashes preserve 987,965,217 original masks and independently score
+59918/UA2. Both fresh paired restores pass integrity/snapshot checks and zero-prefix
+generic queries; owned 14966-class 59918/UA2 checkpoints survive owner retirement and
+main budgets drain to 0. One new process/three fresh workspaces scores all payloads via
+existing explicit 3e11 API (91.46s), with 29903sites/33039leaves/14966classes after raw
+retirement and full fold/workspace drain. CLI 100m failure is preserved; production
+defaults remain. All bounded runtime/science gates pass; closing audit/commits await
+Root. Inner-SPR resumption, cross-file atomicity, per-class vector comparison, full RS
+and non-ML/NN parity remain unfinished.
+
 ## C327 / App359 — verified two-locus chaining and transactional refresh
 
 The new local round shares endpoint admission/staging, exact-member remapping

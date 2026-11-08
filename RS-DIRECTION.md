@@ -1,5 +1,45 @@
 # Larch 3 RS implementation direction
 
+## C328 / App360 — protected local search and verified STARTMAT checkpoints
+
+Prepared local SPR, deterministic multistart and the authored seven-argument
+protected round now preserve exact complete member sets for every marked PLAN
+clade, the primary and strict primary children. Rebuild protected ancestry after
+topology changes and filter legal pairs before the existing full-pattern scorer.
+Cache identity includes the actual context, constraints and topology. Keep
+raw-empty, no-eligible, eligible plateau and interrupted search distinct.
+
+Matched STARTMAT runs cover all 14,966 weighted patterns and 33,039 leaves in a
+12-leaf part with a genuine three-leaf inside constraint. Protected search
+completes 234+242 eligible moves; unprotected search reaches its shared 512-trial
+limit after 358+154 moves and remains incomplete. Both retain TOTAL 59918 / UA 2
+without carrier adoption. These are local-domain results, not global convergence
+or a timing/biological improvement claim.
+
+Three distinct payloads covering nine exact-byte saved aliases pass original
+MAT/reference observation checks, independent whole Sankoff and fresh API
+reload/score with original inputs retired. Both BANK/builder pairs restore their
+exact snapshots and retain owned checkpoints after owner retirement. Their
+generic queries complete with zero new prefixes; this does not resume the local
+SPR history. Keep those two kinds of continuation separate.
+
+The protected builder's 501,730,670-byte strict-identity section required an
+external 512 MiB section override after the ordinary 64 MiB limit stopped it.
+Examine exact identity representation and persistence costs while preserving
+full observations, equality, budgets and retirement. The script score command's
+separate default WORK also stopped the large reload; the existing public API
+completed it with the selected explicit WORK3e11. Budget transport through the
+scripting line is a concrete usability gap. Neither observation presumes larger
+production defaults. Parallel starts, durable inner continuation, restored-carrier
+naming, full RS/scaling and non-ML/NN parity remain unfinished.
+
+All runtime/scientific gates pass; closing credit is recorded by the actual
+ledger after documents and audit. No successor is selected here.
+[Account](../ckit/CAMPAIGN-328.md),
+[qualification](../ogi-phylo-results/campaign328-larch360.xkeeyumq/qualification.json),
+[science](../ogi-phylo-results/campaign328-larch360.xkeeyumq/science-result.json),
+[actual ledger](../ogi-phylo-results/ten324-state.json).
+
 ## C327 / App359 — explicit outer rounds now compose
 
 Local multistart can feed a strict verified adoption, exact primary/all-marked
