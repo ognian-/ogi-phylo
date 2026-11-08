@@ -1,7 +1,11 @@
 #include "rs_fold_internal.hpp"
+#include "rs_locus_trajectory_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
+memory_budget* rs_locus_trajectory_detail::access::backing_memory(const rs_fold& value) noexcept {
+  return value.storage_?value.storage_->memory_:nullptr;
+}
 namespace {
 bool consume(rs_limits limits,rs_fold_metrics& report,uint64_t count,error& err) noexcept {
   if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS fold work limit reached");

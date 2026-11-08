@@ -1,5 +1,6 @@
 #include <ogi_phylo/larch3_workspace.hpp>
 #include "radius_spr_internal.hpp"
+#include "staged_graph_output.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -53,22 +54,10 @@ struct final_lanes {
     controller.deallocate(extra);
   }
 };
-struct private_output {
-  memory_budget& main;resident_spr_checkpoint_report& report;
-  memory_budget* budget{};graph* value{};
-  ~private_output(){clear();}
-  bool create(uint64_t limit,error& err) noexcept {
-    auto* allocation=main.allocate(sizeof(memory_budget),err);if(!allocation)return false;
-    budget=::new(allocation)memory_budget{limit};
-    allocation=main.allocate(sizeof(graph),err);if(!allocation)return false;
-    value=::new(allocation)graph{};return true;
-  }
-  void clear() noexcept {
-    if(value){value->~graph();main.deallocate(value);value=nullptr;}
-    if(budget){report.output=metrics(*budget);budget->~memory_budget();main.deallocate(budget);budget=nullptr;}
-  }
-  void release() noexcept {report.output=metrics(*budget);value=nullptr;budget=nullptr;}
-};
+void observe_output(void* context,detail::staged_graph_observation phase,const memory_budget& budget) noexcept {
+  if(phase!=detail::staged_graph_observation::before_cleanup)
+    static_cast<resident_spr_checkpoint_report*>(context)->output=metrics(budget);
+}
 }
 
 bool workspace::spr_checkpoint(const char* destination,object_handle source_handle,
@@ -141,7 +130,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
   lane_memory memories[4]{{options_.working_bytes,options_.score_bytes},
     {options_.working_bytes,options_.score_bytes},{options_.working_bytes,options_.score_bytes},
     {options_.working_bytes,options_.score_bytes}};
-  private_output staged{*memory_,report};report.output.limit_bytes=options_.output_bytes;
+  detail::staged_graph_output staged{*memory_,{&report,observe_output}};report.output.limit_bytes=options_.output_bytes;
   const bool completed=[&]() noexcept {
     working_tree workers[4]{};radius_spr_parallel_lane lanes[4]{};
     for(uint32_t i=0;i<options_.workers;++i)
@@ -197,9 +186,9 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       if(!replay.committed)return fail(err,errc::invalid_graph,0,"SPR checkpoint replay did not commit privately");
     }
     if(!staged.create(options_.output_bytes,err))return false;
-    graph projection{};working_fitch_job fit{};fit.input=&main;fit.memory=staged.budget;
-    fit.options=graph_options(staged.budget,*source,options_);fit.algorithm=job.algorithm;
-    fit.mode=working_fitch_mode::compact_snapshot;fit.projection=&projection;fit.output=staged.value;
+    graph projection{};working_fitch_job fit{};fit.input=&main;fit.memory=staged.budget();
+    fit.options=graph_options(staged.budget(),*source,options_);fit.algorithm=job.algorithm;
+    fit.mode=working_fitch_mode::compact_snapshot;fit.projection=&projection;fit.output=staged.value();
     bool verified{};
     if(final_count>1){
       final_lanes final{controller,report};
@@ -228,8 +217,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before publication");
     }
     auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);
-    object.value=staged.value;object.private_budget=staged.budget;object.kind=object_kind::fitch_tree;object.load_number=0;
-    const object_handle published{slot,object.generation,this};staged.release();
+    object.value=staged.value();object.private_budget=staged.budget();object.kind=object_kind::fitch_tree;object.load_number=0;
+    const object_handle published{slot,object.generation,this};(void)staged.detach();
     report.result=published;report.published=true;result=published;return true;
   }();
   staged.clear();report.controller=metrics(controller);report.main_working=metrics(main_memory);

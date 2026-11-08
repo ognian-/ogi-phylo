@@ -5,6 +5,7 @@
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
+namespace rs_locus_trajectory_detail {struct access;}
 namespace rs_chart_session_detail {struct core;struct batch;}
 namespace rs_chart_execution_detail {struct lane;}
 namespace rs_chart_builder_detail {struct version;}
@@ -232,6 +233,7 @@ struct rs_joint_metrics {
 // successful initialization. The private budget outlives this owner and scores
 // are serial operations on that budget.
 class rs_fold {
+  friend struct rs_locus_trajectory_detail::access;
   friend class rs_local_spr;
   friend class rs_chart_builder;
   friend struct rs_chart_builder_detail::version;

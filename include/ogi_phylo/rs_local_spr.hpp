@@ -55,6 +55,7 @@ struct rs_local_spr_metrics {
 // shared context is created by pair scoring. All global weighted classes stay
 // in scope; contextual TOTAL alone grants no witness-UA authority.
 class rs_local_spr {
+  friend struct rs_locus_trajectory_detail::access;
   struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
   friend rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr&,uint64_t,
       memory_budget&,const load_options&,rs_local_spr_search_limits,

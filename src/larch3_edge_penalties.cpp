@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3_workspace.hpp>
+#include "staged_graph_output.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -49,24 +50,10 @@ bool emit_rows(const graph& source,const buffer<record_edge_score>& rows,edge_pe
   }
   return true;
 }
-struct private_output {
-  memory_budget& main;resident_edge_penalty_report& report;
-  memory_budget* budget{};graph* value{};
-  ~private_output(){clear();}
-  bool create(uint64_t limit,error& err) noexcept {
-    auto* allocation=main.allocate(sizeof(memory_budget),err);if(!allocation)return false;
-    budget=::new(allocation)memory_budget{limit};
-    allocation=main.allocate(sizeof(graph),err);if(!allocation)return false;
-    value=::new(allocation)graph{};return true;
-  }
-  void clear() noexcept {
-    if(value){value->~graph();main.deallocate(value);value=nullptr;}
-    if(budget){
-      report.output=budget_metrics(*budget);budget->~memory_budget();main.deallocate(budget);budget=nullptr;
-    }
-  }
-  void release() noexcept {report.output=budget_metrics(*budget);value=nullptr;budget=nullptr;}
-};
+void observe_output(void* context,detail::staged_graph_observation phase,const memory_budget& budget) noexcept {
+  if(phase!=detail::staged_graph_observation::before_cleanup)
+    static_cast<resident_edge_penalty_report*>(context)->output=budget_metrics(budget);
+}
 }
 
 bool workspace::edge_penalties(object_handle source_handle,edge_penalty_consumer consumer,
@@ -114,7 +101,7 @@ bool workspace::penalty_graph(const char* destination,object_handle source_handl
     report.cancelled=true;return fail(err,errc::unsupported,0,"edge-penalty projection cancelled at a synchronous boundary");
   }
   memory_budget controller{options_.controller_bytes},query{options_.score_bytes};
-  private_output staged{*memory_,report};report.output.limit_bytes=options_.output_bytes;
+  detail::staged_graph_output staged{*memory_,{&report,observe_output}};report.output.limit_bytes=options_.output_bytes;
   const bool completed=[&]() noexcept {
     minimum_mutation_plan plan{};buffer<record_edge_score> rows{query};
     const auto preparation=graph_options(controller,*source,options_);
@@ -123,8 +110,8 @@ bool workspace::penalty_graph(const char* destination,object_handle source_handl
       report.cancelled=report.preparation.cancelled;return false;
     }
     if(!staged.create(options_.output_bytes,err))return false;
-    const auto planned_output=graph_options(*staged.budget,*source,options_);
-    const bool projected=plan.penalty_graph(*staged.value,planned_output,query,rows,
+    const auto planned_output=graph_options(*staged.budget(),*source,options_);
+    const bool projected=plan.penalty_graph(*staged.value(),planned_output,query,rows,
       report.projection,err,options_.cancellation);
     report.analysis=report.projection.analysis;report.analyzed=report.analysis.complete;
     report.cancelled=report.projection.cancelled;
@@ -133,9 +120,9 @@ bool workspace::penalty_graph(const char* destination,object_handle source_handl
       report.cancelled=true;return fail(err,errc::unsupported,0,"edge-penalty projection cancelled before publication");
     }
     auto& object=objects_[slot];memcpy(object.name,copied_name,strlen(copied_name)+1);
-    object.value=staged.value;object.private_budget=staged.budget;
+    object.value=staged.value();object.private_budget=staged.budget();
     object.kind=object_kind::loaded_dag;object.load_number=0;
-    const object_handle published{slot,object.generation,this};staged.release();
+    const object_handle published{slot,object.generation,this};(void)staged.detach();
     report.result=published;report.published=true;output=published;
     // Publication is atomic and complete. An external consumer failure cannot
     // roll back that owner, and reports retain the actual accepted row prefix.

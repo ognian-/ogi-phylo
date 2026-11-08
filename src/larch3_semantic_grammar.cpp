@@ -349,6 +349,19 @@ constexpr clause rs_locus_search_clauses[]{
   {rs_locus_round_protected_matches,5,uint16_t(expression_action::sampled_round_names),0,{},false,true,0}
 };
 constexpr semantic_description rs_locus_search_meaning{inputs,2,rs_locus_search_clauses,3,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_locus_trajectory_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_trajectory)},
+  {0,5,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,0}
+};
+constexpr predicate rs_part_bank_carrier_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_carrier)},
+  {0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause rs_locus_trajectory_clauses[]{
+  {rs_locus_trajectory_matches,4,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {rs_part_bank_carrier_matches,4,uint16_t(expression_action::bank_two_names),0,{},false,true,0}
+};
+constexpr semantic_description rs_locus_trajectory_meaning{inputs,2,rs_locus_trajectory_clauses,2,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_scaffold_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_scaffold_bounds)},
   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}
@@ -1440,6 +1453,17 @@ ckit::grammar::semantic_description const& rs_sampled_search_semantics() noexcep
 ckit::grammar::semantic_description const& rs_sampled_search_continue_semantics() noexcept {return rs_sampled_search_continue_meaning;}
 ckit::grammar::semantic_description const& rs_locus_spr_semantics() noexcept {return rs_locus_spr_meaning;}
 ckit::grammar::semantic_description const& rs_locus_search_semantics() noexcept {return rs_locus_search_meaning;}
+ckit::grammar::semantic_description const& rs_locus_trajectory_semantics() noexcept {return rs_locus_trajectory_meaning;}
+const char* rs_locus_trajectory_number_error(size_t source_order,uint64_t value) noexcept {
+  struct rule {size_t source_order;uint64_t minimum,maximum;const char* message;};
+  static constexpr rule rules[]{
+    {1,1,16,"RS locus trajectory LOCI must be 1..16"},
+    {2,1,16,"RS locus trajectory STARTS must be 1..16"}
+  };
+  for(const auto& entry:rules)
+    if(source_order==entry.source_order&&(value<entry.minimum||value>entry.maximum))return entry.message;
+  return nullptr;
+}
 const char* rs_locus_search_number_error(size_t source_order,uint64_t value) noexcept {
   struct rule {size_t source_order;uint64_t minimum,maximum;const char* message;};
   static constexpr rule rules[]{

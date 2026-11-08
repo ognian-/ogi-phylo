@@ -1,5 +1,6 @@
 #include <ogi_phylo/larch3_workspace.hpp>
 #include "larch3_workspace_detail.hpp"
+#include "staged_graph_output.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -23,27 +24,20 @@ resident_sample_budget budget_metrics(const memory_budget& memory) noexcept {
   return {memory.limit(),memory.current(),memory.peak(),memory.scratch_peak(),
     memory.allocation_count(),memory.tracked_copy_bytes()};
 }
-struct private_outputs {
-  memory_budget& main;resident_diverse_sample_report& report;
-  memory_budget* budgets[4]{};graph* graphs[4]{};
-  ~private_outputs(){
-    for(size_t i=0;i<4;++i){
-      if(graphs[i]){graphs[i]->~graph();main.deallocate(graphs[i]);}
-      if(budgets[i]){
-        report.jobs[i].output=budget_metrics(*budgets[i]);
-        budgets[i]->~memory_budget();main.deallocate(budgets[i]);
-      }
-    }
-  }
-  bool create(size_t i,uint64_t limit,error& err) noexcept {
-    auto* memory=main.allocate(sizeof(memory_budget),err);if(!memory)return false;
-    budgets[i]=::new(memory)memory_budget{limit};
-    memory=main.allocate(sizeof(graph),err);if(!memory)return false;
-    graphs[i]=::new(memory)graph{};return true;
-  }
-  void release(size_t i) noexcept {
-    report.jobs[i].output=budget_metrics(*budgets[i]);graphs[i]=nullptr;budgets[i]=nullptr;
-  }
+void observe_output(void* context,detail::staged_graph_observation phase,const memory_budget& budget) noexcept {
+  if(phase!=detail::staged_graph_observation::before_cleanup)
+    *static_cast<resident_sample_budget*>(context)=budget_metrics(budget);
+}
+struct ordered_outputs {
+  detail::staged_graph_output slot[4];
+  ordered_outputs(memory_budget& main,resident_diverse_sample_report& report) noexcept
+    :slot{{main,{&report.jobs[0].output,observe_output}},
+          {main,{&report.jobs[1].output,observe_output}},
+          {main,{&report.jobs[2].output,observe_output}},
+          {main,{&report.jobs[3].output,observe_output}}}{}
+  // Preserve the old ascending slot cleanup; implicit reverse destruction then
+  // finds empty managed stages and cannot observe any retired private budget.
+  ~ordered_outputs(){for(auto& output:slot)output.clear();}
 };
 }
 
@@ -103,13 +97,13 @@ bool workspace::sample_diverse_trees(const char* prefix,object_handle source_han
   };
   if(cancelled())return false;
 
-  memory_budget controller{options_.controller_bytes};private_outputs staged{*memory_,report};
+  memory_budget controller{options_.controller_bytes};ordered_outputs staged{*memory_,report};
   diverse_sampling_job jobs[4]{};
   for(size_t i=0;i<count;++i){
     report.jobs[i].output.limit_bytes=options_.output_bytes;
-    if(!staged.create(i,options_.output_bytes,err))return false;
-    jobs[i].output=staged.graphs[i];
-    jobs[i].options={.memory=staged.budgets[i],.storage=options_.storage,.workers=options_.workers,
+    if(!staged.slot[i].create(options_.output_bytes,err))return false;
+    jobs[i].output=staged.slot[i].value();
+    jobs[i].options={.memory=staged.slot[i].budget(),.storage=options_.storage,.workers=options_.workers,
       .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
       .root_boundary={&source->genome_storage,source->nodes[source->root].genome}};
   }
@@ -138,7 +132,7 @@ bool workspace::sample_diverse_trees(const char* prefix,object_handle source_han
   if(selected>count||report.extraction.completed_outputs!=selected)
     return fail(err,errc::invalid_graph,0,"diverse extraction completion count disagrees with selection");
   for(size_t i=0;i<selected;++i)
-    if(!jobs[i].complete||!staged.graphs[i]->finalized)
+    if(!jobs[i].complete||!staged.slot[i].value()->finalized)
       return fail(err,errc::invalid_graph,i,"diverse extraction returned an incomplete selected owner");
 
   // All native work has drained. Publish only selected owners in one commit;
@@ -146,9 +140,9 @@ bool workspace::sample_diverse_trees(const char* prefix,object_handle source_han
   object_handle committed[4]{};
   for(size_t i=0;i<selected;++i){
     auto& object=objects_[slots[i]];memcpy(object.name,names[i],length+3);
-    object.value=staged.graphs[i];object.private_budget=staged.budgets[i];
+    object.value=staged.slot[i].value();object.private_budget=staged.slot[i].budget();
     object.kind=object_kind::fitch_tree;object.load_number=0;
-    committed[i]={slots[i],object.generation,this};staged.release(i);
+    committed[i]={slots[i],object.generation,this};(void)staged.slot[i].detach();
   }
   report.published=selected;report.completed=true;
   for(size_t i=0;i<selected;++i)outputs[i]=committed[i];

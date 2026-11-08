@@ -5,6 +5,7 @@
 #include "larch3_rs_conditional_internal.hpp"
 #include "larch3_rs_anchor_internal.hpp"
 #include "rs_clade_remap_internal.hpp"
+#include "rs_locus_trajectory_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi_phylo/input.hpp>
@@ -406,6 +407,63 @@ struct workspace::rs_part_bank_owner {
     if(incoming&&!pin(*incoming,incoming_objective?*incoming_objective:verified_whole{}))return false;
     return prepare(*staged,previous,incoming,kernel,query,report,err,policy);
   }
+  void observe(const version& active,rs_part_bank_handle handle,rs_part_bank_stats& stats) const noexcept {
+    stats={};stats.handle=handle;stats.mode=mode;stats.version=active.number;stats.anchor_cut=active.cut;
+    stats.donor_count=active.donors.size();stats.family=active.metrics;stats.controller=budget_metrics(controller);
+    stats.owned_bytes=controller.current();stats.reserved_bytes=controller.limit();
+    stats.cursor_available=cursor_available;stats.next_rng_state=next_rng_state;stats.lineage_rounds=lineage_rounds;
+  }
+  bool describe(const version& current,detail::conditional_bank_binding& value,error& err) const noexcept {
+    if(mode!=rs_part_bank_mode::strict&&mode!=rs_part_bank_mode::partitioned)
+      return fail(err,errc::unsupported,0,"conditional accumulation BANK mode is unsupported");
+    uint64_t child[2]{};if(!fixed_children(current.carrier,current.cut,child,err))return false;
+    value={limits,mode,current.number,uint64_t(current.donors.size()),controller.limit(),current.cut,{child[0],child[1]}};
+    value.primary_options[0]=current.metrics.slot_options[0];value.primary_options[1]=current.metrics.slot_options[1];
+    value.primary_derivations=current.metrics.derivations;return true;
+  }
+};
+
+// One active numerical problem and its stable provider domains. Changing the
+// immutable carrier/cut/policy/constraint descriptor retires it before rebuild.
+struct workspace::rs_locus_round_cache {
+  using context_type=::ogi_phylo::rs_context;
+  memory_budget context_memory,owner_memory,scratch,control,query;
+  rs_fold source;context_type context;rs_local_spr problem;buffer<uint64_t> protected_cuts;
+  rs_context_metrics context_metrics{};rs_local_spr_preparation_metrics preparation_metrics{};
+  uint64_t cut{__UINT64_MAX__},max_nodes{},max_moves{},max_classes{},tile{};
+  bool prepared{},protected_mode{};
+  explicit rs_locus_round_cache(const workspace_options& options) noexcept
+    :context_memory{options.working_bytes},owner_memory{options.controller_bytes},scratch{options.score_bytes},
+     control{options.controller_bytes},query{options.score_bytes},protected_cuts{query,true}{}
+  void clear() noexcept {
+    problem.~rs_local_spr();::new(static_cast<void*>(&problem)) rs_local_spr{};
+    context.~context_type();::new(static_cast<void*>(&context)) context_type{};
+    source.~rs_fold();::new(static_cast<void*>(&source)) rs_fold{};
+    protected_cuts=buffer<uint64_t>{query,true};prepared=false;cut=__UINT64_MAX__;
+  }
+  bool matches(const rs_fold& value,uint64_t part,const buffer<uint64_t>& cuts,
+      rs_local_spr_limits limits,bool protection) const noexcept {
+    if(!prepared||!source.shares_backing(value)||cut!=part||protected_mode!=protection||
+        max_nodes!=limits.max_nodes||max_moves!=limits.max_moves||max_classes!=limits.kernel.max_classes||
+        tile!=limits.kernel.tile_classes||protected_cuts.size()!=cuts.size())return false;
+    for(size_t i=0;i<cuts.size();++i)if(protected_cuts[i]!=cuts[i])return false;
+    return true;
+  }
+};
+struct workspace::rs_locus_round_state {
+  rs_part_bank_owner& bank;rs_part_bank_owner::version*& active;bool& owns_active;
+  rs_conditional_chart_builder& builder;rs_part_bank_handle bank_handle{};
+  rs_conditional_chart_builder_handle builder_handle{};rs_fold_handle source_handle{};
+  rs_part_anchor_selector selector{};
+  const rs_fold* source{};memory_budget* source_budget{};rs_locus_round_cache& cache;
+  const rs_locus_trajectory_detail::seed_witness* seed_witness{};
+  const char* destination{};uint32_t output_slot{};rs_fold_handle* public_result{};
+  rs_fold* result_value{};memory_budget* result_budget{};
+  uint64_t available_work{};
+  bool trajectory{},seed_reused{},context_reused{},verification_failed{},reserve_denied{};
+  rs_locus_round_state(rs_part_bank_owner& b,rs_part_bank_owner::version*& v,bool& own,
+      rs_conditional_chart_builder& c,rs_locus_round_cache& q) noexcept
+    :bank{b},active{v},owns_active{own},builder{c},cache{q}{}
 };
 
 struct workspace::conditional_accumulation_batch {
@@ -453,31 +511,50 @@ rs_local_spr_outcome workspace::create_rs_locus_round_protected(const char* dest
     limits,result,report.search,&report,err,true);
 }
 rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* destination,rs_fold_handle source_handle,
-    rs_conditional_chart_builder_handle builder_handle,rs_part_anchor_selector selector,uint64_t selected_slot,
-    uint64_t seed,rs_local_spr_search_limits limits,rs_fold_handle& result,
-    resident_rs_locus_search_report& report,resident_rs_locus_round_report* round,error& err,bool protected_mode) noexcept {
-  using access=rs_conditional_chart_detail::configuration_access;
+    rs_conditional_chart_builder_handle builder_handle,rs_part_anchor_selector selector,uint64_t selected_slot,uint64_t seed,
+    rs_local_spr_search_limits limits,rs_fold_handle& result,resident_rs_locus_search_report& report,
+    resident_rs_locus_round_report* round,error& err,bool protected_mode) noexcept {
   report={};report.source=source_handle;report.builder=builder_handle;report.slot=selected_slot;
   report.anchor_cut=report.part_cut=__UINT64_MAX__;report.anchor_leaves=selector.leaves;
   report.initial_rng_state=report.attempted_rng_state=report.next_rng_state=seed;
-  timer elapsed{report.total_ns};reclaim_rs_budgets();uint32_t output_slot{};
-  if(!graph_slot(destination,output_slot,err)||!valid_rs_conditional_chart_builder(builder_handle,err))
+  timer elapsed{report.total_ns};reclaim_rs_budgets();uint32_t slot{};
+  if(!graph_slot(destination,slot,err)||!valid_rs_conditional_chart_builder(builder_handle,err))
     return rs_local_spr_outcome::unavailable;
-  auto& builder=*conditional_chart_builder_;detail::conditional_bank_binding binding{};
-  if(!describe_conditional_accumulation_bank(builder.bank,binding,err))return rs_local_spr_outcome::unavailable;
-  auto& bank=*part_bank_;auto* previous=bank.active;report.bank=builder.bank;
-  const auto* source=rs_fold_view(source_handle,err);if(!source)return rs_local_spr_outcome::unavailable;
+  rs_part_bank_stats checked{};auto& owner=*conditional_chart_builder_;
+  if(!inspect_rs_part_bank(owner.bank,checked,err))return rs_local_spr_outcome::unavailable;
+  rs_locus_round_cache cache{options_};bool owns=true;
+  rs_locus_round_state state{*part_bank_,part_bank_->active,owns,owner.value,cache};
+  state.bank_handle=owner.bank;state.builder_handle=builder_handle;state.source_handle=source_handle;
+  state.selector=selector;state.destination=destination;state.output_slot=slot;state.public_result=&result;
+  return execute_rs_locus_round(state,__UINT64_MAX__,selected_slot,seed,limits,report,round,err,protected_mode);
+}
+
+rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& state,uint64_t selected_anchor,
+    uint64_t selected_slot,uint64_t seed,rs_local_spr_search_limits limits,resident_rs_locus_search_report& report,
+    resident_rs_locus_round_report* round,error& err,bool protected_mode) noexcept {
+  using access=rs_conditional_chart_detail::configuration_access;
+  report={};report.source=state.source_handle;report.builder=state.builder_handle;report.slot=selected_slot;
+  report.anchor_cut=report.part_cut=__UINT64_MAX__;report.anchor_leaves=state.selector.leaves;
+  report.initial_rng_state=report.attempted_rng_state=report.next_rng_state=seed;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();
+  auto& bank=state.bank;auto& builder=state.builder;auto* previous=state.active;
+  detail::conditional_bank_binding binding{};
+  if(!previous||!bank.describe(*previous,binding,err))return rs_local_spr_outcome::unavailable;
+  report.bank=state.bank_handle;
+  const auto* source=state.source?state.source:rs_fold_view(state.source_handle,err);
+  if(!source)return rs_local_spr_outcome::unavailable;
   if(!source->shares_backing(previous->carrier)){
     fail(err,errc::invalid_graph,0,"RS local search SOURCE must be the current BANK carrier");return rs_local_spr_outcome::unavailable;}
-  auto* source_budget=objects_[source_handle.slot].private_budget;
+  auto* source_budget=state.source?state.source_budget:objects_[state.source_handle.slot].private_budget;
+  if(!source_budget)return fail(err,errc::invalid_graph,0,"RS local source backing budget is unavailable"),rs_local_spr_outcome::unavailable;
   rs_conditional_chart_detail::configuration config{};rs_conditional_chart_metrics original{};
-  if(!access::builder(builder.value,config,err)||!builder.value.inspect(original,err)||
-     !inspect_rs_part_bank(builder.bank,report.before,err))return rs_local_spr_outcome::unavailable;
+  if(!access::builder(builder,config,err)||!builder.inspect(original,err))return rs_local_spr_outcome::unavailable;
+  bank.observe(*previous,state.bank_handle,report.before);
   report.after=report.before;report.update.update.before=report.update.update.after=original.owner;
   report.update.before_active_words=report.update.after_active_words=original.active_words;
   report.update.before_active_words_available=report.update.after_active_words_available=original.active_words_available;
   report.update.mandatory_ports=original.mandatory_ports;report.update.optional_ports=original.optional_ports;
-  if(config.donors!=binding.donors||!selector.leaves||selected_slot>1||source->metrics().root_union||
+  if(config.donors!=binding.donors||(selected_anchor==__UINT64_MAX__&&!state.selector.leaves)||selected_slot>1||source->metrics().root_union||
      !limits.starts||limits.starts>16||!limits.max_sweeps||limits.max_sweeps>64||limits.perturbations>64||limits.max_donors>16){
     fail(err,errc::invalid_graph,0,"RS local search builder, anchor or bounded start policy is invalid");return rs_local_spr_outcome::unavailable;}
   const auto source_ceiling=binding.limits.max_sources<config.limits.max_sources?
@@ -499,14 +576,18 @@ rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* dest
   uint64_t extra{},owners{},queries{};
   if(!checked_mul(options_.controller_bytes,2,owners)||!checked_mul(options_.score_bytes,2,queries)||
      !checked_add(options_.working_bytes,owners,extra)||!checked_add(extra,queries,extra)||
-     !checked_add(extra,options_.output_bytes,extra)||!checked_add(reserved_bytes(),extra,report.reserved_bytes)){
+      !checked_add(extra,options_.output_bytes,extra)||
+      (state.trajectory&&!checked_add(extra,options_.score_bytes,extra))||
+      !checked_add(reserved_bytes(),extra,report.reserved_bytes)){
     fail(err,errc::overflow,0,"RS local search reservations overflow");return rs_local_spr_outcome::unavailable;}
   if(!admission(extra,false,err))return rs_local_spr_outcome::unavailable;
   ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
   ogi::stop_callback caller_stop{kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};kernel.cancellation=cancellation.get_token();
   report.limits=limits;report.limits.local.kernel.cancellation={};report.attempted=true;
-  memory_budget context_memory{options_.working_bytes},owner_memory{options_.controller_bytes};
-  memory_budget scratch{options_.score_bytes},control{options_.controller_bytes},query{options_.score_bytes};
+  auto& cache=state.cache;auto& context_memory=cache.context_memory;auto& owner_memory=cache.owner_memory;
+  auto& scratch=cache.scratch;auto& control=cache.control;auto& query=cache.query;
+  state.seed_reused=state.context_reused=state.verification_failed=state.reserve_denied=false;
+  state.result_value=nullptr;state.result_budget=nullptr;
   memory_budget* output{};rs_fold* value{};rs_part_bank_owner::version* staged{};
   const auto remaining=[&]() noexcept {auto next=kernel;next.work.max_work-=report.work;return next;};
   const auto take=[&](uint64_t& phase) noexcept {
@@ -528,10 +609,17 @@ rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* dest
       if(!take(report.selector_work))return false;
       sources[i]=i?previous->donors[i-1]:&previous->carrier;query.note_copy(sizeof(rs_fold*));}
     const auto match_begin=report.work;
-    const bool matched=access::matches_roster(builder.value,sources,previous->donors.size()+1,query,kernel,report.work,report.cancelled,err);
+    const bool matched=access::matches_roster(builder,sources,previous->donors.size()+1,query,kernel,report.work,report.cancelled,err);
     report.selector_work+=report.work-match_begin;if(!matched)return false;
-    if(!select_part_anchor(*source,selector.leaves,&selector.descendant,kernel,report.anchor_cut,
-         report.work,report.selector_work,report.cancelled,false,err)||!take(report.selector_work))return false;
+    if(selected_anchor==__UINT64_MAX__){
+      if(!select_part_anchor(*source,state.selector.leaves,&state.selector.descendant,kernel,report.anchor_cut,
+           report.work,report.selector_work,report.cancelled,false,err))return false;
+    }else{
+      report.anchor_cut=selected_anchor;const auto* node=source->node(selected_anchor);
+      if(!node||selected_anchor==source->root())return fail(err,errc::invalid_graph,selected_anchor,"RS selected trajectory anchor is unavailable");
+      report.anchor_leaves=node->clade.count;
+    }
+    if(!take(report.selector_work))return false;
     const auto* anchor=source->node(report.anchor_cut);
     if(!anchor||anchor->partition_count!=1)return fail(err,errc::unsupported,report.anchor_cut,"RS local search anchor must be fixed binary");
     const auto* partition=source->partition(anchor->partitions_begin);
@@ -543,27 +631,47 @@ rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* dest
       if(side==selected_slot)report.part_cut=source->alternative(child->alternatives_begin);}
     const auto* part=source->node(report.part_cut);
     if(!part||part->clade.count>options_.max_search_leaves)return fail(err,errc::resource_limit,report.part_cut,"RS local search selected child exceeds the leaf limit");
-    report.part_leaves=part->clade.count;::ogi_phylo::rs_context context{};rs_local_spr problem{};
+    report.part_leaves=part->clade.count;
+    auto& context=cache.context;auto& problem=cache.problem;
     buffer<uint64_t> protected_cuts{query,true};
     if(protected_mode){
       const auto before=report.work;
-      const bool collected=conditional_protected_cuts(builder.value,*source,binding,query,kernel,
+      const bool collected=conditional_protected_cuts(builder,*source,binding,query,kernel,
         report.work,report.cancelled,protected_cuts,err,true);
       report.selector_work+=report.work-before;if(!collected)return false;
     }
-    const bool contextual=context.initialize(*source,report.part_cut,context_memory,scratch,remaining(),report.context,err);
-    if(!consume(report.context.work,report.context_work)||!contextual)return false;
     auto preparation=limits.local;preparation.kernel=remaining();
-    const bool prepared=protected_mode?
-      problem.initialize_protected(context,protected_cuts.data(),protected_cuts.size(),owner_memory,scratch,preparation,report.preparation,err):
-      problem.initialize(context,owner_memory,scratch,preparation,report.preparation,err);
-    if(!consume(report.preparation.work,report.preparation_work)||!prepared)return false;
+    if(state.trajectory)for(size_t i=0;i<protected_cuts.size();++i)if(!take(report.preparation_work))return false;
+    if(state.trajectory&&cache.matches(*source,report.part_cut,protected_cuts,preparation,protected_mode)){
+      report.context=cache.context_metrics;report.context.work=0;
+      report.preparation=cache.preparation_metrics;report.preparation.work=0;state.context_reused=true;
+    }else{
+      cache.clear();
+      const bool contextual=context.initialize(*source,report.part_cut,context_memory,scratch,remaining(),report.context,err);
+      if(!consume(report.context.work,report.context_work)||!contextual)return false;
+      preparation.kernel=remaining();
+      const bool prepared=protected_mode?
+        problem.initialize_protected(context,protected_cuts.data(),protected_cuts.size(),owner_memory,scratch,preparation,report.preparation,err):
+        problem.initialize(context,owner_memory,scratch,preparation,report.preparation,err);
+      if(!consume(report.preparation.work,report.preparation_work)||!prepared)return false;
+      if(state.trajectory){
+        if(!take(report.preparation_work)||!cache.source.share_from(*source,err))return false;
+        owner_memory.note_copy(sizeof(rs_fold*));cache.cut=report.part_cut;cache.protected_mode=protected_mode;
+        cache.max_nodes=preparation.max_nodes;cache.max_moves=preparation.max_moves;
+        cache.max_classes=preparation.kernel.max_classes;cache.tile=preparation.kernel.tile_classes;
+        cache.context_metrics=report.context;cache.preparation_metrics=report.preparation;
+        cache.protected_cuts=static_cast<buffer<uint64_t>&&>(protected_cuts);cache.prepared=true;
+      }
+    }
     auto* holder_allocation=memory_->allocate(sizeof(rs_budget_holder),err);if(!holder_allocation)return false;
     auto* holder=::new(holder_allocation) rs_budget_holder{options_.output_bytes,rs_budgets_};rs_budgets_=holder;output=&holder->budget;
     const load_options owned{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
     rs_local_spr_collection endpoints{};auto search=limits;search.local.kernel=remaining();
     if(search.local.kernel.tile_classes>report.preparation.tile_classes)search.local.kernel.tile_classes=report.preparation.tile_classes;
-    outcome=rs_local_spr_multistart(problem,seed,control,owned,search,endpoints,report.optimization,err);
+    outcome=state.seed_witness?
+      rs_locus_trajectory_detail::access::multistart(problem,seed,control,owned,search,endpoints,report.optimization,
+        err,state.seed_witness,state.seed_reused):
+      rs_local_spr_multistart(problem,seed,control,owned,search,endpoints,report.optimization,err);
     report.attempted_rng_state=report.optimization.attempted_rng_state;
     if(!consume(report.optimization.work,report.search_work)||outcome==rs_local_spr_outcome::unavailable)return false;
     // Prepare best output before staging either published domain.
@@ -571,7 +679,7 @@ rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* dest
     auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
     value=::new(allocation) rs_fold{};if(!value->share_from(*best,err))return false;
     rs_conditional_chart_builder candidate{};
-    if(!take(report.bank_work)||!access::fork(builder.value,candidate,err))return false;
+    if(!take(report.bank_work)||!access::fork(builder,candidate,err))return false;
     auto policy=binding.limits;policy.kernel=kernel;
     if(policy.max_sources>config.limits.max_sources)policy.max_sources=config.limits.max_sources;
     if(policy.max_options>config.limits.max_options)policy.max_options=config.limits.max_options;
@@ -645,7 +753,7 @@ rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* dest
     }
     if(round){
       const bool verified=value->score({kernel.work.max_work-report.work},round->final_verification,err,&query);
-      if(!consume(round->final_verification.work,round->final_work)||!verified)return false;
+      if(!consume(round->final_verification.work,round->final_work)||!verified){state.verification_failed=true;return false;}
       if(round->final_verification.score!=report.optimization.score||round->final_verification.ua_score!=report.optimization.ua_score)
         return fail(err,errc::invalid_graph,0,"RS local round final whole TOTAL/UA differs");
     }
@@ -661,20 +769,31 @@ rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* dest
       report.update.after_active_words_available=candidate_metrics.active_words_available;
     }
     if(!take(report.bank_work)||!account_round())return false;
-    // One nonfallible boundary; destructors subsequently retire old pins.
-    if(staged){bank.active=staged;staged=previous;}
-    access::exchange(builder.value,candidate);auto& object=objects_[output_slot];memcpy(object.name,destination,strlen(destination)+1);
-    object.fold=value;object.private_budget=value->shares_backing(*source)?source_budget:output;object.kind=object_kind::rs_fold;object.load_number=0;
-    result={output_slot,object.generation,this};report.result=result;value=nullptr;
+    if(state.trajectory&&(!round||report.work>state.available_work||
+        round->final_verification.work>state.available_work-report.work)){
+      state.reserve_denied=true;
+      return fail(err,errc::resource_limit,report.work,"RS trajectory cannot reserve fresh final verification");
+    }
+    // One nonfallible boundary. Trajectories exchange only their private pair.
+    if(staged){state.active=staged;staged=state.owns_active?previous:nullptr;state.owns_active=true;}
+    access::exchange(builder,candidate);
+    auto* selected_budget=value->shares_backing(*source)?source_budget:output;
+    if(state.destination){
+      auto& object=objects_[state.output_slot];memcpy(object.name,state.destination,strlen(state.destination)+1);
+      object.fold=value;object.private_budget=selected_budget;object.kind=object_kind::rs_fold;object.load_number=0;
+      *state.public_result={state.output_slot,object.generation,this};report.result=*state.public_result;
+    }else{state.result_value=value;state.result_budget=selected_budget;}
+    value=nullptr;
     report.published=report.domains_committed=true;report.donors_published=report.donors_staged;
     if(round){round->adopted=round->context_rebuilt=round->plan_remapped=round->old_carrier_retained=adopted;
       round->logical_sources_added=additions;}
     report.next_rng_state=report.optimization.next_rng_state;err={};return true;
   }();
   bank.destroy(staged);if(value){value->~rs_fold();memory_->deallocate(value);}
+  if(!state.trajectory)cache.clear();
   report.context_owner=budget_metrics(context_memory);report.owner=budget_metrics(owner_memory);report.scratch=budget_metrics(scratch);
   report.control=budget_metrics(control);report.query=budget_metrics(query);report.bank_controller=budget_metrics(bank.controller);
-  report.domain=budget_metrics(builder.domain->budget);if(output)report.output=budget_metrics(*output);
+  report.domain=budget_metrics(conditional_chart_builder_->domain->budget);if(output)report.output=budget_metrics(*output);
   report.cancelled=report.cancelled||report.context.cancelled||report.preparation.cancelled||report.optimization.cancelled;
   if(!committed){
     report.update.update.after=report.update.update.before;report.update.after_active_words=report.update.before_active_words;
@@ -696,21 +815,309 @@ rs_local_spr_outcome workspace::create_rs_locus_search_selected(const char* dest
       round->final_verification.completed=false;
     }
   }
-  error ignored{};(void)inspect_rs_part_bank(builder.bank,report.after,ignored);reclaim_rs_budgets();
+  bank.observe(*state.active,state.bank_handle,report.after);reclaim_rs_budgets();
   return committed?outcome:rs_local_spr_outcome::unavailable;
 }
+
+rs_local_spr_outcome workspace::create_rs_locus_trajectory(const char* destination,
+    rs_conditional_chart_builder_handle builder_handle,uint64_t seed,rs_locus_trajectory_limits limits,
+    rs_fold_handle& result,resident_rs_locus_trajectory_report& report,error& err) noexcept {
+  using access=rs_conditional_chart_detail::configuration_access;
+  using stop=rs_locus_trajectory_stop;
+  report={};err={};report.builder=builder_handle;report.limits=limits;
+  report.initial_rng_state=report.attempted_rng_state=report.private_rng_state=report.next_rng_state=seed;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();uint32_t output_slot{};
+  const auto unavailable=[&](stop reason) noexcept {
+    report.outcome=rs_local_spr_outcome::unavailable;report.stop=reason;report.stop_error=err;
+    report.next_rng_state=seed;return report.outcome;
+  };
+  if(!graph_slot(destination,output_slot,err)||!valid_rs_conditional_chart_builder(builder_handle,err))
+    return unavailable(stop::invalid);
+  char name[64]{};memcpy(name,destination,strlen(destination)+1);
+  auto& builder=*conditional_chart_builder_;report.bank=builder.bank;
+  detail::conditional_bank_binding binding{};
+  if(!describe_conditional_accumulation_bank(builder.bank,binding,err))return unavailable(stop::invalid);
+  auto& bank=*part_bank_;auto* const original=bank.active;
+  if(!rs_fold_backing_budget(original->carrier,err))return unavailable(stop::invalid);
+  bank.observe(*original,builder.bank,report.before);report.after=report.before;
+  rs_conditional_chart_detail::configuration config{};
+  if(!access::builder(builder.value,config,err))return unavailable(stop::invalid);
+  if(!limits.max_loci||limits.max_loci>16||!limits.search.starts||limits.search.starts>16||
+      !limits.search.max_sweeps||limits.search.max_sweeps>64||limits.search.perturbations>64||
+      limits.search.max_donors>16||config.donors!=binding.donors||original->carrier.metrics().root_union){
+    fail(err,errc::invalid_graph,0,"RS locus trajectory needs a current fixed pair and bounded locus/start policy");
+    return unavailable(stop::invalid);
+  }
+  auto& kernel=limits.search.local.kernel;clamp_bank_kernel(kernel,options_);
+  if(kernel.work.max_work>binding.limits.kernel.work.max_work)kernel.work.max_work=binding.limits.kernel.work.max_work;
+  if(kernel.work.max_work>config.limits.kernel.work.max_work)kernel.work.max_work=config.limits.kernel.work.max_work;
+  if(kernel.max_classes>binding.limits.kernel.max_classes)kernel.max_classes=binding.limits.kernel.max_classes;
+  if(kernel.max_classes>config.limits.kernel.max_classes)kernel.max_classes=config.limits.kernel.max_classes;
+  if(kernel.tile_classes>binding.limits.kernel.tile_classes)kernel.tile_classes=binding.limits.kernel.tile_classes;
+  if(kernel.tile_classes>config.limits.kernel.tile_classes)kernel.tile_classes=config.limits.kernel.tile_classes;
+  if(limits.search.local.max_nodes>options_.max_search_nodes)limits.search.local.max_nodes=options_.max_search_nodes;
+  report.limits=limits;report.limits.search.local.kernel.cancellation={};
+  if(!kernel.max_classes||!kernel.tile_classes||kernel.tile_classes>64||!options_.max_search_leaves||
+      !options_.working_bytes||!options_.controller_bytes||!options_.score_bytes||!options_.output_bytes||
+      original->carrier.observations().class_count()>kernel.max_classes){
+    fail(err,errc::resource_limit,0,"RS locus trajectory complete class domain or private roles exceed the policy");
+    return unavailable(stop::local_limit);
+  }
+  uint64_t owners{},queries{},extra{};
+  if(!checked_mul(options_.controller_bytes,2,owners)||!checked_mul(options_.score_bytes,3,queries)||
+      !checked_add(options_.working_bytes,owners,extra)||!checked_add(extra,queries,extra)||
+      !checked_add(extra,options_.output_bytes,extra)||!checked_add(reserved_bytes(),extra,report.reserved_bytes)){
+    fail(err,errc::overflow,0,"RS locus trajectory role reservations overflow");return unavailable(stop::invalid);
+  }
+  if(!admission(extra,false,err))return unavailable(stop::local_limit);
+  ogi::stop_source cancellation{};const auto request_stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{kernel.cancellation,request_stop},workspace_stop{options_.cancellation,request_stop};
+  kernel.cancellation=cancellation.get_token();report.attempted=true;
+  memory_budget index_memory{options_.score_bytes};rs_locus_round_cache cache{options_};
+  rs_locus_selection_index index{index_memory};rs_fold index_basis;
+  rs_locus_trajectory_detail::seed_witness witness{};rs_conditional_chart_builder candidate{};
+  auto* active=original;bool owns_active{},index_ready{};rs_fold* publication{};memory_budget* output_budget{};
+  uint64_t private_donors{};
+  rs_locus_round_state state{bank,active,owns_active,candidate,cache};
+  state.bank_handle=builder.bank;state.builder_handle=builder_handle;state.trajectory=true;
+  const auto reset_fold=[](rs_fold& value) noexcept {value.~rs_fold();::new(static_cast<void*>(&value)) rs_fold{};};
+  const auto reset_index=[&]() noexcept {
+    index.~rs_locus_selection_index();::new(static_cast<void*>(&index)) rs_locus_selection_index{index_memory};
+    reset_fold(index_basis);index_ready=false;
+  };
+  const auto remaining=[&](bool reserve) noexcept {
+    auto next=kernel;next.work.max_work=kernel.work.max_work-report.work;
+    if(reserve)next.work.max_work=next.work.max_work>=report.final_reserve?
+      next.work.max_work-report.final_reserve:0;
+    return next;
+  };
+  const auto consume=[&](uint64_t amount,uint64_t& phase) noexcept {
+    if(amount>kernel.work.max_work-report.work)
+      return fail(err,errc::overflow,report.work,"RS locus trajectory delegate exceeded remaining WORK");
+    return conditional_sum(phase,amount,err)&&conditional_sum(report.work,amount,err);
+  };
+  const auto take=[&](uint64_t& phase) noexcept {
+    auto admitted=kernel;admitted.work.max_work-=report.final_reserve;
+    const auto before=report.work;const bool taken=bank_work(admitted,report.work,report.cancelled,err);
+    phase+=report.work-before;return taken;
+  };
+  const auto cancelled=[&]() noexcept {
+    if(!cancellation.stop_requested())return false;
+    report.cancelled=true;fail(err,errc::resource_limit,report.work,"RS locus trajectory cancelled before publication");return true;
+  };
+  const auto resource_stop=[&]() noexcept {
+    return report.work<=kernel.work.max_work&&report.final_reserve>=kernel.work.max_work-report.work?
+      stop::work_limit:stop::local_limit;
+  };
+  bool published{};
+  const bool completed=[&]() noexcept {
+    if(cancelled())return false;
+    // Admit the final wrapper and the two fixed publication charges before any
+    // draw. No destination slot or public pair is changed by this preparation.
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    publication=::new(allocation) rs_fold{};
+    if(!take(report.publication_work)||!take(report.publication_work)||!access::fork(builder.value,candidate,err))return false;
+    const rs_fold* roster[65]{};
+    for(size_t i=0;i<=original->donors.size();++i){
+      if(!take(report.index_work))return false;
+      roster[i]=i?original->donors[i-1]:&original->carrier;cache.query.note_copy(sizeof(rs_fold*));
+    }
+    {const auto before=report.work;
+      const bool matched=access::matches_roster(candidate,roster,original->donors.size()+1,cache.query,kernel,
+        report.work,report.cancelled,err);
+      report.index_work+=report.work-before;if(!matched)return false;
+    }
+    const bool verified=original->carrier.score({kernel.work.max_work-report.work},report.seed_verification,err,&cache.scratch);
+    if(!consume(report.seed_verification.work,report.seed_work)||!verified||cancelled())return false;
+    if(!take(report.index_work)||!witness.source.share_from(original->carrier,err))return false;
+    index_memory.note_copy(sizeof(rs_fold*)+sizeof(rs_score_metrics));
+    witness.verification=report.seed_verification;report.final_reserve=report.seed_verification.work;
+    report.score=report.seed_verification.score;report.ua_score=report.seed_verification.ua_score;
+    if(report.final_reserve>kernel.work.max_work-report.work){
+      fail(err,errc::resource_limit,report.work,"RS locus trajectory cannot reserve its final whole verification");
+      report.stop=stop::final_verification;return false;
+    }
+    report.outcome=rs_local_spr_outcome::retained_incomplete;report.stop=stop::locus_limit;
+    const auto source_ceiling=binding.limits.max_sources<config.limits.max_sources?
+      binding.limits.max_sources:config.limits.max_sources;
+    for(uint64_t ordinal=0;ordinal<limits.max_loci;++ordinal){
+      if(cancelled())return false;
+      if(report.moves_scored>=limits.search.local.max_trials){report.stop=stop::trial_limit;break;}
+      // Zero is the held native seed-only endpoint policy, not an early stop.
+      if(limits.search.max_donors&&report.donors_staged>=limits.search.max_donors){report.stop=stop::donor_limit;break;}
+      if(active->donors.size()>=source_ceiling||active->donors.size()>=64){report.stop=stop::source_limit;break;}
+      if(!remaining(true).work.max_work){report.stop=stop::work_limit;break;}
+      auto& row=report.locus[size_t(report.loci_attempted++)];const auto step_begin=report.work;
+      const auto index_begin=report.index_work;
+      struct row_account {
+        rs_locus_trajectory_locus_metrics& value;const resident_rs_locus_trajectory_report& aggregate;
+        uint64_t work_begin,index_begin;
+        ~row_account(){value.work=aggregate.work-work_begin;value.index_work=aggregate.index_work-index_begin;}
+      } row_cost{row,report,step_begin,index_begin};
+      row.ordinal=ordinal;row.attempted=true;row.initial_rng_state=row.attempted_rng_state=row.next_rng_state=report.private_rng_state;
+      row.bank_before=row.bank_after=active->number;
+      rs_conditional_chart_detail::configuration current{};
+      if(!take(report.index_work)){
+        if(cancelled())return false;
+        report.stop=stop::work_limit;report.stop_error=err;break;
+      }
+      if(!access::builder(candidate,current,err))return false;
+      row.builder_before=row.builder_after=current.number;
+      if(!index_ready){
+        ++report.index_rebuilds;rs_locus_selection_index_metrics preparation{};
+        const bool prepared=index.initialize_canonical(active->carrier,current.band.min_leaves,current.band.max_leaves,
+          options_.max_search_leaves,limits.search.local.max_nodes,remaining(true),preparation,err);
+        if(!consume(preparation.work,report.index_work))return false;
+        if(!prepared){
+          if(cancelled()||err.code!=errc::resource_limit)return false;
+          report.stop=resource_stop();report.stop_error=err;break;
+        }
+        if(!take(report.index_work)||!index_basis.share_from(active->carrier,err))return false;
+        index_memory.note_copy(sizeof(rs_fold*));
+        index_ready=true;
+      }
+      uint64_t rng=report.private_rng_state;
+      const bool selected=index.select_pair(rng,row.slot,remaining(true),row.selection,err);
+      report.attempted_rng_state=row.attempted_rng_state=rng;
+      if(!consume(row.selection.work,report.selector_work))return false;
+      if(!selected){
+        if(cancelled()||err.code!=errc::resource_limit)return false;
+        report.stop=resource_stop();report.stop_error=err;break;
+      }
+      if(row.selection.no_eligible){
+        row.no_eligible=true;row.outcome=rs_local_spr_outcome::complete;
+        report.no_eligible=true;report.stop=stop::no_eligible;report.outcome=rs_local_spr_outcome::complete;break;
+      }
+      if(!take(report.index_work)){
+        if(cancelled())return false;
+        report.stop=resource_stop();report.stop_error=err;break;
+      }
+      auto members=active->carrier.begin_clade(row.selection.selected_cut);
+      if(!active->carrier.next_clade(members,row.anchor_min_leaf))
+        return fail(err,errc::invalid_graph,row.selection.selected_cut,"RS trajectory selected anchor has no canonical member");
+      state.source=&active->carrier;state.source_budget=rs_fold_backing_budget(*state.source,err);
+      if(!state.source_budget)return fail(err,errc::invalid_graph,0,"RS trajectory carrier backing provider is unavailable");
+      state.seed_witness=&witness;state.available_work=kernel.work.max_work-report.work;
+      state.seed_reused=state.context_reused=state.verification_failed=state.reserve_denied=false;
+      state.result_value=nullptr;state.result_budget=nullptr;
+      auto child=limits.search;child.local.kernel=remaining(true);
+      child.local.max_trials-=report.moves_scored;child.max_donors-=report.donors_staged;
+      resident_rs_locus_round_report local{};
+      const auto outcome=execute_rs_locus_round(state,row.selection.selected_cut,row.slot,rng,child,local.search,&local,err,true);
+      row.outcome=outcome;row.local_stop=local.search.optimization.stop;
+      row.round_work=local.work;row.context_work=local.search.context_work;row.preparation_work=local.search.preparation_work;
+      row.search_work=local.search.search_work;row.bank_work=local.search.bank_work;row.builder_work=local.search.builder_work;
+      row.mapping_work=local.mapping_work;row.rebase_work=local.rebase_work;row.refresh_work=local.builder_refresh_work;
+      row.verification_work=local.final_work;row.moves_scored=local.search.optimization.moves_scored;
+      row.starts_finished=local.search.optimization.starts_finished;row.donors_staged=local.search.donors_staged;
+      row.logical_sources_added=local.logical_sources_added;row.score=local.search.optimization.score;row.ua_score=local.search.optimization.ua_score;
+      row.seed_reused=state.seed_reused;row.context_reused=state.context_reused;
+      row.no_eligible=local.search.optimization.no_eligible;
+      row.attempted_rng_state=local.search.attempted_rng_state;report.attempted_rng_state=row.attempted_rng_state;
+      report.cancelled=report.cancelled||local.search.cancelled;
+      if(local.search.reserved_bytes>report.reserved_bytes)report.reserved_bytes=local.search.reserved_bytes;
+      if(!consume(local.work,report.locus_work)||!conditional_sum(report.moves_scored,row.moves_scored,err)||
+          !conditional_sum(report.donors_staged,row.donors_staged,err))return false;
+      if(outcome==rs_local_spr_outcome::unavailable){
+        if(state.verification_failed){report.stop=stop::final_verification;return false;}
+        if(cancelled()||err.code!=errc::resource_limit)return false;
+        report.stop=state.reserve_denied?stop::work_limit:resource_stop();report.stop_error=err;break;
+      }
+      if(!state.result_value||!local.final_verification.completed||!state.result_value->shares_backing(active->carrier))
+        return fail(err,errc::invalid_graph,ordinal,"RS trajectory completed locus does not pin its actual verified carrier");
+      reset_fold(witness.source);
+      if(!witness.source.share_from(active->carrier,err))return false;
+      cache.control.note_copy(sizeof(rs_fold*)+sizeof(rs_score_metrics));
+      witness.verification=local.final_verification;report.final_reserve=local.final_verification.work;
+      output_budget=state.result_budget;
+      state.result_value->~rs_fold();memory_->deallocate(state.result_value);state.result_value=nullptr;
+      row.committed=true;row.completed=outcome==rs_local_spr_outcome::complete;row.adopted=local.adopted;
+      row.bank_after=active->number;
+      if(!access::builder(candidate,current,err))return false;
+      row.builder_after=current.number;row.next_rng_state=local.search.next_rng_state;
+      report.private_rng_state=row.next_rng_state;report.score=local.final_verification.score;report.ua_score=local.final_verification.ua_score;
+      if(!conditional_sum(private_donors,row.donors_staged,err))return false;
+      ++report.loci_committed;if(row.completed)++report.loci_completed;
+      if(row.adopted)++report.adoptions_staged;
+      if(row.seed_reused)++report.seed_reuses;
+      if(row.context_reused)++report.context_reuses;
+      if(!index_basis.shares_backing(active->carrier)){reset_index();cache.clear();}
+      if(outcome==rs_local_spr_outcome::retained_incomplete){
+        report.stop_error=local.search.optimization.stop_error;
+        switch(local.search.optimization.stop){
+          case rs_local_spr_search_stop::trial_limit:report.stop=stop::trial_limit;break;
+          case rs_local_spr_search_stop::donor_limit:report.stop=stop::donor_limit;break;
+          case rs_local_spr_search_stop::cancelled:
+            report.cancelled=true;err=local.search.optimization.stop_error;
+            if(err.code==errc::none)fail(err,errc::resource_limit,report.work,"RS trajectory local search cancelled");
+            return false;
+          case rs_local_spr_search_stop::invalid:return fail(err,errc::invalid_graph,ordinal,"RS trajectory local result is invalid");
+          case rs_local_spr_search_stop::resource_limit:report.stop=resource_stop();break;
+          default:report.stop=stop::local_limit;break;
+        }
+        break;
+      }
+    }
+    report.requested_prefix_completed=report.loci_completed==limits.max_loci;
+    if(cancelled())return false;
+    // Retire local numerical/index pins before the one required final fresh
+    // whole verification. No cancellation/error path can bypass this gate.
+    reset_index();cache.clear();err={};
+    output_budget=rs_fold_backing_budget(active->carrier,err);
+    if(!output_budget||!publication->share_from(active->carrier,err))return false;
+    const bool final=publication->score({kernel.work.max_work-report.work},report.final_verification,err,&cache.scratch);
+    if(!consume(report.final_verification.work,report.final_work)||!final){report.stop=stop::final_verification;return false;}
+    if(report.final_verification.work!=report.final_reserve||report.final_verification.score!=witness.verification.score||
+        report.final_verification.ua_score!=witness.verification.ua_score){
+      report.stop=stop::final_verification;
+      return fail(err,errc::invalid_graph,0,"RS trajectory fresh final whole score or exact reserve differs");
+    }
+    if(cancelled())return false;
+    uint64_t phase_sum{};
+    const uint64_t phases[]{report.seed_work,report.index_work,report.selector_work,report.locus_work,
+      report.final_work,report.publication_work};
+    for(const auto phase:phases)if(!checked_add(phase_sum,phase,phase_sum))
+      return fail(err,errc::overflow,0,"RS trajectory phase sum overflows");
+    if(phase_sum!=report.work)return fail(err,errc::invalid_graph,0,"RS trajectory phase sum differs from actual WORK");
+    // Every fallible allocation, numerical check and charge has completed.
+    // Existing accumulation metadata is untouched; changed versions naturally
+    // stale its old basis. Paused owners keep their immutable old-domain pins.
+    if(owns_active){auto* retired=bank.active;bank.active=active;active=retired;}
+    else active=nullptr;
+    owns_active=active!=nullptr;access::exchange(builder.value,candidate);
+    auto& object=objects_[output_slot];memcpy(object.name,name,strlen(name)+1);
+    object.fold=publication;object.private_budget=output_budget;object.kind=object_kind::rs_fold;object.load_number=0;
+    result={output_slot,object.generation,this};report.result=result;publication=nullptr;
+    report.published=report.domains_committed=published=true;report.loci_published=report.loci_committed;
+    report.donors_published=private_donors;report.adoptions_published=report.adoptions_staged;
+    report.next_rng_state=report.private_rng_state;err={};return true;
+  }();
+  if(state.result_value){state.result_value->~rs_fold();memory_->deallocate(state.result_value);state.result_value=nullptr;}
+  if(publication){publication->~rs_fold();memory_->deallocate(publication);}
+  reset_index();cache.clear();reset_fold(witness.source);
+  candidate.~rs_conditional_chart_builder();::new(static_cast<void*>(&candidate)) rs_conditional_chart_builder{};
+  if(owns_active)bank.destroy(active);
+  report.index=budget_metrics(index_memory);report.context_owner=budget_metrics(cache.context_memory);
+  report.owner=budget_metrics(cache.owner_memory);report.scratch=budget_metrics(cache.scratch);report.control=budget_metrics(cache.control);
+  report.query=budget_metrics(cache.query);report.bank_controller=budget_metrics(bank.controller);report.domain=budget_metrics(builder.domain->budget);
+  // Providers are main or linked holders. Cleanup releases allocations, not
+  // holders; reclaim below follows this post-retirement budget observation.
+  if(output_budget)report.output=budget_metrics(*output_budget);
+  bank.observe(*bank.active,builder.bank,report.after);reclaim_rs_budgets();
+  if(!completed||!published){
+    report.cancelled=report.cancelled||cancellation.stop_requested();
+    if(report.cancelled)report.stop=stop::cancelled;
+    else if(report.stop!=stop::final_verification)report.stop=err.code==errc::resource_limit?resource_stop():stop::invalid;
+    return unavailable(report.stop);
+  }
+  return report.outcome;
+}
+
 
 bool workspace::describe_conditional_accumulation_bank(rs_part_bank_handle handle,
     detail::conditional_bank_binding& value,error& err) const noexcept {
   rs_part_bank_stats checked{};if(!inspect_rs_part_bank(handle,checked,err))return false;
-  const auto& bank=*part_bank_;const auto& current=*bank.active;
-  if(bank.mode!=rs_part_bank_mode::strict&&bank.mode!=rs_part_bank_mode::partitioned)
-    return fail(err,errc::unsupported,0,"conditional accumulation BANK mode is unsupported");
-  uint64_t child[2]{};if(!fixed_children(current.carrier,current.cut,child,err))return false;
-  value={bank.limits,bank.mode,current.number,uint64_t(current.donors.size()),bank.controller.limit(),current.cut,{child[0],child[1]}};
-  value.primary_options[0]=current.metrics.slot_options[0];value.primary_options[1]=current.metrics.slot_options[1];
-  value.primary_derivations=current.metrics.derivations;
-  return true;
+  return part_bank_->describe(*part_bank_->active,value,err);
 }
 bool workspace::inspect_rs_conditional_chart_accumulation(rs_conditional_chart_builder_handle handle,
     rs_conditional_accumulation_info& output,error& err) const noexcept {
@@ -1622,12 +2029,7 @@ bool workspace::lookup_rs_part_bank(const char* name,rs_part_bank_handle& result
 bool workspace::inspect_rs_part_bank(rs_part_bank_handle handle,rs_part_bank_stats& result,error& err) const noexcept {
   if(handle.owner!=this||!part_bank_||handle.generation!=part_bank_generation_)
     return fail(err,errc::invalid_graph,0,"invalid, foreign or stale RS part bank handle");
-  const auto& active=*part_bank_->active;rs_part_bank_stats stats{};
-  stats.handle=handle;stats.mode=part_bank_->mode;stats.version=active.number;stats.anchor_cut=active.cut;stats.donor_count=active.donors.size();
-  stats.family=active.metrics;stats.controller=budget_metrics(part_bank_->controller);
-  stats.owned_bytes=part_bank_->controller.current();stats.reserved_bytes=part_bank_->controller.limit();
-  stats.cursor_available=part_bank_->cursor_available;stats.next_rng_state=part_bank_->next_rng_state;
-  stats.lineage_rounds=part_bank_->lineage_rounds;result=stats;return true;
+  part_bank_->observe(*part_bank_->active,handle,result);return true;
 }
 bool workspace::inspect_rs_part_bank_accumulation_stream(rs_part_bank_handle handle,
     rs_part_bank_accumulation_info& result,error& err) const noexcept {
@@ -5771,6 +6173,44 @@ bool workspace::share_rs_fold(const char* destination,rs_fold_handle source_hand
   if(!shared){
     if(value){value->~rs_fold();memory_->deallocate(value);}
     report.backing=budget_metrics(*backing);report.backing_references=source->reference_count();
+    reclaim_rs_budgets();return false;
+  }
+  auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);
+  object.fold=value;object.private_budget=backing;object.kind=object_kind::rs_fold;object.load_number=0;
+  result={slot,object.generation,this};report.result=result;report.published=true;
+  report.backing=budget_metrics(*backing);report.backing_references=value->reference_count();return true;
+}
+memory_budget* workspace::rs_fold_backing_budget(const rs_fold& source,error& err) const noexcept {
+  auto* backing=rs_locus_trajectory_detail::access::backing_memory(source);
+  bool owned=backing==memory_;
+  for(auto* holder=rs_budgets_;holder&&!owned;holder=holder->next)owned=&holder->budget==backing;
+  if(!backing||!owned){fail(err,errc::invalid_graph,0,"RS fold has no stable workspace backing provider");return nullptr;}
+  return backing;
+}
+bool workspace::share_rs_part_bank_carrier(const char* destination,rs_part_bank_handle handle,rs_fold_handle& result,
+    resident_rs_bank_carrier_report& report,error& err) noexcept {
+  report={};report.bank=handle;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
+  rs_part_bank_stats stats{};if(!inspect_rs_part_bank(handle,stats,err))return false;
+  const auto& source=part_bank_->active->carrier;
+  auto* backing=rs_fold_backing_budget(source,err);if(!backing)return false;
+  report.bank_version=stats.version;report.reserved_bytes=reserved_bytes();
+  if(!admission(0,false,err))return false;
+  rs_fold* value{};
+  const bool shared=[&]() noexcept {
+    if(options_.cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,0,"RS BANK carrier sharing cancelled");}
+    auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
+    value=::new(allocation) rs_fold{};
+    if(!value->share_from(source,err))return false;
+    report.shared=true;
+    if(options_.cancellation.stop_requested()){
+      report.cancelled=true;return fail(err,errc::resource_limit,0,"RS BANK carrier sharing cancelled before publication");}
+    return true;
+  }();
+  if(!shared){
+    if(value){value->~rs_fold();memory_->deallocate(value);}
+    report.backing=budget_metrics(*backing);report.backing_references=source.reference_count();
     reclaim_rs_budgets();return false;
   }
   auto& object=objects_[slot];memcpy(object.name,destination,strlen(destination)+1);

@@ -11,6 +11,7 @@
 #include <ogi_phylo/rs_context.hpp>
 #include <ogi_phylo/rs_local_spr.hpp>
 #include <ogi_phylo/rs_local_spr_search.hpp>
+#include <ogi_phylo/rs_locus_trajectory.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
 #include <ogi_phylo/rs_checkpoint.hpp>
@@ -231,6 +232,12 @@ struct resident_rs_share_report {
   rs_fold_handle source{},result{};
   resident_sample_budget backing{};
   uint64_t backing_references{},reserved_bytes{},total_ns{};
+  bool shared{},published{},cancelled{};
+};
+struct resident_rs_bank_carrier_report {
+  rs_part_bank_handle bank{};rs_fold_handle result{};
+  resident_sample_budget backing{};
+  uint64_t bank_version{},backing_references{},reserved_bytes{},total_ns{};
   bool shared{},published{},cancelled{};
 };
 struct resident_rs_compat_report {
@@ -534,6 +541,35 @@ struct resident_rs_locus_round_report {
   uint64_t work{},mapping_work{},rebase_work{},builder_refresh_work{},final_work{};
   uint64_t rebased_cut{__UINT64_MAX__},marked_ports{},logical_sources_added{};
   bool adopted{},context_rebuilt{},plan_remapped{},old_carrier_retained{};
+};
+// Attempted/private work is distinct from the aggregate's published prefix.
+struct rs_locus_trajectory_locus_metrics {
+  rs_locus_selection_metrics selection{};
+  rs_local_spr_outcome outcome{rs_local_spr_outcome::unavailable};
+  rs_local_spr_search_stop local_stop{rs_local_spr_search_stop::none};
+  uint64_t ordinal{},slot{__UINT64_MAX__},anchor_min_leaf{__UINT64_MAX__};
+  uint64_t bank_before{},bank_after{},builder_before{},builder_after{};
+  uint64_t work{},index_work{},round_work{},context_work{},preparation_work{},search_work{};
+  uint64_t bank_work{},builder_work{},mapping_work{},rebase_work{},refresh_work{},verification_work{};
+  uint64_t initial_rng_state{},attempted_rng_state{},next_rng_state{};
+  uint64_t moves_scored{},starts_finished{},donors_staged{},logical_sources_added{},score{},ua_score{};
+  bool attempted{},committed{},completed{},adopted{},seed_reused{},context_reused{},no_eligible{};
+};
+struct resident_rs_locus_trajectory_report {
+  rs_fold_handle result{};rs_conditional_chart_builder_handle builder{};rs_part_bank_handle bank{};
+  rs_locus_trajectory_limits limits{};
+  rs_local_spr_outcome outcome{rs_local_spr_outcome::unavailable};
+  rs_locus_trajectory_stop stop{rs_locus_trajectory_stop::none};error stop_error{};
+  rs_part_bank_stats before{},after{};
+  rs_score_metrics seed_verification{},final_verification{};
+  rs_locus_trajectory_locus_metrics locus[16]{};
+  resident_sample_budget index{},context_owner{},owner{},scratch{},control{},query{},output{},bank_controller{},domain{};
+  uint64_t work{},seed_work{},index_work{},selector_work{},locus_work{},final_work{},publication_work{};
+  uint64_t loci_attempted{},loci_committed{},loci_completed{},loci_published{};
+  uint64_t moves_scored{},donors_staged{},donors_published{},adoptions_staged{},adoptions_published{};
+  uint64_t seed_reuses{},context_reuses{},index_rebuilds{},final_reserve{},score{},ua_score{};
+  uint64_t initial_rng_state{},attempted_rng_state{},private_rng_state{},next_rng_state{},reserved_bytes{},total_ns{};
+  bool attempted{},published{},domains_committed{},requested_prefix_completed{},no_eligible{},cancelled{};
 };
 struct resident_rs_part_bank_report {
   rs_part_bank_handle bank{};
@@ -2894,6 +2930,9 @@ class workspace {
   struct run_owner;
   struct merger_owner;
   struct rs_part_bank_owner;
+  struct rs_locus_round_cache;
+  struct rs_locus_round_state;
+  memory_budget* rs_fold_backing_budget(const rs_fold&,error&) const noexcept;
   struct rs_spr_session_owner;
   struct rs_descent_session_owner;
   struct rs_chart_session_owner;
@@ -3010,6 +3049,9 @@ class workspace {
       rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t,uint64_t,
       rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_search_report&,
       resident_rs_locus_round_report*,error&,bool protected_mode=false) noexcept;
+  rs_local_spr_outcome execute_rs_locus_round(rs_locus_round_state&,uint64_t,uint64_t,uint64_t,
+      rs_local_spr_search_limits,resident_rs_locus_search_report&,resident_rs_locus_round_report*,error&,
+      bool protected_mode) noexcept;
   bool prepare_rs_sampled_round(const char*,const rs_fold&,uint64_t,uint64_t,uint64_t,uint64_t,
       rs_part_joint_limits,rs_sampled_prepared&,resident_rs_sampled_round_report&,error&,
       const rs_search_seed_witness* seed_witness=nullptr) noexcept;
@@ -3368,6 +3410,8 @@ class workspace {
   // by this workspace's lifetime, including after its named source retires.
   bool share_rs_fold(const char* destination,rs_fold_handle source,rs_fold_handle&,
                      resident_rs_share_report&,error&) noexcept;
+  bool share_rs_part_bank_carrier(const char* destination,rs_part_bank_handle,rs_fold_handle&,
+      resident_rs_bank_carrier_report&,error&) noexcept;
   bool compatible_rs_folds(rs_fold_handle left,rs_fold_handle right,rs_limits,
                            resident_rs_compat_report&,error&) noexcept;
   // Root partitions merge only when their canonical child clades agree.
@@ -3518,6 +3562,9 @@ class workspace {
   rs_local_spr_outcome create_rs_locus_round_protected(const char*,rs_fold_handle,
       rs_conditional_chart_builder_handle,rs_part_anchor_selector,uint64_t slot,uint64_t seed,
       rs_local_spr_search_limits,rs_fold_handle&,resident_rs_locus_round_report&,error&) noexcept;
+  // Sampled locus exhaustion is incomplete, never a global SPR plateau.
+  rs_local_spr_outcome create_rs_locus_trajectory(const char*,rs_conditional_chart_builder_handle,uint64_t seed,
+      rs_locus_trajectory_limits,rs_fold_handle&,resident_rs_locus_trajectory_report&,error&) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;

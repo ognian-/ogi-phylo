@@ -33,6 +33,7 @@ struct rs_local_spr_search_metrics {
   rs_local_spr_protection_metrics protection{};
 };
 class rs_local_spr_collection {
+  friend struct rs_locus_trajectory_detail::access;
   struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
   friend rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr&,uint64_t,
       memory_budget&,const load_options&,rs_local_spr_search_limits,

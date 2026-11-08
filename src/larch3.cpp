@@ -1625,6 +1625,11 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     if(local_search)if(const auto message=grammar_detail::rs_locus_search_number_error(i,number)){
       diagnostics.fail(message,range_source(context,range));return failed();
     }
+    if(value.words[0]==grammar_detail::stats_kind&&value.words[grammar_detail::object_query_word]==
+        uint64_t(grammar_detail::object_query::rs_locus_trajectory))
+      if(const auto message=grammar_detail::rs_locus_trajectory_number_error(i,number)){
+        diagnostics.fail(message,range_source(context,range));return failed();
+      }
     if(value.words[0]==grammar_detail::stats_kind)
       if(const auto message=grammar_detail::rs_chart_parallel_number_error(
            grammar_detail::object_query(value.words[grammar_detail::object_query_word]),i,number)) {
@@ -3156,6 +3161,10 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_spr)){
     resolve_expression_command(context,delta,grammar_detail::rs_locus_spr_semantics());return;
   }
+  if(kind==command_kind::stats&&(value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_trajectory)||
+      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_carrier))){
+    resolve_expression_command(context,delta,grammar_detail::rs_locus_trajectory_semantics());return;
+  }
   if(kind==command_kind::stats&&(value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_search)||
       grammar_detail::rs_locus_round_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word])))){
     resolve_expression_command(context,delta,grammar_detail::rs_locus_search_semantics());return;
@@ -4349,6 +4358,96 @@ bool local_search_response(FILE* output,const char* name,const resident_rs_locus
       {"contextual_total",s.contextual_total},{"total",s.score},{"ua",s.ua_score},{"donor",s.donor},
       {"attempted",s.attempted},{"start_duplicate",s.start_duplicate},{"endpoint_duplicate",s.endpoint_duplicate},
       {"verified",s.verified},{"completed",s.completed},{"plateau",s.plateau},{"no_eligible",s.no_eligible}
+    };
+    if(!response_numbers(output,row,sizeof(row)/sizeof(*row),false)||fputc('\n',output)==EOF)return false;
+  }
+  return true;
+}
+const char* locus_trajectory_outcome_name(rs_local_spr_outcome outcome) noexcept {
+  switch(outcome){
+    case rs_local_spr_outcome::complete:return "complete";
+    case rs_local_spr_outcome::retained_incomplete:return "retained_incomplete";
+    case rs_local_spr_outcome::unavailable:return "unavailable";
+  }
+  return "unavailable";
+}
+const char* locus_trajectory_stop_name(rs_locus_trajectory_stop stop) noexcept {
+  switch(stop){
+    case rs_locus_trajectory_stop::none:return "none";
+    case rs_locus_trajectory_stop::no_eligible:return "no_eligible";
+    case rs_locus_trajectory_stop::locus_limit:return "locus_limit";
+    case rs_locus_trajectory_stop::trial_limit:return "trial_limit";
+    case rs_locus_trajectory_stop::donor_limit:return "donor_limit";
+    case rs_locus_trajectory_stop::source_limit:return "source_limit";
+    case rs_locus_trajectory_stop::work_limit:return "work_limit";
+    case rs_locus_trajectory_stop::local_limit:return "local_limit";
+    case rs_locus_trajectory_stop::cancelled:return "cancelled";
+    case rs_locus_trajectory_stop::invalid:return "invalid";
+    case rs_locus_trajectory_stop::final_verification:return "final_verification";
+  }
+  return "invalid";
+}
+bool locus_trajectory_response(FILE* output,const char* name,const resident_rs_locus_trajectory_report& r) noexcept {
+  const auto& l=r.limits.search;
+  if(fprintf(output,"rs_locus_trajectory %s status=%s scope=protected_selected_loci stop=%s stop_error=%s handle=%u:%llu",
+      name,locus_trajectory_outcome_name(r.outcome),locus_trajectory_stop_name(r.stop),conditional_error_name(r.stop_error.code),
+      r.result.slot,static_cast<unsigned long long>(r.result.generation))<0)return false;
+  const response_number fields[]{
+    {"stop_error_offset",r.stop_error.offset},{"requested_loci",r.limits.max_loci},{"starts",l.starts},
+    {"max_sweeps",l.max_sweeps},{"perturbations",l.perturbations},{"max_keys",l.max_keys},{"max_donors",l.max_donors},
+    {"max_nodes",l.local.max_nodes},{"max_moves",l.local.max_moves},{"max_trials",l.local.max_trials},
+    {"max_work",l.local.kernel.work.max_work},{"max_classes",l.local.kernel.max_classes},{"tile_classes",l.local.kernel.tile_classes},
+    {"total",r.score},{"ua",r.ua_score},{"seed_verified",r.seed_verification.completed},
+    {"seed_total",r.seed_verification.score},{"seed_ua",r.seed_verification.ua_score},
+    {"final_verified",r.final_verification.completed},{"final_total",r.final_verification.score},{"final_ua",r.final_verification.ua_score},
+    {"work",r.work},{"seed_work",r.seed_work},{"index_work",r.index_work},{"selector_work",r.selector_work},
+    {"locus_work",r.locus_work},{"final_work",r.final_work},{"publication_work",r.publication_work},{"final_reserve",r.final_reserve},
+    {"loci_attempted",r.loci_attempted},{"loci_committed",r.loci_committed},{"loci_completed",r.loci_completed},{"loci_published",r.loci_published},
+    {"moves_scored",r.moves_scored},{"donors_staged",r.donors_staged},{"donors_published",r.donors_published},
+    {"adoptions_staged",r.adoptions_staged},{"adoptions_published",r.adoptions_published},
+    {"seed_reuses",r.seed_reuses},{"context_reuses",r.context_reuses},{"index_rebuilds",r.index_rebuilds},
+    {"bank_before_version",r.before.version},{"bank_after_version",r.after.version},
+    {"bank_before_donors",r.before.donor_count},{"bank_after_donors",r.after.donor_count},
+    {"initial_rng_state",r.initial_rng_state},{"attempted_rng_state",r.attempted_rng_state},
+    {"private_rng_state",r.private_rng_state},{"next_rng_state",r.next_rng_state},
+    {"attempted",r.attempted},{"published",r.published},{"domains_committed",r.domains_committed},
+    {"requested_prefix_completed",r.requested_prefix_completed},{"no_eligible",r.no_eligible},{"cancelled",r.cancelled},
+    {"reserved_bytes",r.reserved_bytes},{"total_ns",r.total_ns}
+  };
+  if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||
+     !part_bank_response_file_budget(output,r.index,"index")||
+     !part_bank_response_file_budget(output,r.context_owner,"context_owner")||
+     !part_bank_response_file_budget(output,r.owner,"local_owner")||
+     !part_bank_response_file_budget(output,r.scratch,"scratch")||
+     !part_bank_response_file_budget(output,r.control,"control")||
+     !part_bank_response_file_budget(output,r.query,"query")||
+     !part_bank_response_file_budget(output,r.output,"output")||
+     !part_bank_response_file_budget(output,r.bank_controller,"bank_controller")||
+     !part_bank_response_file_budget(output,r.domain,"domain")||fputc('\n',output)==EOF)return false;
+  if(r.loci_attempted>sizeof(r.locus)/sizeof(*r.locus))return false;
+  for(size_t i=0;i<size_t(r.loci_attempted);++i){
+    const auto& s=r.locus[i];const auto& selected=s.selection;
+    if(fprintf(output,"rs_locus_trajectory_locus %s status=%s local_stop=%s",name,
+        locus_trajectory_outcome_name(s.outcome),local_search_stop_name(s.local_stop))<0)return false;
+    const response_number row[]{
+      {"ordinal",s.ordinal},{"canonical_ordinal",selected.selected_ordinal},{"anchor_cut",selected.selected_cut},
+      {"anchor_min_leaf",s.anchor_min_leaf},{"slot",s.slot},{"anchor_leaves",selected.part_leaves},
+      {"child0_leaves",selected.child_leaves[0]},{"child1_leaves",selected.child_leaves[1]},
+      {"eligible_loci",selected.eligible_loci},{"raw_eligible_loci",selected.raw_eligible_loci},
+      {"metadata_excluded_loci",selected.metadata_excluded_loci},{"admitted_slots",selected.admitted_slots},
+      {"metadata_excluded_slots",selected.metadata_excluded_slots},{"max_child_leaves",selected.max_child_leaves},
+      {"max_child_nodes",selected.max_child_nodes},{"selection_prepared",selected.prepared},{"selection_completed",selected.completed},
+      {"selection_work",selected.work},{"selection_rng_draws",selected.rng_draws},
+      {"bank_before_version",s.bank_before},{"bank_after_version",s.bank_after},
+      {"builder_before_version",s.builder_before},{"builder_after_version",s.builder_after},
+      {"work",s.work},{"index_work",s.index_work},{"round_work",s.round_work},{"context_work",s.context_work},
+      {"preparation_work",s.preparation_work},{"search_work",s.search_work},{"bank_work",s.bank_work},{"builder_work",s.builder_work},
+      {"mapping_work",s.mapping_work},{"rebase_work",s.rebase_work},{"refresh_work",s.refresh_work},{"verification_work",s.verification_work},
+      {"initial_rng_state",s.initial_rng_state},{"attempted_rng_state",s.attempted_rng_state},{"next_rng_state",s.next_rng_state},
+      {"moves_scored",s.moves_scored},{"starts_finished",s.starts_finished},{"donors_staged",s.donors_staged},
+      {"logical_sources_added",s.logical_sources_added},{"total",s.score},{"ua",s.ua_score},
+      {"attempted",s.attempted},{"committed",s.committed},{"completed",s.completed},{"adopted",s.adopted},
+      {"seed_reused",s.seed_reused},{"context_reused",s.context_reused},{"no_eligible",s.no_eligible}
     };
     if(!response_numbers(output,row,sizeof(row)/sizeof(*row),false)||fputc('\n',output)==EOF)return false;
   }
@@ -6918,6 +7017,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         query==grammar_detail::object_query::rs_compatible||query==grammar_detail::object_query::rs_optimize||
         query==grammar_detail::object_query::rs_spr_sweep)expected.names=2;
     if(query==grammar_detail::object_query::rs_union)expected.names=3;
+    if(query==grammar_detail::object_query::rs_part_bank_carrier){expected.names=2;expected.numbers=0;}
+    if(query==grammar_detail::object_query::rs_locus_trajectory){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_context)expected.numbers=1;
     if(query==grammar_detail::object_query::rs_context_envelopes){expected.names=2;expected.numbers=3;}
     if(query==grammar_detail::object_query::rs_context_optimize){expected.names=3;expected.numbers=3;}
@@ -7139,6 +7240,22 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         names[0],fold.slot,static_cast<unsigned long long>(fold.generation),
         static_cast<unsigned long long>(workspace.object_count()),static_cast<unsigned long long>(workspace.load_count()),
         static_cast<unsigned long long>(workspace.owned_bytes()),static_cast<unsigned long long>(workspace.reserved_bytes()));
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_part_bank_carrier) {
+      rs_part_bank_handle bank{};rs_fold_handle fold{};resident_rs_bank_carrier_report report{};
+      if(!workspace.lookup_rs_part_bank(names[1],bank,err)||
+          !workspace.share_rs_part_bank_carrier(names[0],bank,fold,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"rs_part_bank_carrier %s status=ready handle=%u:%llu",names[0],fold.slot,
+          static_cast<unsigned long long>(fold.generation));
+        const response_number fields[]{
+          {"bank_version",report.bank_version},{"shared",report.shared},{"published",report.published},
+          {"backing_references",report.backing_references},{"reserved_bytes",report.reserved_bytes},
+          {"cancelled",report.cancelled},{"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||
+            !part_bank_response_file_budget(output,report.backing,"backing")||fputc('\n',output)==EOF))written=-1;
+      }
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_share) {
       rs_fold_handle source_fold{},fold{};resident_rs_share_report report{};
       if(!workspace.lookup_rs_fold(names[1],source_fold,err)||
@@ -7366,6 +7483,18 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(outcome==rs_scaffold_outcome::unavailable)return failed();
       ++impl_->committed;
       if(output&&!chart_fanout_response(output,names[0],report,trace))written=-1;
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_locus_trajectory) {
+      rs_conditional_chart_builder_handle builder{};rs_fold_handle fold{};resident_rs_locus_trajectory_report report{};
+      rs_locus_trajectory_limits limits{};limits.search.local.kernel.work.max_work=__UINT64_MAX__;
+      limits.max_loci=numbers[1];limits.search.starts=numbers[2];
+      if(!workspace.lookup_rs_conditional_chart_builder(names[1],builder,err))return failed();
+      const auto outcome=workspace.create_rs_locus_trajectory(names[0],builder,numbers[0],limits,fold,report,err);
+      if(outcome==rs_local_spr_outcome::unavailable){
+        if(output)(void)locus_trajectory_response(output,names[0],report);
+        return failed();
+      }
+      ++impl_->committed;
+      if(output&&!locus_trajectory_response(output,names[0],report))written=-1;
     } else if (kind==command_kind::stats&&grammar_detail::rs_locus_round_query(query)) {
       rs_fold_handle carrier{},fold{};rs_conditional_chart_builder_handle builder{};resident_rs_locus_round_report report{};
       const bool protected_mode=query==grammar_detail::object_query::rs_locus_round_protected;
@@ -10172,6 +10301,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_locus_search(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS); deterministic local descent/multistart; stage every verified endpoint into the paired BANK/builder; default three sweeps/start.\n"
         "rs_locus_round(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS); local search, strict whole-verified adoption and exact marked-plan BANK/builder refresh; chain outputs across explicit loci.\n"
         "rs_locus_round_protected(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS); preserve all marked PLAN clades while searching the local domain, with verified transactional adoption and refresh.\n"
+        "rs_locus_trajectory(OUT,BUILDER,SEED,LOCI,STARTS); execute 1..16 protected selected loci with 1..16 starts, one shared WORK allowance and verified prefix publication.\n"
+        "rs_part_bank_carrier(OUT,BANK); name an immutable alias of the exact current BANK carrier, including after restore.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"
         "rs_spr_advance_parallel(SESSION,MAX_BATCHES,WORKERS); same-batch pattern lanes, ordered totals and frozen WORK.\n"

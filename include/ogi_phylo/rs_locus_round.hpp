@@ -10,6 +10,8 @@ namespace ogi_phylo {
 struct rs_locus_selection_metrics {
   rs_status status{rs_status::unavailable};
   uint64_t min_leaves{},max_leaves{},classes{},sites{},logical_leaves{},eligible_loci{};
+  uint64_t raw_eligible_loci{},metadata_excluded_loci{},admitted_slots{},metadata_excluded_slots{};
+  uint64_t max_child_leaves{__UINT64_MAX__},max_child_nodes{__UINT64_MAX__};
   uint64_t selected_ordinal{__UINT64_MAX__},selected_cut{__UINT64_MAX__};
   uint64_t part_leaves{},child_leaves[2]{};
   uint64_t initial_rng_state{},final_rng_state{},rng_draws{};
@@ -20,6 +22,7 @@ struct rs_locus_selection_index_metrics {
   rs_status status{rs_status::unavailable};
   // Copies include pin metadata, row writes and actual row-buffer relocation.
   uint64_t nodes{},eligible_loci{},work{},copy_bytes{};
+  uint64_t raw_eligible_loci{},metadata_excluded_loci{},admitted_slots{},metadata_excluded_slots{};
   bool pinned{},completed{},cancelled{};
 };
 // Complete ordered locus metadata for one immutable carrier and band. The
@@ -29,6 +32,8 @@ struct rs_locus_selection_index_metrics {
 // No score or whole-witness authority is retained.
 class rs_locus_selection_index {
   struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
+  bool initialize_selected(const rs_fold&,uint64_t,uint64_t,uint64_t,uint64_t,bool,
+      rs_context_limits,rs_locus_selection_index_metrics&,error&) noexcept;
  public:
   explicit rs_locus_selection_index(memory_budget& query) noexcept:memory_{&query}{}
   ~rs_locus_selection_index();
@@ -36,10 +41,19 @@ class rs_locus_selection_index {
   rs_locus_selection_index& operator=(const rs_locus_selection_index&)=delete;
   bool initialize(const rs_fold&,uint64_t min_leaves,uint64_t max_leaves,
       rs_context_limits,rs_locus_selection_index_metrics&,error&) noexcept;
+  // Additive trajectory mode: canonical ordered-tree postorder, with complete
+  // metadata admission for at least one child. Existing source-ID mode is held.
+  bool initialize_canonical(const rs_fold&,uint64_t min_leaves,uint64_t max_leaves,
+      uint64_t max_child_leaves,uint64_t max_child_nodes,rs_context_limits,
+      rs_locus_selection_index_metrics&,error&) noexcept;
   // Each call checks its own class/work/cancellation limits. Preparation must
   // complete before drawing; later failure may retain attempted RNG progress,
   // exactly as the standalone scanned selector does.
   bool select(uint64_t& rng_state,rs_context_limits,rs_locus_selection_metrics&,error&) const noexcept;
+  // Uniform admitted anchor, then uniform admitted ordered child. All draws and
+  // work are included in the same metrics; this is not uniform over all pairs.
+  bool select_pair(uint64_t& rng_state,uint64_t& slot,rs_context_limits,
+      rs_locus_selection_metrics&,error&) const noexcept;
 };
 // One sampled nonidentity move within one of a pinned proper anchor's two
 // ordered child clades. Counts describe this restricted proposal domain,

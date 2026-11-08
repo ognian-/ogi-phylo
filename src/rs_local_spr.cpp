@@ -1,4 +1,5 @@
 #include <ogi_phylo/rs_local_spr_search.hpp>
+#include "rs_locus_trajectory_internal.hpp"
 #include "rs_context_internal.hpp"
 #include "rs_context_owner.hpp"
 #include "rs_fold_internal.hpp"
@@ -904,6 +905,15 @@ const rs_fold* rs_local_spr_collection::best_view(error& err) const noexcept {
 rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr& prepared,uint64_t seed,
     memory_budget& control,const load_options& output,rs_local_spr_search_limits limits,
     rs_local_spr_collection& collection,rs_local_spr_search_metrics& report,error& err) noexcept {
+  bool reused{};
+  return rs_locus_trajectory_detail::access::multistart(prepared,seed,control,output,limits,collection,
+    report,err,nullptr,reused);
+}
+rs_local_spr_outcome rs_locus_trajectory_detail::access::multistart(rs_local_spr& prepared,uint64_t seed,
+    memory_budget& control,const load_options& output,rs_local_spr_search_limits limits,
+    rs_local_spr_collection& collection,rs_local_spr_search_metrics& report,error& err,
+    const seed_witness* witness,bool& seed_reused) noexcept {
+  seed_reused=false;
   report={};err={};report.initial_rng_state=report.attempted_rng_state=report.next_rng_state=seed;
   if(collection.attempted_){fail(err,errc::invalid_graph,0,"RS local endpoint collection initialized twice");return report.outcome;}
   collection.attempted_=true;
@@ -970,8 +980,21 @@ rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr& prepared,uint64_t see
   {
     phase_charge phase{report.work,report.seed_work};
     if(!work.take())return report.outcome;
-    const bool verified=source->score({limits.local.kernel.work.max_work-report.work},report.seed_verification,err,original.scratch);
-    if(!consume(report.seed_verification.work)||!verified)return report.outcome;
+    if(witness){
+      if(!witness->source.shares_backing(*source)||!witness->verification.completed||
+          witness->verification.status!=rs_status::complete||
+          witness->verification.classes!=source->observations().class_count()||
+          witness->verification.sites!=source->observations().site_count()||
+          witness->verification.logical_leaves!=source->observations().leaf_count()){
+        fail(err,errc::invalid_graph,0,"RS trajectory seed does not pin this verified whole");return report.outcome;
+      }
+      report.seed_verification=witness->verification;
+      // This is a copied completed receipt, not another numerical score pass.
+      report.seed_verification.work=0;control.note_copy(sizeof(rs_score_metrics));seed_reused=true;
+    }else{
+      const bool verified=source->score({limits.local.kernel.work.max_work-report.work},report.seed_verification,err,original.scratch);
+      if(!consume(report.seed_verification.work)||!verified)return report.outcome;
+    }
     rs_context_metrics context{};
     if(!original.context.inspect(context,err))return report.outcome;
     if(report.seed_verification.score!=context.identity_total||report.seed_verification.ua_score!=context.baseline_ua){

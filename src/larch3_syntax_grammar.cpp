@@ -120,6 +120,8 @@ constexpr atom rs_locus_spr_keyword{atom_kind::literal,{"rs_locus_spr",12}};
 constexpr atom rs_locus_search_keyword{atom_kind::literal,{"rs_locus_search",15}};
 constexpr atom rs_locus_round_keyword{atom_kind::literal,{"rs_locus_round",14}};
 constexpr atom rs_locus_round_protected_keyword{atom_kind::literal,{"rs_locus_round_protected",24}};
+constexpr atom rs_locus_trajectory_keyword{atom_kind::literal,{"rs_locus_trajectory",sizeof("rs_locus_trajectory")-1}};
+constexpr atom rs_part_bank_carrier_keyword{atom_kind::literal,{"rs_part_bank_carrier",sizeof("rs_part_bank_carrier")-1}};
 constexpr atom rs_scaffold_bounds_keyword{atom_kind::literal,{"rs_scaffold_bounds",18}};
 constexpr atom rs_scaffold_optimize_keyword{atom_kind::literal,{"rs_scaffold_optimize",20}};
 constexpr atom rs_scaffold_optimize_bnb_keyword{atom_kind::literal,{"rs_scaffold_optimize_bnb",24}};
@@ -622,6 +624,16 @@ constexpr uint32_t rs_locus_round_protected_syntax_id=270;
 constexpr production rs_locus_round_protected_alternatives[]{
   {rs_locus_round_protected_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_round_protected_arguments,16}
 };
+constexpr atom rs_locus_trajectory_arguments[]{rs_locus_trajectory_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,comma,expression2,closing};
+constexpr atom rs_part_bank_carrier_arguments[]{rs_part_bank_carrier_keyword,opening,range_name0,comma,range_name1,closing};
+constexpr uint32_t rs_locus_trajectory_syntax_id=271,rs_part_bank_carrier_syntax_id=272;
+constexpr production rs_locus_trajectory_alternatives[]{
+  {rs_locus_trajectory_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_trajectory_arguments,12}
+};
+constexpr production rs_part_bank_carrier_alternatives[]{
+  {rs_part_bank_carrier_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_carrier_arguments,6}
+};
 constexpr atom sampled_search_number4{atom_kind::native_terminal,{}, {},1,6};
 constexpr atom rs_sampled_search_arguments[]{rs_sampled_search_keyword,opening,range_name0,comma,range_name1,
   comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,sampled_search_number4,closing};
@@ -1046,6 +1058,10 @@ constexpr expression_operation expression_operations[]{
   {rs_locus_round_protected_syntax_id,stats_kind,{rs_locus_round_protected_alternatives,1,true},
     "expected rs_locus_round_protected(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)",3,object_query::rs_locus_round_protected,
     3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word)},
+  {rs_locus_trajectory_syntax_id,stats_kind,{rs_locus_trajectory_alternatives,1,true},
+    "expected rs_locus_trajectory(OUT, BUILDER, SEED, LOCI, STARTS)",2,object_query::rs_locus_trajectory},
+  {rs_part_bank_carrier_syntax_id,stats_kind,{rs_part_bank_carrier_alternatives,1,true},
+    "expected rs_part_bank_carrier(OUT, BANK)",2,object_query::rs_part_bank_carrier},
   {rs_chart_begin_syntax_id,stats_kind,{rs_chart_begin_alternatives,1,true},
     "expected rs_chart_begin(SESSION, BANK, MIN_LEAVES, MAX_LEAVES, HARD_PREFIX_CAP, HARD_WITNESS_CAP)",2,object_query::rs_chart_begin},
   {rs_chart_advance_syntax_id,stats_kind,{rs_chart_advance_alternatives,1,true},
@@ -1209,6 +1225,10 @@ constexpr production expression_chart_parallel_prefix[]{
   {rs_spr_advance_parallel_syntax_id,0,rs_spr_advance_parallel_arguments,1},
   {rs_descent_advance_parallel_syntax_id,0,rs_descent_advance_parallel_arguments,1}
 };
+constexpr production expression_trajectory_prefix[]{
+  {rs_locus_trajectory_syntax_id,0,rs_locus_trajectory_arguments,1},
+  {rs_part_bank_carrier_syntax_id,0,rs_part_bank_carrier_arguments,1}
+};
 // Local authored groups retain the existing per-description matcher limits.
 // Selection only routes a keyword; each operation's existing WHOLE grammar still
 // owns argument roles, source captures and diagnostics.
@@ -1220,7 +1240,8 @@ constexpr syntax_description expression_keyword_groups[]{
   {expression_stream_prefix,sizeof expression_stream_prefix/sizeof *expression_stream_prefix,false},
   {expression_spr_session_prefix,sizeof expression_spr_session_prefix/sizeof *expression_spr_session_prefix,false},
   {expression_chart_parallel_prefix,3,false},
-  {expression_builder_prefix,sizeof expression_builder_prefix/sizeof *expression_builder_prefix,false}
+  {expression_builder_prefix,sizeof expression_builder_prefix/sizeof *expression_builder_prefix,false},
+  {expression_trajectory_prefix,sizeof expression_trajectory_prefix/sizeof *expression_trajectory_prefix,false}
 };
 status select_expression_operation(token_stream const& words,
     const expression_operation*& output) noexcept {
@@ -3818,6 +3839,8 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_locus_search:return "expected rs_locus_search(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)";
     case object_query::rs_locus_round:return "expected rs_locus_round(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)";
     case object_query::rs_locus_round_protected:return "expected rs_locus_round_protected(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)";
+    case object_query::rs_locus_trajectory:return "expected rs_locus_trajectory(OUT, BUILDER, SEED, LOCI, STARTS)";
+    case object_query::rs_part_bank_carrier:return "expected rs_part_bank_carrier(OUT, BANK)";
     case object_query::rs_spr_begin:return "expected rs_spr_begin(SESSION, CARRIER, CUT_BATCH)";
     case object_query::rs_spr_advance:return "expected rs_spr_advance(SESSION, MAX_BATCHES)";
     case object_query::rs_spr_status:return "expected rs_spr_status(SESSION)";
