@@ -89,7 +89,8 @@ class rs_part_family {
     static void release(state*) noexcept;
   };
   ogi::intrusive_owner<state,state_policy> data_{};bool attempted_{};
-  // Roster metadata belongs to the wrapper, not the shared prepared domain.
+  // Current roster length for append admission/classification, separate from
+  // the immutable preparation-origin sources_checked snapshot.
   uint64_t source_count_{};
   using pair_display=rs_part_pair_display_metrics;
   enum class finish_policy : uint8_t {owned_display,numeric_selection,prepared_numeric_selection};

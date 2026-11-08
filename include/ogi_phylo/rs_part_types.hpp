@@ -9,6 +9,9 @@ struct rs_part_family_limits {
 struct rs_part_partition_metrics {
   uint64_t slot_leaves[2]{},slot_options[2]{},derivation_offset{},derivations{};
 };
+// Retained/cumulative preparation-origin snapshot, including sources_checked.
+// Unchanged-family append preserves it; current roster growth and fresh checks
+// are reported separately by rs_part_family_append_metrics below.
 struct rs_part_family_metrics {
   rs_status status{rs_status::unavailable};
   rs_context_metrics context{};rs_score_metrics seed_verification{};
