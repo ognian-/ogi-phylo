@@ -102,7 +102,7 @@ def frames(path, destination):
     roster, frame_metadata = [], []
     for ordinal in range(header[3]+1):
         actual, normalization, objective, size = word(), word(), word(), word()
-        assert actual == ordinal and normalization in (1, 2) and objective == 1
+        assert actual == ordinal and normalization in (0, 1, 2) and objective == 1
         frame_metadata.append((actual, normalization, objective, size))
         payload = raw(size); target = destination/f'bank-frame-{ordinal}.pb'
         with target.open('xb') as stream:
