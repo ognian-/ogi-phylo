@@ -23,6 +23,7 @@ NAMES=tuple(f'App365-leaf-{i:02d}' for i in range(8))
 LOCAL=((0,1),(2,3))
 SOURCE=((LOCAL,4),(5,(6,7)))
 BASIS=((LOCAL,4),(6,(5,7)))
+BUILDER_DONOR=((((0,2),(1,3)),4),(5,(6,7)))
 LIMITS=('--memory-bytes',str(64*MIB),'--aggregate-bytes',str(4*1024*MIB),
         '--controller-bytes',str(64*MIB),'--score-bytes',str(64*MIB),
         '--output-bytes',str(64*MIB),'--merge-bytes',str(64*MIB),
@@ -274,7 +275,9 @@ def setup(inputs):
     plan=','.join(f'M:{preorder[node]}' for node in (SOURCE[0],LOCAL))
     return (load(inputs/'source.pb','carrier')+
       'rs_part_bank_begin(bank,carrier,clade("App365-leaf-06",2),partitioned);'+
-      f'rs_conditional_chart_builder_begin(builder,bank,2,5,{quote(plan)});')
+      load(inputs/'builder-donor.pb','outside')+
+      'rs_part_bank_add_chart(bank,outside,4,5);rs_drop(outside);'+
+      f'rs_conditional_chart_builder_begin(builder,bank,4,5,{quote(plan)});')
 
 def begin(name,workers=1,starts=6):
     return f'rs_locus_search_begin({name},carrier,builder,clade("App365-leaf-00",5),0,7,{starts},{workers});'
@@ -398,6 +401,7 @@ def main():
         assert result.returncode==0
         assert decode((inputs/'source.pb').read_bytes())==SOURCE
         assert decode((inputs/'basis-other-topology.pb').read_bytes())==BASIS
+        assert decode((inputs/'builder-donor.pb').read_bytes())==BUILDER_DONOR
         archive=good(r,root,inputs,'chain',1)
         good(r,root,inputs,'cdra',4)
         negatives(r,root,inputs,archive)
