@@ -1,5 +1,9 @@
 # ogi-phylo / larch 3 development plan
 
+## C330 / App362 — protected trajectories; science pending
+
+One invocation selects from a complete canonical admitted index, protects every PLAN clade and shares one WORK/trial/generated-endpoint allowance. Exact backing qualifies seed reuse; context reuse also requires the same cut, observations, policy and protection. Strict adoption invalidates old preparation. Fresh whole verification and paired publication protect verified prefixes; cancellation, invalidity and required-gate failure roll back public domains/RNG. Actual carrier aliases and ordinary BANK+CB2 boundary continuation are supported, without an inner cursor or permanent cache. Full-pattern seedtree/STARTMAT controls and BOTH fresh scientific gates remain pending. Batch6/10; full RS/non-ML parity/release qualification remain unfinished. [Scopes](../ogi-phylo-results/campaign330-larch362.gdudrskt/public/App-metric-scope-supplement.md).
+
 ## C329 / App361 — usable exact compact checkpoints
 
 Ordinary conditional-builder2 persistence now retains exact masks/weights/source

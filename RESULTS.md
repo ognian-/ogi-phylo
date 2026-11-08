@@ -1,5 +1,9 @@
 # ogi-phylo campaign results
 
+## C330 / App362 — verified runtime; scientific gates pending
+
+App/U43 Release/ASan/UBSan and three diverse TSan parents pass, with fence-instrumentation limits recorded. Main coverage reports55 calls,44 publications,10 rollbacks,27 strict checks,176 exhaustive candidates, two changed-outside and34 prefix controls; fresh boundary/paused restores, warm reuse, immutable aliases and owner drainage pass. Five actual allocation-failure rollbacks, three final-gate failures and three attempted-RNG rollbacks are retained. Attempted donors and committed publication reconcile by row; TOTAL ties retain identity. Seedtree native PB/BANK/builder pairs match complete bytes; STARTMAT is active and fresh scientific verdicts remain pending. No gain or timing claim; batch remains6/10. [Checks](../ogi-phylo-results/campaign330-larch362.gdudrskt/App-U-Release-actual-summary.json).
+
 ## C329 / App361 — real full-pattern persistence and authored scoring
 
 Compact builder2 retains every one of494461674 masks and byte-identical nonmask
