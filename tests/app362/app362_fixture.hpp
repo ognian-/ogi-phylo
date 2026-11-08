@@ -34,14 +34,14 @@ inline prot::binding marks(){prot::binding out{};out.add(AA);out.add(A);out.add(
 inline b::tree selected(b::tree t,uint64_t anchor,unsigned slot){t.anchor=r::node_for(t,anchor);const auto& n=t.nodes[unsigned(t.anchor)];t.part=slot?n.right:n.left;return t;}
 struct anchor {int id{};uint64_t set{},children[2]{};bool admitted[2]{};};
 struct domain {anchor rows[64]{};unsigned count{};uint64_t raw{},excluded{},slots{},excluded_slots{};};
-inline domain enumerate(const b::tree& t,uint64_t low=7,uint64_t high=9,uint64_t leaves=none,uint64_t nodes=none){domain out{};
+inline domain enumerate(const b::tree& t,uint64_t low=6,uint64_t high=9,uint64_t leaves=none,uint64_t nodes=none){domain out{};
  const auto walk=[&](auto&& self,int id)->uint64_t{const auto& n=t.nodes[unsigned(id)];if(n.leaf>=0)return 1;
   const auto a=self(self,n.left),c=self(self,n.right),size=a+c;
   if(id!=t.root&&size>=low&&size<=high&&a>=3&&c>=3){++out.raw;const bool x=a<=leaves&&2*a-1<=nodes,y=c<=leaves&&2*c-1<=nodes;
    out.slots+=x+y;out.excluded_slots+=2-x-y;if(x||y){REQUIRE362(out.count<64);auto& row=out.rows[out.count++];row={id,old::members(t,id),{a,c},{x,y}};}else ++out.excluded;}
   return size;};REQUIRE362(walk(walk,t.root)==t.leaves);return out;}
 struct choice {b::tree selected{};uint64_t ordinal{},slot{},initial{},next{},draws{};domain universe{};};
-inline choice choose(const b::tree& t,uint64_t seed,uint64_t leaves=none,uint64_t nodes=none){choice out{};out.universe=enumerate(t,7,9,leaves,nodes);REQUIRE362(out.universe.count);
+inline choice choose(const b::tree& t,uint64_t seed,uint64_t leaves=none,uint64_t nodes=none){choice out{};out.universe=enumerate(t,6,9,leaves,nodes);REQUIRE362(out.universe.count);
  b::random random{seed};out.initial=seed;out.ordinal=random.ordinal(out.universe.count);const auto& row=out.universe.rows[out.ordinal];
  const auto count=uint64_t(row.admitted[0])+row.admitted[1];const auto rank=random.ordinal(count);out.slot=row.admitted[0]?(rank?1u:0u):1u;
  out.selected=selected(t,row.set,unsigned(out.slot));out.next=random.state;out.draws=random.draws;return out;}
@@ -74,11 +74,11 @@ inline setup begin(l::workspace& w,const files& q,bool flat=false,uint64_t sourc
  l::resident_rs_part_bank_chart_add_report added{};REQUIRE362(w.add_rs_part_bank_chart(s.bank,donor,32,32,{},added,e)&&added.source_added&&w.drop_rs_fold(donor,e));
  if(useful){REQUIRE362(!flat);const auto improved=preparation356::load(w,"useful",q.useful);REQUIRE362(w.add_rs_part_bank_chart(s.bank,improved,32,32,{},added,e)&&added.source_added&&w.drop_rs_fold(improved,e));}
  const auto* source=w.rs_fold_view(s.original,e);REQUIRE362(source);rs_conditional_port_spec ports[3]{};plan(*source,ports);l::resident_rs_conditional_builder_report built{};
- REQUIRE362(w.begin_rs_conditional_chart_builder("builder",s.bank,ports,3,{7,9},p,s.builder,built,e));
+ REQUIRE362(w.begin_rs_conditional_chart_builder("builder",s.bank,ports,3,{6,9},p,s.builder,built,e));
  l::resident_rs_bank_carrier_report alias{};REQUIRE362(w.share_rs_part_bank_carrier("old_alias",s.bank,s.alias,alias,e)&&alias.shared&&alias.published&&alias.backing_references>=2&&alias.bank_version==started.after.version+1+uint64_t(useful));
  const auto* named=w.rs_fold_view(s.alias,e);REQUIRE362(named&&named->shares_backing(*source));
  REQUIRE362(w.begin_rs_conditional_chart_search("old",s.builder,{},s.old,s.history,e));
- l::resident_rs_conditional_accumulation_report stream{};REQUIRE362(w.begin_rs_conditional_chart_accumulation(s.builder,123,1,{7,9},{},stream,e)&&w.inspect_rs_conditional_chart_accumulation(s.builder,s.stream,e));return s;}
+ l::resident_rs_conditional_accumulation_report stream{};REQUIRE362(w.begin_rs_conditional_chart_accumulation(s.builder,123,1,{6,9},{},stream,e)&&w.inspect_rs_conditional_chart_accumulation(s.builder,s.stream,e));return s;}
 inline void verify_plan(l::workspace& w,const setup& s,const rs_fold& current){const uint64_t sets[]{AA,A,BA};error e{};rs_conditional_chart_metrics owner{};
  REQUIRE362(w.inspect_rs_conditional_chart_builder(s.builder,owner,e)&&owner.owner.ports==3);for(unsigned i=0;i<3;++i){rs_conditional_port_metrics p{};REQUIRE362(w.inspect_rs_conditional_chart_builder_port(s.builder,i,p,e)&&p.ordinal==i&&p.role==rs_conditional_port_role::mandatory&&members(current,p.carrier_cut)==sets[i]&&p.parent==(i==1?0:none)&&p.depth==(i==1?2u:1u));}}
 inline void old_unchanged(l::workspace& w,const setup& s){error e{};l::resident_rs_conditional_session_report r{};l::rs_conditional_accumulation_info stream{};

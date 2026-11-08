@@ -37,7 +37,7 @@ def universe(t):
     def visit(n,path=()):
         if isinstance(n,int):return 1
         a,b=visit(n[0],path+(0,)),visit(n[1],path+(1,))
-        if path and 7<=a+b<=9 and a>=3 and b>=3:rows.append((path,n,(a,b)))
+        if path and 6<=a+b<=9 and a>=3 and b>=3:rows.append((path,n,(a,b)))
         return a+b
     assert visit(t)==32
     return rows
@@ -95,7 +95,7 @@ def setup(inputs,flat=False):
       'rs_part_bank_begin(bank,carrier,clade("descent358-leaf-022",2),partitioned);'+
       h.load(inputs/f'outside-{int(flat)}.pb','outside')+
       'rs_part_bank_add_chart(bank,outside,32,32);rs_drop(outside);'+
-      f'rs_conditional_chart_builder_begin(builder,bank,7,9,{h.quote(plan(literal()))});')
+      f'rs_conditional_chart_builder_begin(builder,bank,6,9,{h.quote(plan(literal()))});')
 
 class Runner:
     def __init__(self,args,root):self.args=args;self.root=root;self.count=0
@@ -123,7 +123,10 @@ def bank(path,truth,flat):
 def good(r,root,inputs,flat,storage,workers):
     folder=root/f'case-{int(flat)}-{storage}-{workers}';folder.mkdir();truth=trajectory(literal(),flat,2);first=trajectory(literal(),flat,2,loci=1);second=trajectory(first['best'],flat,first['rng'],loci=1,roster=first['roster'])
     assert truth['best']==second['best'] and truth['roster']==second['roster'] and truth['rng']==second['rng']
-    if not flat:assert truth['records'][0][2]['adopted'] and truth['records'][1][1]['ordinal']==1
+    if not flat:
+        assert truth['records'][0][2]['adopted'] and truth['records'][1][1]['ordinal']==1
+        first_part=h.at(first['best'],locate(first['best'],A));assert tuple(len(members(child)) for child in first_part)==(5,1)
+        assert len(universe(first['best']))==2
     final=folder/'direct.pb';direct=folder/'direct.bank';mid=folder/'mid.bank';cb=folder/'mid.cb2';replayed=folder/'replayed.bank';replayed_pb=folder/'replayed.pb';old=folder/'old.pb'
     program=setup(inputs,flat)+'rs_part_bank_carrier(old_alias,bank);const loci=1+1;const starts=2-1;rs_locus_trajectory(final,builder,2,loci,starts);rs_part_bank_carrier(current,bank);'
     program+=f'rs_checkpoint(final,{h.quote(final)});rs_checkpoint(old_alias,{h.quote(old)});rs_part_bank_checkpoint(bank,{h.quote(direct)});'
@@ -132,7 +135,7 @@ def good(r,root,inputs,flat,storage,workers):
     h.values(h.one(text,'objects'),graphs=0,folds=0,has_part_bank=0,private_owned_bytes=0,private_reserved_bytes=0)
     program=setup(inputs,flat)+f'rs_locus_trajectory(first,builder,2,1,1);rs_part_bank_checkpoint(bank,{h.quote(mid)});rs_conditional_chart_builder_checkpoint(builder,{h.quote(cb)});rs_drop(first);rs_drop(carrier);rs_conditional_chart_builder_drop(builder);rs_part_bank_retire(bank);objects;'
     text,_=r.run('first-boundary',program,storage,workers);first_row=aggregate(text,'first',first,1);bank(mid,first,flat)
-    program=f'rs_part_bank_restore(bank,{h.quote(mid)});rs_part_bank_carrier(restored,bank);rs_conditional_chart_builder_restore(builder,bank,7,9,{h.quote(plan(first["best"]))},{h.quote(cb)});'
+    program=f'rs_part_bank_restore(bank,{h.quote(mid)});rs_part_bank_carrier(restored,bank);rs_conditional_chart_builder_restore(builder,bank,6,9,{h.quote(plan(first["best"]))},{h.quote(cb)});'
     program+=f'rs_locus_trajectory(second,builder,{first["rng"]},1,1);rs_part_bank_carrier(actual,bank);rs_checkpoint(second,{h.quote(replayed_pb)});rs_part_bank_checkpoint(bank,{h.quote(replayed)});'
     program+='rs_drop(restored);rs_drop(second);rs_conditional_chart_builder_drop(builder);rs_part_bank_retire(bank);rs_score(actual);rs_drop(actual);objects;'
     text,_=r.run('fresh-restored-second',program,storage,workers);second_row=aggregate(text,'second',second,1);bank(replayed,second,flat)
