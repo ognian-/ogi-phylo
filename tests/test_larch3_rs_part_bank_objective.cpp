@@ -112,7 +112,7 @@ uint64_t warm_cold(const char* path,const char* mid,const char* warm_file,const 
   const auto cold_before=o::cold(first.after);const auto cold=o::forecast(cold_before,data,first.science.final_rng_state,true);
   CHECK(first.fresh==2&&!first.hits&&warm.hits==1&&warm.fresh==1&&cold.hits==0&&cold.fresh==2&&warm.science.retained==1);
   CHECK(o::whole_equal(warm.science.winner,cold.science.winner)&&warm.after.language.next_rng_state==cold.after.language.next_rng_state);
-  memory_budget memory{64*mib};uint64_t work{};
+  memory_budget memory{64*mib};uint64_t work{},cold_work{};
   {
     l::workspace workspace{memory,t::options(backend)};error err{};const auto source=t::load(workspace,"source",path);
     const auto bank=begin(workspace,source,base,mode);l::rs_fold_handle a{},b{};l::resident_rs_part_bank_round_report report{};
@@ -126,10 +126,41 @@ uint64_t warm_cold(const char* path,const char* mid,const char* warm_file,const 
     l::workspace workspace{memory,t::options(backend)};error err{};l::rs_part_bank_handle bank{};l::resident_rs_part_bank_restore_report restored{};
     CHECK(workspace.restore_rs_part_bank("restored",mid,{},bank,restored,err)&&restored.completed&&restored.continuation_restored);
     q::cursor_equal(inspect(workspace,bank),cold_before.language);l::rs_fold_handle b{};l::resident_rs_part_bank_round_report report{};
-    perform(workspace,bank,cold,data,"cold",b,report,bnb);save(workspace,bank,cold_file);
+    cold_work=perform(workspace,bank,cold,data,"cold",b,report,bnb);save(workspace,bank,cold_file);
     CHECK(report.proposals_objective_reused==0&&report.proposals_fresh_scored==2);
     CHECK(workspace.retire_rs_part_bank(bank,err));verify(workspace,b,data,cold);CHECK(workspace.drop_rs_fold(b,err));t::empty(workspace);
-  }CHECK(!memory.current());same_file(warm_file,cold_file);CHECK(!unlink(mid)&&!unlink(warm_file)&&!unlink(cold_file));return work;
+  }CHECK(!memory.current());same_file(warm_file,cold_file);
+  CHECK(cold_work);char rollback_file[512]{};const int length=snprintf(rollback_file,sizeof rollback_file,"%s.rollback",mid);
+  CHECK(length>0&&size_t(length)<sizeof rollback_file);
+  for(unsigned exact=0;exact<2;++exact) {
+    t::stage="cold continued-round one-less/exact WORK isolated from independent restore allowance";
+    {
+      l::workspace workspace{memory,t::options(backend)};error err{};l::rs_part_bank_handle bank{};l::resident_rs_part_bank_restore_report restored{};
+      CHECK(workspace.restore_rs_part_bank("boundary",mid,{},bank,restored,err)&&restored.completed&&restored.continuation_restored);
+      q::cursor_equal(inspect(workspace,bank),cold_before.language);const auto before=inspect(workspace,bank);const auto inventory=t::snapshot(workspace);
+      rs_part_joint_limits limits{};limits.bnb=bnb;limits.kernel.tile_classes=2;limits.kernel.work.max_work=cold_work-uint64_t(!exact);
+      const l::rs_fold_handle sentinel{91,93,nullptr};auto result=exact?l::rs_fold_handle{}:sentinel;l::resident_rs_part_bank_round_report report{};
+      const bool accepted=workspace.create_rs_part_bank_round("boundary_out",bank,2,limits,result,report,err);
+      CHECK(report.max_work==limits.kernel.work.max_work&&report.work<=report.max_work&&report.continued);
+      if(!exact) {
+        CHECK(!accepted&&err.code==errc::resource_limit&&report.status==rs_status::incomplete&&!report.completed&&!report.published&&
+          !report.cancelled&&!report.enriched&&!report.adopted&&!report.context_rebuilt&&result.owner==sentinel.owner&&
+          result.slot==sentinel.slot&&result.generation==sentinel.generation);
+        stable(before,inspect(workspace,bank));const auto after=t::snapshot(workspace);
+        CHECK(after.graph_count==inventory.graph_count&&after.fold_count==inventory.fold_count&&
+          after.private_owned_bytes==inventory.private_owned_bytes&&after.private_reserved_bytes==inventory.private_reserved_bytes);
+        save(workspace,bank,rollback_file);same_file(mid,rollback_file);CHECK(!unlink(rollback_file));
+      } else {
+        CHECK(accepted&&report.status==rs_status::complete&&report.completed&&report.published&&!report.cancelled&&report.work==cold_work);
+        o::trace(report,cold);q::cursor_equal(inspect(workspace,bank),cold.after.language);verify(workspace,result,data,cold);
+        CHECK(report.proposals_objective_reused==0&&report.proposals_fresh_scored==2);
+      }
+      CHECK(workspace.retire_rs_part_bank(bank,err));
+      if(exact){verify(workspace,result,data,cold);CHECK(workspace.drop_rs_fold(result,err));}
+      t::empty(workspace);
+    }CHECK(!memory.current());
+  }
+  CHECK(!unlink(mid)&&!unlink(warm_file)&&!unlink(cold_file));return work;
 }
 void different_whole(const char* path,const t::data& data,storage_backend backend) {
   t::stage="same local part with changed opposite child AFTER strict adoption is not a whole objective hit";

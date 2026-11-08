@@ -21,7 +21,7 @@ CALL_MATRIX = {"resident_mixed_hit_miss_format3_and_legacy_cold_controls": 6,
                "same_round_duplicate_is_cold_resident_repeat_is_warm": 2,
                "strict_adoption_same_part_changed_opposite_stays_fresh": 2,
                "public_score_and_manual_add_do_not_certify": 2,
-               "cold_continued_round_work_boundary": 3}
+               "cold_restore_and_continued_round_work_boundary": 3}
 EXPECTED_CLI_CALLS, CLI_CALLS = sum(CALL_MATRIX.values()), 0
 
 
@@ -301,7 +301,7 @@ class RsPartBankObjectiveCli(unittest.TestCase):
                 self.owned(actual, "second", owned, second)
                 self.empty(actual)
 
-    def test_cold_continued_round_work_boundary(self):
+    def test_cold_restore_and_continued_round_work_boundary(self):
         before, seed, first, first_report, _, _ = oracle.best_fixture()
         cold_before = oracle.restore(first)
         after, report, _ = oracle.run(cold_before)
@@ -320,17 +320,34 @@ class RsPartBankObjectiveCli(unittest.TestCase):
             self.round_fields(row, cold_before, after, report, True)
             work = int(row["work"])
             restore_work = int(self.one(baseline, "rs_part_bank_restore bank ")["work"])
-            self.assertGreaterEqual(work - 1, restore_work,
-                                    "fixture cannot isolate continued-round work from prior restore")
-            denied = invoke(prefix + f'rs_checkpoint(out,"{forbidden}");', ("--max-node-site-work", str(work - 1)))
+            self.assertGreater(work, 0)
+            self.assertGreater(restore_work, 0)
+            # The authored commands share a configured per-operation ceiling.
+            # Their composition requires max(restore, round), independently of
+            # which legitimate operation is more expensive. The workspace API
+            # controls isolate the round's own limit after generous restore.
+            boundary = max(work, restore_work)
+            saved = mid.read_bytes()
+            denied = invoke(prefix + f'rs_checkpoint(out,"{forbidden}");', ("--max-node-site-work", str(boundary - 1)))
             self.assertEqual(denied.returncode, 1, denied.stdout + denied.stderr)
+            restored = self.rows(denied, "rs_part_bank_restore bank ")
+            self.assertEqual(len(restored), int(restore_work <= boundary - 1), denied.stdout + denied.stderr)
+            if restored:
+                self.assertEqual(int(restored[0]["work"]), restore_work)
+                self.assertEqual(int(restored[0]["max_work"]), boundary - 1)
             self.assertFalse(self.rows(denied, "rs_part_bank_round "))
             self.assertFalse(forbidden.exists())
+            self.assertEqual(mid.read_bytes(), saved)
             self.assertIn("work", denied.stderr)
             self.assertNotIn("ownership imbalance", denied.stderr)
-            exact = invoke(prefix + finish, ("--max-node-site-work", str(work)))
+            exact = invoke(prefix + finish, ("--max-node-site-work", str(boundary)))
             self.success(exact)
-            self.round_fields(self.one(exact, "rs_part_bank_round out ", True), cold_before, after, report, True)
+            exact_restore = self.one(exact, "rs_part_bank_restore bank ", True)
+            exact_round = self.one(exact, "rs_part_bank_round out ", True)
+            self.assertEqual((int(exact_restore["work"]), int(exact_restore["max_work"])), (restore_work, boundary))
+            self.assertEqual((int(exact_round["work"]), int(exact_round["max_work"])), (work, boundary))
+            self.round_fields(exact_round, cold_before, after, report, True)
+            self.assertEqual(mid.read_bytes(), saved)
             self.empty(baseline)
             self.empty(exact)
 
