@@ -1650,3 +1650,20 @@ target_link_options(test_c332_u_refusal_lifecycle PRIVATE
 add_test(NAME test_c332_u_refusal_lifecycle COMMAND test_c332_u_refusal_lifecycle)
 set_tests_properties(test_c332_u_refusal_lifecycle PROPERTIES TIMEOUT 1800 RUN_SERIAL TRUE)
 endif()
+
+# C333 independently authored complete pin-bank consumer lifecycle checks.
+if(BUILD_TESTING AND UNIX AND NOT APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+# PROPOSAL ONLY. Root reviews/installs/local-commits before any first runtime.
+# Copy app/* to ogi-phylo/tests/c333_u/.
+foreach(u333_case family_lifecycle left_lifecycle)
+  add_executable(test_u333_${u333_case}
+    tests/c333_u/test_u333_${u333_case}.cpp tests/c333_u/u333_fault.cpp)
+  target_link_libraries(test_u333_${u333_case} PRIVATE ogi_phylo)
+  target_link_options(test_u333_${u333_case} PRIVATE
+    "LINKER:--wrap=malloc"
+    "LINKER:--wrap=_ZN9ogi_phylo7rs_fold10share_fromERKS0_RNS_5errorE")
+  add_test(NAME test_u333_${u333_case} COMMAND test_u333_${u333_case})
+  set_tests_properties(test_u333_${u333_case} PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+endforeach()
+
+endif()
