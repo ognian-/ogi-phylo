@@ -101,7 +101,7 @@ class WorkCli(unittest.TestCase):
             actual=self.invoke(source)
             self.assertEqual(actual.returncode,1,actual.stdout)
             self.assertEqual(rows(actual.stdout,'rs_score'),[])
-            self.assertIn('RS work limit reached',actual.stderr)
+            self.assertIn('RS fold score work limit reached' if typed else 'RS work limit reached',actual.stderr)
             self.assertIn('(code 4,',actual.stderr)
             self.assertNotIn('loaded forbidden ',actual.stdout)
             self.assertIn(f'committed_commands={3 if typed else 1};',actual.stderr)
