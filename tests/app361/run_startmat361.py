@@ -149,6 +149,47 @@ def score_rows(output):
     return [dict(item.split('=',1) for item in line.split() if '=' in item)
             for line in output.splitlines() if line.startswith('rs_score ')]
 
+def fresh_authored_score_run(root,larch3,restored_output):
+    """Run only the fresh CLI score/footer block in a supplied journal directory."""
+    root=Path(root);restored_output=Path(restored_output)
+    assert root.is_dir() and not (root/'fresh-explicit-work.larch').exists()
+    payload_paths=(restored_output,PROTECTED/'bank-frame-1.pb',PROTECTED/'bank-frame-2.pb')
+    for path,(_,expected) in zip(payload_paths,PAYLOADS):
+        assert digest(path)['sha256']==expected
+    flags=('--workers','1','--storage','chain','--memory-bytes',str(2<<30),
+           '--parser-bytes',str(16*MIB),'--aggregate-bytes',str(16<<30),
+           '--score-bytes',str(1<<30),'--output-bytes',str(1<<30),
+           '--working-bytes',str(512*MIB),'--controller-bytes',str(512*MIB),
+           '--merge-bytes',str(512*MIB),'--seed-bytes',str(512*MIB),
+           '--max-input-bytes',str(1<<30),'--max-search-nodes','100000',
+           '--max-search-leaves','40000','--max-active-sites','1000000',
+           '--tile-sites','64','--max-node-site-work',str(WORK))
+    script='const explicit_work=300000000000;objects;'
+    for filename in payload_paths:
+        script+=f'load(raw,{json.dumps(str(filename))});rs_fold_input(frame,raw);drop(raw);objects;'
+        script+='rs_score(frame,explicit_work);rs_drop(frame);objects;'
+    script+='objects;';(root/'fresh-explicit-work.larch').write_text(script+'\n')
+    out,journal=run(root,'fresh-authored-explicit-work',[str(larch3),*flags],script)
+    scored=score_rows(out);assert len(scored)==3
+    for row in scored:
+        assert tuple(int(row[k]) for k in ('total','ua','classes','sites','logical_leaves'))==(59918,2,14966,29903,33039)
+        assert row['status']=='complete' and int(row['requested_work'])==int(row['effective_work'])==WORK
+        assert int(row['score_work'])>100000000 and row['score_current_bytes']=='0'
+    inventories=[dict(t.split('=',1) for t in l.split() if '=' in t) for l in out.splitlines() if l.startswith('objects ')]
+    assert len(inventories)==8
+    assert [(int(r['graphs']),int(r['folds'])) for r in inventories]==[(0,0)]+[(0,1),(0,0)]*3+[(0,0)]
+    budget_fields=('main_owned_bytes','main_reserved_bytes','owned_bytes','reserved_bytes')
+    baseline={key:int(inventories[0][key]) for key in budget_fields}
+    payload_zero_fields=('graphs','folds','has_run','has_part_bank','private_owned_bytes',
+                         'private_reserved_bytes','run_owned_bytes','run_reserved_bytes')
+    for index in (0,2,4,6,7):
+        row=inventories[index]
+        assert all(int(row[key])==0 for key in payload_zero_fields)
+        assert all(int(row[key])==value for key,value in baseline.items())
+    return dict(scores=scored,journal=journal,live_workspace_baseline=baseline,
+                payload_owners_drained=True,live_workspace_baseline_restored=True,
+                raw_retired_before_each_score=True)
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--adapter',type=Path,required=True)
     p.add_argument('--larch3',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
@@ -211,34 +252,15 @@ def main():
         checkpoint=phase['owned_checkpoint'];assert checkpoint['verified']
         assert tuple(checkpoint[k] for k in ('total','ua','reload_total','reload_ua','classes'))==(59918,2,59918,2,14966)
         assert phase['payloads_retired']['main_current_bytes']==phase['workspace_destroyed']['main_current_bytes']==0
-    flags=('--workers','1','--storage','chain','--memory-bytes',str(2<<30),
-           '--parser-bytes',str(16*MIB),'--aggregate-bytes',str(16<<30),
-           '--score-bytes',str(1<<30),'--output-bytes',str(1<<30),
-           '--working-bytes',str(512*MIB),'--controller-bytes',str(512*MIB),
-           '--merge-bytes',str(512*MIB),'--seed-bytes',str(512*MIB),
-           '--max-input-bytes',str(1<<30),'--max-search-nodes','100000',
-           '--max-search-leaves','40000','--max-active-sites','1000000',
-           '--tile-sites','64','--max-node-site-work',str(WORK))
-    script='const explicit_work=300000000000;'
-    for filename in (restored_output,PROTECTED/'bank-frame-1.pb',PROTECTED/'bank-frame-2.pb'):
-        script+=f'load(raw,{json.dumps(str(filename))});rs_fold_input(frame,raw);drop(raw);objects;'
-        script+='rs_score(frame,explicit_work);rs_drop(frame);objects;'
-    script+='objects;';(root/'fresh-explicit-work.larch').write_text(script+'\n')
-    out,_=run(root,'fresh-authored-explicit-work',[str(args.larch3),*flags],script)
-    scored=score_rows(out);assert len(scored)==3
-    for row in scored:
-        assert tuple(int(row[k]) for k in ('total','ua','classes','sites','logical_leaves'))==(59918,2,14966,29903,33039)
-        assert row['status']=='complete' and int(row['requested_work'])==int(row['effective_work'])==WORK
-        assert int(row['score_work'])>100000000 and row['score_current_bytes']=='0'
-    inventories=[dict(t.split('=',1) for t in l.split() if '=' in t) for l in out.splitlines() if l.startswith('objects ')]
-    assert len(inventories)==7
-    assert [(int(r['graphs']),int(r['folds'])) for r in inventories]==[(0,1),(0,0)]*3+[(0,0)]
-    assert all(int(inventories[-1][k])==0 for k in ('owned_bytes','private_owned_bytes','private_reserved_bytes'))
+    cli=fresh_authored_score_run(root,args.larch3,restored_output)
     assert all(digest(path)==value for path,value in before.items())
     dump(root/'result.json',dict(status='PASS',full_geometry=[33039,29903,14966],total=59918,ua=2,
          wire=wire,payloads=payloads,compact=digest(compact),restored=digest(restored_output),
          full_actual_roster_and_PLAN=True,default_section_limit=64*MIB,explicit_WORK=WORK,
-         authored_fresh_payloads=3,raw_retired_before_each_score=True,all_owners_drained=True,
+         authored_fresh_payloads=3,raw_retired_before_each_score=cli['raw_retired_before_each_score'],
+         payload_owners_drained=cli['payload_owners_drained'],
+         live_workspace_baseline_restored=cli['live_workspace_baseline_restored'],
+         live_workspace_baseline=cli['live_workspace_baseline'],
          evidence_reuse='Exact full bytes plus supplied pinned actual closure audit',scientific_closure_status=proof['status'],
          scope='Exact persistence and actual full-pattern authored scoring; no optimizer/new gain/global convergence claim'))
 
