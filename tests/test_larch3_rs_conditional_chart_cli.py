@@ -543,7 +543,21 @@ class ConditionalCli(unittest.TestCase):
         return {k:row[(SPA if session else BPA).get(k,k)] for k in (S if session else B)}
 
 
-def snapshot_identity(data,domain):
+def compact_masks(masks,reference):
+    # Canonical expected stream comes from every complete literal mask.
+    masks=bytes(masks);assert 0<=reference<4 and all(1<=m<=15 for m in masks)
+    result=bytearray();ref=1<<reference
+    for first in range(0,len(masks),64):
+        block=masks[first:first+64];changed=[(i,m) for i,m in enumerate(block) if m!=ref]
+        if not changed:result.append(0)
+        elif 2+2*len(changed)<1+len(block):
+            result.extend((1,len(changed)))
+            for i,m in changed:result.extend((i,m))
+        else:result.append(2);result.extend(block)
+    return bytes(result)
+
+
+def snapshot_identity(data,domain,compact=False):
     literal=domain.literal;c=Reader(data);count=c.word();assert count==len(domain.roster)
     assert c.words(count)==tuple(range(count))
     leaves,sites,classes=c.words(3);assert (leaves,sites,classes)==(14,len(literal.reference),len(literal.patterns))
@@ -554,7 +568,8 @@ def snapshot_identity(data,domain):
     assert c.words(sites)==site_class
     for i,p in enumerate(literal.patterns):
         assert c.words(3)==(site_class.index(i)+1,p['weight'],p['reference'])
-        assert c.raw(leaves)==bytes(p['masks'])
+        expected=compact_masks(p['masks'],p['reference']) if compact else bytes(p['masks'])
+        assert c.raw(len(expected))==expected
     for expected in domain.sources:
         nodes,root=c.words(2);assert nodes==27 and root<nodes
         built=[];used=[]
@@ -569,8 +584,8 @@ def snapshot_identity(data,domain):
     c.done()
 
 def archive(path,domain,version,session=False,status=None):
-    raw=path.read_bytes();assert struct.unpack_from('<QQQ',raw,8)==(1,1,8 if session else 4)
-    sections,offsets=framed(raw,b'L3CCST1\0' if session else b'L3CCBL1\0',32,8 if session else 4,b'L3CCSE1\0' if session else b'L3CCBE1\0')
+    raw=path.read_bytes();assert struct.unpack_from('<QQQ',raw,8)==(1 if session else 2,1,8 if session else 4)
+    sections,offsets=framed(raw,b'L3CCST1\0' if session else b'L3CCBL2\0',32,8 if session else 4,b'L3CCSE1\0' if session else b'L3CCBE2\0')
     c=Reader(sections[1]);config_names=CONFIG[:11]+CONFIG[12:] if session else CONFIG
     config=dict(zip(config_names,c.words(len(config_names))))
     assert config['logical_version']==version and config['initial_donors']==1 and config['current_donors']==len(domain.roster)-1
@@ -586,7 +601,7 @@ def archive(path,domain,version,session=False,status=None):
         assert extra['search_max_classes']>=len(domain.literal.patterns) and extra['search_max_sources']>=len(domain.roster)-1 and extra['search_max_derivations']>=max(len(cat['locals']) for cat in domain.catalog)
         assert extra['output_max_nodes']>=27 and extra['output_max_edges']>=26
     else:assert config['domain_limit_bytes']==32*MIB
-    c.done();snapshot_identity(sections[2],domain)
+    c.done();snapshot_identity(sections[2],domain,compact=not session)
     c=Reader(sections[3]);assert c.word()==7;lineage=[]
     for i,p in enumerate(CONTRACT['ports']):
         ordinal,preorder,role,parent,depth,leaves,fr,cr,n=c.words(9)

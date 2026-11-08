@@ -171,8 +171,8 @@ def fnv(data):
     value=14695981039346656037
     for byte in data:value=((value^byte)*1099511628211)&MASK64
     return value
-def framed(raw,magic=b'L3CCAC1\0',count=5,tail=b'L3CCAE1\0'):
-    assert raw[:8]==magic and struct.unpack_from('<QQQ',raw,8)==(1,1,count)
+def framed(raw,magic=b'L3CCAC1\0',count=5,tail=b'L3CCAE1\0',version=1):
+    assert raw[:8]==magic and struct.unpack_from('<QQQ',raw,8)==(version,1,count)
     assert raw[-8:]==tail and struct.unpack_from('<QQ',raw,len(raw)-24)==(len(raw)-24,fnv(raw[:-24]))
     sections={};offsets={};tags={};at0=32
     for tag in range(1,count+1):
@@ -189,14 +189,30 @@ class Reader:
         assert self.at+n<=len(self.data);value=self.data[self.at:self.at+n];self.at+=n;return value
     def blob(self):return self.raw(self.word())
     def done(self):assert self.at==len(self.data)
-def snapshot(data,math):
+def compact_masks(masks,reference):
+    # Canonical expected stream comes from every complete literal mask.
+    masks=bytes(masks);assert 0<=reference<4 and all(1<=m<=15 for m in masks)
+    result=bytearray();ref=1<<reference
+    for first in range(0,len(masks),64):
+        block=masks[first:first+64];changed=[(i,m) for i,m in enumerate(block) if m!=ref]
+        if not changed:result.append(0)
+        elif 2+2*len(changed)<1+len(block):
+            result.extend((1,len(changed)))
+            for i,m in changed:result.extend((i,m))
+        else:result.append(2);result.extend(block)
+    return bytes(result)
+
+
+def snapshot(data,math,compact=False):
     c=Reader(data);count=c.word();assert count==len(math.roster) and c.words(count)==tuple(range(count))
     assert c.words(3)==(8,9,5) and c.blob()==IDENTITY
     assert tuple(c.blob().decode() for _ in range(8))==tuple(name(leaf) for leaf in range(8))
     assert c.raw(9)==bytes(9) and c.words(9)==SITE_CLASS
     for k in range(5):
         assert c.words(3)==(REP[k],WEIGHTS[k],0)
-        assert c.raw(8)==bytes(masks(leaf)[REP[k]-1] for leaf in range(8))
+        values=bytes(masks(leaf)[REP[k]-1] for leaf in range(8))
+        expected=compact_masks(values,0) if compact else values
+        assert c.raw(len(expected))==expected
     tree_spans=[]
     for expected in math.roster:
         start=c.at;n,root=c.words(2);assert n==15 and root<n
@@ -501,8 +517,9 @@ def run(args):
         for printed,key in (('cumulative_work','work'),('max_work','max_work'),('max_classes','max_classes'),('tile_classes','tile_classes'),('max_sources','max_sources'),('max_options','max_options'),('max_derivations','max_derivations')):values(row,**{printed:arch['boundary'][key]})
     saves=rows(actual,'rs_conditional_chart_accumulation_checkpoint');assert len(saves)==2
     persist_row(saves[0],begin_saved,False);persist_row(saves[1],saved,False)
-    old_sections,_,_=framed(ordinary.read_bytes(),b'L3CCBL1\0',4,b'L3CCBE1\0')
-    assert all(old_sections[tag]==saved['sections'][tag] for tag in range(1,5))
+    old_sections,_,_=framed(ordinary.read_bytes(),b'L3CCBL2\0',4,b'L3CCBE2\0',version=2)
+    snapshot(old_sections[2],math,compact=True)
+    assert all(old_sections[tag]==saved['sections'][tag] for tag in (1,3,4))
     owned(oldout,initial.language());owned(newout,math.language())
     old_status=one(actual,'rs_conditional_chart_status');values(old_status,version=1,completed=0,optimal=0)
     for row in rows(actual,'rs_conditional_chart_parallel_runtime'):
