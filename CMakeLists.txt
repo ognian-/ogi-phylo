@@ -1687,3 +1687,12 @@ add_test(NAME app365_authored_cli
     --larch3 $<TARGET_FILE:larch3> --fixture $<TARGET_FILE:test_app365_resume>)
 set_tests_properties(app365_authored_cli PROPERTIES TIMEOUT 1200)
 endif()
+
+# App365 Root-reserved real full-pattern session acquisition; no CTest timing.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+# Root reviews/installs/locally commits this packet before its first build/run.
+# Scientific acquisition stays outside CTest and the shared native build lane.
+add_executable(session365_adapter EXCLUDE_FROM_ALL
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests/app365/science/session365_adapter.cpp")
+target_link_libraries(session365_adapter PRIVATE ogi_larch3)
+endif()
