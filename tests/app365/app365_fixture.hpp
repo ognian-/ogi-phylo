@@ -90,6 +90,9 @@ inline expectation predict(const tree& seed,const data& d,uint64_t initial,rs_lo
  out.rng=rng.state;out.draws=rng.draws;return out;
 }
 inline unsigned population(uint8_t m){unsigned n{};for(unsigned s=0;s<4;++s)n+=bool(m&(1u<<s));return n;}
+// Independent binary-tree edge count: a proper k-node cut leaves N-k-1
+// residual nodes/edge targets, then exactly one identity bridge is excluded.
+inline unsigned expected_pairs(const tree& t){const auto local=members(t,t.part);REQUIRE365(local==15);const auto nodes=2*population(uint8_t(local))-1;unsigned count{};for(unsigned id=0;id<t.count;++id){const auto set=members(t,int(id));if(set==local||(set&local)!=set)continue;const auto cut_nodes=2*population(uint8_t(set))-1;REQUIRE365(nodes>=cut_nodes+2);count+=nodes-cut_nodes-2;}const bool balanced=population(uint8_t(members(t,t.n[t.part].left)))==2;REQUIRE365(count==(balanced?20u:18u));return count;}
 inline bool graph_for(graph& g,memory_budget& owner,const tree& t,const data& d,error& e){const auto sites=d.sites();uint64_t strings=sites+strlen(d.identity),alleles{};char names[8][40]{};
  for(unsigned leaf=0;leaf<8;++leaf){d.name(leaf,names[leaf]);strings+=strlen(names[leaf]);for(uint64_t site=0;site<sites;++site)alleles+=population(d.mask(leaf,d.pattern(site)));}
  const load_options o{.memory=&owner};if(!g.initialize({.nodes=t.count+1,.edges=t.count,.mutations=8*sites,.alleles=alleles,.strings=strings,.samples=8},o,e))return false;

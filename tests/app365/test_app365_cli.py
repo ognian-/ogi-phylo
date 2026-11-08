@@ -77,6 +77,15 @@ def score(t):
         ua+=u*w
     return total,ua
 
+def expected_pairs(t):
+    # An N-node binary carrier minus a proper k-node cut and its suppressed
+    # parent has N-k-1 residual edge targets, less the one identity bridge.
+    def leaves(n):return sum(isinstance(value,int) for _,value in nodes(n))
+    assert leaves(t)==4
+    count=sum(7-(2*leaves(cut)-1)-2 for path,cut in nodes(t) if path)
+    assert count==(20 if leaves(t[0])==2 else 18)
+    return count
+
 def legal(t):
     ids={p:n for p,n in nodes(t) if isinstance(n,int)}
     next_id=4
@@ -99,8 +108,24 @@ def legal(t):
                       if target_path[:len(sibling_path)]==sibling_path else target_path)
             candidate=replace(residual,new_path,(at(residual,new_path),cut))
             rows.append((ids[cut_path],ids[target_path],candidate))
-    assert len(rows)==18
+    assert len(rows)==expected_pairs(t)
     return sorted(rows,key=lambda x:x[:2])
+
+def shape_controls():
+    counts={18:0,20:0}
+    for a in range(4):
+        for b in range(4):
+            for c in range(4):
+                for d in range(4):
+                    if len({a,b,c,d})!=4:continue
+                    shapes=((((a,b),c),d),((a,(b,c)),d),((a,b),(c,d)),
+                            (a,((b,c),d)),(a,(b,(c,d))))
+                    for t in shapes:
+                        expected=expected_pairs(t)
+                        assert len(legal(t))==expected
+                        counts[expected]+=1
+    assert counts=={18:96,20:24}
+    return counts
 
 class Random:
     def __init__(self,state):self.state=state;self.draws=0
@@ -365,7 +390,7 @@ def negatives(r,root,inputs,archive):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--larch3',type=Path,required=True);p.add_argument('--fixture',type=Path,required=True)
-    args=p.parse_args();root=Path(tempfile.mkdtemp(prefix='ogi-App365-cli-'));r=Runner(args,root)
+    args=p.parse_args();shape_counts=shape_controls();root=Path(tempfile.mkdtemp(prefix='ogi-App365-cli-'));r=Runner(args,root)
     try:
         inputs=root/'inputs';inputs.mkdir()
         with (root/'fixture.stdout').open('w') as out,(root/'fixture.stderr').open('w') as err:
@@ -383,5 +408,6 @@ def main():
     else:shutil.rmtree(root)
     print(json.dumps(dict(status='PASS',cli_children=r.children,fixture_children=1,weighted_classes=8,
         original_sites=sum(WEIGHTS),fresh_process_restore=True,independent_masks_and_TOTAL_UA=True,
-        exact_ordered_payloads=True,exact_history_and_held_cap=True,forced_gain=False,forced_timing=False)))
+        exact_ordered_payloads=True,exact_history_and_held_cap=True,comb18_controls=shape_counts[18],
+        balanced20_controls=shape_counts[20],forced_gain=False,forced_timing=False)))
 if __name__=='__main__':main()

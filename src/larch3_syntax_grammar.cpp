@@ -641,9 +641,10 @@ constexpr production rs_locus_search_alternatives[]{
   {rs_locus_search_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_search_workers_arguments,18}
 };
 constexpr atom local_search_begin_arguments[]{rs_locus_search_begin_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
-  comma,expression0,comma,expression1,comma,expression2,comma,expression3,closing};
+  comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,closing};
 constexpr atom local_search_begin_workers_arguments[]{rs_locus_search_begin_keyword,opening,range_name0,comma,range_name1,comma,range_name2,
-  comma,expression0,comma,expression1,comma,expression2,comma,expression3,comma,expression4,closing};
+  comma,sampled_round_number0,comma,sampled_round_number1,comma,sampled_round_number2,comma,sampled_round_number3,
+  comma,locus_number4,closing};
 constexpr atom local_search_advance_arguments[]{rs_locus_search_advance_keyword,opening,range_name0,comma,expression0,closing};
 constexpr atom local_search_status_arguments[]{rs_locus_search_status_keyword,opening,range_name0,closing};
 constexpr atom local_search_finish_arguments[]{rs_locus_search_finish_keyword,opening,range_name0,comma,range_name1,closing};
