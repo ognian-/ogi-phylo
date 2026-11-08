@@ -1,11 +1,11 @@
+#include <ogi_phylo/rs_fold.hpp>
+#include <ogi_phylo/rs_tree.hpp>
 #include "c332_u_fault.hpp"
 #include <ogi/atomic.hpp>
 #include <pthread.h>
 #include <errno.h>
 #include <stddef.h>
 #include <stdlib.h>
-#include <ogi_phylo/rs_fold.hpp>
-#include <ogi_phylo/rs_tree.hpp>
 namespace {
 bool ready{},armed{};pthread_t controller{};
 uint64_t ordinal{},count{},hits{},sizes[32768]{};
