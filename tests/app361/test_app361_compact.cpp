@@ -1,6 +1,7 @@
 // Source-blind exact-byte, full-observation and transactional restore originals.
 #include "app361_fixture.hpp"
 using namespace app361;
+using app361::bytes;
 namespace {
 unsigned checks{},malformed{},legacy{},owned{};
 void exercise(const char* dir,unsigned n){const auto d=observations(n);const auto t=literal(n),z=literal(n,true);memory_budget sm{cap},domain{cap},query{cap},io{cap};rs_fold a{},b{};build(a,sm,t,d);build(b,sm,z,d);verify(a,t,d);verify(b,z,d);const rs_fold* sources[]{&a,&b};const rs_fold* donors[]{&b};auto p=plan(a,n);rs_conditional_chart_builder producer{};start(producer,a,b,n,domain,query);error e{};char path[512]{},badpath[512]{},oldpath[512]{},again[512]{};REQUIRE(snprintf(path,sizeof path,"%s/%u.v2",dir,n)>0&&snprintf(badpath,sizeof badpath,"%s/%u.bad",dir,n)>0&&snprintf(oldpath,sizeof oldpath,"%s/%u.v1",dir,n)>0&&snprintf(again,sizeof again,"%s/%u.again",dir,n)>0);rs_conditional_chart_persistence_metrics report{};REQUIRE(producer.checkpoint(path,io,{},report,e));auto wire=read(path);accounting(report,wire,false);drained(io);auto env=parse(wire);fixture_vector<block> blocks;auto expected=identity(d,sources,2,true,&blocks);REQUIRE(env.sections[1]==expected);++checks;

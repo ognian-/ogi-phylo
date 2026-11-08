@@ -2,6 +2,7 @@
 #include "app361_fixture.hpp"
 #include <ogi_phylo/larch3_workspace.hpp>
 using namespace app361;
+using app361::bytes;
 namespace l=ogi_phylo::larch3;
 namespace {
 void varint(bytes& b,uint64_t v){do{uint8_t c=uint8_t(v&127);v>>=7;b.push_back(uint8_t(c|(v?128:0)));}while(v);}

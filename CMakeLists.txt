@@ -1514,6 +1514,10 @@ add_test(NAME app361_score_api COMMAND test_app361_score_api)
 add_test(NAME app361_score_cli COMMAND "${Python3_EXECUTABLE}"
   "${APP361_ORIGINALS}/test_app361_score_cli.py" --larch3 "$<TARGET_FILE:larch3>")
 
+# Root-reserved acquisition adapter; intentionally outside CTest.
+add_executable(startmat361_adapter EXCLUDE_FROM_ALL "${APP361_ORIGINALS}/startmat361_adapter.cpp")
+target_link_libraries(startmat361_adapter PRIVATE ogi_larch3)
+
 # Root's serial runtime selection must also retain the affected completed
 # originals for conditional chart/session/accumulation and retained chart/session,
 # including their exact old wire/WORK assertions. New fixtures do not replace them.
