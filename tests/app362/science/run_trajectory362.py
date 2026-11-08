@@ -99,16 +99,17 @@ def frames(path, destination):
     for _ in range(3):
         count = word(); assert 1 <= count <= header[10]
         members.append(tuple(raw(word()).hex() for _ in range(count)))
-    roster = []
+    roster, frame_metadata = [], []
     for ordinal in range(header[3]+1):
         actual, normalization, objective, size = word(), word(), word(), word()
-        assert (actual, normalization, objective) == (ordinal, 1, 1)
+        assert actual == ordinal and normalization in (1, 2) and objective == 1
+        frame_metadata.append((actual, normalization, objective, size))
         payload = raw(size); target = destination/f'bank-frame-{ordinal}.pb'
         with target.open('xb') as stream:
             stream.write(payload)
         roster.append(digest(target))
     assert raw(8) == b'L3PBEND\0' and at == len(data)
-    return dict(header=header, partitions=partitions, members=members, roster=roster)
+    return dict(header=header, partitions=partitions, members=members, frame_metadata=frame_metadata, roster=roster)
 
 def cases():
     small = C327/'science/two-explicit-loci'
@@ -181,6 +182,7 @@ def main():
         auto_bank, explicit_bank = frames(automatic/'final.bank', automatic), frames(explicit/'final.bank', explicit)
         assert auto_bank['header'] == explicit_bank['header']
         assert auto_bank['partitions'] == explicit_bank['partitions'] and auto_bank['members'] == explicit_bank['members']
+        assert auto_bank['frame_metadata'] == explicit_bank['frame_metadata'], 'complete BANK frame metadata differs'
         assert len(auto_bank['roster']) == len(explicit_bank['roster'])
         for a, b in zip(auto_bank['roster'], explicit_bank['roster']):
             assert same_bytes(a['path'], b['path']), 'complete ordered BANK roster differs'

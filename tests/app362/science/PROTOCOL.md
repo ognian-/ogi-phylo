@@ -125,7 +125,10 @@ final PLAN and completed RNG. Persistence/restore/extra whole verification WORK
 remains separately recorded; no claim of equal end-to-end work follows.
 
 The driver independently extracts every actual BANK frame with the completed
-format2 schema. It performs full byte comparisons before deduplicating aliases
+format2 schema. It admits exactly the selected experiment's valid normalization
+tags1/2, retains and compares every `(ordinal, normalization, objective, size)`
+tuple across arms, and holds objective1 plus consecutive ordinal constraints.
+It performs full byte comparisons before deduplicating aliases
 and writes `verification-plan.json` for every distinct final/roster payload.
 `acquisition-result.json` is explicitly **pending scientific verification** and
 cannot qualify the campaign. Root executes every planned command serially under
