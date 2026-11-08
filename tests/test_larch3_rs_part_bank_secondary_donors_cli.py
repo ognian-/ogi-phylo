@@ -54,20 +54,21 @@ class SecondaryDonorsCli(unittest.TestCase):
         return old.load(path, "carrier") + f'rs_part_bank_begin(bank,carrier,{literal.SELECTOR_A}' + (
             ",partitioned" if mode == "partitioned" else "") + ');rs_drop(carrier);rs_part_bank_stats(bank);'
 
-    def bank_fields(self, row, pool, mode):
+    def bank_fields(self, row, pool, mode, *, origin):
         declared = model.domain(pool, mode)
+        self.assertEqual(origin["primary"], model.preparation_origin(pool, mode)["primary"])
         wanted = dict(topology_mode=mode, bank_version=str(len(pool)), donor_count=str(len(pool) - 1),
                       derivations=str(declared["a"]["derivations"]), partition_count=str(len(declared["a"]["rows"])),
-                      sources_checked=str(len(pool) - 1), pinned_sources=str(model.primary_pins(pool, mode)))
+                      sources_checked=str(origin["sources_checked"]), pinned_sources=str(model.primary_pins(pool, mode)))
         for p, part in enumerate(declared["a"]["rows"]):
             wanted.update({f"partition{p}_{key}": str(value) for key, value in part.items()})
         self.assertEqual({key: row[key] for key in wanted}, wanted)
         self.assertEqual(row["controller_current_bytes"], row["owned_bytes"])
         return declared
 
-    def update_fields(self, row, expected, mode, observations):
+    def update_fields(self, row, expected, mode, observations, *, origin):
         pool = expected["pool"]
-        self.bank_fields(row, pool, mode)
+        self.bank_fields(row, pool, mode, origin=origin)
         self.assertEqual(tuple(row[k] for k in ("completed", "changed", "published")),
                          ("1", str(int(expected["changed"])), str(int(expected["changed"]))))
         self.assertEqual(row["before_version"], str(len(expected["before"]["sources"])))
@@ -134,22 +135,25 @@ class SecondaryDonorsCli(unittest.TestCase):
     def scenario(self, root, trees, actions, observations, mode, storage, values):
         paths = self.inputs(root, observations, trees)
         script = self.begin(paths[0], mode)
-        pool, stages, pools = (trees[0],), [], [(trees[0],)]
+        pool, stages = (trees[0],), []
+        origin = model.preparation_origin(pool, mode)
+        pools = [(pool, origin)]
         for action, index in actions:
             expected = model.stage(pool, trees[index], action, mode)
             script += old.load(paths[index], "donor") + (add_pair(expression=storage == "cdra") if action == "pair" else "rs_part_bank_add(bank,donor);")
             script += "rs_drop(donor);rs_part_bank_stats(bank);"
-            pool = expected["pool"]; stages.append((action, expected)); pools.append(pool)
+            pool = expected["pool"]; origin = model.preparation_origin(pool, mode, origin)
+            stages.append((action, expected, origin)); pools.append((pool, origin))
         tail, outputs = self.query_script(root)
         actual = self.invoke(script + tail, ("--storage", storage)); self.retired(actual)
         stats = self.rows(actual, "rs_part_bank_stats bank ")
         self.assertEqual(len(stats), len(pools) + 1)
-        for row, state in zip(stats, (*pools, pool)):
-            self.bank_fields(row, state, mode)
+        for row, (state, held_origin) in zip(stats, (*pools, (pool, origin))):
+            self.bank_fields(row, state, mode, origin=held_origin)
         cursors = dict(pair=0, legacy=0)
-        for action, expected in stages:
+        for action, expected, held_origin in stages:
             rows = self.rows(actual, "rs_part_bank_add_pair bank " if action == "pair" else "rs_part_bank_add bank ")
-            self.update_fields(rows[cursors[action]], expected, mode, observations); cursors[action] += 1
+            self.update_fields(rows[cursors[action]], expected, mode, observations, origin=held_origin); cursors[action] += 1
         declared, expected, row = self.query_fields(actual, pool, observations, mode)
         self.assertEqual(expected["values"], values)
         self.audit_outputs(actual, outputs, observations, expected)
@@ -194,7 +198,9 @@ class SecondaryDonorsCli(unittest.TestCase):
                 paths = self.inputs(root, observations, trees); saved, again = root / "bank.saved", root / "bank.again"
                 script = self.begin(paths[0], mode) + old.load(paths[1], "donor") + add_pair() + f'rs_drop(donor);rs_part_bank_stats(bank);rs_part_bank_checkpoint(bank,"{saved}");rs_part_bank_retire(bank);objects;'
                 made = self.invoke(script); self.retired(made)
-                self.bank_fields(self.rows(made, "rs_part_bank_stats bank ")[-1], trees[:2], mode)
+                initial_origin = model.preparation_origin(trees[:1], mode)
+                live_origin = model.preparation_origin(trees[:2], mode, initial_origin)
+                self.bank_fields(self.rows(made, "rs_part_bank_stats bank ")[-1], trees[:2], mode, origin=live_origin)
                 model.verify_bank(self, saved, trees[:2], observations, mode)
                 second = frozenset("efg") if mode == "partitioned" else literal.ANCHOR_B
                 tail, outputs = self.query_script(root, second)
@@ -202,8 +208,10 @@ class SecondaryDonorsCli(unittest.TestCase):
                 script += old.load(paths[2], "donor") + 'rs_part_bank_add(bank,donor);rs_drop(donor);' + tail
                 actual = self.invoke(script); self.retired(actual)
                 self.assertEqual(saved.read_bytes(), again.read_bytes())
-                self.bank_fields(self.rows(actual, "rs_part_bank_stats bank ")[0], trees[:2], mode)
-                self.bank_fields(self.rows(actual, "rs_part_bank_stats bank ")[-1], trees, mode)
+                restored_origin = model.preparation_origin(trees[:2], mode)
+                continued_origin = model.preparation_origin(trees, mode, restored_origin)
+                self.bank_fields(self.rows(actual, "rs_part_bank_stats bank ")[0], trees[:2], mode, origin=restored_origin)
+                self.bank_fields(self.rows(actual, "rs_part_bank_stats bank ")[-1], trees, mode, origin=continued_origin)
                 _, expected, _ = self.query_fields(actual, trees, observations, mode, second)
                 self.assertEqual(expected["values"], ((18, 2), (18, 2), (18, 2), (15, 2)))
                 self.audit_outputs(actual, outputs, observations, expected)
@@ -247,8 +255,11 @@ class SecondaryDonorsCli(unittest.TestCase):
             script = f'rs_part_bank_restore(bank,"{saved}");' + old.load(paths[2], "donor") + add_pair() + 'rs_drop(donor);'
             actual = self.invoke(script + f'rs_part_bank_bnb_cached(winner,bank,{literal.SELECTOR_B});rs_part_bank_retire(bank);rs_score(winner);rs_checkpoint(winner,"{result}");rs_drop(winner);objects;')
             self.retired(actual); declared = model.domain(trees, "strict")
+            staged = model.stage(trees[:2], trees[2], "pair", "strict")
+            restored_origin = model.preparation_origin(trees[:2], "strict")
+            appended_origin = model.preparation_origin(staged["pool"], "strict", restored_origin)
             self.update_fields(self.row(actual, "rs_part_bank_add_pair bank "),
-                               model.stage(trees[:2], trees[2], "pair", "strict"), "strict", observations)
+                               staged, "strict", observations, origin=appended_origin)
             row, expected = selection.cached_fields(self, self.row(actual, "rs_part_bank_bnb_cached winner "), declared, observations, "strict")
             self.owned_fresh(actual, result, "winner", observations, expected)
             work = max(int(self.row(actual, prefix)["work"]) for prefix in ("rs_part_bank_restore bank ", "rs_part_bank_add_pair bank ", "rs_part_bank_bnb_cached winner "))

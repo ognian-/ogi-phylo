@@ -25,6 +25,24 @@ def primary_pins(pool, mode="partitioned", anchor=literal.ANCHOR_A):
     return len(kept)
 
 
+def preparation_origin(pool, mode="partitioned", previous=None):
+    """Exact primary construction origin; no native report is an input.
+
+    An omitted previous origin means a fresh construction, including restore.
+    Shared unchanged primary alternatives keep their original preparation;
+    a changed construction checks the complete current logical donor roster.
+    """
+    family = literal.family(pool, literal.ANCHOR_A, mode)
+    keys = ("left_leaves", "right_leaves", "left_options", "right_options",
+            "derivation_offset", "derivations")
+    primary = (pool[0], literal.ANCHOR_A, mode,
+               tuple(tuple(row[key] for key in keys) for row in family["rows"]),
+               tuple(family["displays"]), tuple(family["coordinates"]))
+    if previous is not None and previous["primary"] == primary:
+        return previous
+    return dict(primary=primary, sources_checked=len(pool) - 1)
+
+
 def stage(pool, tree, action="pair", mode="partitioned", second=literal.ANCHOR_B):
     before = domain(pool, mode, second)
     after = domain((*pool, tree), mode, second)
