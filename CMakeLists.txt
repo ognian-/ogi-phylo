@@ -1623,3 +1623,28 @@ target_link_options(test_app364_lifecycle PRIVATE
 add_test(NAME app364_lifecycle COMMAND test_app364_lifecycle)
 set_tests_properties(app364_numerical app364_lifecycle PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
 endif()
+
+# C332 independent stable typed-lane consumer and refusal originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+set(c332_u_originals "${CMAKE_CURRENT_SOURCE_DIR}/tests/c332_u")
+add_executable(test_c332_u_consumer_lifecycle
+  "${c332_u_originals}/c332_u_consumer_lifecycle.cpp")
+target_include_directories(test_c332_u_consumer_lifecycle PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests" "${c332_u_originals}")
+target_link_libraries(test_c332_u_consumer_lifecycle PRIVATE ogi_phylo Threads::Threads)
+add_test(NAME test_c332_u_consumer_lifecycle COMMAND test_c332_u_consumer_lifecycle)
+set_tests_properties(test_c332_u_consumer_lifecycle PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE)
+
+add_executable(test_c332_u_refusal_lifecycle
+  "${c332_u_originals}/c332_u_refusal_lifecycle.cpp"
+  "${c332_u_originals}/c332_u_fault.cpp")
+target_include_directories(test_c332_u_refusal_lifecycle PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests" "${c332_u_originals}")
+target_link_libraries(test_c332_u_refusal_lifecycle PRIVATE ogi_phylo Threads::Threads)
+target_link_options(test_c332_u_refusal_lifecycle PRIVATE
+  "LINKER:--wrap=malloc"
+  "LINKER:--wrap=_ZNK9ogi_phylo7rs_fold4maskEmmRhRNS_5errorE"
+  "LINKER:--wrap=_ZNK9ogi_phylo7rs_tree4maskEmmRhRNS_5errorE")
+add_test(NAME test_c332_u_refusal_lifecycle COMMAND test_c332_u_refusal_lifecycle)
+set_tests_properties(test_c332_u_refusal_lifecycle PROPERTIES TIMEOUT 1800 RUN_SERIAL TRUE)
+endif()
