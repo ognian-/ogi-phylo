@@ -101,11 +101,18 @@ warm reuse requires trajectory context WORK0. Actual context and preparation
 WORK on both sides, and their signed explicit-minus-trajectory differences, are
 reported. Preparation is not forced equal: trajectory cache observation/pinning
 has preparation cost and warm reuse skips numeric context and numeric preparation.
-For the total round balance, remove each side's own reported context+preparation
-WORK; the remaining difference must equal that same numerical seed cost. BANK,
-builder, mapping, rebase, refresh and final verification WORK remain exact.
-External canonical index/selection WORK remains separate as described above.
-The control does not pretend equal total WORK. A WORK-clipped automatic prefix is retained and reviewed;
+The explicit round must decompose exactly into its reported selector, context,
+preparation, search, BANK, builder, mapping, rebase, refresh and final-verification
+WORK. Standalone named-selector lookup and trajectory already-resolved direct-cut
+control have different scopes. The trajectory row has no direct inner selector
+counter: subtract all its other reported round phases with checked arithmetic
+and label the remainder `trajectory_inferred_selector_control_residual`. Report
+that inferred quantity, explicit actual `selector_work`, and their signed
+difference without forcing them equal or claiming a directly measured trajectory
+selector counter. BANK, builder, mapping, rebase, refresh and final verification
+WORK remain exact, as does search minus the numerical seed delta. External
+canonical index/selection WORK remains separate as described above. There is no
+whole-WORK equality or savings claim. A WORK-clipped automatic prefix is retained and reviewed;
 if the generous explicit control reaches a different local outcome, preserve the
 diagnostic and do not promote it to matched PASS or enlarge the frozen cap.
 

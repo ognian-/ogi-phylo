@@ -34,6 +34,11 @@ static void difference(const char* name,uint64_t explicit_work,uint64_t trajecto
   printf(",\"%s\":%s%llu",name,explicit_work<trajectory_work?"-":"",
       U(explicit_work<trajectory_work?trajectory_work-explicit_work:explicit_work-trajectory_work));
 }
+static bool checked_residual(uint64_t total,const uint64_t* phases,size_t count,uint64_t& residual) {
+  residual=total;
+  for(size_t i=0;i<count;++i) {if(phases[i]>residual){residual=0;return false;}residual-=phases[i];}
+  return true;
+}
 static void end() { puts("}"); }
 static void budget(const char* role,const resident_sample_budget& b) {
   begin("trajectory_budget");printf(",\"role\":\"%s\"",role);number("limit_bytes",b.limit_bytes);
@@ -238,16 +243,20 @@ static int replay(const experiment& x,const char* bank_path,const char* builder_
       const auto outcome=w.create_rs_locus_round_protected(name,source,builder,selector,slot,selected_seed,local,current,r,e);
       const auto& s=r.search;const auto& opt=s.optimization;
       const uint64_t reused_numeric_seed_work=expected.seed_reused?opt.seed_verification.work:0;
-      const bool explicit_phases_fit=s.context_work<=r.work&&s.preparation_work<=r.work-s.context_work;
-      const bool trajectory_phases_fit=expected.context_work<=expected.round_work&&expected.preparation_work<=expected.round_work-expected.context_work;
-      const uint64_t explicit_other_work=explicit_phases_fit?r.work-s.context_work-s.preparation_work:0;
-      const uint64_t trajectory_other_work=trajectory_phases_fit?expected.round_work-expected.context_work-expected.preparation_work:0;
+      const uint64_t explicit_phases[]{s.context_work,s.preparation_work,s.search_work,s.bank_work,s.builder_work,
+        r.mapping_work,r.rebase_work,r.builder_refresh_work,r.final_work};
+      const uint64_t trajectory_phases[]{expected.context_work,expected.preparation_work,expected.search_work,expected.bank_work,expected.builder_work,
+        expected.mapping_work,expected.rebase_work,expected.refresh_work,expected.verification_work};
+      uint64_t explicit_selector_residual{},trajectory_selector_control_residual{};
+      const bool explicit_decomposition_valid=checked_residual(r.work,explicit_phases,9,explicit_selector_residual)&&explicit_selector_residual==s.selector_work;
+      const bool trajectory_residual_valid=checked_residual(expected.round_work,trajectory_phases,9,trajectory_selector_control_residual);
       begin("explicit_protected_round");number("ordinal",i);number("outcome",uint64_t(outcome));number("stop",uint64_t(opt.stop));number("work",r.work);
       number("seed_work",opt.seed_work);number("context_work",s.context_work);number("preparation_work",s.preparation_work);number("search_work",s.search_work);
       number("numeric_seed_work",opt.seed_verification.work);number("reused_numeric_seed_work",reused_numeric_seed_work);
       number("trajectory_round_work",expected.round_work);number("trajectory_context_work",expected.context_work);number("trajectory_preparation_work",expected.preparation_work);
       difference("round_work_delta",r.work,expected.round_work);difference("context_work_delta",s.context_work,expected.context_work);difference("preparation_work_delta",s.preparation_work,expected.preparation_work);
-      number("phase_decomposition_valid",explicit_phases_fit&&trajectory_phases_fit);number("explicit_other_work",explicit_other_work);number("trajectory_other_work",trajectory_other_work);
+      number("selector_work",s.selector_work);number("explicit_phase_decomposition_valid",explicit_decomposition_valid);number("trajectory_residual_valid",trajectory_residual_valid);
+      number("trajectory_inferred_selector_control_residual",trajectory_selector_control_residual);difference("selector_minus_inferred_control_delta",s.selector_work,trajectory_selector_control_residual);
       number("bank_work",s.bank_work);number("builder_work",s.builder_work);number("mapping_work",r.mapping_work);number("rebase_work",r.rebase_work);
       number("refresh_work",r.builder_refresh_work);number("verification_work",r.final_work);number("moves",opt.moves_scored);number("donors",s.donors_staged);
       number("adopted",r.adopted);number("score",opt.score);number("ua",opt.ua_score);number("next_rng",s.next_rng_state);number("attempted_rng",s.attempted_rng_state);end();
@@ -257,12 +266,12 @@ static int replay(const experiment& x,const char* bank_path,const char* builder_
         return problem("replay_exact_outcome",(reject(e,"explicit round differs from selected committed locus"),e));
       // Seed bookkeeping remains common. Only the actual numerical whole
       // score is absent when the trajectory reuses its exact-fold receipt.
-      // Cache pin/observation work can differ from a cold round's preparation;
-      // disclose both phases and remove each side's own context+preparation
-      // before the exact remaining-work balance. Warm reuse has no numeric
-      // context work; cold context work is otherwise identical.
-      if(!explicit_phases_fit||!trajectory_phases_fit||explicit_other_work<reused_numeric_seed_work||
-         explicit_other_work-reused_numeric_seed_work!=trajectory_other_work||
+      // Named-selector lookup and trajectory direct-cut control have different
+      // scopes. Require the explicit selector's exact full-phase decomposition;
+      // the trajectory has no inner selector counter, so its checked remainder
+      // is explicitly inferred. Neither selector nor preparation is forced
+      // equal. Warm context has no numeric work; cold context stays identical.
+      if(!explicit_decomposition_valid||!trajectory_residual_valid||
          s.search_work<reused_numeric_seed_work||s.search_work-reused_numeric_seed_work!=expected.search_work||
          (!expected.context_reused&&s.context_work!=expected.context_work)||(expected.context_reused&&expected.context_work)||
          s.bank_work!=expected.bank_work||s.builder_work!=expected.builder_work||r.mapping_work!=expected.mapping_work||r.rebase_work!=expected.rebase_work||
