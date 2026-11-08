@@ -1,5 +1,25 @@
 # ogi-phylo campaign results
 
+## C329 / App361 — real full-pattern persistence and authored scoring
+
+Compact builder2 retains every one of494461674 masks and byte-identical nonmask
+sections: identity15697599B, whole wire17021087B, versus501730670B/503054158B dense1.
+Default64MiB save/restore, byte-equal resave and verified owned checkpoint/reload
+complete at59918/UA2. Explicit authored WORK3e11 completes three14966-pattern scores
+with4450050304 score work each, raw graphs retired and scorer/private owners
+released. Active workspace metadata returns to its initial232B/2GiB reservation.
+
+App28 passes Release, ASan and nonrecovering UBSan. Fresh exact observation plus
+independent whole Sankoff checks pass for all three distinct full payloads at
+59918/UA2; incomplete historical source closure is not promoted. The first real
+aggregate retains its final wrong zero-workspace assertion failure; unchanged
+persistence passes plus the reviewed CLI-only retry qualify the corrected result.
+
+Compact save IOpeak65819B/copies259B and restore IOpeak17021087B are measured;
+restore still reports57794816B whole-workflow copies. No whole-workflow zero-copy,
+general timing win, new biological gain or unrestricted convergence is claimed.
+Full RS/parity/release qualification remain open. [C329 account](../ckit/CAMPAIGN-329.md); [actual ledger](../ogi-phylo-results/ten324-state.json).
+
 ## C328/App360: protected local search composed with existing verified transactions
 
 Production `e60f11a` plus reporting repair `dc920e0` binds exact member constraints and

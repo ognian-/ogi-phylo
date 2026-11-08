@@ -1,5 +1,22 @@
 # Larch 3 RS implementation direction
 
+## App361 progress: ordinary-limit persistence and full-pattern script work
+
+The current real33039-leaf/29903-site/14966-pattern builder now fits ordinary64MiB
+persistence sections: exact identity15697599B, whole archive17021087B. All494461674
+masks and other sections compare exactly to dense1; fresh restore/resave and owned
+output retirement/reload preserve59918/UA2. Authored explicit WORK scores all
+patterns after raw retirement, without changing the existing100m default.
+
+Three distinct full payloads have fresh original-observation and independent
+Sankoff checks under actual current source/header/toolchain closure. This removes
+an operational checkpoint/allowance obstacle, not the remaining automatic RS
+trajectory, enrichment/rebase/continuation, restored naming or non-ML/NN parity
+work. Full responses/weighted baselines, exact identity, bounded scratch, explicit
+work/memory/cancellation and honest finite-domain stops remain required. No new
+biological gain, full-SPR exhaustion or global optimum follows from this result.
+[C329 account](../ckit/CAMPAIGN-329.md); [actual ledger](../ogi-phylo-results/ten324-state.json).
+
 ## C328 / App360 — protected local search and verified STARTMAT checkpoints
 
 Prepared local SPR, deterministic multistart and the authored seven-argument

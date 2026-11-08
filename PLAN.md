@@ -1,5 +1,26 @@
 # ogi-phylo / larch 3 development plan
 
+## C329 / App361 — usable exact compact checkpoints
+
+Ordinary conditional-builder2 persistence now retains exact masks/weights/source
+roles/PLAN identity in canonical reference-relative64-mask blocks. Legacy dense1
+remains readable; other session/retained writers keep their formats. Real identity
+501730670→15697599B and whole archive503054158→17021087B fit the ordinary64MiB
+section ceiling. All494461674 masks and other sections compare exactly; fresh
+restore/resave and owned checkpoint/reload pass.
+
+Authored explicit-WORK scoring completes all14966 patterns for three fresh inputs
+after raw retirement at59918/UA2. Every drop restores the measured232B live
+workspace baseline with private/run owners zero. One-argument100m remains held.
+Three compiled Libogi mapping adoptions retire complete duplicated input engines;
+the scientific identity kernel is separately compiled with129B stack scratch.
+
+App28 selected parents pass Release/ASan/UBSan. All three full payloads pass fresh
+original-observation and independent Sankoff checks under actual current source/
+header/toolchain closure. Automatic RS trajectories/rebase/continuation,
+restored-carrier naming, parallel starts and non-ML/NN parity remain open; no new
+biological gain or global optimum is claimed. [C329 account](../ckit/CAMPAIGN-329.md); [actual ledger](../ogi-phylo-results/ten324-state.json).
+
 ## C328/App360: exact protected-clade local multistart and round
 
 Prepared protected local SPR and the authored seven-argument round preserve exact marked
