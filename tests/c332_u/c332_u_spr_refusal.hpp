@@ -117,8 +117,10 @@ inline bool spr_refusal_cases(){
   for(uint64_t n=1;n<=descent_base.calls;++n){const auto x=descent_once(n,warm);++points;joined_refusals+=!!x.jobs;reported_failed+=x.failed;}
   cancellation(false,warm);cancellation(true,warm);
  }
- frozen_work_stop();const auto sweep_worker_hits=worker_failure(false),descent_worker_hits=worker_failure(true);U332_SPR_CHECK(points&&joined_refusals);
+ frozen_work_stop();const auto sweep_worker_hits=worker_failure(false),descent_worker_hits=worker_failure(true);U332_SPR_CHECK(points>0);
  printf("C332 SPR getter seam reached sweep=%llu descent=%llu (zero explicitly means this induced-worker route was unexercised)\n",(unsigned long long)sweep_worker_hits,(unsigned long long)descent_worker_hits);
+ // A pre-admission resource stop may correctly accept no work at every point.
+ printf("C332 SPR join-after-refusal path=%s actual-joined-calls=%llu\n",joined_refusals?"exercised":"unexercised (no jobs accepted after actual refusals)",(unsigned long long)joined_refusals);
  printf("C332 SPR all-controller-acquisition refusal points=%llu joined-calls-after-refusal=%llu reported-failed-siblings=%llu; source/query/output providers fully drained: PASS\n",(unsigned long long)points,(unsigned long long)joined_refusals,(unsigned long long)reported_failed);return true;
 }
 } // namespace u332

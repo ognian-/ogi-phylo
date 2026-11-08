@@ -59,7 +59,7 @@ inline uint64_t ordinary_attempt(uint64_t deny,bool induced=false,unsigned cance
       U332_CHECK(runtime.memory.current()==controller);
       query_lifetime("ordinary cancellation after joined work",before_cancel,scratch_before_cancel,q,m.phase);
     }
-    if(scratch==1)U332_CHECK(ok&&x.serial_fallback&&!x.submitted&&!x.parallel_tiles);
+    if(scratch==1){U332_CHECK(ok&&!x.submitted&&!x.parallel_tiles);if(x.serial_tiles||x.serial_tail_tiles||x.kernel_work)U332_CHECK(x.serial_fallback);}
     retire(carrier);retire(donor);U332_CHECK(source.current());
   }
   rs_fold result{};m=chart_detail::inspect(session);U332_CHECK(session.finish(result,m,e));session.reset();

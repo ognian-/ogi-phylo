@@ -112,7 +112,7 @@ inline totals sweep(const optimum& truth,unsigned workers,uint64_t tile,bool ser
    U332_SPR_CHECK(serial?s.advance(1,m,e):s.advance_parallel(1,runtime.executor,{workers,scratch},m,x,e));
    U332_SPR_CHECK(m.sweep.work>=old.sweep.work&&m.sweep.work<=work&&m.completed_batches-old.completed_batches<=1);
    if(!serial){checked_execution(x,m.sweep.work-old.sweep.work,workers,scratch);all.kernel+=x.kernel_work;all.planning+=x.planning_work;all.reduction+=x.reduction_work;all.jobs+=x.submitted;all.parallel+=x.parallel_tiles;all.tails+=x.serial_tail_tiles;all.serial_tiles+=x.serial_tiles;
-    if(scratch==1)U332_SPR_CHECK(x.serial_fallback&&!x.submitted&&!x.parallel_tiles);}
+    if(scratch==1){U332_SPR_CHECK(!x.submitted&&!x.parallel_tiles);if(x.serial_tiles||x.serial_tail_tiles||x.kernel_work)U332_SPR_CHECK(x.serial_fallback);}}
    if(m.phase==rs_spr_session_phase::paused)U332_SPR_CHECK(!m.neighborhood_complete&&!m.retained&&m.sweep.seed_score==15&&m.sweep.seed_ua_score==0);
    U332_SPR_CHECK(runtime.memory.current()==runtime.plan.owned_bytes);
   }

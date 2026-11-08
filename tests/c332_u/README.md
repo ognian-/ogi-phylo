@@ -9,6 +9,8 @@ move-count assertion after Root's first runtime; see `oracle-count-correction.md
 Revision1 was preserved before applying Root's curated public QUERY lifetime
 clarification; see `query-lifetime-correction.md`. The failed conjunction stays
 failed and supplies no runtime qualification credit.
+Revision2 was preserved before correcting empty cap1 advances and aggregate
+join-after-refusal expectations; see `cap1-refusal-coverage-correction.md`.
 
 `c332_u_consumer_lifecycle.cpp` checks workers1/4, repeated same shapes and
 changed tile shapes, odd/final classes, source/grammar/cut-plan retirement,
@@ -37,6 +39,10 @@ honest incomplete stop; the tests preserve verified incumbents and inspect
 actual accepted-job joins/drains. The tiny scratch cap1 separately verifies
 the published fallback. Frozen WORK clipping and caller cancellation before
 dispatch and after a previously joined call cover stops without refueling.
+An empty cap1 advance needs no fallback flag; actual serial numerical tiles or
+kernel work must carry it. Real refusals may stop before accepting any jobs;
+a zero observed joined-after-refusal count is explicitly unexercised coverage,
+while separate positive parallel and induced sibling-failure checks remain.
 
 The refusal parent also interposes two **existing public** mask getter symbols
 to induce one worker failure. It never alters input bytes or private lane
