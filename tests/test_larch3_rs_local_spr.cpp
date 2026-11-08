@@ -138,7 +138,7 @@ void negatives(const files& q){
 void grammar(){
   f::phase="same authored six-argument command through workers1/4";
   const char* bad[]{"rs_locus_spr(dst,src,\"local357-leaf-000\",5,0);",
-    "rs_locus_spr(dst,src,\"local357-leaf-000\",5,0,18,7);",
+    "rs_locus_spr(dst,src,\"local357-leaf-000\",5,0,18,7,8);",
     "rs_locus_spr(dst,src,7,5,0,18);","rs_locus_spr(dst,src,\"local357-leaf-000\",5,0,1+);"};
   const char* good[]{"rs_locus_spr(dst,src,\"local357-leaf-000\",5,0,18);",
     "const leaves=2+3;const trials=3*6;rs_locus_spr(dst,src,\"local357-leaf-000\",leaves,0,trials);"};

@@ -97,7 +97,7 @@ void paused_history(const files& q){f::phase="genuine held LB18<UB20 paused quer
   CHECK358(w.drop_rs_conditional_chart_session(old,e)&&w.drop_rs_fold(point,e));empty(w);}
  CHECK358(!memory.current());}
 void grammar(){const char* good[]{"rs_locus_search(dst,src,builder,clade(\"descent358-leaf-000\",7),0,19,4);","const n=2+5;const s=2*2;rs_locus_search(dst,src,builder,clade(\"descent358-leaf-000\",n),0,19,s);"};
- const char* bad[]{"rs_locus_search(dst,src,builder,clade(\"x\",7),0,19);","rs_locus_search(dst,src,builder,clade(\"x\",7),0,19,4,9);","rs_locus_search(dst,src,7,clade(\"x\",7),0,19,4);"};
+ const char* bad[]{"rs_locus_search(dst,src,builder,clade(\"x\",7),0,19);","rs_locus_search(dst,src,builder,clade(\"x\",7),0,19,4,9,8);","rs_locus_search(dst,src,7,clade(\"x\",7),0,19,4);"};
  const unsigned workers[]{1,4};for(auto n:workers){memory_budget memory{16*f::mib};{for(auto text:good){l::command_frontend front{memory};error e{};CHECK358(front.begin(p::text(text),e)&&front.refine(n,e)==l::parse_status::ready);}
    for(auto text:bad){l::command_frontend front{memory};error e{};CHECK358(front.begin(p::text(text),e)&&front.refine(n,e)==l::parse_status::invalid);}}CHECK358(!memory.current());}}
 }
