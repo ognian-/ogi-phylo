@@ -91,7 +91,9 @@ void refusals(bool vcf_form) {
         const bool okay=vcf_form?w.apply_vcf_snps("denied",source,vcf,text("chr1"),out,r,e):
           w.load_fasta_newick("denied",fa,nw,ref,out,r,e);
         STAGE_CHECK(!okay&&e.code==errc::resource_limit&&e.offset==0&&!strcmp(e.message,"owned-memory budget exceeded"));
-        STAGE_CHECK(r.attempted&&!r.completed&&!r.published&&!r.output_current_bytes&&same_handle(out,source));
+        // Only the two main-owner refusals precede native algorithm entry.
+        // Plain inputs map without private charges; OUTPUT1 fails inside it.
+        STAGE_CHECK(r.attempted==(refusal==2)&&!r.completed&&!r.published&&!r.output_current_bytes&&same_handle(out,source));
         STAGE_CHECK(r.output_peak_bytes>=r.output_scratch_peak_bytes&&w.object_count()==(vcf_form?1u:0u));
         wrappers(main,before,refusal==2?2:refusal,0);record(vcf_form?"vcf-refused":"fasta-refused",main,before);
       };
