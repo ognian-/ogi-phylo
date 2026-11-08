@@ -263,17 +263,26 @@ def check_route(runner, root, inputs, command, worker):
         assert actual in candidates and value[0] == best
         h.values(row, status='complete', completed=1, moves_scored=68, max_trials=68,
                  anchor_leaves=9, slot=0, part_leaves=6)
-        assert int(row['sweep_work']) == sum(int(row[k]) for k in
-                                           ('seed_work', 'search_work', 'emit_work', 'verification_work'))
+        # One admission/control unit precedes the disjoint named phases in
+        # the completed serial sweep contract; final verification is separate
+        # from emission. This remains exact accounting, including workers1.
+        phases = {key: int(row[key]) for key in
+                  ('seed_work', 'search_work', 'emit_work', 'verification_work')}
+        assert int(row['sweep_work']) == 1 + sum(phases.values()), (
+            command, worker, 'sweep WORK', int(row['sweep_work']),
+            'admission WORK', 1, phases)
     elif command == 'rs_locus_trajectory':
         truth = c.trajectory(c.literal(), False, 2, starts=2, loci=2)
         assert actual == truth['best']
         h.values(row, status='retained_incomplete', stop='locus_limit',
                  requested_prefix_completed=1, loci_committed=2, loci_completed=2,
                  next_rng_state=truth['rng'])
-        assert int(row['work']) == sum(int(row[k]) for k in
-                                      ('seed_work', 'index_work', 'selector_work', 'locus_work',
-                                       'final_work', 'publication_work'))
+        # Trajectory take/consume charges enter exactly one outer phase.
+        phases = {key: int(row[key]) for key in
+                  ('seed_work', 'index_work', 'selector_work', 'locus_work',
+                   'final_work', 'publication_work')}
+        assert int(row['work']) == sum(phases.values()), (
+            command, worker, 'trajectory WORK', int(row['work']), phases)
     else:
         truth = Local(c.literal(), protected)
         assert actual == truth.best
@@ -286,8 +295,11 @@ def check_route(runner, root, inputs, command, worker):
         assert len(starts) == 2
         for observed, expected in zip(starts, truth.records):
             h.values(observed, **expected)
-        assert int(row['local_work']) == sum(int(row[k]) for k in
-                                            ('seed_work', 'start_work', 'sweep_work', 'key_work', 'publication_work'))
+        # Multistart phase scopes already include their control charges.
+        phases = {key: int(row[key]) for key in
+                  ('seed_work', 'start_work', 'sweep_work', 'key_work', 'publication_work')}
+        assert int(row['local_work']) == sum(phases.values()), (
+            command, worker, 'local WORK', int(row['local_work']), phases)
         if protected:
             h.values(row, protection_enabled=1, protection_bound=1,
                      protection_initial_raw_moves=truth.raw,

@@ -30,7 +30,12 @@ void all_candidates(prepared& a,const q::old::tree& t,const q::data& d,const tru
 }
 rs_local_spr_metrics sweep(prepared& a,const q::old::tree& t,const q::data& d,const truth& oracle,rs_local_spr_limits limits,uint64_t fault=0,bool expect_parallel=true){memory_budget output{64*q::mib};rs_local_spr_metrics r{};error e{};
  {rs_fold point{};q::arm(fault);const auto status=a.problem.sweep(point,{.memory=&output},limits,r,e);q::disarm();++sweeps;faults+=q::allocation_hit;REQUIRE363(r.work<=limits.kernel.work.max_work&&r.moves_scored<=limits.max_trials);q::execution(r.execution,r.work,limits.workers,expect_parallel&&status==rs_local_spr_outcome::complete&&limits.workers>1&&!fault&&!limits.kernel.cancellation.stop_possible()&&limits.kernel.work.max_work==1000000000&&limits.max_trials>1);
-  REQUIRE363(r.work==r.seed_work+r.search_work+r.emit_work+r.verification_work);
+  // The completed serial contract charges one admission/control unit before
+  // the named phase buckets. Emission and final verification are disjoint.
+  const auto phase_work=r.seed_work+r.search_work+r.emit_work+r.verification_work;
+  const auto admission_work=r.work?uint64_t{1}:uint64_t{0};
+  if(r.work!=admission_work+phase_work)fprintf(stderr,"App363 sweep WORK workers=%u cap=%llu outcome=%u prepared=%u retained=%u total=%llu admission=%llu seed=%llu search=%llu emit=%llu verification=%llu planning=%llu kernel=%llu reduction=%llu\n",limits.workers,(unsigned long long)limits.kernel.work.max_work,unsigned(status),unsigned(r.prepared),unsigned(r.retained),(unsigned long long)r.work,(unsigned long long)admission_work,(unsigned long long)r.seed_work,(unsigned long long)r.search_work,(unsigned long long)r.emit_work,(unsigned long long)r.verification_work,(unsigned long long)r.execution.planning_work,(unsigned long long)r.execution.kernel_work,(unsigned long long)r.execution.reduction_work);
+  REQUIRE363(r.work==admission_work+phase_work);
   if(status==rs_local_spr_outcome::complete){REQUIRE363(r.completed&&r.retained&&r.moves_scored==oracle.legal.count&&r.score==oracle.optimum.total&&r.ua_score==oracle.optimum.ua);q::verify(point,oracle.best,d);if(r.improved)REQUIRE363(r.selected.cut==oracle.selected.cut&&r.selected.target==oracle.selected.target);}
   else if(status==rs_local_spr_outcome::retained_incomplete){REQUIRE363(!r.completed&&r.retained&&r.retained_is_seed&&!r.improved&&r.score==oracle.seed.total&&r.ua_score==oracle.seed.ua);q::verify(point,t,d);++stops;}
   else{REQUIRE363(!point.usable()&&!r.retained&&!r.completed);++stops;}
@@ -59,6 +64,13 @@ void compare(const rs_local_spr_search_metrics& r,const q::b::model& m,uint64_t 
  REQUIRE363(r.score==m.optimum.total&&r.ua_score==m.optimum.ua);
  for(unsigned i=0;i<4;++i){const auto& a=r.start[i];const auto& b=m.starts[i];REQUIRE363(a.verified&&a.completed==b.completed&&a.start_duplicate==b.start_duplicate&&a.endpoint_duplicate==b.endpoint_duplicate&&a.duplicate_of==b.duplicate&&a.donor==b.donor&&a.initial_rng_state==b.initial&&a.attempted_rng_state==b.attempted&&a.next_rng_state==b.next&&a.rng_draws==b.draws&&a.moves_scored==b.moves&&a.strict_steps==b.steps&&a.score==b.value.total&&a.ua_score==b.value.ua);}
 }
+void search_accounting(const rs_local_spr_search_metrics& r,unsigned workers){
+ // Completed multistart phase_charge scopes include their own control units;
+ // the sweep's standalone admission unit must not be added to this report.
+ const auto phases=r.seed_work+r.start_work+r.sweep_work+r.key_work+r.publication_work;
+ if(r.work!=phases)fprintf(stderr,"App363 search WORK workers=%u total=%llu seed=%llu start=%llu sweep=%llu key=%llu publication=%llu\n",workers,(unsigned long long)r.work,(unsigned long long)r.seed_work,(unsigned long long)r.start_work,(unsigned long long)r.sweep_work,(unsigned long long)r.key_work,(unsigned long long)r.publication_work);
+ REQUIRE363(r.work==phases);
+}
 void search_matrix(){q::phase="protected multistart exact donors keys RNG and retirement";const auto t=q::b::literal();const q::b::data d{};const auto marks=q::p::mixed();const auto expected=q::p::predict(t,d,marks,19,{4,64,2});REQUIRE363(expected.complete);
  memory_budget backing{512*q::mib},boundary_owner{128*q::mib},query{64*q::mib},owner{64*q::mib},scratch{64*q::mib},control{64*q::mib},output{128*q::mib};
  {rs_fold held{};
@@ -68,7 +80,7 @@ void search_matrix(){q::phase="protected multistart exact donors keys RNG and re
     for(unsigned i=0;i<domain.count;++i){rs_local_spr_pair pair{};rs_local_spr_score_metrics scored{};REQUIRE363(problem.pair_at(i,pair,e)&&pair.cut==ids[domain.rows[i].cut]&&pair.target==ids[domain.rows[i].target]&&problem.score_pair(pair,{},scored,e)&&scored.completed&&scored.contextual_total==q::b::score(q::p::apply(t,domain.rows[i]),d).total);++candidates;}
    }
    rs_local_spr_search_metrics serial{};
-   for(unsigned workers:{1u,2u,4u}){rs_local_spr_search_metrics previous{};for(unsigned repeat=0;repeat<2;++repeat){rs_local_spr_collection points{};auto l=search_limits(workers);rs_local_spr_search_metrics r{};error e{};const auto status=rs_local_spr_multistart(problem,19,control,{.memory=&output},l,points,r,e);++searches;REQUIRE363(status==rs_local_spr_outcome::complete&&r.completed&&points.usable());compare(r,expected,19);q::p::protection(r.protection);q::execution(r.execution,r.work,workers,workers>1);REQUIRE363(r.work==r.seed_work+r.start_work+r.sweep_work+r.key_work+r.publication_work);
+   for(unsigned workers:{1u,2u,4u}){rs_local_spr_search_metrics previous{};for(unsigned repeat=0;repeat<2;++repeat){rs_local_spr_collection points{};auto l=search_limits(workers);rs_local_spr_search_metrics r{};error e{};const auto status=rs_local_spr_multistart(problem,19,control,{.memory=&output},l,points,r,e);++searches;REQUIRE363(status==rs_local_spr_outcome::complete&&r.completed&&points.usable());compare(r,expected,19);q::p::protection(r.protection);q::execution(r.execution,r.work,workers,workers>1);search_accounting(r,workers);
      for(uint64_t donor=0;donor<points.donor_count();++donor){const auto* fold=points.donor_at(donor,e);REQUIRE363(fold);q::b::verify(*fold,expected.donors[donor],d);}const auto* best=points.best_view(e);REQUIRE363(best);q::b::verify(*best,expected.best,d);
      if(workers==1)serial=r;else REQUIRE363(r.score==serial.score&&r.keys==serial.keys&&r.next_rng_state==serial.next_rng_state&&r.donors==serial.donors);
      if(repeat){REQUIRE363(r.work==previous.work&&r.moves_scored==previous.moves_scored);q::same_execution(r.execution,previous.execution);}previous=r;
