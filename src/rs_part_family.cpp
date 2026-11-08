@@ -324,7 +324,7 @@ rs_part_family::~rs_part_family()=default;
 bool rs_part_family::usable() const noexcept{return data_&&data_->ready;}
 bool rs_part_family::inspect(rs_part_family_metrics& report,error& err) const noexcept {
   if(!usable())return fail(err,errc::invalid_graph,0,"RS part family is unavailable");
-  report=data_->metrics;return true;
+  report=data_->metrics;report.sources_checked=source_count_;return true;
 }
 bool rs_part_family::inspect_partition(uint64_t partition,rs_part_partition_metrics& report,error& err) const noexcept {
   if(!usable()||partition>=data_->partition_count)return fail(err,errc::invalid_graph,partition,"RS part partition is unavailable");
@@ -451,7 +451,7 @@ bool rs_part_family::append_from(const rs_part_family& previous,const rs_fold& i
       data_->metrics=report;if(!copy(sizeof(report)))return false;
     }
     if(!work.take(0))return false;
-    source_count_=count;
+    source_count_=count;report.sources_checked=count;
     if(!unchanged)data_->ready=true;
     fresh.sources_after=count;fresh.family_reused=unchanged;fresh.context_reused=fresh.seed_reused=true;
     fresh.context_rows_reused=previous.data_->context.row_count();
