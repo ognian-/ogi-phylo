@@ -127,8 +127,12 @@ def check_arm(rows, workers):
     assert len(budgets) == 9 and len({r['role'] for r in budgets}) == 9
     for b in budgets:
         assert 0 <= b['current_bytes'] <= b['peak_bytes'] <= b['limit_bytes']
-        if b['role'] in ('index','context_owner','local_owner','scratch','control','query'):
-            assert b['current_bytes'] == 0, ('temporary owner retained after trajectory', b)
+        if b['role'] == 'control':
+            # The copied report is captured before the reused pool destructor,
+            # not a live post-return query of its departed local provider.
+            assert b['current_bytes'] == max(e['runtime_control_bytes'] for e in executions), ('pre-pool-destruction control snapshot differs from one actual reused runtime', b)
+        elif b['role'] in ('index','context_owner','local_owner','scratch','query'):
+            assert b['current_bytes'] == 0, ('nonruntime temporary owner retained in report snapshot', b)
     return t, loci, executions, budgets
 
 def main():
@@ -163,6 +167,8 @@ def main():
         limits=dict(seed=19,starts=2,max_loci=2,max_sweeps=3,perturbations=1,max_nodes=23,max_moves=512,max_trials=512,max_keys=32,max_donors=2,tile=64,WORK=WORK),
         exact_trajectory_fields=TRAJECTORY_EQUAL,locus_noncomparison_fields=sorted(LOCUS_COSTS),
         require_complete_bounded_prefix=True,require_locus_limit=True,require_actual_submitted_jobs=True,
+        control_snapshot='Captured before reused pool destruction; current equals max actual runtime_control_bytes, never sum.',
+        local_control_postreturn_observation='Not exposed by science API; real release checked by separate current independent lifecycle tests.',
         whole_artifacts=['final.pb','final.bank','final.builder'],native_closure_note=digest(args.closure_note),
         scientific_status='BOTH_FRESH_VERDICTS_REQUIRED_PER_DISTINCT_FULL_PAYLOAD'))
     prep_seconds = time.monotonic()-host_started
@@ -215,7 +221,7 @@ def main():
             budgets=arm['budgets'],execution=e,main=one(rows,'workspace_destroyed'),
             additional_scratch_peak=max(x['scratch_peak_bytes'] for x in e),reused_runtime_control_bytes=max(x['runtime_control_bytes'] for x in e),
             reused_runtime_stack_included_bytes=max(x['runtime_stack_bytes'] for x in e),
-            note='Per-locus runtime roots/stack are reused; maxima, never sums. Preparation/search WORK is logical cost, not isolated wall time. Role scratch peaks include documented serial overlap; RSS is cumulative and nonadditive.')
+            note='Per-locus runtime roots/stack are reused; maxima, never sums. Control current is the copied pre-pool-destruction snapshot, not a live post-return provider query. Other temporary roles remain zero. MAIN destruction proves MAIN only; separate current lifecycle tests cover real local pool-provider release. Preparation/search WORK is logical cost, not isolated wall time. Role scratch peaks include documented serial overlap; RSS is cumulative and nonadditive.')
     write(root/'acquisition-result.json',dict(status='ACQUISITION_PASS_PENDING_BOTH_FRESH_SCIENTIFIC_VERIFIERS',scientific_qualification=False,
         complete_bounded_prefix=True,stop='locus_limit',global_search_complete=False,exact_full_artifact_and_published_roster_endpoint_RNG=True,
         trajectory={str(w):arm['trajectory'] for w,arm in arms.items()},rosters=rosters,costs=costs,

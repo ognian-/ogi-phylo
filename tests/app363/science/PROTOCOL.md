@@ -116,9 +116,17 @@ additional lane scratch, runtime control/stack and actual overlap metrics.
 Per-locus observations of the reused runtime pool are maxima, never independent
 allocations to sum. Serial scratch remains resident alongside lane scratch.
 Child RSS is a cumulative nonadditive high-water observation, not per-phase RSS.
-Temporary owner current bytes must be zero at trajectory return; published BANK,
-builder and result handles retire explicitly; final workspace/main current must
-be zero. Do not infer an unexposed per-role post-destruction RSS measurement.
+The copied trajectory report is captured after cache clearing and before its
+reused local executor destructor. Index/context/local-owner/scratch/query current
+bytes must be zero in this snapshot. Control current must equal exactly the
+maximum actual per-locus runtime_control_bytes, counting the reused pool once;
+its stack bytes remain an included subset. This is not a post-return live query
+of the departed local control provider. Separate current independent lifecycle
+tests establish actual provider release after pool destruction. Published BANK,
+builder and result handles retire explicitly; final MAIN current must be zero.
+That MAIN measurement proves MAIN only. The science API exposes no post-return
+local-control budget, and this acquisition makes no separate zero-leak claim for
+that departed provider or an unexposed per-role post-destruction RSS measurement.
 
 The host result remains `ACQUISITION_PASS_PENDING_BOTH_FRESH_SCIENTIFIC_VERIFIERS`.
 It writes one command per distinct FULL PB payload, including final and every
