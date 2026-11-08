@@ -1544,4 +1544,9 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   target_link_libraries(test_app362_total_ties PRIVATE ogi_phylo)
   add_test(NAME app362_total_ties COMMAND test_app362_total_ties)
   set_tests_properties(app362_total_ties PROPERTIES RUN_SERIAL TRUE TIMEOUT 120)
+
+  # Root-reserved acquisition adapter; intentionally outside CTest.
+  add_executable(trajectory362_adapter EXCLUDE_FROM_ALL
+    "${APP362_ORIGINALS}/science/trajectory362_adapter.cpp")
+  target_link_libraries(trajectory362_adapter PRIVATE ogi_larch3)
 endif()
