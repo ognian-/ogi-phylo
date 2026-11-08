@@ -1667,3 +1667,23 @@ foreach(u333_case family_lifecycle left_lifecycle)
 endforeach()
 
 endif()
+
+# App365 independent owned-session continuation and durability checks.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+# Proposed installation: copy all App365 authored sources into tests/app365/.
+# Root reviews actual library-target spelling and commits before first native use.
+foreach(app365_case IN ITEMS resume persistence bounds)
+  add_executable(test_app365_${app365_case} tests/app365/app365_${app365_case}.cpp)
+  if(app365_case STREQUAL "bounds")
+    target_link_libraries(test_app365_${app365_case} PRIVATE ogi_larch3)
+  else()
+    target_link_libraries(test_app365_${app365_case} PRIVATE ogi_phylo)
+  endif()
+  add_test(NAME app365_${app365_case} COMMAND test_app365_${app365_case})
+  set_tests_properties(app365_${app365_case} PROPERTIES TIMEOUT 600)
+endforeach()
+add_test(NAME app365_authored_cli
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/app365/test_app365_cli.py
+    --larch3 $<TARGET_FILE:larch3> --fixture $<TARGET_FILE:test_app365_resume>)
+set_tests_properties(app365_authored_cli PROPERTIES TIMEOUT 1200)
+endif()
