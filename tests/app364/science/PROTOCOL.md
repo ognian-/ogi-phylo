@@ -1,4 +1,19 @@
-# C332 / App364 full-pattern three-arm SEEDTREE acquisition
+# C332 / App364 full-pattern three-arm SEEDTREE acquisition, fresh retry2
+
+This source-only retry2 corrects one host assertion about effective numerical
+width. The first acquisition remains failed and immutable. Requested tile64 is
+a ceiling; workspace local rounds also clamp it to the immutable captured BANK
+and builder policies, both16 for this ordinary pair. The observed dense
+full1110-class numerical width16 is therefore valid and distinct from requested64.
+The corrected false-control check requires actual positive width at most the
+minimum of configured64 and active classes. No adapter byte or other host
+assertion changes. Root/nonauthor review, fresh installation/local commit and a
+new acquisition directory precede retry2. The five distinct full payloads seen
+in the failed acquisition receive fresh BOTH verdicts again if reproduced by
+the retry; none of the preserved first-attempt verifier verdicts is reused.
+This is a host-only correction; it does not require an adapter rebuild. The
+initial build recipe below remains context for the existing actual adapter;
+Root reseals its real compiled closure before the fresh acquisition.
 
 This packet is a new independent scientific acquisition original authored after
 `source-first.json` recorded all four production tracks complete at
@@ -11,7 +26,9 @@ addendum, completed App363 public headers and science test glue obtained with
 host scripts read as inert text. No current producer body, header, diff or snapshot
 was read. The author has performed no native configure/build/preprocess/probe,
 script execution/import, test, acquisition or scientific verification, and no
-repository edit or commit. Only `E/originals/Science` is written.
+repository edit or commit. The original packet wrote `E/originals/Science`;
+this correction writes only the new `E/originals/Science-retry2` packet and new
+Root closure retry2 proposals.
 
 The C++ adapter retains the completed predecessor's ordinary BANK + CB2 restore,
 exact actual-carrier marked-member binding, automatic protected trajectory,
@@ -71,7 +88,7 @@ closure wrapper after packet review/installation, not this author.
 
 ```text
 cmake --build E/build-App-R --target trajectory364_adapter --parallel 4
-python3 E/native-run.py App-R-seedtree364 -- python3 -I -B \
+python3 E/native-run.py App-R-science332-retry2-acquire -- python3 -I -B \
   APP/tests/app364/science/run_seedtree364.py \
   --adapter E/build-App-R/trajectory364_adapter \
   --ogi-phylo E/build-App-R/ogi-phylo \
@@ -82,7 +99,7 @@ python3 E/native-run.py App-R-seedtree364 -- python3 -I -B \
 
 Here `E` is
 `/home/ogi-agent/github/ogi-phylo-results/campaign332-larch364.4jdghupn`;
-`APP` is Root's actual App working tree (currently `/home/ogi-agent/github/ogi-phylo`).
+`APP` is Root's actual App working tree `/home/ogi-agent/github/ogi-phylo-app364`.
 The first command follows Root's reviewed reconfigure/target-registration action.
 The supplied closure note records the reviewed actual source/header/host/toolchain
 closure, compile/link flags and linked runtime dependencies; accepting a path
@@ -141,7 +158,10 @@ classification WORK, mask reads, copied bytes, retained capacity and numerical
 tile width. Require global=active+invariant=1110 and all costs within enclosing
 preparation WORK. Optimized proper parts enable factoring; explicit false keeps
 all1110 active, no invariants/constant/classification/mask/copy/profile backing,
-and numerical width64. Optimized numerical width may be0 with configured tile64.
+and positive actual numerical width no greater than configured64 or active
+classes. The captured BANK/builder policy16 also clamps the effective local
+width here; actual dense width16 is valid. Configured64 remains identical in
+all arms. Optimized numerical width may be0 with configured tile64.
 Reused snapshots retain counts/constant/capacity while fresh work/reads/copy are0.
 The two optimized arms must have equal actual preparation snapshots. These rows
 are the trajectory's actual preparation observations, not zero-cost query/borrow

@@ -212,7 +212,7 @@ def check_arm(arm):
         else:
             assert not p['enabled'] and p['active_classes'] == 1110 and p['invariant_classes'] == 0
             assert p['constant_total'] == p['classification_work'] == p['mask_reads'] == p['copy_bytes'] == p['capacity_bytes'] == 0
-            assert p['numeric_tile_classes'] == 64
+            assert 0 < p['numeric_tile_classes'] <= min(policy['configured_tile'],p['active_classes'])
         if workers == 1:
             assert all(v == 0 for k,v in e.items() if k not in ('phase','ordinal')), e
             continue

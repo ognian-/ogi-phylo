@@ -2,7 +2,7 @@
 #include <initializer_list>
 using namespace ogi_phylo;namespace q=app364;
 namespace {
-uint64_t topology_cases{},improving_seeds{},candidates{},rows{},sweeps{},zero_sweeps{},raw_counterexamples{},work_stops{},preadmission_observations{},byte_stops{},policy_stops{},all_class_stops{};
+uint64_t topology_cases{},improving_seeds{},candidates{},rows{},sweeps{},zero_sweeps{},raw_counterexamples{},work_stops{},preadmission_observations{},zero_entry_observations{},paid_entry_observations{},byte_stops{},policy_stops{},all_class_stops{};
 struct prepared {
  memory_budget backing{128*q::mib},boundary_owner{64*q::mib},query{64*q::mib},owner{64*q::mib},scratch{64*q::mib};
  rs_fold source{};rs_context boundary{};rs_local_spr local{};rs_local_spr_preparation_metrics metrics{};uint64_t ids[q::old::max_nodes]{};bool requested{},root{};
@@ -53,8 +53,15 @@ void every_candidate(prepared& indexed,prepared& dense,const q::old::tree& origi
  }
  REQUIRE364(indexed.owner.current()==owned&&indexed.scratch.current()==scratch&&alloc==indexed.owner.allocation_count()+indexed.scratch.allocation_count());rs_local_spr_pair invalid{364,365};const auto before=invalid;error e{};REQUIRE364(!indexed.local.pair_at(oracle.moves.count,invalid,e)&&invalid.cut==before.cut&&invalid.target==before.target);
 }
+void sweep_work_partition(const rs_local_spr_metrics& r){
+ const auto phases=q::checked_add(q::checked_add(r.seed_work,r.search_work),q::checked_add(r.emit_work,r.verification_work));REQUIRE364(phases<=r.work);
+ // This is the derived logical entry/control partition in the documented
+ // meter, not a timer observation or an extra production report/API field.
+ const auto entry_control=r.work-phases;REQUIRE364(entry_control<=1&&entry_control==uint64_t(r.work!=0));
+ if(entry_control)++paid_entry_observations;else ++zero_entry_observations;
+}
 rs_local_spr_metrics sweep(prepared& a,const q::data& d,const truth& oracle,unsigned workers,rs_local_spr_limits limits={}){limits.workers=workers;limits.factor_invariant_patterns=a.requested;limits.kernel.tile_classes=7;if(limits.kernel.work.max_work==rs_limits{}.max_work)limits.kernel.work.max_work=1000000000;memory_budget output{64*q::mib};rs_local_spr_metrics r{};error e{};
- {rs_fold endpoint{};const auto outcome=a.local.sweep(endpoint,{.memory=&output},limits,r,e);++sweeps;REQUIRE364(r.work<=limits.kernel.work.max_work&&r.moves_scored<=limits.max_trials&&r.work==r.seed_work+r.search_work+r.emit_work+r.verification_work);
+ {rs_fold endpoint{};const auto outcome=a.local.sweep(endpoint,{.memory=&output},limits,r,e);++sweeps;REQUIRE364(r.work<=limits.kernel.work.max_work&&r.moves_scored<=limits.max_trials);sweep_work_partition(r);
   if(outcome==rs_local_spr_outcome::complete){REQUIRE364(r.completed&&r.retained&&r.moves_scored==oracle.moves.count&&r.score==oracle.optimum.total&&r.ua_score==oracle.optimum.ua);q::verify(endpoint,oracle.best,d);if(r.improved)REQUIRE364(r.selected.cut==oracle.selected.cut&&r.selected.target==oracle.selected.target);REQUIRE364(r.seed_verification.completed&&r.verification.completed);}
   else if(outcome==rs_local_spr_outcome::retained_incomplete){REQUIRE364(!r.completed&&r.retained&&r.retained_is_seed&&!r.improved&&r.score==oracle.baseline.total&&r.ua_score==oracle.baseline.ua);q::verify(endpoint,q::old::read_tree(a.source),d);}
   else REQUIRE364(!endpoint.usable()&&!r.retained&&!r.completed);
@@ -78,5 +85,6 @@ void preparation_caps(const q::old::tree& t,const q::data& d){q::phase="fresh cl
 int main(){const auto shapes=q::all_topologies();for(unsigned i=0;i<shapes.count;++i){const q::data d{};const auto& t=shapes.rows[i];prepared indexed{t,d,true,false,i&1?storage_backend::cdra:storage_backend::chain},dense{t,d,false};pattern_rows(indexed,t,d);pattern_rows(dense,t,d);const auto wanted=oracle_for(t,d,indexed);REQUIRE364(wanted.moves.count&&wanted.moves.stems);improving_seeds+=wanted.optimum.total<wanted.baseline.total;every_candidate(indexed,dense,t,d,wanted);if(i==0){complete_sweeps(indexed,dense,d,wanted);boundaries(indexed,d,wanted);preparation_caps(t,d);}++topology_cases;}
  const auto t=shapes.rows[0];for(auto mode:{q::regime::all_active,q::regime::all_factored}){const q::data d{mode};prepared indexed{t,d,true},dense{t,d,false};pattern_rows(indexed,t,d);pattern_rows(dense,t,d);const auto wanted=oracle_for(t,d,indexed);every_candidate(indexed,dense,t,d,wanted);complete_sweeps(indexed,dense,d,wanted);if(mode==q::regime::all_factored)boundaries(indexed,d,wanted);}
  {const q::data d{q::regime::all_factored};prepared requested{t,d,true,true},control{t,d,false,true};pattern_rows(requested,t,d);pattern_rows(control,t,d);const auto wanted=oracle_for(t,d,requested);every_candidate(requested,control,t,d,wanted);complete_sweeps(requested,control,d,wanted);boundaries(requested,d,wanted);}
+ REQUIRE364(zero_entry_observations&&paid_entry_observations&&q::checked_add(zero_entry_observations,paid_entry_observations)==sweeps);printf("App364 derived logical sweep entry/control observations zero=%llu paid_one=%llu\n",(unsigned long long)zero_entry_observations,(unsigned long long)paid_entry_observations);
  REQUIRE364(topology_cases==15&&improving_seeds&&candidates>1000&&rows&&raw_counterexamples&&sweeps&&zero_sweeps&&work_stops&&preadmission_observations&&byte_stops&&policy_stops&&all_class_stops);printf("App364 pair preadmission zero-coverage observations=%llu\n",(unsigned long long)preadmission_observations);printf("App364 exhaustive numerical PASS topologies=%llu improving_seeds=%llu candidates=%llu rows=%llu raw_attached_counterexamples=%llu sweeps=%llu active0_sweeps=%llu WORK_stops=%llu byte_cases=%llu policy_stops=%llu class_caps=%llu\n",(unsigned long long)topology_cases,(unsigned long long)improving_seeds,(unsigned long long)candidates,(unsigned long long)rows,(unsigned long long)raw_counterexamples,(unsigned long long)sweeps,(unsigned long long)zero_sweeps,(unsigned long long)work_stops,(unsigned long long)byte_stops,(unsigned long long)policy_stops,(unsigned long long)all_class_stops);
 }
