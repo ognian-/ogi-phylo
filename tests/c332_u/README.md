@@ -4,6 +4,11 @@ Two proposed CTest parents exercise the unchanged public ordinary chart,
 conditional chart, whole-carrier SPR sweep and SPR descent workflows. No
 authored source has been compiled, preprocessed, imported or executed by an
 author. Root owns review, installation, local commit, native jobs and runtime.
+Revision0 was preserved before a source-only correction of its pure oracle
+move-count assertion after Root's first runtime; see `oracle-count-correction.md`.
+Revision1 was preserved before applying Root's curated public QUERY lifetime
+clarification; see `query-lifetime-correction.md`. The failed conjunction stays
+failed and supplies no runtime qualification credit.
 
 `c332_u_consumer_lifecycle.cpp` checks workers1/4, repeated same shapes and
 changed tile shapes, odd/final classes, source/grammar/cut-plan retirement,
@@ -16,7 +21,8 @@ then checks the winning retained assignment. Its19 positions include17 classes,
 two weighted repetitions and two ambiguity masks. Whole-SPR expectations
 enumerate64 internal assignments/site and20 explicit prune/suppress/subdivide
 moves on four leaves: the frozen literal result is15/0 to8/0, first strict
-improvement rank1 at cut0,target2, followed by a plateau. Six classes include
+improvement rank1 at cut0,target2, followed by an18-move caterpillar plateau
+(38 moves across the two descent sweeps). Six classes include
 weighted duplicates and ambiguity; tile5 has an odd final class. Matched serial
 and explicit-one-lane behavior supplements these mathematical oracles.
 
@@ -56,6 +62,11 @@ never substitutes for a departed unrelated provider. Source providers remain
 alive through session/output ownership and are tested only after the last
 owner/alias retires. The tests make no allocation-count, memory, copy or timing
 savings claim.
+Paused ordinary chart QUERY current/scratch-current must match actual pre-call
+baselines; stopped/complete ordinary engines require zero QUERY. Conditional
+controllers retain the search until reset/destruction and match both actual
+baselines in any phase before reset. Scratch is a subset of live accounting,
+and is not assumed call-scoped.
 
 The allowed authoring inputs were `public/U-contract.hpp`,
 `U-design-proposal.md`, `U-old-affected-selection.json`, `selection.json`,

@@ -133,7 +133,7 @@ inline totals descent(const optimum& truth,unsigned workers,uint64_t tile){
    if(m.descent.improvements!=promotion){promotion=m.descent.improvements;U332_SPR_CHECK(promotion==1&&m.descent.last_sweep.completed&&m.descent.last_sweep.verified&&m.descent.last_sweep.selected_cut==truth.cut&&m.descent.last_sweep.selected_target==truth.target);}
    U332_SPR_CHECK(m.descent.score==(promotion?8u:15u)&&m.descent.ua_score==0&&runtime.memory.current()==runtime.plan.owned_bytes);
   }
-  U332_SPR_CHECK(m.phase==rs_spr_descent_session_phase::complete&&m.descent.completed&&m.descent.plateau&&promotion==1&&m.descent.sweeps_completed==2&&m.descent.moves_scored==40&&m.descent.cuts_completed==12&&m.descent.score==8&&m.descent.ua_score==0&&m.descent.last_sweep.selected_cut==none);
+  U332_SPR_CHECK(m.phase==rs_spr_descent_session_phase::complete&&m.descent.completed&&m.descent.plateau&&promotion==1&&m.descent.sweeps_completed==2&&m.descent.moves_scored==38&&m.descent.cuts_completed==12&&m.descent.score==8&&m.descent.ua_score==0&&m.descent.last_sweep.selected_cut==none);
   all.work=m.descent.work;rs_fold result{};U332_SPR_CHECK(s.finish(result,m,e)&&m.phase==rs_spr_descent_session_phase::finished);s.reset();U332_SPR_CHECK(!query.current());witness(result,truth.winner,truth.score);retire(result);
  }U332_SPR_CHECK(!source_mem.current()&&!primary.current()&&!alternate.current()&&!query.current());return all;
 }
@@ -174,12 +174,12 @@ inline void descent_durable(const optimum& truth,unsigned from,unsigned to){
 inline bool spr_lifecycle_cases(){
  using namespace spr_detail;const auto seed=scaffold::authored_tree("((a,b),(c,d))");const auto truth=neighborhood(seed,datum());
  U332_SPR_CHECK(truth.seed.total==15&&truth.seed.ua==0&&truth.score.total==8&&truth.score.ua==0&&truth.cut==0&&truth.target==2&&truth.rank==1&&truth.cuts==6&&truth.moves==20);
- const auto plateau=neighborhood(truth.winner,datum());U332_SPR_CHECK(plateau.score.total==8&&plateau.cut==none&&plateau.moves==20);
+ const auto plateau=neighborhood(truth.winner,datum());U332_SPR_CHECK(plateau.score.total==8&&plateau.cut==none&&plateau.moves==18);
  const auto serial=sweep(truth,1,5,true),one=sweep(truth,1,5);U332_SPR_CHECK(serial.work==one.work);
  const auto four=sweep(truth,4,5),four_again=sweep(truth,4,5),changed=sweep(truth,4,4);
  U332_SPR_CHECK(four.parallel&&four.jobs&&four.serial_tiles&&changed.parallel&&four.work==four_again.work&&four.kernel==four_again.kernel&&four.planning==four_again.planning&&four.reduction==four_again.reduction);
  const auto low=sweep(truth,4,5,false,1);U332_SPR_CHECK(!low.jobs&&!low.parallel&&low.work==serial.work);
  const auto d1=descent(truth,1,5),d4=descent(truth,4,5),d4again=descent(truth,4,5);U332_SPR_CHECK(d1.work&&d4.parallel&&d4.jobs&&d4.work==d4again.work&&d4.kernel==d4again.kernel);
- durable(truth,1,4);durable(truth,4,1);descent_durable(truth,1,4);descent_durable(truth,4,1);puts("C332 SPR sweep+descent independent15/0->8/0; cuts6/moves20/rank1; workers1/4; odd/final; durable and retired owners: PASS");return true;
+ durable(truth,1,4);durable(truth,4,1);descent_durable(truth,1,4);descent_durable(truth,4,1);puts("C332 SPR sweep+descent independent15/0->8/0; cuts6 seedmoves20 plateaumoves18 descentmoves38 rank1; workers1/4; odd/final; durable and retired owners: PASS");return true;
 }
 } // namespace u332
