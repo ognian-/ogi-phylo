@@ -1599,3 +1599,10 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/app363/science/trajectory363_adapter.cpp")
   target_link_libraries(trajectory363_adapter PRIVATE ogi_larch3)
 endif()
+
+# C332/App364 independent full-pattern science adapter, outside CTest.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  add_executable(trajectory364_adapter EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/app364/science/trajectory364_adapter.cpp")
+  target_link_libraries(trajectory364_adapter PRIVATE ogi_larch3)
+endif()
