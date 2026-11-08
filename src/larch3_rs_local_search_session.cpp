@@ -136,9 +136,10 @@ bool workspace::drop_rs_local_spr_session(rs_local_spr_session_handle handle,err
 }
 bool workspace::checkpoint_rs_local_spr_session(rs_local_spr_session_handle handle,const char* path,
     rs_spr_persistence_limits limits,resident_rs_local_spr_persistence_report& report,error& err) noexcept {
-  report={};const auto started=clock_ns();if(!valid_rs_local_spr_session(handle,err))return false;
+  const auto started=clock_ns();if(!valid_rs_local_spr_session(handle,err))return false;
   if(!options_.score_bytes)return fail(err,errc::resource_limit,0,"local SPR persistence needs positive IO bytes");
   if(!admission(options_.score_bytes,false,err))return false;
+  report={};
   if(limits.work.max_work>options_.max_node_site_work)limits.work.max_work=options_.max_node_site_work;
   if(limits.max_bytes>options_.input.max_input_bytes)limits.max_bytes=options_.input.max_input_bytes;
   memory_budget io{options_.score_bytes};ogi::stop_source cancellation{};
