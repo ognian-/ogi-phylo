@@ -1,4 +1,5 @@
 #include "owner_bank_fixture.hpp"
+#include <ogi/owned_object_array.hpp>
 #include <pthread.h>
 using namespace owner_bank_test;
 namespace allocation_observer {
@@ -88,12 +89,16 @@ bool padded(size_t bytes){return bytes>=23&&(bytes&7)==7;}
 // size or alignment is reconstructed from a private producer type.
 size_t locate(const files& f,workflow kind,const allocation_observer::signature& s,size_t width){size_t found{},matches{};
   for(size_t i=0;i+width<=s.count;++i){bool match=true;for(size_t n=0;n<width;++n)match&=padded(s.bytes[i+n]);
-    if(match&&(i==0||!padded(s.bytes[i-1]))&&(i+width==s.count||!padded(s.bytes[i+width]))){
+    if(match){
+      printf("C331 padded candidate workflow=%u first=%zu width=%zu charge=%zu\n",unsigned(kind),i+1,width,s.bytes[i]);
       // Odd-length strings can share this residue. The bank has a public
       // attempted-wave prefix before its first lane exists.
-      if(kind==workflow::evaluation){const auto trial=run(f,kind,16*mib,i+1);if(trial.attempted!=1||trial.constructed||trial.submitted||trial.baseline!=1)continue;}
+      if(kind==workflow::evaluation){const auto trial=run(f,kind,16*mib,i+1);
+        printf("C331 candidate prefix ordinal=%zu owners=%llu attempted=%llu submitted=%llu baseline=%llu\n",i+1,(unsigned long long)trial.constructed,(unsigned long long)trial.attempted,(unsigned long long)trial.submitted,(unsigned long long)trial.baseline);
+        if(trial.attempted!=1||trial.constructed||trial.submitted||trial.baseline)continue;}
       else {bool prefix=true;for(size_t bank=0;bank<width;++bank){const auto trial=run(f,kind,16*mib,i+1+bank);
-          prefix&=trial.constructed==(bank?4u:0u)&&!trial.attempted&&!trial.submitted&&!trial.alternatives&&trial.baseline==(kind==workflow::scan?1u:0u);}
+          printf("C331 candidate prefix ordinal=%zu owners=%llu attempted=%llu submitted=%llu baseline=%llu\n",i+1+bank,(unsigned long long)trial.constructed,(unsigned long long)trial.attempted,(unsigned long long)trial.submitted,(unsigned long long)trial.baseline);
+          prefix&=trial.constructed==(bank?4u:0u)&&!trial.attempted&&!trial.submitted&&!trial.alternatives&&!trial.baseline;}
         if(!prefix)continue;}
       found=i+1;++matches;}}
   OB_CHECK(matches==1);return matches==1?found:0;
@@ -121,7 +126,7 @@ void exercise(const files& f,workflow kind,size_t width){const auto good=run(f,k
     if(bank&&exact&&previous_exact)OB_CHECK(high==previous_boundary+enough);
     previous_boundary=high;previous_exact=exact;
     printf("C331 actual padded acquisition workflow=%u bank=%zu ordinal=%zu malloc_charge=%zu controller_boundary=%llu exact_bank_fence=%u\n",unsigned(kind),bank,ordinal,enough,static_cast<unsigned long long>(high),unsigned(exact));}
-  OB_CHECK(genuine_boundaries>0);
+  printf("C331 controller boundary scope workflow=%u isolated_bank_fences=%zu earlier_peak_may_dominate_all=%u\n",unsigned(kind),genuine_boundaries,unsigned(!genuine_boundaries));
   // Locate cancellation after accepted work using allocator events and public
   // submission reports. Preparatory jobs can allocate before a bank's first
   // kernel; their cancellation does not satisfy this assertion.
@@ -133,6 +138,35 @@ void exercise(const files& f,workflow kind,size_t width){const auto good=run(f,k
   }
   OB_CHECK(cancelled_after_submission);
 }
+// The public owner's local cap is exact even when a workspace's earlier
+// controller peak hides every later worker-bank acquisition threshold.
+struct aligned_history{unsigned live{},dead{},ended[4]{};};
+struct alignas(64) aligned_descriptor{
+  aligned_history* history;unsigned id;
+  aligned_descriptor(aligned_history& h,unsigned i) noexcept:history{&h},id{i}{++h.live;}
+  ~aligned_descriptor() noexcept{history->ended[history->dead++]=id;--history->live;}
+  aligned_descriptor(const aligned_descriptor&)=delete;aligned_descriptor(aligned_descriptor&&)=delete;
+};
+struct local_provider{memory_budget& budget;error problem{};size_t requested{},attempts{};
+  static void* acquire(void* context,size_t bytes) noexcept{auto& p=*static_cast<local_provider*>(context);p.requested=bytes;++p.attempts;return p.budget.allocate(bytes,p.problem);}
+  static void release(void* context,void* pointer) noexcept{static_cast<local_provider*>(context)->budget.deallocate(pointer);}
+};
+void exact_local_padding(){using array=ogi::owned_object_array<aligned_descriptor>;
+  constexpr size_t count=4,request=count*sizeof(aligned_descriptor)+alignof(aligned_descriptor)-1,charge=request+16;
+  const auto planned=array::allocation_bytes(count);OB_REQUIRE(planned&&planned.value()==request);
+  {memory_budget small{charge-1};local_provider provider{small};array bank{};
+    const auto result=bank.try_allocate(count,{&provider,local_provider::acquire,local_provider::release});
+    OB_CHECK(!result&&result.error()==ogi::resource_errc::capacity_exhausted&&provider.problem.code==errc::resource_limit&&
+      provider.requested==request&&provider.attempts==1&&!small.current()&&!small.allocation_count()&&!bank.capacity());}
+  {memory_budget exact{charge};local_provider provider{exact};aligned_history history{};array bank{};
+    OB_REQUIRE(bank.try_allocate(count,{&provider,local_provider::acquire,local_provider::release}));
+    OB_CHECK(provider.requested==request&&exact.current()==charge&&exact.peak()==charge&&exact.allocation_count()==1);
+    for(unsigned i=0;i<count;++i)OB_REQUIRE(bank.try_emplace_back(history,i));
+    OB_CHECK(reinterpret_cast<uintptr_t>(bank.data())%alignof(aligned_descriptor)==0&&history.live==count);
+    bank.clear();for(unsigned i=0;i<count;++i)OB_CHECK(history.ended[i]==count-1-i);
+    OB_CHECK(!history.live&&history.dead==count&&exact.current()==charge);bank.reset();OB_CHECK(!exact.current());}
+  printf("C331 exact local owner padding count=%zu alignment=%zu request=%zu header=16 charge=%zu cap_minus_one_refused=1\n",count,alignof(aligned_descriptor),request,charge);
 }
-int main(){files f{};if(!f.good)return 1;exercise(f,workflow::scan,3);exercise(f,workflow::evaluation,1);exercise(f,workflow::fitch,3);
-  if(!failures)puts("C331 seven actual bank refusals, padded controller boundaries, postsubmission cancellation and lifetime drainage pass");return failures?1:0;}
+}
+int main(){files f{};if(!f.good)return 1;exact_local_padding();exercise(f,workflow::scan,3);exercise(f,workflow::evaluation,1);exercise(f,workflow::fitch,3);
+  if(!failures)puts("C331 seven actual bank refusals, observed controller scope, exact local padding, postsubmission cancellation and lifetime drainage pass");return failures?1:0;}

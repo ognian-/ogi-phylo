@@ -9,8 +9,17 @@ void lifecycle(const files& f,unsigned workers,unsigned lanes){memory_budget mai
     p.refresh_whole=true;p.refresh_seed=1979;p.refresh_source_bytes=32*mib;larch3::resident_merger_auto_radii_report r{};
     OB_REQUIRE(w.collect_merger_auto_radii(h.merger,sources,2,12,selection(),p,r,e));
     OB_CHECK(r.completed&&r.completed_stages==3&&r.refresh_attempts==2&&r.refresh_completed==2&&r.radius_bound_reached&&r.baseline_added==6&&r.alternatives_added==4&&r.public_add_attempts==10);
-    constexpr uint64_t evaluated[]{12,10,4};for(unsigned stage=0;stage<3;++stage){const auto& s=r.stages[stage];
-      OB_CHECK(s.radius==(uint64_t{2}<<stage)&&s.evaluated==2*evaluated[stage]&&s.scored_pairs==2*(stage?24u:12u)&&s.selected==(stage==2?0u:2u));
+    // The original literal12/10/4 belongs to inclusive delta0. This fixture
+    // requests delta-1, so derive its exact admitted cost count from the
+    // completed independent model with the actual public policy.
+    for(unsigned stage=0;stage<3;++stage){const auto& s=r.stages[stage];rf::named_tree model{};
+      weighted_best_test::prediction expected{};wr::membership empty{};
+      OB_REQUIRE(rf::generation(stage,model)&&wr::predict(model.tree,uint64_t{2}<<stage,empty,p.scoring,expected));
+      OB_CHECK(expected.baseline==(stage==0?4u:stage==1?3u:2u)&&!expected.ua&&expected.evaluated==(stage==2?0u:2u));
+      printf("C331 scan stage=%u workers=%u lanes=%u evaluated=%llu expected=%llu scored=%llu selected=%llu\n",stage,workers,lanes,
+        (unsigned long long)s.evaluated,(unsigned long long)(2*expected.evaluated),(unsigned long long)s.scored_pairs,(unsigned long long)s.selected);
+      OB_CHECK(s.radius==(uint64_t{2}<<stage));OB_CHECK(s.evaluated==2*expected.evaluated);
+      OB_CHECK(s.scored_pairs==2*(stage?24u:12u));OB_CHECK(s.selected==(stage==2?0u:2u));
       for(unsigned row=0;row<2;++row)OB_CHECK(s.source_generation[row]==stage&&s.initial_node_slots[row]==10);}
     for(unsigned row=0;row<2;++row)OB_CHECK(r.source_generation[row]==2&&r.working_initializations[row]==3&&r.temporary_initializations[row]==2&&r.working_ready[row]&&r.private_whole_source[row]&&
       r.retired_work[row].generations==2&&r.last.common.baseline[row].score==2&&!r.last.common.baseline[row].ua_score&&r.last_refresh.rows[row].score==2&&!r.last_refresh.rows[row].ua_score);

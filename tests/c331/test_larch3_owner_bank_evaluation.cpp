@@ -86,16 +86,26 @@ void failed_evaluation(const ob::files& files,unsigned workers,unsigned sequence
     const auto* old=w.graph_view(prior,e);const auto* source=w.graph_view(h.base,e);OB_REQUIRE(old&&source);
     fitch_test::frozen saved_old{*old},saved_source{*source};const auto live=main.current(),reserved=w.reserved_bytes();
     auto p=evaluation(4);p.radii.scoring.evaluation_output_bytes=1;larch3::resident_merger_auto_rounds_report r{};
-    OB_CHECK(!w.collect_merger_auto_rounds(h.merger,12,1,p,r,e)&&e.code==errc::resource_limit&&
-      !r.completed&&r.baseline_added==1&&!r.alternatives_added&&r.public_add_attempts==1);
+    const bool completed=w.collect_merger_auto_rounds(h.merger,12,1,p,r,e);
+    printf("C331 failed evaluation workers=%u returned=%u code=%u completed=%u baseline=%llu alternatives=%llu public_adds=%llu\n",workers,unsigned(completed),unsigned(e.code),unsigned(r.completed),
+      (unsigned long long)r.baseline_added,(unsigned long long)r.alternatives_added,(unsigned long long)r.public_add_attempts);
+    // CURRENT rounds publish their baseline after scan/evaluation/import.
+    // Direct assigned-TREE collectors instead retain baseline-first ordering.
+    OB_CHECK(!completed&&e.code==errc::resource_limit&&!r.completed);
+    OB_CHECK(!r.baseline_added&&!r.alternatives_added&&!r.public_add_attempts);
     const auto& best=r.last.last;const auto& q=best.evaluation_waves;
+    printf("C331 failed wave lanes=%llu attempted=%llu verified=%llu completed=%llu initialized=%llu submitted=%llu failed=%llu owners=%llu/%llu graphs=%llu nodes=%llu edges=%llu\n",
+      (unsigned long long)q.lanes,(unsigned long long)q.attempted,(unsigned long long)q.verified,(unsigned long long)q.completed,
+      (unsigned long long)q.initialized_lanes,(unsigned long long)q.submitted,(unsigned long long)q.failed,
+      (unsigned long long)q.working.owners,(unsigned long long)q.assigned.owners,(unsigned long long)best.common.merge.graphs_added,
+      (unsigned long long)best.common.merge.source_nodes,(unsigned long long)best.common.merge.source_edges);
     OB_CHECK(!best.evaluation_complete&&!best.evaluated[0]&&!best.negative[0]&&!best.selected_count[0]&&!best.queries&&
       q.lanes==4&&q.attempted==1&&!q.verified&&!q.completed&&q.initialized_lanes==4&&
       q.submitted==4&&q.failed==4&&!q.succeeded&&!q.cancelled&&!q.generated&&!q.queries&&!q.evaluated&&
       q.last_count==4&&q.last_batch.started&&q.last_batch.submitted==4&&q.last_batch.failed==4&&
       !q.last_batch.succeeded&&!q.last_batch.cancelled&&q.last_batch.workers_used==workers&&
       q.working.owners==4&&q.assigned.owners==4&&q.assigned.limit_bytes==4&&
-      best.common.merge.graphs_added==2&&best.common.merge.source_nodes==20&&best.common.merge.source_edges==18&&
+      best.common.merge.graphs_added==1&&best.common.merge.source_nodes==10&&best.common.merge.source_edges==9&&
       best.common.status.phase==larch3::merger_phase::ready);
     for(unsigned i=0;i<4;++i){const auto& lane=q.last[i];OB_CHECK(lane.initialized&&lane.replay.eligible&&
       lane.replay.begun&&lane.replay.rolled_back&&lane.replay.selected.candidate_index==indices[i]&&
