@@ -1550,3 +1550,52 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     "${APP362_ORIGINALS}/science/trajectory362_adapter.cpp")
   target_link_libraries(trajectory362_adapter PRIVATE ogi_larch3)
 endif()
+
+# C331/App363 source-blind numerical/lifecycle/CLI and U owner-bank originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  set(APP363_ORIGINALS "${CMAKE_CURRENT_SOURCE_DIR}/tests/app363")
+  foreach(_app363_target test_app363_numerical test_app363_lifecycle)
+    add_executable(${_app363_target} "${APP363_ORIGINALS}/${_app363_target}.cpp")
+    target_include_directories(${_app363_target} PRIVATE
+      "${APP363_ORIGINALS}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/app362")
+    target_link_libraries(${_app363_target} PRIVATE Threads::Threads)
+    target_link_options(${_app363_target} PRIVATE
+      "LINKER:--wrap=malloc"
+      "LINKER:--wrap=_ZN9ogi_phylo17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE")
+  endforeach()
+  target_link_libraries(test_app363_numerical PRIVATE ogi_phylo)
+  target_link_libraries(test_app363_lifecycle PRIVATE ogi_larch3)
+  add_test(NAME app363_numerical COMMAND test_app363_numerical)
+  add_test(NAME app363_lifecycle COMMAND test_app363_lifecycle)
+  set_tests_properties(app363_numerical app363_lifecycle
+    PROPERTIES RUN_SERIAL TRUE TIMEOUT 1200)
+
+  if(Python3_Interpreter_FOUND AND TARGET larch3)
+    add_test(NAME app363_cli COMMAND "${Python3_EXECUTABLE}"
+      "${APP363_ORIGINALS}/test_app363_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>"
+      --fixture "$<TARGET_FILE:test_app363_lifecycle>"
+      --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+      --app362-helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests/app362")
+    set_tests_properties(app363_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
+  endif()
+
+  set(C331_U_ORIGINALS "${CMAKE_CURRENT_SOURCE_DIR}/tests/c331")
+  foreach(_owner_bank_case scan evaluation fitch refusals)
+    set(_owner_bank_target "test_larch3_owner_bank_${_owner_bank_case}")
+    add_executable(${_owner_bank_target}
+      "${C331_U_ORIGINALS}/${_owner_bank_target}.cpp")
+    target_include_directories(${_owner_bank_target} PRIVATE
+      "${C331_U_ORIGINALS}" "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(${_owner_bank_target} PRIVATE ogi_larch3 Threads::Threads)
+    add_test(NAME ${_owner_bank_target} COMMAND ${_owner_bank_target})
+    set_tests_properties(${_owner_bank_target} PROPERTIES RUN_SERIAL TRUE TIMEOUT 600)
+  endforeach()
+  target_link_options(test_larch3_owner_bank_refusals PRIVATE
+    "LINKER:--wrap=malloc" "LINKER:--wrap=free")
+  add_executable(trajectory363_adapter EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/app363/science/trajectory363_adapter.cpp")
+  target_link_libraries(trajectory363_adapter PRIVATE ogi_larch3)
+endif()
