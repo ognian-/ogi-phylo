@@ -1606,3 +1606,20 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/app364/science/trajectory364_adapter.cpp")
   target_link_libraries(trajectory364_adapter PRIVATE ogi_larch3)
 endif()
+
+# C332/App364 independent exact factoring and profile-lifetime originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+add_executable(test_app364_numerical tests/app364/app364_numerical.cpp)
+target_include_directories(test_app364_numerical PRIVATE tests tests/app364)
+target_link_libraries(test_app364_numerical PRIVATE ogi_phylo Threads::Threads)
+add_test(NAME app364_numerical COMMAND test_app364_numerical)
+
+add_executable(test_app364_lifecycle tests/app364/app364_lifecycle.cpp)
+target_include_directories(test_app364_lifecycle PRIVATE tests tests/app362 tests/app364)
+target_link_libraries(test_app364_lifecycle PRIVATE ogi_larch3 Threads::Threads)
+target_link_options(test_app364_lifecycle PRIVATE
+  "LINKER:--wrap=malloc"
+  "LINKER:--wrap=_ZN9ogi_phylo17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE")
+add_test(NAME app364_lifecycle COMMAND test_app364_lifecycle)
+set_tests_properties(app364_numerical app364_lifecycle PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
+endif()
