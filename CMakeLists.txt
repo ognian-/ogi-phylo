@@ -1490,3 +1490,31 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND TARGET test
       --helpers "${CMAKE_CURRENT_SOURCE_DIR}/tests")
   set_tests_properties(ogi_phylo_larch3_rs_locus_round_protected_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
 endif()
+
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+# Proposed wiring ONLY. Root reviews, copies source files, and edits repo CMake.
+# No author configure/build/test is authorized. Add under the ordinary tests arm.
+# Root confirmed ogi_phylo low-level and ogi_larch3 workspace targets.
+set(APP361_ORIGINALS "${CMAKE_CURRENT_SOURCE_DIR}/tests/app361")
+add_executable(test_app361_compact "${APP361_ORIGINALS}/test_app361_compact.cpp")
+target_link_libraries(test_app361_compact PRIVATE ogi_phylo)
+add_test(NAME app361_compact COMMAND test_app361_compact)
+
+add_executable(test_app361_input_workflows "${APP361_ORIGINALS}/test_app361_input_workflows.cpp")
+target_link_libraries(test_app361_input_workflows PRIVATE ogi_phylo)
+target_link_options(test_app361_input_workflows PRIVATE
+  -Wl,--wrap=open -Wl,--wrap=fstat -Wl,--wrap=mmap -Wl,--wrap=munmap
+  -Wl,--wrap=close -Wl,--wrap=malloc)
+add_test(NAME app361_input_workflows COMMAND test_app361_input_workflows)
+
+add_executable(test_app361_score_api "${APP361_ORIGINALS}/test_app361_score_api.cpp")
+target_link_libraries(test_app361_score_api PRIVATE ogi_larch3)
+add_test(NAME app361_score_api COMMAND test_app361_score_api)
+
+add_test(NAME app361_score_cli COMMAND "${Python3_EXECUTABLE}"
+  "${APP361_ORIGINALS}/test_app361_score_cli.py" --larch3 "$<TARGET_FILE:larch3>")
+
+# Root's serial runtime selection must also retain the affected completed
+# originals for conditional chart/session/accumulation and retained chart/session,
+# including their exact old wire/WORK assertions. New fixtures do not replace them.
+endif()
