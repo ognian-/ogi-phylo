@@ -30,7 +30,7 @@ static bool read_plan(const char* name,experiment& x) {
 static workspace_options options() {workspace_options o{};o.workers=1;o.storage=storage_backend::chain;o.aggregate_bytes=uint64_t{2}<<30;
  o.controller_bytes=o.seed_bytes=o.working_bytes=o.merge_bytes=o.score_bytes=o.output_bytes=64*mib;
  o.max_search_nodes=4096;o.max_search_leaves=2048;o.max_active_sites=1000000;o.tile_sites=64;o.max_node_site_work=cap;return o;}
-static rs_local_spr_search_limits policy(uint32_t workers,bool factor) {rs_local_spr_search_limits p{};p.local.kernel.work={cap};p.local.kernel.max_classes=1000000;p.local.kernel.tile_classes=64;
+static rs_local_spr_search_limits policy(uint32_t workers,bool factor) {rs_local_spr_search_limits p{};p.local.kernel.work={cap};p.local.kernel.max_classes=1000000;p.local.kernel.tile_classes=16;
  p.local.max_nodes=23;p.local.max_moves=512;p.local.max_trials=512;p.local.workers=workers;p.local.factor_invariant_patterns=factor;p.starts=2;p.max_sweeps=3;p.perturbations=1;p.max_keys=32;p.max_donors=2;return p;}
 static rs_spr_persistence_limits persistence() {rs_spr_persistence_limits p{};p.work={cap};p.max_bytes=uint64_t{1}<<30;return p;}
 static bool name_is(byte_view actual,const char* expected) {return actual.size==strlen(expected)&&!memcmp(actual.data,expected,actual.size);}
@@ -141,7 +141,7 @@ static bool collection(rs_local_spr_collection& points,const rs_local_spr_search
 static int acquire(const experiment& x,const char* mode,const char* bank_path,const char* builder_path,const char* directory,uint32_t workers,bool factor,unsigned selected,const char* prefix,const char* basis_path) {
  error e{};domains d{};const auto limits=policy(workers,factor);const uint64_t seed=selected?1663341875487337596ULL:4354685564936845373ULL;const bool legacy=!strcmp(mode,"legacy"),resume=!strcmp(mode,"resume"),save_only=!strcmp(mode,"prefix");
  char identity_path[4096]{},checkpoint_path[4096]{},target[4096]{};if(!path(identity_path,resume?prefix:directory,"source.identity",e)||!path(checkpoint_path,resume?prefix:directory,"paused.session",e))return problem("paths",e);
- row("policy");n("pid",uint64_t(getpid()));n("workers",workers);n("factor",factor);n("locus",selected);n("seed",seed);n("starts",2);n("max_sweeps",3);n("perturbations",1);n("max_nodes",23);n("max_moves",512);n("max_trials",512);n("max_keys",32);n("max_donors",2);n("configured_tile",64);n("context_tile",16);n("max_work",cap);n("role_limit",64*mib);n("io_limit",uint64_t{1}<<30);n("outer_transaction_continuation",0);end();
+ row("policy");n("pid",uint64_t(getpid()));n("workers",workers);n("factor",factor);n("locus",selected);n("seed",seed);n("starts",2);n("max_sweeps",3);n("perturbations",1);n("max_nodes",23);n("max_moves",512);n("max_trials",512);n("max_keys",32);n("max_donors",2);n("configured_tile",16);n("context_tile",16);n("max_work",cap);n("role_limit",64*mib);n("io_limit",uint64_t{1}<<30);n("outer_transaction_continuation",0);end();
  int result{};const auto started=clock_ns();{
  rs_fold aliases[3]{};uint64_t alias_count{};rs_local_spr_session_metrics metric{};rs_local_spr_session session{};
  auto run=[&]()->int {
@@ -159,7 +159,7 @@ static int acquire(const experiment& x,const char* mode,const char* bank_path,co
     if(!load_pair(w,x,bank_path,builder_path,source,cuts,e))return problem("actual_pair",e);const auto* f=w.rs_fold_view(source,e);if(!f||!identity(*f,identity_path,true,"source",e))return problem("source_identity",e);
     if(!publish(*f,directory,"seed",identity_path,e))return problem("seed_publish",e);uint64_t cut{};if(!locus(*f,selected,cut,e))return problem("select_locus",e);
     rs_context context{};rs_context_metrics cr{};rs_context_limits c{};c.work={cap};c.tile_classes=16;rs_local_spr prepared{};rs_local_spr_preparation_metrics pr{};
-    auto captured=limits.local;captured.kernel.tile_classes=16; // Frozen ordinary BANK/builder numerical ceiling, requested search ceiling remains64.
+    auto captured=limits.local;captured.kernel.tile_classes=16; // Match every requested search width to the frozen ordinary BANK/builder ceiling16.
     const auto t=clock_ns();if(!context.initialize(*f,cut,co,query,c,cr,e)||!prepared.initialize_protected(context,cuts,size_t(x.ports),owner,scratch,captured,pr,e))return problem("prepare",e);
     row("input_preparation");n("context_work",cr.work);n("local_work",pr.work);n("captured_tile",pr.tile_classes);n("elapsed_ns",clock_ns()-t);end();patterns("input_preparation",pr.patterns);
     if(legacy){rs_fold borrowed[3]{};uint64_t borrowed_count{};rs_local_spr_collection points{};rs_local_spr_search_metrics r{};const auto t2=clock_ns();const auto outcome=rs_local_spr_multistart(prepared,seed,d.control,{.memory=&d.output},limits,points,r,e);row("legacy_call");n("outcome",uint64_t(outcome));n("matches_report",outcome==r.outcome);n("elapsed_ns",clock_ns()-t2);end();search("final",r);if(outcome==rs_local_spr_outcome::unavailable||outcome!=r.outcome||!collection(points,r,directory,identity_path,borrowed,borrowed_count,e))return problem("legacy",e);
