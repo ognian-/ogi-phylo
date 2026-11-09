@@ -6,6 +6,7 @@
 #include "larch3_rs_anchor_internal.hpp"
 #include "rs_clade_remap_internal.hpp"
 #include "rs_locus_trajectory_internal.hpp"
+#include "rs_fold_checkpoint_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
@@ -5322,6 +5323,12 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
       if(destination->observations().leaf_count()!=v[10]||destination->observations().site_count()!=v[11]||
          destination->observations().class_count()!=v[12])return fail(err,errc::malformed,i,"RS part bank source observation counts differ");
       if(i){
+        // Native sections contain complete observations independently. Verify
+        // each private donor before sharing the carrier observation owner;
+        // retain donor topology/order while retiring duplicate payload/class
+        // storage before the next section is decoded under this same cap.
+        if(!rs_checkpoint_detail::access::share_observations(*destination,staged->carrier,query,
+             limits,report.work,report.cancelled,err)||!meter.take(0))return false;
         if(!staged->donors.push(destination,err))return false;
         owner->controller.note_copy(sizeof(rs_fold*));
       }

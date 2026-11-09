@@ -6,6 +6,7 @@
 
 namespace ogi_phylo {
 namespace rs_locus_trajectory_detail {struct access;}
+namespace rs_checkpoint_detail {struct access;}
 namespace rs_local_spr_session_detail {struct access;}
 namespace rs_chart_session_detail {struct core;struct batch;}
 namespace rs_chart_execution_detail {struct lane;}
@@ -235,6 +236,7 @@ struct rs_joint_metrics {
 // are serial operations on that budget.
 class rs_fold {
   friend struct rs_locus_trajectory_detail::access;
+  friend struct rs_checkpoint_detail::access;
   friend struct rs_local_spr_session_detail::access;
   friend class rs_local_spr;
   friend class rs_chart_builder;
@@ -257,6 +259,10 @@ class rs_fold {
   bool detach_fixed_from(const rs_fold&,const rs_materialize_detail::tree&,
       const load_options&,memory_budget& query,rs_context_limits,uint64_t& work,
       bool& cancelled,uint64_t& copied,error&) noexcept;
+  // Construction-only BANK reload seam. Exact observation and class/site
+  // equality precedes delegation; local donor forms/IDs never change.
+  bool share_checkpoint_observations(const rs_fold&,memory_budget& query,
+      const rs_checkpoint_limits&,uint64_t& work,bool& cancelled,error&) noexcept;
   bool spr_locus_selected_from(const rs_fold&,uint64_t,uint64_t,uint64_t&,const load_options&,
       memory_budget&,rs_context_limits,rs_locus_proposal_metrics&,bool verify_whole,error&) noexcept;
   bool materialize_root_choice(const rs_fold&,uint64_t root_partition,const buffer<uint64_t>& alternatives,

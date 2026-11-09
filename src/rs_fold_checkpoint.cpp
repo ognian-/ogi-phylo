@@ -63,6 +63,80 @@ bool rs_fold::initialize_checkpoint(const graph& source,const load_options& opti
   }
   storage_->metrics_=report;return true;
 }
+bool rs_fold::share_checkpoint_observations(const rs_fold& carrier,memory_budget& query,
+    const rs_checkpoint_limits& limits,uint64_t& work,bool& cancelled,error& err) noexcept {
+  if(!fixed_storage()||!carrier.fixed_storage()||storage_==carrier.storage_||
+     storage_->references_!=1||storage_->observation_owner_!=storage_||
+     storage_->parents_[0]||storage_->parents_[1]||storage_->depth_)
+    return fail(err,errc::invalid_graph,0,"RS restored donor observation sharing needs a private fixed owner");
+  auto* shared=carrier.storage_->observation_owner_;
+  if(!shared||!shared->ready_||shared->union_root_||shared->observation_owner_!=shared)
+    return fail(err,errc::invalid_graph,0,"RS restored carrier observation backing is unavailable");
+  const auto take=[&](uint64_t count=1) noexcept {
+    if(limits.cancellation.stop_requested()){
+      cancelled=true;return fail(err,errc::resource_limit,work,"RS restored observation sharing cancelled");
+    }
+    if(work>limits.work.max_work||count>limits.work.max_work-work)
+      return fail(err,errc::resource_limit,work,"RS restored observation sharing work limit reached");
+    work+=count;return true;
+  };
+  if(!take(0))return false;
+  rs_compat_metrics equality{};
+  const bool compared=compatible_with(carrier,query,{limits.work.max_work-work},equality,err);
+  if(!checked_add(work,equality.work,work))
+    return fail(err,errc::overflow,0,"RS restored observation comparison work overflows");
+  if(!compared||!take(0))return false;
+  if(!equality.compatible)
+    return fail(err,errc::invalid_graph,0,"RS restored donor observations differ from its carrier");
+  const auto& local=storage_->observations_;const auto& common=shared->observations_;
+  const auto& local_map=storage_->canonical_to_observation_;
+  const auto& common_map=shared->canonical_to_observation_;
+  if(local_map.size()!=common_map.size()||local.site_classes_.size()!=common.site_classes_.size()||
+     local.classes_.size()!=common.classes_.size())
+    return fail(err,errc::invalid_graph,0,"RS restored observation index spans differ");
+  // Semantic equality alone is insufficient for numeric rows keyed by global
+  // class ID. Hashes are owner-private diagnostics; exact class/site identities
+  // and weights must remain unchanged when the backing changes.
+  for(size_t id=0;id<local.classes_.size();++id){
+    if(!take())return false;
+    const auto& a=local.classes_[id];const auto& b=common.classes_[id];
+    if(a.representative_site!=b.representative_site||a.weight!=b.weight||a.reference!=b.reference)
+      return fail(err,errc::invalid_graph,id,"RS restored observation class identity differs");
+  }
+  for(size_t site=0;site<local.site_classes_.size();++site){
+    if(!take())return false;
+    if(local.site_classes_[site]!=common.site_classes_[site])
+      return fail(err,errc::invalid_graph,site,"RS restored observation site class differs");
+  }
+  // Each fold form's logical_leaf is a canonical full-name rank, not a raw
+  // observation-tree node ID. Equality above checked every rank's full name
+  // and masks. Future lookups must use COMMON's rank-to-observation map;
+  // retaining LOCAL's map would silently select different names/payloads when
+  // the two native trees enumerate leaves differently.
+  for(size_t rank=0;rank<local_map.size();++rank){
+    if(!take())return false;
+    if(local_map[rank]>=local.leaves_.size()||common_map[rank]>=common.leaves_.size())
+      return fail(err,errc::invalid_graph,rank,"RS restored canonical observation rank is invalid");
+  }
+  for(size_t id=0;id<storage_->nodes_.size();++id){
+    if(!take())return false;
+    const auto rank=storage_->nodes_[id].logical_leaf;
+    if(rank!=__UINT64_MAX__&&rank>=common_map.size())
+      return fail(err,errc::invalid_graph,id,"RS restored donor form has an invalid logical rank");
+  }
+  if(shared->references_==__UINT64_MAX__)
+    return fail(err,errc::overflow,0,"RS restored observation reference count overflows");
+  if(!take(0))return false;
+  // No fallible operation follows this private exchange. The donor keeps its
+  // exact topology, form IDs, child order, normalization and clade records.
+  // Retiring the duplicate before the next source bounds constructor overlap.
+  ++shared->references_;storage_->parents_[0]=shared;storage_->observation_owner_=shared;
+  storage_->depth_=1;storage_->metrics_.direct_parents=1;storage_->metrics_.parent_depth=1;
+  storage_->metrics_.observations=shared->metrics_.observations;
+  storage_->observations_.~rs_tree();::new(&storage_->observations_) rs_tree{};
+  storage_->canonical_to_observation_=buffer<uint64_t>{};
+  return true;
+}
 bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,rs_checkpoint_limits limits,
     rs_checkpoint_metrics& report,error& err) const noexcept {
   report={};report.attempted=true;
