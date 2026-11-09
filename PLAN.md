@@ -15,10 +15,11 @@ moves, retaining16 selected witnesses from61 local endpoints and growing the
 bank34→50. There is no adoption or reported score improvement. The BANK checkpoint
 passes17 reused source scores,33 fresh scores and50 fresh reloads; the builder
 checkpoint then fails its per-section archive cap. There is no complete
-qualified scientific group. Reviewed recovery originals are compiled but
-unexecuted: preserve the50-source BANK and exact PLAN, declare a new cold
-builder epoch within the existing total wire guard, and verify its owned
-roundtrip before continuation. The lost old builder history is not restored.
+qualified scientific group. The reviewed recovery run is now active under a
+drained Root reservation: preserve the50-source BANK and exact PLAN, construct
+a new cold builder epoch within the existing total wire guard, and verify its
+owned roundtrip before eight requested continuation loci under the held source64
+bound. The lost old builder history is not restored.
 Fresh original-mask/four-state/reload gates and exact final-boundary replay
 remain required. The independently verified best remains59886/UA2,187 above
 59699. A cold34-source restore measured918198814 bytes backing peak under the
