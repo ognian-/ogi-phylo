@@ -325,7 +325,9 @@ void retained_composition(anchored_working_initialization init,working_fitch_lea
       anchored_retained_session_job_record saved[12]{};retained_spr_trial saved_trials[96]{};
       uint64_t committed{};
       for(size_t group=0;group<groups;++group){
-        memory_budget seed_memory[2]{{8*mib},{8*mib}},work_memory[2]{{8*mib},{8*mib}},score_memory[2]{{8*mib},{8*mib}};
+        memory_budget seed_memory[2]{memory_budget{8*mib},memory_budget{8*mib}};
+        memory_budget work_memory[2]{memory_budget{8*mib},memory_budget{8*mib}};
+        memory_budget score_memory[2]{memory_budget{8*mib},memory_budget{8*mib}};
         graph reference_seeds[2]{};working_tree reference[2]{};anchor_handle handles[2]{};uint64_t rng[2]{};
         for(size_t slot=0;slot<2;++slot){CHECK(atlas.prepare_anchor(retained_roots[group*2+slot],handles[slot],err));
           auto wo=o.graphs;wo.memory=&work_memory[slot];wo.max_nodes=o.max_nodes;wo.max_edges=o.max_nodes*4;wo.root_boundary=atlas.boundary(handles[slot]);
