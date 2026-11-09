@@ -9,6 +9,7 @@ struct rs_local_spr_search_limits {
 enum class rs_local_spr_search_stop : uint8_t {
   none,sweep_limit,trial_limit,key_limit,donor_limit,resource_limit,cancelled,invalid
 };
+enum class rs_local_spr_objective_status : uint8_t {unavailable,contextual_exact,whole_verified};
 struct rs_local_spr_start_metrics {
   uint64_t ordinal{},duplicate_of{__UINT64_MAX__};
   uint64_t initial_rng_state{},attempted_rng_state{},next_rng_state{},rng_draws{};
@@ -16,6 +17,10 @@ struct rs_local_spr_start_metrics {
   uint64_t contextual_total{},score{},ua_score{},donor{__UINT64_MAX__};
   rs_local_spr_search_stop stop{rs_local_spr_search_stop::none};
   bool attempted{},start_duplicate{},endpoint_duplicate{},verified{},completed{},plateau{},no_eligible{};
+  rs_local_spr_objective_status objective_status{rs_local_spr_objective_status::unavailable};
+  // donor is temporary on the compact route; this is its verified returned
+  // collection coordinate, or MAX for discarded/seed endpoints.
+  uint64_t selected_donor{__UINT64_MAX__};
 };
 struct rs_local_spr_search_metrics {
   rs_local_spr_pattern_metrics patterns{};
@@ -29,6 +34,10 @@ struct rs_local_spr_search_metrics {
   uint64_t work{},seed_work{},start_work{},sweep_work{},key_work{},publication_work{};
   uint64_t topology_rebuilds{},topology_work{},copy_bytes{},tiles{},frozen_cells{},patched_cells{},reused_rows{};
   uint64_t endpoint_materializations{},endpoint_verifications{},score{},ua_score{};
+  // The compact WHOLE route owns exact local endpoints before selecting its
+  // whole donors. Start.donor remains the temporary endpoint ordinal.
+  uint64_t local_endpoints{},selected_endpoints{},finish_reserved_work{},finish_work{},round_verification_reserve{};
+  bool owned_local_endpoints{};
   rs_local_spr_start_metrics start[16]{};
   bool prepared{},retained{},retained_is_seed{},completed{},improved{},no_eligible{},cancelled{};
   rs_local_spr_protection_metrics protection{};

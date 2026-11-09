@@ -2,6 +2,7 @@
 #include <ogi_phylo/input.hpp>
 #include <ogi/type_traits.hpp>
 #include "rs_fold_internal.hpp"
+#include "rs_fold_checkpoint_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 
@@ -139,6 +140,10 @@ bool rs_fold::share_checkpoint_observations(const rs_fold& carrier,memory_budget
 }
 bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,rs_checkpoint_limits limits,
     rs_checkpoint_metrics& report,error& err) const noexcept {
+  return checkpoint_native_impl(path,budgets,limits,report,err,nullptr);
+}
+bool rs_fold::checkpoint_native_impl(const char* path,rs_checkpoint_budgets budgets,rs_checkpoint_limits limits,
+    rs_checkpoint_metrics& report,error& err,const rs_checkpoint_detail::source_objective* objective) const noexcept {
   report={};report.attempted=true;
   if(!fixed_storage()){report.status=usable()?rs_status::unsupported:rs_status::invalid;
     return fail(err,usable()?errc::unsupported:errc::invalid_graph,0,"RS checkpoint requires one ready fixed witness");}
@@ -160,14 +165,32 @@ bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,r
     report.work+=count;phase+=count;return true;
   };
   native_detail::owned_native_file file{query};
+  rs_fold receipt_pin{};
   const bool completed=[&]() noexcept {
     if(!take(0,report.plan_work))return false;
     if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS checkpoint needs a nonempty file path");
     if(!checked_add(node_count(),1,report.nodes)||report.nodes>uint64_t(__INT64_MAX__)||report.nodes>limits.max_nodes||
        node_count()>limits.max_edges)return fail(err,errc::resource_limit,node_count(),"RS checkpoint topology record limit reached");
     report.edges=node_count();
-    const bool scored=score({limits.work.max_work-report.work},report.source_score,err,&query);
-    report.work+=report.source_score.work;report.verification_work+=report.source_score.work;
+    if(objective){
+      if(!take(1,report.comparison_work))return false;
+      ++report.source_receipt_work;
+      // Exact immutable backing identity binds topology, original observation
+      // owner, objective policy and construction provenance. A same-score or
+      // merely compatible different tree cannot supply this receipt.
+      if(objective->whole_verified&&objective->source&&objective->ua<=objective->total&&
+         shares_backing(*objective->source)){
+        if(!receipt_pin.share_from(*objective->source,err))return false;
+        query.note_copy(sizeof(rs_fold*));
+        report.reused_source_total=objective->total;report.reused_source_ua=objective->ua;
+        report.source_score_reused=true;
+      }
+    }
+    bool scored=true;
+    if(!report.source_score_reused){
+      scored=score({limits.work.max_work-report.work},report.source_score,err,&query);
+      report.work+=report.source_score.work;report.verification_work+=report.source_score.work;
+    }
     if(limits.cancellation.stop_requested())report.cancelled=true;
     if(!scored||!take(0,report.verification_work))return false;
     constexpr uint64_t none=__UINT64_MAX__;
@@ -357,7 +380,9 @@ bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,r
     report.work+=report.reload_score.work;report.verification_work+=report.reload_score.work;
     if(limits.cancellation.stop_requested())report.cancelled=true;
     if(!rescored||!take(0,report.verification_work))return false;
-    if(report.source_score.score!=report.reload_score.score||report.source_score.ua_score!=report.reload_score.ua_score)
+    const auto expected_total=report.source_score_reused?report.reused_source_total:report.source_score.score;
+    const auto expected_ua=report.source_score_reused?report.reused_source_ua:report.source_score.ua_score;
+    if(expected_total!=report.reload_score.score||expected_ua!=report.reload_score.ua_score)
       return fail(err,errc::invalid_graph,0,"RS checkpoint fixed TOTAL/UA verification disagrees");
     if(!file.publish_no_replace(err))return false;
     report.published=true;return true;
@@ -367,6 +392,7 @@ bool rs_fold::checkpoint_native(const char* path,rs_checkpoint_budgets budgets,r
   report.status=completed?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:
     err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
   if(!completed){
+    report.reused_source_total=report.reused_source_ua=0;
     report.source_score.score=0;report.source_score.ua_score=0;report.source_score.completed=false;
     report.reload_score.score=0;report.reload_score.ua_score=0;report.reload_score.completed=false;
     if(report.source_score.prepared)report.source_score.status=report.status;

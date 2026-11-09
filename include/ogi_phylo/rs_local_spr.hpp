@@ -4,6 +4,8 @@
 
 namespace ogi_phylo {
 namespace rs_local_spr_session_detail {struct engine;struct access;}
+namespace rs_context_detail {struct fixed_tree;}
+namespace rs_materialize_detail {struct tree;}
 struct rs_local_spr_search_limits;
 struct rs_local_spr_search_metrics;
 class rs_local_spr_collection;
@@ -93,6 +95,8 @@ class rs_local_spr {
   static bool valid_output(const state&,const load_options&,error&) noexcept;
   static bool emit_state(const state&,rs_local_spr_pair,rs_fold&,const load_options&,
       rs_context_limits,uint64_t& work,bool& cancelled,rs_joint_metrics&,error&) noexcept;
+  static bool emit_local(const state&,const rs_context_detail::fixed_tree&,const rs_materialize_detail::tree&,
+      rs_fold&,const load_options&,rs_context_limits,uint64_t& work,bool& cancelled,rs_joint_metrics&,error&) noexcept;
   bool initialize_selected(const rs_context&,const uint64_t*,size_t,bool,memory_budget&,memory_budget&,
       rs_local_spr_limits,rs_local_spr_preparation_metrics&,error&,const state* patterns=nullptr) noexcept;
  public:

@@ -4510,6 +4510,7 @@ bool locus_trajectory_response(FILE* output,const char* name,const resident_rs_l
     const response_number policy[]{
       {"whole_min_leaves",r.limits.whole.min_leaves},{"whole_max_leaves",r.limits.whole.max_leaves},
       {"retain_per_locus",r.limits.whole.retain_per_locus},{"temporary_max_donors",l.max_donors},
+      {"owned_local_endpoints",r.limits.endpoint_storage==rs_locus_endpoint_storage::owned_local},
       {"workers_requested",l.local.workers}
     };
     if(!response_numbers(output,policy,sizeof(policy)/sizeof(*policy),false))return false;
@@ -7638,6 +7639,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       rs_locus_trajectory_limits limits{};limits.search.local.kernel.work.max_work=__UINT64_MAX__;
       if(query==grammar_detail::object_query::rs_locus_trajectory_whole){
         limits.domain=rs_locus_search_domain::whole_locus;
+        limits.endpoint_storage=rs_locus_endpoint_storage::owned_local;
         limits.whole.min_leaves=numbers[1];limits.whole.max_leaves=numbers[2];
         limits.max_loci=numbers[3];limits.search.starts=numbers[4];
         limits.search.local.kernel.work.max_work=numbers[5];limits.search.max_donors=16;
@@ -8912,7 +8914,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         written=fprintf(output,"rs_part_bank_checkpoint %s status=complete scope=part_family_process_persistent format=%s between_operations=1",names[0],
           report.wire_version==4?"larch3_part_bank_v4":report.wire_version==3?"larch3_part_bank_v3":report.wire_version==2?"larch3_part_bank_v2":"larch3_part_bank_v1");
         const response_number fields[]{{"temporary_created",report.temp_created},{"temporary_cleaned",report.temp_cleaned},
-          {"continuation_saved",report.continuation_saved}};
+          {"continuation_saved",report.continuation_saved},{"source_scores_reused",report.source_scores_reused},
+          {"source_scores_fresh",report.source_scores_fresh},{"reload_scores_fresh",report.reload_scores_fresh},
+          {"source_receipt_work",report.source_receipt_work}};
         const response_number accumulation_fields[]{{"accumulation_saved",report.accumulation_saved}};
         if(written>=0&&(!part_bank_response_file(output,workspace,report)||
             !part_bank_response_file_budget(output,report.writer,"writer")||

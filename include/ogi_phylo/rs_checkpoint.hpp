@@ -23,6 +23,12 @@ struct rs_checkpoint_metrics {
   native_save_metrics wire{};rs_compat_metrics compatibility{};
   rs_score_metrics source_score{},reload_score{};
   bool attempted{},completed{},verified{},published{},cancelled{};
+  // A private BANK receipt may replace only the source DP. source_score stays
+  // unavailable/zero in that case; reload_score always describes an actual
+  // fresh pass. Receipt work is a subset of comparison_work, not extra WORK.
+  // Reused objective values are withdrawn on failure like fresh score values.
+  uint64_t reused_source_total{},reused_source_ua{},source_receipt_work{};
+  bool source_score_reused{};
 };
 // Verified process-persistent fixed-tree checkpoint; no fsync/crash-durability
 // or grammar-resume claim. Plain native PB encodes one reference UA, canonical

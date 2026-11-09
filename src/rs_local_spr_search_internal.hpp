@@ -6,6 +6,7 @@
 
 namespace ogi_phylo::rs_local_spr_session_detail {
 inline constexpr uint64_t no_local_key=__UINT64_MAX__;
+struct local_retention;
 struct key_record {
   uint64_t first{},first_start{no_local_key},donor{no_local_key},total{},ua{};bool endpoint{};
 };
@@ -14,6 +15,7 @@ struct key_record {
 struct engine {
   memory_budget& control;
   rs_local_spr* prepared{};rs_local_spr_collection* collection{};
+  local_retention* local{};
   rs_local_spr working{};rs_local_spr_preparation_metrics working_preparation{};
   rs_local_spr_execution_detail::pool owned_runtime;
   rs_local_spr_execution_detail::pool* runtime{};
@@ -31,12 +33,16 @@ struct engine {
   engine(const engine&)=delete;engine& operator=(const engine&)=delete;
   rs_local_spr_outcome begin(rs_local_spr&,uint64_t,const load_options&,rs_local_spr_search_limits,
       rs_local_spr_collection&,error&,const rs_locus_trajectory_detail::seed_witness* =nullptr,
-      rs_local_spr_execution_detail::pool* =nullptr,bool reserve_publication=false) noexcept;
+      rs_local_spr_execution_detail::pool* =nullptr,bool reserve_publication=false,local_retention* =nullptr) noexcept;
   rs_local_spr_outcome advance(uint64_t,error&,ogi::stop_token={}) noexcept;
   bool intern(bool,uint64_t&,rs_context_detail::meter&,error&) noexcept;
   bool rebuild(bool,rs_local_spr_pair,rs_context_detail::meter&,error&) noexcept;
   bool consume(uint64_t,error&) noexcept;
   bool reserve_finish(uint64_t,error&) noexcept;
+  bool prepare_local(error&) noexcept;
+  bool local_objective(uint64_t&,uint64_t&,rs_context_detail::meter&,error&) noexcept;
+  bool finish_local(error&) noexcept;
+  bool decode_local(uint64_t,rs_materialize_detail::tree&,rs_context_detail::meter&,error&) noexcept;
   rs_context_limits remaining() const noexcept;
   void observe() noexcept;
   rs_local_spr_outcome stopped(error&,rs_local_spr_start_metrics* =nullptr,uint64_t active_draws=0,

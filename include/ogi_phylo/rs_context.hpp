@@ -4,6 +4,7 @@
 
 namespace ogi_phylo {
 namespace rs_local_spr_session_detail {struct access;}
+namespace rs_local_endpoint_detail {class context_profile;}
 struct rs_context_limits {
   // Work counts compiled traversal, logical mask lookup and state operations;
   // allocation/zero-fill and mask lookup's sparse probes follow rs_limits.
@@ -97,6 +98,7 @@ class rs_part_family;
 class rs_local_spr;
 class rs_context {
   friend struct rs_local_spr_session_detail::access;
+  friend class rs_local_endpoint_detail::context_profile;
   struct state;
   struct state_policy {
     static bool try_retain(state*) noexcept;
@@ -105,7 +107,7 @@ class rs_context {
   ogi::intrusive_owner<state,state_policy> data_{};bool attempted_{};
   friend class rs_part_family;
   friend class rs_local_spr;
-  // Only the family append path may retain a complete immutable context.
+  // Family append and the private endpoint profile retain complete contexts.
   bool share_ready_from(const rs_context&,error&) noexcept;
   enum class profile_role : uint8_t {none,capture,replay};
   struct profile_binding {
@@ -125,9 +127,11 @@ class rs_context {
   bool initialize_selected(const rs_fold&,uint64_t,memory_budget&,memory_budget&,rs_context_limits,
       rs_context_metrics&,error&,const rs_context*,rs_context_inside_reuse_metrics*,
       const rs_context* =nullptr,active_profile* =nullptr,const profile_binding* =nullptr,
-      profile_role =profile_role::none) noexcept;
+      profile_role =profile_role::none,rs_local_endpoint_detail::context_profile* =nullptr) noexcept;
   bool initialize_pair_selected(rs_context&,const rs_fold&,uint64_t,uint64_t,
-      memory_budget&,memory_budget&,rs_context_limits,rs_context_metrics&,rs_context_metrics&,error&) noexcept;
+      memory_budget&,memory_budget&,rs_context_limits,rs_context_metrics&,rs_context_metrics&,error&,
+      rs_local_endpoint_detail::context_profile* =nullptr,
+      rs_local_endpoint_detail::context_profile* =nullptr) noexcept;
   bool adopt_pair_context(rs_context&,const rs_fold&,uint64_t,memory_budget&,error&) noexcept;
  public:
   rs_context() noexcept=default;

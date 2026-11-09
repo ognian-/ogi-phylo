@@ -2,6 +2,7 @@
 #include "rs_fold_internal.hpp"
 #include "rs_context_internal.hpp"
 #include "rs_context_owner.hpp"
+#include "rs_local_endpoint_context_internal.hpp"
 #include <ogi/intrusive_ref_count.hpp>
 
 namespace ogi_phylo {
@@ -11,7 +12,88 @@ constexpr uint64_t none=__UINT64_MAX__,infinity=rs_envelope_infinity;
 rs_status failure_status(const error& err) noexcept {
   return err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
 }
+struct optional_profile_charge {
+  uint64_t& total;uint64_t& bucket;uint64_t before;
+  optional_profile_charge(uint64_t& value,uint64_t& observed) noexcept
+    :total{value},bucket{observed},before{value}{}
+  ~optional_profile_charge(){bucket+=total-before;}
+};
+// Reuse only the already live sibling inside messages. G starts free at the
+// original root, and crosses the same path edges as F exactly once. No other
+// node/class response plane or source traversal is constructed here.
+bool free_boundary_step(const fixed_tree& tree,uint64_t parent,uint64_t child,
+    const buffer<message>& plane,uint64_t width,uint64_t column,cost_row& incoming,
+    cost_row& outside,meter& work) noexcept {
+  const auto& current=tree.nodes[size_t(parent)];
+  for(unsigned t=0;t<4;++t){
+    if(!work.take())return false;
+    outside.cost[t]=incoming.cost[t];
+    for(uint64_t s=0;s<current.child_count;++s){
+      if(!work.take())return false;
+      const auto sibling=tree.children[size_t(current.children_begin+s)];if(sibling==child)continue;
+      const auto& value=plane[size_t(sibling*width+column)];uint64_t cost{};
+      if(!sum_cost(value.minimum,uint64_t(!(value.states&(1u<<t))),cost,work.err)||
+         !sum_cost(outside.cost[t],cost,outside.cost[t],work.err))return false;
+    }
+  }
+  for(unsigned a=0;a<4;++a){incoming.cost[a]=infinity;
+    for(unsigned t=0;t<4;++t){uint64_t cost{};
+      if(!work.take()||!sum_cost(outside.cost[t],uint64_t(a!=t),cost,work.err))return false;
+      if(cost<incoming.cost[a])incoming.cost[a]=cost;
+    }
+  }
+  return true;
 }
+}
+namespace rs_local_endpoint_detail {
+context_profile::context_profile(memory_budget& memory) noexcept:memory_{&memory},rows_{memory}{}
+context_profile::context_profile(context_profile&& source) noexcept
+  :memory_{source.memory_},rows_{static_cast<buffer<cost_row>&&>(source.rows_)},
+   work_{source.work_},copy_bytes_{source.copy_bytes_},attempted_{source.attempted_},ready_{source.ready_}{
+  context_.data_.reset_adopt(source.context_.data_.release());
+  context_.attempted_=source.context_.attempted_;
+  source.context_.attempted_=source.attempted_=source.ready_=false;
+  source.work_=source.copy_bytes_=0;source.rows_=buffer<cost_row>{*source.memory_};
+}
+context_profile& context_profile::operator=(context_profile&& source) noexcept {
+  if(this!=&source){
+    clear();memory_=source.memory_;rows_=static_cast<buffer<cost_row>&&>(source.rows_);
+    context_.data_.reset_adopt(source.context_.data_.release());context_.attempted_=source.context_.attempted_;
+    work_=source.work_;copy_bytes_=source.copy_bytes_;attempted_=source.attempted_;ready_=source.ready_;
+    source.context_.attempted_=source.attempted_=source.ready_=false;
+    source.work_=source.copy_bytes_=0;source.rows_=buffer<cost_row>{*source.memory_};
+  }
+  return *this;
+}
+bool context_profile::initialize(rs_context& context,const rs_fold& carrier,uint64_t cut,
+    memory_budget& output,memory_budget& query,rs_context_limits limits,rs_context_metrics& report,error& err) noexcept {
+  if(attempted_||memory_!=&output){report={};report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,cut,"RS endpoint profile needs a fresh owner on the context output provider");}
+  return context.initialize_selected(carrier,cut,output,query,limits,report,err,nullptr,nullptr,
+    nullptr,nullptr,nullptr,rs_context::profile_role::none,this);
+}
+bool context_profile::initialize_pair(rs_context& first,rs_context& second,const rs_fold& carrier,
+    uint64_t first_cut,uint64_t second_cut,memory_budget& output,memory_budget& query,
+    rs_context_limits limits,rs_context_metrics& first_report,rs_context_metrics& second_report,error& err,
+    context_profile* first_capture,context_profile* second_capture) noexcept {
+  return first.initialize_pair_selected(second,carrier,first_cut,second_cut,output,query,limits,
+    first_report,second_report,err,first_capture,second_capture);
+}
+bool context_profile::usable() const noexcept {
+  return ready_&&context_.usable()&&rows_.size()==context_.row_count();
+}
+bool context_profile::matches(const rs_context& context) const noexcept {
+  return usable()&&context.usable()&&context_.data_.get()==context.data_.get();
+}
+uint64_t context_profile::row_count() const noexcept{return usable()?rows_.size():0;}
+const cost_row* context_profile::row(uint64_t id) const noexcept {
+  return usable()&&id<rows_.size()?&rows_[size_t(id)]:nullptr;
+}
+void context_profile::clear() noexcept {
+  ready_=false;rows_=buffer<cost_row>{*memory_};context_.data_.clear();context_.attempted_=false;
+  attempted_=false;work_=copy_bytes_=0;
+}
+} // namespace rs_local_endpoint_detail
 struct rs_context::active_profile::state {
   profile_binding key{};rs_fold original{},sources[2]{};
   buffer<cost_row> rows;buffer<uint64_t> members;
@@ -74,7 +156,7 @@ bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& o
 bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_budget& output,memory_budget& query,
     rs_context_limits limits,rs_context_metrics& report,error& err,const rs_context* inside,
     rs_context_inside_reuse_metrics* reuse,const rs_context* auxiliary,active_profile* profile,
-    const profile_binding* binding,profile_role role) noexcept {
+    const profile_binding* binding,profile_role role,rs_local_endpoint_detail::context_profile* capture) noexcept {
   report={};report.cut=cut;if(reuse)*reuse={};
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS context initialized twice");}
   attempted_=true;
@@ -123,6 +205,13 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
     if(!limits.tile_classes)return fail(err,errc::invalid_graph,0,"RS context tile width must be positive");
     if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"RS context class limit reached");
     if(cut>=carrier.node_count())return fail(err,errc::invalid_graph,cut,"RS context cut is outside the fixed carrier");
+    if(capture){
+      if(capture->attempted_||capture->memory_!=&output)
+        return fail(err,errc::invalid_graph,cut,"RS endpoint capture needs a fresh context-output profile");
+      if(limits.tile_classes>64)
+        return fail(err,errc::invalid_graph,limits.tile_classes,"RS endpoint capture tile exceeds its bounded width");
+      capture->attempted_=true;
+    }
     auto* allocation=output.allocate(sizeof(state),err);if(!allocation)return false;data_.reset_adopt(::new(allocation) state{output});
     fixed_tree tree{query};if(!prepare_tree(carrier,carrier.root(),cut,tree,work))return false;
     report.carrier_forms=tree.nodes.size();report.part_leaves=tree.members.size();
@@ -481,6 +570,13 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
       return fail(err,errc::overflow,0,"RS context tile or row span overflows");
     buffer<message> plane{query,true};buffer<cost_row> selected{query,true};
     if(!plane.resize(size_t(cells),err)||!selected.resize(size_t(width),err)||!data_->rows.resize(size_t(report.classes),err))return false;
+    if(capture){
+      optional_profile_charge phase{report.work,capture->work_};uint64_t bytes{};
+      if(!work.take())return false;
+      if(!checked_mul(report.classes,sizeof(cost_row),bytes)||bytes>__SIZE_MAX__)
+        return fail(err,errc::overflow,report.classes,"RS endpoint boundary row extent overflows");
+      if(!capture->rows_.resize(size_t(report.classes),err))return false;
+    }
     report.max_tile_classes=width;uint64_t baseline_total{},baseline_ua{},identity_total{};
     for(uint64_t first=0;first<report.classes;){
       if(!work.take())return false;
@@ -518,6 +614,7 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
         for(unsigned a=0;a<4;++a)row.identity_inside[a]=selected[size_t(column)].cost[a];
         const auto& root=plane[size_t(column)];const auto ua=uint64_t(!(root.states&(1u<<row.reference)));
         uint64_t baseline{};if(!sum_cost(root.minimum,ua,baseline,err))return false;
+        cost_row free_incoming{},free_outside{};
         if(report.root_cut){
           for(unsigned a=0;a<4;++a){row.outside[a]=a==row.reference?0:infinity;row.incoming[a]=uint64_t(a!=row.reference);}
         }else{
@@ -545,6 +642,10 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
               }
             }
             if(level==1)for(unsigned a=0;a<4;++a){row.outside[a]=outside[a];row.incoming[a]=incoming[a];}
+            if(capture){
+              optional_profile_charge phase{report.work,capture->work_};
+              if(!free_boundary_step(tree,parent_id,child_id,plane,width,column,free_incoming,free_outside,work))return false;
+            }
           }
         }
         uint64_t identity=infinity;
@@ -553,6 +654,18 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
           if(cost<identity)identity=cost;
         }
         if(identity!=baseline)return fail(err,errc::invalid_graph,class_id,"RS context identity closure disagrees with carrier");
+        if(capture){
+          optional_profile_charge phase{report.work,capture->work_};uint64_t free_identity=infinity;
+          for(unsigned a=0;a<4;++a){uint64_t cost{};
+            if(!work.take()||!sum_cost(row.identity_inside[a],free_incoming.cost[a],cost,err))return false;
+            if(cost<free_identity)free_identity=cost;
+          }
+          if(free_identity!=root.minimum||baseline<free_identity||baseline-free_identity!=ua)
+            return fail(err,errc::invalid_graph,class_id,"RS endpoint free identity closure or reference UA differs");
+          if(!work.take(4))return false;
+          capture->rows_[size_t(class_id)]=free_outside;output.note_copy(sizeof(cost_row));
+          capture->copy_bytes_+=sizeof(cost_row);
+        }
         uint64_t weighted{},weighted_ua{},weighted_identity{};
         if(!checked_mul(baseline,row.weight,weighted)||!checked_mul(ua,row.weight,weighted_ua)||
            !checked_mul(identity,row.weight,weighted_identity)||!checked_add(baseline_total,weighted,baseline_total)||
@@ -570,22 +683,35 @@ bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_
       stored.stage_complete=true;
     }
     report.baseline_total=baseline_total;report.baseline_ua=baseline_ua;report.identity_total=identity_total;
+    if(capture){
+      optional_profile_charge phase{report.work,capture->work_};
+      if(!work.take())return false;
+      if(!capture->context_.data_.try_share_from(data_))
+        return fail(err,errc::resource_limit,cut,"RS endpoint context profile reference count exhausted");
+      capture->context_.attempted_=true;output.note_copy(sizeof(rs_context*));capture->copy_bytes_+=sizeof(rs_context*);
+    }
     return true;
   }();
   report.prepared=completed;report.status=completed?rs_status::ready:failure_status(err);
-  if(completed){data_->metrics=report;data_->ready=true;if(reuse)reuse->completed=true;}return completed;
+  if(completed){data_->metrics=report;data_->ready=true;if(reuse)reuse->completed=true;if(capture)capture->ready_=true;}return completed;
 }
 bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carrier,uint64_t first_cut,uint64_t second_cut,
     memory_budget& output,memory_budget& query,rs_context_limits limits,rs_context_metrics& first_report,
-    rs_context_metrics& second_report,error& err) noexcept {
+    rs_context_metrics& second_report,error& err,rs_local_endpoint_detail::context_profile* first_capture,
+    rs_local_endpoint_detail::context_profile* second_capture) noexcept {
   first_report={};second_report={};first_report.cut=first_cut;second_report.cut=second_cut;
   if(this==&second||&first_report==&second_report||attempted_||second.attempted_){
     first_report.status=second_report.status=rs_status::invalid;
     return fail(err,errc::invalid_graph,0,"RS paired contexts need two fresh distinct owners and reports");
   }
+  if(first_capture&&first_capture==second_capture){
+    first_report.status=second_report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS paired endpoint profiles must be distinct");
+  }
   attempted_=second.attempted_=true;
   uint64_t total_work{};bool cancelled{};meter work{limits,total_work,cancelled,err};
   rs_context* owners[]{this,&second};rs_context_metrics* reports[]{&first_report,&second_report};
+  rs_local_endpoint_detail::context_profile* captures[]{first_capture,second_capture};
   const uint64_t cuts[]{first_cut,second_cut};
   const auto charge=[&](rs_context_metrics& report,uint64_t before) noexcept {
     if(!checked_add(report.work,total_work-before,report.work))
@@ -613,6 +739,13 @@ bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carr
       if(first_cut==second_cut)return fail(err,errc::unsupported,first_cut,"RS paired context cuts must be distinct");
       if(!limits.tile_classes||!observed.class_count())return fail(err,errc::invalid_graph,0,"RS paired context tile/class domain is empty");
       if(observed.class_count()>limits.max_classes)return fail(err,errc::resource_limit,observed.class_count(),"RS context class limit reached");
+      if((first_capture||second_capture)&&limits.tile_classes>64)
+        return fail(err,errc::invalid_graph,limits.tile_classes,"RS paired endpoint capture tile exceeds its bounded width");
+      for(auto* capture:captures)if(capture){
+        if(capture->attempted_||capture->memory_!=&output)
+          return fail(err,errc::invalid_graph,0,"RS paired endpoint capture needs fresh context-output profiles");
+      }
+      for(auto* capture:captures)if(capture)capture->attempted_=true;
       for(auto* owner:owners){
         auto* allocation=output.allocate(sizeof(state),err);if(!allocation)return false;
         owner->data_.reset_adopt(::new(allocation) state{output});
@@ -672,6 +805,13 @@ bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carr
       if(!plane.resize(size_t(cells),err))return false;
       for(unsigned side=0;side<2;++side){
         if(!selected[side].resize(size_t(width),err)||!owners[side]->data_->rows.resize(size_t(classes),err))return false;
+        if(auto* capture=captures[side]){
+          optional_profile_charge phase{total_work,capture->work_};uint64_t bytes{};
+          if(!work.take())return false;
+          if(!checked_mul(classes,sizeof(cost_row),bytes)||bytes>__SIZE_MAX__)
+            return fail(err,errc::overflow,classes,"RS paired endpoint boundary row extent overflows");
+          if(!capture->rows_.resize(size_t(classes),err))return false;
+        }
         reports[side]->max_tile_classes=width;
       }
       return true;
@@ -694,7 +834,7 @@ bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carr
       query.note_copy(copied);
       if(!charge(first_report,before)||!loaded)return false;
       for(unsigned side=0;side<2;++side){
-        auto& report=*reports[side];before=total_work;
+        auto& report=*reports[side];auto* capture=captures[side];before=total_work;
         const bool written=[&]() noexcept {
           if(side){
             if(!work.take())return false;
@@ -709,6 +849,7 @@ bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carr
             for(unsigned a=0;a<4;++a)row.identity_inside[a]=selected[side][size_t(column)].cost[a];
             const auto& root=plane[size_t(column)];const auto ua=uint64_t(!(root.states&(1u<<row.reference)));
             uint64_t baseline{};if(!sum_cost(root.minimum,ua,baseline,err))return false;
+            cost_row free_incoming{},free_outside{};
             uint64_t incoming[4]{};for(unsigned a=0;a<4;++a)incoming[a]=uint64_t(a!=row.reference);
             const auto& path=paths[side];
             for(size_t level=path.size()-1;level>0;--level){
@@ -731,6 +872,10 @@ bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carr
                 }
               }
               if(level==1)for(unsigned a=0;a<4;++a){row.outside[a]=outside[a];row.incoming[a]=incoming[a];}
+              if(capture){
+                optional_profile_charge phase{total_work,capture->work_};
+                if(!free_boundary_step(tree,parent_id,child_id,plane,width,column,free_incoming,free_outside,work))return false;
+              }
             }
             uint64_t identity=infinity;
             for(unsigned a=0;a<4;++a){if(!work.take())return false;uint64_t cost{};
@@ -738,6 +883,18 @@ bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carr
               if(cost<identity)identity=cost;
             }
             if(identity!=baseline)return fail(err,errc::invalid_graph,class_id,"RS context identity closure disagrees with carrier");
+            if(capture){
+              optional_profile_charge phase{total_work,capture->work_};uint64_t free_identity=infinity;
+              for(unsigned a=0;a<4;++a){uint64_t cost{};
+                if(!work.take()||!sum_cost(row.identity_inside[a],free_incoming.cost[a],cost,err))return false;
+                if(cost<free_identity)free_identity=cost;
+              }
+              if(free_identity!=root.minimum||baseline<free_identity||baseline-free_identity!=ua)
+                return fail(err,errc::invalid_graph,class_id,"RS paired endpoint free closure or reference UA differs");
+              if(!work.take(4))return false;
+              capture->rows_[size_t(class_id)]=free_outside;output.note_copy(sizeof(cost_row));
+              capture->copy_bytes_+=sizeof(cost_row);
+            }
             uint64_t weighted{},weighted_ua{},weighted_identity{};
             if(!checked_mul(baseline,row.weight,weighted)||!checked_mul(ua,row.weight,weighted_ua)||
                !checked_mul(identity,row.weight,weighted_identity)||!checked_add(totals[side],weighted,totals[side])||
@@ -752,7 +909,13 @@ bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carr
       first+=count;
     }
     for(unsigned side=0;side<2;++side){
-      before=total_work;const bool pinned=work.take(0)&&owners[side]->data_->carrier.share_from(carrier,err);
+      before=total_work;bool pinned=work.take(0)&&owners[side]->data_->carrier.share_from(carrier,err);
+      if(pinned&&captures[side]){
+        auto* capture=captures[side];optional_profile_charge phase{total_work,capture->work_};
+        pinned=work.take()&&capture->context_.data_.try_share_from(owners[side]->data_);
+        if(!pinned&&err.code==errc::none)fail(err,errc::resource_limit,cuts[side],"RS paired endpoint profile reference count exhausted");
+        if(pinned){capture->context_.attempted_=true;output.note_copy(sizeof(rs_context*));capture->copy_bytes_+=sizeof(rs_context*);}
+      }
       if(!charge(*reports[side],before)||!pinned)return false;
     }
     for(unsigned side=0;side<2;++side){reports[side]->baseline_total=totals[side];reports[side]->baseline_ua=uas[side];reports[side]->identity_total=identities[side];}
@@ -761,7 +924,7 @@ bool rs_context::initialize_pair_selected(rs_context& second,const rs_fold& carr
   for(unsigned side=0;side<2;++side){
     auto& report=*reports[side];report.cancelled=cancelled;report.prepared=completed;
     report.status=completed?rs_status::ready:failure_status(err);
-    if(completed){owners[side]->data_->metrics=report;owners[side]->data_->ready=true;}
+    if(completed){owners[side]->data_->metrics=report;owners[side]->data_->ready=true;if(captures[side])captures[side]->ready_=true;}
   }
   return completed;
 }

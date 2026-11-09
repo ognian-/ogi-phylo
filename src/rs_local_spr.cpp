@@ -6,6 +6,8 @@
 #include "rs_spr_internal.hpp"
 #include "rs_envelope_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
+#include "rs_local_endpoint_context_internal.hpp"
+#include "rs_local_endpoint_decode_internal.hpp"
 #include "rs_local_spr_search_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
@@ -818,13 +820,23 @@ bool rs_local_spr::emit_state(const state& s,rs_local_spr_pair pair,rs_fold& sel
     rs_joint_metrics& emitted,error& err) noexcept {
   const auto* source=s.context.carrier_view(err);if(!source)return false;
   meter work{limits,work_count,cancelled,err};
-    rs_materialize_detail::tree local{*s.scratch},whole_selected{*s.scratch};
+    rs_materialize_detail::tree local{*s.scratch};
     rs_context_detail::fixed_tree whole{*s.scratch};
+    if(!rs_spr_detail::snapshot(s.tree,pair.cut,pair.target,local,*s.scratch,work)||
+       !rs_context_detail::prepare_tree(*source,source->root(),source->root(),whole,work))return false;
+    return emit_local(s,whole,local,selected,output,limits,work_count,cancelled,emitted,err);
+}
+bool rs_local_spr::emit_local(const state& s,const rs_context_detail::fixed_tree& whole,
+    const rs_materialize_detail::tree& local,rs_fold& selected,const load_options& output,
+    rs_context_limits limits,uint64_t& work_count,bool& cancelled,rs_joint_metrics& emitted,error& err) noexcept {
+  const auto* source=s.context.carrier_view(err);if(!source)return false;
+  meter work{limits,work_count,cancelled,err};
+    rs_materialize_detail::tree whole_selected{*s.scratch};
     struct queued {uint64_t id{};bool local{};};buffer<queued> queue{*s.scratch,true};
     return [&]() noexcept {
-      if(!rs_spr_detail::snapshot(s.tree,pair.cut,pair.target,local,*s.scratch,work)||
-         !rs_context_detail::prepare_tree(*source,source->root(),source->root(),whole,work)||
-         !queue.push({0,false},err))return false;
+      if(whole.nodes.size()!=source->node_count()||local.nodes.empty())
+        return fail(err,errc::invalid_graph,0,"RS local endpoint splice source geometry differs");
+      if(!queue.push({0,false},err))return false;
       s.scratch->note_copy(sizeof(queued));
       uint64_t replacements{};
       for(size_t id=0;id<queue.size();++id){
@@ -949,6 +961,20 @@ struct rs_local_spr_collection::state {
   rs_fold seed{},endpoint[16]{};
   uint64_t total[16]{},ua[16]{},count{},best{none};bool ready{};
 };
+namespace rs_local_spr_session_detail {
+struct local_retention {
+  rs_local_endpoint_detail::context_profile& profile;
+  rs_locus_trajectory_detail::local_endpoint_selection& selected;
+  rs_context_detail::fixed_tree whole;
+  buffer<cost_row> free_rows;
+  uint64_t retain{},constant_total{},constant_ua{},score_work{},decode_bound{},emission_bound{};
+  uint64_t endpoint_keys[16]{};
+  local_retention(rs_local_endpoint_detail::context_profile& p,
+      rs_locus_trajectory_detail::local_endpoint_selection& s,memory_budget& control,
+      memory_budget& scratch,uint64_t keep) noexcept
+    :profile{p},selected{s},whole{scratch},free_rows{control,true},retain{keep}{s={};}
+};
+}
 rs_local_spr_collection::rs_local_spr_collection() noexcept=default;
 rs_local_spr_collection::~rs_local_spr_collection(){if(data_){data_->~state();memory_->deallocate(data_);}}
 bool rs_local_spr_collection::usable() const noexcept{return data_&&data_->ready;}
@@ -982,11 +1008,48 @@ rs_local_spr_outcome rs_locus_trajectory_detail::access::multistart(rs_local_spr
   report=search.report;if(report.execution.attempted)report.execution.total_ns=clock_ns()-started;
   seed_reused=search.seed_reused;return report.outcome;
 }
+rs_local_spr_outcome rs_locus_trajectory_detail::access::multistart_local(rs_local_spr& prepared,uint64_t seed,
+    memory_budget& control,const load_options& output,rs_local_spr_search_limits limits,
+    rs_local_spr_collection& collection,rs_local_spr_search_metrics& report,error& err,
+    const seed_witness* witness,bool& seed_reused,rs_local_endpoint_detail::context_profile& profile,
+    uint64_t retain,local_endpoint_selection& selected,rs_local_spr_execution_detail::pool* borrowed) noexcept {
+  report={};selected={};
+  if(!prepared.usable()||!retain||retain>16){
+    fail(err,errc::invalid_graph,retain,"RS local endpoint retention policy is invalid");return report.outcome;}
+  const auto started=limits.local.workers>1?clock_ns():0;
+  rs_local_spr_session_detail::local_retention local{profile,selected,control,*prepared.data_->scratch,retain};
+  rs_local_spr_session_detail::engine search{control};
+  (void)search.begin(prepared,seed,output,limits,collection,err,witness,borrowed,false,&local);
+  if(search.ready)(void)search.advance(limits.starts,err,limits.local.kernel.cancellation);
+  if(search.report.outcome!=rs_local_spr_outcome::unavailable){
+    const bool finished=!search.report.cancelled&&search.finish_local(err);
+    // Finalization adds actual decoder/control/scratch copies and remaps the
+    // returned collection coordinates. Refresh these observations while all
+    // owners are still live, before withdrawing any failed aggregate result.
+    search.observe();
+    if(!finished){
+      if(search.report.cancelled&&err.code==errc::none)
+        fail(err,errc::resource_limit,search.report.work,"RS local endpoint finalization cancelled");
+      search.report.outcome=rs_local_spr_outcome::unavailable;
+      search.report.retained=search.report.retained_is_seed=search.report.completed=search.report.improved=false;
+      search.report.execution.completed=false;
+      search.report.stop=search.report.cancelled?rs_local_spr_search_stop::cancelled:
+        err.code==errc::resource_limit?rs_local_spr_search_stop::resource_limit:rs_local_spr_search_stop::invalid;
+      search.report.stop_error=err;
+      search.report.score=search.report.ua_score=0;
+      for(auto& row:search.report.start)row.selected_donor=none;
+      if(collection.data_)collection.data_->ready=false;
+    }
+  }
+  report=search.report;if(report.execution.attempted)report.execution.total_ns=clock_ns()-started;
+  seed_reused=search.seed_reused;return report.outcome;
+}
 rs_local_spr_outcome rs_local_spr_session_detail::engine::begin(rs_local_spr& prepared,uint64_t seed,
     const load_options& output,rs_local_spr_search_limits limits,rs_local_spr_collection& collection,error& err,
     const rs_locus_trajectory_detail::seed_witness* witness,rs_local_spr_execution_detail::pool* borrowed,
-    bool reserve_publication) noexcept {
+    bool reserve_publication,local_retention* local) noexcept {
   this->prepared=&prepared;this->collection=&collection;this->output=output;this->limits=limits;
+  this->local=local;
   this->output.native_clade_cancellation={};
   this->reserve_publication=reserve_publication;
   const auto started=limits.local.workers>1?clock_ns():0;
@@ -1087,6 +1150,10 @@ rs_local_spr_outcome rs_local_spr_session_detail::engine::begin(rs_local_spr& pr
     pool.ready=true;report.retained=report.retained_is_seed=true;
     report.score=report.seed_verification.score;report.ua_score=report.seed_verification.ua_score;
   }
+  if(local){
+    phase_charge phase{report.work,report.publication_work};
+    if(!prepare_local(err))return report.outcome;
+  }
   rng=seed;draws=0;key_baseline=control.current();
   if(!reserve_finish(1,err))return stopped(err);
   admitted.work.max_work-=finish_reserve_work;
@@ -1158,6 +1225,7 @@ bool rs_local_spr_session_detail::engine::consume(uint64_t amount,error& err) no
   return true;
 }
 bool rs_local_spr_session_detail::engine::reserve_finish(uint64_t points,error& err) noexcept {
+  if(local)return true;
   if(!reserve_publication)return true;
   uint64_t needed{};
   if(!checked_mul(points,report.seed_verification.work,needed))
@@ -1169,6 +1237,176 @@ bool rs_local_spr_session_detail::engine::reserve_finish(uint64_t points,error& 
 rs_context_limits rs_local_spr_session_detail::engine::remaining() const noexcept {
   auto result=limits.local.kernel;const auto available=result.work.max_work-finish_reserve_work;
   result.work.max_work=report.work<=available?available-report.work:0;return result;
+}
+namespace {
+bool close_dual(const cost_row& attached,const rs_context_row& bound,const cost_row& free,
+    uint64_t& total,uint64_t& ua,meter& work) noexcept {
+  uint64_t fixed=none,inside=none;
+  for(unsigned a=0;a<4;++a){uint64_t x{},y{};
+    if(!work.take(2)||!rs_context_detail::sum_cost(attached.cost[a],bound.outside[a],x,work.err)||
+       !rs_context_detail::sum_cost(attached.cost[a],free.cost[a],y,work.err))return false;
+    if(x<fixed)fixed=x;
+    if(y<inside)inside=y;
+  }
+  if(fixed==none||inside==none||inside>fixed||fixed-inside>1)
+    return fail(work.err,errc::invalid_graph,bound.class_id,"RS local reference/free closures disagree");
+  if(!checked_mul(fixed,bound.weight,total)||!checked_mul(fixed-inside,bound.weight,ua))
+    return fail(work.err,errc::overflow,bound.class_id,"RS local dual objective weight overflows");
+  return true;
+}
+}
+bool rs_local_spr_session_detail::engine::prepare_local(error& err) noexcept {
+  auto& original=*prepared->data_;auto& selected=*local;
+  auto limits=this->limits.local.kernel;meter work{limits,report.work,report.cancelled,err};
+  if(!selected.profile.matches(original.context))
+    return fail(err,errc::invalid_graph,0,"RS local endpoint profile does not bind this exact context");
+  const auto* source=original.context.carrier_view(err);if(!source)return false;
+  if(!rs_context_detail::prepare_tree(*source,source->root(),source->root(),selected.whole,work))return false;
+  const auto n=original.tree.nodes.size(),m=original.tree.members.size();
+  if(!selected.free_rows.resize(size_t(original.pattern_count()),err))return false;
+  for(uint64_t at=0;at<original.pattern_count();++at){
+    if(!work.take())return false;
+    const auto* row=selected.profile.row(original.pattern_class(at));
+    if(!row)return fail(err,errc::invalid_graph,at,"RS local free boundary class is unavailable");
+    selected.free_rows[size_t(at)]=*row;control.note_copy(sizeof(cost_row));
+  }
+  if(original.metrics.patterns.enabled)for(const auto& in:original.pattern_owner().invariant_patterns){
+    if(!work.take())return false;
+    const auto* bound=original.context.row(in.class_id);const auto* free=selected.profile.row(in.class_id);
+    if(!bound||!free)return fail(err,errc::invalid_graph,in.class_id,"RS local invariant dual row is unavailable");
+    cost_row attached{};for(unsigned a=0;a<4;++a)attached.cost[a]=in.attached[a];
+    uint64_t total{},ua{};
+    if(!close_dual(attached,*bound,*free,total,ua,work)||total!=in.weighted_contribution)
+      return err.code!=errc::none?false:fail(err,errc::invalid_graph,in.class_id,"RS local invariant TOTAL changed");
+    if(!add(selected.constant_total,total,err)||!add(selected.constant_ua,ua,err))return false;
+  }
+  if(selected.constant_total!=original.metrics.patterns.constant_total)
+    return fail(err,errc::invalid_graph,0,"RS local invariant dual baseline differs");
+  uint64_t volume{};
+  for(uint64_t id=0;id<source->slot_count();++id){
+    if(!work.take())return false;
+    const auto* slot=source->slot(id);
+    if(!slot||!add(volume,slot->clade.count,err))return false;
+  }
+  const auto N=source->node_count(),E=source->alternative_count(),L=source->observations().leaf_count();
+  if(selected.whole.nodes.size()!=N||selected.whole.children.size()!=E)
+    return fail(err,errc::invalid_graph,0,"RS local endpoint source snapshot dimensions differ");
+  uint64_t local_volume{},sum{},twice{},edges{},linear{},one{},per{},needed{},round_score{};
+  if(!m||!N||!checked_add(m,1,sum)||!checked_mul(m,sum,local_volume)||!local_volume||
+     !checked_add(volume,local_volume/2-1,volume)||
+     !checked_mul(E,4,edges)||!checked_add(L,edges,sum)||!checked_add(sum,1,sum)||
+     !checked_mul(sum,source->observations().class_count(),selected.score_work)||
+     !rs_local_endpoint_detail::decode_work_bound(n,m,selected.decode_bound,err)||
+     !checked_mul(N,4,linear)||!linear||!checked_mul(E,3,edges)||
+     !checked_add(linear-1,edges,linear)||!checked_mul(L,2,twice)||
+     !checked_add(linear,twice,linear)||!checked_add(linear,volume,selected.emission_bound)||
+     !checked_add(N,E,one)||!checked_add(one,selected.emission_bound,selected.emission_bound)||
+     !checked_add(selected.emission_bound,selected.decode_bound,one)||!checked_add(one,selected.score_work,per))
+    return err.code!=errc::none?false:fail(err,errc::overflow,0,"RS local endpoint finish bound overflows");
+  const auto count=selected.retain<this->limits.max_donors?selected.retain:this->limits.max_donors;
+  round_score=selected.score_work;
+  if(!checked_mul(count,per,needed)||!checked_add(needed,round_score,needed)||!checked_add(needed,1024,needed))
+    return fail(err,errc::overflow,0,"RS local endpoint finish reserve overflows");
+  if(report.work>limits.work.max_work||needed>limits.work.max_work-report.work)
+    return fail(err,errc::resource_limit,report.work,"RS local endpoint finish reserve is unavailable");
+  finish_reserve_work=needed;report.finish_reserved_work=needed;report.round_verification_reserve=round_score;
+  report.owned_local_endpoints=true;
+  selected.profile.clear();
+  return work.take(0);
+}
+bool rs_local_spr_session_detail::engine::local_objective(uint64_t& total,uint64_t& ua,
+    meter& work,error& err) noexcept {
+  auto& current=*working.data_;auto& retained=*local;
+  total=retained.constant_total;ua=retained.constant_ua;
+  rs_local_spr_score_metrics scored{};
+  for(uint64_t first=0;first<current.pattern_count();){
+    const auto left=current.pattern_count()-first;
+    const auto columns=left<limits.local.kernel.tile_classes?left:limits.local.kernel.tile_classes;
+    if(!current.freeze(first,columns,work,scored))return false;
+    ++scored.tiles;
+    for(uint64_t c=0;c<columns;++c){
+      if(!work.take())return false;
+      const auto id=current.pattern_class(first+c);const auto* row=current.context.row(id);
+      if(!row||first+c>=retained.free_rows.size())
+        return fail(err,errc::invalid_graph,id,"RS local endpoint dual class is unavailable");
+      uint64_t t{},u{};
+      if(!close_dual(current.frozen[size_t(c)],*row,retained.free_rows[size_t(first+c)],t,u,work)||
+         !add(total,t,err)||!add(ua,u,err))return false;
+    }
+    first+=columns;
+  }
+  return add(report.tiles,scored.tiles,err)&&add(report.frozen_cells,scored.frozen_cells,err)&&work.take(0);
+}
+bool rs_local_spr_session_detail::engine::decode_local(uint64_t key_id,rs_materialize_detail::tree& out,
+    meter& work,error& err) noexcept {
+  if(key_id>=records.size()||records[size_t(key_id)].first>words.size()||
+     key_words>words.size()-records[size_t(key_id)].first)
+    return fail(err,errc::invalid_graph,key_id,"RS selected local endpoint key span is invalid");
+  const auto first=records[size_t(key_id)].first;const auto& members=prepared->data_->tree.members;
+  const auto before=report.work;
+  const bool decoded=rs_local_endpoint_detail::decode_key({words.data()+size_t(first),size_t(key_words)},
+    {members.data(),members.size()},out,*prepared->data_->scratch,work.limits,report.work,report.cancelled,err);
+  if(report.work-before>local->decode_bound)
+    return fail(err,errc::invalid_graph,key_id,"RS local endpoint decode exceeded its reserve bound");
+  return decoded;
+}
+bool rs_local_spr_session_detail::engine::finish_local(error& err) noexcept {
+  if(!local||!collection->data_)return fail(err,errc::invalid_graph,0,"RS local endpoint finalization is unavailable");
+  auto& retained=*local;auto& pool=*collection->data_;auto& current=*working.data_;
+  const auto temporary_count=pool.count,temporary_best=pool.best;
+  retained.selected.temporary_count=temporary_count;
+  if(temporary_count>16)return fail(err,errc::invalid_graph,temporary_count,"RS local endpoint count exceeds bound");
+  auto allowed=limits.local.kernel;
+  if(retained.score_work>allowed.work.max_work)return fail(err,errc::resource_limit,0,"RS round score reserve is unavailable");
+  allowed.work.max_work-=retained.score_work;
+  meter work{allowed,report.work,report.cancelled,err};
+  const auto before=report.work;phase_charge phase{report.work,report.publication_work};
+  struct finish_cost {rs_local_spr_search_metrics& report;uint64_t before;
+    ~finish_cost(){report.finish_work+=report.work-before;}} cost{report,before};
+  uint64_t ordered[16]{},totals[16]{},uas[16]{};
+  for(uint64_t id=0;id<temporary_count;++id){
+    if(!work.take())return false;
+    ordered[id]=id;totals[id]=pool.total[size_t(id)];uas[id]=pool.ua[size_t(id)];
+    for(uint64_t at=id;at;--at){
+      if(!work.take())return false;
+      if(totals[ordered[at-1]]<=totals[ordered[at]])break;
+      const auto saved=ordered[at-1];ordered[at-1]=ordered[at];ordered[at]=saved;
+    }
+  }
+  const auto count=temporary_count<retained.retain?temporary_count:retained.retain;
+  uint64_t selected_best=none;
+  for(uint64_t at=0;at<count;++at){
+    const auto temporary=ordered[at];rs_materialize_detail::tree decoded{*prepared->data_->scratch};
+    if(!decode_local(retained.endpoint_keys[temporary],decoded,work,err))return false;
+    const auto emission_begin=report.work;rs_joint_metrics emission{};
+    if(!rs_local_spr::emit_local(current,retained.whole,decoded,pool.endpoint[size_t(at)],output,
+        allowed,report.work,report.cancelled,emission,err))return false;
+    if(report.work-emission_begin>retained.emission_bound)
+      return fail(err,errc::invalid_graph,temporary,"RS local endpoint emission exceeded its reserve bound");
+    ++report.endpoint_materializations;rs_score_metrics verification{};
+    const bool verified=pool.endpoint[size_t(at)].score({allowed.work.max_work-report.work},verification,err,prepared->data_->scratch);
+    if(!add(report.work,verification.work,err)||!verified||!work.take(0))return false;
+    if(verification.work!=retained.score_work||verification.score!=totals[temporary]||verification.ua_score!=uas[temporary])
+      return fail(err,errc::invalid_graph,temporary,"RS selected endpoint fresh whole TOTAL/UA differs");
+    ++report.endpoint_verifications;pool.total[size_t(at)]=verification.score;pool.ua[size_t(at)]=verification.ua_score;
+    retained.selected.temporary_ordinal[at]=temporary;
+    control.note_copy(sizeof(uint64_t));
+    if(temporary==temporary_best)selected_best=at;
+    for(uint64_t start=0;start<report.starts_finished;++start){
+      if(!work.take())return false;
+      auto& row=report.start[size_t(start)];
+      if(row.donor==temporary){
+        row.verified=true;row.objective_status=rs_local_spr_objective_status::whole_verified;row.selected_donor=at;}
+    }
+  }
+  if(temporary_best!=none&&selected_best==none)
+    return fail(err,errc::invalid_graph,temporary_best,"RS selected endpoint set lost the strict best");
+  pool.count=count;pool.best=selected_best;retained.selected.count=count;
+  report.local_endpoints=temporary_count;report.selected_endpoints=count;report.donors=count;
+  report.best_donor=selected_best;finish_reserve_work=retained.score_work;
+  if(report.work-before>report.finish_reserved_work-retained.score_work)
+    return fail(err,errc::invalid_graph,0,"RS endpoint finalization exceeded its reserve");
+  return work.take(0);
 }
 bool rs_local_spr_session_detail::engine::intern(bool visited,uint64_t& index,meter& work,error& err) noexcept {
     auto& current=*working.data_;
@@ -1279,8 +1517,11 @@ rs_local_spr_outcome rs_local_spr_session_detail::engine::advance(uint64_t quota
       phase_charge phase{report.work,report.publication_work};
       if(!work.take())return stopped();
       const auto& previous=report.start[size_t(prior)];
-      if(!previous.verified){fail(err,errc::invalid_graph,prior,"RS local multistart duplicate has no verified prior checkpoint");return stopped();}
-      row.duplicate_of=prior;row.start_duplicate=row.endpoint_duplicate=row.verified=true;
+      if(!previous.verified&&(!local||previous.objective_status!=rs_local_spr_objective_status::contextual_exact)){
+        fail(err,errc::invalid_graph,prior,"RS local multistart duplicate has no completed prior objective");return stopped();}
+      row.duplicate_of=prior;row.start_duplicate=row.endpoint_duplicate=true;row.verified=previous.verified;
+      row.objective_status=previous.verified?rs_local_spr_objective_status::whole_verified:previous.objective_status;
+      row.selected_donor=previous.selected_donor;
       row.contextual_total=previous.contextual_total;row.score=previous.score;row.ua_score=previous.ua_score;row.donor=previous.donor;
       row.completed=previous.completed;row.plateau=previous.plateau;row.no_eligible=previous.no_eligible;row.stop=previous.stop;
       row.attempted_rng_state=row.next_rng_state=rng;row.rng_draws=draws-active_draws;
@@ -1336,23 +1577,35 @@ rs_local_spr_outcome rs_local_spr_session_detail::engine::advance(uint64_t quota
           fail(err,errc::resource_limit,pool.count,"RS local multistart donor limit reached");return stopped();}
         if(!reserve_finish(pool.count+2,err))return stopped();
         admitted.work.max_work=limits.local.kernel.work.max_work-finish_reserve_work;
-        rs_fold endpoint{};rs_joint_metrics emission{};rs_score_metrics verification{};
-        if(!rs_local_spr::emit_state(current,{},endpoint,output,admitted,report.work,report.cancelled,emission,err))return stopped();
-        ++report.endpoint_materializations;
-        const bool verified=endpoint.score({admitted.work.max_work-report.work},verification,err,original.scratch);
-        if(!consume(verification.work)||!verified)return stopped();
-        if(verification.score!=total){fail(err,errc::invalid_graph,current_key,"RS local multistart endpoint whole TOTAL differs");return stopped();}
-        ++report.endpoint_verifications;
-        if(!work.take())return stopped();
         const auto donor=pool.count;
-        if(!pool.endpoint[size_t(donor)].share_from(endpoint,err))return stopped();
-        pool.total[size_t(donor)]=verification.score;pool.ua[size_t(donor)]=verification.ua_score;++pool.count;
-        record.endpoint=true;record.donor=donor;record.total=verification.score;record.ua=verification.ua_score;
-        row.donor=donor;row.score=verification.score;row.ua_score=verification.ua_score;
+        uint64_t endpoint_total{},endpoint_ua{};
+        if(local){
+          if(!local_objective(endpoint_total,endpoint_ua,work,err))return stopped();
+          if(endpoint_total!=total){fail(err,errc::invalid_graph,current_key,"RS local endpoint dual TOTAL differs");return stopped();}
+          if(!work.take())return stopped();
+          local->endpoint_keys[donor]=current_key;control.note_copy(sizeof(uint64_t));
+        }else{
+          rs_fold endpoint{};rs_joint_metrics emission{};rs_score_metrics verification{};
+          if(!rs_local_spr::emit_state(current,{},endpoint,output,admitted,report.work,report.cancelled,emission,err))return stopped();
+          ++report.endpoint_materializations;
+          const bool verified=endpoint.score({admitted.work.max_work-report.work},verification,err,original.scratch);
+          if(!consume(verification.work)||!verified)return stopped();
+          if(verification.score!=total){fail(err,errc::invalid_graph,current_key,"RS local multistart endpoint whole TOTAL differs");return stopped();}
+          ++report.endpoint_verifications;
+          if(!work.take())return stopped();
+          if(!pool.endpoint[size_t(donor)].share_from(endpoint,err))return stopped();
+          endpoint_total=verification.score;endpoint_ua=verification.ua_score;
+        }
+        pool.total[size_t(donor)]=endpoint_total;pool.ua[size_t(donor)]=endpoint_ua;++pool.count;
+        record.endpoint=true;record.donor=donor;record.total=endpoint_total;record.ua=endpoint_ua;
+        row.donor=donor;row.score=endpoint_total;row.ua_score=endpoint_ua;
         const auto previous=pool.best==none?report.seed_verification.score:pool.total[size_t(pool.best)];
-        if(verification.score<previous)pool.best=donor;
+        if(endpoint_total<previous)pool.best=donor;
       }
-      row.verified=true;row.attempted_rng_state=row.next_rng_state=rng;row.rng_draws=draws-active_draws;
+      row.verified=!local||row.donor==none;
+      row.objective_status=row.verified?rs_local_spr_objective_status::whole_verified:rs_local_spr_objective_status::contextual_exact;
+      if(!local)row.selected_donor=row.donor;
+      row.attempted_rng_state=row.next_rng_state=rng;row.rng_draws=draws-active_draws;
       ++report.starts_finished;report.next_rng_state=rng;
       next_start=start+1;
       if(row.plateau)++report.plateaus;
@@ -1558,6 +1811,8 @@ void rs_local_spr_session_detail::access::set_source_metadata(rs_fold& source,rs
   source.storage_->policy_=policy;source.storage_->metrics_.normalization=normalization;
 }
 void rs_local_spr_session_detail::access::seal_restored(engine& e) noexcept {
+  for(auto& row:e.report.start)if(row.verified){
+    row.objective_status=rs_local_spr_objective_status::whole_verified;row.selected_donor=row.donor;}
   e.copied_history=e.report.copy_bytes;e.control_copies=e.control.tracked_copy_bytes();
   e.scratch_copies=e.prepared->data_->scratch->tracked_copy_bytes();
   e.protection_history=e.report.protection;e.protection_baseline=e.working.data_->protection_observation();

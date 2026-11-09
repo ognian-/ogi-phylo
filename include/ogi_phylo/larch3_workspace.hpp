@@ -1040,6 +1040,9 @@ struct resident_rs_part_bank_checkpoint_report {
   rs_part_bank_accumulation_stream accumulation_stream{};
   uint64_t accumulation_copy_bytes{};
   bool accumulation_current{},accumulation_saved{};
+  // Completed source payloads only; source receipt work is already a subset
+  // of WORK, not an additional charge or a freshly executed DP pass.
+  uint64_t source_scores_reused{},source_scores_fresh{},reload_scores_fresh{},source_receipt_work{};
 };
 struct resident_rs_part_bank_restore_report {
   rs_part_bank_stats before{},after{};

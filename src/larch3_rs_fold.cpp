@@ -8,6 +8,7 @@
 #include "rs_locus_trajectory_internal.hpp"
 #include "rs_fold_checkpoint_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
+#include "rs_local_endpoint_context_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi_phylo/input.hpp>
@@ -433,23 +434,26 @@ struct workspace::rs_part_bank_owner {
 struct workspace::rs_locus_round_cache {
   using context_type=::ogi_phylo::rs_context;
   memory_budget context_memory,owner_memory,scratch,control,query;
-  rs_fold source;context_type context;rs_local_spr problem;buffer<uint64_t> protected_cuts;
+  rs_fold source;context_type context;rs_local_endpoint_detail::context_profile profile;
+  rs_local_spr problem;buffer<uint64_t> protected_cuts;
   rs_local_spr_execution_detail::pool execution;
   rs_context_metrics context_metrics{};rs_local_spr_preparation_metrics preparation_metrics{};
   uint64_t cut{__UINT64_MAX__},max_nodes{},max_moves{},max_classes{},tile{};
-  bool prepared{},protected_mode{},factor_policy{};
+  bool prepared{},protected_mode{},factor_policy{},local_profile{};
   explicit rs_locus_round_cache(const workspace_options& options) noexcept
     :context_memory{options.working_bytes},owner_memory{options.controller_bytes},scratch{options.score_bytes},
-     control{options.controller_bytes},query{options.score_bytes},protected_cuts{query,true},execution{control}{}
+     control{options.controller_bytes},query{options.score_bytes},profile{context_memory},protected_cuts{query,true},execution{control}{}
   void clear() noexcept {
     problem.~rs_local_spr();::new(static_cast<void*>(&problem)) rs_local_spr{};
+    profile.clear();local_profile=false;
     context.~context_type();::new(static_cast<void*>(&context)) context_type{};
     source.~rs_fold();::new(static_cast<void*>(&source)) rs_fold{};
     protected_cuts=buffer<uint64_t>{query,true};prepared=false;cut=__UINT64_MAX__;
   }
   bool matches(const rs_fold& value,uint64_t part,const buffer<uint64_t>& cuts,
-      rs_local_spr_limits limits,bool protection) const noexcept {
+      rs_local_spr_limits limits,bool protection,bool compact=false) const noexcept {
     if(!prepared||!source.shares_backing(value)||cut!=part||protected_mode!=protection||
+        local_profile!=compact||(compact&&!profile.matches(context))||
         max_nodes!=limits.max_nodes||max_moves!=limits.max_moves||max_classes!=limits.kernel.max_classes||
         tile!=limits.kernel.tile_classes||factor_policy!=limits.factor_invariant_patterns||
         protected_cuts.size()!=cuts.size())return false;
@@ -468,6 +472,7 @@ struct workspace::rs_locus_round_state {
   rs_fold* result_value{};memory_budget* result_budget{};
   uint64_t available_work{};
   rs_locus_search_domain domain{rs_locus_search_domain::child_slot};
+  rs_locus_endpoint_storage endpoint_storage{rs_locus_endpoint_storage::eager_whole};
   uint64_t retain_per_locus{16},local_endpoints{},retained_endpoints{},discarded_endpoints{};
   const rs_locus_trajectory_observer* observer{};uint64_t locus_ordinal{};
   bool trajectory{},seed_reused{},context_reused{},verification_failed{},reserve_denied{};
@@ -630,6 +635,7 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
   timer elapsed{report.total_ns};reclaim_rs_budgets();
   auto& bank=state.bank;auto& builder=state.builder;auto* previous=state.active;
   const bool whole=state.domain==rs_locus_search_domain::whole_locus;
+  const bool compact=whole&&state.endpoint_storage==rs_locus_endpoint_storage::owned_local;
   detail::conditional_bank_binding binding{};
   if(!previous||!bank.describe(*previous,binding,err))return rs_local_spr_outcome::unavailable;
   report.bank=state.bank_handle;
@@ -687,12 +693,16 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
   state.local_endpoints=state.retained_endpoints=state.discarded_endpoints=0;
   state.result_value=nullptr;state.result_budget=nullptr;
   memory_budget* output{};rs_fold* value{};rs_part_bank_owner::version* staged{};
-  const auto remaining=[&]() noexcept {auto next=kernel;next.work.max_work-=report.work;return next;};
+  uint64_t round_reserve{};
+  const auto remaining=[&]() noexcept {
+    auto next=kernel;const auto available=kernel.work.max_work-report.work;
+    next.work.max_work=round_reserve<=available?available-round_reserve:0;return next;};
   const auto take=[&](uint64_t& phase) noexcept {
-    const auto before=report.work;const bool taken=bank_work(kernel,report.work,report.cancelled,err);phase+=report.work-before;return taken;};
+    auto admitted=kernel;admitted.work.max_work-=round_reserve;
+    const auto before=report.work;const bool taken=bank_work(admitted,report.work,report.cancelled,err);phase+=report.work-before;return taken;};
   const auto consume=[&](uint64_t amount,uint64_t& phase) noexcept {
     return conditional_sum(phase,amount,err)&&conditional_sum(report.work,amount,err)&&
-      (report.work<=kernel.work.max_work||fail(err,errc::overflow,0,"RS local search phase exceeded command WORK"));};
+      (report.work<=kernel.work.max_work-round_reserve||fail(err,errc::overflow,0,"RS local search phase exceeded command WORK"));};
   auto outcome=rs_local_spr_outcome::unavailable;bool adopted{};uint64_t round_extra_work{};
   const auto account_round=[&]() noexcept {
     if(!round)return true;
@@ -742,14 +752,16 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
     }
     auto preparation=limits.local;preparation.kernel=remaining();
     if(state.trajectory)for(size_t i=0;i<protected_cuts.size();++i)if(!take(report.preparation_work))return false;
-    if(state.trajectory&&cache.matches(*source,report.part_cut,protected_cuts,preparation,protected_mode)){
+    if(state.trajectory&&cache.matches(*source,report.part_cut,protected_cuts,preparation,protected_mode,compact)){
       report.context=cache.context_metrics;report.context.work=0;
       report.preparation=cache.preparation_metrics;report.preparation.work=0;state.context_reused=true;
       report.preparation.patterns.classification_work=report.preparation.patterns.mask_reads=report.preparation.patterns.copy_bytes=0;
       report.preparation.patterns.reused=report.preparation.patterns.prepared;
     }else{
       cache.clear();
-      const bool contextual=context.initialize(*source,report.part_cut,context_memory,scratch,remaining(),report.context,err);
+      const bool contextual=compact?
+        cache.profile.initialize(context,*source,report.part_cut,context_memory,scratch,remaining(),report.context,err):
+        context.initialize(*source,report.part_cut,context_memory,scratch,remaining(),report.context,err);
       if(!consume(report.context.work,report.context_work)||!contextual)return false;
       preparation.kernel=remaining();
       const bool prepared=protected_mode?
@@ -762,6 +774,7 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
         cache.max_nodes=preparation.max_nodes;cache.max_moves=preparation.max_moves;
         cache.max_classes=preparation.kernel.max_classes;cache.tile=preparation.kernel.tile_classes;
         cache.factor_policy=preparation.factor_invariant_patterns;
+        cache.local_profile=compact;
         cache.context_metrics=report.context;cache.preparation_metrics=report.preparation;
         cache.protected_cuts=static_cast<buffer<uint64_t>&&>(protected_cuts);cache.prepared=true;
       }
@@ -771,10 +784,18 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
     const load_options owned{.memory=output,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
     rs_local_spr_collection endpoints{};auto search=limits;search.local.kernel=remaining();
     if(search.local.kernel.tile_classes>report.preparation.tile_classes)search.local.kernel.tile_classes=report.preparation.tile_classes;
-    outcome=rs_locus_trajectory_detail::access::multistart(problem,seed,control,owned,search,endpoints,report.optimization,
-      err,state.seed_witness,state.seed_reused,&cache.execution);
+    rs_locus_trajectory_detail::local_endpoint_selection selected_local{};
+    outcome=compact?rs_locus_trajectory_detail::access::multistart_local(problem,seed,control,owned,search,endpoints,
+      report.optimization,err,state.seed_witness,state.seed_reused,cache.profile,state.retain_per_locus,selected_local,&cache.execution):
+      rs_locus_trajectory_detail::access::multistart(problem,seed,control,owned,search,endpoints,report.optimization,
+        err,state.seed_witness,state.seed_reused,&cache.execution);
     report.attempted_rng_state=report.optimization.attempted_rng_state;
     if(!consume(report.optimization.work,report.search_work)||outcome==rs_local_spr_outcome::unavailable)return false;
+    if(compact){
+      round_reserve=report.optimization.round_verification_reserve;
+      if(round_reserve>kernel.work.max_work-report.work)
+        return fail(err,errc::resource_limit,report.work,"RS selected endpoints lost the round whole-score reserve");
+    }
     // Prepare best output before staging either published domain.
     const auto* best=endpoints.best_view(err);if(!best)return false;
     auto* allocation=memory_->allocate(sizeof(rs_fold),err);if(!allocation)return false;
@@ -812,7 +833,9 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
     const auto endpoint_count=endpoints.donor_count();
     if(whole){
       if(endpoint_count>16)return fail(err,errc::invalid_graph,endpoint_count,"RS whole-locus endpoint count exceeds its typed bound");
-      state.local_endpoints=endpoint_count;
+      state.local_endpoints=compact?selected_local.temporary_count:endpoint_count;
+      if(compact&&selected_local.count!=endpoint_count)
+        return fail(err,errc::invalid_graph,endpoint_count,"RS compact endpoint selection extent differs");
       // The temporary multistart language is complete before outer retention.
       // Order verified endpoints by whole TOTAL, then their original ordinal.
       // This never reduces the local start/endpoint allowance to an outer quota.
@@ -822,10 +845,11 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
         for(uint64_t start=0;start<report.optimization.starts_finished;++start){
           if(!take(report.bank_work))return false;
           const auto& row=report.optimization.start[size_t(start)];
-          if(row.verified&&row.donor==donor){objectives[donor]={row.score,row.ua_score,true};break;}
+          const auto temporary=compact?selected_local.temporary_ordinal[donor]:donor;
+          if(row.verified&&row.donor==temporary){objectives[donor]={row.score,row.ua_score,true};break;}
         }
         if(!objectives[donor].valid)return fail(err,errc::invalid_graph,donor,"RS whole-locus endpoint lacks a verified whole objective");
-        for(uint64_t at=donor;at;--at){
+        for(uint64_t at=compact?0:donor;at;--at){
           if(!take(report.bank_work))return false;
           if(objectives[ordered[at-1]].total<=objectives[ordered[at]].total)break;
           const auto saved=ordered[at-1];ordered[at-1]=ordered[at];ordered[at]=saved;
@@ -833,7 +857,7 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
       }
       query.note_copy(endpoint_count*(sizeof(uint64_t)+sizeof(rs_part_bank_owner::verified_whole)));
       state.retained_endpoints=endpoint_count<state.retain_per_locus?endpoint_count:state.retain_per_locus;
-      state.discarded_endpoints=endpoint_count-state.retained_endpoints;
+      state.discarded_endpoints=state.local_endpoints-state.retained_endpoints;
     }
     const auto retained=whole?state.retained_endpoints:endpoint_count;
     for(uint64_t ordinal=0;ordinal<retained;++ordinal){
@@ -849,8 +873,11 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
     if(adopted&&!stage_endpoint(*best,{report.optimization.score,report.optimization.ua_score,true},false))return false;
     if(adopted){
       const auto mapping_begin=report.work;uint64_t new_cut=__UINT64_MAX__;
+      // remap_clade meters cumulative report.work, so subtract only the held
+      // round quota from its cumulative ceiling, not the already spent work.
+      auto mapping_limits=kernel;mapping_limits.work.max_work-=round_reserve;
       const bool mapped=rs_context_detail::remap_clade(previous->carrier,previous->cut,*value,new_cut,
-        kernel,report.work,report.cancelled,err);
+        mapping_limits,report.work,report.cancelled,err);
       round->mapping_work+=report.work-mapping_begin;
       if(!mapped)return false;
       if(new_cut==__UINT64_MAX__||new_cut==value->root())
@@ -895,6 +922,7 @@ rs_local_spr_outcome workspace::execute_rs_locus_round(rs_locus_round_state& sta
       bank.destroy(staged);staged=rebased;round->rebased_cut=new_cut;
     }
     if(round){
+      round_reserve=0;
       const bool verified=value->score({kernel.work.max_work-report.work},round->final_verification,err,&query);
       if(!consume(round->final_verification.work,round->final_work)||!verified){state.verification_failed=true;return false;}
       if(round->final_verification.score!=report.optimization.score||round->final_verification.ua_score!=report.optimization.ua_score)
@@ -1002,6 +1030,12 @@ rs_local_spr_outcome workspace::create_rs_locus_trajectory_observed(const char* 
   if(limits.domain!=rs_locus_search_domain::child_slot&&!whole){
     fail(err,errc::invalid_graph,0,"RS locus trajectory domain is invalid");return unavailable(stop::invalid);
   }
+  if((limits.endpoint_storage!=rs_locus_endpoint_storage::eager_whole&&
+      limits.endpoint_storage!=rs_locus_endpoint_storage::owned_local)||
+     (!whole&&limits.endpoint_storage!=rs_locus_endpoint_storage::eager_whole)){
+    fail(err,errc::invalid_graph,0,"RS trajectory endpoint storage policy is invalid for this domain");
+    return unavailable(stop::invalid);
+  }
   if(whole&&(binding.mode!=rs_part_bank_mode::partitioned||limits.whole.min_leaves<3||
       limits.whole.min_leaves>limits.whole.max_leaves||!limits.whole.retain_per_locus||
       limits.whole.retain_per_locus>16)){
@@ -1044,6 +1078,7 @@ rs_local_spr_outcome workspace::create_rs_locus_trajectory_observed(const char* 
   rs_locus_round_state state{bank,active,owns_active,candidate,cache};
   state.bank_handle=builder.bank;state.builder_handle=builder_handle;state.trajectory=true;
   state.domain=limits.domain;state.retain_per_locus=limits.whole.retain_per_locus;
+  state.endpoint_storage=limits.endpoint_storage;
   state.observer=observer;
   const auto reset_fold=[](rs_fold& value) noexcept {value.~rs_fold();::new(static_cast<void*>(&value)) rs_fold{};};
   const auto reset_index=[&]() noexcept {
@@ -5180,10 +5215,31 @@ bool workspace::checkpoint_rs_part_bank(rs_part_bank_handle handle,const char* p
         native_limits.max_output_bytes=limits.max_output_bytes-report.wire_bytes-40;
         native_limits.max_nodes-=total_nodes;native_limits.max_edges-=total_edges;
         rs_checkpoint_metrics native{};
-        const bool saved=source.checkpoint_native(scratch.path(),{&writer_memory,&reload_graph,&reload_fold,&query},native_limits,native,err);
+        rs_checkpoint_detail::source_objective objective{};
+        if(i){
+          const auto& known=active.donor_objectives[i-1];
+          if(known.valid)objective={&source,known.total,known.ua,true};
+        }else{
+          const auto& known=active.metrics.seed_verification;const auto& observed=source.observations();
+          const auto expected=source.metrics().normalization==rs_normalization::lexical_left_comb?
+            rs_resolution::canonical_left_comb:rs_resolution::fixed_binary;
+          if(active.metrics.seed_verified&&known.completed&&known.status==rs_status::complete&&known.resolution==expected&&
+             known.nodes==source.node_count()&&known.edges==source.alternative_count()&&
+             known.logical_leaves==observed.leaf_count()&&known.sites==observed.site_count()&&
+             known.classes==observed.class_count()&&known.score==active.metrics.seed_score&&known.ua_score==active.metrics.seed_ua_score)
+            objective={&source,known.score,known.ua_score,true};
+        }
+        const bool saved=rs_checkpoint_detail::access::checkpoint_native(source,scratch.path(),
+          {&writer_memory,&reload_graph,&reload_fold,&query},native_limits,native,err,
+          objective.whole_verified?&objective:nullptr);
         if(!checked_add(report.work,native.work,report.work))return fail(err,errc::overflow,0,"RS part bank checkpoint work overflows");
         report.cancelled=report.cancelled||native.cancelled;
         if(!saved||!scratch.remember_file(err)||!meter.take(0))return false;
+        if(!checked_add(report.source_scores_reused,uint64_t(native.source_score_reused),report.source_scores_reused)||
+           !checked_add(report.source_scores_fresh,uint64_t(native.source_score.completed),report.source_scores_fresh)||
+           !checked_add(report.reload_scores_fresh,uint64_t(native.reload_score.completed),report.reload_scores_fresh)||
+           !checked_add(report.source_receipt_work,native.source_receipt_work,report.source_receipt_work))
+          return fail(err,errc::overflow,0,"RS bank checkpoint verification counters overflow");
         if(!checked_add(total_nodes,native.nodes,total_nodes)||!checked_add(total_edges,native.edges,total_edges)||
            total_nodes>limits.max_nodes||total_edges>limits.max_edges)
           return fail(err,errc::resource_limit,0,"RS part bank aggregate topology limit reached");

@@ -80,6 +80,7 @@ target_sources(ogi_phylo PRIVATE src/rs_conditional_chart.cpp src/rs_conditional
 target_sources(ogi_phylo PRIVATE src/rs_fold_union.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_fold_envelopes.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_context.cpp src/rs_context_fixed.cpp src/rs_local_spr.cpp src/rs_local_spr_execution.cpp)
+target_sources(ogi_phylo PRIVATE src/rs_local_endpoint_decode_internal.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_fold_clone.cpp src/rs_local_spr_session.cpp src/rs_local_spr_session_io.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_envelope_kernel.cpp src/rs_context_envelopes.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_fold_optimize.cpp src/rs_fold_materialize.cpp)

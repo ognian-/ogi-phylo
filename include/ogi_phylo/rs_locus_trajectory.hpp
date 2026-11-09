@@ -3,6 +3,7 @@
 
 namespace ogi_phylo {
 enum class rs_locus_search_domain : uint8_t { child_slot,whole_locus };
+enum class rs_locus_endpoint_storage : uint8_t { eager_whole,owned_local };
 struct rs_whole_locus_policy {
   uint64_t min_leaves{13},max_leaves{100},retain_per_locus{2};
 };
@@ -15,6 +16,9 @@ struct rs_locus_trajectory_limits {
   uint64_t max_loci{1};
   rs_locus_search_domain domain{rs_locus_search_domain::child_slot};
   rs_whole_locus_policy whole{};
+  // Existing native/default/session callers remain eager. The authored WHOLE
+  // trajectory explicitly selects owned_local; child-slot mode rejects it.
+  rs_locus_endpoint_storage endpoint_storage{rs_locus_endpoint_storage::eager_whole};
 };
 enum class rs_locus_trajectory_stop : uint8_t {
   none,no_eligible,locus_limit,trial_limit,donor_limit,source_limit,work_limit,
