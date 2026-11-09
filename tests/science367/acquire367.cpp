@@ -59,9 +59,9 @@ static int raw(const char* mat,const char* reference,const char* policy,const ch
   owned_budget("input",input_memory);owned_budget("raw_graph",source_memory);owned_budget("fold",owner);owned_budget("writer",writer);owned_budget("reload_graph",reload_graph);owned_budget("reload_fold",reload_fold);owned_budget("query",query);
   const auto remaining=input_memory.current()+source_memory.current()+owner.current()+writer.current()+reload_graph.current()+reload_fold.current()+query.current();begin("destroyed");n("result",result);n("current_bytes",remaining);end();return result||remaining?1:0;
 }
-static workspace_options options(uint64_t work){workspace_options o{};o.workers=4;o.aggregate_bytes=48*GiB;o.controller_bytes=GiB;o.score_bytes=GiB;o.output_bytes=512*MiB;o.working_bytes=o.seed_bytes=o.merge_bytes=512*MiB;o.max_search_nodes=100000;o.max_search_leaves=40000;o.tile_sites=64;o.max_active_sites=1000000;o.max_node_site_work=work;return o;}
+static workspace_options options(uint64_t work,bool paired_restore=false){workspace_options o{};o.workers=4;o.aggregate_bytes=48*GiB;o.controller_bytes=GiB;o.score_bytes=GiB;o.output_bytes=512*MiB;o.seed_bytes=o.merge_bytes=512*MiB;o.working_bytes=paired_restore?4*GiB:512*MiB;o.max_search_nodes=100000;o.max_search_leaves=40000;o.tile_sites=64;o.max_active_sites=1000000;o.max_node_site_work=work;return o;}
 static rs_context_limits kernel(uint64_t work){rs_context_limits k{};k.work={work};k.max_classes=1000000;k.tile_classes=64;return k;}
-static bool fold_load(workspace& w,const char* file,rs_fold_handle& out,error& e){object_handle g{};resident_rs_fold_report r{};const auto t=clock_ns();if(!w.load("owned_native",file,g,e)||!w.create_rs_fold("carrier",g,{preparation_work},out,r,e)||!w.drop_graph(g,e))return false;begin("native_reload_source_retired");n("work",r.preparation.work);n("elapsed_ns",clock_ns()-t);end();return true;}
+static bool fold_load(workspace& w,const char* file,rs_fold_handle& out,error& e){object_handle g{};resident_rs_fold_report r{};const auto t=clock_ns();if(!w.load("owned_native",file,g,e)||!w.create_rs_fold("carrier",g,{preparation_work},out,r,e)||!w.drop_graph(g,e))return false;begin("native_reload_source_retired");n("work",r.preparation.work);n("elapsed_ns",clock_ns()-t);end();budget("native_reload_fold",r.output);return true;}
 struct saved_port{uint64_t begin{},count{};rs_conditional_port_role role{};};
 struct plan{buffer<saved_port> ports;buffer<uint64_t> members;explicit plan(memory_budget& m):ports{m},members{m}{};};
 static bool append_port(plan& p,const rs_fold& f,uint64_t cut,rs_conditional_port_role role,error& e){saved_port row{p.members.size(),f.node(cut)->clade.count,role};auto cursor=f.begin_clade(cut);uint64_t rank{},count{};while(f.next_clade(cursor,rank)){if(!p.members.push(rank,e))return false;++count;}return (count==row.count&&p.ports.push(row,e))||reject(e,"invalid PLAN clade enumeration");}
@@ -93,7 +93,9 @@ static bool restore_pair(workspace& w,const char* bank_file,const char* builder_
     budget("restore_reload_graph",br.reload_graph);budget("restore_query",br.query);
     return false;
   }
-  begin("bank_restore");n("work",br.work);n("elapsed_ns",clock_ns()-t);n("donors",br.after.donor_count);end();
+  begin("bank_restore");n("work",br.work);n("max_work",br.max_work);n("wire_bytes",br.wire_bytes);n("mapped_bytes",br.mapped_bytes);n("reserved_bytes",br.reserved_bytes);n("elapsed_ns",clock_ns()-t);n("donors",br.after.donor_count);end();
+  budget("restore_controller",br.controller);budget("restore_backing",br.backing);
+  budget("restore_reload_graph",br.reload_graph);budget("restore_query",br.query);
   rs_fold_handle alias{};resident_rs_bank_carrier_report shared{};
   if(!w.share_rs_part_bank_carrier("carrier",bank,alias,shared,e))return false;
   const auto* f=w.rs_fold_view(alias,e);plan p{m};buffer<rs_conditional_port_spec> ports{m};
@@ -136,7 +138,7 @@ static void report(const resident_rs_locus_trajectory_report& r){begin("trajecto
     n("cut",p.selection.selected_cut);n("selected_ordinal",p.selection.selected_ordinal);n("leaves",p.selection.part_leaves);n("eligible",p.selection.eligible_loci);n("remaining",p.selection.remaining_loci);n("excluded_used",p.selection.excluded_used_loci);n("whole_locus",p.selection.whole_locus);end();}
 }
 static int pilot(bool resume,const char* input,const char* builder_file,const char* plan_file,const char* directory,uint64_t seed,uint64_t loci,uint64_t work,uint64_t trials){
-  memory_budget main{2*GiB},instrumentation{256*MiB};int result{};{const auto configured=options(work);workspace w{main,configured};
+  memory_budget main{2*GiB},instrumentation{256*MiB};int result{};{const auto configured=options(work,resume);workspace w{main,configured};
     begin("actual_workspace_options");n("working_bytes",configured.working_bytes);n("output_bytes",configured.output_bytes);
     n("controller_bytes",configured.controller_bytes);n("score_bytes",configured.score_bytes);n("seed_bytes",configured.seed_bytes);
     n("merge_bytes",configured.merge_bytes);n("aggregate_bytes",configured.aggregate_bytes);n("max_node_site_work",configured.max_node_site_work);n("tile_sites",configured.tile_sites);end();

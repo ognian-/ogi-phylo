@@ -10,9 +10,9 @@
     "current_App_source": "fa6ea84b67b73aa26574a8ffa25bac4fef035817"
   },
   "delivered": [
-    {"path": "acquire367.cpp", "sha256": "0e7f91d9e84d4eb94e6b521a5a0334dca662c5240204e2239a85d1feaac3e46e"},
-    {"path": "run_science367.py", "sha256": "d623c251d7f71443d36f6b144e9ccc00d32d63022be33da628e57723105d4f3b"},
-    {"path": "README.md", "sha256": "f95c1aa1a0e71a38747e4f07253e8107df985d3a45f39892628a871d46967479"}
+    {"path": "acquire367.cpp", "sha256": "301706c0ecba9f685256174d002b8dce4aa48fb893aff76eb3de3da0675649fe"},
+    {"path": "run_science367.py", "sha256": "2172ed7a7207b432b848aba5b60984e30c003143074a2729d30444c5b7fdb3ea"},
+    {"path": "README.md", "sha256": "d1f3608a76ca4618246ccf7ca15ee022bcfe1de9f4cffedde34e6e0a8a957072"}
   ],
   "reference_contracts": [
     "../ORIGINALS-CONTRACT.md",
@@ -78,6 +78,33 @@
     "default_group_WORK": 600000000000,
     "freshness": "per-call exact member exclusion; report actual overlap against all16 C334 loci and all earlier new calls",
     "reservation": "Root only, after focused correctness and complete native-job drainage; no run started by author"
+  },
+  "restoration_setup_repair": {
+    "status": "SOURCE_ONLY_PROPOSAL_PENDING_NON_AUTHOR_REVIEW_ROOT_COMMIT_RELINK_AND_ACTUAL_RETRY",
+    "failure_facts": "Root supplied value-only observations; original author read no logs or producer code",
+    "preserved_first_attempt": "science1; failed before search; no search coverage; all owners drained to zero",
+    "BANK_wire_bytes": 226380590,
+    "before_working_bytes": 536870912,
+    "failed_backing_peak_bytes": 534832318,
+    "failed_backing_scratch_peak_bytes": 5606975,
+    "failed_backing_allocations": 9672,
+    "failed_backing_cumulative_copy_bytes": 584674884,
+    "failed_allocation_size_or_source_ordinal": "not exposed; no exact minimum inferred",
+    "closed_single_reload_fold_peak_sample_bytes": 47944479,
+    "conservative_sample_sources_plus_one_transient": 65,
+    "unshared_sample_planning_bytes": 3116391135,
+    "paired_resume_working_bytes": 4294967296,
+    "other_adapter_mode_working_bytes": 536870912,
+    "output_seed_merge_bytes_each": 536870912,
+    "controller_score_bytes_each": 1073741824,
+    "aggregate_bytes_unchanged": 51539607552,
+    "prior_restore_reserved_bytes": 5368709120,
+    "proposed_restore_reserved_bytes": 12884901888,
+    "overlap_accounting": "one immutable backing owner covers retained sources and its fold transients; separate reload_graph has separate working cap; later separately owned old/new domains each reserve under aggregate; wire mapping separate; scratch subset; cumulative copy traffic is not live bytes",
+    "scientific_sources_temporary_WORK_trials_tiles_keys_moves_workers_unchanged": true,
+    "sufficiency": "not proven until actual reviewed current-source restore/retry; sample is not a formal bound or measured requirement",
+    "before_source_snapshots": "restore-budget-repair/before-*",
+    "no_automatic_budget_ladder": true
   },
   "build_and_run_commands": "README.md",
   "publication_checks": [

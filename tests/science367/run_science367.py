@@ -241,6 +241,15 @@ def main():
         unchanged(); events, measured = held.run(group, 'acquire', command, args.group_timeout)
         held.destroyed(events); r = held.one(events, 'trajectory'); boundary = held.one(events, 'published_boundary')
         assert held.one(events, 'adapter_contract')['default_eager'] and r['owned_local_requested']
+        configured = held.one(events, 'actual_workspace_options')
+        assert configured['working_bytes'] == 4 << 30 and configured['aggregate_bytes'] == 48 << 30
+        assert configured['output_bytes'] == configured['seed_bytes'] == configured['merge_bytes'] == 512 << 20
+        assert configured['controller_bytes'] == configured['score_bytes'] == 1 << 30
+        restore_budgets = {e['role']: e for e in events if e.get('phase') == 'budget' and e['role'].startswith('restore_')}
+        assert restore_budgets['restore_backing']['limit_bytes'] == restore_budgets['restore_reload_graph']['limit_bytes'] == 4 << 30
+        assert restore_budgets['restore_controller']['limit_bytes'] == restore_budgets['restore_query']['limit_bytes'] == 1 << 30
+        assert all(0 <= e['current_bytes'] <= e['peak_bytes'] <= e['limit_bytes'] for e in restore_budgets.values())
+        assert held.one(events, 'bank_restore')['reserved_bytes'] <= configured['aggregate_bytes']
         assert r['published'] and r['domains_committed'] and r['seed_verified'] and r['final_verified'] and not r['cancelled']
         assert (r['min'], r['max'], r['starts'], r['sweeps'], r['perturbations']) == (13, 100, 10, 3, 1)
         assert (r['temporary_capacity'], r['retain_per_locus'], r['max_keys'], r['max_moves'], r['max_trials']) == (16, 2, 128, 39601, TRIALS)

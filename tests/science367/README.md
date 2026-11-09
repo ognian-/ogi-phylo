@@ -119,6 +119,50 @@ allocations/copies and report metadata sizes are retained separately. Failure
 logs/measurement/input commands are exclusive files and remain intact before
 any narrow repair; an interrupted private attempt never earns prefix credit.
 
+Root's first actual App367 attempt stopped before search while restoring the
+34-source226380590-byte BANK. Its working backing ceiling was536870912 bytes,
+with peak534832318, scratch peak5606975,9672 allocations and584674884 cumulative
+copied bytes. Reload-graph peak was50941144 bytes, controller peak36847 and
+query peak3145760; every owner drained to zero. Root preserved that failure.
+Neither its failing allocation size nor its completed source ordinal is exposed,
+so this is no search coverage and does not establish new receipt/profile growth
+as the cause. C334's last replay restored a smaller predecessor and ended with34
+sources; a successful512MiB cold34-source restore was never established.
+
+The proposed repair changes only paired-resume working allocation ceilings to
+**4GiB**, retaining512MiB for output/seed/merge and for the other adapter modes.
+Controller/score remain1GiB, aggregate48GiB, source64, temporary16/top2,
+WORK600000000000, trials12672320, nodes199/moves39601, keys128, tile64 and
+workers4. The workspace's existing immutable options keep the same working
+allocation ceiling after restoration; actual context/search ownership is still
+reported. This changes a storage reservation, not the declared scientific
+quotas, observations or input boundary.
+
+The conservative planning sample supplied by Root from closed C334 is a
+47944479-byte single reload-fold peak (raw fold46074351), with5606975 scratch
+already included. Without credit for observation sharing,64 retained sources
+plus one fold transient give65*47944479=3116391135 bytes, about2.90GiB. ThreeGiB
+leaves only104834337 bytes for different current ownership/bookkeeping/growth;
+4GiB is the next bounded choice. This sample is neither a formal bound nor a
+measured requirement or exact minimum. Only the actual restored BANK can prove
+that the reservation is sufficient.
+
+Both the immutable backing and separate reload-graph domains use working_bytes.
+Their two512MiB caps become two4GiB caps, so the previously reported5GiB restore
+reservation becomes12GiB, within the unchanged48GiB aggregate. The one shared
+backing contains the retained sources and its fold transients; those are not
+another64 separate4GiB reservations. Separately owned old/new domains during
+later trajectory/publication overlap must each be counted under the aggregate
+and reported by the existing owner/budget rows. The226380590-byte wire mapping
+is separate from owned allocation limits. Scratch peaks are subsets of their
+budget peaks;584674884 copied bytes is lifetime traffic, not additional live
+memory. These limits do not promise RSS. Successful restore now prints all four
+actual budget rows and wire/mapping/reservation counts, and fresh public reload
+prints its single-fold owned budget. The host checks the captured setup limits;
+there is no automatic memory-cap ladder. Root must obtain a source-only original
+peer review, commit/relink, drain native work and retry from the unchanged pair
+and completed RNG before claiming recovery.
+
 Root's proposed Release build uses the existing reviewed closed compile/link
 argv, replacing only source/include/build/output paths. `PHYLO_SOURCE` must be
 the current coherent App source at the source-first commit, `PHYLO_BUILD` its
