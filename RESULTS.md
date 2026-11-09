@@ -1,5 +1,40 @@
 # ogi-phylo campaign results
 
+## C333 / App365 — final substantial four-track campaign
+
+Owned local multistart sessions detach sparse observations, source/context/prepared state and protected-port identity into six distinct persistent provider roles. Joined complete starts yield softly; hard in-start stops retain the verified completed RNG prefix and are terminal. Legacy, round and trajectory callers share the extracted search engine. Finish freshly verifies the seed and every retained donor; source providers may retire after begin and result aliases may outlive the controller. Declared session/result providers outlive their aliases.
+
+BASIS-assisted archives retain exact full observation identity, topology, configuration, history, RNG, keys and donors with separately bounded reconstruction costs. An unchanged joined boundary restores and resaves to identical bytes. Authored begin/advance/status/finish/drop/checkpoint/restore commands and workspace generations integrate the capability; rejected checkpoint admission preserves caller reports. This is local search continuation, not outer BANK/builder transaction resumption.
+
+Matched real seedtree routes use the captured/requested16-class ceiling, complete1110 weighted classes/29903 sites and all597 leaf states. Factored workers1/4 and dense worker1 remain controls. Tiny independent fixtures also cover accepted moves, nonseed retained checkpoint donors, zero-active patterns, refusal paths and provider retirement. Full RS optimization and non-ML/NN larch2 parity remain unfinished.
+
+All17 new independent Release parents have actual passing provenance, with
+unaffected named passes retained and narrow reviewed repairs retried. The final
+integrated whole-batch checkpoint passes ASan628 and nonrecovering UBSan627;
+focused TSan16 also passes. All607 old selected controls remain, including all
+305 actual midpoint parents and their build targets, with17 new and3 relevant
+old additions. The intentional
+ASan-only overflow parent is separate. This is affected development coverage,
+not full-C conformance or production/release qualification.
+
+Fresh matched24-arm seedtree acquisition and every distinct current full-PB
+observation/Fitch plus actual four-state Sankoff gate pass. Historical seedtree
+records named their independent Fitch scorer as Sankoff; the method correction
+preserves those records and adds fresh actual four-state evidence for all seven
+published byte groups/66 paths. STARTMAT's six earlier native checks already
+execute real four-state DP. No timing, score improvement or global optimum is
+inferred. Full C, the wider grammar migration, full RS and non-ML/NN parity remain
+unfinished.
+
+[Release](../ogi-phylo-results/campaign333-larch365.tgif5lff/Release-summary.json), [ASan](../ogi-phylo-results/campaign333-larch365.tgif5lff/AS-summary.json),
+[UBSan](../ogi-phylo-results/campaign333-larch365.tgif5lff/UB-summary.json), [TSan](../ogi-phylo-results/campaign333-larch365.tgif5lff/TS-summary.json),
+[science](../ogi-phylo-results/campaign333-larch365.tgif5lff/science-result.json) and
+[method correction](../ogi-phylo-results/campaign333-larch365.tgif5lff/science365-run2/historical-method-supplement/result.json)
+retain exact source/command/output provenance and failures. Closing
+[qualification](../ogi-phylo-results/campaign333-larch365.tgif5lff/qualification.json) and the
+[actual ledger](../ogi-phylo-results/ten324-state.json) govern tenth credit.
+The batch ends at C333/App365: local commits, no push, no successor selected.
+
 ## C332 / App364 — runtime and science verified
 
 Proper-part SPR intersects complete local allowed masks per original weighted
