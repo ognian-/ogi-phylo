@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+## C334 / App366 — whole-locus trajectories, verification pending
+
+Typed whole-locus trajectories select proper13–100-leaf clades, including1+N anchors, independently of the conditional PLAN band. Exact member tuples govern uniform within-request exclusion across carrier adoption. The bounded transaction retains at most2 ordered endpoints per locus from temporary capacity16, preserves required/primary clades, retires missing optional ports and keeps verified incomplete prefixes distinct from cancellation or invalid rollback. Carrier-only partitioned builders now work through first append and checkpoint/restore. The authored command keeps two names and six numeric expressions within existing captures and capacities; Larch3/core remain MIR-free.
+
+All four new Release parents and the affected old Larch3/parity controls pass. The reserved full STARTMAT pilot is running. Fresh original masks, separate actually executed four-state scoring and fresh reload qualify lexical59918/UA2 and actual input-order59887/UA2 controls over33039 leaves/29903 sites/14966 patterns. The31-point resolution difference is not optimization gain; the target remains59699, gap188. Private locus callbacks grant no published gain claim.
+
+Ownership sanitizers, final scientific publication/replay and campaign closure remain pending. Full RS, unfinished non-ML/NN parity and release qualification are not implied. [Current evidence and remaining work](../ogi-phylo-results/campaign334-larch366.tx3pdmj5/root-progress.json).
+
 ## C333 / App365 — final substantial four-track campaign
 
 Owned local multistart sessions detach sparse observations, source/context/prepared state and protected-port identity into six distinct persistent provider roles. Joined complete starts yield softly; hard in-start stops retain the verified completed RNG prefix and are terminal. Legacy, round and trajectory callers share the extracted search engine. Finish freshly verifies the seed and every retained donor; source providers may retire after begin and result aliases may outlive the controller. Declared session/result providers outlive their aliases.
