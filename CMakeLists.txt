@@ -1721,3 +1721,13 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     set_tests_properties(app366_authored_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
   endif()
 endif()
+
+# Bounded independent restore ownership and shared-world resource checks.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  add_executable(test_app366_restore_shared_world tests/app366/app366_restore.cpp)
+  target_include_directories(test_app366_restore_shared_world PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  target_link_libraries(test_app366_restore_shared_world PRIVATE ogi_larch3)
+  add_test(NAME app366_restore_shared_world COMMAND test_app366_restore_shared_world)
+  set_tests_properties(app366_restore_shared_world PROPERTIES RUN_SERIAL TRUE TIMEOUT 600)
+endif()
