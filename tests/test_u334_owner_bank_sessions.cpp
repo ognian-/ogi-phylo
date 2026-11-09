@@ -3,7 +3,7 @@
 using namespace u334_test;
 namespace {
 int failures{};
-uint64_t prefix_failures{},bank_frontiers{},normalization_failures{},joined_failures{};
+uint64_t prefix_failures{},bank_frontiers{},normalization_failures{},joined_failures{},spr_moves{},spr_constraints{};
 void check(bool yes,int line){if(!yes){printf("U334 owner-bank assertion %d failed\n",line);++failures;}}
 #define CHECK(x) check(bool(x),__LINE__)
 constexpr uint64_t mib=uint64_t{1}<<20;
@@ -195,9 +195,14 @@ void anchored_composition(){
           CHECK(j.selected_candidate==!(slot%2)&&j.anchor->source_node()==anchored_roots[slot]);
           CHECK(j.candidate.initial_state==scored_spr_test::seed(1979,j.id));
           const graph* phases[]{j.fragment,j.normalized,j.snapshot,j.output};
+          memory_budget* phase_budgets[]{j.fragment_options.memory,j.normalization_options.memory,
+            j.candidate_options.snapshot.memory,j.candidate_options.output.memory};
           for(size_t phase=0;phase<4;++phase){const auto at=slot*4+phase;
-            if(wave)CHECK(phases[phase]==owners[at]&&phases[phase]->memory==budgets[at]);
-            owners[at]=phases[phase];budgets[at]=phases[phase]->memory;CHECK(budgets[at]&&budgets[at]!=&control&&budgets[at]!=&sm);}
+            if(wave)CHECK(phases[phase]==owners[at]&&phase_budgets[phase]==budgets[at]);
+            owners[at]=phases[phase];budgets[at]=phase_budgets[phase];
+            CHECK(budgets[at]&&budgets[at]!=&control&&budgets[at]!=&sm);
+            CHECK(!phases[phase]->memory||phases[phase]->memory==budgets[at]);
+            if(phases[phase]->finalized)CHECK(phases[phase]->memory==budgets[at]);}
           memory_budget temp{16*mib};graph full{};auto fo=mo;fo.memory=&temp;
           CHECK(full_variant(source,*s.atlas(),*j.anchor,*j.selected,full,fo,err)&&ordinary.add(full,err));
         }
@@ -239,18 +244,20 @@ void clean_directory(const char* path){
     if(n>0&&size_t(n)<sizeof(file))CHECK(!unlink(file));}
   CHECK(!closedir(d)&&!rmdir(path));
 }
-void sampling_composition(sampling_output_mode mode){
+void sampling_composition(sampling_output_mode mode,bool proper_binary=false){
   memory_budget sm{32*mib},control{64*mib};error err{};graph source{};
-  CHECK(sampling_test::fixture(source,{.memory=&sm},err,true));sampling_test::frozen_tables frozen{source};
+  CHECK(proper_binary?binary_sampling_fixture(source,sm,err):sampling_test::fixture(source,{.memory=&sm},err,true));
+  fitch_test::frozen frozen{source};
   char dir[]="/tmp/ogi-u334-XXXXXX";CHECK(mkdtemp(dir));char prefix[160]{};
   CHECK(snprintf(prefix,sizeof(prefix),"%s/result",dir)>0);
   {
-    sampling_session s{};auto o=sample_options(control);o.width=2;o.mode=mode;o.consume=true;o.export_workers=4;o.spr_enabled=true;
+    sampling_session s{};auto o=sample_options(control);o.width=2;o.mode=mode;o.consume=true;o.export_workers=4;o.spr_enabled=proper_binary;
+    if(proper_binary)o.waves=2;
     CHECK(initialize_expired_error(s,source,o,err));overwrite_stack();
     const auto controller_allocations=control.allocation_count(),controller_live=control.current();
     const graph* owners[2]{};const sampled_tree_view* views[2]{};memory_budget* budgets[2]{};
     sampling_session_job_record saved[6]{};
-    for(size_t wave=0;wave<3;++wave){
+    for(size_t wave=0;wave<o.waves;++wave){
       CHECK(s.run_wave(err));size_t n{};const auto* jobs=s.last_wave(n);CHECK(jobs&&n==2);if(!jobs||n!=2)break;
       CHECK(control.current()==controller_live&&control.allocation_count()==controller_allocations);
       for(size_t slot=0;slot<2;++slot){const auto& j=jobs[slot];CHECK(j.id==37+wave*2+slot&&j.status==sampling_job_status::succeeded);
@@ -260,16 +267,17 @@ void sampling_composition(sampling_output_mode mode){
         const auto choice=sampling_test::oracle(source,1979,j.id);
         CHECK(j.sampling.selected_nodes==choice.node_count&&j.sampling.selected_edges==choice.edge_count&&j.sampling.rng_draws==choice.draws);
         if(j.output){CHECK(sampling_test::oracle_matches(source,*j.output,1979,j.id,j.sampling));
-          CHECK(sampling_test::literal_states(*j.output,true)&&sampling_test::exact_payloads(source,*j.output));}
+          CHECK((proper_binary?binary_sample_literals(*j.output):sampling_test::literal_states(*j.output,true))&&sampling_test::exact_payloads(source,*j.output));}
         if(j.view){CHECK(j.view->usable()&&j.view->source()==&source&&j.view->memory()==budgets[slot]);
           CHECK(j.view->logical_id()==j.id&&j.view->node_count()==choice.node_count&&j.view->edge_count()==choice.edge_count);
+          if(proper_binary)CHECK(binary_view_literals(*j.view));
           sampling_consumer_metrics c{};CHECK(consume_sample(*j.view,c,err)&&same_consumer(c,j.consumer));}
         if(mode==sampling_output_mode::source_view)CHECK(!j.output&&j.view&&!j.sampling.payload_copied_bytes);
         if(mode==sampling_output_mode::view_materialized)CHECK(j.output&&j.view&&!j.sampling.payload_copied_bytes&&j.materialization.payload_copied_bytes);
       }
       sampling_export_job exports[2]{};sampling_export_batch_metrics em{};
       CHECK(!s.export_wave(prefix,exports,1,em,err));CHECK(exports[0].status==sampling_job_status::pending);
-      CHECK(s.export_wave(prefix,exports,2,em,err)&&em.succeeded==2&&em.workers_used==4);
+      CHECK(s.export_wave(prefix,exports,2,em,err)&&em.succeeded==2&&em.workers_requested==4&&em.workers_used==2);
       for(size_t slot=0;slot<2;++slot){const auto& e=exports[slot];CHECK(e.sample==jobs+slot&&e.status==sampling_job_status::succeeded);
         CHECK(e.metrics.native_complete&&e.metrics.map_complete&&e.metrics.native.bytes_written&&e.metrics.map.bytes_written);
         char file[256]{};struct stat st{};
@@ -280,17 +288,25 @@ void sampling_composition(sampling_output_mode mode){
         FILE* f=fopen(file,"rb");CHECK(f);if(f){char magic[8]{};CHECK(fread(magic,1,8,f)==8&&!memcmp(magic,"OGISMAP1",8));CHECK(!fclose(f));}}
       // Snapshots share the session's private quotas and die before both the
       // NEXT sample retirement and the enclosing session destructor.
-      {
+      const uint64_t before_spr[2]{budgets[0]->current(),budgets[1]->current()};
+      if(proper_binary){
         graph snapshots[2]{};spr_result moves[2][1]{};sampling_spr_job spr[2]{
           {.snapshot=&snapshots[0],.moves=moves[0],.move_capacity=1},
           {.snapshot=&snapshots[1],.moves=moves[1],.move_capacity=1}};
         sampling_spr_batch_metrics bm{};sampling_spr_options so{.moves=1,.seed=2718,.attempts=1000};
-        CHECK(s.spr_wave(so,spr,2,bm,err)&&bm.succeeded==2);
+        CHECK(s.spr_wave(so,spr,2,bm,err)&&bm.succeeded==2&&bm.workers_requested==4&&bm.workers_used==2);
         for(size_t slot=0;slot<2;++slot){CHECK(spr[slot].sample==jobs+slot&&spr[slot].status==sampling_job_status::succeeded);
           CHECK(spr[slot].completed_moves==1&&spr[slot].initial_rng_state==scored_spr_test::seed(2718,jobs[slot].id));
           CHECK(snapshots[slot].memory==budgets[slot]&&validate_semantics(snapshots[slot],jobs[slot].options,err));
-          CHECK(spr[slot].consumer.leaves==3);}
+          CHECK(spr[slot].consumer.leaves==3);
+          memory_budget reference_memory{16*mib};working_tree reference{};auto ro=jobs[slot].options;ro.memory=&reference_memory;
+          CHECK(reference.initialize(source,ro,err,{1}));auto rng=scored_spr_test::seed(2718,jobs[slot].id);spr_result move{};
+          CHECK(reference.random_step(rng,1000,move,err)&&same_move(move,moves[slot][0]));
+          CHECK(rng==spr[slot].final_rng_state&&reference.verify_snapshot(snapshots[slot],err));++spr_moves;
+        }
       }
+      CHECK(budgets[0]->current()==before_spr[0]&&budgets[1]->current()==before_spr[1]);
+      CHECK(control.current()==controller_live&&control.allocation_count()==controller_allocations);
       const auto* history=s.job_journal(n);CHECK(history&&n==(wave+1)*2);
       if(history){CHECK(!memcmp(history,saved,wave*2*sizeof(*history)));memcpy(saved,history,n*sizeof(*history));
         for(size_t slot=0;slot<2;++slot){const auto& h=history[wave*2+slot];CHECK(h.status==sampling_job_status::succeeded&&h.mode==mode);
@@ -304,6 +320,44 @@ void sampling_composition(sampling_output_mode mode){
     size_t n{};const auto* last=s.last_wave(n);CHECK(s.terminal()&&!s.run_wave(err)&&s.last_wave(n)==last&&n==2);
   }
   CHECK(!control.current()&&!control.scratch_current()&&frozen.unchanged(source));clean_directory(dir);
+}
+
+void sampling_spr_constraints(sampling_output_mode mode){
+  memory_budget sm{32*mib},control{64*mib};error err{};graph source{};
+  CHECK(sampling_test::fixture(source,{.memory=&sm},err,true));fitch_test::frozen frozen{source};
+  {
+    sampling_session s{};auto o=sample_options(control);o.waves=1;o.width=2;o.mode=mode;o.spr_enabled=true;
+    CHECK(initialize_expired_error(s,source,o,err)&&s.run_wave(err));size_t n{};const auto* jobs=s.last_wave(n);CHECK(jobs&&n==2);
+    if(!jobs||n!=2)return;
+    // Independent local-choice reconstruction proves each precondition before
+    // invoking SPR: first selected tree has a unary inner node; the next has
+    // no unary node but has two equal preferred full names.
+    for(size_t slot=0;slot<2;++slot){CHECK(jobs[slot].id==37+slot&&jobs[slot].status==sampling_job_status::succeeded);
+      const auto selected=sampling_test::oracle(source,1979,37+slot);
+      uint64_t unary{},equal_names{};
+      for(size_t a=0;a<selected.node_count;++a){const auto id=selected.nodes[a];uint64_t children{};
+        for(size_t e=0;e<selected.edge_count;++e)children+=source.edges[selected.edges[e]].parent==id;
+        unary+=id!=source.root&&source.nodes[id].kind==node_kind::inner&&children==1;
+        if(source.nodes[id].kind!=node_kind::leaf)continue;
+        for(size_t b=0;b<a;++b){const auto other=selected.nodes[b];if(source.nodes[other].kind!=node_kind::leaf)continue;
+          equal_names+=sampling_test::same_text(source,source.nodes[id].compat_sample,source,source.nodes[other].compat_sample);}
+      }
+      CHECK(slot==0?unary>0:!unary&&equal_names>0);
+    }
+    uint64_t before[2]{jobs[0].options.memory->current(),jobs[1].options.memory->current()};
+    graph snapshots[2]{};spr_result moves[2][1]{};sampling_spr_job records[2]{
+      {.snapshot=&snapshots[0],.moves=moves[0],.move_capacity=1},
+      {.snapshot=&snapshots[1],.moves=moves[1],.move_capacity=1}};
+    sampling_spr_batch_metrics m{};CHECK(!s.spr_wave({.moves=1,.seed=2718,.attempts=1000},records,2,m,err));
+    CHECK(m.started&&m.submitted==2&&m.failed==2&&!m.succeeded&&!m.cancelled&&s.terminal());
+    for(size_t slot=0;slot<2;++slot){CHECK(records[slot].sample==jobs+slot&&records[slot].status==sampling_job_status::failed);
+      CHECK(records[slot].problem.code==(slot==0?errc::unsupported:errc::invalid_graph));
+      CHECK(records[slot].initial_rng_state==scored_spr_test::seed(2718,37+slot));
+      CHECK(!snapshots[slot].memory&&!records[slot].completed_moves&&jobs[slot].options.memory->current()==before[slot]);}
+    CHECK(!records[0].allocation_delta&&records[1].allocation_delta>0);
+    CHECK(frozen.unchanged(source));++spr_constraints;
+  }
+  CHECK(!control.current()&&!control.scratch_current()&&frozen.unchanged(source));
 }
 
 // The reference uses the mature standalone public search kernel and separate
@@ -466,11 +520,14 @@ int main(){
   exact_bank_and_journal_refusals();scored_composition();anchored_composition();
   sampling_composition(sampling_output_mode::owned);sampling_composition(sampling_output_mode::source_view);
   sampling_composition(sampling_output_mode::view_materialized);
+  constexpr sampling_output_mode sampling_modes[]{sampling_output_mode::owned,sampling_output_mode::source_view,sampling_output_mode::view_materialized};
+  for(auto mode:sampling_modes){sampling_composition(mode,true);sampling_spr_constraints(mode);}
   retained_composition(anchored_working_initialization::owned,working_fitch_leaf_access::point,1,1);
   retained_composition(anchored_working_initialization::borrowed,working_fitch_leaf_access::stream,1,1);
   retained_composition(anchored_working_initialization::borrowed,working_fitch_leaf_access::stream,2,2);
-  joined_failure_and_cancellation();CHECK(prefix_failures==30&&bank_frontiers==5&&normalization_failures==1&&joined_failures==6);
-  if(!failures)printf("U334 all four public workflows: prefixes=%llu banks=%llu normalization=%llu joined=%llu\n",
-    (unsigned long long)prefix_failures,(unsigned long long)bank_frontiers,(unsigned long long)normalization_failures,(unsigned long long)joined_failures);
+  joined_failure_and_cancellation();CHECK(prefix_failures==30&&bank_frontiers==5&&normalization_failures==1&&joined_failures==6&&spr_moves==12&&spr_constraints==3);
+  if(!failures)printf("U334 all four public workflows: prefixes=%llu banks=%llu normalization=%llu joined=%llu spr_moves=%llu spr_constraints=%llu\n",
+    (unsigned long long)prefix_failures,(unsigned long long)bank_frontiers,(unsigned long long)normalization_failures,(unsigned long long)joined_failures,
+    (unsigned long long)spr_moves,(unsigned long long)spr_constraints);
   return failures?1:0;
 }

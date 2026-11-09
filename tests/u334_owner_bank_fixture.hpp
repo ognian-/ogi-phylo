@@ -119,5 +119,60 @@ bool anchored_fixture(graph& g,const load_options& options,error& err){
   for(unsigned i=0;i<5;++i)value.names[leaves[i]]=uint8_t('a'+i);
   return emit(value,g,options,err);
 }
+
+// Independent proper binary source for the SPR consumer. The general DAG
+// sampler fixture intentionally admits unary projections and aliased preferred
+// names; those remain covered separately. Here every preferred name is unique.
+constexpr int32_t binary_states[6][4]{{0,1,2,3},{1,1,2,3},{1,2,2,3},
+                                    {1,1,3,3},{1,1,3,0},{2,1,3,3}};
+inline bool binary_sampling_fixture(graph& g,memory_budget& memory,error& err){
+  load_options o{.memory=&memory};
+  if(!g.initialize({.nodes=6,.edges=5,.mutations=5,.alleles=5,.strings=7,.samples=3},o,err))return false;
+  for(size_t i=0;i<7;++i)g.strings[i]=uint8_t("ACGTabc"[i]);g.reference_sequence={0,4};
+  constexpr uint64_t parents[]{0,1,1,3,3},children[]{1,2,3,4,5},leaves[]{2,4,5};
+  for(uint64_t n=0;n<6;++n)g.nodes[n].source_id=int64_t(900+13*n);
+  for(size_t i=0;i<3;++i){const auto n=leaves[i];g.samples[i]={4+i,1};auto& v=g.nodes[n];
+    v.compat_sample_present=true;v.compat_sample=g.samples[i];v.samples_begin=i;v.sample_count=1;}
+  uint64_t mutation{},clades[6]{};
+  for(size_t e=0;e<5;++e){const auto parent=parents[e],child=children[e];auto& edge=g.edges[e];
+    edge={.source_id=int64_t(700+e),.parent=parent,.child=child,.clade=clades[parent]++,
+      .mutation_begin=mutation,.weight=float(e+1)};
+    for(size_t p=0;p<4;++p)if(binary_states[parent][p]!=binary_states[child][p]){
+      g.mutations[mutation]={.position=int32_t(p+1),.parent=binary_states[parent][p],.reference=int32_t(p),
+        .has_reference=true,.alleles_begin=mutation,.allele_count=1};
+      g.alleles[mutation++]=binary_states[child][p];++edge.mutation_count;}
+  }
+  return mutation==5&&finalize_graph(g,o,err);
+}
+inline bool binary_sample_literals(const graph& g){
+  if(g.nodes.size()!=6||g.edges.size()!=5||g.reference_sequence.size!=4)return false;
+  bool seen[6]{};uint64_t leaves{};
+  for(uint64_t n=0;n<g.nodes.size();++n){const auto id=g.nodes[n].source_id;if(id<0||id>=6||seen[id])return false;seen[id]=true;
+    for(int32_t p=1;p<=4;++p)if(fitch_test::base(g,n,p)!=binary_states[id][p-1])return false;
+    const auto& v=g.nodes[n];if(v.kind==node_kind::leaf){const char expected=id==2?'a':id==4?'b':id==5?'c':0;
+      if(!expected||!v.compat_sample_present||v.compat_sample.size!=1||v.sample_count!=1||
+         g.strings[v.compat_sample.offset]!=uint8_t(expected)||g.samples[v.samples_begin].size!=1||
+         g.strings[g.samples[v.samples_begin].offset]!=uint8_t(expected))return false;++leaves;}
+  }
+  return leaves==3;
+}
+inline bool binary_view_literals(const sampled_tree_view& v){
+  if(v.node_count()!=6||v.edge_count()!=5||!v.source())return false;
+  const auto& source=*v.source();
+  for(uint64_t id=0;id<6;++id){if(v.source_node_id(id)!=id)return false;
+    for(int32_t p=1;p<=4;++p)if(fitch_test::base(source,id,p)!=binary_states[id][p-1])return false;
+    const auto& n=v.node_payload(id);if(n.kind==node_kind::leaf){const char expected=id==2?'a':id==4?'b':id==5?'c':0;
+      if(!expected||n.compat_sample.size!=1||n.sample_count!=1||source.strings[n.compat_sample.offset]!=uint8_t(expected)||
+         source.samples[n.samples_begin].size!=1||source.strings[source.samples[n.samples_begin].offset]!=uint8_t(expected))return false;}
+  }
+  return true;
+}
+inline bool same_move(const spr_result& a,const spr_result& b){
+  if(a.src!=b.src||a.dst!=b.dst||a.old_parent!=b.old_parent||a.old_destination_parent!=b.old_destination_parent||
+     a.new_parent!=b.new_parent||a.bridge_child!=b.bridge_child||a.suppressed!=b.suppressed||
+     a.removed_count!=b.removed_count||a.new_count!=b.new_count)return false;
+  for(size_t i=0;i<4;++i)if(a.removed_edges[i]!=b.removed_edges[i]||a.new_edges[i]!=b.new_edges[i])return false;
+  return true;
+}
 } // namespace u334_test
 
