@@ -376,7 +376,7 @@ bool rs_fold::spr_sweep_from(const rs_fold& source,const load_options& output,me
     if(err.code==errc::resource_limit)report.status=rs_status::incomplete;
     else if(err.code==errc::unsupported)report.status=rs_status::unsupported;
     else report.status=rs_status::invalid;
-    release_backing(storage_);storage_=nullptr;
+    storage_.clear();
     report.verification.completed=false;report.verification.score=report.verification.ua_score=0;
     if(report.verification.prepared)report.verification.status=report.status;
     return false;
@@ -553,7 +553,7 @@ bool rs_spr_session::finish(rs_fold& destination,const load_options& output,rs_s
     sweep.materialized_nodes=materialization.materialized_nodes;sweep.materialized_clade_members=materialization.materialized_clade_members;
     sweep.topology_copy_bytes=materialization.topology_copy_bytes;
     if(verified){
-      destination.attempted_=true;destination.storage_=candidate.storage_;candidate.storage_=nullptr;
+      destination.attempted_=true;destination.storage_=ogi::move(candidate.storage_);
       sweep.status=rs_status::complete;sweep.completed=sweep.verified=true;
       sweep.improved=s.rank.cut!=none;sweep.no_eligible=sweep.moves==0;sweep.plateau=!sweep.improved&&!sweep.no_eligible;
       sweep.selected_cut=s.rank.cut;sweep.selected_target=s.rank.target;sweep.score=sweep.verification.score;sweep.ua_score=sweep.verification.ua_score;
@@ -584,7 +584,7 @@ bool rs_spr_session::finish(rs_fold& destination,const load_options& output,rs_s
     s.progress.retained_score=sweep.seed_score;s.progress.retained_ua_score=sweep.seed_ua_score;
     s.progress.phase=rs_spr_session_phase::finished;err={};
   }
-  auto* source_storage=s.source.storage_;s.source.storage_=nullptr;rs_fold::release_backing(source_storage);
+  s.source.storage_.clear();
   report=s.progress;return true;
 }
 } // namespace ogi_phylo

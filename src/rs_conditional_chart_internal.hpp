@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/rs_conditional_chart.hpp>
+#include <ogi/intrusive_owner.hpp>
 namespace ogi_phylo::larch3 {
 struct rs_conditional_accumulation_state;
 struct resident_rs_conditional_accumulation_persistence_report;
@@ -11,6 +12,12 @@ namespace detail {struct conditional_bank_binding;}
 namespace ogi_phylo::rs_conditional_chart_detail {
 inline constexpr uint64_t no_index=__UINT64_MAX__;
 struct version;
+struct version_policy {
+  static bool try_retain(version*) noexcept;
+  static void release(version*) noexcept;
+};
+using version_owner=ogi::intrusive_owner<version,version_policy>;
+static_assert(sizeof(version_owner)==sizeof(version*)&&alignof(version_owner)==alignof(version*));
 struct search;
 struct configuration {
   rs_chart_band band{};
@@ -107,14 +114,13 @@ bool local_choice(const version&,uint64_t port,uint64_t local,rs_conditional_cha
 bool uses_budget(const version&,const memory_budget*) noexcept;
 bool io_sources(const rs_fold&,const rs_fold* const*,size_t,
     const memory_budget* const*,size_t,error&) noexcept;
-void release(version*&) noexcept;
 void release(search*&) noexcept;
 } // namespace ogi_phylo::rs_conditional_chart_detail
 
 namespace ogi_phylo {
 struct rs_conditional_chart_builder::state {
   memory_budget& domain;
-  rs_conditional_chart_detail::version* current{};
+  rs_conditional_chart_detail::version_owner current{};
   explicit state(memory_budget&) noexcept;
   ~state();
   static bool io_view(const state&,rs_conditional_chart_detail::builder_view&,error&) noexcept;

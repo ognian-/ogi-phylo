@@ -17,7 +17,7 @@ bool rs_fold::materialize_root_choice(const rs_fold& source,uint64_t root_partit
     return true;
   };
   auto* observations=source.storage_->observation_owner_;
-  if(!guard(source.storage_)||!guard(observations))return false;
+  if(!guard(source.storage_.get())||!guard(observations))return false;
   if(observations->observation_owner_!=observations||observations->union_root_)
     return fail(err,errc::invalid_graph,0,"RS winner observations must have a self-owning backing");
   if(observations->references_==__UINT64_MAX__)

@@ -53,7 +53,7 @@ struct rs_chart_session::state {
   // map/family/option consumer. Identity still retains ALL ordered sources.
   buffer<const rs_fold*> qualified;
   rs_fold incumbent;rs_chart_session_detail::core* engine{};
-  rs_chart_builder_detail::version* compiled{};
+  rs_chart_builder_detail::version_owner compiled{};
   state(memory_budget& p,memory_budget& a,memory_budget& d,memory_budget& q) noexcept
     :primary{p},alternate{a},domain{d},query{q},sources{d,true},aliases{d,true},qualified{d,true}{}
   ~state();

@@ -10,8 +10,8 @@ struct configuration_access {
 namespace ogi_phylo {
 struct rs_chart_builder::state {
   memory_budget& domain;
-  rs_chart_builder_detail::version* current{};
+  rs_chart_builder_detail::version_owner current{};
   explicit state(memory_budget& owner) noexcept:domain{owner}{}
-  ~state(){rs_chart_builder_detail::release(current);}
+  ~state()=default;
 };
 }

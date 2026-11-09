@@ -79,11 +79,11 @@ bool rs_chart_builder::add(const rs_fold& donor,memory_budget& query,rs_context_
     if(&query==ordered[i]->storage_->memory_||&query==ordered[i]->storage_->observation_owner_->memory_)
       return fail(err,errc::invalid_graph,i,"retained chart append query aliases a retained source owner");
   report={};report.attempted=true;rs_chart_builder_detail::describe(*state_->current,report.before);report.after=report.before;
-  rs_chart_builder_detail::version* staged{};
+  rs_chart_builder_detail::version_owner staged{};
   if(!rs_chart_builder_detail::append(staged,*state_->current,donor,query,limits,report,err)){
-    rs_chart_builder_detail::release(staged);rs_chart_builder_detail::describe(*state_->current,report.after);return false;
+    staged.clear();rs_chart_builder_detail::describe(*state_->current,report.after);return false;
   }
-  if(staged){auto* old=state_->current;state_->current=staged;rs_chart_builder_detail::release(old);}
+  if(staged)state_->current=ogi::move(staged);
   rs_chart_builder_detail::describe(*state_->current,report.after);report.completed=true;return true;
 }
 bool rs_chart_builder::begin_search(rs_chart_session& fresh,const load_options& primary,memory_budget& alternate,
@@ -117,7 +117,7 @@ bool rs_chart_builder::begin_search(rs_chart_session& fresh,const load_options& 
   }
   report={};report.attempted=true;report.version=cfg.number;report.shared_domain_bytes=state_->domain.current();
   report.completed=fresh.begin_impl(*ordered[0],ordered+1,count-1,cfg.band,primary,alternate,domain,query,limits,
-    report.session,err,nullptr,state_->current,&report.projection_work,&report.projection_copy_bytes);
+    report.session,err,nullptr,state_->current.get(),&report.projection_work,&report.projection_copy_bytes);
   return report.completed;
 }
 }

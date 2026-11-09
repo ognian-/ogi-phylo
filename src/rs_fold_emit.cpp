@@ -56,7 +56,7 @@ bool rs_fold::emit_fixed_tree(const rs_fold& source,const rs_materialize_detail:
   if(terminals!=leaves)return fail(err,errc::invalid_graph,terminals,"RS winner does not cover the original leaf universe");
   if(!work.take(0))return false;
   auto* allocation=output.memory->allocate(sizeof(backing),err);if(!allocation)return false;
-  storage_=::new(allocation) backing{};storage_->memory_=output.memory;storage_->policy_=source.storage_->policy_;
+  storage_.reset_adopt(::new(allocation) backing{});storage_->memory_=output.memory;storage_->policy_=source.storage_->policy_;
   storage_->force_collisions_=output.force_hash_collisions||source.storage_->force_collisions_;
   storage_->nodes_=buffer<rs_fold_node>{*output.memory};storage_->partitions_=buffer<rs_fold_partition>{*output.memory};
   storage_->slots_=buffer<rs_fold_slot>{*output.memory};storage_->alternatives_=buffer<uint64_t>{*output.memory};
@@ -127,7 +127,9 @@ bool rs_fold::emit_fixed_tree(const rs_fold& source,const rs_materialize_detail:
   metrics.prepared=true;metrics.status=rs_status::ready;
   // This final infallible pin publishes the observation delegate. The grammar
   // and its other topology owners are not retained parents of this result.
-  ++observations->references_;storage_->parents_[0]=observations;storage_->observation_owner_=observations;
+  if(!backing_policy::try_retain(observations))
+    return fail(err,errc::overflow,0,"RS fixed emitter observation reference count overflows");
+  storage_->parents_[0].reset_adopt(observations);storage_->observation_owner_=observations;
   storage_->depth_=1;storage_->ready_=true;return true;
 }
 } // namespace ogi_phylo

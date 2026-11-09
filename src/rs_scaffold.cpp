@@ -265,7 +265,7 @@ rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,con
       report.stop_error=err;err={};report.outcome=rs_scaffold_outcome::retained_incomplete;
       report.equal_bounds=report.lower_bound_available&&report.lower_bound==report.upper_bound;
     }else{
-      rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+      destination.storage_.clear();
       report.outcome=rs_scaffold_outcome::unavailable;
       report.witness_verified=report.requested_complete=report.returned_identity=report.equal_bounds=false;
       report.upper_bound=report.lower_bound=report.fixed_total=0;report.lower_bound_available=report.fixed_complete=false;
@@ -370,7 +370,7 @@ rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,con
     if(!add(report.materialized_nodes,seed_emission.materialized_nodes,err)||
        !add(report.materialized_clade_members,seed_emission.materialized_clade_members,err)||
        !add(report.topology_copy_bytes,seed_emission.topology_copy_bytes,err)||!seeded)return false;
-    destination.storage_=seed.storage_;seed.storage_=nullptr;
+    destination.storage_=ogi::move(seed.storage_);
     report.verification=report.seed_verification;report.upper_bound=report.verification.score;
     report.witness_verified=report.returned_identity=true;report.requested_complete=report.requested_identity;
     if(!work.take(0))return false;
@@ -437,7 +437,7 @@ rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,con
         for(auto& row:trace->parts){row.returned_partition=row.requested.partition;row.returned_left=row.requested.left;row.returned_right=row.requested.right;}
         trace->copy_bytes=trace_selected_copy;trace->memory->note_copy(trace_return_copy);
       }
-      auto* retired=destination.storage_;destination.storage_=selected.storage_;selected.storage_=nullptr;rs_fold::release_backing(retired);
+      destination.storage_=ogi::move(selected.storage_);
       report.verification=report.selected_verification;report.upper_bound=report.verification.score;
       report.returned_identity=false;report.requested_complete=true;
     }
@@ -493,7 +493,7 @@ rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,con
           result.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
           result.outcome=rs_scaffold_outcome::unavailable;result.stop=rs_scaffold_optimize_stop::invalid;
           result.stop_error=err;
-          rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+          destination.storage_.clear();
           result.verification={};result.upper_bound=result.lower_bound=0;result.lower_bound_available=false;
           result.witness_verified=result.returned_identity=result.selected_derivation_available=false;
           result.selected_derivation=none;result.improved=false;
@@ -905,7 +905,7 @@ rs_scaffold_outcome rs_part_family::scaffold_selected(const rs_fold& carrier,con
           trace->copy_bytes=next_trace_copy;trace->memory->note_copy(trace_return_copy);
           result.trace_copy_bytes=next_trace_copy;
         }
-        auto* retired=destination.storage_;destination.storage_=candidate.storage_;candidate.storage_=nullptr;rs_fold::release_backing(retired);
+        destination.storage_=ogi::move(candidate.storage_);
         result.verification=verification;result.upper_bound=verification.score;
         extra.source_copy_bytes=next_extra_copy;result.source_copy_bytes=next_total_copy;
         query_memory.note_copy(sizeof(rs_score_metrics));
@@ -967,7 +967,7 @@ rs_scaffold_outcome rs_part_family::scaffold_optimize(const rs_fold& carrier,con
         fail(err,errc::overflow,0,"RS scaffold optimizer retained witness copies overflow");
         report.status=rs_status::invalid;report.outcome=rs_scaffold_outcome::unavailable;
         report.stop=rs_scaffold_optimize_stop::invalid;report.stop_error=err;
-        rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+        destination.storage_.clear();
         report.upper_bound=report.lower_bound=0;report.lower_bound_available=false;
         report.witness_verified=report.returned_identity=false;
         return report.outcome;

@@ -162,8 +162,7 @@ bool rs_spr_descent_session::state::complete_sweep(ogi::stop_token cancellation,
   // become an incumbent; no provisional exhaustive rank is ever promoted.
   inner.reset();progress.active_sweep=false;progress.active={};accounted={};accounted_batches=0;
   if(step.improved) {
-    auto* displaced=current.storage_;current.storage_=next.storage_;next.storage_=nullptr;
-    rs_fold::release_backing(displaced);
+    current.storage_=ogi::move(next.storage_);
     total.retained_budget=next_role;total.score=step.score;total.ua_score=step.ua_score;total.retained_is_seed=false;
   }
   if(cancellation.stop_requested()) {
@@ -312,8 +311,8 @@ bool rs_spr_descent_session::finish(rs_fold& destination,rs_spr_descent_session_
   rs_fold staged{};
   if(!staged.share_from(s.current,err)){s.invalid(err);report=s.progress;return false;}
   s.inner.reset();s.progress.active_sweep=false;s.progress.active={};
-  destination.attempted_=true;destination.storage_=staged.storage_;staged.storage_=nullptr;
-  auto* retired=s.current.storage_;s.current.storage_=nullptr;rs_fold::release_backing(retired);
+  destination.attempted_=true;destination.storage_=ogi::move(staged.storage_);
+  s.current.storage_.clear();
   s.progress.phase=rs_spr_descent_session_phase::finished;report=s.progress;err={};return true;
 }
 }

@@ -1,7 +1,7 @@
 #include "rs_fold_internal.hpp"
 
 namespace ogi_phylo {
-rs_form_ref rs_fold::root_form() const noexcept{return usable()?rs_form_ref{storage_,storage_->root_}:rs_form_ref{};}
+rs_form_ref rs_fold::root_form() const noexcept{return usable()?rs_form_ref{storage_.get(),storage_->root_}:rs_form_ref{};}
 bool rs_fold::form_view(rs_form_ref ref,rs_form_view& out,error& err) const noexcept {
   const auto* owner=static_cast<const backing*>(ref.owner_);
   if(!owner||!owner->ready_||ref.id_>=owner->nodes_.size())return fail(err,errc::invalid_graph,0,"invalid borrowed RS form reference");
@@ -63,8 +63,8 @@ bool rs_fold::union_from(const rs_fold& left,const rs_fold& right,const load_opt
     report.work=report.compatibility.work;
     if(!report.compatibility.compatible)return fail(err,errc::unsupported,0,"RS root union requires compatible names, references, masks and policy");
     if(left.shares_backing(right)||left.observations().leaf_count()==1){
-      if(left.storage_->references_==__UINT64_MAX__)return fail(err,errc::overflow,0,"RS union shared reference count overflows");
-      ++left.storage_->references_;storage_=left.storage_;report.shared_fast_path=true;
+      if(!storage_.try_share_from(left.storage_))return fail(err,errc::overflow,0,"RS union shared reference count overflows");
+      report.shared_fast_path=true;
       report.parent_depth=storage_->depth_;report.root_partitions=storage_->metrics_.root_partitions;
       report.root_slots=storage_->metrics_.root_slots;report.root_alternatives=storage_->metrics_.root_alternatives;return true;
     }
@@ -75,7 +75,7 @@ bool rs_fold::union_from(const rs_fold& left,const rs_fold& right,const load_opt
        output.memory==left.storage_->observation_owner_->memory_||output.memory==right.storage_->observation_owner_->memory_)
       return fail(err,errc::invalid_graph,0,"RS union needs a distinct private output budget");
     auto* allocation=output.memory->allocate(sizeof(backing),err);if(!allocation)return false;
-    storage_=::new(allocation) backing{};storage_->memory_=output.memory;storage_->union_root_=true;
+    storage_.reset_adopt(::new(allocation) backing{});storage_->memory_=output.memory;storage_->union_root_=true;
     storage_->depth_=depth;storage_->observation_owner_=left.storage_->observation_owner_;
     storage_->force_collisions_=left.storage_->force_collisions_||right.storage_->force_collisions_;
     storage_->nodes_=buffer<rs_fold_node>{*output.memory};storage_->partitions_=buffer<rs_fold_partition>{*output.memory};
@@ -143,7 +143,7 @@ bool rs_fold::union_from(const rs_fold& left,const rs_fold& right,const load_opt
            !storage_->slots_.push({{},first,storage_->qualified_alternatives_.size()-first},err))return false;
       }
       const auto id=storage_->partitions_.size();
-      if(!storage_->partitions_.push({begin,part.slot_count},err)||!storage_->root_partitions_.push({storage_,id},err))return false;
+      if(!storage_->partitions_.push({begin,part.slot_count},err)||!storage_->root_partitions_.push({storage_.get(),id},err))return false;
       return true;
     };
     if(rv.partition_count>__SIZE_MAX__)return fail(err,errc::overflow,0,"RS root partition span overflows");
@@ -182,8 +182,10 @@ bool rs_fold::union_from(const rs_fold& left,const rs_fold& right,const load_opt
     }
     if(left.storage_->references_==__UINT64_MAX__||right.storage_->references_==__UINT64_MAX__)
       return fail(err,errc::overflow,0,"RS union parent reference count overflows");
-    ++left.storage_->references_;++right.storage_->references_;
-    storage_->parents_[0]=left.storage_;storage_->parents_[1]=right.storage_;storage_->root_=0;
+    backing_owner left_parent,right_parent;
+    if(!left_parent.try_share_from(left.storage_)||!right_parent.try_share_from(right.storage_))
+      return fail(err,errc::overflow,0,"RS union parent reference count overflows");
+    storage_->parents_[0]=ogi::move(left_parent);storage_->parents_[1]=ogi::move(right_parent);storage_->root_=0;
     storage_->nodes_[0].partition_count=storage_->root_partitions_.size();
     storage_->metrics_.normalization=left.metrics().normalization==right.metrics().normalization?
       left.metrics().normalization:rs_normalization::explicit_binary;

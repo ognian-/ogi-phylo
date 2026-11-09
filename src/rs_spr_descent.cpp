@@ -73,7 +73,7 @@ rs_spr_descent_outcome rs_fold::spr_descent_from(const rs_fold& source,const loa
   rs_fold current{};
   if(!current.share_from(source,err))return unavailable();
   const auto publish=[&](outcome result,stop reason) noexcept {
-    storage_=current.storage_;current.storage_=nullptr;
+    storage_=ogi::move(current.storage_);
     report.outcome=result;report.status=result==outcome::retained_incomplete?rs_status::incomplete:rs_status::complete;
     report.stop=reason;report.retained=true;report.retained_is_seed=report.improvements==0;
     report.retained_budget=budget;report.score=current_score;report.ua_score=current_ua;
@@ -126,8 +126,7 @@ rs_spr_descent_outcome rs_fold::spr_descent_from(const rs_fold& source,const loa
     if(!descent_add(report.sweeps_completed,1,err))return unavailable();
     if(step.improved){
       if(!descent_add(report.improvements,1,err))return unavailable();
-      auto* displaced=current.storage_;current.storage_=next.storage_;next.storage_=nullptr;
-      release_backing(displaced);budget=next_budget;current_score=step.score;current_ua=step.ua_score;
+      current.storage_=ogi::move(next.storage_);budget=next_budget;current_score=step.score;current_ua=step.ua_score;
     }else if(step.ua_score!=current_ua||(!step.plateau&&!step.no_eligible)||step.plateau==step.no_eligible){
       fail(err,errc::invalid_graph,report.sweeps_attempted,"RS SPR descent unchanged sweep certificate disagrees");return unavailable();
     }

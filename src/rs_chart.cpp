@@ -748,11 +748,12 @@ struct version {
     return work.take(0);
   }
 };
-bool retain(version* value) noexcept {return !value||ogi::confined_ref_count_ops::try_retain(value->refs);}
-void release(version*& value) noexcept {
-  if(!value)return;
-  auto* old=ogi::exchange(value,nullptr);if(!ogi::confined_ref_count_ops::release_last(old->refs))return;
-  auto& memory=old->memory;old->~version();memory.deallocate(old);
+bool version_policy::try_retain(version* value) noexcept {
+  return ogi::confined_ref_count_ops::try_retain(value->refs);
+}
+void version_policy::release(version* value) noexcept {
+  if(!ogi::confined_ref_count_ops::release_last(value->refs))return;
+  auto& memory=value->memory;value->~version();memory.deallocate(value);
 }
 void describe(const version& value,rs_chart_builder_metrics& report) noexcept {
   report={value.cfg.number,value.cfg.donors,value.cuts.size(),value.binding.partitions.size(),value.binding.options.size(),
@@ -788,13 +789,13 @@ bool lineage(version& value,uint64_t initial,uint64_t number,const rs_chart_buil
 void restore_ceiling(version& value,rs_part_family_limits limits) noexcept {
   value.cfg.limits=limits;value.cfg.limits.kernel.cancellation={};
 }
-bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,size_t count,const uint64_t* supplied_aliases,
+bool create(version_owner& out,const rs_fold& carrier,const rs_fold* const* donors,size_t count,const uint64_t* supplied_aliases,
     rs_chart_band band,memory_budget& memory,memory_budget& query,rs_part_family_limits limits,
     rs_chart_builder_update_metrics& report,error& err) noexcept {
   rs_envelope_limits allowance{.work=limits.kernel.work,.max_classes=limits.kernel.max_classes,
     .tile_classes=limits.kernel.tile_classes,.cancellation=limits.kernel.cancellation,.retain_rows=false};
   meter work{allowance,report.work,report.cancelled,err};copy_scope copies{memory,query,report};
-  version* staged{};
+  version_owner staged{};
   const bool ready=[&]() noexcept {
     {
       phase_scope phase{report.work,report.compatibility_work};
@@ -811,7 +812,7 @@ bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,si
     {
       phase_scope phase{report.work,report.control_work};if(!work.take(2))return false;
       auto* allocation=memory.allocate(sizeof(version),err);if(!allocation)return false;
-      staged=::new(allocation) version{memory};
+      staged.reset_adopt(::new(allocation) version{memory});
       staged->cfg={band,limits,count,count,1,memory.limit()};staged->cfg.limits.kernel.cancellation={};
       if(!staged->pins.reserve(count+1,err)||!staged->ordered.reserve(count+1,err)||!staged->aliases.resize(count+1,err))return false;
     }
@@ -877,10 +878,10 @@ bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,si
     {phase_scope phase{report.work,report.control_work};if(!work.take())return false;}
     return true;
   }();
-  if(!ready){release(staged);return false;}
-  out=staged;return true;
+  if(!ready){staged.clear();return false;}
+  out=ogi::move(staged);return true;
 }
-bool append(version*& out,const version& previous,const rs_fold& incoming,memory_budget& query,rs_context_limits requested,
+bool append(version_owner& out,const version& previous,const rs_fold& incoming,memory_budget& query,rs_context_limits requested,
     rs_chart_builder_update_metrics& report,error& err) noexcept {
   auto limits=requested;
   if(limits.work.max_work>previous.cfg.limits.kernel.work.max_work)limits.work=previous.cfg.limits.kernel.work;
@@ -889,7 +890,7 @@ bool append(version*& out,const version& previous,const rs_fold& incoming,memory
   rs_envelope_limits allowance{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,
     .cancellation=limits.cancellation,.retain_rows=false};
   meter work{allowance,report.work,report.cancelled,err};copy_scope copies{previous.memory,query,report};
-  source_owner* added{};version* staged{};
+  source_owner* added{};version_owner staged{};
   const bool ready=[&]() noexcept {
     {
       phase_scope phase{report.work,report.compatibility_work};if(!work.take())return false;
@@ -971,7 +972,7 @@ bool append(version*& out,const version& previous,const rs_fold& incoming,memory
       phase_scope phase{report.work,report.control_work};if(!work.take(2))return false;
       uint64_t next{};if(!checked_add(previous.cfg.number,1,next))return fail(err,errc::overflow,0,"retained chart version overflows");
       auto* allocation=previous.memory.allocate(sizeof(version),err);if(!allocation)return false;
-      staged=::new(allocation) version{previous.memory};staged->cfg=previous.cfg;
+      staged.reset_adopt(::new(allocation) version{previous.memory});staged->cfg=previous.cfg;
       staged->cfg.number=next;++staged->cfg.donors;
       if(!staged->pins.reserve(previous.pins.size()+1,err)||!staged->ordered.reserve(previous.ordered.size()+1,err)||
          !staged->aliases.resize(previous.aliases.size()+1,err)||!staged->cuts.resize(previous.cuts.size(),err)||
@@ -1041,8 +1042,8 @@ bool append(version*& out,const version& previous,const rs_fold& incoming,memory
     report.source_added=report.changed=true;report.domain_grew=report.changed_ports!=0;return true;
   }();
   drop_source(added);
-  if(!ready){release(staged);return false;}
-  out=staged;return true;
+  if(!ready){staged.clear();return false;}
+  out=ogi::move(staged);return true;
 }
 // Flatten/link already compiled immutable records into one private mutable
 // conditioning query. This copies records; it never walks donor subtrees or
@@ -1525,7 +1526,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
       bounds.stop_error=err;err={};bounds.outcome=rs_scaffold_outcome::retained_incomplete;
       bounds.equal_bounds=bounds.lower_bound_available&&bounds.lower_bound==bounds.upper_bound;
     }else{
-      rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+      destination.storage_.clear();
       bounds.outcome=rs_scaffold_outcome::unavailable;
       bounds.witness_verified=bounds.requested_complete=bounds.returned_identity=bounds.equal_bounds=false;
       bounds.upper_bound=bounds.lower_bound=bounds.fixed_total=0;bounds.lower_bound_available=bounds.fixed_complete=false;
@@ -1731,7 +1732,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
        !add(bounds.topology_copy_bytes,seed_emission.topology_copy_bytes,err)||!seeded)return false;
     bounds.verification=bounds.seed_verification;
     if(!copied(query_memory,sizeof(rs_score_metrics),bounds,err))return false;
-    destination.storage_=seed.storage_;seed.storage_=nullptr;
+    destination.storage_=ogi::move(seed.storage_);
     bounds.upper_bound=bounds.verification.score;bounds.witness_verified=bounds.returned_identity=true;
     bounds.requested_complete=bounds.requested_identity;
     if(!work.take(0))return false;
@@ -1863,7 +1864,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
         for(auto& row:trace->domain.parts){row.returned_partition=row.requested.partition;row.returned_left=row.requested.left;row.returned_right=row.requested.right;}
         trace->domain.copy_bytes=trace_selected_copy;trace->domain.memory->note_copy(trace_return_copy);
       }
-      auto* retired=destination.storage_;destination.storage_=selected.storage_;selected.storage_=nullptr;rs_fold::release_backing(retired);
+      destination.storage_=ogi::move(selected.storage_);
       bounds.verification=bounds.selected_verification;bounds.source_copy_bytes=next_copy;query_memory.note_copy(sizeof(rs_score_metrics));
       report.source_copy_bytes=total_copy;if(trace)trace->copy_bytes=total_trace_copy;
       bounds.upper_bound=bounds.verification.score;bounds.returned_identity=false;bounds.requested_complete=true;
@@ -1888,7 +1889,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
         }else{
           result.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
           result.outcome=rs_scaffold_outcome::unavailable;result.stop=rs_chart_optimize_stop::invalid;result.stop_error=err;
-          rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+          destination.storage_.clear();
           result.witness_verified=result.returned_identity=result.lower_bound_available=false;
           result.lower_bound=result.upper_bound=0;result.verification={};result.selected_derivation_available=false;
         }
@@ -1963,7 +1964,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
         }else{
           result.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
           result.outcome=rs_scaffold_outcome::unavailable;result.stop_error=err;
-          rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+          destination.storage_.clear();
           result.witness_verified=result.returned_prefix_witness=false;result.global_upper_bound=result.global_ua_score=0;
           result.prefix_lower_bound_available=result.prefix_refuted=false;result.prefix_lower_bound=0;
         }
@@ -2115,7 +2116,7 @@ rs_scaffold_outcome rs_part_family::chart_selected(const rs_fold& carrier,const 
           }else{
             fanout.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
             fanout.outcome=rs_scaffold_outcome::unavailable;fanout.stop_error=err;
-            rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+            destination.storage_.clear();
             fanout.witness_verified=false;fanout.global_upper_bound=fanout.global_ua_score=0;
           }
         };
@@ -2270,7 +2271,7 @@ bool rs_chart_session_detail::batch::run(uint64_t quota,uint64_t& complete_prefi
         }else{
           result.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
           result.outcome=rs_scaffold_outcome::unavailable;result.stop=rs_chart_optimize_stop::invalid;result.stop_error=err;
-          rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+          destination.storage_.clear();
           result.witness_verified=result.returned_identity=result.lower_bound_available=false;
           result.lower_bound=result.upper_bound=0;result.verification={};result.selected_derivation_available=false;
         }
@@ -2451,7 +2452,7 @@ bool rs_chart_session_detail::batch::run(uint64_t quota,uint64_t& complete_prefi
             for(size_t p=0;p<bound.ports.size();++p)resident->incumbent[p]=bound.ports[p].requested;
             resident->role=resident->role==1?2:1;
           }
-          auto* retired=destination.storage_;destination.storage_=candidate.storage_;candidate.storage_=nullptr;rs_fold::release_backing(retired);
+          destination.storage_=ogi::move(candidate.storage_);
           result.verification=verification;result.upper_bound=verification.score;result.returned_identity=false;
           result.selected_derivation=row.prefix_ordinal;result.selected_derivation_available=row.prefix_ordinal_available;
           ++result.improvements;result.improved=true;return true;
@@ -2482,7 +2483,7 @@ bool rs_chart_session_detail::core::initialize(rs_chart_band band,error& err,ogi
       result.lower_bound=initial.lower_bound;result.lower_bound_available=initial.lower_bound_available;
     }
     if(!request.refresh(err)||result.outcome==rs_scaffold_outcome::unavailable){
-      if(result.witness_verified){rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;}
+      if(result.witness_verified){destination.storage_.clear();}
       result.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
       result.outcome=rs_scaffold_outcome::unavailable;result.stop_error=err;result.witness_verified=result.returned_identity=false;
       result.upper_bound=result.lower_bound=0;result.lower_bound_available=result.selected_derivation_available=false;result.verification={};
@@ -2669,7 +2670,7 @@ rs_scaffold_outcome rs_part_family::chart_optimize_selected(const rs_fold& carri
       report.lower_bound=initial.lower_bound;report.lower_bound_available=initial.lower_bound_available;
     }
     if(!request.refresh(err)||report.outcome==rs_scaffold_outcome::unavailable){
-      if(report.witness_verified){rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;}
+      if(report.witness_verified){destination.storage_.clear();}
       report.status=err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
       report.outcome=rs_scaffold_outcome::unavailable;report.stop_error=err;report.witness_verified=report.returned_identity=false;
       report.upper_bound=report.lower_bound=0;report.lower_bound_available=report.selected_derivation_available=false;report.verification={};
@@ -2707,7 +2708,7 @@ rs_scaffold_outcome rs_part_family::chart_prefix_selected(const rs_fold& carrier
     report.witness_verified=initial.witness_verified;
     if(initial.witness_verified){report.global_upper_bound=initial.verification.score;report.global_ua_score=initial.verification.ua_score;}
     if(!request.refresh(err)){
-      if(report.witness_verified){rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;}
+      if(report.witness_verified){destination.storage_.clear();}
       report.status=rs_status::invalid;report.outcome=rs_scaffold_outcome::unavailable;report.stop_error=err;
       report.witness_verified=false;report.global_upper_bound=report.global_ua_score=0;
     }
@@ -2743,7 +2744,7 @@ rs_scaffold_outcome rs_part_family::chart_fanout_selected(const rs_fold& carrier
     if(report.outcome==rs_scaffold_outcome::retained_incomplete)
       report.stop=report.cancelled?rs_chart_fanout_stop::cancelled:rs_chart_fanout_stop::resource_limit;
     if(!request.refresh(err)){
-      if(report.witness_verified){rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;}
+      if(report.witness_verified){destination.storage_.clear();}
       report.status=rs_status::invalid;report.outcome=rs_scaffold_outcome::unavailable;report.stop_error=err;
       report.witness_verified=false;report.global_upper_bound=report.global_ua_score=0;
     }
@@ -2874,13 +2875,12 @@ struct version {
     for(auto*& p:pins)rs_chart_builder_detail::drop_source(p);
     }
 };
-void release(version*& p) noexcept {
-  if(!p)return;
-  auto* old=ogi::exchange(p,nullptr);
-  if(!ogi::confined_ref_count_ops::release_last(old->refs))return;
-  auto& m=old->memory;
-  old->~version();
-  m.deallocate(old);
+bool version_policy::try_retain(version* value) noexcept {
+  return ogi::confined_ref_count_ops::try_retain(value->refs);
+}
+void version_policy::release(version* value) noexcept {
+  if(!ogi::confined_ref_count_ops::release_last(value->refs))return;
+  auto& memory=value->memory;value->~version();memory.deallocate(value);
 }
 bool uses_budget(const version& v,const memory_budget* m) noexcept {
   if(m==&v.memory)return true;
@@ -2904,11 +2904,11 @@ bool io_sources(const rs_fold& carrier,const rs_fold* const* donors,size_t n,
   return true;
 }
 namespace {
-bool allocate_version(version*& out,memory_budget& m,meter& work) noexcept {
+bool allocate_version(version_owner& out,memory_budget& m,meter& work) noexcept {
   if(!work.take(2))return false;
   void* p=m.allocate(sizeof(version),work.err);
   if(!p)return false;
-  out=::new(p) version{m};
+  out.reset_adopt(::new(p) version{m});
   return true;
 }
 bool index_source(version& v,const rs_fold& input,source_owner*& out,meter& work,copy_scope& copies) noexcept {
@@ -3288,7 +3288,7 @@ bool compatible(const rs_fold& carrier,const rs_fold& donor,memory_budget& query
   if(!rs_chart_builder_detail::absorb(work,r.work)||!ok||!work.take(0))return false;
   return r.compatible||fail(work.err,errc::unsupported,0,"conditional chart observations or policy differ");
 }
-bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,size_t n,
+bool create(version_owner& out,const rs_fold& carrier,const rs_fold* const* donors,size_t n,
     const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,const uint64_t* aliases,
     memory_budget& memory,memory_budget& query,rs_part_family_limits limits,
     rs_conditional_chart_update_metrics& report,error& err,const saved_plan* saved=nullptr) noexcept {
@@ -3299,7 +3299,7 @@ bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,si
   meter work{allowance,r.work,r.cancelled,err};
   copy_scope copies{memory,query,r};
   normalization_scope normalization{report};
-  version* v{};
+  version_owner v{};
   const bool ok=[&]() noexcept {
     if(n>limits.max_sources||!limits.kernel.tile_classes||!limits.max_options||!limits.max_derivations||
        !carrier.observations().class_count()||carrier.observations().class_count()>limits.kernel.max_classes)
@@ -3385,12 +3385,12 @@ bool create(version*& out,const rs_fold& carrier,const rs_fold* const* donors,si
       }
     return work.take(0);
   }();
-  if(!ok){release(v);
+  if(!ok){v.clear();
   return false;
-  }out=v;
+  }out=ogi::move(v);
   return true;
 }
-bool append(version*& out,const version& old,const rs_fold& incoming,memory_budget& query,
+bool append(version_owner& out,const version& old,const rs_fold& incoming,memory_budget& query,
     rs_context_limits requested,rs_conditional_chart_update_metrics& report,error& err,
     const rs_part_family_limits* policy=nullptr) noexcept {
   auto limits=requested;
@@ -3403,7 +3403,7 @@ bool append(version*& out,const version& old,const rs_fold& incoming,memory_budg
   meter work{allowance,r.work,r.cancelled,err};
   copy_scope copies{old.memory,query,r};
   normalization_scope normalization{report};
-  version* v{};
+  version_owner v{};
   source_owner* incoming_owner{};
   const bool ok=[&]() noexcept {
     {phase_scope phase{r.work,r.compatibility_work};
@@ -3501,11 +3501,11 @@ bool append(version*& out,const version& old,const rs_fold& incoming,memory_budg
     return work.take(0);
   }();
   rs_chart_builder_detail::drop_source(incoming_owner);
-  if(!ok){release(v);
+  if(!ok){v.clear();
   return false;
   }
   if(v)v->cfg.limits=old.cfg.limits;
-  out=v;
+  out=ogi::move(v);
   return true;
 }
 }
@@ -3863,7 +3863,7 @@ struct search {
   memory_budget& alternate;
   memory_budget& domain;
   memory_budget& query;
-  version* model{};
+  version_owner model{};
   output_configuration output{};
   rs_chart_session_limits limits{};
   projection projected;
@@ -3879,7 +3879,10 @@ struct search {
   search(memory_budget& p,memory_budget& a,memory_budget& d,memory_budget& q) noexcept
     :primary{p},alternate{a},domain{d},query{q},projected{q},plane{q,true},inside{q,true},frames{q,true},committed_frames{q,true},last{q,true},incumbent{q,true},choices{q,true},staged_prefix{q,true},
      query_copies{q.tracked_copy_bytes()},primary_copies{p.tracked_copy_bytes()},alternate_copies{a.tracked_copy_bytes()}{}
-  ~search(){release(model);
+  ~search(){
+    // Retire the version pin before projection/frame/witness members, matching
+    // the original explicit destructor-body phase.
+    model.clear();
   }
   load_options options(uint64_t role) noexcept {load_options o{};
   o.memory=role==1?&primary:&alternate;
@@ -3988,8 +3991,8 @@ bool prepare_search(search*& out,version& v,const load_options& primary,memory_b
   auto* s=::new(raw) search{*primary.memory,alternate,domain,query};
   uint64_t work_count=2;
   const bool ok=[&]() noexcept {
-    if(!ogi::confined_ref_count_ops::try_retain(v.refs))return fail(err,errc::resource_limit,0,"conditional version reference limit reached");
-    s->model=&v;
+    if(!version_policy::try_retain(&v))return fail(err,errc::resource_limit,0,"conditional version reference limit reached");
+    s->model.reset_adopt(&v);
     s->limits=limits;
     s->limits.family.kernel.cancellation={};
     s->output={primary.storage,primary.force_hash_collisions,primary.max_nodes,primary.max_edges};
@@ -4387,11 +4390,11 @@ bool rs_conditional_chart_detail::configuration_access::fork(const rs_conditiona
   auto& memory=from.state_->domain;
   void* raw=memory.allocate(sizeof(rs_conditional_chart_builder::state),err);if(!raw)return false;
   auto* state=::new(raw) rs_conditional_chart_builder::state{memory};
-  if(!ogi::confined_ref_count_ops::try_retain(from.state_->current->refs)){
+  if(!state->current.try_share_from(from.state_->current)){
     rs_conditional_chart_builder::state::discard(state);
     return fail(err,errc::resource_limit,0,"conditional staging reference limit reached");
   }
-  state->current=from.state_->current;memory.note_copy(sizeof(state->current));
+  memory.note_copy(sizeof(state->current));
   fresh.state_=state;fresh.memory_=&memory;return true;
 }
 void rs_conditional_chart_detail::configuration_access::exchange(rs_conditional_chart_builder& a,
@@ -4470,8 +4473,7 @@ bool rs_conditional_chart_detail::configuration_access::restore_ceiling(rs_condi
     return fail(err,errc::invalid_graph,0,"conditional prepublication ceiling changes compiled policy");
   current=limits;current.kernel.cancellation={};return true;
 }
-rs_conditional_chart_builder::state::~state(){rs_conditional_chart_detail::release(current);
-}
+rs_conditional_chart_builder::state::~state()=default;
 void rs_conditional_chart_builder::state::discard(state*& value) noexcept {
   if(!value)return;
   auto* old=ogi::exchange(value,nullptr);
@@ -4633,16 +4635,13 @@ bool rs_conditional_chart_detail::configuration_access::append_candidate(rs_cond
   report.before_active_words_available=report.after_active_words_available=before.active_words_available;
   report.mandatory_ports=before.mandatory_ports;
   report.optional_ports=before.optional_ports;
-  version* staged{};
-  if(!append(staged,old,source,query,limits,report,err,policy)){release(staged);
+  version_owner staged{};
+  if(!append(staged,old,source,query,limits,report,err,policy)){staged.clear();
   describe(old,before,err);
   report.update.after=before.owner;
   return false;
   }
-  if(staged){state_->current=staged;
-  auto* retired=&old;
-  release(retired);
-  }
+  if(staged)state_->current=ogi::move(staged);
   rs_conditional_chart_metrics after{};
   describe(*state_->current,after,err);
   report.update.after=after.owner;
@@ -4858,11 +4857,11 @@ bool rs_conditional_chart_session::state::prepare_restore(const rs_fold& carrier
   auto build=cfg.limits;
   build.kernel.work.max_work=limits.work.max_work-report.work;
   build.kernel.cancellation=limits.cancellation;
-  version* model{};
+  version_owner model{};
   rs_conditional_chart_update_metrics update{};
   const bool built=create(model,carrier,donors,n,plan,count,band,aliases,domain,query,build,update,err,&saved);
   report.cancelled=report.cancelled||update.update.cancelled;
-  if(!persistence_absorb(report,update.update.work,report.rebuild_work,limits,err)||!built){release(model);
+  if(!persistence_absorb(report,update.update.work,report.rebuild_work,limits,err)||!built){model.clear();
   return false;
   }
   model->cfg.limits=cfg.limits;
@@ -4870,10 +4869,10 @@ bool rs_conditional_chart_session::state::prepare_restore(const rs_fold& carrier
   model->cfg.domain_limit=cfg.domain_limit;
   if(!compatible_search_limits(*model,search_limits.family,err)){
     if(err.code==errc::resource_limit)err.code=errc::invalid_graph;
-    release(model);return false;
+    model.clear();return false;
   }
   void* raw=domain.allocate(sizeof(state),err);
-  if(!raw){release(model);
+  if(!raw){model.clear();
   return false;
   }auto* staged=::new(raw) state{*primary.memory,alternate,domain,query};
   auto preparation=search_limits;
@@ -4881,7 +4880,7 @@ bool rs_conditional_chart_session::state::prepare_restore(const rs_fold& carrier
   preparation.family.kernel.cancellation=limits.cancellation;
   rs_conditional_chart_search_metrics initialized{};
   const bool ready=prepare_search(staged->current,*model,primary,alternate,domain,query,preparation,initialized,err,limits.cancellation);
-  release(model);
+  model.clear();
   report.cancelled=report.cancelled||initialized.session.search.cancelled;
   if(!persistence_absorb(report,initialized.session.work,report.rebuild_work,limits,err)||!ready){discard(staged);
   return false;

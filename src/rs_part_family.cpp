@@ -877,7 +877,7 @@ bool rs_part_family::materialize_selected(display_finish finish,uint64_t partiti
   report.status=completed?rs_status::complete:part_failure(err);
   report.completed=report.materialized=completed;report.verified=completed&&finish==display_finish::owned_verified;
   if(!completed){
-    rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+    destination.storage_.clear();
     report.contextual_total=report.score=report.ua_score=0;report.verification.completed=false;
     report.verification.score=report.verification.ua_score=0;
     if(report.verification.prepared)report.verification.status=report.status;
@@ -1009,7 +1009,7 @@ bool rs_part_family::materialize_disjoint_selected(display_finish finish,const r
     return add(report.work,prefix,err)&&valid&&work.take(0);
   }();
   report.status=completed?rs_status::complete:part_failure(err);report.completed=completed;report.verified=completed&&finish==display_finish::owned_verified;
-  if(!completed){destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+  if(!completed){destination.attempted_=true;destination.storage_.clear();
     report.verification.completed=false;report.verification.score=report.verification.ua_score=0;
     if(report.verification.prepared)report.verification.status=report.status;}
   return completed;
@@ -1065,7 +1065,7 @@ bool rs_part_family::materialize_disjoint_display(const rs_part_family& second,c
     return add(report.work,prefix,err)&&valid&&work.take(0);
   }();
   report.status=completed?rs_status::complete:part_failure(err);report.completed=report.verified=completed;
-  if(!completed){destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+  if(!completed){destination.attempted_=true;destination.storage_.clear();
     report.verification.completed=false;report.verification.score=report.verification.ua_score=0;
     if(report.verification.prepared)report.verification.status=report.status;}
   return completed;
@@ -1191,7 +1191,7 @@ bool rs_part_family::optimize_disjoint_product(const rs_part_family* const (&fam
     report.score=upper;report.ua_score=upper_ua;report.selected_identity=!report.selected_derivation;report.improved=upper<report.baseline_total;return true;
   }();
   report.status=completed?rs_status::complete:part_failure(err);report.completed=report.optimal=report.verified=completed;
-  if(!completed){destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+  if(!completed){destination.attempted_=true;destination.storage_.clear();
     report.baseline_total=report.score=report.ua_score=0;report.selected_derivation=none;
     for(unsigned side=0;side<Count;++side){report.selected[side]={};report.selected_row[side]={};}
     report.selected_identity=report.improved=false;report.identity_verification.completed=report.verification.completed=false;
@@ -1254,7 +1254,7 @@ bool rs_part_family::prepare_and_optimize_disjoint_global_bnb(uint64_t b_cut,uin
   if(!completed){
     if(!b_preparation.prepared)b_preparation.status=part_failure(err);
     if(!c_preparation.prepared)c_preparation.status=part_failure(err);
-    destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+    destination.attempted_=true;destination.storage_.clear();
     report.status=part_failure(err);report.cancelled=report.cancelled||options.kernel.cancellation.stop_requested();
     report.completed=report.optimal=report.verified=report.selected_identity=report.improved=false;
     report.baseline_total=report.score=report.ua_score=0;report.selected_derivation=none;
@@ -1571,7 +1571,7 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
                   return fail(err,errc::invalid_graph,global,"RS global triple contextual/ORIGINAL whole TOTAL differs");
                 // Retain the new owned whole witness; the previous incumbent
                 // retires here, with its old/new overlap charged to output.
-                auto* old=incumbent.storage_;incumbent.storage_=witness.storage_;witness.storage_=old;
+                ogi::swap(incumbent.storage_,witness.storage_);
                 upper=verified.verification.score;upper_ua=verified.verification.ua_score;
                 for(unsigned side=0;side<3;++side)report.selected[side]=choice[side];
                 report.selected_derivation=global;if(!add(report.incumbents_verified,1,err))return false;
@@ -1622,7 +1622,7 @@ bool rs_part_family::optimize_disjoint_global_selected(global_origins origins,co
   if(counted)phases.control_work=report.work-phase_sum;
   report.candidate_work=phases.candidate_score_work;
   report.status=completed?rs_status::complete:part_failure(err);report.completed=report.optimal=report.verified=completed;
-  if(!completed){destination.attempted_=true;rs_fold::release_backing(destination.storage_);destination.storage_=nullptr;
+  if(!completed){destination.attempted_=true;destination.storage_.clear();
     report.baseline_total=report.score=report.ua_score=0;report.selected_derivation=none;report.selected_identity=report.improved=false;
     for(unsigned side=0;side<3;++side){report.selected[side]={};report.selected_row[side]={};}
     report.identity_verification.completed=report.verification.completed=false;
@@ -2559,7 +2559,7 @@ bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination
   report.completed=report.optimal=completed;report.verified=completed&&owned;
   report.cancelled=report.cancelled||report.final_display.cancelled;
   if(!completed){
-    if(owned){destination->attempted_=true;rs_fold::release_backing(destination->storage_);destination->storage_=nullptr;}
+    if(owned){destination->attempted_=true;destination->storage_.clear();}
     report.baseline_total=report.score=report.ua_score=0;report.selected_derivation=none;report.choices[0]=report.choices[1]=0;
     report.selected_partition=none;report.selected_partition_derivation=0;
     report.selected_identity=report.improved=false;

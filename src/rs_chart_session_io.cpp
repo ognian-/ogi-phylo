@@ -706,7 +706,7 @@ bool rs_chart_session::restore(const rs_fold& carrier,const rs_fold* const* dono
   if(!checked_mul(ports,2,controls)||!meter.take(controls,report.structure_work))return false;
   // Discard the preparation identity before rebuilding the saved incumbent.
   // Its owned observation pin remains in the exact source snapshot.
-  auto* identity=s.incumbent.storage_;s.incumbent.storage_=nullptr;rs_fold::release_backing(identity);
+  s.incumbent.storage_.clear();
   load_options output{};output.memory=role==1?&s.primary:&s.alternate;output.storage=s.output.storage;
   output.force_hash_collisions=s.output.force_hash_collisions;output.max_nodes=s.output.max_nodes;output.max_edges=s.output.max_edges;
   rs_fold reconstructed{};rs_score_metrics verification{};uint64_t verification_work{};
@@ -715,7 +715,7 @@ bool rs_chart_session::restore(const rs_fold& carrier,const rs_fold* const* dono
   if(!meter.absorb(verification_work,report.verification_work)||!verified)return false;
   if(!verification.completed||verification.score!=total||verification.ua_score!=ua)
     return fail(err,errc::malformed,total,"RS chart reconstructed incumbent fails fresh whole TOTAL/UA verification");
-  s.incumbent.storage_=reconstructed.storage_;reconstructed.storage_=nullptr;
+  s.incumbent.storage_=ogi::move(reconstructed.storage_);
   auto frozen=config.limits;frozen.family.kernel.work.max_work-=saved.admission_work;frozen.family.kernel.cancellation={};
   if(!checked_mul(ports,16,controls)||!checked_add(controls,1,controls)||!meter.take(controls,report.structure_work))return false;
   // materialize changes temporary requested coordinates. Restore the saved

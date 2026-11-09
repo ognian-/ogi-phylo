@@ -10,7 +10,7 @@ void rs_chart_session::state::retire_domain() noexcept {
   for(auto* source:sources){source->~rs_fold();domain.deallocate(source);}
   sources=buffer<rs_fold*>{domain,true};aliases=buffer<uint64_t>{domain,true};
   qualified=buffer<const rs_fold*>{domain,true};
-  rs_chart_builder_detail::release(compiled);
+  compiled.clear();
 }
 bool rs_chart_session::state::synchronize(error& err) noexcept {
   if(!checked_add(progress.admission_work,progress.search.work,progress.work)||progress.work>limits.family.kernel.work.max_work)
@@ -81,10 +81,10 @@ bool rs_chart_session::begin_impl(const rs_fold& carrier,const rs_fold* const* d
   }
   auto* allocation=domain.allocate(sizeof(state),err);if(!allocation)return false;
   memory_=&domain;state_=::new(allocation) state{*primary.memory,alternate,domain,query};auto& s=*state_;
-  if(!rs_chart_builder_detail::retain(compiled)){
+  if(compiled&&!rs_chart_builder_detail::version_policy::try_retain(compiled)){
     reset();return fail(err,errc::resource_limit,0,"RS chart version reference limit reached");
   }
-  s.compiled=compiled;
+  s.compiled.reset_adopt(compiled);
   s.output={primary.storage,primary.force_hash_collisions,primary.max_nodes,primary.max_edges};s.band=band;
   s.limits=limits;s.limits.family.kernel.cancellation={};
   bool cancelled{};
@@ -187,8 +187,8 @@ bool rs_chart_session::finish(rs_fold& destination,rs_chart_session_metrics& rep
     search.cancelled=true;search.stop=rs_chart_optimize_stop::cancelled;
     search.stop_error={errc::resource_limit,search.work,"RS chart session finished after cancellation with a verified incumbent"};
   }
-  s.retire_domain();destination.attempted_=true;destination.storage_=staged.storage_;staged.storage_=nullptr;
-  auto* retired=s.incumbent.storage_;s.incumbent.storage_=nullptr;rs_fold::release_backing(retired);
+  s.retire_domain();destination.attempted_=true;destination.storage_=ogi::move(staged.storage_);
+  s.incumbent.storage_.clear();
   s.progress.phase=rs_chart_session_phase::finished;s.progress.next_depth=s.progress.next_ordinal=0;
   report=s.progress;err={};return true;
 }

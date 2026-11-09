@@ -3,6 +3,7 @@
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi_phylo/leaf_set.hpp>
 #include <ogi/coro/stop_token.hpp>
+#include <ogi/intrusive_owner.hpp>
 
 namespace ogi_phylo {
 namespace rs_locus_trajectory_detail {struct access;}
@@ -286,9 +287,13 @@ class rs_fold {
       uint64_t first_class,uint64_t count,uint64_t stride,buffer<rs_envelope_detail::message>&,
       buffer<rs_envelope_detail::cost_row>&,rs_envelope_detail::meter&,uint64_t& node_class_cells) const noexcept;
   struct backing;
-  static void release_backing(backing*) noexcept;
+  struct backing_policy {
+    static bool try_retain(backing*) noexcept;
+    static void release(backing*) noexcept;
+  };
+  using backing_owner=ogi::intrusive_owner<backing,backing_policy>;
   bool fixed_storage() const noexcept;
-  backing* storage_{};
+  backing_owner storage_{};
   // Empty accessors keep safe unavailable records without dynamic singletons;
   // these default objects allocate no payload.
   rs_tree unavailable_observations_{};

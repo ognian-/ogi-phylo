@@ -15,8 +15,8 @@ bool rs_fold::materialize_context_choice(const rs_fold& carrier,uint64_t cut,con
       return fail(err,errc::invalid_graph,0,"RS contextual materialization aliases a source budget");
     return true;
   };
-  if(!guard(carrier.storage_)||!guard(carrier.storage_->observation_owner_)||
-     !guard(candidate.storage_)||!guard(candidate.storage_->observation_owner_))return false;
+  if(!guard(carrier.storage_.get())||!guard(carrier.storage_->observation_owner_)||
+     !guard(candidate.storage_.get())||!guard(candidate.storage_->observation_owner_))return false;
   // Resolve only the declared candidate ROOT partition/slot and listed ordinal.
   // Ordinal0 is identity; other ordinals are the listed index plus1.
   if(!work.take())return false;
@@ -41,7 +41,7 @@ bool rs_fold::materialize_context_choice(const rs_fold& carrier,uint64_t cut,con
   for(size_t id=0;id<selected.nodes.size();++id){
     if(!work.take())return false;
     auto current=selected.nodes[id];
-    if(selected_candidate&&!current.candidate&&current.ref.owner_==carrier.storage_&&current.ref.id_==cut){
+    if(selected_candidate&&!current.candidate&&current.ref.owner_==carrier.storage_.get()&&current.ref.id_==cut){
       current.ref=replacement;current.candidate=true;++replacements;
       if(replacements!=1)return fail(err,errc::invalid_graph,cut,"RS contextual cut occurs more than once");
     }

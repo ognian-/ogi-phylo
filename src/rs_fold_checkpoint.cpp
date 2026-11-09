@@ -66,8 +66,8 @@ bool rs_fold::initialize_checkpoint(const graph& source,const load_options& opti
 }
 bool rs_fold::share_checkpoint_observations(const rs_fold& carrier,memory_budget& query,
     const rs_checkpoint_limits& limits,uint64_t& work,bool& cancelled,error& err) noexcept {
-  if(!fixed_storage()||!carrier.fixed_storage()||storage_==carrier.storage_||
-     storage_->references_!=1||storage_->observation_owner_!=storage_||
+  if(!fixed_storage()||!carrier.fixed_storage()||storage_.get()==carrier.storage_.get()||
+     storage_->references_!=1||storage_->observation_owner_!=storage_.get()||
      storage_->parents_[0]||storage_->parents_[1]||storage_->depth_)
     return fail(err,errc::invalid_graph,0,"RS restored donor observation sharing needs a private fixed owner");
   auto* shared=carrier.storage_->observation_owner_;
@@ -131,7 +131,9 @@ bool rs_fold::share_checkpoint_observations(const rs_fold& carrier,memory_budget
   // No fallible operation follows this private exchange. The donor keeps its
   // exact topology, form IDs, child order, normalization and clade records.
   // Retiring the duplicate before the next source bounds constructor overlap.
-  ++shared->references_;storage_->parents_[0]=shared;storage_->observation_owner_=shared;
+  if(!backing_policy::try_retain(shared))
+    return fail(err,errc::overflow,0,"RS restored observation reference count overflows");
+  storage_->parents_[0].reset_adopt(shared);storage_->observation_owner_=shared;
   storage_->depth_=1;storage_->metrics_.direct_parents=1;storage_->metrics_.parent_depth=1;
   storage_->metrics_.observations=shared->metrics_.observations;
   storage_->observations_.~rs_tree();::new(&storage_->observations_) rs_tree{};

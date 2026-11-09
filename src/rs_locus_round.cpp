@@ -792,7 +792,7 @@ bool rs_fold::spr_locus_selected_from(const rs_fold& source,uint64_t anchor,uint
   if(!completed){
     report.status=err.code==errc::resource_limit?rs_status::incomplete:
       err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
-    release_backing(storage_);storage_=nullptr;report.score=report.ua_score=0;
+    storage_.clear();report.score=report.ua_score=0;
     report.completed=report.no_eligible=report.verified=report.materialized=false;
     report.verification.completed=false;report.verification.score=report.verification.ua_score=0;
     if(report.verification.prepared)report.verification.status=report.status;
@@ -948,7 +948,7 @@ bool rs_fold::spr_locus_preserving_materialize_from(const rs_locus_protection& p
   }();
   report.work=base.work;base.final_rng_state=rng_state;
   if(!completed){
-    release_backing(storage_);storage_=nullptr;
+    storage_.clear();
     report.raw_empty=report.no_preserving_pair=false;base.no_eligible=base.materialized=false;
   }
   base.completed=report.completed=completed;

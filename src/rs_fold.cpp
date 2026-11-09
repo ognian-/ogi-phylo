@@ -1,6 +1,7 @@
 #include "rs_fold_internal.hpp"
 #include "rs_locus_trajectory_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
+#include <ogi/intrusive_ref_count.hpp>
 
 namespace ogi_phylo {
 memory_budget* rs_locus_trajectory_detail::access::backing_memory(const rs_fold& value) noexcept {
@@ -15,15 +16,18 @@ rs_status failure_status(const error& err) noexcept {
   return err.code==errc::resource_limit?rs_status::incomplete:err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
 }
 }
-rs_fold::~rs_fold(){
-  auto* owner=storage_;storage_=nullptr;release_backing(owner);
+rs_fold::~rs_fold(){storage_.clear();}
+bool rs_fold::backing_policy::try_retain(backing* owner) noexcept {
+  return ogi::confined_ref_count_ops::try_retain(owner->references_);
 }
-void rs_fold::release_backing(backing* owner) noexcept {
-  if(!owner||--owner->references_)return;
-  auto* left=owner->parents_[0];auto* right=owner->parents_[1];
+void rs_fold::backing_policy::release(backing* owner) noexcept {
+  if(!ogi::confined_ref_count_ops::release_last(owner->references_))return;
+  // Child resources retire before either parent, in left/right order. Detach
+  // the handles so member destruction cannot release them early.
+  auto left=ogi::move(owner->parents_[0]);auto right=ogi::move(owner->parents_[1]);
   auto* memory=owner->memory_;owner->~backing();memory->deallocate(owner);
   // Union construction caps retained depth at64, independent of caller caps.
-  release_backing(left);release_backing(right);
+  left.clear();right.clear();
 }
 bool rs_fold::usable() const noexcept{return storage_&&storage_->ready_;}
 bool rs_fold::fixed_storage() const noexcept{return usable()&&!storage_->union_root_;}
@@ -34,14 +38,14 @@ uint64_t rs_fold::node_count() const noexcept{return fixed_storage()?storage_->n
 uint64_t rs_fold::partition_count() const noexcept{return fixed_storage()?storage_->partitions_.size():0;}
 uint64_t rs_fold::slot_count() const noexcept{return fixed_storage()?storage_->slots_.size():0;}
 uint64_t rs_fold::alternative_count() const noexcept{return fixed_storage()?storage_->alternatives_.size():0;}
-bool rs_fold::shares_backing(const rs_fold& other) const noexcept{return usable()&&other.usable()&&storage_==other.storage_;}
+bool rs_fold::shares_backing(const rs_fold& other) const noexcept{return usable()&&other.usable()&&storage_.get()==other.storage_.get();}
 uint64_t rs_fold::reference_count() const noexcept{return usable()?storage_->references_:0;}
 bool rs_fold::share_from(const rs_fold& source,error& err) noexcept {
   if(attempted_)return fail(err,errc::invalid_graph,0,"RS fold owner initialized twice");
   attempted_=true;
   if(!source.usable())return fail(err,errc::invalid_graph,0,"RS shared source is not ready");
-  if(source.storage_->references_==__UINT64_MAX__)return fail(err,errc::overflow,0,"RS immutable backing reference count overflows");
-  ++source.storage_->references_;storage_=source.storage_;return true;
+  if(!storage_.try_share_from(source.storage_))return fail(err,errc::overflow,0,"RS immutable backing reference count overflows");
+  return true;
 }
 const rs_fold_node* rs_fold::node(uint64_t id) const noexcept{return fixed_storage()&&id<storage_->nodes_.size()?&storage_->nodes_[size_t(id)]:nullptr;}
 const rs_fold_partition* rs_fold::partition(uint64_t id) const noexcept{return fixed_storage()&&id<storage_->partitions_.size()?&storage_->partitions_[size_t(id)]:nullptr;}
@@ -78,7 +82,7 @@ bool rs_fold::initialize(const graph& source,const load_options& options,rs_norm
   // final serial release, including when every named source slot has retired.
   auto* allocation=options.memory->allocate(sizeof(backing),err);
   if(!allocation){report.status=failure_status(err);return false;}
-  storage_=::new(allocation) backing{};storage_->memory_=options.memory;storage_->observation_owner_=storage_;storage_->force_collisions_=options.force_hash_collisions;
+  storage_.reset_adopt(::new(allocation) backing{});storage_->memory_=options.memory;storage_->observation_owner_=storage_.get();storage_->force_collisions_=options.force_hash_collisions;
   const bool completed=[&]() noexcept {
     if(!storage_->observations_.initialize(source,options,limits,report.observations,err)){report.work=report.observations.work;return false;}
     report.work=report.observations.work;storage_->memory_=options.memory;
@@ -230,7 +234,7 @@ bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_lim
   const auto different=[&](rs_compatibility reason) noexcept {report.reason=reason;report.compatible=false;return true;};
   const bool completed=[&]() noexcept {
     if(!take(1))return false;
-    if(storage_==other.storage_){report.compatible=true;report.reason=rs_compatibility::compatible;return true;}
+    if(storage_.get()==other.storage_.get()){report.compatible=true;report.reason=rs_compatibility::compatible;return true;}
     if(storage_->policy_!=other.storage_->policy_)return different(rs_compatibility::policy);
     const auto* left_owner=storage_->observation_owner_;const auto* right_owner=other.storage_->observation_owner_;
     const auto& left=left_owner->observations_;const auto& right=right_owner->observations_;

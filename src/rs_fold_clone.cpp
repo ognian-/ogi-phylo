@@ -16,7 +16,7 @@ bool rs_fold::detach_fixed_from(const rs_fold& source,const rs_materialize_detai
     rs_envelope_detail::meter emission{emission_limits,work,cancelled,err};rs_joint_metrics emitted{};
     if(!emit_fixed_tree(source,selected,output,query,emission,emitted,source.metrics().normalization,err))return false;
     auto* original=storage_->observation_owner_;
-    if(!original||original==storage_||storage_->parents_[0]!=original||storage_->parents_[1])
+    if(!original||original==storage_.get()||storage_->parents_[0].get()!=original||storage_->parents_[1])
       return fail(err,errc::invalid_graph,0,"RS detached fixed observation delegate differs");
     uint64_t observation_copies{};
     if(!storage_->observations_.clone_exact(original->observations_,*output.memory,limits.work,
@@ -36,9 +36,9 @@ bool rs_fold::detach_fixed_from(const rs_fold& source,const rs_materialize_detai
     if(!transfer.take(0))return false;
     // No alias to this private output has escaped. The old provider remains
     // pinned through every fallible copy; commit detachment only after them.
-    storage_->observation_owner_=storage_;storage_->parents_[0]=nullptr;
+    storage_->observation_owner_=storage_.get();
     storage_->depth_=0;storage_->metrics_.direct_parents=0;storage_->metrics_.parent_depth=0;
-    release_backing(original);return true;
+    storage_->parents_[0].clear();return true;
   }();
   const auto actual=output.memory->tracked_copy_bytes()-copies_before;
   uint64_t total{};
