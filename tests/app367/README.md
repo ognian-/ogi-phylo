@@ -109,3 +109,22 @@ must remain in Root's relevant regression set; the new eager collection test
 does not pretend to replace its wire/session coverage. No native result yet
 establishes all refused calls, genuine discard, top-two membership or receipts;
 the executable assertions require those facts before PASS.
+
+Observer-only repair after Root's first-execution diagnostics changes three
+transport/provider assumptions. The context profile constructor now receives
+the exact `context_owner` object also supplied as initialize output, preserving
+all wrapper-retirement checks and the final provider drain. Frame normalization
+accepts only the CLOSED construction-provenance enum values lexical0,
+input-order1 and explicit-binary2 (`rs_fold.hpp`); the carrier word is also
+checked against its current public carrier metadata. Existing exact same-owner
+and restored BANK byte comparisons preserve every saved donor's normalization
+word. This does not infer a 2/1 per-role policy from a failed saved file. The
+Python reader now consumes exactly four bytes only for edge field6/kind5,
+requiring that field's wire kind whenever present. The CLOSED
+`test_protobuf_wire_consumers.cpp` native literals use tag0x35 with four float
+bytes, matching `graph.hpp`'s `float edge.weight`. Weight metadata remains
+outside the raw unit-edge objective. All complete observation, topology,
+score/UA, rank, RNG, selection, reserve and output assertions remain intact.
+The original author used only Root's English diagnostics and exact CLOSED
+headers/test literals for this repair, and did not read first-execution logs,
+producer code or ELFs, or execute native/Python tests.

@@ -3,18 +3,19 @@
   "closed_app_ref": "3be0f186821ae07969291297280ed0f991ec20c9",
   "curated_private_declarations": "../APP-PRIVATE-TEST-DECLARATIONS.md",
   "native_execution": "none_by_author",
-  "review_state": "frozen_for_non_author_review",
+  "review_state": "observer_repairs_frozen_for_non_author_rereview",
+  "previous_manifest_sha256": "598e60c95aa6cccfea9069d40d9e03e5641a9f60ea81a0b16737855997493321",
   "files": [
     {
       "path": "README.md",
-      "bytes": 7559,
-      "sha256": "5cf1e180888916a1a461979a0076d54723ba55d35e66ef63210fd0a58fa0f52b",
+      "bytes": 8901,
+      "sha256": "e31da85c644e2aa346ddb67521d2f7b19617e195ca5af77e30dc4de6e9ea286f",
       "kind": "authored_original"
     },
     {
       "path": "app367_checkpoint.cpp",
-      "bytes": 12735,
-      "sha256": "0c93d58ceebff8fb18ebf91682965b2c369938ddf129738d4cd1c07b107880e2",
+      "bytes": 13396,
+      "sha256": "7f7e7685fc120b87e8173337f6f255fc314641e15d15504b6e6094f174904bd1",
       "kind": "authored_original"
     },
     {
@@ -25,8 +26,8 @@
     },
     {
       "path": "app367_numerical.cpp",
-      "bytes": 21873,
-      "sha256": "fa7ecd9b649428af3570d3b32a651ccbb69c7fba2d374a6b62c9cff9cfef12c8",
+      "bytes": 21908,
+      "sha256": "ef27242c81fb99f67ecf0f57f77bf787a39ce749411936e7902ef88fa9a45343",
       "kind": "authored_original"
     },
     {
@@ -115,8 +116,8 @@
     },
     {
       "path": "test_app367_cli.py",
-      "bytes": 16275,
-      "sha256": "349cddaecf114643e9a4239e409e6e3fc3a1755da9c29ac8db462b8a764a851b",
+      "bytes": 16915,
+      "sha256": "0a7734890af81e1c715ee01f2409499996adddae43601326a3b0084111c02570",
       "kind": "authored_original"
     }
   ]

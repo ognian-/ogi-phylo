@@ -24,7 +24,7 @@ LIMITS=('--memory-bytes',str(128<<20),'--aggregate-bytes',str(512<<20),
  '--merge-bytes',str(16<<20),'--seed-bytes',str(16<<20),'--working-bytes',str(32<<20),
  '--max-node-site-work','1000000000','--tile-sites','3')
 
-def fields(data):
+def fields(data,edge=False):
     at=0
     def integer():
         nonlocal at
@@ -39,7 +39,14 @@ def fields(data):
     while at<len(data):
         tag=integer();kind=tag&7
         assert tag>>3
+        if edge and tag>>3==6:assert kind==5
         if kind==0:yield tag>>3,integer()
+        elif kind==5:
+            # CLOSED native Edge.weight is field6 fixed32. It is transport
+            # metadata, never an input to the raw unit-edge scientific score.
+            assert edge and tag>>3==6 and len(data)-at>=4
+            value=struct.unpack('<I',data[at:at+4])[0];at+=4
+            yield tag>>3,value
         else:
             assert kind==2
             size=integer();assert size<=len(data)-at
@@ -113,7 +120,7 @@ def decode(data):
             assert row[1] not in names;names[row[1]]=row.get(2,b'').decode()
         elif field==1:
             row={};changes=[]
-            for key,value in fields(payload):
+            for key,value in fields(payload,edge=True):
                 if key==5:
                     mutation=dict(fields(value));alleles=mutation[3]
                     # Native writer uses repeated varints rather than packed
@@ -164,7 +171,11 @@ def bank_frames(data):
         for _ in range(word()):raw(word())
     out=[]
     for ordinal in range(header[3]+1):
-        assert (word(),word(),word())==(ordinal,1,1);out.append(raw(word()))
+        actual,normalization,objective=word(),word(),word()
+        # CLOSED construction-provenance enum: lexical0/input-order1/explicit2.
+        # Full BANK roundtrip provenance retention is also checked natively.
+        assert actual==ordinal and normalization in (0,1,2) and objective==1
+        out.append(raw(word()))
     assert raw(8)==b'L3PBEND\0' and at==len(data)
     return header,out
 def trajectory(seed=19):
