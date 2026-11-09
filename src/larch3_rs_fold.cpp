@@ -1271,7 +1271,10 @@ rs_local_spr_outcome workspace::create_rs_locus_trajectory_observed(const char* 
       if(row.adopted)++report.adoptions_staged;
       if(row.seed_reused)++report.seed_reuses;
       if(row.context_reused)++report.context_reuses;
-      if(observer&&observer->observe)observer->observe(observer->context,ordinal,local);
+      // index_basis still pins exactly the carrier whose IDs selected this
+      // locus. Adoption changed active only; the old immutable index/basis is
+      // retired below, after the synchronous observer has returned.
+      if(observer&&observer->observe)observer->observe(observer->context,ordinal,index_basis,local);
       if(!index_basis.shares_backing(active->carrier)){reset_index();cache.clear();}
       if(outcome==rs_local_spr_outcome::retained_incomplete){
         report.stop_error=local.search.optimization.stop_error;

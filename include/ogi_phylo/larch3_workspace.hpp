@@ -585,7 +585,11 @@ struct rs_locus_trajectory_locus_metrics {
 // caller. No pointer is retained/serialized and no callback grants publication.
 struct rs_locus_trajectory_observer {
   void* context{};
-  void (*observe)(void*,uint64_t,const resident_rs_locus_round_report&) noexcept{};
+  // The immutable pre-search carrier binds search.anchor_cut/part_cut and all
+  // original selection IDs. It remains pinned until this callback returns,
+  // including when the private round adopted a different carrier. Rebased IDs
+  // in the report belong to the new private carrier, not this borrowed view.
+  void (*observe)(void*,uint64_t,const rs_fold&,const resident_rs_locus_round_report&) noexcept{};
   // Exact old port/member domain of an attempted PRIVATE optional retirement.
   // Borrow the old carrier only during this callback. A later failed round or
   // aggregate rolls back this attempt; inspect final publication separately.
