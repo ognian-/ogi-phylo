@@ -12,9 +12,15 @@ nonrecovering UBSan2 on the recorded affected scopes.
 
 The first current full-STARTMAT trajectory publishes8 loci/80 starts/322120
 moves, retaining16 selected witnesses from61 local endpoints and growing the
-bank34→50. There is no adoption or reported score improvement. Checkpointing,
-fresh original-mask/four-state/reload gates and exact final-boundary replay
-remain running. The independently verified best remains59886/UA2,187 above
+bank34→50. There is no adoption or reported score improvement. The BANK checkpoint
+passes17 reused source scores,33 fresh scores and50 fresh reloads; the builder
+checkpoint then fails its per-section archive cap. There is no complete
+qualified scientific group. Reviewed recovery originals are compiled but
+unexecuted: preserve the50-source BANK and exact PLAN, declare a new cold
+builder epoch within the existing total wire guard, and verify its owned
+roundtrip before continuation. The lost old builder history is not restored.
+Fresh original-mask/four-state/reload gates and exact final-boundary replay
+remain required. The independently verified best remains59886/UA2,187 above
 59699. A cold34-source restore measured918198814 bytes backing peak under the
 reviewed4GiB paired-restore reservation; that reservation is not a measured
 minimum. Scientific quotas remain unchanged.
