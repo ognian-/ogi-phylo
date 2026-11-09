@@ -290,7 +290,7 @@ bool configuration_payload(wire& value,conditional::configuration& config,uint64
   if((!session&&!value.number(config.domain_limit))||!value.number(ports)||
      !value.number(config.mandatory)||!value.number(config.optional))return false;
   uint64_t total{};
-  if(!checked_add(config.mandatory,config.optional,total)||total!=ports||!config.initial_donors||
+  if(!checked_add(config.mandatory,config.optional,total)||total!=ports||
      config.initial_donors>config.donors||config.donors>64||config.donors>config.limits.max_sources||
      config.number!=1+config.donors-config.initial_donors||!config.band.min_leaves||config.band.min_leaves>config.band.max_leaves||
      config.limits.kernel.work.max_work<2||!config.limits.kernel.max_classes||!config.limits.kernel.tile_classes||
@@ -858,7 +858,7 @@ bool conditional::configuration_access::checkpoint_archive(const rs_conditional_
   if(!valid_path(path,err))return false;
   conditional::builder_view view{};
   if(!state::io_view(*state_,view,err))return false;
-  if(!view.model||view.source_count<2||view.source_count>65||!view.ordered||!view.aliases)
+  if(!view.model||!view.source_count||view.source_count>65||!view.ordered||!view.aliases)
     return fail(err,errc::invalid_graph,0,"conditional chart builder snapshot is unavailable");
   const memory_budget* roles[]{&state_->domain,&io};
   if(!conditional::io_sources(*view.ordered[0],view.ordered+1,view.source_count-1,roles,2,err)||
@@ -900,7 +900,7 @@ bool conditional::configuration_access::restore_archive(rs_conditional_chart_bui
   const auto* state_=owner.state_;
   if(state_)return fail(err,errc::invalid_graph,0,"conditional chart restore needs an empty builder");
   if(!valid_path(path,err))return false;
-  if(!count||count>64||!donors||(expected_count&&!expected)||!band.min_leaves||band.min_leaves>band.max_leaves||
+  if(count>64||(count&&!donors)||(expected_count&&!expected)||!band.min_leaves||band.min_leaves>band.max_leaves||
      expected_count>carrier.node_count())return fail(err,errc::invalid_graph,0,"conditional chart restore source or plan span is invalid");
   const memory_budget* roles[]{&domain,&query,&io};
   if(!conditional::io_sources(carrier,donors,count,roles,3,err))return false;
@@ -971,7 +971,7 @@ bool rs_conditional_chart_session::checkpoint(const char* path,memory_budget& io
   conditional::session_view view{};
   if(!state::io_view(*state_,view,err))return false;
   const auto& builder=view.builder;
-  if(!builder.model||builder.source_count<2||builder.source_count>65||!builder.ordered||!builder.aliases)
+  if(!builder.model||!builder.source_count||builder.source_count>65||!builder.ordered||!builder.aliases)
     return fail(err,errc::invalid_graph,0,"conditional chart session source snapshot is unavailable");
   const memory_budget* roles[]{&state_->primary,&state_->alternate,&state_->domain,&state_->query,&io};
   if(!conditional::io_sources(*builder.ordered[0],builder.ordered+1,builder.source_count-1,roles,5,err)||
@@ -1003,7 +1003,7 @@ bool rs_conditional_chart_session::restore(const rs_fold& carrier,const rs_fold*
     rs_chart_persistence_limits limits,rs_conditional_chart_persistence_metrics& report,error& err) noexcept {
   if(state_)return fail(err,errc::invalid_graph,0,"conditional chart restore needs an empty session");
   if(!valid_path(path,err))return false;
-  if(!primary.memory||!count||count>64||!donors||(expected_count&&!expected)||expected_count>carrier.node_count()||
+  if(!primary.memory||count>64||(count&&!donors)||(expected_count&&!expected)||expected_count>carrier.node_count()||
      !band.min_leaves||band.min_leaves>band.max_leaves)
     return fail(err,errc::invalid_graph,0,"conditional chart session restore source, plan or budget is invalid");
   if(primary.root_boundary.storage||primary.root_boundary.genome.id||primary.root_boundary.genome.count)

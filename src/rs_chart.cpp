@@ -2891,7 +2891,7 @@ bool io_sources(const rs_fold& carrier,const rs_fold* const* donors,size_t n,
     const memory_budget* const* roles,size_t role_count,error& err) noexcept {
   if(!access::fixed(carrier)||(n&&!donors)||(role_count&&!roles))
     return fail(err,errc::invalid_graph,0,"conditional chart needs ready fixed sources and budget roles");
-  if(!n||n>64)return fail(err,errc::resource_limit,n,"conditional chart donor count is outside its limit");
+  if(n>64)return fail(err,errc::resource_limit,n,"conditional chart donor count is outside its limit");
   for(size_t i=0;i<role_count;++i){
     if(!roles[i]||access::uses(carrier,roles[i]))return fail(err,errc::invalid_graph,i,"conditional chart role aliases carrier backing");
     for(size_t j=0;j<i;++j)if(roles[i]==roles[j])return fail(err,errc::invalid_graph,i,"conditional chart roles must be distinct");
@@ -4355,7 +4355,7 @@ bool query_model(const version& v,const rs_conditional_chart_choice* choices,siz
   }return ok;
 }
 bool restore_lineage(version& v,const saved_lineage& saved,error& err) noexcept {
-  if(!saved.initial_donors||saved.initial_donors>v.cfg.donors||saved.number!=1+v.cfg.donors-saved.initial_donors||
+  if(saved.initial_donors>v.cfg.donors||saved.number!=1+v.cfg.donors-saved.initial_donors||
      saved.port_count!=v.ports.size()||(saved.port_count&&!saved.ports)||!saved.outside_revision||saved.outside_revision>saved.number)
     return fail(err,errc::invalid_graph,0,"conditional saved lineage is invalid");
   for(size_t p=0;p<saved.port_count;++p){const auto& row=saved.ports[p];

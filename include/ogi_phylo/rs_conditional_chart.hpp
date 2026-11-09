@@ -121,6 +121,8 @@ class rs_conditional_chart_session {
   bool finish(rs_fold&,rs_conditional_chart_session_metrics&,error&,ogi::stop_token={}) noexcept;
   bool checkpoint(const char*,memory_budget& io,rs_chart_persistence_limits,
       rs_conditional_chart_persistence_metrics&,error&) const noexcept;
+  // Donor count0 represents the exact carrier-only language; the donor span
+  // may be nullptr only in that case. Appends retain this zero-origin lineage.
   bool restore(const rs_fold& carrier,const rs_fold* const* donors,size_t donor_count,
       const rs_conditional_port_spec*,size_t plan_count,rs_chart_band,const char*,
       const load_options& primary,memory_budget& alternate,memory_budget& domain,memory_budget& query,
@@ -135,6 +137,8 @@ class rs_conditional_chart_builder {
   ~rs_conditional_chart_builder();
   rs_conditional_chart_builder(const rs_conditional_chart_builder&)=delete;
   rs_conditional_chart_builder& operator=(const rs_conditional_chart_builder&)=delete;
+  // Zero donors compile the exact carrier-only language and pin its one
+  // source. The donor span may be nullptr only when donor_count is zero.
   bool initialize(const rs_fold& carrier,const rs_fold* const* donors,size_t donor_count,
       const rs_conditional_port_spec*,size_t plan_count,rs_chart_band,memory_budget& domain,
       memory_budget& query,rs_part_family_limits,rs_conditional_chart_update_metrics&,error&) noexcept;
@@ -156,6 +160,7 @@ class rs_conditional_chart_builder {
       rs_conditional_chart_search_metrics&,error&) const noexcept;
   bool checkpoint(const char*,memory_budget& io,rs_chart_persistence_limits,
       rs_conditional_chart_persistence_metrics&,error&) const noexcept;
+  // Zero-origin donor lineage remains valid before and after real appends.
   bool restore(const rs_fold& carrier,const rs_fold* const* donors,size_t donor_count,
       const rs_conditional_port_spec*,size_t plan_count,rs_chart_band,const char*,memory_budget& domain,
       memory_budget& query,memory_budget& io,rs_chart_persistence_limits,

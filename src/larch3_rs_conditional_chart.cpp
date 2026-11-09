@@ -69,6 +69,19 @@ bool valid_family(const rs_part_family_limits& limits,size_t donors,error& err) 
       limits.max_derivations&&limits.max_derivations<=100000&&limits.kernel.tile_classes&&limits.kernel.max_classes)||
     fail(err,errc::invalid_graph,0,"invalid conditional chart construction limits");
 }
+bool conditional_roster(const workspace& owner,rs_part_bank_handle bank,size_t count,
+    const char* unsupported,error& err) noexcept {
+  if(count>=2)return true;
+  // A partitioned family starts with its exact carrier language and may gain
+  // its first real donor through whole-locus enrichment. No fabricated donor
+  // or extra logical source is needed to construct that initial grammar.
+  if(count==1){
+    rs_part_bank_stats current{};
+    if(!owner.inspect_rs_part_bank(bank,current,err))return false;
+    if(current.mode==rs_part_bank_mode::partitioned)return true;
+  }
+  return fail(err,errc::unsupported,0,unsupported);
+}
 struct plan_meter {
   uint64_t limit{},work{};bool cancelled{};ogi::stop_token cancellation{};error& err;
   uint64_t copied{},growth_copied{};
@@ -266,7 +279,7 @@ bool workspace::begin_rs_conditional_chart_builder_impl(const char* name,rs_part
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const rs_fold* sources[65]{};size_t count{};
   if(!copy_rs_chart_builder_sources(bank,sources,65,count,err))return false;
-  if(count<2)return fail(err,errc::unsupported,0,"conditional chart builder needs a carrier and at least one donor");
+  if(!conditional_roster(*this,bank,count,"conditional chart builder needs a carrier and at least one donor",err))return false;
   if((plan_count&&((plan!=nullptr)==(preorder!=nullptr)))||plan_count>sources[0]->node_count()||!band.min_leaves||band.min_leaves>band.max_leaves)
     return fail(err,errc::invalid_graph,0,"invalid conditional chart marked plan or band");
   if(!options_.controller_bytes||!options_.score_bytes)
@@ -474,7 +487,7 @@ bool workspace::restore_rs_conditional_chart_builder_impl(const char* name,rs_pa
   uint32_t unused{};if(!graph_slot(name,unused,err,false)||!conditional_path(path,err))return false;
   const rs_fold* sources[65]{};size_t count{};
   if(!copy_rs_chart_builder_sources(bank,sources,65,count,err))return false;
-  if(count<2)return fail(err,errc::unsupported,0,"conditional chart builder needs a carrier and donor");
+  if(!conditional_roster(*this,bank,count,"conditional chart builder needs a carrier and donor",err))return false;
   if((plan_count&&((plan!=nullptr)==(preorder!=nullptr)))||plan_count>sources[0]->node_count()||!band.min_leaves||band.min_leaves>band.max_leaves)
     return fail(err,errc::invalid_graph,0,"invalid conditional chart marked plan or band");
   detail::conditional_bank_binding binding{};
@@ -612,7 +625,7 @@ bool workspace::restore_rs_conditional_chart_session_impl(const char* name,rs_pa
   uint32_t unused{};if(!graph_slot(name,unused,err,false)||!conditional_path(path,err))return false;
   const rs_fold* sources[65]{};size_t count{};
   if(!copy_rs_chart_builder_sources(bank,sources,65,count,err))return false;
-  if(count<2)return fail(err,errc::unsupported,0,"conditional chart restore needs a carrier and donor");
+  if(!conditional_roster(*this,bank,count,"conditional chart restore needs a carrier and donor",err))return false;
   if((plan_count&&((plan!=nullptr)==(preorder!=nullptr)))||plan_count>sources[0]->node_count()||!band.min_leaves||band.min_leaves>band.max_leaves)
     return fail(err,errc::invalid_graph,0,"invalid conditional chart marked plan or band");
   if(!options_.controller_bytes||!options_.score_bytes||!options_.output_bytes)
