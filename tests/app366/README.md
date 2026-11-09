@@ -23,7 +23,9 @@ draw, exhaustion, no-WORK refusal, cancellation, a fresh renumbered carrier and
 immutable index ownership after source-wrapper retirement. A32-leaf comb adds
 explicit proper13..16 anchors, all1+N, with inclusive endpoints and outer-root
 exclusion. History is exact sorted logical member ranks; no cross-call union is
-claimed. Ordinary selector phase values are checked as bounded work subsets;
+claimed. The standalone index additionally accepts17 borrowed valid duplicate
+spans and must reject a malformed final span before any draw; the trajectory's
+owned16-row history bound is a separate contract. Ordinary selector phase values are checked as bounded work subsets;
 no undocumented phase partition is assumed.
 
 The numerical parent uses every one of the15 rooted labelled quartet topologies

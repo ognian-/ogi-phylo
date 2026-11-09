@@ -1,7 +1,7 @@
 #include "app366_fixture.hpp"
 using namespace ogi_phylo;namespace q=app366;
 namespace {
-uint64_t draws{},exhausted{},invalid{},refusals{},renumbered{},pinned{};
+uint64_t draws{},exhausted{},invalid{},refusals{},renumbered{},pinned{},borrowed17{};
 void compare(rs_locus_selection_index& index,const rs_fold& fold,const q::roster& u,q::history& used,uint64_t& state){const auto expected=q::choose(u,used,state);const auto initial=state;rs_locus_selection_metrics r{};error e{};
  REQUIRE366(index.select_unseen(state,used.views,used.count,{},r,e)&&r.prepared&&r.completed&&r.eligible_loci==u.count&&r.remaining_loci==expected.remaining&&r.excluded_used_loci==expected.excluded&&r.initial_rng_state==initial&&r.final_rng_state==state&&state==expected.next&&r.rng_draws==expected.draws);
  REQUIRE366(!r.admitted_slots&&!r.metadata_excluded_slots&&r.scan_work<=r.work&&r.draw_work<=r.work&&r.select_work<=r.work);
@@ -15,8 +15,13 @@ void cases(){const auto shape=q::triples();q::b::data d{};memory_budget backing{
  for(unsigned policy=0;policy<4;++policy){const uint64_t leaves=policy==1?2:policy==2?3:q::none,nodes=policy==3?4:q::none;const auto u=q::universe(shape,3,9,leaves,nodes);memory_budget mem{32*q::mib};{rs_locus_selection_index index{mem};error e{};rs_locus_selection_index_metrics m{};REQUIRE366(index.initialize_whole(source,3,9,leaves,nodes,{},m,e)&&m.completed&&m.eligible_loci==u.count);uint64_t rng=19;q::history used{};compare(index,source,u,used,rng);}}
  memory_budget mem{32*q::mib};{rs_locus_selection_index index{mem};error e{};rs_locus_selection_index_metrics m{};REQUIRE366(index.initialize_whole(source,3,3,q::none,q::none,{},m,e)&&m.eligible_loci==8);
  uint64_t bad_words[][3]{{0,0,1},{2,1,0},{0,1,32},{0,1,2}};rs_locus_member_view bad[17]{};
- for(unsigned n=0;n<7;++n){for(auto& v:bad)v={bad_words[3],3};size_t count=1;if(n<3)bad[0]={bad_words[n],3};if(n==3)bad[0]={nullptr,3};if(n==4)bad[0]={bad_words[3],0};if(n==5)count=17;
+ for(unsigned n=0;n<7;++n){for(auto& v:bad)v={bad_words[3],3};size_t count=1;if(n<3)bad[0]={bad_words[n],3};if(n==3)bad[0]={nullptr,3};if(n==4)bad[0]={bad_words[3],0};if(n==5){count=17;bad[16]={bad_words[1],3};}
   uint64_t rng=71;rs_locus_selection_metrics r{};const auto* ptr=n==6?nullptr:bad;REQUIRE366(!index.select_unseen(rng,ptr,count,{},r,e)&&!r.selected&&!r.completed&&!r.rng_draws&&rng==71&&r.selected_cut==q::none&&r.selected_ordinal==q::none&&!r.part_leaves);++invalid;}
+ // The standalone selector borrows validated spans; its public contract does
+ // not impose the trajectory request's owned16-row storage ceiling here.
+ // Seventeen repeated valid spans exclude one exact locus, not17 loci.
+ for(auto& v:bad)v={bad_words[3],3};q::history single{};single.add(7);const auto domain=q::universe(shape,3,3);const auto expected=q::choose(domain,single,71);uint64_t rng17=71;rs_locus_selection_metrics accepted17{};
+ REQUIRE366(index.select_unseen(rng17,bad,17,{},accepted17,e)&&accepted17.completed&&accepted17.selected&&accepted17.eligible_loci==8&&accepted17.remaining_loci==7&&accepted17.excluded_used_loci==1&&accepted17.selected_ordinal==expected.ordinal&&q::members(source,accepted17.selected_cut)==expected.bits&&rng17==expected.next&&accepted17.rng_draws==expected.draws);++borrowed17;
  for(uint64_t cap=0;cap<4;++cap){uint64_t rng=71;rs_context_limits low{};low.work.max_work=cap;rs_locus_selection_metrics r{};REQUIRE366(!index.select_unseen(rng,nullptr,0,low,r,e)&&!r.completed&&!r.selected&&!r.rng_draws&&rng==71&&r.work<=cap);++refusals;}
  q::history used{};used.add(7);used.add(uint64_t{7}<<9);const auto reordered=q::b::renumber(shape);memory_budget fresh_backing{128*q::mib},fresh_mem{32*q::mib};{rs_fold fresh{};q::b::initialize(fresh,fresh_backing,reordered,d);rs_locus_selection_index next{fresh_mem};rs_locus_selection_index_metrics built{};REQUIRE366(next.initialize_whole(fresh,3,3,q::none,q::none,{},built,e));const auto u=q::universe(reordered,3,3);uint64_t rng=13;for(unsigned i=0;i<7;++i)compare(next,fresh,u,used,rng);REQUIRE366(used.count==8);++renumbered;}}
  {memory_budget m{32*q::mib};rs_locus_selection_index index{m};rs_locus_selection_index_metrics built{};error e{};const auto u=q::universe(shape,32,32);REQUIRE366(!u.count&&index.initialize_whole(source,32,32,q::none,q::none,{},built,e)&&built.completed&&!built.eligible_loci);q::history used{};uint64_t rng=91;compare(index,source,u,used,rng);REQUIRE366(rng==91);}
@@ -30,4 +35,4 @@ void cases(){const auto shape=q::triples();q::b::data d{};memory_budget backing{
  memory_budget owner{128*q::mib},mem{32*q::mib};{rs_locus_selection_index index{mem};{rs_fold transient{};q::b::initialize(transient,owner,shape,d);rs_locus_selection_index_metrics m{};error e{};REQUIRE366(index.initialize_whole(transient,3,3,3,5,{},m,e));}REQUIRE366(owner.current());uint64_t rng=5;rs_locus_selection_metrics r{};error e{};REQUIRE366(index.select_unseen(rng,nullptr,0,{},r,e)&&r.selected&&r.part_leaves==3);++pinned;}REQUIRE366(!owner.current()&&!mem.current());
 }
 }
-int main(){cases();REQUIRE366(draws&&exhausted&&invalid==7&&refusals&&renumbered==1&&pinned==1);printf("App366 selection PASS draws=%llu exhausted=%llu invalid_history=%llu refusals=%llu renumbered=%llu source_pin=%llu\n",(unsigned long long)draws,(unsigned long long)exhausted,(unsigned long long)invalid,(unsigned long long)refusals,(unsigned long long)renumbered,(unsigned long long)pinned);}
+int main(){cases();REQUIRE366(draws&&exhausted&&invalid==7&&refusals&&renumbered==1&&pinned==1&&borrowed17==1);printf("App366 selection PASS draws=%llu exhausted=%llu invalid_history=%llu refusals=%llu renumbered=%llu source_pin=%llu valid_borrowed17=%llu\n",(unsigned long long)draws,(unsigned long long)exhausted,(unsigned long long)invalid,(unsigned long long)refusals,(unsigned long long)renumbered,(unsigned long long)pinned,(unsigned long long)borrowed17);}
