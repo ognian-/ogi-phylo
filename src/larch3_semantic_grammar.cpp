@@ -403,6 +403,15 @@ constexpr clause rs_locus_trajectory_clauses[]{
   {rs_part_bank_carrier_matches,4,uint16_t(expression_action::bank_two_names),0,{},false,true,0}
 };
 constexpr semantic_description rs_locus_trajectory_meaning{inputs,2,rs_locus_trajectory_clauses,3,command_key,ckit::fact_domain::semantic};
+constexpr predicate rs_locus_trajectory_whole_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_locus_trajectory_whole)},
+  {0,5,__UINT64_MAX__,6},{0,12,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause rs_locus_trajectory_whole_clauses[]{
+  {rs_locus_trajectory_whole_matches,5,uint16_t(expression_action::plain_names),0,{},false,true,0}
+};
+constexpr semantic_description rs_locus_trajectory_whole_meaning{inputs,2,
+  rs_locus_trajectory_whole_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_scaffold_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_scaffold_bounds)},
   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}
@@ -1510,6 +1519,20 @@ ckit::grammar::semantic_description const& rs_sampled_search_continue_semantics(
 ckit::grammar::semantic_description const& rs_locus_spr_semantics() noexcept {return rs_locus_spr_meaning;}
 ckit::grammar::semantic_description const& rs_locus_search_semantics() noexcept {return rs_locus_search_meaning;}
 ckit::grammar::semantic_description const& rs_locus_trajectory_semantics() noexcept {return rs_locus_trajectory_meaning;}
+ckit::grammar::semantic_description const& rs_locus_trajectory_whole_semantics() noexcept {return rs_locus_trajectory_whole_meaning;}
+const char* rs_locus_trajectory_whole_number_error(size_t source_order,uint64_t value) noexcept {
+  struct rule {size_t source_order;uint64_t minimum,maximum;const char* message;};
+  static constexpr rule rules[]{
+    {1,3,__UINT64_MAX__,"RS whole-locus MIN must be at least3"},
+    {2,3,__UINT64_MAX__,"RS whole-locus MAX must be at least3"},
+    {3,1,16,"RS whole-locus LOCI must be 1..16"},
+    {4,1,16,"RS whole-locus STARTS must be 1..16"},
+    {5,1,__UINT64_MAX__,"RS whole-locus WORK must be positive"}
+  };
+  for(const auto& entry:rules)
+    if(source_order==entry.source_order&&(value<entry.minimum||value>entry.maximum))return entry.message;
+  return nullptr;
+}
 const char* rs_locus_trajectory_number_error(size_t source_order,uint64_t value) noexcept {
   struct rule {size_t source_order;uint64_t minimum,maximum;const char* message;};
   static constexpr rule rules[]{

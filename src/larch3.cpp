@@ -1083,6 +1083,30 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::rs_locus_trajectory_whole_syntax whole_locus{};
+  const auto whole_locus_status=grammar_detail::recognize_rs_locus_trajectory_whole_command(context,begin,end,whole_locus);
+  if(whole_locus_status!=ckit::grammar::status::no_match){
+    if(whole_locus_status!=ckit::grammar::status::matched){
+      delta.fail(grammar_detail::object_command_signature(grammar_detail::stats_kind,
+        grammar_detail::object_query::rs_locus_trajectory_whole),whole_locus.problem);return;
+    }
+    ckit::fact_value syntax{};syntax.words[0]=grammar_detail::stats_kind;
+    syntax.words[grammar_detail::object_query_word]=uint64_t(grammar_detail::object_query::rs_locus_trajectory_whole);
+    syntax.words[grammar_detail::sampled_search_count_word]=6;const auto origin=context.subject().source.begin;
+    for(size_t i=0;i<2;++i){const auto token=context.token_at(whole_locus.names[i].begin);
+      syntax.words[1+2*i]=token.source.begin-origin;syntax.words[2+2*i]=token.source.end-origin;}
+    for(size_t i=0;i<6;++i){
+      const auto capture=whole_locus.expressions[i];const raw_token_range range{capture.begin,capture.end};uint64_t unused{};
+      if(!numeric_expression{context,diagnostics,range,false}.read(unused))return;
+      if(capture.begin>__UINT32_MAX__||capture.end>__UINT32_MAX__){
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range));return;
+      }
+      syntax.words[grammar_detail::sampled_search_numeric_word+i]=uint64_t(capture.begin)|(uint64_t(capture.end)<<32);
+    }
+    delta.narrow(whole_locus.candidates);
+    if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
+    return;
+  }
   grammar_detail::rs_chart_parallel_begin_syntax chart_parallel{};
   const auto chart_parallel_status=grammar_detail::recognize_rs_chart_parallel_begin(context,begin,end,chart_parallel);
   if(chart_parallel_status!=ckit::grammar::status::no_match){
@@ -1535,6 +1559,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     (grammar_detail::rs_locus_search_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))||
      grammar_detail::rs_locus_round_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word])));
   const bool bank_names=mode==expression_action::bank_two_names||mode==expression_action::bank_one_name;
+  const bool whole_locus=value.words[0]==grammar_detail::stats_kind&&mode==expression_action::plain_names&&
+    value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_trajectory_whole);
   const bool local_five=value.words[0]==grammar_detail::stats_kind&&
     ((local_spr&&number_count==5)||(local_search&&mode==expression_action::locus_parallel_names)||
      (mode==expression_action::plain_names&&
@@ -1545,7 +1571,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
        (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulate)||
         value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_accumulate_preserving)||
         value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_conditional_chart_accumulation_begin))));
-  if((bank_names?number_count!=0:!number_count)||number_count>(local_five?5u:4u)||(local_five&&number_count!=5)){
+  if((bank_names?number_count!=0:!number_count)||number_count>(whole_locus?6u:local_five?5u:4u)||
+      (local_five&&number_count!=5)||(whole_locus&&number_count!=6)){
     diagnostics.fail("invalid expression command native grammar binding",context.subject().source); return failed();
   }
   auto& native=*static_cast<expression_semantic_input*>(opaque);
@@ -1636,6 +1663,14 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
       if(const auto message=grammar_detail::rs_locus_trajectory_number_error(i,number)){
         diagnostics.fail(message,range_source(context,range));return failed();
       }
+    if(whole_locus){
+      if(const auto message=grammar_detail::rs_locus_trajectory_whole_number_error(i,number)){
+        diagnostics.fail(message,range_source(context,range));return failed();
+      }
+      if(i==2&&value.words[policy.number_word+1]>number){
+        diagnostics.fail("RS whole-locus MIN exceeds MAX",range_source(context,range));return failed();
+      }
+    }
     if(value.words[0]==grammar_detail::stats_kind)
       if(const auto message=grammar_detail::rs_chart_parallel_number_error(
            grammar_detail::object_query(value.words[grammar_detail::object_query_word]),i,number)) {
@@ -3171,6 +3206,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_part_bank_carrier))){
     resolve_expression_command(context,delta,grammar_detail::rs_locus_trajectory_semantics());return;
   }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_trajectory_whole)){
+    resolve_expression_command(context,delta,grammar_detail::rs_locus_trajectory_whole_semantics());return;
+  }
   if(kind==command_kind::stats&&(grammar_detail::rs_locus_search_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))||
       grammar_detail::rs_locus_round_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word])))){
     resolve_expression_command(context,delta,grammar_detail::rs_locus_search_semantics());return;
@@ -4462,9 +4500,20 @@ const char* locus_trajectory_stop_name(rs_locus_trajectory_stop stop) noexcept {
 }
 bool locus_trajectory_response(FILE* output,const char* name,const resident_rs_locus_trajectory_report& r) noexcept {
   const auto& l=r.limits.search;
-  if(fprintf(output,"rs_locus_trajectory %s status=%s scope=protected_selected_loci stop=%s stop_error=%s handle=%u:%llu",
-      name,locus_trajectory_outcome_name(r.outcome),locus_trajectory_stop_name(r.stop),conditional_error_name(r.stop_error.code),
+  const bool whole=r.limits.domain==rs_locus_search_domain::whole_locus;
+  const char* command=whole?"rs_locus_trajectory_whole":"rs_locus_trajectory";
+  if(fprintf(output,"%s %s status=%s scope=%s stop=%s stop_error=%s handle=%u:%llu",
+      command,name,locus_trajectory_outcome_name(r.outcome),whole?"mandatory_protected_whole_loci":"protected_selected_loci",
+      locus_trajectory_stop_name(r.stop),conditional_error_name(r.stop_error.code),
       r.result.slot,static_cast<unsigned long long>(r.result.generation))<0)return false;
+  if(whole){
+    const response_number policy[]{
+      {"whole_min_leaves",r.limits.whole.min_leaves},{"whole_max_leaves",r.limits.whole.max_leaves},
+      {"retain_per_locus",r.limits.whole.retain_per_locus},{"temporary_max_donors",l.max_donors},
+      {"workers_requested",l.local.workers}
+    };
+    if(!response_numbers(output,policy,sizeof(policy)/sizeof(*policy),false))return false;
+  }
   const response_number fields[]{
     {"stop_error_offset",r.stop_error.offset},{"requested_loci",r.limits.max_loci},{"starts",l.starts},
     {"max_sweeps",l.max_sweeps},{"perturbations",l.perturbations},{"max_keys",l.max_keys},{"max_donors",l.max_donors},
@@ -4501,8 +4550,21 @@ bool locus_trajectory_response(FILE* output,const char* name,const resident_rs_l
   if(r.loci_attempted>sizeof(r.locus)/sizeof(*r.locus))return false;
   for(size_t i=0;i<size_t(r.loci_attempted);++i){
     const auto& s=r.locus[i];const auto& selected=s.selection;
-    if(fprintf(output,"rs_locus_trajectory_locus %s status=%s local_stop=%s",name,
+    if(fprintf(output,"%s_locus %s status=%s local_stop=%s",command,name,
         locus_trajectory_outcome_name(s.outcome),local_search_stop_name(s.local_stop))<0)return false;
+    if(whole){
+      const response_number local[]{
+        {"starts_attempted",s.starts_attempted},{"start_duplicates",s.start_duplicates},
+        {"endpoint_duplicates",s.endpoint_duplicates},{"strict_steps",s.strict_steps},
+        {"local_endpoints",s.local_endpoints},{"retained_endpoints",s.retained_endpoints},
+        {"discarded_endpoints",s.discarded_endpoints},{"remaining_loci",selected.remaining_loci},
+        {"excluded_used_loci",selected.excluded_used_loci},{"whole_locus",selected.whole_locus},
+        {"max_whole_leaves",selected.max_whole_leaves},{"max_whole_nodes",selected.max_whole_nodes},
+        {"marked_ports_before",s.marked_ports_before},{"marked_ports_after",s.marked_ports_after},
+        {"optional_ports_retired",s.optional_ports_retired}
+      };
+      if(!response_numbers(output,local,sizeof(local)/sizeof(*local),false))return false;
+    }
     const response_number row[]{
       {"ordinal",s.ordinal},{"canonical_ordinal",selected.selected_ordinal},{"anchor_cut",selected.selected_cut},
       {"anchor_min_leaf",s.anchor_min_leaf},{"slot",s.slot},{"anchor_leaves",selected.part_leaves},
@@ -4526,7 +4588,7 @@ bool locus_trajectory_response(FILE* output,const char* name,const resident_rs_l
     if(!response_numbers(output,row,sizeof(row)/sizeof(*row),false)||
        !local_pattern_response(output,s.patterns)||fputc('\n',output)==EOF)return false;
     if(l.local.workers>1&&
-       (fprintf(output,"rs_locus_trajectory_runtime %s ordinal=%llu scope=local_pattern_columns",name,
+       (fprintf(output,"%s_runtime %s ordinal=%llu scope=local_pattern_columns",command,name,
           static_cast<unsigned long long>(s.ordinal))<0||
         !spr_execution_response(output,"",s.execution)||fputc('\n',output)==EOF))return false;
   }
@@ -7099,7 +7161,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         query==grammar_detail::object_query::rs_spr_sweep)expected.names=2;
     if(query==grammar_detail::object_query::rs_union)expected.names=3;
     if(query==grammar_detail::object_query::rs_part_bank_carrier){expected.names=2;expected.numbers=0;}
-    if(query==grammar_detail::object_query::rs_locus_trajectory){expected.names=2;expected.numbers=uint8_t(value.words[numeric_count_word]);}
+    if(query==grammar_detail::object_query::rs_locus_trajectory||query==grammar_detail::object_query::rs_locus_trajectory_whole){
+      expected.names=2;expected.numbers=uint8_t(value.words[numeric_count_word]);}
     if(query==grammar_detail::object_query::rs_locus_search_advance){expected.names=1;expected.numbers=1;}
     if(query==grammar_detail::object_query::rs_locus_search_status||query==grammar_detail::object_query::rs_locus_search_drop){expected.names=1;expected.numbers=0;}
     if(query==grammar_detail::object_query::rs_locus_search_finish){expected.names=2;expected.numbers=0;}
@@ -7569,11 +7632,19 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(outcome==rs_scaffold_outcome::unavailable)return failed();
       ++impl_->committed;
       if(output&&!chart_fanout_response(output,names[0],report,trace))written=-1;
-    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::rs_locus_trajectory) {
+    } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_locus_trajectory||
+        query==grammar_detail::object_query::rs_locus_trajectory_whole)) {
       rs_conditional_chart_builder_handle builder{};rs_fold_handle fold{};resident_rs_locus_trajectory_report report{};
       rs_locus_trajectory_limits limits{};limits.search.local.kernel.work.max_work=__UINT64_MAX__;
-      limits.max_loci=numbers[1];limits.search.starts=numbers[2];
-      if(expected.numbers==4)limits.search.local.workers=uint32_t(numbers[3]);
+      if(query==grammar_detail::object_query::rs_locus_trajectory_whole){
+        limits.domain=rs_locus_search_domain::whole_locus;
+        limits.whole.min_leaves=numbers[1];limits.whole.max_leaves=numbers[2];
+        limits.max_loci=numbers[3];limits.search.starts=numbers[4];
+        limits.search.local.kernel.work.max_work=numbers[5];limits.search.max_donors=16;
+      }else{
+        limits.max_loci=numbers[1];limits.search.starts=numbers[2];
+        if(expected.numbers==4)limits.search.local.workers=uint32_t(numbers[3]);
+      }
       if(!workspace.lookup_rs_conditional_chart_builder(names[1],builder,err))return failed();
       const auto outcome=workspace.create_rs_locus_trajectory(names[0],builder,numbers[0],limits,fold,report,err);
       if(outcome==rs_local_spr_outcome::unavailable){
@@ -10450,6 +10521,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_locus_round(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS[,WORKERS]); local search, strict whole-verified adoption and exact marked-plan BANK/builder refresh; chain outputs across explicit loci.\n"
         "rs_locus_round_protected(DEST,SOURCE,BUILDER,clade(\"NAME\",LEAVES),SLOT,SEED,STARTS[,WORKERS]); preserve all marked PLAN clades while searching the local domain, with verified transactional adoption and refresh.\n"
         "rs_locus_trajectory(OUT,BUILDER,SEED,LOCI,STARTS[,WORKERS]); execute 1..16 protected selected loci with 1..16 starts, one shared WORK allowance and verified prefix publication; WORKERS defaults1, range1..64.\n"
+        "rs_locus_trajectory_whole(OUT,BUILDER,SEED,MIN,MAX,LOCI,STARTS,WORK); uniform distinct whole loci in an independent inclusive band with partitioned BANK, mandatory protection and at most2 retained endpoints per locus; three-sweep initial quantum, no global plateau claim.\n"
         "rs_part_bank_carrier(OUT,BANK); name an immutable alias of the exact current BANK carrier, including after restore.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"

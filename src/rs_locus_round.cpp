@@ -28,7 +28,7 @@ bool children(const rs_fold& source,uint64_t id,uint64_t (&out)[2],meter& work) 
   return true;
 }
 bool eligible_locus(const rs_fold& source,uint64_t id,uint64_t min_leaves,uint64_t max_leaves,
-    bool& accepted,uint64_t (&child_counts)[2],meter& work) noexcept {
+    bool& accepted,uint64_t (&child_counts)[2],meter& work,bool whole=false) noexcept {
   accepted=false;
   if(!work.take())return false;
   const auto* current=source.node(id);
@@ -40,7 +40,7 @@ bool eligible_locus(const rs_fold& source,uint64_t id,uint64_t min_leaves,uint64
     if(!work.take())return false;
     child_counts[slot]=source.node(roots[slot])->clade.count;
   }
-  accepted=child_counts[0]>=3&&child_counts[1]>=3;
+  accepted=whole?current->clade.count>=3:child_counts[0]>=3&&child_counts[1]>=3;
   return true;
 }
 bool same_members(const rs_fold& a,uint64_t left,const rs_fold& b,uint64_t right,
@@ -112,8 +112,9 @@ struct rs_locus_selection_index::state {
   struct row {uint64_t cut{},part_leaves{},child_leaves[2]{};};
   rs_fold source;buffer<row> rows;
   uint64_t min_leaves{},max_leaves{},max_child_leaves{none},max_child_nodes{none};
+  uint64_t max_whole_leaves{none},max_whole_nodes{none};
   uint64_t raw_eligible_loci{},metadata_excluded_loci{},admitted_slots{},metadata_excluded_slots{};
-  bool ready{},canonical{};
+  bool ready{},canonical{},whole{};
   explicit state(memory_budget& owner) noexcept:rows{owner,true}{}
 };
 
@@ -121,15 +122,20 @@ rs_locus_selection_index::~rs_locus_selection_index(){if(data_){data_->~state();
 
 bool rs_locus_selection_index::initialize(const rs_fold& source,uint64_t min_leaves,uint64_t max_leaves,
     rs_context_limits limits,rs_locus_selection_index_metrics& report,error& err) noexcept {
-  return initialize_selected(source,min_leaves,max_leaves,none,none,false,limits,report,err);
+  return initialize_selected(source,min_leaves,max_leaves,none,none,false,false,limits,report,err);
 }
 bool rs_locus_selection_index::initialize_canonical(const rs_fold& source,uint64_t min_leaves,uint64_t max_leaves,
     uint64_t max_child_leaves,uint64_t max_child_nodes,rs_context_limits limits,
     rs_locus_selection_index_metrics& report,error& err) noexcept {
-  return initialize_selected(source,min_leaves,max_leaves,max_child_leaves,max_child_nodes,true,limits,report,err);
+  return initialize_selected(source,min_leaves,max_leaves,max_child_leaves,max_child_nodes,true,false,limits,report,err);
+}
+bool rs_locus_selection_index::initialize_whole(const rs_fold& source,uint64_t min_leaves,uint64_t max_leaves,
+    uint64_t max_whole_leaves,uint64_t max_whole_nodes,rs_context_limits limits,
+    rs_locus_selection_index_metrics& report,error& err) noexcept {
+  return initialize_selected(source,min_leaves,max_leaves,max_whole_leaves,max_whole_nodes,true,true,limits,report,err);
 }
 bool rs_locus_selection_index::initialize_selected(const rs_fold& source,uint64_t min_leaves,uint64_t max_leaves,
-    uint64_t max_child_leaves,uint64_t max_child_nodes,bool canonical,
+    uint64_t max_child_leaves,uint64_t max_child_nodes,bool canonical,bool whole,
     rs_context_limits limits,rs_locus_selection_index_metrics& report,error& err) noexcept {
   report={};
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS locus index initialized twice");}
@@ -156,19 +162,24 @@ bool rs_locus_selection_index::initialize_selected(const rs_fold& source,uint64_
     data_=::new(allocation) state{*memory_};auto& data=*data_;
     if(!data.source.share_from(source,err))return false;
     report.pinned=true;if(!copied(sizeof(rs_fold*)))return false;
-    data.min_leaves=min_leaves;data.max_leaves=max_leaves;data.canonical=canonical;
-    data.max_child_leaves=max_child_leaves;data.max_child_nodes=max_child_nodes;report.nodes=source.node_count();
+    data.min_leaves=min_leaves;data.max_leaves=max_leaves;data.canonical=canonical;data.whole=whole;
+    if(whole){
+      data.max_whole_leaves=max_child_leaves;data.max_whole_nodes=max_child_nodes;
+      report.whole_locus=true;report.max_whole_leaves=max_child_leaves;report.max_whole_nodes=max_child_nodes;
+    }else{data.max_child_leaves=max_child_leaves;data.max_child_nodes=max_child_nodes;}
+    report.nodes=source.node_count();
     const auto append=[&](uint64_t id) noexcept {
       bool accepted{};uint64_t child_counts[2]{};
-      if(!eligible_locus(data.source,id,min_leaves,max_leaves,accepted,child_counts,work))return false;
+      if(!eligible_locus(data.source,id,min_leaves,max_leaves,accepted,child_counts,work,whole))return false;
       if(!accepted)return true;
       const auto child_fits=[&](uint64_t leaves) noexcept {
         return leaves<=max_child_leaves&&leaves<=max_child_nodes/2+max_child_nodes%2;
       };
-      const uint64_t admitted=canonical?uint64_t(child_fits(child_counts[0]))+uint64_t(child_fits(child_counts[1])):2;
+      const uint64_t admitted=whole?uint64_t(child_fits(source.node(id)->clade.count)):
+        canonical?uint64_t(child_fits(child_counts[0]))+uint64_t(child_fits(child_counts[1])):2;
       if(!checked_add(report.raw_eligible_loci,1,report.raw_eligible_loci)||
-          !checked_add(report.admitted_slots,admitted,report.admitted_slots)||
-          !checked_add(report.metadata_excluded_slots,2-admitted,report.metadata_excluded_slots))
+          (!whole&&(!checked_add(report.admitted_slots,admitted,report.admitted_slots)||
+          !checked_add(report.metadata_excluded_slots,2-admitted,report.metadata_excluded_slots))))
         return fail(err,errc::overflow,id,"RS locus admission counts overflow");
       if(!admitted){
         if(!checked_add(report.metadata_excluded_loci,1,report.metadata_excluded_loci))
@@ -213,6 +224,7 @@ bool rs_locus_selection_index::initialize_selected(const rs_fold& source,uint64_
     if(!work.take(0))return false;
     data.raw_eligible_loci=report.raw_eligible_loci;data.metadata_excluded_loci=report.metadata_excluded_loci;
     data.admitted_slots=report.admitted_slots;data.metadata_excluded_slots=report.metadata_excluded_slots;
+    if(whole)report.remaining_loci=report.eligible_loci;
     data.ready=true;return true;
   }();
   report.completed=completed;
@@ -233,6 +245,10 @@ bool rs_locus_selection_index::select(uint64_t& rng_state,rs_context_limits limi
   report.raw_eligible_loci=data.raw_eligible_loci;report.metadata_excluded_loci=data.metadata_excluded_loci;
   report.admitted_slots=data.admitted_slots;report.metadata_excluded_slots=data.metadata_excluded_slots;
   report.max_child_leaves=data.max_child_leaves;report.max_child_nodes=data.max_child_nodes;
+  if(data.whole){
+    report.whole_locus=true;report.max_whole_leaves=data.max_whole_leaves;report.max_whole_nodes=data.max_whole_nodes;
+    report.remaining_loci=report.eligible_loci;
+  }
   meter work{limits,report.work,report.cancelled,err};
   const bool completed=[&]() noexcept {
     if(!work.take())return false;
@@ -269,10 +285,114 @@ bool rs_locus_selection_index::select(uint64_t& rng_state,rs_context_limits limi
   report.status=rs_status::complete;report.completed=true;report.selected=!report.no_eligible;return true;
 }
 
+bool rs_locus_selection_index::select_unseen(uint64_t& rng_state,const rs_locus_member_view* used,size_t used_count,
+    rs_context_limits limits,rs_locus_selection_metrics& report,error& err) const noexcept {
+  report={};err={};report.initial_rng_state=report.final_rng_state=rng_state;
+  if(!data_||!data_->ready||!data_->whole){report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS unseen selection needs a complete whole-locus index");}
+  const auto& data=*data_;
+  report.min_leaves=data.min_leaves;report.max_leaves=data.max_leaves;
+  report.classes=data.source.observations().class_count();report.sites=data.source.observations().site_count();
+  report.logical_leaves=data.source.observations().leaf_count();report.eligible_loci=data.rows.size();report.prepared=true;
+  report.raw_eligible_loci=data.raw_eligible_loci;report.metadata_excluded_loci=data.metadata_excluded_loci;
+  report.whole_locus=true;report.max_whole_leaves=data.max_whole_leaves;report.max_whole_nodes=data.max_whole_nodes;
+  meter work{limits,report.work,report.cancelled,err};
+  const auto excluded=[&](const state::row& row,bool& matched) noexcept {
+    matched=false;
+    for(size_t i=0;i<used_count;++i){
+      if(!work.take())return false;
+      const auto& history=used[i];
+      if(history.count!=row.part_leaves)continue;
+      auto cursor=data.source.begin_clade(row.cut);bool equal=true;
+      for(size_t member=0;member<history.count;++member){
+        if(!work.take())return false;
+        uint64_t rank{};
+        if(!data.source.next_clade(cursor,rank))
+          return fail(err,errc::invalid_graph,row.cut,"RS whole locus has fewer members than its metadata");
+        if(rank!=history.members[member]){equal=false;break;}
+      }
+      if(equal){
+        if(!work.take())return false;
+        uint64_t extra{};
+        if(data.source.next_clade(cursor,extra))
+          return fail(err,errc::invalid_graph,row.cut,"RS whole locus has more members than its metadata");
+        matched=true;return true;
+      }
+    }
+    return true;
+  };
+  const bool completed=[&]() noexcept {
+    const auto scan_begin=report.work;
+    const bool scanned=[&]() noexcept {
+      if(!work.take())return false;
+      if(report.classes>limits.max_classes)
+        return fail(err,errc::resource_limit,report.classes,"RS whole locus selection class limit reached");
+      if((used_count&&!used)||used_count>__SIZE_MAX__/sizeof(rs_locus_member_view))
+        return fail(err,errc::invalid_graph,used_count,"RS whole locus history span is invalid");
+      // Validate every history row, including rows outside this index's band,
+      // before the first selection draw. Borrowed ranks are never normalized.
+      for(size_t i=0;i<used_count;++i){
+        if(!work.take())return false;
+        const auto& history=used[i];
+        if(!history.members||!history.count||history.count>report.logical_leaves||
+           history.count>__SIZE_MAX__/sizeof(uint64_t))
+          return fail(err,errc::invalid_graph,i,"RS whole locus history member span is invalid");
+        for(size_t member=0;member<history.count;++member){
+          if(!work.take())return false;
+          if(history.members[member]>=report.logical_leaves||
+             (member&&history.members[member-1]>=history.members[member]))
+            return fail(err,errc::invalid_graph,i,"RS whole locus history ranks must be sorted unique logical names");
+        }
+      }
+      uint64_t remaining{},removed{};
+      for(const auto& row:data.rows){
+        if(!work.take())return false;
+        bool matched{};if(!excluded(row,matched))return false;
+        if(matched)++removed;else ++remaining;
+      }
+      if(!work.take(0))return false;
+      report.remaining_loci=remaining;report.excluded_used_loci=removed;return true;
+    }();
+    report.scan_work=report.work-scan_begin;
+    if(!scanned)return false;
+    if(!report.remaining_loci){report.no_eligible=true;return true;}
+    uint64_t ordinal{};const auto draw_begin=report.work;
+    const bool drawn=work.take()&&rs_spr_detail::draw_ordinal(rng_state,report.remaining_loci,ordinal,
+      report.rng_draws,report.final_rng_state,work);
+    report.draw_work=report.work-draw_begin;
+    if(!drawn)return false;
+    const auto select_begin=report.work;
+    const bool selected=[&]() noexcept {
+      for(size_t i=0;i<data.rows.size();++i){
+        if(!work.take())return false;
+        const auto& row=data.rows[i];bool matched{};
+        if(!excluded(row,matched))return false;
+        if(matched)continue;
+        if(ordinal){--ordinal;continue;}
+        if(!work.take(0))return false;
+        report.selected_ordinal=i;report.selected_cut=row.cut;report.part_leaves=row.part_leaves;
+        report.child_leaves[0]=row.child_leaves[0];report.child_leaves[1]=row.child_leaves[1];return true;
+      }
+      return fail(err,errc::invalid_graph,ordinal,"RS unseen whole locus ordinal disagrees with its counted domain");
+    }();
+    report.select_work=report.work-select_begin;
+    return selected&&work.take(0);
+  }();
+  report.final_rng_state=rng_state;
+  if(!completed){
+    report.status=err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    report.selected_ordinal=report.selected_cut=none;report.part_leaves=0;
+    report.child_leaves[0]=report.child_leaves[1]=0;
+    report.completed=report.no_eligible=report.selected=false;return false;
+  }
+  report.status=rs_status::complete;report.completed=true;report.selected=!report.no_eligible;return true;
+}
+
 bool rs_locus_selection_index::select_pair(uint64_t& rng_state,uint64_t& slot,rs_context_limits limits,
     rs_locus_selection_metrics& report,error& err) const noexcept {
   slot=none;err={};
-  if(!data_||!data_->canonical){report={};report.status=rs_status::invalid;
+  if(!data_||!data_->canonical||data_->whole){report={};report.status=rs_status::invalid;
     return fail(err,errc::invalid_graph,0,"RS paired selection needs a canonical locus index");}
   if(!select(rng_state,limits,report,err)||report.no_eligible)return report.completed;
   meter work{limits,report.work,report.cancelled,err};const auto before=report.work;

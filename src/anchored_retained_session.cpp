@@ -1,4 +1,5 @@
 #include <ogi_phylo/anchored_retained_session.hpp>
+#include <ogi/owned_object_array.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -53,9 +54,10 @@ struct anchored_retained_session_impl {
   memory_budget merge_memory;
   merge_dag merger{};
   sampling_executor executor{};
-  void* slot_allocation{};
-  retained_slot* slots{};
-  size_t slot_count{},last_count{},last_publication_count{},record_count{};
+  // The fixed bank never moves slots containing budgets borrowed by workers.
+  error slot_allocation_error{};
+  ogi::owned_object_array<retained_slot> slots;
+  size_t last_count{},last_publication_count{},record_count{};
   size_t group{};
   buffer<uint64_t> roots;
   buffer<anchor_handle> handles;
@@ -70,27 +72,49 @@ struct anchored_retained_session_impl {
   anchored_retained_session_impl(memory_budget& m,const graph& source,const anchored_retained_session_options& o) noexcept
     :controller{m},original{source},options{o},merge_memory{o.merge_bytes},roots{m},handles{m},searches{m},
       publications{m},logs{m},records{m},waves{m}{options.graphs.memory=&controller;observations.generation=o.generation;}
+  anchored_retained_session_impl(const anchored_retained_session_impl&)=delete;
+  anchored_retained_session_impl& operator=(const anchored_retained_session_impl&)=delete;
+  anchored_retained_session_impl(anchored_retained_session_impl&&)=delete;
+  anchored_retained_session_impl& operator=(anchored_retained_session_impl&&)=delete;
   ~anchored_retained_session_impl(){
     executor.stop();
-    while(slot_count)slots[--slot_count].~retained_slot();
-    controller.deallocate(slot_allocation);
+    slots.reset();
+  }
+  bool prepare_slots(size_t count,error& err) noexcept {
+    slot_allocation_error={};
+    const ogi::byte_callback_allocator provider{this,
+      [](void* context,size_t bytes) noexcept -> void* {
+        auto& self=*static_cast<anchored_retained_session_impl*>(context);
+        return self.controller.allocate(bytes,self.slot_allocation_error);
+      },[](void* context,void* allocation) noexcept {
+        static_cast<anchored_retained_session_impl*>(context)->controller.deallocate(allocation);
+      }};
+    const auto allocated=slots.try_allocate(count,provider);
+    if(!allocated) {
+      if(slot_allocation_error.code!=errc::none){err=slot_allocation_error;return false;}
+      return fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::resource_limit,
+        0,"anchored retained slot span cannot be prepared");
+    }
+    for(size_t i=0;i<count;++i)if(!slots.try_emplace_back(options))
+      return fail(err,errc::invalid_graph,i,"anchored retained slot prefix exceeds prepared storage");
+    return true;
   }
   uint64_t external_current() const noexcept {return original.memory==&controller?0:original.memory->current();}
   uint64_t live() const noexcept {
     uint64_t n=add(add(controller.current(),external_current()),merge_memory.current());
-    for(size_t i=0;i<slot_count;++i)for(unsigned p=0;p<3;++p)n=add(n,slots[i].budget(p).current());
+    for(size_t i=0;i<slots.size();++i)for(unsigned p=0;p<3;++p)n=add(n,slots[i].budget(p).current());
     return n;
   }
   uint64_t virtual_live() const noexcept {
     uint64_t n=add(add(original.pool.metrics.virtual_bytes,merger.metrics.virtual_bytes),executor.metrics().virtual_bytes);
-    for(size_t i=0;i<slot_count;++i){const auto& s=slots[i];
+    for(size_t i=0;i<slots.size();++i){const auto& s=slots[i];
       n=add(n,add(s.seed.pool.metrics.virtual_bytes,add(s.working.metrics.virtual_bytes,
         add(s.projection.pool.metrics.virtual_bytes,s.output.pool.metrics.virtual_bytes))));}
     return n;
   }
   uint64_t retained_index() const noexcept {
     uint64_t n=add(source_atlas.metrics().index_bytes,add(original.genome_storage.index_bytes(),merger.metrics.index_bytes));
-    for(size_t i=0;i<slot_count;++i){const auto& s=slots[i];n=add(n,add(s.working.metrics.working_index_bytes,
+    for(size_t i=0;i<slots.size();++i){const auto& s=slots[i];n=add(n,add(s.working.metrics.working_index_bytes,
       add(s.seed.genome_storage.index_bytes(),add(s.projection.genome_storage.index_bytes(),s.output.genome_storage.index_bytes()))));}
     return n;
   }
@@ -158,7 +182,7 @@ struct anchored_retained_session_impl {
   // their owners keeps allocation/copy counters and independent peaks honest
   // across replacement, without summing peaks of nonoverlapping groups.
   bool retire_group(error& err) noexcept {
-    for(size_t i=0;i<slot_count;++i){auto& s=slots[i];const auto seed=observe(s.seed);const auto& work=s.working.metrics;
+    for(size_t i=0;i<slots.size();++i){auto& s=slots[i];const auto seed=observe(s.seed);const auto& work=s.working.metrics;
       auto acquired=[&](uint64_t planned,uint64_t reserved,uint64_t metadata,uint64_t index,uint64_t virt) noexcept {
         observations.acquired_planned_bytes=add(observations.acquired_planned_bytes,planned);
         observations.acquired_reserved_bytes=add(observations.acquired_reserved_bytes,reserved);
@@ -173,14 +197,14 @@ struct anchored_retained_session_impl {
       s.seed.~graph();::new(static_cast<void*>(&s.seed))graph{};
       s.extraction={};s.original_work={};s.original_score=s.original_ua_score=s.final_score=s.final_ua_score=s.rng_state=0;
     }
-    for(size_t i=0;i<slot_count;++i)if(slots[i].seed_memory.current()||slots[i].working_memory.current())
+    for(size_t i=0;i<slots.size();++i)if(slots[i].seed_memory.current()||slots[i].working_memory.current())
       return fail(err,errc::invalid_graph,i,"retired anchored group retains private owner charges");
     return true;
   }
   bool prepare_group(error& err) noexcept {
     uint64_t capacity{};
     if(!checked_mul(options.waves,options.operation.trials,capacity))return fail(err,errc::overflow,0,"anchored retained slot capacity overflow");
-    for(size_t i=0;i<slot_count;++i){auto& s=slots[i];const auto& handle=handles[group*slot_count+i];
+    for(size_t i=0;i<slots.size();++i){auto& s=slots[i];const auto& handle=handles[group*slots.size()+i];
       auto seed_options=local_options(s.seed_memory),work_options=local_options(s.working_memory);
       seed_options.root_boundary=work_options.root_boundary=source_atlas.boundary(handle);
       if(options.batch.cancellation.stop_requested())return fail(err,errc::unsupported,i,"anchored retained cancelled before slot preparation");
@@ -230,10 +254,7 @@ struct anchored_retained_session_impl {
     if(!roots.resize(size_t(root_count),err))return false;
     memcpy(roots.data(),options.roots,roots.size()*sizeof(uint64_t));controller.note_copy(roots.size()*sizeof(uint64_t));
     options.roots=nullptr;options.root_count=0;
-    slot_allocation=controller.allocate(size_t(slot_bytes),err);if(!slot_allocation)return false;
-    const auto at=reinterpret_cast<uintptr_t>(slot_allocation);
-    slots=reinterpret_cast<retained_slot*>((at+alignof(retained_slot)-1)&~(uintptr_t(alignof(retained_slot))-1));
-    for(;slot_count<size_t(options.width);++slot_count)::new(static_cast<void*>(slots+slot_count))retained_slot{options};
+    if(!prepare_slots(size_t(options.width),err))return false;
     if(!handles.resize(roots.size(),err)||!searches.resize(size_t(options.width),err)||!publications.resize(size_t(options.width),err)||
         !logs.resize(size_t(trial_count),err)||!records.resize(size_t(total),err)||!waves.resize(size_t(steps),err))return false;
     auto stage=clock_ns();
@@ -353,7 +374,7 @@ bool anchored_retained_session::run_wave(error& err) noexcept {
   const auto group=wave/size_t(s.options.waves),trajectory_wave=wave%size_t(s.options.waves);
   const bool checkpoint=(trajectory_wave+1)%s.options.publication_stride==0||trajectory_wave+1==s.options.waves;
   // This phase preflight does not retire last-wave consumers or mutate history.
-  for(size_t i=0;i<s.slot_count;++i){const auto& w=s.slots[i].working;
+  for(size_t i=0;i<s.slots.size();++i){const auto& w=s.slots[i].working;
     if(!w.usable()||w.trial_pending())return fail(err,errc::invalid_graph,i,"anchored retained incumbent is unusable or pending");
     if(w.live_node_count()>s.options.max_nodes||w.live_edge_count()>s.options.max_nodes*4)
       return fail(err,errc::resource_limit,i,"anchored retained incumbent exceeds graph limits");}
@@ -367,10 +388,10 @@ bool anchored_retained_session::run_wave(error& err) noexcept {
     if(wr.retained_virtual_bytes>s.observations.virtual_peak_upper_bound_bytes)s.observations.virtual_peak_upper_bound_bytes=wr.retained_virtual_bytes;
     return false;};
   uint64_t allocations[192]{},copies[192]{};
-  for(size_t i=0;i<s.slot_count;++i)for(unsigned p=0;p<3;++p){
+  for(size_t i=0;i<s.slots.size();++i)for(unsigned p=0;p<3;++p){
     allocations[i*3+p]=s.slots[i].budget(p).allocation_count();copies[i*3+p]=s.slots[i].budget(p).tracked_copy_bytes();}
   const auto retiring=clock_ns();s.last_count=s.last_publication_count=0;
-  for(size_t i=0;i<s.slot_count;++i){auto& slot=s.slots[i];
+  for(size_t i=0;i<s.slots.size();++i){auto& slot=s.slots[i];
     slot.output.~graph();::new(static_cast<void*>(&slot.output))graph{};
     slot.projection.~graph();::new(static_cast<void*>(&slot.projection))graph{};
     if(slot.score_memory.current()){fail(err,errc::invalid_graph,i,"retired anchored publication retains score charges");return finish_failure();}}
@@ -385,8 +406,8 @@ bool anchored_retained_session::run_wave(error& err) noexcept {
     s.observations.group_prepare_ns=add(s.observations.group_prepare_ns,wr.group_prepare_ns);
     if(!prepared)return finish_failure();
   }
-  for(size_t i=0;i<s.slot_count;++i){auto& slot=s.slots[i];const auto event=s.options.event_start+wave*s.options.width+i;
-    const auto trajectory=s.options.trajectory_start+group*s.options.width+i;const auto trial_begin=(wave*s.slot_count+i)*size_t(s.options.operation.trials);
+  for(size_t i=0;i<s.slots.size();++i){auto& slot=s.slots[i];const auto event=s.options.event_start+wave*s.options.width+i;
+    const auto trajectory=s.options.trajectory_start+group*s.options.width+i;const auto trial_begin=(wave*s.slots.size()+i)*size_t(s.options.operation.trials);
     auto scoring=s.local_options(slot.score_memory);scoring.root_boundary=slot.working.boundary();
     auto operation=s.options.operation;
     if(trajectory_wave){operation.rng_start=retained_spr_rng_start::continued;operation.rng_state=slot.rng_state;}
@@ -396,7 +417,7 @@ bool anchored_retained_session::run_wave(error& err) noexcept {
     s.publications[i]={};
     if(checkpoint)s.publications[i]={.id=event,.input=&slot.working,.memory=&slot.score_memory,.options=scoring,.algorithm=s.options.algorithm,
       .mode=working_fitch_mode::compact_snapshot,.projection=&slot.projection,.output=&slot.output};
-    auto& h=s.records[wr.job_begin+i];const auto& a=s.handles[group*s.slot_count+i];
+    auto& h=s.records[wr.job_begin+i];const auto& a=s.handles[group*s.slots.size()+i];
     h.wave=wave;h.id=event;h.trajectory_id=trajectory;h.source_node=a.source_node();h.source_parent=a.source_parent();
     h.group=group;h.trajectory_wave=trajectory_wave;h.physical_slot=i;
     h.publication_requested=checkpoint;
@@ -404,14 +425,14 @@ bool anchored_retained_session::run_wave(error& err) noexcept {
     h.source_edge=a.source_edge();h.generation=a.generation();h.preorder_begin=a.preorder_begin();h.preorder_end=a.preorder_end();
     h.trial_begin=trial_begin;h.trial_capacity=s.options.operation.trials;h.prior_score=slot.final_score;h.prior_ua_score=slot.final_ua_score;
   }
-  wr.job_count=s.slot_count;s.last_count=s.slot_count;s.record_count+=s.slot_count;
-  s.last_publication_count=checkpoint?s.slot_count:0;
-  if(checkpoint)s.observations.requested_publications+=s.slot_count;
-  else s.observations.skipped_publications+=s.slot_count;
+  wr.job_count=s.slots.size();s.last_count=s.slots.size();s.record_count+=s.slots.size();
+  s.last_publication_count=checkpoint?s.slots.size():0;
+  if(checkpoint)s.observations.requested_publications+=s.slots.size();
+  else s.observations.skipped_publications+=s.slots.size();
   auto stage=clock_ns();const bool searched=s.executor.run_retained_spr(s.searches.data(),s.searches.size(),wr.search,err);
   wr.dispatch_ns=clock_ns()-stage;s.observations.dispatch_ns=add(s.observations.dispatch_ns,wr.dispatch_ns);
   bool consistent=searched;
-  if(searched)for(size_t i=0;i<s.slot_count;++i){const auto& j=s.searches[i];const auto& slot=s.slots[i];
+  if(searched)for(size_t i=0;i<s.slots.size();++i){const auto& j=s.searches[i];const auto& slot=s.slots[i];
     if((!trajectory_wave&&j.initial.score>slot.original_score)||(trajectory_wave&&(j.initial.score!=slot.final_score||j.initial.ua_score!=slot.final_ua_score))){
       auto& bad=s.searches[i];bad.status=sampling_job_status::failed;
       fail(bad.problem,errc::invalid_graph,bad.id,"anchored retained initial minimum changed across waves");
@@ -422,7 +443,7 @@ bool anchored_retained_session::run_wave(error& err) noexcept {
     if(checkpoint){
       stage=clock_ns();publication_ok=s.executor.run_working_fitch(s.publications.data(),s.publications.size(),wr.publication,err);
       wr.publication_ns=clock_ns()-stage;s.observations.publication_ns=add(s.observations.publication_ns,wr.publication_ns);
-      if(publication_ok)for(size_t i=0;i<s.slot_count;++i){const auto& j=s.searches[i];auto& p=s.publications[i];
+      if(publication_ok)for(size_t i=0;i<s.slots.size();++i){const auto& j=s.searches[i];auto& p=s.publications[i];
         if(p.score!=j.final_score||p.ua_score!=j.final_ua_score){p.status=sampling_job_status::failed;
           fail(p.problem,errc::invalid_graph,p.id,"anchored retained publication disagrees with chosen minimum");
           if(publication_ok)err=p.problem;
@@ -437,14 +458,14 @@ bool anchored_retained_session::run_wave(error& err) noexcept {
   if(!consistent||!publication_ok)return finish_failure();
   if(s.options.batch.cancellation.stop_requested()){
     fail(err,errc::unsupported,wave,"anchored retained cancelled before committing wave");return finish_failure();}
-  for(size_t i=0;i<s.slot_count;++i){auto& slot=s.slots[i];const auto& j=s.searches[i];
+  for(size_t i=0;i<s.slots.size();++i){auto& slot=s.slots[i];const auto& j=s.searches[i];
     slot.final_score=j.final_score;slot.final_ua_score=j.final_ua_score;slot.rng_state=j.final_rng_state;
     if(checkpoint){s.records[wr.job_begin+i].publication_eligible=true;++s.observations.publication_eligible;}}
   // Join/drain and cancellation fence precede the first irreversible add. Do
   // not interrupt a serial committed prefix or invent rollback after failure.
   stage=clock_ns();bool committed=true;
-  for(size_t i=0;checkpoint&&i<s.slot_count;++i){auto& h=s.records[wr.job_begin+i];
-    if(!s.merger.add_anchored(s.handles[group*s.slot_count+i],s.slots[i].output,err)){committed=false;break;}
+  for(size_t i=0;checkpoint&&i<s.slots.size();++i){auto& h=s.records[wr.job_begin+i];
+    if(!s.merger.add_anchored(s.handles[group*s.slots.size()+i],s.slots[i].output,err)){committed=false;break;}
     h.committed=true;++wr.committed;++s.observations.committed;
     if(h.final_score<h.original_score)++s.observations.published_better;
     else if(h.final_score==h.original_score)++s.observations.published_equal;else ++s.observations.published_worse;}
@@ -461,14 +482,14 @@ const graph* anchored_retained_session::source() const noexcept{return impl_?&im
 const anchored_source* anchored_retained_session::atlas() const noexcept{return impl_&&impl_->ready?&impl_->source_atlas:nullptr;}
 const anchor_handle* anchored_retained_session::anchors(size_t& n) const noexcept{n=impl_&&impl_->ready?impl_->handles.size():0;return n?impl_->handles.data():nullptr;}
 uint64_t anchored_retained_session::current_group() const noexcept{return impl_?impl_->group:0;}
-uint64_t anchored_retained_session::slot_trajectory(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slot_count?
+uint64_t anchored_retained_session::slot_trajectory(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slots.size()?
   impl_->options.trajectory_start+impl_->group*impl_->options.width+i:spr_no_id;}
-const anchor_handle* anchored_retained_session::active_anchor(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slot_count?
-  impl_->handles.data()+impl_->group*impl_->slot_count+i:nullptr;}
-const working_tree* anchored_retained_session::working(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slot_count?&impl_->slots[i].working:nullptr;}
-const graph* anchored_retained_session::seed(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slot_count?&impl_->slots[i].seed:nullptr;}
-const graph* anchored_retained_session::projection(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slot_count?&impl_->slots[i].projection:nullptr;}
-const graph* anchored_retained_session::output(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slot_count?&impl_->slots[i].output:nullptr;}
+const anchor_handle* anchored_retained_session::active_anchor(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slots.size()?
+  impl_->handles.data()+impl_->group*impl_->slots.size()+i:nullptr;}
+const working_tree* anchored_retained_session::working(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slots.size()?&impl_->slots[i].working:nullptr;}
+const graph* anchored_retained_session::seed(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slots.size()?&impl_->slots[i].seed:nullptr;}
+const graph* anchored_retained_session::projection(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slots.size()?&impl_->slots[i].projection:nullptr;}
+const graph* anchored_retained_session::output(size_t i) const noexcept{return impl_&&impl_->ready&&i<impl_->slots.size()?&impl_->slots[i].output:nullptr;}
 const retained_spr_job* anchored_retained_session::last_search(size_t& n) const noexcept{n=impl_?impl_->last_count:0;return n?impl_->searches.data():nullptr;}
 const working_fitch_job* anchored_retained_session::last_publication(size_t& n) const noexcept{n=impl_?impl_->last_publication_count:0;return n?impl_->publications.data():nullptr;}
 const anchored_retained_session_wave_record* anchored_retained_session::wave_journal(size_t& n) const noexcept{n=impl_?size_t(impl_->observations.attempted_waves):0;return n?impl_->waves.data():nullptr;}
@@ -486,7 +507,7 @@ anchored_retained_session_metrics anchored_retained_session::metrics() const noe
     out.acquired_metadata_bytes=add(out.acquired_metadata_bytes,metadata);out.acquired_index_bytes=add(out.acquired_index_bytes,index);
     out.acquired_virtual_bytes=add(out.acquired_virtual_bytes,virt);};
   account(s.controller);if(s.original.memory!=&s.controller)account(*s.original.memory);account(s.merge_memory);
-  for(size_t i=0;i<s.slot_count;++i){const auto& slot=s.slots[i];for(unsigned p=0;p<3;++p)account(slot.budget(p));
+  for(size_t i=0;i<s.slots.size();++i){const auto& slot=s.slots[i];for(unsigned p=0;p<3;++p)account(slot.budget(p));
     const auto seed=observe(slot.seed);geometry(seed.planned_bytes,seed.reserved_bytes,seed.metadata_bytes,seed.index_bytes,seed.virtual_bytes);
     const auto& work=slot.working.metrics;geometry(work.planned_bytes,work.reserved_bytes,work.metadata_bytes,work.working_index_bytes,work.virtual_bytes);
     out.acquired_working_index_bytes=add(out.acquired_working_index_bytes,work.working_index_bytes);}
@@ -495,7 +516,7 @@ anchored_retained_session_metrics anchored_retained_session::metrics() const noe
   return out;
 }
 anchored_budget_observation anchored_retained_session::graph_budget(size_t slot,unsigned phase) const noexcept{
-  return impl_&&slot<impl_->slot_count&&phase<3?observe(impl_->slots[slot].budget(phase)):anchored_budget_observation{};
+  return impl_&&slot<impl_->slots.size()&&phase<3?observe(impl_->slots[slot].budget(phase)):anchored_budget_observation{};
 }
 const merge_metrics& anchored_retained_session::merge_observations() const noexcept{static const merge_metrics empty{};return impl_?impl_->merger.metrics:empty;}
 const merge_dag* anchored_retained_session::merge_owner() const noexcept{return impl_&&impl_->ready?&impl_->merger:nullptr;}
@@ -507,7 +528,7 @@ bool anchored_retained_session::snapshot_merged(graph& destination,const load_op
   auto& s=*impl_;if(s.options.batch.cancellation.stop_requested()){
     s.failed=true;return fail(err,errc::unsupported,0,"anchored retained cancelled before final snapshot");}
   auto* m=o.memory;bool aliases=!m||m==&s.controller||m==s.original.memory||m==&s.merge_memory||&destination==&s.original;
-  for(size_t i=0;i<s.slot_count;++i){const auto& slot=s.slots[i];for(unsigned p=0;p<3;++p)aliases=aliases||m==&slot.budget(p);
+  for(size_t i=0;i<s.slots.size();++i){const auto& slot=s.slots[i];for(unsigned p=0;p<3;++p)aliases=aliases||m==&slot.budget(p);
     aliases=aliases||&destination==&slot.seed||&destination==&slot.projection||&destination==&slot.output;}
   if(aliases||m->current()||!fresh(destination))return fail(err,errc::invalid_graph,0,"anchored retained final graph/budget must be fresh and independent");
   uint64_t admission{};if(!checked_add(s.live(),m->limit(),admission))return fail(err,errc::overflow,0,"anchored retained final output admission overflow");

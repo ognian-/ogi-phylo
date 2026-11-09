@@ -4526,9 +4526,13 @@ bool rs_conditional_chart_builder::initialize(const rs_fold& carrier,const rs_fo
 }
 bool rs_conditional_chart_detail::configuration_access::rebase_candidate(rs_conditional_chart_builder& owner,
     const rs_fold& carrier,const rs_fold* const* donors,size_t n,memory_budget& query,rs_context_limits limits,
-    rs_conditional_chart_update_metrics& report,uint64_t& marked_ports,error& err,const rs_part_family_limits* policy) noexcept {
+    rs_conditional_chart_update_metrics& report,uint64_t& marked_ports,error& err,const rs_part_family_limits* policy,
+    rebase_plan_policy plan_policy,uint64_t* retired_optional,const rebase_retirement_observer* observer) noexcept {
   using namespace rs_conditional_chart_detail;
   report={};marked_ports=0;
+  if(retired_optional)*retired_optional=0;
+  if(plan_policy!=rebase_plan_policy::preserve_all&&plan_policy!=rebase_plan_policy::retire_missing_optional)
+    return fail(err,errc::invalid_graph,0,"conditional rebase plan policy is invalid");
   if(!owner.state_)return fail(err,errc::invalid_graph,0,"conditional rebase needs a live candidate");
   const auto& old=*owner.state_->current;rs_conditional_chart_metrics before{};
   if(!describe(old,before,err))return false;
@@ -4552,6 +4556,14 @@ bool rs_conditional_chart_detail::configuration_access::rebase_candidate(rs_cond
     for(const auto& port:old.ports){
       uint64_t cut=none;
       if(!rs_context_detail::remap_clade(*old.ordered[0],port.carrier_cut,carrier,cut,limits,mapping,cancelled,err))return false;
+      if(cut==none&&plan_policy==rebase_plan_policy::retire_missing_optional&&
+          port.role==rs_conditional_port_role::optional){
+        if(retired_optional&&!checked_add(*retired_optional,1,*retired_optional))
+          return fail(err,errc::overflow,port.ordinal,"conditional retired optional count overflows");
+        if(observer&&observer->retire_optional)
+          observer->retire_optional(observer->context,port.ordinal,*old.ordered[0],port.carrier_cut);
+        continue;
+      }
       if(cut==none||cut==carrier.root())
         return fail(err,errc::unsupported,port.ordinal,"conditional rebase lost a marked plan anchor");
       if(!plan.push({cut,port.role},err))return false;

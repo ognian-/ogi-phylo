@@ -1,4 +1,5 @@
 #include <ogi_phylo/scored_spr_session.hpp>
+#include <ogi/owned_object_array.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -19,22 +20,6 @@ struct owned_graph {
   graph value{};
   explicit owned_graph(uint64_t limit) noexcept : memory{limit} {}
 };
-bool allocate_slots(memory_budget& memory, size_t count, uint64_t limit,
-                    void*& allocation, owned_graph*& slots, size_t& constructed,
-                    error& err) noexcept {
-  uint64_t bytes{};
-  if (!checked_mul(count, sizeof(owned_graph), bytes) ||
-      !checked_add(bytes, alignof(owned_graph) - 1, bytes) || bytes > __SIZE_MAX__)
-    return fail(err, errc::overflow, 0, "session owner-slot allocation overflow");
-  allocation = memory.allocate(size_t(bytes), err);
-  if (!allocation) return false;
-  const auto at = reinterpret_cast<uintptr_t>(allocation);
-  slots = reinterpret_cast<owned_graph*>((at + alignof(owned_graph) - 1) &
-                                        ~(uintptr_t(alignof(owned_graph)) - 1));
-  for (; constructed < count; ++constructed)
-    ::new (static_cast<void*>(slots + constructed)) owned_graph{limit};
-  return true;
-}
 bool reset(owned_graph& owner, error& err) noexcept {
   owner.value.~graph();
   ::new (static_cast<void*>(&owner.value)) graph{};
@@ -55,11 +40,10 @@ struct scored_spr_session_impl {
   scored_spr_session_options options;
   memory_budget merge_memory;
   merge_dag merger{};
-  void* output_allocation{};
-  void* work_allocation{};
-  owned_graph* outputs{};
-  owned_graph* work{};
-  size_t output_count{}, work_count{}, incumbent_slot{}, last_count{}, published_candidates{};
+  // Stored providers borrow this immovable pimpl, never a caller's error slot.
+  error owner_allocation_error{};
+  ogi::owned_object_array<owned_graph> outputs, work;
+  size_t incumbent_slot{}, last_count{}, published_candidates{};
   const graph* last_source{};
   buffer<scored_spr_job> jobs;
   buffer<scored_spr_proposal> logs;
@@ -74,10 +58,32 @@ struct scored_spr_session_impl {
         jobs{memory}, logs{memory}, candidates{memory}, rounds{memory} {
     options.graphs.memory = &controller;
   }
+  scored_spr_session_impl(const scored_spr_session_impl&)=delete;
+  scored_spr_session_impl& operator=(const scored_spr_session_impl&)=delete;
+  scored_spr_session_impl(scored_spr_session_impl&&)=delete;
+  scored_spr_session_impl& operator=(scored_spr_session_impl&&)=delete;
   ~scored_spr_session_impl() {
-    while (work_count) work[--work_count].~owned_graph();
-    while (output_count) outputs[--output_count].~owned_graph();
-    controller.deallocate(work_allocation); controller.deallocate(output_allocation);
+    work.reset(); outputs.reset();
+  }
+  bool prepare_owners(ogi::owned_object_array<owned_graph>& bank, size_t count,
+                      error& err) noexcept {
+    owner_allocation_error={};
+    const ogi::byte_callback_allocator provider{this,
+      [](void* context,size_t bytes) noexcept -> void* {
+        auto& self=*static_cast<scored_spr_session_impl*>(context);
+        return self.controller.allocate(bytes,self.owner_allocation_error);
+      },[](void* context,void* allocation) noexcept {
+        static_cast<scored_spr_session_impl*>(context)->controller.deallocate(allocation);
+      }};
+    const auto allocated=bank.try_allocate(count,provider);
+    if(!allocated) {
+      if(owner_allocation_error.code!=errc::none){err=owner_allocation_error;return false;}
+      return fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::resource_limit,
+        0,"session owner-slot allocation overflow");
+    }
+    for(size_t i=0;i<count;++i)if(!bank.try_emplace_back(options.job_bytes))
+      return fail(err,errc::invalid_graph,i,"session owner-slot prefix exceeds prepared storage");
+    return true;
   }
   uint64_t external_current() const noexcept {
     return source.memory == &controller ? 0 : source.memory->current();
@@ -85,14 +91,14 @@ struct scored_spr_session_impl {
   uint64_t live() const noexcept {
     uint64_t value = add(controller.current(), external_current());
     value = add(value, merge_memory.current());
-    for (size_t i = 0; i < output_count; ++i) value = add(value, outputs[i].memory.current());
-    for (size_t i = 0; i < work_count; ++i) value = add(value, work[i].memory.current());
+    for (size_t i = 0; i < outputs.size(); ++i) value = add(value, outputs[i].memory.current());
+    for (size_t i = 0; i < work.size(); ++i) value = add(value, work[i].memory.current());
     return value;
   }
   uint64_t virtual_live() const noexcept {
     uint64_t value = add(source.pool.metrics.virtual_bytes, merger.metrics.virtual_bytes);
-    for (size_t i = 0; i < output_count; ++i) value = add(value, outputs[i].value.pool.metrics.virtual_bytes);
-    for (size_t i = 0; i < work_count; ++i) value = add(value, work[i].value.pool.metrics.virtual_bytes);
+    for (size_t i = 0; i < outputs.size(); ++i) value = add(value, outputs[i].value.pool.metrics.virtual_bytes);
+    for (size_t i = 0; i < work.size(); ++i) value = add(value, work[i].value.pool.metrics.virtual_bytes);
     return value;
   }
   void acquire(const scored_spr_graph_observation& value) noexcept {
@@ -126,10 +132,8 @@ struct scored_spr_session_impl {
       return fail(err, errc::overflow, 0, "session complete journal/root charge overflow");
     if (planned > options.batch.aggregate_owned_bytes)
       return fail(err, errc::resource_limit, 0, "session journals and normalization quotas exceed aggregate cap");
-    if (!allocate_slots(controller, size_t(options.candidates + 1), options.job_bytes,
-                        output_allocation, outputs, output_count, err) ||
-        !allocate_slots(controller, size_t(options.candidates), options.job_bytes,
-                        work_allocation, work, work_count, err) ||
+    if (!prepare_owners(outputs, size_t(options.candidates + 1), err) ||
+        !prepare_owners(work, size_t(options.candidates), err) ||
         !jobs.resize(size_t(options.candidates), err) || !logs.resize(size_t(proposal_count), err) ||
         !candidates.resize(size_t(candidate_count), err) || !rounds.resize(size_t(options.rounds), err)) return false;
     uint64_t admission{};
@@ -263,8 +267,8 @@ bool scored_spr_session::run_round(error& err, const scored_spr_session_candidat
   };
   const auto retiring = clock_ns();
   s.last_count = 0; s.last_source = nullptr;
-  for (size_t i = 0; i < s.work_count; ++i) if (!reset(s.work[i], err)) return failed();
-  for (size_t i = 0; i < s.output_count; ++i)
+  for (size_t i = 0; i < s.work.size(); ++i) if (!reset(s.work[i], err)) return failed();
+  for (size_t i = 0; i < s.outputs.size(); ++i)
     if (i != s.incumbent_slot && !reset(s.outputs[i], err)) return failed();
   record.retirement_ns = clock_ns() - retiring;
   s.observations.retirement_ns = add(s.observations.retirement_ns, record.retirement_ns);
@@ -345,7 +349,7 @@ bool scored_spr_session::run_round(error& err, const scored_spr_session_candidat
     s.observations.merge_ns = add(s.observations.merge_ns, record.merge_ns);
     if (!added) return failed();
     // No cancellation boundary between irreversible successful add and publish.
-    for (size_t i = 0; i < s.output_count; ++i)
+    for (size_t i = 0; i < s.outputs.size(); ++i)
       if (&s.outputs[i].value == winner.output) { s.incumbent_slot = i; break; }
     s.observations.score = record.selection.score;
     ++s.observations.promotions; ++s.observations.generation;
@@ -393,13 +397,13 @@ scored_spr_session_metrics scored_spr_session::metrics() const noexcept {
   };
   account(s.controller); if (s.source.memory != &s.controller) account(*s.source.memory);
   account(s.merge_memory);
-  for (size_t i = 0; i < s.output_count; ++i) account(s.outputs[i].memory);
-  for (size_t i = 0; i < s.work_count; ++i) account(s.work[i].memory);
+  for (size_t i = 0; i < s.outputs.size(); ++i) account(s.outputs[i].memory);
+  for (size_t i = 0; i < s.work.size(); ++i) account(s.work[i].memory);
   result.retained_virtual_bytes = s.virtual_live();
   result.retained_index_bytes = add(s.source.genome_storage.index_bytes(), s.merger.metrics.index_bytes);
-  for (size_t i = 0; i < s.output_count; ++i)
+  for (size_t i = 0; i < s.outputs.size(); ++i)
     result.retained_index_bytes = add(result.retained_index_bytes, s.outputs[i].value.genome_storage.index_bytes());
-  for (size_t i = 0; i < s.work_count; ++i)
+  for (size_t i = 0; i < s.work.size(); ++i)
     result.retained_index_bytes = add(result.retained_index_bytes, s.work[i].value.genome_storage.index_bytes());
   result.acquired_planned_bytes = add(result.acquired_planned_bytes, s.merger.metrics.planned_bytes);
   result.acquired_reserved_bytes = add(result.acquired_reserved_bytes, s.merger.metrics.reserved_bytes);
@@ -412,10 +416,10 @@ const merge_metrics& scored_spr_session::merge_observations() const noexcept {
   static const merge_metrics empty{}; return impl_ ? impl_->merger.metrics : empty;
 }
 scored_spr_budget_observation scored_spr_session::output_budget(size_t slot) const noexcept {
-  return impl_ && slot < impl_->output_count ? observe(impl_->outputs[slot].memory) : scored_spr_budget_observation{};
+  return impl_ && slot < impl_->outputs.size() ? observe(impl_->outputs[slot].memory) : scored_spr_budget_observation{};
 }
 scored_spr_budget_observation scored_spr_session::work_budget(size_t slot) const noexcept {
-  return impl_ && slot < impl_->work_count ? observe(impl_->work[slot].memory) : scored_spr_budget_observation{};
+  return impl_ && slot < impl_->work.size() ? observe(impl_->work[slot].memory) : scored_spr_budget_observation{};
 }
 bool scored_spr_session::snapshot_merged(graph& destination, const load_options& options,
                                          error& err) const noexcept {
@@ -431,9 +435,9 @@ bool scored_spr_session::snapshot_merged(graph& destination, const load_options&
   const auto* memory = options.memory;
   bool aliases = !memory || memory == &s.controller || memory == s.source.memory || memory == &s.merge_memory;
   aliases = aliases || &destination == &s.source;
-  for (size_t i = 0; i < s.output_count; ++i)
+  for (size_t i = 0; i < s.outputs.size(); ++i)
     aliases = aliases || memory == &s.outputs[i].memory || &destination == &s.outputs[i].value;
-  for (size_t i = 0; i < s.work_count; ++i)
+  for (size_t i = 0; i < s.work.size(); ++i)
     aliases = aliases || memory == &s.work[i].memory || &destination == &s.work[i].value;
   if (aliases || memory->current() || !fresh(destination))
     return fail(err, errc::invalid_graph, 0, "session final output needs a fresh graph and distinct fresh budget");

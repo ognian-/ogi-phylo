@@ -1,5 +1,6 @@
 #include <ogi_phylo/sampling_session.hpp>
 #include <ogi_phylo/sampling_view.hpp>
+#include <ogi/owned_object_array.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -47,9 +48,10 @@ struct sampling_session_impl {
   sampling_session_options options;
   memory_budget preparation_memory;
   tree_sampler sampler{};
-  void* owner_allocation{};
-  owned_graph* owners{};
-  size_t owner_count{}, last_count{}, published_jobs{};
+  // Provider context and allocation diagnostics belong to this immovable pimpl.
+  error owner_allocation_error{};
+  ogi::owned_object_array<owned_graph> owners;
+  size_t last_count{}, published_jobs{};
   buffer<sampling_job> jobs;
   buffer<sampling_session_job_record> records;
   buffer<sampling_session_wave_record> waves;
@@ -68,23 +70,45 @@ struct sampling_session_impl {
     options.graphs.memory = &controller;
     observations.aggregate_admission_bytes = initial_admission;
   }
+  sampling_session_impl(const sampling_session_impl&)=delete;
+  sampling_session_impl& operator=(const sampling_session_impl&)=delete;
+  sampling_session_impl(sampling_session_impl&&)=delete;
+  sampling_session_impl& operator=(sampling_session_impl&&)=delete;
   ~sampling_session_impl() {
     // Stop workers before graph teardown; every active call already joined.
     executor.stop();
-    while (owner_count) owners[--owner_count].~owned_graph();
-    controller.deallocate(owner_allocation);
+    owners.reset();
+  }
+  bool prepare_owners(size_t count,error& err) noexcept {
+    owner_allocation_error={};
+    const ogi::byte_callback_allocator provider{this,
+      [](void* context,size_t bytes) noexcept -> void* {
+        auto& self=*static_cast<sampling_session_impl*>(context);
+        return self.controller.allocate(bytes,self.owner_allocation_error);
+      },[](void* context,void* allocation) noexcept {
+        static_cast<sampling_session_impl*>(context)->controller.deallocate(allocation);
+      }};
+    const auto allocated=owners.try_allocate(count,provider);
+    if(!allocated) {
+      if(owner_allocation_error.code!=errc::none){err=owner_allocation_error;return false;}
+      return fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::resource_limit,
+        0,"sampling session owner span overflow");
+    }
+    for(size_t i=0;i<count;++i)if(!owners.try_emplace_back(options.job_bytes))
+      return fail(err,errc::invalid_graph,i,"sampling session owner prefix exceeds prepared storage");
+    return true;
   }
   uint64_t external_current() const noexcept {
     return original.memory == &controller ? 0 : original.memory->current();
   }
   uint64_t live() const noexcept {
     uint64_t value = add(add(controller.current(), external_current()), preparation_memory.current());
-    for (size_t i = 0; i < owner_count; ++i) value = add(value, owners[i].memory.current());
+    for (size_t i = 0; i < owners.size(); ++i) value = add(value, owners[i].memory.current());
     return value;
   }
   uint64_t virtual_live() const noexcept {
     uint64_t value = add(original.pool.metrics.virtual_bytes, observations.runtime_virtual_bytes);
-    for (size_t i = 0; i < owner_count; ++i) {
+    for (size_t i = 0; i < owners.size(); ++i) {
       value = add(value, owners[i].value.pool.metrics.virtual_bytes);
       value = add(value, owners[i].view.pool_metrics().virtual_bytes);
     }
@@ -92,7 +116,7 @@ struct sampling_session_impl {
   }
   uint64_t retained_index() const noexcept {
     uint64_t value = original.genome_storage.index_bytes();
-    for (size_t i = 0; i < owner_count; ++i) value = add(value, owners[i].value.genome_storage.index_bytes());
+    for (size_t i = 0; i < owners.size(); ++i) value = add(value, owners[i].value.genome_storage.index_bytes());
     return value;
   }
   bool admission(error& err) noexcept {
@@ -111,13 +135,7 @@ struct sampling_session_impl {
     if (!checked_mul(options.width, sizeof(owned_graph), owner_bytes) ||
         !checked_add(owner_bytes, alignof(owned_graph) - 1, owner_bytes) || owner_bytes > __SIZE_MAX__)
       return fail(err, errc::overflow, 0, "sampling session owner span overflow");
-    owner_allocation = controller.allocate(size_t(owner_bytes), err);
-    if (!owner_allocation) return false;
-    const auto address = reinterpret_cast<uintptr_t>(owner_allocation);
-    owners = reinterpret_cast<owned_graph*>((address + alignof(owned_graph) - 1) &
-                                            ~(uintptr_t(alignof(owned_graph)) - 1));
-    for (; owner_count < size_t(options.width); ++owner_count)
-      ::new (static_cast<void*>(owners + owner_count)) owned_graph{options.job_bytes};
+    if(!prepare_owners(size_t(options.width),err))return false;
     if (!jobs.resize(size_t(options.width), err) ||
         !records.resize(size_t(options.width * options.waves), err) ||
         !waves.resize(size_t(options.waves), err)) return false;
@@ -256,7 +274,7 @@ bool sampling_session::run_wave(error& err) noexcept {
   };
   if (wave) {
     const auto retiring = clock_ns(); s.last_count = 0;
-    for (size_t i = 0; i < s.owner_count; ++i) {
+    for (size_t i = 0; i < s.owners.size(); ++i) {
       s.owners[i].value.~graph(); ::new (static_cast<void*>(&s.owners[i].value)) graph{};
       s.owners[i].view.~sampled_tree_view();
       ::new (static_cast<void*>(&s.owners[i].view)) sampled_tree_view{};
@@ -356,8 +374,8 @@ bool sampling_session::spr_wave(const sampling_spr_options& requested, sampling_
         overlap(address, bytes, s.jobs.data(), s.jobs.size() * sizeof(sampling_job)) ||
         overlap(address, bytes, s.records.data(), s.records.size() * sizeof(sampling_session_job_record)) ||
         overlap(address, bytes, s.waves.data(), s.waves.size() * sizeof(sampling_session_wave_record))) return true;
-    for (size_t i = 0; i < s.owner_count; ++i)
-      if (overlap(address, bytes, s.owners + i, sizeof(owned_graph))) return true;
+    for (size_t i = 0; i < s.owners.size(); ++i)
+      if (overlap(address, bytes, s.owners.data() + i, sizeof(owned_graph))) return true;
     return false;
   };
   if (protected_overlap(records, span))
@@ -404,13 +422,13 @@ sampling_session_metrics sampling_session::metrics() const noexcept {
   account(s.controller, result);
   if (s.original.memory != &s.controller) account(*s.original.memory, result);
   account(s.preparation_memory, result);
-  for (size_t i = 0; i < s.owner_count; ++i) account(s.owners[i].memory, result);
+  for (size_t i = 0; i < s.owners.size(); ++i) account(s.owners[i].memory, result);
   result.preparation_budget = observe(s.preparation_memory);
   result.retained_virtual_bytes = s.virtual_live(); result.retained_index_bytes = s.retained_index();
   return result;
 }
 sampling_budget_observation sampling_session::graph_budget(size_t slot) const noexcept {
-  return impl_ && slot < impl_->owner_count ? observe(impl_->owners[slot].memory) : sampling_budget_observation{};
+  return impl_ && slot < impl_->owners.size() ? observe(impl_->owners[slot].memory) : sampling_budget_observation{};
 }
 bool sampling_session::terminal() const noexcept { return !impl_ || !impl_->ready || impl_->failed || impl_->finished; }
 

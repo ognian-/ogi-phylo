@@ -542,6 +542,7 @@ struct resident_rs_locus_round_report {
   rs_score_metrics final_verification{};
   uint64_t work{},mapping_work{},rebase_work{},builder_refresh_work{},final_work{};
   uint64_t rebased_cut{__UINT64_MAX__},marked_ports{},logical_sources_added{};
+  uint64_t marked_ports_before{},marked_ports_after{},optional_ports_retired{};
   bool adopted{},context_rebuilt{},plan_remapped{},old_carrier_retained{};
 };
 struct resident_rs_local_spr_session_report {
@@ -571,7 +572,24 @@ struct rs_locus_trajectory_locus_metrics {
   uint64_t bank_work{},builder_work{},mapping_work{},rebase_work{},refresh_work{},verification_work{};
   uint64_t initial_rng_state{},attempted_rng_state{},next_rng_state{};
   uint64_t moves_scored{},starts_finished{},donors_staged{},logical_sources_added{},score{},ua_score{};
+  // Whole-locus retention is separate from the temporary multistart language.
+  uint64_t starts_attempted{},start_duplicates{},endpoint_duplicates{},strict_steps{};
+  uint64_t local_endpoints{},retained_endpoints{},discarded_endpoints{};
+  uint64_t marked_ports_before{},marked_ports_after{},optional_ports_retired{};
   bool attempted{},committed{},completed{},adopted{},seed_reused{},context_reused{},no_eligible{};
+};
+// Invocation-local read-only observation of a completed PRIVATE locus boundary.
+// The report borrows only for this synchronous callback and cannot be retained.
+// No reentry or workspace mutation is allowed. Observation cannot change search
+// acceptance, WORK, cancellation or publication; callback IO costs belong to its
+// caller. No pointer is retained/serialized and no callback grants publication.
+struct rs_locus_trajectory_observer {
+  void* context{};
+  void (*observe)(void*,uint64_t,const resident_rs_locus_round_report&) noexcept{};
+  // Exact old port/member domain of an attempted PRIVATE optional retirement.
+  // Borrow the old carrier only during this callback. A later failed round or
+  // aggregate rolls back this attempt; inspect final publication separately.
+  void (*retire_optional)(void*,uint64_t,uint64_t,const rs_fold&,uint64_t) noexcept{};
 };
 struct resident_rs_locus_trajectory_report {
   rs_fold_handle result{};rs_conditional_chart_builder_handle builder{};rs_part_bank_handle bank{};
@@ -3609,6 +3627,11 @@ class workspace {
   // Sampled locus exhaustion is incomplete, never a global SPR plateau.
   rs_local_spr_outcome create_rs_locus_trajectory(const char*,rs_conditional_chart_builder_handle,uint64_t seed,
       rs_locus_trajectory_limits,rs_fold_handle&,resident_rs_locus_trajectory_report&,error&) noexcept;
+  // Additive observed entry keeps the original member-function type intact.
+  // Both enter the same compiled transaction; observation grants no authority.
+  rs_local_spr_outcome create_rs_locus_trajectory_observed(const char*,rs_conditional_chart_builder_handle,uint64_t seed,
+      rs_locus_trajectory_limits,rs_fold_handle&,resident_rs_locus_trajectory_report&,error&,
+      const rs_locus_trajectory_observer*) noexcept;
   bool create_rs_part_display(const char* destination,rs_fold_handle carrier,rs_part_anchor_selector,
       rs_fold_handle source0,rs_fold_handle source1,uint64_t left,uint64_t right,rs_part_family_limits,
       rs_fold_handle&,resident_rs_part_display_report&,error&) noexcept;

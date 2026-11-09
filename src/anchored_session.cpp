@@ -1,4 +1,5 @@
 #include <ogi_phylo/anchored_session.hpp>
+#include <ogi/owned_object_array.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -39,9 +40,10 @@ struct anchored_session_impl {
   anchored_source source_atlas{};
   memory_budget merge_memory;
   merge_dag merger{};
-  void* owner_allocation{};
-  owned_graph* owners{};
-  size_t owner_count{}, last_count{}, published_jobs{};
+  // Stored provider and diagnostics outlive every fixed owner bank.
+  error owner_allocation_error{};
+  ogi::owned_object_array<owned_graph> owners;
+  size_t last_count{}, published_jobs{};
   buffer<uint64_t> roots;
   buffer<anchor_handle> handles;
   buffer<anchored_job> jobs;
@@ -62,9 +64,29 @@ struct anchored_session_impl {
     options.graphs.memory = &controller;
     observations.generation = options.generation;
   }
-  ~anchored_session_impl() {
-    while (owner_count) owners[--owner_count].~owned_graph();
-    controller.deallocate(owner_allocation);
+  anchored_session_impl(const anchored_session_impl&)=delete;
+  anchored_session_impl& operator=(const anchored_session_impl&)=delete;
+  anchored_session_impl(anchored_session_impl&&)=delete;
+  anchored_session_impl& operator=(anchored_session_impl&&)=delete;
+  ~anchored_session_impl() {owners.reset();}
+  bool prepare_owners(size_t count,error& err) noexcept {
+    owner_allocation_error={};
+    const ogi::byte_callback_allocator provider{this,
+      [](void* context,size_t bytes) noexcept -> void* {
+        auto& self=*static_cast<anchored_session_impl*>(context);
+        return self.controller.allocate(bytes,self.owner_allocation_error);
+      },[](void* context,void* allocation) noexcept {
+        static_cast<anchored_session_impl*>(context)->controller.deallocate(allocation);
+      }};
+    const auto allocated=owners.try_allocate(count,provider);
+    if(!allocated) {
+      if(owner_allocation_error.code!=errc::none){err=owner_allocation_error;return false;}
+      return fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::resource_limit,
+        0,"anchored session owner span cannot be prepared");
+    }
+    for(size_t i=0;i<count;++i)if(!owners.try_emplace_back(options.job_bytes))
+      return fail(err,errc::invalid_graph,i,"anchored session owner prefix exceeds prepared storage");
+    return true;
   }
   owned_graph& owner(size_t slot, unsigned phase) noexcept { return owners[slot * 4 + phase]; }
   const owned_graph& owner(size_t slot, unsigned phase) const noexcept { return owners[slot * 4 + phase]; }
@@ -73,18 +95,18 @@ struct anchored_session_impl {
   }
   uint64_t live() const noexcept {
     uint64_t value = add(add(controller.current(), external_current()), merge_memory.current());
-    for (size_t i = 0; i < owner_count; ++i) value = add(value, owners[i].memory.current());
+    for (size_t i = 0; i < owners.size(); ++i) value = add(value, owners[i].memory.current());
     return value;
   }
   uint64_t virtual_live() const noexcept {
     uint64_t value = add(original.pool.metrics.virtual_bytes, merger.metrics.virtual_bytes);
-    for (size_t i = 0; i < owner_count; ++i) value = add(value, owners[i].value.pool.metrics.virtual_bytes);
+    for (size_t i = 0; i < owners.size(); ++i) value = add(value, owners[i].value.pool.metrics.virtual_bytes);
     return value;
   }
   uint64_t retained_index() const noexcept {
     uint64_t value = add(source_atlas.metrics().index_bytes,
       add(original.genome_storage.index_bytes(), merger.metrics.index_bytes));
-    for (size_t i = 0; i < owner_count; ++i) value = add(value, owners[i].value.genome_storage.index_bytes());
+    for (size_t i = 0; i < owners.size(); ++i) value = add(value, owners[i].value.genome_storage.index_bytes());
     return value;
   }
   bool admission(error& err) noexcept {
@@ -165,13 +187,7 @@ struct anchored_session_impl {
     memcpy(roots.data(), options.roots, roots.size() * sizeof(uint64_t));
     controller.note_copy(roots.size() * sizeof(uint64_t));
     options.roots = nullptr; options.root_count = 0;
-    owner_allocation = controller.allocate(size_t(owner_bytes), err);
-    if (!owner_allocation) return false;
-    const auto at = reinterpret_cast<uintptr_t>(owner_allocation);
-    owners = reinterpret_cast<owned_graph*>((at + alignof(owned_graph) - 1) &
-                                           ~(uintptr_t(alignof(owned_graph)) - 1));
-    for (; owner_count < size_t(options.width * 4); ++owner_count)
-      ::new (static_cast<void*>(owners + owner_count)) owned_graph{options.job_bytes};
+    if(!prepare_owners(size_t(options.width*4),err))return false;
     if (!handles.resize(roots.size(), err) || !jobs.resize(size_t(options.width), err) ||
         !logs.resize(size_t(proposal_count), err) || !pairs.resize(size_t(pair_count), err) ||
         !job_records.resize(size_t(total), err) || !waves.resize(size_t(options.waves), err)) return false;
@@ -332,7 +348,7 @@ bool anchored_session::run_wave(error& err, const anchored_session_candidate* sp
     return false;
   };
   const auto retiring = clock_ns(); s.last_count = 0;
-  for (size_t i = 0; i < s.owner_count; ++i) {
+  for (size_t i = 0; i < s.owners.size(); ++i) {
     s.owners[i].value.~graph(); ::new (static_cast<void*>(&s.owners[i].value)) graph{};
     if (s.owners[i].memory.current()) {
       fail(err, errc::invalid_graph, i, "anchored retired graph retains a private budget charge"); return failed();
@@ -341,7 +357,7 @@ bool anchored_session::run_wave(error& err, const anchored_session_candidate* sp
   record.retirement_ns = clock_ns() - retiring;
   s.observations.retirement_ns = add(s.observations.retirement_ns, record.retirement_ns);
   uint64_t before_allocations[256]{}, before_copies[256]{};
-  for (size_t i = 0; i < s.owner_count; ++i) {
+  for (size_t i = 0; i < s.owners.size(); ++i) {
     before_allocations[i] = s.owners[i].memory.allocation_count();
     before_copies[i] = s.owners[i].memory.tracked_copy_bytes();
   }
@@ -455,7 +471,7 @@ anchored_session_metrics anchored_session::metrics() const noexcept {
     result.tracked_copy_bytes=add(result.tracked_copy_bytes,value.tracked_copy_bytes());
   };
   account(s.controller);if(s.original.memory!=&s.controller)account(*s.original.memory);account(s.merge_memory);
-  for(size_t i=0;i<s.owner_count;++i)account(s.owners[i].memory);
+  for(size_t i=0;i<s.owners.size();++i)account(s.owners[i].memory);
   result.retained_virtual_bytes=s.virtual_live();result.retained_index_bytes=s.retained_index();
   result.acquired_planned_bytes=add(result.acquired_planned_bytes,s.merger.metrics.planned_bytes);
   result.acquired_reserved_bytes=add(result.acquired_reserved_bytes,s.merger.metrics.reserved_bytes);
@@ -465,7 +481,7 @@ anchored_session_metrics anchored_session::metrics() const noexcept {
   result.merge_budget=observe(s.merge_memory);return result;
 }
 anchored_budget_observation anchored_session::graph_budget(size_t slot,unsigned phase) const noexcept {
-  return impl_&&slot<impl_->options.width&&phase<4&&slot*4+phase<impl_->owner_count
+  return impl_&&slot<impl_->options.width&&phase<4&&slot*4+phase<impl_->owners.size()
     ?observe(impl_->owner(slot,phase).memory):anchored_budget_observation{};
 }
 const merge_metrics& anchored_session::merge_observations() const noexcept {
@@ -486,7 +502,7 @@ bool anchored_session::snapshot_merged(graph& destination,const load_options& op
   }
   const auto* memory=options.memory;
   bool aliases=!memory||memory==&s.controller||memory==s.original.memory||memory==&s.merge_memory||&destination==&s.original;
-  for(size_t i=0;i<s.owner_count;++i)aliases=aliases||memory==&s.owners[i].memory||&destination==&s.owners[i].value;
+  for(size_t i=0;i<s.owners.size();++i)aliases=aliases||memory==&s.owners[i].memory||&destination==&s.owners[i].value;
   if(aliases||memory->current()||!fresh(destination))
     return fail(err,errc::invalid_graph,0,"anchored final output needs fresh graph and distinct fresh budget");
   uint64_t admission{};

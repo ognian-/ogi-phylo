@@ -128,6 +128,8 @@ constexpr atom rs_locus_search_restore_keyword{atom_kind::literal,{"rs_locus_sea
 constexpr atom rs_locus_round_keyword{atom_kind::literal,{"rs_locus_round",14}};
 constexpr atom rs_locus_round_protected_keyword{atom_kind::literal,{"rs_locus_round_protected",24}};
 constexpr atom rs_locus_trajectory_keyword{atom_kind::literal,{"rs_locus_trajectory",sizeof("rs_locus_trajectory")-1}};
+constexpr atom rs_locus_trajectory_whole_keyword{atom_kind::literal,
+  {"rs_locus_trajectory_whole",sizeof("rs_locus_trajectory_whole")-1}};
 constexpr atom rs_part_bank_carrier_keyword{atom_kind::literal,{"rs_part_bank_carrier",sizeof("rs_part_bank_carrier")-1}};
 constexpr atom rs_scaffold_bounds_keyword{atom_kind::literal,{"rs_scaffold_bounds",18}};
 constexpr atom rs_scaffold_optimize_keyword{atom_kind::literal,{"rs_scaffold_optimize",20}};
@@ -688,6 +690,20 @@ constexpr production rs_locus_trajectory_alternatives[]{
   {rs_locus_trajectory_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_trajectory_arguments,12},
   {rs_locus_trajectory_syntax_id,uint64_t{1}<<(stats_kind-1),rs_locus_trajectory_workers_arguments,14}
 };
+constexpr atom whole_locus_number5{atom_kind::native_terminal,{},{},1,7};
+constexpr atom rs_locus_trajectory_whole_arguments[]{rs_locus_trajectory_whole_keyword,opening,
+  range_name0,comma,range_name1,comma,expression0,comma,expression1,comma,expression2,
+  comma,expression3,comma,expression4,comma,whole_locus_number5,closing};
+constexpr production rs_locus_trajectory_whole_prefix[]{
+  {1,0,&rs_locus_trajectory_whole_keyword,1}
+};
+constexpr production rs_locus_trajectory_whole_productions[]{
+  {1,uint64_t{1}<<(stats_kind-1),rs_locus_trajectory_whole_arguments,18}
+};
+constexpr syntax_description rs_locus_trajectory_whole_keywords{rs_locus_trajectory_whole_prefix,1,false};
+constexpr syntax_description rs_locus_trajectory_whole_description{rs_locus_trajectory_whole_productions,1,true};
+static_assert(8<=max_captures&&sizeof rs_locus_trajectory_whole_arguments/
+  sizeof *rs_locus_trajectory_whole_arguments<=max_atoms);
 constexpr production rs_part_bank_carrier_alternatives[]{
   {rs_part_bank_carrier_syntax_id,uint64_t{1}<<(stats_kind-1),rs_part_bank_carrier_arguments,6}
 };
@@ -3404,6 +3420,53 @@ ckit::grammar::status recognize_rs_chart_parallel_begin(ckit::context& context,
     rs_chart_begin_parallel_description,rs_chart_begin_parallel_syntax_id);
 }
 
+ckit::grammar::status recognize_rs_locus_trajectory_whole_command(ckit::context& context,
+    size_t begin,size_t end,rs_locus_trajectory_whole_syntax& output) noexcept {
+  lexical_input lexical{&context,begin,end};size_t count{};
+  for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
+  const token_stream words{&lexical,count,token_at};syntax_matches prefix{};
+  const auto targeted=match(rs_locus_trajectory_whole_keywords,words,0,count,prefix);
+  if(targeted!=status::matched)return targeted;
+  output={};output.problem=context.subject().source;
+  if(prefix.count!=1||prefix.matches[0].id!=1)return status::invalid;
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,begin,end,arguments);
+  if(composed!=status::matched){output.problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
+    wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const auto result=match(rs_locus_trajectory_whole_description,stream,0,stream.count,matches,{argument_role,&input,2});
+  if(result==status::matched){
+    if(matches.count!=1||matches.matches[0].id!=1||arguments.count!=8)return status::invalid;
+    rs_locus_trajectory_whole_syntax prepared{};prepared.candidates=matches.matches[0].candidates;
+    for(size_t i=0;i<8;++i){
+      const auto& capture=matches.matches[0].captures[i];
+      if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+      if(i<2)prepared.names[i]=arguments.ranges[i];else prepared.expressions[i-2]=arguments.ranges[i];
+    }
+    output=prepared;return status::matched;
+  }
+  if(result==status::invalid||result==status::exhausted)return result;
+  // A relaxed NAME role only locates a diagnostic after the authored whole
+  // signature rejects; it never accepts or evaluates malformed input.
+  input.diagnostic=true;syntax_matches diagnostic{};
+  const auto checked=match(rs_locus_trajectory_whole_description,stream,0,stream.count,diagnostic,{argument_role,&input,2});
+  if(checked==status::invalid||checked==status::exhausted)return checked;
+  if(checked==status::matched){
+    if(diagnostic.count!=1||diagnostic.matches[0].id!=1)return status::invalid;
+    for(size_t i=0;i<2;++i){
+      const auto& capture=diagnostic.matches[0].captures[i];
+      if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+      const auto& range=arguments.ranges[i];
+      if(range.end!=range.begin+1||context.token_at(range.begin).kind!=ckit::token_kind::identifier){
+        output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};break;
+      }
+    }
+  }
+  return status::native_error;
+}
+
 ckit::grammar::status recognize_rs_part_bank_accumulate_command(ckit::context& context,
     size_t begin,size_t end,rs_part_bank_accumulate_syntax& output) noexcept {
   lexical_input lexical{&context,begin,end};size_t count{};
@@ -3977,6 +4040,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_locus_round:return "expected rs_locus_round(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)";
     case object_query::rs_locus_round_protected:return "expected rs_locus_round_protected(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)";
     case object_query::rs_locus_trajectory:return "expected rs_locus_trajectory(OUT, BUILDER, SEED, LOCI, STARTS)";
+    case object_query::rs_locus_trajectory_whole:return "expected rs_locus_trajectory_whole(OUT, BUILDER, SEED, MIN, MAX, LOCI, STARTS, WORK)";
     case object_query::rs_part_bank_carrier:return "expected rs_part_bank_carrier(OUT, BANK)";
     case object_query::rs_spr_begin:return "expected rs_spr_begin(SESSION, CARRIER, CUT_BATCH)";
     case object_query::rs_spr_advance:return "expected rs_spr_advance(SESSION, MAX_BATCHES)";

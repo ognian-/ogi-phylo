@@ -58,6 +58,11 @@ struct saved_search {
   const rs_conditional_chart_choice* last{};size_t last_count{};
   const rs_conditional_chart_choice* incumbent{};size_t incumbent_count{};
 };
+enum class rebase_plan_policy : uint8_t {preserve_all,retire_missing_optional};
+struct rebase_retirement_observer {
+  void* context{};
+  void (*retire_optional)(void*,uint64_t,const rs_fold&,uint64_t) noexcept{};
+};
 struct configuration_access {
   static bool fork(const rs_conditional_chart_builder&,rs_conditional_chart_builder&,error&) noexcept;
   static void exchange(rs_conditional_chart_builder&,rs_conditional_chart_builder&) noexcept;
@@ -69,7 +74,8 @@ struct configuration_access {
       rs_conditional_chart_update_metrics&,error&,const rs_part_family_limits* = nullptr) noexcept;
   static bool rebase_candidate(rs_conditional_chart_builder&,const rs_fold&,const rs_fold* const*,size_t,
       memory_budget&,rs_context_limits,rs_conditional_chart_update_metrics&,uint64_t& marked_ports,error&,
-      const rs_part_family_limits* = nullptr) noexcept;
+      const rs_part_family_limits* = nullptr,rebase_plan_policy =rebase_plan_policy::preserve_all,
+      uint64_t* retired_optional=nullptr,const rebase_retirement_observer* =nullptr) noexcept;
   static bool checkpoint_archive(const rs_conditional_chart_builder&,const char*,memory_budget&,
       rs_chart_persistence_limits,rs_conditional_chart_persistence_metrics&,error&,
       const larch3::detail::conditional_bank_binding* = nullptr,const larch3::rs_conditional_accumulation_state* = nullptr) noexcept;
