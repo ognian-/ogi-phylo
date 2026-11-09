@@ -10,9 +10,12 @@
     "current_App_source": "fa6ea84b67b73aa26574a8ffa25bac4fef035817"
   },
   "delivered": [
-    {"path": "acquire367.cpp", "sha256": "301706c0ecba9f685256174d002b8dce4aa48fb893aff76eb3de3da0675649fe"},
-    {"path": "run_science367.py", "sha256": "2172ed7a7207b432b848aba5b60984e30c003143074a2729d30444c5b7fdb3ea"},
-    {"path": "README.md", "sha256": "d1f3608a76ca4618246ccf7ca15ee022bcfe1de9f4cffedde34e6e0a8a957072"}
+    {"path": "acquire367.cpp", "sha256": "e2f87e5fc62c30d49d13782f317f31091f837f87e39f85779c18206a3b0f9f27"},
+    {"path": "run_science367.py", "sha256": "1263be9d8ec7c08b5d471daa6bfba173ad8e1237114b405792a606fdef043833"},
+    {"path": "recover367.cpp", "sha256": "a46928dd12729db74c3ceb902dd711563e2aa4997f029a13a7356608c7edaedd"},
+    {"path": "recover_science367.py", "sha256": "1465a1e855efb73a1aef815eb842e573f26e68968e5e42d5d3b5c499ccfa1cd1"},
+    {"path": "README.md", "sha256": "61590490c1b0b97293a6fa3354c47308df9bef30f4ec6a7ffdfb7fd4b418be03"},
+    {"path": "builder-recovery/RECOVERY.md", "sha256": "9ae7c3fbaf035ca0aef71e09a0bbabec92183f64f23d1c1de7f989204bd9dece"}
   ],
   "reference_contracts": [
     "../ORIGINALS-CONTRACT.md",
@@ -80,7 +83,7 @@
     "reservation": "Root only, after focused correctness and complete native-job drainage; no run started by author"
   },
   "restoration_setup_repair": {
-    "status": "SOURCE_ONLY_PROPOSAL_PENDING_NON_AUTHOR_REVIEW_ROOT_COMMIT_RELINK_AND_ACTUAL_RETRY",
+    "status": "ROOT_OBSERVED_SUCCESSFUL_34_SOURCE_RESTORE_AND_SEARCH_IN_SCIENCE2;_50_SOURCE_COLD_RESTORE_STILL_PENDING",
     "failure_facts": "Root supplied value-only observations; original author read no logs or producer code",
     "preserved_first_attempt": "science1; failed before search; no search coverage; all owners drained to zero",
     "BANK_wire_bytes": 226380590,
@@ -102,11 +105,38 @@
     "proposed_restore_reserved_bytes": 12884901888,
     "overlap_accounting": "one immutable backing owner covers retained sources and its fold transients; separate reload_graph has separate working cap; later separately owned old/new domains each reserve under aggregate; wire mapping separate; scratch subset; cumulative copy traffic is not live bytes",
     "scientific_sources_temporary_WORK_trials_tiles_keys_moves_workers_unchanged": true,
-    "sufficiency": "not proven until actual reviewed current-source restore/retry; sample is not a formal bound or measured requirement",
+    "sufficiency": "Root observed34-source restore then50-source output success; future50-source cold recovery still requires actual execution; sample is not a formal bound or exact minimum",
     "before_source_snapshots": "restore-budget-repair/before-*",
     "no_automatic_budget_ladder": true
   },
-  "build_and_run_commands": "README.md",
+  "builder_archive_recovery": {
+    "status": "ROOT_AUTHORIZED_NEW_CONSTRUCTION_EPOCH_SOURCE_ONLY_PENDING_PEER_REVIEW_COMMIT_AND_EXECUTION",
+    "documentation": "builder-recovery/RECOVERY.md",
+    "before_source_snapshots": "builder-recovery/before-*",
+    "BANK_bytes": 332911486,
+    "BANK_SHA256": "494212129d5c453dd358da8c1608f8312e88179fcea5e577f4a407fc22e2ebd8",
+    "PLAN_bytes": 205731,
+    "PLAN_SHA256": "74e4ce5622b3e8661fda204130a551d50a480099129e36e688f60e307243be49",
+    "retained_sources": 50,
+    "external_completed_next_RNG": 6053433728574258341,
+    "completed_original_search": {"loci": 8, "starts": 80, "start_duplicates": 0, "moves": 322120, "local_endpoints": 61, "selected_whole_witnesses": 16, "adoptions": 0, "TOTAL": 59886, "UA": 2},
+    "completed_BANK_checkpoint": {"WORK": 370736427258, "wire_bytes": 332911486, "source_scores_reused": 17, "source_scores_fresh": 33, "reload_scores_fresh": 50, "seconds": 2778.087},
+    "preserved_failure": "builder checkpoint resource code4 offsetTAG2 after successful BANK save; no qualified old final.builder/PB",
+    "archive_max_bytes_unchanged": 1073741824,
+    "archive_max_record_bytes": 1073741824,
+    "archive_record_cap_scope": "same preexisting total wire guard; no algorithm cap change; sectionTAG2 is not a byte length",
+    "reconstruction": "public cold builder over exact50 ordered source payloads and PLAN/band/caps; NEW initial_donors49/version/port-revision epoch; no lost lineage/cache/DFS restoration claim",
+    "native_recovery_BANK_checkpoint_or_search_executed": false,
+    "old80_starts_or46minute_BANK_checkpoint_repeated": false,
+    "reconstruction_validation": "fresh-process exact ordered snapshot restore and complete new builder/PB/BANK/PLAN replay plus owned PB after builder/BANK retirement",
+    "payload_qualification": "each new distinct payload fresh original MAT/reference full-mask equality, actually executed independent four-state Sankoff/vectors and current-source native reload/retirement; exact aliases only pinned actual retained evidence",
+    "selected_matched_continuation_loci": 8,
+    "continuation_policy": "all old scientific/setup bounds held; source64 may yield honest partial prefix; exact last-accepted PB/BANK/builder/PLAN/RNG replay required",
+    "originals_provenance": "derive actual installed Git HEAD; --originals-commit must match and selected Cpp/HOST/manifest files must equal committed blobs before any native/scorer call; no new commit-file artifact",
+    "producer_source_epoch_separate": "fa6ea84b67b73aa26574a8ffa25bac4fef035817",
+    "native_execution": "Root only after competing native work drains"
+  },
+  "build_and_run_commands": "README.md and builder-recovery/RECOVERY.md",
   "publication_checks": [
     "each genuinely new saved payload: fresh original-MAT/reference equality and separately actually executed four-state Sankoff",
     "current-source native fresh-process reload and owned retirement for each genuinely new saved payload",

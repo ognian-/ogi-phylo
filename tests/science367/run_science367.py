@@ -10,6 +10,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import sys
 import time
 
@@ -46,6 +47,18 @@ def sha(file):
             h.update(block)
     return h.hexdigest()
 
+def committed_originals(expected, selected):
+    """Root runtime: exact installed original blobs at actual Git HEAD only."""
+    directory = Path(__file__).resolve().parent
+    repo = Path(subprocess.check_output(['git', '-C', str(directory), 'rev-parse', '--show-toplevel'], text=True).strip()).resolve()
+    actual = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD'], text=True).strip()
+    assert actual == expected, 'originals-commit differs from actual installed source HEAD'
+    for file in selected:
+        file = Path(file).resolve(); relative = file.relative_to(repo).as_posix()
+        committed = subprocess.check_output(['git', '-C', str(repo), 'cat-file', 'blob', actual+':'+relative])
+        assert committed == file.read_bytes(), ('uncommitted or mismatched installed original', relative)
+    return dict(repository=str(repo), commit=actual, files=[str(Path(f).resolve()) for f in selected])
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--adapter', type=Path, required=True)
@@ -60,10 +73,12 @@ def main():
     p.add_argument('--experiment-work', type=int, default=1200000000000)
     p.add_argument('--group-work', type=int, default=SAVED_WORK)
     args = p.parse_args()
-    assert not sys.flags.optimize, 'assertions are scientific admission gates'
+    if sys.flags.optimize:
+        raise RuntimeError('assertions are scientific admission gates; optimized Python is refused')
     assert len(args.originals_commit) == 40 and all(c in '0123456789abcdef' for c in args.originals_commit)
     assert 0 < args.max_groups <= 2 and args.seconds > 0 and args.group_timeout > 0
     assert 0 < args.group_work <= SAVED_WORK and args.experiment_work > 0
+    committed_originals(args.originals_commit, [Path(__file__), Path(__file__).with_name('acquire367.cpp'), Path(__file__).with_name('manifest.json')])
     # Hash BEFORE the only runtime import. No closed main routine is invoked.
     helper = OLD/'originals-Science/run_science366.py'
     assert sha(helper) == HELPER_SHA

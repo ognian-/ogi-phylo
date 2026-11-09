@@ -9,6 +9,9 @@ source/headers/diffs/notes/reviews/logs/binaries, compiled, imported a host
 module, run a scorer, or committed. A non-author original peer and Root must
 review this packet; Root locally commits the originals before first execution.
 Root alone builds, reserves/drains native work and executes the acquisition.
+The authorized recovery from the later completed50-source BANK and failed
+builder checkpoint is specified in `builder-recovery/RECOVERY.md`; it creates
+a new checked builder-construction epoch, preserving the actual80-start search.
 
 `acquire367.cpp` adapts the closed independent `acquire366.cpp`. It keeps its
 `raw`, `reload`, `calibrate`, `start`, and paired `resume` command forms, exact
@@ -198,8 +201,13 @@ python3 -I -B /ABS/INSTALLED/ORIGINAL/run_science367.py \
   --adapter /ABS/CURRENT/acquire367 \
   --source-gate /home/ogi-agent/github/ogi-phylo-results/campaign335-larch367.7v_98euv/source-first.json \
   --compile-record /ABS/adapter-R-compile.json --link-record /ABS/adapter-R-link.json \
-  --originals-commit FORTY_HEX_DIGITS --output /NEW/EXCLUSIVE/SCIENCE/DIRECTORY
+  --originals-commit "${ORIGINALS_COMMIT}" --output /NEW/EXCLUSIVE/SCIENCE/DIRECTORY
 ```
+
+Root's launcher obtains ORIGINALS_COMMIT from actual Git HEAD of the installed
+original source repository. Before any native attempt, the host requires that
+argument to match actual HEAD and each selected original C++/host/manifest file
+to equal its committed blob. The producer source gate remains a separate check.
 
 59699 attainment, bounded engineering completion, full RS, non-ML/NN parity and
 release qualification remain separate factual claims. A final59886/UA2 result
