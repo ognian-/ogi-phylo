@@ -1,5 +1,30 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C335-App367-progress:begin -->
+## C335 / App367 — compact exact endpoints implemented; qualification pending
+
+Paired F/G responses compute exact TOTAL/reference-UA across active and invariant
+patterns. Owned ordered local keys reach stable top-two selection before whole
+materialization and fresh scoring; eager defaults remain available. Private
+actually verified source-score reuse retains fresh checkpoint reload and an
+unverified/restored fallback. App engineering passes Release4, ASan3 and
+nonrecovering UBSan2 on the recorded affected scopes.
+
+The first current full-STARTMAT trajectory publishes8 loci/80 starts/322120
+moves, retaining16 selected witnesses from61 local endpoints and growing the
+bank34→50. There is no adoption or reported score improvement. Checkpointing,
+fresh original-mask/four-state/reload gates and exact final-boundary replay
+remain running. The independently verified best remains59886/UA2,187 above
+59699. A cold34-source restore measured918198814 bytes backing peak under the
+reviewed4GiB paired-restore reservation; that reservation is not a measured
+minimum. Scientific quotas remain unchanged.
+
+C335 is unqualified and the batch remains1/10; C336 is unselected. Full RS,
+non-ML/NN parity and release qualification remain unfinished.
+[Current progress](../ogi-phylo-results/campaign335-larch367.7v_98euv/root-progress.json),
+[goal and actual ledger](../ogi-phylo-results/ten334-state.json).
+<!-- C335-App367-progress:end -->
+
 ## C334 / App366 — whole-locus trajectories; first campaign complete
 
 Typed WHOLE trajectories uniformly select eligible proper 13–100-leaf clades, including 1+N anchors, independently of the conditional PLAN band. Exact member sets prevent within-request repeats across carrier adoption. Temporary endpoint capacity 16 remains separate from persistent top-two retention per locus. Required PLAN and BANK-primary clades remain protected; only missing optional ports may retire during cold rebase. Freshly verified incomplete prefixes remain distinct from cancellation/invalid rollback. Carrier-only partitioned builders support first append and persistence. The authored route keeps two names/six numeric expressions and existing capacities; Larch3/core remain MIR-free.
