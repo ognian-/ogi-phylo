@@ -23,7 +23,9 @@ draw, exhaustion, no-WORK refusal, cancellation, a fresh renumbered carrier and
 immutable index ownership after source-wrapper retirement. A32-leaf comb adds
 explicit proper13..16 anchors, all1+N, with inclusive endpoints and outer-root
 exclusion. History is exact sorted logical member ranks; no cross-call union is
-claimed. The standalone index additionally accepts17 borrowed valid duplicate
+claimed. Standalone positive MIN2 bands still exclude every clade below3;
+MIN>=3 is the whole-trajectory policy requirement. Index bands need a positive MIN.
+The standalone index additionally accepts17 borrowed valid duplicate
 spans and must reject a malformed final span before any draw; the trajectory's
 owned16-row history bound is a separate contract. Ordinary selector phase values are checked as bounded work subsets;
 no undocumented phase partition is assumed.
@@ -71,6 +73,8 @@ fresh-final-verified retained-incomplete resource/trial/source/local prefix;
 noeligible and zero-commit cases cannot satisfy it. Allocation failure may
 legitimately publish a verified incomplete prefix when recovery succeeds.
 
+The builder's2..9 PLAN band includes nine-member AA, seven-member BA, the
+two-leaf mixed01 mark and the BANK primary. The whole-search band stays independent.
 The CLI invokes the real eight-role authored grammar with two names and six
 checked numeric expressions, explicit WORK and constants. It checks independent
 whole band versus builder carve band, effective three-sweep/one-perturbation/

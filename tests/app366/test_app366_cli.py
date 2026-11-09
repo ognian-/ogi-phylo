@@ -88,7 +88,7 @@ def setup(inputs):
     t=literal();primary=next(i for i,(_,node) in enumerate(h.nodes(t)) if members(node)==PRIMARY)
     return (h.load(inputs/'triples.pb','carrier')+
             'rs_part_bank_begin(bank,carrier,clade("descent358-leaf-024",2),partitioned);'+
-            f'rs_conditional_chart_builder_begin(builder,bank,6,9,"O:{primary}");')
+            f'rs_conditional_chart_builder_begin(builder,bank,2,9,"O:{primary}");')
 
 class Runner:
     def __init__(self,args,root):self.args=args;self.root=root;self.count=0
