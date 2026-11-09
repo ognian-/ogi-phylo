@@ -1,35 +1,17 @@
 # ogi-phylo / larch 3 development plan
 
 <!-- C335-App367-progress:begin -->
-## C335 / App367 — compact exact endpoints implemented; qualification pending
+## C335 / App367 — verified 59885/UA2 and matched continuation
 
-Paired F/G responses compute exact TOTAL/reference-UA across active and invariant
-patterns. Owned ordered local keys reach stable top-two selection before whole
-materialization and fresh scoring; eager defaults remain available. Private
-actually verified source-score reuse retains fresh checkpoint reload and an
-unverified/restored fallback. App engineering passes Release4, ASan3 and
-nonrecovering UBSan2 on the recorded affected scopes.
+**Qualified C335/App367; 2/10 actual four-track campaigns.**
 
-The first current full-STARTMAT trajectory publishes8 loci/80 starts/322120
-moves, retaining16 selected witnesses from61 local endpoints and growing the
-bank34→50. There is no adoption or reported score improvement. The BANK checkpoint
-passes17 reused source scores,33 fresh scores and50 fresh reloads; the builder
-checkpoint then fails its per-section archive cap. There is no complete
-qualified scientific group. The reviewed recovery run is now active under a
-drained Root reservation: preserve the50-source BANK and exact PLAN, construct
-a new cold builder epoch within the existing total wire guard, and verify its
-owned roundtrip before eight requested continuation loci under the held source64
-bound. The lost old builder history is not restored.
-Fresh original-mask/four-state/reload gates and exact final-boundary replay
-remain required. The independently verified best remains59886/UA2,187 above
-59699. A cold34-source restore measured918198814 bytes backing peak under the
-reviewed4GiB paired-restore reservation; that reservation is not a measured
-minimum. Scientific quotas remain unchanged.
+App fa6ea84 pairs TOTAL/reference-UA over weighted active/invariant patterns. Owned local keys reach top-two selection before selected-only whole emission/fresh scoring; authored WHOLE selects owned-local with eager defaults/method types held.
 
-C335 is unqualified and the batch remains1/10; C336 is unselected. Full RS,
-non-ML/NN parity and release qualification remain unfinished.
-[Current progress](../ogi-phylo-results/campaign335-larch367.7v_98euv/root-progress.json),
-[goal and actual ledger](../ogi-phylo-results/ten334-state.json).
+Public checkpoints always freshly score sources. Only exact co-owned actually verified private receipts may reuse scores; unverified/restored private state falls back until actual requalification. Every reload remains freshly scored. Release 4/ASan 3/UBSan 2 pass; leaks are off.
+
+The NEW 50-source builder epoch does not restore lost history. Continuation completes 6/8 loci, 60 genuine starts/441366 moves, 12 donors and one 54-leaf adoption: 50→63 sources under source 64, stop 5 (SOURCE capacity), not global plateau. Logical growth 13 yields 12 new distinct byte payloads, all triple-gated. C335 totals 14 new loci/140 starts/763486 moves at 59885/UA2, gap 186. Exact full PB/BANK/builder/PLAN+RNG replay passes, adding no coverage. [science/replay result](../ogi-phylo-results/campaign335-larch367.7v_98euv/science-recovery3/science-recovery-result.json); [qualified boundary](../ogi-phylo-results/campaign335-larch367.7v_98euv/science-recovery3/continuation8/qualified-boundary.json); [final science evidence peer](../ogi-phylo-results/campaign335-larch367.7v_98euv/doc-drafts/science-final-evidence-peer.md).
+
+Accumulated ASan/UBSan checkpoints at C338/C343 remain pending. Full RS/non-ML/NN parity and release qualification remain unfinished.
 <!-- C335-App367-progress:end -->
 
 ## C334 / App366 — whole-locus trajectories; first campaign complete

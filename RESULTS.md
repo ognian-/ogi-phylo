@@ -21894,3 +21894,19 @@ Keep higher search budgets as a separate follow-up and defer generic rolling
 credits until their added complexity has a stronger workload case. PLAN.md records
 the next campaign; it is recommended, not started. Global costs, direct chosen
 assignment from working owners and production tasks remain future work.
+
+<!-- C335-App367-results:begin -->
+## C335 / App367 — new winner and exact full continuation replay
+
+**Qualified C335/App367; 2/10 actual four-track campaigns.**
+
+App fa6ea84 pairs TOTAL/reference-UA over weighted active/invariant patterns. Owned keys/history/RNG reach top-two selection before selected-only whole emission/fresh scoring; eager defaults/method types hold. Public checkpoints always freshly score sources. Only exact co-owned actually verified private receipts may reuse scores; unverified/restored private state falls back until requalification. Every reload stays freshly scored. Release 4/ASan 3/UBSan 2 pass; leaks are off.
+
+The preserved 8-locus/80-start/322120-move group passes BANK then fails builder-section serialization; starts are not rerun. A NEW 50-source builder epoch passes matched boundary restore without restoring old history. All 16 source frames 34–49 pass original-MAT/executed four-state/native-reload triples.
+
+Continuation completes 6/8 requested loci, 60 genuine starts/441366 moves, 50 local endpoints/12 donors and one 54-leaf adoption. Sources 50→63 stop 5 (SOURCE capacity) under source 64, not global plateau. Logical growth 13 represents 12 new distinct byte payloads, all triple-gated; winner 59885/UA2 leaves gap 186. C335 totals 14 new loci/140 starts/763486 moves; all 30 C334/C335 member loci are distinct.
+
+Exact full PB/BANK/builder/PLAN+RNG 7566792160712757649 replay passes, exit 0/no timeout/drained, adding no coverage. [science/replay result](../ogi-phylo-results/campaign335-larch367.7v_98euv/science-recovery3/science-recovery-result.json); [qualified boundary](../ogi-phylo-results/campaign335-larch367.7v_98euv/science-recovery3/continuation8/qualified-boundary.json); [final science evidence peer](../ogi-phylo-results/campaign335-larch367.7v_98euv/doc-drafts/science-final-evidence-peer.md).
+
+Accumulated ASan/UBSan checkpoints at C338/C343 remain pending. Full RS/non-ML/NN parity and release qualification remain unfinished.
+<!-- C335-App367-results:end -->
