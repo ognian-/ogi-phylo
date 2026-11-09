@@ -57,7 +57,10 @@ Callbacks check pre-search exact selected members and rich per-start data, while
 remaining private observations. Their optional-retirement ordinal is matched to
 the publicly inspected old port identity and exact members. After adoption,
 the compacted builder must contain exactly the surviving mandatory AA/BA and
-optional BANK-primary member/role set, with no duplicate or stale cuts. Old
+BANK-primary member/role set, with no duplicate or stale cuts. The top-level
+primary has a mandatory PLAN label, as required by the held conditional law;
+the mixed01 mark remains optional under AA. This does not claim a separate
+optional-label-on-primary control. Old
 search owners retain their complete old domains; the rich setup includes an
 independently constructed useful donor to require an actually paused old owner.
 Returned output is independently scored after source/BANK/builder retirement,
