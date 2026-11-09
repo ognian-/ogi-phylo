@@ -1,0 +1,95 @@
+{
+  "campaign": 335,
+  "app": 367,
+  "role": "independent scientific acquisition original author",
+  "status": "SOURCE_ONLY_READY_FOR_NON_AUTHOR_ORIGINAL_AND_ROOT_REVIEW",
+  "source_first_gate": {
+    "path": "../source-first.json",
+    "utc": "2026-11-09T13:03:31.359851+00:00",
+    "sha256": "1d73dba9d2ac2fd6f13ea0c10ebfac810c22e8cb4ee349492071f54959d2a88a",
+    "current_App_source": "fa6ea84b67b73aa26574a8ffa25bac4fef035817"
+  },
+  "delivered": [
+    {"path": "acquire367.cpp", "sha256": "0e7f91d9e84d4eb94e6b521a5a0334dca662c5240204e2239a85d1feaac3e46e"},
+    {"path": "run_science367.py", "sha256": "d623c251d7f71443d36f6b144e9ccc00d32d63022be33da628e57723105d4f3b"},
+    {"path": "README.md", "sha256": "f95c1aa1a0e71a38747e4f07253e8107df985d3a45f39892628a871d46967479"}
+  ],
+  "reference_contracts": [
+    "../ORIGINALS-CONTRACT.md",
+    "/home/ogi-agent/github/ogi-phylo-results/ten334-goal.txt",
+    "/home/ogi-agent/github/ogi-phylo/RS-STARTMAT-59699-HANDOFF.md"
+  ],
+  "closed_public_header_commit": "3be0f186821ae07969291297280ed0f991ec20c9",
+  "closed_science_root": "/home/ogi-agent/github/ogi-phylo-results/campaign334-larch366.tx3pdmj5",
+  "closed_tool_pins": [
+    {"path": "originals-Science/acquire366.cpp", "sha256": "bdcb92d88efbe74fe4a6fe734f107d695f4a9591e3a4148a36cef587c7ea460c"},
+    {"path": "originals-Science/run_science366.py", "sha256": "3bf0644308ca76827644e14a21793a4fc7c1f5b94419deb0313122dfd8c4e841"},
+    {"path": "originals-Science/recover_science366.py", "sha256": "e3c6e5a0ce8d20390597a478c0e5cff5d1a6681c1f7daa757e0d2e9393d08341"},
+    {"path": "originals-Science/sankoff366.cpp", "sha256": "90339b5de896dede1c5d25584c102116d609f6d10a3ad3fb3d98a7121c1d84d2"},
+    {"path": "sankoff366", "sha256": "52ac5442ac7a92038893fb6f52b38aab2548fec93f86f142772203b714b5a7b3"},
+    {"path": "/home/ogi-agent/github/ogi-phylo-results/startmat-rs-drewqsup/verify_observations.py", "sha256": "1a25bb62a98dc600443be2c185c3b3c015fb0e1651485f38d38b6dd357f57517"}
+  ],
+  "qualified_paired_start": {
+    "directory": "science-recovery1/group-01-retry",
+    "files": {
+      "final.pb": "f87f49a9ab09f8d34c6d1d7fa62b7167713baac5b2886a61a8c5f8a52f110b8a",
+      "final.bank": "00f553552b57d9bd03eec426666b9596ea32cad889f101e779fa32d6fa6f5fc0",
+      "final.builder": "45bf53874db74060888a4b396a6b82ddf2d082c3109af393a3ced5b9a46607b1",
+      "final.plan": "74e4ce5622b3e8661fda204130a551d50a480099129e36e688f60e307243be49"
+    },
+    "completed_RNG": 16333451868195960341,
+    "source_roster": 34,
+    "TOTAL": 59886,
+    "UA": 2,
+    "target": 59699,
+    "gap": 187,
+    "saved_effective_WORK": 600000000000
+  },
+  "original_inputs": {
+    "MAT_encoded_SHA256": "b4386d3063f60acbc3f9671f0c26dea8238af3b30deab0459f8e7999d3d6341c",
+    "reference_encoded_SHA256": "7967bb554ba007ae65589f1f16a8f59dbd154c8b15b8439ef96576ae76a00073",
+    "full_logical_names": 33039,
+    "reference_sites": 29903,
+    "weighted_patterns": 14966,
+    "allowed_state_masks": 987965217
+  },
+  "proposed_quantum": {
+    "endpoint_storage": "owned_local",
+    "domain": "whole_locus",
+    "min_leaves": 13,
+    "max_leaves": 100,
+    "requested_loci": 8,
+    "starts": 10,
+    "sweeps": 3,
+    "perturbations": 1,
+    "max_nodes": 199,
+    "max_moves": 39601,
+    "max_trials": 12672320,
+    "max_keys": 128,
+    "temporary_capacity": 16,
+    "retained_per_locus": 2,
+    "source_cap": 64,
+    "tile_classes": 64,
+    "requested_numerical_workers": 4,
+    "max_groups": 2,
+    "reported_forward_trajectory_admission_seconds": 14400,
+    "per_native_command_emergency_timeout_seconds": 5400,
+    "forward_experiment_WORK": 1200000000000,
+    "default_group_WORK": 600000000000,
+    "freshness": "per-call exact member exclusion; report actual overlap against all16 C334 loci and all earlier new calls",
+    "reservation": "Root only, after focused correctness and complete native-job drainage; no run started by author"
+  },
+  "build_and_run_commands": "README.md",
+  "publication_checks": [
+    "each genuinely new saved payload: fresh original-MAT/reference equality and separately actually executed four-state Sankoff",
+    "current-source native fresh-process reload and owned retirement for each genuinely new saved payload",
+    "exact byte aliases may retain only pinned actually qualified evidence; old reload epoch explicitly retained",
+    "all final PB/BANK/builder/PLAN bytes and completed RNG replay; earlier new accepted groups receive actual matched continuation",
+    "source64 remains bounded; no reset/domain-discard union invented"
+  ],
+  "author_executed_native_or_python_code": false,
+  "author_read_current_producer_material": false,
+  "author_committed": false,
+  "required_before_first_execution": ["non-author original peer review", "Root review and local original commit", "current-source Release adapter link", "Root native reservation and drainage"],
+  "campaign_or_science_completion_credit": false
+}

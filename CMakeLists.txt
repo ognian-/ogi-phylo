@@ -1732,3 +1732,5 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   add_test(NAME app366_restore_shared_world COMMAND test_app366_restore_shared_world)
   set_tests_properties(app366_restore_shared_world PROPERTIES RUN_SERIAL TRUE TIMEOUT 600)
 endif()
+
+include(tests/app367/proposed-CMake.cmake)

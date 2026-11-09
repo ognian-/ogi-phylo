@@ -1,0 +1,123 @@
+{
+  "source_first_gate": "../source-first.json",
+  "closed_app_ref": "3be0f186821ae07969291297280ed0f991ec20c9",
+  "curated_private_declarations": "../APP-PRIVATE-TEST-DECLARATIONS.md",
+  "native_execution": "none_by_author",
+  "review_state": "frozen_for_non_author_review",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 7559,
+      "sha256": "5cf1e180888916a1a461979a0076d54723ba55d35e66ef63210fd0a58fa0f52b",
+      "kind": "authored_original"
+    },
+    {
+      "path": "app367_checkpoint.cpp",
+      "bytes": 12735,
+      "sha256": "0c93d58ceebff8fb18ebf91682965b2c369938ddf129738d4cd1c07b107880e2",
+      "kind": "authored_original"
+    },
+    {
+      "path": "app367_fixture.hpp",
+      "bytes": 16651,
+      "sha256": "54db6a0d49bad24a725a607f036c33602ffdbc2ad4c966c089b2596bb2c5fbf8",
+      "kind": "authored_original"
+    },
+    {
+      "path": "app367_numerical.cpp",
+      "bytes": 21873,
+      "sha256": "fa7ecd9b649428af3570d3b32a651ccbb69c7fba2d374a6b62c9cff9cfef12c8",
+      "kind": "authored_original"
+    },
+    {
+      "path": "app367_score_probe.cpp",
+      "bytes": 1518,
+      "sha256": "bc380fe25bd4d26ef37c8a59570fc17ff616d9b9fd57e60582e525780e1b0080",
+      "kind": "authored_original"
+    },
+    {
+      "path": "app367_score_probe.hpp",
+      "bytes": 241,
+      "sha256": "0e40792251144f6490a2d9d95b6d4e82ae4106524cbc5d52470442fd350b44d1",
+      "kind": "authored_original"
+    },
+    {
+      "path": "app367_transaction.cpp",
+      "bytes": 15059,
+      "sha256": "1902cebed320bc70f8fa6bbd5c61307b07132b72dacff7e46e64524cb51a7fb1",
+      "kind": "authored_original"
+    },
+    {
+      "path": "closed/app362/app362_fixture.hpp",
+      "bytes": 11959,
+      "sha256": "e4e37deea9303d0fda9a78623e23a40e54e7d9a18d960b7d166299429206170a",
+      "kind": "closed_support"
+    },
+    {
+      "path": "closed/app364/app364_oracle.hpp",
+      "bytes": 10861,
+      "sha256": "7125632a368bd95f1c978dac3640f45c997dfa1adbfb6f7b8fcc995e4f1fe097",
+      "kind": "closed_support"
+    },
+    {
+      "path": "closed/app366/app366_fixture.hpp",
+      "bytes": 4168,
+      "sha256": "2467b1466698f5857fcd1ee3af36fabf89d8d5ab7781c8c1bb2a872cb87a5fb0",
+      "kind": "closed_support"
+    },
+    {
+      "path": "closed/rs_local_descent_original_fixture.hpp",
+      "bytes": 16389,
+      "sha256": "cd1aa4e7519fc39b5f180ed855de80c3f711346e37839d905d67e12bbee3894a",
+      "kind": "closed_support"
+    },
+    {
+      "path": "closed/rs_local_descent_original_model.hpp",
+      "bytes": 5142,
+      "sha256": "73e77b6fec67bf7f5c023f48f94087a0a8a93ea92fa0c5c9bf87c66dfb33b4a6",
+      "kind": "closed_support"
+    },
+    {
+      "path": "closed/rs_local_protected_original_model.hpp",
+      "bytes": 8005,
+      "sha256": "6adbfdb7825dfff1f56074fdf44fef385156b02453257711cf3272d06bc43bb7",
+      "kind": "closed_support"
+    },
+    {
+      "path": "closed/rs_local_spr_original_fixture.hpp",
+      "bytes": 17376,
+      "sha256": "efb213793b627cda7b08b3ade87efa523c8273accae880966c4fbcde7b659bfb",
+      "kind": "closed_support"
+    },
+    {
+      "path": "closed/rs_locus_round_original_fixture.hpp",
+      "bytes": 9269,
+      "sha256": "956d6b09d4747a0afe3f6a0451505aaaf832ca2134f5cb27b21d7b551e5ec906",
+      "kind": "closed_support"
+    },
+    {
+      "path": "closed/rs_part_family_fixture.hpp",
+      "bytes": 7119,
+      "sha256": "38b3c50a420b3d827f500ac629dc897bc93466abc18fb2a05648469965eef9e8",
+      "kind": "closed_support"
+    },
+    {
+      "path": "closed/rs_preparation_reuse_fixture.hpp",
+      "bytes": 6815,
+      "sha256": "55b0ed012a121ee56deb71cf8e0032e0c85b66cfefea65456e6408ab7ea0f355",
+      "kind": "closed_support"
+    },
+    {
+      "path": "proposed-CMake.cmake",
+      "bytes": 1659,
+      "sha256": "0dc91fb2fe156bdab574bd74429683fb79ba0af5abd1ab0279f55da88ebee441",
+      "kind": "authored_original"
+    },
+    {
+      "path": "test_app367_cli.py",
+      "bytes": 16275,
+      "sha256": "349cddaecf114643e9a4239e409e6e3fc3a1755da9c29ac8db462b8a764a851b",
+      "kind": "authored_original"
+    }
+  ]
+}
