@@ -51,9 +51,15 @@ result invoke(q::fixture& f,rs_chart_session_limits policy=limits(),app370_fault
   // Committed coverage relationships are checked only after outer success.
   if(m.finished){
     CHECK370(t::plus(sp.bounds_completed,p.sufficient_prunes)<=sp.dp_attempts&&p.sufficient_prunes<=sp.pruned_prefixes);
-    if(!(sp.bound_classes_completed>=t::times(sp.bounds_completed,b.owner.classes)&&sp.bound_classes_completed<=t::times(sp.dp_attempts,b.owner.classes)))
+    // These totals include the completed unconditional root pass; prefix
+    // attempt/full-bound counters do not. A finished outer transaction has
+    // that full root even if its inner search is retained-incomplete. Earlier
+    // failed preparation makes no such full-root promise and stays outside.
+    const auto minimum_classes=t::times(t::plus(sp.bounds_completed,1),b.owner.classes);
+    const auto maximum_classes=t::times(t::plus(sp.dp_attempts,1),b.owner.classes);
+    if(!(sp.bound_classes_completed>=minimum_classes&&sp.bound_classes_completed<=maximum_classes))
       counter_diagnostic("completed-class-range",out,b.owner.classes,policy);
-    CHECK370(sp.bound_classes_completed>=t::times(sp.bounds_completed,b.owner.classes)&&sp.bound_classes_completed<=t::times(sp.dp_attempts,b.owner.classes));
+    CHECK370(sp.bound_classes_completed>=minimum_classes&&sp.bound_classes_completed<=maximum_classes);
   }
   if(!p.last_valid)CHECK370(!p.last_lower_bound);
   else{
@@ -105,10 +111,14 @@ result positive(uint64_t tile=1){
   CHECK370(r.m.finished&&r.m.adopted&&r.m.summary.last.search_completed&&q::inspect(f.domain).score==189&&p.requested&&p.baseline_ready&&!p.fallback&&p.baseline_classes==6&&p.sufficient_prunes>0);
   // This fixture has six classes. A partial tile4 proof can omit only the
   // later two-class tile. All four classes of its first tile must be charged.
+  // Aggregate classes/tiles also contain the one full unconditional root.
   if(tile==4){
-    if(!(sp.dp_attempts==sp.bounds_completed+p.sufficient_prunes&&sp.bound_classes_completed==6*sp.bounds_completed+4*p.sufficient_prunes&&sp.bound_tiles==2*sp.bounds_completed+p.sufficient_prunes))
+    const auto full_passes=t::plus(sp.bounds_completed,1);
+    const auto expected_classes=t::plus(t::times(6,full_passes),t::times(4,p.sufficient_prunes));
+    const auto expected_tiles=t::plus(t::times(2,full_passes),p.sufficient_prunes);
+    if(!(sp.dp_attempts==t::plus(sp.bounds_completed,p.sufficient_prunes)&&sp.bound_classes_completed==expected_classes&&sp.bound_tiles==expected_tiles))
       counter_diagnostic("tile4-full-and-partial-equations",r,6,limits(q::work,tile));
-    CHECK370(sp.dp_attempts==sp.bounds_completed+p.sufficient_prunes);CHECK370(sp.bound_classes_completed==6*sp.bounds_completed+4*p.sufficient_prunes);CHECK370(sp.bound_tiles==2*sp.bounds_completed+p.sufficient_prunes);
+    CHECK370(sp.dp_attempts==t::plus(sp.bounds_completed,p.sufficient_prunes));CHECK370(sp.bound_classes_completed==expected_classes);CHECK370(sp.bound_tiles==expected_tiles);
   }
   CHECK370(p.sufficient_prunes<=sp.pruned_prefixes&&sp.exact_leaves_completed<=sp.bounds_completed);
   q::verify(old_output,f.literal,f.input);q::old::retire(old_output);
@@ -173,7 +183,7 @@ void allocation_fallback(const result& normal){
     if(r.fault.allocation_hit&&!r.m.finished&&!sp.pruning.fallback)++mandatory_failures;
     if(sp.pruning.fallback){
       CHECK370(r.fault.allocation_hit&&r.m.finished&&r.m.summary.last.search_completed&&q::inspect(f.domain).score==189&&!sp.pruning.baseline_ready&&!sp.pruning.sufficient_prunes);
-      CHECK370(sp.dp_attempts==sp.bounds_completed&&sp.bound_classes_completed==t::times(6,sp.bounds_completed));
+      CHECK370(sp.dp_attempts==sp.bounds_completed&&sp.bound_classes_completed==t::times(6,t::plus(sp.bounds_completed,1)));
       covered=true;printf("App370 optional-cache-fallback malloc_ordinal=%llu actual_size=%llu full_bounds=%llu\n",(unsigned long long)ordinal,(unsigned long long)normal.fault.bytes[ordinal-1],(unsigned long long)sp.bounds_completed);
     }
     finish_and_drain(f);
