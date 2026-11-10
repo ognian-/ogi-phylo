@@ -60,6 +60,26 @@ q::value_sequence<q::context_value> four_contexts(uint64_t members){
  // exact equality deduplication; the first65 are distinct, not fake copies.
  append(names,2);for(unsigned a=0;a<4;++a)for(unsigned b=0;b<4;++b)if(b!=a)for(unsigned c=0;c<4;++c)if(c!=a&&c!=b)for(unsigned d=0;d<4;++d)if(d!=a&&d!=b&&d!=c){const unsigned p[]{names[a],names[b],names[c],names[d]};for(unsigned shape=0;shape<5;++shape)append(p,shape);}CHECK368(out.size()==120);return out;
 }
+void context_comparison_controls(){
+ const auto original=four_contexts(0xf)[0];CHECK368(q::valid_context(original));
+ auto reindexed=original;const auto first=reindexed.nodes[0];reindexed.nodes[0]=reindexed.nodes[1];reindexed.nodes[1]=first;
+ for(auto& node:reindexed.nodes)if(node.kind==rs_conditional_annotation_kind::binary){
+  if(node.left==0)node.left=1;else if(node.left==1)node.left=0;
+  if(node.right==0)node.right=1;else if(node.right==1)node.right=0;
+ }
+ CHECK368(q::valid_context(reindexed)&&q::same_context(original,reindexed));
+ auto reordered=original;auto& root=reordered.nodes[reordered.nodes.size()-1];const auto left=root.left;root.left=root.right;root.right=left;
+ CHECK368(q::valid_context(reordered)&&!q::same_context(original,reordered));
+ q::context_value references{};references.members=0xff;
+ references.nodes.push_back({rs_conditional_annotation_kind::selected_reference,0xf,0,0});
+ references.nodes.push_back({rs_conditional_annotation_kind::selected_reference,0xf0,0,0});
+ references.nodes.push_back({rs_conditional_annotation_kind::binary,0,0,1});
+ CHECK368(q::valid_context(references)&&q::same_context(references,references));
+ auto unused=references;unused.nodes.push_back(unused.nodes[unused.nodes.size()-1]);
+ CHECK368(!q::valid_context(unused)&&!q::same_context(references,unused));
+ auto self_child=references;self_child.nodes[2].left=2;
+ CHECK368(!q::valid_context(self_child)&&!q::same_context(references,self_child));
+}
 lc::range push_members(lc::values& out,uint64_t mask,error& e){const auto first=out.members.size();for(unsigned l=0;l<32;++l)if(mask&(uint64_t{1}<<l))CHECK368(out.members.push(l,e));return {first,out.members.size()-first};}
 void push_contexts(lc::values& out,uint64_t members,unsigned count,lc::range& destination,error& e){const auto choices=four_contexts(members);CHECK368(count<=choices.size());destination={out.contexts.size(),count};for(unsigned c=0;c<count;++c){lc::context context{};context.nodes={out.nodes.size(),choices[c].nodes.size()};context.first_origin=0;context.origin_preorder=0;for(const auto& a:choices[c].nodes)CHECK368(out.nodes.push({a.kind,a.value,a.left,a.right},e));CHECK368(out.contexts.push(context,e));}}
 // mode0: SIDE65; mode1: per-port100000 exactly; mode2: per-port100001;
@@ -135,4 +155,4 @@ void values_and_projection(){
  deterministic_components();
 }
 }
-int main(){q::phase="independent-exhaustive-four-state";independent_four_state();q::phase="local-values-projection";values_and_projection();CHECK368(display_checks&&search_checks&&neutral_values&&paused_versions);printf("App368 values PASS brute4state=%llu displays=%llu compiled_search=%llu neutral=%llu worse=%llu ambiguous=%llu nonzero_UA=%llu paused_versions=%llu\n",(unsigned long long)brute_checks,(unsigned long long)display_checks,(unsigned long long)search_checks,(unsigned long long)neutral_values,(unsigned long long)worse_values,(unsigned long long)ambiguous_rows,(unsigned long long)nonzero_ua,(unsigned long long)paused_versions);}
+int main(){q::phase="independent-exhaustive-four-state";independent_four_state();q::phase="annotation-record-numbering";context_comparison_controls();q::phase="local-values-projection";values_and_projection();CHECK368(display_checks&&search_checks&&neutral_values&&paused_versions);printf("App368 values PASS brute4state=%llu displays=%llu compiled_search=%llu neutral=%llu worse=%llu ambiguous=%llu nonzero_UA=%llu paused_versions=%llu\n",(unsigned long long)brute_checks,(unsigned long long)display_checks,(unsigned long long)search_checks,(unsigned long long)neutral_values,(unsigned long long)worse_values,(unsigned long long)ambiguous_rows,(unsigned long long)nonzero_ua,(unsigned long long)paused_versions);}

@@ -30,7 +30,34 @@ struct partition_value{uint64_t members[2]{};value_sequence<context_value> side[
 struct port_value{uint64_t members{},parent_members{},current_cut{},current_preorder{},depth{};rs_conditional_port_role role{};value_sequence<partition_value> partitions{};};
 struct language_value{value_sequence<port_value> ports{};};
 inline bool same_annotation(const annotation_value& a,const annotation_value& b){if(a.kind!=b.kind)return false;return a.kind==rs_conditional_annotation_kind::binary?a.left==b.left&&a.right==b.right:a.value==b.value;}
-inline bool same_context(const context_value& a,const context_value& b){if(a.members!=b.members||a.nodes.size()!=b.nodes.size())return false;for(size_t n=0;n<a.nodes.size();++n)if(!same_annotation(a.nodes[n],b.nodes[n]))return false;return true;}
+namespace context_compare_detail {
+inline bool members_at(const context_value& c,size_t node,uint8_t* seen,size_t& reached,uint64_t& result){
+ if(node>=c.nodes.size()||seen[node])return false;
+ seen[node]=1;++reached;const auto& n=c.nodes[node];
+ if(n.kind==rs_conditional_annotation_kind::logical_leaf){if(n.value>=32)return false;result=uint64_t{1}<<n.value;return true;}
+ if(n.kind==rs_conditional_annotation_kind::selected_reference){result=n.value;return result&&!(result>>32);}
+ if(n.kind!=rs_conditional_annotation_kind::binary||n.left>=node||n.right>=node)return false;
+ uint64_t left{},right{};
+ if(!members_at(c,size_t(n.left),seen,reached,left)||!members_at(c,size_t(n.right),seen,reached,right)||(left&right))return false;
+ result=left|right;return true;
+}
+inline bool equal_at(const context_value& a,size_t ai,const context_value& b,size_t bi){
+ const auto& x=a.nodes[ai];const auto& y=b.nodes[bi];if(x.kind!=y.kind)return false;
+ if(x.kind==rs_conditional_annotation_kind::binary)return equal_at(a,size_t(x.left),b,size_t(y.left))&&equal_at(a,size_t(x.right),b,size_t(y.right));
+ return x.value==y.value;
+}
+}
+inline bool valid_context(const context_value& c){
+ // This original's exact member masks cover at most32 names. A complete
+ // binary annotation tree therefore has at most63 nodes, including references.
+ if(!c.members||(c.members>>32)||c.nodes.empty()||c.nodes.size()>2*population(c.members)-1)return false;
+ uint8_t seen[old::max_nodes]{};size_t reached{};uint64_t actual{};
+ return context_compare_detail::members_at(c,c.nodes.size()-1,seen,reached,actual)&&reached==c.nodes.size()&&actual==c.members;
+}
+inline bool same_context(const context_value& a,const context_value& b){
+ if(a.members!=b.members||a.nodes.size()!=b.nodes.size()||!valid_context(a)||!valid_context(b))return false;
+ return context_compare_detail::equal_at(a,a.nodes.size()-1,b,b.nodes.size()-1);
+}
 inline bool same_partition(const partition_value& a,const partition_value& b){for(unsigned side=0;side<2;++side){if(a.members[side]!=b.members[side]||a.side[side].size()!=b.side[side].size())return false;for(size_t c=0;c<a.side[side].size();++c)if(!same_context(a.side[side][c],b.side[side][c]))return false;}return true;}
 inline bool same_port(const port_value& a,const port_value& b){if(a.members!=b.members||a.parent_members!=b.parent_members||a.role!=b.role||a.partitions.size()!=b.partitions.size())return false;for(size_t p=0;p<a.partitions.size();++p)if(!same_partition(a.partitions[p],b.partitions[p]))return false;return true;}
 inline bool same_language(const language_value& a,const language_value& b){if(a.ports.size()!=b.ports.size())return false;for(size_t p=0;p<a.ports.size();++p)if(!same_port(a.ports[p],b.ports[p]))return false;return true;}
@@ -90,6 +117,7 @@ template<class Language> inline language_value capture(const Language& owner,uin
      }
      CHECK368(references==cm.child_references);
      ctx.members=annotation_members(ctx,ctx.nodes.size()-1);
+     CHECK368(valid_context(ctx));
      CHECK368(ctx.members==exact_members&&population(ctx.members)==pm.slot_leaves[side]);
      if(c)CHECK368(ctx.members==dpart.members[side]);
      else dpart.members[side]=ctx.members;

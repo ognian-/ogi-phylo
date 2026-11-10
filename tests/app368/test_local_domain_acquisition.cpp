@@ -54,7 +54,16 @@ uint64_t successful_prefix(){
 }
 void replay_controls(){for(unsigned mode:{1u,2u}){q::fixture one{},split{},control{};one.setup(q::data{mode},3,2,3,q::allowances(101,211));split.setup(q::data{mode},3,2,3,q::allowances(101,211));control.setup(q::data{mode},3,2,3,q::allowances(101,211));const auto initial=q::capture(one.builder);const auto start=q::inspect(one.domain);one.retire_legacy();split.retire_legacy();control.retire_legacy();error e{};q::native_domain_metrics a{},b{},c{};CHECK368(one.domain.advance(2,a,e)!=rs_local_spr_outcome::unavailable);for(unsigned k=0;k<2;++k){CHECK368(split.domain.advance(1,b,e)!=rs_local_spr_outcome::unavailable);CHECK368(control.domain.advance(1,c,e)!=rs_local_spr_outcome::unavailable);same_frontier(split,control,true);if(b.completed)break;}same_frontier(one,split,false);current(one,initial);current(split,initial);rows(one,start.next_rng);rows(split,start.next_rng);CHECK368(a.loci>=1&&a.loci<=2);if(mode==1)CHECK368(a.adoptions==0&&a.score==q::score(one.literal,one.input).total);}}
 void refused_gates(uint64_t final_call){
- for(unsigned variant=0;variant<3;++variant){q::fixture f{};f.setup(q::data{2},3,2,3,q::allowances(307,401));const auto initial=q::capture(f.builder);f.retire_legacy();const auto before=q::inspect(f.domain);error e{};const auto original=q::old::read_tree(*f.domain.carrier_view(e));gate::score={.armed=true};if(variant<2)gate::score.reject_at=variant?final_call:1;else gate::score.mismatch_at=final_call;q::native_domain_metrics stopped{};const auto outcome=f.domain.advance(1,stopped,e);gate::score.armed=false;
+ for(unsigned variant=0;variant<3;++variant){
+  q::fixture f{};f.setup(q::data{2},3,2,3,q::allowances(307,401));
+  const auto initial=q::capture(f.builder);f.retire_legacy();const auto before=q::inspect(f.domain);
+  error e{};const auto original=q::old::read_tree(*f.domain.carrier_view(e));
+  const auto* before_language=f.domain.language_view(e);CHECK368(before_language);
+  const auto original_language=q::capture(*before_language);
+  gate::score={.armed=true};
+  if(variant<2)gate::score.reject_at=variant?final_call:1;
+  else gate::score.mismatch_at=final_call;
+  q::native_domain_metrics stopped{};const auto outcome=f.domain.advance(1,stopped,e);gate::score.armed=false;
   fprintf(stderr,"App368 refused-gate diagnostic phase=%s variant=%u reject_at=%llu mismatch_at=%llu final_call=%llu attempts=%llu completed=%llu score_work=%llu outcome=%u ready=%u retained=%u loci=%llu RNG=%llu->%llu W=%llu->%llu P=%llu->%llu error=%u@%llu:%s stop_error=%u@%llu:%s\n",
       q::phase,variant,(unsigned long long)gate::score.reject_at,(unsigned long long)gate::score.mismatch_at,
       (unsigned long long)final_call,(unsigned long long)gate::score.attempts,(unsigned long long)gate::score.completed,
@@ -64,10 +73,55 @@ void refused_gates(uint64_t final_call){
       (unsigned long long)before.allowances.persistence_spent,(unsigned long long)stopped.allowances.persistence_spent,
       unsigned(e.code),(unsigned long long)e.offset,e.message?e.message:"",
       unsigned(stopped.stop_error.code),(unsigned long long)stopped.stop_error.offset,stopped.stop_error.message?stopped.stop_error.message:"");
-  CHECK368(outcome==rs_local_spr_outcome::retained_incomplete&&stopped.ready&&stopped.retained&&stopped.loci==0&&stopped.next_rng==before.next_rng&&stopped.allowances.work_spent>=before.allowances.work_spent&&stopped.allowances.persistence_spent==before.allowances.persistence_spent);CHECK368(stopped.allowances.work_spent-before.allowances.work_spent>=gate::score.work);if(variant)CHECK368(gate::score.completed&&gate::score.work);const auto actual=q::old::read_tree(*f.domain.carrier_view(e));CHECK368(q::same_ordered(original,original.root,actual,actual.root));current(f,initial);if(variant<2)++refusals;else ++mismatches;
+  if(variant<2){
+   CHECK368(outcome==rs_local_spr_outcome::retained_incomplete&&e.code==errc::resource_limit&&stopped.stop_error.code==errc::resource_limit&&stopped.stop==rs_locus_trajectory_stop::work_limit);
+  }else{
+   CHECK368(outcome==rs_local_spr_outcome::unavailable&&e.code==errc::invalid_graph&&stopped.stop_error.code==errc::invalid_graph&&stopped.stop==rs_locus_trajectory_stop::invalid);
+  }
+  CHECK368(e.message&&*e.message&&stopped.stop_error.message&&*stopped.stop_error.message);
+  CHECK368(stopped.ready&&stopped.retained&&!stopped.completed&&!stopped.published&&stopped.loci==0&&stopped.next_rng==before.next_rng&&stopped.allowances.work_spent>=before.allowances.work_spent&&stopped.allowances.persistence_spent==before.allowances.persistence_spent);
+  CHECK368(stopped.allowances.work_spent-before.allowances.work_spent>=gate::score.work);
+  if(variant)CHECK368(gate::score.completed&&gate::score.work);
+  const auto retained=q::inspect(f.domain);
+  CHECK368(retained.ready&&retained.retained&&retained.revision==before.revision&&retained.loci==before.loci&&retained.next_rng==before.next_rng&&retained.score==before.score&&retained.ua==before.ua&&retained.carrier_handles==before.carrier_handles&&retained.whole_backings==before.whole_backings&&retained.allowances.work_spent==stopped.allowances.work_spent&&retained.allowances.persistence_spent==before.allowances.persistence_spent);
+  const auto actual=q::old::read_tree(*f.domain.carrier_view(e));
+  CHECK368(q::same_ordered(original,original.root,actual,actual.root));
+  const auto* after_language=f.domain.language_view(e);CHECK368(after_language);
+  CHECK368(q::same_language(original_language,q::capture(*after_language)));
+  CHECK368(!f.roles.scratch.current()&&!f.roles.scratch.scratch_current());
+  current(f,initial);
+  if(variant<2)++refusals;else ++mismatches;
+  {rs_fold prior{};q::native_domain_metrics alias{};CHECK368(f.domain.finish(prior,alias,e)&&prior.usable());f.domain.reset();q::verify(prior,original,f.input);}
+  CHECK368(f.roles.empty()&&!f.legacy_backing.current());
  }
 }
-void cancellation(uint64_t final_call){for(unsigned late=0;late<2;++late){q::fixture f{};f.setup(q::data{2},3,2,3);const auto initial=q::capture(f.builder);f.retire_legacy();const auto before=q::inspect(f.domain);ogi::stop_source stop{};if(!late)stop.request_stop();gate::score={.armed=bool(late),.cancel_at=final_call,.stop=&stop};q::native_domain_metrics m{};error e{};const auto outcome=f.domain.advance(1,m,e,stop.get_token());gate::score.armed=false;CHECK368(outcome==rs_local_spr_outcome::retained_incomplete&&m.cancelled&&m.ready&&m.retained&&m.loci==0&&m.next_rng==before.next_rng&&m.allowances.work_spent>=before.allowances.work_spent);CHECK368(m.allowances.work_spent-before.allowances.work_spent>=gate::score.work);if(late)CHECK368(gate::score.completed&&gate::score.work);current(f,initial);++cancellations;}}
+void cancellation(uint64_t final_call){
+ for(unsigned late=0;late<2;++late){
+  q::fixture f{};f.setup(q::data{2},3,2,3);const auto initial=q::capture(f.builder);f.retire_legacy();
+  const auto before=q::inspect(f.domain);error e{};
+  const auto original=q::old::read_tree(*f.domain.carrier_view(e));
+  const auto* before_language=f.domain.language_view(e);CHECK368(before_language);
+  const auto original_language=q::capture(*before_language);
+  ogi::stop_source stop{};if(!late)stop.request_stop();
+  gate::score={.armed=bool(late),.cancel_at=final_call,.stop=&stop};q::native_domain_metrics m{};
+  const auto outcome=f.domain.advance(1,m,e,stop.get_token());gate::score.armed=false;
+  CHECK368(outcome==rs_local_spr_outcome::retained_incomplete&&e.code==errc::resource_limit&&m.stop_error.code==errc::resource_limit&&m.stop==rs_locus_trajectory_stop::cancelled&&m.cancelled);
+  CHECK368(e.message&&*e.message&&m.stop_error.message&&*m.stop_error.message);
+  CHECK368(m.ready&&m.retained&&!m.completed&&!m.published&&m.loci==0&&m.next_rng==before.next_rng&&m.allowances.work_spent>=before.allowances.work_spent&&m.allowances.persistence_spent==before.allowances.persistence_spent);
+  CHECK368(m.allowances.work_spent-before.allowances.work_spent>=gate::score.work);
+  if(late)CHECK368(gate::score.completed&&gate::score.work);
+  const auto retained=q::inspect(f.domain);
+  CHECK368(retained.ready&&retained.retained&&retained.revision==before.revision&&retained.loci==before.loci&&retained.next_rng==before.next_rng&&retained.score==before.score&&retained.ua==before.ua&&retained.carrier_handles==before.carrier_handles&&retained.whole_backings==before.whole_backings&&retained.allowances.work_spent==m.allowances.work_spent&&retained.allowances.persistence_spent==before.allowances.persistence_spent);
+  const auto actual=q::old::read_tree(*f.domain.carrier_view(e));
+  CHECK368(q::same_ordered(original,original.root,actual,actual.root));
+  const auto* after_language=f.domain.language_view(e);CHECK368(after_language);
+  CHECK368(q::same_language(original_language,q::capture(*after_language)));
+  CHECK368(!f.roles.scratch.current()&&!f.roles.scratch.scratch_current());
+  current(f,initial);++cancellations;
+  {rs_fold prior{};q::native_domain_metrics alias{};CHECK368(f.domain.finish(prior,alias,e)&&prior.usable());f.domain.reset();q::verify(prior,original,f.input);}
+  CHECK368(f.roles.empty()&&!f.legacy_backing.current());
+ }
+}
 void admission_bounds(){q::fixture source{};source.setup(q::data{1},0,1,1);error e{};const auto primary=q::cut(source.carrier,0xffff);for(unsigned which=0;which<3;++which){q::memory_roles roles{};rs_local_domain refused{};auto limits=q::policy(1,1);auto allowed=q::allowances();if(which==0)allowed.work_spent=allowed.work_limit+1;if(which==1)allowed.persistence_spent=allowed.persistence_limit+1;if(which==2)allowed.work_limit=600000000001;rs_local_domain_metrics m{};CHECK368(!refused.initialize(source.builder,source.carrier,primary,nullptr,0,19,limits,allowed,roles.budgets(),roles.output(),m,e));refused.reset();CHECK368(roles.empty());}
  // No remaining cumulative W is a refusal, not a new invocation grant.
  {q::memory_roles roles{};rs_local_domain refused{};rs_local_domain_metrics m{};auto allowed=q::allowances(q::work,19);CHECK368(!refused.initialize(source.builder,source.carrier,primary,nullptr,0,19,q::policy(1,1),allowed,roles.budgets(),roles.output(),m,e));refused.reset();CHECK368(roles.empty());}
