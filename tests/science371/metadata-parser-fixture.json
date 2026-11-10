@@ -1,0 +1,14 @@
+{
+  "purpose": "Root-only static metadata parser check; no native/science work",
+  "expected_shape": [4, 7, 4],
+  "row": {
+    "phase": "patterns",
+    "leaves": 4,
+    "sites": 7,
+    "classes": [[1, 2, 0], [3, 2, 1], [5, 2, 2], [7, 1, 3]],
+    "site_classes": [0, 0, 1, 1, 2, 2, 3]
+  },
+  "expected_references": [0, 1, 2, 3],
+  "invalid_reference_indices": [-1, 4],
+  "expected_result": "accept original row; reject either invalid replacement in any class; no mask conversion"
+}

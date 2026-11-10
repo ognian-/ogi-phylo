@@ -1763,3 +1763,7 @@ include(tests/science369/proposed-CMake.cmake)
 # Independent bounded pruning controls and explicit Root-reserved science.
 include(tests/app370/proposed-CMake.cmake)
 include(tests/science370/proposed-CMake.cmake)
+
+# Independent compact-response controls; scientific execution is Root-reserved.
+include(tests/app371/proposed-CMake.cmake)
+include(tests/science371/proposed-CMake.cmake)
