@@ -1741,3 +1741,6 @@ include(tests/app367/proposed-CMake.cmake)
 
 # U336/App368 independently reviewed intrusive consumer lifetime original.
 include(tests/app368/proposed-CMake-utility.cmake)
+
+# App368 independent local-domain value/acquisition originals.
+include(tests/app368/proposed-CMake-domain.cmake)
