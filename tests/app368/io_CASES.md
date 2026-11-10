@@ -103,6 +103,24 @@ The native archive cases require:
    retains source-peer review for that branch. Unsupported ordinary detached
    owners may refuse scope. No handle count is called a physical backing
    count, and no facade report supplies an invented topology count.
+   Its dedicated fault fixture uses strict mode2 for the carrier and every
+   donor. The independent complete 25-word catalog contains `make_tree(1)`;
+   original four-state scoring gives current `make_tree(0)` TOTAL788/UA0 and
+   catalog minimum591/UA0 (197 weighted sites, a 197 strict gap). Each actual
+   conditional begin must retain the known verified seed in an open paused
+   session; available bounds must admit the independently known optimum.
+   The 256-allocation cap and required partial-emission/scope observation stay
+   unchanged. A rejected allocation plus an unfinished emission must produce
+   exactly the documented retained-resource tuple: true outer call, no outer
+   error, stopped/incomplete/retained_incomplete/resource_limit, nonempty
+   resource stop_error, verified prior witness and no completed/optimal search.
+   Actual failed-prefix work remains monotone and within the same work cap.
+   Inventory occurs before finishing; the resulting share-only prior alias
+   must survive controller and caller legacy retirement, verify every original
+   mask and the ordered current seed/TOTAL/UA, then drain before final local
+   inventory. Concise baseline/loop/final diagnostics separate closed,
+   no-emission and no-allocation-hit failures. These public observations still
+   do not establish private allocated-unready storage.
 
 The authored CLI cases use all seven spellings in their prescribed order,
 check every shared/persistence response and available row schema, numeric
