@@ -55,6 +55,16 @@ struct copy_observation {
 rs_local_query_budget_metrics observe(const memory_budget& b) noexcept {
   return {b.limit(),b.current(),b.peak(),b.scratch_peak(),b.allocation_count(),b.tracked_copy_bytes()};
 }
+bool retained_budget_stop(const rs_conditional_chart_session_metrics& p,const error& problem) noexcept {
+  const auto& r=p.search;
+  return problem.code==errc::resource_limit&&p.phase==rs_chart_session_phase::stopped&&
+    r.status==rs_status::incomplete&&r.outcome==rs_scaffold_outcome::retained_incomplete&&
+    r.stop==rs_chart_optimize_stop::resource_limit&&r.stop_error.code==errc::resource_limit&&
+    !r.cancelled&&!r.completed&&!r.optimal&&r.witness_verified&&
+    r.verification.prepared&&r.verification.completed&&r.verification.status==rs_status::complete&&
+    r.upper_bound==r.verification.score&&r.verification.ua_score<=r.upper_bound&&
+    r.lower_bound_available&&r.lower_bound<=r.upper_bound;
+}
 }
 
 bool rs_local_domain::query_basis(rs_local_query_basis& out,error& err) const noexcept {
@@ -167,8 +177,10 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
     model_policy=s.model.limits;acquisition_kernel=s.cursor.policy.search.local.kernel;query_policy=s.queries.policy;
     locus_count=s.cursor.rows.size();next_rng=s.cursor.next_rng;
     s.budgets.controller->note_copy(sizeof(model_policy)+sizeof(acquisition_kernel)+sizeof(query_policy)+2*sizeof(uint64_t));
-    uint64_t reserve{};
-    if(!s.verification.work||!checked_mul(s.verification.work,3,reserve)||!checked_add(reserve,terminal,reserve))
+    uint64_t two_scores{},three_scores{},reserve{},incumbent_reserve{};
+    if(!s.verification.work||!checked_mul(s.verification.work,2,two_scores)||
+       !checked_mul(s.verification.work,3,three_scores)||!checked_add(three_scores,terminal,reserve)||
+       !checked_add(reserve,s.model.ports.size(),reserve))
       return fail(err,errc::overflow,0,"local query whole-score reservation overflows");
     if(!score(carrier_pin,report.source,reserve))return false;
     if(report.source.score!=s.verification.score||report.source.ua_score!=s.verification.ua_score)
@@ -190,7 +202,13 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
           const auto before=report.search.work;
           const bool advanced=session.advance(policy.max_prefixes,report.search,err,cancellation);
           if(report.search.work<before){fail(err,errc::overflow,0,"local query search WORK moved backwards");searched=false;}
-          else searched=absorb(report.search.work-before,report.search_work)&&advanced;
+          else{
+            // A false advance may still expose the engine's recorded retained
+            // resource stop. Debit its complete actual prefix before deciding
+            // whether that specific incumbent can finish the owner transaction.
+            const bool charged=absorb(report.search.work-before,report.search_work);
+            searched=charged&&(advanced||retained_budget_stop(report.search,err));
+          }
         }
         report.cancelled|=report.search.search.cancelled||cancellation.stop_requested();
         if(searched&&(!report.search.search.witness_verified||report.search.search.outcome==rs_scaffold_outcome::unavailable))
@@ -198,13 +216,35 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
         if(searched&&!report.cancelled){
           rs_conditional_chart_detail::session_view view{};
           searched=access::view(session,view,err);
-          if(searched&&(view.builder.model!=basis.model||view.incumbent_count>s.model.ports.size()))
+          if(searched&&(view.builder.model!=basis.model||view.progress.version!=expected.revision||
+              view.progress.work!=report.search.work||!view.builder.ordered||!view.builder.source_count||
+              !view.builder.ordered[0]||!view.builder.ordered[0]->shares_backing(carrier_pin)||
+              !view.witness||!view.witness->usable()||view.incumbent_count>s.model.ports.size()||
+              report.search.work>limits.family.kernel.work.max_work))
             searched=fail(err,errc::invalid_graph,0,"local query incumbent scope differs");
+          if(searched){
+            const auto& result=report.search.search;
+            if(result.upper_bound!=result.verification.score||result.verification.ua_score>result.upper_bound||
+               result.upper_bound>report.source.score||
+               result.returned_identity!=(result.upper_bound==report.source.score)||
+               (result.returned_identity&&result.verification.ua_score!=report.source.ua_score))
+              searched=fail(err,errc::invalid_graph,0,"local query incumbent objective is inconsistent");
+            // Identity needs the round/final gates, not canonical re-display.
+            // The initial reservation also kept one visit per possible active
+            // word entry; spend only entries actually copied below.
+            const auto gates=result.upper_bound<report.source.score?three_scores:two_scores;
+            if(!checked_add(gates,terminal,incumbent_reserve))
+              searched=fail(err,errc::overflow,0,"local query incumbent reservation overflows");
+          }
           if(searched){
             if(!word.resize(view.incumbent_count,err))searched=false;
             for(size_t i=0;searched&&i<view.incumbent_count;++i){
-              if(!take(1,reserve)){searched=false;break;}
-              word[i]=view.incumbent[i];s.budgets.controller->note_copy(sizeof(word[i]));
+              if(!take(1,incumbent_reserve)){searched=false;break;}
+              const auto& choice=view.incumbent[i];
+              if(report.search.search.returned_identity&&(choice.partition||choice.left||choice.right)){
+                searched=fail(err,errc::invalid_graph,i,"local query identity word differs from current identity");break;
+              }
+              word[i]=choice;s.budgets.controller->note_copy(sizeof(word[i]));
             }
           }
           view={};
@@ -217,14 +257,14 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
     if(!searched)return false;
     if(report.cancelled)return fail(err,errc::resource_limit,0,"local query cancelled before adoption");
     err={};
-    if(!current()||!take(0,reserve))return false;
+    if(!current()||!take(0,incumbent_reserve))return false;
     const auto& search=report.search.search;
     if(search.upper_bound!=search.verification.score||search.verification.ua_score>search.upper_bound)
       return fail(err,errc::invalid_graph,0,"local query incumbent objective is inconsistent");
     adopt=search.upper_bound<report.source.score;
     if(search.upper_bound>report.source.score)
       return fail(err,errc::invalid_graph,0,"local query lost its verified identity incumbent");
-    const auto two=reserve-terminal-s.verification.work;
+    const auto two=two_scores;
     if(adopt){
       auto output=s.output;output.memory=canonical;
       rs_conditional_chart_query_metrics displayed{};
