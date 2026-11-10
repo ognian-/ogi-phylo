@@ -4347,7 +4347,7 @@ const char* conditional_error_name(errc code) noexcept {
     case errc::unsupported:return "unsupported";case errc::invalid_graph:return "invalid_graph";}
   return "invalid_graph";
 }
-bool local_domain_fields(FILE* output,const rs_local_domain_metrics& m) noexcept {
+bool local_domain_fields(FILE* output,const rs_local_domain_metrics& m,bool qualify_memory=false) noexcept {
   const response_number fields[]{
     {"revision",m.revision},{"leaves",m.leaves},{"sites",m.sites},{"classes",m.classes},
     {"ports",m.ports},{"partitions",m.partitions},{"contexts",m.contexts},
@@ -4359,8 +4359,10 @@ bool local_domain_fields(FILE* output,const rs_local_domain_metrics& m) noexcept
     {"retired_ports",m.retired_ports},{"retired_contexts",m.retired_contexts},
     {"W_limit",m.allowances.work_limit},{"W_spent",m.allowances.work_spent},
     {"P_limit",m.allowances.persistence_limit},{"P_spent",m.allowances.persistence_spent},
-    {"work",m.work},{"copy_bytes",m.copy_bytes},{"domain_current_bytes",m.domain_current_bytes},
-    {"domain_peak_bytes",m.domain_peak_bytes},{"controller_current_bytes",m.controller_current_bytes},
+    {"work",m.work},{"copy_bytes",m.copy_bytes},
+    {qualify_memory?"summary_domain_current_bytes":"domain_current_bytes",m.domain_current_bytes},
+    {qualify_memory?"summary_domain_peak_bytes":"domain_peak_bytes",m.domain_peak_bytes},
+    {qualify_memory?"summary_controller_current_bytes":"controller_current_bytes",m.controller_current_bytes},
     {"ready",m.ready},{"completed",m.completed},{"retained",m.retained},{"boundary_published",m.published},{"cancelled",m.cancelled}
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
@@ -4814,7 +4816,7 @@ bool local_query_response(FILE* output,const char* name,rs_scaffold_outcome outc
   const auto& m=report.query;const auto& common=report.common;
   if(fprintf(output,"rs_local_domain_query %s outcome=%s stop_error=%s secondary_funding_role=context secondary_reservation_additive=0",
       name,local_query_outcome_name(outcome),conditional_error_name(problem.code))<0||
-      !local_domain_fields(output,common.domain))return false;
+      !local_domain_fields(output,common.domain,true))return false;
   const response_number fields[]{
     {"stop_error_offset",problem.offset},{"query_attempted",m.attempted},{"query_finished",m.finished},
     {"query_adopted",m.adopted},{"query_retained",m.retained},{"query_published",m.published},
