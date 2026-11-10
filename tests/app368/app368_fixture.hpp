@@ -64,7 +64,7 @@ inline tree make_tree(unsigned variant=0,unsigned leaves=32){
 }
 inline tree small_tree(unsigned variant=0){tree t{};t.count=t.leaves=6;for(unsigned l=0;l<6;++l)t.nodes[l].leaf=int(l);t.part=t.anchor=group4(t,0,variant);t.root=old::join(t,t.part,old::join(t,4,5));return t;}
 inline bool same_ordered(const tree& a,int ai,const tree& b,int bi){const auto& x=a.nodes[unsigned(ai)];const auto& y=b.nodes[unsigned(bi)];if(x.leaf>=0||y.leaf>=0)return x.leaf==y.leaf;return same_ordered(a,x.left,b,y.left)&&same_ordered(a,x.right,b,y.right);}
-inline uint64_t members(const tree& t,int node){return old::members(t,node);}
+using old::members;
 inline int find(const tree& t,uint64_t set){int found=-1;for(unsigned n=0;n<t.count;++n)if(t.nodes[n].live&&members(t,int(n))==set){CHECK368(found<0);found=int(n);}return found;}
 inline uint64_t members(const rs_fold& f,uint64_t node){uint64_t set{},leaf{};auto it=f.begin_clade(node);while(f.next_clade(it,leaf)){CHECK368(leaf<32&&!(set&(uint64_t{1}<<leaf)));set|=uint64_t{1}<<leaf;}return set;}
 inline uint64_t cut(const rs_fold& f,uint64_t set){uint64_t found=none;for(uint64_t n=0;n<f.node_count();++n)if(members(f,n)==set){CHECK368(found==none);found=n;}CHECK368(found!=none);return found;}
