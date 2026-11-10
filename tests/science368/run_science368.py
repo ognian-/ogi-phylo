@@ -680,8 +680,12 @@ def domain_metadata(events):
     return domain
 
 
-def snapshots(directory, events, held, markers=None):
+def snapshots(directory, events, held, markers=None, *, existing_payloads=False, analysis_directory=None):
     analysis_started=time.monotonic()
+    if existing_payloads:
+        assert analysis_directory is not None
+        assert Path(analysis_directory).resolve() != Path(directory).resolve()
+    analysis_directory = Path(analysis_directory) if analysis_directory is not None else directory
     records = [r for r in events if r.get('phase') == 'archive_snapshot']
     checkpoints = [r for r in events if r.get('phase') == 'local_checkpoint']
     assert len(records) == len(checkpoints)
@@ -691,7 +695,11 @@ def snapshots(directory, events, held, markers=None):
         snapshot_started=time.monotonic()
         assert native['completed'] and native['published'] and native['source_fresh'] and native['reload_fresh']
         cp = directory/record['file']; output = cp.with_suffix('.pb')
-        snapshot = local_archive(cp, output)
+        if existing_payloads:
+            snapshot = local_archive(cp)
+            assert output.read_bytes() == snapshot['whole'], 'existing PB differs from checkpoint whole'
+        else:
+            snapshot = local_archive(cp, output)
         assert (snapshot['header'][7],snapshot['header'][8]) == (record['TOTAL'],record['UA'])
         assert (native['source_TOTAL'],native['source_UA']) == (record['TOTAL'],record['UA'])
         assert (native['reload_TOTAL'],native['reload_UA']) == (record['TOTAL'],record['UA'])
@@ -703,7 +711,7 @@ def snapshots(directory, events, held, markers=None):
         result[record['label']] = snapshot
         costs.append(dict(label=record['label'],seconds=time.monotonic()-snapshot_started,
                           scope='external independent archive decode/extraction/full canonical language/current geometry'))
-    held.write(directory/'language-analysis.json',dict(seconds=time.monotonic()-analysis_started,per_snapshot=costs))
+    held.write(analysis_directory/'language-analysis.json',dict(seconds=time.monotonic()-analysis_started,per_snapshot=costs))
     return result
 
 
@@ -790,6 +798,98 @@ def phase_advance(held, adapter, checkpoint, directory, before, after, extra, re
     if native_error is not None: raise native_error
     assert os.waitstatus_to_exitcode(status) == 0, 'independent host restore checker refused RNG'
     return completed
+
+
+def check_start_accounting(row, starts):
+    """Ten held attempts; a charged duplicate is not an additional genuine start."""
+    assert row['starts_attempted'] == row['starts_finished'] == 10
+    assert [r['ordinal'] for r in starts] == list(range(10))
+    assert all(r['attempted'] and r['completed'] for r in starts)
+    assert starts[0]['perturbations'] == 0 and all(r['perturbations'] == 1 for r in starts[1:])
+    assert all(r['sweeps'] <= 3 for r in starts)
+    duplicates=[]
+    for i,start in enumerate(starts):
+        draws=start['rng_draws']
+        assert isinstance(draws,int) and draws >= (1 if i else 0)
+        assert all(0 <= start[key] <= NONE for key in ('initial_rng','attempted_rng','next_rng'))
+        if i:
+            assert start['initial_rng'] == starts[i-1]['next_rng']
+        else:
+            assert draws == 0
+        assert start['attempted_rng'] == ((start['initial_rng']+draws*0x9e3779b97f4a7c15)&NONE)
+        assert start['next_rng'] == start['attempted_rng']
+        if start['start_duplicate']:
+            prior=start['duplicate_of']; assert isinstance(prior,int) and 0 <= prior < i
+            original=starts[prior]
+            assert original['attempted'] and original['completed'] and not original['start_duplicate']
+            assert start['endpoint_duplicate']
+            assert start['moves'] == start['sweeps'] == start['strict_steps'] == 0
+            assert start['verified'] == original['verified']
+            assert start['objective_status'] == original['objective_status']
+            duplicates.append(dict(ordinal=i,duplicate_of=prior,rng_draws=draws,genuine_credit=0))
+        else:
+            assert start['duplicate_of'] == NONE
+    genuine=10-len(duplicates)
+    assert row['genuine_starts'] == row['starts'] == genuine
+    assert row['start_duplicates'] == len(duplicates)
+    assert starts[-1]['next_rng'] == row['next_rng']
+    return dict(locus=row['ordinal'],attempted=10,finished=10,genuine=genuine,
+                duplicates=len(duplicates),duplicate_rows=duplicates,no_refill=True)
+
+
+def advance_postcheck(held,directory,events,measured,phase,saved,initial,previous,historical,ledger,markers,
+                      *,extra=0,existing_payloads=False,analysis_directory=None):
+    """Full host checks, shared by future admission and read-only evidence recovery."""
+    before,after = RANGES[phase]
+    found = snapshots(directory,events,held,markers,existing_payloads=existing_payloads,analysis_directory=analysis_directory)
+    restored = found['restored']; assert restored['language'] == saved['language'] and restored['identity'] == saved['identity']
+    loci = [r for r in events if r.get('phase') == 'locus']
+    assert [r['ordinal'] for r in loci] == list(range(before+1,after+1))
+    adoption_inventories=[r for r in events if r.get('phase') == 'inventory_adoption']
+    assert [r['committed_loci'] for r in adoption_inventories] == [r['ordinal'] for r in loci if r['adopted']]
+    for inventory in adoption_inventories: physical_inventory(inventory,2)
+    snapshots_ = []; prev = restored; targets = []; start_accounting=[]
+    for row in loci:
+        ordinal = row['ordinal']; current = found['locus-'+str(ordinal)]
+        persisted_minima(prev,current)
+        assert row['committed'] and row['detail_available'] and row['whole_locus']
+        assert row['member_count'] == row['selected_count'] == len(row['members'])
+        assert 13 <= row['member_count'] <= 100
+        starts = [r for r in events if r.get('phase') == 'start' and r['locus'] == ordinal]
+        start_accounting.append(check_start_accounting(row,starts))
+        assert current['identity'] == initial['identity']
+        assert current['metadata'] == initial['metadata']
+        assert (row['TOTAL'],row['UA']) == (current['header'][7],current['header'][8])
+        assert current['selected'][-1] == exact_members(row['members'])
+        assert current['durable_rows'][-1][9:11] == (row['adopted'],row['outside_changed'])
+        durable=current['durable_rows'][-1]
+        assert durable[4:9] == (row['initial_rng'],row['next_rng'],row['moves'],row['starts'],row['new_contexts'])
+        assert row['initial_rng'] == prev['epoch'][7] and row['next_rng'] == current['epoch'][7]
+        changed_rows=[r for r in events if r.get('phase') == 'changed_part' and r['locus'] == ordinal]
+        assert [r['part'] for r in changed_rows] == list(range(row['changed_parts']))
+        assert tuple(exact_members(r['members']) for r in changed_rows) == current['changed_members'][-1]
+        gain = current['header'][7] < prev['header'][7]
+        assert bool(row['adopted']) == gain
+        if not row['adopted']: assert current['whole'] == prev['whole']
+        ordered_survivors(initial['language'],prev['language'],current['language'],bool(row['adopted']))
+        assert row['no_change'] == (row['new_contexts'] == 0 and not row['adopted'])
+        if gain or ordinal == 16:
+            targets.append(dict(file=current['payload'].name,TOTAL=row['TOTAL'],UA=row['UA'],locus=ordinal,
+                                reason='whole_gain' if gain else 'final'))
+        snapshots_.append(current['language']); prev=current
+    assert ledger['committed_loci'] == after
+    assert ledger['W_spent'] >= previous['ledger']['W_spent'] and ledger['P_spent'] >= previous['ledger']['P_spent']+extra
+    result = dict(status='BOUNDED_PHASE_SAVED',measurement=measured,ledger=ledger,loci=loci,
+                  adoption_inventories=adoption_inventories,qualification_targets=targets,completion_credit=False,
+                  start_accounting=start_accounting,
+                  attempted_starts=sum(r['attempted'] for r in start_accounting),
+                  genuine_starts=sum(r['genuine'] for r in start_accounting),
+                  start_duplicates=sum(r['duplicates'] for r in start_accounting),duplicate_start_credit=0)
+    if phase == 'pilot':
+        result['gate'] = retained_gate(initial['language'],snapshots_,loci,
+                                      [r for r in events if r.get('phase') == 'changed_part'],historical)
+        result['status'] = 'PILOT_GATE_PASS' if result['gate']['passed'] else 'STOP_FAILED_RETAINED_ENRICHMENT_GATE'
+    return result
 
 
 def main():
@@ -893,54 +993,7 @@ def main():
             ledger = accepted(events,saved,extra)
         except BaseException:
             failure_record(held,directory,'advance',checkpoint); raise
-        found = snapshots(directory,events,held,markers)
-        restored = found['restored']; assert restored['language'] == saved['language'] and restored['identity'] == saved['identity']
-        loci = [r for r in events if r.get('phase') == 'locus']
-        assert [r['ordinal'] for r in loci] == list(range(before+1,after+1))
-        adoption_inventories=[r for r in events if r.get('phase') == 'inventory_adoption']
-        assert [r['committed_loci'] for r in adoption_inventories] == [r['ordinal'] for r in loci if r['adopted']]
-        for inventory in adoption_inventories: physical_inventory(inventory,2)
-        snapshots_ = []; prev = restored; targets = []
-        for row in loci:
-            ordinal = row['ordinal']; current = found['locus-'+str(ordinal)]
-            persisted_minima(prev,current)
-            assert row['committed'] and row['detail_available'] and row['whole_locus']
-            assert row['member_count'] == row['selected_count'] == len(row['members'])
-            assert 13 <= row['member_count'] <= 100
-            assert row['genuine_starts'] == row['starts_attempted'] == row['starts_finished'] == 10
-            starts = [r for r in events if r.get('phase') == 'start' and r['locus'] == ordinal]
-            assert [r['ordinal'] for r in starts] == list(range(10))
-            assert all(r['attempted'] and r['completed'] and not r['start_duplicate'] for r in starts)
-            assert starts[0]['perturbations'] == 0 and all(r['perturbations'] == 1 for r in starts[1:])
-            assert all(r['sweeps'] <= 3 for r in starts)
-            assert current['identity'] == initial['identity']
-            assert current['metadata'] == initial['metadata']
-            assert (row['TOTAL'],row['UA']) == (current['header'][7],current['header'][8])
-            assert current['selected'][-1] == exact_members(row['members'])
-            assert current['durable_rows'][-1][9:11] == (row['adopted'],row['outside_changed'])
-            durable=current['durable_rows'][-1]
-            assert durable[4:9] == (row['initial_rng'],row['next_rng'],row['moves'],row['starts'],row['new_contexts'])
-            assert row['initial_rng'] == prev['epoch'][7] and row['next_rng'] == current['epoch'][7]
-            changed_rows=[r for r in events if r.get('phase') == 'changed_part' and r['locus'] == ordinal]
-            assert [r['part'] for r in changed_rows] == list(range(row['changed_parts']))
-            assert tuple(exact_members(r['members']) for r in changed_rows) == current['changed_members'][-1]
-            gain = current['header'][7] < prev['header'][7]
-            assert bool(row['adopted']) == gain
-            if not row['adopted']: assert current['whole'] == prev['whole']
-            ordered_survivors(initial['language'],prev['language'],current['language'],bool(row['adopted']))
-            assert row['no_change'] == (row['new_contexts'] == 0 and not row['adopted'])
-            if gain or ordinal == 16:
-                targets.append(dict(file=current['payload'].name,TOTAL=row['TOTAL'],UA=row['UA'],locus=ordinal,
-                                    reason='whole_gain' if gain else 'final'))
-            snapshots_.append(current['language']); prev=current
-        assert ledger['committed_loci'] == after
-        assert ledger['W_spent'] >= previous['ledger']['W_spent'] and ledger['P_spent'] >= previous['ledger']['P_spent']+extra
-        result = dict(status='BOUNDED_PHASE_SAVED',measurement=measured,ledger=ledger,loci=loci,
-                      adoption_inventories=adoption_inventories,qualification_targets=targets,completion_credit=False)
-        if phase == 'pilot':
-            result['gate'] = retained_gate(initial['language'],snapshots_,loci,
-                                          [r for r in events if r.get('phase') == 'changed_part'],historical)
-            result['status'] = 'PILOT_GATE_PASS' if result['gate']['passed'] else 'STOP_FAILED_RETAINED_ENRICHMENT_GATE'
+        result = advance_postcheck(held,directory,events,measured,phase,saved,initial,previous,historical,ledger,markers,extra=extra)
         held.write(directory/'result.json',result)
     elif phase == 'final':
         forward = read(root/'finish16/result.json'); assert forward['ledger']['committed_loci'] == 16

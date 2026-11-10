@@ -100,9 +100,15 @@ Only then does the native process commit its first4 loci. A failed gate stops;
 Root must diagnose it rather than launching another epoch.
 
 The one frozen epoch has16 committed loci, natural RNG7566792160712757649,
-uniform current WHOLE13–100,10 genuine starts where admitted, sweeps3,
+uniform current WHOLE13–100,10 genuine starts where admitted, from 10 held attempts, sweeps3,
 perturbations1, keys128, temporary16, retained2, nodes199, moves39601,
 trials12672320, tile64 and at most4 native workers under Root's global budget.
+Completed canonical start duplicates consume their attempted ordinal, perturbation
+and actual raw RNG draws, but add zero genuine starts and zero new sweeps/moves.
+Their completion/verification classification is inherited from the referenced
+earlier completed genuine start; it supplies no new whole verification. The host
+checks exact attempted/finished/genuine/duplicate accounting without resampling,
+rerolling or adding attempts. Independent whole and retained-enrichment gates stay.
 W and P each have one cumulative600000000000 allowance. Imports, every native
 diagnostic save/restore, failed prefixes and the same-checkpoint failed-restore
 extra P remain debited. Persisted operation-policy ceilings and remaining P are
