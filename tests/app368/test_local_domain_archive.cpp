@@ -149,6 +149,7 @@ void wire_cases(const char* directory){
   IO368(advance(fixture.domain,2,m,e,2)!=rs_local_spr_outcome::unavailable&&m.loci==2);fixture.retire_legacy();transient temporary{};
   char good[1024]{},bad[1024]{},limited[1024]{},roundtrip[1024]{};io::path(good,directory,"schema.local");io::path(bad,directory,"schema-bad.local");io::path(limited,directory,"small-cumulative.local");io::path(roundtrip,directory,"small-cumulative-again.local");const auto saved=save(fixture.domain,fixture.roles,temporary,good);
   io::bytes original;original.read(good);const auto layout=io::inspect_archive(original);
+  IO368(layout.version==2); // Native checkpoints use the completed v2 format.
   const auto original_values=snapshot(fixture.domain);
   IO368(layout.header[4]==32&&layout.header[10]==m.allowances.work_spent&&layout.header[12]==inspect(fixture.domain).allowances.persistence_spent&&layout.header[13]==persistence().work.max_work&&layout.epoch[30]==2&&layout.epoch[34]==7);
   for(unsigned role=0;role<8;++role)IO368(layout.header[14+role]==64*q::mib);
@@ -160,10 +161,11 @@ void wire_cases(const char* directory){
   auto values=[&](unsigned index){return layout.section[2]+uint64_t(index)*8;};
   // Valid checksum and honest section sizes reach enum/dimension/accounting
   // and model/epoch cross-binding checks rather than trailer rejection.
-  reject_word(head(0),2);reject_word(head(1),2);reject_word(head(2),3);reject_word(head(3),99);
+  reject_word(head(0),3);reject_word(head(1),2);reject_word(head(2),3);reject_word(head(3),99);
   reject_word(head(10),layout.header[9]+1);reject_word(head(12),layout.header[11]+1);
-  reject_word(head(35),layout.header[35]+1);reject_word(head(37),layout.header[37]+1);
-  reject_word(head(42),99);reject_word(head(43),99);reject_word(values(0),2);reject_word(values(2),33);
+  // v2 inserts the query-section length at header[35]; later fields shift.
+  reject_word(head(36),layout.header[36]+1);reject_word(head(38),layout.header[38]+1);
+  reject_word(head(43),99);reject_word(head(44),99);reject_word(values(0),2);reject_word(values(2),33);
   reject_word(values(16+1),~uint64_t{});reject_word(values(16+6),~uint64_t{});
   IO368(layout.bank_count[1]==7&&layout.bank_count[4]);
   reject_word(layout.bank[1]+9*8,2); // invalid current role
@@ -206,22 +208,22 @@ void wire_cases(const char* directory){
   // Current output geometry, native-record cap and outer wire-record cap are
   // separate fields. Each too-small frozen cap must refuse after resealing.
   for(unsigned field=14;field<=26;++field)reject_word(head(field),1,errc::resource_limit);
-  reject_word(head(27),99);reject_word(head(28),1);reject_word(head(29),1);reject_word(head(30),1);reject_word(head(44),original.size-1);reject_word(head(45),1);
+  reject_word(head(27),99);reject_word(head(28),1);reject_word(head(29),1);reject_word(head(30),1);reject_word(head(45),original.size-1);reject_word(head(46),1);
   // Policy is a durable per-operation ceiling, not remaining cumulative P.
   const auto reserve=q::add(1024,q::multiply(8,q::add(acquired.work,saved.work)));IO368(reserve<layout.header[13]&&layout.header[12]<=q::none-reserve);
   {io::bytes file;file.read(good);const auto ceiling=layout.header[12]+reserve;io::put_word(file.data+head(11),ceiling);io::put_word(file.data+epoch(4),ceiling);io::reseal(file);file.write(limited);}
   for(unsigned role=0;role<8;++role){uint64_t caps[8]{};for(auto& cap:caps)cap=64*q::mib;caps[role]=128*q::mib;(void)failed_restore(good,0,persistence(),io::fault::none,nullptr,nullptr,caps,nullptr,false,errc::resource_limit);}
   for(unsigned role=0;role<4;++role){uint64_t caps[4]{};for(auto& cap:caps)cap=64*q::mib;caps[role]=128*q::mib;(void)failed_restore(good,0,persistence(),io::fault::none,nullptr,nullptr,nullptr,caps,false,errc::resource_limit);}
-  {q::memory_roles same_roles{};rs_local_domain clamped{};uint64_t debit{};auto excess=persistence();excess.work.max_work*=2;excess.max_bytes*=2;excess.max_record_bytes*=2;auto output=same_roles.output();++output.max_nodes;++output.max_edges;++output.max_record_bytes;(void)restore(clamped,same_roles,reload,good,debit,excess,io::fault::none,nullptr,&output,1);(void)save(clamped,same_roles,reload,roundtrip,excess,"retained-output-and-archive-clamp");io::bytes file;file.read(roundtrip);const auto caps=io::inspect_archive(file);for(const unsigned field:{13u,28u,29u,30u,44u,45u})IO368(caps.header[field]==layout.header[field]);clamped.reset();IO368(same_roles.empty());io::erase(roundtrip);}
+  {q::memory_roles same_roles{};rs_local_domain clamped{};uint64_t debit{};auto excess=persistence();excess.work.max_work*=2;excess.max_bytes*=2;excess.max_record_bytes*=2;auto output=same_roles.output();++output.max_nodes;++output.max_edges;++output.max_record_bytes;(void)restore(clamped,same_roles,reload,good,debit,excess,io::fault::none,nullptr,&output,1);(void)save(clamped,same_roles,reload,roundtrip,excess,"retained-output-and-archive-clamp");io::bytes file;file.read(roundtrip);const auto caps=io::inspect_archive(file);for(const unsigned field:{13u,28u,29u,30u,45u,46u})IO368(caps.header[field]==layout.header[field]);clamped.reset();IO368(same_roles.empty());io::erase(roundtrip);}
   // Current geometry can be honestly smaller than the saved ceiling while
   // still admitting all actual native records. Native record and wire record
   // limits remain distinct through another complete save.
-  {q::memory_roles exact_roles{};rs_local_domain exact{};uint64_t debit{};auto output=exact_roles.output();output.max_nodes=64;output.max_edges=63;output.max_record_bytes=8*q::mib;auto exact_bytes=persistence();exact_bytes.max_bytes=original.size;(void)restore(exact,exact_roles,reload,good,debit,exact_bytes,io::fault::none,nullptr,&output,1);(void)save(exact,exact_roles,reload,roundtrip,exact_bytes,"exact-native-geometry-and-wire-bytes");io::bytes file;file.read(roundtrip);const auto geometry=io::inspect_archive(file);IO368(geometry.header[28]==64&&geometry.header[29]==63&&geometry.header[30]==8*q::mib&&geometry.header[44]==original.size&&geometry.header[45]==4*q::mib);exact.reset();IO368(exact_roles.empty());io::erase(roundtrip);}
+  {q::memory_roles exact_roles{};rs_local_domain exact{};uint64_t debit{};auto output=exact_roles.output();output.max_nodes=64;output.max_edges=63;output.max_record_bytes=8*q::mib;auto exact_bytes=persistence();exact_bytes.max_bytes=original.size;(void)restore(exact,exact_roles,reload,good,debit,exact_bytes,io::fault::none,nullptr,&output,1);(void)save(exact,exact_roles,reload,roundtrip,exact_bytes,"exact-native-geometry-and-wire-bytes");io::bytes file;file.read(roundtrip);const auto geometry=io::inspect_archive(file);IO368(geometry.header[28]==64&&geometry.header[29]==63&&geometry.header[30]==8*q::mib&&geometry.header[45]==original.size&&geometry.header[46]==4*q::mib);exact.reset();IO368(exact_roles.empty());io::erase(roundtrip);}
   q::memory_roles held{};rs_local_domain bounded{};uint64_t extra{};auto generous=persistence();generous.work.max_work=2*q::work;const auto resumed=restore(bounded,held,reload,limited,extra,generous,io::fault::none,nullptr,nullptr,1);IO368(extra==resumed.work&&resumed.work<=layout.header[13]);
   const auto checked=inspect(bounded);IO368(checked.allowances.persistence_limit-checked.allowances.persistence_spent<layout.header[13]);(void)save(bounded,held,reload,roundtrip,generous,"cumulative-P-remaining-distinct-from-policy");
   io::bytes rewritten;rewritten.read(roundtrip);const auto retained=io::inspect_archive(rewritten);IO368(retained.header[13]==layout.header[13]&&retained.header[11]==layout.header[12]+reserve&&retained.header[12]==inspect(bounded).allowances.persistence_spent);
   for(unsigned role=0;role<8;++role)IO368(retained.header[14+role]==layout.header[14+role]);for(unsigned role=0;role<5;++role)IO368(retained.header[22+role]<=layout.header[22+role]);
-  IO368(retained.header[28]==layout.header[28]&&retained.header[29]==layout.header[29]&&retained.header[30]==layout.header[30]&&retained.header[44]==layout.header[44]&&retained.header[45]==layout.header[45]);bounded.reset();IO368(held.empty());
+  IO368(retained.header[28]==layout.header[28]&&retained.header[29]==layout.header[29]&&retained.header[30]==layout.header[30]&&retained.header[45]==layout.header[45]&&retained.header[46]==layout.header[46]);bounded.reset();IO368(held.empty());
   const auto exhausted=layout.header[11]-layout.header[12];(void)failed_restore(good,exhausted);(void)failed_restore(good,q::none);
 }
 l::workspace_options workspace_options(){l::workspace_options out{};out.aggregate_bytes=2*q::mib*1024;out.controller_bytes=out.working_bytes=out.score_bytes=out.output_bytes=out.seed_bytes=out.merge_bytes=64*q::mib;out.max_node_site_work=q::work;out.tile_sites=4;return out;}
