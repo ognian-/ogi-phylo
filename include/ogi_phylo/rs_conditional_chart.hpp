@@ -39,6 +39,9 @@ struct rs_conditional_context_metrics {
 struct rs_conditional_prefix_interval {
   uint64_t depth{},first{},words{},lower_bound{};
   bool present{},first_available{},words_available{};
+  // A sufficient pruning bound need not be the completed prefix relaxation.
+  // Existing exact/query/parallel paths retain true.
+  bool bound_exact{true};
 };
 enum class rs_conditional_assignment_state : uint8_t { unresolved,inactive,fixed };
 enum class rs_conditional_assignment_set : uint8_t { cursor,last_prefix,incumbent };
@@ -54,6 +57,11 @@ struct rs_conditional_chart_update_metrics {
 };
 struct rs_conditional_chart_initial_metrics {
   uint64_t work{},compatibility_work{},plan_work{},projection_work{},seed_work{},root_bound_work{},control_work{};
+};
+struct rs_conditional_pruning_metrics {
+  uint64_t capture_work{},lookup_work{},capacity_bytes{},charge_bytes{},copy_bytes{},baseline_classes{},lookups{},sufficient_prunes{};
+  uint64_t last_classes{},last_lower_bound{};
+  bool requested{},baseline_ready{},fallback{},last_valid{},last_exact{},last_sufficient{};
 };
 // Common search quantities retain the old mathematical meanings. There is no
 // old automatic-common-port initial record in this separately named type.
@@ -71,6 +79,8 @@ struct rs_conditional_chart_search_progress {
   uint64_t materialized_nodes{},materialized_clade_members{},topology_copy_bytes{},source_copy_bytes{},extra_copy_bytes{};
   uint64_t prefix_trace_rows{},trace_copy_bytes{},trace_capacity_bytes{},trace_charge_bytes{};
   rs_score_metrics verification{};
+  // Live owned-serial query diagnostics. Never serialized as paused coverage.
+  rs_conditional_pruning_metrics pruning{};
   bool selected_derivation_available{},lower_bound_available{},returned_identity{},witness_verified{},completed{},optimal{},improved{},cancelled{};
 };
 struct rs_conditional_chart_session_metrics {

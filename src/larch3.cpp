@@ -4837,6 +4837,24 @@ bool local_query_response(FILE* output,const char* name,rs_scaffold_outcome outc
   if(!part_bank_response_file_budget(output,secondary,"secondary")||fputc('\n',output)==EOF)return false;
   if(fprintf(output,"rs_local_domain_query_search %s",name)<0||
      !conditional_session_fields(output,m.search,nullptr,true)||fputc('\n',output)==EOF)return false;
+  const auto& search=m.search.search;const auto& pruning=search.pruning;
+  if(fprintf(output,"rs_local_domain_query_pruning %s",name)<0)return false;
+  const response_number bound_fields[]{
+    {"requested",pruning.requested},{"baseline_ready",pruning.baseline_ready},{"baseline_fallback",pruning.fallback},
+    {"baseline_capacity_bytes",pruning.capacity_bytes},{"baseline_charge_bytes",pruning.charge_bytes},
+    {"baseline_copy_bytes",pruning.copy_bytes},{"baseline_classes",pruning.baseline_classes},
+    {"baseline_capture_work",pruning.capture_work},{"baseline_lookup_work",pruning.lookup_work},{"baseline_lookups",pruning.lookups},
+    {"prefix_dp_attempts",search.dp_attempts},{"full_prefix_bounds",search.bounds_completed},
+    {"partial_sufficient_prunes",pruning.sufficient_prunes},{"pruned_prefixes",search.pruned_prefixes},
+    {"exact_leaves",search.exact_leaves_completed},{"provisional_gains",search.provisional_gains},
+    {"bound_tiles",search.bound_tiles},{"bound_class_visits",search.bound_classes_completed},
+    {"bound_node_class_cells",search.bound_node_class_cells},
+    {"last_bound_valid",pruning.last_valid},{"last_bound_exact",pruning.last_exact},{"last_bound_sufficient",pruning.last_sufficient},
+    {"last_bound_classes",pruning.last_classes},{"last_bound_lower",pruning.last_valid?pruning.last_lower_bound:0},
+    {"last_prefix_present",m.search.last_prefix.present},
+    {"last_prefix_bound_exact",m.search.last_prefix.present&&m.search.last_prefix.bound_exact}
+  };
+  if(!response_numbers(output,bound_fields,sizeof(bound_fields)/sizeof(*bound_fields)))return false;
   const rs_score_metrics* gates[]{&m.source,&m.winner,&m.round,&m.final};
   static constexpr const char* gate_names[]{"source","winner","round","final"};
   for(size_t i=0;i<4;++i){const auto& gate=*gates[i];

@@ -6,6 +6,7 @@
 #include "rs_chart_execution_internal.hpp"
 #include "rs_chart_compile_internal.hpp"
 #include "rs_conditional_chart_internal.hpp"
+#include "rs_conditional_baseline_internal.hpp"
 #include "rs_local_contributor_internal.hpp"
 #include "rs_clade_remap_internal.hpp"
 #include <ogi/intrusive_ref_count.hpp>
@@ -3876,20 +3877,31 @@ bool condition(const version& v,projection& out,const rs_conditional_chart_choic
   }
   return work.take(0);
 }
+struct pass_result {uint64_t classes{};bool exact{},sufficient{};};
+struct pruning_pass {pattern_baseline& baseline;rs_conditional_pruning_metrics& metrics;bool capture{};uint64_t upper{};};
 bool pass(const version& v,projection& projected,buffer<rs_envelope_detail::message>& plane,
     buffer<rs_envelope_detail::cost_row>& inside,meter& work,uint64_t& total,
-    uint64_t& tiles,uint64_t& classes_completed,uint64_t& cells,rs_chart_execution_detail::context* execution=nullptr) noexcept {
+    uint64_t& tiles,uint64_t& classes_completed,uint64_t& cells,rs_chart_execution_detail::context* execution=nullptr,
+    pruning_pass* pruning=nullptr,pass_result* result=nullptr) noexcept {
+  if(result)*result={};
   const auto& carrier=*v.ordered[0];
   const auto classes=carrier.observations().class_count();
   const auto width=classes<work.limits.tile_classes?classes:work.limits.tile_classes;
   auto& data=projected.data;
-  if(execution)return rs_chart_execution_detail::pass(*execution,carrier,carrier.observations(),data.grammar,
-    data.root,classes,width,plane,inside,work,total,tiles,classes_completed,cells);
+  if(execution){const auto before=classes_completed;
+    const bool ok=rs_chart_execution_detail::pass(*execution,carrier,carrier.observations(),data.grammar,
+      data.root,classes,width,plane,inside,work,total,tiles,classes_completed,cells);
+    if(result){result->classes=classes_completed-before;result->exact=ok;}
+    return ok;
+  }
   uint64_t extent{};
   if(!width||!checked_mul(data.grammar.nodes.size(),width,extent)||extent>__SIZE_MAX__||width>__SIZE_MAX__)
     return fail(work.err,errc::overflow,0,"conditional chart class tile extent overflows");
   if(!work.take()||!plane.resize(size_t(extent),work.err)||!inside.resize(size_t(width),work.err))return false;
-  uint64_t sum{};
+  if(pruning&&pruning->capture&&!pruning->baseline.prepare(&v,carrier.observations(),work,pruning->metrics,work.err))return false;
+  const bool sufficient=pruning&&!pruning->capture&&pruning->baseline.active();
+  uint64_t sum{},partial{};
+  if(sufficient&&!pruning->baseline.initialize_prefix(&v,carrier.observations(),partial,work,pruning->metrics,work.err))return false;
   for(uint64_t first=0;first<classes;){if(!work.take())return false;
   const auto count=classes-first<width?classes-first:width;
   ++tiles;
@@ -3903,9 +3915,21 @@ bool pass(const version& v,projection& projected,buffer<rs_envelope_detail::mess
       if(!checked_add(response.minimum,uint64_t(!(response.states&(1u<<cls->reference))),closed)||
          !checked_mul(closed,cls->weight,weighted)||!checked_add(sum,weighted,sum))return fail(work.err,errc::overflow,first+c,"conditional weighted bound overflows");
       ++classes_completed;
+      if(result)++result->classes;
+      if(pruning&&pruning->capture&&!pruning->baseline.capture(first+c,weighted,work,pruning->metrics,work.err))return false;
+      if(sufficient&&!pruning->baseline.accumulate(first+c,weighted,partial,work,pruning->metrics,work.err))return false;
     }first+=count;
+    // Every class in this tile has already been computed and reduced. Cutting
+    // only here preserves all executed tile work and class observations.
+    if(sufficient&&first<classes&&partial>=pruning->upper){
+      if(!work.take(0))return false;
+      total=partial;if(result)result->sufficient=true;return true;
+    }
   }
   if(!work.take(0))return false;
+  if(sufficient&&partial!=sum)return fail(work.err,errc::invalid_graph,0,"conditional full prefix differs from its baseline excess sum");
+  if(pruning&&pruning->capture&&!pruning->baseline.publish(sum,work,pruning->metrics,work.err))return false;
+  if(result)result->exact=true;
   total=sum;
   return true;
 }
@@ -3964,6 +3988,8 @@ struct search {
   output_configuration output{};
   rs_chart_session_limits limits{};
   projection projected;
+  pattern_baseline baseline;
+  bool owned_serial{};
   buffer<rs_envelope_detail::message> plane;
   buffer<rs_envelope_detail::cost_row> inside;
   buffer<frame> frames,committed_frames;
@@ -3974,7 +4000,7 @@ struct search {
   uint64_t query_copies{},primary_copies{},alternate_copies{},past_copies{};
   uint64_t initial_copies{};
   search(memory_budget& p,memory_budget& a,memory_budget& d,memory_budget& q) noexcept
-    :primary{p},alternate{a},domain{d},query{q},projected{q},plane{q,true},inside{q,true},frames{q,true},committed_frames{q,true},last{q,true},incumbent{q,true},choices{q,true},staged_prefix{q,true},
+    :primary{p},alternate{a},domain{d},query{q},projected{q},baseline{q},plane{q,true},inside{q,true},frames{q,true},committed_frames{q,true},last{q,true},incumbent{q,true},choices{q,true},staged_prefix{q,true},
      query_copies{q.tracked_copy_bytes()},primary_copies{p.tracked_copy_bytes()},alternate_copies{a.tracked_copy_bytes()}{}
   ~search(){
     // Retire the version pin before projection/frame/witness members, matching
@@ -4080,7 +4106,7 @@ bool initial_copy_observation(search& s,error& err) noexcept {
 }
 bool prepare_search(search*& out,version& v,const load_options& primary,memory_budget& alternate,memory_budget& domain,
     memory_budget& query,rs_chart_session_limits limits,rs_conditional_chart_search_metrics& report,error& err,
-    ogi::stop_token token={}) noexcept {
+    ogi::stop_token token={},bool owned_serial=false) noexcept {
   if(!compatible_search_limits(v,limits.family,err))return false;
   if(limits.family.kernel.work.max_work<2)return fail(err,errc::resource_limit,0,"conditional search admission work limit reached");
   auto* raw=domain.allocate(sizeof(search),err);
@@ -4090,11 +4116,13 @@ bool prepare_search(search*& out,version& v,const load_options& primary,memory_b
   const bool ok=[&]() noexcept {
     if(!version_policy::try_retain(&v))return fail(err,errc::resource_limit,0,"conditional version reference limit reached");
     s->model.reset_adopt(&v);
+    s->owned_serial=owned_serial;
     s->limits=limits;
     s->limits.family.kernel.cancellation={};
     s->output={primary.storage,primary.force_hash_collisions,primary.max_nodes,primary.max_edges};
     auto& p=s->progress;
     auto& r=p.search;
+    r.pruning.requested=owned_serial;
     p.version=v.cfg.number;
     p.active_words=v.total.value;
     p.active_words_available=v.total.available;
@@ -4132,7 +4160,9 @@ bool prepare_search(search*& out,version& v,const load_options& primary,memory_b
     const auto bound_begin=work_count;
     if(!condition(v,s->projected,nullptr,0,work))return false;
     uint64_t lower{};
-    if(!pass(v,s->projected,s->plane,s->inside,work,lower,r.bound_tiles,r.bound_classes_completed,r.bound_node_class_cells))return false;
+    pruning_pass capture{s->baseline,r.pruning,true,0};
+    if(!pass(v,s->projected,s->plane,s->inside,work,lower,r.bound_tiles,r.bound_classes_completed,r.bound_node_class_cells,
+        nullptr,owned_serial?&capture:nullptr))return false;
     p.initial.root_bound_work=work_count-bound_begin;
     if(lower>r.upper_bound)return fail(err,errc::invalid_graph,0,"conditional root relaxation exceeds its verified carrier");
     r.lower_bound=lower;
@@ -4305,11 +4335,18 @@ bool advance(search& s,uint64_t quota,error& err,ogi::stop_token token,rs_chart_
     uint64_t lower{};
     ++r.dp_attempts;
     const auto bound_begin=spent;
-    const bool bounded=pass(*s.model,s.projected,s.plane,s.inside,work,lower,r.bound_tiles,r.bound_classes_completed,r.bound_node_class_cells,execution);
+    pass_result result{};pruning_pass pruning{s.baseline,r.pruning,false,r.upper_bound};
+    const bool bounded=pass(*s.model,s.projected,s.plane,s.inside,work,lower,r.bound_tiles,r.bound_classes_completed,r.bound_node_class_cells,
+      execution,s.owned_serial&&!execution?&pruning:nullptr,&result);
+    if(s.owned_serial){r.pruning.last_classes=result.classes;r.pruning.last_valid=bounded;
+      r.pruning.last_exact=bounded&&result.exact;r.pruning.last_sufficient=bounded&&result.sufficient;
+      r.pruning.last_lower_bound=bounded?lower:0;}
     if(!charge_phase(bound_begin,r.bound_work)||!bounded)return failed();
-    ++r.bounds_completed;
+    if(result.exact)++r.bounds_completed;
     if(lower<r.lower_bound){fail(err,errc::invalid_graph,0,"conditional prefix relaxation is below its root");return failed();}
-    bool pruned=lower>=r.upper_bound;
+    if(result.sufficient&&lower<r.upper_bound){fail(err,errc::invalid_graph,0,"conditional sufficient bound does not prune");return failed();}
+    if(result.sufficient){if(!add(r.pruning.sufficient_prunes,1,err))return failed();}
+    bool pruned=result.sufficient||lower>=r.upper_bound;
     if(pruned)++r.pruned_prefixes;
     else if(state.complete){++r.exact_leaves_completed;
     bool identity_word=true;
@@ -4360,7 +4397,7 @@ bool advance(search& s,uint64_t quota,error& err,ogi::stop_token token,rs_chart_
     for(const auto& c:s.choices){if(!work.take()||!s.staged_prefix.push(c,err))return failed();
     s.query.note_copy(sizeof(c));
     }
-    const rs_conditional_prefix_interval committed{s.choices.size(),state.first.value,state.words.value,lower,true,state.first.available,state.words.available};
+    const rs_conditional_prefix_interval committed{s.choices.size(),state.first.value,state.words.value,lower,true,state.first.available,state.words.available,result.exact};
     if(!pruned){if(!work.take()||!s.frames.push({state.next,none,0,state.first.value,state.first.available,false},err))return failed();
     s.query.note_copy(sizeof(frame));
     }
@@ -5016,8 +5053,16 @@ bool rs_conditional_chart_builder::display(const rs_conditional_chart_choice* ch
 bool rs_conditional_chart_builder::begin_search(rs_conditional_chart_session& fresh,const load_options& primary,
     memory_budget& alternate,memory_budget& domain,memory_budget& query,rs_chart_session_limits limits,
     rs_conditional_chart_search_metrics& report,error& err) const noexcept {
+  return rs_conditional_chart_detail::configuration_access::begin_search(*this,fresh,primary,alternate,domain,query,limits,report,err,false);
+}
+bool rs_conditional_chart_detail::configuration_access::begin_search(const rs_conditional_chart_builder& owner,
+    rs_conditional_chart_session& fresh,const load_options& primary,memory_budget& alternate,memory_budget& domain,
+    memory_budget& query,rs_chart_session_limits limits,rs_conditional_chart_search_metrics& report,error& err,bool owned_serial) noexcept {
   using namespace rs_conditional_chart_detail;
+  const auto* state_=owner.state_;
   if(!state_||fresh.state_)return fail(err,errc::invalid_graph,0,"conditional search needs a live builder and fresh controller");
+  if(owned_serial&&!state_->current->local_mode)
+    return fail(err,errc::unsupported,0,"sufficient conditional pruning requires a synchronous local query");
   const memory_budget* values[]{primary.memory,&alternate,&domain,&query};
   if(!roles(*state_->current,values,4,err))return false;
   if(primary.root_boundary.storage||primary.root_boundary.genome.id||primary.root_boundary.genome.count)
@@ -5028,7 +5073,7 @@ bool rs_conditional_chart_builder::begin_search(rs_conditional_chart_session& fr
   void* raw=domain.allocate(sizeof(rs_conditional_chart_session::state),err);
   if(!raw)return false;
   auto* staged=::new(raw) rs_conditional_chart_session::state{*primary.memory,alternate,domain,query};
-  if(!prepare_search(staged->current,*state_->current,primary,alternate,domain,query,limits,report,err,limits.family.kernel.cancellation)){
+  if(!prepare_search(staged->current,*state_->current,primary,alternate,domain,query,limits,report,err,limits.family.kernel.cancellation,owned_serial)){
     rs_conditional_chart_session::state::discard(staged);
     return false;
     }

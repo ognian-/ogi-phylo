@@ -195,7 +195,7 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
         auto output=s.output;output.memory=canonical;
         auto limits=policy;limits.family.kernel=remaining(reserve);
         rs_conditional_chart_search_metrics begun{};
-        const bool ready=frozen.begin_search(session,output,secondary,*s.budgets.local_owner,*s.budgets.scratch,limits,begun,err);
+        const bool ready=access::begin_search(frozen,session,output,secondary,*s.budgets.local_owner,*s.budgets.scratch,limits,begun,err,true);
         report.search=begun.session;
         searched=absorb(begun.session.work,report.search_work)&&ready;
         if(searched&&!report.search.search.completed&&policy.max_prefixes){

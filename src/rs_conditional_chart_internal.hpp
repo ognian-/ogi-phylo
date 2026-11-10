@@ -73,6 +73,9 @@ struct rebase_retirement_observer {
   void (*retire_optional)(void*,uint64_t,const rs_fold&,uint64_t) noexcept{};
 };
 struct configuration_access {
+  static bool begin_search(const rs_conditional_chart_builder&,rs_conditional_chart_session&,
+      const load_options&,memory_budget& alternate,memory_budget& domain,memory_budget& query,
+      rs_chart_session_limits,rs_conditional_chart_search_metrics&,error&,bool owned_serial) noexcept;
   static bool view(const rs_conditional_chart_builder&,builder_view&,error&) noexcept;
   static bool view(const rs_conditional_chart_session&,session_view&,error&) noexcept;
   static bool local_mode(const rs_conditional_chart_builder&) noexcept;
