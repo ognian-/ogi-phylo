@@ -30,8 +30,14 @@ const rs_conditional_chart_builder& language(const rs_local_domain& owner){error
 q::native_domain_metrics inspect(const rs_local_domain& owner){return q::inspect(owner);}
 void live_value(const rs_local_domain& owner,const q::data& input){
   const auto& view=carrier(owner);const auto tree=q::old::read_tree(view);q::verify(view,tree,input);
-  const auto metrics=inspect(owner);q::check_current_geometry(language(owner),view,metrics.ports);
+  const auto metrics=inspect(owner);const auto answer=q::score(tree,input);IO368(metrics.score==answer.total&&metrics.ua==answer.ua);q::check_current_geometry(language(owner),view,metrics.ports);
   q::survivor_plan(q::literal_language(),q::capture(language(owner),metrics.ports));++whole_checks;
+}
+void positive_advance_diagnostic(rs_local_spr_outcome outcome,const q::native_domain_metrics& metrics,const error& problem){
+  fprintf(stderr,"App368 positive advance failure phase=%s outcome=%u stop=%u error=%u offset=%llu message=%s stop_error=%u stop_message=%s loci=%llu starts=%llu W_spent=%llu P_spent=%llu\n",q::phase,unsigned(outcome),unsigned(metrics.stop),unsigned(problem.code),(unsigned long long)problem.offset,problem.message?problem.message:"",unsigned(metrics.stop_error.code),metrics.stop_error.message?metrics.stop_error.message:"",(unsigned long long)metrics.loci,(unsigned long long)metrics.starts,(unsigned long long)metrics.allowances.work_spent,(unsigned long long)metrics.allowances.persistence_spent);
+}
+rs_local_spr_outcome advance(rs_local_domain& owner,uint64_t count,q::native_domain_metrics& metrics,error& problem,uint64_t expected_loci){
+  const auto outcome=owner.advance(count,metrics,problem);if(outcome==rs_local_spr_outcome::unavailable||metrics.loci!=expected_loci)positive_advance_diagnostic(outcome,metrics,problem);return outcome;
 }
 io::expected_values snapshot(const rs_local_domain& owner){
   io::expected_values out{};const auto m=inspect(owner);out.tree=q::old::read_tree(carrier(owner));out.language=q::capture(language(owner),m.ports);
@@ -69,12 +75,13 @@ void failed_save(rs_local_domain& owner,q::memory_roles& roles,transient& tempor
   if(fault==io::fault::cancel_after_write)IO368(seen.triggered&&out.cancelled);
   if(out.temporary_created)IO368(out.temporary_cleaned);++refusals;
 }
-q::native_persistence_metrics restore(rs_local_domain& owner,q::memory_roles& roles,transient& temporary,const char* path,uint64_t& extra,rs_chart_persistence_limits limits=persistence(),io::fault fault=io::fault::none,ogi::stop_source* stop=nullptr,const load_options* output_override=nullptr){
+q::native_persistence_metrics restore(rs_local_domain& owner,q::memory_roles& roles,transient& temporary,const char* path,uint64_t& extra,rs_chart_persistence_limits limits=persistence(),io::fault fault=io::fault::none,ogi::stop_source* stop=nullptr,const load_options* output_override=nullptr,unsigned raw_mode=0){
   error e{};q::native_persistence_metrics out{};const auto incoming=extra;io::arm(fault,path,stop);
   auto options=roles.output();if(output_override){options=*output_override;options.memory=&roles.primary;}
   const bool ok=owner.restore(path,roles.budgets(),options,temporary.budgets(roles.scratch),temporary.io,limits,extra,out,e);const auto seen=io::disarm();
-  IO368(ok&&out.attempted&&out.completed&&out.restored&&!out.published&&out.carrier.verified&&out.carrier.source_score.completed&&out.carrier.reload_score.completed&&!out.carrier.source_score_reused);
-  IO368(extra==q::add(incoming,out.work)&&seen.maps&&seen.maps==seen.unmaps&&!seen.active_mappings&&seen.closes&&out.work<=limits.work.max_work);outside(path,owner);temporary.empty();++restores;return out;
+  IO368(ok&&out.attempted&&out.completed&&out.published&&out.restored&&out.carrier.verified&&out.carrier.reload_score.completed);
+  const auto installed=inspect(owner);IO368(installed.ready&&installed.retained);
+  IO368(extra==q::add(incoming,out.work)&&seen.maps&&seen.maps==seen.unmaps&&!seen.active_mappings&&seen.closes&&out.work<=limits.work.max_work);outside(path,owner);live_value(owner,q::data{raw_mode});temporary.empty();++restores;return out;
 }
 uint64_t failed_restore(const char* path,uint64_t extra,rs_chart_persistence_limits limits=persistence(),io::fault fault=io::fault::none,ogi::stop_source* stop=nullptr,const load_options* output_override=nullptr,const uint64_t* role_caps=nullptr,const uint64_t* transient_caps=nullptr,bool semantic=false,errc expected_error=errc::none){
   uint64_t caps[8]{},transient_limits[4]{};for(unsigned n=0;n<8;++n)caps[n]=role_caps?role_caps[n]:64*q::mib;for(unsigned n=0;n<4;++n)transient_limits[n]=transient_caps?transient_caps[n]:64*q::mib;q::memory_roles roles{caps};transient temporary{transient_limits};rs_local_domain empty{};error e{};q::native_persistence_metrics out{};const auto before=extra;auto options=roles.output();if(output_override){options=*output_override;options.memory=&roles.primary;}
@@ -95,7 +102,7 @@ void first_failed_policy(const char* directory){
 void native_lifecycle(const char* directory){
   q::phase="archive-live-epoch-and-transport";q::fixture fixture{};fixture.setup(q::data{},3,4,1,q::allowances(17,23));error e{};
   IO368(q::same_language(q::literal_language(),q::capture(language(fixture.domain))));
-  q::native_domain_metrics current{};IO368(fixture.domain.advance(1,current,e)!=rs_local_spr_outcome::unavailable&&current.loci==1);live_value(fixture.domain,fixture.input);fixture.retire_legacy();
+  q::native_domain_metrics current{};IO368(advance(fixture.domain,1,current,e,1)!=rs_local_spr_outcome::unavailable&&current.loci==1);live_value(fixture.domain,fixture.input);fixture.retire_legacy();
   char saved[1024]{},again[1024]{},bad[1024]{},short_file[1024]{};io::path(saved,directory,"native.local");io::path(again,directory,"native-again.local");io::path(bad,directory,"native-failed.local");io::path(short_file,directory,"native-short.local");transient temporary{};
   io::arm(io::fault::short_writes);q::native_persistence_metrics written{};const auto before=snapshot(fixture.domain);
   IO368(fixture.domain.checkpoint(saved,temporary.budgets(fixture.roles.scratch),temporary.io,persistence(),written,e));const auto seen=io::disarm();
@@ -125,12 +132,12 @@ void native_lifecycle(const char* directory){
 // only from Root's public format supplement, never selected producer bodies.
 void wire_cases(const char* directory){
   q::phase="framing-valid-semantic-cross-bindings";q::fixture fixture{};fixture.setup(q::data{1},3,4,1);error e{};q::native_domain_metrics m{};
-  IO368(fixture.domain.advance(2,m,e)!=rs_local_spr_outcome::unavailable&&m.loci==2);fixture.retire_legacy();transient temporary{};
+  IO368(advance(fixture.domain,2,m,e,2)!=rs_local_spr_outcome::unavailable&&m.loci==2);fixture.retire_legacy();transient temporary{};
   char good[1024]{},bad[1024]{},limited[1024]{},roundtrip[1024]{};io::path(good,directory,"schema.local");io::path(bad,directory,"schema-bad.local");io::path(limited,directory,"small-cumulative.local");io::path(roundtrip,directory,"small-cumulative-again.local");const auto saved=save(fixture.domain,fixture.roles,temporary,good);
   io::bytes original;original.read(good);const auto layout=io::inspect_archive(original);
   IO368(layout.header[4]==32&&layout.header[10]==m.allowances.work_spent&&layout.header[12]==inspect(fixture.domain).allowances.persistence_spent&&layout.header[13]==persistence().work.max_work&&layout.epoch[30]==2&&layout.epoch[34]==7);
   for(unsigned role=0;role<8;++role)IO368(layout.header[14+role]==64*q::mib);
-  q::memory_roles measuring_roles{};rs_local_domain measured{};uint64_t no_extra{};transient reload{};const auto acquired=restore(measured,measuring_roles,reload,good,no_extra);measured.reset();IO368(measuring_roles.empty());
+  q::memory_roles measuring_roles{};rs_local_domain measured{};uint64_t no_extra{};transient reload{};const auto acquired=restore(measured,measuring_roles,reload,good,no_extra,persistence(),io::fault::none,nullptr,nullptr,1);measured.reset();IO368(measuring_roles.empty());
   auto reject_semantic=[&](){(void)failed_restore(bad,0,persistence(),io::fault::none,nullptr,nullptr,nullptr,nullptr,true);++wire_refusals;};
   auto reject_word=[&](uint64_t offset,uint64_t value,errc expected=errc::none){io::semantic_word(good,bad,offset,value);(void)failed_restore(bad,0,persistence(),io::fault::none,nullptr,nullptr,nullptr,nullptr,true,expected);++wire_refusals;};
   auto head=[&](unsigned index){return uint64_t{8}+uint64_t(index)*8;};
@@ -174,12 +181,12 @@ void wire_cases(const char* directory){
   {io::bytes file;file.read(good);const auto ceiling=layout.header[12]+reserve;io::put_word(file.data+head(11),ceiling);io::put_word(file.data+epoch(4),ceiling);io::reseal(file);file.write(limited);}
   for(unsigned role=0;role<8;++role){uint64_t caps[8]{};for(auto& cap:caps)cap=64*q::mib;caps[role]=128*q::mib;(void)failed_restore(good,0,persistence(),io::fault::none,nullptr,nullptr,caps,nullptr,false,errc::resource_limit);}
   for(unsigned role=0;role<4;++role){uint64_t caps[4]{};for(auto& cap:caps)cap=64*q::mib;caps[role]=128*q::mib;(void)failed_restore(good,0,persistence(),io::fault::none,nullptr,nullptr,nullptr,caps,false,errc::resource_limit);}
-  {q::memory_roles same_roles{};rs_local_domain clamped{};uint64_t debit{};auto excess=persistence();excess.work.max_work*=2;excess.max_bytes*=2;excess.max_record_bytes*=2;auto output=same_roles.output();++output.max_nodes;++output.max_edges;++output.max_record_bytes;(void)restore(clamped,same_roles,reload,good,debit,excess,io::fault::none,nullptr,&output);(void)save(clamped,same_roles,reload,roundtrip,excess);io::bytes file;file.read(roundtrip);const auto caps=io::inspect_archive(file);for(const unsigned field:{13u,28u,29u,30u,44u,45u})IO368(caps.header[field]==layout.header[field]);clamped.reset();IO368(same_roles.empty());io::erase(roundtrip);}
+  {q::memory_roles same_roles{};rs_local_domain clamped{};uint64_t debit{};auto excess=persistence();excess.work.max_work*=2;excess.max_bytes*=2;excess.max_record_bytes*=2;auto output=same_roles.output();++output.max_nodes;++output.max_edges;++output.max_record_bytes;(void)restore(clamped,same_roles,reload,good,debit,excess,io::fault::none,nullptr,&output,1);(void)save(clamped,same_roles,reload,roundtrip,excess);io::bytes file;file.read(roundtrip);const auto caps=io::inspect_archive(file);for(const unsigned field:{13u,28u,29u,30u,44u,45u})IO368(caps.header[field]==layout.header[field]);clamped.reset();IO368(same_roles.empty());io::erase(roundtrip);}
   // Current geometry can be honestly smaller than the saved ceiling while
   // still admitting all actual native records. Native record and wire record
   // limits remain distinct through another complete save.
-  {q::memory_roles exact_roles{};rs_local_domain exact{};uint64_t debit{};auto output=exact_roles.output();output.max_nodes=64;output.max_edges=63;output.max_record_bytes=8*q::mib;auto exact_bytes=persistence();exact_bytes.max_bytes=original.size;(void)restore(exact,exact_roles,reload,good,debit,exact_bytes,io::fault::none,nullptr,&output);(void)save(exact,exact_roles,reload,roundtrip,exact_bytes);io::bytes file;file.read(roundtrip);const auto geometry=io::inspect_archive(file);IO368(geometry.header[28]==64&&geometry.header[29]==63&&geometry.header[30]==8*q::mib&&geometry.header[44]==original.size&&geometry.header[45]==4*q::mib);exact.reset();IO368(exact_roles.empty());io::erase(roundtrip);}
-  q::memory_roles held{};rs_local_domain bounded{};uint64_t extra{};auto generous=persistence();generous.work.max_work=2*q::work;const auto resumed=restore(bounded,held,reload,limited,extra,generous);IO368(extra==resumed.work&&resumed.work<=layout.header[13]);
+  {q::memory_roles exact_roles{};rs_local_domain exact{};uint64_t debit{};auto output=exact_roles.output();output.max_nodes=64;output.max_edges=63;output.max_record_bytes=8*q::mib;auto exact_bytes=persistence();exact_bytes.max_bytes=original.size;(void)restore(exact,exact_roles,reload,good,debit,exact_bytes,io::fault::none,nullptr,&output,1);(void)save(exact,exact_roles,reload,roundtrip,exact_bytes);io::bytes file;file.read(roundtrip);const auto geometry=io::inspect_archive(file);IO368(geometry.header[28]==64&&geometry.header[29]==63&&geometry.header[30]==8*q::mib&&geometry.header[44]==original.size&&geometry.header[45]==4*q::mib);exact.reset();IO368(exact_roles.empty());io::erase(roundtrip);}
+  q::memory_roles held{};rs_local_domain bounded{};uint64_t extra{};auto generous=persistence();generous.work.max_work=2*q::work;const auto resumed=restore(bounded,held,reload,limited,extra,generous,io::fault::none,nullptr,nullptr,1);IO368(extra==resumed.work&&resumed.work<=layout.header[13]);
   const auto checked=inspect(bounded);IO368(checked.allowances.persistence_limit-checked.allowances.persistence_spent<layout.header[13]);(void)save(bounded,held,reload,roundtrip,generous);
   io::bytes rewritten;rewritten.read(roundtrip);const auto retained=io::inspect_archive(rewritten);IO368(retained.header[13]==layout.header[13]&&retained.header[11]==layout.header[12]+reserve&&retained.header[12]==inspect(bounded).allowances.persistence_spent);
   for(unsigned role=0;role<8;++role)IO368(retained.header[14+role]==layout.header[14+role]);for(unsigned role=0;role<5;++role)IO368(retained.header[22+role]<=layout.header[22+role]);
@@ -226,11 +233,11 @@ void workspace_names(const char* directory){
     l::rs_local_domain_handle local{};l::resident_rs_local_domain_report report{};IO368(w.begin_rs_local_domain("local",fixture.builder,{},19,q::policy(2,1),q::allowances(),local,report,e));
     for(const char* occupied:{"carrier","builder","bank","science_tree"}){l::rs_local_domain_handle untouched{991,nullptr};l::resident_rs_local_domain_report denied{};IO368(!w.begin_rs_local_domain(occupied,fixture.builder,{},19,q::policy(),q::allowances(),untouched,denied,e)&&untouched.generation==991&&!untouched.owner);}
     const auto before=workspace_inspect(w,local);l::rs_fold_handle untouched{881,771,nullptr};IO368(!w.finish_rs_local_domain("carrier",local,untouched,report,e)&&untouched.slot==881&&untouched.generation==771&&!untouched.owner);same_frontier(before,workspace_inspect(w,local));
-    IO368(w.advance_rs_local_domain(local,1,report,e)!=rs_local_spr_outcome::unavailable);l::resident_rs_local_persistence_report saved{};IO368(w.checkpoint_rs_local_domain(local,archive,persistence(),saved,e)&&saved.persistence.completed&&saved.persistence.published);observed_budgets(saved.common);
+    const auto advanced=w.advance_rs_local_domain(local,1,report,e);if(advanced==rs_local_spr_outcome::unavailable)positive_advance_diagnostic(advanced,report.domain,e);IO368(advanced!=rs_local_spr_outcome::unavailable);l::resident_rs_local_persistence_report saved{};IO368(w.checkpoint_rs_local_domain(local,archive,persistence(),saved,e)&&saved.persistence.completed&&saved.persistence.published);observed_budgets(saved.common);
     for(const auto& budget:saved.temporary)IO368(budget.current_bytes<=budget.peak_bytes&&budget.peak_bytes<=budget.limit_bytes);for(unsigned n:{0u,1u,2u,4u})IO368(!saved.temporary[n].current_bytes);IO368(saved.temporary[3].limit_bytes==saved.common.budgets[5].limit_bytes);
     auto byte_cap=persistence();byte_cap.max_bytes=1;l::resident_rs_local_persistence_report rejected{};const auto frontier=workspace_inspect(w,local);IO368(!w.checkpoint_rs_local_domain(local,"/unreachable/byte-cap",byte_cap,rejected,e));const auto changed=workspace_inspect(w,local);IO368(changed.domain.allowances.persistence_spent==q::add(frontier.domain.allowances.persistence_spent,rejected.persistence.work)&&changed.domain.revision==frontier.domain.revision);
     l::rs_fold_handle finished{};IO368(w.finish_rs_local_domain("finished",local,finished,report,e)&&w.drop_rs_local_domain(local,e));fixture.retire(w);const auto* view=w.rs_fold_view(finished,e);IO368(view);q::verify(*view,q::old::read_tree(*view),q::data{});IO368(w.drop_rs_fold(finished,e)&&w.drop_graph(tree,e));workspace_empty(w);
-    uint64_t extra{};l::rs_local_domain_handle restored{};IO368(w.restore_rs_local_domain("restored",archive,persistence(),extra,restored,saved,e)&&extra==saved.persistence.work&&saved.extra_persistence_work==extra);const auto retained=workspace_inspect(w,restored);uint64_t ignored{};l::rs_local_domain_handle output{991,nullptr};IO368(!w.restore_rs_local_domain("restored",archive,persistence(),ignored,output,rejected,e)&&output.generation==991&&!output.owner);same_frontier(retained,workspace_inspect(w,restored));IO368(w.drop_rs_local_domain(restored,e));workspace_empty(w);++workspace_cases;
+    uint64_t extra{};l::rs_local_domain_handle restored{};IO368(w.restore_rs_local_domain("restored",archive,persistence(),extra,restored,saved,e)&&saved.persistence.completed&&saved.persistence.published&&saved.persistence.restored&&extra==saved.persistence.work&&saved.extra_persistence_work==extra);const auto retained=workspace_inspect(w,restored);IO368(retained.domain.ready&&retained.domain.retained);uint64_t ignored{};l::rs_local_domain_handle output{991,nullptr};IO368(!w.restore_rs_local_domain("restored",archive,persistence(),ignored,output,rejected,e)&&output.generation==991&&!output.owner);same_frontier(retained,workspace_inspect(w,restored));IO368(w.drop_rs_local_domain(restored,e));workspace_empty(w);++workspace_cases;
   }IO368(!memory.current()&&!foreign_memory.current());
 }
 void workspace_inventory(const char* directory){
@@ -263,7 +270,7 @@ void workspace_inventory(const char* directory){
 void workspace_cases_run(const char* directory){workspace_names(directory);workspace_inventory(directory);}
 
 void produce(const char* directory){
-  q::phase="fresh-process-epoch-producer";q::fixture fixture{};fixture.setup(q::data{1},3,4,1,q::allowances(17,23));error e{};q::native_domain_metrics m{};IO368(fixture.domain.advance(1,m,e)!=rs_local_spr_outcome::unavailable&&m.loci==1);fixture.retire_legacy();live_value(fixture.domain,fixture.input);
+  q::phase="fresh-process-epoch-producer";q::fixture fixture{};fixture.setup(q::data{1},3,4,1,q::allowances(17,23));error e{};q::native_domain_metrics m{};IO368(advance(fixture.domain,1,m,e,1)!=rs_local_spr_outcome::unavailable&&m.loci==1);fixture.retire_legacy();live_value(fixture.domain,fixture.input);
   char archive[1024]{},values[1024]{};io::path(archive,directory,"epoch.local");io::path(values,directory,"epoch.values");transient temporary{};(void)save(fixture.domain,fixture.roles,temporary,archive);const auto expected=snapshot(fixture.domain);io::save_values(values,expected);
   fixture.domain.reset();IO368(fixture.roles.empty());printf("{\"status\":\"PASS\",\"legacy_retired\":1,\"active_mappings\":0,\"loci\":%llu,\"W_spent\":%llu,\"P_spent\":%llu}\n",(unsigned long long)expected.summary[5],(unsigned long long)expected.summary[1],(unsigned long long)expected.summary[3]);
 }
@@ -271,8 +278,8 @@ uint64_t decimal(const char* text){errno=0;char* end{};const auto value=strtoull
 void consume(const char* directory,uint64_t extra,bool fail){
   char archive[1024]{},values[1024]{};io::path(archive,directory,"epoch.local");io::path(values,directory,"epoch.values");
   if(fail){auto limits=persistence();limits.work.max_work=24;const auto after=failed_restore(archive,extra,limits);IO368(after>extra);printf("{\"status\":\"PASS\",\"extra_P\":%llu,\"active_mappings\":0}\n",(unsigned long long)after);return;}
-  const auto expected=io::load_values(values);q::memory_roles roles{};transient temporary{};rs_local_domain owner{};const auto loaded=restore(owner,roles,temporary,archive,extra);same_durable(expected,owner,true,extra);live_value(owner,q::data{1});const auto resumed=inspect(owner);
-  error e{};q::native_domain_metrics next{};IO368(owner.advance(1,next,e)!=rs_local_spr_outcome::unavailable&&next.loci>resumed.loci&&next.allowances.work_spent>=resumed.allowances.work_spent&&next.allowances.persistence_spent>=resumed.allowances.persistence_spent);live_value(owner,q::data{1});
+  const auto expected=io::load_values(values);q::memory_roles roles{};transient temporary{};rs_local_domain owner{};const auto loaded=restore(owner,roles,temporary,archive,extra,persistence(),io::fault::none,nullptr,nullptr,1);same_durable(expected,owner,true,extra);live_value(owner,q::data{1});const auto resumed=inspect(owner);
+  error e{};q::native_domain_metrics next{};const auto outcome=advance(owner,1,next,e,resumed.loci+1);const bool cumulative=next.allowances.work_spent>=resumed.allowances.work_spent&&next.allowances.persistence_spent>=resumed.allowances.persistence_spent;if(!cumulative)positive_advance_diagnostic(outcome,next,e);IO368(outcome!=rs_local_spr_outcome::unavailable&&next.loci>resumed.loci&&cumulative);live_value(owner,q::data{1});
   rs_fold alias{};IO368(owner.finish(alias,next,e));owner.reset();q::verify(alias,q::old::read_tree(alias),q::data{1});q::retire(alias);IO368(roles.empty());
   printf("{\"status\":\"PASS\",\"extra_P\":%llu,\"active_mappings\":0,\"continued_loci\":%llu,\"W_spent\":%llu,\"P_spent\":%llu,\"restore_work\":%llu}\n",(unsigned long long)extra,(unsigned long long)next.loci,(unsigned long long)next.allowances.work_spent,(unsigned long long)resumed.allowances.persistence_spent,(unsigned long long)loaded.work);
 }

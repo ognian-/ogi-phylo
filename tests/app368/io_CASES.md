@@ -38,6 +38,12 @@ The native archive cases require:
    failed-prefix P and successful restore P once each. Successful restore adds
    its actual work to the mutable caller debit too; owner P is saved P plus
    that updated debit once.
+   Restore publishes a ready, retained owner: outer completed/published/restored
+   flags are true, and one loaded-carrier DP appears in verified reload_score.
+   Its source_score is not claimed as a second fresh pass. Checkpoint still
+   requires two distinct fresh source and native-reload gates. Independent
+   complete raw-mask/four-state/current-geometry checks accompany restore;
+   the separate mandatory science checkpoint before RNG is unchanged.
 5. Saved and current eight retained role ceilings, five transient observations
    (QUERY aliases SCRATCH), output node/edge/record geometry, native record
    versus archive record, byte and per-operation policy minima are checked
@@ -78,6 +84,10 @@ Final native files are decoded independently, including every name, original
 mask/coordinate and reference identity; a separate four-state dynamic program
 checks reported TOTAL and the one reference UA edge. Repeated failed restores
 surface and carry the updated `extra_P` for the same immutable checkpoint.
+
+Positive native advance failures print the actual error/stop messages and
+cumulative locus/start/W/P diagnostics before the existing assertions. Positive
+locus, genuine-work and cumulative gate expectations are not relaxed.
 
 Registration is proposed in `proposed-CMake-io.cmake` only. The bounded archive
 and native workspace target is the relevant ASan/UBSan scope. Python parents
