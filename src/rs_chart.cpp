@@ -3054,6 +3054,48 @@ bool annotate(const version& v,const source_map& source,uint64_t root,uint64_t o
   }
   return work.take(0);
 }
+// Bind only a designated current annotation to the actual carrier. Other
+// family alternatives remain free legal contexts. Follow links so equivalent
+// child-before-parent numbering does not become an extra wire restriction.
+bool bind_current_annotation(const version& v,const rs_fold& carrier,const buffer<uint64_t>& selected,
+    uint64_t root,uint64_t owner,ogi::span<const rs_conditional_annotation> nodes,
+    memory_budget& query,meter& work,copy_scope& copies) noexcept {
+  if(nodes.empty()||!nodes.data)
+    return fail(work.err,errc::invalid_graph,owner,"local current annotation is empty");
+  struct pair {uint64_t form{},annotation{};};
+  buffer<pair> pending{query,true};
+  const auto push=[&](uint64_t form,uint64_t annotation) noexcept {
+    return work.take()&&pending.push({form,annotation},work.err)&&copies.note(query,sizeof(pair),work.err);
+  };
+  if(!push(root,nodes.size()-1))return false;
+  uint64_t visited{};
+  while(!pending.empty()){
+    if(!work.take())return false;
+    const auto next=pending[pending.size()-1];pending.pop();
+    if(next.annotation>=nodes.size()||next.form>=selected.size()||visited==nodes.size())
+      return fail(work.err,errc::invalid_graph,owner,"local current annotation geometry is invalid");
+    ++visited;
+    const auto& node=nodes[size_t(next.annotation)];
+    const auto* actual=carrier.node(next.form);
+    if(!actual)return fail(work.err,errc::invalid_graph,next.form,"local current carrier form is absent");
+    const auto port=selected[size_t(next.form)];
+    if(port!=none){
+      if(port>=v.ports.size()||port==owner||v.ports[size_t(port)].parent!=owner||
+         node.kind!=rs_conditional_annotation_kind::selected_reference||node.value!=port)
+        return fail(work.err,errc::invalid_graph,owner,"local current annotation selected geometry differs from carrier");
+    }else if(actual->logical_leaf!=none){
+      if(node.kind!=rs_conditional_annotation_kind::logical_leaf||node.value!=actual->logical_leaf)
+        return fail(work.err,errc::invalid_graph,owner,"local current annotation leaf order differs from carrier");
+    }else{
+      if(node.kind!=rs_conditional_annotation_kind::binary)
+        return fail(work.err,errc::invalid_graph,owner,"local current annotation binary geometry differs from carrier");
+      uint64_t child[2]{};
+      if(!children(carrier,next.form,child,work)||!push(child[1],node.right)||!push(child[0],node.left))return false;
+    }
+  }
+  return visited==nodes.size()?work.take(0):
+    fail(work.err,errc::invalid_graph,owner,"local current annotation has unmatched records");
+}
 bool new_family(family_record*& out,memory_budget& m,uint64_t revision,meter& work) noexcept {
   if(!work.take(2))return false;
   void* p=m.allocate(sizeof(family_record),work.err);
@@ -4604,20 +4646,25 @@ bool rs_conditional_chart_detail::configuration_access::initialize_local(rs_cond
       }
       equal=true;return true;
     };
+    const auto locate_current=[&](local::range members,uint64_t& found) noexcept {
+      found=none;
+      for(uint64_t id=0;id<carrier.node_count();++id){
+        if(!work.take())return false;
+        const auto* node=carrier.node(id);if(!node||node->clade.count!=members.count)continue;
+        auto cursor=carrier.begin_clade(id);uint64_t rank{};bool equal=true;
+        for(uint64_t m=0;m<members.count;++m){if(!work.take())return false;
+          if(!carrier.next_clade(cursor,rank)||rank!=model.members[size_t(members.first+m)]){equal=false;break;}}
+        if(equal){if(found!=none)return fail(err,errc::invalid_graph,id,"local conditional clade has ambiguous current geometry");found=id;}
+      }
+      return work.take(0);
+    };
     for(size_t p=0;p<model.ports.size();++p){
       const auto& row=model.ports[p];rs_conditional_port_metrics current{};
       current.ordinal=p;current.parent=row.parent;current.depth=row.depth;current.leaves=row.members.count;
       current.role=row.role;current.carrier_cut=none;
       // Rebind form coordinates from complete owned members. Local geometry
       // never imports an old form index as current authority.
-      for(uint64_t id=0;id<carrier.node_count();++id){
-        if(!work.take())return false;
-        const auto* node=carrier.node(id);if(id==carrier.root()||node->clade.count!=row.members.count)continue;
-        auto cursor=carrier.begin_clade(id);uint64_t rank{};bool equal=true;
-        for(uint64_t m=0;m<row.members.count;++m){if(!work.take())return false;
-          if(!carrier.next_clade(cursor,rank)||rank!=model.members[size_t(row.members.first+m)]){equal=false;break;}}
-        if(equal){if(current.carrier_cut!=none)return fail(err,errc::invalid_graph,p,"local conditional port has ambiguous current geometry");current.carrier_cut=id;}
-      }
+      if(!locate_current(row.members,current.carrier_cut))return false;
       if(current.carrier_cut==none)return fail(err,errc::unsupported,p,"local conditional port is absent from current carrier");
       current.carrier_preorder=current_preorder[size_t(current.carrier_cut)];
       if(row.role==rs_conditional_port_role::mandatory)++v.cfg.mandatory;else ++v.cfg.optional;
@@ -4657,6 +4704,55 @@ bool rs_conditional_chart_detail::configuration_access::initialize_local(rs_cond
         while(ancestor!=none){if(!work.take()||ancestor>=closure.size()||++steps>closure.size())
             return err.code!=errc::none?false:fail(err,errc::invalid_graph,p,"local conditional ancestor closure is invalid");
           closure[size_t(ancestor)]=1;ancestor=model.ports[size_t(ancestor)].parent;}
+      }
+    }
+    {
+      phase_scope binding_phase{work.work,report.update.control_work};
+      const auto require_clade=[&](local::range members) noexcept {
+        uint64_t found{};
+        if(!locate_current(members,found))return false;
+        return found!=none||fail(err,errc::invalid_graph,0,"local primary or protected clade is absent from current carrier");
+      };
+      if(!require_clade(model.primary))return false;
+      for(const auto members:model.protected_members)if(!require_clade(members))return false;
+      buffer<uint64_t> selected{query,true};
+      if(!work.take()||!selected.resize(size_t(carrier.node_count()),err))return false;
+      for(auto& port:selected){
+        if(!work.take())return false;
+        port=none;
+        if(!copies.note(query,sizeof(port),err))return false;
+      }
+      for(size_t p=0;p<v.ports.size();++p){
+        if(!work.take())return false;
+        const auto cut=v.ports[p].carrier_cut;
+        if(cut>=selected.size()||selected[size_t(cut)]!=none)
+          return fail(err,errc::invalid_graph,p,"local current selected clade mapping is invalid");
+        selected[size_t(cut)]=p;
+        if(!copies.note(query,sizeof(uint64_t),err))return false;
+      }
+      if(!bind_current_annotation(v,carrier,selected,carrier.root(),none,
+          {model.outside.data(),model.outside.size()},query,work,copies))return false;
+      // Partition/context0 is the designated current identity. Later choices
+      // retain their represented freedom and only use the ordinary validator.
+      for(size_t p=0;p<model.ports.size();++p){
+        if(!work.take())return false;
+        const auto& identity=model.partitions[size_t(model.ports[p].partitions.first)];
+        uint64_t child[2]{};if(!children(carrier,v.ports[p].carrier_cut,child,work))return false;
+        for(unsigned side=0;side<2;++side){
+          if(!work.take())return false;
+          const auto members=identity.members[side];const auto* actual=carrier.node(child[side]);
+          if(!actual||actual->clade.count!=members.count)
+            return fail(err,errc::invalid_graph,p,"local current identity child members differ from carrier");
+          auto cursor=carrier.begin_clade(child[side]);uint64_t rank{};
+          for(uint64_t m=0;m<members.count;++m){
+            if(!work.take())return false;
+            if(!carrier.next_clade(cursor,rank)||rank!=model.members[size_t(members.first+m)])
+              return fail(err,errc::invalid_graph,p,"local current identity child order differs from carrier");
+          }
+          const auto nodes=model.contexts[size_t(identity.contexts[side].first)].nodes;
+          if(!bind_current_annotation(v,carrier,selected,child[side],p,
+              {model.nodes.data()+size_t(nodes.first),size_t(nodes.count)},query,work,copies))return false;
+        }
       }
     }
     bool outside_same=old&&old->local_mode&&old->ports.size()==model.ports.size()&&old->outside_tree.size()==model.outside.size();
