@@ -26,6 +26,24 @@ The native archive cases require:
    empty owner. Framing-valid mutations of model/epoch/initial-role/ordered
    survivor/member/geometry fields refuse too, so a checksum failure alone
    cannot establish semantic validation.
+   Current-geometry negatives retain legal ranks/enums/ranges and reseal the
+   unchanged-size body: reverse CURRENT partition0 children while physically
+   rebuilding the complete ordered context/node banks; swap the two leaf
+   values within CURRENT context0's two-leaf child; and bind primary or one
+   protected range to existing sorted ranks `{0,1,4,5}`. That range is a legal
+   alternate child of the left8 port, proper and inside the primary16, but
+   crosses the current `{0,1,2,3}`/`{4,5,6,7}` children and is not a current
+   clade. Other protection ranges remain distinct. The metadata need not be a
+   PLAN key or retain its old cardinality; current-clade presence is separate.
+   Each negative must reach a mapped, P-charged semantic refusal without an
+   IO/cancellation failure, using the unchanged failed-restore assertions.
+   Named mutation diagnostics identify the exact attempted case.
+   Two positive controls preserve the boundary: noncanonical OUTSIDE leaf
+   record numbering with remapped child indexes retains identical ordered
+   structure; the same leaf-order change in a LATER partition is accepted and
+   roundtrips its independently modified complete language. Structural,
+   member-resolved comparison permits valid numbering changes while retaining
+   exact child order. Existing alternative-language/roundtrip cases remain.
 3. W/P are cumulative. Search consumes W, each actual persistence attempt
    consumes P including failed prefixes. The serialized successful save
    includes its own debit. The first admitted failed save binds the per-call

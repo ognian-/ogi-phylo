@@ -23,4 +23,49 @@ inline archive_layout inspect_archive(const bytes& file){
 }
 inline void semantic_word(const char* source,const char* target,uint64_t offset,uint64_t value){bytes file;file.read(source);IO368(offset<=file.size&&file.size-offset>=8);put_word(file.data+offset,value);reseal(file);file.write(target);}
 inline uint64_t find_literal(const bytes& file,uint64_t begin,uint64_t length,const char* literal){const auto count=strlen(literal);IO368(begin<=file.size&&length<=file.size-begin&&count<=length);uint64_t found=~uint64_t{};for(uint64_t at=begin;at+count<=begin+length;++at)if(!memcmp(file.data+at,literal,count)){IO368(found==~uint64_t{});found=at;}IO368(found!=~uint64_t{});return found;}
+struct wire_range {uint64_t first{},count{};};
+inline wire_range range_at(const bytes& file,uint64_t offset){IO368(offset<=file.size&&file.size-offset>=16);return {word(file.data+offset),word(file.data+offset+8)};}
+inline uint64_t member_mask(const bytes& file,const archive_layout& layout,wire_range members){
+  IO368(members.count&&members.count<=32&&members.first<=layout.bank_count[6]&&members.count<=layout.bank_count[6]-members.first);uint64_t mask{},previous{};
+  for(uint64_t n=0;n<members.count;++n){const auto leaf=word(file.data+layout.bank[6]+(members.first+n)*8);IO368(leaf<32&&(!n||previous<leaf));mask|=uint64_t{1}<<leaf;previous=leaf;}return mask;
+}
+inline uint64_t partition_at(const bytes& file,const archive_layout& layout,uint64_t port,uint64_t ordinal){
+  IO368(port<layout.bank_count[1]);const auto partitions=range_at(file,layout.bank[1]+port*10*8+2*8);IO368(ordinal<partitions.count&&partitions.first+ordinal<layout.bank_count[2]);return partitions.first+ordinal;
+}
+inline uint64_t context_at(const bytes& file,const archive_layout& layout,uint64_t partition,unsigned side,uint64_t ordinal){
+  IO368(partition<layout.bank_count[2]&&side<2);const auto contexts=range_at(file,layout.bank[2]+partition*8*8+(4+side*2)*8);IO368(ordinal<contexts.count&&contexts.first+ordinal<layout.bank_count[3]);return contexts.first+ordinal;
+}
+// Reverse one complete ordered partition while retaining the codec's ordered,
+// complete context/node banks. Node child indexes stay local to each context.
+inline void reverse_partition(const bytes& original,bytes& changed,const archive_layout& layout,uint64_t partition){
+  IO368(original.size==changed.size&&partition<layout.bank_count[2]);const auto at=layout.bank[2]+partition*8*8;const auto left=range_at(original,at+4*8),right=range_at(original,at+6*8);
+  IO368(left.count&&right.count&&left.first+left.count==right.first&&right.first+right.count<=layout.bank_count[3]);
+  memcpy(changed.data+at,original.data+at+16,16);memcpy(changed.data+at+16,original.data+at,16);
+  put_word(changed.data+at+4*8,left.first);put_word(changed.data+at+5*8,right.count);put_word(changed.data+at+6*8,left.first+right.count);put_word(changed.data+at+7*8,left.count);
+  uint64_t next_node{};
+  for(uint64_t current=0;current<layout.bank_count[3];++current){uint64_t previous=current;
+    if(current>=left.first&&current<left.first+right.count)previous=right.first+current-left.first;
+    else if(current>=left.first+right.count&&current<right.first+right.count)previous=left.first+current-left.first-right.count;
+    const auto from=layout.bank[3]+previous*4*8,to=layout.bank[3]+current*4*8;const auto nodes=range_at(original,from);
+    IO368(nodes.count&&nodes.first<=layout.bank_count[4]&&nodes.count<=layout.bank_count[4]-nodes.first&&next_node<=layout.bank_count[4]&&nodes.count<=layout.bank_count[4]-next_node);
+    put_word(changed.data+to,next_node);put_word(changed.data+to+8,nodes.count);memcpy(changed.data+to+16,original.data+from+16,16);
+    memcpy(changed.data+layout.bank[4]+next_node*4*8,original.data+layout.bank[4]+nodes.first*4*8,nodes.count*4*8);next_node+=nodes.count;
+  }
+  IO368(next_node==layout.bank_count[4]);
+}
+// Swap two sibling logical-leaf values inside exactly one context. Every
+// range, kind, child index, node count and complete member set stays legal.
+inline void swap_context_cherry(bytes& file,const archive_layout& layout,uint64_t context){
+  IO368(context<layout.bank_count[3]);const auto nodes=range_at(file,layout.bank[3]+context*4*8);IO368(nodes.count>=3&&nodes.first<=layout.bank_count[4]&&nodes.count<=layout.bank_count[4]-nodes.first);bool swapped{};
+  for(uint64_t n=0;n<nodes.count&&!swapped;++n){const auto at=layout.bank[4]+(nodes.first+n)*4*8;if(word(file.data+at)!=1)continue;const auto left=word(file.data+at+16),right=word(file.data+at+24);IO368(left<n&&right<n&&left!=right);const auto a=layout.bank[4]+(nodes.first+left)*4*8,b=layout.bank[4]+(nodes.first+right)*4*8;if(word(file.data+a)||word(file.data+b))continue;const auto x=word(file.data+a+8),y=word(file.data+b+8);IO368(x<32&&y<32&&x!=y);put_word(file.data+a+8,y);put_word(file.data+b+8,x);swapped=true;}
+  IO368(swapped);
+}
+// A legal noncanonical postorder numbering: physically exchange two sibling
+// leaf records and remap every binary child reference, preserving semantics.
+inline void reindex_outside_cherry(const bytes& original,bytes& changed,const archive_layout& layout){
+  IO368(original.size==changed.size);uint64_t a=~uint64_t{},b=~uint64_t{};
+  for(uint64_t n=0;n<layout.bank_count[5]&&a==~uint64_t{};++n){const auto at=layout.bank[5]+n*4*8;if(word(original.data+at)!=1)continue;const auto left=word(original.data+at+16),right=word(original.data+at+24);IO368(left<n&&right<n&&left!=right);if(word(original.data+layout.bank[5]+left*4*8)==0&&word(original.data+layout.bank[5]+right*4*8)==0){a=left;b=right;}}
+  IO368(a!=~uint64_t{}&&a!=b);memcpy(changed.data+layout.bank[5]+a*4*8,original.data+layout.bank[5]+b*4*8,4*8);memcpy(changed.data+layout.bank[5]+b*4*8,original.data+layout.bank[5]+a*4*8,4*8);
+  for(uint64_t n=0;n<layout.bank_count[5];++n){const auto at=layout.bank[5]+n*4*8;if(word(original.data+at)!=1)continue;for(unsigned side=0;side<2;++side){const auto old=word(original.data+at+(2+side)*8),now=old==a?b:old==b?a:old;IO368(now<n);put_word(changed.data+at+(2+side)*8,now);}}
+}
 } // namespace app368_io

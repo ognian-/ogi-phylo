@@ -9,7 +9,7 @@
   "english_cases": "io_CASES.md",
   "proposed_registration": "proposed-CMake-io.cmake",
   "files": {
-    "test_local_domain_archive.cpp": "f1777ee7a241165ace5f99886385338856f4b46e7f95b3fe83f3551de7f04056",
+    "test_local_domain_archive.cpp": "e5fae2470a7bae05696c5c5ffdcbc78ae1c0ef091deea079320c7120432fcb8b",
     "test_local_domain_cli.py": "c3c2f4fe03ef096e15d4e7da8893eddc04e36baf9f410903c3886105c5964a61",
     "io_files.hpp": "9c2333ff2ffff0a44155f4899e2213e5933d936ad4c40b864f0a9256a111eb1c",
     "io_fault.hpp": "e8a148f4da9ae006259a74c837e5d655b2cca6230f9b2d0b169abddf8d576b4d",
@@ -17,15 +17,15 @@
     "io_cli_oracle.py": "ffd8254653d6214a469adc4ab3898b509f66043e585e2e99dc0b9456380b8c4e",
     "io_manifest.hpp": "753bcdab0bdf8ad675b4129fa75438d695a8fb203b11809b734eb8921e032a1f",
     "io_values.hpp": "8038068e1aff6aa8861b0e8c17274f2b498d59bdfafaf28eeb583ff6b8c32839",
-    "io_wire.hpp": "7f9e4647def41e28cc6f59599368a1ab48b9109b11129879c2305b29ba1657e0",
+    "io_wire.hpp": "a35649a9b3e66071ad4fffc6241706c2188216e1c280258a1fb41f04da487d02",
     "io_outside.hpp": "2221aadae2151b4eaa1bb46998b52c1c8809ea2db1841ad5edfa6922cbc4e8e0",
     "io_fresh_process.py": "cee86d3ffccffffad1375d93cf9e29c801a030ceb39efdc3398a8fd9cba4dd10",
-    "io_CASES.md": "267770f78dfdca4f7e0d1e44f74238ccff0d842032d00fc15171a2d51b87a507",
+    "io_CASES.md": "78d01b8e97f4e7277fb947914fe1a59fcaaf3571ee63323ab5bc9746a86ef67e",
     "proposed-CMake-io.cmake": "53588f907c7304aeb265a4d296b653be5d78400fda381d13603d322b0d5d9195"
   },
   "shared_original_dependencies": {
     "app368_fixture.hpp": "a0cd0504033600cd80c7a3e4218f6d640ac62927813d339382fac44b59698678",
-    "app368_oracle.hpp": "069a4156f0574ac6e1ab3d0e96b5e41e2efb5c194d36b0f2945a7fe7501f2cef",
+    "app368_oracle.hpp": "beaa7b61e04410231220d7bcdd8db40acfaebf569b60013f10e8d0a2a0248c50",
     "app368_value_sequence.hpp": "842b76fb84b70c6fc5efc9aa81925c08b026a9968b93feceeff104ae5ad3c235"
   },
   "resolved_review_changes": [
@@ -37,7 +37,9 @@
     "Original runtime value sequences use existing Libogi small_vector through the shared test-local deep-copy wrapper and explicit complete scalar comparisons; no runtime cppmagic vector or production/shim/profile expansion.",
     "RESTORE publishes a ready/retained owner with outer completed/published/restored and one verified loaded-carrier reload DP; source_score is not claimed as a second fresh pass. Independent raw-mask/four-state/current-geometry checks accompany every successful native restore. CHECKPOINT retains its two distinct fresh source/native-reload gates.",
     "Positive advance failure diagnostics report actual error/stop messages and locus/start/W/P counters before unchanged positive and cumulative assertions; no locus/genuine-work gate waiver.",
-    "Failed-restore mismatch diagnostics report phase/basename/fault/admission/error, outer flags, caller debit/work/limit and mapping cleanup before unchanged refusal assertions. CLI no-replace requires its public failed-checkpoint row, sentinel bytes, failure exit and actual error; no command verb is required in human stderr for publication/name/stale failures."
+    "Failed-restore mismatch diagnostics report phase/basename/fault/admission/error, outer flags, caller debit/work/limit and mapping cleanup before unchanged refusal assertions. CLI no-replace requires its public failed-checkpoint row, sentinel bytes, failure exit and actual error; no command verb is required in human stderr for publication/name/stale failures.",
+    "Named framing-valid negatives reverse CURRENT partition0 child geometry with ordered complete context/node-bank rebuilding, reverse CURRENT context0 leaf order, and bind primary/protected metadata to the pre-existing sorted noncurrent clade key {0,1,4,5}. Existing mapped/P-charged semantic refusal gates remain unchanged.",
+    "Valid noncanonical OUTSIDE annotation numbering preserves ordered structure through remapped child indexes and must roundtrip. The same context leaf-order mutation in a LATER partition remains a valid independently expected alternative and must roundtrip; designated-current checks do not constrain all represented alternatives. Each positive saves, snapshots after the save's own P debit, drops its first owner, restores that NEW checkpoint into another fresh owner with caller extra0, compares complete expected language/tree/geometry and savedP+newupdatedextra, then drains both sets of providers. Shared structural/member-resolved comparator beaa7b61 permits numbering freedom while validating complete rooted trees."
   ],
   "explicit_runtime_gap": [
     "No public storage/readiness accessor identifies the exact private allocated-but-unready conditional witness. Partial-emission inventory completion/refusal is observed without inventing that state. This precise branch remains runtime unproven under Root's explicit direction; source-peer review is separate."

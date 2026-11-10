@@ -17,6 +17,7 @@ namespace q=app368;namespace io=app368_io;namespace l=ogi_phylo::larch3;
 using namespace ogi_phylo;
 namespace {
 uint64_t saves{},restores{},refusals{},wire_refusals{},whole_checks{},workspace_cases{};
+const char* mutation_label="none";
 struct transient {
   memory_budget writer,reload_graph,reload_fold,io;
   explicit transient(uint64_t cap=64*q::mib):writer{cap},reload_graph{cap},reload_fold{cap},io{cap}{}
@@ -83,6 +84,11 @@ q::native_persistence_metrics restore(rs_local_domain& owner,q::memory_roles& ro
   const auto installed=inspect(owner);IO368(installed.ready&&installed.retained);
   IO368(extra==q::add(incoming,out.work)&&seen.maps&&seen.maps==seen.unmaps&&!seen.active_mappings&&seen.closes&&out.work<=limits.work.max_work);outside(path,owner);live_value(owner,q::data{raw_mode});temporary.empty();++restores;return out;
 }
+void check_saved_roundtrip(const char* path,const io::expected_values& expected,transient& temporary,unsigned raw_mode){
+  q::memory_roles roles{};rs_local_domain owner{};uint64_t extra{};
+  (void)restore(owner,roles,temporary,path,extra,persistence(),io::fault::none,nullptr,nullptr,raw_mode);
+  same_durable(expected,owner,true,extra);owner.reset();IO368(roles.empty());
+}
 uint64_t failed_restore(const char* path,uint64_t extra,rs_chart_persistence_limits limits=persistence(),io::fault fault=io::fault::none,ogi::stop_source* stop=nullptr,const load_options* output_override=nullptr,const uint64_t* role_caps=nullptr,const uint64_t* transient_caps=nullptr,bool semantic=false,errc expected_error=errc::none){
   uint64_t caps[8]{},transient_limits[4]{};for(unsigned n=0;n<8;++n)caps[n]=role_caps?role_caps[n]:64*q::mib;for(unsigned n=0;n<4;++n)transient_limits[n]=transient_caps?transient_caps[n]:64*q::mib;q::memory_roles roles{caps};transient temporary{transient_limits};rs_local_domain empty{};error e{};q::native_persistence_metrics out{};const auto before=extra;auto options=roles.output();if(output_override){options=*output_override;options.memory=&roles.primary;}
   io::arm(fault,path,stop);const bool ok=empty.restore(path,roles.budgets(),options,temporary.budgets(roles.scratch),temporary.io,limits,extra,out,e);const auto seen=io::disarm();
@@ -90,7 +96,7 @@ uint64_t failed_restore(const char* path,uint64_t extra,rs_chart_persistence_lim
   const bool refusal_expected=!ok&&!out.completed&&!out.restored&&!out.published&&e.code!=errc::none&&debit_fits&&extra==before+out.work&&out.work<=limits.work.max_work&&!seen.active_mappings&&seen.maps==seen.unmaps;
   const bool expected_code=expected_error==errc::none||e.code==expected_error;
   const bool semantic_attempt=!semantic||(seen.maps&&out.work&&!out.cancelled&&e.code!=errc::io);
-  if(!refusal_expected||!expected_code||!semantic_attempt){const char* base=strrchr(path,'/');base=base?base+1:path;fprintf(stderr,"App368 failed_restore mismatch phase=%s path=%s fault=%u ok=%u error=%u offset=%llu message=%s attempted=%u completed=%u published=%u restored=%u cancelled=%u temporary_created=%u temporary_cleaned=%u before_extra=%llu after_extra=%llu work=%llu limit=%llu maps=%llu unmaps=%llu active=%llu triggered=%u\n",q::phase,base,unsigned(fault),unsigned(ok),unsigned(e.code),(unsigned long long)e.offset,e.message?e.message:"",unsigned(out.attempted),unsigned(out.completed),unsigned(out.published),unsigned(out.restored),unsigned(out.cancelled),unsigned(out.temporary_created),unsigned(out.temporary_cleaned),(unsigned long long)before,(unsigned long long)extra,(unsigned long long)out.work,(unsigned long long)limits.work.max_work,(unsigned long long)seen.maps,(unsigned long long)seen.unmaps,(unsigned long long)seen.active_mappings,unsigned(seen.triggered));}
+  if(!refusal_expected||!expected_code||!semantic_attempt){const char* base=strrchr(path,'/');base=base?base+1:path;fprintf(stderr,"App368 failed_restore mismatch mutation=%s phase=%s path=%s fault=%u ok=%u error=%u offset=%llu message=%s attempted=%u completed=%u published=%u restored=%u cancelled=%u temporary_created=%u temporary_cleaned=%u before_extra=%llu after_extra=%llu work=%llu limit=%llu maps=%llu unmaps=%llu active=%llu triggered=%u\n",mutation_label,q::phase,base,unsigned(fault),unsigned(ok),unsigned(e.code),(unsigned long long)e.offset,e.message?e.message:"",unsigned(out.attempted),unsigned(out.completed),unsigned(out.published),unsigned(out.restored),unsigned(out.cancelled),unsigned(out.temporary_created),unsigned(out.temporary_cleaned),(unsigned long long)before,(unsigned long long)extra,(unsigned long long)out.work,(unsigned long long)limits.work.max_work,(unsigned long long)seen.maps,(unsigned long long)seen.unmaps,(unsigned long long)seen.active_mappings,unsigned(seen.triggered));}
   IO368(!ok&&!out.completed&&!out.restored&&!out.published&&e.code!=errc::none&&extra==q::add(before,out.work)&&out.work<=limits.work.max_work&&!seen.active_mappings&&seen.maps==seen.unmaps);
   if(expected_error!=errc::none)IO368(e.code==expected_error);
   if(semantic)IO368(seen.maps&&out.work&&!out.cancelled&&e.code!=errc::io);
@@ -140,11 +146,12 @@ void wire_cases(const char* directory){
   IO368(advance(fixture.domain,2,m,e,2)!=rs_local_spr_outcome::unavailable&&m.loci==2);fixture.retire_legacy();transient temporary{};
   char good[1024]{},bad[1024]{},limited[1024]{},roundtrip[1024]{};io::path(good,directory,"schema.local");io::path(bad,directory,"schema-bad.local");io::path(limited,directory,"small-cumulative.local");io::path(roundtrip,directory,"small-cumulative-again.local");const auto saved=save(fixture.domain,fixture.roles,temporary,good);
   io::bytes original;original.read(good);const auto layout=io::inspect_archive(original);
+  const auto original_values=snapshot(fixture.domain);
   IO368(layout.header[4]==32&&layout.header[10]==m.allowances.work_spent&&layout.header[12]==inspect(fixture.domain).allowances.persistence_spent&&layout.header[13]==persistence().work.max_work&&layout.epoch[30]==2&&layout.epoch[34]==7);
   for(unsigned role=0;role<8;++role)IO368(layout.header[14+role]==64*q::mib);
   q::memory_roles measuring_roles{};rs_local_domain measured{};uint64_t no_extra{};transient reload{};const auto acquired=restore(measured,measuring_roles,reload,good,no_extra,persistence(),io::fault::none,nullptr,nullptr,1);measured.reset();IO368(measuring_roles.empty());
-  auto reject_semantic=[&](){(void)failed_restore(bad,0,persistence(),io::fault::none,nullptr,nullptr,nullptr,nullptr,true);++wire_refusals;};
-  auto reject_word=[&](uint64_t offset,uint64_t value,errc expected=errc::none){io::semantic_word(good,bad,offset,value);(void)failed_restore(bad,0,persistence(),io::fault::none,nullptr,nullptr,nullptr,nullptr,true,expected);++wire_refusals;};
+  auto reject_semantic=[&](const char* label){const auto* previous=mutation_label;mutation_label=label;(void)failed_restore(bad,0,persistence(),io::fault::none,nullptr,nullptr,nullptr,nullptr,true);mutation_label=previous;++wire_refusals;};
+  auto reject_word=[&](uint64_t offset,uint64_t value,errc expected=errc::none){char label[128]{};IO368(snprintf(label,sizeof label,"word-offset-%llu-value-%llu",(unsigned long long)offset,(unsigned long long)value)>0);const auto* previous=mutation_label;mutation_label=label;io::semantic_word(good,bad,offset,value);(void)failed_restore(bad,0,persistence(),io::fault::none,nullptr,nullptr,nullptr,nullptr,true,expected);mutation_label=previous;++wire_refusals;};
   auto head=[&](unsigned index){return uint64_t{8}+uint64_t(index)*8;};
   auto epoch=[&](unsigned index){return layout.section[3]+uint64_t(index)*8;};
   auto values=[&](unsigned index){return layout.section[2]+uint64_t(index)*8;};
@@ -169,14 +176,30 @@ void wire_cases(const char* directory){
   reject_word(layout.rows+4*8,layout.epoch[6]^1); // initial RNG chain
   // Both original keys remain individually valid and retain mandatory roles;
   // swapping their ordinal positions invalidates the ordered survivor law.
-  {io::bytes file;file.read(good);uint8_t first[16]{};memcpy(first,file.data+layout.keys,16);memcpy(file.data+layout.keys,file.data+layout.keys+16,16);memcpy(file.data+layout.keys+16,first,16);io::reseal(file);file.write(bad);reject_semantic();}
+  {io::bytes file;file.read(good);uint8_t first[16]{};memcpy(first,file.data+layout.keys,16);memcpy(file.data+layout.keys,file.data+layout.keys+16,16);memcpy(file.data+layout.keys+16,first,16);io::reseal(file);file.write(bad);reject_semantic("initial-key-order-first-two-swapped");}
   // Two in-bounds equal row slices violate exact selected-member exclusion.
-  {io::bytes file;file.read(good);memcpy(file.data+layout.rows+11*8,file.data+layout.rows,16);io::reseal(file);file.write(bad);reject_semantic();}
+  {io::bytes file;file.read(good);memcpy(file.data+layout.rows+11*8,file.data+layout.rows,16);io::reseal(file);file.write(bad);reject_semantic("completed-locus-second-members-repeat-first");}
   constexpr char identity[]="App368/independent-raw12/complete-masks/v1";
-  for(unsigned section=0;section<2;++section){io::bytes file;file.read(good);const auto at=io::find_literal(file,layout.section[section],layout.header[31+section],identity);file.data[at]='Z';io::reseal(file);file.write(bad);reject_semantic();}
+  for(unsigned section=0;section<2;++section){io::bytes file;file.read(good);const auto at=io::find_literal(file,layout.section[section],layout.header[31+section],identity);file.data[at]='Z';io::reseal(file);file.write(bad);reject_semantic(section?"original-observation-identity-byte":"embedded-carrier-identity-byte");}
   // All outside kinds and logical ranks stay legal. Swapping two leaves
   // retains complete members but changes fixed ordered outside geometry.
-  {io::bytes file;file.read(good);uint64_t leaf[2]{q::none,q::none},reference=q::none;unsigned count{};for(uint64_t n=0;n<layout.bank_count[5];++n){const auto at=layout.bank[5]+n*4*8,kind=io::word(file.data+at);if(kind==0&&count<2)leaf[count++]=at+8;if(kind==2&&reference==q::none)reference=at+8;}IO368(count==2&&reference!=q::none);const auto first=io::word(file.data+leaf[0]);io::put_word(file.data+leaf[0],io::word(file.data+leaf[1]));io::put_word(file.data+leaf[1],first);io::reseal(file);file.write(bad);reject_semantic();reject_word(reference,1);}
+  {io::bytes file;file.read(good);uint64_t leaf[2]{q::none,q::none},reference=q::none;unsigned count{};for(uint64_t n=0;n<layout.bank_count[5];++n){const auto at=layout.bank[5]+n*4*8,kind=io::word(file.data+at);if(kind==0&&count<2)leaf[count++]=at+8;if(kind==2&&reference==q::none)reference=at+8;}IO368(count==2&&reference!=q::none);const auto first=io::word(file.data+leaf[0]);io::put_word(file.data+leaf[0],io::word(file.data+leaf[1]));io::put_word(file.data+leaf[1],first);io::reseal(file);file.write(bad);reject_semantic("outside-same-members-ordered-leaf-swap");reject_word(reference,1);}
+  // CURRENT identity0 is distinguished from the later represented choices.
+  // Rebuild the complete ordered banks when reversing its child domains;
+  // merely swapping context-range pointers would be a structural error.
+  {io::bytes file;file.read(good);io::reverse_partition(original,file,layout,io::partition_at(original,layout,0,0));io::reseal(file);file.write(bad);reject_semantic("current-identity0-partition-child-order");}
+  {io::bytes file;file.read(good);const auto part=io::partition_at(original,layout,2,0),context=io::context_at(original,layout,part,0,0);IO368(io::range_at(original,layout.bank[3]+context*4*8).count==3);io::swap_context_cherry(file,layout,context);io::reseal(file);file.write(bad);reject_semantic("current-identity0-context0-same-members-leaf-order");}
+  // The existing alternate child slice {0,1,4,5} is sorted, unique, proper,
+  // in-bounds and entirely inside the primary16, but is not a current clade.
+  io::wire_range absent{};for(uint64_t part=0;part<layout.bank_count[2]&&!absent.count;++part)for(unsigned side=0;side<2;++side){const auto candidate=io::range_at(original,layout.bank[2]+part*8*8+side*2*8);if(io::member_mask(original,layout,candidate)==0x33){absent=candidate;break;}}
+  IO368(absent.count==4&&io::member_mask(original,layout,absent)==0x33&&q::find(original_values.tree,0x33)<0);
+  {io::bytes file;file.read(good);io::put_word(file.data+values(14),absent.first);io::put_word(file.data+values(15),absent.count);io::reseal(file);file.write(bad);reject_semantic("primary-members-0-1-4-5-not-current-clade");}
+  {io::bytes file;file.read(good);IO368(layout.bank_count[0]>=2);for(uint64_t p=0;p<layout.bank_count[0];++p)if(p!=1)IO368(io::member_mask(original,layout,io::range_at(original,layout.bank[0]+p*2*8))!=0x33);io::put_word(file.data+layout.bank[0]+1*2*8,absent.first);io::put_word(file.data+layout.bank[0]+1*2*8+8,absent.count);io::reseal(file);file.write(bad);reject_semantic("protected-members-0-1-4-5-not-current-clade");}
+  // Reindexing is legal when all child references preserve ordered structure.
+  char noncanonical[1024]{},positive_again[1024]{},alternative[1024]{};io::path(noncanonical,directory,"noncanonical-numbering.local");io::path(positive_again,directory,"geometry-positive-again.local");io::path(alternative,directory,"later-alternative.local");
+  {io::bytes file;file.read(good);io::reindex_outside_cherry(original,file,layout);IO368(memcmp(file.data+layout.bank[5],original.data+layout.bank[5],layout.bank_count[5]*4*8));IO368(q::same_context(io::outside_value(original,layout),io::outside_value(file,layout)));io::reseal(file);file.write(noncanonical);q::memory_roles roles{};rs_local_domain owner{};uint64_t extra{};(void)restore(owner,roles,reload,noncanonical,extra,persistence(),io::fault::none,nullptr,nullptr,1);same_durable(original_values,owner,true,extra);(void)save(owner,roles,reload,positive_again);const auto saved_expected=snapshot(owner);owner.reset();IO368(roles.empty());check_saved_roundtrip(positive_again,saved_expected,reload,1);io::erase(positive_again);}
+  // The same within-context order change remains a legal LATER alternative.
+  {io::bytes file;file.read(good);const auto part=io::partition_at(original,layout,2,1),context=io::context_at(original,layout,part,0,0);IO368(io::range_at(original,layout.bank[3]+context*4*8).count==3);io::swap_context_cherry(file,layout,context);io::reseal(file);file.write(alternative);auto expected=original_values;auto& choice=expected.language.ports[2].partitions[1].side[0][0];IO368(choice.nodes.size()==3);const auto root=choice.nodes[2];IO368(root.kind==rs_conditional_annotation_kind::binary&&root.left<2&&root.right<2&&choice.nodes[size_t(root.left)].kind==rs_conditional_annotation_kind::logical_leaf&&choice.nodes[size_t(root.right)].kind==rs_conditional_annotation_kind::logical_leaf);const auto left=choice.nodes[size_t(root.left)].value;choice.nodes[size_t(root.left)].value=choice.nodes[size_t(root.right)].value;choice.nodes[size_t(root.right)].value=left;IO368(!q::same_language(original_values.language,expected.language));q::memory_roles roles{};rs_local_domain owner{};uint64_t extra{};(void)restore(owner,roles,reload,alternative,extra,persistence(),io::fault::none,nullptr,nullptr,1);same_durable(expected,owner,true,extra);(void)save(owner,roles,reload,positive_again);const auto saved_expected=snapshot(owner);owner.reset();IO368(roles.empty());check_saved_roundtrip(positive_again,saved_expected,reload,1);io::erase(positive_again);}
   // Current output geometry, native-record cap and outer wire-record cap are
   // separate fields. Each too-small frozen cap must refuse after resealing.
   for(unsigned field=14;field<=26;++field)reject_word(head(field),1,errc::resource_limit);
