@@ -25,6 +25,11 @@ HANDOFF='b9307e93923ffeace266642b9f6de29bc963ddd1cd97aadf3e950a32a8b84f7e'
 API='2b7d09bfcf04d7678b70e4320460b1c46040d0fef941b2673645a1d529d593a6'
 CAP=600000000000
 W0,P0,RNG=379410497137,243891300149,5453499955178905265
+WF,PF=466060346225,259710488383
+RECOVERY_CONTRACT='c66c21e73edd07403943a792a831c3c5b1ea4b017ccf3e2e73500bad87523a12'
+POLICY_CONFIRMATION='f3f41fba85d1aa7a27250f92cdee1d003a69dd4e29c8cfdd9fdd711e9b033ae7'
+FAILED_EVIDENCE=E/'science369-run1/science1/query'
+FAILED=(1,0,1,0,86649849088,1,46,46,16,W0,WF,86649849088,59883,2,59883,2,0,0,0,0,5,0,0,0,0,0,0)
 PAIR={'local':(23526924,'f83b674f3c84ba1b2f36313b77cf67f982bbe461d2e09a6fc77460acaa816efa'),
       'pb':(6658149,'076524e88621a18692aa8ee9a31b913a89ae836d8d1a43b475c5128f4380b5db')}
 HELPERS={'science368/run_science368.py':'b37ecd0728037ab66663b00eaf16f76cb91864ff51702721fc767637d0b204b2',
@@ -61,7 +66,7 @@ def committed(expected):
     repo=Path(subprocess.check_output(['git','-C',str(HERE),'rev-parse','--show-toplevel'],text=True).strip())
     actual=subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True).strip()
     assert actual==expected
-    files=[HERE/name for name in ('adapter.cpp','hostprotocol','README','proposed-CMake.cmake')]
+    files=[HERE/name for name in ('adapter.cpp','hostprotocol','recover369.py','README','proposed-CMake.cmake')]
     files.extend(HERE.parent/name for name in HELPERS)
     for path in files:
         relative=path.relative_to(repo).as_posix()
@@ -130,9 +135,10 @@ def paused_query(old,held,adapter,checkpoint,directory,grant,remaining,saved):
             events=rows(directory/'query.stdout')
             current=archive(old,directory/'imported.local',directory/'imported.pb')
             same_owner(saved,current)
-            assert current['query']==(0,)*36 and current['query_version']==1
-            assert current['header'][10]==W0
-            assert current['header'][12]>P0
+            assert current['query_cells']==saved['query_cells'] and current['query_version']==1
+            assert current['query_cells'][10:]==FAILED
+            assert current['header'][10]==WF
+            assert current['header'][12]>saved['header'][12]
             assert current['header'][14:22]==tuple(grant['role_limits'][role] for role in ROLES)
             assert all(now<=before for now,before in zip(current['header'][13:31],saved['header'][13:31]))
             native=held.one(events,'local_checkpoint')
@@ -142,8 +148,9 @@ def paused_query(old,held,adapter,checkpoint,directory,grant,remaining,saved):
             assert not any(r.get('phase')=='owner_query' for r in events)
             domain=old.domain_metadata(events)
             qualified=old.qualify(held,directory/'imported.pb',directory,'imported-domain',(59883,2),domain,remaining,native)
-            held.write(directory/'import-admission.json',dict(status='EXACT_FULL_V1_IMPORT_BEFORE_QUERY',
-                       qualification=qualified,full_language=True,history=True,RNG=RNG,W_spent=W0,P_spent=current['header'][12]))
+            held.write(directory/'import-admission.json',dict(status='EXACT_VALIDATED_FAILED_V2_BOUNDARY_BEFORE_QUERY',
+                       qualification=qualified,full_language=True,history=True,RNG=RNG,W_spent=WF,P_spent=current['header'][12],
+                       actual_prior_failed_summary=list(FAILED)))
             (directory/'allow-query').touch(exist_ok=False);status=0
         except BaseException as exc:
             (directory/'refuse-query').touch(exist_ok=False)
@@ -221,7 +228,7 @@ def archive(old,path,output=None):
     return dict(version=version,wire_header=wire,header=h,language=language,raw=raw,value_header=vh,
         metadata=metadata,whole=sections[0],identity=sections[1],epoch=eh,durable_rows=durable,
         epoch_tail=sections[3][35*8:],selected=selected,changed_members=changes,
-        query_version=query[0],query=query[1:],query_cells=query)
+        query_version=query[0],query=query[1:],query_cells=query,sections=sections)
 
 
 def query_record(snapshot):
@@ -250,8 +257,9 @@ def ledger(held,events,saved,grant,do_query):
     for row in events:
         phase=row.get('phase')
         if phase=='restore_attempt':
-            assert row['extra_P']==row['work'] and 0<=row['work']<=CAP-actual_p
-            actual_p+=row['work'];assert row['W_spent']==actual_w and row['P_spent']==actual_p
+            assert row['extra_P']==grant['same_checkpoint_extra_P']+row['work']
+            assert 0<=row['extra_P']<=CAP-actual_p
+            actual_p+=row['extra_P'];assert row['W_spent']==actual_w and row['P_spent']==actual_p
         elif phase and phase.startswith('inventory_'):
             assert 0<=row['work']<=CAP-actual_p;actual_p+=row['work']
         elif phase=='local_checkpoint':
@@ -263,6 +271,7 @@ def ledger(held,events,saved,grant,do_query):
             assert do_query and not query;query.append(row)
             parts=('search_work','transfer_work','identity_work','rebase_work','compile_work','inventory_work','verification_work','control_work')
             assert sum(row[k] for k in parts)==row['work']>0
+            assert row['work']<=grant['request']['work']
             assert row['work']<=CAP-actual_w;actual_w+=row['work']
             assert (row['W_spent'],row['P_spent'])==(actual_w,actual_p)
             assert row['attempted'] and row['finished'] and row['retained'] and not row['cancelled'] and not row['stale']
@@ -291,7 +300,7 @@ def ledger(held,events,saved,grant,do_query):
     assert retired['alias_ready'] and retired['alias_leaves']==33039 and not retired['extra_native_score']
     if do_query:
         states=[r for r in events if r.get('phase')=='state'];before=next(r for r in states if r['label']=='before_query')
-        assert before['local_entries']==577 and before['W_spent']==W0
+        assert before['local_entries']==577 and before['W_spent']==WF
         secondary=held.one(events,'query_secondary');report=held.one(events,'owner_query')
         assert secondary['limit']==min(grant['role_limits'][r] for r in ('context','primary','alternate'))
         assert secondary['current']==0 and secondary['scratch_peak']<=secondary['peak']<=secondary['limit']
@@ -325,9 +334,23 @@ def ledger(held,events,saved,grant,do_query):
                 committed_loci=16,next_rng=RNG,query_work_diagnostic_subset=True)
 
 
+def recovery_module():
+    spec=importlib.util.spec_from_file_location('independent_science369_recovery',HERE/'recover369.py')
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+
+
+def write_journal(path,value):
+    with Path(path).open('x') as stream:json.dump(value,stream,indent=2);stream.write('\n')
+
+
+def update_extra_ledger(path,value):
+    path=Path(path);temporary=path.with_name(path.name+'.update')
+    write_journal(temporary,value);os.replace(temporary,path)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('phase',choices=('query','restore'))
+    parser.add_argument('phase',choices=('recover','validate','query','restore'))
     parser.add_argument('--side',choices=('science1','science2'),required=True)
     parser.add_argument('--root',type=Path,required=True)
     parser.add_argument('--adapter',type=Path,required=True)
@@ -342,83 +365,144 @@ def main():
     assert grant['science_root']==str(root) and grant['originals_commit']==args.originals_commit
     assert grant['source_first_sha256']==SOURCE_FIRST and grant['API_CONSUMER_CONTRACT_sha256']==API
     assert grant['native_drained_and_reserved'] is True
-    assert grant['failed_prefix_attempts']==grant['same_checkpoint_extra_P']==0
+    assert grant['failed_prefix_attempts']==0
+    assert grant['actual_prior_query_failures']==1
     assert 0<grant['window_seconds']<=21600
     request=grant['request'];assert set(request)=={'work','max_prefixes','max_extra_witnesses'}
-    assert 0<request['work']<=CAP-W0 and 0<=request['max_prefixes']<=100000
+    assert 0<request['work']<=CAP-WF and 0<=request['max_prefixes']<=100000
     assert 0<=request['max_extra_witnesses']<=64
     assert set(grant['role_limits'])==set(ROLES) and all(grant['role_limits'].values())
-    assert sha(E/'source-first.json')==SOURCE_FIRST and sha(E/'selection.json')==SELECTION
-    assert sha(E/'App-source-handoff.md')==HANDOFF and sha(E/'API-CONSUMER-CONTRACT.md')==API
-    assert read(E/'source-first.json')['status']=='PASS_ALL_FOUR_PRODUCTION_REVIEWED_RELEASE_COMPILED_LOCALLY_COMMITTED_SOURCE_FIRST'
     originals=committed(args.originals_commit)
-    for suffix,(size,digest) in PAIR.items():
-        path=INPUT/('final.'+suffix);assert path.stat().st_size==size and sha(path)==digest
     assert sha(args.adapter)==grant['adapter_sha256']
     assert args.adapter.is_absolute() and str(args.adapter)==grant['frozen_adapter_path']
     # Real sibling names and matching filenames; path spellings are supplied
     # literally to the adapter and never normalized in counter comparisons.
     assert len(os.fsencode(root/'science1'/phase))==len(os.fsencode(root/'science2'/phase))
-    old,held=closed_helpers()
-    checkpoint=INPUT/'final.local' if phase=='query' else root/side/'query/final.local'
-    assert sha(checkpoint)==grant['same_checkpoint_sha256']
-    saved=archive(old,checkpoint);query_record(saved)
-    if phase=='query':
-        assert saved['version']==1 and saved['query']==(0,)*36
-        assert saved['whole']==(INPUT/'final.pb').read_bytes()
-        assert saved['header'][7:13]==(59883,2,CAP,W0,CAP,P0)
-        assert saved['header'][35]==577
-    else:
-        assert read(root/side/'query/result.json')['status']=='QUERY_SAVED_AND_INDEPENDENTLY_QUALIFIED'
-        assert saved['version']==2 and saved['query_cells'][10:13]==(1,1,0)
-        assert request==read(root/side/'query/admission.json')['grant']['request']
     forward=root/'science1'/phase
     if side=='science2':
         expected=read(forward/'admission.json')['grant']
         for key in ('request','role_limits','window_seconds','same_checkpoint_extra_P','adapter_sha256','frozen_adapter_path','originals_commit'):
             assert grant[key]==expected[key],('literal control grant mismatch',key)
         assert (forward/'result.json').exists()
-        forward_cp=INPUT/'final.local' if phase=='query' else root/'science1/query/final.local'
-        assert held.same_bytes(checkpoint,forward_cp)
-        assert len(os.fsencode(checkpoint))==len(os.fsencode(forward_cp))
     directory=root/side/phase;directory.mkdir(parents=True,exist_ok=False)
-    pin_paths=[args.grant,args.adapter,args.compile_record,args.link_record,checkpoint,
-               E/'source-first.json',E/'selection.json',E/'App-source-handoff.md',E/'API-CONSUMER-CONTRACT.md']
-    pins=[held.pin(p) for p in pin_paths]
-    held.write(directory/'admission.json',dict(grant=grant,originals=originals,pins=pins,
-        fresh_acquisition_credit=0,control_fresh_credit=0 if side=='science2' else None))
+    def pin(path):return dict(path=str(path),bytes=Path(path).stat().st_size,sha256=sha(path))
+    pins=[pin(p) for p in (args.grant,args.adapter,args.compile_record,args.link_record)]
+    write_journal(directory/'admission.json',dict(grant=grant,originals=originals,pins=pins,
+        actual_prior_failed_summary=list(FAILED),fresh_acquisition_credit=0,
+        control_fresh_credit=0 if side=='science2' else None))
     def remaining():
         seconds=grant['window_seconds']-(time.monotonic()-started)
         assert seconds>0,'held clock window exhausted; no automatic continuation'
         return seconds
+    if phase=='recover':
+        assert grant['same_checkpoint_extra_P']==0
+        assert grant['same_checkpoint_sha256']=='7faa4485b5099a38eb66f622de828dddc6c3b5853047e42737134f35c9ea0100'
+        assert grant['failure_recovery_contract_sha256']==RECOVERY_CONTRACT
+        assert grant['failed_policy_confirmation_sha256']==POLICY_CONFIRMATION
+        recovery=recovery_module();remaining();result=None
+        try:
+            result=recovery.recover(directory,FAILED_EVIDENCE,E/'science1-failed-query-policy-confirmation.json',
+                E/'SCIENCE-FAILURE-RECOVERY-CONTRACT.md',0,write_journal,
+                forward/'recovered.external.local' if side=='science2' else None)
+            remaining()
+            write_journal(directory/'extra-P-ledger.json',dict(status='EXTERNAL_COST_AWAITING_NATIVE_RESTORE',
+                checkpoint_sha256=result['artifact_sha256'],extra_P=result['same_checkpoint_extra_P'],
+                native_restore_attempts=0,consumed_into_native_owner=False))
+            if side=='science2':
+                previous=read(forward/'result.json')
+                assert result['artifact_sha256']==previous['artifact_sha256']
+                assert result['counters']==previous['counters'] and result['same_checkpoint_extra_P']==previous['same_checkpoint_extra_P']
+            assert all(pin(p['path'])==p for p in pins)
+            write_journal(directory/'result.json',result);return
+        except BaseException as exc:
+            cost_path=directory/'recovery-failure-cost.json'
+            known=read(cost_path) if cost_path.exists() else result
+            state=dict(status='STOP_EXTERNAL_PREFIX_NO_RETRY' if known else 'UNKNOWN_PREFIX_NO_RETRY',
+                extra_P=known['same_checkpoint_extra_P'] if known else None,consumed_into_native_owner=False,
+                artifact_sha256=known.get('artifact_sha256') if known else None,error=repr(exc))
+            if (directory/'extra-P-ledger.json').exists():update_extra_ledger(directory/'extra-P-ledger.json',state)
+            else:write_journal(directory/'extra-P-ledger.json',state)
+            raise
+    old,held=closed_helpers()
+    assert sha(E/'source-first.json')==SOURCE_FIRST and sha(E/'selection.json')==SELECTION
+    assert sha(E/'App-source-handoff.md')==HANDOFF and sha(E/'API-CONSUMER-CONTRACT.md')==API
+    checkpoint=root/side/('recover/recovered.external.local' if phase=='validate' else
+                              'validate/final.local' if phase=='query' else 'query/final.local')
+    saved=None;effective_grant=dict(grant);external=None;native_started=False
+    extra_ledger=root/side/'recover/extra-P-ledger.json'
     try:
+        if phase=='validate':
+            # All artifact/evidence reads that prepare this restore are metered.
+            recovery=recovery_module()
+            external=recovery.preflight(checkpoint,grant['same_checkpoint_sha256'],
+                grant['same_checkpoint_extra_P'],directory,write_journal,
+                root/side/'recover/recovery-cost.json',grant['recovery_cost_sha256'],extra_ledger)
+            effective_grant['same_checkpoint_extra_P']=external['same_checkpoint_extra_P']
+            saved=external['state']
+            update_extra_ledger(extra_ledger,dict(status='METERED_INPUT_AWAITING_NATIVE_RESTORE',
+                checkpoint_sha256=grant['same_checkpoint_sha256'],extra_P=external['same_checkpoint_extra_P'],
+                native_restore_attempts=0,consumed_into_native_owner=False))
+        else:
+            assert grant['same_checkpoint_extra_P']==0
+            assert sha(checkpoint)==grant['same_checkpoint_sha256']
+            saved=archive(old,checkpoint);query_record(saved)
+            if phase=='query':
+                assert read(root/side/'validate/result.json')['status']=='NATIVE_FAILED_STATE_VALIDATED_AND_CHECKPOINTED'
+                assert saved['version']==2 and saved['query_cells'][10:]==FAILED and saved['header'][10]==WF
+                ceiling=saved['query_cells'][2:10]
+                assert request['work']<=ceiling[0] and request['max_prefixes']<=ceiling[6] and request['max_extra_witnesses']<=ceiling[7]
+            else:
+                assert read(root/side/'query/result.json')['status']=='QUERY_SAVED_AND_INDEPENDENTLY_QUALIFIED'
+                assert saved['query_cells'][10:13]==(2,1,1)
+                assert request==read(root/side/'query/admission.json')['grant']['request']
+            if side=='science2':
+                forward_cp=root/'science1'/('validate/final.local' if phase=='query' else 'query/final.local')
+                assert held.same_bytes(checkpoint,forward_cp)
+                assert len(os.fsencode(checkpoint))==len(os.fsencode(forward_cp))
         if phase=='query':
+            native_started=True
             events,measured=paused_query(old,held,args.adapter,checkpoint,directory,grant,remaining,saved)
         else:
-            events,measured=held.run(directory,'restore',[args.adapter,'restore',checkpoint,directory,
-                request['work'],request['max_prefixes'],request['max_extra_witnesses'],0],remaining())
-        actual=ledger(held,events,saved,grant,phase=='query')
+            native_started=True
+            events,measured=held.run(directory,phase,[args.adapter,phase,checkpoint,directory,
+                request['work'],request['max_prefixes'],request['max_extra_witnesses'],
+                effective_grant['same_checkpoint_extra_P']],remaining())
+        if phase=='validate':
+            restored=held.one(events,'restore_attempt')
+            update_extra_ledger(extra_ledger,dict(status='EXTRA_P_CONSUMED_IN_NATIVE_OWNER',
+                checkpoint_sha256=grant['same_checkpoint_sha256'],extra_P=restored['extra_P'],
+                native_restore_attempts=1,consumed_into_native_owner=True))
+        actual=ledger(held,events,saved,effective_grant,phase=='query')
         current=archive(old,directory/'final.local',directory/'final.pb');query_record(current)
         assert current['version']==2
         assert (current['header'][10],current['header'][12])==(actual['W_spent'],actual['P_spent'])
         assert current['header'][3]==saved['header'][3]
         assert all(now<=before for now,before in zip(current['header'][13:31],saved['header'][13:31]))
         assert current['header'][44]<=saved['header'][44] and current['header'][45]<=saved['header'][45]
-        literal_epoch(saved,current)
-        assert current['identity']==saved['identity'] and current['metadata']==saved['metadata']
-        markers={p[0]:r['marker'] for p,r in zip(saved['language']['ports'],saved['raw']['ports'])}
+        if phase=='validate':
+            assert current['header'][31:44]==tuple(saved['header'][31:44])
+            for i in (0,1,2,4):assert hashlib.sha256(current['sections'][i]).hexdigest()==saved['section_sha256'][i]
+            assert hashlib.sha256(current['epoch_tail']).hexdigest()==saved['epoch_tail_sha256']
+            assert current['epoch'][:5]==tuple(saved['epoch'][:5]) and current['epoch'][6:]==tuple(saved['epoch'][6:])
+            assert current['query_cells'][10:]==FAILED
+            assert tuple(current['value_header'])==tuple(saved['value_header'])
+            markers=None
+        else:
+            literal_epoch(saved,current)
+            assert current['identity']==saved['identity'] and current['metadata']==saved['metadata']
+            markers={p[0]:r['marker'] for p,r in zip(saved['language']['ports'],saved['raw']['ports'])}
         bindings=old.bind_current(current,events,'final',held,markers)
         native=[r for r in events if r.get('phase')=='local_checkpoint'][-1]
         assert native['W_spent']==actual['W_spent'] and native['P_spent']==actual['P_spent']
         q=current['query_cells']
-        assert q[10:13]==(1,1,0) and q[18]==16
+        assert q[10:13]==((1,0,1) if phase=='validate' else (2,1,1)) and q[18]==16
         summaries=[r for r in events if r.get('phase')=='query_summary']
         assert tuple(summaries[-1]['cells'])==q[10:]
         if phase=='query':
             report=held.one(events,'owner_query');search=held.one(events,'query_search')
             assert q[2:10]==(request['work'],1000000,64,64,64,100000,request['max_prefixes'],request['max_extra_witnesses'])
-            assert q[14]==q[21]==report['work']==actual['W_spent']-W0
-            assert q[19]==W0 and q[20]==actual['W_spent']
+            assert q[14]==86649849088+report['work'] and q[21]==report['work']==actual['W_spent']-WF
+            assert q[19]==WF and q[20]==actual['W_spent']
             assert q[16]==saved['value_header'][1] and q[17]==current['value_header'][1]
             assert q[22:24]==(59883,2) and q[24:26]==current['header'][7:9]
             assert q[35]==report['adopted'] and q[33]==search['completed'] and q[34]==search['optimal']
@@ -433,10 +517,14 @@ def main():
             count=inv['current_root_topologies']
             assert 1<=count<=(2 if q[35] else 1)
             old.physical_inventory(inv,count)
-        else:
+        elif phase=='restore':
             same_owner(saved,current);assert current['query_cells']==saved['query_cells']
             assert actual['W_spent']==saved['header'][10]
             assert all(tuple(r['cells'])==q[10:] for r in summaries)
+            old.physical_inventory(held.one(events,'inventory_final'),1)
+        else:
+            assert q[10:]==FAILED and actual['W_spent']==WF
+            assert all(tuple(r['cells'])==FAILED for r in summaries)
             old.physical_inventory(held.one(events,'inventory_final'),1)
         expected=current['header'][7:9]
         qualified=old.qualify(held,directory/'final.pb',directory,'final-domain',expected,
@@ -448,9 +536,10 @@ def main():
             for name in files:assert held.same_bytes(forward/name,directory/name),('literal byte mismatch',name)
             comparison=dict(status='RAW_NONTIME_COUNTERS_AND_FULL_ARCHIVE_PB_LITERAL_EQUAL',files=files,
                             fresh_acquisition_credit=0,fresh_query_credit=0)
-        assert all(held.pin(pin['path'])==pin for pin in pins)
+        assert all(pin(p['path'])==p for p in pins)
         held.write(directory/'result.json',dict(
-            status='QUERY_SAVED_AND_INDEPENDENTLY_QUALIFIED' if phase=='query' else 'FRESH_PROCESS_V2_RESTORE_AND_FINAL_QUALIFIED',
+            status='QUERY_SAVED_AND_INDEPENDENTLY_QUALIFIED' if phase=='query' else
+                   'NATIVE_FAILED_STATE_VALIDATED_AND_CHECKPOINTED' if phase=='validate' else 'FRESH_PROCESS_V2_RESTORE_AND_FINAL_QUALIFIED',
             side=side,measurement=measured,ledger=actual,query_summary=q[10:],query_policy=q[2:10],
             bindings=bindings,qualification=qualified,matched_control=comparison,
             TOTAL=expected[0],UA=expected[1],initial_TOTAL=59883,initial_UA=2,
@@ -463,7 +552,31 @@ def main():
             global_optimum_claim=False,forced_gain=False,
             no_timing_win_claim=True,fresh_acquisition_credit=0,completion_credit=False))
     except BaseException as exc:
-        failure(held,directory,phase,checkpoint,exc);raise
+        if phase=='validate':
+            native=[]
+            if (directory/'validate.stdout').exists():
+                for line in (directory/'validate.stdout').read_text().splitlines():
+                    if line.startswith('{'):
+                        try:native.append(json.loads(line))
+                        except json.JSONDecodeError:pass
+            attempts=[r for r in native if r.get('phase')=='restore_attempt']
+            ledgers=[r for r in native if r.get('phase')=='ledger']
+            ended=any(r.get('phase')=='destroyed' for r in native)
+            prefix=read(directory/'external-preflight-failure-cost.json') if (directory/'external-preflight-failure-cost.json').exists() else external
+            known=attempts[-1]['extra_P'] if attempts else prefix['same_checkpoint_extra_P'] if prefix else grant['same_checkpoint_extra_P']
+            if ledgers:known=max(known,ledgers[-1]['P_spent']-PF)
+            unknown=(native_started and not ended) or (not native_started and prefix is None)
+            checkpointed=any(r.get('phase')=='local_checkpoint' and r.get('published') for r in native)
+            update_extra_ledger(extra_ledger,dict(status='UNKNOWN_PREFIX_NO_RETRY' if unknown else 'STOP_RETAIN_ACTUAL_EXTRA_P_NO_RETRY',
+                checkpoint_sha256=grant['same_checkpoint_sha256'],extra_P=known,
+                native_restore_attempts=len(attempts),consumed_into_native_owner=checkpointed,
+                native_checkpoint_published=checkpointed,
+                scope='extra applies only to SAME external checkpoint; a published native CP already contains its P',error=repr(exc)))
+            write_journal(directory/'failure.json',dict(status='STOP_NATIVE_VALIDATION_NO_AUTOMATIC_RETRY',
+                actual_same_checkpoint_extra_P=known,error=repr(exc),artifact_sha256=grant['same_checkpoint_sha256'],
+                unknown_prefix=unknown,raw_logs_preserved=True))
+        else:failure(held,directory,phase,checkpoint,exc)
+        raise
 
 
 if __name__=='__main__':main()

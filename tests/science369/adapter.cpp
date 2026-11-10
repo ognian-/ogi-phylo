@@ -93,6 +93,7 @@ static bool save(workspace& w,rs_local_domain_handle h,const char* directory,con
 
 namespace science369 {
 constexpr uint64_t initial_w=379410497137ULL,initial_p=243891300149ULL;
+constexpr uint64_t failed_w=466060346225ULL,failed_query_work=86649849088ULL;
 constexpr uint64_t final_rng=5453499955178905265ULL;
 
 static bool state(workspace& w,rs_local_domain_handle h,
@@ -118,7 +119,7 @@ static bool await_query(const char* directory,error& e){
   const int fd=open(ready,O_WRONLY|O_CREAT|O_EXCL,0600);
   if(fd<0)return reject(e,"exclusive query readiness failed");
   if(close(fd))return reject(e,"query readiness close failed");
-  for(;;){if(access(refuse,F_OK)==0)return reject(e,"host refused exact v1 import");
+  for(;;){if(access(refuse,F_OK)==0)return reject(e,"host refused retained failed v2 boundary");
     if(access(allow,F_OK)==0)return true;
     timespec tick{0,100000000};nanosleep(&tick,nullptr);}
 }
@@ -196,7 +197,7 @@ static void query_report(rs_scaffold_outcome outcome,const resident_rs_local_que
   score("round",r.round);score("final",r.final);
   begin("query_secondary");const auto& b=r.secondary;n("limit",b.limit);n("current",b.current);n("peak",b.peak);
   n("scratch_peak",b.scratch_peak);n("allocations",b.allocations);n("copy_bytes",b.copy_bytes);end();
-  const auto& s=r.search;begin("query_session");n("phase",uint64_t(s.phase));n("version",s.version);
+  const auto& s=r.search;begin("query_session");n("session_phase",uint64_t(s.phase));n("version",s.version);
   n("work",s.work);n("admission_work",s.admission_work);n("advances",s.advances);n("prefixes_completed",s.prefixes_completed);
   n("next_port",s.next_port);n("next_local_selector",s.next_local_selector);n("next_rank",s.next_rank);
   n("active_words",s.active_words);n("retained_budget",s.retained_budget);n("next_rank_available",s.next_rank_available);
@@ -226,9 +227,15 @@ static int run(bool do_query,const char* checkpoint,const char* directory,
     resident_rs_local_domain_report initial{};rs_local_query_summary initial_query{};
     if(!state(w,local,initial,"restored",e)||!w.inspect_rs_local_query(local,initial_query,e))return bad("inspect_restored",e);
     summary(initial_query,"restored");
-    if(do_query&&(initial.domain.score!=59883||initial.domain.ua!=2||initial.domain.logical_local_entries!=577||
-        initial.domain.allowances.work_spent!=initial_w||initial_query.attempts||initial_query.work))
-      return bad("literal_v1_input",(reject(e,"wrong qualified initial owner"),e));
+    if(do_query){
+      uint64_t actual[27]{};cells(initial_query,actual);
+      const uint64_t failed[27]{1,0,1,0,failed_query_work,1,46,46,16,initial_w,failed_w,
+        failed_query_work,59883,2,59883,2,0,0,0,0,5,0,0,0,0,0,0};
+      if(initial.domain.score!=59883||initial.domain.ua!=2||initial.domain.logical_local_entries!=577||
+          initial.domain.revision!=46||initial.domain.allowances.work_spent!=failed_w||
+          memcmp(actual,failed,sizeof actual))
+        return bad("retained_failed_input",(reject(e,"missing actual prior failed query/debit"),e));
+    }
     const auto limits=request(work,prefixes,witnesses);
     if(!guarded(w,local,limits,e))return bad("revision_guard",e);
     if(do_query){
@@ -259,11 +266,11 @@ static int run(bool do_query,const char* checkpoint,const char* directory,
 }
 int main(int argc,char** argv){
   setvbuf(stdout,nullptr,_IONBF,0);
-  if(argc==8&&(!strcmp(argv[1],"query")||!strcmp(argv[1],"restore"))){
+  if(argc==8&&(!strcmp(argv[1],"query")||!strcmp(argv[1],"restore")||!strcmp(argv[1],"validate"))){
     uint64_t work{},prefixes{},witnesses{},extra{};
     if(!number(argv[4],work)||!number(argv[5],prefixes)||!number(argv[6],witnesses)||!number(argv[7],extra)||
-        !work||work>science368::cap||extra)return 2;
+        !work||work>science368::cap||extra>science368::cap)return 2;
     return science369::run(!strcmp(argv[1],"query"),argv[2],argv[3],work,prefixes,witnesses,extra);
   }
-  fputs("usage: science369_adapter query|restore SAME_CP OUTDIR WORK PREFIXES WITNESSES EXTRA_P(0)\n",stderr);return 2;
+  fputs("usage: science369_adapter validate|query|restore SAME_CP OUTDIR WORK PREFIXES WITNESSES EXTRA_P\n",stderr);return 2;
 }
