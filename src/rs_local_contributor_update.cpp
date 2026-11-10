@@ -22,12 +22,15 @@ struct staged_partition {
   uint64_t source{},ordinal{},first[2]{none,none},last[2]{none,none},count[2]{};
 };
 struct update {
-  const values* sources[2];values& out;memory_budget& query;metrics& report;meter work;
+  const values* sources[2];values& out;memory_budget& query;metrics& report;
+  // The meter borrows its limits through every merge/rebase step, after this
+  // constructor returns. Keep that snapshot in the helper itself.
+  rs_context_limits limits;meter work;
   buffer<uint64_t> mapping[2];
   buffer<staged_partition> parts;buffer<borrowed_context> contexts;
   buffer<borrowed_context> candidates[2];
-  update(const values& a,const values& b,values& result,memory_budget& scratch,rs_context_limits limits,metrics& r,error& err) noexcept
-    :sources{&a,&b},out{result},query{scratch},report{r},work{limits,r.work,r.cancelled,err},
+  update(const values& a,const values& b,values& result,memory_budget& scratch,const rs_context_limits& requested,metrics& r,error& err) noexcept
+    :sources{&a,&b},out{result},query{scratch},report{r},limits{requested},work{limits,r.work,r.cancelled,err},
      mapping{buffer<uint64_t>{scratch,true},buffer<uint64_t>{scratch,true}},parts{scratch,true},contexts{scratch,true},
      candidates{buffer<borrowed_context>{scratch,true},buffer<borrowed_context>{scratch,true}}{}
   bool take(uint64_t& phase,uint64_t count=1) noexcept {
