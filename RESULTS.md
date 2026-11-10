@@ -21926,3 +21926,11 @@ Final cumulative W379410497137/P243891300149 is under separate600000000000 ceili
 
 Accumulated integrated ASan/nonrecovering UBSan checkpoints remain due after actual five (C338/App370) and ten (C343/App375). Full C/grammar migration, full RS, non-ML/NN parity and release qualification remain unfinished. Local commits only; no push or C337 scope selection.
 <!-- C336-App368-results:end -->
+
+<!-- C337-App369-results:begin -->
+## C337 / App369 — Charged owned queries and durable failed/successful history
+
+The 577-value donor-free language now supports synchronous owner/workspace/authored queries, verified strict adoption, whole-winner identity/rebase and completed-owner archive v2 with staged v1 import. Actual query work debits the existing allowance once; query summaries distinguish a drained transaction from finite-language completion. Full STARTMAT remains 59883/UA2, gap184 to59699. The first unavailable query keeps its actual86649849088 work debit. The successful bounded query retains the verified identity, gains0, and spends35549949699; summary attempts2/finished1/failed1 is durable. Final W501610295924/P318390069047, 16 acquisition rows,577 values, model46 and RNG remain literal. Search is resource-incomplete, not optimal. Fresh original-mask and actually executed separate four-state checks cover all987965217 masks; all five CONTROL stages match raw non-time counters and full checkpoint/PB bytes without new coverage credit.
+
+[Verified campaign](../ckit/CAMPAIGN-337.md) records the production changes, exact evidence, preserved failures, partial test reuse, scientific no-gain result and limits. Actual batch completion is4/10; the fifth and final accumulated sanitizer checkpoints remain pending.
+<!-- C337-App369-results:end -->

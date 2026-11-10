@@ -1,5 +1,17 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C337-App369-progress:begin -->
+## C337 / App369 — Charged owned queries and durable failed/successful history
+
+**Qualified C337/App369; 4/10 actual four-track campaigns.**
+
+The 577-value donor-free language now supports synchronous owner/workspace/authored queries, verified strict adoption, whole-winner identity/rebase and completed-owner archive v2 with staged v1 import. Actual query work debits the existing allowance once; query summaries distinguish a drained transaction from finite-language completion. Full STARTMAT remains 59883/UA2, gap184 to59699. The first unavailable query keeps its actual86649849088 work debit. The successful bounded query retains the verified identity, gains0, and spends35549949699; summary attempts2/finished1/failed1 is durable. Final W501610295924/P318390069047, 16 acquisition rows,577 values, model46 and RNG remain literal. Search is resource-incomplete, not optimal. Fresh original-mask and actually executed separate four-state checks cover all987965217 masks; all five CONTROL stages match raw non-time counters and full checkpoint/PB bytes without new coverage credit.
+
+[Campaign account](../ckit/CAMPAIGN-337.md); [qualification](../ogi-phylo-results/campaign337-larch369.tngj5oyi/qualification.json); [C/Native verification](../ogi-phylo-results/campaign337-larch369.tngj5oyi/C-current-bounded-verification.json); [scientific evidence](../ogi-phylo-results/campaign337-larch369.tngj5oyi/science369-evidence-review.md).
+
+Accumulated integrated ASan/nonrecovering UBSan remains due after five (C338/App370), before C339, and after ten (C343/App375), including the earlier half. Full C/grammar coverage, RS, non-ML/NN parity and release qualification remain unfinished. C338 is not selected here.
+<!-- C337-App369-progress:end -->
+
 <!-- C336-App368-progress:begin -->
 ## C336 / App368 — source-free local enrichment and qualified 59883/UA2
 
