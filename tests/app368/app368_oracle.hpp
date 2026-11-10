@@ -39,9 +39,66 @@ inline uint64_t annotation_members(const context_value& c,size_t node){CHECK368(
 // Complete ordered value capture. Source ordinals/preorders are deliberately
 // absent: local values own annotations and member identity, never donor maps.
 template<class Language> inline language_value capture(const Language& owner,uint64_t count){
- language_value out{};for(uint64_t p=0;p<count;++p)out.ports.push_back(port_value{});error e{};
- for(uint64_t p=0;p<count;++p){rs_conditional_port_metrics m{};CHECK368(owner.inspect_port(p,m,e)&&m.ordinal==p);auto& dst=out.ports[size_t(p)];dst.current_cut=m.carrier_cut;dst.current_preorder=m.carrier_preorder;dst.depth=m.depth;dst.role=m.role;for(uint64_t n=0;n<m.leaves;++n){uint64_t leaf=none;CHECK368(owner.inspect_member(p,n,leaf,e)&&leaf<32&&!(dst.members&(uint64_t{1}<<leaf)));dst.members|=uint64_t{1}<<leaf;}CHECK368(population(dst.members)==m.leaves);for(uint64_t part=0;part<m.partitions;++part)dst.partitions.push_back(partition_value{});}
- for(uint64_t p=0;p<count;++p){rs_conditional_port_metrics m{};CHECK368(owner.inspect_port(p,m,e)&& (m.parent==none||m.parent<count));auto& dst=out.ports[size_t(p)];dst.parent_members=m.parent==none?none:out.ports[size_t(m.parent)].members;CHECK368(dst.parent_members==none||(dst.parent_members!=dst.members&&(dst.parent_members&dst.members)==dst.members));for(uint64_t part=0;part<m.partitions;++part){rs_conditional_partition_metrics pm{};CHECK368(owner.inspect_partition(p,part,pm,e)&&pm.ordinal==part);auto& dpart=dst.partitions[size_t(part)];for(unsigned side=0;side<2;++side){uint64_t exact_members{};for(uint64_t ordinal=0;ordinal<pm.slot_leaves[side];++ordinal){uint64_t leaf=none;CHECK368(owner.inspect_partition_member(p,part,side,ordinal,leaf,e)&&leaf<32&&!(exact_members&(uint64_t{1}<<leaf)));exact_members|=uint64_t{1}<<leaf;}CHECK368(pm.slot_contexts[side]&&pm.slot_contexts[side]<=64);for(uint64_t c=0;c<pm.slot_contexts[side];++c){rs_conditional_context_metrics cm{};CHECK368(owner.inspect_context(p,part,side,c,cm,e)&&cm.ordinal==c&&cm.nodes);context_value ctx{};uint64_t references{};for(uint64_t n=0;n<cm.nodes;++n){rs_conditional_annotation a{};CHECK368(owner.inspect_context_node(p,part,side,c,n,a,e));annotation_value value{a.kind,a.value,a.left,a.right};if(a.kind==rs_conditional_annotation_kind::selected_reference){CHECK368(a.value<count);value.value=out.ports[size_t(a.value)].members;++references;}ctx.nodes.push_back(value);}CHECK368(references==cm.child_references);ctx.members=annotation_members(ctx,ctx.nodes.size()-1);CHECK368(ctx.members==exact_members&&population(ctx.members)==pm.slot_leaves[side]);if(c)CHECK368(ctx.members==dpart.members[side]);else dpart.members[side]=ctx.members;dpart.side[side].push_back(ctx);}CHECK368(!(dpart.members[0]&dpart.members[1])&&(dpart.members[0]|dpart.members[1])==dst.members);}}}
+ language_value out{};
+ for(uint64_t p=0;p<count;++p)out.ports.push_back(port_value{});
+ error e{};
+ for(uint64_t p=0;p<count;++p){
+  rs_conditional_port_metrics m{};
+  CHECK368(owner.inspect_port(p,m,e)&&m.ordinal==p);
+  auto& dst=out.ports[size_t(p)];
+  dst.current_cut=m.carrier_cut;dst.current_preorder=m.carrier_preorder;
+  dst.depth=m.depth;dst.role=m.role;
+  for(uint64_t n=0;n<m.leaves;++n){
+   uint64_t leaf=none;
+   CHECK368(owner.inspect_member(p,n,leaf,e)&&leaf<32&&!(dst.members&(uint64_t{1}<<leaf)));
+   dst.members|=uint64_t{1}<<leaf;
+  }
+  CHECK368(population(dst.members)==m.leaves);
+  for(uint64_t part=0;part<m.partitions;++part)dst.partitions.push_back(partition_value{});
+ }
+ for(uint64_t p=0;p<count;++p){
+  rs_conditional_port_metrics m{};
+  CHECK368(owner.inspect_port(p,m,e)&&(m.parent==none||m.parent<count));
+  auto& dst=out.ports[size_t(p)];
+  dst.parent_members=m.parent==none?none:out.ports[size_t(m.parent)].members;
+  CHECK368(dst.parent_members==none||(dst.parent_members!=dst.members&&(dst.parent_members&dst.members)==dst.members));
+  for(uint64_t part=0;part<m.partitions;++part){
+   rs_conditional_partition_metrics pm{};
+   CHECK368(owner.inspect_partition(p,part,pm,e)&&pm.ordinal==part);
+   auto& dpart=dst.partitions[size_t(part)];
+   for(unsigned side=0;side<2;++side){
+    uint64_t exact_members{};
+    for(uint64_t ordinal=0;ordinal<pm.slot_leaves[side];++ordinal){
+     uint64_t leaf=none;
+     CHECK368(owner.inspect_partition_member(p,part,side,ordinal,leaf,e)&&leaf<32&&!(exact_members&(uint64_t{1}<<leaf)));
+     exact_members|=uint64_t{1}<<leaf;
+    }
+    CHECK368(pm.slot_contexts[side]&&pm.slot_contexts[side]<=64);
+    for(uint64_t c=0;c<pm.slot_contexts[side];++c){
+     rs_conditional_context_metrics cm{};
+     CHECK368(owner.inspect_context(p,part,side,c,cm,e)&&cm.ordinal==c&&cm.nodes);
+     context_value ctx{};uint64_t references{};
+     for(uint64_t n=0;n<cm.nodes;++n){
+      rs_conditional_annotation a{};
+      CHECK368(owner.inspect_context_node(p,part,side,c,n,a,e));
+      annotation_value value{a.kind,a.value,a.left,a.right};
+      if(a.kind==rs_conditional_annotation_kind::selected_reference){
+       CHECK368(a.value<count);
+       value.value=out.ports[size_t(a.value)].members;++references;
+      }
+      ctx.nodes.push_back(value);
+     }
+     CHECK368(references==cm.child_references);
+     ctx.members=annotation_members(ctx,ctx.nodes.size()-1);
+     CHECK368(ctx.members==exact_members&&population(ctx.members)==pm.slot_leaves[side]);
+     if(c)CHECK368(ctx.members==dpart.members[side]);
+     else dpart.members[side]=ctx.members;
+     dpart.side[side].push_back(ctx);
+    }
+   }
+   CHECK368(!(dpart.members[0]&dpart.members[1])&&(dpart.members[0]|dpart.members[1])==dst.members);
+  }
+ }
  return out;
 }
 inline language_value capture(const rs_conditional_chart_builder& v){rs_conditional_chart_metrics m{};error e{};CHECK368(v.inspect(m,e)&&m.owner.ready);return capture(v,m.owner.ports);}
