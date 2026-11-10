@@ -1751,3 +1751,10 @@ include(tests/app368/proposed-CMake-io.cmake)
 
 # App368 Root-reserved full-pattern science; never automatic or CTest.
 include(tests/science368/proposed-CMake.cmake)
+
+# App369 independent finite-query and durable owner consumers.
+include(tests/app369/proposed-CMake-domain.cmake)
+include(tests/app369/proposed-CMake-io.cmake)
+
+# Explicit Root-reserved real-data query; excluded from ALL and CTest.
+include(tests/science369/proposed-CMake.cmake)
