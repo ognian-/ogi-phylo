@@ -1810,6 +1810,18 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_link_libraries(test_app372_bootstrap_${app372_bootstrap_case}
       PRIVATE ogi_larch3)
   endforeach()
+  # These independently authored hosted test clients use the compiler's C++
+  # headers; production keeps ogi_phylo's public -nostdinc++ contract.
+  foreach(app372_host_target IN ITEMS test_app372_moderate_acquisition
+      test_app372_bootstrap_native test_app372_bootstrap_workspace
+      test_app372_bootstrap_frontend)
+    foreach(app372_host_include IN LISTS CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
+      if(app372_host_include MATCHES "/c\\+\\+/")
+        target_compile_options(${app372_host_target} PRIVATE
+          "-isystem${app372_host_include}")
+      endif()
+    endforeach()
+  endforeach()
   add_test(NAME app372_bootstrap_native COMMAND test_app372_bootstrap_native)
   add_test(NAME app372_bootstrap_workspace COMMAND test_app372_bootstrap_workspace
     "${CMAKE_CURRENT_BINARY_DIR}/app372-workspace-original.pb")
