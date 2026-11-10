@@ -13,8 +13,11 @@ private header, diff, source-author artifact, executable or runtime was read.
 `query_fixture.hpp` gives a new six-character raw-mask data set with literal
 weights 13,5,7,11,3,2, reference colors `(pattern+2)%4`, and new sample/reference
 identity. Source wrappers and the legacy builder seed the initial owned values;
-they are destroyed and their budgets are zero before every new owner query.
-There is no donor reconstruction in the query path.
+they are destroyed and legacy builder/query budgets are zero before every new
+owner query. The owner may retain a charged owned alias of the original carrier
+and observations in the input backing. No donor wrapper or reconstruction
+remains in the query path. Input backing must drain when the owner and its final
+external alias retire, including every reset-only and same-lifetime reuse path.
 
 The fixed 32-terminal geometry has seven nested selected ports: mandatory
 sixteen/eight/eight-terminal cuts and optional four-terminal descendants. The
@@ -75,7 +78,8 @@ The secondary output is observed through its own public counters, with its
 reservation capped by held/current CONTEXT/PRIMARY/ALTERNATE. Its current bytes
 and scratch bytes must drain. The original CONTEXT current bytes stay unchanged;
 all owner temporaries retire before return. External canonical aliases remain
-valid and charged after owner reset. Reset/reinitialize tests reuse the same
+valid and charged after owner reset, through either a role provider or retained
+original carrier backing. Reset/reinitialize tests reuse the same
 C++ object lifetime, so a reconstructed native state cannot revive an old basis.
 The separate IO original owns the corresponding same-lifetime restore check.
 

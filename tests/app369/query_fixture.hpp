@@ -93,6 +93,7 @@ struct fixture {
  fixture()=default;
  explicit fixture(const uint64_t (&caps)[8]):roles{caps}{}
  void setup(unsigned mode=0,unsigned carrier_variant=0,rs_local_domain_allowances allowance=old::allowances(113,227),bool protect_optional=false){
+  CHECK369(roles.empty()&&!input_backing.current()&&!input_domain.current()&&!input_query.current());
   input=data{mode};literal=old::make_tree(carrier_variant);initialize(carrier,input_backing,literal,input);
   // Source values seed the initial owned language only. Every actual owner
   // query runs after these wrappers and the builder have been destroyed.
@@ -102,7 +103,16 @@ struct fixture {
   const uint64_t protected_cuts[]{old::cut(carrier,0xffff),old::cut(carrier,0xff),old::cut(carrier,0xff00),old::cut(carrier,0xf),old::cut(carrier,0xf0),old::cut(carrier,0xf00),old::cut(carrier,0xf000)};rs_local_domain_metrics m{};
   CHECK369(domain.initialize(builder,carrier,old::cut(carrier,0xffff),protected_cuts,protect_optional?7:3,31337,old::policy(2,2),allowance,roles.budgets(),roles.output(),m,e)&&m.ready&&m.retained&&m.legacy_donors==0);
  }
- void retire_inputs(){builder.reset();old::retire(carrier);for(auto& donor:donors)old::retire(donor);CHECK369(!input_domain.current()&&!input_query.current()&&!input_backing.current());}
+ void retire_inputs(){
+  builder.reset();old::retire(carrier);for(auto& donor:donors)old::retire(donor);
+  CHECK369(!carrier.usable());for(const auto& donor:donors)CHECK369(!donor.usable());
+  CHECK369(!input_domain.current()&&!input_query.current());
+  // The owner may retain an owned alias of the original carrier, including its
+  // observation backing. That charged backing survives the retired wrappers;
+  // it must drain after the owner and the final external alias retire.
+  const auto current=inspect(domain);CHECK369(current.ready&&current.retained&&current.legacy_donors==0);
+ }
+ void check_retired()const{CHECK369(roles.empty()&&!input_backing.current()&&!input_domain.current()&&!input_query.current());}
  language values()const{error e{};const auto* v=domain.language_view(e);CHECK369(v);return old::capture(*v);}
  tree current()const{error e{};const auto* f=domain.carrier_view(e);CHECK369(f);return old::old::read_tree(*f);}
 };
