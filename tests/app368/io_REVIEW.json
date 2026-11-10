@@ -9,7 +9,7 @@
   "english_cases": "io_CASES.md",
   "proposed_registration": "proposed-CMake-io.cmake",
   "files": {
-    "test_local_domain_archive.cpp": "e5fae2470a7bae05696c5c5ffdcbc78ae1c0ef091deea079320c7120432fcb8b",
+    "test_local_domain_archive.cpp": "cd990563f8a615991e094d6eaf63a8fba7a1334f24ec9a04814ca3e8c1bc545d",
     "test_local_domain_cli.py": "c3c2f4fe03ef096e15d4e7da8893eddc04e36baf9f410903c3886105c5964a61",
     "io_files.hpp": "9c2333ff2ffff0a44155f4899e2213e5933d936ad4c40b864f0a9256a111eb1c",
     "io_fault.hpp": "e8a148f4da9ae006259a74c837e5d655b2cca6230f9b2d0b169abddf8d576b4d",
@@ -39,7 +39,8 @@
     "Positive advance failure diagnostics report actual error/stop messages and locus/start/W/P counters before unchanged positive and cumulative assertions; no locus/genuine-work gate waiver.",
     "Failed-restore mismatch diagnostics report phase/basename/fault/admission/error, outer flags, caller debit/work/limit and mapping cleanup before unchanged refusal assertions. CLI no-replace requires its public failed-checkpoint row, sentinel bytes, failure exit and actual error; no command verb is required in human stderr for publication/name/stale failures.",
     "Named framing-valid negatives reverse CURRENT partition0 child geometry with ordered complete context/node-bank rebuilding, reverse CURRENT context0 leaf order, and bind primary/protected metadata to the pre-existing sorted noncurrent clade key {0,1,4,5}. Existing mapped/P-charged semantic refusal gates remain unchanged.",
-    "Valid noncanonical OUTSIDE annotation numbering preserves ordered structure through remapped child indexes and must roundtrip. The same context leaf-order mutation in a LATER partition remains a valid independently expected alternative and must roundtrip; designated-current checks do not constrain all represented alternatives. Each positive saves, snapshots after the save's own P debit, drops its first owner, restores that NEW checkpoint into another fresh owner with caller extra0, compares complete expected language/tree/geometry and savedP+newupdatedextra, then drains both sets of providers. Shared structural/member-resolved comparator beaa7b61 permits numbering freedom while validating complete rooted trees."
+    "Valid noncanonical OUTSIDE annotation numbering preserves ordered structure through remapped child indexes and must roundtrip. The same context leaf-order mutation in a LATER partition remains a valid independently expected alternative and must roundtrip; designated-current checks do not constrain all represented alternatives. Each positive saves, snapshots after the save's own P debit, drops its first owner, restores that NEW checkpoint into another fresh owner with caller extra0, compares complete expected language/tree/geometry and savedP+newupdatedextra, then drains both sets of providers. Shared structural/member-resolved comparator beaa7b61 permits numbering freedom while validating complete rooted trees.",
+    "Save-helper diagnostics store exactly one checkpoint result and print named call/phase/basename/error, publication and temporary flags, actual work/bytes/requested limits, before/after W/P and nonasserting readiness observations before the unchanged checkpoint assertion. Clamp, exact-byte and cumulative-P calls have separate names; quotas and scientific/positive assertions are unchanged."
   ],
   "explicit_runtime_gap": [
     "No public storage/readiness accessor identifies the exact private allocated-but-unready conditional witness. Partial-emission inventory completion/refusal is observed without inventing that state. This precise branch remains runtime unproven under Root's explicit direction; source-peer review is separate."
