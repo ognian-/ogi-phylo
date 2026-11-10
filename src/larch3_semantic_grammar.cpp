@@ -441,6 +441,13 @@ constexpr clause local_domain_clauses[]{
   {local_domain_matches[7],4,7,0,{},false,true,0}
 };
 constexpr semantic_description local_domain_meaning{inputs,2,local_domain_clauses,8,command_key,ckit::fact_domain::semantic};
+constexpr predicate local_experiment_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},
+  {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_experiment)},
+  {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0}
+};
+constexpr clause local_experiment_clauses[]{{local_experiment_matches,4,0,0,{},false,true,0}};
+constexpr semantic_description local_experiment_meaning{inputs,2,local_experiment_clauses,1,command_key,ckit::fact_domain::semantic};
 static_assert(8<=max_alternatives);
 constexpr predicate rs_scaffold_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_scaffold_bounds)},
@@ -1551,9 +1558,14 @@ ckit::grammar::semantic_description const& rs_locus_search_semantics() noexcept 
 ckit::grammar::semantic_description const& rs_locus_trajectory_semantics() noexcept {return rs_locus_trajectory_meaning;}
 ckit::grammar::semantic_description const& rs_locus_trajectory_whole_semantics() noexcept {return rs_locus_trajectory_whole_meaning;}
 const ckit::grammar::semantic_description& local_domain_semantics() noexcept {return local_domain_meaning;}
+const ckit::grammar::semantic_description& local_experiment_semantics() noexcept {return local_experiment_meaning;}
 const char* local_domain_number_error(object_query query,size_t source_order,uint64_t value) noexcept {
   constexpr uint64_t maximum_work=600000000000ULL;
-  if(query==object_query::rs_local_domain_begin){
+  if(query==object_query::rs_local_domain_experiment){
+    if(source_order==2&&(!value||value>16))return "RS local experiment LOCI must be 1..16";
+    if((source_order==3||source_order==4)&&(!value||value>maximum_work))return "RS local experiment W/P_LIMIT must be 1..600000000000";
+    if((source_order==5||source_order==6)&&value>maximum_work)return "RS local experiment W/P_SPENT exceeds600000000000";
+  }else if(query==object_query::rs_local_domain_begin){
     struct rule {size_t order;uint64_t minimum,maximum;const char* message;};
     static constexpr rule rules[]{
       {1,1,16,"RS local domain LOCI must be 1..16"},
@@ -1579,7 +1591,7 @@ const char* local_domain_numbers_error(object_query query,const uint64_t* number
   const auto policy=local_domain_command_policy(query);
   if(count!=policy.numbers||(count&&!numbers))return "invalid RS local domain numeric grammar binding";
   for(size_t i=0;i<count;++i)if(const auto* problem=local_domain_number_error(query,i,numbers[i]))return problem;
-  if(query==object_query::rs_local_domain_begin){
+  if(query==object_query::rs_local_domain_begin||query==object_query::rs_local_domain_experiment){
     if(numbers[5]>numbers[3])return "RS local domain W_SPENT exceeds W_LIMIT";
     if(numbers[6]>numbers[4])return "RS local domain P_SPENT exceeds P_LIMIT";
   }

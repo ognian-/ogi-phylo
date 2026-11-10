@@ -2340,6 +2340,25 @@ constexpr production local_domain_prefixes[]{
   {8,0,&local_domain_query_keyword,1}
 };
 constexpr syntax_description local_domain_keywords{local_domain_prefixes,8,false};
+constexpr atom local_experiment_keyword{atom_kind::literal,{"rs_local_domain_experiment",sizeof("rs_local_domain_experiment")-1}};
+constexpr atom local_experiment_shape[]{local_experiment_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,no_capture},comma,{atom_kind::native_terminal,{},{},2,no_capture},comma,
+  {atom_kind::native_terminal,{},{},2,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,
+  {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
+  {atom_kind::native_terminal,{},{},1,6},comma,{atom_kind::native_terminal,{},{},1,7},closing};
+constexpr production local_experiment_prefix{1,0,&local_experiment_keyword,1};
+constexpr production local_experiment_production{1,uint64_t{1}<<(stats_kind-1),local_experiment_shape,
+  sizeof(local_experiment_shape)/sizeof(*local_experiment_shape)};
+constexpr syntax_description local_experiment_keywords{&local_experiment_prefix,1,false};
+static_assert(8<=max_captures&&sizeof(local_experiment_shape)/sizeof(*local_experiment_shape)<=max_atoms);
+bool local_experiment_role(void const* opaque,uint16_t terminal,token_stream const& stream,size_t ordinal) noexcept {
+  if(terminal<2)return argument_role(opaque,terminal,stream,ordinal);
+  const auto& in=*static_cast<const argument_input*>(opaque);
+  if(terminal!=2||ordinal<2||ordinal+1>=stream.count||ordinal%2)return false;
+  const auto& range=in.arguments->ranges[(ordinal-2)/2];
+  return range.present&&range.end==range.begin+1&&in.context->token_at(range.begin).kind==ckit::token_kind::quoted;
+}
 struct local_domain_operation {object_query query;local_domain_policy policy;const char* name;const char* signature;};
 constexpr local_domain_operation local_domain_operations[]{
   {object_query::rs_local_domain_begin,{2,7,0},"rs_local_domain_begin","expected rs_local_domain_begin(NAME, BUILDER, SEED, LOCI, STARTS, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)"},
@@ -2493,15 +2512,18 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
 }
 
 bool local_domain_query(object_query q) noexcept {
-  return q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_domain_query;
+  return q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_domain_experiment;
 }
 local_domain_policy local_domain_command_policy(object_query q) noexcept {
+  if(q==object_query::rs_local_domain_experiment)return {1,7,2};
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].policy:local_domain_policy{};
 }
 const char* local_domain_command_name(object_query q) noexcept {
+  if(q==object_query::rs_local_domain_experiment)return "rs_local_domain_experiment";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].name:"invalid_local_domain_command";
 }
 const char* local_domain_command_signature(object_query q) noexcept {
+  if(q==object_query::rs_local_domain_experiment)return "expected rs_local_domain_experiment(NAME, \"PB\", \"PLAN\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].signature:"invalid local domain command";
 }
 ckit::grammar::status recognize_local_domain_command(ckit::context& context,size_t begin,size_t end,
@@ -2509,6 +2531,29 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
   lexical_input lexical{&context,begin,end};size_t count{};
   for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
   const token_stream words{&lexical,count,token_at};syntax_matches prefixes{};
+  const auto experiment_status=match(local_experiment_keywords,words,0,count,prefixes);
+  if(experiment_status==status::matched){
+    out={};out.query=object_query::rs_local_domain_experiment;out.problem=context.subject().source;
+    original_arguments arguments{};
+    const auto composed=compose_original_arguments(context,begin,end,{},arguments,10);
+    if(composed!=status::matched){out.problem=arguments.problem;return composed;}
+    if(arguments.count!=10)return status::native_error;
+    const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+    argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+    const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+    const syntax_description description{&local_experiment_production,1,true};
+    const auto matched=match(description,stream,0,stream.count,matches,{local_experiment_role,&input,3});
+    if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
+    if(matches.count!=1||matches.matches[0].id!=1)return status::invalid;
+    for(size_t i=2;i<10;++i){const auto& capture=matches.matches[0].captures[i-2];
+      if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;}
+    out.names=1;out.numbers=7;out.strings=2;out.name_ranges[0]=arguments.ranges[0];
+    out.literal=arguments.ranges[1];out.experiment_plan=arguments.ranges[2];
+    for(size_t i=0;i<7;++i)out.expressions[i]=arguments.ranges[i+3];
+    return status::matched;
+  }
+  if(experiment_status!=status::no_match)return experiment_status;
+  prefixes={};
   const auto targeted=match(local_domain_keywords,words,0,count,prefixes);
   if(targeted!=status::matched)return targeted;
   if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>8)return status::invalid;
@@ -2599,7 +2644,13 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
 ckit::grammar::status compose_original_arguments(ckit::context& context,
     size_t begin, size_t end, ckit::grammarlet_handle expected_parent,
     original_arguments& output) noexcept {
+  return compose_original_arguments(context,begin,end,expected_parent,output,9);
+}
+ckit::grammar::status compose_original_arguments(ckit::context& context,
+    size_t begin,size_t end,ckit::grammarlet_handle expected_parent,
+    original_arguments& output,size_t maximum) noexcept {
   output = {}; output.problem = context.subject().source;
+  if(!maximum||maximum>10)return status::native_error;
   if (begin >= end || end > context.token_count()) return status::native_error;
   if (expected_parent)
     output.problem = {context.token_at(begin).source.begin,context.token_at(end-1).source.end};
@@ -2651,7 +2702,7 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
   const auto append = [&](size_t last) noexcept {
     const auto start = meaningful(first,last);
     while (last > start && context.token_at(last-1).kind == ckit::token_kind::newline) --last;
-    if (start == last || prepared.count == 9) return false;
+    if (start == last || prepared.count == maximum) return false;
     prepared.ranges[prepared.count++] = {start,last,true};
     return true;
   };
@@ -2674,7 +2725,7 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
       }
       case argument_action::separate:
         if (!append(cursor)) return status::native_error;
-        if (prepared.count < 9) prepared.separators[prepared.count-1] = cursor;
+        if (prepared.count < maximum) prepared.separators[prepared.count-1] = cursor;
         first = cursor+1; break;
       case argument_action::reject:
         output.problem = context.token_at(cursor).source; return status::native_error;
@@ -4155,6 +4206,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_local_domain_checkpoint:
     case object_query::rs_local_domain_restore:
     case object_query::rs_local_domain_query:
+    case object_query::rs_local_domain_experiment:
       return local_domain_command_signature(query);
     case object_query::rs_part_bank_carrier:return "expected rs_part_bank_carrier(OUT, BANK)";
     case object_query::rs_spr_begin:return "expected rs_spr_begin(SESSION, CARRIER, CUT_BATCH)";

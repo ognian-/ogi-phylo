@@ -1117,7 +1117,8 @@ rs_local_spr_outcome workspace::create_rs_locus_trajectory_observed(const char* 
   if(limits.domain!=rs_locus_search_domain::child_slot&&!whole){
     fail(err,errc::invalid_graph,0,"RS locus trajectory domain is invalid");return unavailable(stop::invalid);
   }
-  if((limits.endpoint_storage!=rs_locus_endpoint_storage::eager_whole&&
+  if(limits.experiment!=rs_locus_experiment_kind::legacy||
+     (limits.endpoint_storage!=rs_locus_endpoint_storage::eager_whole&&
       limits.endpoint_storage!=rs_locus_endpoint_storage::owned_local)||
      (!whole&&limits.endpoint_storage!=rs_locus_endpoint_storage::eager_whole)){
     fail(err,errc::invalid_graph,0,"RS trajectory endpoint storage policy is invalid for this domain");

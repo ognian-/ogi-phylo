@@ -720,6 +720,8 @@ bool rs_local_domain::restore(const char* path,rs_local_domain_budgets budgets,c
     wire cursor{work,phase::epoch,sections[epoch_section]};
     if(!epoch_payload(cursor,staged->cursor,h.leaves,kernel)||!exact_allowances(h,staged->cursor,err)||
        !checked_summaries(h,staged->cursor,work))return false;
+    if(h.version==legacy_version&&staged->cursor.policy.experiment!=rs_locus_experiment_kind::legacy)
+      return fail(err,errc::malformed,0,"legacy local archive cannot contain a moderate epoch");
     if(!work.take(1,phase::epoch))return false;
     if(staged->model.leaves!=h.leaves||staged->model.sites!=h.sites||staged->model.classes!=h.classes)
       return fail(err,errc::malformed,0,"local archive model dimensions differ from its freshly verified carrier");

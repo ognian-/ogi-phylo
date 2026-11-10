@@ -2,6 +2,7 @@
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_locus_trajectory_internal.hpp"
+#include "rs_local_experiment_internal.hpp"
 #include "native_writer_internal.hpp"
 #include <string.h>
 
@@ -66,6 +67,54 @@ struct persistence_observation {
   resident_rs_local_persistence_report& report;memory_budget* providers[5];
   ~persistence_observation(){for(unsigned i=0;i<5;++i)if(providers[i])report.temporary[i]=observe(*providers[i]);}
 };
+bool map_experiment_preorder(const rs_fold& carrier,const detail::conditional_preorder_spec* input,size_t count,
+    memory_budget& query,buffer<rs_conditional_port_spec>& mapped,rs_context_detail::meter& work) noexcept {
+  if(!count)return work.take(0);
+  if(!input)return fail(work.err,errc::invalid_graph,0,"local experiment PLAN is absent");
+  const auto nodes=carrier.node_count();
+  if(!nodes||nodes>__SIZE_MAX__/sizeof(uint64_t)||count>__SIZE_MAX__/sizeof(rs_conditional_port_spec))
+    return fail(work.err,errc::resource_limit,count,"local experiment PLAN mapping exceeds address space");
+  buffer<uint64_t> preorder{query,true},pending{query,true};
+  if(!work.take()||!preorder.reserve(size_t(nodes),work.err)||!pending.reserve(size_t(nodes),work.err)||
+     !mapped.reserve(count,work.err))return false;
+  const auto push=[&](uint64_t id) noexcept {
+    if(!work.take()||!pending.push(id,work.err))return false;
+    query.note_copy(sizeof(uint64_t));return true;
+  };
+  if(!push(carrier.root()))return false;
+  while(!pending.empty()){
+    if(!work.take())return false;
+    const auto id=pending[pending.size()-1];pending.pop();const auto* node=carrier.node(id);
+    if(!node||preorder.size()>=nodes)return fail(work.err,errc::invalid_graph,id,"local experiment PLAN carrier walk is invalid");
+    if(!preorder.push(id,work.err))return false;
+    query.note_copy(sizeof(uint64_t));
+    if(node->logical_leaf==none){
+      if(!work.take())return false;
+      if(node->partition_count!=1)return fail(work.err,errc::unsupported,id,"local experiment PLAN needs fixed binary forms");
+      const auto* part=carrier.partition(node->partitions_begin);
+      if(!part||part->slot_count!=2)return fail(work.err,errc::unsupported,id,"local experiment PLAN needs binary partitions");
+      uint64_t children[2]{};
+      for(unsigned side=0;side<2;++side){
+        if(!work.take())return false;
+        const auto* slot=carrier.slot(part->slots_begin+side);
+        if(!slot||slot->alternative_count!=1)return fail(work.err,errc::unsupported,id,"local experiment PLAN source has choices");
+        children[side]=carrier.alternative(slot->alternatives_begin);
+        if(children[side]>=id||!carrier.node(children[side]))
+          return fail(work.err,errc::invalid_graph,id,"local experiment PLAN child order is invalid");
+      }
+      if(!push(children[1])||!push(children[0]))return false;
+    }
+  }
+  if(preorder.size()!=nodes)return fail(work.err,errc::invalid_graph,preorder.size(),"local experiment PLAN carrier coverage differs");
+  for(size_t i=0;i<count;++i){
+    if(!work.take())return false;
+    if(input[i].preorder>=preorder.size()||uint64_t(input[i].role)>1)
+      return fail(work.err,errc::invalid_graph,input[i].preorder,"local experiment PLAN preorder or role is invalid");
+    if(!mapped.push({preorder[size_t(input[i].preorder)],input[i].role},work.err))return false;
+    query.note_copy(sizeof(rs_conditional_port_spec));
+  }
+  return work.take(0);
+}
 }
 
 struct workspace::rs_local_domain_owner {
@@ -120,6 +169,174 @@ bool workspace::lookup_rs_local_domain(const char* name,rs_local_domain_handle& 
 }
 bool workspace::inspect_rs_local_domain(rs_local_domain_handle handle,resident_rs_local_domain_report& report,error& err) const noexcept {
   report={};return valid_rs_local_domain(handle,err)&&describe_rs_local_domain(report,err);
+}
+bool workspace::inspect_rs_local_domain_policy(rs_local_domain_handle handle,rs_locus_trajectory_limits& policy,
+    rs_local_experiment_geometry& geometry,error& err) const noexcept {
+  policy={};geometry={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_policy(policy,geometry,err);
+}
+
+bool workspace::begin_rs_local_experiment(const char* name,const char* pb_path,const rs_conditional_port_spec* plan,
+    size_t plan_count,rs_chart_band band,uint64_t primary_cut,uint64_t seed,rs_locus_trajectory_limits policy,
+    rs_local_domain_allowances allowances,rs_local_domain_handle& result,resident_rs_local_domain_report& report,error& err) noexcept {
+  return begin_rs_local_experiment_impl(name,pb_path,plan,nullptr,plan_count,band,primary_cut,seed,policy,allowances,result,report,err);
+}
+bool workspace::begin_rs_local_experiment_preorder(const char* name,const char* pb_path,
+    const detail::conditional_preorder_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary_cut,
+    uint64_t seed,rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_handle& result,
+    resident_rs_local_domain_report& report,error& err) noexcept {
+  return begin_rs_local_experiment_impl(name,pb_path,nullptr,plan,plan_count,band,primary_cut,seed,policy,allowances,result,report,err);
+}
+bool workspace::begin_rs_local_experiment_impl(const char* name,const char* pb_path,const rs_conditional_port_spec* plan,
+    const detail::conditional_preorder_spec* preorder_plan,size_t plan_count,rs_chart_band band,uint64_t primary_cut,
+    uint64_t seed,rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_handle& result,
+    resident_rs_local_domain_report& report,error& err) noexcept {
+  report={};result={};report.domain.allowances=allowances;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  const auto entry_work=allowances.work_spent,entry_persistence=allowances.persistence_spent;
+  if(local_domain_)return fail(err,errc::invalid_graph,0,"a workspace local domain already exists");
+  if(local_domain_generation_==none)return fail(err,errc::overflow,0,"workspace local domain generation exhausted");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
+  if(!pb_path||!*pb_path||!strcmp(pb_path,"-"))return fail(err,errc::malformed,0,"local experiment needs a nonempty native PB path");
+  size_t path_size{};while(path_size<4096&&pb_path[path_size])++path_size;
+  if(path_size==4096)return fail(err,errc::resource_limit,0,"local experiment PB path exceeds4095 bytes");
+  if((plan&&preorder_plan)||(plan_count&&!plan&&!preorder_plan))
+    return fail(err,errc::invalid_graph,0,"local experiment needs one explicit PLAN representation");
+  if(policy.experiment!=rs_locus_experiment_kind::moderate)
+    return fail(err,errc::unsupported,0,"workspace experiment requires explicit moderate policy");
+  if(!allowances.work_limit||allowances.work_limit>600000000000ULL||allowances.work_spent>allowances.work_limit||
+     !allowances.persistence_limit||allowances.persistence_limit>600000000000ULL||allowances.persistence_spent>allowances.persistence_limit)
+    return fail(err,errc::invalid_graph,0,"workspace experiment needs explicit cumulative W/P allowances");
+  clamp_kernel(policy.search.local.kernel,options_);
+  if(policy.search.local.max_nodes>options_.max_search_nodes)policy.search.local.max_nodes=options_.max_search_nodes;
+  if(policy.whole.max_leaves>options_.max_search_leaves)policy.whole.max_leaves=options_.max_search_leaves;
+  rs_local_experiment_geometry geometry{};
+  if(!rs_local_contributor_detail::policy_geometry(policy,geometry,err))return false;
+  uint64_t extra{},transient{},reservation{};
+  if(!role_reservation(options_,extra,err)||!persistence_reservation(options_,transient,err)||!add(extra,transient,err)||
+     !checked_add(reserved_bytes(),extra,reservation))
+    return err.code!=errc::none?false:fail(err,errc::overflow,0,"workspace experiment overlap reservation overflows");
+  report.reserved_bytes=reservation;if(!admission(extra,false,err))return false;
+  rs_local_domain_owner* staged{};if(!allocate_rs_local_domain_owner(name,staged,err))return false;
+  report.attempted=true;
+  memory_budget writer{native_detail::writer_budget_bytes},reload_graph{options_.working_bytes},
+    reload_fold{options_.working_bytes},io{options_.score_bytes};
+  const auto owned=budgets(*staged);
+  const load_options output{.memory=owned.primary,.storage=options_.storage,.workers=1,
+    .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{policy.search.local.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  policy.search.local.kernel.cancellation=cancellation.get_token();
+  rs_context_limits persistence_limits{.work={options_.max_node_site_work},.max_classes=options_.max_active_sites,
+    .tile_classes=options_.tile_sites,.cancellation=cancellation.get_token()};
+  const auto persistence_available=allowances.persistence_limit-allowances.persistence_spent;
+  if(persistence_limits.work.max_work>persistence_available)persistence_limits.work.max_work=persistence_available;
+  uint64_t persistence_work{};bool cancelled{};
+  rs_context_detail::meter persistence{persistence_limits,persistence_work,cancelled,err};
+  const auto observe_prefix=[&]() noexcept {
+    allowances.persistence_spent=entry_persistence+persistence_work;
+    report.domain.allowances=allowances;report.experiment_persistence_work=persistence_work;
+  };
+  const auto take_p=[&](uint64_t amount=1) noexcept {
+    const bool taken=persistence.take(amount);observe_prefix();return taken;
+  };
+  const auto absorb_p=[&](uint64_t amount) noexcept {
+    if(persistence_work>persistence_limits.work.max_work||amount>persistence_limits.work.max_work-persistence_work)
+      return fail(err,errc::overflow,persistence_work,"local experiment native preparation exceeded admitted P");
+    persistence_work+=amount;observe_prefix();return true;
+  };
+  const auto p_remaining=[&]() noexcept {return persistence_limits.work.max_work-persistence_work;};
+  const bool begun=[&]() noexcept {
+    rs_fold carrier;
+    {
+      input_source input;
+      if(!take_p())return false;
+      report.experiment_input_opened=input.open(pb_path,options_.input,io,err);
+      report.experiment_input=input.metrics();
+      if(!report.experiment_input_opened||!take_p(0))return false;
+      graph loaded{};auto graph_options=output;graph_options.memory=&reload_graph;
+      graph_options.native_clade_cancellation=cancellation.get_token();
+      if(!take_p())return false;
+      report.native_clade_repair_limit=p_remaining();graph_options.max_native_clade_work=report.native_clade_repair_limit;
+      report.experiment_loaded=load_native(input.view(),graph_options,loaded,err);
+      report.native_clade_repair_work=loaded.metrics.native_clade_repair_work;
+      if(!report.experiment_loaded||!take_p(0)||!take_p())return false;
+      report.experiment_finalized=finalize_graph(loaded,graph_options,err);
+      if(!report.experiment_finalized||!take_p(0)||!take_p())return false;
+      auto observation_options=output;observation_options.memory=owned.observations;
+      const bool prepared=carrier.initialize_checkpoint(loaded,observation_options,rs_normalization::explicit_binary,
+        {p_remaining()},report.experiment_preparation,err);
+      if(!absorb_p(report.experiment_preparation.work)||!prepared||!take_p(0))return false;
+    }
+    // Native graph/file owners have drained; only this call's source wrapper
+    // and the new OBSERVATIONS backing remain until conversion transfers pins.
+    if(carrier.node_count()>policy.search.local.max_nodes)
+      return fail(err,errc::resource_limit,carrier.node_count(),"local experiment carrier exceeds held source-node policy");
+    if(carrier.observations().class_count()>policy.search.local.kernel.max_classes)
+      return fail(err,errc::resource_limit,carrier.observations().class_count(),"local experiment observations exceed held class policy");
+    if(plan_count>carrier.node_count())return fail(err,errc::invalid_graph,plan_count,"local experiment PLAN exceeds current carrier geometry");
+    if(!take_p())return false;
+    const bool scored=carrier.score({p_remaining()},report.experiment_verification,err,owned.scratch);
+    if(!absorb_p(report.experiment_verification.work)||!scored||!take_p(0))return false;
+    buffer<rs_conditional_port_spec> mapped{*owned.scratch,true};const auto* selected=plan;
+    if(preorder_plan){
+      auto limits=policy.search.local.kernel;const auto remaining=allowances.work_limit-allowances.work_spent;
+      if(limits.work.max_work>remaining)limits.work.max_work=remaining;
+      uint64_t mapping_work{};bool mapping_cancelled{};
+      rs_context_detail::meter mapping{limits,mapping_work,mapping_cancelled,err};
+      const bool mapped_plan=map_experiment_preorder(carrier,preorder_plan,plan_count,*owned.scratch,mapped,mapping);
+      cancelled|=mapping_cancelled;report.experiment_plan_work=mapping_work;
+      if(mapping_work>remaining)return fail(err,errc::overflow,mapping_work,"local experiment PLAN mapping exceeded W");
+      allowances.work_spent+=mapping_work;observe_prefix();
+      if(!mapped_plan)return false;
+      selected=mapped.data();
+    }
+    const auto before_native=allowances;rs_local_domain_metrics initialized{};
+    const bool converted=staged->value.initialize_experiment(carrier,selected,plan_count,band,primary_cut,nullptr,0,
+      seed,policy,allowances,owned,output,initialized,err);
+    // Empty native entry-guard failures have no additional debit. Admitted
+    // failures carry the initializer's complete actual bootstrap prefix.
+    if(!initialized.allowances.work_limit)initialized.allowances=before_native;
+    report.domain=initialized;
+    if(initialized.allowances.work_limit!=before_native.work_limit||initialized.allowances.persistence_limit!=before_native.persistence_limit||
+       initialized.allowances.work_spent<before_native.work_spent||initialized.allowances.work_spent>before_native.work_limit||
+       initialized.allowances.persistence_spent!=before_native.persistence_spent)
+      return fail(err,errc::invalid_graph,0,"local experiment initializer returned inconsistent allowances");
+    allowances=initialized.allowances;cancelled|=initialized.cancelled;
+    if(!converted||!take_p(0))return false;
+    return true;
+  }();
+  // All borrowed file/graph/source/PLAN wrappers have retired at this boundary.
+  observe_prefix();report.domain.work=allowances.work_spent-entry_work;observe_roles(*staged,report);
+  memory_budget* temporary[]{&writer,&reload_graph,&reload_fold,owned.scratch,&io};
+  for(unsigned i=0;i<5;++i)report.experiment_temporary[i]=observe(*temporary[i]);
+  bool drained=true;
+  for(unsigned i=0;i<5;++i)if(temporary[i]->current()){
+    drained=false;
+    if(err.code==errc::none)fail(err,errc::invalid_graph,i,"local experiment temporary provider did not drain");
+  }
+  uint64_t copies{};bool copies_ok=true;
+  for(const auto* provider:staged->providers)if(provider&&!add(copies,provider->budget.tracked_copy_bytes(),err)){
+    copies_ok=false;break;
+  }
+  if(copies_ok)copies_ok=add(copies,writer.tracked_copy_bytes(),err)&&add(copies,reload_graph.tracked_copy_bytes(),err)&&
+    add(copies,reload_fold.tracked_copy_bytes(),err)&&add(copies,io.tracked_copy_bytes(),err);
+  report.experiment_copy_bytes=copies;report.cancelled=cancelled||cancellation.stop_requested();
+  if(!begun||!copies_ok||!drained||report.cancelled){
+    if(begun&&copies_ok&&drained&&report.cancelled&&err.code==errc::none)
+      fail(err,errc::resource_limit,report.domain.allowances.work_spent,"workspace experiment cancelled before publication");
+    staged->~rs_local_domain_owner();memory_->deallocate(staged);
+    memory_budget* retained_roles[]{owned.controller,owned.domain,owned.observations,owned.context,
+      owned.local_owner,owned.scratch,owned.primary,owned.alternate};
+    for(unsigned i=0;i<8;++i)report.budgets[i]=observe(*retained_roles[i]);
+    for(unsigned i=0;i<5;++i)report.experiment_temporary[i]=observe(*temporary[i]);
+    reclaim_rs_budgets();
+    report.domain.domain_current_bytes=report.budgets[domain].current_bytes;
+    report.domain.controller_current_bytes=report.budgets[controller].current_bytes;
+    report.domain.outcome=rs_local_spr_outcome::unavailable;report.domain.stop_error=err;
+    report.domain.cancelled=report.cancelled;
+    report.domain.ready=report.domain.retained=report.domain.published=false;return false;
+  }
+  local_domain_=staged;result={local_domain_generation_,this};report.handle=result;
+  report.reserved_bytes=reservation;report.published=report.domain.published=true;return true;
 }
 
 bool workspace::begin_rs_local_domain(const char* name,rs_conditional_chart_builder_handle builder,rs_fold_handle source,

@@ -1,4 +1,5 @@
 #include "rs_local_contributor_domain_internal.hpp"
+#include "rs_local_experiment_internal.hpp"
 #include "rs_local_contributor_search.hpp"
 #include "rs_local_endpoint_context_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
@@ -118,7 +119,16 @@ bool rs_local_domain::initialize(const rs_conditional_chart_builder& legacy,cons
     uint64_t primary_cut,const uint64_t* protected_cuts,size_t protected_count,uint64_t seed,
     rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
     const load_options& output,rs_local_domain_metrics& report,error& err) noexcept {
+  return initialize_selected(false,legacy,carrier,primary_cut,protected_cuts,protected_count,seed,
+    policy,allowances,budgets,output,report,err);
+}
+bool rs_local_domain::initialize_selected(bool experiment,const rs_conditional_chart_builder& legacy,const rs_fold& carrier,
+    uint64_t primary_cut,const uint64_t* protected_cuts,size_t protected_count,uint64_t seed,
+    rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
+    const load_options& output,rs_local_domain_metrics& report,error& err) noexcept {
   report={};
+  if(policy.experiment!=(experiment?rs_locus_experiment_kind::moderate:rs_locus_experiment_kind::legacy))
+    return fail(err,errc::unsupported,0,"local experiment policy requires its named initializer");
   if(!rs_local_domain_access::generation_available(*this,err))return false;
   if(data_||(!protected_cuts&&protected_count)||!rs_local_domain_access::valid_budgets(budgets,output,err))
     return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local domain destination or protection span is invalid");
@@ -289,6 +299,10 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       rs_local_spr problem;rs_local_spr_preparation_metrics preparation{};auto search=policy.search;
       search.local.kernel=limits_for(round_reserve);
       search.local.max_trials-=s.cursor.moves;
+      if(policy.experiment==rs_locus_experiment_kind::moderate){uint64_t bounded_trials{};
+        if(!take(1,round_reserve)||!local::trial_bound(policy,selection.size(),bounded_trials,err))return false;
+        if(search.local.max_trials>bounded_trials)search.local.max_trials=bounded_trials;
+      }
       const bool ready=problem.initialize_protected(context,protected_cuts.data(),protected_cuts.size(),
         *s.budgets.local_owner,*s.budgets.scratch,search.local,preparation,err);
       if(!absorb(preparation.work)||!ready)return false;

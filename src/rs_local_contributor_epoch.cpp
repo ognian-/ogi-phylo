@@ -1,11 +1,11 @@
 #include "rs_local_contributor_epoch.hpp"
+#include "rs_local_experiment_internal.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
 namespace {
 constexpr uint64_t maximum_work=600000000000ULL;
-constexpr uint64_t maximum_loci=16,maximum_leaves=100;
-constexpr uint64_t maximum_trials=12672320,maximum_moves=39601;
-constexpr uint64_t epoch_version=1,fixed_header_words=35;
+constexpr uint64_t maximum_loci=16;
+constexpr uint64_t epoch_version=1,moderate_epoch_version=2,fixed_header_words=35;
 constexpr uint64_t allocation_header_bytes=2*sizeof(uint64_t);
 
 bool add(uint64_t& destination,uint64_t amount,error& err) noexcept {
@@ -13,17 +13,7 @@ bool add(uint64_t& destination,uint64_t amount,error& err) noexcept {
     fail(err,errc::overflow,0,"local epoch accounting overflows");
 }
 bool policy_valid(const rs_locus_trajectory_limits& policy,error& err) noexcept {
-  const auto& search=policy.search;const auto& local=search.local;
-  if(!policy.max_loci||policy.max_loci>maximum_loci||policy.domain!=rs_locus_search_domain::whole_locus||
-     policy.endpoint_storage!=rs_locus_endpoint_storage::owned_local||policy.whole.min_leaves<3||
-     policy.whole.min_leaves>policy.whole.max_leaves||policy.whole.max_leaves>maximum_leaves||
-     !policy.whole.retain_per_locus||policy.whole.retain_per_locus>2||!search.starts||search.starts>10||
-     !search.max_sweeps||search.max_sweeps>3||search.perturbations>1||search.max_keys>128||
-     search.max_donors>16||!local.max_nodes||local.max_moves>maximum_moves||local.max_trials>maximum_trials||
-     !local.workers||local.workers>4||!local.kernel.work.max_work||!local.kernel.max_classes||
-     !local.kernel.tile_classes||local.kernel.tile_classes>64)
-    return fail(err,errc::invalid_graph,0,"local epoch policy exceeds its bounded WHOLE route");
-  return true;
+  rs_local_experiment_geometry geometry{};return policy_geometry(policy,geometry,err);
 }
 bool allowance_valid(work_allowance value) noexcept {
   return value.limit&&value.limit<=maximum_work&&value.spent<=value.limit;
@@ -231,6 +221,10 @@ bool epoch::append(ogi::span<const uint64_t> selection,
      selection.size()>=original_leaves||genuine_starts>policy.search.starts||changed.size()>part_keys.size()||
      (changed.size()&&!changed.data)||(new_contexts&&!changed.size()))
     return fail(err,errc::invalid_graph,rows.size(),"local epoch completed locus metadata is invalid");
+  if(policy.experiment==rs_locus_experiment_kind::moderate){uint64_t per_locus{};
+    if(!work.take()||!trial_bound(policy,selection.size(),per_locus,err))return false;
+    if(scored_moves>per_locus)return fail(err,errc::invalid_graph,rows.size(),"moderate locus trials exceed its actual leaf geometry");
+  }
   if(!members_valid(selection,original_leaves,work))return false;
   uint64_t context_total=new_contexts;
   for(size_t i=0;i<rows.size();++i){ogi::span<const uint64_t> prior{};bool same{};
@@ -353,6 +347,10 @@ bool validate_epoch(const epoch& value,uint64_t original_leaves,rs_context_limit
        !view(value.history_members,row.members,members,err)||!valid_range(row.changed_parts,value.changed_parts.size()))
       return err.code!=errc::none?false:fail(err,errc::invalid_graph,r,"local epoch committed row is inconsistent");
     if(!members_valid(members,original_leaves,work))return false;
+    if(value.policy.experiment==rs_locus_experiment_kind::moderate){uint64_t per_locus{};
+      if(!work.take()||!trial_bound(value.policy,row.members.count,per_locus,err))return false;
+      if(row.moves>per_locus)return fail(err,errc::invalid_graph,r,"moderate history trials exceed its actual leaf geometry");
+    }
     for(size_t previous=0;previous<r;++previous){ogi::span<const uint64_t> prior{};bool same{};
       if(!view(value.history_members,value.rows[previous].members,prior,err)||!same_members(members,prior,work,same))return false;
       if(same)return fail(err,errc::invalid_graph,r,"local epoch committed history repeats an exact locus");
@@ -456,6 +454,7 @@ struct header {
 };
 header describe(const epoch& value) noexcept {
   header h{};h.leaves=value.original_leaves;h.policy=value.policy;h.W=value.acquisition;h.P=value.persistence;
+  h.version=value.policy.experiment==rs_locus_experiment_kind::moderate?moderate_epoch_version:epoch_version;
   h.initial_rng=value.initial_rng;h.next_rng=value.next_rng;h.moves=value.moves;h.starts=value.starts;h.adoptions=value.adoptions;
   h.count[row_count]=value.rows.size();h.count[history_count]=value.history_members.size();
   h.count[part_member_count]=value.part_members.size();h.count[change_count]=value.changed_parts.size();
@@ -490,7 +489,10 @@ struct stream {
 bool configuration(stream& io,header& h) noexcept {
   auto domain=uint64_t(h.policy.domain),storage=uint64_t(h.policy.endpoint_storage);
   uint64_t workers=h.policy.search.local.workers;
-  uint64_t* prefix[]{&h.version,&h.leaves,&h.W.limit,&h.W.spent,&h.P.limit,&h.P.spent,&h.initial_rng,
+  if(!io.number(h.version))return false;
+  if(h.version!=epoch_version&&h.version!=moderate_epoch_version)
+    return fail(io.err,errc::malformed,0,"local epoch payload version is unsupported");
+  uint64_t* prefix[]{&h.leaves,&h.W.limit,&h.W.spent,&h.P.limit,&h.P.spent,&h.initial_rng,
     &h.next_rng,&h.moves,&h.starts,&h.adoptions,&h.policy.max_loci,&domain,&storage,
     &h.policy.whole.min_leaves,&h.policy.whole.max_leaves,&h.policy.whole.retain_per_locus,
     &h.policy.search.starts,&h.policy.search.max_sweeps,&h.policy.search.perturbations,
@@ -501,13 +503,24 @@ bool configuration(stream& io,header& h) noexcept {
      !io.number(h.policy.search.local.kernel.work.max_work)||!io.number(h.policy.search.local.kernel.max_classes)||
      !io.number(h.policy.search.local.kernel.tile_classes))return false;
   for(auto& count:h.count)if(!io.number(count))return false;
+  if(h.version==moderate_epoch_version){
+    uint64_t kind=uint64_t(h.policy.experiment),batch=h.policy.search.local.cut_batch;
+    if(!io.extent(2)||!io.number(kind)||!io.number(batch))return false;
+    if(kind!=uint64_t(rs_locus_experiment_kind::moderate)||!batch||batch>8)
+      return fail(io.err,errc::malformed,0,"moderate epoch kind or batch is invalid");
+    h.policy.experiment=rs_locus_experiment_kind::moderate;h.policy.search.local.cut_batch=uint32_t(batch);
+  }else{
+    if(!io.io.reading&&(h.policy.experiment!=rs_locus_experiment_kind::legacy||h.policy.search.local.cut_batch!=1))
+      return fail(io.err,errc::invalid_graph,0,"legacy epoch cannot encode a wider experiment");
+    h.policy.experiment=rs_locus_experiment_kind::legacy;h.policy.search.local.cut_batch=1;
+  }
   if(domain!=uint64_t(rs_locus_search_domain::whole_locus)||storage!=uint64_t(rs_locus_endpoint_storage::owned_local)||workers>4)
     return fail(io.err,errc::malformed,0,"local epoch payload execution policy is invalid");
   h.policy.domain=rs_locus_search_domain(domain);h.policy.endpoint_storage=rs_locus_endpoint_storage(storage);
   h.policy.search.local.workers=uint32_t(workers);h.policy.search.local.kernel.cancellation={};return true;
 }
 bool counts_valid(const header& h,uint64_t leaves,error& err) noexcept {
-  if(h.version!=epoch_version||h.leaves!=leaves||!leaves||!allowance_valid(h.W)||!allowance_valid(h.P)||
+  if((h.version!=epoch_version&&h.version!=moderate_epoch_version)||h.leaves!=leaves||!leaves||!allowance_valid(h.W)||!allowance_valid(h.P)||
      !policy_valid(h.policy,err))return err.code!=errc::none?false:
     fail(err,errc::malformed,0,"local epoch payload header is invalid");
   uint64_t history{},changes{},part_bound{},minimum_parts{},minimum_history{},maximum_history{},actual_changes{},maximum_starts{};

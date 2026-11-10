@@ -184,7 +184,30 @@ bool start_record(wire& w,rs_local_spr_start_metrics& value) noexcept {
     &rs_local_spr_start_metrics::plateau,&rs_local_spr_start_metrics::no_eligible};
   return enumeration(w,value.stop,uint64_t(rs_local_spr_search_stop::invalid))&&record(w,value,numbers,flags);
 }
-bool search_record(wire& w,rs_local_spr_search_metrics& value) noexcept {
+constexpr uint64_t rs_local_spr_batch_metrics::* batch_fields[]{
+  &rs_local_spr_batch_metrics::requested,&rs_local_spr_batch_metrics::max_cuts_used,
+  &rs_local_spr_batch_metrics::batches_started,&rs_local_spr_batch_metrics::batches_completed,
+  &rs_local_spr_batch_metrics::freezes,&rs_local_spr_batch_metrics::cut_replays,
+  &rs_local_spr_batch_metrics::target_rows,&rs_local_spr_batch_metrics::copy_bytes,
+  &rs_local_spr_batch_metrics::metadata_capacity_bytes,&rs_local_spr_batch_metrics::subtotal_capacity_bytes};
+bool valid_batch_progress(uint32_t cut_batch,const rs_local_spr_batch_metrics& value,error& err,uint64_t at) noexcept {
+  if(cut_batch==1) {
+    for(auto field:batch_fields)if(value.*field)
+      return fail(err,errc::malformed,at,"RS local legacy archive has batch diagnostics");
+    return true;
+  }
+  return (cut_batch>=2&&cut_batch<=8&&(!value.requested||value.requested==cut_batch)&&
+      value.max_cuts_used<=cut_batch&&value.batches_completed<=value.batches_started)||
+    fail(err,errc::malformed,at,"RS local archive batch progress is invalid");
+}
+bool batch_record(wire& w,rs_local_spr_batch_metrics& value,uint64_t version) noexcept {
+  // Legacy bytes carry no batch extension or reconstructible batch counters.
+  if(version==1){if(w.reading)value={};return true;}
+  if(!w.same(10))return false;
+  for(auto field:batch_fields)if(!w.integer(value.*field))return false;
+  return true;
+}
+bool search_record(wire& w,rs_local_spr_search_metrics& value,uint64_t version) noexcept {
   constexpr uint64_t rs_local_spr_search_metrics::* numbers[]{
     &rs_local_spr_search_metrics::initial_rng_state,&rs_local_spr_search_metrics::attempted_rng_state,&rs_local_spr_search_metrics::next_rng_state,
     &rs_local_spr_search_metrics::rng_draws,&rs_local_spr_search_metrics::starts_attempted,&rs_local_spr_search_metrics::starts_finished,
@@ -206,7 +229,7 @@ bool search_record(wire& w,rs_local_spr_search_metrics& value) noexcept {
      !pattern_record(w,value.patterns)||!score_record(w,value.seed_verification)||
      !protection_record(w,value.protection)||!execution_record(w,value.execution))return false;
   for(auto& row:value.start)if(!start_record(w,row))return false;
-  return true;
+  return batch_record(w,value.batch,version);
 }
 bool context_record(wire& w,rs_context_metrics& value) noexcept {
   constexpr uint64_t rs_context_metrics::* numbers[]{&rs_context_metrics::cut,&rs_context_metrics::parent,&rs_context_metrics::part_leaves,
@@ -226,25 +249,28 @@ bool preparation_record(wire& w,rs_local_spr_preparation_metrics& value) noexcep
   return enumeration(w,value.status,uint64_t(rs_status::unsupported))&&record(w,value,numbers,flags)&&
     pattern_record(w,value.patterns)&&protection_record(w,value.protection);
 }
-bool limits_record(wire& w,rs_local_spr_search_limits& value) noexcept {
-  auto& local=value.local;uint64_t workers=local.workers,factor=local.factor_invariant_patterns;
+bool limits_record(wire& w,rs_local_spr_search_limits& value,uint64_t version) noexcept {
+  auto& local=value.local;uint64_t workers=local.workers,factor=local.factor_invariant_patterns,
+    batch=(w.reading&&version==1)?1:local.cut_batch;
   uint64_t* values[]{&local.kernel.work.max_work,&local.kernel.max_classes,&local.kernel.tile_classes,&local.max_nodes,&local.max_moves,
     &local.max_trials,&workers,&factor,&value.starts,&value.max_sweeps,&value.perturbations,&value.max_keys,&value.max_donors};
-  if(!w.same(13))return false;
+  if(!w.same(version==1?13:14))return false;
   for(auto* field:values)if(!w.integer(*field))return false;
+  if(version==2&&!w.integer(batch))return false;
   if(!workers||workers>64||factor>1||!local.kernel.tile_classes||local.kernel.tile_classes>64||
      !local.kernel.max_classes||!value.starts||value.starts>16||!value.max_sweeps||value.max_sweeps>64||
-     value.perturbations>64||value.max_donors>16)
+     value.perturbations>64||value.max_donors>16||(version==1?batch!=1:batch<2||batch>8))
     return fail(w.meter.err,errc::malformed,w.at(),"RS local archive search limits are invalid");
-  if(w.reading){local.workers=uint32_t(workers);local.factor_invariant_patterns=factor;local.kernel.cancellation={};}
+  if(w.reading){local.workers=uint32_t(workers);local.factor_invariant_patterns=factor;
+    local.cut_batch=uint32_t(batch);local.kernel.cancellation={};}
   return true;
 }
-bool session_record(wire& w,rs_local_spr_session_metrics& value) noexcept {
+bool session_record(wire& w,rs_local_spr_session_metrics& value,uint64_t version) noexcept {
   if(!enumeration(w,value.phase,uint64_t(rs_local_spr_session_phase::invalid))||
      !w.integer(value.setup_work)||!w.integer(value.clone_work)||!w.integer(value.copy_bytes)||!w.integer(value.advances)||
-     !limits_record(w,value.limits)||!context_record(w,value.context)||!preparation_record(w,value.preparation)||
-     !search_record(w,value.search))return false;
-  return true;
+     !limits_record(w,value.limits,version)||!context_record(w,value.context)||!preparation_record(w,value.preparation)||
+     !search_record(w,value.search,version))return false;
+  return valid_batch_progress(value.limits.local.cut_batch,value.search.batch,w.meter.err,w.at());
 }
 struct archive_state {
   rs_local_spr_session_metrics progress{};
@@ -314,13 +340,17 @@ bool observation_record(wire& w,const rs_fold& source) noexcept {
   return rs_chart_identity_detail::observation_snapshot(binding,source,true);
 }
 bool archive_record(wire& w,archive_state& s,const rs_fold& basis) noexcept {
-  auto bytes=byte_view{signature,sizeof signature};if(!w.bytes(bytes)||!w.same(1)||!w.same(1))return false;
+  uint64_t version=w.reading?0:(s.progress.limits.local.cut_batch==1?1:2);
+  auto bytes=byte_view{signature,sizeof signature};if(!w.bytes(bytes)||!w.integer(version))return false;
+  if(version!=1&&version!=2)
+    return fail(w.meter.err,errc::malformed,w.at()-8,"RS local archive version is unsupported");
+  if(!w.same(1))return false;
   // Restore is admitted against the caller's exact persistent provider and
   // output limits before archive-derived array counts can allocate storage.
   for(auto limit:s.providers)if(!w.same(limit))return false;
   if(!w.same(s.storage)||!w.same(s.force_collisions)||!w.same(s.max_nodes)||!w.same(s.max_edges)||
      !enumeration(w,s.policy,uint64_t(rs_resolution::fixed_binary))||
-     !enumeration(w,s.normalization,uint64_t(rs_normalization::explicit_binary))||!session_record(w,s.progress)||
+     !enumeration(w,s.normalization,uint64_t(rs_normalization::explicit_binary))||!session_record(w,s.progress,version)||
      !w.integer(s.cut)||!w.integer(s.next_start)||!w.integer(s.rng)||!w.integer(s.draws)||!w.integer(s.key_words)||
      !w.integer(s.engine_work_limit)||!w.integer(s.working_total)||!w.integer(s.working_ua))return false;
   uint64_t capped=s.capped;if(!w.integer(capped))return false;
@@ -509,6 +539,7 @@ bool add_sum(uint64_t& value,uint64_t amount,persistence_meter& m) noexcept {
 bool validate_boundary(const archive_state& saved,const rs_fold& basis,memory_budget& io,persistence_meter& m) noexcept {
   const auto& p=saved.progress;const auto& r=p.search;const auto& l=p.limits;const auto& preparation=p.preparation;
   const auto& pattern=preparation.patterns;uint64_t classes{},words{},phases{},total{};
+  if(!valid_batch_progress(l.local.cut_batch,r.batch,m.err,0))return false;
   if((p.phase!=rs_local_spr_session_phase::paused&&p.phase!=rs_local_spr_session_phase::complete)||!saved.next_start||
      !p.advances||saved.next_start>l.starts||r.starts_attempted!=saved.next_start||r.starts_finished!=saved.next_start||
      r.cancelled||!r.prepared||!r.retained||r.stop_error.code!=errc::none||!r.seed_verification.completed||

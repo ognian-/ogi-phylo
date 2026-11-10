@@ -247,9 +247,21 @@ struct resident_rs_share_report {
 // once in aggregate inventory, including empty roles reserved by the owner.
 struct resident_rs_local_domain_report {
   rs_local_domain_handle handle{};rs_fold_handle source{},result{};
+  // Experiment begin reports the full new-W delta in domain.work, including
+  // PLAN mapping. Later native inspection retains its own last-event WORK.
   rs_conditional_chart_builder_handle builder{};rs_local_domain_metrics domain{};
   resident_sample_budget budgets[8]{};
   uint64_t source_preparation_work{},reserved_bytes{},total_ns{};
+  input_metrics experiment_input{};
+  rs_fold_metrics experiment_preparation{};rs_score_metrics experiment_verification{};
+  // Writer, reload graph, reload fold, held SCRATCH alias and IO. The alias
+  // at index3 adds no reservation or second provider/copy charge.
+  resident_sample_budget experiment_temporary[5]{};
+  // P includes loader/finalizer phase boundaries and actual checkpoint/score
+  // WORK. Native clade repair has its own separately bounded counter.
+  uint64_t experiment_persistence_work{},experiment_plan_work{},experiment_copy_bytes{};
+  uint64_t native_clade_repair_work{},native_clade_repair_limit{};
+  bool experiment_input_opened{},experiment_loaded{},experiment_finalized{};
   bool attempted{},published{},cancelled{};
 };
 struct resident_rs_local_persistence_report {
@@ -3048,6 +3060,10 @@ class workspace {
   void clear_rs_local_domain() noexcept;
   bool allocate_rs_local_domain_owner(const char*,rs_local_domain_owner*&,error&) noexcept;
   bool describe_rs_local_domain(resident_rs_local_domain_report&,error&) const noexcept;
+  bool begin_rs_local_experiment_impl(const char*,const char*,const rs_conditional_port_spec*,
+      const detail::conditional_preorder_spec*,size_t,rs_chart_band,uint64_t primary,uint64_t seed,
+      rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
+      resident_rs_local_domain_report&,error&) noexcept;
   bool prepare_rs_local_domain_source(rs_conditional_chart_builder_handle,rs_fold_handle,
       const rs_conditional_chart_builder*&,const rs_fold*&,uint64_t& primary_cut,buffer<uint64_t>& protected_cuts,
       memory_budget& query,rs_context_limits& kernel,uint64_t max_operation_work,uint64_t& work,bool& cancelled,error&) const noexcept;
@@ -3583,6 +3599,17 @@ class workspace {
   bool begin_rs_local_domain(const char*,rs_conditional_chart_builder_handle,rs_fold_handle,uint64_t seed,
       rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
       resident_rs_local_domain_report&,error&) noexcept;
+  // A separately admitted moderate experiment, bootstrapped from a fixed PB.
+  // PRIMARY is an actual freshly loaded carrier node ID, never a preorder.
+  bool begin_rs_local_experiment(const char* name,const char* pb_path,const rs_conditional_port_spec* plan,
+      size_t plan_count,rs_chart_band band,uint64_t primary,uint64_t seed,rs_locus_trajectory_limits policy,
+      rs_local_domain_allowances,rs_local_domain_handle&,resident_rs_local_domain_report&,error&) noexcept;
+  bool begin_rs_local_experiment_preorder(const char* name,const char* pb_path,
+      const detail::conditional_preorder_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary,
+      uint64_t seed,rs_locus_trajectory_limits policy,rs_local_domain_allowances,rs_local_domain_handle&,
+      resident_rs_local_domain_report&,error&) noexcept;
+  bool inspect_rs_local_domain_policy(rs_local_domain_handle,rs_locus_trajectory_limits&,
+      rs_local_experiment_geometry&,error&) const noexcept;
   bool lookup_rs_local_domain(const char*,rs_local_domain_handle&,error&) const noexcept;
   bool inspect_rs_local_domain(rs_local_domain_handle,resident_rs_local_domain_report&,error&) const noexcept;
   rs_local_spr_outcome advance_rs_local_domain(rs_local_domain_handle,uint64_t max_loci,

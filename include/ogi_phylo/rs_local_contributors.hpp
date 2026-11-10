@@ -81,6 +81,9 @@ class rs_local_domain {
   // Outside resettable state. Zero denotes exhausted process-local generation.
   uint64_t generation_{1};
   friend struct rs_local_domain_access;
+  bool initialize_selected(bool experiment,const rs_conditional_chart_builder&,const rs_fold&,uint64_t,
+      const uint64_t*,size_t,uint64_t,rs_locus_trajectory_limits,rs_local_domain_allowances,
+      rs_local_domain_budgets,const load_options&,rs_local_domain_metrics&,error&) noexcept;
  public:
   rs_local_domain() noexcept=default;
   ~rs_local_domain();
@@ -90,6 +93,14 @@ class rs_local_domain {
       uint64_t primary_cut,const uint64_t* protected_cuts,size_t protected_count,
       uint64_t seed,rs_locus_trajectory_limits,rs_local_domain_allowances,
       rs_local_domain_budgets,const load_options&,rs_local_domain_metrics&,error&) noexcept;
+  // Fresh carrier-only language in an explicitly supplied new PLAN. PRIMARY
+  // remains proper; the old experiment is neither consumed nor reinitialized.
+  // Source/provider lifetime and alias checks match legacy conversion.
+  bool initialize_experiment(const rs_fold&,const rs_conditional_port_spec*,size_t,rs_chart_band,
+      uint64_t primary,const uint64_t* protected_cuts,size_t protected_count,uint64_t seed,
+      rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_budgets,
+      const load_options&,rs_local_domain_metrics&,error&) noexcept;
+  bool inspect_policy(rs_locus_trajectory_limits&,rs_local_experiment_geometry&,error&) const noexcept;
   // A bounded completed-locus prefix. Each committed boundary passes distinct
   // fresh round/final whole gates before publication. A failed later attempt
   // leaves that prior committed frontier usable and charges its actual work.

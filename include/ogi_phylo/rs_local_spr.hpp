@@ -22,6 +22,16 @@ struct rs_local_spr_limits {
   uint32_t workers{1};
   // Exact local response factoring. False is the full-class matched control.
   bool factor_invariant_patterns{true};
+  // One keeps the legacy cut-major route and durable v1 WORK. Opt-in1..8
+  // batches share one frozen inside tile; no partial batch score publishes.
+  uint32_t cut_batch{1};
+};
+struct rs_local_spr_batch_metrics {
+  // Payload capacities only. Provider observations include real allocation
+  // headers and overlap; target_rows counts complete target/class leases,
+  // not full-class candidates or committed scored trials.
+  uint64_t requested{},max_cuts_used{},batches_started{},batches_completed{};
+  uint64_t freezes{},cut_replays{},target_rows{},copy_bytes{},metadata_capacity_bytes{},subtotal_capacity_bytes{};
 };
 struct rs_local_spr_pattern_metrics {
   uint64_t classes{},active_classes{},invariant_classes{},constant_total{};
@@ -52,6 +62,7 @@ struct rs_local_spr_preparation_metrics {
   rs_local_spr_protection_metrics protection{};
 };
 struct rs_local_spr_score_metrics {
+  rs_local_spr_batch_metrics batch{};
   rs_local_spr_pattern_metrics patterns{};
   uint64_t active_classes_completed{};
   rs_status status{rs_status::unavailable};rs_local_spr_pair pair{};
@@ -62,6 +73,7 @@ struct rs_local_spr_score_metrics {
 };
 enum class rs_local_spr_outcome : uint8_t {unavailable,retained_incomplete,complete};
 struct rs_local_spr_metrics {
+  rs_local_spr_batch_metrics batch{};
   rs_local_spr_pattern_metrics patterns{};
   rs_local_spr_outcome outcome{rs_local_spr_outcome::unavailable};
   error stop_error{};rs_local_spr_pair selected{};

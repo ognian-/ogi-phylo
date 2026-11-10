@@ -4,6 +4,7 @@
 namespace ogi_phylo {
 enum class rs_locus_search_domain : uint8_t { child_slot,whole_locus };
 enum class rs_locus_endpoint_storage : uint8_t { eager_whole,owned_local };
+enum class rs_locus_experiment_kind : uint8_t { legacy,moderate };
 struct rs_whole_locus_policy {
   uint64_t min_leaves{13},max_leaves{100},retain_per_locus{2};
 };
@@ -19,7 +20,16 @@ struct rs_locus_trajectory_limits {
   // Existing native/default/session callers remain eager. The authored WHOLE
   // trajectory explicitly selects owned_local; child-slot mode rejects it.
   rs_locus_endpoint_storage endpoint_storage{rs_locus_endpoint_storage::eager_whole};
+  // A named fresh experiment, never a widening operation on a saved owner.
+  rs_locus_experiment_kind experiment{rs_locus_experiment_kind::legacy};
 };
+struct rs_local_experiment_geometry {
+  uint64_t local_nodes{},raw_moves{},per_locus_trials{},cumulative_trials{},maximum_history_members{};
+};
+// Exact selected moderate preset. The caller supplies budgets/initial spent
+// separately; this function grants no WORK or memory and creates no owner.
+bool rs_moderate_locus_policy(uint64_t max_loci,rs_context_limits,
+    rs_locus_trajectory_limits&,error&) noexcept;
 enum class rs_locus_trajectory_stop : uint8_t {
   none,no_eligible,locus_limit,trial_limit,donor_limit,source_limit,work_limit,
   local_limit,cancelled,invalid,final_verification

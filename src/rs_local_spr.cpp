@@ -434,6 +434,7 @@ struct rs_local_spr::state {
   bool scan(rs_local_spr_limits limits,uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,
       rs_local_spr_metrics& report,error& err,bool* trial_limited=nullptr,
       rs_local_spr_execution_detail::context* execution=nullptr) noexcept {
+    if(limits.cut_batch>1)return scan_batched(limits,best,chosen_cut,chosen_target,report,err,trial_limited,execution);
     auto& s=*this;meter work{limits.kernel,report.work,report.cancelled,err};
     return [&]() noexcept {
       for(auto cut:s.order){
@@ -488,6 +489,125 @@ struct rs_local_spr::state {
         return fail(err,errc::invalid_graph,0,"RS local SPR complete neighborhood coverage disagrees");
       return work.take(0);
     }();
+  }
+  bool scan_batched(rs_local_spr_limits limits,uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,
+      rs_local_spr_metrics& report,error& err,bool* trial_limited,
+      rs_local_spr_execution_detail::context* execution) noexcept {
+    using rs_local_spr_execution_detail::batch_cut;
+    meter work{limits.kernel,report.work,report.cancelled,err};
+    if(limits.cut_batch<2||limits.cut_batch>8)return fail(err,errc::invalid_graph,limits.cut_batch,"RS local cut batch must be1..8");
+    report.batch.requested=limits.cut_batch;
+    const auto n=tree.nodes.size();uint64_t cells{},metadata{},subtotals{},bytes{};
+    if(!checked_mul(n,limits.cut_batch,cells)||cells>__SIZE_MAX__||
+       !checked_mul(cells,2*sizeof(uint64_t)+sizeof(uint8_t),metadata)||
+       !checked_mul(limits.cut_batch,sizeof(batch_cut),bytes)||!checked_add(metadata,bytes,metadata)||
+       !checked_mul(cells,sizeof(uint64_t),subtotals))
+      return fail(err,errc::overflow,n,"RS local batch metadata extent overflows");
+    buffer<uint64_t> paths{*scratch,true},selected_targets{*scratch,true},sums{*scratch,true};
+    buffer<uint8_t> maps{*scratch,true};buffer<batch_cut> cuts{*scratch,true};
+    struct capacity_observation {
+      buffer<uint64_t>& paths;buffer<uint64_t>& targets;buffer<uint64_t>& sums;
+      buffer<uint8_t>& maps;buffer<batch_cut>& cuts;rs_local_spr_batch_metrics& out;error& err;
+      ~capacity_observation(){
+        uint64_t metadata{},subtotals{};
+        const auto add_capacity=[&](uint64_t count,uint64_t width,uint64_t& total) noexcept {
+          uint64_t bytes{};return checked_mul(count,width,bytes)&&checked_add(total,bytes,total);
+        };
+        // These diagnostics describe payload capacities, matching lane banks.
+        // Provider current/peak additionally includes allocation headers.
+        if(!add_capacity(paths.capacity(),sizeof(uint64_t),metadata)||
+           !add_capacity(targets.capacity(),sizeof(uint64_t),metadata)||
+           !add_capacity(maps.capacity(),sizeof(uint8_t),metadata)||
+           !add_capacity(cuts.capacity(),sizeof(batch_cut),metadata)||
+           !add_capacity(sums.capacity(),sizeof(uint64_t),subtotals)){
+          if(err.code==errc::none)fail(err,errc::overflow,0,"RS local batch capacity overflows");
+          return;
+        }
+        if(metadata>out.metadata_capacity_bytes)out.metadata_capacity_bytes=metadata;
+        if(subtotals>out.subtotal_capacity_bytes)out.subtotal_capacity_bytes=subtotals;
+      }
+    } capacity{paths,selected_targets,sums,maps,cuts,report.batch,err};
+    if(!work.take()||!paths.reserve(size_t(cells),err)||!selected_targets.reserve(size_t(cells),err)||
+       !maps.reserve(size_t(cells),err)||!cuts.reserve(limits.cut_batch,err)||!sums.reserve(size_t(cells),err))return false;
+    const auto copied=[&](uint64_t amount) noexcept {
+      if(!add(report.batch.copy_bytes,amount,err))return false;
+      scratch->note_copy(amount);return true;
+    };
+    size_t next{};
+    while(next<order.size()){
+      cuts.clear();paths.clear();maps.clear();selected_targets.clear();sums.clear();bool limited{};
+      while(next<order.size()&&cuts.size()<limits.cut_batch){
+        if(!work.take())return false;
+        const auto cut=order[next++];if(!cut)continue;
+        const auto count=cut_moves(cut);
+        if(!count){if(!add(report.cuts_completed,1,err))return false;continue;}
+        uint64_t pending{};
+        if(!checked_add(report.moves_scored,selected_targets.size(),pending))return fail(err,errc::overflow,cut,"RS local batch trial count overflows");
+        if(pending>=limits.max_trials){limited=true;break;}
+        const auto left=limits.max_trials-pending,admitted=count<left?count:left;
+        const auto first=selected_targets.size();
+        for(const auto target:order){
+          if(!work.take())return false;
+          if(legal(cut,target)&&selected_targets.size()-first<admitted){
+            bool allowed{};if(!this->admitted(cut,target,work,allowed))return false;
+            if(allowed){
+              if(!work.take()||!selected_targets.push(target,err)||!copied(sizeof(uint64_t)))return false;
+              if(!work.take()||!sums.push(metrics.patterns.constant_total,err)||!copied(sizeof(uint64_t)))return false;
+            }
+          }
+        }
+        if(selected_targets.size()-first!=admitted)return fail(err,errc::invalid_graph,cut,"RS local batch target count differs");
+        const auto path_first=paths.size(),map_first=maps.size();
+        for(size_t i=0;i<n;++i){if(!work.take()||!maps.push(uint8_t{0},err)||!copied(sizeof(uint8_t)))return false;}
+        auto ancestor=tree.nodes[size_t(tree.nodes[size_t(cut)].parent)].parent;
+        while(ancestor!=none){
+          if(!work.take())return false;
+          if(ancestor>=n||paths.size()-path_first>=n)return fail(err,errc::invalid_graph,cut,"RS local batch ancestor path is invalid");
+          if(!paths.push(ancestor,err)||!copied(sizeof(uint64_t)))return false;
+          if(!work.take())return false;
+          maps[map_first+size_t(ancestor)]=1;if(!copied(sizeof(uint8_t)))return false;
+          ancestor=tree.nodes[size_t(ancestor)].parent;
+        }
+        const batch_cut row{cut,first,{paths.data()+path_first,paths.size()-path_first},
+          {selected_targets.data()+first,size_t(admitted)},{maps.data()+map_first,n}};
+        if(!work.take()||!cuts.push(row,err)||!copied(sizeof(batch_cut)))return false;
+        if(admitted<count){limited=true;break;}
+      }
+      if(cuts.size()){
+        if(cuts.size()>report.batch.max_cuts_used)report.batch.max_cuts_used=cuts.size();
+        if(!add(report.batch.batches_started,1,err))return false;
+        rs_local_spr_score_metrics phase{};
+        const bool scored=[&]() noexcept {
+          const auto* source=context.carrier_view(err);if(!source)return false;
+          for(uint64_t first=0;first<pattern_count();){
+            const auto remaining=pattern_count()-first,columns=remaining<limits.kernel.tile_classes?remaining:limits.kernel.tile_classes;
+            const rs_local_spr_execution_detail::batch_plan plan{*source,context,tree,{cuts.data(),cuts.size()},
+              first,columns,selected_targets.size(),pattern_map(),metrics.patterns.enabled};
+            if(!rs_local_spr_execution_detail::execute_batch(execution,plan,numeric_rows(),sums,*scratch,work,phase))return false;
+            first+=columns;
+          }
+          return work.take(0);
+        }();
+        if(!add(report.tiles,phase.tiles,err)||!add(report.frozen_cells,phase.frozen_cells,err)||
+           !add(report.patched_cells,phase.patched_cells,err)||!add(report.reused_rows,phase.reused_rows,err)||
+           !rs_local_spr_execution_detail::observe_batch(report.batch,phase.batch,err)||!scored)return false;
+        if(!add(report.batch.batches_completed,1,err)||!add(report.moves_scored,selected_targets.size(),err))return false;
+        // Only full active coverage authorizes comparison; strict ties retain
+        // original cut then target order, with invariant contribution once.
+        for(const auto& row:cuts){
+          for(size_t i=0;i<row.targets.size();++i){
+            if(!work.take())return false;
+            const auto total=sums[size_t(row.target_first)+i];
+            if(total<best){best=total;chosen_cut=tree.nodes[size_t(row.cut)].source;chosen_target=tree.nodes[size_t(row.targets[i])].source;}
+          }
+          if(row.targets.size()==cut_moves(row.cut)&&!add(report.cuts_completed,1,err))return false;
+        }
+      }
+      if(limited){if(trial_limited)*trial_limited=true;return fail(err,errc::resource_limit,report.moves_scored,"RS local batch trial limit reached");}
+    }
+    if(report.moves_scored!=eligible_moves()||report.cuts_completed!=metrics.cuts)
+      return fail(err,errc::invalid_graph,0,"RS local batch neighborhood coverage differs");
+    return work.take(0);
   }
   bool adopt(const rs_materialize_detail::tree& candidate,rs_local_spr_limits limits,meter& work) noexcept {
     const auto n=tree.nodes.size(),leaves=tree.members.size();
@@ -655,7 +775,7 @@ bool rs_local_spr::initialize_selected(const rs_context& context,const uint64_t*
   const auto owned_copies=owner.tracked_copy_bytes(),scratch_copies=scratch.tracked_copy_bytes(),scratch_begin=scratch.current();
   const bool prepared=[&]() noexcept {
     if(!work.take())return false;
-    if(!limits.workers||limits.workers>64)
+    if(!limits.workers||limits.workers>64||!limits.cut_batch||limits.cut_batch>8)
       return fail(err,errc::invalid_graph,limits.workers,"RS local workers must be1..64");
     if(!context.usable())return fail(err,errc::invalid_graph,0,"RS local SPR needs a ready context");
     const auto* source=context.carrier_view(err);if(!source)return false;
@@ -942,7 +1062,7 @@ bool rs_locus_trajectory_detail::access::materialize_structural(const rs_local_s
 rs_local_spr_outcome rs_local_spr::sweep(rs_fold& destination,const load_options& output,
     rs_local_spr_limits limits,rs_local_spr_metrics& report,error& err) noexcept {
   report={};err={};
-  if(!usable()||destination.attempted_||!limits.workers||limits.workers>64){
+  if(!usable()||destination.attempted_||!limits.workers||limits.workers>64||!limits.cut_batch||limits.cut_batch>8){
     fail(err,errc::invalid_graph,0,"RS local SPR sweep needs a ready problem and fresh output");return report.outcome;
   }
   auto& s=*data_;const auto* source=s.context.carrier_view(err);if(!source)return report.outcome;
@@ -1262,7 +1382,8 @@ rs_local_spr_outcome rs_local_spr_session_detail::engine::begin(rs_local_spr& pr
   if(collection.attempted_){fail(err,errc::invalid_graph,0,"RS local endpoint collection initialized twice");return report.outcome;}
   collection.attempted_=true;
   if(!prepared.usable()||!limits.starts||limits.starts>16||!limits.max_sweeps||limits.max_sweeps>64||
-     limits.perturbations>64||limits.max_donors>16||!limits.local.workers||limits.local.workers>64){
+     limits.perturbations>64||limits.max_donors>16||!limits.local.workers||limits.local.workers>64||
+     !limits.local.cut_batch||limits.local.cut_batch>8){
     fail(err,errc::invalid_graph,0,"RS local multistart limits or prepared problem are invalid");return report.outcome;
   }
   auto& original=*prepared.data_;
@@ -1769,7 +1890,8 @@ rs_local_spr_outcome rs_local_spr_session_detail::engine::advance(uint64_t quota
         report.cancelled=report.cancelled||scan.cancelled;
         const bool counted=consume(scan.work)&&add(report.moves_scored,scan.moves_scored,err)&&
           add(row.moves_scored,scan.moves_scored,err)&&add(report.tiles,scan.tiles,err)&&add(report.frozen_cells,scan.frozen_cells,err)&&
-          add(report.patched_cells,scan.patched_cells,err)&&add(report.reused_rows,scan.reused_rows,err);
+          add(report.patched_cells,scan.patched_cells,err)&&add(report.reused_rows,scan.reused_rows,err)&&
+          rs_local_spr_execution_detail::observe_batch(report.batch,scan.batch,err);
         if(!counted||!complete){if(trial_limited)cause=rs_local_spr_search_stop::trial_limit;return stopped();}
         ++report.sweeps_completed;++row.sweeps;
       }

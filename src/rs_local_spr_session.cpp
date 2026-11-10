@@ -27,7 +27,8 @@ bool rs_local_spr_session::begin(const rs_local_spr& prepared,uint64_t seed,
   if(data_)return fail(err,errc::invalid_graph,0,"RS local session initialized twice");
   if(!providers(budgets,output,err))return false;
   if(!prepared.usable()||!limits.starts||limits.starts>16||!limits.max_sweeps||limits.max_sweeps>64||
-      limits.perturbations>64||limits.max_donors>16||!limits.local.workers||limits.local.workers>64)
+      limits.perturbations>64||limits.max_donors>16||!limits.local.workers||limits.local.workers>64||
+      !limits.local.cut_batch||limits.local.cut_batch>8)
     return fail(err,errc::invalid_graph,0,"RS local session limits or preparation are invalid");
   auto* allocation=budgets.control->allocate(sizeof(state),err);if(!allocation)return false;
   auto* staged=::new(allocation) state{budgets,output};

@@ -23,6 +23,7 @@ struct rs_local_spr_start_metrics {
   uint64_t selected_donor{__UINT64_MAX__};
 };
 struct rs_local_spr_search_metrics {
+  rs_local_spr_batch_metrics batch{};
   rs_local_spr_pattern_metrics patterns{};
   rs_local_spr_outcome outcome{rs_local_spr_outcome::unavailable};
   rs_local_spr_search_stop stop{rs_local_spr_search_stop::none};error stop_error{};
