@@ -1795,3 +1795,33 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     endif()
   endif()
 endif()
+
+# App372 independently authored batching, ownership and archive controls.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app372/batch/proposed-CMake.cmake)
+  include(tests/app372/archive/targets.fragment.cmake)
+  set_tests_properties(test_original_App372_local_batch_archive
+    test_original_App372_local_epoch_archive PROPERTIES RUN_SERIAL TRUE)
+  foreach(app372_bootstrap_case IN ITEMS native workspace frontend)
+    add_executable(test_app372_bootstrap_${app372_bootstrap_case}
+      tests/app372/bootstrap/test_${app372_bootstrap_case}.cpp)
+    target_include_directories(test_app372_bootstrap_${app372_bootstrap_case}
+      PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(test_app372_bootstrap_${app372_bootstrap_case}
+      PRIVATE ogi_larch3)
+  endforeach()
+  add_test(NAME app372_bootstrap_native COMMAND test_app372_bootstrap_native)
+  add_test(NAME app372_bootstrap_workspace COMMAND test_app372_bootstrap_workspace
+    "${CMAKE_CURRENT_BINARY_DIR}/app372-workspace-original.pb")
+  add_test(NAME app372_bootstrap_frontend COMMAND test_app372_bootstrap_frontend)
+  set_tests_properties(app372_bootstrap_native app372_bootstrap_workspace
+    app372_bootstrap_frontend PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+  if(Python3_Interpreter_FOUND AND TARGET larch3)
+    add_test(NAME app372_bootstrap_cli COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/app372/bootstrap/test_cli.py"
+      --larch3 "$<TARGET_FILE:larch3>"
+      --native-helper "$<TARGET_FILE:test_app372_bootstrap_native>"
+      --output "${CMAKE_CURRENT_BINARY_DIR}/original-app372-bootstrap-cli")
+    set_tests_properties(app372_bootstrap_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+  endif()
+endif()

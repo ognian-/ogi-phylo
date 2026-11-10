@@ -1,0 +1,110 @@
+#pragma once
+#include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/rs_local_contributors.hpp>
+#include <ogi_phylo/save_native.hpp>
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+// Independently authored literal transport. No selected implementation,
+// implementation review, emitted artifact or runtime result supplied truth.
+// Only public headers and completed App368/369/371 fixture conventions were read.
+namespace app372_bootstrap {
+using namespace ogi_phylo;
+constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20,work=4000000000ULL;
+inline const char* phase="setup";
+[[noreturn]] inline void failed(const char* what,int line){
+  std::fprintf(stderr,"App372-bootstrap:%d %s phase=%s\n",line,what,phase);std::abort();
+}
+#define CHECK372(x) do{if(!(x))::app372_bootstrap::failed(#x,__LINE__);}while(false)
+inline uint64_t plus(uint64_t a,uint64_t b){CHECK372(b<=none-a);return a+b;}
+inline uint64_t times(uint64_t a,uint64_t b){CHECK372(!a||b<=none/a);return a*b;}
+inline unsigned population(unsigned x){unsigned n{};for(;x;x>>=1)n+=x&1;return n;}
+struct node{int left{-1},right{-1},leaf{-1};};
+struct tree{std::vector<node> nodes{};unsigned leaves{};int root{-1},primary{-1};};
+inline int join(tree& t,int a,int b){CHECK372(a>=0&&b>=0&&a!=b);const auto id=int(t.nodes.size());t.nodes.push_back({a,b,-1});return id;}
+inline int balanced(tree& t,unsigned first,unsigned count){
+  CHECK372(count);if(count==1)return int(first);const auto left=count/2;
+  const auto a=balanced(t,first,left),b=balanced(t,first+left,count-left);return join(t,a,b);
+}
+inline tree make_tree(unsigned primary_leaves=101,unsigned outside_leaves=2){
+  CHECK372(primary_leaves>=2&&primary_leaves<=300&&outside_leaves>=1&&outside_leaves<=4);
+  tree t{};t.leaves=primary_leaves+outside_leaves;t.nodes.resize(t.leaves);
+  for(unsigned i=0;i<t.leaves;++i)t.nodes[i].leaf=int(i);
+  t.primary=balanced(t,0,primary_leaves);const auto outside=balanced(t,primary_leaves,outside_leaves);
+  t.root=join(t,t.primary,outside);CHECK372(t.nodes.size()==2*t.leaves-1);return t;
+}
+inline std::vector<uint64_t> members(const tree& t,int id){
+  const auto& n=t.nodes.at(size_t(id));if(n.leaf>=0)return {uint64_t(n.leaf)};
+  auto a=members(t,n.left),b=members(t,n.right);a.insert(a.end(),b.begin(),b.end());std::sort(a.begin(),a.end());
+  CHECK372(std::adjacent_find(a.begin(),a.end())==a.end());return a;
+}
+inline std::string name(unsigned leaf){char out[48]{};const auto n=std::snprintf(out,sizeof out,"App372-original-leaf-%03u",leaf);CHECK372(n>0&&size_t(n)<sizeof out);return out;}
+struct data{
+  static constexpr unsigned patterns=4;
+  std::array<uint64_t,patterns> weights{2,3,1,5};
+  uint64_t sites()const{uint64_t n{};for(auto w:weights)n=plus(n,w);return n;}
+  unsigned pattern(uint64_t site)const{for(unsigned p=0;p<patterns;++p){if(site<weights[p])return p;site-=weights[p];}failed("site in original",__LINE__);}
+  uint8_t reference(unsigned p)const{constexpr uint8_t r[]{0,1,2,3};CHECK372(p<patterns);return r[p];}
+  uint8_t mask(unsigned leaf,unsigned p)const{
+    CHECK372(p<patterns);if(p==0)return 2; // Every leaf C against reference A: UA=2.
+    if(p==1)return 15;                    // Explicit missing observations.
+    if(p==2)return uint8_t(1u<<((leaf/7)%4));
+    return leaf%3==0?uint8_t(9):leaf%3==1?uint8_t(12):uint8_t(8);
+  }
+};
+inline bool graph_for(graph& out,memory_budget& memory,const tree& t,const data& d,error& e){
+  constexpr char identity[]="App372/bootstrap-original/four-mask-columns/v1";
+  const auto sites=d.sites();uint64_t strings=plus(sites,sizeof(identity)-1),alleles{};
+  for(unsigned leaf=0;leaf<t.leaves;++leaf){strings=plus(strings,name(leaf).size());for(unsigned p=0;p<data::patterns;++p)alleles=plus(alleles,times(population(d.mask(leaf,p)),d.weights[p]));}
+  const load_options options{.memory=&memory};
+  if(!out.initialize({.nodes=t.nodes.size()+1,.edges=t.nodes.size(),.mutations=times(t.leaves,sites),.alleles=alleles,.strings=strings,.samples=t.leaves},options,e))return false;
+  for(uint64_t s=0;s<sites;++s)out.strings[s]=uint8_t("ACGT"[d.reference(d.pattern(s))]);out.reference_sequence={0,sites};
+  uint64_t at=sites;out.reference_id={at,sizeof(identity)-1};for(unsigned i=0;i<sizeof(identity)-1;++i)out.strings[at++]=uint8_t(identity[i]);
+  for(unsigned leaf=0;leaf<t.leaves;++leaf){const auto text=name(leaf);out.samples[leaf]={at,text.size()};for(auto c:text)out.strings[at++]=uint8_t(c);auto& n=out.nodes[leaf+1];n.samples_begin=leaf;n.sample_count=1;n.compat_sample_present=true;n.compat_sample=out.samples[leaf];}
+  uint64_t edge{},mutation{},allele{};
+  const auto emit=[&](uint64_t parent,int child,unsigned side){
+    auto& link=out.edges[edge];link={.source_id=int64_t(372000+edge),.parent=parent,.child=uint64_t(child)+1,.clade=side,.mutation_begin=mutation,.weight=9};++edge;
+    const auto leaf=t.nodes[size_t(child)].leaf;if(leaf<0)return;
+    for(uint64_t s=0;s<sites;++s){const auto p=d.pattern(s);const auto mask=d.mask(unsigned(leaf),p);out.mutations[mutation++]={.position=int32_t(s+1),.parent=int32_t(d.reference(p)),.reference=int32_t(d.reference(p)),.has_reference=true,.alleles_begin=allele,.allele_count=population(mask)};for(unsigned state=0;state<4;++state)if(mask&(1u<<state))out.alleles[allele++]=int32_t(state);++link.mutation_count;}
+  };
+  emit(0,t.root,0);for(size_t n=t.leaves;n<t.nodes.size();++n){emit(n+1,t.nodes[n].left,0);emit(n+1,t.nodes[n].right,1);}
+  CHECK372(at==strings&&edge==t.nodes.size()&&mutation==times(t.leaves,sites)&&allele==alleles);return finalize_graph(out,options,e);
+}
+inline void initialize(rs_fold& out,memory_budget& backing,const tree& t,const data& d){
+  memory_budget raw{64*mib};{graph g{};error e{};rs_fold_metrics m{};CHECK372(graph_for(g,raw,t,d,e)&&out.initialize(g,{.memory=&backing},rs_normalization::input_order_left_comb,{work},m,e)&&m.prepared);}CHECK372(!raw.current());
+}
+inline void write_native(const char* path,const tree& t,const data& d){memory_budget memory{64*mib};{graph g{};error e{};CHECK372(graph_for(g,memory,t,d,e)&&save_native(g,path,memory,e));}CHECK372(!memory.current());}
+inline void retire(rs_fold& f){f.~rs_fold();::new(static_cast<void*>(&f))rs_fold{};}
+inline std::vector<uint64_t> members(const rs_fold& f,uint64_t id){std::vector<uint64_t> out;auto cursor=f.begin_clade(id);uint64_t leaf{};while(f.next_clade(cursor,leaf))out.push_back(leaf);CHECK372(std::is_sorted(out.begin(),out.end())&&std::adjacent_find(out.begin(),out.end())==out.end());return out;}
+inline uint64_t cut(const rs_fold& f,const std::vector<uint64_t>& wanted){uint64_t result=none;for(uint64_t id=0;id<f.node_count();++id)if(members(f,id)==wanted){CHECK372(result==none);result=id;}CHECK372(result!=none);return result;}
+inline std::array<uint64_t,2> children(const rs_fold& f,uint64_t id){const auto* n=f.node(id);CHECK372(n&&n->logical_leaf==none&&n->partition_count==1);const auto* p=f.partition(n->partitions_begin);CHECK372(p&&p->slot_count==2);std::array<uint64_t,2> out{};for(unsigned side=0;side<2;++side){const auto* s=f.slot(p->slots_begin+side);CHECK372(s&&s->alternative_count==1);out[side]=f.alternative(s->alternatives_begin);}return out;}
+inline uint64_t preorder(const rs_fold& f,uint64_t wanted){uint64_t next{},result=none;const auto walk=[&](auto&& self,uint64_t id)->void{if(id==wanted)result=next;++next;const auto* n=f.node(id);CHECK372(n);if(n->logical_leaf==none)for(auto child:children(f,id))self(self,child);};walk(walk,f.root());CHECK372(result!=none);return result;}
+using row=std::array<uint64_t,4>;constexpr uint64_t infinity=uint64_t{1}<<50;
+inline row states(const tree& t,const data& d,unsigned p,int id){const auto& n=t.nodes.at(size_t(id));row out{};if(n.leaf>=0){for(unsigned s=0;s<4;++s)out[s]=(d.mask(unsigned(n.leaf),p)&(1u<<s))?0:infinity;return out;}const auto left=states(t,d,p,n.left),right=states(t,d,p,n.right);for(unsigned a=0;a<4;++a){uint64_t l=infinity,r=infinity;for(unsigned b=0;b<4;++b){l=std::min(l,left[b]+uint64_t(a!=b));r=std::min(r,right[b]+uint64_t(a!=b));}out[a]=plus(l,r);}return out;}
+struct objective{uint64_t total{},ua{};};
+inline objective score(const tree& t,const data& d){objective out{};for(unsigned p=0;p<data::patterns;++p){const auto r=states(t,d,p,t.root);const auto free=*std::min_element(r.begin(),r.end());uint64_t closed=infinity;for(unsigned a=0;a<4;++a)closed=std::min(closed,r[a]+uint64_t(a!=d.reference(p)));const auto ua=uint64_t(r[d.reference(p)]!=free);CHECK372(closed==free+ua);out.total=plus(out.total,times(closed,d.weights[p]));out.ua=plus(out.ua,times(ua,d.weights[p]));}CHECK372(out.ua>=2);return out;}
+inline void verify(const rs_fold& f,const tree& t,const data& d){
+  CHECK372(f.usable()&&f.node_count()==t.nodes.size()&&f.observations().leaf_count()==t.leaves&&f.observations().site_count()==d.sites());error e{};
+  for(unsigned leaf=0;leaf<t.leaves;++leaf){const auto text=name(leaf);const auto actual=f.name(leaf);CHECK372(actual.size==text.size()&&!std::memcmp(actual.data,text.data(),actual.size));for(uint64_t s=0;s<d.sites();++s){uint8_t mask{};CHECK372(f.mask(leaf,s+1,mask,e)&&mask==d.mask(leaf,d.pattern(s)));}}
+  const auto compare=[&](auto&& self,uint64_t id,int original)->void{const auto* n=f.node(id);CHECK372(n);const auto& want=t.nodes.at(size_t(original));if(want.leaf>=0){CHECK372(n->logical_leaf==uint64_t(want.leaf));return;}CHECK372(n->logical_leaf==none);const auto pair=children(f,id);self(self,pair[0],want.left);self(self,pair[1],want.right);};compare(compare,f.root(),t.root);
+  const auto expected=score(t,d);memory_budget scratch{64*mib};rs_score_metrics m{};CHECK372(f.score({work},m,e,&scratch)&&m.completed&&m.score==expected.total&&m.ua_score==expected.ua&&!scratch.current());
+}
+inline rs_context_limits calls(){return {.work={work},.max_classes=64,.tile_classes=4};}
+inline rs_part_family_limits family(){rs_part_family_limits out{};out.kernel=calls();return out;}
+struct roles{
+  memory_budget control{64*mib},domain{64*mib},observations{64*mib},context{64*mib},local{64*mib},scratch{64*mib},primary{64*mib},alternate{64*mib};
+  rs_local_domain_budgets budgets(){return {&control,&domain,&observations,&context,&local,&scratch,&primary,&alternate};}
+  load_options output(){return {.memory=&primary,.max_nodes=100000,.max_edges=400000};}
+  bool empty()const{return !control.current()&&!domain.current()&&!observations.current()&&!context.current()&&!local.current()&&!scratch.current()&&!primary.current()&&!alternate.current();}
+};
+inline rs_local_domain_allowances allowance(uint64_t w=113,uint64_t p=227){return {work,w,work,p};}
+inline rs_local_domain_metrics inspect(const rs_local_domain& d){rs_local_domain_metrics out{};error e{};CHECK372(d.inspect(out,e));return out;}
+inline rs_locus_trajectory_limits policy(uint64_t loci=2){rs_locus_trajectory_limits out{};error e{};CHECK372(rs_moderate_locus_policy(loci,calls(),out,e));return out;}
+inline void same_boundary(const rs_local_domain_metrics& a,const rs_local_domain_metrics& b){CHECK372(a.revision==b.revision&&a.loci==b.loci&&a.moves==b.moves&&a.starts==b.starts&&a.adoptions==b.adoptions&&a.next_rng==b.next_rng&&a.score==b.score&&a.ua==b.ua&&a.ports==b.ports&&a.contexts==b.contexts&&a.allowances.work_limit==b.allowances.work_limit&&a.allowances.work_spent==b.allowances.work_spent&&a.allowances.persistence_limit==b.allowances.persistence_limit&&a.allowances.persistence_spent==b.allowances.persistence_spent);}
+inline larch3::workspace_options workspace_options(){larch3::workspace_options out{};out.aggregate_bytes=uint64_t{2}<<30;out.controller_bytes=out.seed_bytes=out.working_bytes=out.score_bytes=out.merge_bytes=out.output_bytes=64*mib;out.max_nodes=100000;out.max_edges=400000;out.max_node_site_work=work;out.tile_sites=4;return out;}
+} // namespace app372_bootstrap
