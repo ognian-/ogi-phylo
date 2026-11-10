@@ -1,0 +1,47 @@
+{
+  "packet": "U336-App368-independent-consumer-ownership-original-v2",
+  "status": "AUTHORED_SOURCE_ONLY_NOT_BUILT_NOT_RUN_NOT_REGISTERED_NOT_COMMITTED_BY_AUTHOR",
+  "gate": "/home/ogi-agent/github/ogi-phylo-results/campaign336-larch368.3fpm8w6p/source-first.json",
+  "gate_sha256": "71ca2108bec6a5f1d1d7f2877d63e9e48de3e9ee758dfa9d4fe94653d16c52d5",
+  "baseline_public_api": "f768edb33cc657429df72faea2962b98ccedecbc",
+  "root": "/home/ogi-agent/github/ogi-phylo-app366/tests/app368",
+  "files": {
+    "test_intrusive_consumer_lifetimes.cpp": "18b8fe0f889ffac5c8b3a4af66f1a39ecb2ad599f2a76d37483b1d617df1ffce",
+    "utility_fixture.hpp": "1f4f1cc36d934178d5d36f3fdf13f6c0a1f40baaed3a52e027f311de508eca0a",
+    "utility_foundation.hpp": "c4179a58beb0301617195ece4f56b14fff7aef2a9c072a0648c5182312ae5a3a",
+    "utility_cases.md": "27cb04c5507318124927d539360f3a9404d16347735808bbff2592fcfba84fe8",
+    "proposed-CMake-utility.cmake": "7785ee144afe56a5f36871579c2d46aab4cf277cc3c9e4449c030ce4ae4f2d8f",
+    "utility_closed/rs_chart_fixture.hpp": "b00f865732c9b12e64fe68cd4d08447a470c97519af148e015c80c7503132af9",
+    "utility_closed/rs_scaffold_fixture.hpp": "66953134115396a33386189f90283c08b6b57fbf8d1472cacfbe1cddfbc08cc6",
+    "utility_closed/rs_union_fixture.hpp": "b34606aba5dd41d1eefeb3a881240a4ff3d34ab1a756f583ef90ff57c3d06ff9",
+    "utility_closed/rs_tree_fixture.hpp": "5817ca9f0dc3962a99b2db55ebf89318026d18d8b34100e67336a04430dd0226"
+  },
+  "frozen_fixture_source": {
+    "commit": "f768edb33cc657429df72faea2962b98ccedecbc",
+    "source_to_packet": {
+      "tests/rs_chart_fixture.hpp": "utility_closed/rs_chart_fixture.hpp",
+      "tests/rs_scaffold_fixture.hpp": "utility_closed/rs_scaffold_fixture.hpp",
+      "tests/rs_union_fixture.hpp": "utility_closed/rs_union_fixture.hpp",
+      "tests/rs_tree_fixture.hpp": "utility_closed/rs_tree_fixture.hpp"
+    },
+    "transformation": "byte-identical git archive extraction; no edits"
+  },
+  "generic_foundation": {
+    "root": "/home/ogi-agent/github/libogi",
+    "files": {
+      "common/include/ogi/intrusive_owner.hpp": "85d40d186c1e501c75671c7f2dfe7654832870308eaf4d1dd4cd7143bdccc840",
+      "common/include/ogi/intrusive_ref_count.hpp": "d4fb2fb2872d37799fac2b7e320887e574b123e2d955f1c821eb002cce5e55ac",
+      "common/test/test_intrusive_owner.cpp": "7e6416cf57affbb635559d028d7707794d865a75d4366fd24adb8c69a7d18b4c",
+      "common/test/test_intrusive_ref_count.cpp": "0139801aaf166353e32e8f3d20c5059db1f9309a67b02db49413d12ab2474b85"
+    },
+    "claim": "supplementary move/share/refusal uses public natural counts; existing foundation boundary tests are pinned, not freshly run by this author"
+  },
+  "root_registration": {
+    "target": "test_app368_intrusive_consumer_lifetimes",
+    "ctest": "app368_intrusive_consumer_lifetimes",
+    "link_options": ["LINKER:--wrap=malloc"],
+    "proposal": "proposed-CMake-utility.cmake"
+  },
+  "source_review_revision": "v2 addresses U1 complete current-language checks after conditional refusal and exact side members; U2 per-chart actual injected allocation-hit/refusal requirements; U3 precise two-worker ceiling evidence wording; U4 removes undocumented failed-inspect output sentinel preservation. Fixture and mathematical oracles unchanged.",
+  "coverage_boundary": "Three private teardown phase orders and actual consumer refcount saturation are source-review/retained-foundation evidence only; no private counts or expired borrows were used. Ordinary compiled context nodes have no public iterator; exact ordinary public geometry/radix/count/current/paused/final-value coverage is distinguished from complete conditional catalog/display inspection."
+}

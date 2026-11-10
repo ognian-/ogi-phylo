@@ -1738,3 +1738,6 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 include(tests/app367/proposed-CMake.cmake)
+
+# U336/App368 independently reviewed intrusive consumer lifetime original.
+include(tests/app368/proposed-CMake-utility.cmake)
