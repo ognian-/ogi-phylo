@@ -62,7 +62,9 @@ void raw_four_states(){
   printf("App371 raw-four-state rows=54 reference_closures=216 internal_colorings_per_six_leaf_tree=1024\n");
 }
 void flat_controls(t::fixture& f,const t::finite& exact){
-  error e{};const auto* grammar=f.owner.language_view(e);CHECK371(grammar);
+  // Legacy paused archives bind declared source rosters. These still-live
+  // fixture sources supply the same complete ordered language as the owner.
+  error e{};const auto* grammar=&f.builder;CHECK371(v::same_language(v::capture(*grammar),f.values()));
   memory_budget primary{64*q::mib},alternate{64*q::mib},domain{64*q::mib},query{64*q::mib},runtime{128*q::mib},io{64*q::mib};
   char directory[]="/tmp/ogi-app371-flat-XXXXXX";CHECK371(mkdtemp(directory));char path[256]{};CHECK371(snprintf(path,sizeof path,"%s/paused.search",directory)>0);
   {
