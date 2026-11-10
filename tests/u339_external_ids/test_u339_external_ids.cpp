@@ -273,9 +273,13 @@ void readonly_lookup(storage_backend backend){
     CHECK(same(missing_before,observe(memory))&&same(missing_query,observe(query_memory))&&same(missing_metrics,store.metrics())&&same(missing_qmetrics,query.metrics()));
     leaf_set_handle singleton{};CHECK(query.singleton(uint64_t(__INT64_MAX__),singleton,problem));
     leaf_set_lookup_metrics trivial{};sentinel=handles[0];found=false;
-    CHECK(store.find_existing(query,singleton,nullptr,0,sentinel,found,trivial,problem)&&found&&same(sentinel,singleton));
+    // Trivial input needs no branch, but memo still spans the populated query
+    // store. Reset caller scratch after the preceding error cases and per call.
+    CHECK(query.stored_nodes()==2);memo[0]=memo[1]=0;
+    CHECK(store.find_existing(query,singleton,memo,2,sentinel,found,trivial,problem)&&found&&same(sentinel,singleton));
     CHECK(!trivial.branches&&!trivial.memo_hits&&!trivial.index_probes&&!trivial.missing_branches);
-    CHECK(store.find_existing(query,{},nullptr,0,sentinel,found,trivial,problem)&&found&&!sentinel.id&&!sentinel.count);
+    memo[0]=memo[1]=0;
+    CHECK(store.find_existing(query,{},memo,2,sentinel,found,trivial,problem)&&found&&!sentinel.id&&!sentinel.count);
     CHECK(!trivial.branches&&!trivial.memo_hits&&!trivial.index_probes&&!trivial.missing_branches);
     CHECK(same(missing_before,observe(memory))&&same(missing_query,observe(query_memory))&&same(missing_metrics,store.metrics())&&same(missing_qmetrics,query.metrics()));
     check_sets(store,handles,49);++consumer_cases;
