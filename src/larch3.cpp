@@ -1797,7 +1797,7 @@ ckit::grammar::native_result prepare_local_domain_command(ckit::context& context
   using result=ckit::grammar::native_result;using a=grammar_detail::expression_action;
   const auto query=grammar_detail::object_query(value.words[grammar_detail::object_query_word]);
   const auto policy=grammar_detail::local_domain_command_policy(query);
-  if(!policy.names||action>=7||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_begin)!=action){
+  if(!policy.names||action>=8||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_begin)!=action){
     semantic_diagnostics diagnostics{};diagnostics.fail("invalid local domain native grammar binding",context.subject().source);
     problem=diagnostics.problem;return result::error;
   }
@@ -1835,7 +1835,7 @@ void resolve_local_domain_command(ckit::context& context,ckit::delta& delta) noe
     if(owner==context.subject().handle){found=true;break;}native.predecessor=owner;}
   if(!found){delta.fail("command owner is not in source order",context.subject().source);return;}
   const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
-  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,7};
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,8};
   const auto status=ckit::grammar::apply(grammar_detail::local_domain_semantics(),bindings,context,delta);
   if(status!=ckit::grammar::status::matched&&status!=ckit::grammar::status::blocked&&status!=ckit::grammar::status::native_error)
     delta.fail("local domain semantic grammar configuration failure",context.subject().source);
@@ -4365,6 +4365,29 @@ bool local_domain_fields(FILE* output,const rs_local_domain_metrics& m) noexcept
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
 }
+const char* local_query_outcome_name(rs_scaffold_outcome outcome) noexcept {
+  return outcome==rs_scaffold_outcome::complete?"complete":
+    outcome==rs_scaffold_outcome::retained_incomplete?"retained_incomplete":"unavailable";
+}
+bool local_query_summary_response(FILE* output,const char* name,const rs_local_query_summary& summary) noexcept {
+  const auto& last=summary.last;
+  if(fprintf(output,"rs_local_domain_query_summary %s last_outcome=%s last_stop=%s",name,
+      local_query_outcome_name(last.outcome),chart_optimize_stop_name(last.stop))<0)return false;
+  const response_number fields[]{
+    {"query_attempts",summary.attempts},{"query_finished",summary.finished},{"query_failures",summary.failures},
+    {"query_adoptions",summary.adoptions},{"query_work",summary.work},{"last_present",summary.attempts!=0},
+    {"last_ordinal",last.ordinal},{"last_input_revision",last.input_revision},{"last_result_revision",last.result_revision},
+    {"last_loci",last.loci},{"last_before_W",last.before_work},{"last_after_W",last.after_work},{"last_work",last.work},
+    {"last_before_total",last.before_total},{"last_before_ua",last.before_ua},
+    {"last_after_total",last.after_total},{"last_after_ua",last.after_ua},
+    {"last_candidate_total",last.candidate_total},{"last_candidate_ua",last.candidate_ua},
+    {"last_rank_available",last.rank_available},{"last_rank",last.rank_available?last.rank:0},
+    {"last_rank_revision",last.input_revision},{"last_verified",last.verified},
+    {"last_search_completed",last.search_completed},{"last_optimal",last.optimal},
+    {"last_adopted",last.adopted},{"last_cancelled",last.cancelled}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
 bool local_domain_response(FILE* output,const char* verb,const char* name,workspace& owner,
     const resident_rs_local_domain_report& report,error& err,bool rows=true) noexcept {
   const auto& m=report.domain;
@@ -4785,6 +4808,42 @@ bool conditional_session_fields(FILE* output,const rs_conditional_chart_session_
     {"last_prefix_present",s.last_prefix.present},
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
+bool local_query_response(FILE* output,const char* name,rs_scaffold_outcome outcome,
+    const resident_rs_local_query_report& report,const error& problem) noexcept {
+  const auto& m=report.query;const auto& common=report.common;
+  if(fprintf(output,"rs_local_domain_query %s outcome=%s stop_error=%s secondary_funding_role=context secondary_reservation_additive=0",
+      name,local_query_outcome_name(outcome),conditional_error_name(problem.code))<0||
+      !local_domain_fields(output,common.domain))return false;
+  const response_number fields[]{
+    {"stop_error_offset",problem.offset},{"query_attempted",m.attempted},{"query_finished",m.finished},
+    {"query_adopted",m.adopted},{"query_retained",m.retained},{"query_published",m.published},
+    {"query_cancelled",m.cancelled},{"query_stale",m.stale},{"query_work",m.work},{"query_copy_bytes",m.copy_bytes},
+    {"query_prefix_limit",m.search.search.max_prefixes},{"query_extra_witness_limit",m.search.search.max_extra_witnesses},
+    {"query_search_work",m.search_work},{"query_transfer_work",m.transfer_work},{"query_identity_work",m.identity_work},
+    {"query_rebase_work",m.rebase_work},{"query_compile_work",m.compile_work},{"query_inventory_work",m.inventory_work},
+    {"query_verification_work",m.verification_work},{"query_control_work",m.control_work},
+    {"query_retired_ports",m.retired_ports},{"query_retired_contexts",m.retired_contexts},
+    {"secondary_drained",m.secondary.current==0},{"handle",common.handle.generation},
+    {"reserved_bytes",common.reserved_bytes},{"total_ns",common.total_ns}
+  };
+  if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false))return false;
+  static constexpr const char* roles[]{"controller","domain","observations","context","local_owner","scratch","primary","alternate"};
+  for(size_t i=0;i<8;++i)if(!part_bank_response_file_budget(output,common.budgets[i],roles[i]))return false;
+  const resident_sample_budget secondary{m.secondary.limit,m.secondary.current,m.secondary.peak,
+    m.secondary.scratch_peak,m.secondary.allocations,m.secondary.copy_bytes};
+  if(!part_bank_response_file_budget(output,secondary,"secondary")||fputc('\n',output)==EOF)return false;
+  if(fprintf(output,"rs_local_domain_query_search %s",name)<0||
+     !conditional_session_fields(output,m.search,nullptr,true)||fputc('\n',output)==EOF)return false;
+  const rs_score_metrics* gates[]{&m.source,&m.winner,&m.round,&m.final};
+  static constexpr const char* gate_names[]{"source","winner","round","final"};
+  for(size_t i=0;i<4;++i){const auto& gate=*gates[i];
+    if(fprintf(output,"rs_local_domain_query_gate %s gate=%s status=%s",name,gate_names[i],conditional_status_name(gate.status))<0)return false;
+    const response_number values[]{{"work",gate.work},{"total",gate.score},{"ua",gate.ua_score},
+      {"classes",gate.classes},{"sites",gate.sites},{"logical_leaves",gate.logical_leaves},{"completed",gate.completed}};
+    if(!response_numbers(output,values,sizeof(values)/sizeof(*values)))return false;
+  }
+  return local_query_summary_response(output,name,m.summary);
 }
 bool conditional_prefix_response(FILE* output,const char* name,const rs_conditional_prefix_interval& p) noexcept {
   if(!p.present)return true;
@@ -7797,7 +7856,16 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         const auto bytes=impl_->graph.bytes(owner);const auto begin=value.words[9],end=value.words[10];
         if(begin>end||end>bytes.size||!decode_path({bytes.data+size_t(begin),size_t(end-begin)},path,err,false))return failed();
       }
-      if(query==q::rs_local_domain_checkpoint||query==q::rs_local_domain_restore){
+      if(query==q::rs_local_domain_query){
+        if(!workspace.lookup_rs_local_domain(names[0],handle,err))return failed();
+        rs_chart_session_limits limits{};limits.family.kernel.work.max_work=numbers[1];
+        limits.max_prefixes=numbers[2];limits.max_extra_witnesses=numbers[3];
+        resident_rs_local_query_report queried{};
+        const auto outcome=workspace.query_rs_local_domain(handle,numbers[0],limits,queried,err);
+        if(output&&!local_query_response(output,names[0],outcome,queried,err))written=-1;
+        if(outcome==rs_scaffold_outcome::unavailable)return failed();
+        ++impl_->committed;
+      }else if(query==q::rs_local_domain_checkpoint||query==q::rs_local_domain_restore){
         rs_chart_persistence_limits limits{};limits.work.max_work=__UINT64_MAX__;
         resident_rs_local_persistence_report saved{};bool completed{};
         if(query==q::rs_local_domain_restore){auto extra=numbers[0];
@@ -7839,6 +7907,12 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         const auto cause=err;error observed{};
         if(output&&!local_domain_response(output,verb,names[0],workspace,report,observed,
             completed&&query!=q::rs_local_domain_drop))written=-1;
+        if(output&&completed&&query==q::rs_local_domain_status){rs_local_query_summary summary{};
+          if(!workspace.inspect_rs_local_query(handle,summary,observed)){
+            err=cause.code==errc::none?observed:cause;return failed();
+          }
+          if(!local_query_summary_response(output,names[0],summary))written=-1;
+        }
         err=cause;if(!completed)return failed();
         ++impl_->committed;
       }
@@ -10737,8 +10811,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_locus_trajectory_whole(OUT,BUILDER,SEED,MIN,MAX,LOCI,STARTS,WORK); uniform distinct whole loci in an independent inclusive band with partitioned BANK, mandatory protection and at most2 retained endpoints per locus; three-sweep initial quantum, no global plateau claim.\n"
         "rs_local_domain_begin(NAME,BUILDER,SEED,LOCI,STARTS,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); convert the complete represented conditional PLAN to owned local values, uniform13..100 acquisition, loci<=16/starts<=10 and explicit cumulative budgets<=600e9. Legacy BANK/aliases retire explicitly.\n"
         "rs_local_domain_advance(NAME,LOCI); commit a bounded prefix with fresh whole winner/round/final gates. rs_local_domain_status(NAME); exact committed members/coverage/RNG and local/outside/adoption intersections.\n"
+        "rs_local_domain_query(NAME,EXPECTED_REVISION,WORK,MAX_PREFIXES,MAX_EXTRA_WITNESSES); query the owned conditional language synchronously and adopt only a fresh verified strict TOTAL improvement. Explicit query bounds debit existing W; acquisition history/RNG remain literal. Status includes the durable query summary.\n"
         "rs_local_domain_finish(OUT,NAME); share only its current whole verified carrier. rs_local_domain_drop(NAME); retire the local owner.\n"
-        "rs_local_domain_checkpoint(NAME,PATH); additive donor-free value/epoch archive with fresh source and reload verification. rs_local_domain_restore(NAME,PATH,EXTRA_P); carry failed restore persistence work relative to this same checkpoint, including across fresh processes.\n"
+        "rs_local_domain_checkpoint(NAME,PATH); completed-owner donor-free value/epoch/query archive with fresh source and reload verification. rs_local_domain_restore(NAME,PATH,EXTRA_P); carry failed restore persistence work relative to this same checkpoint, including across fresh processes.\n"
         "rs_part_bank_carrier(OUT,BANK); name an immutable alias of the exact current BANK carrier, including after restore.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"

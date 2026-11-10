@@ -17,19 +17,25 @@ namespace {
 namespace local=rs_local_contributor_detail;
 namespace conditional=rs_conditional_chart_detail;
 constexpr uint64_t maximum_work=600000000000ULL;
-constexpr uint8_t archive_magic[8]{'L','3','L','O','C','A','1',0};
-constexpr uint8_t archive_ending[8]{'L','3','L','O','C','E','1',0};
-constexpr uint64_t archive_version=1,section_count=4,header_words=46;
+constexpr uint8_t legacy_magic[8]{'L','3','L','O','C','A','1',0};
+constexpr uint8_t legacy_ending[8]{'L','3','L','O','C','E','1',0};
+constexpr uint8_t archive_magic[8]{'L','3','L','O','C','A','2',0};
+constexpr uint8_t archive_ending[8]{'L','3','L','O','C','E','2',0};
+constexpr uint64_t archive_version=2,legacy_version=1,section_count=5,legacy_sections=4,header_words=47,legacy_header_words=46;
 constexpr uint64_t header_bytes=sizeof archive_magic+header_words*sizeof(uint64_t);
-constexpr uint64_t minimum_bytes=header_bytes+ogi::io::binary_trailer_size;
+constexpr uint64_t legacy_header_bytes=sizeof legacy_magic+legacy_header_words*sizeof(uint64_t);
+constexpr uint64_t minimum_bytes=legacy_header_bytes+ogi::io::binary_trailer_size;
 enum class phase { general,identity,value,epoch,rebuild };
 enum class transfer_mode { measure,write,compare,read };
-enum section_index : unsigned {native_section,identity_section,value_section,epoch_section};
+enum section_index : unsigned {native_section,identity_section,value_section,epoch_section,query_section};
 
 bool add(uint64_t& destination,uint64_t amount,error& err) noexcept {
   return checked_add(destination,amount,destination)||fail(err,errc::overflow,0,"local archive accounting overflows");
 }
 uint64_t minimum(uint64_t a,uint64_t b) noexcept {return a<b?a:b;}
+bool supported_version(uint64_t version) noexcept {return version==legacy_version||version==archive_version;}
+uint64_t sections_for(uint64_t version) noexcept {return version==legacy_version?legacy_sections:section_count;}
+uint64_t header_size(uint64_t version) noexcept {return version==legacy_version?legacy_header_bytes:header_bytes;}
 bool valid_path(const char* path,error& err) noexcept {
   return (path&&*path&&strcmp(path,"-"))||fail(err,errc::malformed,0,"local archive needs a nonempty file path");
 }
@@ -263,17 +269,37 @@ struct header {
   uint64_t outcome{},stop{},archive_limit{},record_limit{};
 };
 bool header_payload(wire& value,header& h) noexcept {
-  if(!value.raw({archive_magic,sizeof archive_magic,0}))return false;
+  const auto format=h.version;
+  if(!supported_version(format))return fail(value.work.err,errc::malformed,0,"local archive version is unsupported");
+  const auto* magic=format==legacy_version?legacy_magic:archive_magic;
+  if(!value.raw({magic,sizeof archive_magic,0}))return false;
   uint64_t* prefix[]{&h.version,&h.policy,&h.sections,&h.normalization,&h.leaves,&h.sites,&h.classes,
     &h.score,&h.ua,&h.Wlimit,&h.Wspent,&h.Plimit,&h.Pspent,&h.persistence_work_limit};
   for(auto* field:prefix)if(!value.number(*field))return false;
+  if(h.version!=format||h.sections!=sections_for(format))
+    return fail(value.work.err,errc::malformed,0,"local archive version and section framing differ");
   for(auto& budget:h.budgets)if(!value.number(budget))return false;
   if(!value.number(h.storage)||!value.number(h.max_nodes)||!value.number(h.max_edges)||!value.number(h.output_record_limit))return false;
-  for(auto& length:h.lengths)if(!value.number(length))return false;
+  for(unsigned i=0;i<h.sections;++i)if(!value.number(h.lengths[i]))return false;
   uint64_t* counts[]{&h.entries,&h.changed_parts,&h.new_contexts,&h.no_change,&h.outside,&h.retired_ports,&h.retired_contexts};
   for(auto* count:counts)if(!value.number(*count))return false;
   if(!value.number(h.outcome)||!value.number(h.stop)||!value.number(h.archive_limit)||!value.number(h.record_limit))return false;
   return value.complete();
+}
+bool read_header(mapping& input,journal& work,header& h) noexcept {
+  const auto bytes=input.view();
+  if(bytes.size<sizeof archive_magic+sizeof(uint64_t))return fail(work.err,errc::malformed,0,"local archive version prefix is truncated");
+  // Restore-only bounded format discovery. Save readback already holds its
+  // admitted immutable header and does not pay or repeat this peek.
+  uint64_t version{};wire peek{work,phase::general,{bytes.data+sizeof archive_magic,sizeof(uint64_t),sizeof archive_magic}};
+  if(!peek.number(version)||!peek.complete())return false;
+  if(!supported_version(version))return fail(work.err,errc::malformed,0,"local archive version is unsupported");
+  const auto size=header_size(version);
+  if(bytes.size<size||ogi::io::binary_trailer_size>bytes.size-size)
+    return fail(work.err,errc::malformed,size,"local archive matched header or trailer is truncated");
+  h={};h.version=version;h.sections=sections_for(version);
+  wire fixed{work,phase::general,{bytes.data,size_t(size),0}};
+  return header_payload(fixed,h);
 }
 
 template<class State> header describe(const State& value,const rs_checkpoint_metrics& native,
@@ -296,7 +322,7 @@ template<class State> header describe(const State& value,const rs_checkpoint_met
   h.archive_limit=limits.max_bytes;h.record_limit=limits.max_record_bytes;return h;
 }
 bool header_valid(const header& h,journal& work) noexcept {
-  if(h.version!=archive_version||h.policy!=1||h.sections!=section_count||h.normalization>uint64_t(rs_normalization::explicit_binary)||
+  if(!supported_version(h.version)||h.policy!=1||h.sections!=sections_for(h.version)||h.normalization>uint64_t(rs_normalization::explicit_binary)||
      !h.leaves||!h.sites||!h.classes||h.classes>h.sites||h.ua>h.score||!h.Wlimit||h.Wlimit>maximum_work||h.Wspent>h.Wlimit||
      !h.Plimit||h.Plimit>maximum_work||h.Pspent>h.Plimit||!h.persistence_work_limit||h.persistence_work_limit>maximum_work||
      h.storage>uint64_t(storage_backend::cdra)||!h.max_nodes||!h.max_edges||!h.output_record_limit||
@@ -304,17 +330,22 @@ bool header_valid(const header& h,journal& work) noexcept {
      !h.archive_limit||!h.record_limit)
     return fail(work.err,errc::malformed,0,"local archive fixed header is invalid");
   for(const auto limit:h.budgets)if(!limit)return fail(work.err,errc::malformed,0,"local archive saved memory role is empty");
-  for(const auto length:h.lengths)if(!length||length>minimum(work.limits.max_record_bytes,h.record_limit))
-    return fail(work.err,errc::resource_limit,length,"local archive section exceeds its held record cap");
+  for(unsigned i=0;i<h.sections;++i)if(!h.lengths[i]||h.lengths[i]>minimum(work.limits.max_record_bytes,h.record_limit))
+    return fail(work.err,errc::resource_limit,h.lengths[i],"local archive section exceeds its held record cap");
+  if(h.version==legacy_version&&h.lengths[query_section])
+    return fail(work.err,errc::malformed,0,"legacy local archive has an extra query section");
   return true;
 }
 bool body_size(const header& h,uint64_t& size,error& err) noexcept {
-  size=header_bytes;for(const auto length:h.lengths)if(!add(size,length,err))return false;return true;
+  if(!supported_version(h.version)||h.sections!=sections_for(h.version))
+    return fail(err,errc::malformed,0,"local archive body framing is unsupported");
+  size=header_size(h.version);for(unsigned i=0;i<h.sections;++i)if(!add(size,h.lengths[i],err))return false;return true;
 }
 bool frame(mapping& input,const header& h,journal& work,byte_view& body) noexcept {
   const auto bytes=input.view();ogi::io::binary_frame decoded{};
   if(!work.take(ogi::io::binary_trailer_size,phase::general))return false;
-  if(ogi::io::inspect_binary_trailer({bytes.data,bytes.size,0},{archive_ending,sizeof archive_ending},decoded)!=ogi::io::binary_cursor_error::none)
+  const auto* ending=h.version==legacy_version?legacy_ending:archive_ending;
+  if(ogi::io::inspect_binary_trailer({bytes.data,bytes.size,0},{ending,sizeof archive_ending},decoded)!=ogi::io::binary_cursor_error::none)
     return fail(work.err,errc::malformed,bytes.size,"local archive trailer differs");
   uint64_t expected{};if(!body_size(h,expected,work.err))return false;
   const auto cap=minimum(work.limits.max_bytes,h.archive_limit);
@@ -331,8 +362,11 @@ bool frame(mapping& input,const header& h,journal& work,byte_view& body) noexcep
   body={decoded.body.data,decoded.body.size,decoded.body.offset};return true;
 }
 bool split(byte_view body,const header& h,byte_view (&sections)[section_count],error& err) noexcept {
-  uint64_t at=header_bytes;
-  for(unsigned i=0;i<section_count;++i){
+  if(!supported_version(h.version)||h.sections!=sections_for(h.version))
+    return fail(err,errc::malformed,0,"local archive section framing is unsupported");
+  for(auto& section:sections)section={};
+  uint64_t at=header_size(h.version);
+  for(unsigned i=0;i<h.sections;++i){
     if(at>body.size||h.lengths[i]>body.size-at)return fail(err,errc::malformed,at,"local archive section is truncated");
     sections[i]={body.data+size_t(at),size_t(h.lengths[i]),at};at+=h.lengths[i];
   }
@@ -357,6 +391,16 @@ bool epoch_payload(wire& stream,local::epoch& cursor,uint64_t leaves,const rs_co
   stream.work.report.cancelled|=report.cancelled;
   return stream.work.absorb(report.work,phase::epoch)&&done;
 }
+bool query_payload(wire& stream,local::query_state& state,const local::values& model,const local::epoch& cursor,
+    uint64_t total,uint64_t ua,const rs_context_limits& saved) noexcept {
+  uint64_t reserved{};if(!overhead(stream.mode,stream.expected_bytes,reserved,stream.work.err))return false;
+  if(reserved>stream.work.remaining())return fail(stream.work.err,errc::resource_limit,reserved,"local archive cannot reserve query metadata IO WORK");
+  local::metrics report{};
+  const bool done=local::query_payload(value_binding(stream),state,model,cursor,total,ua,
+    stream.work.kernel(saved,reserved),report,stream.work.err);
+  stream.work.report.cancelled|=report.cancelled;
+  return stream.work.absorb(report.work,phase::epoch)&&done;
+}
 
 struct copy_observer {
   rs_local_domain_persistence_metrics& report;memory_budget* owners[13]{};uint64_t before[13]{};
@@ -378,9 +422,9 @@ struct copy_observer {
 };
 
 template<class State>
-bool body(output_sink& sink,header& h,byte_view native,State& owner,local::epoch& saved,
+bool body(output_sink& sink,header& h,byte_view native,State& owner,local::epoch& saved,local::query_state& queries,
     memory_budget& query,journal& work) noexcept {
-  wire metadata{work,phase::general,sink,header_bytes};if(!header_payload(metadata,h))return false;
+  wire metadata{work,phase::general,sink,header_size(h.version)};if(!header_payload(metadata,h))return false;
   wire carrier{work,phase::general,sink,h.lengths[native_section]};
   if(!carrier.raw(native)||!carrier.complete())return false;
   wire identity{work,phase::identity,sink,h.lengths[identity_section]};
@@ -388,11 +432,13 @@ bool body(output_sink& sink,header& h,byte_view native,State& owner,local::epoch
   wire values{work,phase::value,sink,h.lengths[value_section]};
   if(!value_payload(values,owner.model,query,owner.model.limits.kernel))return false;
   wire cursor{work,phase::epoch,sink,h.lengths[epoch_section]};
-  return epoch_payload(cursor,saved,h.leaves,owner.model.limits.kernel);
+  if(!epoch_payload(cursor,saved,h.leaves,owner.model.limits.kernel))return false;
+  wire summary{work,phase::epoch,sink,h.lengths[query_section]};
+  return query_payload(summary,queries,owner.model,saved,h.score,h.ua,owner.model.limits.kernel);
 }
 
 template<class State>
-bool plan(header& h,byte_view native,State& owner,local::epoch& saved,memory_budget& query,
+bool plan(header& h,byte_view native,State& owner,local::epoch& saved,local::query_state& queries,memory_budget& query,
     journal& work,uint64_t& structure,uint64_t& bytes) noexcept {
   const auto before=work.report.work;
   h.lengths[native_section]=native.size;
@@ -406,7 +452,10 @@ bool plan(header& h,byte_view native,State& owner,local::epoch& saved,memory_bud
   wire cursor{work,phase::epoch};
   if(!epoch_payload(cursor,saved,h.leaves,owner.model.limits.kernel))return false;
   h.lengths[epoch_section]=cursor.cursor.position();
-  wire metadata{work,phase::general};if(!header_payload(metadata,h)||metadata.cursor.position()!=header_bytes)
+  wire summary{work,phase::epoch};
+  if(!query_payload(summary,queries,owner.model,saved,h.score,h.ua,owner.model.limits.kernel))return false;
+  h.lengths[query_section]=summary.cursor.position();
+  wire metadata{work,phase::general};if(!header_payload(metadata,h)||metadata.cursor.position()!=header_size(h.version))
     return work.err.code!=errc::none?false:fail(work.err,errc::invalid_graph,0,"local archive fixed header geometry differs");
   if(!header_valid(h,work)||!body_size(h,bytes,work.err)||bytes>work.limits.max_bytes||
      ogi::io::binary_trailer_size>work.limits.max_bytes-bytes)
@@ -559,8 +608,11 @@ bool rs_local_domain::checkpoint(const char* path,rs_checkpoint_budgets native,m
       report.cancelled|=snapshot.cancelled;
       if(!work.absorb(snapshot.work,phase::epoch)||!copied)return false;
       saved_epoch.persistence=data_->cursor.persistence;
+      if(!work.take(1+8+local::query_summary_cells,phase::epoch))return false;
+      auto saved_queries=data_->queries;saved_queries.policy.family.kernel.cancellation={};
+      io.note_copy(sizeof(saved_queries));
       auto h=describe(*data_,report.carrier,native,io,limits);uint64_t structure{},body_bytes{};
-      if(!plan(h,native_bytes,*data_,saved_epoch,*native.query,work,structure,body_bytes))return false;
+      if(!plan(h,native_bytes,*data_,saved_epoch,saved_queries,*native.query,work,structure,body_bytes))return false;
       uint64_t tail{},six_bytes{},two_structure{},target{};
       // Two measured structural passes: actual write and exact regeneration.
       // Body byte gates are cursor delivery/hash1 + outer hash1 on write,
@@ -578,7 +630,7 @@ bool rs_local_domain::checkpoint(const char* path,rs_checkpoint_budgets native,m
         native_detail::writer writer{*native.writer,err,written,file.output()};
         if(!writer.prepare()||!writer.attach())return false;
         output_sink output{work,&writer};
-        if(!body(output,h,native_bytes,*data_,saved_epoch,*native.query,work)||output.bytes!=body_bytes)
+        if(!body(output,h,native_bytes,*data_,saved_epoch,saved_queries,*native.query,work)||output.bytes!=body_bytes)
           return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local archive planned body extent differs");
         ogi::io::binary_trailer trailer{};
         if(ogi::io::make_binary_trailer(output.bytes,output.hash,{archive_ending,sizeof archive_ending},trailer)!=ogi::io::binary_cursor_error::none)
@@ -592,7 +644,7 @@ bool rs_local_domain::checkpoint(const char* path,rs_checkpoint_budgets native,m
         mapping reopened;byte_view readback{};
         if(!reopened.open(file.path(),io,work)||!frame(reopened,h,work,readback))return false;
         output_sink check{work,nullptr,readback,0,ogi::fnv1a_init(),true};
-        if(!body(check,h,native_bytes,*data_,saved_epoch,*native.query,work)||check.bytes!=readback.size||!reopened.finish(err))
+        if(!body(check,h,native_bytes,*data_,saved_epoch,saved_queries,*native.query,work)||check.bytes!=readback.size||!reopened.finish(err))
           return err.code!=errc::none?false:fail(err,errc::invalid_graph,check.bytes,"local archive exact readback did not complete");
       }
       if(data_->cursor.persistence.spent!=target)
@@ -615,6 +667,7 @@ bool rs_local_domain::restore(const char* path,rs_local_domain_budgets budgets,c
     uint64_t& extra_persistence_work,rs_local_domain_persistence_metrics& report,error& err) noexcept {
   report={};
   if(data_)return fail(err,errc::invalid_graph,0,"local archive restore needs an empty local owner");
+  if(!rs_local_domain_access::generation_available(*this,err))return false;
   if(!valid_path(path,err)||!rs_local_domain_access::valid_budgets(budgets,output,err)||
      !private_roles(budgets,native,io,err)||!limits.max_bytes||!limits.max_record_bytes||extra_persistence_work>maximum_work)
     return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local archive restore bounds are invalid");
@@ -624,9 +677,8 @@ bool rs_local_domain::restore(const char* path,rs_local_domain_budgets budgets,c
   state* staged{};
   const bool done=[&]() noexcept {
     mapping input;if(!input.open(path,io,work))return false;report.bytes=input.view().size;
-    const auto mapped=input.view();header h{};
-    wire fixed{work,phase::general,{mapped.data,size_t(header_bytes),0}};
-    if(!header_payload(fixed,h)||!header_valid(h,work)||!bind_restore(work,h,entry_extra)||
+    header h{};
+    if(!read_header(input,work,h)||!header_valid(h,work)||!bind_restore(work,h,entry_extra)||
        !current_roles(h,budgets,output,native,io,err))return false;
     byte_view archive{},sections[section_count]{};
     if(!frame(input,h,work,archive)||!split(archive,h,sections,err)||!work.take(0,phase::general))return false;
@@ -676,6 +728,18 @@ bool rs_local_domain::restore(const char* path,rs_local_domain_budgets budgets,c
       work.kernel(staged->model.limits.kernel),bound,err);
     report.cancelled|=bound.cancelled;
     if(!work.absorb(bound.work,phase::epoch)||!cross_bound)return false;
+    if(h.version==archive_version){
+      wire summary{work,phase::epoch,sections[query_section]};
+      if(!query_payload(summary,staged->queries,staged->model,staged->cursor,h.score,h.ua,staged->model.limits.kernel))return false;
+    }else{
+      // Explicit staged v1 import: defaults carry no bound query policy,
+      // counters, authority or reset of the literal acquisition epoch.
+      staged->queries={};local::metrics imported{};
+      const bool valid=local::validate_query(staged->queries,staged->model,staged->cursor,h.score,h.ua,
+        work.kernel(staged->model.limits.kernel),imported,err);
+      report.cancelled|=imported.cancelled;
+      if(!work.absorb(imported.work,phase::epoch)||!valid)return false;
+    }
     // A smaller current byte role is valid; no restored record grants the
     // caller a larger owner or a new W/P default. Rebuild uses saved policy.
     auto rebuild=work.kernel(staged->model.limits.kernel);
@@ -702,6 +766,7 @@ bool rs_local_domain::restore(const char* path,rs_local_domain_budgets budgets,c
     rs_local_domain_access::refresh(*staged);return true;
   }();
   if(!done){rs_local_domain_access::destroy(staged,*budgets.controller);return false;}
+  rs_local_domain_access::installed(*this);
   data_=staged;memory_=budgets.controller;report.domain=data_->progress;
   report.carrier.normalization=report.carrier.reload_normalization=data_->carrier().metrics().normalization;
   report.carrier.logical_leaves=data_->carrier().observations().leaf_count();report.carrier.sites=data_->carrier().observations().site_count();

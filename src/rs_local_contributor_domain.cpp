@@ -67,6 +67,11 @@ bool rs_local_domain_access::valid_budgets(rs_local_domain_budgets b,const load_
 void rs_local_domain_access::destroy(rs_local_domain::state*& value,memory_budget& memory) noexcept {
   if(value){auto* old=value;value=nullptr;old->~state();memory.deallocate(old);}
 }
+bool rs_local_domain_access::generation_available(const rs_local_domain& owner,error& err) noexcept {
+  return (owner.generation_&&owner.generation_!=__UINT64_MAX__)||
+    fail(err,errc::resource_limit,0,"local owner generation is exhausted");
+}
+void rs_local_domain_access::installed(rs_local_domain& owner) noexcept {++owner.generation_;}
 bool rs_local_domain_access::charge_persistence(rs_local_domain& owner,uint64_t amount,error& err) noexcept {
   if(!owner.data_)return fail(err,errc::invalid_graph,0,"local persistence diagnostic owner is unavailable");
   return owner.data_->cursor.absorb(local::work_role::persistence,amount,err);
@@ -103,13 +108,18 @@ void rs_local_domain_access::refresh(rs_local_domain::state& s) noexcept {
   p.controller_current_bytes=s.budgets.controller->current();p.ready=p.retained=s.verification.completed;
 }
 rs_local_domain::~rs_local_domain(){reset();}
-void rs_local_domain::reset() noexcept {if(data_)rs_local_domain_access::destroy(data_,*memory_);memory_=nullptr;}
+void rs_local_domain::reset() noexcept {
+  if(data_)rs_local_domain_access::destroy(data_,*memory_);
+  memory_=nullptr;
+  generation_=generation_&&generation_!=__UINT64_MAX__?generation_+1:0;
+}
 
 bool rs_local_domain::initialize(const rs_conditional_chart_builder& legacy,const rs_fold& carrier,
     uint64_t primary_cut,const uint64_t* protected_cuts,size_t protected_count,uint64_t seed,
     rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
     const load_options& output,rs_local_domain_metrics& report,error& err) noexcept {
   report={};
+  if(!rs_local_domain_access::generation_available(*this,err))return false;
   if(data_||(!protected_cuts&&protected_count)||!rs_local_domain_access::valid_budgets(budgets,output,err))
     return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local domain destination or protection span is invalid");
   if(control::local_mode(legacy))return fail(err,errc::unsupported,0,"local domain conversion needs a legacy whole-source language");
@@ -184,6 +194,7 @@ bool rs_local_domain::initialize(const rs_conditional_chart_builder& legacy,cons
     report.allowances={allowances.work_limit,spent,allowances.persistence_limit,allowances.persistence_spent};
     rs_local_domain_access::destroy(staged,*memory_);memory_=nullptr;return false;
   }
+  rs_local_domain_access::installed(*this);
   data_=staged;data_->progress.outcome=rs_local_spr_outcome::retained_incomplete;
   data_->progress.stop=rs_locus_trajectory_stop::locus_limit;data_->progress.published=true;
   rs_local_domain_access::refresh(*data_);report=data_->progress;return true;

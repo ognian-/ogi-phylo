@@ -82,7 +82,8 @@ target_sources(ogi_phylo PRIVATE src/rs_fold_envelopes.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_context.cpp src/rs_context_fixed.cpp src/rs_local_spr.cpp src/rs_local_spr_execution.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_contributor.cpp src/rs_local_contributor_projection.cpp
   src/rs_local_contributor_update.cpp src/rs_local_contributor_io.cpp src/rs_local_contributor_epoch.cpp
-  src/rs_local_contributor_domain.cpp src/rs_local_contributor_archive.cpp)
+  src/rs_local_contributor_domain.cpp src/rs_local_contributor_query.cpp
+  src/rs_local_contributor_query_io.cpp src/rs_local_contributor_archive.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_endpoint_decode_internal.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_fold_clone.cpp src/rs_local_spr_session.cpp src/rs_local_spr_session_io.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_envelope_kernel.cpp src/rs_context_envelopes.cpp)

@@ -426,7 +426,9 @@ constexpr predicate local_domain_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_checkpoint)},
    {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_restore)},
-   {0,local_domain_count_word,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}}
+   {0,local_domain_count_word,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_query)},
+   {0,local_domain_count_word,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}}
 };
 constexpr clause local_domain_clauses[]{
   {local_domain_matches[0],4,0,0,{},false,true,0},
@@ -435,10 +437,11 @@ constexpr clause local_domain_clauses[]{
   {local_domain_matches[3],4,3,0,{},false,true,0},
   {local_domain_matches[4],4,4,0,{},false,true,0},
   {local_domain_matches[5],4,5,0,{},false,true,0},
-  {local_domain_matches[6],4,6,0,{},false,true,0}
+  {local_domain_matches[6],4,6,0,{},false,true,0},
+  {local_domain_matches[7],4,7,0,{},false,true,0}
 };
-constexpr semantic_description local_domain_meaning{inputs,2,local_domain_clauses,7,command_key,ckit::fact_domain::semantic};
-static_assert(7<=max_alternatives);
+constexpr semantic_description local_domain_meaning{inputs,2,local_domain_clauses,8,command_key,ckit::fact_domain::semantic};
+static_assert(8<=max_alternatives);
 constexpr predicate rs_scaffold_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_scaffold_bounds)},
   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}
@@ -1565,6 +1568,10 @@ const char* local_domain_number_error(object_query query,size_t source_order,uin
     return "RS local domain advance LOCI must be 1..16";
   else if(query==object_query::rs_local_domain_restore&&source_order==0&&value>maximum_work)
     return "RS local domain restore EXTRA_P exceeds600000000000";
+  else if(query==object_query::rs_local_domain_query){
+    if(source_order==0&&!value)return "RS local domain query EXPECTED_REVISION must be positive";
+    if(source_order==1&&(!value||value>maximum_work))return "RS local domain query WORK must be 1..600000000000";
+  }
   return nullptr;
 }
 const char* local_domain_numbers_error(object_query query,const uint64_t* numbers,size_t count) noexcept {

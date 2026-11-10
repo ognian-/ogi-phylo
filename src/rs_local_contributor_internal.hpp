@@ -101,6 +101,12 @@ struct splice {
 // Its order follows the existing PLAN and the composed ordered topology.
 bool project(const values& plan,const splice&,values& out,memory_budget& query,
     rs_context_limits,metrics&,error&) noexcept;
+// Normalize one complete borrowed fixed carrier against the existing PLAN.
+// Stable PLAN order/metadata, policy and lineage remain owned values; only
+// absent optional ports are omitted. OUT retains no whole backing or receipt.
+// The caller separately binds original observations and fresh whole authority.
+bool identity_from_carrier(const values& plan,const rs_fold& whole,values& out,
+    memory_budget& query,rs_context_limits,metrics&,error&) noexcept;
 bool merge(const values& previous,const values& incoming,values& out,memory_budget& query,
     rs_context_limits,metrics&,buffer<uint64_t>& changed_ports,bool& outside_changed,error&) noexcept;
 bool rebase(const values& previous,const values& identity,values& out,memory_budget& query,

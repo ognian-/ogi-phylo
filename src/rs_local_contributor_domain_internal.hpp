@@ -1,6 +1,7 @@
 #pragma once
 #include <ogi_phylo/rs_local_contributors.hpp>
 #include "rs_local_contributor_epoch.hpp"
+#include "rs_local_contributor_query_internal.hpp"
 #include "rs_locus_trajectory_internal.hpp"
 
 namespace ogi_phylo {
@@ -13,6 +14,7 @@ struct rs_local_domain::state {
   rs_score_metrics verification{};
   rs_local_domain_metrics progress{};
   rs_local_locus_metrics details[16]{};
+  rs_local_contributor_detail::query_state queries{};
   // The first public persistence attempt binds its explicit transient roles
   // and wire guards. Restore applies saved/current minima permanently; later
   // calls cannot regain a wider role through a fresh argument.
@@ -28,6 +30,8 @@ struct rs_local_domain::state {
 struct rs_local_domain_access {
 static bool valid_budgets(rs_local_domain_budgets,const load_options&,error&) noexcept;
 static void destroy(rs_local_domain::state*&,memory_budget&) noexcept;
+static bool generation_available(const rs_local_domain&,error&) noexcept;
+static void installed(rs_local_domain&) noexcept;
 // Read-only refresh of scalar observations. No alias acquisition or allocator
 // operation occurs; callers hold the immutable current language/carrier.
 static void refresh(rs_local_domain::state&) noexcept;

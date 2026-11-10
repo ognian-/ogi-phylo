@@ -259,6 +259,11 @@ struct resident_rs_local_persistence_report {
   resident_sample_budget temporary[5]{};
   uint64_t extra_persistence_work{};
 };
+struct resident_rs_local_query_report {
+  resident_rs_local_domain_report common{};rs_local_query_metrics query{};
+  // QUERY.secondary is the actual synchronous provider funded by the empty
+  // CONTEXT reservation. It is observed separately, not an added reservation.
+};
 struct resident_rs_local_retirement_report {
   rs_local_domain_handle handle{};
   uint64_t current_root_topologies{},all_root_topologies{},extra_topologies{},root_handles{};
@@ -3582,6 +3587,9 @@ class workspace {
   bool inspect_rs_local_domain(rs_local_domain_handle,resident_rs_local_domain_report&,error&) const noexcept;
   rs_local_spr_outcome advance_rs_local_domain(rs_local_domain_handle,uint64_t max_loci,
       resident_rs_local_domain_report&,error&,ogi::stop_token={}) noexcept;
+  rs_scaffold_outcome query_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
+      rs_chart_session_limits,resident_rs_local_query_report&,error&,ogi::stop_token={}) noexcept;
+  bool inspect_rs_local_query(rs_local_domain_handle,rs_local_query_summary&,error&) const noexcept;
   bool inspect_rs_local_domain_locus(rs_local_domain_handle,uint64_t,rs_local_locus_metrics&,error&) const noexcept;
   bool inspect_rs_local_domain_locus_member(rs_local_domain_handle,uint64_t,uint64_t,uint64_t&,error&) const noexcept;
   bool rs_local_domain_changed_member_count(rs_local_domain_handle,uint64_t,uint64_t,uint64_t&,error&) const noexcept;

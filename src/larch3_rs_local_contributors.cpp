@@ -192,6 +192,45 @@ rs_local_spr_outcome workspace::advance_rs_local_domain(rs_local_domain_handle h
   report.published=report.domain.published;report.cancelled=report.domain.cancelled;report.reserved_bytes=reservation;
   return outcome;
 }
+rs_scaffold_outcome workspace::query_rs_local_domain(rs_local_domain_handle handle,uint64_t expected_revision,
+    rs_chart_session_limits limits,resident_rs_local_query_report& report,error& err,ogi::stop_token caller) noexcept {
+  report={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))
+    return rs_scaffold_outcome::unavailable;
+  report.query.domain=report.common.domain;report.query.retained=report.common.domain.retained;
+  if(!local_domain_->value.inspect_query(report.query.summary,err))return rs_scaffold_outcome::unavailable;
+  rs_local_query_basis basis{};
+  if(!local_domain_->value.query_basis(basis,err))return rs_scaffold_outcome::unavailable;
+  if(basis.revision!=expected_revision){
+    report.query.stale=true;
+    fail(err,errc::invalid_graph,expected_revision,"workspace local query expected revision is stale");
+    return rs_scaffold_outcome::unavailable;
+  }
+  // The native secondary output substitutes the existing empty CONTEXT role.
+  // It adds no aggregate reservation and cannot outlive this synchronous call.
+  if(!admission(0,false,err))return rs_scaffold_outcome::unavailable;
+  const auto reservation=reserved_bytes();clamp_kernel(limits.family.kernel,options_);
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.family.kernel.cancellation,stop},
+    workspace_stop{options_.cancellation,stop};
+  limits.family.kernel.cancellation=cancellation.get_token();
+  auto outcome=local_domain_->value.query_and_adopt(basis,limits,report.query,err,cancellation.get_token());
+  error observed{};
+  if(!local_domain_->value.inspect(report.common.domain,observed)||
+     !local_domain_->value.inspect_query(report.query.summary,observed)){
+    if(err.code==errc::none)err=observed;
+    outcome=rs_scaffold_outcome::unavailable;
+  }
+  report.query.domain=report.common.domain;
+  report.query.retained=report.common.domain.retained;
+  observe_roles(*local_domain_,report.common);
+  report.common.attempted=report.query.attempted;report.common.published=report.query.published;
+  report.common.cancelled=report.query.cancelled;report.common.reserved_bytes=reservation;
+  return outcome;
+}
+bool workspace::inspect_rs_local_query(rs_local_domain_handle handle,rs_local_query_summary& report,error& err) const noexcept {
+  report={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_query(report,err);
+}
 bool workspace::inspect_rs_local_domain_locus(rs_local_domain_handle handle,uint64_t locus,rs_local_locus_metrics& report,error& err) const noexcept {
   return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_locus(locus,report,err);
 }

@@ -38,13 +38,48 @@ struct rs_local_domain_persistence_metrics {
   uint64_t work{},bytes{},identity_work{},value_work{},epoch_work{},rebuild_work{},copy_bytes{};
   bool attempted{},completed{},published{},restored{},cancelled{},temporary_created{},temporary_cleaned{};
 };
+class rs_local_domain;
+// Process-local guard, valid only within this native owner's C++ lifetime.
+// It is neither a version pin nor saved query authority.
+struct rs_local_query_basis {
+  const rs_local_domain* owner{};uint64_t generation{},revision{};
+};
+struct rs_local_query_record {
+  uint64_t ordinal{},input_revision{},result_revision{},loci{};
+  uint64_t before_work{},after_work{},work{},before_total{},before_ua{},after_total{},after_ua{};
+  uint64_t candidate_total{},candidate_ua{},rank{};
+  rs_scaffold_outcome outcome{rs_scaffold_outcome::unavailable};
+  rs_chart_optimize_stop stop{rs_chart_optimize_stop::none};
+  bool verified{},rank_available{},search_completed{},optimal{},adopted{},cancelled{};
+};
+struct rs_local_query_summary {
+  uint64_t attempts{},finished{},failures{},adoptions{},work{};
+  rs_local_query_record last{};
+};
+struct rs_local_query_budget_metrics {
+  uint64_t limit{},current{},peak{},scratch_peak{},allocations{},copy_bytes{};
+};
+struct rs_local_query_metrics {
+  rs_local_domain_metrics domain{};rs_local_query_summary summary{};
+  rs_conditional_chart_session_metrics search{};
+  rs_score_metrics source{},winner{},round{},final{};
+  rs_local_query_budget_metrics secondary{};
+  uint64_t work{},copy_bytes{},search_work{},transfer_work{},identity_work{},rebase_work{},compile_work{},inventory_work{},verification_work{},control_work{};
+  uint64_t retired_ports{},retired_contexts{};
+  bool attempted{},finished{},adopted{},retained{},published{},cancelled{},stale{};
+};
 // One additive structural language and completed-boundary acquisition epoch.
 // Local entries are contextual/structural, never whole receipts. Only the
 // current fully verified carrier can be returned as an owned whole witness.
 // Imported raw BANK-primary alternatives outside the conditional PLAN are not
 // retained. Old BANK/selected-whole APIs and formats remain unchanged.
+// Operations are synchronous and caller-confined. No overlapping mutation,
+// reset, destruction or reuse of their memory providers is permitted. A basis
+// is a currentness guard, not synchronization for concurrent owner access.
 class rs_local_domain {
   struct state;state* data_{};memory_budget* memory_{};
+  // Outside resettable state. Zero denotes exhausted process-local generation.
+  uint64_t generation_{1};
   friend struct rs_local_domain_access;
  public:
   rs_local_domain() noexcept=default;
@@ -70,6 +105,13 @@ class rs_local_domain {
   const rs_fold* carrier_view(error&) const noexcept;
   const rs_conditional_chart_builder* language_view(error&) const noexcept;
   bool finish(rs_fold&,rs_local_domain_metrics&,error&) const noexcept;
+  bool query_basis(rs_local_query_basis&,error&) const noexcept;
+  bool inspect_query(rs_local_query_summary&,error&) const noexcept;
+  // Fresh synchronous query over one immutable input version. Every actual
+  // phase debits existing W; no locus/RNG row or paused cursor is created.
+  // A verified strict incumbent may adopt without proving search optimality.
+  rs_scaffold_outcome query_and_adopt(rs_local_query_basis,rs_chart_session_limits,
+      rs_local_query_metrics&,error&,ogi::stop_token={}) noexcept;
   // Public persistence performs fresh source and fresh reload checks on the
   // current carrier; no local contribution may substitute a whole receipt.
   bool checkpoint(const char*,rs_checkpoint_budgets,memory_budget& io,
