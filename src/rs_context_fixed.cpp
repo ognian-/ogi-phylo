@@ -1,5 +1,6 @@
 #include "rs_context_internal.hpp"
 #include "rs_clade_remap_internal.hpp"
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo::rs_context_detail {
 namespace {
@@ -26,23 +27,14 @@ bool grow_source_index(fixed_tree& tree,meter& work) noexcept {
   return true;
 }
 bool sort_members(buffer<uint64_t>& values,meter& work) noexcept {
-  const auto sift=[&](size_t root,size_t end) noexcept {
-    while(root<end/2){
-      size_t child=root*2+1;
-      if(child+1<end){if(!work.take())return false;if(values[child]<values[child+1])++child;}
-      if(!work.take())return false;
-      if(values[root]>=values[child])break;
-      if(!work.take())return false;
-      const auto saved=values[root];values[root]=values[child];values[child]=saved;root=child;
-    }
-    return true;
+  const auto compare=[](void* context,uint64_t a,uint64_t b,int& order) noexcept {
+    if(!static_cast<meter*>(context)->take())return false;
+    order=a<b?-1:a>b?1:0;return true;
   };
-  for(size_t i=values.size()/2;i-- >0;)if(!sift(i,values.size()))return false;
-  for(size_t end=values.size();end>1;--end){
-    if(!work.take())return false;
-    const auto saved=values[0];values[0]=values[end-1];values[end-1]=saved;
-    if(!sift(0,end-1))return false;
-  }
+  if(!ogi::controlled_fallible_sort_u64(values.data(),values.size(),compare,&work,
+      {&work,[](void* context,ogi::u64_sort_swap_kind) noexcept {
+        return static_cast<meter*>(context)->take();
+      },nullptr}))return false;
   for(size_t i=1;i<values.size();++i){
     if(!work.take())return false;
     if(values[i-1]==values[i])return fail(work.err,errc::invalid_graph,i,"RS context fixed leaves repeat a canonical rank");

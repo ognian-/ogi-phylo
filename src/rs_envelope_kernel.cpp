@@ -1,5 +1,6 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_fold_internal.hpp"
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo::rs_envelope_detail {
 bool meter::take(uint64_t count) noexcept {
@@ -16,23 +17,14 @@ bool collect_members(query& data,meter& work) noexcept {
     if(!work.take())return false;
     if(form.logical_leaf!=__UINT64_MAX__&&!data.members.push(form.logical_leaf,work.err))return false;
   }
-  const auto sift=[&](size_t root,size_t end) noexcept {
-    while(root<end/2){
-      size_t child=root*2+1;
-      if(child+1<end){if(!work.take())return false;if(data.members[child]<data.members[child+1])++child;}
-      if(!work.take())return false;
-      if(data.members[root]>=data.members[child])break;
-      if(!work.take())return false;
-      const auto value=data.members[root];data.members[root]=data.members[child];data.members[child]=value;root=child;
-    }
-    return true;
+  const auto compare=[](void* context,uint64_t a,uint64_t b,int& order) noexcept {
+    if(!static_cast<meter*>(context)->take())return false;
+    order=a<b?-1:a>b?1:0;return true;
   };
-  for(size_t i=data.members.size()/2;i-- >0;)if(!sift(i,data.members.size()))return false;
-  for(size_t end=data.members.size();end>1;--end){
-    if(!work.take())return false;
-    const auto value=data.members[0];data.members[0]=data.members[end-1];data.members[end-1]=value;
-    if(!sift(0,end-1))return false;
-  }
+  if(!ogi::controlled_fallible_sort_u64(data.members.data(),data.members.size(),compare,&work,
+      {&work,[](void* context,ogi::u64_sort_swap_kind) noexcept {
+        return static_cast<meter*>(context)->take();
+      },nullptr}))return false;
   size_t unique{};
   for(size_t i=0;i<data.members.size();++i){
     if(!work.take())return false;
