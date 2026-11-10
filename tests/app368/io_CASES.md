@@ -1,0 +1,85 @@
+# App368 independent IO and authored-command cases
+
+The author read `INDEPENDENT-CONTRACT.md`, `source-first.json` metadata,
+Root's explicitly authorized `API-CONSUMER-CONTRACT.md` and English
+ordering/budget requirements, and baseline `f768edb` public declarations/tests. No selected current producer
+header/body, diff, review, ELF or runtime result informed these originals.
+Only Root configures, builds and executes them, after independent review and
+the local originals commit.
+
+The shared original fixture owns twelve complete raw mask patterns with
+unequal repeated weights, all reference states, distinct full names and
+thirty-two leaves. The saved expected-value sidecar contains the complete
+ordered carrier and member/role/partition/context/annotation values. The
+independent normative wire adapter also compares the complete OUTSIDE
+annotation array to the literal whole carrier with top-level member references.
+The sidecar stores
+no producer address, source ID, donor map, receipt or aggregate-only proof.
+
+The native archive cases require:
+
+1. Initial conversion and every acquired save/restore retain complete ordered
+   values. Actual current cuts and preorders bind to complete members. The
+   current plan is an ordered survivor subset; required roles stay required,
+   surviving optional roles stay optional, and only optional entries retire.
+2. Bad magic/version/tag/count/enum, truncation and trailing data refuse an
+   empty owner. Framing-valid mutations of model/epoch/initial-role/ordered
+   survivor/member/geometry fields refuse too, so a checksum failure alone
+   cannot establish semantic validation.
+3. W/P are cumulative. Search consumes W, each actual persistence attempt
+   consumes P including failed prefixes. The serialized successful save
+   includes its own debit. The first admitted failed save binds the per-call
+   WORK policy; a larger later request clamps to it. Remaining cumulative P
+   neither raises nor refuels that policy. Exact same-policy retries remain
+   possible while genuine remaining P permits them.
+4. Empty failed restore returns an updated caller-owned extra P debit and
+   leaves no owner tombstone. A separate fresh process retries the identical
+   checkpoint with that exact returned debit and accounts saved P, carried
+   failed-prefix P and successful restore P once each. Successful restore adds
+   its actual work to the mutable caller debit too; owner P is saved P plus
+   that updated debit once.
+5. Saved and current eight retained role ceilings, five transient observations
+   (QUERY aliases SCRATCH), output node/edge/record geometry, native record
+   versus archive record, byte and per-operation policy minima are checked
+   independently. Larger current providers do not enlarge retained roles.
+6. No replacement publication, pre/late cancellation, short writes, EINTR,
+   partial IO failure and late mapped-input close failure preserve prior
+   logical state and occupied output bytes. Actual work remains charged and
+   all temporary allocations, mappings and IO providers drain on refusal.
+7. Caller legacy folds and builder retire before obsolete-donor claims. A
+   donor-free child restores values after all producer-process pointers die,
+   checks exact raw observations, runs a fresh independent whole score and
+   continues the durable locus/member summaries. Absent resident detail is
+   distinguished from zero work.
+8. Native workspace handles are generation- and workspace-bound. Relevant
+   handle-taking operations reject stale/foreign handles without replacing
+   output handles.
+   Ordinary object, builder, bank, run and merger names conflict in both
+   creation orders. Finished aliases remain valid after local owner removal.
+9. Physical retirement inventory is acquired through its explicit P-charged
+   diagnostic. Current root, external bank, aliases and paused conditional
+   roots remain separate. A verified conditional emitted witness participates;
+   its paused output/model providers survive caller retirement. A bounded
+   allocation-refusal sweep observes actual partial-emission attempts and
+   inventory completion/refusal without inferring storage/readiness from role
+   bytes. The precise private allocated-but-unready witness branch has no
+   public storage/readiness accessor and remains **runtime unproven**; Root
+   retains source-peer review for that branch. Unsupported ordinary detached
+   owners may refuse scope. No handle count is called a physical backing
+   count, and no facade report supplies an invented topology count.
+
+The authored CLI cases use all seven spellings in their prescribed order,
+check every shared/persistence response and available row schema, numeric
+spent/limit ceilings and every arity, bind PATH to its exact
+quoted/constant owner, check names and stale commands, and preserve existing
+checkpoint bytes. Two independent process chains execute the same declared
+protocol with separate ledgers and compare deterministic non-time results.
+Final native files are decoded independently, including every name, original
+mask/coordinate and reference identity; a separate four-state dynamic program
+checks reported TOTAL and the one reference UA edge. Repeated failed restores
+surface and carry the updated `extra_P` for the same immutable checkpoint.
+
+Registration is proposed in `proposed-CMake-io.cmake` only. The bounded archive
+and native workspace target is the relevant ASan/UBSan scope. Python parents
+exercise fresh processes; no full matrix, large data or science is run by an
+original author.

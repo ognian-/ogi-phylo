@@ -1,0 +1,42 @@
+{
+  "status": "FROZEN_FOR_INDEPENDENT_SOURCE_REVIEW_NOT_EXECUTED",
+  "root": "/home/ogi-agent/github/ogi-phylo-app366/tests/app368",
+  "source_first_sha256": "71ca2108bec6a5f1d1d7f2877d63e9e48de3e9ee758dfa9d4fe94653d16c52d5",
+  "reviewer": "/root/app368_oracle_peer",
+  "no_author_native_config_build_preprocess_probe_test_data_execution": true,
+  "no_selected_producer_header_body_diff_review_ELF_read": true,
+  "no_production_CMake_commit_edit": true,
+  "english_cases": "io_CASES.md",
+  "proposed_registration": "proposed-CMake-io.cmake",
+  "files": {
+    "test_local_domain_archive.cpp": "65bbd33415231bfd775074655335bb26aba1064fe02043e27c200c96870d78f7",
+    "test_local_domain_cli.py": "9dabb7e2c456c7bad3a69febc4954c2fb20f4caccb23b62f2df5563812cd3edd",
+    "io_files.hpp": "9c2333ff2ffff0a44155f4899e2213e5933d936ad4c40b864f0a9256a111eb1c",
+    "io_fault.hpp": "e8a148f4da9ae006259a74c837e5d655b2cca6230f9b2d0b169abddf8d576b4d",
+    "io_fault.cpp": "796d8fee576e459cedb2db72d95376b4582754e4c34994c0817d4afeeb61a541",
+    "io_cli_oracle.py": "ffd8254653d6214a469adc4ab3898b509f66043e585e2e99dc0b9456380b8c4e",
+    "io_manifest.hpp": "753bcdab0bdf8ad675b4129fa75438d695a8fb203b11809b734eb8921e032a1f",
+    "io_values.hpp": "8038068e1aff6aa8861b0e8c17274f2b498d59bdfafaf28eeb583ff6b8c32839",
+    "io_wire.hpp": "7f9e4647def41e28cc6f59599368a1ab48b9109b11129879c2305b29ba1657e0",
+    "io_outside.hpp": "2221aadae2151b4eaa1bb46998b52c1c8809ea2db1841ad5edfa6922cbc4e8e0",
+    "io_fresh_process.py": "cee86d3ffccffffad1375d93cf9e29c801a030ceb39efdc3398a8fd9cba4dd10",
+    "io_CASES.md": "38f50c53990024c0ebf6279c6435d718a961e56f25c86ddc64c894f25c7bc932",
+    "proposed-CMake-io.cmake": "53588f907c7304aeb265a4d296b653be5d78400fda381d13603d322b0d5d9195"
+  },
+  "shared_original_dependencies": {
+    "app368_fixture.hpp": "a0cd0504033600cd80c7a3e4218f6d640ac62927813d339382fac44b59698678",
+    "app368_oracle.hpp": "069a4156f0574ac6e1ab3d0e96b5e41e2efb5c194d36b0f2945a7fe7501f2cef",
+    "app368_value_sequence.hpp": "842b76fb84b70c6fc5efc9aa81925c08b026a9968b93feceeff104ae5ad3c235"
+  },
+  "resolved_review_changes": [
+    "Successful restore updates extra_P=incoming+attempt work and owner P=saved P+updated extra exactly once. Unavailable old per-locus score/UA are not interpreted as observed zero.",
+    "All thirteen oversized current providers must refuse resource_limit; larger current output/archive geometry and record limits clamp and resave the retained minima.",
+    "All seven responses validate promised numeric/persistence schemas; five status-like verbs validate authority/status/errc, and locus/changed rows validate available fields. Numeric rejections do not require human prose capitalization.",
+    "Complete OUTSIDE annotation payload is independently decoded and compared to literal current geometry on each successful save/restore; resealed outside leaf-swap/reference mutations require mapped semantic rejection.",
+    "QUERY may retain zero scratch bytes. Paused provider confinement and actual usable emitted-witness inventory remain checked.",
+    "Original runtime value sequences use existing Libogi small_vector through the shared test-local deep-copy wrapper and explicit complete scalar comparisons; no runtime cppmagic vector or production/shim/profile expansion."
+  ],
+  "explicit_runtime_gap": [
+    "No public storage/readiness accessor identifies the exact private allocated-but-unready conditional witness. Partial-emission inventory completion/refusal is observed without inventing that state. This precise branch remains runtime unproven under Root's explicit direction; source-peer review is separate."
+  ]
+}
