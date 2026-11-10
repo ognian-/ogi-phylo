@@ -1,6 +1,7 @@
 // Independent U336/App368 originals, authored after the all-four source-first
 // gate. This client includes current selected headers without opening them.
 #include "utility_foundation.hpp"
+#include "utility_worker_fixture.hpp"
 namespace {bool injection_ready{},injection_armed{};pthread_t injection_owner{};uint64_t injection_calls{},injection_ordinal{},injection_hits{};}
 extern "C" void* __real_malloc(size_t);
 extern "C" void* __wrap_malloc(size_t n){
@@ -138,10 +139,10 @@ template<class Builder> void unavailable_cancel_finish(const char* label){
 }
 
 template<class Builder> void worker_borrows(const char* label){
- phase=label;sources s{};memory_budget d{cap},q{cap},workers_memory{64*mib};Builder builder{};initialize(builder,s,d,q);using Session=ogi::conditional_t<ogi::is_same_v<Builder,rs_chart_builder>,rs_chart_session,rs_conditional_chart_session>;Session session{};session_budgets own{};begin(builder,session,own,1);builder.reset();s.clear();const auto prior_jobs=worker_jobs;
+ phase=label;worker_data input{};const auto truth=worker_oracle(input);memory_budget carrier_memory{cap},donor_memory{cap},d{cap},q{cap},workers_memory{64*mib};rs_fold carrier{},donor{};worker_initialize(carrier,carrier_memory,literal(false,0),input);worker_initialize(donor,donor_memory,truth.best,input);worker_observations(carrier,input);worker_observations(donor,input);Builder builder{};worker_initialize(builder,carrier,donor,d,q);using Session=ogi::conditional_t<ogi::is_same_v<Builder,rs_chart_builder>,rs_chart_session,rs_conditional_chart_session>;session_budgets own{};Session session{};worker_begin(builder,session,own,truth);builder.reset();retire(carrier);retire(donor);U368(d.current()&&carrier_memory.current()&&donor_memory.current());const auto prior_jobs=worker_jobs;
  {
-  sampling_executor executor{};sampling_batch_options options{};options.memory=&workers_memory;options.workers=2;options.aggregate_owned_bytes=64*mib;sampling_executor_plan plan0{};error e{};U368(sampling_executor::requirements(2,options,plan0,e)&&executor.initialize(2,options,e));auto m=inspect(session);for(unsigned i=0;m.phase==rs_chart_session_phase::paused;++i){U368(i<128);rs_chart_execution_metrics x{};U368(session.advance_parallel(1,executor,{.max_lanes=2,.max_scratch_bytes=8*mib},m,x,e)&&x.attempted&&x.completed&&x.succeeded+x.failed==x.submitted&&x.lanes_peak<=2&&x.workers_used<=2);if(x.submitted)U368(x.joined&&x.drained&&x.joins&&x.drains==x.joins);worker_jobs+=x.submitted;accounting(m);}rs_fold out{};U368(session.finish(out,m,e));session.reset();verify(out,truth(false).tree);retire(out);
- }U368(worker_jobs>prior_jobs);drained(workers_memory);drained(d);drained(q);own.drained_all();s.drained_all();
+  sampling_executor executor{};sampling_batch_options options{};options.memory=&workers_memory;options.workers=2;options.aggregate_owned_bytes=64*mib;sampling_executor_plan plan0{};error e{};U368(sampling_executor::requirements(2,options,plan0,e)&&executor.initialize(2,options,e));auto m=inspect(session);for(unsigned i=0;m.phase==rs_chart_session_phase::paused;++i){U368(i<128);rs_chart_execution_metrics x{};U368(session.advance_parallel(1,executor,{.max_lanes=2,.max_scratch_bytes=8*mib},m,x,e)&&x.attempted&&x.completed&&x.succeeded+x.failed==x.submitted&&x.lanes_peak<=2&&x.workers_used<=2);if(x.submitted)U368(x.joined&&x.drained&&x.joins&&x.drains==x.joins);worker_jobs+=x.submitted;accounting(m);}U368(m.phase==rs_chart_session_phase::complete&&m.search.completed&&m.search.optimal&&m.search.upper_bound==truth.total&&m.search.verification.ua_score==truth.ua);rs_fold out{};U368(session.finish(out,m,e));session.reset();worker_verify(out,truth.best,input);retire(out);
+ }U368(worker_jobs>prior_jobs);drained(workers_memory);drained(d);drained(q);own.drained_all();drained(carrier_memory);drained(donor_memory);
 }
 } // namespace utility368
 int main(){

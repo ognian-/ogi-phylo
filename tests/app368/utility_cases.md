@@ -39,6 +39,25 @@ strict-TOTAL optimum is 13/1 in both languages. The new language expands even
 though this particular optimum remains equal. No improvement or timing win is
 required from appending that third option.
 
+Worker borrowing uses a separate `utility_worker_fixture.hpp` world derived
+from the permitted prior original
+`tests/test_rs_chart_parallel.cpp@f768edb33cc657429df72faea2962b98ccedecbc`.
+Its eight distinct ordered pairs of observed/reference states each repeat the
+same three literal columns under a four-state permutation:24 raw sites compress
+to16 independently derived classes, with class weights2 and1 for each pair.
+The unchanged whole-tree oracle is applied separately to each literal block.
+Every block contributes identity14/2 and unique all-shape0 optimum13/1, hence
+the worker world has exact identity112/16 and optimum104/8. Enumerating all16
+whole words independently gives a minimum closed value4 at every raw column,
+so the per-column root relaxation is96, strictly below the verified identity112.
+Both actual sessions must report that open root before caller retirement.
+
+Only this worker world selects `tile_classes=4`, allowing a tile's independent
+columns to split under the two-lane ceiling. The three-site value/lifetime world
+keeps `tile_classes=1`; it has only two compressed classes and makes no positive
+worker-submission claim. No semantic/current/pin/refusal fixture or14/2→13/1
+oracle was changed to obtain worker activity.
+
 All 16 old conditional displays, all 24 new displays, and all 24 displays from
 the independently restored new builder are checked against exact complete
 ordered literal trees, complete names/masks/reference/class observations, and
@@ -102,8 +121,11 @@ inaccessible ordinary compiled contexts.
   and the prior destination. Early/cancelled outputs retain the exact whole
   verified identity without claiming optimality.
 * A prepared executor with a two-worker ceiling receives actual tasks after
-  coordinator source/builder retirement in both chart types. Each test requires actual submitted work;
+  coordinator source/builder retirement in both chart types, using the separate
+  24-site/16-class/tile4 fixture. Each test requires actual submitted work;
   every accepted task must report synchronous join and drain before return.
+  Final topology and full original names/masks/reference/class weights are
+  checked independently, along with exact whole TOTAL/UA104/8.
   Executor, session and source provider bytes drain after their owners retire.
   No assertion requires two distinct workers or overlapping CPU execution.
 * Public work decomposition, growth-copy subset, compiled-node sharing/rebuild

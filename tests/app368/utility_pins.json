@@ -1,15 +1,16 @@
 {
-  "packet": "U336-App368-independent-consumer-ownership-original-v2",
+  "packet": "U336-App368-independent-consumer-ownership-original-v3",
   "status": "AUTHORED_SOURCE_ONLY_NOT_BUILT_NOT_RUN_NOT_REGISTERED_NOT_COMMITTED_BY_AUTHOR",
   "gate": "/home/ogi-agent/github/ogi-phylo-results/campaign336-larch368.3fpm8w6p/source-first.json",
   "gate_sha256": "71ca2108bec6a5f1d1d7f2877d63e9e48de3e9ee758dfa9d4fe94653d16c52d5",
   "baseline_public_api": "f768edb33cc657429df72faea2962b98ccedecbc",
   "root": "/home/ogi-agent/github/ogi-phylo-app366/tests/app368",
   "files": {
-    "test_intrusive_consumer_lifetimes.cpp": "18b8fe0f889ffac5c8b3a4af66f1a39ecb2ad599f2a76d37483b1d617df1ffce",
+    "test_intrusive_consumer_lifetimes.cpp": "9b672eca49a436bd22e75e50e54df6c9a6a3c57d76a0434d0844de56b6f3f664",
     "utility_fixture.hpp": "1f4f1cc36d934178d5d36f3fdf13f6c0a1f40baaed3a52e027f311de508eca0a",
     "utility_foundation.hpp": "c4179a58beb0301617195ece4f56b14fff7aef2a9c072a0648c5182312ae5a3a",
-    "utility_cases.md": "27cb04c5507318124927d539360f3a9404d16347735808bbff2592fcfba84fe8",
+    "utility_worker_fixture.hpp": "efd1dbee0c1ba6046f99b885274ce35f7e8752e44f09b797db5f38a6b14f1128",
+    "utility_cases.md": "9eb759d726400a973c1905a268643308f0988dae604e384def2d370fd8f86311",
     "proposed-CMake-utility.cmake": "7785ee144afe56a5f36871579c2d46aab4cf277cc3c9e4449c030ce4ae4f2d8f",
     "utility_closed/rs_chart_fixture.hpp": "b00f865732c9b12e64fe68cd4d08447a470c97519af148e015c80c7503132af9",
     "utility_closed/rs_scaffold_fixture.hpp": "66953134115396a33386189f90283c08b6b57fbf8d1472cacfbe1cddfbc08cc6",
@@ -36,12 +37,18 @@
     },
     "claim": "supplementary move/share/refusal uses public natural counts; existing foundation boundary tests are pinned, not freshly run by this author"
   },
+  "worker_fixture_prior_reference": {
+    "commit": "f768edb33cc657429df72faea2962b98ccedecbc",
+    "path": "tests/test_rs_chart_parallel.cpp",
+    "sha256": "32ee5b956bc3a83770924f8b757b9802cb0c52fd192cae5063d9971c101fde34",
+    "derivation": "Worker-only independent24site16class fixture, tile4/lane2; eight literal state-permutation blocks derive112/16 identity,104/8 unique optimum and96 per-column lower bound. Existing three-site semantic/current/pin/refusal fixtures and oracles byte-unchanged."
+  },
   "root_registration": {
     "target": "test_app368_intrusive_consumer_lifetimes",
     "ctest": "app368_intrusive_consumer_lifetimes",
     "link_options": ["LINKER:--wrap=malloc"],
     "proposal": "proposed-CMake-utility.cmake"
   },
-  "source_review_revision": "v2 addresses U1 complete current-language checks after conditional refusal and exact side members; U2 per-chart actual injected allocation-hit/refusal requirements; U3 precise two-worker ceiling evidence wording; U4 removes undocumented failed-inspect output sentinel preservation. Fixture and mathematical oracles unchanged.",
+  "source_review_revision": "v3 retains U1-U4 and replaces only the unjustified positive worker-submission fixture: independent24site16class worker-only world with tile4, proven open root96<112, actual jobs/join/drain after caller retirement, exact104/8 output. Three-site semantic/current/pin/refusal mathematical oracles unchanged. No author execution or output-based numerical adjustment.",
   "coverage_boundary": "Three private teardown phase orders and actual consumer refcount saturation are source-review/retained-foundation evidence only; no private counts or expired borrows were used. Ordinary compiled context nodes have no public iterator; exact ordinary public geometry/radix/count/current/paused/final-value coverage is distinguished from complete conditional catalog/display inspection."
 }
