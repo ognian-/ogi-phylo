@@ -87,6 +87,11 @@ The native archive cases require:
    admission use the same graph, root array/count, waves, trials and seed.
    This is admission/namespace coverage, not run execution/search coverage.
    Unexpected valid run/merger admission failures print the actual error.
+   Each workspace fixture writes its known literal to a distinct owned source
+   path; namespace and both sequential inventory fixtures never overwrite an
+   earlier source. Callers use the fixture's actual published source path.
+   Shared `q::write` and production no-replace/sentinel behavior are unchanged;
+   a path collision refuses with a fixture diagnostic and no unlink.
 9. Physical retirement inventory is acquired through its explicit P-charged
    diagnostic. Current root, external bank, aliases and paused conditional
    roots remain separate. A verified conditional emitted witness participates;

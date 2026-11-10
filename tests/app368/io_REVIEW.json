@@ -9,7 +9,7 @@
   "english_cases": "io_CASES.md",
   "proposed_registration": "proposed-CMake-io.cmake",
   "files": {
-    "test_local_domain_archive.cpp": "d320c6088f6a810358976af86b95125e3d976c576976cf7aaeed09d5abb62cbb",
+    "test_local_domain_archive.cpp": "22d41e26dde70873fd7fb8727d511e8845031039273436523e82f82e00b88615",
     "test_local_domain_cli.py": "c3c2f4fe03ef096e15d4e7da8893eddc04e36baf9f410903c3886105c5964a61",
     "io_files.hpp": "9c2333ff2ffff0a44155f4899e2213e5933d936ad4c40b864f0a9256a111eb1c",
     "io_fault.hpp": "e8a148f4da9ae006259a74c837e5d655b2cca6230f9b2d0b169abddf8d576b4d",
@@ -20,7 +20,7 @@
     "io_wire.hpp": "a35649a9b3e66071ad4fffc6241706c2188216e1c280258a1fb41f04da487d02",
     "io_outside.hpp": "2221aadae2151b4eaa1bb46998b52c1c8809ea2db1841ad5edfa6922cbc4e8e0",
     "io_fresh_process.py": "cee86d3ffccffffad1375d93cf9e29c801a030ceb39efdc3398a8fd9cba4dd10",
-    "io_CASES.md": "6bf73249f1dda52dd4a49b7bc2fab3e720f31af720ed9c5570208fda2361f72d",
+    "io_CASES.md": "06baf0a2f6583a68aca54068a6c88e1229f85b9f9a5f895957c6281db6318959",
     "proposed-CMake-io.cmake": "53588f907c7304aeb265a4d296b653be5d78400fda381d13603d322b0d5d9195"
   },
   "shared_original_dependencies": {
@@ -41,7 +41,8 @@
     "Named framing-valid negatives reverse CURRENT partition0 child geometry with ordered complete context/node-bank rebuilding, reverse CURRENT context0 leaf order, and bind primary/protected metadata to the pre-existing sorted noncurrent clade key {0,1,4,5}. Existing mapped/P-charged semantic refusal gates remain unchanged.",
     "Valid noncanonical OUTSIDE annotation numbering preserves ordered structure through remapped child indexes and must roundtrip. The same context leaf-order mutation in a LATER partition remains a valid independently expected alternative and must roundtrip; designated-current checks do not constrain all represented alternatives. Each positive saves, snapshots after the save's own P debit, drops its first owner, restores that NEW checkpoint into another fresh owner with caller extra0, compares complete expected language/tree/geometry and savedP+newupdatedextra, then drains both sets of providers. Shared structural/member-resolved comparator beaa7b61 permits numbering freedom while validating complete rooted trees.",
     "Save-helper diagnostics store exactly one checkpoint result and print named call/phase/basename/error, publication and temporary flags, actual work/bytes/requested limits, before/after W/P and nonasserting readiness observations before the unchanged checkpoint assertion. Clamp, exact-byte and cumulative-P calls have separate names; quotas and scientific/positive assertions are unchanged.",
-    "Ordinary run namespace controls use the required exactly-four current sampled-runtime roots from public exact4-leaf inventory, independently bounded/disjoint through actual adjacency. The identical graph/rootarray/count4/waves1/trials1/seed19 request must refuse while the local name is occupied and admit after drop. Unexpected valid run/merger admission failures print actual errors; all caps, reciprocal merger, stale/foreign and drain gates remain unchanged, with no run-execution/search coverage claim."
+    "Ordinary run namespace controls use the required exactly-four current sampled-runtime roots from public exact4-leaf inventory, independently bounded/disjoint through actual adjacency. The identical graph/rootarray/count4/waves1/trials1/seed19 request must refuse while the local name is occupied and admit after drop. Unexpected valid run/merger admission failures print actual errors; all caps, reciprocal merger, stale/foreign and drain gates remain unchanged, with no run-execution/search coverage claim.",
+    "Each workspace fixture publishes its literal source to a distinct owned ordinal path exposed as source_path; namespace and both sequential inventory setups do not reuse a no-replace destination. Callers use that actual path. Unexpected collision diagnoses/refuses without unlink, and shared q::write plus production/sentinel no-replace and all math/ownership/inventory assertions remain unchanged."
   ],
   "explicit_runtime_gap": [
     "No public storage/readiness accessor identifies the exact private allocated-but-unready conditional witness. Partial-emission inventory completion/refusal is observed without inventing that state. This precise branch remains runtime unproven under Root's explicit direction; source-peer review is separate."

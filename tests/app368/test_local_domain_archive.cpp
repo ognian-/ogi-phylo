@@ -226,10 +226,14 @@ void wire_cases(const char* directory){
 }
 l::workspace_options workspace_options(){l::workspace_options out{};out.aggregate_bytes=2*q::mib*1024;out.controller_bytes=out.working_bytes=out.score_bytes=out.output_bytes=out.seed_bytes=out.merge_bytes=64*q::mib;out.max_node_site_work=q::work;out.tile_sites=4;return out;}
 l::rs_fold_handle load(l::workspace& workspace,const char* name,const char* file){error e{};l::object_handle raw{};l::rs_fold_handle out{};l::resident_rs_fold_report report{};IO368(workspace.load("raw",file,raw,e)&&workspace.create_rs_fold(name,raw,rs_normalization::input_order_left_comb,{q::work},out,report,e)&&report.published&&workspace.drop_graph(raw,e));return out;}
+uint64_t workspace_source_serial{};
 struct workspace_fixture {
   l::rs_fold_handle source{};l::rs_part_bank_handle bank{};l::rs_conditional_chart_builder_handle builder{};
+  char source_path[1024]{};
   void setup(l::workspace& w,const char* directory){
-    char file[1024]{};io::path(file,directory,"workspace-source.pb");q::write(file,q::make_tree(),q::data{});source=load(w,"carrier",file);error e{};const auto* fold=w.rs_fold_view(source,e);IO368(fold);char leaf[40]{};q::name(0,leaf);l::resident_rs_part_bank_report begun{};const byte_view text{reinterpret_cast<const uint8_t*>(leaf),strlen(leaf)};
+    IO368(workspace_source_serial<q::none);char owned_name[80]{};const auto length=snprintf(owned_name,sizeof owned_name,"workspace-source-%llu.pb",(unsigned long long)++workspace_source_serial);IO368(length>0&&size_t(length)<sizeof owned_name);io::path(source_path,directory,owned_name);
+    const bool occupied=io::exists(source_path);if(occupied)fprintf(stderr,"App368 fixture source write collision phase=%s path=%s fixture=%llu\n",q::phase,source_path,(unsigned long long)workspace_source_serial);IO368(!occupied);
+    char file[1024]{};q::write(source_path,q::make_tree(),q::data{});source=load(w,"carrier",source_path);error e{};const auto* fold=w.rs_fold_view(source,e);IO368(fold);char leaf[40]{};q::name(0,leaf);l::resident_rs_part_bank_report begun{};const byte_view text{reinterpret_cast<const uint8_t*>(leaf),strlen(leaf)};
     IO368(w.begin_rs_part_bank("bank",source,{text,16},q::family(),l::rs_part_bank_mode::partitioned,bank,begun,e));
     for(unsigned n=1;n<=3;++n){char name[32]{};IO368(snprintf(name,sizeof name,"workspace-donor-%u.pb",n)>0);io::path(file,directory,name);q::write(file,q::make_tree(n),q::data{});const auto donor=load(w,"donor",file);l::resident_rs_part_bank_chart_add_report added{};IO368(w.add_rs_part_bank_chart(bank,donor,16,16,q::calls(),added,e)&&w.drop_rs_fold(donor,e));io::erase(file);}
     fold=w.rs_fold_view(source,e);IO368(fold);rs_conditional_port_spec plan[7]{};q::plan(*fold,plan);l::resident_rs_conditional_builder_report report{};
@@ -253,7 +257,7 @@ runtime_clade_geometry current_runtime_clade(const graph& source,uint64_t root,u
 }
 void workspace_names(const char* directory){
   q::phase="workspace-handles-and-reciprocal-run-merger-names";memory_budget memory{256*q::mib},foreign_memory{256*q::mib};{
-    l::workspace w{memory,workspace_options()},foreign{foreign_memory,workspace_options()};workspace_fixture fixture{};fixture.setup(w,directory);error e{};char source[1024]{},archive[1024]{};io::path(source,directory,"workspace-source.pb");io::path(archive,directory,"workspace.local");
+    l::workspace w{memory,workspace_options()},foreign{foreign_memory,workspace_options()};workspace_fixture fixture{};fixture.setup(w,directory);error e{};const char* source=fixture.source_path;char archive[1024]{};io::path(archive,directory,"workspace.local");
     {const auto equal_values=load(w,"same_values",source);l::rs_local_domain_handle output{991,nullptr};l::resident_rs_local_domain_report rejected{};IO368(!w.begin_rs_local_domain("bad_source",fixture.builder,equal_values,19,q::policy(),q::allowances(),output,rejected,e)&&output.generation==991&&!output.owner&&w.drop_rs_fold(equal_values,e));}
     l::object_handle raw{},tree{};IO368(w.load("science_raw",source,raw,e)&&w.sample("science_tree",raw,19,4,tree,e)&&w.drop_graph(raw,e));const auto* graph=w.graph_view(tree,e);IO368(graph&&graph->root<graph->plan.nodes);const auto& ua=graph->nodes[graph->root];IO368(ua.kind==node_kind::ua&&ua.outgoing_count==1);
     l::clade_query query{};query.min_leaves=query.max_leaves=4;query.scan_nodes=4096;query.limit=16;l::clade_row rows[16]{};l::clade_page page{};
