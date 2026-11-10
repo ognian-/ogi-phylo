@@ -138,6 +138,8 @@ void work_failures(const result& normal){
     finish_and_drain(f);++probes;CHECK370(probes<=32);
   }
   {q::fixture f{};f.setup();f.retire_inputs();const auto r=invoke(f,limits(low));const auto& sp=r.m.search.search;
+   if(!(!r.m.finished&&sp.pruning.baseline_ready&&!sp.pruning.fallback&&sp.dp_attempts>0))
+     counter_diagnostic("first-DP-WORK-threshold",r,6,limits(low));
    CHECK370(!r.m.finished&&sp.pruning.baseline_ready&&!sp.pruning.fallback&&sp.dp_attempts>0);
    printf("App370 failed-after-prefix numeric_last_valid=%u numeric_last_exact=%u numeric_last_sufficient=%u numerical_full_bounds=%llu committed_whole_verified=%u\n",unsigned(sp.pruning.last_valid),unsigned(sp.pruning.last_exact),unsigned(sp.pruning.last_sufficient),(unsigned long long)sp.bounds_completed,unsigned(r.m.summary.last.verified));
    ++count.short_prefixes;finish_and_drain(f);}
