@@ -1,4 +1,5 @@
 #include <ogi_phylo/genome.hpp>
+#include <ogi/external_id_index.hpp>
 #include "genome_transfer.hpp"
 
 namespace ogi_phylo {
@@ -18,6 +19,12 @@ uint8_t leaf_base(uint64_t value) noexcept { return uint8_t(value & 3); }
 uint8_t highest_bit(uint32_t value) noexcept { return uint8_t(31 - __builtin_clz(value)); }
 void record_work(uint64_t& counter, uint64_t amount = 1) noexcept {
   counter = amount > __UINT64_MAX__ - counter ? __UINT64_MAX__ : counter + amount;
+}
+bool index_failure(ogi::external_id_index_errc reason,error& err) noexcept {
+  if(reason==ogi::external_id_index_errc::visitor_rejected)return false;
+  const bool overflow=reason==ogi::external_id_index_errc::extent_overflow;
+  return fail(err,overflow?errc::overflow:errc::invalid_graph,0,
+    overflow?"genome interning index overflow":"invalid genome interning index");
 }
 }
 
@@ -58,12 +65,12 @@ bool genome_store::grow_index(error& err) noexcept {
   const size_t capacity = index_.size() ? index_.size() * 2 : 64;
   buffer<uint64_t> next{*memory_};
   if (!next.resize(capacity, err)) return false;
-  for (uint64_t i = 0; i < nodes_.size(); ++i) {
-    const auto& node = nodes_[i];
-    size_t slot = size_t(key_hash(node.left, node.right)) & (capacity - 1);
-    while (next[slot]) slot = (slot + 1) & (capacity - 1);
-    next[slot] = i + 1;
-  }
+  const auto rebuilt=ogi::rebuild_external_ids({next.data(),next.size()},nodes_.size(),
+    {this,[](const void* context,uint64_t id) noexcept {
+      const auto& owner=*static_cast<const genome_store*>(context);
+      const auto& node=owner.nodes_[id-1];return owner.key_hash(node.left,node.right);
+    }});
+  if(!rebuilt)return index_failure(rebuilt.error(),err);
   index_ = static_cast<buffer<uint64_t>&&>(next);
   return true;
 }
@@ -71,19 +78,28 @@ bool genome_store::intern(uint64_t left, uint64_t right, uint64_t& out, error& e
   if (!left || !right) { out = left ? left : right; return true; }
   size_t slot = 0;
   if (index_.size()) {
-    slot = size_t(key_hash(left, right)) & (index_.size() - 1);
-    while (index_[slot]) {
-      const auto id = index_[slot]; const auto& existing = nodes_[id - 1];
-      if (existing.left == left && existing.right == right) {
-        ++metrics_.intern_hits; out = id; return true;
-      }
-      slot = (slot + 1) & (index_.size() - 1);
+    struct key_request {const genome_store& owner;uint64_t left,right;error& err;} current{*this,left,right,err};
+    const auto position=ogi::probe_external_ids({index_.data(),index_.size()},key_hash(left,right),
+      {&current,[](void* context,uint64_t id) noexcept {
+        using action=ogi::external_id_index_action;
+        auto& value=*static_cast<key_request*>(context);if(!id)return action::next;
+        if(id>value.owner.nodes_.size()) {
+          fail(value.err,errc::invalid_graph,id,"invalid genome interning index");return action::reject;
+        }
+        const auto& existing=value.owner.nodes_[id-1];
+        return existing.left==value.left&&existing.right==value.right?action::match:action::next;
+      }});
+    if(!position)return index_failure(position.error(),err);
+    slot=position->slot;
+    if(position->id) {
+      ++metrics_.intern_hits;out=position->id;return true;
     }
   }
   if (!index_.size() || nodes_.size() + 1 > index_.size() - index_.size() / 4) {
     if (!grow_index(err)) return false;
-    slot = size_t(key_hash(left, right)) & (index_.size() - 1);
-    while (index_[slot]) slot = (slot + 1) & (index_.size() - 1);
+    const auto position=ogi::probe_external_ids({index_.data(),index_.size()},key_hash(left,right));
+    if(!position)return index_failure(position.error(),err);
+    slot=position->slot;
   }
   const auto position = representative(left);
   const auto differing = position ^ representative(right);

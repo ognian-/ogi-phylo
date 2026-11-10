@@ -1,4 +1,5 @@
 #include <ogi_phylo/leaf_set.hpp>
+#include <ogi/external_id_index.hpp>
 #include "leaf_set_transfer.hpp"
 
 namespace ogi_phylo {
@@ -11,6 +12,12 @@ uint64_t mix(uint64_t value) noexcept {
   value ^= value >> 30; value *= 0xbf58476d1ce4e5b9ULL;
   value ^= value >> 27; value *= 0x94d049bb133111ebULL;
   return value ^ (value >> 31);
+}
+bool index_failure(ogi::external_id_index_errc reason,error& err) noexcept {
+  if(reason==ogi::external_id_index_errc::visitor_rejected)return false;
+  const bool overflow=reason==ogi::external_id_index_errc::extent_overflow;
+  return fail(err,overflow?errc::overflow:errc::invalid_graph,0,
+    overflow?"leaf-set interning index overflow":"invalid leaf-set interning index");
 }
 }  // namespace
 
@@ -53,12 +60,12 @@ bool leaf_set_store::grow_index(error& err) noexcept {
   const size_t capacity = index_.empty() ? 64 : index_.size() * 2;
   buffer<uint64_t> next{*memory_};
   if (!next.resize(capacity, err)) return false;
-  for (uint64_t i = 0; i < nodes_.size(); ++i) {
-    const auto& node = nodes_[i];
-    size_t slot = size_t(key_hash(node.left, node.right)) & (capacity - 1);
-    while (next[slot]) slot = (slot + 1) & (capacity - 1);
-    next[slot] = i + 1;
-  }
+  const auto rebuilt=ogi::rebuild_external_ids({next.data(),next.size()},nodes_.size(),
+    {this,[](const void* context,uint64_t id) noexcept {
+      const auto& owner=*static_cast<const leaf_set_store*>(context);
+      const auto& node=owner.nodes_[id-1];return owner.key_hash(node.left,node.right);
+    }});
+  if(!rebuilt)return index_failure(rebuilt.error(),err);
   index_ = static_cast<buffer<uint64_t>&&>(next);
   return true;
 }
@@ -66,19 +73,30 @@ bool leaf_set_store::intern(uint64_t left, uint64_t right, uint64_t& out, error&
   if (!left || !right) { out = left ? left : right; return true; }
   size_t slot{};
   if (!index_.empty()) {
-    slot = size_t(key_hash(left, right)) & (index_.size() - 1);
-    while (index_[slot]) {
-      const auto id = index_[slot]; const auto& old = nodes_[id - 1];
-      if (old.left == left && old.right == right) { ++metrics_.intern_hits; out = id; return true; }
-      slot = (slot + 1) & (index_.size() - 1);
+    struct key_request {const leaf_set_store& owner;uint64_t left,right;error& err;} current{*this,left,right,err};
+    const auto position=ogi::probe_external_ids({index_.data(),index_.size()},key_hash(left,right),
+      {&current,[](void* context,uint64_t id) noexcept {
+        using action=ogi::external_id_index_action;
+        auto& value=*static_cast<key_request*>(context);if(!id)return action::next;
+        if(id>value.owner.nodes_.size()) {
+          fail(value.err,errc::invalid_graph,id,"invalid leaf-set interning index");return action::reject;
+        }
+        const auto& old=value.owner.nodes_[id-1];
+        return old.left==value.left&&old.right==value.right?action::match:action::next;
+      }});
+    if(!position)return index_failure(position.error(),err);
+    slot=position->slot;
+    if(position->id) {
+      ++metrics_.intern_hits;out=position->id;return true;
     }
   }
   if (nodes_.size() >= leaf_tag - 1)
     return fail(err, errc::overflow, 0, "leaf-set branch handle overflow");
   if (index_.empty() || nodes_.size() + 1 > index_.size() - index_.size() / 4) {
     if (!grow_index(err)) return false;
-    slot = size_t(key_hash(left, right)) & (index_.size() - 1);
-    while (index_[slot]) slot = (slot + 1) & (index_.size() - 1);
+    const auto position=ogi::probe_external_ids({index_.data(),index_.size()},key_hash(left,right));
+    if(!position)return index_failure(position.error(),err);
+    slot=position->slot;
   }
   auto first = representative(left), last_prefix = representative(right);
   auto differing = first ^ last_prefix;
@@ -118,17 +136,28 @@ bool leaf_set_store::find_existing_root(const leaf_set_store& query,uint64_t roo
     if(!find_existing_root(query,node.right,memo,depth+1,right,present,metrics,err))return false;
   }
   if(present&&!index_.empty()){
-    size_t slot=size_t(key_hash(left,right))&(index_.size()-1);
-    for(size_t probes=0;probes<index_.size();++probes){
-      ++metrics.index_probes;const auto id=index_[slot];if(!id)break;
-      if(id>nodes_.size())return fail(err,errc::invalid_graph,id,"invalid leaf-set lookup index");
-      const auto& candidate=nodes_[id-1];
-      if(candidate.left==left&&candidate.right==right){
-        if(candidate.count!=node.count)
-          return fail(err,errc::invalid_graph,id,"inconsistent leaf-set lookup count");
-        cached=id;out=id;found=true;return true;
-      }
-      slot=(slot+1)&(index_.size()-1);
+    struct lookup_request {
+      const leaf_set_store& owner;uint64_t left,right,count;leaf_set_lookup_metrics& metrics;error& err;
+    } current{*this,left,right,node.count,metrics,err};
+    const auto position=ogi::probe_external_ids({index_.data(),index_.size()},key_hash(left,right),
+      {&current,[](void* context,uint64_t id) noexcept {
+        using action=ogi::external_id_index_action;
+        auto& value=*static_cast<lookup_request*>(context);++value.metrics.index_probes;
+        if(!id)return action::next;
+        if(id>value.owner.nodes_.size()) {
+          fail(value.err,errc::invalid_graph,id,"invalid leaf-set lookup index");return action::reject;
+        }
+        const auto& candidate=value.owner.nodes_[id-1];
+        if(candidate.left!=value.left||candidate.right!=value.right)return action::next;
+        if(candidate.count!=value.count) {
+          fail(value.err,errc::invalid_graph,id,"inconsistent leaf-set lookup count");return action::reject;
+        }
+        return action::match;
+      }});
+    if(!position) {
+      if(position.error()!=ogi::external_id_index_errc::exhausted)return index_failure(position.error(),err);
+    } else if(position->id) {
+      cached=position->id;out=position->id;found=true;return true;
     }
   }
   cached=__UINT64_MAX__;++metrics.missing_branches;found=false;return true;
