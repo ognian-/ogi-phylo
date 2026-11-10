@@ -1758,3 +1758,7 @@ include(tests/app369/proposed-CMake-io.cmake)
 
 # Explicit Root-reserved real-data query; excluded from ALL and CTest.
 include(tests/science369/proposed-CMake.cmake)
+
+# Independent bounded pruning controls and explicit Root-reserved science.
+include(tests/app370/proposed-CMake.cmake)
+include(tests/science370/proposed-CMake.cmake)

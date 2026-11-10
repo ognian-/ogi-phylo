@@ -1,0 +1,208 @@
+#include "pruning_math.hpp"
+#include "pruning_fault.hpp"
+#include <unistd.h>
+
+namespace t=app370;namespace q=app369;
+using namespace ogi_phylo;
+namespace {
+struct counts {uint64_t queries{},success{},failure{},partial{},fallback{},exact_controls{},stale{},aliases{},short_prefixes{};} count{};
+rs_chart_session_limits limits(uint64_t work=q::work,uint64_t tile=1){auto out=q::limits(work);out.family.kernel.tile_classes=tile;return out;}
+rs_local_query_summary summary(const rs_local_domain& owner){rs_local_query_summary out{};error e{};CHECK370(owner.inspect_query(out,e));return out;}
+uint64_t phase_sum(const rs_local_query_metrics& m){uint64_t sum{};for(auto x:{m.search_work,m.transfer_work,m.identity_work,m.rebase_work,m.compile_work,m.inventory_work,m.verification_work,m.control_work})sum=t::plus(sum,x);return sum;}
+struct before {rs_local_domain_metrics owner{};q::language language{};q::tree tree{};rs_local_query_summary queries{};};
+before capture(q::fixture& f){return {q::inspect(f.domain),f.values(),f.current(),summary(f.domain)};}
+void same_owner(q::fixture& f,const before& b){
+  const auto now=q::inspect(f.domain);const auto tree=f.current();
+  CHECK370(now.revision==b.owner.revision&&now.score==b.owner.score&&now.ua==b.owner.ua&&q::old::same_language(f.values(),b.language)&&q::old::same_ordered(tree,tree.root,b.tree,b.tree.root));
+}
+struct result {rs_local_query_metrics m{};app370_fault::control fault{};rs_scaffold_outcome outcome{};error problem{};};
+result invoke(q::fixture& f,rs_chart_session_limits policy=limits(),app370_fault::control fault={},ogi::stop_token stop={}){
+  const auto b=capture(f);result out{};app370_fault::arm(fault);
+  out.outcome=f.domain.query_and_adopt(q::basis(f.domain),policy,out.m,out.problem,stop);out.fault=app370_fault::disarm();
+  const auto a=q::inspect(f.domain);const auto& m=out.m;const auto& sp=m.search.search;const auto& p=sp.pruning;
+  CHECK370(m.work==phase_sum(m)&&a.allowances.work_spent>=b.owner.allowances.work_spent&&m.work==a.allowances.work_spent-b.owner.allowances.work_spent&&m.work<=policy.family.kernel.work.max_work);
+  CHECK370(a.allowances.work_spent<=a.allowances.work_limit&&a.allowances.persistence_spent==b.owner.allowances.persistence_spent);
+  CHECK370(a.loci==b.owner.loci&&a.moves==b.owner.moves&&a.starts==b.owner.starts&&a.adoptions==b.owner.adoptions&&a.next_rng==b.owner.next_rng&&a.new_contexts==b.owner.new_contexts&&a.changed_parts==b.owner.changed_parts&&a.no_change==b.owner.no_change);
+  CHECK370(!m.secondary.current&&m.secondary.peak<=m.secondary.limit&&m.secondary.scratch_peak<=m.secondary.peak&&!f.roles.scratch.current()&&!f.roles.scratch.scratch_current());
+  CHECK370(m.search.work<=m.search_work&&m.source.work<=m.verification_work&&m.winner.work<=m.transfer_work);
+  CHECK370(p.capture_work<=m.search_work&&p.lookup_work<=m.search_work&&p.capacity_bytes<=p.charge_bytes&&p.charge_bytes<=64*q::mib);
+  if(p.baseline_ready)CHECK370(p.requested&&!p.fallback&&p.baseline_classes==b.owner.classes&&p.capacity_bytes>=t::times(8,p.baseline_classes));
+  if(p.fallback)CHECK370(p.requested&&!p.baseline_ready&&!p.sufficient_prunes);
+  // Numeric proof diagnostics can survive a later failed transaction unwind.
+  // Committed coverage relationships are checked only after outer success.
+  if(m.finished){
+    CHECK370(t::plus(sp.bounds_completed,p.sufficient_prunes)<=sp.dp_attempts&&p.sufficient_prunes<=sp.pruned_prefixes);
+    CHECK370(sp.bound_classes_completed>=t::times(sp.bounds_completed,b.owner.classes)&&sp.bound_classes_completed<=t::times(sp.dp_attempts,b.owner.classes));
+  }
+  if(!p.last_valid)CHECK370(!p.last_lower_bound);
+  else{
+    CHECK370(p.last_classes<=b.owner.classes);
+    if(p.last_exact)CHECK370(p.last_classes==b.owner.classes);
+    if(p.last_sufficient&&!p.last_exact)CHECK370(p.last_classes<b.owner.classes);
+  }
+  if(m.attempted){
+    ++count.queries;const auto s=summary(f.domain);CHECK370(s.attempts==b.queries.attempts+1&&s.work==t::plus(b.queries.work,m.work));
+    CHECK370(s.last.before_work==b.owner.allowances.work_spent&&s.last.after_work==a.allowances.work_spent&&s.last.work==m.work&&s.last.loci==b.owner.loci);
+  }
+  if(m.finished){
+    ++count.success;CHECK370(out.outcome==rs_scaffold_outcome::complete||out.outcome==rs_scaffold_outcome::retained_incomplete);
+    const auto tree=f.current();const auto truth=q::score(tree,f.input);
+    CHECK370(a.score==truth.total&&a.ua==truth.ua&&m.source.completed&&m.source.score==b.owner.score&&m.source.ua_score==b.owner.ua&&m.retained);
+    if(m.adopted)CHECK370(m.published&&a.score<b.owner.score&&a.revision>b.owner.revision&&m.winner.completed&&m.round.completed&&m.final.completed&&m.final.score==truth.total&&m.final.ua_score==truth.ua);
+    else{CHECK370(!m.published);same_owner(f,b);}
+    if(m.summary.last.search_completed){const auto exact=q::enumerate(b.language,b.tree,f.input);CHECK370(a.score==exact.best.total&&m.summary.last.optimal);}
+  }else{
+    ++count.failure;CHECK370(out.outcome==rs_scaffold_outcome::unavailable&&out.problem.code!=errc::none&&!m.adopted&&!m.published);same_owner(f,b);
+    if(m.attempted)CHECK370(!m.summary.last.verified&&!m.summary.last.search_completed&&!m.summary.last.optimal&&!m.summary.last.rank_available&&!m.summary.last.candidate_total&&!m.summary.last.candidate_ua);
+  }
+  count.partial+=p.sufficient_prunes;count.fallback+=p.fallback;
+  return out;
+}
+void finish_and_drain(q::fixture& f){
+  error e{};const auto tree=f.current();rs_fold alias{};rs_local_domain_metrics m{};
+  CHECK370(f.domain.finish(alias,m,e)&&alias.usable());f.domain.reset();
+  q::verify(alias,tree,f.input);q::old::retire(alias);f.check_retired();++count.aliases;
+}
+void exact_legacy(q::fixture& f){
+  error e{};const auto* language=f.domain.language_view(e);CHECK370(language);
+  memory_budget primary{64*q::mib},alternate{64*q::mib},domain{64*q::mib},scratch{64*q::mib};
+  {
+    rs_conditional_chart_session session{};rs_conditional_chart_search_metrics begun{};
+    CHECK370(language->begin_search(session,{.memory=&primary},alternate,domain,scratch,limits(),begun,e));
+    CHECK370(!begun.session.search.pruning.requested);
+    rs_conditional_chart_session_metrics state{};CHECK370(session.advance(100000,state,e)&&state.search.completed);
+    CHECK370(!state.search.pruning.requested&&!state.search.pruning.baseline_ready&&!state.search.pruning.sufficient_prunes&&(!state.last_prefix.present||state.last_prefix.bound_exact));
+    rs_fold output{};CHECK370(session.finish(output,state,e));const auto truth=q::score(q::old::old::read_tree(output),f.input);
+    CHECK370(truth.total==189);session.reset();q::old::retire(output);++count.exact_controls;
+  }
+  CHECK370(!primary.current()&&!alternate.current()&&!domain.current()&&!scratch.current());
+}
+result positive(uint64_t tile=1){
+  q::fixture f{};f.setup();t::finite truth{f};truth.law();f.retire_inputs();truth.public_exact(f);exact_legacy(f);
+  error e{};rs_fold old_output{};rs_local_domain_metrics old_metrics{};CHECK370(f.domain.finish(old_output,old_metrics,e));
+  const auto r=invoke(f,limits(q::work,tile));const auto& sp=r.m.search.search;const auto& p=sp.pruning;
+  CHECK370(r.m.finished&&r.m.adopted&&r.m.summary.last.search_completed&&q::inspect(f.domain).score==189&&p.requested&&p.baseline_ready&&!p.fallback&&p.baseline_classes==6&&p.sufficient_prunes>0);
+  // This fixture has six classes. A partial tile4 proof can omit only the
+  // later two-class tile. All four classes of its first tile must be charged.
+  if(tile==4){CHECK370(sp.dp_attempts==sp.bounds_completed+p.sufficient_prunes);CHECK370(sp.bound_classes_completed==6*sp.bounds_completed+4*p.sufficient_prunes);CHECK370(sp.bound_tiles==2*sp.bounds_completed+p.sufficient_prunes);}
+  CHECK370(p.sufficient_prunes<=sp.pruned_prefixes&&sp.exact_leaves_completed<=sp.bounds_completed);
+  q::verify(old_output,f.literal,f.input);q::old::retire(old_output);
+  printf("App370 live-pruning tile=%llu baseline_classes=%llu dp_attempts=%llu full_bounds=%llu partial_prunes=%llu visits=%llu tiles=%llu exact_leaves=%llu final=189\n",(unsigned long long)tile,(unsigned long long)p.baseline_classes,(unsigned long long)sp.dp_attempts,(unsigned long long)sp.bounds_completed,(unsigned long long)p.sufficient_prunes,(unsigned long long)sp.bound_classes_completed,(unsigned long long)sp.bound_tiles,(unsigned long long)sp.exact_leaves_completed);
+  finish_and_drain(f);return r;
+}
+void work_failures(const result& normal){
+  CHECK370(normal.m.work>1&&normal.m.search.search.dp_attempts>0);
+  // Locate the first actual prefix admission using only public counters.
+  // At most32 probes because the held request WORK is four billion. There is
+  // no assumed allocation site, operation count or private phase threshold.
+  uint64_t low=1,high=normal.m.work,probes{};
+  while(low<high){
+    const auto cap=low+(high-low)/2;q::fixture f{};f.setup();f.retire_inputs();
+    const auto r=invoke(f,limits(cap));CHECK370(!r.m.search.search.pruning.fallback);
+    if(r.m.search.search.dp_attempts)high=cap;else low=cap+1;
+    finish_and_drain(f);++probes;CHECK370(probes<=32);
+  }
+  {q::fixture f{};f.setup();f.retire_inputs();const auto r=invoke(f,limits(low));const auto& sp=r.m.search.search;
+   CHECK370(!r.m.finished&&sp.pruning.baseline_ready&&!sp.pruning.fallback&&sp.dp_attempts>0);
+   printf("App370 failed-after-prefix numeric_last_valid=%u numeric_last_exact=%u numeric_last_sufficient=%u numerical_full_bounds=%llu committed_whole_verified=%u\n",unsigned(sp.pruning.last_valid),unsigned(sp.pruning.last_exact),unsigned(sp.pruning.last_sufficient),(unsigned long long)sp.bounds_completed,unsigned(r.m.summary.last.verified));
+   ++count.short_prefixes;finish_and_drain(f);}
+  printf("App370 failed-prefix first_observed_attempt_WORK=%llu public_budget_queries=%llu committed_whole_verified=0 fallback=0\n",(unsigned long long)low,(unsigned long long)(probes+1));
+  // A nearly exhausted UINT64 ledger checks remaining-work subtraction and
+  // actual debit addition without allocating impossible huge observations.
+  // initialize() itself consumes WORK. Derive that debit from the same
+  // generous public baseline, and admit it BEFORE the intended128 remainder.
+  // This does not mutate a live ledger or invent a saved checkpoint/refuel.
+  CHECK370(normal.m.summary.last.before_work>=113);
+  const auto initialization_work=normal.m.summary.last.before_work-113;
+  CHECK370(initialization_work<=q::none-128);
+  q::fixture near{};near.setup(0,0,{q::none,q::none-initialization_work-128,q::none,0});near.retire_inputs();
+  const auto after_initialize=q::inspect(near.domain);
+  CHECK370(after_initialize.allowances.work_limit-after_initialize.allowances.work_spent==128);
+  const auto r=invoke(near,limits(128));CHECK370(!r.m.finished&&q::inspect(near.domain).allowances.work_spent<=q::none&&!r.m.search.search.pruning.fallback);finish_and_drain(near);
+}
+void score_failures(const result& normal){
+  CHECK370(normal.fault.scores>=3);
+  for(unsigned kind=0;kind<3;++kind){
+    q::fixture f{};f.setup();f.retire_inputs();app370_fault::control fault{};ogi::stop_source stop{};
+    if(kind==0)fault.refuse_score=1;
+    if(kind==1)fault.change_ua_score=normal.fault.scores;
+    if(kind==2){fault.cancel_score=normal.fault.scores;fault.cancellation=&stop;}
+    const auto r=invoke(f,limits(),fault,stop.get_token());
+    CHECK370(!r.m.finished&&!r.m.adopted&&!r.m.published&&!r.m.search.search.pruning.fallback);
+    if(kind==2)CHECK370(stop.stop_requested()&&r.m.cancelled);
+    finish_and_drain(f);
+  }
+}
+void allocation_fallback(const result& normal){
+  // The4096-event buffer is a safety ceiling, not a planned refusal sweep.
+  // Narrow at most32 optional candidates using actually observed allocation
+  // sizes and the public baseline capacity/charge. No site identity is assumed.
+  CHECK370(normal.fault.allocations);const auto size=normal.fault.allocations<app370_fault::event_limit?normal.fault.allocations:app370_fault::event_limit;
+  const auto& public_cache=normal.m.search.search.pruning;CHECK370(public_cache.baseline_ready);
+  uint64_t tried[36]{},tried_count{},calls{},mandatory_failures{};bool covered{};
+  auto attempt=[&](uint64_t ordinal){
+    for(uint64_t i=0;i<tried_count;++i)if(tried[i]==ordinal)return;
+    CHECK370(ordinal&&ordinal<=size&&tried_count<36);tried[tried_count++]=ordinal;
+    q::fixture f{};f.setup();f.retire_inputs();app370_fault::control fault{};fault.fail_allocation=ordinal;
+    const auto r=invoke(f,limits(),fault);++calls;const auto& sp=r.m.search.search;
+    if(r.fault.allocation_hit&&!r.m.finished&&!sp.pruning.fallback)++mandatory_failures;
+    if(sp.pruning.fallback){
+      CHECK370(r.fault.allocation_hit&&r.m.finished&&r.m.summary.last.search_completed&&q::inspect(f.domain).score==189&&!sp.pruning.baseline_ready&&!sp.pruning.sufficient_prunes);
+      CHECK370(sp.dp_attempts==sp.bounds_completed&&sp.bound_classes_completed==t::times(6,sp.bounds_completed));
+      covered=true;printf("App370 optional-cache-fallback malloc_ordinal=%llu actual_size=%llu full_bounds=%llu\n",(unsigned long long)ordinal,(unsigned long long)normal.fault.bytes[ordinal-1],(unsigned long long)sp.bounds_completed);
+    }
+    finish_and_drain(f);
+  };
+  for(auto ordinal:{uint64_t{1},uint64_t{2},(size+1)/2,size})if(ordinal<=size)attempt(ordinal);
+  uint64_t used_sizes[4]{},used{};
+  for(unsigned group=0;group<4&&!covered;++group){
+    uint64_t best_size{},distance=q::none;bool found{};
+    for(uint64_t i=0;i<size;++i){const auto bytes=normal.fault.bytes[i];bool seen{};for(uint64_t j=0;j<used;++j)seen=seen||used_sizes[j]==bytes;if(seen)continue;
+      const auto a=bytes>public_cache.capacity_bytes?bytes-public_cache.capacity_bytes:public_cache.capacity_bytes-bytes;
+      const auto b=bytes>public_cache.charge_bytes?bytes-public_cache.charge_bytes:public_cache.charge_bytes-bytes;
+      const auto near=a<b?a:b;if(!found||near<distance){best_size=bytes;distance=near;found=true;}}
+    if(!found)break;used_sizes[used++]=best_size;uint64_t ordinals[app370_fault::event_limit]{},n{};
+    for(uint64_t i=0;i<size;++i)if(normal.fault.bytes[i]==best_size)ordinals[n++]=i+1;
+    CHECK370(n);
+    if(n<=8){for(uint64_t i=0;i<n&&!covered;++i)attempt(ordinals[i]);}
+    else for(uint64_t bucket=0;bucket<8&&!covered;++bucket)attempt(ordinals[bucket*(n-1)/7]);
+  }
+  printf("App370 allocation-coverage observed=%llu logged=%llu actual_refusal_calls=%llu mandatory_failures=%llu optional_fallback=%u\n",(unsigned long long)normal.fault.allocations,(unsigned long long)size,(unsigned long long)calls,(unsigned long long)mandatory_failures,unsigned(covered));
+  CHECK370(calls<=36&&mandatory_failures&&covered);
+}
+void refused_old_output(){
+  q::fixture f{};f.setup();f.retire_inputs();error e{};rs_fold previous{};rs_local_domain_metrics m{};
+  CHECK370(f.domain.finish(previous,m,e));const auto refused=invoke(f,limits(128));
+  CHECK370(!refused.m.finished&&!refused.m.published&&!refused.m.adopted);
+  f.domain.reset();q::verify(previous,f.literal,f.input);q::old::retire(previous);f.check_retired();++count.aliases;
+}
+result failure_baseline(){
+  q::fixture f{};f.setup();f.retire_inputs();const auto out=invoke(f);
+  CHECK370(out.m.finished&&out.m.adopted&&out.m.summary.last.search_completed&&out.m.search.search.pruning.baseline_ready&&out.m.search.search.pruning.sufficient_prunes);
+  finish_and_drain(f);return out;
+}
+void restore_and_stale(){
+  char directory[]="/tmp/ogi-app370-XXXXXX";CHECK370(mkdtemp(directory));char archive[256]{};CHECK370(snprintf(archive,sizeof archive,"%s/initial.local",directory)>0);
+  q::fixture f{};f.setup();f.retire_inputs();const auto old_basis=q::basis(f.domain);const auto before=capture(f);
+  memory_budget writer{64*q::mib},reload_graph{64*q::mib},reload_fold{64*q::mib},query{64*q::mib},io{64*q::mib};
+  rs_checkpoint_budgets budgets{&writer,&reload_graph,&reload_fold,&query};rs_chart_persistence_limits policy{};policy.work.max_work=q::work;policy.max_bytes=64*q::mib;policy.max_record_bytes=64*q::mib;
+  error e{};rs_local_domain_persistence_metrics saved{};
+  CHECK370(f.domain.checkpoint(archive,budgets,io,policy,saved,e)&&saved.completed&&saved.published);
+  const auto first=invoke(f);CHECK370(first.m.finished&&first.m.adopted&&first.m.search.search.pruning.baseline_ready);
+  f.domain.reset();f.check_retired();uint64_t extra{};rs_local_domain_persistence_metrics restored{};
+  CHECK370(f.domain.restore(archive,f.roles.budgets(),f.roles.output(),budgets,io,policy,extra,restored,e)&&restored.completed&&restored.restored);
+  same_owner(f,before);const auto fresh=q::basis(f.domain);CHECK370(fresh.owner==old_basis.owner&&fresh.generation!=old_basis.generation);
+  rs_local_query_metrics denied{};const auto restored_before=q::inspect(f.domain);
+  CHECK370(f.domain.query_and_adopt(old_basis,limits(),denied,e)==rs_scaffold_outcome::unavailable&&denied.stale&&!denied.attempted&&!denied.work&&!denied.search.search.pruning.baseline_ready);
+  CHECK370(q::inspect(f.domain).allowances.work_spent==restored_before.allowances.work_spent);++count.stale;
+  const auto again=invoke(f);CHECK370(again.m.finished&&again.m.adopted&&again.m.search.search.pruning.baseline_ready&&again.m.search.search.pruning.capture_work>0&&q::inspect(f.domain).score==189);
+  finish_and_drain(f);CHECK370(!writer.current()&&!reload_graph.current()&&!reload_fold.current()&&!query.current()&&!io.current());
+  CHECK370(!unlink(archive)&&!rmdir(directory));
+}
+}
+int main(int argc,char** argv){
+  const bool failures=argc==2&&!strcmp(argv[1],"--failures");CHECK370(argc==1||failures);
+  if(failures){t::phase="baseline-positive-for-boundary-observers";const auto normal=failure_baseline();t::phase="work-errors-not-allocation-fallback";work_failures(normal);t::phase="fresh-score-UA-and-cancel-rollback";score_failures(normal);t::phase="old-output-after-refused-publication";refused_old_output();t::phase="one-optional-allocation-fallback";allocation_fallback(normal);}
+  else{t::phase="independent-colors-UA-and-checked-arithmetic";t::raw_colors_and_UA();t::phase="finite-prefix-and-public-exact-controls";positive();t::phase="whole-executed-tile-charging";positive(4);t::phase="restored-version-fresh-baseline-and-stale-guard";restore_and_stale();}
+  printf("App370 CHECKS_PASS queries=%llu success=%llu failures=%llu partial_prunes=%llu allocation_fallbacks=%llu exact_controls=%llu stale=%llu alias_drains=%llu failed_after_baseline=%llu\n",(unsigned long long)count.queries,(unsigned long long)count.success,(unsigned long long)count.failure,(unsigned long long)count.partial,(unsigned long long)count.fallback,(unsigned long long)count.exact_controls,(unsigned long long)count.stale,(unsigned long long)count.aliases,(unsigned long long)count.short_prefixes);
+}
