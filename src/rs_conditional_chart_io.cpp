@@ -858,6 +858,8 @@ bool conditional::configuration_access::checkpoint_archive(const rs_conditional_
   if(!valid_path(path,err))return false;
   conditional::builder_view view{};
   if(!state::io_view(*state_,view,err))return false;
+  if(view.model&&conditional::local_model(*view.model))
+    return fail(err,errc::unsupported,0,"local conditional language requires its additive local-domain archive");
   if(!view.model||!view.source_count||view.source_count>65||!view.ordered||!view.aliases)
     return fail(err,errc::invalid_graph,0,"conditional chart builder snapshot is unavailable");
   const memory_budget* roles[]{&state_->domain,&io};
@@ -971,6 +973,8 @@ bool rs_conditional_chart_session::checkpoint(const char* path,memory_budget& io
   conditional::session_view view{};
   if(!state::io_view(*state_,view,err))return false;
   const auto& builder=view.builder;
+  if(builder.model&&conditional::local_model(*builder.model))
+    return fail(err,errc::unsupported,0,"local conditional search has no legacy source-roster archive");
   if(!builder.model||!builder.source_count||builder.source_count>65||!builder.ordered||!builder.aliases)
     return fail(err,errc::invalid_graph,0,"conditional chart session source snapshot is unavailable");
   const memory_budget* roles[]{&state_->primary,&state_->alternate,&state_->domain,&state_->query,&io};

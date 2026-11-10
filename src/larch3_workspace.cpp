@@ -1150,6 +1150,7 @@ workspace::workspace(memory_budget& memory, workspace_options options) noexcept 
 workspace::~workspace() { clear(); }
 void workspace::clear() noexcept {
   // Stop/join execution and retire every borrower before its graph/budget.
+  clear_rs_local_domain();
   clear_rs_chart_session();
   clear_rs_chart_builder();
   clear_rs_descent_session();
@@ -1177,6 +1178,7 @@ uint64_t workspace::object_count() const noexcept {
 }
 bool workspace::graph_slot(const char* name, uint32_t& slot, error& err,bool needs_slot) const noexcept {
   if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
+  if (rs_local_domain_name() && !strcmp(rs_local_domain_name(),name)) return fail(err,errc::invalid_graph,0,"name is occupied by a local RS domain");
   if (run_ && !strcmp(run_->name, name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained search");
   if (merger_name() && !strcmp(merger_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained merger");
   if (rs_part_bank_name() && !strcmp(rs_part_bank_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by an RS part bank");
@@ -1312,6 +1314,15 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
     row.owned_bytes=bank.owned_bytes;row.reserved_bytes=bank.reserved_bytes;
     if (!add(snapshot.private_owned_bytes,bank.owned_bytes)||!add(snapshot.private_reserved_bytes,bank.reserved_bytes))
       return fail(err,errc::overflow,0,"workspace RS part bank inventory accounting overflow");
+  }
+  if (rs_local_domain_name()) {
+    resident_rs_local_domain_report domain{};
+    if(!inspect_rs_local_domain({local_domain_generation_,this},domain,err))return false;
+    snapshot.has_local_domain=true;auto& row=snapshot.local_domain;
+    memcpy(row.name,rs_local_domain_name(),strlen(rs_local_domain_name())+1);
+    row.handle=domain.handle;row.domain=domain.domain;
+    // All eight provider holders were counted above. This named row is a
+    // value observation and contributes no second reservation/owned charge.
   }
   if (run_) {
     const auto* source = run_->session.source();
@@ -5292,6 +5303,8 @@ bool workspace::begin_run(const char* name, object_handle source_handle, const u
     return fail(err,errc::invalid_graph,0,"search name is occupied by an RS chart session");
   if (rs_chart_builder_name() && !strcmp(rs_chart_builder_name(), name))
     return fail(err,errc::invalid_graph,0,"search name is occupied by an RS chart builder");
+  if (rs_local_domain_name() && !strcmp(rs_local_domain_name(), name))
+    return fail(err,errc::invalid_graph,0,"search name is occupied by a local RS domain");
   if (run_ && run_->phase != run_phase::finalized) return fail(err, errc::invalid_graph, 0, "active or failed search cannot be replaced; cleanup required");
   for (const auto& object : objects_) if (object.occupied() && !strcmp(object.name, name))
     return fail(err, errc::invalid_graph, 0, object.fold?"search name is occupied by an RS fold":"search name is occupied by a graph");

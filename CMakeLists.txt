@@ -80,6 +80,9 @@ target_sources(ogi_phylo PRIVATE src/rs_conditional_chart.cpp src/rs_conditional
 target_sources(ogi_phylo PRIVATE src/rs_fold_union.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_fold_envelopes.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_context.cpp src/rs_context_fixed.cpp src/rs_local_spr.cpp src/rs_local_spr_execution.cpp)
+target_sources(ogi_phylo PRIVATE src/rs_local_contributor.cpp src/rs_local_contributor_projection.cpp
+  src/rs_local_contributor_update.cpp src/rs_local_contributor_io.cpp src/rs_local_contributor_epoch.cpp
+  src/rs_local_contributor_domain.cpp src/rs_local_contributor_archive.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_endpoint_decode_internal.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_fold_clone.cpp src/rs_local_spr_session.cpp src/rs_local_spr_session_io.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_envelope_kernel.cpp src/rs_context_envelopes.cpp)
@@ -167,6 +170,7 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_rs_fold.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_rs_locus_spr.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_rs_local_search_session.cpp)
+  target_sources(ogi_larch3 PRIVATE src/larch3_rs_local_contributors.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_rs_chart_builder.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_rs_conditional_chart.cpp)
   target_link_libraries(ogi_larch3 PUBLIC ogi_phylo ckit::core ckit::grammar)

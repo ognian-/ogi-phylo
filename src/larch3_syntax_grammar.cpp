@@ -2292,6 +2292,58 @@ bool conditional_argument_role(void const* opaque,uint16_t terminal,token_stream
   const auto kind=in.context->token_at(range.begin).kind;
   return kind==ckit::token_kind::quoted||kind==ckit::token_kind::identifier;
 }
+constexpr atom local_domain_begin_keyword{atom_kind::literal,{"rs_local_domain_begin",sizeof("rs_local_domain_begin")-1}};
+constexpr atom local_domain_advance_keyword{atom_kind::literal,{"rs_local_domain_advance",sizeof("rs_local_domain_advance")-1}};
+constexpr atom local_domain_status_keyword{atom_kind::literal,{"rs_local_domain_status",sizeof("rs_local_domain_status")-1}};
+constexpr atom local_domain_finish_keyword{atom_kind::literal,{"rs_local_domain_finish",sizeof("rs_local_domain_finish")-1}};
+constexpr atom local_domain_drop_keyword{atom_kind::literal,{"rs_local_domain_drop",sizeof("rs_local_domain_drop")-1}};
+constexpr atom local_domain_checkpoint_keyword{atom_kind::literal,{"rs_local_domain_checkpoint",sizeof("rs_local_domain_checkpoint")-1}};
+constexpr atom local_domain_restore_keyword{atom_kind::literal,{"rs_local_domain_restore",sizeof("rs_local_domain_restore")-1}};
+// BEGIN has nine authored argument roles. Its first NAME is checked without a
+// capture; the remaining eight fit the existing shared eight-capture bound.
+constexpr atom local_domain_begin_shape[]{local_domain_begin_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,no_capture},comma,{atom_kind::native_terminal,{},{},0,0},comma,
+  {atom_kind::native_terminal,{},{},1,1},comma,{atom_kind::native_terminal,{},{},1,2},comma,
+  {atom_kind::native_terminal,{},{},1,3},comma,{atom_kind::native_terminal,{},{},1,4},comma,
+  {atom_kind::native_terminal,{},{},1,5},comma,{atom_kind::native_terminal,{},{},1,6},comma,
+  {atom_kind::native_terminal,{},{},1,7},closing};
+constexpr atom local_domain_advance_shape[]{local_domain_advance_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},closing};
+constexpr atom local_domain_status_shape[]{local_domain_status_keyword,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr atom local_domain_finish_shape[]{local_domain_finish_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},0,1},closing};
+constexpr atom local_domain_drop_shape[]{local_domain_drop_keyword,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr atom local_domain_checkpoint_shape[]{local_domain_checkpoint_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},2,1},closing};
+constexpr atom local_domain_restore_shape[]{local_domain_restore_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},2,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},closing};
+constexpr production local_domain_productions[]{
+  {1,uint64_t{1}<<(stats_kind-1),local_domain_begin_shape,sizeof(local_domain_begin_shape)/sizeof(*local_domain_begin_shape)},
+  {2,uint64_t{1}<<(stats_kind-1),local_domain_advance_shape,sizeof(local_domain_advance_shape)/sizeof(*local_domain_advance_shape)},
+  {3,uint64_t{1}<<(stats_kind-1),local_domain_status_shape,sizeof(local_domain_status_shape)/sizeof(*local_domain_status_shape)},
+  {4,uint64_t{1}<<(stats_kind-1),local_domain_finish_shape,sizeof(local_domain_finish_shape)/sizeof(*local_domain_finish_shape)},
+  {5,uint64_t{1}<<(stats_kind-1),local_domain_drop_shape,sizeof(local_domain_drop_shape)/sizeof(*local_domain_drop_shape)},
+  {6,uint64_t{1}<<(stats_kind-1),local_domain_checkpoint_shape,sizeof(local_domain_checkpoint_shape)/sizeof(*local_domain_checkpoint_shape)},
+  {7,uint64_t{1}<<(stats_kind-1),local_domain_restore_shape,sizeof(local_domain_restore_shape)/sizeof(*local_domain_restore_shape)}
+};
+constexpr production local_domain_prefixes[]{
+  {1,0,&local_domain_begin_keyword,1},{2,0,&local_domain_advance_keyword,1},
+  {3,0,&local_domain_status_keyword,1},{4,0,&local_domain_finish_keyword,1},
+  {5,0,&local_domain_drop_keyword,1},{6,0,&local_domain_checkpoint_keyword,1},{7,0,&local_domain_restore_keyword,1}
+};
+constexpr syntax_description local_domain_keywords{local_domain_prefixes,7,false};
+struct local_domain_operation {object_query query;local_domain_policy policy;const char* name;const char* signature;};
+constexpr local_domain_operation local_domain_operations[]{
+  {object_query::rs_local_domain_begin,{2,7,0},"rs_local_domain_begin","expected rs_local_domain_begin(NAME, BUILDER, SEED, LOCI, STARTS, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)"},
+  {object_query::rs_local_domain_advance,{1,1,0},"rs_local_domain_advance","expected rs_local_domain_advance(NAME, LOCI)"},
+  {object_query::rs_local_domain_status,{1,0,0},"rs_local_domain_status","expected rs_local_domain_status(NAME)"},
+  {object_query::rs_local_domain_finish,{2,0,0},"rs_local_domain_finish","expected rs_local_domain_finish(OUT, NAME)"},
+  {object_query::rs_local_domain_drop,{1,0,0},"rs_local_domain_drop","expected rs_local_domain_drop(NAME)"},
+  {object_query::rs_local_domain_checkpoint,{1,0,1},"rs_local_domain_checkpoint","expected rs_local_domain_checkpoint(NAME, \"PATH\")"},
+  {object_query::rs_local_domain_restore,{1,1,1},"rs_local_domain_restore","expected rs_local_domain_restore(NAME, \"PATH\", EXTRA_P)"}
+};
+static_assert(7<=max_alternatives&&8<=max_captures&&sizeof(local_domain_begin_shape)/sizeof(*local_domain_begin_shape)<=max_atoms);
 constexpr atom bank_checkpoint_work_shape[]{rs_part_bank_checkpoint_keyword,opening,
   {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},2,1},comma,
   {atom_kind::native_terminal,{},{},1,2},closing};
@@ -2430,6 +2482,52 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
   output.cells[output.count++] = close;
   return true;
 }
+}
+
+bool local_domain_query(object_query q) noexcept {
+  return q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_domain_restore;
+}
+local_domain_policy local_domain_command_policy(object_query q) noexcept {
+  return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].policy:local_domain_policy{};
+}
+const char* local_domain_command_name(object_query q) noexcept {
+  return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].name:"invalid_local_domain_command";
+}
+const char* local_domain_command_signature(object_query q) noexcept {
+  return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].signature:"invalid local domain command";
+}
+ckit::grammar::status recognize_local_domain_command(ckit::context& context,size_t begin,size_t end,
+    local_domain_syntax& out) noexcept {
+  lexical_input lexical{&context,begin,end};size_t count{};
+  for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
+  const token_stream words{&lexical,count,token_at};syntax_matches prefixes{};
+  const auto targeted=match(local_domain_keywords,words,0,count,prefixes);
+  if(targeted!=status::matched)return targeted;
+  if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>7)return status::invalid;
+  const auto index=size_t(prefixes.matches[0].id-1);const auto& op=local_domain_operations[index];
+  out={};out.query=op.query;out.problem=context.subject().source;
+  original_arguments arguments{};const auto composed=compose_original_arguments(context,begin,end,arguments);
+  if(composed!=status::matched){out.problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const syntax_description description{local_domain_productions+index,1,true};
+  const auto matched=match(description,stream,0,stream.count,matches,{conditional_argument_role,&input,3});
+  if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
+  const auto policy=op.policy;
+  if(matches.count!=1||matches.matches[0].id!=index+1||arguments.count!=size_t(policy.names+policy.numbers+policy.strings))
+    return status::invalid;
+  for(size_t i=0;i<arguments.count;++i){
+    // The uncaptured first BEGIN name has already passed its authored role.
+    if(index==0&&i==0)continue;
+    const auto& capture=matches.matches[0].captures[index==0?i-1:i];
+    if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;
+  }
+  out.names=policy.names;out.numbers=policy.numbers;out.strings=policy.strings;
+  for(size_t i=0;i<policy.names;++i)out.name_ranges[i]=arguments.ranges[i];
+  if(policy.strings)out.literal=arguments.ranges[policy.names];
+  for(size_t i=0;i<policy.numbers;++i)out.expressions[i]=arguments.ranges[policy.names+policy.strings+i];
+  return status::matched;
 }
 
 const char* conditional_chart_command_name(object_query q) noexcept {
@@ -4041,6 +4139,14 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_locus_round_protected:return "expected rs_locus_round_protected(DEST, SOURCE, BUILDER, clade(\"NAME\", LEAVES), SLOT, SEED, STARTS)";
     case object_query::rs_locus_trajectory:return "expected rs_locus_trajectory(OUT, BUILDER, SEED, LOCI, STARTS)";
     case object_query::rs_locus_trajectory_whole:return "expected rs_locus_trajectory_whole(OUT, BUILDER, SEED, MIN, MAX, LOCI, STARTS, WORK)";
+    case object_query::rs_local_domain_begin:
+    case object_query::rs_local_domain_advance:
+    case object_query::rs_local_domain_status:
+    case object_query::rs_local_domain_finish:
+    case object_query::rs_local_domain_drop:
+    case object_query::rs_local_domain_checkpoint:
+    case object_query::rs_local_domain_restore:
+      return local_domain_command_signature(query);
     case object_query::rs_part_bank_carrier:return "expected rs_part_bank_carrier(OUT, BANK)";
     case object_query::rs_spr_begin:return "expected rs_spr_begin(SESSION, CARRIER, CUT_BATCH)";
     case object_query::rs_spr_advance:return "expected rs_spr_advance(SESSION, MAX_BATCHES)";

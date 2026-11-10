@@ -1,0 +1,40 @@
+#pragma once
+#include <ogi_phylo/rs_local_contributors.hpp>
+#include "rs_local_contributor_epoch.hpp"
+#include "rs_locus_trajectory_internal.hpp"
+
+namespace ogi_phylo {
+struct rs_local_domain::state {
+  rs_local_domain_budgets budgets{};load_options output{};
+  rs_local_contributor_detail::values model;
+  rs_local_contributor_detail::epoch cursor;
+  rs_fold carriers[2];uint64_t active{};
+  rs_conditional_chart_builder language;
+  rs_score_metrics verification{};
+  rs_local_domain_metrics progress{};
+  rs_local_locus_metrics details[16]{};
+  // The first public persistence attempt binds its explicit transient roles
+  // and wire guards. Restore applies saved/current minima permanently; later
+  // calls cannot regain a wider role through a fresh argument.
+  uint64_t persistence_ceilings[5]{},persistence_max_bytes{},persistence_max_record_bytes{},persistence_work_limit{};
+  bool persistence_bound{};
+  explicit state(rs_local_domain_budgets b,const load_options& o) noexcept
+    :budgets{b},output{o},model{*b.domain},cursor{*b.controller}{
+    output.native_clade_cancellation={};
+  }
+  const rs_fold& carrier() const noexcept{return carriers[active];}
+  rs_fold& carrier() noexcept{return carriers[active];}
+};
+struct rs_local_domain_access {
+static bool valid_budgets(rs_local_domain_budgets,const load_options&,error&) noexcept;
+static void destroy(rs_local_domain::state*&,memory_budget&) noexcept;
+// Read-only refresh of scalar observations. No alias acquisition or allocator
+// operation occurs; callers hold the immutable current language/carrier.
+static void refresh(rs_local_domain::state&) noexcept;
+// The bounded workspace backing inventory is a persistence diagnostic. Its
+// literal failed/successful prefix is charged to the same live epoch P.
+static bool charge_persistence(rs_local_domain&,uint64_t,error&) noexcept;
+static void exchange_values(rs_local_contributor_detail::values&,rs_local_contributor_detail::values&) noexcept;
+static void exchange_epoch(rs_local_contributor_detail::epoch&,rs_local_contributor_detail::epoch&) noexcept;
+};
+} // namespace ogi_phylo

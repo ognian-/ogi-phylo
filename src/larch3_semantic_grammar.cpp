@@ -412,6 +412,33 @@ constexpr clause rs_locus_trajectory_whole_clauses[]{
 };
 constexpr semantic_description rs_locus_trajectory_whole_meaning{inputs,2,
   rs_locus_trajectory_whole_clauses,1,command_key,ckit::fact_domain::semantic};
+constexpr predicate local_domain_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_begin)},
+   {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_advance)},
+   {0,local_domain_count_word,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_status)},
+   {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_finish)},
+   {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_drop)},
+   {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_checkpoint)},
+   {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_restore)},
+   {0,local_domain_count_word,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}}
+};
+constexpr clause local_domain_clauses[]{
+  {local_domain_matches[0],4,0,0,{},false,true,0},
+  {local_domain_matches[1],4,1,0,{},false,true,0},
+  {local_domain_matches[2],4,2,0,{},false,true,0},
+  {local_domain_matches[3],4,3,0,{},false,true,0},
+  {local_domain_matches[4],4,4,0,{},false,true,0},
+  {local_domain_matches[5],4,5,0,{},false,true,0},
+  {local_domain_matches[6],4,6,0,{},false,true,0}
+};
+constexpr semantic_description local_domain_meaning{inputs,2,local_domain_clauses,7,command_key,ckit::fact_domain::semantic};
+static_assert(7<=max_alternatives);
 constexpr predicate rs_scaffold_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_scaffold_bounds)},
   {0,5,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}
@@ -1520,6 +1547,37 @@ ckit::grammar::semantic_description const& rs_locus_spr_semantics() noexcept {re
 ckit::grammar::semantic_description const& rs_locus_search_semantics() noexcept {return rs_locus_search_meaning;}
 ckit::grammar::semantic_description const& rs_locus_trajectory_semantics() noexcept {return rs_locus_trajectory_meaning;}
 ckit::grammar::semantic_description const& rs_locus_trajectory_whole_semantics() noexcept {return rs_locus_trajectory_whole_meaning;}
+const ckit::grammar::semantic_description& local_domain_semantics() noexcept {return local_domain_meaning;}
+const char* local_domain_number_error(object_query query,size_t source_order,uint64_t value) noexcept {
+  constexpr uint64_t maximum_work=600000000000ULL;
+  if(query==object_query::rs_local_domain_begin){
+    struct rule {size_t order;uint64_t minimum,maximum;const char* message;};
+    static constexpr rule rules[]{
+      {1,1,16,"RS local domain LOCI must be 1..16"},
+      {2,1,10,"RS local domain STARTS must be 1..10"},
+      {3,1,maximum_work,"RS local domain W_LIMIT must be 1..600000000000"},
+      {4,1,maximum_work,"RS local domain P_LIMIT must be 1..600000000000"},
+      {5,0,maximum_work,"RS local domain W_SPENT exceeds600000000000"},
+      {6,0,maximum_work,"RS local domain P_SPENT exceeds600000000000"}
+    };
+    for(const auto& rule:rules)if(source_order==rule.order&&(value<rule.minimum||value>rule.maximum))return rule.message;
+  }else if(query==object_query::rs_local_domain_advance&&source_order==0&&(!value||value>16))
+    return "RS local domain advance LOCI must be 1..16";
+  else if(query==object_query::rs_local_domain_restore&&source_order==0&&value>maximum_work)
+    return "RS local domain restore EXTRA_P exceeds600000000000";
+  return nullptr;
+}
+const char* local_domain_numbers_error(object_query query,const uint64_t* numbers,size_t count) noexcept {
+  if(!local_domain_query(query))return "invalid RS local domain query";
+  const auto policy=local_domain_command_policy(query);
+  if(count!=policy.numbers||(count&&!numbers))return "invalid RS local domain numeric grammar binding";
+  for(size_t i=0;i<count;++i)if(const auto* problem=local_domain_number_error(query,i,numbers[i]))return problem;
+  if(query==object_query::rs_local_domain_begin){
+    if(numbers[5]>numbers[3])return "RS local domain W_SPENT exceeds W_LIMIT";
+    if(numbers[6]>numbers[4])return "RS local domain P_SPENT exceeds P_LIMIT";
+  }
+  return nullptr;
+}
 const char* rs_locus_trajectory_whole_number_error(size_t source_order,uint64_t value) noexcept {
   struct rule {size_t source_order;uint64_t minimum,maximum;const char* message;};
   static constexpr rule rules[]{

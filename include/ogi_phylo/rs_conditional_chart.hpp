@@ -147,6 +147,8 @@ class rs_conditional_chart_builder {
   bool inspect_port(uint64_t,rs_conditional_port_metrics&,error&) const noexcept;
   bool inspect_member(uint64_t port,uint64_t member,uint64_t& logical_rank,error&) const noexcept;
   bool inspect_partition(uint64_t port,uint64_t partition,rs_conditional_partition_metrics&,error&) const noexcept;
+  bool inspect_partition_member(uint64_t port,uint64_t partition,uint64_t side,uint64_t ordinal,
+      uint64_t& logical_rank,error&) const noexcept;
   bool inspect_context(uint64_t port,uint64_t partition,uint64_t side,uint64_t context,
       rs_conditional_context_metrics&,error&) const noexcept;
   bool inspect_context_node(uint64_t port,uint64_t partition,uint64_t side,uint64_t context,uint64_t node,

@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/rs_conditional_chart.hpp>
+namespace ogi_phylo::rs_local_contributor_detail {struct values;}
 #include <ogi/intrusive_owner.hpp>
 namespace ogi_phylo::larch3 {
 struct rs_conditional_accumulation_state;
@@ -42,6 +43,7 @@ struct builder_view {
 };
 struct session_view {
   builder_view builder{};
+  const rs_fold* witness{}; // Borrowed emitted owner, separate from model roster.
   output_configuration output{};
   rs_chart_session_limits limits{};
   uint64_t primary_limit{},alternate_limit{},domain_limit{},query_limit{};
@@ -71,6 +73,13 @@ struct rebase_retirement_observer {
   void (*retire_optional)(void*,uint64_t,const rs_fold&,uint64_t) noexcept{};
 };
 struct configuration_access {
+  static bool view(const rs_conditional_chart_builder&,builder_view&,error&) noexcept;
+  static bool view(const rs_conditional_chart_session&,session_view&,error&) noexcept;
+  static bool local_mode(const rs_conditional_chart_builder&) noexcept;
+  static bool initialize_local(rs_conditional_chart_builder&,const rs_fold&,
+      const rs_local_contributor_detail::values&,memory_budget& domain,memory_budget& query,
+      rs_context_limits,rs_conditional_chart_update_metrics&,error&,
+      const rs_conditional_chart_builder* previous=nullptr) noexcept;
   static bool fork(const rs_conditional_chart_builder&,rs_conditional_chart_builder&,error&) noexcept;
   static void exchange(rs_conditional_chart_builder&,rs_conditional_chart_builder&) noexcept;
   static bool roster(const rs_conditional_chart_builder&,const rs_fold* const*&,const uint64_t*&,size_t&,error&) noexcept;
@@ -100,13 +109,21 @@ struct configuration_access {
 
 bool describe(const version&,rs_conditional_chart_metrics&,error&) noexcept;
 bool port(const version&,uint64_t,rs_conditional_port_metrics&,error&) noexcept;
+uint64_t port_count(const version&) noexcept;
+bool plan_order(const version&,uint64_t,uint64_t&,error&) noexcept;
 bool member(const version&,uint64_t,uint64_t,uint64_t&,error&) noexcept;
 bool partition(const version&,uint64_t,uint64_t,rs_conditional_partition_metrics&,error&) noexcept;
+// O(1) coordinate-only adapters: no word/count reduction or annotation scan.
+bool partition_geometry(const version&,uint64_t,uint64_t,rs_conditional_partition_metrics&,error&) noexcept;
 bool partition_member(const version&,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t&,error&) noexcept;
+bool partition_member_geometry(const version&,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t&,error&) noexcept;
 bool context(const version&,uint64_t,uint64_t,uint64_t,uint64_t,rs_conditional_context_metrics&,error&) noexcept;
+bool context_geometry(const version&,uint64_t,uint64_t,uint64_t,uint64_t,rs_conditional_context_metrics&,error&) noexcept;
 bool context_node(const version&,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,rs_conditional_annotation&,error&) noexcept;
 uint64_t outside_nodes(const version&) noexcept;
 bool outside_node(const version&,uint64_t,rs_conditional_annotation&,error&) noexcept;
+uint64_t legacy_origins(const version&) noexcept;
+bool local_model(const version&) noexcept;
 // revision,nodes,partitions,slots,alternatives; port==no_index means outside.
 bool fragment(const version&,uint64_t,uint64_t (&)[5],error&) noexcept;
 bool local_selector(const version&,const rs_conditional_chart_choice&,uint64_t&,error&) noexcept;

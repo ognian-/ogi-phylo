@@ -1,11 +1,59 @@
 #include "rs_fold_internal.hpp"
 #include "rs_locus_trajectory_internal.hpp"
+#include "rs_local_contributor_ownership.hpp"
+#include "rs_context_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/intrusive_ref_count.hpp>
 
 namespace ogi_phylo {
 memory_budget* rs_locus_trajectory_detail::access::backing_memory(const rs_fold& value) noexcept {
   return value.storage_?value.storage_->memory_:nullptr;
+}
+bool rs_locus_trajectory_detail::access::observe_backings(const rs_fold* const* roots,size_t count,
+    memory_budget& query,buffer<rs_local_contributor_detail::backing_record>& out,rs_context_limits limits,
+    uint64_t& work_count,bool& cancelled,error& err) noexcept {
+  out.clear();rs_context_detail::meter work{limits,work_count,cancelled,err};
+  if((count&&!roots)||!work.take(0))return err.code!=errc::none?false:
+    fail(err,errc::invalid_graph,0,"RS backing observation roots are invalid");
+  buffer<const rs_fold::backing*> pending{query,true};
+  for(size_t i=0;i<count;++i){
+    if(!work.take()||!roots[i]||!roots[i]->usable())return err.code!=errc::none?false:
+      fail(err,errc::invalid_graph,i,"RS backing observation root is unavailable");
+    if(!pending.push(roots[i]->storage_.get(),err))return false;
+    query.note_copy(sizeof(rs_fold::backing*));
+  }
+  while(!pending.empty()){
+    if(!work.take())return false;
+    const auto* value=pending[pending.size()-1];pending.pop();bool seen{};
+    for(const auto& prior:out){if(!work.take())return false;if(prior.identity==value){seen=true;break;}}
+    if(seen)continue;
+    if(!value||!value->ready_||value->memory_==&query)
+      return fail(err,errc::invalid_graph,0,"RS backing observation aliases a provider or unavailable owner");
+    rs_local_contributor_detail::backing_record row{};row.identity=value;row.provider=value->memory_;
+    row.references=value->references_;row.nodes=value->nodes_.size();row.partitions=value->partitions_.size();
+    row.slots=value->slots_.size();row.alternatives=value->alternatives_.size();
+    row.topology_bearing=row.nodes||row.partitions||row.slots||row.alternatives||
+      value->root_partitions_.size()||value->slot_keys_.size()||value->qualified_alternatives_.size();
+    row.observation_delegate=value->observation_owner_==value;
+    row.provider_owned_bytes=value->memory_->current();
+    const auto capacity=[&](uint64_t n,uint64_t size) noexcept {
+      uint64_t bytes{};return checked_mul(n,size,bytes)&&checked_add(row.record_capacity_bytes,bytes,row.record_capacity_bytes);
+    };
+    if(!capacity(value->nodes_.capacity(),sizeof(rs_fold_node))||!capacity(value->partitions_.capacity(),sizeof(rs_fold_partition))||
+       !capacity(value->slots_.capacity(),sizeof(rs_fold_slot))||!capacity(value->alternatives_.capacity(),sizeof(uint64_t))||
+       !capacity(value->root_partitions_.capacity(),sizeof(rs_partition_ref))||!capacity(value->slot_keys_.capacity(),sizeof(rs_clade_ref))||
+       !capacity(value->qualified_alternatives_.capacity(),sizeof(rs_form_ref)))
+      return fail(err,errc::overflow,0,"RS backing record capacity overflows");
+    if(!out.push(row,err))return false;
+    query.note_copy(sizeof(row));
+    // Reverse push preserves left-before-right observation without changing
+    // any owning reference; caller roots/providers remain pinned through call.
+    for(unsigned side=2;side-- >0;)if(value->parents_[side]){
+      if(!work.take()||!pending.push(value->parents_[side].get(),err))return false;
+      query.note_copy(sizeof(rs_fold::backing*));
+    }
+  }
+  return work.take(0);
 }
 namespace {
 bool consume(rs_limits limits,rs_fold_metrics& report,uint64_t count,error& err) noexcept {

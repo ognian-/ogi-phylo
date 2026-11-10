@@ -30,6 +30,12 @@ bool rs_conditional_chart_builder::inspect_context_node(uint64_t p,uint64_t q,ui
   if(!state_)return fail(err,errc::invalid_graph,0,"conditional builder is unavailable");
   return rs_conditional_chart_detail::context_node(*state_->current,p,q,s,c,n,out,err);
 }
+bool rs_conditional_chart_builder::inspect_partition_member(uint64_t p,uint64_t q,uint64_t side,
+    uint64_t ordinal,uint64_t& out,error& err) const noexcept {
+  rs_conditional_chart_detail::builder_view v{};
+  return rs_conditional_chart_detail::configuration_access::view(*this,v,err)&&
+    rs_conditional_chart_detail::partition_member_geometry(*v.model,p,q,side,ordinal,out,err);
+}
 bool rs_conditional_chart_session::inspect(rs_conditional_chart_session_metrics& out,error& err) const noexcept {
   if(!state_)return fail(err,errc::invalid_graph,0,"conditional session is unavailable");
   rs_conditional_chart_detail::session_view view{};if(!state::io_view(*state_,view,err))return false;out=view.progress;return true;

@@ -1,5 +1,6 @@
 #include <ogi_phylo/larch3_workspace.hpp>
 #include "larch3_rs_conditional_internal.hpp"
+#include "rs_context_internal.hpp"
 #include <ogi/new.hpp>
 #include <string.h>
 
@@ -217,6 +218,29 @@ uint64_t workspace::rs_conditional_chart_session_peak_bytes() const noexcept {
 }
 bool workspace::rs_conditional_chart_session_uses_budget(const memory_budget* budget) const noexcept {
   return conditional_chart_session_&&(budget==&conditional_chart_session_->primary->budget||budget==&conditional_chart_session_->alternate->budget);
+}
+bool workspace::collect_rs_local_conditional_roots(buffer<const rs_fold*>& roots,memory_budget& query,
+    rs_context_limits limits,uint64_t& work,bool& cancelled,error& err) const noexcept {
+  rs_context_detail::meter meter{limits,work,cancelled,err};
+  const auto append=[&](const rs_conditional_chart_detail::builder_view& view) noexcept {
+    for(size_t i=0;i<view.source_count;++i){
+      if(!meter.take()||!view.ordered[i]||!roots.push(view.ordered[i],err))
+        return err.code!=errc::none?false:fail(err,errc::invalid_graph,i,"conditional retirement root is absent");
+      query.note_copy(sizeof(rs_fold*));
+    }
+    return true;
+  };
+  using access=rs_conditional_chart_detail::configuration_access;
+  if(conditional_chart_builder_){rs_conditional_chart_detail::builder_view view{};
+    if(!access::view(conditional_chart_builder_->value,view,err)||!append(view))return false;}
+  if(conditional_chart_session_){rs_conditional_chart_detail::session_view view{};
+    if(!access::view(conditional_chart_session_->value,view,err)||!append(view.builder))return false;
+    if(view.witness){
+      if(!meter.take()||!roots.push(view.witness,err))return false;
+      query.note_copy(sizeof(rs_fold*));
+    }
+  }
+  return meter.take(0);
 }
 bool workspace::lookup_rs_conditional_chart_builder(const char* name,rs_conditional_chart_builder_handle& output,error& err) const noexcept {
   if(!conditional_name(name))return fail(err,errc::malformed,0,"invalid conditional chart builder name");

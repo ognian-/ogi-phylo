@@ -12,6 +12,7 @@
 #include <ogi_phylo/rs_local_spr.hpp>
 #include <ogi_phylo/rs_local_spr_search.hpp>
 #include <ogi_phylo/rs_local_spr_session.hpp>
+#include <ogi_phylo/rs_local_contributors.hpp>
 #include <ogi_phylo/rs_locus_trajectory.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
@@ -58,6 +59,7 @@ struct rs_chart_session_handle { uint64_t generation{}; const workspace* owner{}
 struct rs_chart_builder_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_conditional_chart_builder_handle { uint64_t generation{}; const workspace* owner{}; };
 struct rs_conditional_chart_session_handle { uint64_t generation{}; const workspace* owner{}; };
+struct rs_local_domain_handle { uint64_t generation{}; const workspace* owner{}; };
 enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment, imported_tree, rs_fold };
 struct object_stats {
   object_handle handle{};
@@ -193,6 +195,9 @@ struct workspace_part_bank_row {
   uint64_t version{},anchor_cut{},donor_count{},slot_options[2]{},derivations{};
   uint64_t owned_bytes{},reserved_bytes{};
 };
+struct workspace_local_domain_row {
+  char name[64]{};rs_local_domain_handle handle{};rs_local_domain_metrics domain{};
+};
 struct workspace_snapshot {
   workspace_graph_row graphs[16]{};
   // Historical row count includes every occupied named slot. Subtract
@@ -204,6 +209,7 @@ struct workspace_snapshot {
   workspace_merger_row merger{};
   bool has_part_bank{};
   workspace_part_bank_row part_bank{};
+  bool has_local_domain{};workspace_local_domain_row local_domain{};
   uint64_t main_owned_bytes{}, main_reserved_bytes{}, private_owned_bytes{}, private_reserved_bytes{};
   uint64_t run_owned_bytes{}, run_reserved_bytes{}, owned_bytes{}, reserved_bytes{}, aggregate_limit_bytes{};
   uint64_t load_count{}, inspection_count{};
@@ -235,6 +241,33 @@ struct resident_rs_share_report {
   resident_sample_budget backing{};
   uint64_t backing_references{},reserved_bytes{},total_ns{};
   bool shared{},published{},cancelled{};
+};
+// Ordered roles: controller, value domain, observations, context, local owner,
+// scratch, primary and alternate. Each workspace-owned provider is counted
+// once in aggregate inventory, including empty roles reserved by the owner.
+struct resident_rs_local_domain_report {
+  rs_local_domain_handle handle{};rs_fold_handle source{},result{};
+  rs_conditional_chart_builder_handle builder{};rs_local_domain_metrics domain{};
+  resident_sample_budget budgets[8]{};
+  uint64_t source_preparation_work{},reserved_bytes{},total_ns{};
+  bool attempted{},published{},cancelled{};
+};
+struct resident_rs_local_persistence_report {
+  resident_rs_local_domain_report common{};rs_local_domain_persistence_metrics persistence{};
+  // Writer, native reload graph, native reload fold, native query and IO.
+  // Native query borrows the owner's scratch role; this array is not additive.
+  resident_sample_budget temporary[5]{};
+  uint64_t extra_persistence_work{};
+};
+struct resident_rs_local_retirement_report {
+  rs_local_domain_handle handle{};
+  uint64_t current_root_topologies{},all_root_topologies{},extra_topologies{},root_handles{};
+  uint64_t backing_records{},topology_record_capacity_bytes{},provider_current_bytes{},work{},reserved_bytes{},copy_bytes{};
+  // Structural record-array capacity excludes clade/pool allocations. Provider
+  // CURRENT counts each actual provider once and can include its other owners.
+  // Scope is current local carrier plus named folds, paired BANK and live or
+  // paused conditional roots. Unrelated SPR/descent/chart owners reject.
+  bool completed{},cancelled{};
 };
 struct resident_rs_bank_carrier_report {
   rs_part_bank_handle bank{};rs_fold_handle result{};
@@ -2983,6 +3016,7 @@ class workspace {
   struct rs_chart_builder_owner;
   struct rs_conditional_chart_builder_owner;
   struct rs_conditional_chart_session_owner;
+  struct rs_local_domain_owner;
   struct feedback_step;
   struct fitch_verification_group;
   memory_budget* memory_{};
@@ -3001,6 +3035,21 @@ class workspace {
   rs_chart_builder_owner* chart_builder_{};
   rs_conditional_chart_builder_owner* conditional_chart_builder_{};
   rs_conditional_chart_session_owner* conditional_chart_session_{};
+  rs_local_domain_owner* local_domain_{};
+  uint64_t local_domain_generation_{1};
+  const char* rs_local_domain_name() const noexcept;
+  bool valid_rs_local_domain(rs_local_domain_handle,error&) const noexcept;
+  bool rs_local_domain_uses_budget(const memory_budget*) const noexcept;
+  void clear_rs_local_domain() noexcept;
+  bool allocate_rs_local_domain_owner(const char*,rs_local_domain_owner*&,error&) noexcept;
+  bool describe_rs_local_domain(resident_rs_local_domain_report&,error&) const noexcept;
+  bool prepare_rs_local_domain_source(rs_conditional_chart_builder_handle,rs_fold_handle,
+      const rs_conditional_chart_builder*&,const rs_fold*&,uint64_t& primary_cut,buffer<uint64_t>& protected_cuts,
+      memory_budget& query,rs_context_limits& kernel,uint64_t max_operation_work,uint64_t& work,bool& cancelled,error&) const noexcept;
+  bool collect_rs_local_retirement_roots(buffer<const rs_fold*>&,memory_budget&,rs_context_limits,
+      uint64_t& work,bool& cancelled,error&) const noexcept;
+  bool collect_rs_local_conditional_roots(buffer<const rs_fold*>&,memory_budget&,rs_context_limits,
+      uint64_t& work,bool& cancelled,error&) const noexcept;
   bool begin_rs_conditional_chart_builder_impl(const char*,rs_part_bank_handle,
       const rs_conditional_port_spec*,const detail::conditional_preorder_spec*,size_t,
       rs_chart_band,rs_part_family_limits,rs_conditional_chart_builder_handle&,
@@ -3524,6 +3573,29 @@ class workspace {
   bool begin_rs_conditional_chart_builder(const char*,rs_part_bank_handle,
       const rs_conditional_port_spec*,size_t,rs_chart_band,rs_part_family_limits,
       rs_conditional_chart_builder_handle&,resident_rs_conditional_builder_report&,error&) noexcept;
+  // A separate local owner. A null SOURCE.owner explicitly selects the paired
+  // BANK carrier; a supplied source must have that exact current backing.
+  bool begin_rs_local_domain(const char*,rs_conditional_chart_builder_handle,rs_fold_handle,uint64_t seed,
+      rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
+      resident_rs_local_domain_report&,error&) noexcept;
+  bool lookup_rs_local_domain(const char*,rs_local_domain_handle&,error&) const noexcept;
+  bool inspect_rs_local_domain(rs_local_domain_handle,resident_rs_local_domain_report&,error&) const noexcept;
+  rs_local_spr_outcome advance_rs_local_domain(rs_local_domain_handle,uint64_t max_loci,
+      resident_rs_local_domain_report&,error&,ogi::stop_token={}) noexcept;
+  bool inspect_rs_local_domain_locus(rs_local_domain_handle,uint64_t,rs_local_locus_metrics&,error&) const noexcept;
+  bool inspect_rs_local_domain_locus_member(rs_local_domain_handle,uint64_t,uint64_t,uint64_t&,error&) const noexcept;
+  bool rs_local_domain_changed_member_count(rs_local_domain_handle,uint64_t,uint64_t,uint64_t&,error&) const noexcept;
+  bool inspect_rs_local_domain_changed_member(rs_local_domain_handle,uint64_t,uint64_t,uint64_t,uint64_t&,error&) const noexcept;
+  bool checkpoint_rs_local_domain(rs_local_domain_handle,const char*,rs_chart_persistence_limits,
+      resident_rs_local_persistence_report&,error&) noexcept;
+  bool restore_rs_local_domain(const char*,const char*,rs_chart_persistence_limits,uint64_t& extra_persistence_work,
+      rs_local_domain_handle&,resident_rs_local_persistence_report&,error&) noexcept;
+  bool finish_rs_local_domain(const char*,rs_local_domain_handle,rs_fold_handle&,resident_rs_local_domain_report&,error&) noexcept;
+  bool drop_rs_local_domain(rs_local_domain_handle,error&) noexcept;
+  // Explicit diagnostics charge the live owner's cumulative P allowance.
+  // Returned WORK is actual and remains charged on failure.
+  bool inspect_rs_local_domain_retirement(rs_local_domain_handle,rs_context_limits,
+      resident_rs_local_retirement_report&,error&) noexcept;
   bool lookup_rs_conditional_chart_builder(const char*,rs_conditional_chart_builder_handle&,error&) const noexcept;
   bool add_rs_conditional_chart_builder(rs_conditional_chart_builder_handle,rs_fold_handle,rs_context_limits,
       resident_rs_conditional_builder_report&,error&) noexcept;

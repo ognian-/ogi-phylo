@@ -251,6 +251,7 @@ bool workspace::begin_merger(const char* name, object_handle base_handle, merger
   if (rs_spr_session_name() && !strcmp(rs_spr_session_name(),name)) return fail(err,errc::invalid_graph,0,"merger name is occupied by an RS SPR session");
   if (rs_descent_session_name() && !strcmp(rs_descent_session_name(),name)) return fail(err,errc::invalid_graph,0,"merger name is occupied by an RS descent session");
   if (rs_chart_session_name() && !strcmp(rs_chart_session_name(),name)) return fail(err,errc::invalid_graph,0,"merger name is occupied by an RS chart session");
+  if (rs_local_domain_name() && !strcmp(rs_local_domain_name(),name)) return fail(err,errc::invalid_graph,0,"merger name is occupied by a local RS domain");
   const auto* base = graph_view(base_handle, err); if (!base) return false;
   if (objects_[base_handle.slot].kind == object_kind::anchored_fragment || !base->finalized ||
       !base->memory || base->root >= base->nodes.size())

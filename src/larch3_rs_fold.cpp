@@ -9,6 +9,7 @@
 #include "rs_fold_checkpoint_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
 #include "rs_local_endpoint_context_internal.hpp"
+#include "rs_context_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 #include <ogi_phylo/input.hpp>
@@ -428,6 +429,92 @@ struct workspace::rs_part_bank_owner {
     value.primary_derivations=current.metrics.derivations;return true;
   }
 };
+
+bool workspace::prepare_rs_local_domain_source(rs_conditional_chart_builder_handle builder_handle,
+    rs_fold_handle source_handle,const rs_conditional_chart_builder*& language,const rs_fold*& source,
+    uint64_t& primary_cut,buffer<uint64_t>& protection,memory_budget& query,rs_context_limits& limits,
+    uint64_t max_operation_work,uint64_t& work,bool& cancelled,error& err) const noexcept {
+  using access=rs_conditional_chart_detail::configuration_access;
+  language=nullptr;source=nullptr;primary_cut=__UINT64_MAX__;
+  if(!valid_rs_conditional_chart_builder(builder_handle,err))return false;
+  const auto& builder=*conditional_chart_builder_;
+  detail::conditional_bank_binding binding{};
+  if(!describe_conditional_accumulation_bank(builder.bank,binding,err))return false;
+  if(!part_bank_||!part_bank_->active||binding.mode!=rs_part_bank_mode::partitioned)
+    return fail(err,errc::unsupported,0,"local contributor conversion needs a current partitioned BANK");
+  const auto& bank=*part_bank_->active;
+  const auto* carrier=source_handle.owner?rs_fold_view(source_handle,err):&bank.carrier;
+  if(!carrier)return false;
+  rs_conditional_chart_detail::builder_view view{};
+  if(!access::view(builder.value,view,err)||access::local_mode(builder.value))
+    return err.code!=errc::none?false:fail(err,errc::unsupported,0,"local conversion requires the legacy conditional language");
+  if(!carrier->shares_backing(bank.carrier)||carrier->metrics().root_union||
+     view.config.donors!=binding.donors||view.source_count!=bank.donors.size()+1)
+    return fail(err,errc::invalid_graph,0,"local conversion needs the exact current BANK and conditional pair");
+  clamp_bank_kernel(limits,options_);
+  if(limits.work.max_work>binding.limits.kernel.work.max_work)limits.work.max_work=binding.limits.kernel.work.max_work;
+  if(limits.work.max_work>view.config.limits.kernel.work.max_work)limits.work.max_work=view.config.limits.kernel.work.max_work;
+  if(limits.max_classes>binding.limits.kernel.max_classes)limits.max_classes=binding.limits.kernel.max_classes;
+  if(limits.max_classes>view.config.limits.kernel.max_classes)limits.max_classes=view.config.limits.kernel.max_classes;
+  if(limits.tile_classes>binding.limits.kernel.tile_classes)limits.tile_classes=binding.limits.kernel.tile_classes;
+  if(limits.tile_classes>view.config.limits.kernel.tile_classes)limits.tile_classes=view.config.limits.kernel.tile_classes;
+  auto operation=limits;
+  if(operation.work.max_work>max_operation_work)operation.work.max_work=max_operation_work;
+  rs_context_detail::meter meter{operation,work,cancelled,err};
+  const rs_fold* roster[65]{};
+  for(size_t i=0;i<=bank.donors.size();++i){
+    if(!meter.take())return false;
+    roster[i]=i?bank.donors[i-1]:&bank.carrier;query.note_copy(sizeof(rs_fold*));
+  }
+  if(!access::matches_roster(builder.value,roster,bank.donors.size()+1,query,operation,work,cancelled,err))return false;
+  // Coordinate-only access avoids the legacy diagnostic reductions. Required
+  // intersection is complete mandatory PLAN plus the BANK primary clade.
+  if(carrier->node_count()>__SIZE_MAX__)return fail(err,errc::overflow,0,"local protection geometry overflows");
+  buffer<uint8_t> marked{query,true};buffer<uint64_t> pending{query,true};
+  if(!meter.take(0)||!marked.resize(size_t(carrier->node_count()),err))return false;
+  for(auto& mark:marked){if(!meter.take())return false;mark=0;}
+  for(uint64_t p=0;p<rs_conditional_chart_detail::port_count(*view.model);++p){
+    rs_conditional_port_metrics row{};
+    if(!meter.take()||!rs_conditional_chart_detail::port(*view.model,p,row,err))return false;
+    if(row.carrier_cut>=marked.size())return fail(err,errc::invalid_graph,p,"local mandatory PLAN binding is stale");
+    if(row.role==rs_conditional_port_role::mandatory)marked[size_t(row.carrier_cut)]=1;
+  }
+  if(binding.anchor>=marked.size())return fail(err,errc::invalid_graph,binding.anchor,"local primary clade is absent");
+  marked[size_t(binding.anchor)]=1;
+  const auto push=[&](buffer<uint64_t>& buffer,uint64_t value) noexcept {
+    if(!meter.take()||!buffer.push(value,err))return false;
+    query.note_copy(sizeof(value));return true;
+  };
+  if(!push(pending,carrier->root()))return false;
+  while(!pending.empty()){
+    if(!meter.take())return false;
+    const auto id=pending[pending.size()-1];pending.pop();const auto* node=carrier->node(id);
+    if(!node||id>=marked.size())return fail(err,errc::invalid_graph,id,"local protection traversal is invalid");
+    if(marked[size_t(id)]&&!push(protection,id))return false;
+    if(node->logical_leaf==__UINT64_MAX__){uint64_t children[2]{};
+      if(!meter.take()||!fixed_children(*carrier,id,children,err)||!push(pending,children[1])||!push(pending,children[0]))return false;}
+  }
+  if(!meter.take(0))return false;
+  language=&builder.value;source=carrier;primary_cut=binding.anchor;return true;
+}
+bool workspace::collect_rs_local_retirement_roots(buffer<const rs_fold*>& roots,memory_budget& query,
+    rs_context_limits limits,uint64_t& work,bool& cancelled,error& err) const noexcept {
+  // These unrelated detached sessions have independent private observations.
+  // Refuse a complete-inventory claim until their ordinary owners are retired.
+  if(spr_session_||local_spr_session_||descent_session_||chart_session_||chart_builder_)
+    return fail(err,errc::unsupported,0,"retirement inventory requires unrelated detached RS sessions to be retired");
+  rs_context_detail::meter meter{limits,work,cancelled,err};
+  const auto push=[&](const rs_fold* source) noexcept {
+    if(!meter.take()||!source||!roots.push(source,err))return err.code!=errc::none?false:
+      fail(err,errc::invalid_graph,0,"retirement root is absent");
+    query.note_copy(sizeof(rs_fold*));return true;
+  };
+  for(const auto& object:objects_){if(!meter.take())return false;if(object.fold&&!push(object.fold))return false;}
+  if(part_bank_&&part_bank_->active){const auto& bank=*part_bank_->active;
+    if(!push(&bank.carrier))return false;
+    for(const auto* donor:bank.donors)if(!push(donor))return false;}
+  return collect_rs_local_conditional_roots(roots,query,limits,work,cancelled,err)&&meter.take(0);
+}
 
 // One active numerical problem and its stable provider domains. Changing the
 // immutable carrier/cut/policy/constraint descriptor retires it before rebuild.
@@ -2354,6 +2441,7 @@ bool workspace::begin_rs_part_bank(const char* name,rs_fold_handle carrier_handl
   if(rs_descent_session_name()&&!strcmp(rs_descent_session_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS descent session");
   if(rs_chart_session_name()&&!strcmp(rs_chart_session_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS chart session");
   if(rs_chart_builder_name()&&!strcmp(rs_chart_builder_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS chart builder");
+  if(rs_local_domain_name()&&!strcmp(rs_local_domain_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a local RS domain");
   const auto* carrier=rs_fold_view(carrier_handle,err);if(!carrier)return false;
   if(!selector.leaves||carrier->metrics().root_union)
     return fail(err,errc::unsupported,selector.leaves,"RS part bank needs a positive proper clade and fixed carrier");
@@ -3366,6 +3454,9 @@ bool workspace::create_rs_sampled_round(const char* destination,const char* bank
   }
   if(merger_name()&&!strcmp(merger_name(),bank_name)){
     fail(err,errc::invalid_graph,0,"RS sampled round bank name is occupied by a retained merger");return rejected();
+  }
+  if(rs_local_domain_name()&&!strcmp(rs_local_domain_name(),bank_name)){
+    fail(err,errc::invalid_graph,0,"RS sampled round bank name is occupied by a local RS domain");return rejected();
   }
   if(!draws||draws>64){fail(err,errc::malformed,draws,"RS sampled round draws must be1..64");return rejected();}
   if(limits.cache_right&&!limits.bnb){fail(err,errc::invalid_graph,0,"RS sampled round RIGHT cache requires BnB");return rejected();}
@@ -5306,6 +5397,7 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
   if(merger_name()&&!strcmp(merger_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a retained merger");
   if(rs_chart_session_name()&&!strcmp(rs_chart_session_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS chart session");
   if(rs_chart_builder_name()&&!strcmp(rs_chart_builder_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an RS chart builder");
+  if(rs_local_domain_name()&&!strcmp(rs_local_domain_name(),name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a local RS domain");
   if(!path||!*path||!strcmp(path,"-"))return fail(err,errc::malformed,0,"RS part bank restore needs a file path");
   clamp_bank_checkpoint(limits,options_);report.max_work=limits.work.max_work;report.max_output_bytes=limits.max_output_bytes;
   if(!options_.working_bytes||!options_.score_bytes||!options_.controller_bytes)
@@ -5449,7 +5541,8 @@ void workspace::reclaim_rs_budgets() noexcept {
   auto** link=&rs_budgets_;
   while(*link){
     auto* holder=*link;
-    if(holder->budget.current()||rs_chart_session_uses_budget(&holder->budget)||rs_local_spr_session_uses_budget(&holder->budget)||(descent_session_&&
+    if(holder->budget.current()||rs_chart_session_uses_budget(&holder->budget)||rs_local_spr_session_uses_budget(&holder->budget)||
+       rs_local_domain_uses_budget(&holder->budget)||(descent_session_&&
        (holder==descent_session_->primary||holder==descent_session_->alternate||
         &holder->budget==descent_session_->source_budget))){link=&holder->next;continue;}
     *link=holder->next;holder->~rs_budget_holder();memory_->deallocate(holder);
