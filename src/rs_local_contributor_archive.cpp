@@ -469,13 +469,15 @@ bool current_roles(const header& h,rs_local_domain_budgets budgets,const load_op
   return uint64_t(output.storage)==h.storage||fail(err,errc::unsupported,0,"local archive storage policy differs");
 }
 template<class State> bool bind_save_ceilings(State& value,rs_checkpoint_budgets native,memory_budget& io,
-    const rs_chart_persistence_limits& limits,error& err) noexcept {
+    rs_chart_persistence_limits& limits,error& err) noexcept {
   const uint64_t current[]{native.writer->limit(),native.reload_graph->limit(),native.reload_fold->limit(),native.query->limit(),io.limit()};
   if(value.persistence_bound){
     for(unsigned i=0;i<5;++i)if(current[i]>value.persistence_ceilings[i])
       return fail(err,errc::resource_limit,i,"local archive persistence role exceeds its retained ceiling");
-    if(limits.max_bytes>value.persistence_max_bytes||limits.max_record_bytes>value.persistence_max_record_bytes)
-      return fail(err,errc::resource_limit,0,"local archive wire guards exceed retained ceilings");
+    // Wire guards are requests that can be narrowed for this call. Unlike
+    // allocator role limits, a larger default need not reject continuation.
+    limits.max_bytes=minimum(limits.max_bytes,value.persistence_max_bytes);
+    limits.max_record_bytes=minimum(limits.max_record_bytes,value.persistence_max_record_bytes);
   }
   // An admitted first attempt binds real zeros too. Later failed attempts
   // cannot discard smaller explicit limits and retry with a larger default.
