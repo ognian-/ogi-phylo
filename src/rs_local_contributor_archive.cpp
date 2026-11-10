@@ -634,8 +634,9 @@ bool rs_local_domain::restore(const char* path,rs_local_domain_budgets budgets,c
     auto bounded_output=output;
     bounded_output.max_nodes=minimum(output.max_nodes,h.max_nodes);
     bounded_output.max_edges=minimum(output.max_edges,h.max_edges);
-    bounded_output.max_record_bytes=minimum(minimum(output.max_record_bytes,h.output_record_limit),
-      minimum(limits.max_record_bytes,h.record_limit));
+    // Native records and complete outer sections have independent policies.
+    // Header/frame validation above already enforces the outer wire minima.
+    bounded_output.max_record_bytes=minimum(output.max_record_bytes,h.output_record_limit);
     staged=::new(allocation) state{budgets,bounded_output};
     bind_restore_ceilings(*staged,h,native,io,limits);
     {
