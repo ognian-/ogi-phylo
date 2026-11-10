@@ -9,8 +9,8 @@
   "english_cases": "io_CASES.md",
   "proposed_registration": "proposed-CMake-io.cmake",
   "files": {
-    "test_local_domain_archive.cpp": "c89d86c76eacdb748c7b1c1d8bdd7e856f4cb2416472f7fa072d4598ff4d7b5a",
-    "test_local_domain_cli.py": "9dabb7e2c456c7bad3a69febc4954c2fb20f4caccb23b62f2df5563812cd3edd",
+    "test_local_domain_archive.cpp": "f1777ee7a241165ace5f99886385338856f4b46e7f95b3fe83f3551de7f04056",
+    "test_local_domain_cli.py": "c3c2f4fe03ef096e15d4e7da8893eddc04e36baf9f410903c3886105c5964a61",
     "io_files.hpp": "9c2333ff2ffff0a44155f4899e2213e5933d936ad4c40b864f0a9256a111eb1c",
     "io_fault.hpp": "e8a148f4da9ae006259a74c837e5d655b2cca6230f9b2d0b169abddf8d576b4d",
     "io_fault.cpp": "796d8fee576e459cedb2db72d95376b4582754e4c34994c0817d4afeeb61a541",
@@ -20,7 +20,7 @@
     "io_wire.hpp": "7f9e4647def41e28cc6f59599368a1ab48b9109b11129879c2305b29ba1657e0",
     "io_outside.hpp": "2221aadae2151b4eaa1bb46998b52c1c8809ea2db1841ad5edfa6922cbc4e8e0",
     "io_fresh_process.py": "cee86d3ffccffffad1375d93cf9e29c801a030ceb39efdc3398a8fd9cba4dd10",
-    "io_CASES.md": "8cddda6e6a7bf9db896f1659a1e54083cf40d5f64f833e518a828567c6ca7b80",
+    "io_CASES.md": "267770f78dfdca4f7e0d1e44f74238ccff0d842032d00fc15171a2d51b87a507",
     "proposed-CMake-io.cmake": "53588f907c7304aeb265a4d296b653be5d78400fda381d13603d322b0d5d9195"
   },
   "shared_original_dependencies": {
@@ -36,7 +36,8 @@
     "QUERY may retain zero scratch bytes. Paused provider confinement and actual usable emitted-witness inventory remain checked.",
     "Original runtime value sequences use existing Libogi small_vector through the shared test-local deep-copy wrapper and explicit complete scalar comparisons; no runtime cppmagic vector or production/shim/profile expansion.",
     "RESTORE publishes a ready/retained owner with outer completed/published/restored and one verified loaded-carrier reload DP; source_score is not claimed as a second fresh pass. Independent raw-mask/four-state/current-geometry checks accompany every successful native restore. CHECKPOINT retains its two distinct fresh source/native-reload gates.",
-    "Positive advance failure diagnostics report actual error/stop messages and locus/start/W/P counters before unchanged positive and cumulative assertions; no locus/genuine-work gate waiver."
+    "Positive advance failure diagnostics report actual error/stop messages and locus/start/W/P counters before unchanged positive and cumulative assertions; no locus/genuine-work gate waiver.",
+    "Failed-restore mismatch diagnostics report phase/basename/fault/admission/error, outer flags, caller debit/work/limit and mapping cleanup before unchanged refusal assertions. CLI no-replace requires its public failed-checkpoint row, sentinel bytes, failure exit and actual error; no command verb is required in human stderr for publication/name/stale failures."
   ],
   "explicit_runtime_gap": [
     "No public storage/readiness accessor identifies the exact private allocated-but-unready conditional witness. Partial-emission inventory completion/refusal is observed without inventing that state. This precise branch remains runtime unproven under Root's explicit direction; source-peer review is separate."

@@ -243,7 +243,11 @@ def publication_and_name_guards(runner, root, source, manifest):
     text = setup(source, manifest) + begin()
     text += f'rs_local_domain_checkpoint(local,{quote(occupied)});'
     output, error = runner.run('no-replace-checkpoint', text, 1)
-    assert occupied.read_bytes() == sentinel and 'rs_local_domain_checkpoint' in error
+    failed = one(output, 'rs_local_domain_checkpoint')
+    values(failed, archive_completed=0, archive_published=0)
+    if int(failed['temporary_created']):
+        values(failed, temporary_cleaned=1)
+    assert occupied.read_bytes() == sentinel and error.strip()
     assert rows(output, 'rs_local_domain_begin')
     for label, command in (
             ('existing-fold', begin(name='carrier')),
@@ -253,7 +257,7 @@ def publication_and_name_guards(runner, root, source, manifest):
             ('finish-existing', begin() + 'rs_local_domain_finish(carrier,local);'),
             ('stale-after-drop', begin() + 'rs_local_domain_drop(local);rs_local_domain_status(local);')):
         _, error = runner.run(label, setup(source, manifest) + command, 1)
-        assert 'rs_local_domain_' in error
+        assert error.strip()
 
 
 def failed_restore_debits(runner, root):

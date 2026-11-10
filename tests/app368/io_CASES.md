@@ -88,6 +88,11 @@ surface and carry the updated `extra_P` for the same immutable checkpoint.
 Positive native advance failures print the actual error/stop messages and
 cumulative locus/start/W/P diagnostics before the existing assertions. Positive
 locus, genuine-work and cumulative gate expectations are not relaxed.
+Failed-restore assertion mismatches likewise report phase, path basename,
+fault/admission/error, outer publication flags, caller debit, actual work and
+mapping cleanup before the unchanged refusal checks. CLI no-replace errors
+require the public failed-checkpoint row, unchanged sentinel bytes, failure
+exit and actual stderr; human-readable stderr need not contain a command verb.
 
 Registration is proposed in `proposed-CMake-io.cmake` only. The bounded archive
 and native workspace target is the relevant ASan/UBSan scope. Python parents
