@@ -1767,3 +1767,6 @@ include(tests/science370/proposed-CMake.cmake)
 # Independent compact-response controls; scientific execution is Root-reserved.
 include(tests/app371/proposed-CMake.cmake)
 include(tests/science371/proposed-CMake.cmake)
+
+# Borrowed external-ID index and complete genome/leaf-set consumer originals.
+include(tests/u339_external_ids/proposed-CMake.cmake)
