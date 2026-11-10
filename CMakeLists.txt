@@ -1785,4 +1785,13 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     "$<TARGET_PROPERTY:ogi_cppmagic,INTERFACE_INCLUDE_DIRECTORIES>")
   target_compile_options(test_u340_sort_header_only PRIVATE
     "$<TARGET_PROPERTY:ogi_cppmagic,INTERFACE_COMPILE_OPTIONS>")
+  if(NOT OGI_PHYLO_SANITIZER STREQUAL "none")
+    target_compile_options(test_u340_sort_header_only PRIVATE
+      "-fsanitize=${OGI_PHYLO_SANITIZER}" -fno-omit-frame-pointer)
+    target_link_options(test_u340_sort_header_only PRIVATE "-fsanitize=${OGI_PHYLO_SANITIZER}")
+    if(OGI_PHYLO_SANITIZER STREQUAL "undefined")
+      target_compile_options(test_u340_sort_header_only PRIVATE -fno-sanitize-recover=undefined)
+      target_link_options(test_u340_sort_header_only PRIVATE -fno-sanitize-recover=undefined)
+    endif()
+  endif()
 endif()
