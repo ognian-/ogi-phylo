@@ -172,18 +172,29 @@ void work_failures(const result& normal){
   // positive class work before a numerical WORK stop. No new sweep/call.
   CHECK370(partial_samples>0);
   printf("App370 partial-numeric-WORK-coverage samples=%llu sampled_WORK=%llu last_classes=%llu dp_attempts=%llu full_bounds=%llu bound_tiles=%llu bound_visits=%llu bound_cells=%llu outer_finished=%u committed_whole_verified=%u committed_prefix_present=%u\n",(unsigned long long)partial_samples,(unsigned long long)partial.cap,(unsigned long long)partial.classes,(unsigned long long)partial.dp,(unsigned long long)partial.full,(unsigned long long)partial.tiles,(unsigned long long)partial.visits,(unsigned long long)partial.cells,unsigned(partial.finished),unsigned(partial.verified),unsigned(partial.committed_prefix));
-  // A nearly exhausted UINT64 ledger checks remaining-work subtraction and
-  // actual debit addition without allocating impossible huge observations.
+  // Exercise the maximum ADMITTED owned epoch, not UINT64_MAX, which lies
+  // outside its existing600e9 policy. Raw uint64 arithmetic is checked by the
+  // independent math control, without claiming an inadmissible live ledger.
   // initialize() itself consumes WORK. Derive that debit from the same
   // generous public baseline, and admit it BEFORE the intended128 remainder.
   // This does not mutate a live ledger or invent a saved checkpoint/refuel.
   CHECK370(normal.m.summary.last.before_work>=113);
   const auto initialization_work=normal.m.summary.last.before_work-113;
-  CHECK370(initialization_work<=q::none-128);
-  q::fixture near{};near.setup(0,0,{q::none,q::none-initialization_work-128,q::none,0});near.retire_inputs();
+  constexpr uint64_t admitted_cap=600000000000;
+  const auto initial_remaining=t::plus(initialization_work,128);CHECK370(initial_remaining<=admitted_cap);
+  q::fixture near{};near.setup(0,0,{admitted_cap,admitted_cap-initial_remaining,admitted_cap,0});
+  // Valid ordinary sources, fresh destination and distinct providers: only
+  // the work_limit is inadmissible. Do not invent a particular error code.
+  {q::old::memory_roles refused_roles{};rs_local_domain refused{};rs_local_domain_metrics m{};error e{};
+   const uint64_t protected_cuts[]{q::old::cut(near.carrier,0xffff),q::old::cut(near.carrier,0xff),q::old::cut(near.carrier,0xff00)};
+   CHECK370(!refused.initialize(near.builder,near.carrier,protected_cuts[0],protected_cuts,3,31337,q::old::policy(2,2),{q::none,0,admitted_cap,0},refused_roles.budgets(),refused_roles.output(),m,e)&&e.code!=errc::none);
+   refused.reset();CHECK370(refused_roles.empty());}
+  near.retire_inputs();
   const auto after_initialize=q::inspect(near.domain);
-  CHECK370(after_initialize.allowances.work_limit-after_initialize.allowances.work_spent==128);
-  const auto r=invoke(near,limits(128));CHECK370(!r.m.finished&&q::inspect(near.domain).allowances.work_spent<=q::none&&!r.m.search.search.pruning.fallback);finish_and_drain(near);
+  CHECK370(after_initialize.allowances.work_limit==admitted_cap&&after_initialize.allowances.persistence_limit==admitted_cap&&after_initialize.allowances.work_limit-after_initialize.allowances.work_spent==128);
+  const auto r=invoke(near,limits(128));CHECK370(!r.m.finished&&q::inspect(near.domain).allowances.work_spent<=admitted_cap&&!r.m.search.search.pruning.fallback);
+  printf("App370 admitted-epoch-boundary limit=%llu initialization_work=%llu remaining_after_initialize=128 query_work=%llu outer_finished=%u refused_uint64_max_limit=1\n",(unsigned long long)admitted_cap,(unsigned long long)initialization_work,(unsigned long long)r.m.work,unsigned(r.m.finished));
+  finish_and_drain(near);
 }
 void score_failures(const result& normal){
   CHECK370(normal.fault.scores>=3);
