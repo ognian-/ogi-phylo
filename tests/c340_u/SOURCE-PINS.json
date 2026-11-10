@@ -1,0 +1,48 @@
+{
+  "public_api": [
+    {
+      "path": "/home/ogi-agent/github/libogi/common/include/ogi/fallible_sort_u64.hpp",
+      "sha256": "b8ea5e1907f9a4492bbfccb82a0ddfc489dcf19c5d2289e73827cb42a1c867ee"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/include/ogi_phylo/base.hpp",
+      "sha256": "4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/include/ogi_phylo/rs_fold.hpp",
+      "sha256": "ca1abe6a88697fc8f2f418f21a34ec8fa66683f5833b5629b043960901864d42"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/include/ogi_phylo/rs_context.hpp",
+      "sha256": "9ef95d7c9e6233b1b891bd4b4988c24b8b642ce4e09e3f66897cc422a730d737"
+    }
+  ],
+  "completed_independent_fixtures": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/tests/rs_context_envelope_fixture.hpp",
+      "sha256": "b984b6736109f73d3579ec0c27a68b11cd30c126dade5ee3534b7291f5d5c367"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/tests/rs_context_fixture.hpp",
+      "sha256": "0c0f469787fda0b93297bc9c821c1f727ef943d62d313741382c598893834294"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/tests/rs_envelope_fixture.hpp",
+      "sha256": "1a099309542f4527ccdd70118d2c4a0ccc38c73f97677280c3c21b4890c7c8be"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/tests/rs_union_fixture.hpp",
+      "sha256": "b34606aba5dd41d1eefeb3a881240a4ff3d34ab1a756f583ef90ff57c3d06ff9"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/tests/rs_fold_fixture.hpp",
+      "sha256": "78a3c719dc7cff4569691942f7367d50c8db554e9512578564881e3a5549803f"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/tests/rs_tree_fixture.hpp",
+      "sha256": "5817ca9f0dc3962a99b2db55ebf89318026d18d8b34100e67336a04430dd0226"
+    }
+  ],
+  "independence": "Producer-blind original author. Public API declarations and permitted header-only interface read; no current selected compiled producer body/private header/diff/source review/handoff/ELF read. Completed tests only. No candidate import, compiler, preprocess, configure, probe, build, test or scorer execution.",
+  "old_fixture_history": "The six completed fixture files' last commit is ff183ac8e7dfc9ed007db956d91897994940cf7b. No old test or fixture is edited."
+}

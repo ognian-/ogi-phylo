@@ -1770,3 +1770,13 @@ include(tests/science371/proposed-CMake.cmake)
 
 # Borrowed external-ID index and complete genome/leaf-set consumer originals.
 include(tests/u339_external_ids/proposed-CMake.cmake)
+
+# C340 independent controlled-sort originals, reviewed after production source-first.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  set(U340_ORIGINAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/c340_u")
+  set(U340_LIBOGI_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/../libogi/common/include")
+  set(U340_APP_TEST_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  set(U340_MEMORY_TARGET ogi::memory)
+  set(U340_APP_LIBRARY ogi_phylo)
+  include(tests/c340_u/proposed-CMake.cmake)
+endif()
