@@ -1747,3 +1747,6 @@ include(tests/app368/proposed-CMake-domain.cmake)
 
 # App368 independently reviewed archive/workspace/CLI originals.
 include(tests/app368/proposed-CMake-io.cmake)
+
+# App368 Root-reserved full-pattern science; never automatic or CTest.
+include(tests/science368/proposed-CMake.cmake)
