@@ -1,5 +1,17 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C339-App371-progress:begin -->
+## C339 / App371 — Prepared fixed-island/path responses make owned prefix queries practical
+
+**Qualified sixth substantial four-track campaign; 6/10 actual completions.**
+
+Owned serial combination search uses exact prepared fixed-island and maximal one-hole path responses, retaining live coupled OR/AND, nested/shared and optional joins. Structural materialization and genuine public exact/parallel/paused flat consumers remain. The real full-pattern forward query prepares 396 fixed roots and 214 transfers in a 146068160-byte cache and completes 11 prefix bounds in 12 attempts, versus zero completed prefixes previously. A final 4416-class partial attempt publishes no bound. There are no prunes, exact leaves or gains; lower/upper remain 59882/59883 and the outer transaction retains a usable incomplete identity, not an optimum or plateau. Candidate/domain richness still limits progress toward 59699.
+
+Scientific query/fresh restore and literal control pass at **59883/UA 2**, gap **184**, with fresh checks of all **987965217 original masks** and an actually executed separate four-state verifier. The query completes **11 prefix bounds**, has no prune/gain and remains budget-incomplete. Final W/P **572710195322/403090739059** is retained without refill. The final whole-batch ASan/nonrecovering UBSan checkpoint remains due at C343/App375, including the first half.
+
+[Account](../ckit/CAMPAIGN-339.md); [focused verification](../ogi-phylo-results/campaign339-larch371.3ff3uxnz/focused-verification-final.json); [science](../ogi-phylo-results/campaign339-larch371.3ff3uxnz/science371-run1/result.json); [actual ledger](../ogi-phylo-results/ten334-state.json).
+<!-- C339-App371-progress:end -->
+
 <!-- C338-App370-progress:begin -->
 ## C338 / App370 — Per-pattern TOTAL baselines and sufficient prefix pruning
 
