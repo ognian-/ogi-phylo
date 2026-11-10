@@ -21910,3 +21910,19 @@ Exact full PB/BANK/builder/PLAN+RNG 7566792160712757649 replay passes, exit 0/no
 
 Accumulated ASan/UBSan checkpoints at C338/C343 remain pending. Full RS/non-ML/NN parity and release qualification remain unfinished.
 <!-- C335-App367-results:end -->
+
+<!-- C336-App368-results:begin -->
+## C336 / App368 — source-free local enrichment and qualified 59883/UA2
+
+**Qualified C336/App368; 3/10 actual four-track campaigns.**
+
+Owned contributor values preserve complete ordered represented language, current outside/identity geometry, legal neutral/worse alternatives and cumulative W/P through native archives/workspace continuation. Bounded domain/IO R/AS/UB pass; exact-ELF and private allocated-but-unready runtime limits remain explicit. Preflight converts the complete saved language and drains 62 obsolete physical topologies63→1; current provider bytes and process RSS remain separate measures. [Bounded verification](../ogi-phylo-results/campaign336-larch368.3fpm8w6p/App-bounded-verification.json).
+
+Forward STARTMAT completes **16 fresh exact loci versus the prior 30**, **159 genuine starts/160 held attempts/one duplicate**, **1331330 scored moves** and **two adoptions**. Best independently qualified **59883/UA2** leaves **184** to 59699: this campaign gains 2 optimizer points, cumulative 4 from actual-MAT input-order 59887; lexical 59918 includes 31 resolution points. Three fresh original-mask/actually executed separate four-state/native-checkpoint target gates pass over all 987965217 masks (gain 8, gain 14, final 16); 20 PB aliases cover 3 distinct byte groups including the initial 59885. The single literal CONTROL retry passes all four phases with raw non-time counters and all 40 CP/PB files exact, without normalization or fresh coverage. The original failed control remains preserved and charged. [Actual CONTROL](../ogi-phylo-results/campaign336-larch368.3fpm8w6p/science2/result.json). [Final numerical evidence](../ogi-phylo-results/campaign336-larch368.3fpm8w6p/science1/final/result.json); [actual ledger](../ogi-phylo-results/ten334-state.json).
+
+Complete canonical current values grow 547→577: **30 currently retained new contexts, zero old values lost, 13 distinct exact parts**. The 15 changed-part/update events revisit two parts; they are not 15 distinct parts. [Current-value comparison](../ogi-phylo-results/campaign336-larch368.3fpm8w6p/science1/final-current-context-values.json).
+
+Final cumulative W379410497137/P243891300149 is under separate600000000000 ceilings, next RNG5453499955178905265. Final local archive23526924 B SHA256 `f83b674f3c84ba1b2f36313b77cf67f982bbe461d2e09a6fc77460acaa816efa`; final PB SHA256 `076524e88621a18692aa8ee9a31b913a89ae836d8d1a43b475c5128f4380b5db`. Finish16 native 2217.954 s/190904 KiB; no refuel/new seed. Host duplicate-start correction/revalidation adds no native calls/debits/RNG or coverage; actual old failure is preserved. [Host recovery](../ogi-phylo-results/campaign336-larch368.3fpm8w6p/science-host-recovery-root.json).
+
+Accumulated integrated ASan/nonrecovering UBSan checkpoints remain due after actual five (C338/App370) and ten (C343/App375). Full C/grammar migration, full RS, non-ML/NN parity and release qualification remain unfinished. Local commits only; no push or C337 scope selection.
+<!-- C336-App368-results:end -->
