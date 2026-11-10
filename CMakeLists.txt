@@ -144,6 +144,7 @@ if(NOT OGI_PHYLO_SANITIZER STREQUAL "none")
     target_link_options(ogi_phylo PUBLIC -fno-sanitize-recover=undefined)
   endif()
 endif()
+
 add_executable(ogi-phylo tools/ogi_phylo.cpp tools/spr_cli.cpp tools/sampling_cli.cpp tools/fitch_cli.cpp tools/scored_spr_cli.cpp tools/anchored_cli.cpp)
 target_link_libraries(ogi-phylo PRIVATE ogi_phylo)
 target_compile_options(ogi-phylo PRIVATE -Wformat=2 -Werror=format)
@@ -1767,6 +1768,9 @@ include(tests/science370/proposed-CMake.cmake)
 # Independent compact-response controls; scientific execution is Root-reserved.
 include(tests/app371/proposed-CMake.cmake)
 include(tests/science371/proposed-CMake.cmake)
+
+# Explicit Root-reserved moderate-part science, never part of ALL or CTest.
+include(tests/science372/proposed-CMake.cmake)
 
 # Borrowed external-ID index and complete genome/leaf-set consumer originals.
 include(tests/u339_external_ids/proposed-CMake.cmake)

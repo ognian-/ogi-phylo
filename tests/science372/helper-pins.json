@@ -1,0 +1,37 @@
+{
+  "scope": "COMPLETED_ORIGINAL_COMPONENTS_AND_PUBLIC_DATA_ONLY; no author import/execution/ELF inspection",
+  "source_first_sha256": "0e5bad2de1c309be539746813b56653ced8e1aa57fe9771e631ce719487158a0",
+  "public_wire_contract_sha256": "d26949b39cb1976f1a1eb41d032b8c43191176bffa48a63a3ec5725a642781d6",
+  "science371_host_sha256": "a03dfa208cc9e54cd78276f5ccc14dffe4c15b7bb18b7497bac5c34a0f8c797c",
+  "completed_native_formatters": {"path": "../science371/adapter371.cpp", "sha256": "011713e7cedaf8ce6423e44606df1bbbcb752a5bcf1e1ffffb35cc10eba8fef0"},
+  "completed_science371_helper_pins_sha256": "0ae78ff73736ec08efe330854551c65392bcd190de60e5c4a839d18e3491d08f",
+  "completed_closed369_host_sha256": "41a2c0ce89a57f1d86e22321c03a5fc87c00049d18f32d3766c3571ad9095bff",
+  "completed_science368_host_sha256": "b37ecd0728037ab66663b00eaf16f76cb91864ff51702721fc767637d0b204b2",
+  "nested_completed_qualifiers": {
+    "science366_helper": "3bf0644308ca76827644e14a21793a4fc7c1f5b94419deb0313122dfd8c4e841",
+    "original_observation_audit": "1a25bb62a98dc600443be2c185c3b3c015fb0e1651485f38d38b6dd357f57517",
+    "fourstate_source": "90339b5de896dede1c5d25584c102116d609f6d10a3ad3fb3d98a7121c1d84d2",
+    "fourstate_executable_metadata": "52ac5442ac7a92038893fb6f52b38aab2548fec93f86f142772203b714b5a7b3",
+    "scope": "Existing helper loader enforces actual original MAT/ref/native-reader/scorer pins at Root runtime; no executable was read by this author"
+  },
+  "v2_prepared_input_gate": {
+    "scope": "Same existing prepared barrier, before allow-prepared/RNG; completed source readers only, no new scorer/native call or experimental phase",
+    "topology": "Completed science368 pb_tree and held366 fields; exact shared binary-composition map keyed by full logical-name bytes, ignoring sibling order and node IDs",
+    "original_observations": "Pinned original_observation_audit runs on both SHA-pinned input and checkpoint whole payload against original MAT/reference, after fresh held366 unique-coordinate audits",
+    "native_weights": "Completed science371 metadata validates complete coordinate-to-class multiplicities; original reference is checked at every coordinate",
+    "epoch_word22_max_nodes": 100000,
+    "separate_geometry_max_nodes": 599,
+    "durable_scored_move_bound": "min(30*(2*actual_L-1)^2,12672320-previous_committed_moves)"
+  },
+  "public_headers": {
+    "rs_local_contributors.hpp": "705e9ca442b3a925c98dd23ac87234f737bc3133cd565893938c135a024290a4",
+    "rs_locus_trajectory.hpp": "71af933d97e17089a967a84d1d7fee7367849bd6f9d5585c58f418637b233b1c",
+    "rs_local_spr_search.hpp": "a808009eb57607234481f32742bb750a62772a5cf92e27a4d17a37a7b3b38577",
+    "rs_local_spr.hpp": "e43e1055a618835d728746e0e6712dbf049eefd805127eabc556db6b436a8450",
+    "rs_fold.hpp": "ca1abe6a88697fc8f2f418f21a34ec8fa66683f5833b5629b043960901864d42",
+    "input.hpp": "d1993c952be29177d1e4ad94be65270493ec245a31354a9fecab0725fe4e9b7e",
+    "graph.hpp": "f2e0ffb383393a858046677632978deec3c4a05b13e35bdcb656771bbfcb00c2",
+    "rs_part_types.hpp": "81edad09d51925df03b5b75de5a5f471d396ceb267586c6002f0e3613a8113c1",
+    "base.hpp": "4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79"
+  }
+}
