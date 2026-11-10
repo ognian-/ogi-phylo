@@ -1,4 +1,4 @@
-App369 independent science originals, recovery/version2
+App369 independent science originals, metered recovery admission
 
 SOURCE ONLY. Root alone reviews/commits originals, configures/builds, reserves
 native work, imports/runs protocols, executes scorers and grants each phase.
@@ -59,9 +59,11 @@ same-checkpoint extra-P-ledger.json carries pending actual P. A journal failure
 tries a second ordinary evidence sink; if exact cost is not retained, status is
 UNKNOWN/no retry. Old failures and phase outputs are never overwritten.
 
-There are four separately granted phases per side, with no automatic next call:
+There are five separately granted phases per side, with no automatic next call:
 
   recover   external reconstruction and exact cost journal, no native work
+  inspect-metadata  meter grant-preparation reads, carry their actual cost,
+                    publish grant fields and own journal SHA, no artifact read
   validate  metered recovered-input inspection, fresh native restore/binding/DP,
             inventory and distinct fresh source/reload native checkpoint
   query     restore that NATIVE checkpoint, save/pause, independent full ordered
@@ -69,11 +71,46 @@ There are four separately granted phases per side, with no automatic next call:
             then exactly one newly granted owner query and native checkpoint
   restore   fresh process restores the query's v2 and checkpoints, no query
 
+The completed forward recover from source735 remains immutable and is never
+rerun. Its actual origin cost R is initially unknown to Root. inspect-metadata
+reads/hashes/decodes only recovery-cost.json and the pending extraP ledger under
+an explicit meter starting with actual local delta M0. Once R is decoded and
+validated, the meter binds that actual R and retains every earlier local unit.
+It verifies origin counters/prior0/status/artifact binding and the untouched
+pendingR/attempt0/unconsumed ledger. The immutable inspection journal records
+actual delta M and pendingR+M; the existing ledger atomically becomesR+M.
+
+Bootstrap admission uses source-proven R<10^9 and two metadata inputs bounded
+to131072 bytes each with local work<4Mi units, all far below remaining P. The
+helper documents the source bound15N+21L+5*(6*65536)+2^20 for frozenN23527228
+andL13045408. These are admission bounds only, never spent or stored as actual
+work. A prefix before a valid R is known records actual M with UNKNOWN origin
+and no retry; a known origin retains actualR+M. Publication/update failures
+keep the prefix or explicitly forbid retry if exact cost is not retained.
+Both inspection and preflight separately track whether the current pending
+ledger was validated. Before that point, failure preserves the original ledger
+and publishes actual new M/A with UNKNOWN pending total; a known origin R alone
+never authorizes replacing potentially higher prior charges. Only an exact
+pending-ledger match permits a monotone replacement with the known new total.
+Preflight puts its failure-cost snapshot in a caller-owned in-memory list before
+publication or raise; validate never rereads its own failure journal to recover P.
+
+While serializing its own excluded journal publication, the inspector computes
+that journal's SHA and publishes it with artifactSHA,original recovery-costSHA,
+actualR,pendingR+M,actualM and counters on stdout. Root copies these published
+fields into the separate validate grant; it does not read/hash an artifact,
+cost or ledger to obtain them. The journal has no self-hash field. Own-journal
+serialization, hashing and publication are explicitly excluded by Root, avoiding
+another recursive grant-preparation read. Inspector grants require no unknown
+R,artifactSHA or costSHA in advance.
+
 Before validate admits native restore, the same helper meters another actual
 read/hash/field inspection of the external artifact and its immutable cost input.
-That actual additional cost joins external extraP BEFORE the native call. There
+It also meters the inspection journal and pending ledger, verifying originalR
+plus actual inspectionM equals inspection.pending,ledger.extraP and grantprior.
+That actual additional cost A joins pending extraP BEFORE the native call. There
 is no unmetered pre-restore artifact pin/read hidden as oracle work. Native
-restore consumes this pending extraP exactly once and adds its actual restore
+restore consumes R+M+A exactly once and adds its actual restore
 cost. Its saved native checkpoint P also contains inventory/checkpoint work;
 later query/restore start from that saved P with extraP0. On failure, actual
 reported restore/owner P and any unknown unreported prefix remain in the ledger.
@@ -100,9 +137,21 @@ secondary current0/copy accounting and actual current-root inventories remain.
 Adopted roots may have1..2 topologies; fresh restores have exactly1, with complete
 scope/all==current/extras0. All providers drain after owner/workspace retirement.
 
-Root creates one new exclusive immutable ELF/source/build/link snapshot after
-reviewed bounded checks. Every native version2 phase/control uses that SAME
-frozen absolute ELF path. The old version1 ELF/logs remain untouched.
+The native adapter/ELF is unchanged by the metadata-interface repair. Root
+reviews/commits the new host/helper before execution. Every native phase/control
+uses the same frozen absolute v2 ELF path. Old source735 recovery records and
+the old version1 ELF/logs remain untouched. CONTROL recover uses the new host
+with a literal source-byte proof against735b663e5b39291c1a5c8b0bad01b480bb7c96db:
+the helper prefix before def preflight (imports/constants/Meter/record/frame)
+and def recover-to-EOF tail must equal that commit byte-for-byte. Their SHAs are
+3bd9684d9b4f8f432b151e5e813130a0a0870e6761605389cf7c5f2de8411083 and
+80ab8b8b50786f43737b55930892f7dd417838536ddb1273e1fcfaa903156418.
+Only CONTROL-recover whole-host originals_commit equality is replaced with this
+explicit source parity/provenance; ELF,request,roles,clock,extra0,path/counters
+and actual artifact bytes stay literal. Forward source735/current-host commits
+are both recorded. No old worktree, forward rerun or forward cost/result/admission
+read is needed. Native controls retain whole-host commit equality. Both sides'
+inspect/preflight/validate/query/restore use the next reviewed source commit.
 Use real equal-length science1/science2 paths and matching filenames. Every
 control needs its own explicit grant. Both recovery sides actually execute the
 same extra published-artifact read/hash/literal comparison: forward re-reads
@@ -118,8 +167,9 @@ Root interface, after source review/local commit and bounded verification:
     --grant /ABS/ROOT/PHASE-side.json --originals-commit ACTUAL40HEX \
     --compile-record /ABS/compile.json --link-record /ABS/link.json
 
-PHASE is recover,validate,query or restore. science2 repeats those literal calls
-under separate grants. No existing phase directory is reused. All grants retain
+PHASE is recover,inspect-metadata,validate,query or restore. science2 repeats those
+literal calls under separate grants. No existing phase directory is reused.
+The artifact/native phases' grants retain
 authorized_by Root, exact phase/side/science_root/originals_commit, pinned
 source_first_sha256 c87eb94f44b5efb7199a73541b2db920d0854f00a21b46a992c2dccc35a92d10,
 API_CONSUMER_CONTRACT_sha256 2b7d09bfcf04d7678b70e4320460b1c46040d0fef941b2673645a1d529d593a6,
@@ -133,10 +183,33 @@ role_limits observes effective saved/workspace minima and configures no cap.
 recover additionally pins failure_recovery_contract_sha256 and
 failed_policy_confirmation_sha256 above, uses same_checkpoint_sha2567faa... and
 same_checkpoint_extra_P0. validate pins its recovered artifact SHA, immutable
-recovery_cost_sha256 and same_checkpoint_extra_P from that actual cost record;
+recovery_cost_sha256,origin_extra_P,inspection_cost_sha256 and
+same_checkpoint_extra_P=R+M from the inspector's own published fields;
 the helper adds actual preflight work to the native argument. query/restore use
 their preceding native checkpoint SHA and same_checkpoint_extra_P0. Grant windows
 include host preparation, native calls and independent checks. A failed attempt
 requires Root review and a separately authored/granted exact retry; none is
 authorized here. The proposed CMake target remains EXCLUDE_FROM_ALL and absent
 from CTest. Actual campaign progress remains3/10.
+
+inspect-metadata uses the same CLI arguments but its grant is host-only:
+authorized_by Root,phase inspect-metadata,side,science_root,originals_commit,
+host_only_metadata_inspection true,failed_prefix_attempts0,
+actual_prior_query_failures1 and window_seconds1..21600. It does not require an
+artifact hash,priorR,query request,role grant or native reservation. science2
+also supplies expected_forward_metadata_P and expected_forward_metadata_counters
+from science1's own published output, avoiding an unmetered comparison-file read.
+Its published inspection_cost_sha256 is the exact SHA of
+inspect-metadata/metadata-inspection-cost.json. No output or publication grants
+another phase automatically.
+
+The inspector also publishes origin_recovery_counters already decoded/validated
+under its meter. CONTROL recover grants supply forward_recovery_grant (the
+original Root permission fields),recover_control_codec_source_parity true,
+expected_forward_origin_extra_P,expected_forward_recovery_counters and
+expected_forward_artifact_sha256 from that own stdout publication. The host
+compares these directly, avoiding unmetered forward result/cost/admission reads.
+The unchanged encoder still reads and compares the full forward artifact under
+its original meter. A publication callback retains a failed encoder cost in
+memory, so the new host also avoids rereading its own failure-cost journal;
+this callback does not change the codec or its artifact work.

@@ -139,29 +139,44 @@ def frame(data,meter):
     return h,starts
 
 
-def preflight(path,expected_sha,prior_extra,directory,write_journal,cost_record,cost_sha,extra_ledger):
+def preflight(path,expected_sha,prior_extra,directory,write_journal,cost_record,cost_sha,extra_ledger,
+              inspection_record,inspection_sha,origin_extra,failure_out):
     """Meter the recovered input again before native restoration, once.
 
     Return section identities for the later independent comparison of the
     native checkpoint. No extra unmetered pre-restore artifact pin is needed.
     """
-    meter=Meter(prior_extra);directory=Path(directory);state=None
+    meter=Meter(prior_extra);directory=Path(directory);state=None;ledger_verified=False
     def cost(status,error=None):
         return dict(status=status,artifact_path=str(path),artifact_sha256=expected_sha,
             prior_extra_P=prior_extra,actual_external_P=meter.total-prior_extra,
-            same_checkpoint_extra_P=meter.total,counters=dict(meter.counts),saved_P=PF,
+            same_checkpoint_extra_P=meter.total if ledger_verified else None,
+            candidate_extra_P_from_grant=meter.total,pending_ledger_verified=ledger_verified,
+            counters=dict(meter.counts),saved_P=PF,
             error=error,artifact_kind='EXTERNAL_FAILURE_RECORD_RECOVERY_NOT_NATIVE_CHECKPOINT',state=state)
     try:
         previous_bytes=meter.read(cost_record);assert meter.sha(previous_bytes)==cost_sha
         previous=meter.json(previous_bytes)
-        assert meter.field(previous,'same_checkpoint_extra_P')==prior_extra
+        assert meter.field(previous,'same_checkpoint_extra_P')==origin_extra
         assert previous['artifact_sha256']==expected_sha and previous['artifact_published']
         assert previous['status']=='EXTERNAL_RECOVERY_WRITTEN_NATIVE_VALIDATION_REQUIRED'
+        inspected_bytes=meter.read(inspection_record);assert meter.sha(inspected_bytes)==inspection_sha
+        inspected=meter.json(inspected_bytes)
+        assert inspected['status']=='METADATA_INSPECTED_PENDING_NATIVE_RESTORE'
+        assert inspected['artifact_sha256']==expected_sha and inspected['recovery_cost_sha256']==cost_sha
+        assert meter.field(inspected,'origin_extra_P')==origin_extra
+        inspected_counters=inspected['counters'];assert set(inspected_counters)==set(meter.counts)
+        actual_inspection=sum(meter.field(inspected_counters,k) for k in meter.counts)
+        assert meter.field(inspected,'actual_metadata_P')==actual_inspection
+        assert origin_extra+actual_inspection==meter.field(inspected,'same_checkpoint_extra_P')==prior_extra
         ledger_bytes=meter.read(extra_ledger);ledger_sha=meter.sha(ledger_bytes)
         ledger=meter.json(ledger_bytes)
-        assert ledger['status']=='EXTERNAL_COST_AWAITING_NATIVE_RESTORE'
+        assert ledger['status']=='METADATA_INSPECTED_AWAITING_NATIVE_RESTORE'
         assert meter.field(ledger,'extra_P')==prior_extra and meter.field(ledger,'native_restore_attempts')==0
+        assert meter.field(ledger,'origin_extra_P')==origin_extra and meter.field(ledger,'inspection_P')==actual_inspection
+        assert ledger['recovery_cost_sha256']==cost_sha and ledger['inspection_cost_sha256']==inspection_sha
         assert ledger['checkpoint_sha256']==expected_sha and not ledger['consumed_into_native_owner']
+        ledger_verified=True
         data=meter.read(path);assert meter.sha(data)==expected_sha
         h,sections=frame(data,meter);f=meter.field
         assert (f(h,7),f(h,8),f(h,9),f(h,10),f(h,11),f(h,12),f(h,36))==(59883,2,CAP,WF,CAP,PF,577)
@@ -178,12 +193,137 @@ def preflight(path,expected_sha,prior_extra,directory,write_journal,cost_record,
                    section_sha256=section_sha,epoch_tail_sha256=tail_sha)
         result=cost('METERED_EXTERNAL_INPUT_READY_FOR_FRESH_NATIVE_RESTORE')
         result['prior_extra_ledger_sha256']=ledger_sha
+        result['inspection_cost_sha256']=inspection_sha
         write_journal(directory/'external-preflight-cost.json',result);return result
     except BaseException as exc:
         result=cost('STOP_PREFLIGHT_ACTUAL_EXTERNAL_PREFIX_DEBIT',repr(exc))
+        failure_out.append(result)  # caller retains cost before any publication/raise
         try:write_journal(directory/'external-preflight-failure-cost.json',result)
         except BaseException as journal_error:
             try:print(json.dumps(dict(recovery_cost=result,journal_error=repr(journal_error),retry='UNKNOWN/NO RETRY unless exact cost retained')),file=sys.stderr,flush=True)
+            except BaseException:pass
+        raise
+
+
+# Admission proof for the one metadata inspection, never a debit estimate:
+# frozen source checkpoint N=23527228, raw log L=13045408, six other pinned
+# recovery inputs each <65536 bytes. The unchanged recovery algorithm performs
+# at most 15N+21L+5*(6*65536)+2^20 =629876644 units, <10^9. This counts
+# its full artifact transports/hashes and conservatively all six selected-row
+# copies/JSON numeric decodes by their entire raw input length. All remaining
+# fixed-width validation loops/patches/opens are below the 2^20 term. Actual R
+# is still read and validated, never replaced with this admission bound.
+# Two metadata inputs <=131072 bytes each require <4Mi units: <=3 units per
+# read/copy/SHA byte, <=2 JSON numeric units per input byte, <1024 fixed field
+# visits/operations. Thus origin bound + local bound fits remaining P before
+# the first read, despite R not yet being decoded. Own journal publication and
+# its SHA computation are explicitly excluded by Root's interface contract.
+ORIGIN_ADMISSION_BOUND=1000000000
+METADATA_INPUT_BOUND=131072
+METADATA_WORK_BOUND=4<<20
+
+
+class InspectionMeter(Meter):
+    def __init__(self):
+        super().__init__(0);self.origin=None
+    def ensure(self,n):
+        local=self.spent-self.prior
+        assert 0<=n<=METADATA_WORK_BOUND-local,'metadata inspection admission bound reached'
+        origin=ORIGIN_ADMISSION_BOUND if self.origin is None else self.origin
+        assert origin+local+n<=CAP-PF,'metadata inspection cannot admit remaining P'
+    def bind_origin(self,origin):
+        assert self.origin is None and 0<=origin<ORIGIN_ADMISSION_BOUND
+        self.origin=origin;self.prior=origin;self.spent+=origin
+        assert self.total<=CAP-PF
+    def bounded_read(self,path):
+        self.ensure(2);data=bytearray();fd=os.open(path,os.O_RDONLY)
+        try:
+            self.commit(operations=1)
+            while True:
+                count=min(65536,METADATA_INPUT_BOUND-len(data)+1)
+                assert count>0,'metadata input exceeds admitted size'
+                self.ensure(2*count+1)  # read/copy bound plus reserved close
+                chunk=os.read(fd,count);self.commit(read_bytes=len(chunk))
+                if not chunk:break
+                data.extend(chunk);self.commit(copy_bytes=len(chunk))
+                assert len(data)<=METADATA_INPUT_BOUND,'metadata input exceeds admitted size'
+        finally:
+            os.close(fd);self.commit(operations=1)
+        return data
+
+
+def inspect_metadata(directory,recovery_directory,update_ledger):
+    """One granted metadata inspection; no artifact read and no native work.
+
+    Emit admission fields from own excluded publication, so Root need not read
+    or hash the cost/ledger again to prepare its native validation grant.
+    """
+    directory=Path(directory);recovery_directory=Path(recovery_directory)
+    meter=InspectionMeter();origin_verified=False;ledger_verified=False;artifact_sha=None;cost_sha=None
+    inspection_path=directory/'metadata-inspection-cost.json'
+    ledger_path=recovery_directory/'extra-P-ledger.json'
+    def state(status,error=None):
+        local=sum(meter.counts.values())
+        return dict(status=status,origin_extra_P=meter.origin if origin_verified else None,
+            observed_origin_extra_P=meter.origin,actual_metadata_P=local,counters=dict(meter.counts),
+            same_checkpoint_extra_P=meter.total if ledger_verified else None,
+            pending_ledger_verified=ledger_verified,
+            artifact_sha256=artifact_sha,recovery_cost_sha256=cost_sha,error=error,
+            admission_bounds=dict(origin=ORIGIN_ADMISSION_BOUND,input_bytes=METADATA_INPUT_BOUND,local=METADATA_WORK_BOUND),
+            no_artifact_read=True,no_native_execution=True,origin_cost_unchanged=True)
+    def publish(path,value):
+        # Serialization, own-journal hashing and publication are outside the
+        # artifact-codec meter, per Root's explicit recursion-free boundary.
+        encoded=(json.dumps(value,indent=2)+'\n').encode('utf-8')
+        digest=hashlib.sha256(encoded).hexdigest()
+        with Path(path).open('xb') as stream:assert stream.write(encoded)==len(encoded)
+        return digest
+    try:
+        assert ORIGIN_ADMISSION_BOUND+METADATA_WORK_BOUND<=CAP-PF
+        cost_bytes=meter.bounded_read(recovery_directory/'recovery-cost.json');cost_sha=meter.sha(cost_bytes)
+        cost=meter.json(cost_bytes);f=meter.field
+        assert cost['status']=='EXTERNAL_RECOVERY_WRITTEN_NATIVE_VALIDATION_REQUIRED'
+        assert cost['source_sha256']==SOURCE_SHA and cost['artifact_published']
+        assert f(cost,'saved_P')==PF and f(cost,'recovered_W')==WF
+        assert f(cost,'prior_extra_P')==0
+        origin=f(cost,'same_checkpoint_extra_P');meter.bind_origin(origin)
+        counters=cost['counters'];assert set(counters)==set(meter.counts)
+        assert sum(f(counters,k) for k in meter.counts)==f(cost,'actual_external_P')==origin
+        assert tuple(f(cost['failed_summary'],i) for i in range(27))==FAILED
+        artifact_sha=cost['artifact_sha256'];assert isinstance(artifact_sha,str) and len(artifact_sha)==64
+        origin_verified=True
+        ledger_bytes=meter.bounded_read(ledger_path);ledger_sha=meter.sha(ledger_bytes);ledger=meter.json(ledger_bytes)
+        assert ledger['status']=='EXTERNAL_COST_AWAITING_NATIVE_RESTORE'
+        assert f(ledger,'extra_P')==origin and f(ledger,'native_restore_attempts')==0
+        assert ledger['checkpoint_sha256']==artifact_sha and not ledger['consumed_into_native_owner']
+        ledger_verified=True
+        completed=state('METADATA_INSPECTED_PENDING_NATIVE_RESTORE');completed['origin_ledger_sha256']=ledger_sha
+        inspection_sha=publish(inspection_path,completed)
+        pending=dict(status='METADATA_INSPECTED_AWAITING_NATIVE_RESTORE',checkpoint_sha256=artifact_sha,
+            origin_extra_P=origin,inspection_P=completed['actual_metadata_P'],extra_P=meter.total,
+            recovery_cost_sha256=cost_sha,inspection_cost_sha256=inspection_sha,
+            native_restore_attempts=0,consumed_into_native_owner=False)
+        update_ledger(ledger_path,pending)
+        return dict(artifact_sha256=artifact_sha,recovery_cost_sha256=cost_sha,
+            origin_extra_P=origin,same_checkpoint_extra_P=meter.total,
+            origin_recovery_counters=dict(counters),
+            actual_metadata_P=completed['actual_metadata_P'],counters=completed['counters'],
+            inspection_cost_sha256=inspection_sha,inspection_cost_path=str(inspection_path),
+            status='INSPECTION_PUBLISHED_GRANT_FIELDS_READY',no_native_execution=True)
+    except BaseException as exc:
+        failed=state('STOP_METADATA_INSPECTION_NO_RETRY' if ledger_verified else
+                     'UNKNOWN_PENDING_METADATA_PREFIX_NO_RETRY' if origin_verified else 'UNKNOWN_ORIGIN_METADATA_PREFIX_NO_RETRY',repr(exc))
+        try:
+            publish(directory/'metadata-inspection-failure-cost.json',failed)
+            if ledger_verified:
+                update_ledger(ledger_path,dict(status=failed['status'],extra_P=failed['same_checkpoint_extra_P'],
+                    known_metadata_P=failed['actual_metadata_P'],observed_origin_extra_P=meter.origin,
+                    consumed_into_native_owner=False,retry='FORBIDDEN until exact prefix and origin are retained'))
+            print(json.dumps(dict(metadata_inspection_failure=failed,
+                prior_ledger_preserved=not ledger_verified,retry='NO RETRY until actual pending total is known')),file=sys.stderr,flush=True)
+        except BaseException as publication_error:
+            try:print(json.dumps(dict(metadata_inspection_failure=failed,publication_error=repr(publication_error),
+                      retry='UNKNOWN/NO RETRY unless exact cost retained')),file=sys.stderr,flush=True)
             except BaseException:pass
         raise
 

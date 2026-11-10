@@ -30,6 +30,9 @@ RECOVERY_CONTRACT='c66c21e73edd07403943a792a831c3c5b1ea4b017ccf3e2e73500bad87523
 POLICY_CONFIRMATION='f3f41fba85d1aa7a27250f92cdee1d003a69dd4e29c8cfdd9fdd711e9b033ae7'
 FAILED_EVIDENCE=E/'science369-run1/science1/query'
 FAILED=(1,0,1,0,86649849088,1,46,46,16,W0,WF,86649849088,59883,2,59883,2,0,0,0,0,5,0,0,0,0,0,0)
+FORWARD_RECOVERY_COMMIT='735b663e5b39291c1a5c8b0bad01b480bb7c96db'
+RECOVERY_PREFIX_SHA='3bd9684d9b4f8f432b151e5e813130a0a0870e6761605389cf7c5f2de8411083'
+RECOVERY_TAIL_SHA='80ab8b8b50786f43737b55930892f7dd417838536ddb1273e1fcfaa903156418'
 PAIR={'local':(23526924,'f83b674f3c84ba1b2f36313b77cf67f982bbe461d2e09a6fc77460acaa816efa'),
       'pb':(6658149,'076524e88621a18692aa8ee9a31b913a89ae836d8d1a43b475c5128f4380b5db')}
 HELPERS={'science368/run_science368.py':'b37ecd0728037ab66663b00eaf16f76cb91864ff51702721fc767637d0b204b2',
@@ -339,6 +342,25 @@ def recovery_module():
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
 
+def recovery_codec_provenance(originals):
+    """Literal source proof; public own-original source, no artifact reads."""
+    relative='tests/science369/recover369.py'
+    previous=subprocess.check_output(['git','-C',originals['repository'],'cat-file','blob',
+                                      FORWARD_RECOVERY_COMMIT+':'+relative])
+    current=(HERE/'recover369.py').read_bytes()
+    def sections(data):
+        return (data[:data.index(b'\ndef preflight(')+1],
+                data[data.index(b'\ndef recover(')+1:])
+    old_prefix,old_tail=sections(previous);prefix,tail=sections(current)
+    assert prefix==old_prefix and tail==old_tail
+    assert hashlib.sha256(prefix).hexdigest()==RECOVERY_PREFIX_SHA
+    assert hashlib.sha256(tail).hexdigest()==RECOVERY_TAIL_SHA
+    return dict(forward_originals_commit=FORWARD_RECOVERY_COMMIT,
+        current_host_originals_commit=originals['commit'],prefix_sha256=RECOVERY_PREFIX_SHA,
+        recover_tail_sha256=RECOVERY_TAIL_SHA,codec_literal_byte_identity=True,
+        scope='imports/constants/Meter/record/frame and complete recover encoder; new preflight/inspector unused by recover')
+
+
 def write_journal(path,value):
     with Path(path).open('x') as stream:json.dump(value,stream,indent=2);stream.write('\n')
 
@@ -348,9 +370,35 @@ def update_extra_ledger(path,value):
     write_journal(temporary,value);os.replace(temporary,path)
 
 
+def inspect_main(args):
+    """Grant preparation with no prior artifact/cost/ledger lookup by Root."""
+    started=time.monotonic();grant=read(args.grant);root=args.root.resolve()
+    assert not sys.flags.optimize
+    assert grant['authorized_by']=='Root' and grant['phase']=='inspect-metadata'
+    assert grant['side']==args.side and grant['science_root']==str(root)
+    assert grant['originals_commit']==args.originals_commit
+    assert grant['host_only_metadata_inspection'] is True
+    assert grant['failed_prefix_attempts']==0 and grant['actual_prior_query_failures']==1
+    assert 0<grant['window_seconds']<=21600
+    originals=committed(args.originals_commit)
+    directory=root/args.side/'inspect-metadata';directory.mkdir(parents=True,exist_ok=False)
+    write_journal(directory/'admission.json',dict(grant=grant,originals=originals,
+        no_native_execution=True,no_artifact_read=True,no_automatic_next_phase=True))
+    module=recovery_module()
+    fields=module.inspect_metadata(directory,root/args.side/'recover',update_extra_ledger)
+    # These are the inspection's own published cost/pin fields. Root receives
+    # them here, rather than reading/hashing a journal to build its next grant.
+    print(json.dumps(fields),flush=True)
+    assert time.monotonic()-started<grant['window_seconds'],'inspection window exhausted; no native admission'
+    if args.side=='science2':
+        assert fields['actual_metadata_P']==grant['expected_forward_metadata_P']
+        assert fields['counters']==grant['expected_forward_metadata_counters']
+    write_journal(directory/'result.json',fields)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('phase',choices=('recover','validate','query','restore'))
+    parser.add_argument('phase',choices=('recover','inspect-metadata','validate','query','restore'))
     parser.add_argument('--side',choices=('science1','science2'),required=True)
     parser.add_argument('--root',type=Path,required=True)
     parser.add_argument('--adapter',type=Path,required=True)
@@ -359,6 +407,7 @@ def main():
     parser.add_argument('--compile-record',type=Path,required=True)
     parser.add_argument('--link-record',type=Path,required=True)
     args=parser.parse_args();started=time.monotonic()
+    if args.phase=='inspect-metadata':return inspect_main(args)
     assert not sys.flags.optimize,'assertions are admission checks'
     root=args.root.resolve();side=args.side;phase=args.phase;grant=read(args.grant)
     assert grant['authorized_by']=='Root' and grant['phase']==phase and grant['side']==side
@@ -379,15 +428,24 @@ def main():
     # literally to the adapter and never normalized in counter comparisons.
     assert len(os.fsencode(root/'science1'/phase))==len(os.fsencode(root/'science2'/phase))
     forward=root/'science1'/phase
+    codec_provenance=None
     if side=='science2':
-        expected=read(forward/'admission.json')['grant']
-        for key in ('request','role_limits','window_seconds','same_checkpoint_extra_P','adapter_sha256','frozen_adapter_path','originals_commit'):
+        if phase=='recover':
+            expected=grant['forward_recovery_grant']
+            assert expected['originals_commit']==FORWARD_RECOVERY_COMMIT
+            assert grant['recover_control_codec_source_parity'] is True
+            codec_provenance=recovery_codec_provenance(originals)
+        else:expected=read(forward/'admission.json')['grant']
+        keys=('request','role_limits','window_seconds','same_checkpoint_extra_P','adapter_sha256','frozen_adapter_path')
+        if phase!='recover':keys+=('originals_commit',)
+        for key in keys:
             assert grant[key]==expected[key],('literal control grant mismatch',key)
-        assert (forward/'result.json').exists()
+        if phase!='recover':assert (forward/'result.json').exists()
     directory=root/side/phase;directory.mkdir(parents=True,exist_ok=False)
     def pin(path):return dict(path=str(path),bytes=Path(path).stat().st_size,sha256=sha(path))
     pins=[pin(p) for p in (args.grant,args.adapter,args.compile_record,args.link_record)]
     write_journal(directory/'admission.json',dict(grant=grant,originals=originals,pins=pins,
+        recovery_codec_source_provenance=codec_provenance,
         actual_prior_failed_summary=list(FAILED),fresh_acquisition_credit=0,
         control_fresh_credit=0 if side=='science2' else None))
     def remaining():
@@ -399,24 +457,27 @@ def main():
         assert grant['same_checkpoint_sha256']=='7faa4485b5099a38eb66f622de828dddc6c3b5853047e42737134f35c9ea0100'
         assert grant['failure_recovery_contract_sha256']==RECOVERY_CONTRACT
         assert grant['failed_policy_confirmation_sha256']==POLICY_CONFIRMATION
-        recovery=recovery_module();remaining();result=None
+        recovery=recovery_module();remaining();result=None;recovery_failure=[]
+        def recovery_publication(path,value):
+            if Path(path).name=='recovery-failure-cost.json':recovery_failure.append(value)
+            write_journal(path,value)
         try:
             result=recovery.recover(directory,FAILED_EVIDENCE,E/'science1-failed-query-policy-confirmation.json',
-                E/'SCIENCE-FAILURE-RECOVERY-CONTRACT.md',0,write_journal,
+                E/'SCIENCE-FAILURE-RECOVERY-CONTRACT.md',0,recovery_publication,
                 forward/'recovered.external.local' if side=='science2' else None)
             remaining()
             write_journal(directory/'extra-P-ledger.json',dict(status='EXTERNAL_COST_AWAITING_NATIVE_RESTORE',
                 checkpoint_sha256=result['artifact_sha256'],extra_P=result['same_checkpoint_extra_P'],
                 native_restore_attempts=0,consumed_into_native_owner=False))
             if side=='science2':
-                previous=read(forward/'result.json')
-                assert result['artifact_sha256']==previous['artifact_sha256']
-                assert result['counters']==previous['counters'] and result['same_checkpoint_extra_P']==previous['same_checkpoint_extra_P']
+                assert result['artifact_sha256']==grant['expected_forward_artifact_sha256']
+                assert result['counters']==grant['expected_forward_recovery_counters']
+                assert result['same_checkpoint_extra_P']==grant['expected_forward_origin_extra_P']
+                result['recovery_codec_source_provenance']=codec_provenance
             assert all(pin(p['path'])==p for p in pins)
             write_journal(directory/'result.json',result);return
         except BaseException as exc:
-            cost_path=directory/'recovery-failure-cost.json'
-            known=read(cost_path) if cost_path.exists() else result
+            known=recovery_failure[-1] if recovery_failure else result
             state=dict(status='STOP_EXTERNAL_PREFIX_NO_RETRY' if known else 'UNKNOWN_PREFIX_NO_RETRY',
                 extra_P=known['same_checkpoint_extra_P'] if known else None,consumed_into_native_owner=False,
                 artifact_sha256=known.get('artifact_sha256') if known else None,error=repr(exc))
@@ -428,7 +489,7 @@ def main():
     assert sha(E/'App-source-handoff.md')==HANDOFF and sha(E/'API-CONSUMER-CONTRACT.md')==API
     checkpoint=root/side/('recover/recovered.external.local' if phase=='validate' else
                               'validate/final.local' if phase=='query' else 'query/final.local')
-    saved=None;effective_grant=dict(grant);external=None;native_started=False
+    saved=None;effective_grant=dict(grant);external=None;native_started=False;preflight_failure=[]
     extra_ledger=root/side/'recover/extra-P-ledger.json'
     try:
         if phase=='validate':
@@ -436,7 +497,9 @@ def main():
             recovery=recovery_module()
             external=recovery.preflight(checkpoint,grant['same_checkpoint_sha256'],
                 grant['same_checkpoint_extra_P'],directory,write_journal,
-                root/side/'recover/recovery-cost.json',grant['recovery_cost_sha256'],extra_ledger)
+                root/side/'recover/recovery-cost.json',grant['recovery_cost_sha256'],extra_ledger,
+                root/side/'inspect-metadata/metadata-inspection-cost.json',grant['inspection_cost_sha256'],
+                grant['origin_extra_P'],preflight_failure)
             effective_grant['same_checkpoint_extra_P']=external['same_checkpoint_extra_P']
             saved=external['state']
             update_extra_ledger(extra_ledger,dict(status='METERED_INPUT_AWAITING_NATIVE_RESTORE',
@@ -562,18 +625,24 @@ def main():
             attempts=[r for r in native if r.get('phase')=='restore_attempt']
             ledgers=[r for r in native if r.get('phase')=='ledger']
             ended=any(r.get('phase')=='destroyed' for r in native)
-            prefix=read(directory/'external-preflight-failure-cost.json') if (directory/'external-preflight-failure-cost.json').exists() else external
-            known=attempts[-1]['extra_P'] if attempts else prefix['same_checkpoint_extra_P'] if prefix else grant['same_checkpoint_extra_P']
-            if ledgers:known=max(known,ledgers[-1]['P_spent']-PF)
-            unknown=(native_started and not ended) or (not native_started and prefix is None)
+            prefix=preflight_failure[-1] if preflight_failure else external
+            pending_verified=bool(prefix and prefix.get('pending_ledger_verified'))
+            known=None
+            if pending_verified:
+                known=attempts[-1]['extra_P'] if attempts else prefix['same_checkpoint_extra_P']
+                if ledgers:known=max(known,ledgers[-1]['P_spent']-PF)
+            unknown=not pending_verified or (native_started and not ended)
             checkpointed=any(r.get('phase')=='local_checkpoint' and r.get('published') for r in native)
-            update_extra_ledger(extra_ledger,dict(status='UNKNOWN_PREFIX_NO_RETRY' if unknown else 'STOP_RETAIN_ACTUAL_EXTRA_P_NO_RETRY',
-                checkpoint_sha256=grant['same_checkpoint_sha256'],extra_P=known,
-                native_restore_attempts=len(attempts),consumed_into_native_owner=checkpointed,
-                native_checkpoint_published=checkpointed,
-                scope='extra applies only to SAME external checkpoint; a published native CP already contains its P',error=repr(exc)))
+            if pending_verified:
+                update_extra_ledger(extra_ledger,dict(status='UNKNOWN_PREFIX_NO_RETRY' if unknown else 'STOP_RETAIN_ACTUAL_EXTRA_P_NO_RETRY',
+                    checkpoint_sha256=grant['same_checkpoint_sha256'],extra_P=known,
+                    native_restore_attempts=len(attempts),consumed_into_native_owner=checkpointed,
+                    native_checkpoint_published=checkpointed,
+                    scope='extra applies only to SAME external checkpoint; a published native CP already contains its P',error=repr(exc)))
             write_journal(directory/'failure.json',dict(status='STOP_NATIVE_VALIDATION_NO_AUTOMATIC_RETRY',
                 actual_same_checkpoint_extra_P=known,error=repr(exc),artifact_sha256=grant['same_checkpoint_sha256'],
+                known_new_external_P=prefix['actual_external_P'] if prefix else None,
+                pending_ledger_verified=pending_verified,prior_ledger_preserved=not pending_verified,
                 unknown_prefix=unknown,raw_logs_preserved=True))
         else:failure(held,directory,phase,checkpoint,exc)
         raise
