@@ -26,7 +26,7 @@ bool equal(const rs_context_envelope_row& a,const rs_context_envelope_row& b){
   for(unsigned k=0;k<4;++k)if(a.inside[k]!=b.inside[k]||a.message[k]!=b.message[k])return false;return true;
 }
 void verify_context(const rs_context& context,const ef::configuration& data,const rs_context_metrics& m){
-  CHECK(context.usable()&&m.prepared&&m.status==rs_status::complete&&m.part_leaves==3&&m.classes==context.row_count()&&m.classes_completed==m.classes);
+  CHECK(context.usable()&&m.prepared&&m.status==rs_status::ready&&m.part_leaves==3&&m.classes==context.row_count()&&m.classes_completed==m.classes);
   const auto domain=xf::domain(data);const auto full=cf::full_score(uf::product_trees[0],domain);uint64_t weighted{},sites{};
   CHECK(m.baseline_total==full.total&&m.identity_total==full.total&&m.baseline_ua==full.ua);
   for(uint64_t i=0;i<context.row_count();++i){const auto* r=context.row(i);CHECK(r&&r->representative_site>0&&r->representative_site<=data.sites);
