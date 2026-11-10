@@ -1779,4 +1779,10 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   set(U340_MEMORY_TARGET ogi::memory)
   set(U340_APP_LIBRARY ogi_phylo)
   include(tests/c340_u/proposed-CMake.cmake)
+  # Carry the public header prerequisites without a compiled-library link.
+  target_include_directories(test_u340_sort_header_only PRIVATE
+    "$<TARGET_PROPERTY:ogi_core,INTERFACE_INCLUDE_DIRECTORIES>"
+    "$<TARGET_PROPERTY:ogi_cppmagic,INTERFACE_INCLUDE_DIRECTORIES>")
+  target_compile_options(test_u340_sort_header_only PRIVATE
+    "$<TARGET_PROPERTY:ogi_cppmagic,INTERFACE_COMPILE_OPTIONS>")
 endif()
