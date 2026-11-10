@@ -86,13 +86,20 @@ void deterministic_components(){
    // Compile against the current carrier: bogus endpoint contextual numbers
    // cannot establish a whole score, UA or witness authority.
    compile_values(merged,f.carrier,expected,f.literal,f.input);
-   lc::values reseeded{store};uint64_t retired_ports{},retired_contexts{};CHECK368(lc::rebase(merged,incoming,reseeded,query,q::calls(),m,retired_ports,retired_contexts,e)&&m.completed&&!retired_ports);const auto promoted=rebased_expected(expected,mixed_tree);check_typed(reseeded,promoted,mixed_tree);rs_fold new_carrier{};q::initialize(new_carrier,whole,mixed_tree,f.input);q::verify(new_carrier,mixed_tree,f.input);compile_values(reseeded,new_carrier,promoted,mixed_tree,f.input);
+   lc::values current_identity{store},reseeded{store};uint64_t retired_ports{},retired_contexts{};
+   project(merged,f.carrier,mixed_tree,q::range(0,32),current_identity,query);
+   const bool rebase_ok=lc::rebase(merged,current_identity,reseeded,query,q::calls(),m,retired_ports,retired_contexts,e);
+   fprintf(stderr,"App368 mixed-rebase diagnostic phase=%s mode=%u ok=%u error=%u offset=%llu message=%s completed=%u retired_ports=%llu retired_contexts=%llu\n",
+       q::phase,mode,unsigned(rebase_ok),unsigned(e.code),(unsigned long long)e.offset,e.message?e.message:"",
+       unsigned(m.completed),(unsigned long long)retired_ports,(unsigned long long)retired_contexts);
+   CHECK368(rebase_ok&&m.completed&&!retired_ports);
+   const auto promoted=rebased_expected(expected,mixed_tree);check_typed(reseeded,promoted,mixed_tree);rs_fold new_carrier{};q::initialize(new_carrier,whole,mixed_tree,f.input);q::verify(new_carrier,mixed_tree,f.input);compile_values(reseeded,new_carrier,promoted,mixed_tree,f.input);
    // An outside-only identity may rebind without any new represented context.
    lc::values outside_identity{store},outside_rebased{store};const auto outside_tree=q::make_tree(4);project(original,f.carrier,outside_tree,0xffff0000,outside_identity,query);CHECK368(lc::rebase(original,outside_identity,outside_rebased,query,q::calls(),m,retired_ports,retired_contexts,e)&&!retired_ports);check_typed(outside_rebased,initial,outside_tree);rs_fold outside_carrier{};q::initialize(outside_carrier,whole,outside_tree,f.input);compile_values(outside_rebased,outside_carrier,initial,outside_tree,f.input);
    // Actual optional-reference/empty-partition closure, with ordered M/O keys.
    lc::values optional_identity{store},closed{store};const auto absent=q::make_tree(2);project(original,f.carrier,absent,0xffff,optional_identity,query);CHECK368(lc::rebase(original,optional_identity,closed,query,q::calls(),m,retired_ports,retired_contexts,e)&&m.completed&&retired_ports==2&&retired_contexts>0);const auto survivors=rebased_expected(initial,absent);CHECK368(survivors.ports.size()==5);check_typed(closed,survivors,absent);q::survivor_plan(initial,survivors);rs_fold absent_carrier{};q::initialize(absent_carrier,whole,absent,f.input);compile_values(closed,absent_carrier,survivors,absent,f.input);
    // Repeated projection and merge are genuine no-growth after mixed growth.
-   lc::values repeated{store};buffer<uint64_t> no_change{query};bool outside_again{};CHECK368(lc::merge(merged,incoming,repeated,query,q::calls(),m,no_change,outside_again,e)&&no_change.size()==0&&outside_again);check_typed(repeated,expected,f.literal);
+   lc::values repeated_identity{store},repeated{store};project(merged,f.carrier,mixed_tree,q::range(0,32),repeated_identity,query);buffer<uint64_t> no_change{query};bool outside_again{};CHECK368(lc::merge(merged,repeated_identity,repeated,query,q::calls(),m,no_change,outside_again,e)&&no_change.size()==0&&outside_again);check_typed(repeated,expected,f.literal);
    // A compiled payload retains neither endpoint/splice nor caller donors.
    f.retire_legacy();check_typed(reseeded,promoted,mixed_tree);compile_values(reseeded,new_carrier,promoted,mixed_tree,f.input);
   }
