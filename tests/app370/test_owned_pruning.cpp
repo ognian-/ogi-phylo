@@ -16,6 +16,25 @@ void same_owner(q::fixture& f,const before& b){
   CHECK370(now.revision==b.owner.revision&&now.score==b.owner.score&&now.ua==b.owner.ua&&q::old::same_language(f.values(),b.language)&&q::old::same_ordered(tree,tree.root,b.tree,b.tree.root));
 }
 struct result {rs_local_query_metrics m{};app370_fault::control fault{};rs_scaffold_outcome outcome{};error problem{};};
+// Failure-only public observation. No query/scorer/provider call or counter
+// mutation occurs here, and no assertion or equation below is relaxed.
+void counter_diagnostic(const char* assertion,const result& r,uint64_t classes,rs_chart_session_limits policy){
+  const auto& m=r.m;const auto& session=m.search;const auto& s=session.search;const auto& p=s.pruning;const auto& last=session.last_prefix;
+  fprintf(stderr,"App370_COUNTERS assertion=%s phase=%s owner_classes=%llu requested_work=%llu requested_tile=%llu requested_max_classes=%llu outcome=%u error=%u error_offset=%llu attempted=%u finished=%u adopted=%u retained=%u published=%u cancelled=%u stale=%u outer_work=%llu search_phase_work=%llu\n",
+    assertion,t::phase,(unsigned long long)classes,(unsigned long long)policy.family.kernel.work.max_work,(unsigned long long)policy.family.kernel.tile_classes,(unsigned long long)policy.family.kernel.max_classes,
+    unsigned(r.outcome),unsigned(r.problem.code),(unsigned long long)r.problem.offset,unsigned(m.attempted),unsigned(m.finished),unsigned(m.adopted),unsigned(m.retained),unsigned(m.published),unsigned(m.cancelled),unsigned(m.stale),(unsigned long long)m.work,(unsigned long long)m.search_work);
+  fprintf(stderr,"App370_COUNTERS numerical status=%u outcome=%u stop=%u stop_error=%u completed=%u optimal=%u work=%llu bound_work=%llu prefix_transactions=%llu dp_attempts=%llu full_bounds=%llu partial_sufficient_prunes=%llu pruned_prefixes=%llu exact_leaves=%llu identity_skipped=%llu bound_tiles=%llu bound_classes=%llu bound_node_class_cells=%llu provisional_gains=%llu witness_attempts=%llu whole_score_attempts=%llu whole_scores_completed=%llu lower=%llu upper=%llu\n",
+    unsigned(s.status),unsigned(s.outcome),unsigned(s.stop),unsigned(s.stop_error.code),unsigned(s.completed),unsigned(s.optimal),(unsigned long long)s.work,(unsigned long long)s.bound_work,
+    (unsigned long long)s.prefix_transactions,(unsigned long long)s.dp_attempts,(unsigned long long)s.bounds_completed,(unsigned long long)p.sufficient_prunes,(unsigned long long)s.pruned_prefixes,(unsigned long long)s.exact_leaves_completed,(unsigned long long)s.identity_skipped,
+    (unsigned long long)s.bound_tiles,(unsigned long long)s.bound_classes_completed,(unsigned long long)s.bound_node_class_cells,(unsigned long long)s.provisional_gains,(unsigned long long)s.witness_attempts,(unsigned long long)s.whole_score_attempts,(unsigned long long)s.whole_scores_completed,(unsigned long long)s.lower_bound,(unsigned long long)s.upper_bound);
+  fprintf(stderr,"App370_COUNTERS pruning requested=%u baseline_ready=%u fallback=%u baseline_classes=%llu capacity=%llu charge=%llu capture_work=%llu lookup_work=%llu lookups=%llu last_valid=%u last_exact=%u last_sufficient=%u last_classes=%llu last_lower=%llu\n",
+    unsigned(p.requested),unsigned(p.baseline_ready),unsigned(p.fallback),(unsigned long long)p.baseline_classes,(unsigned long long)p.capacity_bytes,(unsigned long long)p.charge_bytes,(unsigned long long)p.capture_work,(unsigned long long)p.lookup_work,(unsigned long long)p.lookups,
+    unsigned(p.last_valid),unsigned(p.last_exact),unsigned(p.last_sufficient),(unsigned long long)p.last_classes,(unsigned long long)p.last_lower_bound);
+  fprintf(stderr,"App370_COUNTERS committed session_phase=%u session_version=%llu session_work=%llu admission_work=%llu advances=%llu prefixes_completed=%llu last_prefix_present=%u last_prefix_exact=%u last_prefix_depth=%llu last_prefix_first=%llu last_prefix_words=%llu last_prefix_lower=%llu summary_verified=%u summary_rank_available=%u summary_search_completed=%u summary_optimal=%u\n",
+    unsigned(session.phase),(unsigned long long)session.version,(unsigned long long)session.work,(unsigned long long)session.admission_work,(unsigned long long)session.advances,(unsigned long long)session.prefixes_completed,
+    unsigned(last.present),unsigned(last.bound_exact),(unsigned long long)last.depth,(unsigned long long)last.first,(unsigned long long)last.words,(unsigned long long)last.lower_bound,
+    unsigned(m.summary.last.verified),unsigned(m.summary.last.rank_available),unsigned(m.summary.last.search_completed),unsigned(m.summary.last.optimal));
+}
 result invoke(q::fixture& f,rs_chart_session_limits policy=limits(),app370_fault::control fault={},ogi::stop_token stop={}){
   const auto b=capture(f);result out{};app370_fault::arm(fault);
   out.outcome=f.domain.query_and_adopt(q::basis(f.domain),policy,out.m,out.problem,stop);out.fault=app370_fault::disarm();
@@ -32,6 +51,8 @@ result invoke(q::fixture& f,rs_chart_session_limits policy=limits(),app370_fault
   // Committed coverage relationships are checked only after outer success.
   if(m.finished){
     CHECK370(t::plus(sp.bounds_completed,p.sufficient_prunes)<=sp.dp_attempts&&p.sufficient_prunes<=sp.pruned_prefixes);
+    if(!(sp.bound_classes_completed>=t::times(sp.bounds_completed,b.owner.classes)&&sp.bound_classes_completed<=t::times(sp.dp_attempts,b.owner.classes)))
+      counter_diagnostic("completed-class-range",out,b.owner.classes,policy);
     CHECK370(sp.bound_classes_completed>=t::times(sp.bounds_completed,b.owner.classes)&&sp.bound_classes_completed<=t::times(sp.dp_attempts,b.owner.classes));
   }
   if(!p.last_valid)CHECK370(!p.last_lower_bound);
@@ -84,7 +105,11 @@ result positive(uint64_t tile=1){
   CHECK370(r.m.finished&&r.m.adopted&&r.m.summary.last.search_completed&&q::inspect(f.domain).score==189&&p.requested&&p.baseline_ready&&!p.fallback&&p.baseline_classes==6&&p.sufficient_prunes>0);
   // This fixture has six classes. A partial tile4 proof can omit only the
   // later two-class tile. All four classes of its first tile must be charged.
-  if(tile==4){CHECK370(sp.dp_attempts==sp.bounds_completed+p.sufficient_prunes);CHECK370(sp.bound_classes_completed==6*sp.bounds_completed+4*p.sufficient_prunes);CHECK370(sp.bound_tiles==2*sp.bounds_completed+p.sufficient_prunes);}
+  if(tile==4){
+    if(!(sp.dp_attempts==sp.bounds_completed+p.sufficient_prunes&&sp.bound_classes_completed==6*sp.bounds_completed+4*p.sufficient_prunes&&sp.bound_tiles==2*sp.bounds_completed+p.sufficient_prunes))
+      counter_diagnostic("tile4-full-and-partial-equations",r,6,limits(q::work,tile));
+    CHECK370(sp.dp_attempts==sp.bounds_completed+p.sufficient_prunes);CHECK370(sp.bound_classes_completed==6*sp.bounds_completed+4*p.sufficient_prunes);CHECK370(sp.bound_tiles==2*sp.bounds_completed+p.sufficient_prunes);
+  }
   CHECK370(p.sufficient_prunes<=sp.pruned_prefixes&&sp.exact_leaves_completed<=sp.bounds_completed);
   q::verify(old_output,f.literal,f.input);q::old::retire(old_output);
   printf("App370 live-pruning tile=%llu baseline_classes=%llu dp_attempts=%llu full_bounds=%llu partial_prunes=%llu visits=%llu tiles=%llu exact_leaves=%llu final=189\n",(unsigned long long)tile,(unsigned long long)p.baseline_classes,(unsigned long long)sp.dp_attempts,(unsigned long long)sp.bounds_completed,(unsigned long long)p.sufficient_prunes,(unsigned long long)sp.bound_classes_completed,(unsigned long long)sp.bound_tiles,(unsigned long long)sp.exact_leaves_completed);
