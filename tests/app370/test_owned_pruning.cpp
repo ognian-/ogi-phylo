@@ -127,6 +127,19 @@ result positive(uint64_t tile=1){
 }
 void work_failures(const result& normal){
   CHECK370(normal.m.work>1&&normal.m.search.search.dp_attempts>0);
+  auto numeric_work_stop=[](const result& r){const auto& s=r.m.search.search;const auto& p=s.pruning;
+    return p.baseline_ready&&!p.fallback&&s.dp_attempts>0&&!s.completed&&!s.optimal&&
+      s.stop==rs_chart_optimize_stop::resource_limit&&s.stop_error.code==errc::resource_limit&&
+      !p.last_valid&&!p.last_lower_bound;
+  };
+  struct sample {uint64_t cap{},classes{},dp{},full{},tiles{},visits{},cells{};bool finished{},verified{},committed_prefix{};} partial{};
+  uint64_t partial_samples{};
+  auto observe_partial=[&](const result& r,uint64_t cap){const auto& s=r.m.search.search;const auto& p=s.pruning;
+    if(numeric_work_stop(r)&&p.last_classes>0&&p.last_classes<6){
+      if(!partial_samples)partial={cap,p.last_classes,s.dp_attempts,s.bounds_completed,s.bound_tiles,s.bound_classes_completed,s.bound_node_class_cells,r.m.finished,r.m.summary.last.verified,r.m.search.last_prefix.present};
+      ++partial_samples;
+    }
+  };
   // Locate the first actual prefix admission using only public counters.
   // At most32 probes because the held request WORK is four billion. There is
   // no assumed allocation site, operation count or private phase threshold.
@@ -134,16 +147,31 @@ void work_failures(const result& normal){
   while(low<high){
     const auto cap=low+(high-low)/2;q::fixture f{};f.setup();f.retire_inputs();
     const auto r=invoke(f,limits(cap));CHECK370(!r.m.search.search.pruning.fallback);
+    observe_partial(r,cap);
     if(r.m.search.search.dp_attempts)high=cap;else low=cap+1;
     finish_and_drain(f);++probes;CHECK370(probes<=32);
   }
-  {q::fixture f{};f.setup();f.retire_inputs();const auto r=invoke(f,limits(low));const auto& sp=r.m.search.search;
-   if(!(!r.m.finished&&sp.pruning.baseline_ready&&!sp.pruning.fallback&&sp.dp_attempts>0))
+  {q::fixture f{};f.setup();f.retire_inputs();const auto before=capture(f);const auto r=invoke(f,limits(low));const auto& sp=r.m.search.search;
+   observe_partial(r,low);
+   if(!numeric_work_stop(r))
      counter_diagnostic("first-DP-WORK-threshold",r,6,limits(low));
-   CHECK370(!r.m.finished&&sp.pruning.baseline_ready&&!sp.pruning.fallback&&sp.dp_attempts>0);
-   printf("App370 failed-after-prefix numeric_last_valid=%u numeric_last_exact=%u numeric_last_sufficient=%u numerical_full_bounds=%llu committed_whole_verified=%u\n",unsigned(sp.pruning.last_valid),unsigned(sp.pruning.last_exact),unsigned(sp.pruning.last_sufficient),(unsigned long long)sp.bounds_completed,unsigned(r.m.summary.last.verified));
+   CHECK370(numeric_work_stop(r)&&!r.m.adopted&&!r.m.published&&!r.m.cancelled&&!r.m.stale);
+   same_owner(f,before);
+   if(r.m.finished){
+     // The prefix failed numerically; the retained whole has its own fresh
+     // verification. Its verified/rank flags are not a completed bound proof.
+     CHECK370(r.outcome==rs_scaffold_outcome::retained_incomplete&&r.problem.code==errc::none&&r.m.retained&&r.m.summary.last.verified&&r.m.summary.last.rank_available);
+     CHECK370(!r.m.summary.last.search_completed&&!r.m.summary.last.optimal&&r.m.summary.last.stop==sp.stop&&r.m.summary.last.candidate_total==before.owner.score&&r.m.summary.last.candidate_ua==before.owner.ua);
+   }else{
+     CHECK370(r.outcome==rs_scaffold_outcome::unavailable&&r.problem.code==errc::resource_limit&&!r.m.summary.last.verified&&!r.m.summary.last.rank_available&&!r.m.summary.last.search_completed&&!r.m.summary.last.optimal);
+   }
+   printf("App370 numeric-WORK-stop numeric_last_valid=%u numeric_last_exact=%u numeric_last_sufficient=%u numerical_full_bounds=%llu committed_whole_verified=%u\n",unsigned(sp.pruning.last_valid),unsigned(sp.pruning.last_exact),unsigned(sp.pruning.last_sufficient),(unsigned long long)sp.bounds_completed,unsigned(r.m.summary.last.verified));
+   printf("App370 budgeted-prefix first_observed_attempt_WORK=%llu public_budget_queries=%llu outer_finished=%u outer_outcome=%u inner_completed=%u numeric_last_valid=%u committed_whole_verified=%u fallback=%u\n",(unsigned long long)low,(unsigned long long)(probes+1),unsigned(r.m.finished),unsigned(r.outcome),unsigned(sp.completed),unsigned(sp.pruning.last_valid),unsigned(r.m.summary.last.verified),unsigned(sp.pruning.fallback));
    ++count.short_prefixes;finish_and_drain(f);}
-  printf("App370 failed-prefix first_observed_attempt_WORK=%llu public_budget_queries=%llu committed_whole_verified=0 fallback=0\n",(unsigned long long)low,(unsigned long long)(probes+1));
+  // Distinct coverage: some EXISTING bounded probe must actually compute
+  // positive class work before a numerical WORK stop. No new sweep/call.
+  CHECK370(partial_samples>0);
+  printf("App370 partial-numeric-WORK-coverage samples=%llu sampled_WORK=%llu last_classes=%llu dp_attempts=%llu full_bounds=%llu bound_tiles=%llu bound_visits=%llu bound_cells=%llu outer_finished=%u committed_whole_verified=%u committed_prefix_present=%u\n",(unsigned long long)partial_samples,(unsigned long long)partial.cap,(unsigned long long)partial.classes,(unsigned long long)partial.dp,(unsigned long long)partial.full,(unsigned long long)partial.tiles,(unsigned long long)partial.visits,(unsigned long long)partial.cells,unsigned(partial.finished),unsigned(partial.verified),unsigned(partial.committed_prefix));
   // A nearly exhausted UINT64 ledger checks remaining-work subtraction and
   // actual debit addition without allocating impossible huge observations.
   // initialize() itself consumes WORK. Derive that debit from the same
