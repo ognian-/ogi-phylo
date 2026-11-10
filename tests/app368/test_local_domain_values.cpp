@@ -121,7 +121,7 @@ void values_and_projection(){
    rs_conditional_chart_session_metrics completed{};CHECK368(old.advance(100000,completed,e)&&completed.search.completed&&completed.search.upper_bound==optimum.total&&completed.search.verification.completed);rs_fold old_winner{};CHECK368(old.finish(old_winner,completed,e));q::verify(old_winner,q::old::read_tree(old_winner),f.input);CHECK368(q::score(q::old::read_tree(old_winner),f.input).total==optimum.total);
    // finish is a verified current-carrier alias; dropping the domain cannot
    // replace its value with a local context or an obsolete donor whole.
-   rs_fold current{};q::native_domain_metrics finished{};CHECK368(f.domain.finish(current,finished,e)&&finished.published);const auto current_tree=q::old::read_tree(current);f.domain.reset();q::verify(current,current_tree,f.input);q::verify(old_winner,q::old::read_tree(old_winner),f.input);
+   rs_fold current{};q::native_domain_metrics finished{};CHECK368(f.domain.finish(current,finished,e)&&current.usable());const auto current_tree=q::old::read_tree(current);f.domain.reset();q::verify(current,current_tree,f.input);q::verify(old_winner,q::old::read_tree(old_winner),f.input);
   }
   CHECK368(!primary.current()&&!alternate.current()&&!domain.current()&&!query.current()&&f.roles.empty()&&!f.legacy_backing.current());
  }
