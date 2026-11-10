@@ -63,6 +63,19 @@ struct rs_conditional_pruning_metrics {
   uint64_t last_classes{},last_lower_bound{};
   bool requested{},baseline_ready{},fallback{},last_valid{},last_exact{},last_sufficient{};
 };
+// One synchronous owned-serial preparation. Counts describe actual compact
+// cells/reads, not a relabelling of the legacy flat evaluator's node cells.
+// Capacities/charges are the live preparation's observations, never saved
+// numerical authority or return-current provider occupancy.
+struct rs_conditional_compact_metrics {
+  uint64_t fixed_roots{},transfer_paths{},fixed_nodes{},unary_nodes{},live_nodes{},live_arcs{},classes{};
+  uint64_t compile_work{},prepare_work{},selection_work{},evaluation_work{};
+  uint64_t fixed_node_class_cells{},basis_node_class_cells{},live_node_class_cells{};
+  uint64_t encoding_work{},application_work{},encodes{},applications{},response_reads{};
+  uint64_t cache_payload_bytes{},cache_capacity_bytes{},cache_charge_bytes{},geometry_capacity_bytes{};
+  uint64_t preparation_scratch_peak_bytes{},live_plane_capacity_bytes{},copy_bytes{};
+  bool requested{},plan_ready{},responses_ready{};
+};
 // Common search quantities retain the old mathematical meanings. There is no
 // old automatic-common-port initial record in this separately named type.
 struct rs_conditional_chart_search_progress {
@@ -81,6 +94,7 @@ struct rs_conditional_chart_search_progress {
   rs_score_metrics verification{};
   // Live owned-serial query diagnostics. Never serialized as paused coverage.
   rs_conditional_pruning_metrics pruning{};
+  rs_conditional_compact_metrics compact{};
   bool selected_derivation_available{},lower_bound_available{},returned_identity{},witness_verified{},completed{},optimal{},improved{},cancelled{};
 };
 struct rs_conditional_chart_session_metrics {

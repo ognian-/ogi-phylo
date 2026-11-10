@@ -7,6 +7,7 @@
 #include "rs_chart_compile_internal.hpp"
 #include "rs_conditional_chart_internal.hpp"
 #include "rs_conditional_baseline_internal.hpp"
+#include "rs_conditional_compact_internal.hpp"
 #include "rs_local_contributor_internal.hpp"
 #include "rs_clade_remap_internal.hpp"
 #include <ogi/intrusive_ref_count.hpp>
@@ -3882,22 +3883,27 @@ struct pruning_pass {pattern_baseline& baseline;rs_conditional_pruning_metrics& 
 bool pass(const version& v,projection& projected,buffer<rs_envelope_detail::message>& plane,
     buffer<rs_envelope_detail::cost_row>& inside,meter& work,uint64_t& total,
     uint64_t& tiles,uint64_t& classes_completed,uint64_t& cells,rs_chart_execution_detail::context* execution=nullptr,
-    pruning_pass* pruning=nullptr,pass_result* result=nullptr) noexcept {
+    pruning_pass* pruning=nullptr,pass_result* result=nullptr,compact::prepared_query* prepared=nullptr) noexcept {
   if(result)*result={};
   const auto& carrier=*v.ordered[0];
   const auto classes=carrier.observations().class_count();
   const auto width=classes<work.limits.tile_classes?classes:work.limits.tile_classes;
   auto& data=projected.data;
-  if(execution){const auto before=classes_completed;
+  if(execution){
+    if(prepared)return fail(work.err,errc::unsupported,0,"compact owned query has no parallel numerical state");
+    const auto before=classes_completed;
     const bool ok=rs_chart_execution_detail::pass(*execution,carrier,carrier.observations(),data.grammar,
       data.root,classes,width,plane,inside,work,total,tiles,classes_completed,cells);
     if(result){result->classes=classes_completed-before;result->exact=ok;}
     return ok;
   }
-  uint64_t extent{};
-  if(!width||!checked_mul(data.grammar.nodes.size(),width,extent)||extent>__SIZE_MAX__||width>__SIZE_MAX__)
-    return fail(work.err,errc::overflow,0,"conditional chart class tile extent overflows");
-  if(!work.take()||!plane.resize(size_t(extent),work.err)||!inside.resize(size_t(width),work.err))return false;
+  if(!width)return fail(work.err,errc::invalid_graph,0,"conditional chart class tile is empty");
+  if(!prepared){
+    uint64_t extent{};
+    if(!checked_mul(data.grammar.nodes.size(),width,extent)||extent>__SIZE_MAX__||width>__SIZE_MAX__)
+      return fail(work.err,errc::overflow,0,"conditional chart class tile extent overflows");
+    if(!work.take()||!plane.resize(size_t(extent),work.err)||!inside.resize(size_t(width),work.err))return false;
+  }
   if(pruning&&pruning->capture&&!pruning->baseline.prepare(&v,carrier.observations(),work,pruning->metrics,work.err))return false;
   const bool sufficient=pruning&&!pruning->capture&&pruning->baseline.active();
   uint64_t sum{},partial{};
@@ -3905,10 +3911,13 @@ bool pass(const version& v,projection& projected,buffer<rs_envelope_detail::mess
   for(uint64_t first=0;first<classes;){if(!work.take())return false;
   const auto count=classes-first<width?classes-first:width;
   ++tiles;
-    if(!rs_chart_execution_detail::lane::serial(carrier,carrier.observations(),data.grammar,first,count,width,plane,inside,work,cells))return false;
+    if(prepared){if(!prepared->evaluate_tile(&v,carrier,first,count,width,work,cells))return false;}
+    else if(!rs_chart_execution_detail::lane::serial(carrier,carrier.observations(),data.grammar,first,count,width,plane,inside,work,cells))return false;
     for(uint64_t c=0;c<count;++c){if(!work.take())return false;
     const auto* cls=carrier.observations().class_info(first+c);
-      const auto response=plane[size_t(data.root*width+c)];
+      const auto* selected=prepared?prepared->root_response(c):&plane[size_t(data.root*width+c)];
+      if(!selected)return fail(work.err,errc::invalid_graph,first+c,"conditional compact root response is unavailable");
+      const auto response=*selected;
       if(!cls||cls->reference>3||!cls->weight||!response.states||response.states>15||response.minimum==rs_envelope_infinity)
         return fail(work.err,errc::invalid_graph,first+c,"conditional root response is invalid");
       uint64_t closed{},weighted{};
@@ -3989,6 +3998,7 @@ struct search {
   rs_chart_session_limits limits{};
   projection projected;
   pattern_baseline baseline;
+  compact::prepared_query compact_query;
   bool owned_serial{};
   buffer<rs_envelope_detail::message> plane;
   buffer<rs_envelope_detail::cost_row> inside;
@@ -3997,11 +4007,11 @@ struct search {
   rs_fold witness;
   rs_conditional_chart_session_metrics progress{};
   uint64_t projection_work{},projection_copy_bytes{},shared_domain_bytes{};
-  uint64_t query_copies{},primary_copies{},alternate_copies{},past_copies{};
+  uint64_t query_copies{},primary_copies{},alternate_copies{},domain_copies{},past_copies{};
   uint64_t initial_copies{};
   search(memory_budget& p,memory_budget& a,memory_budget& d,memory_budget& q) noexcept
-    :primary{p},alternate{a},domain{d},query{q},projected{q},baseline{q},plane{q,true},inside{q,true},frames{q,true},committed_frames{q,true},last{q,true},incumbent{q,true},choices{q,true},staged_prefix{q,true},
-     query_copies{q.tracked_copy_bytes()},primary_copies{p.tracked_copy_bytes()},alternate_copies{a.tracked_copy_bytes()}{}
+    :primary{p},alternate{a},domain{d},query{q},projected{q},baseline{q},compact_query{d,q},plane{q,true},inside{q,true},frames{q,true},committed_frames{q,true},last{q,true},incumbent{q,true},choices{q,true},staged_prefix{q,true},
+     query_copies{q.tracked_copy_bytes()},primary_copies{p.tracked_copy_bytes()},alternate_copies{a.tracked_copy_bytes()},domain_copies{d.tracked_copy_bytes()}{}
   ~search(){
     // Retire the version pin before projection/frame/witness members, matching
     // the original explicit destructor-body phase.
@@ -4030,11 +4040,13 @@ rs_envelope_limits allowance(const search& s,ogi::stop_token token={}) noexcept 
 bool refresh(search& s,error& err) noexcept {
   auto& p=s.progress;
   auto& r=p.search;
+  if(s.owned_serial)r.compact=s.compact_query.metrics();
   if(!checked_add(p.initial.work,r.setup_work,r.work)||!add(r.work,r.control_work,err)||!add(r.work,r.restore_work,err)||
      !add(r.work,r.bound_work,err)||!add(r.work,r.witness_work,err)||!checked_add(p.admission_work,r.work,p.work))return false;
   uint64_t copies=s.past_copies;
   if(!add(copies,s.query.tracked_copy_bytes()-s.query_copies,err)||!add(copies,s.primary.tracked_copy_bytes()-s.primary_copies,err)||
      !add(copies,s.alternate.tracked_copy_bytes()-s.alternate_copies,err))return false;
+  if(s.owned_serial&&!add(copies,s.domain.tracked_copy_bytes()-s.domain_copies,err))return false;
   if(copies<s.initial_copies)return fail(err,errc::overflow,0,"conditional initial copy observation exceeds total copies");
   r.source_copy_bytes=copies;r.extra_copy_bytes=copies-s.initial_copies;
   p.next_port=none;
@@ -4102,6 +4114,7 @@ bool initial_copy_observation(search& s,error& err) noexcept {
   uint64_t copies=s.query.tracked_copy_bytes()-s.query_copies;
   if(!add(copies,s.primary.tracked_copy_bytes()-s.primary_copies,err)||
      !add(copies,s.alternate.tracked_copy_bytes()-s.alternate_copies,err))return false;
+  if(s.owned_serial&&!add(copies,s.domain.tracked_copy_bytes()-s.domain_copies,err))return false;
   s.initial_copies=copies;return true;
 }
 bool prepare_search(search*& out,version& v,const load_options& primary,memory_budget& alternate,memory_budget& domain,
@@ -4160,9 +4173,15 @@ bool prepare_search(search*& out,version& v,const load_options& primary,memory_b
     const auto bound_begin=work_count;
     if(!condition(v,s->projected,nullptr,0,work))return false;
     uint64_t lower{};
+    if(owned_serial){
+      const auto classes=v.ordered[0]->observations().class_count();
+      const auto width=classes<work.limits.tile_classes?classes:work.limits.tile_classes;
+      if(!s->compact_query.compile(s->projected.data.grammar,s->projected.data.root,s->projected.data.port_nodes,
+          &v,*v.ordered[0],work)||!s->compact_query.prepare(width,work)||!s->compact_query.select_prefix(nullptr,0,work))return false;
+    }
     pruning_pass capture{s->baseline,r.pruning,true,0};
     if(!pass(v,s->projected,s->plane,s->inside,work,lower,r.bound_tiles,r.bound_classes_completed,r.bound_node_class_cells,
-        nullptr,owned_serial?&capture:nullptr))return false;
+        nullptr,owned_serial?&capture:nullptr,nullptr,owned_serial?&s->compact_query:nullptr))return false;
     p.initial.root_bound_work=work_count-bound_begin;
     if(lower>r.upper_bound)return fail(err,errc::invalid_graph,0,"conditional root relaxation exceeds its verified carrier");
     r.lower_bound=lower;
@@ -4327,7 +4346,9 @@ bool advance(search& s,uint64_t quota,error& err,ogi::stop_token token,rs_chart_
     ++r.prefix_transactions;
     if(s.choices.size()>r.max_prefix_depth)r.max_prefix_depth=s.choices.size();
     const auto restore_begin=spent;
-    if(!condition(*s.model,s.projected,s.choices.data(),s.choices.size(),work)){
+    const bool conditioned=s.owned_serial?s.compact_query.select_prefix(s.choices.data(),s.choices.size(),work):
+      condition(*s.model,s.projected,s.choices.data(),s.choices.size(),work);
+    if(!conditioned){
       (void)charge_phase(restore_begin,r.restore_work);
       return failed();
       }
@@ -4337,7 +4358,7 @@ bool advance(search& s,uint64_t quota,error& err,ogi::stop_token token,rs_chart_
     const auto bound_begin=spent;
     pass_result result{};pruning_pass pruning{s.baseline,r.pruning,false,r.upper_bound};
     const bool bounded=pass(*s.model,s.projected,s.plane,s.inside,work,lower,r.bound_tiles,r.bound_classes_completed,r.bound_node_class_cells,
-      execution,s.owned_serial&&!execution?&pruning:nullptr,&result);
+      execution,s.owned_serial&&!execution?&pruning:nullptr,&result,s.owned_serial?&s.compact_query:nullptr);
     if(s.owned_serial){r.pruning.last_classes=result.classes;r.pruning.last_valid=bounded;
       r.pruning.last_exact=bounded&&result.exact;r.pruning.last_sufficient=bounded&&result.sufficient;
       r.pruning.last_lower_bound=bounded?lower:0;}
@@ -4366,7 +4387,8 @@ bool advance(search& s,uint64_t quota,error& err,ogi::stop_token token,rs_chart_
         rs_joint_metrics emitted{};
         rs_score_metrics verified{};
         const uint64_t role=p.retained_budget==1?2:1;
-        const bool emitted_ok=emit(*s.model,s.projected,candidate,s.options(role),s.query,work,emitted,verified,
+        const bool emitted_ok=(!s.owned_serial||condition(*s.model,s.projected,s.choices.data(),s.choices.size(),work))&&
+          emit(*s.model,s.projected,candidate,s.options(role),s.query,work,emitted,verified,
           &r.emissions_completed,&r.whole_score_attempts,&r.whole_scores_completed);
         if(!charge_phase(witness_begin,r.witness_work)||!add(r.verification_work,verified.work,err)||
            !add(r.materialized_nodes,emitted.materialized_nodes,err)||!add(r.materialized_clade_members,emitted.materialized_clade_members,err)||
@@ -5091,6 +5113,7 @@ bool rs_conditional_chart_session::advance(uint64_t quota,rs_conditional_chart_s
 bool rs_conditional_chart_session::advance_parallel(uint64_t quota,sampling_executor& executor,rs_chart_execution_limits limits,
     rs_conditional_chart_session_metrics& out,rs_chart_execution_metrics& runtime,error& err,ogi::stop_token token) noexcept {
   if(!state_)return fail(err,errc::invalid_graph,0,"conditional session is unavailable");
+  if(state_->current->owned_serial)return fail(err,errc::unsupported,0,"compact owned query cannot switch to parallel execution");
   if(!limits.max_lanes||limits.max_lanes>64||!limits.max_scratch_bytes)
     return fail(err,errc::invalid_graph,0,"conditional parallel execution limits are invalid");
   runtime={};

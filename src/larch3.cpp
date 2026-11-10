@@ -4855,6 +4855,24 @@ bool local_query_response(FILE* output,const char* name,rs_scaffold_outcome outc
     {"last_prefix_bound_exact",m.search.last_prefix.present&&m.search.last_prefix.bound_exact}
   };
   if(!response_numbers(output,bound_fields,sizeof(bound_fields)/sizeof(*bound_fields)))return false;
+  const auto& compact=search.compact;
+  if(fprintf(output,"rs_local_domain_query_compact %s",name)<0)return false;
+  const response_number compact_fields[]{
+    {"requested",compact.requested},{"plan_ready",compact.plan_ready},{"responses_ready",compact.responses_ready},
+    {"classes",compact.classes},{"fixed_roots",compact.fixed_roots},{"transfer_paths",compact.transfer_paths},
+    {"fixed_nodes",compact.fixed_nodes},{"unary_nodes",compact.unary_nodes},{"live_nodes",compact.live_nodes},{"live_arcs",compact.live_arcs},
+    {"compile_work",compact.compile_work},{"prepare_work",compact.prepare_work},
+    {"selection_work",compact.selection_work},{"evaluation_work",compact.evaluation_work},
+    {"fixed_node_class_cells",compact.fixed_node_class_cells},{"basis_node_class_cells",compact.basis_node_class_cells},
+    {"live_node_class_cells",compact.live_node_class_cells},{"encoding_work",compact.encoding_work},
+    {"application_work",compact.application_work},{"encodes",compact.encodes},{"applications",compact.applications},
+    {"response_reads",compact.response_reads},{"cache_payload_bytes",compact.cache_payload_bytes},
+    {"cache_capacity_bytes",compact.cache_capacity_bytes},{"cache_charge_bytes",compact.cache_charge_bytes},
+    {"geometry_capacity_bytes",compact.geometry_capacity_bytes},
+    {"preparation_scratch_peak_bytes",compact.preparation_scratch_peak_bytes},
+    {"live_plane_capacity_bytes",compact.live_plane_capacity_bytes},{"copy_bytes",compact.copy_bytes}
+  };
+  if(!response_numbers(output,compact_fields,sizeof(compact_fields)/sizeof(*compact_fields)))return false;
   const rs_score_metrics* gates[]{&m.source,&m.winner,&m.round,&m.final};
   static constexpr const char* gate_names[]{"source","winner","round","final"};
   for(size_t i=0;i<4;++i){const auto& gate=*gates[i];
