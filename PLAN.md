@@ -1,5 +1,15 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C338-App370-progress:begin -->
+## C338 / App370 — Per-pattern TOTAL baselines and sufficient prefix pruning
+
+**Qualified C338/App370; 5/10 actual four-track campaigns.**
+
+Synchronous owned queries capture a complete immutable weighted per-pattern TOTAL baseline, then accumulate nonnegative conditioned excesses to prune sufficiently bounded prefixes at whole-tile boundaries. Partial proofs remain distinct from exact/full bounds, leaves and whole witnesses. Only the optional cache allocation's resource refusal selects full fallback; actual work/copy/bytes and other failures remain charged. Public exact/parallel paths and paused wire stay separate; restore rebuilds the live cache.
+
+Affected App Release and independently reviewed **ASan 39/UBSan 37** pass. Native query/fresh restore/literal control and all 987965217 original-mask/actually executed four-state gates pass at **59883/UA 2**, gap 184, with zero gain/prunes/acquisition. Baseline 14966 is complete; the first prefix stops after 8768 classes with no completed prefix/full bound/exact leaf. The owner is usable retained incomplete, not plateau; final W/P 537160245623/360740404053 carries all costs without refill. **Qualified fifth campaign; 5/10 actual four-track campaigns.** Broader parts, diverse starts and domains remain steering after actual closure; no C339 selection. [Account](../ckit/CAMPAIGN-338.md); [science](../ogi-phylo-results/campaign338-larch370.tg1ih2zo/science370-run1/result.json); [checkpoint](../ogi-phylo-results/campaign338-larch370.tg1ih2zo/checkpoint5-result.json).
+<!-- C338-App370-progress:end -->
+
 <!-- C337-App369-progress:begin -->
 ## C337 / App369 — Charged owned queries and durable failed/successful history
 
