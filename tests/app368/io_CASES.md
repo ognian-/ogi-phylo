@@ -80,6 +80,13 @@ The native archive cases require:
    output handles.
    Ordinary object, builder, bank, run and merger names conflict in both
    creation orders. Finished aliases remain valid after local owner removal.
+   The ordinary run control uses exactly four disjoint four-leaf internal
+   roots from the current sampled-runtime public inventory. A bounded walk of
+   actual runtime adjacency verifies each root's seven nodes/four leaves and
+   disjoint leaf-node membership. Occupied-name refusal and after-drop
+   admission use the same graph, root array/count, waves, trials and seed.
+   This is admission/namespace coverage, not run execution/search coverage.
+   Unexpected valid run/merger admission failures print the actual error.
 9. Physical retirement inventory is acquired through its explicit P-charged
    diagnostic. Current root, external bank, aliases and paused conditional
    roots remain separate. A verified conditional emitted witness participates;
