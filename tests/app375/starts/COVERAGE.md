@@ -45,9 +45,13 @@ history. New legal worse and neutral nonbest representatives absent from the
 actual pre-call language are required; inherited values earn no new retention
 credit. Endpoint membership,1..2 capacity and unordered distinctness remain,
 while seed membership is required when it remains best or the legal key is
-forced. Fully protected controls have one legal
-topology, zero genuine construction and bound1/empty-edge zero draws, unchanged
-seed state, including reversed basis serialization. NNI depths1,3,64 are checked
+forced. Fully protected INDEPENDENT controls have one legal unordered topology,
+zero genuine construction, canonical basis duplication and zero NNI edits,
+including reversed basis serialization. Atom/orientation sampling may consume
+ordinary draws even for that unique unordered key; exact next RNG is checked
+against the actual draw count. The public bound1 ordinal rule is not inferred
+for an entire constructor. PERTURBED with no eligible edge retains zero draws,
+zero edits and unchanged RNG state. NNI depths1,3,64 are checked
 as actual edits where edges exist; a depth64 protected control reports actual0.
 Depth1 must be in the independently enumerated immediate NNI neighborhood.
 Generated route retention, legacy current/LAST and real SPR-descent consumers

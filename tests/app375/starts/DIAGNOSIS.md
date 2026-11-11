@@ -56,3 +56,24 @@ wire rewrite, trial-zero claim, domain/fork/refill/reset or SCI375 change occurs
 These are reviewable original-source corrections, not a production fix or fresh
 runtime qualification. Root owns clean peer approval, installation, commits,
 affected builds/retries and preserved actual failures.
+
+Second preserved runtime diagnosis: all-minimum graph stages advanced, then the
+fully protected INDEPENDENT composite failed. A unique unordered legal topology
+does not imply every internal atom/orientation selection has ordinal bound1.
+Only that whole-constructor zero-draw/unchanged-seed assumption is retired,
+including the reversed-basis independent case. Canonical unique-key duplication,
+zero independent NNI edits, actual draw/state arithmetic and every metric/math
+check remain. PERTURBED's empty eligible-edge zero-edit/zero-draw/unchanged-state
+control remains unchanged. Read-only counters print if the old composite differs;
+no observed draw count becomes an expected constant.
+
+The second own log confirms untouched-v2 refinement refused with invalid_graph,
+zero W and zero attempts, and the positive CURRENT/v3 native/typed path advanced.
+An authored dispatch later failed its commit-count assertion without printing
+the script. A read-only diagnostic now prints that exact source, phase/parse
+status/ok/current and expected commit counts/error and byte-complete temporary
+output before the same assertion. Script inputs, malformed choices and expected
+commit assertions are unchanged in this diagnostic candidate. In particular no
+failure is attributed to whitespace without the actual script and public
+contract evidence. Before bytes remain in second-runtime-before/; Root preserved
+the actual second failure before any of these edits. No author execution occurs.
