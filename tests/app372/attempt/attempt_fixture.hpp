@@ -60,7 +60,9 @@ struct fixture {
  explicit fixture(bool mixed=false,unsigned primary=16,uint64_t cap=work):literal{old::make_tree(primary,2)},input{mixed,primary}{
   initialize(carrier,backing,literal,input);const auto cut=old::cut(carrier,old::members(literal,literal.primary));const rs_conditional_port_spec plan[]{{cut,rs_conditional_port_role::mandatory}};error e{};rs_conditional_chart_update_metrics cm{};
   A372(builder.initialize(carrier,nullptr,0,plan,1,{13,100},input_domain,input_query,old::family(),cm,e)&&cm.update.completed);
-  A372(owner.initialize(builder,carrier,cut,nullptr,0,19,legacy_policy(),{cap,113,work,227},roles.budgets(),roles.output(),initial,e)&&initial.ready&&initial.retained);
+  const bool initialized=owner.initialize(builder,carrier,cut,nullptr,0,19,legacy_policy(),{cap,113,work,227},roles.budgets(),roles.output(),initial,e);
+  if(!initialized||!initial.ready||!initial.retained)fprintf(stderr,"App372 ORIGINAL native initialization returned=%u error=%u offset=%llu message=%s ready=%u retained=%u published=%u outcome=%u stop=%u work=%llu W=%llu/%llu P=%llu/%llu attempt_present=%u attempt_phase=%u\n",unsigned(initialized),unsigned(e.code),(unsigned long long)e.offset,e.message?e.message:"",unsigned(initial.ready),unsigned(initial.retained),unsigned(initial.published),unsigned(initial.outcome),unsigned(initial.stop),(unsigned long long)initial.work,(unsigned long long)initial.allowances.work_spent,(unsigned long long)initial.allowances.work_limit,(unsigned long long)initial.allowances.persistence_spent,(unsigned long long)initial.allowances.persistence_limit,unsigned(initial.attempt.present),unsigned(initial.attempt.phase));
+  A372(initialized&&initial.ready&&initial.retained);
  }
  ~fixture(){owner.reset();builder.reset();old::retire(carrier);A372(roles.empty()&&!backing.current()&&!input_domain.current()&&!input_query.current());}
 };

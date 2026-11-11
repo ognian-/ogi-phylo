@@ -54,3 +54,23 @@ reports are added as an extra debit. Both exact W identities, ordering,
 canonical ledger checks, coverage, literal expected values and caps remain
 unchanged. Root installed and ran neither epoch; the author still performed
 no native execution or repository mutation. Peer re-review remains required.
+
+After final966 source acceptance, Root committed the installed original epoch
+as `f1f25c2` and performed its first Release execution. Both tests failed at
+their initialization assertions, before diagnostic behavior was reached. Root
+preserved that execution under `../App372-attempt-runtime-failure1/`. The
+author was then explicitly allowed to read its own source and the raw
+`App-R-attempt-originals1.log`; no producer/private source, source-peer material
+or ELF was read. The raw log identified the two failed assertions but did not
+print the returned public error.
+
+Before this diagnostic-only change, exact966 source and SHA256SUMS were copied
+to `revisions/v2-966b5cc4/`, and all ten file hashes plus manifest hash
+`966b5cc4f34426908bb5b782d6870197018cfbb0f82ffc8c663dd673da65f535`
+were verified. The only code delta evaluates each existing initialization
+call once, prints returned errc/offset/message and public status fields on the
+same failure condition, then applies the same success assertion. Fixture
+data, requested policies, caps, scientific oracles, assertion requirements
+and coverage remain unchanged. No cause or parameter repair is inferred from
+the missing error. Root owns rebuild and rerun; the author performed no
+native/build/preprocess/import/probe/test/scorer or repository mutation.
