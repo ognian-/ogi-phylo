@@ -49,9 +49,13 @@ flat consumers with compact/reuse flags absent and root-inclusive class counts.
 Submitted parallel tiles and a lanes_peak of2 establish use, not measured CPU overlap.
 
 The failure parent uses the completed public malloc/whole-score wrappers.
-Allocator refusals selected from observed allocation sizes must expose optional
-reuse fallback with the same completed coherent TOTAL/UA/rank as the cached
-control. Mandatory allocation failures remain resource failures. WORK-boundary
+Allocator refusals use the actual baseline allocation count and each refused
+query's public reuse-request flag to bisect an observed false/true admission
+bracket, with a small adjacent window and at most64 actual fresh-owner refusals.
+No allocation size, private layout or embedded ordinal supplies the schedule.
+An actual optional reuse fallback must finish with the same coherent TOTAL/UA/
+rank as the cached control; exhaustion remains a failure. Mandatory allocation
+failures remain resource failures. WORK-boundary
 queries use fresh owners, fixed finite bounds and deterministic bisection of
 public evaluation counters; at least one staged response row must be withdrawn
 before publication. WORK, cancellation and changed/refused fresh whole scores

@@ -15,13 +15,59 @@ void partial_and_work(const t::result& normal){uint64_t lo=1,hi=normal.m.work,at
  // incumbent may still finish/adopt under the public incomplete-query rule.
  for(unsigned n=0;n<16;++n){const auto cap=t::add(lo,t::mul(span,n)/16);if(cap>=normal.m.work)continue;t::fixture f{};f.setup();f.retire_inputs();const auto r=t::query(f,t::limits(4,100000,cap));++attempts;A374(!r.m.search.search.compact.reuse_fallback);const auto& c=r.m.search.search.compact;withdrawn+=c.reuse_withdrawn;partial+=c.reuse_withdrawn&&c.reuse_writes;if(c.reuse_withdrawn)A374(!r.m.summary.last.search_completed&&!r.m.summary.last.optimal&&resource(r));f.drain();}
  A374(withdrawn&&partial);::printf("App374 WORK-boundary actual_queries=%llu withdrawn=%llu staged_then_withdrawn=%llu\n",(unsigned long long)attempts,(unsigned long long)withdrawn,(unsigned long long)partial);}
-void cache_refusal(const t::result& normal){const auto& c=normal.m.search.search.compact;const auto n=normal.observed.allocations<t::fault::event_limit?normal.observed.allocations:t::fault::event_limit;A374(n&&c.reuse_capacity_bytes&&c.reuse_charge_bytes);uint64_t ordinals[64]{},used{},fallbacks{},mandatory{};
- auto attempt=[&](uint64_t ordinal){if(!ordinal||ordinal>n||used==64||fallbacks)return;for(uint64_t i=0;i<used;++i)if(ordinals[i]==ordinal)return;ordinals[used++]=ordinal;t::fixture f{};f.setup();f.retire_inputs();t::fault::control injection{};injection.fail_allocation=ordinal;const auto r=t::query(f,t::limits(),injection);A374(r.observed.allocation_hit);const auto& x=r.m.search.search.compact;if(x.reuse_fallback){++fallbacks;A374(r.m.finished&&r.m.summary.last.search_completed&&r.m.summary.last.optimal&&r.m.adopted&&r.m.domain.score==normal.m.domain.score&&r.m.domain.ua==normal.m.domain.ua&&r.m.summary.last.rank==normal.m.summary.last.rank&&x.requested&&x.responses_ready&&!x.reuse_ready&&!x.reuse_withdrawn);}else if(!r.m.finished){A374(resource(r));++mandatory;}f.drain();};
- // Public live-capacity/charge observations choose candidate sizes. The
- // refusal mechanism is the completed malloc wrapper, with no source hook.
- const uint64_t targets[]{c.reuse_charge_bytes,c.reuse_capacity_bytes,t::add(c.reuse_capacity_bytes,16),c.reuse_charge_bytes/2};
- for(const auto target:targets){uint64_t distance=t::none,bytes{};for(uint64_t i=0;i<n;++i){const auto x=normal.observed.bytes[i],d=x>target?x-target:target-x;if(d<distance){distance=d;bytes=x;}}for(uint64_t i=0;i<n&&!fallbacks;++i)if(normal.observed.bytes[i]==bytes)attempt(i+1);}
- for(uint64_t i=0;i<n&&!fallbacks&&used<64;++i)attempt(i+1);A374(fallbacks);::printf("App374 allocator actual_refusals=%llu optional_reuse_fallback=%llu mandatory_resource=%llu finite_uncached_TOTAL=%llu\n",(unsigned long long)used,(unsigned long long)fallbacks,(unsigned long long)mandatory,(unsigned long long)normal.m.domain.score);}
+void cache_refusal(const t::result& normal){
+ const auto n=normal.observed.allocations;const auto& cached=normal.m.search.search.compact;
+ A374(n&&cached.reuse_ready&&cached.reuse_capacity_bytes&&cached.reuse_charge_bytes);
+ struct observation {uint64_t ordinal{};bool requested{};};
+ observation seen[64]{};uint64_t used{},fallbacks{},mandatory{};
+ auto attempt=[&](uint64_t ordinal)->bool {
+   A374(ordinal&&ordinal<=n);
+   for(uint64_t i=0;i<used;++i)if(seen[i].ordinal==ordinal)return seen[i].requested;
+   A374(used<64&&!fallbacks);
+   const auto index=used++;seen[index].ordinal=ordinal;
+   t::fixture f{};f.setup();f.retire_inputs();
+   t::fault::control injection{};injection.fail_allocation=ordinal;
+   const auto r=t::query(f,t::limits(),injection);
+   A374(r.observed.allocation_hit&&r.observed.allocations>=ordinal);
+   const auto& x=r.m.search.search.compact;seen[index].requested=x.reuse_requested;
+   if(x.reuse_fallback){
+     ++fallbacks;
+     A374(r.m.finished&&r.m.summary.last.search_completed&&r.m.summary.last.optimal&&r.m.adopted&&r.m.domain.score==normal.m.domain.score&&r.m.domain.ua==normal.m.domain.ua&&r.m.summary.last.rank_available&&normal.m.summary.last.rank_available&&r.m.summary.last.rank==normal.m.summary.last.rank&&x.requested&&x.reuse_requested&&x.responses_ready&&!x.reuse_ready&&!x.reuse_withdrawn);
+   }else if(!r.m.finished){A374(resource(r));++mandatory;}
+   ::printf("App374 allocator refusal=%llu ordinal=%llu baseline_allocations=%llu reuse_requested=%u fallback=%u\n",(unsigned long long)used,(unsigned long long)ordinal,(unsigned long long)n,unsigned(x.reuse_requested),unsigned(x.reuse_fallback));
+   f.drain();return seen[index].requested;
+ };
+ // Bound the ordinal range by the actual baseline allocation count, never the
+ // wrapper's byte-record capacity. Every phase observation below comes from
+ // a fresh, armed, confirmed allocator refusal; none is an unexecuted probe.
+ uint64_t low=1,high=n;
+ const bool first_requested=attempt(low);
+ if(!fallbacks){
+   A374(!first_requested&&n>1);
+   const bool last_requested=attempt(high);
+   if(!fallbacks){
+     A374(last_requested);
+     // Maintain an observed false/true bracket. No global monotonicity claim
+     // is needed: bisection finds some adjacent observed admission transition.
+     // Reserve sixteen of the same sixty-four actual refusals for its window.
+     while(high-low>1&&used<48&&!fallbacks){
+       const auto middle=low+(high-low)/2;
+       if(attempt(middle))high=middle;else low=middle;
+     }
+     if(!fallbacks){
+       A374(high-low==1);
+       for(uint64_t distance=0;distance<=8&&!fallbacks&&used<64;++distance){
+         if(distance<=n-high)attempt(high+distance);
+         if(!fallbacks&&low&&distance<low&&used<64)attempt(low-distance);
+       }
+     }
+   }
+ }
+ // Exhaustion is a real failed control, never fallback credit. Only the
+ // actual verified uncached coherent candidate above satisfies this test.
+ A374(fallbacks&&used<=64);
+ ::printf("App374 allocator actual_refusals=%llu optional_reuse_fallback=%llu mandatory_resource=%llu bracket_low=%llu bracket_high=%llu finite_uncached_TOTAL=%llu\n",(unsigned long long)used,(unsigned long long)fallbacks,(unsigned long long)mandatory,(unsigned long long)low,(unsigned long long)high,(unsigned long long)normal.m.domain.score);
+}
 void clamped_runtime(){const uint64_t caps[]{64*t::mib,64*t::mib,64*t::mib,1*t::mib,64*t::mib,64*t::mib,2*t::mib,3*t::mib};t::fixture f{caps};f.setup();f.retire_inputs();const auto r=t::query(f,t::limits(17));A374(r.m.finished&&r.m.summary.last.search_completed&&r.m.secondary.limit<=t::mib&&r.m.search.search.compact.reuse_capacity_bytes<=r.m.secondary.limit);f.drain();}
 }
 int main(){t::phase="independent-normal-public-observations";const auto normal=baseline();t::phase="honest-no-winner-open-finite-family";no_winner();t::phase="whole-verification-cancellation-and-rollback";cancellation_and_whole_gates(normal);t::phase="numerical-partial-tile-WORK-withdrawal";partial_and_work(normal);t::phase="optional-cache-allocator-refusal-uncached-equivalence";cache_refusal(normal);t::phase="existing-owner-runtime-clamp";clamped_runtime();::printf("App374 ORIGINAL failures PASS optional_allocator_fallback WORK_cancel_not_fallback partial_withdrawal no_winner rollback\n");}
