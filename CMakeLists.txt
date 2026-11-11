@@ -1852,3 +1852,8 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   add_test(NAME test_u341_merger_admission COMMAND test_u341_merger_admission)
   set_tests_properties(test_u341_merger_admission PROPERTIES TIMEOUT 180)
 endif()
+
+# Independent App373 numeric, archive and authored refinement originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app373/refinement/proposed-CMake.cmake)
+endif()
