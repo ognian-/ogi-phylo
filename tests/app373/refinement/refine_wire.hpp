@@ -14,7 +14,7 @@
 namespace refine373_wire {
 constexpr size_t max_bytes=size_t{8}*1024*1024;
 constexpr uint64_t none=UINT64_MAX,joint_trial_limit=12672320,fork_work_limit=600000000000;
-constexpr size_t prefix_bytes=8+48*8,footer_bytes=24,refinement_cells=84;
+constexpr size_t prefix_bytes=8+48*8,footer_bytes=24,refinement_cells=84,refinement_v2_cells=101;
 struct bytes {uint8_t* data{};size_t count{};};
 // Explicit ownership: do not copy this POD to create another owner; use clone.
 inline void release(bytes& value) {free(value.data);value={};}
@@ -75,7 +75,8 @@ inline bool boolvalue(uint64_t value) {return value<=1;}
 enum class problem : uint8_t {none,bytes,magic,version,extent,checksum,header,flags,policy,fork,summary,last,arrays,members,keys,choices};
 struct section {size_t offset{},size{};};
 struct layout {
-  bool valid{};problem reason{problem::none};uint64_t header[48]{},refine[84]{};
+  bool valid{};problem reason{problem::none};uint64_t header[48]{},refine[101]{};
+  uint64_t wire_version{},wire_fixed_cells{};
   section sections[6]{};
   size_t body_size{},refinement_offset{},member_offset{},seed_choices_offset{},endpoint_choices_offset{},seed_key_offset{},endpoint_key_offset{};
   uint64_t member_count{},choice_count{},endpoint_choice_count{},seed_key_words{},endpoint_key_words{};
@@ -85,7 +86,7 @@ inline uint64_t header_cell(const layout& value,unsigned one_based) {
   return one_based&&one_based<=48?value.header[one_based-1]:none;
 }
 inline uint64_t refine_cell(const layout& value,unsigned one_based) {
-  return one_based&&one_based<=84?value.refine[one_based-1]:none;
+  return one_based&&one_based<=101?value.refine[one_based-1]:none;
 }
 inline uint64_t last_cell(const layout& value,unsigned one_based) {
   return one_based&&one_based<=44?value.refine[40+one_based-1]:none;
@@ -160,18 +161,19 @@ inline bool fork_valid(const layout& value) {
   return r[4]&&r[15]>0&&r[7]<=r[6]&&r[9]<=r[8]&&add64(r[6],r[15],limit)&&limit==h[9]&&limit<=fork_work_limit&&
     add64(r[7],r[14],spent)&&spent<=r[6]&&spent<=h[10]&&h[11]==r[8]&&r[16]>=18&&
     add64(r[9],r[16],persistence)&&persistence<=h[12]&&
-    add64(r[2],r[35],joint)&&r[17]<=joint&&r[17]<=joint_trial_limit;
+    add64(r[2],r[35],joint)&&add64(joint,r[90],joint)&&r[17]<=joint&&r[17]<=joint_trial_limit;
 }
 inline bool summary_valid(const layout& value) {
   const auto* r=value.refine;const auto* l=r+40;const auto* h=value.header;
-  const uint64_t attempts=r[26];uint64_t completed{},accepted{},work_end{},joint{};
+  const uint64_t attempts=r[26],legacy=r[84];uint64_t completed{},accepted{},work_end{},joint{},historical_min{},current_min{},terminal_min{};
+  if(legacy>attempts||!multiply64(legacy,58,historical_min)||!multiply64(attempts-legacy,74,current_min)||!add64(historical_min,current_min,terminal_min))return false;
   if(attempts&&!r[18])return false;
   if(r[27]>attempts||r[28]!=attempts-r[27]||r[29]>r[27]||r[32]>r[31]||r[34]>r[33]||
-    !add64(r[32],r[34],completed)||r[36]>completed||r[30]>h[10]||r[30]/58<attempts)return false;
+    !add64(r[32],r[34],completed)||r[36]>completed||r[30]>h[10]||r[30]<terminal_min)return false;
   if(!r[1]){if(r[2]||attempts)return false;}
-  else if(!add64(r[2],r[35],joint)||joint>joint_trial_limit)return false;
+  else if(!add64(r[2],r[35],joint)||!add64(joint,r[90],joint)||joint>joint_trial_limit)return false;
   if(!attempts)return zero(r+26,58);
-  if(l[0]!=attempts||l[6]<58||l[6]>r[30]||!add64(l[4],l[6],work_end)||work_end!=l[5]||l[5]>h[10]||
+  if(l[0]!=attempts||l[6]<(attempts>legacy?74u:58u)||l[6]>r[30]||!add64(l[4],l[6],work_end)||work_end!=l[5]||l[5]>h[10]||
     r[30]-l[6]>l[4]||(r[18]&&l[6]>r[19])||l[16]>l[15]||l[18]>l[17]||
     l[15]>r[31]||l[16]>r[32]||l[17]>r[33]||l[18]>r[34]||l[19]>r[35]||
     !add64(l[20],l[21],accepted)||accepted>r[36]||l[20]>l[16]||l[21]>l[18]||
@@ -181,8 +183,8 @@ inline bool summary_valid(const layout& value) {
 }
 inline bool last_valid(const layout& value) {
   const auto* r=value.refine;const auto* l=r+40;
-  if(l[26]>10||l[27]>2||l[28]>6||l[29]>3)return false;
-  if((l[29]==0||l[29]==2)&&l[30])return false;
+  if(l[26]>10||l[27]>2||l[28]>6||l[29]>5)return false;
+  if((l[29]==0||l[29]==2||l[29]>=4)&&l[30])return false;
   if(l[29]==3&&(!l[30]||l[30]>=l[0]))return false;
   if(!r[26])return true; // summary_valid already requires an all-zero LAST.
   const bool finished=l[31]!=0,adopted=l[32]!=0,cancelled=l[33]!=0,seed=l[36]!=0,prefix=l[37]!=0,complete=l[38]!=0;
@@ -208,6 +210,28 @@ inline bool last_valid(const layout& value) {
   if(l[26]==2&&!l[35])return false;
   return true;
 }
+// Complete public v2 metadata laws; v1 is mapped logically but its actual
+// wire version/fixed extent remain observable and are never rewritten.
+inline bool generated_valid(const layout& value) {
+  const auto* r=value.refine;const auto* l=r+40;
+  if(r[69]>5||r[84]>r[26]||r[85]>r[26]-r[84]||r[86]>r[85]||r[87]>r[86]||r[90]>r[85])return false;
+  if(!r[85]&&!zero(r+85,6))return false;
+  uint64_t edit_ceiling{};if(!multiply64(r[85],64,edit_ceiling)||r[89]>edit_ceiling)return false;
+  if(!boolvalue(r[100])||r[96]>1||r[97]>r[96]||r[98]>1||r[94]>r[88]||r[95]>r[89]||r[96]>r[86]||r[97]>r[87]||r[98]>r[90])return false;
+  if(value.wire_version==1)return r[84]==r[26]&&zero(r+85,16)&&r[69]<=3;
+  if(value.wire_version!=2)return false;
+  if(!r[26])return zero(r+84,17);
+  if(r[69]>=4) {
+    if(!r[85]||!r[100]||r[99]>value.header[4]||r[92]!=r[91]+uint64_t{0x9e3779b97f4a7c15ULL}*r[94]||r[95]>r[93])return false;
+    if(r[69]==4&&(r[93]||r[95]))return false;
+    if(r[69]==5&&(!r[93]||r[93]>64))return false;
+    if(l[31]&&(!r[96]||!r[98]||!r[99]))return false;
+  } else {
+    if(!zero(r+91,10))return false;
+    if(r[26]>r[84]&&r[85]>=r[26]-r[84])return false;
+  }
+  return true;
+}
 inline layout parse(const bytes& source) {
   layout out{};
   if(!bounded(source)||source.count<prefix_bytes+footer_bytes)return reject(out,problem::bytes);
@@ -230,24 +254,28 @@ inline layout parse(const bytes& source) {
   }
   if(extent!=out.body_size)return reject(out,problem::extent);
   const auto last=out.sections[5];out.refinement_offset=last.offset;
-  if(last.size<refinement_cells*8||last.size%8)return reject(out,problem::extent);
-  for(unsigned i=0;i<84;++i)out.refine[i]=u64(source,last.offset+size_t(i)*8);
+  if(last.size<8||last.size%8)return reject(out,problem::extent);
+  out.wire_version=u64(source,last.offset);
+  if(out.wire_version!=1&&out.wire_version!=2)return reject(out,problem::version);
+  out.wire_fixed_cells=out.wire_version==1?refinement_cells:refinement_v2_cells;
+  if(last.size<out.wire_fixed_cells*8)return reject(out,problem::extent);
+  for(unsigned i=0;i<out.wire_fixed_cells;++i)out.refine[i]=u64(source,last.offset+size_t(i)*8);
+  if(out.wire_version==1)out.refine[84]=out.refine[26];
   const auto* r=out.refine;const auto* l=r+40;
-  if(r[0]!=1)return reject(out,problem::version);
   if(!boolvalue(r[1])||!boolvalue(r[3])||!boolvalue(r[18]))return reject(out,problem::flags);
   for(unsigned i=31;i<=38;++i)if(!boolvalue(l[i]))return reject(out,problem::flags);
   if(!policy_valid(out))return reject(out,problem::policy);
   if(!fork_valid(out))return reject(out,problem::fork);
   if(!summary_valid(out))return reject(out,problem::summary);
-  if(!last_valid(out))return reject(out,problem::last);
+  if(!last_valid(out)||!generated_valid(out))return reject(out,problem::last);
   out.member_count=l[39];out.choice_count=l[40];out.endpoint_choice_count=l[41];
   out.seed_key_words=l[42];out.endpoint_key_words=l[43];
-  uint64_t cells=84,seed_choice_cells{},endpoint_choice_cells{},size{};
+  uint64_t cells=out.wire_fixed_cells,seed_choice_cells{},endpoint_choice_cells{},size{};
   if(!multiply64(out.choice_count,4,seed_choice_cells)||!multiply64(out.endpoint_choice_count,4,endpoint_choice_cells)||
     !add64(cells,out.member_count,cells)||!add64(cells,seed_choice_cells,cells)||
     !add64(cells,endpoint_choice_cells,cells)||!add64(cells,out.seed_key_words,cells)||
     !add64(cells,out.endpoint_key_words,cells)||!multiply64(cells,8,size)||size!=last.size)return reject(out,problem::arrays);
-  size_t cursor=last.offset+84*8;out.member_offset=cursor;cursor+=size_t(out.member_count)*8;
+  size_t cursor=last.offset+size_t(out.wire_fixed_cells)*8;out.member_offset=cursor;cursor+=size_t(out.member_count)*8;
   out.seed_choices_offset=cursor;cursor+=size_t(seed_choice_cells)*8;
   out.endpoint_choices_offset=cursor;cursor+=size_t(endpoint_choice_cells)*8;
   out.seed_key_offset=cursor;cursor+=size_t(out.seed_key_words)*8;
@@ -293,6 +321,11 @@ inline bool matches(const layout& value,const ogi_phylo::rs_local_refinement_sum
     l.new_contexts,l.retired_ports,l.retired_contexts,uint64_t(l.stop),uint64_t(l.outcome),uint64_t(l.error_code),uint64_t(l.seed_kind),l.seed_identity,
     uint64_t(l.finished),uint64_t(l.adopted),uint64_t(l.cancelled),uint64_t(l.nni_plateau),uint64_t(l.spr_plateau),
     uint64_t(l.seed_ready),uint64_t(l.prefix_ready),uint64_t(l.prefix_completed),l.member_count,l.choice_count,l.endpoint_choice_count,l.seed_key_words,l.endpoint_key_words};
-  for(unsigned i=0;i<44;++i)if(value.refine[40+i]!=last[i])return false;return true;
+  for(unsigned i=0;i<44;++i)if(value.refine[40+i]!=last[i])return false;
+  const uint64_t generated[6]{actual.generator_attempts,actual.constructions,actual.duplicate_starts,actual.generator_draws,actual.generator_edits,actual.seed_evaluations};
+  for(unsigned i=0;i<6;++i)if(value.refine[85+i]!=generated[i])return false;
+  const uint64_t generated_last[10]{l.generator_seed,l.generator_next_rng,l.generator_depth,l.generator_draws,l.generator_edits,l.constructions,l.duplicate_starts,l.seed_evaluations,l.required_groups,uint64_t(l.structural_retention)};
+  for(unsigned i=0;i<10;++i)if(value.refine[91+i]!=generated_last[i])return false;
+  return true;
 }
 } // namespace refine373_wire

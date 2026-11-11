@@ -35,9 +35,10 @@ inline archive_layout read_archive(const archive372::bytes& file,uint64_t commit
  // Acquisition-only regression: no fork/refinement/policy/LAST/identity arrays
  // are claimed. Known actual trials dominate committed rows; their exact
  // count is not inferred from those rows.
- S372(header[36]==84*8&&file.u64(sections[5])==1&&file.u64(sections[5]+8)==1);
+ S372(header[36]==101*8&&file.u64(sections[5])==2&&file.u64(sections[5]+8)==1);
  const auto actual_trials=file.u64(sections[5]+16);S372(actual_trials>=committed_moves&&actual_trials<=12672320);
- for(unsigned i=3;i<84;++i)S372(file.u64(sections[5]+8*i)==0);
+ // Exact empty history includes all17 new v2 cells, not merely a larger extent.
+ for(unsigned i=3;i<101;++i)S372(file.u64(sections[5]+8*i)==0);
  return result;
 }
 
