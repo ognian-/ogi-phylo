@@ -10,7 +10,7 @@ void selected_policy(){
   CHECK372(p.search.starts==10&&p.search.max_sweeps==3&&p.search.perturbations==16&&p.search.max_keys==128&&p.search.max_donors==16);
   CHECK372(p.search.local.cut_batch==8&&p.search.local.max_nodes==100000&&p.search.local.max_moves==599*599&&p.search.local.max_trials==12672320);
   CHECK372(p.search.local.kernel.work.max_work==q::work&&p.search.local.kernel.max_classes==64&&p.search.local.kernel.tile_classes==4);
-  for(uint64_t count:{uint64_t{0},uint64_t{17},q::none}){rs_locus_trajectory_limits ignored{};CHECK372(!rs_moderate_locus_policy(count,q::calls(),ignored,e));}
+  const uint64_t rejected_counts[]{0,17,q::none};for(uint64_t count:rejected_counts){rs_locus_trajectory_limits ignored{};CHECK372(!rs_moderate_locus_policy(count,q::calls(),ignored,e));}
 }
 void initial_language(const rs_local_domain& owner,const rs_fold& original,uint64_t primary,const q::tree& literal,const q::data& input,uint64_t ports){
   error e{};const auto m=q::inspect(owner);const auto* carrier=owner.carrier_view(e);const auto* language=owner.language_view(e);CHECK372(carrier&&language&&m.ready&&m.retained&&m.legacy_donors==0&&m.carrier_handles==1&&m.loci==0&&m.moves==0&&m.starts==0);
@@ -47,6 +47,6 @@ void legacy_separation(){
 }
 }
 int main(int argc,char** argv){
-  if(argc==3&&!std::strcmp(argv[1],"--write-native")){q::write_native(argv[2],q::make_tree(),q::data{});std::printf("App372 bootstrap original input written: primary101 outside2 total103 sites11\n");return 0;}
-  CHECK372(argc==1);q::phase="exact-selected-policy";selected_policy();q::phase="fresh-distinct-experiment";fresh_initialization();q::phase="failed-new-owner-cleanup";failed_new_owner();q::phase="old-range-and-owner-preserved";legacy_separation();std::printf("App372 bootstrap/native originals PASS primary101 outside2 nonzero_UA=1 legacy_range_preserved=1 separate_PLAN_and_WP=1\n");
+  if(argc==3&&!::strcmp(argv[1],"--write-native")){q::write_native(argv[2],q::make_tree(),q::data{});::printf("App372 bootstrap original input written: primary101 outside2 total103 sites11\n");return 0;}
+  CHECK372(argc==1);q::phase="exact-selected-policy";selected_policy();q::phase="fresh-distinct-experiment";fresh_initialization();q::phase="failed-new-owner-cleanup";failed_new_owner();q::phase="old-range-and-owner-preserved";legacy_separation();::printf("App372 bootstrap/native originals PASS primary101 outside2 nonzero_UA=1 legacy_range_preserved=1 separate_PLAN_and_WP=1\n");
 }

@@ -36,10 +36,13 @@ all native work and installation. All files remain external to git here.
   admission cases. It invokes only the supplied Root-built binaries, once Root
   runs the test.
 
-Compile with normal host test facilities and public include paths, plus
+Compile with public include paths and bounded plain test storage, plus
 `ogi-phylo/tests` for the completed `app368/app368_fixture.hpp` include.
 Link the native test with the ordinary scientific library; workspace/frontend
-tests need the resident larch3 library. Do not add parallel builds per author.
+tests need the resident larch3 library. The transport helpers use C headers
+and fixed-capacity arrays/strings/member lists, avoiding hosted STL headers
+that conflict with the project's existing standard-namespace shims. Do not
+add parallel builds per author.
 No archive format tests are owned here; the other helper owns that scope.
 The selected policy's source/context/selection `max_nodes` cap is 100000.
 Moderate geometry separately derives 599 local nodes (2*300-1), 358801 raw

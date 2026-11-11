@@ -2,13 +2,9 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/rs_local_contributors.hpp>
 #include <ogi_phylo/save_native.hpp>
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <string>
-#include <vector>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 // Independently authored literal transport. No selected implementation,
 // implementation review, emitted artifact or runtime result supplied truth.
@@ -18,14 +14,55 @@ using namespace ogi_phylo;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20,work=4000000000ULL;
 inline const char* phase="setup";
 [[noreturn]] inline void failed(const char* what,int line){
-  std::fprintf(stderr,"App372-bootstrap:%d %s phase=%s\n",line,what,phase);std::abort();
+  ::fprintf(stderr,"App372-bootstrap:%d %s phase=%s\n",line,what,phase);::abort();
 }
 #define CHECK372(x) do{if(!(x))::app372_bootstrap::failed(#x,__LINE__);}while(false)
 inline uint64_t plus(uint64_t a,uint64_t b){CHECK372(b<=none-a);return a+b;}
 inline uint64_t times(uint64_t a,uint64_t b){CHECK372(!a||b<=none/a);return a*b;}
 inline unsigned population(unsigned x){unsigned n{};for(;x;x>>=1)n+=x&1;return n;}
+inline uint64_t minimum(uint64_t a,uint64_t b){return a<b?a:b;}
 struct node{int left{-1},right{-1},leaf{-1};};
-struct tree{std::vector<node> nodes{};unsigned leaves{};int root{-1},primary{-1};};
+// Plain bounded host-test storage covers the exact original maximum:
+// 300 primary names plus four outside names, hence 607 binary nodes.
+struct node_list{
+  node values[607]{};size_t count{};
+  size_t size()const{return count;}
+  void resize(size_t n){CHECK372(n<=607);for(size_t i=count;i<n;++i)values[i]=node{};count=n;}
+  void push_back(node value){CHECK372(count<607);values[count++]=value;}
+  node& at(size_t i){CHECK372(i<count);return values[i];}
+  const node& at(size_t i)const{CHECK372(i<count);return values[i];}
+  node& operator[](size_t i){return at(i);}
+  const node& operator[](size_t i)const{return at(i);}
+};
+struct member_list{
+  uint64_t values[304]{};size_t count{};
+  size_t size()const{return count;}
+  uint64_t* data(){return values;}const uint64_t* data()const{return values;}
+  uint64_t* begin(){return values;}const uint64_t* begin()const{return values;}
+  uint64_t* end(){return values+count;}const uint64_t* end()const{return values+count;}
+  void push_back(uint64_t value){CHECK372(count<304);values[count++]=value;}
+  uint64_t& operator[](size_t i){CHECK372(i<count);return values[i];}
+  const uint64_t& operator[](size_t i)const{CHECK372(i<count);return values[i];}
+  friend bool operator==(const member_list& a,const member_list& b){if(a.count!=b.count)return false;for(size_t i=0;i<a.count;++i)if(a.values[i]!=b.values[i])return false;return true;}
+};
+inline bool strictly_increasing(const member_list& values){for(size_t i=1;i<values.size();++i)if(values[i-1]>=values[i])return false;return true;}
+struct name_text{
+  char values[48]{};size_t count{};
+  size_t size()const{return count;}const char* data()const{return values;}
+  const char* begin()const{return values;}const char* end()const{return values+count;}
+};
+struct child_pair{
+  uint64_t values[2]{};
+  uint64_t& operator[](size_t i){CHECK372(i<2);return values[i];}
+  const uint64_t& operator[](size_t i)const{CHECK372(i<2);return values[i];}
+  const uint64_t* begin()const{return values;}const uint64_t* end()const{return values+2;}
+};
+struct row{
+  uint64_t values[4]{};
+  uint64_t& operator[](size_t i){CHECK372(i<4);return values[i];}
+  const uint64_t& operator[](size_t i)const{CHECK372(i<4);return values[i];}
+};
+struct tree{node_list nodes{};unsigned leaves{};int root{-1},primary{-1};};
 inline int join(tree& t,int a,int b){CHECK372(a>=0&&b>=0&&a!=b);const auto id=int(t.nodes.size());t.nodes.push_back({a,b,-1});return id;}
 inline int balanced(tree& t,unsigned first,unsigned count){
   CHECK372(count);if(count==1)return int(first);const auto left=count/2;
@@ -38,15 +75,19 @@ inline tree make_tree(unsigned primary_leaves=101,unsigned outside_leaves=2){
   t.primary=balanced(t,0,primary_leaves);const auto outside=balanced(t,primary_leaves,outside_leaves);
   t.root=join(t,t.primary,outside);CHECK372(t.nodes.size()==2*t.leaves-1);return t;
 }
-inline std::vector<uint64_t> members(const tree& t,int id){
-  const auto& n=t.nodes.at(size_t(id));if(n.leaf>=0)return {uint64_t(n.leaf)};
-  auto a=members(t,n.left),b=members(t,n.right);a.insert(a.end(),b.begin(),b.end());std::sort(a.begin(),a.end());
-  CHECK372(std::adjacent_find(a.begin(),a.end())==a.end());return a;
+inline member_list members(const tree& t,int id){
+  const auto& n=t.nodes.at(size_t(id));if(n.leaf>=0){member_list out{};out.push_back(uint64_t(n.leaf));return out;}
+  const auto a=members(t,n.left),b=members(t,n.right);member_list out{};size_t left{},right{};
+  while(left<a.size()||right<b.size()){
+    if(right==b.size()||(left<a.size()&&a[left]<b[right]))out.push_back(a[left++]);
+    else out.push_back(b[right++]);
+  }
+  CHECK372(strictly_increasing(out));return out;
 }
-inline std::string name(unsigned leaf){char out[48]{};const auto n=std::snprintf(out,sizeof out,"App372-original-leaf-%03u",leaf);CHECK372(n>0&&size_t(n)<sizeof out);return out;}
+inline name_text name(unsigned leaf){name_text out{};const auto n=::snprintf(out.values,sizeof out.values,"App372-original-leaf-%03u",leaf);CHECK372(n>0&&size_t(n)<sizeof out.values);out.count=size_t(n);return out;}
 struct data{
   static constexpr unsigned patterns=4;
-  std::array<uint64_t,patterns> weights{2,3,1,5};
+  uint64_t weights[patterns]{2,3,1,5};
   uint64_t sites()const{uint64_t n{};for(auto w:weights)n=plus(n,w);return n;}
   unsigned pattern(uint64_t site)const{for(unsigned p=0;p<patterns;++p){if(site<weights[p])return p;site-=weights[p];}failed("site in original",__LINE__);}
   uint8_t reference(unsigned p)const{constexpr uint8_t r[]{0,1,2,3};CHECK372(p<patterns);return r[p];}
@@ -80,17 +121,17 @@ inline void initialize(rs_fold& out,memory_budget& backing,const tree& t,const d
 }
 inline void write_native(const char* path,const tree& t,const data& d){memory_budget memory{64*mib};{graph g{};error e{};CHECK372(graph_for(g,memory,t,d,e)&&save_native(g,path,memory,e));}CHECK372(!memory.current());}
 inline void retire(rs_fold& f){f.~rs_fold();::new(static_cast<void*>(&f))rs_fold{};}
-inline std::vector<uint64_t> members(const rs_fold& f,uint64_t id){std::vector<uint64_t> out;auto cursor=f.begin_clade(id);uint64_t leaf{};while(f.next_clade(cursor,leaf))out.push_back(leaf);CHECK372(std::is_sorted(out.begin(),out.end())&&std::adjacent_find(out.begin(),out.end())==out.end());return out;}
-inline uint64_t cut(const rs_fold& f,const std::vector<uint64_t>& wanted){uint64_t result=none;for(uint64_t id=0;id<f.node_count();++id)if(members(f,id)==wanted){CHECK372(result==none);result=id;}CHECK372(result!=none);return result;}
-inline std::array<uint64_t,2> children(const rs_fold& f,uint64_t id){const auto* n=f.node(id);CHECK372(n&&n->logical_leaf==none&&n->partition_count==1);const auto* p=f.partition(n->partitions_begin);CHECK372(p&&p->slot_count==2);std::array<uint64_t,2> out{};for(unsigned side=0;side<2;++side){const auto* s=f.slot(p->slots_begin+side);CHECK372(s&&s->alternative_count==1);out[side]=f.alternative(s->alternatives_begin);}return out;}
+inline member_list members(const rs_fold& f,uint64_t id){member_list out{};auto cursor=f.begin_clade(id);uint64_t leaf{};while(f.next_clade(cursor,leaf))out.push_back(leaf);CHECK372(strictly_increasing(out));return out;}
+inline uint64_t cut(const rs_fold& f,const member_list& wanted){uint64_t result=none;for(uint64_t id=0;id<f.node_count();++id)if(members(f,id)==wanted){CHECK372(result==none);result=id;}CHECK372(result!=none);return result;}
+inline child_pair children(const rs_fold& f,uint64_t id){const auto* n=f.node(id);CHECK372(n&&n->logical_leaf==none&&n->partition_count==1);const auto* p=f.partition(n->partitions_begin);CHECK372(p&&p->slot_count==2);child_pair out{};for(unsigned side=0;side<2;++side){const auto* s=f.slot(p->slots_begin+side);CHECK372(s&&s->alternative_count==1);out[side]=f.alternative(s->alternatives_begin);}return out;}
 inline uint64_t preorder(const rs_fold& f,uint64_t wanted){uint64_t next{},result=none;const auto walk=[&](auto&& self,uint64_t id)->void{if(id==wanted)result=next;++next;const auto* n=f.node(id);CHECK372(n);if(n->logical_leaf==none)for(auto child:children(f,id))self(self,child);};walk(walk,f.root());CHECK372(result!=none);return result;}
-using row=std::array<uint64_t,4>;constexpr uint64_t infinity=uint64_t{1}<<50;
-inline row states(const tree& t,const data& d,unsigned p,int id){const auto& n=t.nodes.at(size_t(id));row out{};if(n.leaf>=0){for(unsigned s=0;s<4;++s)out[s]=(d.mask(unsigned(n.leaf),p)&(1u<<s))?0:infinity;return out;}const auto left=states(t,d,p,n.left),right=states(t,d,p,n.right);for(unsigned a=0;a<4;++a){uint64_t l=infinity,r=infinity;for(unsigned b=0;b<4;++b){l=std::min(l,left[b]+uint64_t(a!=b));r=std::min(r,right[b]+uint64_t(a!=b));}out[a]=plus(l,r);}return out;}
+constexpr uint64_t infinity=uint64_t{1}<<50;
+inline row states(const tree& t,const data& d,unsigned p,int id){const auto& n=t.nodes.at(size_t(id));row out{};if(n.leaf>=0){for(unsigned s=0;s<4;++s)out[s]=(d.mask(unsigned(n.leaf),p)&(1u<<s))?0:infinity;return out;}const auto left=states(t,d,p,n.left),right=states(t,d,p,n.right);for(unsigned a=0;a<4;++a){uint64_t l=infinity,r=infinity;for(unsigned b=0;b<4;++b){l=minimum(l,left[b]+uint64_t(a!=b));r=minimum(r,right[b]+uint64_t(a!=b));}out[a]=plus(l,r);}return out;}
 struct objective{uint64_t total{},ua{};};
-inline objective score(const tree& t,const data& d){objective out{};for(unsigned p=0;p<data::patterns;++p){const auto r=states(t,d,p,t.root);const auto free=*std::min_element(r.begin(),r.end());uint64_t closed=infinity;for(unsigned a=0;a<4;++a)closed=std::min(closed,r[a]+uint64_t(a!=d.reference(p)));const auto ua=uint64_t(r[d.reference(p)]!=free);CHECK372(closed==free+ua);out.total=plus(out.total,times(closed,d.weights[p]));out.ua=plus(out.ua,times(ua,d.weights[p]));}CHECK372(out.ua>=2);return out;}
+inline objective score(const tree& t,const data& d){objective out{};for(unsigned p=0;p<data::patterns;++p){const auto r=states(t,d,p,t.root);auto free=r[0];for(unsigned a=1;a<4;++a)free=minimum(free,r[a]);uint64_t closed=infinity;for(unsigned a=0;a<4;++a)closed=minimum(closed,r[a]+uint64_t(a!=d.reference(p)));const auto ua=uint64_t(r[d.reference(p)]!=free);CHECK372(closed==free+ua);out.total=plus(out.total,times(closed,d.weights[p]));out.ua=plus(out.ua,times(ua,d.weights[p]));}CHECK372(out.ua>=2);return out;}
 inline void verify(const rs_fold& f,const tree& t,const data& d){
   CHECK372(f.usable()&&f.node_count()==t.nodes.size()&&f.observations().leaf_count()==t.leaves&&f.observations().site_count()==d.sites());error e{};
-  for(unsigned leaf=0;leaf<t.leaves;++leaf){const auto text=name(leaf);const auto actual=f.name(leaf);CHECK372(actual.size==text.size()&&!std::memcmp(actual.data,text.data(),actual.size));for(uint64_t s=0;s<d.sites();++s){uint8_t mask{};CHECK372(f.mask(leaf,s+1,mask,e)&&mask==d.mask(leaf,d.pattern(s)));}}
+  for(unsigned leaf=0;leaf<t.leaves;++leaf){const auto text=name(leaf);const auto actual=f.name(leaf);CHECK372(actual.size==text.size()&&!::memcmp(actual.data,text.data(),actual.size));for(uint64_t s=0;s<d.sites();++s){uint8_t mask{};CHECK372(f.mask(leaf,s+1,mask,e)&&mask==d.mask(leaf,d.pattern(s)));}}
   const auto compare=[&](auto&& self,uint64_t id,int original)->void{const auto* n=f.node(id);CHECK372(n);const auto& want=t.nodes.at(size_t(original));if(want.leaf>=0){CHECK372(n->logical_leaf==uint64_t(want.leaf));return;}CHECK372(n->logical_leaf==none);const auto pair=children(f,id);self(self,pair[0],want.left);self(self,pair[1],want.right);};compare(compare,f.root(),t.root);
   const auto expected=score(t,d);memory_budget scratch{64*mib};rs_score_metrics m{};CHECK372(f.score({work},m,e,&scratch)&&m.completed&&m.score==expected.total&&m.ua_score==expected.ua&&!scratch.current());
 }

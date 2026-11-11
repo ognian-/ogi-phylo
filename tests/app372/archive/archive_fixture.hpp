@@ -2,7 +2,7 @@
 // ORIGINAL App372 archive client. Only public headers and the completed closed
 // App357 literal transport/score fixture were inspected. No selected producer
 // source, diff, handoff, output, log, executable or runtime supplied an oracle.
-#include "app367/closed/rs_local_spr_original_fixture.hpp"
+#include "rs_local_spr_original_fixture.hpp"
 #include <ogi_phylo/rs_local_spr_session.hpp>
 #include <ogi_phylo/rs_checkpoint.hpp>
 #include <sys/stat.h>

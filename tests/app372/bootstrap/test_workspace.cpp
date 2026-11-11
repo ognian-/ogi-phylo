@@ -52,4 +52,4 @@ void failed_phase_prefixes(const char* path){
   }CHECK372(!main.current());}
 }
 }
-int main(int argc,char** argv){CHECK372(argc==2);q::phase="direct-PB-bootstrap-and-independent-ID-members";bootstrap(argv[1]);q::phase="exact-entered-P-phase-prefixes";failed_phase_prefixes(argv[1]);CHECK372(::unlink(argv[1])==0);std::printf("App372 workspace bootstrap originals PASS one_PB explicit_actual_IDs initial_WP exact_phase_P no_refill cleanup\n");}
+int main(int argc,char** argv){CHECK372(argc==2);q::phase="direct-PB-bootstrap-and-independent-ID-members";bootstrap(argv[1]);q::phase="exact-entered-P-phase-prefixes";failed_phase_prefixes(argv[1]);CHECK372(::unlink(argv[1])==0);::printf("App372 workspace bootstrap originals PASS one_PB explicit_actual_IDs initial_WP exact_phase_P no_refill cleanup\n");}

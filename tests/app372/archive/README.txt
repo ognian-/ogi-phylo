@@ -35,13 +35,16 @@ tail at byte3920, independently of selected producer records or runtime.
 
 Completed older tests/fixtures read with parent approval:
   tests/app367/closed/rs_local_spr_original_fixture.hpp
+  tests/rs_local_spr_original_fixture.hpp (the selected common include)
   tests/app367/closed/rs_local_descent_original_fixture.hpp
   tests/test_rs_local_spr_multistart.cpp
   tests/test_larch3_rs_spr_session_persistence.cpp
   tests/app368/test_local_domain_archive.cpp and its completed io/fixture helpers
   tests/app365/app365_persistence.cpp and app365_fixture.hpp
-The executables depend on the completed App367 literal topology/whole-score
-transport fixture and the completed App368 legacy domain fixture. Those are
+The executables depend on the completed root literal topology/whole-score
+transport fixture and the completed App368 legacy domain fixture. The root
+literal header is byte-identical to its App367 closed copy; selecting the
+root path lets pragma once cover App368's transitive include too. Those are
 held test-only sources, not selected producer internals. Root should preserve
 their identity alongside the public headers when recording the test build.
 

@@ -24,12 +24,12 @@ the fragment remains in the installed archive directory. Root may instead
 spell the exact source paths in the main CMake file. Both archive executables
 take one empty writable directory as their sole argument.
 
-Bootstrap targets are ordinary hosted test consumers. Build `test_native.cpp`
+Bootstrap targets are ordinary test consumers. Build `test_native.cpp`
 against `ogi_phylo`; `test_workspace.cpp` and `test_frontend.cpp` need
 `ogi_larch3`. Give all targets the repository `tests` include directory for
-completed App368 fixture includes. Normal host C++ test facilities are allowed;
-these test files do not inherit any shipped-source prohibition on STL use.
-No hosted facilities were added to production.
+completed App368 fixture includes. The bootstrap transport uses bounded plain
+storage and C headers; it needs no hosted STL header-path workaround. No
+hosted facilities were added to production.
 
 Run bootstrap native with no arguments, workspace with one nonexisting PB
 pathname, and frontend with no arguments. Bootstrap native also offers

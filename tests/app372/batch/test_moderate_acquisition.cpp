@@ -22,9 +22,9 @@ void zero(const rs_fold& f){
  // free internal state attains zero including the original-reference edge.
  // This is a direct complete-state witness and lower bound, independent of DP.
  CHECK372(f.usable()&&f.observations().leaf_count()==103&&f.observations().site_count()==1);error e{};
- const auto ref=f.observations().reference_identity();CHECK372(ref.size==sizeof(identity)-1&&!std::memcmp(ref.data,identity,ref.size));
+ const auto ref=f.observations().reference_identity();CHECK372(ref.size==sizeof(identity)-1&&!::memcmp(ref.data,identity,ref.size));
  CHECK372(f.observations().class_count()==1);const auto* c=f.observations().class_info(f.observations().site_class(1));CHECK372(c&&c->reference==0&&c->weight==1);
- for(uint64_t leaf=0;leaf<103;++leaf){const auto expected=q::name(unsigned(leaf));const auto actual=f.name(leaf);CHECK372(actual.size==expected.size()&&!std::memcmp(actual.data,expected.data(),actual.size));uint8_t mask{};CHECK372(f.mask(leaf,1,mask,e)&&mask==1);}
+ for(uint64_t leaf=0;leaf<103;++leaf){const auto expected=q::name(unsigned(leaf));const auto actual=f.name(leaf);CHECK372(actual.size==expected.size()&&!::memcmp(actual.data,expected.data(),actual.size));uint8_t mask{};CHECK372(f.mask(leaf,1,mask,e)&&mask==1);}
  memory_budget scratch{64*q::mib};rs_score_metrics scored{};CHECK372(f.score({q::work},scored,e,&scratch)&&scored.completed&&!scored.score&&!scored.ua_score&&!scratch.current());
 }
 }
@@ -52,7 +52,7 @@ int main(){
  rs_local_locus_metrics row{};CHECK372(owner.inspect_locus(0,row,e)&&row.committed&&row.member_count==101&&row.selection.part_leaves==101);
  uint64_t members[101]{};for(uint64_t n=0;n<101;++n){members[n]=q::none;CHECK372(owner.inspect_locus_member(0,n,members[n],e)&&members[n]==n);}
  const uint64_t actual_nodes=2*row.member_count-1;const uint64_t geometric=q::times(q::times(10,3),q::times(actual_nodes,actual_nodes));const uint64_t remaining=12672320-before.moves;
- const auto admitted=std::min(geometric,remaining);CHECK372(actual_nodes==201&&geometric==1212030&&row.moves==row.search.moves_scored&&row.moves<=admitted&&advanced.moves-before.moves==row.moves&&advanced.moves<=12672320);
+ const auto admitted=q::minimum(geometric,remaining);CHECK372(actual_nodes==201&&geometric==1212030&&row.moves==row.search.moves_scored&&row.moves<=admitted&&advanced.moves-before.moves==row.moves&&advanced.moves<=12672320);
  CHECK372(row.starts==row.search.starts_attempted&&row.starts>=1&&row.starts<=10&&row.search.patterns.prepared&&row.search.patterns.enabled&&!row.search.patterns.active_classes);
  CHECK372(!row.adopted&&row.search.retained_is_seed&&!row.search.improved&&!row.score&&!row.ua);
  const auto* carrier=owner.carrier_view(e);CHECK372(carrier);zero(*carrier);
@@ -62,5 +62,5 @@ int main(){
  CHECK372(final.loci==1&&final.moves==advanced.moves&&final.next_rng==advanced.next_rng&&!final.score&&!final.ua);
  CHECK372(final.allowances.work_limit==before.allowances.work_limit&&final.allowances.persistence_limit==before.allowances.persistence_limit&&final.allowances.work_spent>=advanced.allowances.work_spent&&final.allowances.work_spent<=final.allowances.work_limit&&final.allowances.persistence_spent==before.allowances.persistence_spent&&final.allowances.persistence_spent<=final.allowances.persistence_limit);
  rs_fold detached{};rs_local_domain_metrics finished{};CHECK372(owner.finish(detached,finished,e));owner.reset();zero(detached);q::retire(detached);CHECK372(roles.empty()&&!backing.current());
- std::printf("App372 independent actual-locus control PASS leaves101 nodes201 per_locus_ceiling1212030 global_ceiling12672320 scored=%llu starts=%llu no_refill no_repeat owned_zero_total\n",(unsigned long long)row.moves,(unsigned long long)row.starts);
+ ::printf("App372 independent actual-locus control PASS leaves101 nodes201 per_locus_ceiling1212030 global_ceiling12672320 scored=%llu starts=%llu no_refill no_repeat owned_zero_total\n",(unsigned long long)row.moves,(unsigned long long)row.starts);
 }
