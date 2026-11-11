@@ -1,5 +1,64 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C340-App372-progress:begin -->
+## C340 / App372 — Full-pattern moderate enrichment and verified 59882 / UA 2
+
+The 101–300-leaf native/workspace/authored experiment now produces useful owned
+alternatives on full startmat. A 209-leaf acquisition searches all14966 weighted
+patterns (325active/14641invariant), finishes four bounded starts in five attempts,
+completes11 sweeps in12 attempts and scores1802004 moves. Two selected endpoints
+lead to one strict whole adoption and three new exact contexts,158→161 values.
+Independent original-mask and actually executed four-state checks confirm
+**59882 / UA 2**, one optimization point gained and **183** remaining to59699.
+
+Three perturbed starts each make three strict steps at the three-sweep cap;
+their per-start completed bits stay false. The fifth start supplies no endpoint.
+Finished bounded starts, declared-descent completion and whole-tree optimality
+remain distinct. There is no global plateau or optimum claim.
+
+Cut batches2–8 share inside preparation and compute a complete four-state
+residual outside response per cut/class, giving constant-work graft targets.
+Serial/joined scratch admission, exact global classes/masks/weights/reference-UA,
+first strict TOTAL ties and full-sweep controls stay explicit. Legacy batch1
+numerical banks/work/records/wire are held. The process-local attempt report
+adds200B once, not per locus, and is not serialized.
+
+A measured publication starvation seam is closed by source-first `1921248`:
+moderate search holds checked finite R beside3G, then the existing staging and
+fresh whole gates spend their actual work. Metadata and throwaway existing
+preparation/inventory queries are charged; all temporary owners retire before
+search and R itself is not spent. A private compiled interface confines Release
+rebuilds to two C++ files in3.343s with zero warnings. Existing preparation's
+scalar/sort-store copy instrumentation is held; no full-machine-copy claim.
+
+Current affected Release8/ASan6/nonrecovering UBSan6 pass, including independent
+native/workspace completed-prefix growth, literal four-state science, owned
+checkpoint/fresh-owner restore, retirement and bounded failure controls. The
+unchanged numerical concurrency body retains its earlier focused TSan evidence.
+Source-only copy-note and original start-credit corrections, three older
+original runtime failures and all unsuccessful scientific experiments remain
+preserved. No new staging runtime test fails.
+
+The full real protocol passes all six native calls and literal matched CONTROL
+in2263.806s/678136KiB nonadditive child-subtree peak. Three new contexts survive
+fresh-process restore. Continuing under the same W ceiling pays one fresh source
+pass, then refuses round admission; final W54875951213/P67666195449 per literal
+arm is counted once, with RNG5232703935550177304. CONTROL adds no discovery credit.
+The new experiment does not refill or union the older577-value owner.
+
+This is the seventh substantial four-track result, counted once only by Root's
+closing qualification and actual ledger. C341 is unselected here. Full RS,
+non-ML/NN parity, full C and release qualification remain unfinished. The final
+whole-new-batch ASan/UBSan checkpoint remains due at C343/App375, including the
+first half; the current provisional scope is69AS/67UB before later additions.
+
+[Account](../ckit/CAMPAIGN-340.md),
+[source-first](../ogi-phylo-results/campaign340-larch372.6r00f150/App-staging-source-first.json),
+[focused checks](../ogi-phylo-results/campaign340-larch372.6r00f150/App-staging-focused-final.json),
+[full science](../ogi-phylo-results/campaign340-larch372.6r00f150/Science372-full-staging-result.json),
+[actual ledger](../ogi-phylo-results/ten334-state.json).
+<!-- C340-App372-progress:end -->
+
 <!-- C339-App371-progress:begin -->
 ## C339 / App371 — Prepared fixed-island/path responses make owned prefix queries practical
 

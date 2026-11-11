@@ -1,5 +1,85 @@
 # ogi-phylo campaign results
 
+<!-- C340-App372-progress:begin -->
+## C340 / App372 — Useful moderate contexts, full restore/replay and 59882 / UA 2
+
+Full startmat advances **59883→59882 / UA 2**, leaving **183** to59699. This is
+five optimization points from the actual input-order59887 control; the separate
+31-point resolution difference from lexical59918 is not optimizer progress.
+All33039 names,29903 coordinates and987965217 original masks pass. An actually
+executed independent four-state child verifies59882/UA2 in26.846s after a fresh
+2.814s observation audit; all29903 site contributions and14966 weighted-pattern
+bindings agree. Final byte-identical aliases reuse that already executed
+same-window qualification, with no additional evidence credit.
+
+The native209-leaf/417-node proper locus prepares all14966 patterns,325active
+and14641invariant. Five starts are attempted, four bounded starts finish, no
+start duplicates occur,11/12 sweeps complete, and1802004 moves are scored.
+There are ten strict local steps and two selected endpoints. Start0 records
+two sweeps/one strict step/completed1; three16-perturbation starts each record
+three sweeps/three strict steps/sweep-limit/completed0; the last attempt has no
+completed sweep or endpoint. These records do not establish unrestricted
+optimality or a global plateau.
+
+One strict whole adoption and three independently decoded new exact contexts
+survive:158→161 values, one retained part, one committed locus, revision4 and
+RNG5232703935550177304. Native/source/reload gates, fresh-process restore,
+complete canonical language/history and full PB/CP literal CONTROL match across
+start1/continue1/restore0 in each arm. The initial native acquisition is604.597s
+at174396KiB. Full protocol is2263.806s at678136KiB child-subtree peak; these scopes
+are nonadditive and imply no timing or allocation win.
+
+Final per-arm W54875951213/P67666195449 is cumulative, counted once. The first
+acquisition spends W45924162560; continuation spends another G4450050304, then
+refuses the3G round admission before selecting another locus. All actual failed
+prefix cost remains charged; no budget is refilled. The separate old16-locus,
+577-value experiment and stopped/run2/run3/calibration histories remain intact,
+with no union or old-work credit. CONTROL consumes physical resources but adds
+zero discovery/gain credit.
+
+Numerical production `f504573` replaces B>1 target-height walks with a prepared
+exact residual outside pass per cut/class and constant-work target evaluation.
+Complete four-state attachment conventions, checked finite costs, leaf states,
+protected candidates, strict ties and joined retirement remain held. Its
+Release8/AS6/UB6/TS1 and independent literal matrix/failure/archive evidence stay
+with the held numerical implementation; batch1 numerical geometry/work is held.
+Diagnostic `37641ff` records available phase/profile/search prefixes without
+wire or per-locus growth. Calibration then identifies five completed bounded
+starts stranded at model-copy with exactly3G remaining, without retroactively
+assigning those counts to earlier unsuccessful runs.
+
+Production `1921248` holds complete nonwhole R alongside3G only from moderate
+search. All actual gathering/F/I and downstream work stays charged, and private
+temporary banks retire before search. The existing whole-source/winner/round/
+final gates and atomic owned publication remain. R is not spent or serialized.
+The new private compiled leaf rebuilds only two C++ files/profile, with zero
+production warnings; Release takes3.343s/96536KiB. Existing F scalar/sort byte
+observations are deliberately unchanged, so no complete machine-copy count is
+claimed. The source-only copy-note reorder is preserved as candidate1→2.
+
+Current affected Release8/AS6/nonrecovering UBSan6 pass. Two new independent
+parents each find an actual useful committed incomplete-search prefix at the
+first of seven declared lower WORK caps, then verify literal103-leaf/101-member
+masks, independent four-state WHOLE, owned persistence/fresh-owner restore and
+retirement. Native short/cancel/allocation and workspace short/prestop controls
+pass. Their original attempted-versus-genuine start-credit correction is
+preserved before execution; no new staging runtime failure occurs. Each new
+original build compiles three files/profile with zero warnings. No new
+concurrency change or TSan coverage is claimed.
+
+This seventh result is counted once by Root's reviewed qualification/actual
+ledger. C341 is unselected here. Final accumulated ASan/nonrecovering UBSan is
+required at actual10, including pre-midpoint integration; current69AS/67UB is
+preparation only. Full RS/non-ML/NN parity, full C and release qualification are
+unfinished; stop after C343/App375 and its closing audit, with no eleventh.
+
+[Source-first](../ogi-phylo-results/campaign340-larch372.6r00f150/App-staging-source-first.json),
+[focused verification](../ogi-phylo-results/campaign340-larch372.6r00f150/App-staging-focused-final.json),
+[full scientific result](../ogi-phylo-results/campaign340-larch372.6r00f150/Science372-full-staging-result.json),
+[full raw protocol](../ogi-phylo-results/campaign340-larch372.6r00f150/science372-run4/result.json),
+[actual ledger](../ogi-phylo-results/ten334-state.json).
+<!-- C340-App372-progress:end -->
+
 <!-- C339-App371-progress:begin -->
 ## C339 / App371 — Prepared fixed-island/path responses make owned prefix queries practical
 
