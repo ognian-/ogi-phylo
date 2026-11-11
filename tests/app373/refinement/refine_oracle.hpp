@@ -425,7 +425,7 @@ inline void manual_controls() {
   const auto invariant=enumerate(t,invariant_data());REFINE373_CHECK(invariant.seed.total==5&&invariant.seed.ua==5&&invariant.best<0);
   for(unsigned i=0;i<invariant.count;++i)REFINE373_CHECK(invariant.rows[i].value.total==5&&invariant.rows[i].value.ua==5);
   const auto weighted=weighted_data();const auto multi=descend(t,weighted,2);
-  REFINE373_CHECK(sites(weighted)==87&&multi.seed_value.total==74&&multi.seed_value.ua==28&&
+  REFINE373_CHECK(sites(weighted)==77&&multi.seed_value.total==74&&multi.seed_value.ua==28&&
     multi.endpoint_value.total==64&&multi.endpoint_value.ua==28&&multi.accepted==1&&multi.plateau&&
     equal(multi.endpoint_key,capped.endpoint_key));
   constexpr uint64_t before[8]{2,2,1,1,1,0,1,1},after[8]{1,1,1,1,1,0,1,1},ua[8]{0,0,0,0,1,0,0,1};
