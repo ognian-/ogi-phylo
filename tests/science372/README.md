@@ -201,3 +201,50 @@ the word22 expectation, the semantic prepared-input gate and the actual-L trial
 check described above. Adapter/native stream, CMake, policy, allowances, stage
 schedule and Root's later grant remain unchanged. `CORRECTION-V2.md` and the
 forward/inverse diffs identify the exact source-only delta.
+
+
+## Public attempt diagnostics and explicit calibration
+
+This source-only delta follows supplementary source-first SHA256
+`162419a534f6510eafa6051298c2f1ea6eb0101d8e3578bb1cb7e69727e2c0e3`,
+checked by hash only. Root attested that producer commit
+`37641ff04a226d7a5707fe85a3991729893d47d3` was reviewed, Release compiled and
+locally committed before this ORIGINAL grant. No producer/private source,
+producer diff, current run/failure, receipt body or ELF was read. Completed
+ORIGINAL helper source and public declarations were the only source references;
+no target import, configure, native execution, test, data run or commit occurred.
+Root still owns peer review, installation, checks and any later grant.
+
+Literal `attempt` events expose every public `rs_local_attempt_metrics` field
+from actual `advance` returns and separate passive inspections. The host checks
+return/inspect equality, public enum/range/boolean validity, actual W interval
+bounds, individual component-W bounds, counter ordering, complete-profile
+partition arithmetic only when available, and commit agreement with actual
+locus growth. Fresh initialization/restore require empty diagnostics. Fields
+remain process-local, outside unchanged wire/history. Raw availability flags
+remain authoritative: partial/unavailable preparation/search is not a complete
+partition or known zero. Search retention/completion/stop/error, phase completion,
+commit and outer failure remain distinct. Component W is already inside the
+native ledger; no extra debit or disjoint-component sum equation is invented.
+No independent internal performance count or uncommitted per-start detail is
+claimed. All new events participate in literal full CONTROL comparison.
+
+The default full paired A/B/continuation/final-restore/CONTROL protocol retains
+every existing gate. Grant `calibration_only` must be absent or boolean false.
+Calibration instead requires BOTH `--calibration-only` and Root grant
+`calibration_only: true`, plus `prefix_A: 1`. The SAME existing scope, positive
+A/B/sum, policy, source/input, allowance, cap, window, reservation and drain gates
+apply. Exactly ONE fresh `start` child requests ONE locus; B schedules no child.
+The unchanged prepared-input original-mask/topology gate runs before RNG. Native
+checkpoint, current/outside/ordered-value binding, ledger and provider-drain
+checks apply. There is no continuation, fresh-process restore, replay or retry.
+
+After native drain, calibration always ACTUALLY runs the completed original-mask
+reader and separate four-state qualifier on its actual final PB, even when no
+locus commits or the PB equals the prepared PB. No qualification alias replaces
+that execution. Reports preserve actual attempts, canonical W/P, native/observer
+measurements, raw-log and payload/checkpoint pins, with `campaign_credit=false`,
+`scientific_retention_qualification=false`, `control_completed=false`,
+`matched_control_claim=false` and `fresh_process_restore_claim=false`.
+No budget, policy, staging, start count, search, outcome or credit changes.
+This packet contains no Root grant or run result.

@@ -24,8 +24,24 @@ INPUT=Path('/home/ogi-agent/github/ogi-phylo-results/campaign339-larch371.3ff3ux
 PB_SHA='076524e88621a18692aa8ee9a31b913a89ae836d8d1a43b475c5128f4380b5db'
 GATE_SHA='0e5bad2de1c309be539746813b56653ced8e1aa57fe9771e631ce719487158a0'
 WIRE_SHA='d26949b39cb1976f1a1eb41d032b8c43191176bffa48a63a3ec5725a642781d6'
+ATTEMPT_GATE_SHA='162419a534f6510eafa6051298c2f1ea6eb0101d8e3578bb1cb7e69727e2c0e3'
 LIMIT=600000000000
 ROLES=('controller','domain','observations','context','local_owner','scratch','primary','alternate')
+# Public rs_local_attempt_metrics only; no producer internals or expected search
+# counts. Enum codes are the declaration order in the pinned public headers.
+ATTEMPT_PHASES=('none','source_verification','round_admission','selection_index','selection','member_binding','protection',
+    'context','preparation','seed_binding','search','model_copy','endpoint_binding','projection','merge','materialization',
+    'winner_verification','rebase','compile','round_verification','epoch_copy','epoch_append','inventory','final_verification','reporting','committed')
+ATTEMPT_SEARCH_STOPS=('none','sweep_limit','trial_limit','key_limit','donor_limit','resource_limit','cancelled','invalid')
+ATTEMPT_OUTCOMES=('unavailable','retained_incomplete','complete')
+ERROR_CODES=('none','io','malformed','overflow','resource_limit','unsupported','invalid_graph')
+ATTEMPT_FLAGS=('present','phase_completed','selected','context_entered','context_complete','preparation_entered',
+    'preparation_complete','profile_complete','search_entered','search_returned','search_retained','committed','cancelled')
+ATTEMPT_FIELDS=('attempt_phase','search_outcome','search_stop','source_error','search_error','failure_code',
+    'locus_ordinal','input_revision','work_before_spent','work_after_spent','source_work','context_work','preparation_work','search_work',
+    'member_count','local_nodes','classes','active_classes','invariant_classes','starts_attempted','starts_finished','start_duplicates',
+    'sweeps_attempted','sweeps_completed','moves_scored','local_endpoints','selected_endpoints')+ATTEMPT_FLAGS
+
 
 def read(path):return json.loads(Path(path).read_text())
 def write(path,value):
@@ -261,6 +277,62 @@ def locus_check(events,previous,current,old):
         genuine_completed_starts=sum(bool(s['completed']) and not s['start_duplicate'] for s in starts),
         actual_perturbation_edits=sum(s['perturbations'] for s in starts),accepted_descent_edits=row['strict_steps'])
 
+def attempt_checks(events):
+    """Validate availability and accounting, never predict internal performance.
+
+    All raw counters remain literal. In particular, unavailable preparation or
+    search fields do not become measured zeros, and search retention is not a
+    committed locus. Component W is observed inside the native ledger, never
+    added to it; no disjoint-component sum equation is assumed.
+    """
+    records=[r for r in events if r['phase']=='attempt']
+    for row in records:
+        assert set(row)==set(ATTEMPT_FIELDS)|{'phase','origin','label','call'}
+        assert all(type(row[k]) is int and 0<=row[k]<(1<<64) for k in ATTEMPT_FIELDS)
+        assert all(row[k] in (0,1) for k in ATTEMPT_FLAGS)
+        assert row['attempt_phase']<len(ATTEMPT_PHASES) and row['search_outcome']<len(ATTEMPT_OUTCOMES) and row['search_stop']<len(ATTEMPT_SEARCH_STOPS)
+        assert all(row[k]<len(ERROR_CODES) for k in ('source_error','search_error','failure_code'))
+        assert row['work_before_spent']<=row['work_after_spent']
+        delta=row['work_after_spent']-row['work_before_spent']
+        assert all(row[k]<=delta for k in ('source_work','context_work','preparation_work','search_work'))
+        assert row['starts_finished']<=row['starts_attempted'] and row['start_duplicates']<=row['starts_attempted']
+        assert row['sweeps_completed']<=row['sweeps_attempted'] and row['selected_endpoints']<=row['local_endpoints']
+        if row['profile_complete']:assert row['classes']==row['active_classes']+row['invariant_classes']
+        if not row['present']:assert not any(row[k] for k in ATTEMPT_FIELDS)
+        if row['origin']=='inspect' and row['label'] in ('initialized','restored','prepared'):
+            assert row['call']==0 and not row['present']
+    initial_label='initialized' if any(r['phase']=='initialize' for r in events) else 'restored'
+    for label in (initial_label,'prepared'):
+        initial=[r for r in records if r['origin']=='inspect' and r['label']==label]
+        assert len(initial)==1 and not initial[0]['present']
+    for state in (r for r in events if r['phase']=='state'):
+        passive=[r for r in records if r['origin']=='inspect' and r['label']==state['label']]
+        assert len(passive)==1 and passive[0]['work_after_spent']<=state['W']
+    advances=[r for r in events if r['phase']=='advance'];reports=[]
+    assert [r['call'] for r in advances]==list(range(1,len(advances)+1))
+    assert len([r for r in records if r['origin']=='advance_return'])==len(advances)
+    assert len([r for r in records if r['label']=='after_advance'])==len(advances)
+    for call in advances:
+        returned=[r for r in records if r['origin']=='advance_return' and r['call']==call['call']]
+        inspected=[r for r in records if r['origin']=='inspect' and r['label']=='after_advance' and r['call']==call['call']]
+        assert len(returned)==len(inspected)==1
+        raw={k:returned[0][k] for k in ATTEMPT_FIELDS}
+        assert raw=={k:inspected[0][k] for k in ATTEMPT_FIELDS}
+        if raw['present']:
+            assert call['before_W']<=raw['work_before_spent']<=raw['work_after_spent']<=call['W']
+            assert bool(raw['committed'])==(call['loci']>call['before_loci'])
+        else:assert call['loci']==call['before_loci']
+        reports.append(dict(call=call['call'],raw=raw,outer_advance=call,passive_inspect_equal=True,
+            attempt_phase_name=ATTEMPT_PHASES[raw['attempt_phase']],search_outcome_name=ATTEMPT_OUTCOMES[raw['search_outcome']],
+            search_stop_name=ATTEMPT_SEARCH_STOPS[raw['search_stop']],source_error_name=ERROR_CODES[raw['source_error']],
+            search_error_name=ERROR_CODES[raw['search_error']],outer_failure_name=ERROR_CODES[raw['failure_code']],
+            availability=dict(present=bool(raw['present']),selected_member_count=bool(raw['selected']),
+                context_complete=bool(raw['context_complete']),preparation_complete=bool(raw['preparation_complete']),
+                complete_profile_partition=bool(raw['profile_complete']),search_entered=bool(raw['search_entered']),
+                search_returned=bool(raw['search_returned'])),
+            unavailable_zero_is_not_known_zero=True,search_retention_is_not_commit=True,component_work_is_not_additional_debit=True))
+    return reports
+
 def ledger(events,previous,grant):
     starting=any(r['phase']=='admission' for r in events)
     if starting:
@@ -300,7 +372,7 @@ def ledger(events,previous,grant):
         if row['phase']=='provider' and (row['role'].startswith('cp_') or row['role'].startswith('restore_')):assert not row['current']
         if row['phase']=='persistence_components' and row['operation']=='checkpoint':assert row['source_reused']==0
     assert one(events,'destroyed')['providers_zero']==1
-    return dict(W=W,P=P,initial_input_P=(admission['initial_P'] if starting else 0),initial_geometry_W=(admission['initial_W'] if starting else 0))
+    return dict(W=W,P=P,initial_input_P=(admission['initial_P'] if starting else 0),initial_geometry_W=(admission['initial_W'] if starting else 0),attempts=attempt_checks(events))
 
 def prefix_rows(path):
     text=Path(path).read_text() if Path(path).exists() else ''
@@ -330,6 +402,7 @@ def measured_call(base,old,held,adapter,mode,source,directory,count,grant,previo
             prepared_file='prepared.local' if count else 'final.local'
             prepared=archive(directory/prepared_file,old,grant,directory/'prepared.pb')
             domain=base.metadata(events,held);assert one(events,'policy')==grant['policy']
+            attempt_checks(events)
             if mode=='start':
                 assert prepared['epoch'][30]==0 and prepared['epoch'][7]==grant['seed']
                 assert prepared['header'][7:9]==(59883,2)
@@ -349,7 +422,7 @@ def measured_call(base,old,held,adapter,mode,source,directory,count,grant,previo
                 if not (directory/(label+'.ready')).exists():break
                 events=prefix_rows(directory/'native.stdout');snapshot=[r for r in events if r['phase']=='snapshot'][-1]
                 file=directory/snapshot['file'];current=archive(file,old,grant,directory/(label+'.pb'))
-                observed=locus_check(events,prior,current,old);binding=base.bind_whole(current,old,held)
+                attempts=attempt_checks(events);observed=locus_check(events,prior,current,old);binding=base.bind_whole(current,old,held)
                 native=[r for r in events if r['phase']=='checkpoint'][-1]
                 assert (native['source_TOTAL'],native['source_UA'])==current['header'][7:9]==(native['reload_TOTAL'],native['reload_UA'])
                 if side=='science2':assert held.same_bytes(file,forward/snapshot['file'])
@@ -358,7 +431,7 @@ def measured_call(base,old,held,adapter,mode,source,directory,count,grant,previo
                     report=old.qualify(held,directory/(label+'.pb'),directory,label+'-gain',current['header'][7:9],domain,remaining,native)
                     qualified.append(report)
                 checks.append(dict(file=snapshot['file'],loci=current['epoch'][30],W=current['header'][10],P=current['header'][12],gain=gain,
-                    observed=observed,binding=binding,whole_sha256=hashlib.sha256(current['whole']).hexdigest()))
+                    observed=observed,attempt_diagnostics=attempts[-1],binding=binding,whole_sha256=hashlib.sha256(current['whole']).hexdigest()))
                 write(directory/(label+'-gate.json'),dict(status='CURRENT_NATIVE_BOUNDARY_CHECKED',qualification=(qualified[-1] if gain and side=='science1' else None),observed=observed))
                 remaining();(directory/('allow-'+label)).touch(exist_ok=False);prior=current;attempt+=1
             write(directory/'checker-result.json',dict(status='PASS',boundaries=checks,qualifications=qualified))
@@ -385,7 +458,7 @@ def measured_call(base,old,held,adapter,mode,source,directory,count,grant,previo
     assert held.pin(source)==source_pin
     return (*result,read(directory/'checker-result.json'))
 
-def failure(directory,source,exc):
+def failure(directory,source,exc,calibration=False):
     events=[]
     path=directory/'native.stdout'
     if path.exists():
@@ -393,10 +466,45 @@ def failure(directory,source,exc):
             if line.startswith('{'):
                 try:events.append(json.loads(line))
                 except json.JSONDecodeError:pass
-    known=[r for r in events if r.get('phase') in ('input_enter','input_phase','input_cancelled','input_metrics','native_clade','input_cost_final','admission','initialize','advance','state','checkpoint','persistence_components','restore')]
+    known=[r for r in events if r.get('phase') in ('input_enter','input_phase','input_cancelled','input_metrics','native_clade','input_cost_final','admission','initialize','advance','attempt','uncommitted_attempt','state','checkpoint','persistence_components','restore')]
     write(directory/'failure.json',dict(status='STOP_PRESERVE_ACTUAL_PREFIX_NO_RETRY_OR_REFILL',error=repr(exc),source=str(source),last_reported_costs=known,
         unknown_unreported_prefix=not any(r.get('phase')=='destroyed' for r in events),native_frozen_ELF_source_raw_preserved=True,
-        last_available_checkpoints=[p.name for p in directory.glob('*.local')],qualified_progress_credit=False))
+        last_available_checkpoints=[p.name for p in directory.glob('*.local')],qualified_progress_credit=False,
+        calibration_only=calibration,campaign_credit=False,scientific_retention_qualification=False,control_completed=False))
+
+def calibration_only(root,args,grant,base,old,held,input_pins,remaining,started):
+    """One explicitly granted fresh start child; diagnostic measurement only."""
+    directory=root/'calibration'/'start';directory.mkdir(parents=True,exist_ok=False)
+    try:
+        events,measurement,checked=measured_call(base,old,held,args.adapter,'start',INPUT,directory,1,grant,None,'calibration',None,remaining)
+        actual=ledger(events,None,grant);current=archive(directory/'final.local',old,grant,directory/'final.pb')
+        assert (current['header'][10],current['header'][12])==(actual['W'],actual['P'])
+        complete=one(events,'phase_complete');assert complete['requested_loci']==1
+        assert not complete['query_calls'] and not complete['old_history_credit']
+        assert len([r for r in events if r['phase']=='advance'])==len(actual['attempts'])==1
+        assert len(checked['boundaries'])==1 and not checked['qualifications']
+        binding=base.bind_whole(current,old,held);domain=base.metadata(events,held)
+        native=[r for r in events if r['phase']=='checkpoint'][-1]
+        # Always execute the completed original-mask and separate four-state
+        # qualifier on this final payload, even if it equals the prepared PB.
+        qualification=old.qualify(held,directory/'final.pb',directory,'calibration-final-full-domain',current['header'][7:9],domain,remaining,native)
+        assert held.pin(directory/'final.pb')==qualification['payload']
+        assert all(held.pin(pin['path'])==pin for pin in input_pins);remaining()
+        held.write(root/'result.json',dict(status='CALIBRATION_ONLY_FINAL_PAYLOAD_CHECKED',calibration_only=True,
+            campaign_credit=False,scientific_retention_qualification=False,control_completed=False,
+            matched_control_claim=False,fresh_process_restore_claim=False,useful_moderate_retention=False,
+            experiment_native_children=1,native_schedule=[['start',1]],requested_loci=1,new_experiment=True,
+            TOTAL=current['header'][7],UA=current['header'][8],W=actual['W'],P=actual['P'],loci=current['epoch'][30],
+            RNG=current['epoch'][7],values=current['header'][35],bounded_stop=complete['bounded_stop'],
+            ledger=actual,attempt_diagnostics=actual['attempts'],measurement=measurement,checker_measurement=read(directory/'checker.measurement.json'),
+            current_whole_binding=binding,checker=checked,final_payload=held.pin(directory/'final.pb'),
+            final_checkpoint=held.pin(directory/'final.local'),native_stdout=held.pin(directory/'native.stdout'),
+            native_stderr=held.pin(directory/'native.stderr'),final_payload_check=qualification,
+            final_payload_check_actually_executed=True,same_window_payload_alias=False,
+            old_checkpoint_imported=False,old_language_union_claim=False,old_history_credit=False,
+            query_credit=0,control_credit=0,starts_complete_assumed=False,sweeps_complete_assumed=False,
+            elapsed_seconds=time.monotonic()-started,shared_window_seconds=grant['window_seconds']))
+    except BaseException as exc:failure(directory,INPUT,exc,calibration=True);raise
 
 def committed(expected):
     repo=Path(subprocess.check_output(['git','-C',str(HERE),'rev-parse','--show-toplevel'],text=True).strip())
@@ -411,17 +519,23 @@ def main():
     parser.add_argument('--grant',type=Path,required=True);parser.add_argument('--originals-commit',required=True)
     parser.add_argument('--closed371',type=Path,required=True);parser.add_argument('--closed369',type=Path,required=True)
     parser.add_argument('--compile-record',type=Path,required=True);parser.add_argument('--link-record',type=Path,required=True)
+    parser.add_argument('--calibration-only',action='store_true',help='Requires Root calibration_only=true grant; one fresh start child requesting one locus, diagnostic credit only')
     args=parser.parse_args();started=time.monotonic();grant=read(args.grant);root=args.root.resolve();pins=read(HERE/'helper-pins.json')
     assert not sys.flags.optimize and grant['authorized_by']=='Root' and grant['scope']=='NEW_MODERATE_EXPERIMENT_PREFIX_FRESH_CONTINUATION_AND_LITERAL_REPLAY'
     assert grant['root']==str(root) and grant['originals_commit']==args.originals_commit
+    assert type(grant.get('calibration_only',False)) is bool and args.calibration_only==grant.get('calibration_only',False)
     assert grant['native_builds_and_checkpoint_drained'] and grant['exclusive_native_reservation']
     assert 0<grant['window_seconds']<=3600 and 0<grant['W_limit']<=LIMIT and 0<grant['P_limit']<=LIMIT
     assert 0<grant['native_clade_limit']<=LIMIT and 0<=grant['seed']<(1<<64)
     assert len(grant['role_caps'])==8 and all(0<c<=48<<30 for c in grant['role_caps'])
     assert sum(grant['role_caps'])+75*(1<<28)<=48<<30
     assert 1<=grant['prefix_A']<=16 and 1<=grant['prefix_B']<=16 and grant['prefix_A']+grant['prefix_B']<=16
+    if args.calibration_only:assert grant['prefix_A']==1
     assert args.adapter.is_absolute() and str(args.adapter)==grant['frozen_adapter_path'] and sha(args.adapter)==grant['adapter_sha256']
     assert sha(E/'all-four-source-first.json')==GATE_SHA and sha(E/'App372-public-wire-contract.txt')==WIRE_SHA
+    attempt_gate=E/'App-attempt-source-first.json';attempt_header=HERE.parents[1]/'include/ogi_phylo/rs_local_contributors.hpp'
+    assert sha(attempt_gate)==ATTEMPT_GATE_SHA==pins['attempt_diagnostics']['source_first_sha256']
+    assert sha(attempt_header)==pins['public_headers']['rs_local_contributors.hpp']
     assert sha(HERE.parent/'science371/adapter371.cpp')==pins['completed_native_formatters']['sha256']
     assert sha(HERE.parent/'science371/helper-pins.json')==pins['completed_science371_helper_pins_sha256']
     assert sha(args.closed369)==pins['completed_closed369_host_sha256']
@@ -429,13 +543,15 @@ def main():
     base=completed(args.closed371,pins['science371_host_sha256'],'completed_science371')
     closed,old,held=base.helpers(args.closed369)
     root.mkdir(parents=True,exist_ok=False)
-    input_pins=[held.pin(p) for p in (INPUT,args.grant,args.adapter,args.closed371,args.closed369,args.compile_record,args.link_record,E/'all-four-source-first.json',E/'App372-public-wire-contract.txt')]
+    input_pins=[held.pin(p) for p in (INPUT,args.grant,args.adapter,args.closed371,args.closed369,args.compile_record,args.link_record,E/'all-four-source-first.json',E/'App372-public-wire-contract.txt',attempt_gate,attempt_header)]
     held.write(root/'admission.json',dict(grant=grant,originals=originals,pins=input_pins,new_experiment=True,
-        old_history='C339 local CP c53e1eaa; W572710195322/P403090739059/RNG5453499955178905265/loci16/values577 immutable history only',old_checkpoint_imported=False,old_language_union_claim=False))
+        old_history='C339 local CP c53e1eaa; W572710195322/P403090739059/RNG5453499955178905265/loci16/values577 immutable history only',old_checkpoint_imported=False,old_language_union_claim=False,calibration_only=args.calibration_only))
     def remaining():
         result=grant['window_seconds']-(time.monotonic()-started)
         assert result>0,'shared reservation expired; preserve actual prefix and stop'
         return result
+    if args.calibration_only:
+        calibration_only(root,args,grant,base,old,held,input_pins,remaining,started);return
     forwards={};forward_plan=[];qualifications=[];observed=[];final_qualification=None;final_binding=None
     for side in ('science1','science2'):
         previous=None;source=INPUT;plans=[('start',grant['prefix_A'])] if side=='science1' else list(forward_plan)

@@ -26,9 +26,26 @@ static bool add(uint64_t& spent,uint64_t value,uint64_t limit,error& e){if(value
 static bool absorb(uint64_t& spent,uint64_t value,uint64_t limit,error& e){if(value>none-spent)return fail(e,errc::overflow,spent,"actual admission cost overflow; reported inner work retained");spent+=value;return spent<=limit||fail(e,errc::resource_limit,spent,"actual admission cost exceeded limit");}
 static void text(const char* key,const char* value){printf(",\"%s\":\"",key);if(value)for(const unsigned char* p=reinterpret_cast<const unsigned char*>(value);*p;++p){if(*p=='"'||*p=='\\')printf("\\%c",*p);else if(*p<32)printf("\\u%04x",unsigned(*p));else putchar(*p);}putchar('"');}
 static void provider(const char* name,const memory_budget& b){begin("provider");printf(",\"role\":\"%s\"",name);n("limit",b.limit());n("current",b.current());n("peak",b.peak());n("allocations",b.allocation_count());n("copy_bytes",b.tracked_copy_bytes());end();}
+// Literal process-local diagnostics; availability flags travel with every count.
+// This record neither creates a durable locus nor adds any W/P debit.
+static void attempt_record(const rs_local_attempt_metrics& a,const char* origin,const char* label,uint64_t call=0){
+  begin("attempt");text("origin",origin);text("label",label);n("call",call);n("attempt_phase",uint64_t(a.phase));
+#define A(x) n(#x,uint64_t(a.x))
+  A(search_outcome);A(search_stop);A(source_error);A(search_error);A(failure_code);
+  A(locus_ordinal);A(input_revision);A(work_before_spent);A(work_after_spent);
+  A(source_work);A(context_work);A(preparation_work);A(search_work);
+  A(member_count);A(local_nodes);A(classes);A(active_classes);A(invariant_classes);
+  A(starts_attempted);A(starts_finished);A(start_duplicates);A(sweeps_attempted);A(sweeps_completed);A(moves_scored);
+  A(local_endpoints);A(selected_endpoints);
+  A(present);A(phase_completed);A(selected);A(context_entered);A(context_complete);
+  A(preparation_entered);A(preparation_complete);A(profile_complete);
+  A(search_entered);A(search_returned);A(search_retained);A(committed);A(cancelled);
+#undef A
+  end();
+}
 static bool state(rs_local_domain& owner,const char* label,error& e){
   rs_local_domain_metrics m{};if(!owner.inspect(m,e))return false;
-  begin("state");printf(",\"label\":\"%s\"",label);n("W_limit",m.allowances.work_limit);n("W",m.allowances.work_spent);n("P_limit",m.allowances.persistence_limit);n("P",m.allowances.persistence_spent);n("TOTAL",m.score);n("UA",m.ua);n("revision",m.revision);n("loci",m.loci);n("RNG",m.next_rng);n("moves",m.moves);n("starts",m.starts);n("adoptions",m.adoptions);n("values",m.logical_local_entries);n("new_contexts",m.new_contexts);n("changed_parts",m.changed_parts);n("ready",m.ready);n("retained",m.retained);end();return m.ready&&m.retained;
+  begin("state");printf(",\"label\":\"%s\"",label);n("W_limit",m.allowances.work_limit);n("W",m.allowances.work_spent);n("P_limit",m.allowances.persistence_limit);n("P",m.allowances.persistence_spent);n("TOTAL",m.score);n("UA",m.ua);n("revision",m.revision);n("loci",m.loci);n("RNG",m.next_rng);n("moves",m.moves);n("starts",m.starts);n("adoptions",m.adoptions);n("values",m.logical_local_entries);n("new_contexts",m.new_contexts);n("changed_parts",m.changed_parts);n("ready",m.ready);n("retained",m.retained);end();attempt_record(m.attempt,"inspect",label);return m.ready&&m.retained;
 }
 static bool policy(rs_local_domain& owner,error& e){
   rs_locus_trajectory_limits p{};rs_local_experiment_geometry g{};if(!owner.inspect_policy(p,g,e))return false;
@@ -159,11 +176,13 @@ static int run(const char* mode,const char* input,const char* directory,uint64_t
     bool stopped{};
     for(uint64_t attempt=0;attempt<count;++attempt){
       if(!owner.inspect(before,e))return bad("before_advance",e);rs_local_domain_metrics m{};e={};const auto outcome=owner.advance(1,m,e);const auto saved_error=e;
-      begin("advance");n("outcome",uint64_t(outcome));n("error",uint64_t(e.code));text("error_message",e.message);n("stop",uint64_t(m.stop));n("stop_error",uint64_t(m.stop_error.code));text("stop_error_message",m.stop_error.message);n("reported_work",m.work);n("copy_bytes",m.copy_bytes);n("before_W",before.allowances.work_spent);n("before_P",before.allowances.persistence_spent);n("before_loci",before.loci);n("W",m.allowances.work_spent);n("P",m.allowances.persistence_spent);n("loci",m.loci);n("retained",m.retained);n("cancelled",m.cancelled);end();
+      attempt_record(m.attempt,"advance_return","advance",attempt+1);
+      begin("advance");n("call",attempt+1);n("outcome",uint64_t(outcome));n("error",uint64_t(e.code));text("error_message",e.message);n("stop",uint64_t(m.stop));n("stop_error",uint64_t(m.stop_error.code));text("stop_error_message",m.stop_error.message);n("reported_work",m.work);n("copy_bytes",m.copy_bytes);n("before_W",before.allowances.work_spent);n("before_P",before.allowances.persistence_spent);n("before_loci",before.loci);n("W",m.allowances.work_spent);n("P",m.allowances.persistence_spent);n("loci",m.loci);n("retained",m.retained);n("cancelled",m.cancelled);end();
       rs_local_domain_metrics after{};if(!owner.inspect(after,e))return bad("post_advance_state",e);
+      attempt_record(after.attempt,"inspect","after_advance",attempt+1);
       if(after.loci<before.loci||after.loci-before.loci>1)return bad("locus_boundary",(reject(e,"one-call locus count invalid"),e));
       if(after.loci>before.loci&&!locus(owner,after.loci-1,e))return bad("locus_details",e);
-      else if(after.loci==before.loci){begin("uncommitted_attempt");n("loci",after.loci);n("start_detail_available",0);n("unknown_internal_prefix",1);end();}
+      else if(after.loci==before.loci){begin("uncommitted_attempt");n("loci",after.loci);n("start_detail_available",0);n("attempt_diagnostic_available",after.attempt.present);n("partial_diagnostic_only",1);end();}
       const bool terminal=m.stop==rs_locus_trajectory_stop::no_eligible||m.stop==rs_locus_trajectory_stop::trial_limit||m.stop==rs_locus_trajectory_stop::donor_limit||m.stop==rs_locus_trajectory_stop::source_limit||m.stop==rs_locus_trajectory_stop::work_limit||m.stop==rs_locus_trajectory_stop::cancelled||m.stop==rs_locus_trajectory_stop::invalid||m.stop==rs_locus_trajectory_stop::final_verification;
       stopped=terminal||after.loci>=16||after.moves>=12672320||outcome==rs_local_spr_outcome::unavailable||after.loci==before.loci||m.cancelled||m.stop_error.code!=errc::none;
       char file[128]{},label[64]{};if(stopped||attempt+1==count)snprintf(file,sizeof file,"final.local");else snprintf(file,sizeof file,"boundary-%03llu.local",science371::U(attempt+1));snprintf(label,sizeof label,"boundary-%03llu",science371::U(attempt+1));

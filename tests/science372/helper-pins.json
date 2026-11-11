@@ -24,7 +24,7 @@
     "durable_scored_move_bound": "min(30*(2*actual_L-1)^2,12672320-previous_committed_moves)"
   },
   "public_headers": {
-    "rs_local_contributors.hpp": "705e9ca442b3a925c98dd23ac87234f737bc3133cd565893938c135a024290a4",
+    "rs_local_contributors.hpp": "71239c756aeabc378facccbb037784dd6a4df08bc5f8631672f3a5c79ccec27a",
     "rs_locus_trajectory.hpp": "71af933d97e17089a967a84d1d7fee7367849bd6f9d5585c58f418637b233b1c",
     "rs_local_spr_search.hpp": "a808009eb57607234481f32742bb750a62772a5cf92e27a4d17a37a7b3b38577",
     "rs_local_spr.hpp": "e43e1055a618835d728746e0e6712dbf049eefd805127eabc556db6b436a8450",
@@ -33,5 +33,13 @@
     "graph.hpp": "f2e0ffb383393a858046677632978deec3c4a05b13e35bdcb656771bbfcb00c2",
     "rs_part_types.hpp": "81edad09d51925df03b5b75de5a5f471d396ceb267586c6002f0e3613a8113c1",
     "base.hpp": "4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79"
+  },
+  "attempt_diagnostics": {
+    "source_first_sha256": "162419a534f6510eafa6051298c2f1ea6eb0101d8e3578bb1cb7e69727e2c0e3",
+    "public_contract": "rs_local_domain_metrics.attempt in include/ogi_phylo/rs_local_contributors.hpp; process-local diagnostic only, empty on new initialization/fresh-owner restore, absent from existing wire/history",
+    "producer_commit_root_attested_before_original_grant": "37641ff04a226d7a5707fe85a3991729893d47d3",
+    "limits": "No native/source-private/ELF/current failure access or author execution; raw availability flags govern interpretation, no independently expected internal performance counts",
+    "calibration_authority": "Explicit --calibration-only AND Root grant calibration_only=true AND prefix_A=1; unchanged full scope/caps/input/policy gates; one start child COUNT1, always execute completed final original-mask/four-state qualifier",
+    "calibration_credit": "campaign_credit=false; scientific_retention_qualification=false; control_completed=false; no matched-control or fresh-process-restore claim"
   }
 }
