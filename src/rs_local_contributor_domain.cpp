@@ -219,6 +219,15 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
   report={};err={};
   if(!data_||!maximum||maximum>16){fail(err,errc::invalid_graph,maximum,"local domain advance needs a live owner and bounded positive prefix");return report.outcome;}
   auto& s=*data_;const auto entry=s.cursor.rows.size();const auto work_before=s.cursor.acquisition.spent;
+  using phase=rs_local_attempt_phase;
+  auto& attempt=s.progress.attempt;
+  const auto begin_attempt=[&]() noexcept {
+    attempt={};attempt.present=true;attempt.locus_ordinal=s.cursor.rows.size();attempt.input_revision=s.model.revision;
+    attempt.work_before_spent=attempt.work_after_spent=s.cursor.acquisition.spent;
+  };
+  const auto at=[&](phase current) noexcept {attempt.phase=current;attempt.phase_completed=false;};
+  const auto completed=[&]() noexcept {attempt.phase_completed=true;};
+  begin_attempt();at(phase::source_verification);
   copy_observation copies{s.budgets};
   s.progress.published=s.progress.completed=s.progress.cancelled=false;
   s.progress.stop=rs_locus_trajectory_stop::none;s.progress.stop_error={};
@@ -245,31 +254,45 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
   };
   bool failed{};uint64_t final_reserve{};
   rs_score_metrics seed{};
-  if(!take(0)||!score(s.carrier(),seed))failed=true;
+  const bool seeded=take(0)&&score(s.carrier(),seed);
+  attempt.source_work=seed.work;attempt.source_error=err.code;
+  if(!seeded)failed=true;
   else{
+    completed();
     s.verification=seed;final_reserve=seed.work;
+    at(phase::round_admission);
     if(final_reserve>s.cursor.remaining(local::work_role::acquisition,s.cursor.acquisition.limit)){
       fail(err,errc::resource_limit,s.cursor.acquisition.spent,"local domain cannot reserve fresh final whole verification");failed=true;
-    }
+    }else completed();
   }
   for(uint64_t attempted=0;!failed&&attempted<maximum&&s.cursor.rows.size()<s.cursor.policy.max_loci;++attempted){
     if(s.cursor.moves>=s.cursor.policy.search.local.max_trials){s.progress.stop=rs_locus_trajectory_stop::trial_limit;break;}
+    if(attempted)begin_attempt();
     const auto row_index=s.cursor.rows.size();rs_local_locus_metrics detail{};uint64_t round_reserve{};
+    at(phase::round_admission);
     if(!checked_mul(final_reserve,3,round_reserve)||!limits_for(round_reserve).work.max_work){
       fail(err,errc::resource_limit,s.cursor.acquisition.spent,"local domain cannot reserve round and final whole gates");failed=true;break;}
+    completed();
     const bool committed=[&]() noexcept {
       rs_locus_selection_index index{*s.budgets.scratch};rs_locus_selection_index_metrics indexed{};
       const auto& policy=s.cursor.policy;
+      at(phase::selection_index);
       const bool prepared=index.initialize_whole(s.carrier(),policy.whole.min_leaves,policy.whole.max_leaves,
         policy.whole.max_leaves,policy.search.local.max_nodes,limits_for(round_reserve),indexed,err);
       if(!absorb(indexed.work)||!prepared)return false;
+      completed();
+      at(phase::selection);
       rs_locus_member_view excluded[16]{};size_t excluded_count{};
       if(!s.cursor.history(excluded,excluded_count,err))return false;
       auto rng=s.cursor.next_rng;detail.initial_rng=rng;
       const bool selected=index.select_unseen(rng,excluded,excluded_count,limits_for(round_reserve),detail.selection,err);
+      attempt.selected=selected&&detail.selection.selected;
+      attempt.member_count=attempt.selected?detail.selection.part_leaves:0;
       if(!absorb(detail.selection.work)||!selected)return false;
+      completed();
       if(detail.selection.no_eligible){s.progress.stop=rs_locus_trajectory_stop::no_eligible;return true;}
       const auto cut=detail.selection.selected_cut;
+      at(phase::member_binding);
       buffer<uint64_t> selection{*s.budgets.scratch,true};
       const auto* part=s.carrier().node(cut);
       if(!part)return fail(err,errc::invalid_graph,cut,"local domain selected clade disappeared");
@@ -279,6 +302,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
           return err.code!=errc::none?false:fail(err,errc::invalid_graph,cut,"local domain selected members ended early");
         s.budgets.scratch->note_copy(sizeof(uint64_t));
       }
+      completed();at(phase::protection);
       buffer<uint64_t> protected_cuts{*s.budgets.scratch,true};
       const auto protect=[&](local::range members) noexcept {
         uint64_t bound{},count{};bool stopped{};
@@ -292,10 +316,14 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       if(!protect(s.model.primary))return false;
       for(const auto members:s.model.protected_members)if(!protect(members))return false;
       for(const auto& port:s.model.ports)if(port.role==rs_conditional_port_role::mandatory&&!protect(port.members))return false;
+      completed();at(phase::context);attempt.context_entered=true;
       rs_context context;rs_local_endpoint_detail::context_profile profile{*s.budgets.context};rs_context_metrics contextual{};
       const bool bounded=profile.initialize(context,s.carrier(),cut,*s.budgets.context,*s.budgets.scratch,
         limits_for(round_reserve),contextual,err);
+      attempt.context_work=contextual.work;attempt.context_complete=bounded&&contextual.prepared;
+      attempt.cancelled|=contextual.cancelled;
       if(!absorb(contextual.work)||!bounded)return false;
+      completed();at(phase::preparation);
       rs_local_spr problem;rs_local_spr_preparation_metrics preparation{};auto search=policy.search;
       search.local.kernel=limits_for(round_reserve);
       search.local.max_trials-=s.cursor.moves;
@@ -303,32 +331,53 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
         if(!take(1,round_reserve)||!local::trial_bound(policy,selection.size(),bounded_trials,err))return false;
         if(search.local.max_trials>bounded_trials)search.local.max_trials=bounded_trials;
       }
+      attempt.preparation_entered=true;
       const bool ready=problem.initialize_protected(context,protected_cuts.data(),protected_cuts.size(),
         *s.budgets.local_owner,*s.budgets.scratch,search.local,preparation,err);
+      attempt.preparation_work=preparation.work;attempt.preparation_complete=ready&&preparation.prepared;
+      attempt.cancelled|=preparation.cancelled;
+      attempt.local_nodes=preparation.nodes;attempt.classes=preparation.classes;
+      attempt.active_classes=preparation.patterns.active_classes;attempt.invariant_classes=preparation.patterns.invariant_classes;
+      attempt.profile_complete=preparation.patterns.prepared;
       if(!absorb(preparation.work)||!ready)return false;
+      completed();at(phase::seed_binding);
       rs_locus_trajectory_detail::seed_witness witness{};bool reused{};
       if(!take(1,round_reserve)||!witness.source.share_from(s.carrier(),err))return false;
       witness.verification=s.verification;s.budgets.controller->note_copy(sizeof(rs_score_metrics)+sizeof(rs_fold*));
       local::collection endpoints{*s.budgets.controller};rs_local_spr_execution_detail::pool execution{*s.budgets.controller};
       search.local.kernel=limits_for(round_reserve);
+      completed();at(phase::search);attempt.search_entered=true;
       const auto searched=rs_locus_trajectory_detail::access::multistart_structural(problem,rng,*s.budgets.controller,
         search,endpoints,detail.search,err,&witness,reused,profile,policy.whole.retain_per_locus,&execution);
+      attempt.search_returned=true;attempt.search_outcome=searched;attempt.search_stop=detail.search.stop;
+      attempt.search_error=detail.search.stop_error.code!=errc::none?detail.search.stop_error.code:err.code;
+      attempt.search_work=detail.search.work;attempt.search_retained=detail.search.retained;
+      attempt.starts_attempted=detail.search.starts_attempted;attempt.starts_finished=detail.search.starts_finished;
+      attempt.start_duplicates=detail.search.start_duplicates;attempt.sweeps_attempted=detail.search.sweeps_attempted;
+      attempt.sweeps_completed=detail.search.sweeps_completed;attempt.moves_scored=detail.search.moves_scored;
+      attempt.local_endpoints=detail.search.local_endpoints;attempt.selected_endpoints=detail.search.selected_endpoints;
+      attempt.cancelled|=detail.search.cancelled;
       if(!absorb(detail.search.work)||searched==rs_local_spr_outcome::unavailable)return false;
       if(detail.search.cancelled||cancellation.stop_requested())return fail(err,errc::resource_limit,0,"local domain acquisition cancelled");
+      completed();at(phase::model_copy);
       local::values staged_model{*s.budgets.domain};local::metrics copied{};
       const bool cloned=local::copy(staged_model,s.model,limits_for(round_reserve),copied,err);
       if(!absorb_values(copied)||!cloned)return false;
+      completed();
       buffer<uint64_t> changed_keys{*s.budgets.scratch,true};
       uint64_t admitted_contexts{};bool any_change{},outside_changed{};
       for(uint64_t n=0;n<endpoints.count();++n){
+        at(phase::endpoint_binding);
         const auto* endpoint=endpoints.at(n,err);if(!endpoint)return false;
         local::splice replacement{*s.budgets.scratch};uint64_t setup{};bool stopped{};
         const bool spliced=replacement.initialize(s.carrier(),cut,*endpoint,limits_for(round_reserve),setup,stopped,err);
         s.progress.cancelled|=stopped;if(!absorb(setup)||!spliced)return false;
+        completed();at(phase::projection);
         local::values proposal{*s.budgets.domain};local::metrics projected{};
         const bool normalized=local::project(staged_model,replacement,proposal,*s.budgets.scratch,
           limits_for(round_reserve),projected,err);
         if(!absorb_values(projected)||!normalized)return false;
+        completed();at(phase::merge);
         local::values updated{*s.budgets.domain};local::metrics merged{};buffer<uint64_t> changed{*s.budgets.scratch,true};bool outside{};
         const bool added=local::merge(staged_model,proposal,updated,*s.budgets.scratch,limits_for(round_reserve),merged,changed,outside,err);
         if(!absorb_values(merged)||!added)return false;
@@ -344,12 +393,14 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
           }
           rs_local_domain_access::exchange_values(staged_model,updated);any_change=true;
         }
+        completed();
       }
       bool adopted=endpoints.best_index()!=local::none;
       uint64_t retired_ports{},retired_contexts{},after_retired_ports=s.progress.retired_ports,
         after_retired_contexts=s.progress.retired_contexts;
       const auto target=1-s.active;rs_score_metrics round_verified{};
       if(adopted){
+        at(phase::materialization);
         const auto* best=endpoints.at(endpoints.best_index(),err);if(!best)return false;
         if(best->contextual_total>=s.verification.score)return fail(err,errc::invalid_graph,0,"local structural best is not a strict current improvement");
         auto output=s.output;output.memory=target?s.budgets.alternate:s.budgets.primary;
@@ -357,37 +408,47 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
         const bool materialized=rs_locus_trajectory_detail::access::materialize_structural(problem,*best,s.carriers[target],output,
           limits_for(round_reserve),emission,emitted,stopped,err);
         s.progress.cancelled|=stopped;if(!absorb(emitted)||!materialized)return false;
+        completed();at(phase::winner_verification);
         if(!score(s.carriers[target],round_verified,2*final_reserve))return false;
         if(round_verified.score!=best->contextual_total||round_verified.ua_score!=best->contextual_ua)
           return fail(err,errc::invalid_graph,0,"local winner fresh whole TOTAL/UA differs from exact context");
+        completed();at(phase::endpoint_binding);
         local::splice replacement{*s.budgets.scratch};uint64_t setup{};
         const bool spliced=replacement.initialize(s.carrier(),cut,*best,limits_for(2*final_reserve),setup,stopped,err);
         s.progress.cancelled|=stopped;if(!absorb(setup)||!spliced)return false;
+        completed();at(phase::projection);
         local::values identity{*s.budgets.domain},rebased{*s.budgets.domain};local::metrics projected{},rebuilt{};
         const bool normalized=local::project(staged_model,replacement,identity,*s.budgets.scratch,limits_for(2*final_reserve),projected,err);
         if(!absorb_values(projected)||!normalized)return false;
+        completed();at(phase::rebase);
         const bool refreshed=local::rebase(staged_model,identity,rebased,*s.budgets.scratch,limits_for(2*final_reserve),rebuilt,
           retired_ports,retired_contexts,err);
         if(!absorb_values(rebuilt)||!refreshed)return false;
         rs_local_domain_access::exchange_values(staged_model,rebased);any_change=true;
         detail.adopted=true;
         if(!add(after_retired_ports,retired_ports,err)||!add(after_retired_contexts,retired_contexts,err))return false;
+        completed();
       }
       rs_conditional_chart_builder candidate;
       if(any_change){rs_conditional_chart_update_metrics compiled{};
+        at(phase::compile);
         const bool prepared=control::initialize_local(candidate,adopted?s.carriers[target]:s.carrier(),staged_model,
           *s.budgets.domain,*s.budgets.scratch,limits_for(2*final_reserve),compiled,err,&s.language);
-        if(!absorb(compiled.update.work)||!prepared)return false;}
+        if(!absorb(compiled.update.work)||!prepared)return false;
+        completed();}
       // Round authority is always a fresh full pass, independently of the
       // provisional winner pass above and the advance's final publication.
+      at(phase::round_verification);
       if(!score(adopted?s.carriers[target]:s.carrier(),round_verified,final_reserve))return false;
       const auto expected_total=adopted?endpoints.at(endpoints.best_index(),err)->contextual_total:s.verification.score;
       const auto expected_ua=adopted?endpoints.at(endpoints.best_index(),err)->contextual_ua:s.verification.ua_score;
       if(round_verified.score!=expected_total||round_verified.ua_score!=expected_ua)
         return fail(err,errc::invalid_graph,0,"local round fresh whole TOTAL/UA differs");
+      completed();at(phase::epoch_copy);
       local::epoch staged_epoch{*s.budgets.controller};local::metrics epoch_copied{};
       const bool cloned_epoch=local::copy_epoch(staged_epoch,s.cursor,limits_for(final_reserve),epoch_copied,err);
       if(!absorb_values(epoch_copied)||!cloned_epoch)return false;
+      completed();at(phase::epoch_append);
       buffer<rs_locus_member_view> coverage{*s.budgets.scratch,true};
       for(const auto p:changed_keys){
         if(p>=s.model.ports.size())return fail(err,errc::invalid_graph,p,"local coverage port is unavailable");
@@ -407,10 +468,12 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       detail.new_contexts=admitted_contexts;detail.changed_parts=coverage.size();detail.outside_changed=outside_changed;
       detail.no_change=!admitted_contexts&&!adopted;detail.score=round_verified.score;detail.ua=round_verified.ua_score;
       detail.committed=detail.detail_available=true;
+      completed();at(phase::inventory);
       uint64_t ownership_work{},backings{};bool ownership_cancelled{};
       const bool observed=observe_current(adopted?s.carriers[target]:s.carrier(),*s.budgets.scratch,limits_for(final_reserve),
         ownership_work,ownership_cancelled,backings,err);
       s.progress.cancelled|=ownership_cancelled;if(!absorb(ownership_work)||!observed)return false;
+      completed();at(phase::final_verification);
       rs_score_metrics final{};
       if(!score(adopted?s.carriers[target]:s.carrier(),final)||final.score!=round_verified.score||final.ua_score!=round_verified.ua_score)
         return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local completed-boundary final whole check differs");
@@ -422,7 +485,8 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       rs_local_domain_access::exchange_epoch(s.cursor,staged_epoch);
       if(adopted)s.active=target;
       s.verification=final;s.details[row_index]=detail;s.progress.retired_ports=after_retired_ports;
-      s.progress.retired_contexts=after_retired_contexts;s.progress.whole_backings=backings;s.progress.published=true;return true;
+      s.progress.retired_contexts=after_retired_contexts;s.progress.whole_backings=backings;s.progress.published=true;
+      at(phase::committed);attempt.committed=true;completed();return true;
     }();
     // Context/problem/private versions are retired before clearing the no-
     // longer-current slot; old external paused owners retain their own pins.
@@ -432,12 +496,13 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
     if(detail.search.outcome==rs_local_spr_outcome::retained_incomplete){s.progress.stop=rs_locus_trajectory_stop::local_limit;break;}
   }
   if(!failed&&s.cursor.rows.size()==entry){rs_score_metrics final{};
+    at(phase::final_verification);
     if(!score(s.carrier(),final)||final.score!=s.verification.score||final.ua_score!=s.verification.ua_score){
       if(err.code==errc::none)fail(err,errc::invalid_graph,0,"local domain final fresh whole check differs");
       failed=true;
-    }else s.verification=final;
+    }else{s.verification=final;completed();}
   }
-  if(failed){s.progress.stop_error=err;s.progress.cancelled|=cancellation.stop_requested();
+  if(failed){attempt.failure_code=err.code;s.progress.stop_error=err;s.progress.cancelled|=cancellation.stop_requested();
     s.progress.stop=s.progress.cancelled?rs_locus_trajectory_stop::cancelled:
       err.code==errc::resource_limit?rs_locus_trajectory_stop::work_limit:rs_locus_trajectory_stop::invalid;
     s.progress.outcome=err.code==errc::resource_limit?rs_local_spr_outcome::retained_incomplete:rs_local_spr_outcome::unavailable;
@@ -448,9 +513,12 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
     if(s.progress.stop==rs_locus_trajectory_stop::none)s.progress.stop=rs_locus_trajectory_stop::locus_limit;
   }
   if(!copies.finish(s.progress.copy_bytes,err)){
+    if(!failed){at(phase::reporting);attempt.failure_code=err.code;}
     s.progress.stop=rs_locus_trajectory_stop::invalid;s.progress.stop_error=err;
     s.progress.outcome=rs_local_spr_outcome::unavailable;
   }
+  attempt.work_after_spent=s.cursor.acquisition.spent;
+  attempt.cancelled|=s.progress.cancelled||cancellation.stop_requested();
   rs_local_domain_access::refresh(s);report=s.progress;
   report.work=s.cursor.acquisition.spent-work_before;report.published=s.cursor.rows.size()>entry;
   return report.outcome;

@@ -15,6 +15,31 @@ struct rs_local_domain_budgets {
 struct rs_local_domain_allowances {
   uint64_t work_limit{},work_spent{},persistence_limit{},persistence_spent{};
 };
+enum class rs_local_attempt_phase : uint8_t {
+  none,source_verification,round_admission,selection_index,selection,member_binding,protection,
+  context,preparation,seed_binding,search,model_copy,endpoint_binding,projection,merge,
+  materialization,winner_verification,rebase,compile,round_verification,epoch_copy,epoch_append,
+  inventory,final_verification,reporting,committed
+};
+// Latest admitted acquisition attempt, process-local and diagnostic only.
+// Retries may share locus_ordinal. No members/keys/receipts are borrowed or
+// persisted; reset/new initialization/fresh-owner restore leave this empty.
+struct rs_local_attempt_metrics {
+  rs_local_attempt_phase phase{rs_local_attempt_phase::none};
+  rs_local_spr_outcome search_outcome{rs_local_spr_outcome::unavailable};
+  rs_local_spr_search_stop search_stop{rs_local_spr_search_stop::none};
+  errc source_error{errc::none},search_error{errc::none},failure_code{errc::none};
+  uint64_t locus_ordinal{},input_revision{},work_before_spent{},work_after_spent{};
+  uint64_t source_work{},context_work{},preparation_work{},search_work{};
+  uint64_t member_count{},local_nodes{},classes{},active_classes{},invariant_classes{};
+  uint64_t starts_attempted{},starts_finished{},start_duplicates{},sweeps_attempted{},sweeps_completed{},moves_scored{};
+  uint64_t local_endpoints{},selected_endpoints{};
+  // Partial preparation counters are observations, not a complete partition
+  // unless profile_complete. Search retention is not a committed locus.
+  bool present{},phase_completed{},selected{},context_entered{},context_complete{};
+  bool preparation_entered{},preparation_complete{},profile_complete{};
+  bool search_entered{},search_returned{},search_retained{},committed{},cancelled{};
+};
 struct rs_local_domain_metrics {
   rs_local_spr_outcome outcome{rs_local_spr_outcome::unavailable};
   rs_locus_trajectory_stop stop{rs_locus_trajectory_stop::none};error stop_error{};
@@ -25,6 +50,7 @@ struct rs_local_domain_metrics {
   uint64_t changed_parts{},new_contexts{},no_change{},outside_projections{},retired_ports{},retired_contexts{};
   uint64_t work{},copy_bytes{},domain_current_bytes{},domain_peak_bytes{},controller_current_bytes{};
   bool ready{},completed{},retained{},published{},cancelled{};
+  rs_local_attempt_metrics attempt{};
 };
 struct rs_local_locus_metrics {
   rs_locus_selection_metrics selection{};
