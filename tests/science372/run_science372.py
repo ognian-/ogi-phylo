@@ -322,7 +322,12 @@ def measured_call(base,old,held,adapter,mode,source,directory,count,grant,previo
         label='prepared'
         try:
             while not (directory/(label+'.ready')).exists():remaining();time.sleep(.1)
-            events=prefix_rows(directory/'native.stdout');prepared_file='prepared.local' if count else 'final.local'
+            events=prefix_rows(directory/'native.stdout')
+            if mode=='start':
+                admission=one(events,'admission');initialized=one(events,'initialize')
+                assert initialized['okay'] and initialized['P']==admission['initial_P']<=grant['P_limit']
+                assert initialized['W']==admission['initial_W']+initialized['reported_work']<=grant['W_limit']
+            prepared_file='prepared.local' if count else 'final.local'
             prepared=archive(directory/prepared_file,old,grant,directory/'prepared.pb')
             domain=base.metadata(events,held);assert one(events,'policy')==grant['policy']
             if mode=='start':
