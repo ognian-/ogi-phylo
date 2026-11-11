@@ -106,7 +106,10 @@ void persistence(const char* directory){
  a::fixture f{true};ogi::stop_source stop{};A372(stop.request_stop());error e{};rs_local_domain_metrics stopped{};f.owner.advance(1,stopped,e,stop.get_token());A372(stopped.attempt.present);
  char file[1024]{};a::path(file,directory,"original-attempt.native.archive");a::io_roles io{};rs_local_domain_persistence_metrics saved{};
  A372(f.owner.checkpoint(file,io.budgets(f.roles.scratch),io.io,a::persistence(),saved,e)&&saved.completed&&saved.published&&io.empty());a::same_attempt(stopped.attempt,saved.domain.attempt);
- archive372::bytes bytes;bytes.read(file);const auto layout=archive372::outer(bytes);A372(layout.version==2&&layout.epoch_words==35&&layout.epoch[30]==0&&layout.header[34]==35*8);
+ archive372::bytes bytes;bytes.read(file);const auto layout=archive372::outer(bytes);
+ // Zero acquired rows do not remove initialization's canonical epoch banks.
+ // The independent framer already checks exact full bank extents and checksum.
+ A372(layout.version==2&&layout.epoch_words==35&&layout.epoch[30]==0);
  const auto before=a::inspect(f.owner);a::same_attempt(stopped.attempt,before.attempt);rejected(f,before);
  a::old::roles fresh_roles{};rs_local_domain restored{};a::io_roles reload{};uint64_t extra{};rs_local_domain_persistence_metrics loaded{};
  A372(restored.restore(file,fresh_roles.budgets(),fresh_roles.output(),reload.budgets(fresh_roles.scratch),reload.io,a::persistence(),extra,loaded,e)&&loaded.restored&&loaded.completed&&reload.empty());

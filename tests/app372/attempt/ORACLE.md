@@ -107,6 +107,14 @@ reports and passive inspection must have the entirely default empty attempt,
 while saved canonical W, RNG, history and score survive. Saved bytes must stay
 identical after inspection, invalid calls, restore and owner retirement.
 
+Zero acquired rows do not require initialization's canonical epoch banks to
+be empty. The existing independent `archive372::outer` framer checks the
+complete epoch length from all encoded row and canonical-bank counts, exact
+section extents, envelope checksum and trailer. The native zero-row check
+therefore retains version2, legacy35 and row-count0 without assuming a
+header-only epoch or allowing arbitrary trailing bytes. No observed bank
+totals are promoted into expected values.
+
 ## Explicit limits
 
 The mixed science/control and failure cuts use a small legacy whole-locus

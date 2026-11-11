@@ -99,3 +99,26 @@ are unchanged. ORACLE.md now accurately records legacy batch1. This is a
 test-fixture admission correction, with no production change or cap widening;
 Root owns the next build/run and the author performed no native execution or
 repository mutation.
+
+Root preserved its next execution in
+`../App372-attempt-runtime-failure3/` and reported that workspace passed while
+native reached the final persistence section after the required preceding
+behavior checks. Native failed the authored `header[34]==35*8` assertion.
+Root's independent framing observation and the existing completed framer show
+that zero acquired rows do not imply empty initialization canonical banks.
+The exact encoded epoch extent includes the fixed35 words plus all encoded
+row and bank payload counts; `archive372::outer` already checks that extent,
+all envelope section boundaries, checksum and trailer without trailing bytes.
+
+Exact5fc source and manifest were preserved first in
+`revisions/v4-5fc56fc9/`, with all ten member hashes and SHA256SUMS hash
+`5fc56fc9527fcae202ec9a33161b3b3603ee31a83abfbe3a77b7d6d62ddbd4a8`
+verified. The sole code correction removes the unpromised header-only epoch
+assumption while retaining version2, legacy35, zero acquired rows and the
+existing exact full-payload framer. No observed bank totals replace it as an
+oracle. Canonical restore, entirely default restored attempt, file byte
+immutability and all earlier behavior gates remain unchanged. ORACLE.md now
+states this distinction. Workspace source, fixtures, inputs and policy remain
+byte-identical so Root can retain that passing result. No author native,
+build, preprocessing, import, probe, test, scoring, repository edit or commit
+was performed; Root owns the native-only retry.
