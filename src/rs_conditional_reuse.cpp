@@ -53,7 +53,6 @@ bool response_reuse::initialize(uint64_t nodes,uint64_t classes,uint64_t width,
   if(!checked_mul(count,classes,cells)||!checked_mul(count,tiles_,stamps)||cells>__SIZE_MAX__||stamps>__SIZE_MAX__||
      !checked_mul(count,per,payload)||!checked_add(base,payload,payload))
     return fail(work.err,errc::overflow,count,"conditional reuse selected geometry overflows");
-  progress_.capacity_bytes=payload;
   const auto before=owner_.current();buffer<uint64_t> cursor{scratch_,true};error allocation_error{};
   // Only allocator/admission resource refusal selects the uncached compact
   // fallback. WORK/cancellation and all other errors retain their real cause.
@@ -98,7 +97,9 @@ bool response_reuse::initialize(uint64_t nodes,uint64_t classes,uint64_t width,
   }
   for(uint64_t t=0;t<stamps;++t)if(!append(stamps_,0,owner_,work))return false;
   if(!work.take(0))return false;
-  progress_.cached_operations=count;progress_.charge_bytes=owner_.current()-before;
+  // Publish the pair only for a completed setup. Failed setup leaves both
+  // unavailable (zero); provider/copy counters retain its actual spent prefix.
+  progress_.cached_operations=count;progress_.capacity_bytes=payload;progress_.charge_bytes=owner_.current()-before;
   ready_=progress_.ready=true;return true;
 }
 bool response_reuse::invalidate(ogi::span<const uint64_t> changed,meter& work) noexcept {

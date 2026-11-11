@@ -234,3 +234,10 @@ There is no implicit reset, crash-recovery claim or numerical receipt waiver.
 The 58 per-refinement terminal cells are 14 aggregates+44 LAST; they are actual
 scalar publications inside that call's fixed work ceiling, distinct from the
 84 wire cells or allocation/copy byte counts.
+
+The transient compact reuse storage observations are published together only
+after setup completes. If setup fails, zero capacity and charge mean unavailable
+observations; provider peaks, copies and WORK retain their actual spent prefix.
+Withdrawal after successful setup retains that completed storage observation.
+A compiled immutable plan may remain ready when reusable numerical responses
+are withdrawn; `responses_ready` and `reuse_ready` describe their availability.
