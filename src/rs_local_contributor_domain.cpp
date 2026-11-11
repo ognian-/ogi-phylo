@@ -4,6 +4,7 @@
 #include "rs_local_endpoint_context_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
+#include "rs_local_contributor_staging.hpp"
 #include <ogi/utility.hpp>
 
 namespace ogi_phylo {
@@ -344,8 +345,19 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       rs_locus_trajectory_detail::seed_witness witness{};bool reused{};
       if(!take(1,round_reserve)||!witness.source.share_from(s.carrier(),err))return false;
       witness.verification=s.verification;s.budgets.controller->note_copy(sizeof(rs_score_metrics)+sizeof(rs_fold*));
+      uint64_t search_reserve=round_reserve;
+      if(policy.experiment==rs_locus_experiment_kind::moderate){
+        uint64_t staging{};local::metrics planned{};
+        const bool bounded=local::staging_headroom(s.carrier(),s.model,s.cursor,selection.size(),protected_cuts.size(),
+          *s.budgets.scratch,limits_for(round_reserve),staging,planned,err);
+        if(!absorb_values(planned)||!bounded)return false;
+        if(!checked_add(round_reserve,staging,search_reserve))
+          return fail(err,errc::overflow,0,"local domain search and staging reservation overflows");
+        if(!limits_for(search_reserve).work.max_work)
+          return fail(err,errc::resource_limit,s.cursor.acquisition.spent,"local domain cannot reserve finite postsearch staging");
+      }
       local::collection endpoints{*s.budgets.controller};rs_local_spr_execution_detail::pool execution{*s.budgets.controller};
-      search.local.kernel=limits_for(round_reserve);
+      search.local.kernel=limits_for(search_reserve);
       completed();at(phase::search);attempt.search_entered=true;
       const auto searched=rs_locus_trajectory_detail::access::multistart_structural(problem,rng,*s.budgets.controller,
         search,endpoints,detail.search,err,&witness,reused,profile,policy.whole.retain_per_locus,&execution);
