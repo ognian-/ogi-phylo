@@ -22,7 +22,10 @@ void fresh_initialization(){
   q::roles a{},b{};memory_budget backing{128*q::mib};q::tree literal=q::make_tree();q::data input{};rs_fold carrier{};q::initialize(carrier,backing,literal,input);const auto primary=q::cut(carrier,q::members(literal,literal.primary));CHECK372(primary!=carrier.root());
   const rs_conditional_port_spec first[]{{primary,rs_conditional_port_role::mandatory}};error e{};rs_local_domain old{},fresh{};rs_local_domain_metrics m{};
   CHECK372(old.initialize_experiment(carrier,first,1,{101,300},primary,nullptr,0,19,q::policy(),q::allowance(113,227),a.budgets(),a.output(),m,e));
+  const auto initial_delta=m.work;CHECK372(m.allowances.work_spent==q::plus(113,initial_delta));
   initial_language(old,carrier,primary,literal,input,1);const auto old_boundary=q::inspect(old);CHECK372(old_boundary.allowances.work_limit==q::work&&old_boundary.allowances.persistence_limit==q::work&&old_boundary.allowances.work_spent>113&&old_boundary.allowances.persistence_spent>=227);
+  CHECK372(old_boundary.work==old_boundary.allowances.work_spent&&old_boundary.work==q::plus(113,initial_delta));
+  const auto repeated=q::inspect(old);q::same_boundary(repeated,old_boundary);CHECK372(repeated.work==old_boundary.work);
   rs_locus_trajectory_limits got{};rs_local_experiment_geometry geometry{};CHECK372(old.inspect_policy(got,geometry,e));CHECK372(got.experiment==rs_locus_experiment_kind::moderate&&got.search.starts==10&&got.search.local.cut_batch==8&&got.max_loci==2&&geometry.local_nodes==599&&geometry.raw_moves==358801&&geometry.per_locus_trials==10764030&&geometry.cumulative_trials==12672320&&geometry.maximum_history_members==600);
   CHECK372(fresh.initialize_experiment(carrier,first,1,{101,300},primary,nullptr,0,23,q::policy(1),q::allowance(311,419),b.budgets(),b.output(),m,e));initial_language(fresh,carrier,primary,literal,input,1);q::same_boundary(q::inspect(old),old_boundary);
   // A second begin cannot replace/refuel an existing experiment or consume its
