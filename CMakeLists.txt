@@ -1860,3 +1860,10 @@ endif()
 if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   include(tests/app373/refinement/proposed-CMake.cmake)
 endif()
+
+# Independent App374 bounded conditional-response reuse originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app374/reuse/proposed-CMake.cmake)
+endif()
+# Explicit Root-only real-data client; no default execution.
+include(tests/science374/proposed-CMake.cmake)

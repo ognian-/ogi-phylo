@@ -8,16 +8,23 @@ import sys
 import tempfile
 
 PLANNED_CLI_CHILDREN = 3
-COMPACT_KEYS = '''requested plan_ready responses_ready classes fixed_roots transfer_paths fixed_nodes
+OLD_COMPACT_KEYS = '''requested plan_ready responses_ready classes fixed_roots transfer_paths fixed_nodes
 unary_nodes live_nodes live_arcs compile_work prepare_work selection_work evaluation_work
 fixed_node_class_cells basis_node_class_cells live_node_class_cells encoding_work application_work
 encodes applications response_reads cache_payload_bytes cache_capacity_bytes cache_charge_bytes
 geometry_capacity_bytes preparation_scratch_peak_bytes live_plane_capacity_bytes copy_bytes'''.split()
+REUSE_KEYS = '''reuse_dependency_arcs reuse_cached_operations reuse_classes reuse_capacity_bytes
+reuse_charge_bytes reuse_dirty_operations reuse_dirty_arcs reuse_reads reuse_writes reuse_miss_tiles
+reuse_committed_tiles reuse_requested reuse_ready reuse_fallback reuse_withdrawn'''.split()
+COMPACT_KEYS = OLD_COMPACT_KEYS + REUSE_KEYS
 
 
 def compact_row(output, query, old, one, classes):
     row = one(output, 'rs_local_domain_query_compact')
-    assert list(row) == COMPACT_KEYS, row
+    # Keep the complete old ordered row prefix and require exactly the public
+    # appended reuse fields. Their order is not declared by the public struct.
+    assert list(row)[:len(OLD_COMPACT_KEYS)] == OLD_COMPACT_KEYS, row
+    assert len(row) == len(COMPACT_KEYS) and set(row) == set(COMPACT_KEYS), row
     for key in COMPACT_KEYS:
         old.number(row, key)
     for key in ('requested', 'plan_ready', 'responses_ready'):
@@ -40,6 +47,26 @@ def compact_row(output, query, old, one, classes):
     for key in ('cache_capacity_bytes', 'cache_charge_bytes', 'geometry_capacity_bytes',
                 'preparation_scratch_peak_bytes', 'live_plane_capacity_bytes'):
         assert old.number(row, key) <= old.number(query, 'reserved_bytes'), (key, row, query)
+    for key in ('reuse_requested', 'reuse_ready', 'reuse_fallback', 'reuse_withdrawn'):
+        assert old.number(row, key) in (0, 1), (key, row)
+    assert old.number(row, 'reuse_ready') <= old.number(row, 'reuse_requested')
+    if old.number(row, 'reuse_ready'):
+        values = {key: old.number(row, key) for key in
+                  ('plan_ready', 'responses_ready', 'reuse_fallback', 'reuse_withdrawn')}
+        assert values == dict(plan_ready=1, responses_ready=1, reuse_fallback=0,
+                              reuse_withdrawn=0), row
+        assert old.number(row, 'reuse_classes') == classes
+    if old.number(row, 'reuse_fallback'):
+        assert old.number(row, 'reuse_requested') and not old.number(row, 'reuse_ready'), row
+    if old.number(row, 'reuse_withdrawn'):
+        assert not any(old.number(row, key) for key in
+                       ('reuse_ready', 'plan_ready', 'responses_ready')), row
+    assert old.number(row, 'reuse_capacity_bytes') <= 64 << 20, row
+    assert old.number(row, 'reuse_capacity_bytes') <= old.number(row, 'reuse_charge_bytes'), row
+    for key in ('reuse_capacity_bytes', 'reuse_charge_bytes'):
+        assert old.number(row, key) <= old.number(query, 'reserved_bytes'), (key, row, query)
+    # Reuse is optional. These old three scientific calls promise no hit count,
+    # speedup, machine-copy formula, or nonzero cache on a root-closed query.
     # Capacity is recorded at live preparation, not provider occupancy on return.
     # No equality with any query *_current_bytes field is meaningful here.
     print('App371 compact_observation=' + json.dumps(row, sort_keys=True), flush=True)

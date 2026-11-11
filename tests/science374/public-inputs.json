@@ -1,0 +1,73 @@
+{
+  "scope": "EXISTING_QUALIFIED_CURRENT162_OWNED_COMBINATION_QUERY_ONLY",
+  "source_first": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign342-larch374.hbfifwy8/all-four-source-first.json",
+    "sha256": "b1e3c162cda040e3172512a3d2d3b7318ff9a5a9c17b26220adcaf1ee0d1db85"
+  },
+  "parent_archive": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign341-larch373.5j_coyao/science373-run1/science1/restore/final.local",
+    "bytes": 20835164,
+    "sha256": "838d9b3d4cc54d4b2ce2e4308ca4d91156603f520b21000520d65586066423c5"
+  },
+  "parent_pb": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign341-larch373.5j_coyao/science373-run1/science1/restore/final.pb",
+    "bytes": 6658149,
+    "sha256": "ca43881715368523e273387f9235a8b873b44dda8b61edcad5bb117ca13eff4f"
+  },
+  "previous_qualified_result": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign341-larch373.5j_coyao/science373-run1/result.json",
+    "sha256": "7a0934440e00baff3a5d462101ae4dbe5a75b7caad4ecbca26973acd446087d7"
+  },
+  "accepted_historical_audit": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign341-larch373.5j_coyao/historical-counter-audit/Root-accepted-historical-trials.json",
+    "sha256": "07c8890af3dfc4ea23b02008f8211255320022b9bd9f261a626f57df2b61d0f3"
+  },
+  "initial_TOTAL": 59882,
+  "initial_UA": 2,
+  "initial_revision": 5,
+  "initial_loci": 1,
+  "initial_values": 162,
+  "mandatory_ports": 79,
+  "initial_RNG": 5232703935550177304,
+  "W_limit": 560000000000,
+  "W_spent": 75509975725,
+  "P_limit": 600000000000,
+  "P_spent": 120248892155,
+  "ordinary_restore_caller_initial_EXTRA_P": 0,
+  "query_history": "empty",
+  "query_max_call_work": 60000000000,
+  "query_max_prefixes": 512,
+  "query_kernel_classes": 14966,
+  "query_tile_classes": 64,
+  "query_sources": 64,
+  "query_options": 64,
+  "query_derivations": 100000,
+  "query_extra_witnesses": 64,
+  "known_acquired_actual_trials": 1802004,
+  "known_refined_actual_trials": 162486,
+  "known_joint_actual_trials": 1964490,
+  "joint_actual_trial_ceiling": 12672320,
+  "historical_fork_parent": {
+    "archive_bytes": 20806092,
+    "archive_checksum64": 8919793680537413719,
+    "work_limit": 60000000000,
+    "work_spent": 54875951213,
+    "persistence_limit": 600000000000,
+    "persistence_spent": 67666195449,
+    "revision": 4,
+    "entries": 161,
+    "added_work": 500000000000
+  },
+  "original_MAT": {
+    "path": "/home/ogi-agent/matsen/larch/data/startmat/startmat_no_ancestral.pb.gz",
+    "sha256": "b4386d3063f60acbc3f9671f0c26dea8238af3b30deab0459f8e7999d3d6341c"
+  },
+  "original_reference": {
+    "path": "/home/ogi-agent/matsen/larch/data/startmat/refseq.txt.gz",
+    "sha256": "7967bb554ba007ae65589f1f16a8f59dbd154c8b15b8439ef96576ae76a00073"
+  },
+  "observations": {"logical_leaves":33039,"original_sites":29903,"positive_weighted_classes":14966,"leaf_site_masks":987965217},
+  "target_TOTAL": 59699,
+  "excluded_scope": "No refork, added grant, refill, reset, new acquisition/refinement/domain, old577 language union or transferred pruning coverage",
+  "credit": "Source-only proposal; no execution, result, optimum, gain, timing win or campaign credit"
+}
