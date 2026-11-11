@@ -33,7 +33,7 @@ void cache_refusal(const t::result& normal){
    if(x.reuse_fallback){
      ++fallbacks;
      A374(r.m.finished&&r.m.summary.last.search_completed&&r.m.summary.last.optimal&&r.m.adopted&&r.m.domain.score==normal.m.domain.score&&r.m.domain.ua==normal.m.domain.ua&&r.m.summary.last.rank_available&&normal.m.summary.last.rank_available&&r.m.summary.last.rank==normal.m.summary.last.rank&&x.requested&&x.reuse_requested&&x.responses_ready&&!x.reuse_ready&&!x.reuse_withdrawn);
-   }else if(!r.m.finished){A374(resource(r));++mandatory;}
+   }else if(!r.m.finished){::fprintf(stderr,"App374 allocation refusal ordinal=%llu error=%u message=%s stop_error=%u stop_message=%s\n",(unsigned long long)ordinal,unsigned(r.problem.code),r.problem.message?r.problem.message:"",unsigned(r.m.search.search.stop_error.code),r.m.search.search.stop_error.message?r.m.search.search.stop_error.message:"");A374(resource(r));++mandatory;}
    ::printf("App374 allocator refusal=%llu ordinal=%llu baseline_allocations=%llu reuse_requested=%u fallback=%u\n",(unsigned long long)used,(unsigned long long)ordinal,(unsigned long long)n,unsigned(x.reuse_requested),unsigned(x.reuse_fallback));
    f.drain();return seen[index].requested;
  };
