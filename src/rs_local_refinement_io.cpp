@@ -184,6 +184,25 @@ bool fixed_valid(const metadata& value,const values& model,const epoch& cursor,c
      (!generated&&(r.generator_seed||r.generator_next_rng||r.generator_depth||r.generator_draws||r.generator_edits||
        r.constructions||r.duplicate_starts||r.seed_evaluations||r.required_groups)))
     return fail(err,errc::invalid_graph,r.ordinal,"refinement generator provenance is inconsistent");
+  // The checks above make each subtraction safe. LAST consumes one new call
+  // when the legacy prefix has ended; its actual contributions cannot also
+  // supply an earlier call's generator history.
+  const auto new_attempts=s.attempts-value.legacy_attempts;
+  const auto prior_new=new_attempts?new_attempts-1:0;
+  const auto prior_generated=s.generator_attempts-uint64_t(generated);
+  const auto prior_constructions=s.constructions-r.constructions;
+  const auto prior_duplicates=s.duplicate_starts-r.duplicate_starts;
+  const auto prior_evaluations=s.seed_evaluations-r.seed_evaluations;
+  const auto prior_draws=s.generator_draws-r.generator_draws;
+  const auto prior_edits=s.generator_edits-r.generator_edits;
+  const auto prior_work=s.work-r.work;
+  uint64_t prior_edit_limit{};
+  if(prior_generated>prior_new||prior_constructions>prior_generated||
+     prior_duplicates>prior_constructions||prior_evaluations>prior_constructions||
+     (!prior_generated&&(prior_draws||prior_edits))||prior_draws>prior_work||prior_edits>prior_work||
+     !checked_mul(prior_generated,uint64_t{64},prior_edit_limit)||prior_edits>prior_edit_limit||
+     (r.constructions&&!r.required_groups))
+    return fail(err,errc::invalid_graph,r.ordinal,"refinement generator provenance is inconsistent");
   if(generated&&(r.generator_next_rng!=r.generator_seed+uint64_t{0x9e3779b97f4a7c15ULL}*r.generator_draws||
       r.required_groups>model.leaves||(r.seed_ready&&(!r.constructions||!r.seed_evaluations))))
     return fail(err,errc::invalid_graph,r.ordinal,"refinement generated seed lacks complete provenance");
