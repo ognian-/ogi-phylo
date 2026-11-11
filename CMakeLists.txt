@@ -1870,3 +1870,8 @@ include(tests/science374/proposed-CMake.cmake)
 
 # Independent U342 primitive and five public consumer workflow originals.
 include(tests/u342_external_workflows/proposed-CMake.cmake)
+
+# Independent App375 legal starts, persistence and authored workspace originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app375/starts/proposed-CMake.cmake)
+endif()
