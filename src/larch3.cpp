@@ -605,7 +605,14 @@ bool local_refinement_literal(ckit::text_view text,rs_local_refinement_seed& out
     ++at;return true;
   };
   spaces();
-  if(keyword("current",7))seed.kind=rs_local_refinement_seed_kind::current;
+  if(keyword("independent",11)){
+    seed.kind=rs_local_refinement_seed_kind::independent;
+    if(!colon()||!decimal(seed.generator_seed))return false;
+  }else if(keyword("perturbed",9)){
+    seed.kind=rs_local_refinement_seed_kind::perturbed;
+    if(!colon()||!decimal(seed.generator_seed)||!colon()||!decimal(seed.generator_depth)||!seed.generator_depth||seed.generator_depth>64)
+      return err.code!=errc::none?false:fail(err,errc::malformed,at,"RS perturbed start depth must be1..64");
+  }else if(keyword("current",7))seed.kind=rs_local_refinement_seed_kind::current;
   else if(keyword("last",4))seed.kind=rs_local_refinement_seed_kind::last;
   else if(keyword("retained",8)){
     seed.kind=rs_local_refinement_seed_kind::root_selector;
@@ -621,7 +628,7 @@ bool local_refinement_literal(ckit::text_view text,rs_local_refinement_seed& out
       ++at;
     }
     seed.word=word?word->data():nullptr;
-  }else return fail(err,errc::malformed,at,"RS refinement CHOICE requires current, retained:K, decimal choice rows or last");
+  }else return fail(err,errc::malformed,at,"RS refinement CHOICE requires current, retained:K, choice rows, last, independent:SEED or perturbed:SEED:DEPTH");
   spaces();if(at!=end)return fail(err,errc::malformed,at,"unexpected text in RS refinement CHOICE");
   output=seed;return true;
 }
@@ -4605,7 +4612,9 @@ const char* local_refinement_seed_name(rs_local_refinement_seed_kind value) noex
   switch(value){case rs_local_refinement_seed_kind::current:return "current";
     case rs_local_refinement_seed_kind::root_selector:return "root_selector";
     case rs_local_refinement_seed_kind::complete_word:return "complete_word";
-    case rs_local_refinement_seed_kind::last:return "last";}
+    case rs_local_refinement_seed_kind::last:return "last";
+    case rs_local_refinement_seed_kind::independent:return "independent";
+    case rs_local_refinement_seed_kind::perturbed:return "perturbed";}
   return "current";
 }
 bool local_domain_budget_fields(FILE* output,const resident_rs_local_domain_report& report) noexcept {
@@ -4642,7 +4651,15 @@ bool local_refinement_summary_response(FILE* output,const char* name,const rs_lo
     {"last_seed_ready",last.seed_ready},{"last_prefix_ready",last.prefix_ready},{"last_prefix_completed",last.prefix_completed},
     {"last_member_count",last.member_count},{"last_choice_count",last.choice_count},
     {"last_endpoint_choice_count",last.endpoint_choice_count},{"last_seed_key_words",last.seed_key_words},
-    {"last_endpoint_key_words",last.endpoint_key_words}
+    {"last_endpoint_key_words",last.endpoint_key_words},
+    {"refinement_generator_attempts",summary.generator_attempts},{"refinement_constructions",summary.constructions},
+    {"refinement_duplicate_starts",summary.duplicate_starts},{"refinement_generator_draws",summary.generator_draws},
+    {"refinement_generator_edits",summary.generator_edits},{"refinement_seed_evaluations",summary.seed_evaluations},
+    {"last_generator_seed",last.generator_seed},{"last_generator_next_rng",last.generator_next_rng},
+    {"last_generator_depth",last.generator_depth},{"last_generator_draws",last.generator_draws},{"last_generator_edits",last.generator_edits},
+    {"last_constructions",last.constructions},{"last_duplicate_starts",last.duplicate_starts},
+    {"last_seed_evaluations",last.seed_evaluations},{"last_required_groups",last.required_groups},
+    {"last_structural_retention",last.structural_retention}
   };
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
 }
@@ -11185,7 +11202,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_local_domain_finish(OUT,NAME); share only its current whole verified carrier. rs_local_domain_drop(NAME); retire the local owner.\n"
         "rs_local_domain_checkpoint(NAME,PATH); completed-owner donor-free value/epoch/query archive with fresh source and reload verification. rs_local_domain_restore(NAME,PATH,EXTRA_P); carry failed restore persistence work relative to this same checkpoint, including across fresh processes.\n"
         "rs_local_domain_fork(NAME,\"PARENT\",ADDED_W,INHERITED_TRIALS,EXTRA_W,EXTRA_P); explicit inclusive child import of the complete immutable parent language/history/RNG/spent W/P; no ordinary-restore refill. ADDED_W is positive, INHERITED_TRIALS declares actual parent trials. EXTRA_W carries the actual unpublished parent acquisition prefix within the old parent W cap; EXTRA_P carries actual failed/import prefixes associated with this same parent.\n"
-        "rs_local_domain_refine(NAME,EXPECTED_REVISION,PORT,\"CHOICE\",NEIGHBORHOODS,SPR_ESCAPES,WORK); refine one current owned part with complete exact four-state NNI neighborhoods and bounded SPR escapes, no new locus/RNG credit. CHOICE is current, retained:K, port:partition:left:right;... or last; UINT64_MAX PORT selects the freshly rebound last endpoint only. Limits hold at 64 neighborhoods/3 escapes/2 endpoints/128 keys and cumulative 12672320 trials.\n"
+        "rs_local_domain_refine(NAME,EXPECTED_REVISION,PORT,\"CHOICE\",NEIGHBORHOODS,SPR_ESCAPES,WORK); refine one current owned part with complete exact four-state NNI neighborhoods and bounded SPR escapes, no acquisition locus/RNG credit. CHOICE also admits independent:SEED (required-clade atom agglomeration) and perturbed:SEED:DEPTH (legal NNI depth1..64), with separate RNG and best-plus-first-distinct retention. Legacy choices are current, retained:K, port:partition:left:right;... or last; UINT64_MAX PORT selects last only. Limits hold at64 neighborhoods/3 escapes/2 endpoints/128 keys and cumulative12672320 neighborhood plus generated-seed evaluations. See docs/RS-LOCAL-STARTS-V2.md.\n"
         "rs_local_domain_refine_status(NAME); current durable refinement aggregate and LAST only, with complete-word/key counts and all eight role budgets; historical coordinates require fresh native binding. Checkpoint v3 retains this bounded history and explicit fork lineage, not an unbounded log.\n"
         "rs_part_bank_carrier(OUT,BANK); name an immutable alias of the exact current BANK carrier, including after restore.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"

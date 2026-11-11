@@ -12,6 +12,7 @@
 #include "rs_local_contributor_search.hpp"
 #include "rs_local_refinement_search_internal.hpp"
 #include "rs_local_nni_response_internal.hpp"
+#include "rs_local_start_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
@@ -2225,6 +2226,27 @@ bool rs_local_refinement_detail::access::initialize(rs_local_spr& out,const rs_c
   return add(report.work,work,err)&&ready;
 }
 
+bool rs_local_refinement_detail::access::generate(rs_local_spr& prepared,rs_local_refinement_seed request,
+    const buffer<uint64_t>& basis_key,buffer<uint64_t>& generated_key,memory_budget& key_owner,rs_context_limits limits,
+    rs_local_refinement_record& record,uint64_t& used,bool& cancelled,error& err) noexcept {
+  used=0;cancelled=false;
+  if(!prepared.usable())return fail(err,errc::invalid_graph,0,"generated start needs a prepared local problem");
+  auto& s=*prepared.data_;rs_materialize_detail::tree next{*s.scratch};rs_local_start_detail::metrics made{};
+  const auto marks=s.protection.relevant?ogi::span<const uint8_t>{s.protection_marks.data(),s.protection_marks.size()}:ogi::span<const uint8_t>{};
+  const bool built=rs_local_start_detail::construct(s.tree,marks,request.kind,request.generator_seed,request.generator_depth,
+    next,*s.scratch,limits,made,err);
+  used=made.work;cancelled=made.cancelled;record.generator_next_rng=made.next_rng;record.generator_draws=made.draws;
+  record.generator_edits=made.edits;record.required_groups=made.required_groups;
+  if(!built)return false;
+  // The meter uses the original cumulative ceiling with the already spent
+  // constructor prefix, rather than granting the constructor a second budget.
+  meter cumulative{limits,used,cancelled,err};
+  if(!cumulative.take()||!generated_key.reserve(basis_key.size(),err)||
+     !s.adopt(next,rs_local_spr_limits{.kernel=limits},cumulative)||!s.key_into(generated_key,key_owner,cumulative))return false;
+  if(!cumulative.take())return false;
+  record.constructions=1;record.duplicate_starts=made.duplicate_basis;return true;
+}
+
 bool rs_local_refinement_detail::access::search(rs_local_spr& prepared,
     const rs_local_endpoint_detail::context_profile& profile,rs_local_refinement_limits limits,
     rs_local_contributor_detail::collection& result,rs_local_refinement_metrics& report,
@@ -2246,6 +2268,7 @@ bool rs_local_refinement_detail::access::search(rs_local_spr& prepared,
   buffer<uint64_t> key{result.memory_,true};buffer<nni::edge> edges{*s.scratch,true};
   rs_materialize_detail::tree next{*s.scratch};nni::responses response{*s.scratch};
   uint64_t constant_ua{};
+  bool seed_objective_pending=record.structural_retention;
   const auto copy_endpoint=[&](local::endpoint& out,ogi::span<const uint64_t> words,uint64_t total,uint64_t ua) noexcept {
     return out.assign(words,{members.data(),members.size()},total,ua,numerical,spent,cancelled,err);
   };
@@ -2261,7 +2284,21 @@ bool rs_local_refinement_detail::access::search(rs_local_spr& prepared,
       if(same)return (saved[i].contextual_total==total&&saved[i].contextual_ua==ua)||
         fail(err,errc::invalid_graph,i,"RS refinement duplicate key has contradictory objectives");
     }
-    if(count==limits.retain&&total>=saved[count-1].contextual_total)return true;
+    if(record.structural_retention){
+      // Keep the strict-first best and the first complete distinct structure,
+      // irrespective of that representative's score. No score-only eviction.
+      if(count&&total<saved[0].contextual_total){
+        local::endpoint replacement{result.memory_};
+        if(!copy_endpoint(replacement,{key.data(),key.size()},total,ua))return false;
+        if(count==1&&limits.retain==2){
+          if(!copy_endpoint(saved[1],{saved[0].words.data(),saved[0].words.size()},
+              saved[0].contextual_total,saved[0].contextual_ua))return false;
+          ++count;
+        }
+        exchange(saved[0],replacement);return true;
+      }
+      if(count==limits.retain)return true;
+    }else if(count==limits.retain&&total>=saved[count-1].contextual_total)return true;
     local::endpoint replacement{result.memory_};if(!copy_endpoint(replacement,{key.data(),key.size()},total,ua))return false;
     const auto at=count<limits.retain?count++:count-1;exchange(saved[at],replacement);
     if(count==2&&saved[1].contextual_total<saved[0].contextual_total)exchange(saved[0],saved[1]);
@@ -2271,6 +2308,11 @@ bool rs_local_refinement_detail::access::search(rs_local_spr& prepared,
     const nni::patterns patterns{s.pattern_map(),s.metrics.patterns.enabled,s.metrics.classes,s.metrics.patterns.constant_total,constant_ua};
     nni::metrics scored{};const bool done=response.evaluate(*source,s.context,profile,s.tree,patterns,selected,remaining(),scored,err);
     cancelled|=scored.cancelled;
+    // Actual complete objective prefixes survive a later terminal/key stop.
+    if(seed_objective_pending){
+      seed_objective_pending=false;
+      if(scored.classes_completed==s.metrics.classes)++record.seed_evaluations;
+    }
     return add(spent,scored.work,err)&&add(report.node_class_cells,scored.node_class_cells,err)&&
       add(report.edge_class_cells,scored.edge_class_cells,err)&&add(report.tiles,scored.tiles,err)&&
       add(record.candidates_scored,scored.candidates_completed,err)&&done;
@@ -2286,12 +2328,13 @@ bool rs_local_refinement_detail::access::search(rs_local_spr& prepared,
       cost_row attached{};for(unsigned a=0;a<4;++a)attached.cost[a]=row.attached[a];uint64_t t{},u{};
       if(!close_dual(attached,*fixed,*free,t,u,work)||t!=row.weighted_contribution||!add(constant_ua,u,err))return false;
     }
+    if(record.structural_retention&&!limits.max_trials)return fail(err,errc::resource_limit,0,"generated seed trial admission exhausted");
     if(!evaluate({})||!s.key_into(key,result.memory_,work))return false;
     current_total=response.identity_total();current_ua=response.identity_ua();
     if(!retain(current_total,current_ua))return false;
     initialized=true;record.seed_ready=true;record.seed_total=current_total;record.seed_ua=current_ua;record.prefix_ready=true;
     while(record.nni_attempted+record.spr_attempted<limits.max_neighborhoods){
-      if(record.candidates_scored>=limits.max_trials){record.stop=rs_local_refinement_stop::trial_limit;break;}
+      if(record.candidates_scored+record.seed_evaluations>=limits.max_trials){record.stop=rs_local_refinement_stop::trial_limit;break;}
       uint64_t chosen_cut=none,chosen_target=none,best=current_total,best_ua=current_ua;
       bool strict{};
       if(!spr_next){
@@ -2303,7 +2346,7 @@ bool rs_local_refinement_detail::access::search(rs_local_spr& prepared,
           s.scratch->note_copy(sizeof(nni::edge));
         }
         uint64_t candidates{};if(!checked_mul(edges.size(),2,candidates))return fail(err,errc::overflow,0,"RS NNI candidate extent overflows");
-        if(candidates>limits.max_trials-record.candidates_scored){record.stop=rs_local_refinement_stop::trial_limit;break;}
+        if(candidates>limits.max_trials-record.candidates_scored-record.seed_evaluations){record.stop=rs_local_refinement_stop::trial_limit;break;}
         if(!evaluate({edges.data(),edges.size()}))return false;
         if(response.identity_total()!=current_total||response.identity_ua()!=current_ua)
           return fail(err,errc::invalid_graph,0,"RS NNI identity dual objective changed");
@@ -2340,7 +2383,7 @@ bool rs_local_refinement_detail::access::search(rs_local_spr& prepared,
         if(record.spr_attempted>=limits.max_spr_escapes){record.stop=rs_local_refinement_stop::spr_limit;break;}
         ++record.spr_attempted;s.nni_mode=false;
         if(!s.rebuild_protection(work))return false;
-        auto policy=rs_local_spr_limits{.kernel=remaining()};policy.cut_batch=8;policy.max_trials=limits.max_trials-record.candidates_scored;
+        auto policy=rs_local_spr_limits{.kernel=remaining()};policy.cut_batch=8;policy.max_trials=limits.max_trials-record.candidates_scored-record.seed_evaluations;
         rs_local_spr_metrics scanned{};bool trials{};uint64_t actual_trials{};
         const bool swept=s.scan(policy,best,chosen_cut,chosen_target,scanned,err,&trials,nullptr,&actual_trials);
         cancelled|=scanned.cancelled;

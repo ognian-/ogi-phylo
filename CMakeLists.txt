@@ -86,7 +86,7 @@ target_sources(ogi_phylo PRIVATE src/rs_local_contributor.cpp src/rs_local_contr
   src/rs_local_contributor_domain.cpp src/rs_local_contributor_staging.cpp
   src/rs_local_experiment.cpp src/rs_local_contributor_query.cpp
   src/rs_local_contributor_query_io.cpp src/rs_local_contributor_archive.cpp)
-target_sources(ogi_phylo PRIVATE src/rs_local_nni_response.cpp src/rs_local_refinement.cpp
+target_sources(ogi_phylo PRIVATE src/rs_local_nni_response.cpp src/rs_local_start.cpp src/rs_local_refinement.cpp
   src/rs_local_refinement_io.cpp src/rs_local_fork.cpp src/rs_local_contributor_stage.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_endpoint_decode_internal.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_fold_clone.cpp src/rs_local_spr_session.cpp src/rs_local_spr_session_io.cpp)

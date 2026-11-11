@@ -270,6 +270,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
   for(uint64_t attempted=0;!failed&&attempted<maximum&&s.cursor.rows.size()<s.cursor.policy.max_loci;++attempted){
     uint64_t trial_spent=s.cursor.moves;
     if(s.refinement.trials_known&&(!checked_add(s.refinement.acquisition_trials,s.refinement.summary.candidates_scored,trial_spent)||
+       !checked_add(trial_spent,s.refinement.summary.seed_evaluations,trial_spent)||
        trial_spent>s.cursor.policy.search.local.max_trials)){
       fail(err,errc::invalid_graph,0,"local domain complete-prefix trial history is invalid");failed=true;break;}
     if(trial_spent>=s.cursor.policy.search.local.max_trials){s.progress.stop=rs_locus_trajectory_stop::trial_limit;break;}
@@ -379,7 +380,8 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       if(!absorb(detail.search.work))return false;
       if(s.refinement.trials_known){uint64_t after{};
         if(!checked_add(s.refinement.acquisition_trials,endpoints.actual_trials(),after)||
-           after>s.cursor.policy.search.local.max_trials-s.refinement.summary.candidates_scored)
+           s.refinement.summary.seed_evaluations>s.cursor.policy.search.local.max_trials-s.refinement.summary.candidates_scored||
+           after>s.cursor.policy.search.local.max_trials-s.refinement.summary.candidates_scored-s.refinement.summary.seed_evaluations)
           return fail(err,errc::invalid_graph,0,"local domain actual trial prefix exceeds its held ceiling");
         // This one held terminal store journals already executed trials even
         // when the numerical call returned cancellation. It is not another

@@ -6,11 +6,12 @@ enum class rs_local_refinement_outcome : uint8_t {unavailable,complete,retained_
 enum class rs_local_refinement_stop : uint8_t {
   none,nni_plateau,spr_plateau,no_eligible,neighborhood_limit,spr_limit,trial_limit,work_limit,key_limit,cancelled,invalid
 };
-enum class rs_local_refinement_seed_kind : uint8_t {current,root_selector,complete_word,last};
+enum class rs_local_refinement_seed_kind : uint8_t {current,root_selector,complete_word,last,independent,perturbed};
 struct rs_local_refinement_seed {
   rs_local_refinement_seed_kind kind{rs_local_refinement_seed_kind::current};
   uint64_t root_selector{};
   const rs_conditional_chart_choice* word{};size_t word_count{};
+  uint64_t generator_seed{},generator_depth{};
 };
 struct rs_local_refinement_limits {
   rs_context_limits kernel{.tile_classes=64};
@@ -34,10 +35,14 @@ struct rs_local_refinement_record {
   uint64_t seed_identity{};
   bool finished{},adopted{},cancelled{},nni_plateau{},spr_plateau{},seed_ready{},prefix_ready{},prefix_completed{};
   uint64_t member_count{},choice_count{},endpoint_choice_count{},seed_key_words{},endpoint_key_words{};
+  uint64_t generator_seed{},generator_next_rng{},generator_depth{},generator_draws{},generator_edits{};
+  uint64_t constructions{},duplicate_starts{},seed_evaluations{},required_groups{};
+  bool structural_retention{};
 };
 struct rs_local_refinement_summary {
   uint64_t attempts{},finished{},failures{},adoptions{},work{},nni_attempted{},nni_completed{},spr_attempted{},spr_completed{};
   uint64_t candidates_scored{},accepted_steps{},new_contexts{},retired_ports{},retired_contexts{};
+  uint64_t generator_attempts{},constructions{},duplicate_starts{},generator_draws{},generator_edits{},seed_evaluations{};
   rs_local_refinement_record last{};
 };
 struct rs_local_refinement_metrics {

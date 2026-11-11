@@ -24,9 +24,13 @@ bool rs_local_domain::fork_checkpoint(const char* path,rs_local_fork_request req
      !checked_add(parent_P.spent,18,Pspent)||Pspent>parent_P.limit||!checked_add(extra_persistence_work,18,joint))
     return fail(err,errc::resource_limit,0,"local fork grant or inclusive import allowance is unavailable");
   uint64_t lower=s.cursor.moves;
-  if(lineage.trials_known){if(!checked_add(lineage.acquisition_trials,lineage.summary.candidates_scored,lower))
+  if(lineage.trials_known){if(!checked_add(lineage.acquisition_trials,lineage.summary.candidates_scored,lower)||
+      !checked_add(lower,lineage.summary.seed_evaluations,lower))
       return fail(err,errc::overflow,0,"local fork known trial total overflows");}
-  if(request.inherited_actual_trials<lower||request.inherited_actual_trials<lineage.summary.candidates_scored)
+  uint64_t refined{};
+  if(!checked_add(lineage.summary.candidates_scored,lineage.summary.seed_evaluations,refined))
+    return fail(err,errc::overflow,0,"local fork refinement trial total overflows");
+  if(request.inherited_actual_trials<lower||request.inherited_actual_trials<refined)
     return fail(err,errc::invalid_graph,0,"local fork inherited actual trials omit saved work");
   const auto saved_P=parent_P.spent-extra_persistence_work;
   const rs_local_fork_record record{s.imported_archive_bytes,s.imported_archive_checksum,parent_W.limit,parent_W.spent,
@@ -35,7 +39,7 @@ bool rs_local_domain::fork_checkpoint(const char* path,rs_local_fork_request req
   // Everything that can fail has completed. These18 literal scalar
   // publications are inside the SAME import call and cumulative P allowance.
   lineage.fork=record;lineage.fork_present=true;lineage.trials_known=true;
-  lineage.acquisition_trials=request.inherited_actual_trials-lineage.summary.candidates_scored;
+  lineage.acquisition_trials=request.inherited_actual_trials-refined;
   s.cursor.acquisition.limit=Wlimit;s.cursor.acquisition.spent=Wspent;s.cursor.persistence.spent=Pspent;
   extra_persistence_work=joint;
   budgets.controller->note_copy(sizeof(record)+2*sizeof(bool)+3*sizeof(uint64_t));

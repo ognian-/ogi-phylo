@@ -10,5 +10,8 @@ struct access {
   static bool search(rs_local_spr&,const rs_local_endpoint_detail::context_profile&,
       rs_local_refinement_limits,rs_local_contributor_detail::collection&,
       rs_local_refinement_metrics&,rs_local_refinement_record&,error&) noexcept;
+  static bool generate(rs_local_spr&,rs_local_refinement_seed,const buffer<uint64_t>& basis_key,
+      buffer<uint64_t>& generated_key,memory_budget&,rs_context_limits,
+      rs_local_refinement_record&,uint64_t& work,bool& cancelled,error&) noexcept;
 };
 }

@@ -109,7 +109,12 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
   expose();
   if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision){
     report.stale=true;fail(err,errc::invalid_graph,expected.revision,"refinement basis is foreign or stale");return rs_local_refinement_outcome::unavailable;}
-  if(!policy_valid(requested,err)||uint64_t(requested_seed.kind)>3||(!requested_seed.word&&requested_seed.word_count)||
+  const bool generated=requested_seed.kind==rs_local_refinement_seed_kind::independent||requested_seed.kind==rs_local_refinement_seed_kind::perturbed;
+  if(!policy_valid(requested,err)||uint64_t(requested_seed.kind)>5||(!requested_seed.word&&requested_seed.word_count)||
+     (generated&&(requested_seed.word||requested_seed.word_count||requested_seed.root_selector))||
+     (!generated&&(requested_seed.generator_seed||requested_seed.generator_depth))||
+     (requested_seed.kind==rs_local_refinement_seed_kind::independent&&requested_seed.generator_depth)||
+     (requested_seed.kind==rs_local_refinement_seed_kind::perturbed&&(!requested_seed.generator_depth||requested_seed.generator_depth>64))||
      !history.trials_known||!s.verification.completed||s.budgets.context->current()||s.budgets.local_owner->current()){
     if(err.code==errc::none)fail(err,errc::invalid_graph,0,"refinement requires known trials and exclusive local roles");
     return rs_local_refinement_outcome::unavailable;}
@@ -125,8 +130,11 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
   if(history.bound)narrow(policy,history.policy);
   if(!policy_valid(policy,err))return rs_local_refinement_outcome::unavailable;
   if(policy.kernel.max_classes<s.model.classes)return fail(err,errc::resource_limit,0,"refinement class ceiling does not cover its source"),rs_local_refinement_outcome::unavailable;
-  uint64_t joint{};if(!checked_add(history.acquisition_trials,history.summary.candidates_scored,joint)||joint>12672320)
+  uint64_t joint{};if(!checked_add(history.acquisition_trials,history.summary.candidates_scored,joint)||
+     !checked_add(joint,history.summary.seed_evaluations,joint)||joint>12672320)
     return fail(err,errc::invalid_graph,0,"refinement joint trial history is invalid"),rs_local_refinement_outcome::unavailable;
+  if(generated&&joint==12672320)
+    return fail(err,errc::resource_limit,joint,"refinement generated seed has no joint trial allowance"),rs_local_refinement_outcome::unavailable;
   const local::refinement_call_budget call{s.cursor.acquisition.spent,s.cursor.remaining(local::work_role::acquisition,policy.kernel.work.max_work),
     policy.kernel.max_classes,policy.kernel.tile_classes};
   if(call.operation_limit<local::refinement_terminal_cells+8||history.summary.attempts==local::none||history.summary.work>local::none-call.operation_limit)
@@ -157,6 +165,8 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
   rs_local_refinement_record record{};record.ordinal=history.summary.attempts+1;record.input_revision=record.result_revision=s.model.revision;
   record.part=root<s.model.ports.size()?root:local::none;record.before_work=call.entry_spent;record.before_total=record.after_total=s.verification.score;
   record.before_ua=record.after_ua=s.verification.ua_score;record.seed_kind=requested_seed.kind;
+  record.generator_seed=record.generator_next_rng=requested_seed.generator_seed;record.generator_depth=requested_seed.generator_depth;
+  record.structural_retention=generated;
   record.seed_identity=requested_seed.kind==rs_local_refinement_seed_kind::root_selector?requested_seed.root_selector:
     requested_seed.kind==rs_local_refinement_seed_kind::last?prior_last.ordinal:0;
   // Binding/narrowing is eight real variable metadata cells, separate from
@@ -270,6 +280,13 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
        !checked_mul(payload.members.size(),2,n)||!n||!rs_local_endpoint_detail::decode_work_bound(n-1,payload.members.size(),decode,err)||
        !checked_mul(n-1,16,Kcheck)||!add(Kcheck,ports_sixteen,err)||!add(Kcheck,32,err)||!add(Kcheck,decode,err)||!add(Rword,Kcheck,err)||
        !add(R,Rword,err)||!add(R,gates,err))return err.code!=errc::none?false:fail(err,errc::overflow,0,"refinement finite publication headroom overflows");
+    if(generated){
+      buffer<uint64_t> generated_key{*s.budgets.controller,true};uint64_t used{};bool stopped{};
+      const bool made=rs_local_refinement_detail::access::generate(problem,requested_seed,payload.seed_key,generated_key,
+        *s.budgets.controller,remaining(R),record,used,stopped,err);
+      report.cancelled|=stopped;if(!absorb(used,report.preparation_work)||!made)return false;
+      payload.seed_key=static_cast<buffer<uint64_t>&&>(generated_key);
+    }
     local::collection endpoints{*s.budgets.controller};auto search=policy;search.kernel=remaining(R);search.max_trials=minimum(policy.max_trials,12672320-joint);
     const bool searched=rs_local_refinement_detail::access::search(problem,profile,search,endpoints,report,record,err);
     const auto search_work=report.search_work;uint64_t search_charged{};
@@ -345,7 +362,7 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
   if(!record.prefix_ready)payload.endpoint_key.clear();
   record.member_count=payload.members.size();record.choice_count=payload.seed_word.size();record.endpoint_choice_count=payload.endpoint_word.size();
   record.seed_key_words=payload.seed_key.size();record.endpoint_key_words=payload.endpoint_key.size();
-  // Admission has kept these58 stores inside the same call even on failure.
+  // Admission has kept all74 terminal stores inside the same call even on failure.
   if(!s.cursor.absorb(local::work_role::acquisition,local::refinement_terminal_cells,err))return rs_local_refinement_outcome::unavailable;
   report.control_work+=local::refinement_terminal_cells;
   record.after_work=s.cursor.acquisition.spent;record.work=record.after_work-call.entry_spent;
@@ -353,6 +370,8 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
   summary.work+=record.work;summary.nni_attempted+=record.nni_attempted;summary.nni_completed+=record.nni_completed;
   summary.spr_attempted+=record.spr_attempted;summary.spr_completed+=record.spr_completed;summary.candidates_scored+=record.candidates_scored;
   summary.accepted_steps+=record.accepted_nni+record.accepted_spr;summary.new_contexts+=record.finished?record.new_contexts:0;
+  summary.generator_attempts+=generated;summary.constructions+=record.constructions;summary.duplicate_starts+=record.duplicate_starts;
+  summary.generator_draws+=record.generator_draws;summary.generator_edits+=record.generator_edits;summary.seed_evaluations+=record.seed_evaluations;
   summary.retired_ports+=record.finished?record.retired_ports:0;summary.retired_contexts+=record.finished?record.retired_contexts:0;summary.last=record;
   exchange(history.members,payload.members);exchange(history.seed_word,payload.seed_word);exchange(history.endpoint_word,payload.endpoint_word);
   exchange(history.seed_key,payload.seed_key);exchange(history.endpoint_key,payload.endpoint_key);

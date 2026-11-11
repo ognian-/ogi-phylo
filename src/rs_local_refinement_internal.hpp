@@ -4,10 +4,12 @@
 
 namespace ogi_phylo::rs_local_contributor_detail {
 struct query_state;
-inline constexpr uint64_t refinement_terminal_cells=58,refinement_fixed_cells=84;
+inline constexpr uint64_t refinement_legacy_terminal_cells=58,refinement_legacy_fixed_cells=84;
+inline constexpr uint64_t refinement_terminal_cells=74,refinement_fixed_cells=101;
 struct refinement_state {
   bool trials_known{true},fork_present{},bound{};
   uint64_t acquisition_trials{};
+  uint64_t legacy_attempts{};
   rs_local_fork_record fork{};rs_local_refinement_limits policy{};
   rs_local_refinement_summary summary{};
   buffer<uint64_t> members,seed_key,endpoint_key;
