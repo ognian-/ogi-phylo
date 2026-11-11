@@ -1,0 +1,22 @@
+{
+  "scope":"SAME_OWNER_GENERATED_START_ENRICHMENT_QUERY_AND_FRESH_RESTORE_WITH_LITERAL_CONTROL",
+  "source_first":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign343-larch375.0ox6sn5f/all-four-source-first.json","sha256":"cefa600676864918b84300147bcdbe3dc9d7a85c607a97055daf6b56c7ca895f"},
+  "production_W_commit":"d6bcc7a0a6aa127075bdc70441dc9e7224e802cf",
+  "parent_archive":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign342-larch374.hbfifwy8/science374-rec1/science1/restore/final.local","bytes":20835164,"sha256":"aed14d757b299613913344440c2d203a35209c64c385ce07e7f27445239c1162"},
+  "parent_pb":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign342-larch374.hbfifwy8/science374-rec1/science1/restore/final.pb","bytes":6658149,"sha256":"ca43881715368523e273387f9235a8b873b44dda8b61edcad5bb117ca13eff4f"},
+  "public_metadata":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign343-larch375.0ox6sn5f/Science375-parent-public-metadata.json","sha256":"6bdfe693797a9130a92ef8cf0e3686ba99086ad5875f9db128f99426d44f1e31"},
+  "initial_TOTAL":59882,"initial_UA":2,"target_TOTAL":59699,"initial_gap":183,
+  "initial_revision":5,"initial_values":162,"mandatory_ports":79,"part_size_range_inclusive":[103,300],"initial_loci":1,"acquisition_RNG":5232703935550177304,
+  "W_limit":560000000000,"W_spent":101965575568,"P_limit":600000000000,"P_spent":172831905247,
+  "acquisition_actual_trials":1802004,"refinement_candidates_scored":162486,"refinement_seed_evaluations":0,"joint_actual_trials":1964490,"joint_trial_ceiling":12672320,
+  "refinement_policy":[59999526579,1000000,64,64,3,10870316,2],
+  "pilot_initial_part":63,"pilot_members":209,"pilot_first_kind":"perturbed NNI","pilot_first_depth":16,"pilot_second_kind":"independent required-clade atoms",
+  "pilot_policy":"Sequential same owner; matched only if actual whole/member/protection context and effective limits remain equal; never old acquisition SPR comparison",
+  "max_refine_requests_per_arm":12,"max_productive_LAST_requests_per_arm":4,"distinct_generated_topology_goal":8,
+  "maximum_inclusive_window_seconds":18000,"normal_restore_caller_initial_extra_P":0,
+  "original_MAT":{"path":"/home/ogi-agent/matsen/larch/data/startmat/startmat_no_ancestral.pb.gz","sha256":"b4386d3063f60acbc3f9671f0c26dea8238af3b30deab0459f8e7999d3d6341c"},
+  "original_reference":{"path":"/home/ogi-agent/matsen/larch/data/startmat/refseq.txt.gz","sha256":"7967bb554ba007ae65589f1f16a8f59dbd154c8b15b8439ef96576ae76a00073"},
+  "observations":{"logical_leaves":33039,"original_sites":29903,"positive_weighted_classes":14966,"leaf_site_masks":987965217},
+  "excluded":"No refork/refill/reset/new domain/trial allowance/acquisition RNG movement; no old577 union or unchanged closed-language query repeat",
+  "credit":"Original source proposal only. No native scientific/scorer execution, result, timing, plateau, optimum, target attainment or campaign credit"
+}

@@ -1875,3 +1875,6 @@ include(tests/u342_external_workflows/proposed-CMake.cmake)
 if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   include(tests/app375/starts/proposed-CMake.cmake)
 endif()
+
+# Explicit Root-only generated-start full-data client; no default execution.
+include(tests/science375/proposed-CMake.cmake)
