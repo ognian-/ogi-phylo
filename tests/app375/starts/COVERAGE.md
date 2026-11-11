@@ -31,13 +31,21 @@ inside/outside state composition is checked. The generated seed word is verified
 as the original basis word on each fresh single-word language; it is not relabeled
 as the generated key. Every actually retained whole candidate is independently
 materialized through the public builder, checked for legality and fully scored.
+NNI-only endpoints are checked against every strict minimum-TOTAL tie path on
+the legal canonical state graph, with exact completed-neighborhood/accepted-step
+counts and each endpoint's own UA. No reconstructed host-ID tie is imposed.
+The two existing fresh seed0 replay calls also compare the audited canonical
+descent endpoint, TOTAL/UA and accepted/completed NNI counts with one another.
 
 Sixteen explicit independent seeds establish replay and genuine legal diversity
 without an exact producer-derived hit count. The first genuine seed is then
 repeated twice on one neutral owner: both constructions remain genuine relative
 to the unchanged carrier basis even though the second key already exists in
-history. A new worse seed retained beside its improving best and a distinct
-neutral representative are required. Fully protected controls have one legal
+history. New legal worse and neutral nonbest representatives absent from the
+actual pre-call language are required; inherited values earn no new retention
+credit. Endpoint membership,1..2 capacity and unordered distinctness remain,
+while seed membership is required when it remains best or the legal key is
+forced. Fully protected controls have one legal
 topology, zero genuine construction and bound1/empty-edge zero draws, unchanged
 seed state, including reversed basis serialization. NNI depths1,3,64 are checked
 as actual edits where edges exist; a depth64 protected control reports actual0.
@@ -83,6 +91,10 @@ The workspace parent performs actual typed and authored `independent:SEED` and
 `perturbed:SEED:DEPTH` calls, compares keys and public fields with a same-input
 native control, exercises all16 new summary outputs, malformed complete-decimal
 coordinates/arity/depths, stale revision and workspace-local owner checks, saves
-history and replays LAST after fresh provider restore. Scientific scores still
+history and replays LAST after fresh provider restore. Positive parents now
+retain an honestly admitted CURRENT prerequisite and its actual W/candidates/
+history, assert known-trial v3 framing, and capture that exact revision before
+all three routes. Untouched v2 restore remains an explicit unknown-trials
+refinement-refusal control with public error diagnostics. Scientific scores still
 come from the independent literal oracle. The three parents establish no
 biological gain, timing win, global optimum, convergence or release qualification.
