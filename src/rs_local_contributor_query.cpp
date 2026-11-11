@@ -199,15 +199,28 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
         report.search=begun.session;
         searched=absorb(begun.session.work,report.search_work)&&ready;
         if(searched&&!report.search.search.completed&&policy.max_prefixes){
-          const auto before=report.search.work;
-          const bool advanced=session.advance(policy.max_prefixes,report.search,err,cancellation);
-          if(report.search.work<before){fail(err,errc::overflow,0,"local query search WORK moved backwards");searched=false;}
-          else{
-            // A false advance may still expose the engine's recorded retained
-            // resource stop. Debit its complete actual prefix before deciding
-            // whether that specific incumbent can finish the owner transaction.
-            const bool charged=absorb(report.search.work-before,report.search_work);
-            searched=charged&&(advanced||retained_budget_stop(report.search,err));
+          if(report.search.phase==rs_chart_session_phase::paused){
+            const auto before=report.search.work;
+            const bool advanced=session.advance(policy.max_prefixes,report.search,err,cancellation);
+            if(report.search.work<before){fail(err,errc::overflow,0,"local query search WORK moved backwards");searched=false;}
+            else{
+              // A false advance may still expose the engine's recorded retained
+              // resource stop. Debit its complete actual prefix before deciding
+              // whether that specific incumbent can finish the owner transaction.
+              const bool charged=absorb(report.search.work-before,report.search_work);
+              searched=charged&&(advanced||retained_budget_stop(report.search,err));
+            }
+          }else{
+            // Begin may retain a verified seed after a resource stop in setup.
+            // It has already charged its actual prefix and is not advanceable.
+            // Keep the same complete-LB/incumbent gate as a stopped advance;
+            // otherwise expose the original setup cause, never a phase error.
+            const auto problem=report.search.search.stop_error;
+            searched=retained_budget_stop(report.search,problem);
+            if(!searched){
+              if(problem.code!=errc::none)err=problem;
+              else fail(err,errc::invalid_graph,0,"local query incomplete begin has no paused cursor or retained stop");
+            }
           }
         }
         report.cancelled|=report.search.search.cancelled||cancellation.stop_requested();

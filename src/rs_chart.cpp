@@ -4191,7 +4191,10 @@ bool prepare_search(search*& out,version& v,const load_options& primary,memory_b
     p.phase=rs_chart_session_phase::paused;
     if(lower==r.upper_bound)complete(*s,rs_chart_optimize_stop::root_bound);
     else{prefix_state state{query};
-    if(!prefix(v,nullptr,0,state,work)||state.complete)return fail(err,errc::invalid_graph,0,"conditional open root has no active port");
+      // A failed allocation/WORK gate in prefix owns its first diagnostic.
+      // Only a successfully evaluated closed prefix contradicts an open LB.
+      if(!prefix(v,nullptr,0,state,work))return false;
+      if(state.complete)return fail(err,errc::invalid_graph,0,"conditional open root has no active port");
       if(!s->frames.push({state.next,none,0,0,true,true},err))return false;
       query.note_copy(sizeof(frame));
       p.next_rank=0;
