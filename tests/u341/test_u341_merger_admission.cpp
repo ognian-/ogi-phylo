@@ -254,7 +254,27 @@ template<class Report,class Call> void adjacent_status(const char* name,Call cal
   for(auto c:after.guard)CHECK(c==0xd4);
   for(auto c:before.guard)CHECK(c==0x49);
 }
-void cursor_controls(L::workspace& w,L::merger_handle h,memory_budget& main,const graph& held){
+template<class Progress> void automatic_progress_diagnostic(const char* name,const Progress& p){
+  fprintf(stderr,"  %s initialized=%d terminal=%d failed=%d pending_resume=%d next_iteration=%llu attempted_iterations=%llu completed_iterations=%llu patience_triggered=%d iteration_limit_reached=%d idle_iterations=%llu mutation_revision=%llu public_add_attempts=%llu\n",
+    name,int(p.initialized),int(p.terminal),int(p.failed),int(p.pending_resume),
+    static_cast<unsigned long long>(p.next_iteration),static_cast<unsigned long long>(p.attempted_iterations),
+    static_cast<unsigned long long>(p.completed_iterations),int(p.patience_triggered),int(p.iteration_limit_reached),
+    static_cast<unsigned long long>(p.idle_iterations),static_cast<unsigned long long>(p.mutation_revision),
+    static_cast<unsigned long long>(p.public_add_attempts));
+}
+template<class Progress> void automatic_continuation_diagnostic(const char* name,storage_backend backend,
+    const L::resident_merger_auto_chunk_report& r,const Progress& previous,const error& e){
+  const char* storage=backend==storage_backend::chain?"chain":backend==storage_backend::cdra?"cdra":"other";
+  fprintf(stderr,"Utility341 %s backend=%s actual_err=%u problem=%u problem_offset=%llu admitted=%d completed=%d cancelled=%d chunk_limit_reached=%d run_completed=%d resumed_previous=%d start=%llu first_iteration=%llu count=%llu total_iterations=%llu\n",
+    name,storage,unsigned(e.code),unsigned(r.problem),static_cast<unsigned long long>(r.problem_offset),
+    int(r.admitted),int(r.completed),int(r.cancelled),int(r.chunk_limit_reached),int(r.run_completed),int(r.resumed_previous),
+    static_cast<unsigned long long>(r.start),static_cast<unsigned long long>(r.first_iteration),
+    static_cast<unsigned long long>(r.count),static_cast<unsigned long long>(r.operation.total_iterations));
+  automatic_progress_diagnostic("previous",previous);
+  automatic_progress_diagnostic("before",r.before);
+  automatic_progress_diagnostic("after",r.after);
+}
+void cursor_controls(L::workspace& w,L::merger_handle h,memory_budget& main,const graph& held,storage_backend backend){
   error e{};auto random=random_policy();L::random_run_state caller_random{};L::resident_merger_random_chunk_report rr{};
   REQUIRE(w.collect_merger_random_chunk(h,12,random,caller_random,rr,e));
   CHECK(rr.admitted&&rr.completed&&rr.after.next_iteration==1&&!rr.after.terminal);
@@ -287,7 +307,15 @@ void cursor_controls(L::workspace& w,L::merger_handle h,memory_budget& main,cons
   CHECK(ar.admitted&&ar.completed&&ar.after.next_iteration==1);
   const auto auto_previous=caller_auto.progress;
   REQUIRE(w.collect_merger_auto_chunk(h,48,1,caller_auto.operation,caller_auto,ar,e));
-  CHECK(ar.resumed_previous&&ar.first_iteration==1&&ar.before.next_iteration==auto_previous.next_iteration&&ar.after.next_iteration==2);
+  // Automatic resume denotes pending sampled-tree carry, not just a saved cursor.
+  // The literal zero-mutation fixture and negative delta ceiling leave no carry.
+  if(!(ar.resumed_previous==ar.before.pending_resume&&ar.before.pending_resume==auto_previous.pending_resume&&
+      !ar.before.pending_resume&&!ar.after.pending_resume&&ar.first_iteration==1&&
+      ar.before.next_iteration==auto_previous.next_iteration&&ar.before.next_iteration==1&&ar.after.next_iteration==2))
+    automatic_continuation_diagnostic("automatic caller continuation",backend,ar,auto_previous,e);
+  CHECK(ar.resumed_previous==ar.before.pending_resume&&ar.before.pending_resume==auto_previous.pending_resume&&
+    !ar.before.pending_resume&&!ar.after.pending_resume&&ar.first_iteration==1&&
+    ar.before.next_iteration==auto_previous.next_iteration&&ar.before.next_iteration==1&&ar.after.next_iteration==2);
   ar.operation=automatic;REQUIRE(w.begin_merger_automatic(h,60,1,ar.operation,ar,e));
   CHECK(ar.admitted&&ar.completed&&ar.after.next_iteration==1&&ar.count==1&&ar.operation.total_iterations==3);
   L::resident_merger_optimize_status_report as{},as_after{};REQUIRE(w.inspect_merger_automatic(h,as,e));
@@ -297,7 +325,16 @@ void cursor_controls(L::workspace& w,L::merger_handle h,memory_budget& main,cons
   REQUIRE(w.inspect_merger_automatic(as.handle,as,e));CHECK(same_progress(saved_auto,as.state)&&same(before_auto_status,observe(main)));
   CHECK(!w.step_merger_automatic(h,0,ar,e)&&!ar.admitted);
   REQUIRE(w.inspect_merger_automatic(h,as_after,e));CHECK(same_progress(saved_auto,as_after.state));
-  REQUIRE(w.step_merger_automatic(h,1,ar,e));CHECK(ar.completed&&ar.resumed_previous&&ar.after.next_iteration==2&&literal_tree(held));
+  REQUIRE(w.step_merger_automatic(h,1,ar,e));
+  if(!(ar.completed&&ar.resumed_previous==ar.before.pending_resume&&ar.before.pending_resume==saved_auto.progress.pending_resume&&
+      !ar.before.pending_resume&&!ar.after.pending_resume&&ar.first_iteration==1&&
+      ar.before.next_iteration==saved_auto.progress.next_iteration&&ar.before.next_iteration==1&&
+      ar.after.next_iteration==2&&literal_tree(held)))
+    automatic_continuation_diagnostic("automatic owned step continuation",backend,ar,saved_auto.progress,e);
+  CHECK(ar.completed&&ar.resumed_previous==ar.before.pending_resume&&ar.before.pending_resume==saved_auto.progress.pending_resume&&
+    !ar.before.pending_resume&&!ar.after.pending_resume&&ar.first_iteration==1&&
+    ar.before.next_iteration==saved_auto.progress.next_iteration&&ar.before.next_iteration==1&&
+    ar.after.next_iteration==2&&literal_tree(held));
   // The scalar overload is the same COUNT1 contract.
   ar.operation=automatic;REQUIRE(w.begin_merger_automatic(h,72,ar.operation,ar,e));
   CHECK(ar.admitted&&ar.completed&&ar.count==1&&ar.after.next_iteration==1);
@@ -329,7 +366,7 @@ void real_owner(const char* path,storage_backend backend){
     L::resident_merger_prepared_publish_report copy{};L::object_handle out2{};
     REQUIRE(w.publish_merger_prepared("second",h,out2,copy,e));CHECK(copy.common.published&&literal_tree(*w.graph_view(out2,e)));
 
-    cursor_controls(w,h,main,*published);
+    cursor_controls(w,h,main,*published,backend);
     L::resident_merger_retire_report retired{};REQUIRE(w.retire_merger(h,retired,e));
     CHECK(!retired.released.current_bytes&&retired.status.merger.current_bytes&&literal_tree(*published)&&
       validate_semantics(*published,{.memory=&scratch},e));
