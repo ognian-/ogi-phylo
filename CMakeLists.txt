@@ -1867,3 +1867,6 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 # Explicit Root-only real-data client; no default execution.
 include(tests/science374/proposed-CMake.cmake)
+
+# Independent U342 primitive and five public consumer workflow originals.
+include(tests/u342_external_workflows/proposed-CMake.cmake)
