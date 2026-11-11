@@ -1834,3 +1834,11 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     set_tests_properties(app372_bootstrap_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
   endif()
 endif()
+
+# Independent bounded moderate publication and retained-prefix originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  set(STAGING_NATIVE_ARTIFACT_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-App372-staging-native")
+  set(STAGING_WORKSPACE_ARTIFACT_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-App372-staging-workspace")
+  file(MAKE_DIRECTORY "${STAGING_NATIVE_ARTIFACT_DIR}" "${STAGING_WORKSPACE_ARTIFACT_DIR}")
+  include("${CMAKE_CURRENT_SOURCE_DIR}/tests/app372/staging/proposed-CMake.cmake")
+endif()
