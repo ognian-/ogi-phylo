@@ -48,6 +48,26 @@ struct batch_plan {
   ogi::span<const batch_cut> cuts;
   uint64_t first{},columns{},target_count{};
   ogi::span<const uint64_t> global_classes{};bool indexed{};
+  ogi::span<const uint64_t> enter{},leave{};
+  // Raw capacity: only a complete current-cut preparation starts/readies rows.
+  ogi::span<rs_context_detail::cost_row> outside{};
+};
+bool prepare_outside(const batch_plan&,const cut_plan&,uint64_t,uint64_t,numeric_buffers,
+    rs_context_detail::meter&,rs_local_spr_score_metrics&) noexcept;
+bool target_prepared(const batch_plan&,const cut_plan&,uint64_t,uint64_t,numeric_buffers,
+    uint64_t&,rs_context_detail::meter&,rs_local_spr_score_metrics&) noexcept;
+// B>1 only. Stable view copies borrow these private planes until every job
+// joins. Keep their owners out of the legacy lane/job/context records.
+struct batch_scratch {
+  memory_budget& memory;error allocation_error{};
+  buffer<rs_context_detail::cost_row> serial;
+  ogi::owned_object_array<buffer<rs_context_detail::cost_row>> outside;
+  ogi::owned_object_array<batch_plan> views;
+  uint64_t nodes{},width{},metadata_capacity_bytes{};
+  explicit batch_scratch(memory_budget& q) noexcept:memory{q},serial{q,true}{}
+  batch_scratch(const batch_scratch&)=delete;
+  batch_scratch& operator=(const batch_scratch&)=delete;
+  void retire_lanes() noexcept;
 };
 // initialize starts/zeros exactly target_count scalar subtotal lifetimes in
 // prepared raw slots; otherwise that prefix is already initialized. Every
@@ -106,5 +126,5 @@ struct context {
 bool execute_tile(context*,const cut_plan&,numeric_buffers,buffer<uint64_t>&,
     rs_context_detail::meter&,rs_local_spr_score_metrics&) noexcept;
 bool execute_batch(context*,const batch_plan&,numeric_buffers,buffer<uint64_t>&,
-    memory_budget& scratch,rs_context_detail::meter&,rs_local_spr_score_metrics&) noexcept;
+    batch_scratch&,rs_context_detail::meter&,rs_local_spr_score_metrics&) noexcept;
 } // namespace ogi_phylo::rs_local_spr_execution_detail

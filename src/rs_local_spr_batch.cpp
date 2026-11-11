@@ -39,6 +39,8 @@ bool numeric_batch(const batch_plan& plan,uint64_t offset,uint64_t columns,numer
      !checked_add(plan.first,offset,last)||!checked_add(last,columns,last)||
      !checked_mul(plan.tree.nodes.size(),rows.stride,cells)||
      cells>rows.compact.size()||cells>rows.frozen.size()||cells>rows.prune.size()||rows.stride>rows.raw.size()||
+     cells>plan.outside.size()||!plan.outside.data||
+     plan.enter.size()!=plan.tree.nodes.size()||plan.leave.size()!=plan.tree.nodes.size()||!plan.enter.data||!plan.leave.data||
      (plan.indexed&&last>plan.global_classes.size()))
     return fail(work.err,errc::invalid_graph,offset,"RS local batch numerical lease is invalid");
   uint64_t target_first{};
@@ -71,12 +73,13 @@ bool numeric_batch(const batch_plan& plan,uint64_t offset,uint64_t columns,numer
   for(const auto& cut:plan.cuts) {
     cut_plan selected{plan.source,plan.context,plan.tree,cut.path,cut.patched,cut.targets,
       cut.cut,plan.first,plan.columns,plan.global_classes,plan.indexed};
-    if(!add(report.batch.cut_replays,1,work.err)||!patch(selected,offset,columns,rows,work,report))return false;
+    if(!add(report.batch.cut_replays,1,work.err)||!patch(selected,offset,columns,rows,work,report)||
+       !prepare_outside(plan,selected,offset,columns,rows,work,report))return false;
     for(uint64_t target=0;target<cut.targets.size();++target) {
       const auto at=cut.target_first+target;
       for(uint64_t col=0;col<columns;++col) {
         uint64_t weighted{},sum{};
-        if(!target_cost(selected,cut.targets[size_t(target)],offset+col,rows,weighted,work,report))return false;
+        if(!target_prepared(plan,selected,cut.targets[size_t(target)],offset+col,rows,weighted,work,report))return false;
         if(!checked_add(totals[size_t(at)],weighted,sum))
           return fail(work.err,errc::overflow,plan.first+offset+col,"RS local batch target total overflows");
         if(!store(totals,at,sum,work,report,false))return false;

@@ -505,9 +505,12 @@ struct rs_local_spr::state {
       return fail(err,errc::overflow,n,"RS local batch metadata extent overflows");
     buffer<uint64_t> paths{*scratch,true},selected_targets{*scratch,true},sums{*scratch,true};
     buffer<uint8_t> maps{*scratch,true};buffer<batch_cut> cuts{*scratch,true};
+    rs_local_spr_execution_detail::batch_scratch outside{*scratch};
     struct capacity_observation {
       buffer<uint64_t>& paths;buffer<uint64_t>& targets;buffer<uint64_t>& sums;
-      buffer<uint8_t>& maps;buffer<batch_cut>& cuts;rs_local_spr_batch_metrics& out;error& err;
+      buffer<uint8_t>& maps;buffer<batch_cut>& cuts;
+      rs_local_spr_execution_detail::batch_scratch& outside;
+      rs_local_spr_batch_metrics& out;error& err;
       ~capacity_observation(){
         uint64_t metadata{},subtotals{};
         const auto add_capacity=[&](uint64_t count,uint64_t width,uint64_t& total) noexcept {
@@ -519,6 +522,7 @@ struct rs_local_spr::state {
            !add_capacity(targets.capacity(),sizeof(uint64_t),metadata)||
            !add_capacity(maps.capacity(),sizeof(uint8_t),metadata)||
            !add_capacity(cuts.capacity(),sizeof(batch_cut),metadata)||
+           !checked_add(metadata,outside.metadata_capacity_bytes,metadata)||
            !add_capacity(sums.capacity(),sizeof(uint64_t),subtotals)){
           if(err.code==errc::none)fail(err,errc::overflow,0,"RS local batch capacity overflows");
           return;
@@ -526,7 +530,7 @@ struct rs_local_spr::state {
         if(metadata>out.metadata_capacity_bytes)out.metadata_capacity_bytes=metadata;
         if(subtotals>out.subtotal_capacity_bytes)out.subtotal_capacity_bytes=subtotals;
       }
-    } capacity{paths,selected_targets,sums,maps,cuts,report.batch,err};
+    } capacity{paths,selected_targets,sums,maps,cuts,outside,report.batch,err};
     if(!work.take()||!paths.reserve(size_t(cells),err)||!selected_targets.reserve(size_t(cells),err)||
        !maps.reserve(size_t(cells),err)||!cuts.reserve(limits.cut_batch,err)||!sums.reserve(size_t(cells),err))return false;
     const auto copied=[&](uint64_t amount) noexcept {
@@ -582,8 +586,9 @@ struct rs_local_spr::state {
           for(uint64_t first=0;first<pattern_count();){
             const auto remaining=pattern_count()-first,columns=remaining<limits.kernel.tile_classes?remaining:limits.kernel.tile_classes;
             const rs_local_spr_execution_detail::batch_plan plan{*source,context,tree,{cuts.data(),cuts.size()},
-              first,columns,selected_targets.size(),pattern_map(),metrics.patterns.enabled};
-            if(!rs_local_spr_execution_detail::execute_batch(execution,plan,numeric_rows(),sums,*scratch,work,phase))return false;
+              first,columns,selected_targets.size(),pattern_map(),metrics.patterns.enabled,
+              {enter.data(),enter.size()},{leave.data(),leave.size()},{}};
+            if(!rs_local_spr_execution_detail::execute_batch(execution,plan,numeric_rows(),sums,outside,work,phase))return false;
             first+=columns;
           }
           return work.take(0);

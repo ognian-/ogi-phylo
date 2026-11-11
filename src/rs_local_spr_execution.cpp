@@ -149,6 +149,126 @@ bool target_cost(const cut_plan& plan,uint64_t target,uint64_t column,numeric_bu
     return close_context(carried,*row,weighted,work);
   }
 namespace {
+bool residual_member(const batch_plan& batch,const cut_plan& cut,uint64_t id) noexcept {
+  return id<batch.tree.nodes.size()&&id!=batch.tree.nodes[size_t(cut.cut)].parent&&
+    !(batch.enter[size_t(cut.cut)]<=batch.enter[size_t(id)]&&
+      batch.enter[size_t(id)]<batch.leave[size_t(cut.cut)]);
+}
+bool publish_outside(cost_row* destination,const cost_row& value,meter& work,
+    rs_local_spr_score_metrics& report) noexcept {
+  if(!work.take(4))return false;
+  uint64_t copies{};
+  if(!checked_add(report.batch.copy_bytes,sizeof(cost_row),copies))
+    return fail(work.err,errc::overflow,0,"RS local outside copy count overflows");
+  ::new(static_cast<void*>(destination)) cost_row{value};
+  report.batch.copy_bytes=copies;return true;
+}
+}
+bool prepare_outside(const batch_plan& batch,const cut_plan& cut,uint64_t offset,uint64_t columns,
+    numeric_buffers rows,meter& work,rs_local_spr_score_metrics& report) noexcept {
+  const auto& tree=cut.tree;const auto n=tree.nodes.size();uint64_t cells{};
+  if(!columns||offset>cut.columns||columns>cut.columns-offset||columns>rows.stride||
+     batch.enter.size()!=n||batch.leave.size()!=n||!batch.enter.data||!batch.leave.data||
+     !checked_mul(n,rows.stride,cells)||cells>batch.outside.size()||!batch.outside.data||
+     !cut.cut||cut.cut>=n||cut.patched.size()!=n)
+    return fail(work.err,errc::invalid_graph,cut.cut,"RS local outside lease is invalid");
+  const auto suppressed=tree.nodes[size_t(cut.cut)].parent;
+  if(suppressed>=cut.cut||tree.nodes[0].parent!=none||batch.enter[0]!=0||batch.leave[0]!=n)
+    return fail(work.err,errc::invalid_graph,cut.cut,"RS local outside root geometry is invalid");
+  const auto& removed=tree.nodes[size_t(suppressed)];
+  if(removed.child_count!=2||removed.children_begin>tree.children.size()||
+     2>tree.children.size()-removed.children_begin)
+    return fail(work.err,errc::invalid_graph,cut.cut,"RS local outside suppressed parent is invalid");
+  const auto left=tree.children[size_t(removed.children_begin)],right=tree.children[size_t(removed.children_begin+1)];
+  if((left!=cut.cut&&right!=cut.cut)||left==right)
+    return fail(work.err,errc::invalid_graph,cut.cut,"RS local outside cut is not a child");
+  const auto bridge=left==cut.cut?right:left,grand=removed.parent;
+  if(bridge>=n||bridge<=suppressed||tree.nodes[size_t(bridge)].parent!=suppressed||
+     (suppressed&&(grand>=suppressed)))
+    return fail(work.err,errc::invalid_graph,cut.cut,"RS local outside bridge geometry is invalid");
+  const auto root=suppressed?uint64_t{0}:bridge;
+  const auto residual=[&](uint64_t id,uint64_t col) noexcept ->const cost_row& {
+    return cut.patched[size_t(id)]?rows.prune[size_t(id*rows.stride+col)]:rows.frozen[size_t(id*rows.stride+col)];
+  };
+  for(uint64_t col=0;col<columns;++col){
+    auto class_id=cut.first+offset+col;
+    if(cut.indexed){
+      if(class_id>=cut.global_classes.size())
+        return fail(work.err,errc::invalid_graph,class_id,"RS local outside class map is unavailable");
+      if(!work.take())return false;
+      class_id=cut.global_classes[size_t(class_id)];
+    }
+    const auto* context=cut.context.row(class_id);
+    if(!context)return fail(work.err,errc::invalid_graph,class_id,"RS local outside context row is unavailable");
+    for(uint64_t id=0;id<n;++id){
+      if(!work.take())return false;
+      const auto& node=tree.nodes[size_t(id)];
+      if(batch.enter[size_t(id)]>=batch.leave[size_t(id)]||batch.leave[size_t(id)]>n||
+         (id&&(node.parent>=id||batch.enter[size_t(node.parent)]>=batch.enter[size_t(id)]||
+           batch.leave[size_t(id)]>batch.leave[size_t(node.parent)])))
+        return fail(work.err,errc::invalid_graph,id,"RS local outside rooted interval is invalid");
+      if(!residual_member(batch,cut,id))continue;
+      cost_row value{};
+      if(id==root){
+        for(unsigned state=0;state<4;++state)value.cost[state]=context->incoming[state];
+        if(!add(report.reused_rows,1,work.err))return false;
+      }else{
+        auto parent=node.parent;if(parent==suppressed)parent=grand;
+        if(parent>=id||!residual_member(batch,cut,parent))
+          return fail(work.err,errc::invalid_graph,id,"RS local outside parent is not current");
+        const auto& p=tree.nodes[size_t(parent)];
+        if(p.child_count!=2||p.children_begin>tree.children.size()||2>tree.children.size()-p.children_begin)
+          return fail(work.err,errc::invalid_graph,id,"RS local outside parent is not binary");
+        auto a=tree.children[size_t(p.children_begin)],b=tree.children[size_t(p.children_begin+1)];
+        if(a==suppressed)a=bridge;
+        if(b==suppressed)b=bridge;
+        if(a==b||(a!=id&&b!=id))return fail(work.err,errc::invalid_graph,id,"RS local outside residual edge is invalid");
+        const auto other=a==id?b:a;
+        if(other<=parent||!residual_member(batch,cut,other))
+          return fail(work.err,errc::invalid_graph,id,"RS local outside sibling is not residual");
+        if(!add(report.reused_rows,2,work.err)||
+           !combine(batch.outside[size_t(parent*rows.stride+col)],residual(other,col),value,work))return false;
+      }
+      if(!publish_outside(batch.outside.data+size_t(id*rows.stride+col),value,work,report)||
+         !add(report.patched_cells,1,work.err))return false;
+    }
+  }
+  return work.take(0);
+}
+bool target_prepared(const batch_plan& batch,const cut_plan& cut,uint64_t target,uint64_t column,
+    numeric_buffers rows,uint64_t& weighted,meter& work,rs_local_spr_score_metrics& report) noexcept {
+  if(column>=cut.columns||column<rows.offset||column-rows.offset>=rows.stride||
+     !residual_member(batch,cut,target))
+    return fail(work.err,errc::invalid_graph,target,"RS local prepared target lease is invalid");
+  const auto col=column-rows.offset;
+  const auto& f=rows.frozen[size_t(cut.cut*rows.stride+col)];
+  const auto& m=cut.patched[size_t(target)]?rows.prune[size_t(target*rows.stride+col)]:rows.frozen[size_t(target*rows.stride+col)];
+  const auto& h=batch.outside[size_t(target*rows.stride+col)];
+  if(!work.take()||!add(report.patched_cells,1,work.err)||!add(report.reused_rows,3,work.err))return false;
+  // Preserve the old combine's checked F+M prefix, even for a losing color.
+  uint64_t pair[4]{};
+  for(unsigned state=0;state<4;++state)
+    if(!work.take()||!sum_cost(f.cost[state],m.cost[state],pair[state],work.err))return false;
+  auto best=none;
+  for(unsigned state=0;state<4;++state){
+    uint64_t value{};
+    if(!work.take()||!sum_cost(pair[state],h.cost[state],value,work.err))return false;
+    if(value<best)best=value;
+  }
+  if(best==none)return fail(work.err,errc::invalid_graph,target,"RS local prepared graft is infeasible");
+  auto class_id=cut.first+column;
+  if(cut.indexed){
+    if(class_id>=cut.global_classes.size())return fail(work.err,errc::invalid_graph,class_id,"RS local prepared class map is unavailable");
+    if(!work.take())return false;
+    class_id=cut.global_classes[size_t(class_id)];
+  }
+  const auto* context=cut.context.row(class_id);
+  if(!context)return fail(work.err,errc::invalid_graph,class_id,"RS local prepared context row is unavailable");
+  if(!checked_mul(best,context->weight,weighted))
+    return fail(work.err,errc::overflow,class_id,"RS local prepared weighted score overflows");
+  return true;
+}
+namespace {
 bool numeric_tile(const cut_plan& plan,uint64_t offset,uint64_t columns,numeric_buffers rows,
     ogi::span<uint64_t> totals,bool initialize,meter& work,rs_local_spr_score_metrics& report) noexcept {
   if(totals.size()<plan.targets.size())return fail(work.err,errc::invalid_graph,0,"RS local target subtotal extent differs");
@@ -176,17 +296,23 @@ bool observe(rs_local_spr_score_metrics& out,const rs_local_spr_score_metrics& i
 bool charge(uint64_t payload,uint64_t& total) noexcept {
   uint64_t bytes{};return checked_add(payload,16,bytes)&&checked_add(total,bytes,total);
 }
-bool scratch_plan(uint64_t nodes,uint64_t width,size_t lanes,uint64_t targets,uint64_t& bytes) noexcept {
+bool scratch_plan(uint64_t nodes,uint64_t width,size_t lanes,uint64_t targets,uint64_t& bytes,bool outside=false) noexcept {
   const auto bank=ogi::owned_object_array<lane>::allocation_bytes(lanes);
   uint64_t jobs{};bytes=0;
   if(!bank||!checked_mul(lanes,sizeof(job),jobs)||!charge(*bank,bytes)||!charge(jobs,bytes))return false;
+  if(outside){
+    const auto owners=ogi::owned_object_array<buffer<cost_row>>::allocation_bytes(lanes);
+    const auto views=ogi::owned_object_array<batch_plan>::allocation_bytes(lanes);
+    if(!owners||!views||!charge(*owners,bytes)||!charge(*views,bytes))return false;
+  }
   for(size_t i=0;i<lanes;++i){
     const auto stride=width/lanes+uint64_t(i<width%lanes);uint64_t cells{},compact{},plane{},raw{},totals{};
     if(!checked_mul(nodes,stride,cells)||!checked_mul(cells,sizeof(rs_context_detail::message),compact)||
        !checked_mul(cells,sizeof(cost_row),plane)||!checked_mul(stride,sizeof(cost_row),raw)||
        !checked_mul(targets,sizeof(uint64_t),totals)||compact>__SIZE_MAX__||plane>__SIZE_MAX__||
        raw>__SIZE_MAX__||totals>__SIZE_MAX__||!charge(compact,bytes)||!charge(raw,bytes)||
-       !charge(plane,bytes)||!charge(plane,bytes)||!charge(totals,bytes))return false;
+       !charge(plane,bytes)||!charge(plane,bytes)||!charge(totals,bytes)||
+       (outside&&!charge(plane,bytes)))return false;
   }
   return true;
 }
@@ -205,6 +331,25 @@ struct context_leases {
   context& owner;
   ~context_leases(){clear_borrows(owner);}
 };
+void* acquire_outside(void* opaque,size_t bytes) noexcept {
+  auto& current=*static_cast<batch_scratch*>(opaque);
+  return current.memory.allocate(bytes,current.allocation_error,true);
+}
+void release_outside(void* opaque,void* pointer) noexcept {
+  static_cast<batch_scratch*>(opaque)->memory.deallocate(pointer);
+}
+struct batch_preparation {batch_scratch& storage;meter& work;};
+bool preparation_token(context& owner,batch_preparation* batch) noexcept {
+  return !batch||(batch->work.take()&&add(owner.report.planning_work,1,batch->work.err));
+}
+bool outside_metadata(batch_scratch& storage,error& err) noexcept {
+  uint64_t owners{},views{},bytes{};
+  if(!checked_mul(storage.outside.capacity(),sizeof(buffer<cost_row>),owners)||
+     !checked_mul(storage.views.capacity(),sizeof(batch_plan),views)||!checked_add(owners,views,bytes))
+    return fail(err,errc::overflow,0,"RS local outside metadata capacity overflows");
+  if(bytes>storage.metadata_capacity_bytes)storage.metadata_capacity_bytes=bytes;
+  return true;
+}
 }
 bool pool::ensure(uint32_t workers,uint64_t classes,error& err) noexcept {
   if(attempted)return workers==requested||fail(err,errc::invalid_graph,workers,"RS local shared executor policy changed");
@@ -225,15 +370,27 @@ void context::retire() noexcept {
   clear_borrows(*this);
   lanes.reset();jobs=buffer<job>{scratch,true};nodes=width=target_capacity=jobs_live=0;
 }
-bool context::prepare(uint64_t node_count,uint64_t tile_width,error& err,uint64_t targets) noexcept {
+void batch_scratch::retire_lanes() noexcept {
+  views.reset();outside.reset();nodes=width=0;
+}
+namespace {
+bool prepare_context(context& owner,uint64_t node_count,uint64_t tile_width,error& err,
+    uint64_t targets,batch_preparation* batch) noexcept {
+  auto& lanes=owner.lanes;auto& jobs=owner.jobs;auto& scratch=owner.scratch;
+  auto& nodes=owner.nodes;auto& width=owner.width;auto& target_capacity=owner.target_capacity;
+  auto& jobs_live=owner.jobs_live;auto& runtime=owner.runtime;auto& report=owner.report;
+  auto& allocation_error=owner.allocation_error;
   const auto wanted=targets?targets:node_count;
   if(lanes.size()&&nodes==node_count&&width==tile_width&&target_capacity>=wanted&&
-     (targets||(lanes[0].totals.size()>=node_count&&jobs.size()>=lanes.size())))return true;
-  retire();const auto maximum=uint64_t(runtime.capacity)<tile_width?uint64_t(runtime.capacity):tile_width;
+     (targets||(lanes[0].totals.size()>=node_count&&jobs.size()>=lanes.size()))&&
+     (!batch||(batch->storage.nodes==node_count&&batch->storage.width==tile_width&&
+       batch->storage.outside.size()==lanes.size()&&batch->storage.views.capacity()>=lanes.size())))return true;
+  owner.retire();if(batch)batch->storage.retire_lanes();
+  const auto maximum=uint64_t(runtime.capacity)<tile_width?uint64_t(runtime.capacity):tile_width;
   size_t selected{};uint64_t expected{};const auto available=scratch.limit()-scratch.current();
   for(auto count=maximum;count>=2;--count){
     uint64_t required{};
-    if(scratch_plan(node_count,tile_width,size_t(count),wanted,required)&&required<=available){selected=size_t(count);expected=required;break;}
+    if(scratch_plan(node_count,tile_width,size_t(count),wanted,required,bool(batch))&&required<=available){selected=size_t(count);expected=required;break;}
   }
   if(!selected){report.serial_fallback=true;return true;}
   const auto before=scratch.current();
@@ -241,8 +398,8 @@ bool context::prepare(uint64_t node_count,uint64_t tile_width,error& err,uint64_
     context& owner;uint64_t before;
     ~observation(){const auto used=owner.scratch.current()-before;
       if(used>owner.report.scratch_peak_bytes)owner.report.scratch_peak_bytes=used;}
-  } observed{*this,before};
-  allocation_error={};const auto allocated=lanes.try_allocate(selected,{this,acquire_lane,release_lane});
+  } observed{owner,before};
+  allocation_error={};const auto allocated=lanes.try_allocate(selected,{&owner,acquire_lane,release_lane});
   if(!allocated){
     if(allocation_error.code!=errc::none)err=allocation_error;
     else fail(err,errc::overflow,selected,"RS local lane bank extent overflows");
@@ -250,6 +407,30 @@ bool context::prepare(uint64_t node_count,uint64_t tile_width,error& err,uint64_
   }
   for(size_t i=0;i<selected;++i)if(!lanes.try_emplace_back(scratch))
     return fail(err,errc::invalid_graph,i,"RS local constructed lane prefix differs");
+  if(batch){
+    auto& storage=batch->storage;storage.allocation_error={};
+    struct metadata_observation {
+      batch_scratch& storage;error& err;
+      ~metadata_observation(){
+        error observation{};if(!outside_metadata(storage,observation)&&err.code==errc::none)err=observation;
+      }
+    } metadata{storage,err};
+    const ogi::byte_callback_allocator allocator{&storage,acquire_outside,release_outside};
+    if(!preparation_token(owner,batch))return false;
+    const auto owners=storage.outside.try_allocate(selected,allocator);
+    if(!owners){
+      if(storage.allocation_error.code!=errc::none)err=storage.allocation_error;
+      else fail(err,errc::overflow,selected,"RS local outside bank extent overflows");
+      return false;
+    }
+    if(!preparation_token(owner,batch))return false;
+    const auto views=storage.views.try_allocate(selected,allocator);
+    if(!views){
+      if(storage.allocation_error.code!=errc::none)err=storage.allocation_error;
+      else fail(err,errc::overflow,selected,"RS local batch view bank extent overflows");
+      return false;
+    }
+  }
   if(!(targets?jobs.reserve(selected,err):jobs.resize(selected,err)))return false;
   if(!targets)jobs_live=selected;
   for(size_t i=0;i<selected;++i){
@@ -261,9 +442,22 @@ bool context::prepare(uint64_t node_count,uint64_t tile_width,error& err,uint64_
     // Batch subtotal lifetimes/zero stores begin under the lane meter, and job
     // records under coordinator admission. Legacy banks keep their old size.
     if(!(targets?current.totals.reserve(size_t(wanted),err):current.totals.resize(size_t(wanted),err)))return false;
+    if(batch){
+      auto& storage=batch->storage;
+      if(!preparation_token(owner,batch))return false;
+      const auto plane=storage.outside.try_emplace_back(scratch,true);
+      if(!plane)return fail(err,errc::invalid_graph,i,"RS local outside owner prefix differs");
+      if(!preparation_token(owner,batch)||!(*plane)->reserve(size_t(cells),err))return false;
+    }
   }
   if(scratch.current()-before!=expected)return fail(err,errc::invalid_graph,expected,"RS local lane backing differs from admission");
-  nodes=node_count;width=tile_width;target_capacity=wanted;return true;
+  nodes=node_count;width=tile_width;target_capacity=wanted;
+  if(batch){batch->storage.nodes=node_count;batch->storage.width=tile_width;}
+  return true;
+}
+}
+bool context::prepare(uint64_t node_count,uint64_t tile_width,error& err,uint64_t targets) noexcept {
+  return prepare_context(*this,node_count,tile_width,err,targets,nullptr);
 }
 bool execute_tile(context* execution,const cut_plan& plan,numeric_buffers serial,buffer<uint64_t>& totals,
     meter& work,rs_local_spr_score_metrics& report) noexcept {
@@ -326,10 +520,34 @@ bool execute_tile(context* execution,const cut_plan& plan,numeric_buffers serial
   return true;
 }
 bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers serial,buffer<uint64_t>& totals,
-    memory_budget& scratch,meter& work,rs_local_spr_score_metrics& report) noexcept {
+    batch_scratch& storage,meter& work,rs_local_spr_score_metrics& report) noexcept {
+  auto& scratch=storage.memory;
+  struct batch_leases {
+    context* owner;batch_scratch& storage;
+    ~batch_leases(){if(owner)clear_borrows(*owner);storage.views.clear();}
+  } leases{execution,storage};
   if(!plan.columns||!plan.target_count||plan.target_count>totals.size()||!totals.data()||
      !plan.cuts.size()||plan.cuts.size()>8||!plan.cuts.data)
     return fail(work.err,errc::invalid_graph,plan.first,"RS local batch execution needs active targets and columns");
+  uint64_t serial_cells{};
+  if(!checked_mul(plan.tree.nodes.size(),serial.stride,serial_cells)||serial_cells>__SIZE_MAX__)
+    return fail(work.err,errc::overflow,plan.first,"RS local serial outside extent overflows");
+  // A fresh/differently shaped B>1 bundle cannot reuse the old lane owners.
+  // Retire them before acquiring serial H, rather than let unused old banks
+  // deny a serial plane that the combined replacement would otherwise admit.
+  if(execution&&execution->lanes.size()&&
+     (storage.nodes!=plan.tree.nodes.size()||storage.width!=serial.stride||
+      storage.outside.size()!=execution->lanes.size())){
+    execution->retire();storage.retire_lanes();
+  }
+  if(serial_cells>storage.serial.capacity()){
+    if(!work.take())return false;
+    if(execution&&!add(execution->report.planning_work,1,work.err))return false;
+    if(!storage.serial.reserve(size_t(serial_cells),work.err))return false;
+  }
+  const batch_plan serial_plan{plan.source,plan.context,plan.tree,plan.cuts,plan.first,plan.columns,
+    plan.target_count,plan.global_classes,plan.indexed,plan.enter,plan.leave,
+    {storage.serial.data(),storage.serial.capacity()}};
   const auto capacity=[&]() noexcept {
     uint64_t bytes{};
     if(!checked_mul(totals.capacity(),sizeof(uint64_t),bytes))
@@ -345,7 +563,7 @@ bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers ser
   const auto scalar=[&]() noexcept {
     if(!capacity())return false;
     const auto before=work.work,copies=report.batch.copy_bytes;
-    const bool computed=numeric_batch(plan,0,plan.columns,serial,{totals.data(),totals.size()},false,work,report);
+    const bool computed=numeric_batch(serial_plan,0,plan.columns,serial,{totals.data(),totals.size()},false,work,report);
     scratch.note_copy(report.batch.copy_bytes-copies);
     if(!execution)return computed;
     auto& runtime=execution->report;if(!runtime.workers_used)runtime.workers_used=1;
@@ -358,7 +576,8 @@ bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers ser
   };
   if(!execution||!execution->runtime.prepared||plan.columns<2)return scalar();
   auto& c=*execution;auto& runtime=c.report;
-  const bool prepared=c.prepare(plan.tree.nodes.size(),serial.stride,work.err,plan.target_count);
+  batch_preparation preparation{storage,work};
+  const bool prepared=prepare_context(c,plan.tree.nodes.size(),serial.stride,work.err,plan.target_count,&preparation);
   const auto preparation_error=work.err;
   const bool observed=capacity();
   if(!prepared){work.err=preparation_error;return false;}
@@ -366,9 +585,10 @@ bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers ser
   const auto active=c.lanes.size()<plan.columns?c.lanes.size():size_t(plan.columns);
   if(active<2)return scalar();
   if(!work.take()||!add(runtime.planning_work,1,work.err))return false;
-  // Freeze once per lease; each cut patches its path. A target's existing
-  // four-state graft bound gains one metered subtotal store per class.
-  uint64_t inside{},paths{},target{},per_class{},kernel{},controls{},initialization{},reduction{},metadata{},required{};
+  // Freeze once per lease, patch ancestors, then scan/prepare H once per cut.
+  // N+4+24*(R-1)+indexed <=25N+indexed. Grafts cost 10+indexed
+  // including their scalar subtotal store; no target-height factor remains.
+  uint64_t inside{},paths{},outside{},target{},per_class{},kernel{},controls{},initialization{},reduction{},metadata{},required{};
   const auto n=uint64_t(plan.tree.nodes.size()),t=plan.target_count,cut_count=uint64_t(plan.cuts.size());
   bool bounded=checked_mul(n,plan.indexed?14:13,inside);
   for(const auto& cut:plan.cuts) {
@@ -376,21 +596,32 @@ bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers ser
     uint64_t part{};
     bounded=checked_mul(cut.path.size(),21,part)&&checked_add(paths,part,paths)&&bounded;
   }
-  bounded=checked_mul(n,21,target)&&checked_add(target,plan.indexed?6:5,target)&&
-    checked_mul(t,target,target)&&checked_add(inside,paths,per_class)&&checked_add(per_class,target,per_class)&&
+  bounded=checked_mul(n,25,outside)&&checked_add(outside,uint64_t(plan.indexed),outside)&&
+    checked_mul(cut_count,outside,outside)&&checked_mul(t,plan.indexed?11:10,target)&&
+    checked_add(inside,paths,per_class)&&checked_add(per_class,outside,per_class)&&checked_add(per_class,target,per_class)&&
     checked_mul(plan.columns,per_class,kernel)&&checked_add(t,cut_count,controls)&&
     checked_mul(controls,active,initialization)&&checked_mul(t,active,reduction)&&
-    checked_mul(active,2,metadata)&&checked_add(kernel,initialization,required)&&
+    checked_mul(active,3,metadata)&&checked_add(kernel,initialization,required)&&
     checked_add(required,reduction,required)&&checked_add(required,metadata,required)&&bounded;
   if(!bounded||work.work>work.limits.work.max_work||required>work.limits.work.max_work-work.work) {
     if(!add(runtime.serial_tail_tiles,1,work.err))return false;
     return scalar();
   }
-  context_leases borrowed{c};
   uint64_t offset{};
   for(size_t i=0;i<active;++i) {
+    // One completed borrowed-view copy, one job construction, one receipt.
     if(!work.take()||!add(runtime.planning_work,1,work.err))return false;
-    auto& current=c.lanes[i];current.plan=nullptr;current.batch=&plan;current.offset=offset;
+    uint64_t copies{};
+    if(!checked_add(report.batch.copy_bytes,sizeof(batch_plan),copies))
+      return fail(work.err,errc::overflow,i,"RS local batch view copy count overflows");
+    auto& plane=storage.outside[i];
+    const auto view=storage.views.try_emplace_back(batch_plan{plan.source,plan.context,plan.tree,plan.cuts,
+      plan.first,plan.columns,plan.target_count,plan.global_classes,plan.indexed,plan.enter,plan.leave,
+      {plane.data(),plane.capacity()}});
+    if(!view)return fail(work.err,errc::invalid_graph,i,"RS local batch view prefix differs");
+    report.batch.copy_bytes=copies;scratch.note_copy(sizeof(batch_plan));
+    if(!work.take()||!add(runtime.planning_work,1,work.err))return false;
+    auto& current=c.lanes[i];current.plan=nullptr;current.batch=*view;current.offset=offset;
     current.count=plan.columns/active+uint64_t(i<plan.columns%active);offset+=current.count;
     current.report={};current.problem={};current.status=lane_status::pending;
     uint64_t numeric{};
