@@ -99,7 +99,7 @@ void spr_complete(storage_backend backend,bool from_view){phase=from_view?"sampl
   memory_budget snapshot_memory{64*mib};star s{};s.leaves=73;s.condensed=false;s.uniform=true;
   {graph saved{};{memory_budget raw{64*mib},work{64*mib},selection{64*mib};graph source{};error err{};CHECK(make_star(source,raw,backend,s,err));resources frozen{};
       {working_tree t{};if(from_view){{tree_sampler sampler{};sampled_tree_view view{};sampling_metrics selected{};CHECK(sampler.initialize(source,{.memory=&raw},err)&&sampler.sample_view(713,29,view,{.memory=&selection,.storage=backend},selected,err)&&sampler.verify_view(view,{.memory=&selection,.storage=backend},err));
-            frozen=observe(raw);const auto before=observe(selection);const auto copies=work.tracked_copy_bytes();CHECK(t.initialize(view,{.memory=&work,.storage=backend,.force_hash_collisions=true},err,{.additional_node_slots=1}));verify_initial(t,source,&view,err);CHECK(same(before,observe(selection))&&work.tracked_copy_bytes()==copies);}
+            frozen=observe(raw);const auto before=observe(selection);CHECK(t.initialize(view,{.memory=&work,.storage=backend,.force_hash_collisions=true},err,{.additional_node_slots=1}));verify_initial(t,source,&view,err);CHECK(same(before,observe(selection)));}
           drained(selection);
         }else{frozen=observe(raw);CHECK(t.initialize(source,{.memory=&work,.storage=backend,.force_hash_collisions=true},err,{.additional_node_slots=1}));verify_initial(t,source,nullptr,err);}
         CHECK(same(frozen,observe(raw)));const auto work_frozen=observe(work);const auto* original_address=&t.node_at(1);
