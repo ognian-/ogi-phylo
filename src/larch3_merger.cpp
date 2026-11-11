@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi/storage_geometry.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -83,10 +84,6 @@ bool same_random_run_operation(const random_run_options& a,const random_run_opti
     x.source_bytes==y.source_bytes && x.tree_bytes==y.tree_bytes && x.sampling_policy==y.sampling_policy &&
     x.sampling_domain==y.sampling_domain && x.root_policy==y.root_policy && x.materialization.lanes==y.materialization.lanes &&
     (x.materialization.lanes==1 || (x.materialization.work_bytes==y.materialization.work_bytes && x.materialization.output_bytes==y.materialization.output_bytes));
-}
-bool overlaps(const void* a, size_t an, const void* b, size_t bn) noexcept {
-  const auto x = reinterpret_cast<uintptr_t>(a), y = reinterpret_cast<uintptr_t>(b);
-  return x <= y ? y-x < an : x-y < bn;
 }
 resident_merge_budget observe(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
@@ -722,8 +719,12 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
     const automatic_run_options& operation, automatic_run_state& state,
     resident_merger_auto_chunk_report& report, error& err) noexcept {
   // These raw output roles cannot safely diagnose into one another.
-  if (overlaps(&err,sizeof(err),&state,sizeof(state)) || overlaps(&err,sizeof(err),&report,sizeof(report))) return false;
-  if (overlaps(&state,sizeof(state),&report,sizeof(report)))
+  ogi::address_range error_range{},state_range{},report_range{};
+  if (!ogi::checked_storage_range(&err,1,sizeof(err),1,error_range) ||
+      !ogi::checked_storage_range(&state,1,sizeof(state),1,state_range) ||
+      !ogi::checked_storage_range(&report,1,sizeof(report),1,report_range)) return false;
+  if (ogi::address_ranges_overlap(error_range,state_range) || ogi::address_ranges_overlap(error_range,report_range)) return false;
+  if (ogi::address_ranges_overlap(state_range,report_range))
     return fail(err,errc::invalid_graph,0,"automatic run state overlaps its chunk report");
   const auto copied = operation; const auto previous = state;
   report = {}; err = {}; report.operation = copied; report.start = start; report.count = count;
@@ -799,9 +800,13 @@ bool workspace::begin_merger_automatic(merger_handle handle, uint64_t start,
 bool workspace::begin_merger_automatic(merger_handle handle, uint64_t start, size_t count,
     const automatic_run_options& operation, resident_merger_auto_chunk_report& report,
     error& err) noexcept {
-  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
-      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
-  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+  ogi::address_range error_range{},report_range{},owner_range{};
+  if (!ogi::checked_storage_range(&err,1,sizeof(err),1,error_range) ||
+      !ogi::checked_storage_range(&report,1,sizeof(report),1,report_range) ||
+      !ogi::checked_storage_range(merger_,merger_?1:0,sizeof(*merger_),1,owner_range)) return false;
+  if (ogi::address_ranges_overlap(error_range,report_range) ||
+      (merger_ && ogi::address_ranges_overlap(error_range,owner_range))) return false;
+  if (merger_ && ogi::address_ranges_overlap(report_range,owner_range))
     return fail(err,errc::invalid_graph,0,"automatic report overlaps its retained merger");
   auto copied = operation;
   copied.rounds.max_iterations = 1;
@@ -815,9 +820,13 @@ bool workspace::begin_merger_automatic(merger_handle handle, uint64_t start, siz
 }
 bool workspace::step_merger_automatic(merger_handle handle, uint64_t chunk,
     resident_merger_auto_chunk_report& report, error& err) noexcept {
-  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
-      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
-  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+  ogi::address_range error_range{},report_range{},owner_range{};
+  if (!ogi::checked_storage_range(&err,1,sizeof(err),1,error_range) ||
+      !ogi::checked_storage_range(&report,1,sizeof(report),1,report_range) ||
+      !ogi::checked_storage_range(merger_,merger_?1:0,sizeof(*merger_),1,owner_range)) return false;
+  if (ogi::address_ranges_overlap(error_range,report_range) ||
+      (merger_ && ogi::address_ranges_overlap(error_range,owner_range))) return false;
+  if (merger_ && ogi::address_ranges_overlap(report_range,owner_range))
     return fail(err,errc::invalid_graph,0,"automatic report overlaps its retained merger");
   if (!valid_merger(handle,err)) {
     report = {}; report.caller_report_bytes = sizeof(report);
@@ -836,9 +845,13 @@ bool workspace::step_merger_automatic(merger_handle handle, uint64_t chunk,
 }
 bool workspace::inspect_merger_automatic(merger_handle handle,
     resident_merger_optimize_status_report& report, error& err) const noexcept {
-  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
-      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
-  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+  ogi::address_range error_range{},report_range{},owner_range{};
+  if (!ogi::checked_storage_range(&err,1,sizeof(err),1,error_range) ||
+      !ogi::checked_storage_range(&report,1,sizeof(report),1,report_range) ||
+      !ogi::checked_storage_range(merger_,merger_?1:0,sizeof(*merger_),1,owner_range)) return false;
+  if (ogi::address_ranges_overlap(error_range,report_range) ||
+      (merger_ && ogi::address_ranges_overlap(error_range,owner_range))) return false;
+  if (merger_ && ogi::address_ranges_overlap(report_range,owner_range))
     return fail(err,errc::invalid_graph,0,"automatic status overlaps its retained merger");
   report = {}; err = {}; report.handle = handle; report.caller_report_bytes = sizeof(report);
   if (!inspect_merger(handle,report.status,err)) return false;
@@ -852,9 +865,13 @@ bool workspace::inspect_merger_automatic(merger_handle handle,
 }
 bool workspace::begin_merger_random(merger_handle handle,uint64_t start,
     const random_run_options& operation,resident_merger_random_chunk_report& report,error& err) noexcept {
-  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
-      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
-  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+  ogi::address_range error_range{},report_range{},owner_range{};
+  if (!ogi::checked_storage_range(&err,1,sizeof(err),1,error_range) ||
+      !ogi::checked_storage_range(&report,1,sizeof(report),1,report_range) ||
+      !ogi::checked_storage_range(merger_,merger_?1:0,sizeof(*merger_),1,owner_range)) return false;
+  if (ogi::address_ranges_overlap(error_range,report_range) ||
+      (merger_ && ogi::address_ranges_overlap(error_range,owner_range))) return false;
+  if (merger_ && ogi::address_ranges_overlap(report_range,owner_range))
     return fail(err,errc::invalid_graph,0,"random report overlaps its retained merger");
   const auto copied=operation; random_run_state candidate{};
   const bool succeeded=collect_merger_random_chunk(handle,start,copied,candidate,report,err);
@@ -863,9 +880,13 @@ bool workspace::begin_merger_random(merger_handle handle,uint64_t start,
 }
 bool workspace::step_merger_random(merger_handle handle,uint64_t chunk,
     resident_merger_random_chunk_report& report,error& err) noexcept {
-  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
-      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
-  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+  ogi::address_range error_range{},report_range{},owner_range{};
+  if (!ogi::checked_storage_range(&err,1,sizeof(err),1,error_range) ||
+      !ogi::checked_storage_range(&report,1,sizeof(report),1,report_range) ||
+      !ogi::checked_storage_range(merger_,merger_?1:0,sizeof(*merger_),1,owner_range)) return false;
+  if (ogi::address_ranges_overlap(error_range,report_range) ||
+      (merger_ && ogi::address_ranges_overlap(error_range,owner_range))) return false;
+  if (merger_ && ogi::address_ranges_overlap(report_range,owner_range))
     return fail(err,errc::invalid_graph,0,"random report overlaps its retained merger");
   if (!valid_merger(handle,err)) {
     report={}; report.caller_report_bytes=sizeof(report); report.problem=err.code; report.problem_offset=err.offset; return false;
@@ -881,9 +902,13 @@ bool workspace::step_merger_random(merger_handle handle,uint64_t chunk,
   return collect_merger_random_chunk(handle,previous.start,operation,merger_->random,report,err);
 }
 bool workspace::inspect_merger_random(merger_handle handle,resident_merger_random_status_report& report,error& err) const noexcept {
-  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
-      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
-  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+  ogi::address_range error_range{},report_range{},owner_range{};
+  if (!ogi::checked_storage_range(&err,1,sizeof(err),1,error_range) ||
+      !ogi::checked_storage_range(&report,1,sizeof(report),1,report_range) ||
+      !ogi::checked_storage_range(merger_,merger_?1:0,sizeof(*merger_),1,owner_range)) return false;
+  if (ogi::address_ranges_overlap(error_range,report_range) ||
+      (merger_ && ogi::address_ranges_overlap(error_range,owner_range))) return false;
+  if (merger_ && ogi::address_ranges_overlap(report_range,owner_range))
     return fail(err,errc::invalid_graph,0,"random status overlaps its retained merger");
   report={}; err={}; report.handle=handle; report.caller_report_bytes=sizeof(report);
   if (!inspect_merger(handle,report.status,err)) return false;
@@ -897,11 +922,16 @@ bool workspace::inspect_merger_random(merger_handle handle,resident_merger_rando
 bool workspace::collect_merger_random_chunk(merger_handle handle,uint64_t start,
     const random_run_options& operation,random_run_state& state,
     resident_merger_random_chunk_report& report,error& err) noexcept {
-  if (overlaps(&err,sizeof(err),&state,sizeof(state)) || overlaps(&err,sizeof(err),&report,sizeof(report)) ||
-      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
-  if (overlaps(&state,sizeof(state),&report,sizeof(report)))
+  ogi::address_range error_range{},state_range{},report_range{},owner_range{};
+  if (!ogi::checked_storage_range(&err,1,sizeof(err),1,error_range) ||
+      !ogi::checked_storage_range(&state,1,sizeof(state),1,state_range) ||
+      !ogi::checked_storage_range(&report,1,sizeof(report),1,report_range) ||
+      !ogi::checked_storage_range(merger_,merger_?1:0,sizeof(*merger_),1,owner_range)) return false;
+  if (ogi::address_ranges_overlap(error_range,state_range) || ogi::address_ranges_overlap(error_range,report_range) ||
+      (merger_ && ogi::address_ranges_overlap(error_range,owner_range))) return false;
+  if (ogi::address_ranges_overlap(state_range,report_range))
     return fail(err,errc::invalid_graph,0,"random run state overlaps its chunk report");
-  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+  if (merger_ && ogi::address_ranges_overlap(report_range,owner_range))
     return fail(err,errc::invalid_graph,0,"random chunk report overlaps its retained merger");
   const auto copied=operation; const auto previous=state;
   report={}; err={}; report.operation=copied; report.start=start; report.caller_report_bytes=sizeof(report);
@@ -982,9 +1012,13 @@ bool workspace::collect_merger_random_chunk(merger_handle handle,uint64_t start,
 }
 bool workspace::collect_merger_random_rounds(merger_handle handle,uint64_t start,
     const random_round_options& operation,resident_merger_random_rounds_report& report,error& err) noexcept {
-  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
-      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
-  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+  ogi::address_range error_range{},report_range{},owner_range{};
+  if (!ogi::checked_storage_range(&err,1,sizeof(err),1,error_range) ||
+      !ogi::checked_storage_range(&report,1,sizeof(report),1,report_range) ||
+      !ogi::checked_storage_range(merger_,merger_?1:0,sizeof(*merger_),1,owner_range)) return false;
+  if (ogi::address_ranges_overlap(error_range,report_range) ||
+      (merger_ && ogi::address_ranges_overlap(error_range,owner_range))) return false;
+  if (merger_ && ogi::address_ranges_overlap(report_range,owner_range))
     return fail(err,errc::invalid_graph,0,"random-round report overlaps its retained merger");
   return collect_merger_random_rounds_impl(handle,start,operation,report,err);
 }
