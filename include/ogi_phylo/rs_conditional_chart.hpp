@@ -74,7 +74,10 @@ struct rs_conditional_compact_metrics {
   uint64_t encoding_work{},application_work{},encodes{},applications{},response_reads{};
   uint64_t cache_payload_bytes{},cache_capacity_bytes{},cache_charge_bytes{},geometry_capacity_bytes{};
   uint64_t preparation_scratch_peak_bytes{},live_plane_capacity_bytes{},copy_bytes{};
+  uint64_t reuse_dependency_arcs{},reuse_cached_operations{},reuse_classes{},reuse_capacity_bytes{},reuse_charge_bytes{};
+  uint64_t reuse_dirty_operations{},reuse_dirty_arcs{},reuse_reads{},reuse_writes{},reuse_miss_tiles{},reuse_committed_tiles{};
   bool requested{},plan_ready{},responses_ready{};
+  bool reuse_requested{},reuse_ready{},reuse_fallback{},reuse_withdrawn{};
 };
 // Common search quantities retain the old mathematical meanings. There is no
 // old automatic-common-port initial record in this separately named type.

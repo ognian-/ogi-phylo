@@ -52,8 +52,9 @@ bool valid_message(const message& value,error& err) noexcept {
 prepared_query::prepared_query(memory_budget& owner,memory_budget& scratch) noexcept
  :owner_{owner},scratch_{scratch},operations_{owner,true},partitions_{owner,true},ports_{owner,true},
   alternatives_{owner,true},path_regions_{owner,true},instructions_{owner,true},regions_{owner,true},
-  records_{owner,true},rows_{owner,true},selectors_{scratch,true},reached_{scratch,true},active_{scratch,true},
-  indices_{scratch,true},pending_{scratch,true},plane_{scratch,true}{}
+  records_{owner,true},rows_{owner,true},selectors_{scratch,true},staged_selectors_{scratch,true},expanded_{scratch,true},
+  references_{scratch,true},active_{scratch,true},indices_{scratch,true},changed_{scratch,true},pending_{scratch,true},
+  plane_{scratch,true},reuse_{owner,scratch}{}
 
 void prepared_query::observe() noexcept {
   progress_.fixed_node_class_cells=responses_.fixed_node_class_cells;
@@ -61,6 +62,13 @@ void prepared_query::observe() noexcept {
   progress_.encoding_work=responses_.encoding_work;progress_.application_work=responses_.application_work;
   progress_.encodes=responses_.encodes;progress_.applications=responses_.applications;
   progress_.plan_ready=compiled_;progress_.responses_ready=ready_;
+  const auto& reuse=reuse_.metrics();
+  progress_.reuse_dependency_arcs=reuse.dependency_arcs;progress_.reuse_cached_operations=reuse.cached_operations;
+  progress_.reuse_classes=reuse.classes;progress_.reuse_capacity_bytes=reuse.capacity_bytes;progress_.reuse_charge_bytes=reuse.charge_bytes;
+  progress_.reuse_dirty_operations=reuse.dirty_operations;progress_.reuse_dirty_arcs=reuse.dirty_arcs;
+  progress_.reuse_reads=reuse.reads;progress_.reuse_writes=reuse.writes;progress_.reuse_miss_tiles=reuse.miss_tiles;
+  progress_.reuse_committed_tiles=reuse.committed_tiles;progress_.reuse_requested=reuse.requested;
+  progress_.reuse_ready=reuse.ready;progress_.reuse_fallback=reuse.fallback;progress_.reuse_withdrawn=reuse.withdrawn;
 }
 bool prepared_query::copies(uint64_t owner,uint64_t scratch,meter& work) noexcept {
   if(owner_.tracked_copy_bytes()<owner||scratch_.tracked_copy_bytes()<scratch)
@@ -241,6 +249,101 @@ bool prepared_query::compile(const rs_envelope_detail::query& source,uint64_t ro
 bool prepared_query::append_message(buffer<message>& out,const message& value,meter& work) noexcept {
   return append(out,value,scratch_,work);
 }
+bool prepared_query::prepare_reuse(meter& work) noexcept {
+  buffer<dependency> edges{scratch_,true};buffer<uint64_t> cacheable{scratch_,true};error allocation_error{};
+  const auto fallback=[&]() noexcept {return reuse_.initialize(operations_.size(),classes_,width_,{},{},work);};
+  uint64_t edge_bytes{};
+  if(!extent(progress_.live_arcs,sizeof(dependency),edge_bytes,work.err))return false;
+  if(!work.take())return false;
+  if(!edges.reserve(size_t(progress_.live_arcs),allocation_error)){
+    if(allocation_error.code==errc::resource_limit)return fallback();
+    work.err=allocation_error;return false;
+  }
+  if(!work.take())return false;
+  if(!cacheable.reserve(operations_.size(),allocation_error)){
+    if(allocation_error.code==errc::resource_limit)return fallback();
+    work.err=allocation_error;return false;
+  }
+  const auto edge=[&](uint64_t input,uint64_t consumer) noexcept {
+    if(input>=consumer)return fail(work.err,errc::invalid_graph,input,"compact dependency order is invalid");
+    return append(edges,dependency{input,consumer},scratch_,work);
+  };
+  for(size_t i=0;i<operations_.size();++i){
+    if(!work.take())return false;
+    const auto& op=operations_[i];
+    if(op.type!=kind::fixed&&!append(cacheable,uint64_t(i),scratch_,work))return false;
+    if(op.type==kind::binary){if(!edge(op.left,i)||!edge(op.right,i))return false;}
+    else if(op.type==kind::path){if(!edge(op.left,i))return false;}
+    else if(op.type==kind::port){
+      for(uint64_t p=0;p<op.count;++p){
+        if(!work.take())return false;
+        const auto& part=partitions_[size_t(op.first+p)];
+        for(unsigned s=0;s<2;++s)for(uint64_t a=0;a<part.count[s];++a)
+          if(!edge(alternatives_[size_t(part.first[s]+a)],i))return false;
+      }
+    }
+  }
+  if(!work.take()||edges.size()!=progress_.live_arcs)return work.err.code!=errc::none?false:
+    fail(work.err,errc::invalid_graph,edges.size(),"compact dependency arc count differs");
+  return reuse_.initialize(operations_.size(),classes_,width_,{edges.data(),edges.size()},{cacheable.data(),cacheable.size()},work);
+}
+bool prepared_query::queue_reference(uint64_t node,bool increase,meter& work) noexcept {
+  if(!work.take()||node>=operations_.size())return work.err.code!=errc::none?false:
+    fail(work.err,errc::invalid_graph,node,"compact reference dependency is unavailable");
+  return append(pending_,reference_change{node,increase},scratch_,work);
+}
+bool prepared_query::queue_inputs(uint64_t node,bool increase,meter& work) noexcept {
+  if(!work.take()||node>=operations_.size())return work.err.code!=errc::none?false:
+    fail(work.err,errc::invalid_graph,node,"compact reference operation is unavailable");
+  const auto& op=operations_[size_t(node)];
+  if(op.type==kind::binary)return queue_reference(op.left,increase,work)&&queue_reference(op.right,increase,work);
+  if(op.type==kind::path)return queue_reference(op.left,increase,work);
+  if(op.type==kind::port){
+    const auto& selection=selectors_[size_t(op.left)];
+    const auto first=selection.fixed?selection.partition:0,parts=selection.fixed?1:op.count;
+    for(uint64_t p=0;p<parts;++p){
+      if(!work.take())return false;
+      const auto& part=partitions_[size_t(op.first+first+p)];
+      for(unsigned s=0;s<2;++s){
+        const auto offset=selection.fixed?(s?selection.right:selection.left):0;
+        const auto alternatives=selection.fixed?1:part.count[s];
+        for(uint64_t a=0;a<alternatives;++a)
+          if(!queue_reference(alternatives_[size_t(part.first[s]+offset+a)],increase,work))return false;
+      }
+    }
+  }
+  return true;
+}
+bool prepared_query::drain_references(meter& work) noexcept {
+  while(!pending_.empty()){
+    if(!work.take())return false;
+    const auto change=pending_[pending_.size()-1];pending_.pop();
+    if(!work.take(2))return false;
+    auto& references=references_[size_t(change.node)];auto& expanded=expanded_[size_t(change.node)];
+    if(change.increase){
+      if(references==none)return fail(work.err,errc::overflow,change.node,"compact incoming references overflow");
+      ++references;scratch_.note_copy(sizeof(uint64_t));
+      if(references==1){
+        if(!work.take())return false;
+        expanded=1;scratch_.note_copy(sizeof(uint8_t));
+        if(!queue_inputs(change.node,true,work))return false;
+      }
+    }else{
+      if(!references)return fail(work.err,errc::invalid_graph,change.node,"compact incoming references underflow");
+      --references;scratch_.note_copy(sizeof(uint64_t));
+      if(!references){
+        if(!work.take())return false;
+        indices_[size_t(change.node)]=none;scratch_.note_copy(sizeof(uint64_t));
+        if(expanded){
+          if(!work.take())return false;
+          expanded=0;scratch_.note_copy(sizeof(uint8_t));
+          if(!queue_inputs(change.node,false,work))return false;
+        }
+      }
+    }
+  }
+  return true;
+}
 bool prepared_query::region_value(uint64_t id,uint64_t site,buffer<message>& values,message& out,meter& work) noexcept {
   if(id>=regions_.size())return fail(work.err,errc::invalid_graph,id,"compact fixed region is unavailable");
   const auto& region=regions_[size_t(id)];values.clear();
@@ -264,7 +367,7 @@ bool prepared_query::prepare(uint64_t width,meter& work) noexcept {
   const bool ok=[&]() noexcept {
     if(!compiled_||ready_||!width||!classes_||!records_.size())
       return fail(work.err,errc::invalid_graph,0,"compact preparation state is invalid");
-    uint64_t count{},bytes{},plane_cells{},plane_bytes{},preparation{},runtime{};
+    uint64_t count{},bytes{},plane_cells{},plane_bytes{},preparation{},runtime{},events{},event_bytes{};
     if(!checked_mul(classes_,records_.size(),count)||!extent(count,sizeof(transfer),bytes,work.err)||
        !checked_mul(operations_.size(),width,plane_cells)||!extent(plane_cells,sizeof(message),plane_bytes,work.err))
       return fail(work.err,errc::overflow,0,"compact response banks overflow");
@@ -273,8 +376,12 @@ bool prepared_query::prepare(uint64_t width,meter& work) noexcept {
        !allocation(uint64_t(operations_.size())*sizeof(uint8_t),runtime,work.err))return false;
     uint64_t indices_bytes{};if(!extent(operations_.size(),sizeof(uint64_t),indices_bytes,work.err))return false;
     for(unsigned i=0;i<3;++i)if(!allocation(indices_bytes,runtime,work.err))return false;
+    if(!checked_add(progress_.live_arcs,1,events)||!extent(events,sizeof(reference_change),event_bytes,work.err)||
+       !allocation(event_bytes,runtime,work.err))return false;
     uint64_t selector_bytes{};
     if(!extent(ports_.size(),sizeof(selected),selector_bytes,work.err)||!allocation(selector_bytes,runtime,work.err))return false;
+    if(!allocation(selector_bytes,runtime,work.err)||!extent(ports_.size(),sizeof(uint64_t),selector_bytes,work.err)||
+       !allocation(selector_bytes,runtime,work.err))return false;
     // The scalar baseline is optional and attempts its own allocation after
     // these mandatory banks. Refusing it must retain complete compact passes.
     const auto scratch_needed=preparation>runtime?preparation:runtime;
@@ -321,9 +428,14 @@ bool prepared_query::prepare(uint64_t width,meter& work) noexcept {
     }
     if(rows_.size()!=count)return fail(work.err,errc::invalid_graph,rows_.size(),"compact response capture is incomplete");
     if(!plane_.reserve(size_t(plane_cells),work.err)||!selectors_.reserve(ports_.size(),work.err)||
-       !reached_.reserve(operations_.size(),work.err)||!indices_.reserve(operations_.size(),work.err)||
-       !active_.reserve(operations_.size(),work.err)||!pending_.reserve(operations_.size(),work.err))return false;
+       !staged_selectors_.reserve(ports_.size(),work.err)||!expanded_.reserve(operations_.size(),work.err)||
+       !references_.reserve(operations_.size(),work.err)||!indices_.reserve(operations_.size(),work.err)||
+       !active_.reserve(operations_.size(),work.err)||!changed_.reserve(ports_.size(),work.err)||!pending_.reserve(size_t(events),work.err))return false;
+    for(size_t i=0;i<operations_.size();++i)
+      if(!append(expanded_,uint8_t{0},scratch_,work)||!append(references_,uint64_t{0},scratch_,work)||!append(indices_,none,scratch_,work))return false;
+    for(size_t p=0;p<ports_.size();++p)if(!append(selectors_,selected{},scratch_,work))return false;
     progress_.live_plane_capacity_bytes=uint64_t(plane_.capacity())*sizeof(message);width_=width;
+    if(!prepare_reuse(work))return false;
     if(!work.take(0))return false;
     ready_=true;source_=nullptr;return true;
   }();
@@ -335,51 +447,67 @@ bool prepared_query::select_prefix(const rs_conditional_chart_choice* choices,si
   const auto begin=work.work,owner_copies=owner_.tracked_copy_bytes(),scratch_copies=scratch_.tracked_copy_bytes();selected_=tile_ready_=false;
   const bool ok=[&]() noexcept {
     if(!ready_||(count&&!choices)||count>ports_.size())return fail(work.err,errc::invalid_graph,count,"compact prefix is unavailable");
-    selectors_.clear();reached_.clear();indices_.clear();active_.clear();pending_.clear();plane_.clear();
-    for(size_t p=0;p<ports_.size();++p)if(!append(selectors_,selected{},scratch_,work))return false;
-    for(size_t i=0;i<operations_.size();++i)
-      if(!append(reached_,uint8_t{0},scratch_,work)||!append(indices_,none,scratch_,work))return false;
+    staged_selectors_.clear();changed_.clear();
+    for(size_t p=0;p<ports_.size();++p)if(!append(staged_selectors_,selected{},scratch_,work))return false;
     for(size_t i=0;i<count;++i){
       if(!work.take())return false;
       const auto& c=choices[i];
-      if(c.port>=ports_.size()||selectors_[size_t(c.port)].fixed||c.partition>=ports_[size_t(c.port)].count)
+      if(c.port>=ports_.size()||staged_selectors_[size_t(c.port)].fixed||c.partition>=ports_[size_t(c.port)].count)
         return fail(work.err,errc::invalid_graph,i,"compact selector coordinate differs");
       const auto& part=partitions_[size_t(ports_[size_t(c.port)].first+c.partition)];
       if(c.left>=part.count[0]||c.right>=part.count[1])return fail(work.err,errc::invalid_graph,i,"compact context selector differs");
-      selectors_[size_t(c.port)]={c.partition,c.left,c.right,true};scratch_.note_copy(sizeof(selected));
+      staged_selectors_[size_t(c.port)]={c.partition,c.left,c.right,true};scratch_.note_copy(sizeof(selected));
     }
-    const auto push=[&](uint64_t node) noexcept {
+    for(size_t p=0;p<ports_.size();++p){
       if(!work.take())return false;
-      if(node>=operations_.size())return fail(work.err,errc::invalid_graph,node,"compact active dependency is invalid");
-      if(reached_[size_t(node)])return true;
-      reached_[size_t(node)]=1;scratch_.note_copy(sizeof(uint8_t));return append(pending_,node,scratch_,work);
-    };
-    if(!push(root_))return false;
-    while(!pending_.empty()){
+      const auto& old=selectors_[p];const auto& next=staged_selectors_[p];
+      if(old.fixed!=next.fixed||old.partition!=next.partition||old.left!=next.left||old.right!=next.right)
+        if(!append(changed_,ports_[p].node,scratch_,work))return false;
+    }
+    if(!reuse_.invalidate({changed_.data(),changed_.size()},work))return false;
+    // Disconnect all changed live ports with the OLD map. Expanded flags
+    // prevent duplicate releases when a changed ancestor also disconnects a
+    // changed descendant. Shared inputs keep their other reached users.
+    for(const auto node:changed_){
       if(!work.take())return false;
-      const auto node=pending_[pending_.size()-1];pending_.pop();const auto& op=operations_[size_t(node)];
-      if(op.type==kind::binary){if(!push(op.left)||!push(op.right))return false;}
-      else if(op.type==kind::path){if(!push(op.left))return false;}
-      else if(op.type==kind::port){const auto& selection=selectors_[size_t(op.left)];
-        const auto first=selection.fixed?selection.partition:0,parts=selection.fixed?1:op.count;
-        for(uint64_t p=0;p<parts;++p){if(!work.take())return false;
-          const auto& part=partitions_[size_t(op.first+first+p)];
-          for(unsigned s=0;s<2;++s){
-            const auto offset=selection.fixed?(s?selection.right:selection.left):0;
-            const auto alternatives=selection.fixed?1:part.count[s];
-            for(uint64_t a=0;a<alternatives;++a)if(!push(alternatives_[size_t(part.first[s]+offset+a)]))return false;
-          }
-        }
+      if(references_[size_t(node)]&&expanded_[size_t(node)]){
+        if(!work.take())return false;
+        expanded_[size_t(node)]=0;scratch_.note_copy(sizeof(uint8_t));
+        if(!queue_inputs(node,false,work)||!drain_references(work))return false;
       }
     }
+    for(const auto node:changed_){
+      if(!work.take())return false;
+      const auto p=operations_[size_t(node)].left;
+      selectors_[size_t(p)]=staged_selectors_[size_t(p)];scratch_.note_copy(sizeof(selected));
+    }
+    if(!selection_initialized_){
+      if(!queue_reference(root_,true,work)||!drain_references(work))return false;
+      selection_initialized_=true;
+    }
+    // Reconnect with the COMPLETE NEW map. A newly reached nested port is
+    // expanded immediately; its later changed-port visit cannot add twice.
+    for(const auto node:changed_){
+      if(!work.take())return false;
+      if(references_[size_t(node)]&&!expanded_[size_t(node)]){
+        if(!work.take())return false;
+        expanded_[size_t(node)]=1;scratch_.note_copy(sizeof(uint8_t));
+        if(!queue_inputs(node,true,work)||!drain_references(work))return false;
+      }
+    }
+    active_.clear();
     for(size_t i=0;i<operations_.size();++i){if(!work.take())return false;
-      if(reached_[i]){indices_[i]=active_.size();scratch_.note_copy(sizeof(uint64_t));if(!append(active_,uint64_t(i),scratch_,work))return false;}
+      if(references_[i]){indices_[i]=active_.size();scratch_.note_copy(sizeof(uint64_t));if(!append(active_,uint64_t(i),scratch_,work))return false;}
     }
     if(!work.take(0))return false;
     selected_=true;return true;
   }();
   const bool accounted=add(progress_.selection_work,work.work-begin,work.err);
-  const bool copied=copies(owner_copies,scratch_copies,work);observe();return ok&&accounted&&copied;
+  const bool copied=copies(owner_copies,scratch_copies,work);
+  // Cursor rollback cannot repair partially transitioned reference counts.
+  // Withdraw this prepared geometry before any possible direct retry.
+  if(!ok||!accounted||!copied){ready_=false;selected_=false;reuse_.withdraw();}
+  observe();return ok&&accounted&&copied;
 }
 
 bool prepared_query::port_value(const operation& op,uint64_t column,uint64_t stride,uint64_t current,
@@ -428,10 +556,13 @@ bool prepared_query::evaluate_tile(const void* version,const rs_fold& carrier,ui
     plane_.clear();
     for(size_t i=0;i<active_.size();++i){
       const auto& op=operations_[size_t(active_[i])];
+      const message* cached{};
+      if(!reuse_.lookup(active_[i],first,count,cached,work))return false;
       for(uint64_t c=0;c<width;++c){message result{};
         // Tail padding is explicitly initialized and metered, never reduced.
         if(c>=count){if(!append_message(plane_,result,work))return false;continue;}
-        if(op.type==kind::binary){
+        if(cached){if(!reuse_.read(cached,c,result,work)||!valid_message(result,work.err))return false;}
+        else if(op.type==kind::binary){
           if(indices_[size_t(op.left)]>=i||indices_[size_t(op.right)]>=i)
             return fail(work.err,errc::invalid_graph,i,"compact binary input is not ready");
           if(!binary(plane_[size_t(indices_[size_t(op.left)]*width+c)],plane_[size_t(indices_[size_t(op.right)]*width+c)],
@@ -457,16 +588,18 @@ bool prepared_query::evaluate_tile(const void* version,const rs_fold& carrier,ui
             }
           }
         }
+        if(!cached&&op.type!=kind::fixed&&!reuse_.stage(active_[i],first,c,result,work))return false;
         if(!append_message(plane_,result,work))return false;
       }
     }
-    if(!work.take(0))return false;
+    if(!work.take(0)||!reuse_.commit({active_.data(),active_.size()},first,count,work))return false;
     tile_ready_=true;return true;
   }();
   // Actual completed/started live-cell prefixes survive failures as well.
   const bool accounted=add(progress_.evaluation_work,work.work-begin,work.err);
   const bool counted=add(node_class_cells,progress_.live_node_class_cells-before_cells,work.err);
   const bool copied=copies(owner_copies,scratch_copies,work);observe();
+  if(!ok||!accounted||!counted||!copied){ready_=false;selected_=tile_ready_=false;reuse_.withdraw();observe();}
   return ok&&accounted&&counted&&copied;
 }
 

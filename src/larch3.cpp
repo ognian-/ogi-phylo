@@ -5135,7 +5135,13 @@ bool local_query_response(FILE* output,const char* name,rs_scaffold_outcome outc
     {"cache_capacity_bytes",compact.cache_capacity_bytes},{"cache_charge_bytes",compact.cache_charge_bytes},
     {"geometry_capacity_bytes",compact.geometry_capacity_bytes},
     {"preparation_scratch_peak_bytes",compact.preparation_scratch_peak_bytes},
-    {"live_plane_capacity_bytes",compact.live_plane_capacity_bytes},{"copy_bytes",compact.copy_bytes}
+    {"live_plane_capacity_bytes",compact.live_plane_capacity_bytes},{"copy_bytes",compact.copy_bytes},
+    {"reuse_dependency_arcs",compact.reuse_dependency_arcs},{"reuse_cached_operations",compact.reuse_cached_operations},
+    {"reuse_classes",compact.reuse_classes},{"reuse_capacity_bytes",compact.reuse_capacity_bytes},{"reuse_charge_bytes",compact.reuse_charge_bytes},
+    {"reuse_dirty_operations",compact.reuse_dirty_operations},{"reuse_dirty_arcs",compact.reuse_dirty_arcs},
+    {"reuse_reads",compact.reuse_reads},{"reuse_writes",compact.reuse_writes},{"reuse_miss_tiles",compact.reuse_miss_tiles},
+    {"reuse_committed_tiles",compact.reuse_committed_tiles},{"reuse_requested",compact.reuse_requested},
+    {"reuse_ready",compact.reuse_ready},{"reuse_fallback",compact.reuse_fallback},{"reuse_withdrawn",compact.reuse_withdrawn}
   };
   if(!response_numbers(output,compact_fields,sizeof(compact_fields)/sizeof(*compact_fields)))return false;
   const rs_score_metrics* gates[]{&m.source,&m.winner,&m.round,&m.final};
