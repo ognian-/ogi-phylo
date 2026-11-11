@@ -4,6 +4,7 @@
 #include <ogi/owned_object_array.hpp>
 
 namespace ogi_phylo::rs_locus_trajectory_detail {struct access;}
+namespace ogi_phylo::rs_local_refinement_detail {struct access;}
 
 namespace ogi_phylo::rs_local_contributor_detail {
 // One structural multistart result. Its provider context is this immovable
@@ -11,10 +12,11 @@ namespace ogi_phylo::rs_local_contributor_detail {
 // There is no whole fold, accepted score receipt or donor-fold view here.
 class collection {
   friend struct ::ogi_phylo::rs_locus_trajectory_detail::access;
+  friend struct ::ogi_phylo::rs_local_refinement_detail::access;
   memory_budget& memory_;
   error allocation_error_{};
   ogi::owned_object_array<endpoint> entries_;
-  uint64_t best_{none},score_work_{};
+  uint64_t best_{none},score_work_{},actual_trials_{};
   bool attempted_{},ready_{};
   static void* acquire(void*,size_t) noexcept;
   static void release(void*,void*) noexcept;
@@ -33,5 +35,8 @@ class collection {
   // Literal full fixed-carrier DP cost, not spent/reserved by structural
   // finalization. The outer caller admits its own fresh publication gates.
   uint64_t score_work() const noexcept{return ready_?score_work_:0;}
+  // Diagnostic actual full-pattern candidate completions, even when a later
+  // stop withdrew endpoints. No key/objective/publication authority follows.
+  uint64_t actual_trials() const noexcept{return actual_trials_;}
 };
 } // namespace ogi_phylo::rs_local_contributor_detail

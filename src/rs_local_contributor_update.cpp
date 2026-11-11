@@ -29,6 +29,7 @@ struct update {
   buffer<uint64_t> mapping[2];
   buffer<staged_partition> parts;buffer<borrowed_context> contexts;
   buffer<borrowed_context> candidates[2];
+  rs_conditional_chart_choice* capture{};
   update(const values& a,const values& b,values& result,memory_budget& scratch,const rs_context_limits& requested,metrics& r,error& err) noexcept
     :sources{&a,&b},out{result},query{scratch},report{r},limits{requested},work{limits,r.work,r.cancelled,err},
      mapping{buffer<uint64_t>{scratch,true},buffer<uint64_t>{scratch,true}},parts{scratch,true},contexts{scratch,true},
@@ -241,7 +242,11 @@ struct update {
         if(!work.take()||at>=contexts.size()||++seen>row.count[side])
           return work.err.code!=errc::none?false:fail(work.err,errc::invalid_graph,at,"local value update context chain is invalid");
         bool same{};if(!same_context(contexts[size_t(at)],input,same))return false;
-        if(same)return true;
+        if(same){if(capture&&input.source==1){
+            if(!work.take())return false;
+            if(side)capture->right=seen-1;else capture->left=seen-1;
+            query.note_copy(sizeof(uint64_t));
+          }return true;}
         at=contexts[size_t(at)].next;
       }
       if(seen!=row.count[side])return fail(work.err,errc::invalid_graph,part,"local value update context chain is incomplete");
@@ -249,6 +254,11 @@ struct update {
     if(row.count[side]>=out.limits.max_options)
       return fail(work.err,errc::resource_limit,part,"local value update side option limit reached");
     const auto next=uint64_t(contexts.size());input.next=none;
+    if(capture&&input.source==1){
+      if(!work.take())return false;
+      if(side)capture->right=row.count[side];else capture->left=row.count[side];
+      query.note_copy(sizeof(uint64_t));
+    }
     if(!take(report.annotation_work)||!contexts.push(input,work.err))return false;
     query.note_copy(sizeof(input));
     if(row.last[side]!=none){contexts[size_t(row.last[side])].next=next;query.note_copy(sizeof(uint64_t));}
@@ -291,6 +301,7 @@ struct update {
       if(!work.take()||!parts.push({source,ordinal},work.err))return false;
       query.note_copy(sizeof(staged_partition));changed=true;
     }
+    if(capture&&source==1){if(!work.take())return false;capture->partition=selected;query.note_copy(sizeof(uint64_t));}
     for(unsigned side=0;side<2;++side)for(const auto& candidate:candidates[side])
       if(!append_context(selected,side,candidate,!preserve,changed))return false;
     return true;
@@ -377,14 +388,18 @@ bool preflight(const values& old,const values& next,values& out,memory_budget& q
 }
 }
 
-bool merge(const values& previous,const values& incoming,values& out,memory_budget& query,
-    rs_context_limits limits,metrics& report,buffer<uint64_t>& changed_ports,bool& outside_changed,error& err) noexcept {
+static bool merge_selected(const values& previous,const values& incoming,values& out,memory_budget& query,
+    rs_context_limits limits,metrics& report,buffer<uint64_t>& changed_ports,bool& outside_changed,error& err,
+    buffer<rs_conditional_chart_choice>* selected=nullptr) noexcept {
   report={};changed_ports.clear();outside_changed=false;
   if(!preflight(previous,incoming,out,query,err))return false;
   out.clear();observer observation{out,query,report};update call{previous,incoming,out,query,limits,report,err};
   uint64_t unused{};
   if(!call.work.take(0)||!call.validate_source(previous)||!call.validate_source(incoming)||!call.bindings()||
      !call.map_ports(false,unused)||!call.initialize_output(false))return false;
+  if(selected){selected->clear();if(!selected->reserve(previous.ports.size(),err))return false;
+    for(size_t p=0;p<previous.ports.size();++p){if(!call.work.take()||!selected->push({p,none,none,none},err))return false;
+      query.note_copy(sizeof(rs_conditional_chart_choice));}}
   bool outside_same{};
   if(!call.same_annotations(0,{previous.outside.data(),previous.outside.size()},
       1,{incoming.outside.data(),incoming.outside.size()},outside_same))return false;
@@ -399,7 +414,9 @@ bool merge(const values& previous,const values& incoming,values& out,memory_budg
   for(size_t p=0;p<previous.ports.size();++p){
     call.parts.clear();call.contexts.clear();bool baseline{},added{};
     if(!call.stage_port(0,p,true,false,unused,baseline))return false;
+    if(selected)call.capture=&(*selected)[p];
     if(incoming_port[p]!=none&&!call.stage_port(1,incoming_port[p],false,false,unused,added))return false;
+    call.capture=nullptr;
     if(!call.emit_port(0,p,added,false))return false;
     if(added){
       changed[p]=1;query.note_copy(sizeof(uint8_t));auto ancestor=uint64_t(p);size_t steps{};
@@ -423,6 +440,70 @@ bool merge(const values& previous,const values& incoming,values& out,memory_budg
   }
   if(!call.work.take(0)){changed_ports.clear();return false;}
   outside_changed=!outside_same;report.completed=true;return true;
+}
+
+bool merge(const values& previous,const values& incoming,values& out,memory_budget& query,
+    rs_context_limits limits,metrics& report,buffer<uint64_t>& changed_ports,bool& outside_changed,error& err) noexcept {
+  return merge_selected(previous,incoming,out,query,limits,report,changed_ports,outside_changed,err);
+}
+namespace {
+bool selected_word(const values& model,uint64_t root,const buffer<rs_conditional_chart_choice>* selections,
+    buffer<rs_conditional_chart_choice>& out,memory_budget& word_owner,memory_budget& scratch,rs_context_limits limits,metrics& report,error& err,
+    const rs_conditional_chart_choice* root_choice=nullptr) noexcept {
+  struct action {range nodes{};uint64_t id{};bool port{};};
+  meter work{limits,report.work,report.cancelled,err};buffer<action> stack{scratch,true};buffer<uint8_t> seen{scratch,true};
+  out.clear();
+  if(root>=model.ports.size()||!seen.reserve(model.ports.size(),err)||!stack.reserve(model.nodes.size()+model.ports.size()+1,err))
+    return err.code!=errc::none?false:fail(err,errc::invalid_graph,root,"local selected word root is unavailable");
+  for(size_t p=0;p<model.ports.size();++p){if(!work.take()||!seen.push(0,err))return false;scratch.note_copy(1);}
+  const auto push=[&](action a) noexcept {if(!work.take()||!stack.push(a,err))return false;scratch.note_copy(sizeof(a));return true;};
+  if(!push({{},root,true}))return false;
+  while(!stack.empty()){
+    if(!work.take())return false;
+    const auto a=stack[stack.size()-1];stack.pop();
+    if(a.port){
+      if(a.id>=model.ports.size()||seen[size_t(a.id)])return fail(err,errc::invalid_graph,a.id,"local selected word repeats a port");
+      auto choice=selections?(*selections)[size_t(a.id)]:rs_conditional_chart_choice{a.id,0,0,0};
+      if(root_choice&&a.id==root)choice=*root_choice;
+      const auto& p=model.ports[size_t(a.id)];
+      if(choice.partition>=p.partitions.count)return fail(err,errc::invalid_graph,a.id,"local selected word has no retained partition");
+      const auto& part=model.partitions[size_t(p.partitions.first+choice.partition)];
+      if(choice.left>=part.contexts[0].count||choice.right>=part.contexts[1].count)
+        return fail(err,errc::invalid_graph,a.id,"local selected word has no retained side");
+      if(!work.take()||!out.push(choice,err))return false;
+      word_owner.note_copy(sizeof(choice));
+      seen[size_t(a.id)]=1;scratch.note_copy(1);
+      const auto l=model.contexts[size_t(part.contexts[0].first+choice.left)].nodes;
+      const auto r=model.contexts[size_t(part.contexts[1].first+choice.right)].nodes;
+      if(!l.count||!r.count)return fail(err,errc::invalid_graph,a.id,"local selected word has an empty context");
+      if(!push({r,r.count-1,false})||!push({l,l.count-1,false}))return false;
+    }else{
+      if(!valid_range(a.nodes,model.nodes.size())||a.id>=a.nodes.count)return fail(err,errc::invalid_graph,a.id,"local selected word annotation is unavailable");
+      const auto& node=model.nodes[size_t(a.nodes.first+a.id)];
+      if(node.kind==rs_conditional_annotation_kind::selected_reference){if(!push({{},node.value,true}))return false;}
+      else if(node.kind==rs_conditional_annotation_kind::binary){if(!push({a.nodes,node.right,false})||!push({a.nodes,node.left,false}))return false;}
+      else if(node.kind!=rs_conditional_annotation_kind::logical_leaf)return fail(err,errc::invalid_graph,a.id,"local selected word annotation kind is invalid");
+    }
+  }
+  return work.take(0);
+}
+}
+bool identity_word(const values& model,uint64_t root,buffer<rs_conditional_chart_choice>& out,
+    memory_budget& word_owner,memory_budget& scratch,rs_context_limits limits,metrics& report,error& err,
+    const rs_conditional_chart_choice* root_choice) noexcept {
+  report={};const auto before=out.size();(void)before;
+  const bool done=selected_word(model,root,nullptr,out,word_owner,scratch,limits,report,err,root_choice);report.completed=done;return done;
+}
+bool merge_with_selection(const values& previous,const values& incoming,values& out,memory_budget& query,
+    rs_context_limits limits,metrics& report,buffer<uint64_t>& changed,bool& outside,uint64_t root,
+    buffer<rs_conditional_chart_choice>& word,memory_budget& word_owner,error& err) noexcept {
+  buffer<rs_conditional_chart_choice> selected{query,true};
+  if(!merge_selected(previous,incoming,out,query,limits,report,changed,outside,err,&selected))return false;
+  auto remaining=limits;remaining.work.max_work=report.work<=limits.work.max_work?limits.work.max_work-report.work:0;
+  metrics expanded{};const bool done=selected_word(out,root,&selected,word,word_owner,query,remaining,expanded,err);
+  report.cancelled|=expanded.cancelled;
+  report.completed=done;
+  return add(report.work,expanded.work,err)&&done;
 }
 
 bool rebase(const values& previous,const values& identity,values& out,memory_budget& query,

@@ -5,6 +5,7 @@
 #include "rs_local_spr_execution_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_local_contributor_staging.hpp"
+#include "rs_local_contributor_stage.hpp"
 #include <ogi/utility.hpp>
 
 namespace ogi_phylo {
@@ -267,7 +268,11 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
     }else completed();
   }
   for(uint64_t attempted=0;!failed&&attempted<maximum&&s.cursor.rows.size()<s.cursor.policy.max_loci;++attempted){
-    if(s.cursor.moves>=s.cursor.policy.search.local.max_trials){s.progress.stop=rs_locus_trajectory_stop::trial_limit;break;}
+    uint64_t trial_spent=s.cursor.moves;
+    if(s.refinement.trials_known&&(!checked_add(s.refinement.acquisition_trials,s.refinement.summary.candidates_scored,trial_spent)||
+       trial_spent>s.cursor.policy.search.local.max_trials)){
+      fail(err,errc::invalid_graph,0,"local domain complete-prefix trial history is invalid");failed=true;break;}
+    if(trial_spent>=s.cursor.policy.search.local.max_trials){s.progress.stop=rs_locus_trajectory_stop::trial_limit;break;}
     if(attempted)begin_attempt();
     const auto row_index=s.cursor.rows.size();rs_local_locus_metrics detail{};uint64_t round_reserve{};
     at(phase::round_admission);
@@ -327,7 +332,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       completed();at(phase::preparation);
       rs_local_spr problem;rs_local_spr_preparation_metrics preparation{};auto search=policy.search;
       search.local.kernel=limits_for(round_reserve);
-      search.local.max_trials-=s.cursor.moves;
+      search.local.max_trials-=trial_spent;
       if(policy.experiment==rs_locus_experiment_kind::moderate){uint64_t bounded_trials{};
         if(!take(1,round_reserve)||!local::trial_bound(policy,selection.size(),bounded_trials,err))return false;
         if(search.local.max_trials>bounded_trials)search.local.max_trials=bounded_trials;
@@ -357,6 +362,8 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
           return fail(err,errc::resource_limit,s.cursor.acquisition.spent,"local domain cannot reserve finite postsearch staging");
       }
       local::collection endpoints{*s.budgets.controller};rs_local_spr_execution_detail::pool execution{*s.budgets.controller};
+      if(s.refinement.trials_known&&!checked_add(search_reserve,1,search_reserve))
+        return fail(err,errc::overflow,0,"local domain trial journal reserve overflows");
       search.local.kernel=limits_for(search_reserve);
       completed();at(phase::search);attempt.search_entered=true;
       const auto searched=rs_locus_trajectory_detail::access::multistart_structural(problem,rng,*s.budgets.controller,
@@ -369,93 +376,27 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       attempt.sweeps_completed=detail.search.sweeps_completed;attempt.moves_scored=detail.search.moves_scored;
       attempt.local_endpoints=detail.search.local_endpoints;attempt.selected_endpoints=detail.search.selected_endpoints;
       attempt.cancelled|=detail.search.cancelled;
-      if(!absorb(detail.search.work)||searched==rs_local_spr_outcome::unavailable)return false;
+      if(!absorb(detail.search.work))return false;
+      if(s.refinement.trials_known){uint64_t after{};
+        if(!checked_add(s.refinement.acquisition_trials,endpoints.actual_trials(),after)||
+           after>s.cursor.policy.search.local.max_trials-s.refinement.summary.candidates_scored)
+          return fail(err,errc::invalid_graph,0,"local domain actual trial prefix exceeds its held ceiling");
+        // This one held terminal store journals already executed trials even
+        // when the numerical call returned cancellation. It is not another
+        // cancellable algorithm phase and grants no endpoint/publication.
+        if(!absorb(1))return false;
+        s.refinement.acquisition_trials=after;s.budgets.controller->note_copy(sizeof(uint64_t));
+      }
+      if(searched==rs_local_spr_outcome::unavailable)return false;
       if(detail.search.cancelled||cancellation.stop_requested())return fail(err,errc::resource_limit,0,"local domain acquisition cancelled");
-      completed();at(phase::model_copy);
-      local::values staged_model{*s.budgets.domain};local::metrics copied{};
-      const bool cloned=local::copy(staged_model,s.model,limits_for(round_reserve),copied,err);
-      if(!absorb_values(copied)||!cloned)return false;
-      completed();
-      buffer<uint64_t> changed_keys{*s.budgets.scratch,true};
-      uint64_t admitted_contexts{};bool any_change{},outside_changed{};
-      for(uint64_t n=0;n<endpoints.count();++n){
-        at(phase::endpoint_binding);
-        const auto* endpoint=endpoints.at(n,err);if(!endpoint)return false;
-        local::splice replacement{*s.budgets.scratch};uint64_t setup{};bool stopped{};
-        const bool spliced=replacement.initialize(s.carrier(),cut,*endpoint,limits_for(round_reserve),setup,stopped,err);
-        s.progress.cancelled|=stopped;if(!absorb(setup)||!spliced)return false;
-        completed();at(phase::projection);
-        local::values proposal{*s.budgets.domain};local::metrics projected{};
-        const bool normalized=local::project(staged_model,replacement,proposal,*s.budgets.scratch,
-          limits_for(round_reserve),projected,err);
-        if(!absorb_values(projected)||!normalized)return false;
-        completed();at(phase::merge);
-        local::values updated{*s.budgets.domain};local::metrics merged{};buffer<uint64_t> changed{*s.budgets.scratch,true};bool outside{};
-        const bool added=local::merge(staged_model,proposal,updated,*s.budgets.scratch,limits_for(round_reserve),merged,changed,outside,err);
-        if(!absorb_values(merged)||!added)return false;
-        outside_changed|=outside;
-        if(!changed.empty()){
-          if(updated.contexts.size()<staged_model.contexts.size())return fail(err,errc::invalid_graph,0,"local merge unexpectedly removed contexts");
-          if(!add(admitted_contexts,updated.contexts.size()-staged_model.contexts.size(),err))return false;
-          for(const auto p:changed){
-            // Existing PLAN membership/order is stable during nonadopting
-            // merges. Keep one coverage coordinate per genuinely changed part.
-            bool seen{};for(const auto old:changed_keys){if(!take(1,round_reserve))return false;if(old==p){seen=true;break;}}
-            if(!seen){if(!take(1,round_reserve)||!changed_keys.push(p,err))return false;s.budgets.scratch->note_copy(sizeof(uint64_t));}
-          }
-          rs_local_domain_access::exchange_values(staged_model,updated);any_change=true;
-        }
-        completed();
-      }
-      bool adopted=endpoints.best_index()!=local::none;
-      uint64_t retired_ports{},retired_contexts{},after_retired_ports=s.progress.retired_ports,
-        after_retired_contexts=s.progress.retired_contexts;
-      const auto target=1-s.active;rs_score_metrics round_verified{};
-      if(adopted){
-        at(phase::materialization);
-        const auto* best=endpoints.at(endpoints.best_index(),err);if(!best)return false;
-        if(best->contextual_total>=s.verification.score)return fail(err,errc::invalid_graph,0,"local structural best is not a strict current improvement");
-        auto output=s.output;output.memory=target?s.budgets.alternate:s.budgets.primary;
-        rs_joint_metrics emission{};uint64_t emitted{};bool stopped{};
-        const bool materialized=rs_locus_trajectory_detail::access::materialize_structural(problem,*best,s.carriers[target],output,
-          limits_for(round_reserve),emission,emitted,stopped,err);
-        s.progress.cancelled|=stopped;if(!absorb(emitted)||!materialized)return false;
-        completed();at(phase::winner_verification);
-        if(!score(s.carriers[target],round_verified,2*final_reserve))return false;
-        if(round_verified.score!=best->contextual_total||round_verified.ua_score!=best->contextual_ua)
-          return fail(err,errc::invalid_graph,0,"local winner fresh whole TOTAL/UA differs from exact context");
-        completed();at(phase::endpoint_binding);
-        local::splice replacement{*s.budgets.scratch};uint64_t setup{};
-        const bool spliced=replacement.initialize(s.carrier(),cut,*best,limits_for(2*final_reserve),setup,stopped,err);
-        s.progress.cancelled|=stopped;if(!absorb(setup)||!spliced)return false;
-        completed();at(phase::projection);
-        local::values identity{*s.budgets.domain},rebased{*s.budgets.domain};local::metrics projected{},rebuilt{};
-        const bool normalized=local::project(staged_model,replacement,identity,*s.budgets.scratch,limits_for(2*final_reserve),projected,err);
-        if(!absorb_values(projected)||!normalized)return false;
-        completed();at(phase::rebase);
-        const bool refreshed=local::rebase(staged_model,identity,rebased,*s.budgets.scratch,limits_for(2*final_reserve),rebuilt,
-          retired_ports,retired_contexts,err);
-        if(!absorb_values(rebuilt)||!refreshed)return false;
-        rs_local_domain_access::exchange_values(staged_model,rebased);any_change=true;
-        detail.adopted=true;
-        if(!add(after_retired_ports,retired_ports,err)||!add(after_retired_contexts,retired_contexts,err))return false;
-        completed();
-      }
-      rs_conditional_chart_builder candidate;
-      if(any_change){rs_conditional_chart_update_metrics compiled{};
-        at(phase::compile);
-        const bool prepared=control::initialize_local(candidate,adopted?s.carriers[target]:s.carrier(),staged_model,
-          *s.budgets.domain,*s.budgets.scratch,limits_for(2*final_reserve),compiled,err,&s.language);
-        if(!absorb(compiled.update.work)||!prepared)return false;
-        completed();}
-      // Round authority is always a fresh full pass, independently of the
-      // provisional winner pass above and the advance's final publication.
-      at(phase::round_verification);
-      if(!score(adopted?s.carriers[target]:s.carrier(),round_verified,final_reserve))return false;
-      const auto expected_total=adopted?endpoints.at(endpoints.best_index(),err)->contextual_total:s.verification.score;
-      const auto expected_ua=adopted?endpoints.at(endpoints.best_index(),err)->contextual_ua:s.verification.ua_score;
-      if(round_verified.score!=expected_total||round_verified.ua_score!=expected_ua)
-        return fail(err,errc::invalid_graph,0,"local round fresh whole TOTAL/UA differs");
+      local::contribution_stage stage{s.budgets};
+      if(!rs_local_domain_access::prepare_contributions(s,problem,cut,endpoints,final_reserve,0,nullptr,stage,err,cancellation))return false;
+      auto& staged_model=stage.model;auto& changed_keys=stage.changed_keys;auto& candidate=stage.language;
+      const auto adopted=stage.adopted;const auto target=stage.target;const auto admitted_contexts=stage.new_contexts;
+      const auto outside_changed=stage.outside_changed,any_change=stage.changed;auto& round_verified=stage.round;
+      uint64_t after_retired_ports=s.progress.retired_ports,after_retired_contexts=s.progress.retired_contexts;
+      if(!add(after_retired_ports,stage.retired_ports,err)||!add(after_retired_contexts,stage.retired_contexts,err))return false;
+      detail.adopted=adopted;
       completed();at(phase::epoch_copy);
       local::epoch staged_epoch{*s.budgets.controller};local::metrics epoch_copied{};
       const bool cloned_epoch=local::copy_epoch(staged_epoch,s.cursor,limits_for(final_reserve),epoch_copied,err);
@@ -480,16 +421,8 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       detail.new_contexts=admitted_contexts;detail.changed_parts=coverage.size();detail.outside_changed=outside_changed;
       detail.no_change=!admitted_contexts&&!adopted;detail.score=round_verified.score;detail.ua=round_verified.ua_score;
       detail.committed=detail.detail_available=true;
-      completed();at(phase::inventory);
-      uint64_t ownership_work{},backings{};bool ownership_cancelled{};
-      const bool observed=observe_current(adopted?s.carriers[target]:s.carrier(),*s.budgets.scratch,limits_for(final_reserve),
-        ownership_work,ownership_cancelled,backings,err);
-      s.progress.cancelled|=ownership_cancelled;if(!absorb(ownership_work)||!observed)return false;
-      completed();at(phase::final_verification);
-      rs_score_metrics final{};
-      if(!score(adopted?s.carriers[target]:s.carrier(),final)||final.score!=round_verified.score||final.ua_score!=round_verified.ua_score)
-        return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local completed-boundary final whole check differs");
-      if(!take(0))return false;
+      if(!rs_local_domain_access::verify_boundary(s,final_reserve,0,nullptr,stage,err,cancellation))return false;
+      const auto backings=stage.whole_backings;auto& final=stage.final;
       staged_epoch.acquisition=s.cursor.acquisition;staged_epoch.persistence=s.cursor.persistence;
       // All fallible operations have completed. Exchange only private owned
       // pairs/cursors; destruction after this boundary retires the old version.

@@ -10,6 +10,8 @@
 #include "rs_local_endpoint_decode_internal.hpp"
 #include "rs_local_spr_search_internal.hpp"
 #include "rs_local_contributor_search.hpp"
+#include "rs_local_refinement_search_internal.hpp"
+#include "rs_local_nni_response_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
@@ -50,7 +52,7 @@ struct rs_local_spr::state {
   buffer<rs_local_spr_invariant_pattern> invariant_patterns;
   const state* borrowed_patterns{};
   uint64_t numeric_stride{};
-  bool factor_policy{};
+  bool factor_policy{},nni_mode{};
   // The immutable complete member descriptor scopes every per-call key bank.
   // Dynamic node sets/nearest ancestry belong only to the current local tree.
   buffer<uint64_t> bound_cuts,bound_offsets,bound_members,protected_sets,protected_order;
@@ -237,6 +239,9 @@ struct rs_local_spr::state {
         }
         if(found!=protection.relevant)return fail(work.err,errc::invalid_graph,found,"RS local move lost an exact protected clade");
       }
+      // NNI changes only its central clade. Exact marks above suffice;
+      // quadratic SPR pair counts are deferred until an actual SPR escape.
+      if(nni_mode){++protection.rebuilds;return work.take(0);}
       uint64_t eligible{},raw_total{};
       {
         phase_charge phase{work.work,protection.count_work};
@@ -433,8 +438,8 @@ struct rs_local_spr::state {
   }
   bool scan(rs_local_spr_limits limits,uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,
       rs_local_spr_metrics& report,error& err,bool* trial_limited=nullptr,
-      rs_local_spr_execution_detail::context* execution=nullptr) noexcept {
-    if(limits.cut_batch>1)return scan_batched(limits,best,chosen_cut,chosen_target,report,err,trial_limited,execution);
+      rs_local_spr_execution_detail::context* execution=nullptr,uint64_t* completed_trials=nullptr) noexcept {
+    if(limits.cut_batch>1)return scan_batched(limits,best,chosen_cut,chosen_target,report,err,trial_limited,execution,completed_trials);
     auto& s=*this;meter work{limits.kernel,report.work,report.cancelled,err};
     return [&]() noexcept {
       for(auto cut:s.order){
@@ -453,7 +458,8 @@ struct rs_local_spr::state {
           if(!work.take())return false;
           if(s.legal(cut,target)&&used<admitted){
             bool allowed{};if(!s.admitted(cut,target,work,allowed))return false;
-            if(allowed){s.targets[size_t(used)]=target;s.totals[size_t(used++)]=s.metrics.patterns.constant_total;s.scratch->note_copy(sizeof(uint64_t));}
+            if(allowed){s.targets[size_t(used)]=target;s.totals[size_t(used++)]=s.metrics.patterns.constant_total;s.scratch->note_copy(sizeof(uint64_t));
+              if(completed_trials&&!s.pattern_count()&&!add(*completed_trials,1,err))return false;}
           }
         }
         if(used!=admitted)return fail(err,errc::invalid_graph,cut,"RS local SPR target count disagrees");
@@ -466,7 +472,8 @@ struct rs_local_spr::state {
             const rs_local_spr_execution_detail::cut_plan plan{*source,s.context,s.tree,
               {s.path.data(),s.path.size()},{s.patched.data(),s.patched.size()},
               {s.targets.data(),size_t(used)},cut,first,columns,s.pattern_map(),s.metrics.patterns.enabled};
-            if(!rs_local_spr_execution_detail::execute_tile(execution,plan,s.numeric_rows(),s.totals,phase_work,phase))return false;
+            if(!rs_local_spr_execution_detail::execute_tile(execution,plan,s.numeric_rows(),s.totals,phase_work,phase,
+                first+columns==s.pattern_count()?completed_trials:nullptr))return false;
             first+=columns;
           }
           return phase_work.take(0);
@@ -492,7 +499,7 @@ struct rs_local_spr::state {
   }
   bool scan_batched(rs_local_spr_limits limits,uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,
       rs_local_spr_metrics& report,error& err,bool* trial_limited,
-      rs_local_spr_execution_detail::context* execution) noexcept {
+      rs_local_spr_execution_detail::context* execution,uint64_t* completed_trials) noexcept {
     using rs_local_spr_execution_detail::batch_cut;
     meter work{limits.kernel,report.work,report.cancelled,err};
     if(limits.cut_batch<2||limits.cut_batch>8)return fail(err,errc::invalid_graph,limits.cut_batch,"RS local cut batch must be1..8");
@@ -556,7 +563,9 @@ struct rs_local_spr::state {
             bool allowed{};if(!this->admitted(cut,target,work,allowed))return false;
             if(allowed){
               if(!work.take()||!selected_targets.push(target,err)||!copied(sizeof(uint64_t)))return false;
-              if(!work.take()||!sums.push(metrics.patterns.constant_total,err)||!copied(sizeof(uint64_t)))return false;
+              if(!work.take()||!sums.push(metrics.patterns.constant_total,err))return false;
+              if(completed_trials&&!pattern_count()&&!add(*completed_trials,1,err))return false;
+              if(!copied(sizeof(uint64_t)))return false;
             }
           }
         }
@@ -588,7 +597,8 @@ struct rs_local_spr::state {
             const rs_local_spr_execution_detail::batch_plan plan{*source,context,tree,{cuts.data(),cuts.size()},
               first,columns,selected_targets.size(),pattern_map(),metrics.patterns.enabled,
               {enter.data(),enter.size()},{leave.data(),leave.size()},{}};
-            if(!rs_local_spr_execution_detail::execute_batch(execution,plan,numeric_rows(),sums,outside,work,phase))return false;
+            if(!rs_local_spr_execution_detail::execute_batch(execution,plan,numeric_rows(),sums,outside,work,phase,
+                first+columns==pattern_count()?completed_trials:nullptr))return false;
             first+=columns;
           }
           return work.take(0);
@@ -773,7 +783,8 @@ bool rs_local_spr::initialize_protected(const rs_context& context,const uint64_t
 }
 bool rs_local_spr::initialize_selected(const rs_context& context,const uint64_t* cuts,size_t count,bool protected_mode,
     memory_budget& owner,memory_budget& scratch,rs_local_spr_limits limits,
-    rs_local_spr_preparation_metrics& report,error& err,const state* reuse) noexcept {
+    rs_local_spr_preparation_metrics& report,error& err,const state* reuse,bool nni,
+    const rs_materialize_detail::tree* seed) noexcept {
   report={};err={};
   if(attempted_){report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS local SPR initialized twice");}
   attempted_=true;meter work{limits.kernel,report.work,report.cancelled,err};
@@ -802,6 +813,32 @@ bool rs_local_spr::initialize_selected(const rs_context& context,const uint64_t*
     memory_=&owner;data_=::new(allocation) state{owner,scratch};
     if(!data_->context.share_ready_from(context,err)||
        !rs_context_detail::prepare_tree(*source,original.cut,original.cut,data_->tree,work))return false;
+    data_->nni_mode=nni;
+    if(seed){
+      auto& tree=data_->tree;
+      if(seed->nodes.size()!=binary_nodes||seed->children.size()!=binary_nodes-1)
+        return fail(err,errc::invalid_graph,0,"RS refinement seed binary dimensions differ");
+      tree.nodes.clear();tree.children.clear();
+      for(size_t id=0;id<seed->nodes.size();++id){
+        if(!work.take())return false;
+        const auto& input=seed->nodes[id];
+        rs_context_detail::fixed_node row{};row.source=id;row.logical_leaf=input.logical_leaf;
+        row.children_begin=input.children_begin;row.child_count=input.child_count;row.selected=id==0;
+        if(!tree.nodes.push(row,err))return false;
+        owner.note_copy(sizeof(row));
+      }
+      for(const auto child:seed->children){if(!work.take()||!tree.children.push(child,err))return false;owner.note_copy(sizeof(uint64_t));}
+      for(size_t id=0;id<tree.nodes.size();++id){const auto& row=tree.nodes[id];
+        for(uint64_t c=0;c<row.child_count;++c){
+          if(!work.take())return false;
+          if(row.children_begin+c>=tree.children.size())return fail(err,errc::invalid_graph,id,"RS refinement seed child span is invalid");
+          const auto child=tree.children[size_t(row.children_begin+c)];
+          if(child<=id||child>=tree.nodes.size()||tree.nodes[size_t(child)].parent!=none)
+            return fail(err,errc::invalid_graph,child,"RS refinement seed child binding differs");
+          tree.nodes[size_t(child)].parent=id;owner.note_copy(sizeof(uint64_t));
+        }
+      }
+    }
     auto& s=*data_;const auto n=s.tree.nodes.size();report.nodes=n;
     uint64_t node_copies{},index_copies{},member_copies{};
     if(!checked_mul(n,sizeof(rs_context_detail::fixed_node),node_copies)||
@@ -1165,6 +1202,7 @@ struct local_retention {
   buffer<cost_row> free_rows;
   uint64_t retain{},constant_total{},constant_ua{},score_work{},decode_bound{},emission_bound{};
   uint64_t endpoint_keys[16]{};
+  uint64_t* actual_trials{};
   bool structural_only{};
   local_retention(rs_local_endpoint_detail::context_profile& p,
       rs_locus_trajectory_detail::local_endpoint_selection& s,memory_budget& control,
@@ -1284,6 +1322,7 @@ rs_local_spr_outcome rs_locus_trajectory_detail::access::multistart_structural(r
   local_endpoint_selection selected{};
   rs_local_spr_session_detail::local_retention local{profile,selected,control,*prepared.data_->scratch,retain};
   local.structural_only=true;
+  local.actual_trials=&result.actual_trials_;
   rs_local_spr_collection temporary{};
   rs_local_spr_session_detail::engine search{control};
   const load_options output{.memory=&result.memory_};
@@ -1891,7 +1930,7 @@ rs_local_spr_outcome rs_local_spr_session_detail::engine::advance(uint64_t quota
         scan_limits.max_trials=limits.local.max_trials-report.moves_scored;
         ++report.sweeps_attempted;
         const bool complete=current.scan(scan_limits,best,cut,target,scan,err,&trial_limited,
-          limits.local.workers>1?&execution:nullptr);
+          limits.local.workers>1?&execution:nullptr,local?local->actual_trials:nullptr);
         report.cancelled=report.cancelled||scan.cancelled;
         const bool counted=consume(scan.work)&&add(report.moves_scored,scan.moves_scored,err)&&
           add(row.moves_scored,scan.moves_scored,err)&&add(report.tiles,scan.tiles,err)&&add(report.frozen_cells,scan.frozen_cells,err)&&
@@ -2162,5 +2201,186 @@ void rs_local_spr_session_detail::access::seal_restored(engine& e) noexcept {
   e.copied_history=e.report.copy_bytes;e.control_copies=e.control.tracked_copy_bytes();
   e.scratch_copies=e.prepared->data_->scratch->tracked_copy_bytes();
   e.protection_history=e.report.protection;e.protection_baseline=e.working.data_->protection_observation();
+}
+
+bool rs_local_refinement_detail::access::initialize(rs_local_spr& out,const rs_context& context,
+    const uint64_t* cuts,size_t count,const rs_local_contributor_detail::endpoint& seed,
+    memory_budget& owner,memory_budget& scratch,rs_local_spr_limits limits,
+    rs_local_spr_preparation_metrics& report,error& err) noexcept {
+  rs_materialize_detail::tree decoded{scratch};uint64_t work{};bool cancelled{};
+  rs_context_metrics current{};
+  if(!context.inspect(current,err)||seed.members.size()!=current.part_leaves){report={};return fail(err,errc::invalid_graph,0,"RS refinement seed member dimensions differ");}
+  const auto* carrier=context.carrier_view(err);if(!carrier){report={};return false;}
+  auto cursor=carrier->begin_clade(current.cut);uint64_t member{};meter binding{limits.kernel,work,cancelled,err};
+  for(const auto expected:seed.members){
+    if(!binding.take()||!carrier->next_clade(cursor,member)||member!=expected){report={};report.work=work;report.cancelled=cancelled;
+      return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"RS refinement seed changes exact context members");}}
+  const bool valid=rs_local_endpoint_detail::decode_key({seed.words.data(),seed.words.size()},
+    {seed.members.data(),seed.members.size()},decoded,scratch,limits.kernel,work,cancelled,err);
+  report={};report.work=work;report.cancelled=cancelled;if(!valid)return false;
+  auto remaining=limits;remaining.kernel.work.max_work=work<=limits.kernel.work.max_work?limits.kernel.work.max_work-work:0;
+  rs_local_spr_preparation_metrics prepared{};
+  const bool ready=out.initialize_selected(context,cuts,count,true,owner,scratch,remaining,prepared,err,nullptr,true,&decoded);
+  report=prepared;report.cancelled|=cancelled;
+  return add(report.work,work,err)&&ready;
+}
+
+bool rs_local_refinement_detail::access::search(rs_local_spr& prepared,
+    const rs_local_endpoint_detail::context_profile& profile,rs_local_refinement_limits limits,
+    rs_local_contributor_detail::collection& result,rs_local_refinement_metrics& report,
+    rs_local_refinement_record& record,error& err) noexcept {
+  namespace local=rs_local_contributor_detail;namespace nni=rs_local_nni_detail;
+  if(!prepared.usable()||result.attempted_||!limits.retain||limits.retain>2)
+    return fail(err,errc::invalid_graph,0,"RS refinement needs a fresh bounded endpoint owner");
+  result.attempted_=true;auto& s=*prepared.data_;const auto* source=s.context.carrier_view(err);if(!source)return false;
+  const auto& members=s.tree.members;uint64_t key_words{},finish{};
+  if(!checked_mul(s.tree.nodes.size(),2,key_words)||!checked_add(key_words,members.size(),finish)||
+     !checked_mul(finish,limits.retain,finish)||!checked_add(finish,1024,finish)||finish>=limits.kernel.work.max_work)
+    return fail(err,errc::resource_limit,0,"RS refinement cannot reserve complete endpoint export");
+  uint64_t spent{};bool cancelled{};auto numerical=limits.kernel;numerical.work.max_work-=finish;
+  struct observed_prefix {uint64_t& work;bool& cancelled;rs_local_refinement_metrics& report;
+    ~observed_prefix(){report.search_work=work;report.cancelled|=cancelled;}} observed{spent,cancelled,report};
+  meter work{numerical,spent,cancelled,err};
+  const auto remaining=[&]() noexcept {auto k=numerical;k.work.max_work=spent<=k.work.max_work?k.work.max_work-spent:0;return k;};
+  local::endpoint saved[2]{local::endpoint{result.memory_},local::endpoint{result.memory_}};uint64_t count{},certificates{};
+  buffer<uint64_t> key{result.memory_,true};buffer<nni::edge> edges{*s.scratch,true};
+  rs_materialize_detail::tree next{*s.scratch};nni::responses response{*s.scratch};
+  uint64_t constant_ua{};
+  const auto copy_endpoint=[&](local::endpoint& out,ogi::span<const uint64_t> words,uint64_t total,uint64_t ua) noexcept {
+    return out.assign(words,{members.data(),members.size()},total,ua,numerical,spent,cancelled,err);
+  };
+  const auto exchange=[&](local::endpoint& a,local::endpoint& b) noexcept {
+    auto words=static_cast<buffer<uint64_t>&&>(a.words);a.words=static_cast<buffer<uint64_t>&&>(b.words);b.words=static_cast<buffer<uint64_t>&&>(words);
+    auto names=static_cast<buffer<uint64_t>&&>(a.members);a.members=static_cast<buffer<uint64_t>&&>(b.members);b.members=static_cast<buffer<uint64_t>&&>(names);
+    const auto t=a.contextual_total,u=a.contextual_ua;a.contextual_total=b.contextual_total;a.contextual_ua=b.contextual_ua;b.contextual_total=t;b.contextual_ua=u;
+  };
+  const auto retain=[&](uint64_t total,uint64_t ua) noexcept {
+    if(++certificates>128)return fail(err,errc::resource_limit,certificates,"RS refinement exact key limit reached");
+    for(uint64_t i=0;i<count;++i){bool same=saved[i].words.size()==key.size();
+      for(size_t j=0;same&&j<key.size();++j){if(!work.take())return false;same=saved[i].words[j]==key[j];}
+      if(same)return (saved[i].contextual_total==total&&saved[i].contextual_ua==ua)||
+        fail(err,errc::invalid_graph,i,"RS refinement duplicate key has contradictory objectives");
+    }
+    if(count==limits.retain&&total>=saved[count-1].contextual_total)return true;
+    local::endpoint replacement{result.memory_};if(!copy_endpoint(replacement,{key.data(),key.size()},total,ua))return false;
+    const auto at=count<limits.retain?count++:count-1;exchange(saved[at],replacement);
+    if(count==2&&saved[1].contextual_total<saved[0].contextual_total)exchange(saved[0],saved[1]);
+    return true;
+  };
+  const auto evaluate=[&](ogi::span<const nni::edge> selected) noexcept {
+    const nni::patterns patterns{s.pattern_map(),s.metrics.patterns.enabled,s.metrics.classes,s.metrics.patterns.constant_total,constant_ua};
+    nni::metrics scored{};const bool done=response.evaluate(*source,s.context,profile,s.tree,patterns,selected,remaining(),scored,err);
+    cancelled|=scored.cancelled;
+    return add(spent,scored.work,err)&&add(report.node_class_cells,scored.node_class_cells,err)&&
+      add(report.edge_class_cells,scored.edge_class_cells,err)&&add(report.tiles,scored.tiles,err)&&
+      add(record.candidates_scored,scored.candidates_completed,err)&&done;
+  };
+  uint64_t current_total{},current_ua{};bool initialized{},complete{},spr_next{};
+  const bool done=[&]() noexcept {
+    if(!profile.matches(s.context))return fail(err,errc::invalid_graph,0,"RS refinement free boundary differs");
+    if(!work.take()||!key.reserve(size_t(key_words),err)||!edges.reserve(s.tree.nodes.size(),err))return false;
+    if(s.metrics.patterns.enabled)for(const auto& row:s.pattern_owner().invariant_patterns){
+      if(!work.take())return false;
+      const auto* fixed=s.context.row(row.class_id);const auto* free=profile.row(row.class_id);
+      if(!fixed||!free)return fail(err,errc::invalid_graph,row.class_id,"RS refinement invariant dual row is absent");
+      cost_row attached{};for(unsigned a=0;a<4;++a)attached.cost[a]=row.attached[a];uint64_t t{},u{};
+      if(!close_dual(attached,*fixed,*free,t,u,work)||t!=row.weighted_contribution||!add(constant_ua,u,err))return false;
+    }
+    if(!evaluate({})||!s.key_into(key,result.memory_,work))return false;
+    current_total=response.identity_total();current_ua=response.identity_ua();
+    if(!retain(current_total,current_ua))return false;
+    initialized=true;record.seed_ready=true;record.seed_total=current_total;record.seed_ua=current_ua;record.prefix_ready=true;
+    while(record.nni_attempted+record.spr_attempted<limits.max_neighborhoods){
+      if(record.candidates_scored>=limits.max_trials){record.stop=rs_local_refinement_stop::trial_limit;break;}
+      uint64_t chosen_cut=none,chosen_target=none,best=current_total,best_ua=current_ua;
+      bool strict{};
+      if(!spr_next){
+        ++record.nni_attempted;edges.clear();
+        for(const auto id:s.order){
+          if(!work.take())return false;
+          if(!id||s.tree.nodes[size_t(id)].logical_leaf!=none||(s.protection.relevant&&s.protection_marks[size_t(id)]))continue;
+          if(!work.take()||!edges.push({id},err))return false;
+          s.scratch->note_copy(sizeof(nni::edge));
+        }
+        uint64_t candidates{};if(!checked_mul(edges.size(),2,candidates))return fail(err,errc::overflow,0,"RS NNI candidate extent overflows");
+        if(candidates>limits.max_trials-record.candidates_scored){record.stop=rs_local_refinement_stop::trial_limit;break;}
+        if(!evaluate({edges.data(),edges.size()}))return false;
+        if(response.identity_total()!=current_total||response.identity_ua()!=current_ua)
+          return fail(err,errc::invalid_graph,0,"RS NNI identity dual objective changed");
+        ++record.nni_completed;record.prefix_completed=true;
+        uint64_t nearest=none,swap{};uint64_t near_total=none,near_ua{};
+        for(size_t e=0;e<edges.size();++e)for(uint64_t side=0;side<2;++side){
+          if(!work.take())return false;
+          const auto t=response.candidate_total(e,side),u=response.candidate_ua(e,side);
+          if(t<near_total){nearest=e;swap=side;near_total=t;near_ua=u;}
+        }
+        if(nearest==none){record.stop=rs_local_refinement_stop::no_eligible;complete=true;break;}
+        const auto x=edges[size_t(nearest)].child,p=s.tree.nodes[size_t(x)].parent;
+        const auto a=s.tree.children[size_t(s.tree.nodes[size_t(x)].children_begin)];
+        const auto b=s.tree.children[size_t(s.tree.nodes[size_t(x)].children_begin+1)];
+        const auto l=s.tree.children[size_t(s.tree.nodes[size_t(p)].children_begin)];
+        const auto r=s.tree.children[size_t(s.tree.nodes[size_t(p)].children_begin+1)];const auto c=l==x?r:l;
+        chosen_cut=s.tree.nodes[size_t(swap?a:b)].source;chosen_target=s.tree.nodes[size_t(c)].source;
+        best=near_total;best_ua=near_ua;strict=best<current_total;
+        if(!rs_spr_detail::snapshot(s.tree,chosen_cut,chosen_target,next,*s.scratch,work))return false;
+        if(!strict){
+          record.nni_plateau=true;
+          // A complete nonimproving neighbor is still a useful structural
+          // alternative. Adopt only in private, export, then stop/escape from
+          // the unchanged certified current topology below.
+          rs_materialize_detail::tree prior{*s.scratch};
+          if(!rs_spr_detail::snapshot(s.tree,none,none,prior,*s.scratch,work)||!s.adopt(next,rs_local_spr_limits{.kernel=remaining()},work)||!evaluate({}))return false;
+          if(response.identity_total()!=best||response.identity_ua()!=best_ua)
+            return fail(err,errc::invalid_graph,0,"RS NNI retained alternative realization differs");
+          if(!s.key_into(key,result.memory_,work)||!retain(best,best_ua)||!s.adopt(prior,rs_local_spr_limits{.kernel=remaining()},work))return false;
+          if(!limits.max_spr_escapes){record.stop=rs_local_refinement_stop::nni_plateau;complete=true;break;}
+          spr_next=true;continue;
+        }
+      }else{
+        if(record.spr_attempted>=limits.max_spr_escapes){record.stop=rs_local_refinement_stop::spr_limit;break;}
+        ++record.spr_attempted;s.nni_mode=false;
+        if(!s.rebuild_protection(work))return false;
+        auto policy=rs_local_spr_limits{.kernel=remaining()};policy.cut_batch=8;policy.max_trials=limits.max_trials-record.candidates_scored;
+        rs_local_spr_metrics scanned{};bool trials{};uint64_t actual_trials{};
+        const bool swept=s.scan(policy,best,chosen_cut,chosen_target,scanned,err,&trials,nullptr,&actual_trials);
+        cancelled|=scanned.cancelled;
+        if(!add(spent,scanned.work,err)||!add(record.candidates_scored,actual_trials,err))return false;
+        if(swept&&actual_trials!=scanned.moves_scored)return fail(err,errc::invalid_graph,0,"RS refinement complete SPR trial observations differ");
+        if(!swept){if(trials)record.stop=rs_local_refinement_stop::trial_limit;return false;}
+        ++record.spr_completed;record.prefix_completed=true;
+        if(chosen_cut==none){record.spr_plateau=true;record.stop=rs_local_refinement_stop::spr_plateau;complete=true;break;}
+        strict=true;if(!rs_spr_detail::snapshot(s.tree,chosen_cut,chosen_target,next,*s.scratch,work))return false;
+      }
+      s.nni_mode=true;
+      if(!s.adopt(next,rs_local_spr_limits{.kernel=remaining()},work)||!evaluate({}))return false;
+      if(response.identity_total()!=best||(spr_next?false:response.identity_ua()!=best_ua))
+        return fail(err,errc::invalid_graph,0,"RS refinement accepted NNI/SPR exact objective differs");
+      current_total=response.identity_total();current_ua=response.identity_ua();
+      if(!s.key_into(key,result.memory_,work)||!retain(current_total,current_ua))return false;
+      if(spr_next)++record.accepted_spr;else ++record.accepted_nni;
+      spr_next=false;record.nni_plateau=record.spr_plateau=false;
+    }
+    if(record.stop==rs_local_refinement_stop::none)record.stop=rs_local_refinement_stop::neighborhood_limit;
+    return work.take(0);
+  }();
+  report.search_work=spent;report.cancelled|=cancelled;
+  const bool usable=initialized&&!cancelled&&(done||err.code==errc::resource_limit);
+  if(!usable)return false;
+  if(!done&&record.stop==rs_local_refinement_stop::none)record.stop=rs_local_refinement_stop::work_limit;
+  // The reserved copy tail is available to this exact complete-key export.
+  meter final{limits.kernel,spent,cancelled,err};
+  if(!final.take()||!result.prepare(count,err))return false;
+  for(uint64_t i=0;i<count;++i)if(!saved[i].words.empty()&&
+      !result.entries_[size_t(i)].assign({saved[i].words.data(),saved[i].words.size()},
+      {saved[i].members.data(),saved[i].members.size()},saved[i].contextual_total,saved[i].contextual_ua,
+      limits.kernel,spent,cancelled,err)){report.search_work=spent;return false;}
+  uint64_t per{},edge_work{};
+  if(!checked_mul(source->alternative_count(),4,edge_work)||!checked_add(source->observations().leaf_count(),edge_work,per)||
+     !checked_add(per,1,per)||!checked_mul(per,source->observations().class_count(),result.score_work_))return fail(err,errc::overflow,0,"RS refinement whole score geometry overflows");
+  rs_context_metrics context{};if(!s.context.inspect(context,err))return false;
+  result.best_=count&&saved[0].contextual_total<context.identity_total?0:local::none;result.ready_=true;
+  record.selected_endpoints=count;record.endpoint_total=saved[0].contextual_total;record.endpoint_ua=saved[0].contextual_ua;
+  record.outcome=complete?rs_local_refinement_outcome::complete:rs_local_refinement_outcome::retained_incomplete;
+  report.search_work=spent;return true;
 }
 } // namespace ogi_phylo

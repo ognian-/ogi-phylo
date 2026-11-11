@@ -124,7 +124,11 @@ struct context {
 };
 // One compiled numerical leaf serves both serial calls and private lanes.
 bool execute_tile(context*,const cut_plan&,numeric_buffers,buffer<uint64_t>&,
-    rs_context_detail::meter&,rs_local_spr_score_metrics&) noexcept;
+    rs_context_detail::meter&,rs_local_spr_score_metrics&,uint64_t* completed_targets=nullptr) noexcept;
 bool execute_batch(context*,const batch_plan&,numeric_buffers,buffer<uint64_t>&,
-    batch_scratch&,rs_context_detail::meter&,rs_local_spr_score_metrics&) noexcept;
+    batch_scratch&,rs_context_detail::meter&,rs_local_spr_score_metrics&,uint64_t* completed_targets=nullptr) noexcept;
+// Optional call-borrowed coordinator-only observations. The caller passes a
+// counter ONLY on its final active-class tile; workers never see this pointer.
+// A target counts after its actual last global subtotal/reduction store even
+// if a later target/stop fails. Null preserves legacy metrics/WORK/selection.
 } // namespace ogi_phylo::rs_local_spr_execution_detail

@@ -2,9 +2,11 @@
 #include <ogi_phylo/rs_local_contributors.hpp>
 #include "rs_local_contributor_epoch.hpp"
 #include "rs_local_contributor_query_internal.hpp"
+#include "rs_local_refinement_internal.hpp"
 #include "rs_locus_trajectory_internal.hpp"
 
 namespace ogi_phylo {
+namespace rs_local_contributor_detail {struct contribution_stage;struct refinement_call_budget;class collection;}
 struct rs_local_domain::state {
   rs_local_domain_budgets budgets{};load_options output{};
   rs_local_contributor_detail::values model;
@@ -15,19 +17,28 @@ struct rs_local_domain::state {
   rs_local_domain_metrics progress{};
   rs_local_locus_metrics details[16]{};
   rs_local_contributor_detail::query_state queries{};
+  rs_local_contributor_detail::refinement_state refinement;
   // The first public persistence attempt binds its explicit transient roles
   // and wire guards. Restore applies saved/current minima permanently; later
   // calls cannot regain a wider role through a fresh argument.
   uint64_t persistence_ceilings[5]{},persistence_max_bytes{},persistence_max_record_bytes{},persistence_work_limit{};
   bool persistence_bound{};
+  uint64_t imported_archive_bytes{},imported_archive_checksum{};
   explicit state(rs_local_domain_budgets b,const load_options& o) noexcept
-    :budgets{b},output{o},model{*b.domain},cursor{*b.controller}{
+    :budgets{b},output{o},model{*b.domain},cursor{*b.controller},refinement{*b.controller}{
     output.native_clade_cancellation={};
   }
   const rs_fold& carrier() const noexcept{return carriers[active];}
   rs_fold& carrier() noexcept{return carriers[active];}
 };
 struct rs_local_domain_access {
+static bool prepare_contributions(rs_local_domain::state&,rs_local_spr&,uint64_t,
+    const rs_local_contributor_detail::collection&,uint64_t,uint64_t,
+    const rs_local_contributor_detail::refinement_call_budget*,rs_local_contributor_detail::contribution_stage&,
+    error&,ogi::stop_token) noexcept;
+static bool verify_boundary(rs_local_domain::state&,uint64_t,uint64_t,
+    const rs_local_contributor_detail::refinement_call_budget*,rs_local_contributor_detail::contribution_stage&,
+    error&,ogi::stop_token) noexcept;
 static bool valid_budgets(rs_local_domain_budgets,const load_options&,error&) noexcept;
 static void destroy(rs_local_domain::state*&,memory_budget&) noexcept;
 static bool generation_available(const rs_local_domain&,error&) noexcept;

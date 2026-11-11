@@ -2360,6 +2360,30 @@ bool local_experiment_role(void const* opaque,uint16_t terminal,token_stream con
   return range.present&&range.end==range.begin+1&&in.context->token_at(range.begin).kind==ckit::token_kind::quoted;
 }
 struct local_domain_operation {object_query query;local_domain_policy policy;const char* name;const char* signature;};
+constexpr atom local_fork_keyword{atom_kind::literal,{"rs_local_domain_fork",sizeof("rs_local_domain_fork")-1}};
+constexpr atom local_refine_keyword{atom_kind::literal,{"rs_local_domain_refine",sizeof("rs_local_domain_refine")-1}};
+constexpr atom local_refine_status_keyword{atom_kind::literal,{"rs_local_domain_refine_status",sizeof("rs_local_domain_refine_status")-1}};
+constexpr atom local_fork_shape[]{local_fork_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},2,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,
+  {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},closing};
+constexpr atom local_refine_shape[]{local_refine_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},2,3},comma,
+  {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
+  {atom_kind::native_terminal,{},{},1,6},closing};
+constexpr atom local_refine_status_shape[]{local_refine_status_keyword,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr production local_refinement_productions[]{
+  {1,uint64_t{1}<<(stats_kind-1),local_fork_shape,sizeof(local_fork_shape)/sizeof(*local_fork_shape)},
+  {2,uint64_t{1}<<(stats_kind-1),local_refine_shape,sizeof(local_refine_shape)/sizeof(*local_refine_shape)},
+  {3,uint64_t{1}<<(stats_kind-1),local_refine_status_shape,sizeof(local_refine_status_shape)/sizeof(*local_refine_status_shape)}};
+constexpr production local_refinement_prefixes[]{
+  {1,0,&local_fork_keyword,1},{2,0,&local_refine_keyword,1},{3,0,&local_refine_status_keyword,1}};
+constexpr syntax_description local_refinement_keywords{local_refinement_prefixes,3,false};
+constexpr local_domain_operation local_refinement_operations[]{
+  {object_query::rs_local_domain_fork,{1,4,1},"rs_local_domain_fork","expected rs_local_domain_fork(NAME, \"PARENT\", ADDED_W, INHERITED_TRIALS, EXTRA_W, EXTRA_P)"},
+  {object_query::rs_local_domain_refine,{1,5,1},"rs_local_domain_refine","expected rs_local_domain_refine(NAME, EXPECTED_REVISION, PORT, \"CHOICE\", NEIGHBORHOODS, SPR_ESCAPES, WORK)"},
+  {object_query::rs_local_domain_refine_status,{1,0,0},"rs_local_domain_refine_status","expected rs_local_domain_refine_status(NAME)"}};
 constexpr local_domain_operation local_domain_operations[]{
   {object_query::rs_local_domain_begin,{2,7,0},"rs_local_domain_begin","expected rs_local_domain_begin(NAME, BUILDER, SEED, LOCI, STARTS, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)"},
   {object_query::rs_local_domain_advance,{1,1,0},"rs_local_domain_advance","expected rs_local_domain_advance(NAME, LOCI)"},
@@ -2512,17 +2536,23 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
 }
 
 bool local_domain_query(object_query q) noexcept {
-  return q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_domain_experiment;
+  return q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_domain_refine_status;
 }
 local_domain_policy local_domain_command_policy(object_query q) noexcept {
+  if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_domain_refine_status)
+    return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].policy;
   if(q==object_query::rs_local_domain_experiment)return {1,7,2};
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].policy:local_domain_policy{};
 }
 const char* local_domain_command_name(object_query q) noexcept {
+  if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_domain_refine_status)
+    return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].name;
   if(q==object_query::rs_local_domain_experiment)return "rs_local_domain_experiment";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].name:"invalid_local_domain_command";
 }
 const char* local_domain_command_signature(object_query q) noexcept {
+  if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_domain_refine_status)
+    return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].signature;
   if(q==object_query::rs_local_domain_experiment)return "expected rs_local_domain_experiment(NAME, \"PB\", \"PLAN\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].signature:"invalid local domain command";
 }
@@ -2531,6 +2561,30 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
   lexical_input lexical{&context,begin,end};size_t count{};
   for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
   const token_stream words{&lexical,count,token_at};syntax_matches prefixes{};
+  const auto refinement_status=match(local_refinement_keywords,words,0,count,prefixes);
+  if(refinement_status==status::matched){
+    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>3)return status::invalid;
+    const auto which=size_t(prefixes.matches[0].id-1);const auto& op=local_refinement_operations[which];
+    out={};out.query=op.query;out.problem=context.subject().source;
+    original_arguments arguments{};const auto composed=compose_original_arguments(context,begin,end,arguments);
+    if(composed!=status::matched){out.problem=arguments.problem;return composed;}
+    const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+    argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+    const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+    const syntax_description description{local_refinement_productions+which,1,true};
+    const auto matched=match(description,stream,0,stream.count,matches,{local_experiment_role,&input,3});
+    if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
+    const auto p=op.policy;if(matches.count!=1||arguments.count!=size_t(p.names+p.numbers+p.strings))return status::invalid;
+    for(size_t i=0;i<arguments.count;++i){const auto& capture=matches.matches[0].captures[i];
+      if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;}
+    out.names=p.names;out.numbers=p.numbers;out.strings=p.strings;out.name_ranges[0]=arguments.ranges[0];
+    if(which==0){out.literal=arguments.ranges[1];for(size_t i=0;i<4;++i)out.expressions[i]=arguments.ranges[i+2];}
+    else if(which==1){out.literal=arguments.ranges[3];out.expressions[0]=arguments.ranges[1];out.expressions[1]=arguments.ranges[2];
+      for(size_t i=2;i<5;++i)out.expressions[i]=arguments.ranges[i+2];}
+    return status::matched;
+  }
+  if(refinement_status!=status::no_match)return refinement_status;
+  prefixes={};
   const auto experiment_status=match(local_experiment_keywords,words,0,count,prefixes);
   if(experiment_status==status::matched){
     out={};out.query=object_query::rs_local_domain_experiment;out.problem=context.subject().source;
@@ -4207,6 +4261,9 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_local_domain_restore:
     case object_query::rs_local_domain_query:
     case object_query::rs_local_domain_experiment:
+    case object_query::rs_local_domain_fork:
+    case object_query::rs_local_domain_refine:
+    case object_query::rs_local_domain_refine_status:
       return local_domain_command_signature(query);
     case object_query::rs_part_bank_carrier:return "expected rs_part_bank_carrier(OUT, BANK)";
     case object_query::rs_spr_begin:return "expected rs_spr_begin(SESSION, CARRIER, CUT_BATCH)";

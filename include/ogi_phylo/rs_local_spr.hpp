@@ -4,6 +4,7 @@
 
 namespace ogi_phylo {
 namespace rs_local_spr_session_detail {struct engine;struct access;}
+namespace rs_local_refinement_detail {struct access;}
 namespace rs_context_detail {struct fixed_tree;}
 namespace rs_materialize_detail {struct tree;}
 struct rs_local_spr_search_limits;
@@ -100,6 +101,7 @@ class rs_local_spr {
   friend struct rs_local_spr_session_detail::engine;
   friend struct rs_local_spr_session_detail::access;
   friend struct rs_locus_trajectory_detail::access;
+  friend struct rs_local_refinement_detail::access;
   struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
   friend rs_local_spr_outcome rs_local_spr_multistart(rs_local_spr&,uint64_t,
       memory_budget&,const load_options&,rs_local_spr_search_limits,
@@ -110,7 +112,8 @@ class rs_local_spr {
   static bool emit_local(const state&,const rs_context_detail::fixed_tree&,const rs_materialize_detail::tree&,
       rs_fold&,const load_options&,rs_context_limits,uint64_t& work,bool& cancelled,rs_joint_metrics&,error&) noexcept;
   bool initialize_selected(const rs_context&,const uint64_t*,size_t,bool,memory_budget&,memory_budget&,
-      rs_local_spr_limits,rs_local_spr_preparation_metrics&,error&,const state* patterns=nullptr) noexcept;
+      rs_local_spr_limits,rs_local_spr_preparation_metrics&,error&,const state* patterns=nullptr,
+      bool nni=false,const rs_materialize_detail::tree* seed=nullptr) noexcept;
  public:
   rs_local_spr() noexcept=default;
   ~rs_local_spr();

@@ -441,6 +441,18 @@ constexpr clause local_domain_clauses[]{
   {local_domain_matches[7],4,7,0,{},false,true,0}
 };
 constexpr semantic_description local_domain_meaning{inputs,2,local_domain_clauses,8,command_key,ckit::fact_domain::semantic};
+constexpr predicate local_refinement_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_fork)},
+    {0,local_domain_count_word,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_refine)},
+    {0,local_domain_count_word,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_refine_status)},
+    {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}}};
+constexpr clause local_refinement_clauses[]{
+  {local_refinement_matches[0],4,0,0,{},false,true,0},
+  {local_refinement_matches[1],4,1,0,{},false,true,0},
+  {local_refinement_matches[2],4,2,0,{},false,true,0}};
+constexpr semantic_description local_refinement_meaning{inputs,2,local_refinement_clauses,3,command_key,ckit::fact_domain::semantic};
 constexpr predicate local_experiment_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},
   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_experiment)},
@@ -1558,9 +1570,20 @@ ckit::grammar::semantic_description const& rs_locus_search_semantics() noexcept 
 ckit::grammar::semantic_description const& rs_locus_trajectory_semantics() noexcept {return rs_locus_trajectory_meaning;}
 ckit::grammar::semantic_description const& rs_locus_trajectory_whole_semantics() noexcept {return rs_locus_trajectory_whole_meaning;}
 const ckit::grammar::semantic_description& local_domain_semantics() noexcept {return local_domain_meaning;}
+const ckit::grammar::semantic_description& local_refinement_semantics() noexcept {return local_refinement_meaning;}
 const ckit::grammar::semantic_description& local_experiment_semantics() noexcept {return local_experiment_meaning;}
 const char* local_domain_number_error(object_query query,size_t source_order,uint64_t value) noexcept {
   constexpr uint64_t maximum_work=600000000000ULL;
+  if(query==object_query::rs_local_domain_fork){
+    if(source_order==0&&(!value||value>maximum_work))return "RS local fork ADDED_W must be 1..600000000000";
+    if(source_order==1&&value>12672320)return "RS local fork INHERITED_TRIALS exceeds12672320";
+    if(source_order>=2&&value>maximum_work)return "RS local fork EXTRA_W/P exceeds600000000000";
+  }else if(query==object_query::rs_local_domain_refine){
+    if(source_order==0&&!value)return "RS local refinement EXPECTED_REVISION must be positive";
+    if(source_order==2&&(!value||value>64))return "RS local refinement NEIGHBORHOODS must be1..64";
+    if(source_order==3&&value>3)return "RS local refinement SPR_ESCAPES must be0..3";
+    if(source_order==4&&(!value||value>maximum_work))return "RS local refinement WORK must be1..600000000000";
+  }
   if(query==object_query::rs_local_domain_experiment){
     if(source_order==2&&(!value||value>16))return "RS local experiment LOCI must be 1..16";
     if((source_order==3||source_order==4)&&(!value||value>maximum_work))return "RS local experiment W/P_LIMIT must be 1..600000000000";

@@ -65,6 +65,9 @@ struct rs_local_domain_persistence_metrics {
   bool attempted{},completed{},published{},restored{},cancelled{},temporary_created{},temporary_cleaned{};
 };
 class rs_local_domain;
+struct rs_local_refinement_seed;struct rs_local_refinement_limits;struct rs_local_refinement_metrics;
+struct rs_local_refinement_summary;struct rs_local_fork_request;struct rs_local_fork_metrics;
+enum class rs_local_refinement_outcome : uint8_t;
 // Process-local guard, valid only within this native owner's C++ lifetime.
 // It is neither a version pin nor saved query authority.
 struct rs_local_query_basis {
@@ -110,6 +113,8 @@ class rs_local_domain {
   bool initialize_selected(bool experiment,const rs_conditional_chart_builder&,const rs_fold&,uint64_t,
       const uint64_t*,size_t,uint64_t,rs_locus_trajectory_limits,rs_local_domain_allowances,
       rs_local_domain_budgets,const load_options&,rs_local_domain_metrics&,error&) noexcept;
+  bool restore_selected(const char*,rs_local_domain_budgets,const load_options&,rs_checkpoint_budgets,
+      memory_budget&,rs_chart_persistence_limits,uint64_t&,rs_local_domain_persistence_metrics&,error&,uint64_t) noexcept;
  public:
   rs_local_domain() noexcept=default;
   ~rs_local_domain();
@@ -149,6 +154,12 @@ class rs_local_domain {
   // A verified strict incumbent may adopt without proving search optimality.
   rs_scaffold_outcome query_and_adopt(rs_local_query_basis,rs_chart_session_limits,
       rs_local_query_metrics&,error&,ogi::stop_token={}) noexcept;
+  rs_local_refinement_outcome refine_part(rs_local_query_basis,uint64_t,
+      rs_local_refinement_seed,rs_local_refinement_limits,rs_local_refinement_metrics&,error&,ogi::stop_token={}) noexcept;
+  bool inspect_refinement(rs_local_refinement_summary&,error&) const noexcept;
+  bool fork_checkpoint(const char*,rs_local_fork_request,rs_local_domain_budgets,const load_options&,
+      rs_checkpoint_budgets,memory_budget&,rs_chart_persistence_limits,uint64_t& extra_persistence_work,
+      rs_local_fork_metrics&,error&) noexcept;
   // Public persistence performs fresh source and fresh reload checks on the
   // current carrier; no local contribution may substitute a whole receipt.
   bool checkpoint(const char*,rs_checkpoint_budgets,memory_budget& io,

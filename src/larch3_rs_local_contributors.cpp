@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi_phylo/larch3_rs_refinement.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_locus_trajectory_internal.hpp"
@@ -447,6 +448,63 @@ rs_scaffold_outcome workspace::query_rs_local_domain(rs_local_domain_handle hand
 }
 bool workspace::inspect_rs_local_query(rs_local_domain_handle handle,rs_local_query_summary& report,error& err) const noexcept {
   report={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_query(report,err);
+}
+rs_local_refinement_outcome workspace::refine_rs_local_domain(rs_local_domain_handle handle,uint64_t expected_revision,
+    uint64_t root,rs_local_refinement_seed seed,rs_local_refinement_limits limits,
+    resident_rs_local_refinement_report& report,error& err,ogi::stop_token caller) noexcept {
+  report={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return rs_local_refinement_outcome::unavailable;
+  rs_local_query_basis basis{};if(!local_domain_->value.query_basis(basis,err))return rs_local_refinement_outcome::unavailable;
+  if(basis.revision!=expected_revision){report.refinement.stale=true;
+    fail(err,errc::invalid_graph,expected_revision,"workspace refinement expected revision is stale");return rs_local_refinement_outcome::unavailable;}
+  if(!admission(0,false,err))return rs_local_refinement_outcome::unavailable;
+  const auto reservation=reserved_bytes();clamp_kernel(limits.kernel,options_);
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.kernel.cancellation=cancellation.get_token();
+  auto result=local_domain_->value.refine_part(basis,root,seed,limits,report.refinement,err,cancellation.get_token());
+  error observed{};if(!local_domain_->value.inspect(report.common.domain,observed)){
+    if(err.code==errc::none)err=observed;
+    result=rs_local_refinement_outcome::unavailable;}
+  report.refinement.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.attempted=report.refinement.attempted;report.common.published=report.refinement.published;
+  report.common.cancelled=report.refinement.cancelled;report.common.reserved_bytes=reservation;return result;
+}
+bool workspace::inspect_rs_local_refinement(rs_local_domain_handle handle,rs_local_refinement_summary& report,error& err) const noexcept {
+  report={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_refinement(report,err);
+}
+bool workspace::fork_rs_local_domain(const char* name,const char* path,rs_local_fork_request request,
+    rs_chart_persistence_limits limits,uint64_t& extra_persistence_work,rs_local_domain_handle& result,
+    resident_rs_local_fork_report& out,error& err) noexcept {
+  out={};result={};auto& report=out.common;timer elapsed{report.common.total_ns};reclaim_rs_budgets();
+  if(local_domain_)return fail(err,errc::invalid_graph,0,"a workspace local domain already exists");
+  if(local_domain_generation_==none)return fail(err,errc::overflow,0,"workspace local domain generation exhausted");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
+  uint64_t extra{},transient{},reservation{};
+  if(!role_reservation(options_,extra,err)||!persistence_reservation(options_,transient,err)||!add(extra,transient,err)||
+     !checked_add(reserved_bytes(),extra,reservation))
+    return err.code!=errc::none?false:fail(err,errc::overflow,0,"workspace local fork overlap reservation overflows");
+  report.common.reserved_bytes=reservation;if(!admission(extra,false,err))return false;
+  clamp_persistence(limits,options_);rs_local_domain_owner* staged{};
+  if(!allocate_rs_local_domain_owner(name,staged,err))return false;
+  memory_budget writer{native_detail::writer_budget_bytes},reload_graph{options_.working_bytes},reload_fold{options_.working_bytes},io{options_.score_bytes};
+  auto& query=staged->providers[scratch]->budget;persistence_observation observed{report,{&writer,&reload_graph,&reload_fold,&query,&io}};
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};limits.cancellation=cancellation.get_token();
+  const auto owned=budgets(*staged);const load_options output{.memory=owned.primary,.storage=options_.storage,.workers=1,
+    .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+  report.common.attempted=true;
+  const bool forked=staged->value.fork_checkpoint(path,request,owned,output,{&writer,&reload_graph,&reload_fold,&query},io,
+    limits,extra_persistence_work,out.fork,err);
+  report.persistence=out.fork.persistence;report.extra_persistence_work=extra_persistence_work;observe_roles(*staged,report.common);
+  if(!forked){report.temporary[3]=observe(query);observed.providers[3]=nullptr;
+    staged->~rs_local_domain_owner();memory_->deallocate(staged);reclaim_rs_budgets();
+    for(auto& budget:report.common.budgets)budget.current_bytes=0;
+    report.temporary[3].current_bytes=0;
+    report.common.cancelled=report.persistence.cancelled;return false;}
+  local_domain_=staged;result={local_domain_generation_,this};report.common.handle=result;
+  report.common.domain=report.persistence.domain;report.common.reserved_bytes=reservation;report.common.published=true;
+  report.common.cancelled=report.persistence.cancelled;return true;
 }
 bool workspace::inspect_rs_local_domain_locus(rs_local_domain_handle handle,uint64_t locus,rs_local_locus_metrics& report,error& err) const noexcept {
   return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_locus(locus,report,err);

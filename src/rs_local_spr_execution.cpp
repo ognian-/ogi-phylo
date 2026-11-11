@@ -270,16 +270,20 @@ bool target_prepared(const batch_plan& batch,const cut_plan& cut,uint64_t target
 }
 namespace {
 bool numeric_tile(const cut_plan& plan,uint64_t offset,uint64_t columns,numeric_buffers rows,
-    ogi::span<uint64_t> totals,bool initialize,meter& work,rs_local_spr_score_metrics& report) noexcept {
+    ogi::span<uint64_t> totals,bool initialize,meter& work,rs_local_spr_score_metrics& report,
+    uint64_t* completed_targets=nullptr) noexcept {
   if(totals.size()<plan.targets.size())return fail(work.err,errc::invalid_graph,0,"RS local target subtotal extent differs");
   rows.offset=offset;
   if(initialize)for(size_t i=0;i<plan.targets.size();++i){if(!work.take())return false;totals[i]=0;}
   if(!tile(plan,offset,columns,rows,work,report))return false;
-  for(size_t target=0;target<plan.targets.size();++target)for(uint64_t col=0;col<columns;++col){
-    uint64_t weighted{};
-    if(!target_cost(plan,plan.targets[target],offset+col,rows,weighted,work,report))return false;
-    if(!checked_add(totals[target],weighted,totals[target]))
-      return fail(work.err,errc::overflow,plan.first+offset+col,"RS local SPR target total overflows");
+  for(size_t target=0;target<plan.targets.size();++target){
+    for(uint64_t col=0;col<columns;++col){
+      uint64_t weighted{};
+      if(!target_cost(plan,plan.targets[target],offset+col,rows,weighted,work,report))return false;
+      if(!checked_add(totals[target],weighted,totals[target]))
+        return fail(work.err,errc::overflow,plan.first+offset+col,"RS local SPR target total overflows");
+    }
+    if(completed_targets&&!add(*completed_targets,1,work.err))return false;
   }
   return work.take(0);
 }
@@ -460,10 +464,10 @@ bool context::prepare(uint64_t node_count,uint64_t tile_width,error& err,uint64_
   return prepare_context(*this,node_count,tile_width,err,targets,nullptr);
 }
 bool execute_tile(context* execution,const cut_plan& plan,numeric_buffers serial,buffer<uint64_t>& totals,
-    meter& work,rs_local_spr_score_metrics& report) noexcept {
+    meter& work,rs_local_spr_score_metrics& report,uint64_t* completed_targets) noexcept {
   const auto scalar=[&]() noexcept {
     const auto before=work.work;
-    const bool computed=numeric_tile(plan,0,plan.columns,serial,{totals.data(),totals.size()},false,work,report);
+    const bool computed=numeric_tile(plan,0,plan.columns,serial,{totals.data(),totals.size()},false,work,report,completed_targets);
     if(!execution)return computed;
     auto& runtime=execution->report;if(!runtime.workers_used)runtime.workers_used=1;
     return add(runtime.serial_tiles,1,work.err)&&add(runtime.kernel_work,work.work-before,work.err)&&computed;
@@ -511,16 +515,19 @@ bool execute_tile(context* execution,const cut_plan& plan,numeric_buffers serial
   }
   if(!accounted)return false;
   if(!executed){work.err=cause;return false;}
-  for(size_t target=0;target<plan.targets.size();++target)for(size_t i=0;i<active;++i){
-    if(!absorb(work,1)||!add(runtime.reduction_work,1,work.err))return false;
-    if(!checked_add(totals[target],c.lanes[i].totals[target],totals[target]))
-      return fail(work.err,errc::overflow,plan.first,"RS local parallel weighted total overflows");
+  for(size_t target=0;target<plan.targets.size();++target){
+    for(size_t i=0;i<active;++i){
+      if(!absorb(work,1)||!add(runtime.reduction_work,1,work.err))return false;
+      if(!checked_add(totals[target],c.lanes[i].totals[target],totals[target]))
+        return fail(work.err,errc::overflow,plan.first,"RS local parallel weighted total overflows");
+    }
+    if(completed_targets&&!add(*completed_targets,1,work.err))return false;
   }
   if(!work.take(0)){runtime.cancelled=runtime.cancelled||work.cancelled;return false;}
   return true;
 }
 bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers serial,buffer<uint64_t>& totals,
-    batch_scratch& storage,meter& work,rs_local_spr_score_metrics& report) noexcept {
+    batch_scratch& storage,meter& work,rs_local_spr_score_metrics& report,uint64_t* completed_targets) noexcept {
   auto& scratch=storage.memory;
   struct batch_leases {
     context* owner;batch_scratch& storage;
@@ -562,15 +569,20 @@ bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers ser
   };
   const auto scalar=[&]() noexcept {
     if(!capacity())return false;
-    const auto before=work.work,copies=report.batch.copy_bytes;
+    const auto before=work.work,copies=report.batch.copy_bytes,targets_before=report.batch.target_rows;
     const bool computed=numeric_batch(serial_plan,0,plan.columns,serial,{totals.data(),totals.size()},false,work,report);
     scratch.note_copy(report.batch.copy_bytes-copies);
-    if(!execution)return computed;
+    bool complete_prefix=true;
+    if(completed_targets){
+      complete_prefix=report.batch.target_rows>=targets_before&&add(*completed_targets,report.batch.target_rows-targets_before,work.err);
+      if(!complete_prefix&&work.err.code==errc::none)fail(work.err,errc::overflow,plan.first,"RS local target observation moved backwards");
+    }
+    if(!execution)return complete_prefix&&computed;
     auto& runtime=execution->report;if(!runtime.workers_used)runtime.workers_used=1;
     const auto cause=work.err;
     const bool counted=add(runtime.serial_tiles,1,work.err)&&add(runtime.kernel_work,work.work-before,work.err);
     runtime.cancelled=runtime.cancelled||work.cancelled;
-    if(!counted)return false;
+    if(!counted||!complete_prefix)return false;
     if(!computed)work.err=cause;
     return computed;
   };
@@ -645,14 +657,17 @@ bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers ser
   }
   if(!accounted)return false;
   if(!executed){work.err=cause;return false;}
-  for(uint64_t target_id=0;target_id<t;++target_id)for(size_t i=0;i<active;++i) {
-    if(!absorb(work,1)||!add(runtime.reduction_work,1,work.err))return false;
-    uint64_t total{},copies{};
-    if(!checked_add(totals[size_t(target_id)],c.lanes[i].totals.data()[size_t(target_id)],total))
-      return fail(work.err,errc::overflow,plan.first,"RS local batch parallel total overflows");
-    if(!checked_add(report.batch.copy_bytes,sizeof(uint64_t),copies))
-      return fail(work.err,errc::overflow,target_id,"RS local batch reduction copy count overflows");
-    totals[size_t(target_id)]=total;report.batch.copy_bytes=copies;scratch.note_copy(sizeof(uint64_t));
+  for(uint64_t target_id=0;target_id<t;++target_id){
+    for(size_t i=0;i<active;++i) {
+      if(!absorb(work,1)||!add(runtime.reduction_work,1,work.err))return false;
+      uint64_t total{},copies{};
+      if(!checked_add(totals[size_t(target_id)],c.lanes[i].totals.data()[size_t(target_id)],total))
+        return fail(work.err,errc::overflow,plan.first,"RS local batch parallel total overflows");
+      if(!checked_add(report.batch.copy_bytes,sizeof(uint64_t),copies))
+        return fail(work.err,errc::overflow,target_id,"RS local batch reduction copy count overflows");
+      totals[size_t(target_id)]=total;report.batch.copy_bytes=copies;scratch.note_copy(sizeof(uint64_t));
+    }
+    if(completed_targets&&!add(*completed_targets,1,work.err))return false;
   }
   if(!work.take(0)){runtime.cancelled=runtime.cancelled||work.cancelled;return false;}
   return true;
