@@ -44,10 +44,20 @@ and fixed-capacity arrays/strings/member lists, avoiding hosted STL headers
 that conflict with the project's existing standard-namespace shims. Do not
 add parallel builds per author.
 No archive format tests are owned here; the other helper owns that scope.
-The selected policy's source/context/selection `max_nodes` cap is 100000.
+The direct native preset's `search.local.max_nodes` cap is 100000. The
+workspace's separate source `max_nodes` remains100000, while ordinary search
+admission clamps the retained policy field to
+`min(100000, workspace_options.max_search_nodes)`. This fixture leaves that
+distinct search option at its documented4096 default and requires exactly4096
+after admission; it does not enlarge a cap to match the native request.
 Moderate geometry separately derives 599 local nodes (2*300-1), 358801 raw
 pairs, and 10764030 trial capacity per maximum-size locus; the global scored
-trial allowance remains 12672320. Neither enlarges memory grants.
+trial allowance remains 12672320. Neither enlarges memory grants. All remaining
+saved policy and geometry expectations remain exact; mismatch-only diagnostics
+print their public values. The CLI cleanup check uses its successful
+local-domain/fold drop reports and the established graphs/folds/part-bank/
+private-owned/private-reserved zero fields. `has_local_domain` belongs to the
+native workspace snapshot, not the CLI formatter contract.
 
 Public API gaps: `detail::conditional_preorder_spec` is only forward-declared
 in the public workspace header, so the external public-only C++ original cannot

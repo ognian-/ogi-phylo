@@ -247,8 +247,18 @@ def main():
     assert (int(status['total']), int(status['ua'])) == expected
     detached = decode(saved.read_bytes())
     assert detached == original and score(detached) == expected
+    domain_drop = one(output, 'rs_local_domain_drop')
+    assert int(domain_drop['ready']) == int(domain_drop['retained']) == 1
+    assert (int(domain_drop['total']), int(domain_drop['ua'])) == expected
+    fold_drop = one(output, 'rs_drop')
+    assert int(fold_drop['retained_objects']) == int(fold_drop['loads']) == 0
     inventory = one(output, 'objects')
-    assert int(inventory['graphs']) == int(inventory['folds']) == int(inventory['has_local_domain']) == 0
+    # These are the established formatter fields used by completed App368/370
+    # CLI controls. The native workspace snapshot's has_local_domain member is
+    # not a promised CLI field; exact private ownership/reservations must drain.
+    for key in ('graphs', 'folds', 'has_part_bank',
+                'private_owned_bytes', 'private_reserved_bytes'):
+        assert int(inventory[key]) == 0, (key, inventory)
     # The tenth original role must not disappear into an old nine-role frame.
     for label, text in (
         ('new-nine-rejected', command(source).replace(',113,227);', ',113);')),
