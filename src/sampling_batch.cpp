@@ -1181,7 +1181,7 @@ bool sampling_executor::run_rs_local_spr_tiles(rs_local_spr_execution_detail::jo
   auto& s=*impl_;
   for(size_t i=0;i<count;++i){
     const auto* lane=jobs[i].input;
-    if(!lane||!jobs[i].active||!jobs[i].peak||!lane->plan||
+    if(!lane||!jobs[i].active||!jobs[i].peak||(bool(lane->plan)==bool(lane->batch))||
        !lane->count||lane->count>lane->stride||lane->status!=rs_local_spr_execution_detail::lane_status::pending)
       return fail(err,errc::invalid_graph,i,"RS local SPR lane is not a prepared private column span");
     for(size_t earlier=0;earlier<i;++earlier)if(jobs[earlier].input==lane)
