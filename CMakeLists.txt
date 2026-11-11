@@ -1844,3 +1844,11 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   file(MAKE_DIRECTORY "${STAGING_NATIVE_ARTIFACT_DIR}" "${STAGING_WORKSPACE_ARTIFACT_DIR}")
   include("${CMAKE_CURRENT_SOURCE_DIR}/tests/app372/staging/proposed-CMake.cmake")
 endif()
+
+# Independent U341 resident-merger admission and owner-retirement original.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  add_executable(test_u341_merger_admission tests/u341/test_u341_merger_admission.cpp)
+  target_link_libraries(test_u341_merger_admission PRIVATE ogi_larch3)
+  add_test(NAME test_u341_merger_admission COMMAND test_u341_merger_admission)
+  set_tests_properties(test_u341_merger_admission PROPERTIES TIMEOUT 180)
+endif()
