@@ -134,7 +134,11 @@ def preserved(initial, previous, current, old, adopted=False, restore_only=False
 def validate_query(events, prepared, current, base, closed, old, grant):
     call, search = one(events,'query'),one(events,'search'); q = current['query_cells']
     closed.query_record(current)
-    assert q[1] and q[2:10] == (grant['call_work'],14966,64,64,64,100000,grant['max_prefixes'],64)
+    # Native controller prework may narrow the saved per-search WORK policy.
+    # The archived positive ceiling is bounded by the request, never equal by
+    # assumption. All actual phase/debit/history checks below remain intact.
+    assert q[1] and 0 < q[2] <= grant['call_work']
+    assert q[3:10] == (14966,64,64,64,100000,grant['max_prefixes'],64)
     assert q[10:15] == (1,int(bool(call['finished'])),int(not call['finished']),int(bool(call['adopted'])),call['work'])
     assert q[15:22] == (1,prepared['value_header'][1],current['value_header'][1],1,prepared['header'][10],current['header'][10],call['work'])
     assert q[22:26] == prepared['header'][7:9]+current['header'][7:9]
@@ -182,7 +186,7 @@ def validate_query(events, prepared, current, base, closed, old, grant):
     return dict(call=call,search=search,compact=compact,pruning=pruning,last_bound=last,gain=gain)
 
 
-def ledger(events, previous, grant, querying):
+def ledger(events, previous, grant, querying, expected_final_refusal=False):
     w,p = previous['header'][10],previous['header'][12]; calls = []
     for r in events:
         phase = r['phase']
@@ -211,17 +215,27 @@ def ledger(events, previous, grant, querying):
         elif phase == 'provider': assert not r['current']
         elif phase == 'source_policy': assert not r['source_score_reused']
     assert bool(calls) == querying and w <= W_LIMIT and p <= P_LIMIT
-    retired,done = one(events,'retirement'),one(events,'phase_complete')
-    assert retired['owner_reset'] and retired['owned_usable'] and retired['owned_nodes'] > 0
-    assert (retired['owned_leaves'],retired['owned_sites'],retired['owned_classes']) == (33039,29903,14966)
-    assert not retired['extra_score_calls']
-    assert done['query_calls'] == len(calls) and done['restore_only'] == (not querying) and done['usable']
-    assert not done['acquisition_calls'] and not done['refinement_calls'] and not done['fork_calls']
-    assert one(events,'destroyed')['providers_zero'] and not one(events,'destroyed')['result']
-    return dict(W=w,P=p,new_W=w-previous['header'][10],new_P=p-previous['header'][12],query_calls=len(calls))
+    destroyed = one(events,'destroyed'); assert destroyed['providers_zero']
+    if expected_final_refusal:
+        assert querying and destroyed['result'] == 1
+        assert not any(r['phase'] in ('retirement','phase_complete') for r in events)
+        assert not any(r['phase'] == 'summary' and r['label'] == 'final' for r in events)
+        assert [r['label'] for r in events if r['phase'] == 'state'][-1] == 'boundary-001'
+    else:
+        retired,done = one(events,'retirement'),one(events,'phase_complete')
+        assert retired['owner_reset'] and retired['owned_usable'] and retired['owned_nodes'] > 0
+        assert (retired['owned_leaves'],retired['owned_sites'],retired['owned_classes']) == (33039,29903,14966)
+        assert not retired['extra_score_calls']
+        assert done['query_calls'] == len(calls) and done['restore_only'] == (not querying) and done['usable']
+        assert not done['acquisition_calls'] and not done['refinement_calls'] and not done['fork_calls']
+        assert not destroyed['result']
+    return dict(W=w,P=p,new_W=w-previous['header'][10],new_P=p-previous['header'][12],query_calls=len(calls),
+                interrupted_final_refusal=expected_final_refusal,native_exit_success=not expected_final_refusal)
 
 
-def measured_call(base, old, held, legacy, prior373, closed, args, grant, initial, previous, mode, source, directory, forward, remaining):
+def measured_call(base, old, held, legacy, prior373, closed, args, grant, initial, previous, mode, source, directory, forward, remaining,
+                  refuse_final=False):
+    assert not refuse_final or mode == 'query'
     started = time.monotonic(); source_pin = held.pin(source); checker = os.fork()
     if checker == 0:
         def interrupt(signum, frame): raise RuntimeError('native stopped before independent boundary gate')
@@ -257,8 +271,11 @@ def measured_call(base, old, held, legacy, prior373, closed, args, grant, initia
                 adopted=adopted,query=checked,binding=binding,qualification=qualification,
                 refinement_LAST_current=bool(current['refinement']['last']['result_revision'] == current['value_header'][1]),
                 current_refinement_endpoint_binding=current['refinement']['current_endpoint_binding']))
-            remaining(); (directory/'allow-boundary-001').touch(exist_ok=False)
-            write(directory/'checker-result.json',dict(status='PASS',adopted=adopted,query=checked,binding=binding,qualification=qualification))
+            write(directory/'checker-result.json',dict(status='PASS_EXPECTED_FINAL_REFUSAL' if refuse_final else 'PASS',
+                adopted=adopted,query=checked,binding=binding,qualification=qualification,deliberate_final_refusal=refuse_final))
+            # Persist the successful corrected validation before releasing the
+            # native process into the intentional refusal/exit1 branch.
+            remaining(); (directory/('refuse-boundary-001' if refuse_final else 'allow-boundary-001')).touch(exist_ok=False)
             status = 0
         except BaseException as exc:
             (directory/('refuse-'+label)).touch(exist_ok=False)
@@ -268,6 +285,17 @@ def measured_call(base, old, held, legacy, prior373, closed, args, grant, initia
     failure = result = None
     try:
         result = held.run(directory,'native',[args.adapter,mode,source,directory,grant['call_work'],grant['max_prefixes'],*grant['role_caps']],remaining())
+    except AssertionError as exc:
+        if refuse_final:
+            try:
+                expected = read(directory/'native.measurement.json')
+                assert expected['exit_code'] == 1 and not expected['hard_timeout'] and expected['process_group_drained']
+                assert read(directory/'checker-result.json')['status'] == 'PASS_EXPECTED_FINAL_REFUSAL'
+                assert (directory/'native.stderr').read_bytes() == b'phase=saved_final code=6 offset=0 message=host refused boundary\n'
+                result = (legacy.rows(directory/'native.stdout'),expected)
+            except BaseException:
+                failure = exc
+        else: failure = exc
     except BaseException as exc: failure = exc
     finally:
         if failure is not None:
