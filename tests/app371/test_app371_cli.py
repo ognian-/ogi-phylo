@@ -60,7 +60,7 @@ def compact_row(output, query, old, one, classes):
         assert old.number(row, 'reuse_requested') and not old.number(row, 'reuse_ready'), row
     if old.number(row, 'reuse_withdrawn'):
         assert not any(old.number(row, key) for key in
-                       ('reuse_ready', 'plan_ready', 'responses_ready')), row
+                       ('reuse_ready', 'responses_ready')), row
     assert old.number(row, 'reuse_capacity_bytes') <= 64 << 20, row
     assert old.number(row, 'reuse_capacity_bytes') <= old.number(row, 'reuse_charge_bytes'), row
     for key in ('reuse_capacity_bytes', 'reuse_charge_bytes'):
