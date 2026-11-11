@@ -2,6 +2,7 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/rs_local_contributors.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi_phylo/input.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -134,6 +135,48 @@ inline void verify(const rs_fold& f,const tree& t,const data& d){
   for(unsigned leaf=0;leaf<t.leaves;++leaf){const auto text=name(leaf);const auto actual=f.name(leaf);CHECK372(actual.size==text.size()&&!::memcmp(actual.data,text.data(),actual.size));for(uint64_t s=0;s<d.sites();++s){uint8_t mask{};CHECK372(f.mask(leaf,s+1,mask,e)&&mask==d.mask(leaf,d.pattern(s)));}}
   const auto compare=[&](auto&& self,uint64_t id,int original)->void{const auto* n=f.node(id);CHECK372(n);const auto& want=t.nodes.at(size_t(original));if(want.leaf>=0){CHECK372(n->logical_leaf==uint64_t(want.leaf));return;}CHECK372(n->logical_leaf==none);const auto pair=children(f,id);self(self,pair[0],want.left);self(self,pair[1],want.right);};compare(compare,f.root(),t.root);
   const auto expected=score(t,d);memory_budget scratch{64*mib};rs_score_metrics m{};CHECK372(f.score({work},m,e,&scratch)&&m.completed&&m.score==expected.total&&m.ua_score==expected.ua&&!scratch.current());
+}
+struct checkpoint_coordinates{
+  uint64_t root{},primary{},primary_preorder{},file_bytes{},file_fnv{};
+  member_list primary_members{};
+};
+// Byte binding for this controlled fixture, not a cryptographic identity.
+inline uint64_t fnv1a64(byte_view input){uint64_t hash=14695981039346656037ULL;for(size_t i=0;i<input.size;++i){hash^=input.data[i];hash*=1099511628211ULL;}return hash;}
+// Coordinates belong to the exact PB's public checkpoint reconstruction.
+// No input-order normalizer, raw source-ID map or preorder substitutes an ID.
+inline checkpoint_coordinates public_checkpoint_coordinates(const char* path,const tree& literal,const data& original){
+  memory_budget raw{64*mib},backing{128*mib};checkpoint_coordinates out{};
+  {
+    input_source input{};graph loaded{};rs_fold fold{};error e{};rs_fold_metrics m{};
+    const load_options source_options{.memory=&raw,.max_nodes=100000,.max_edges=400000};
+    CHECK372(input.open(path,{},raw,e)&&!input.metrics().compressed);const auto bytes=input.view();out.file_bytes=bytes.size;out.file_fnv=fnv1a64(bytes);
+    CHECK372(load_native(bytes,source_options,loaded,e)&&finalize_graph(loaded,source_options,e));
+    CHECK372(fold.initialize_checkpoint(loaded,{.memory=&backing,.max_nodes=100000,.max_edges=400000},rs_normalization::explicit_binary,{work},m,e)&&m.prepared&&m.normalization==rs_normalization::explicit_binary);
+    verify(fold,literal,original);
+    constexpr char identity[]="App372/bootstrap-original/four-mask-columns/v1";const auto actual_identity=fold.observations().reference_identity();
+    CHECK372(actual_identity.size==sizeof(identity)-1&&!::memcmp(actual_identity.data,identity,sizeof(identity)-1));
+    for(uint64_t site=1;site<=original.sites();++site){const auto* info=fold.observations().class_info(fold.observations().site_class(site));CHECK372(info&&info->reference==original.reference(original.pattern(site-1)));}
+    out.root=fold.root();out.primary_members=members(literal,literal.primary);out.primary=cut(fold,out.primary_members);out.primary_preorder=preorder(fold,out.primary);
+    CHECK372(out.root!=out.primary&&out.primary_preorder==1&&members(fold,out.root)==members(literal,literal.root)&&members(fold,out.primary)==out.primary_members);
+    CHECK372(out.primary_members.size()==101);for(size_t i=0;i<out.primary_members.size();++i)CHECK372(out.primary_members[i]==i);
+  }
+  CHECK372(!raw.current()&&!backing.current());return out;
+}
+inline void json_text(FILE* file,const char* text,size_t count){
+  constexpr char hex[]="0123456789abcdef";CHECK372(::fputc('"',file)!=EOF);
+  for(size_t i=0;i<count;++i){const auto byte=static_cast<unsigned char>(text[i]);
+    if(byte=='"'||byte=='\\'){CHECK372(::fputc('\\',file)!=EOF&&::fputc(byte,file)!=EOF);}
+    else if(byte<32){const char escaped[]{'\\','u','0','0',hex[byte>>4],hex[byte&15]};CHECK372(::fwrite(escaped,1,sizeof escaped,file)==sizeof escaped);}
+    else CHECK372(::fputc(byte,file)!=EOF);
+  }
+  CHECK372(::fputc('"',file)!=EOF);
+}
+inline void write_coordinate_metadata(const char* metadata_path,const char* pb_path,const checkpoint_coordinates& coordinates){
+  FILE* file=::fopen(metadata_path,"wx");CHECK372(file);
+  CHECK372(::fputs("{\n  \"version\":1,\n  \"path\":",file)>=0);json_text(file,pb_path,::strlen(pb_path));
+  CHECK372(::fprintf(file,",\n  \"file_bytes\":%llu,\n  \"file_fnv1a64\":%llu,\n  \"root_node\":%llu,\n  \"primary_node\":%llu,\n  \"primary_preorder\":%llu,\n  \"primary_members\":[",(unsigned long long)coordinates.file_bytes,(unsigned long long)coordinates.file_fnv,(unsigned long long)coordinates.root,(unsigned long long)coordinates.primary,(unsigned long long)coordinates.primary_preorder)>=0);
+  for(size_t i=0;i<coordinates.primary_members.size();++i)CHECK372(::fprintf(file,"%s%llu",i?",":"",(unsigned long long)coordinates.primary_members[i])>=0);
+  CHECK372(::fputs("]\n}\n",file)>=0&&::fclose(file)==0);
 }
 inline rs_context_limits calls(){return {.work={work},.max_classes=64,.tile_classes=4};}
 inline rs_part_family_limits family(){rs_part_family_limits out{};out.kernel=calls();return out;}

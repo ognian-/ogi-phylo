@@ -4,16 +4,12 @@ namespace q=app372_bootstrap;using namespace ogi_phylo;using namespace ogi_phylo
 namespace {
 struct coordinates{uint64_t primary{},preorder{};};
 coordinates same_pb_coordinates(const char* path,const q::tree& literal,const q::data& input){
-  memory_budget main{256*q::mib};coordinates out{};
-  {
-    workspace mapping{main,q::workspace_options()};object_handle raw{};rs_fold_handle fold{};resident_rs_fold_report report{};error e{};
-    CHECK372(mapping.load("raw",path,raw,e)&&mapping.create_rs_fold("coordinates",raw,rs_normalization::input_order_left_comb,{q::work},fold,report,e));
-    const auto* f=mapping.rs_fold_view(fold,e);CHECK372(f);q::verify(*f,literal,input);
-    out.primary=q::cut(*f,q::members(literal,literal.primary));out.preorder=q::preorder(*f,out.primary);CHECK372(out.primary!=out.preorder);
-    // These are deterministic value coordinates reconstructed from this exact
-    // binary PB. They do not claim an alias or identity across two owners.
-  }
-  CHECK372(!main.current());return out;
+  const auto exact=q::public_checkpoint_coordinates(path,literal,input);
+  CHECK372(exact.primary!=exact.root&&exact.primary_members.size()==101&&exact.primary_members==q::members(literal,literal.primary));
+  // PRIMARY uses actual IDs from the same public explicit-binary checkpoint
+  // conversion as bootstrap. Only the PLAN uses preorder. These numbers need
+  // not differ, and no equality across normalizers is assumed.
+  return {exact.primary,exact.primary_preorder};
 }
 void bootstrap(const char* path){
   const auto literal=q::make_tree();q::data input{};q::write_native(path,literal,input);const auto coordinates=same_pb_coordinates(path,literal,input);
@@ -53,9 +49,20 @@ void failed_phase_prefixes(const char* path){
   for(uint64_t extra=0;extra<4;++extra){memory_budget main{256*q::mib};{
     workspace ws{main,q::workspace_options()};error e{};rs_local_domain_handle handle{};resident_rs_local_domain_report m{};const rs_conditional_port_spec plan[]{{coordinates.primary,rs_conditional_port_role::mandatory}};
     auto allowance=q::allowance(113,227);allowance.persistence_limit=227+extra;
-    CHECK372(!ws.begin_rs_local_experiment("no_P",path,plan,1,{101,300},coordinates.primary,19,q::policy(1),allowance,handle,m,e));CHECK372(!m.published&&m.domain.allowances.persistence_spent<=allowance.persistence_limit);
-    CHECK372(m.experiment_input_opened==(extra>=1));CHECK372(m.experiment_loaded==(extra>=2));CHECK372(m.experiment_finalized==(extra>=3));
-    CHECK372(!m.experiment_preparation.prepared&&!m.experiment_verification.completed);
+    CHECK372(!ws.begin_rs_local_experiment("no_P",path,plan,1,{101,300},coordinates.primary,19,q::policy(1),allowance,handle,m,e));
+    const uint64_t next_phase=!m.experiment_input_opened?1:!m.experiment_loaded?2:!m.experiment_finalized?3:4;
+    const auto expected_work=q::minimum(extra,next_phase);
+    const bool ordered=(!m.experiment_loaded||m.experiment_input_opened)&&(!m.experiment_finalized||m.experiment_loaded);
+    const bool untouched=!m.experiment_preparation.prepared&&!m.experiment_verification.completed&&!m.experiment_preparation.work&&!m.experiment_verification.work;
+    const bool ledger=e.code==errc::resource_limit&&!m.published&&ordered&&untouched&&m.experiment_input_opened==(extra>=1)&&m.experiment_persistence_work==expected_work&&m.domain.allowances.persistence_spent==q::plus(227,expected_work)&&m.domain.allowances.persistence_spent<=allowance.persistence_limit&&m.native_clade_repair_work<=m.native_clade_repair_limit;
+    if(!ledger){
+      ::fprintf(stderr,"App372 workspace phase-prefix extra=%llu next_phase=%llu expected_P_work=%llu error=%u:%s input_opened=%u loaded=%u finalized=%u prepared=%u verified=%u preparation_work=%llu verification_work=%llu P_limit=%llu P_spent=%llu initial_P227 persistence_work=%llu clade_limit=%llu clade_work=%llu published=%u\n",(unsigned long long)extra,(unsigned long long)next_phase,(unsigned long long)expected_work,unsigned(e.code),e.message?e.message:"",unsigned(m.experiment_input_opened),unsigned(m.experiment_loaded),unsigned(m.experiment_finalized),unsigned(m.experiment_preparation.prepared),unsigned(m.experiment_verification.completed),(unsigned long long)m.experiment_preparation.work,(unsigned long long)m.experiment_verification.work,(unsigned long long)allowance.persistence_limit,(unsigned long long)m.domain.allowances.persistence_spent,(unsigned long long)m.experiment_persistence_work,(unsigned long long)m.native_clade_repair_limit,(unsigned long long)m.native_clade_repair_work,unsigned(m.published));
+    }
+    CHECK372(ledger);
+    // Flags mean successful host operations, while each entered phase costs
+    // exactly1P. A native load may fail inside its independent clade budget;
+    // that observed clade work is never added to generic P.
+    CHECK372(untouched);
     workspace_snapshot inventory{};CHECK372(ws.list_objects(inventory,e)&&!inventory.has_local_domain&&!inventory.fold_count&&!inventory.graph_count);
   }CHECK372(!main.current());}
 }

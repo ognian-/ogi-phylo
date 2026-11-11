@@ -47,6 +47,6 @@ void legacy_separation(){
 }
 }
 int main(int argc,char** argv){
-  if(argc==3&&!::strcmp(argv[1],"--write-native")){q::write_native(argv[2],q::make_tree(),q::data{});::printf("App372 bootstrap original input written: primary101 outside2 total103 sites11\n");return 0;}
+  if((argc==3||argc==4)&&!::strcmp(argv[1],"--write-native")){const auto literal=q::make_tree();const q::data original{};q::write_native(argv[2],literal,original);const auto coordinates=q::public_checkpoint_coordinates(argv[2],literal,original);if(argc==4)q::write_coordinate_metadata(argv[3],argv[2],coordinates);::printf("App372 bootstrap original input written: primary101 outside2 total103 sites11\n");return 0;}
   CHECK372(argc==1);q::phase="exact-selected-policy";selected_policy();q::phase="fresh-distinct-experiment";fresh_initialization();q::phase="failed-new-owner-cleanup";failed_new_owner();q::phase="old-range-and-owner-preserved";legacy_separation();::printf("App372 bootstrap/native originals PASS primary101 outside2 nonzero_UA=1 legacy_range_preserved=1 separate_PLAN_and_WP=1\n");
 }

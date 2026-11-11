@@ -211,10 +211,53 @@ class Runner:
         return output, error
 
 
-def command(source, plan='M:1', primary=1, loci=2, w=WORK, p=WORK, ws=113, ps=227):
-    # NAME, PB, PLAN, PRIMARY-preorder, SEED, LOCI, W, P, W_SPENT, P_SPENT.
+def command(source, plan, primary, loci=2, w=WORK, p=WORK, ws=113, ps=227):
+    # NAME, PB, PLAN-preorders, PRIMARY actual node ID, SEED, LOCI, W, P,
+    # W_SPENT, P_SPENT. The preorder entry maps PLAN, never PRIMARY.
     return (f'rs_local_domain_experiment(fresh,{quote(source)},{quote(plan)},'
             f'{primary},19,{loci},{w},{p},{ws},{ps});')
+
+
+def fnv1a64(data):
+    value = 14695981039346656037
+    for byte in data:
+        value = ((value ^ byte) * 1099511628211) & ((1 << 64) - 1)
+    return value
+
+
+def literal_original():
+    names = [f'App372-original-leaf-{leaf:03d}' for leaf in range(103)]
+    weights = (2, 3, 1, 5)
+
+    def balanced(first, count):
+        if count == 1:
+            return names[first]
+        left = count // 2
+        return balanced(first, left), balanced(first + left, count - left)
+
+    masks = {}
+    for leaf, name in enumerate(names):
+        patterns = (2, 15, 1 << ((leaf // 7) % 4),
+                    9 if leaf % 3 == 0 else 12 if leaf % 3 == 1 else 8)
+        masks[name] = tuple(mask for mask, weight in zip(patterns, weights)
+                            for _ in range(weight))
+    return {'tree': (balanced(0, 101), balanced(101, 2)), 'masks': masks,
+            'reference': b'AACCCGTTTTT',
+            'identity': b'App372/bootstrap-original/four-mask-columns/v1'}
+
+
+def subtree_names(tree):
+    if isinstance(tree, str):
+        return (tree,)
+    return tuple(sorted(subtree_names(tree[0]) + subtree_names(tree[1])))
+
+
+def preorder_members(tree):
+    output = [subtree_names(tree)]
+    if not isinstance(tree, str):
+        output.extend(preorder_members(tree[0]))
+        output.extend(preorder_members(tree[1]))
+    return output
 
 
 def main():
@@ -225,17 +268,41 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     source = args.output / 'original-103.pb'
-    created = subprocess.run([str(args.native_helper), '--write-native', str(source)],
+    metadata_path = args.output / 'original-103.coordinates.json'
+    created = subprocess.run([str(args.native_helper), '--write-native', str(source),
+                              str(metadata_path)],
                              text=True, capture_output=True, timeout=60)
     (args.output / 'input-generator.stdout').write_text(created.stdout)
     (args.output / 'input-generator.stderr').write_text(created.stderr)
     assert created.returncode == 0, created.stderr
-    original = decode(source.read_bytes())
+    source_bytes = source.read_bytes()
+    coordinates = json.loads(metadata_path.read_text())
+    assert coordinates['version'] == 1 and coordinates['path'] == str(source)
+    assert coordinates['file_bytes'] == len(source_bytes)
+    assert coordinates['file_fnv1a64'] == fnv1a64(source_bytes)
+    assert coordinates['root_node'] != coordinates['primary_node']
+    for field in ('root_node', 'primary_node', 'primary_preorder'):
+        assert isinstance(coordinates[field], int) and 0 <= coordinates[field] < 1 << 64
+    assert coordinates['primary_members'] == list(range(101))
+    original = decode(source_bytes)
+    assert original == literal_original()
+    mapped_members = preorder_members(original['tree'])
+    primary_preorder = coordinates['primary_preorder']
+    assert primary_preorder < len(mapped_members)
+    assert mapped_members[primary_preorder] == tuple(
+        f'App372-original-leaf-{leaf:03d}' for leaf in range(101))
+    plan = f'M:{primary_preorder}'
+
+    def selected_command(path, **overrides):
+        options = {'plan': plan, 'primary': coordinates['primary_node']}
+        options.update(overrides)
+        return command(path, **options)
+
     expected = score(original)
     assert len(original['masks']) == 103
     runner = Runner(args)
     saved = args.output / 'detached.pb'
-    text = command(source) + 'rs_local_domain_status(fresh);'
+    text = selected_command(source) + 'rs_local_domain_status(fresh);'
     text += 'rs_local_domain_finish(winner,fresh);rs_local_domain_drop(fresh);'
     text += f'rs_score(winner);rs_checkpoint(winner,{quote(saved)});rs_drop(winner);objects;'
     output, _ = runner.run('ten-original-roles-and-preorder', text)
@@ -261,17 +328,17 @@ def main():
         assert int(inventory[key]) == 0, (key, inventory)
     # The tenth original role must not disappear into an old nine-role frame.
     for label, text in (
-        ('new-nine-rejected', command(source).replace(',113,227);', ',113);')),
-        ('new-eleven-rejected', command(source).replace(',113,227);', ',113,227,0);')),
-        ('wrong-PB-kind', command(source).replace(quote(source), '17')),
-        ('wrong-PLAN-kind', command(source).replace('"M:1"', '17')),
-        ('wrong-last-role', command(source).replace(',113,227);', ',113,"227");')),
-        ('loci-zero', command(source, loci=0)),
-        ('loci-seventeen', command(source, loci=17)),
-        ('initial-W-over-limit', command(source, ws=WORK + 1)),
-        ('initial-P-over-limit', command(source, ps=WORK + 1)),
-        ('whole-PRIMARY-rejected', command(source, primary=0)),
-        ('nonexistent-PB', command(args.output / 'missing.pb')),
+        ('new-nine-rejected', selected_command(source).replace(',113,227);', ',113);')),
+        ('new-eleven-rejected', selected_command(source).replace(',113,227);', ',113,227,0);')),
+        ('wrong-PB-kind', selected_command(source).replace(quote(source), '17')),
+        ('wrong-PLAN-kind', selected_command(source).replace(quote(plan), '17')),
+        ('wrong-last-role', selected_command(source).replace(',113,227);', ',113,"227");')),
+        ('loci-zero', selected_command(source, loci=0)),
+        ('loci-seventeen', selected_command(source, loci=17)),
+        ('initial-W-over-limit', selected_command(source, ws=WORK + 1)),
+        ('initial-P-over-limit', selected_command(source, ps=WORK + 1)),
+        ('whole-PRIMARY-rejected', selected_command(source, primary=coordinates['root_node'])),
+        ('nonexistent-PB', selected_command(args.output / 'missing.pb')),
     ):
         output, error = runner.run(label, text, ok=False)
         for row in rows(output, 'rs_local_domain_experiment'):
@@ -288,6 +355,7 @@ def main():
     (args.output / 'summary.json').write_text(json.dumps({
         'completed': True, 'children': runner.count, 'logical_leaves': 103,
         'primary_leaves': 101, 'expected_total': expected[0], 'expected_ua': expected[1],
+        'input_coordinates': coordinates,
         'scientific_data': 'bounded independently authored synthetic fixture only',
     }, indent=2) + '\n')
     print(f'App372 authored bootstrap CLI originals PASS children={runner.count} total={expected[0]} ua={expected[1]}')
