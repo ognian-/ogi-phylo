@@ -1,5 +1,25 @@
 # ogi-phylo campaign results
 
+<!-- C341-App373-progress:begin -->
+## C341 / App373 — Complete local NNI/SPR plateau and durable neutral enrichment
+
+**Eighth substantial four-track campaign; Root’s closing qualification and actual ledger alone grant completion credit.**
+
+Production59db596 plus reviewed7c2fd4f staging repair delivers exact tiled four-state NNI, owned current/choice/word/LAST refinement, explicit inclusive fork and checked v3 persistence. Three refinement parents and the utility merger pass Release, ASan and nonrecovering UBSan; adjacent v3 framing migrations pass affected checks. A scoped utility consolidation retires the resident-merger’s private range/overlap engine without changing scientific policy.
+
+[Independent scientific review](../ogi-phylo-results/campaign341-larch373.5j_coyao/Science373-actual-data-review.md) confirms **59882 / UA 2**, gap **183**. A complete CURRENT NNI/SPR scan of the exact209-member part scores162486 candidates, accepts no edit/adoption, and retains one new exact context161→162. Fresh owned restore, literal seven-artifact CONTROL, original observation equality over all987965217 implied masks and the separately executed four-state/all-site vectors agree. This is only that local neighborhood’s plateau; LAST execution, retirement, a combination optimum and global convergence are not established.
+
+The scientific arm executes CURRENT once then a fresh-process restore; CONTROL repeats that exact schedule with all seven artifacts byte-identical at both stages. The saved PB is unchanged from the59882 parent; local entries161→162 and revision4→5 reflect neutral structural enrichment, not whole gain. The source/endpoint member/key gates preserve all161 old semantic alternatives and all79 mandatory ports. All owners/providers drain.
+
+Fresh original sparse identity equality proves all987965217 implied masks, including reference-filled positions; the separate raw-mask four-state scorer executes all29903 coordinates, and all14966 weighted vectors agree. Per-arm newW20634024512/P52582696706 yields finalW75509975725/P120248892155 with inherited costs counted once. Actual joint trials1964490 include1802004 historical plus162486 new; CONTROL adds zero discovery. Protocol wall1513.109s/subtree peak436032KiB is a physical scope, not a performance win.
+
+No query, LAST-seed execution, adoption, retired port/context, new domain or global optimum is established by this run. Useful remaining seams are current-language combination cost, restart diversity and genuine domain/scaffold breadth. Full RS, non-ML/NN parity and59699 attainment remain independent unfinished targets.
+
+The final accumulated ASan/nonrecovering UBSan checkpoint remains required at C343/App375, including pre-midpoint work. Full C, full RS, non-ML/NN parity and release qualification remain unfinished. C342 remains unselected until Root closes this campaign.
+
+[Campaign account](../ckit/CAMPAIGN-341.md); [actual ledger](../ogi-phylo-results/ten334-state.json).
+<!-- C341-App373-progress:end -->
+
 <!-- C340-App372-progress:begin -->
 ## C340 / App372 — Useful moderate contexts, full restore/replay and 59882 / UA 2
 

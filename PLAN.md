@@ -1,5 +1,25 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C341-App373-progress:begin -->
+## C341 / App373 — Exact NNI and deeper owned current-part refinement
+
+**Eighth substantial four-track campaign; Root’s closing qualification and actual ledger alone grant completion credit.**
+
+A separately compiled exact four-state NNI kernel prepares inside/outside tile responses, scores both eligible alternatives in linear neighborhood work and retains exact identities. Owned refinement accepts CURRENT, retained root choice, complete word and rebound LAST; it continues meaningful NNI descent/SPR escape and publishes verified complete-neighborhood prefixes with honest bounded stops. One cumulative call budget includes preparation, search, staging, verification and control. The authored/workspace/native surfaces and owned v3 history are integrated.
+
+Explicit inclusive-cost fork import preserves the complete parent language, actual history/RNG/trials and spent W/P; ordinary restore never refills and refork is unsupported. Legacy/moderate shared staging has a narrow reviewed repair. Three refinement parents plus merger pass Release/ASan/nonrecovering UBSan; failure/provider/publication original corrections preserve actual failures. Public v3 documentation distinguishes published boundaries from strict adoption, disjoint work phases and intermediate plateau flags.
+
+[Independent scientific review](../ogi-phylo-results/campaign341-larch373.5j_coyao/Science373-actual-data-review.md) confirms **59882 / UA 2**, gap **183**. A complete CURRENT NNI/SPR scan of the exact209-member part scores162486 candidates, accepts no edit/adoption, and retains one new exact context161→162. Fresh owned restore, literal seven-artifact CONTROL, original observation equality over all987965217 implied masks and the separately executed four-state/all-site vectors agree. This is only that local neighborhood’s plateau; LAST execution, retirement, a combination optimum and global convergence are not established.
+
+Per-arm finalW75509975725/P120248892155 carries inheritedW54875951213/P67666195449 once. New physicalW20634024512/P52582696706 per arm; actual joint trials1964490. Historical audit costs stay separate. Protocol wall1513.109s, nonadditive subtree peak436032KiB; no timing win is claimed. The current162 language has not yet been queried scientifically. Old577-language query/bounds stay separate, without union or expanded-domain coverage.
+
+Next useful questions are the current combination language, diverse basins and broader parts/scaffold; repeating the same CURRENT plateau is insufficient. Numerical59699 remains unmet; the full observed universe and UA contract are preserved.
+
+The final accumulated ASan/nonrecovering UBSan checkpoint remains required at C343/App375, including pre-midpoint work. Full C, full RS, non-ML/NN parity and release qualification remain unfinished. C342 remains unselected until Root closes this campaign.
+
+[Campaign account](../ckit/CAMPAIGN-341.md); [actual ledger](../ogi-phylo-results/ten334-state.json).
+<!-- C341-App373-progress:end -->
+
 <!-- C340-App372-progress:begin -->
 ## C340 / App372 — Full-pattern moderate enrichment and verified 59882 / UA 2
 

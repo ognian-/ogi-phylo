@@ -178,6 +178,25 @@ the whole objective; complete structural enrichment may still grow revision.
 Failures preserve the canonical model/carrier and cannot install a current
 endpoint word or an adoption.
 
+The returned refinement metric `published` equals `finished`: it reports an
+installed, verified refinement boundary, including a seed or enrichment without
+whole adoption. Strict whole-TOTAL improvement is reported separately by
+`adopted`. Without adoption, the whole carrier/objective stays fixed even when
+the retained language and its revision grow. Query publication keeps its
+separate contract and occurs exactly on adoption.
+
+The five top-level refinement work portions are `preparation_work`,
+`search_work`, `staging_work`, `verification_work` and `control_work`. They are
+disjoint and their sum is at most `work`. Nested context, preparation and
+scoring diagnostics describe work within those portions; they are not extra
+W/P debits and must not be added again.
+
+The NNI/SPR plateau flags record encountered neighborhood events. The literal
+stop and outcome describe the terminal result; a flag alone establishes no
+terminal or global convergence. A finished retained-incomplete boundary may
+still be eligible for current-word LAST continuation after exact rebinding.
+Continuation and complete-neighborhood coverage remain distinct.
+
 Known acquisition trials are at least committed epoch moves. Acquisition trials
 plus all refinement scored candidates, including failed-call prefixes, are at
 most 12,672,320. Unknown legacy history requires canonical zero acquisition
