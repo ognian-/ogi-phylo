@@ -118,7 +118,8 @@ bool rs_local_domain::initialize_experiment(const rs_fold& carrier,const rs_cond
     }
   }
   if(!initialized){report.copy_bytes=copies;report.work=report.allowances.work_spent-entry;return false;}
-  data_->progress.copy_bytes=copies;data_->progress.work=data_->cursor.acquisition.spent-entry;
-  rs_local_domain_access::refresh(*data_);report=data_->progress;return true;
+  data_->progress.copy_bytes=copies;
+  rs_local_domain_access::refresh(*data_);report=data_->progress;
+  report.work=report.allowances.work_spent-entry;return true;
 }
 } // namespace ogi_phylo
