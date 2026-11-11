@@ -1,5 +1,29 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C342-App374-progress:begin -->
+## C342 / App374 — Dependency-driven four-state response reuse in owned queries
+
+**Ninth substantial four-track campaign; Root’s closing qualification and actual ledger alone grant completion credit.**
+
+Owned serial compact-prefix queries now retain complete four-state conditional responses and update their dependency closure after selector changes. Immutable model/class/subassignment identity, shared and optional consumers, finite cache geometry, coherent whole assignments, DFS/ties, rollback and strict TOTAL adoption remain explicit. On the enabled serial path, reuse replaces full selector/reachability reconstruction per prefix and unconditional numeric recomputation. Uncached fallback, public exact/parallel and paused paths remain live. Only optional cache allocation refusal selects fallback; budget/cancellation and mandatory failures preserve their error and rollback rules.
+
+Five complete one-word external-ID workflows now use the existing compiled fallible probe: fixed-context, envelope memo, tree-name/payload, fold union, and ordinary/sampled SPR. Nine private probe engines retire. Domain equality/hash, vacancy and capacity charges, append-before-ID order, first error, growth overlap, copy/work meters and owner retirement remain consumer-owned. Libogi gains no language/scientific policy or speculative generic API.
+
+The five App/U parents retain their Release, ASan and nonrecovering UBSan passes at production `b974e487`; host-only recovery `3846ab9` leaves their C++ and test dependency closure unchanged. Nine older affected App parents retain Release passes. The actual scientific gates also pass; the final whole-new-batch checkpoint remains required after the tenth campaign.
+
+The [actual final protocol](../ogi-phylo-results/campaign342-larch374.hbfifwy8/science374-rec1/result.json) closes only the current 162-entry language at **59882 / UA 2**, gap **183**: one scientific query API call, four active words and 67 prefix transactions comprising 63 completed bounds and four prunes, with no adoption. Two normal fresh restores exit0 with zero query calls, owned outputs usable after owner retirement and zero live providers. Each passes all 987965217 original masks/names/reference observations and an actually executed separate four-state check of every 29903 coordinate with 14966 weighted-pattern mapping. Seven full restore artifacts match literal CONTROL.
+
+The first enclosing query process remains failed at its host exact-requested-W gate. Corrected original `3846ab9` preserves that process and query/checkpoint without repeating the first-arm query. CONTROL deliberately reproduces the matched refusal at exit1 and drains its providers; neither query wrapper receives process-finish or retirement credit. The two normal restore processes supply the completed ownership evidence. The [accepted independent scientific data review](../ogi-phylo-results/campaign342-larch374.hbfifwy8/Science374-actual-data-review.md) passes; Root’s closing qualification remains the completion gate.
+
+Final per-arm W/P is 101965575568 / 172831905247, including inherited 75509975725 / 120248892155 once and new 26455599843 / 52583013092 per arm. Actual new physical work across both arms is 52911199686 / 105166026184; historical audit costs remain separate. RNG, loci, 162 retained entries and 1964490 actual trials remain unchanged. No acquisition, refinement, domain expansion, refork, refill, reset or additional first-arm query occurs. The numerical target 59699 remains unmet; the qualified cumulative optimizer gain is 5 from input-order 59887, while lexical resolution differs 31 without search gain. Root selects the tenth scope only after ninth qualification.
+
+The enabled response cache covers 249 cached operations across all 14966 classes, owns 60107224 bytes and records 209227456 reads. The continuation completes in 1169.781s with a nonadditive 488276KiB child-subtree peak under the unchanged 7200s window, 3030s before its original deadline. These are actual costs, with no timing-win claim.
+
+The final accumulated ASan/nonrecovering UBSan checkpoint remains required after the exact tenth campaign, including pre-midpoint work. Provisional scope through C342 is 89 AS / 87 UB parents; it is preparation only. C343/App375 is selected only after Root closes this campaign; one completion then remains. Full C coverage, the decoupled grammar port, full RS, non-ML/NN parity, native/release qualification and 59699 attainment remain unfinished.
+
+[Campaign account](../ckit/CAMPAIGN-342.md); [focused verification](../ogi-phylo-results/campaign342-larch374.hbfifwy8/focused-verification-final.json); [Selected scope](../ogi-phylo-results/campaign342-larch374.hbfifwy8/selection.json); [source-first seal](../ogi-phylo-results/campaign342-larch374.hbfifwy8/all-four-source-first.json); [actual ledger](../ogi-phylo-results/ten334-state.json).
+<!-- C342-App374-progress:end -->
+
 <!-- C341-App373-progress:begin -->
 ## C341 / App373 — Exact NNI and deeper owned current-part refinement
 
