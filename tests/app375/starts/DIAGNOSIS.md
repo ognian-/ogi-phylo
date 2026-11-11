@@ -77,3 +77,23 @@ commit assertions are unchanged in this diagnostic candidate. In particular no
 failure is attributed to whitespace without the actual script and public
 contract evidence. Before bytes remain in second-runtime-before/; Root preserved
 the actual second failure before any of these edits. No author execution occurs.
+
+Third preserved affected runtime: native passed, while workspace printed the
+exact accepted `independent: 1` command with ok=true, committed1, no error and
+independent/seed1 fields. The original malformed-list zero-commit expectation
+introduced a whitespace-free lexical restriction not specified by the public
+STARTS-v2 coordinate contract or the completed transport tests. No private
+CHOICE parser or current producer was inspected. Root authorized the narrow
+oracle correction for the inherited spelling.
+
+That exact form moves from the malformed list to an explicit legal one-commit
+case after the unchanged invalid and stale controls. Its supplied independent
+kind/seed1/depth0, constructor/evaluation, generator-state, attempt/work and
+TOTAL-only adoption/unchanged-whole rules are checked through public inspection;
+all16 emitted fields must match the public typed summary, and the existing
+owned-output helper independently verifies literal observations and whole score.
+No observed score, draw count, timing or improvement becomes a golden. Every
+other script string, malformed value/content and currentness check remains.
+The intended two whitespace calls replace the same two former negative calls;
+there is no new broad grammar or production change. Before source/docs/manifest
+remain in whitespace-oracle-before/, and Root retains every actual failure.

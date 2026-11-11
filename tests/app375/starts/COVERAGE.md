@@ -102,3 +102,9 @@ all three routes. Untouched v2 restore remains an explicit unknown-trials
 refinement-refusal control with public error diagnostics. Scientific scores still
 come from the independent literal oracle. The three parents establish no
 biological gain, timing win, global optimum, convergence or release qualification.
+
+The inherited spelling `independent: 1` is a positive authored syntax control:
+one committed command must produce independent kind/seed1/depth0 and consistent
+public history, work and RNG fields. All other malformed spellings, stale guards,
+exact existing native/authored comparisons and independent whole verification
+remain. No whitespace-free CHOICE restriction is introduced by this fixture.
