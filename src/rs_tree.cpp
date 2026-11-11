@@ -1,4 +1,5 @@
 #include <ogi_phylo/rs_tree.hpp>
+#include <ogi/external_id_index.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/fnv1a.hpp>
 
@@ -23,6 +24,12 @@ bool index_size(uint64_t count,size_t& size,error& err) noexcept {
     if(size>__SIZE_MAX__/2)return fail(err,errc::overflow,0,"RS hash index capacity overflows");
     size*=2;
   }return true;
+}
+bool observation_index_failure(ogi::external_id_index_errc reason,error& err) noexcept {
+  if(reason==ogi::external_id_index_errc::visitor_rejected)return false;
+  const bool overflow=reason==ogi::external_id_index_errc::extent_overflow;
+  return fail(err,overflow?errc::overflow:errc::invalid_graph,0,
+    overflow?"RS hash index span overflows":"RS observation index is invalid");
 }
 int reference_state(uint8_t ch) noexcept {
   switch(ch){case 'A':case 'a':return 0;case 'C':case 'c':return 1;
@@ -172,23 +179,31 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
       uint64_t hash=hash_seed;
       for(uint64_t i=0;i<input.size;++i){if(!consume(limits,report,1,err))return false;hash=hash_byte(hash,source.strings[input.offset+i]);}
       if(options.force_hash_collisions)hash=1;
-      size_t slot=size_t(hash)&(name_index.size()-1);
-      while(name_index[slot]){
-        if(!consume(limits,report,1,err))return false;
-        const auto& other=leaves_[size_t(name_index[slot]-1)].name;
-        if(other.size==input.size){
-          bool equal=true;for(uint64_t i=0;i<input.size;++i){
-            if(!consume(limits,report,1,err))return false;
-            if(names_[size_t(other.offset+i)]!=source.strings[input.offset+i]){equal=false;break;}
+      struct name_request {
+        const rs_tree& owner;const graph& source;text_ref input;
+        rs_limits limits;rs_score_metrics& report;error& err;
+      } request{*this,source,input,limits,report,err};
+      const auto position=ogi::probe_external_ids({name_index.data(),name_index.size()},hash,
+        {&request,[](void* context,uint64_t id) noexcept {
+          using action=ogi::external_id_index_action;
+          auto& value=*static_cast<name_request*>(context);if(!id)return action::next;
+          if(!consume(value.limits,value.report,1,value.err))return action::reject;
+          const auto& other=value.owner.leaves_[size_t(id-1)].name;
+          if(other.size==value.input.size){
+            for(uint64_t i=0;i<value.input.size;++i){
+              if(!consume(value.limits,value.report,1,value.err))return action::reject;
+              if(value.owner.names_[size_t(other.offset+i)]!=value.source.strings[value.input.offset+i])return action::next;
+            }
+            return action::match;
           }
-          if(equal)return fail(err,errc::invalid_graph,node_id,"RS logical sample name is duplicated");
-        }
-        slot=(slot+1)&(name_index.size()-1);
-      }
+          return action::next;
+        }});
+      if(!position)return observation_index_failure(position.error(),err);
+      if(position->id)return fail(err,errc::invalid_graph,node_id,"RS logical sample name is duplicated");
       const auto begin=names_.size();for(uint64_t i=0;i<input.size;++i)if(!names_.push(source.strings[input.offset+i],err))return false;
       memory_->note_copy(input.size);
       if(!leaves_.push({node_id,__UINT64_MAX__,{begin,input.size}},err))return false;
-      name_index[slot]=leaves_.size();return true;
+      name_index[position->slot]=leaves_.size();return true;
     };
     for(size_t i=0;i<nodes_.size();++i)if(nodes_[i].names){
       if(!physical_.push(i,err))return false;
@@ -280,20 +295,28 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
           hash=hash_byte(hash_number(hash,site+1),current[size_t(site)]);
         }
         if(options.force_hash_collisions)hash=1;
-        size_t slot=size_t(hash)&(payload_index.size()-1);uint64_t payload=__UINT64_MAX__;
-        while(payload_index[slot]){
-          if(!consume(limits,report,1,err))return false;
-          const auto id=payload_index[slot]-1;const auto& candidate=payloads_[size_t(id)];
-          if(candidate.hash==hash&&candidate.count==ordered.size()){
-            bool equal=true;for(size_t i=0;i<ordered.size();++i){
-              if(!consume(limits,report,1,err))return false;
-              const auto& entry=entries_[size_t(candidate.begin)+i];const auto site=ordered[i];
-              if(entry.site!=site+1||entry.mask!=current[size_t(site)]){equal=false;break;}
+        struct payload_request {
+          const rs_tree& owner;const buffer<uint64_t>& ordered;const buffer<uint8_t>& current;
+          uint64_t hash;rs_limits limits;rs_score_metrics& report;error& err;
+        } request{*this,ordered,current,hash,limits,report,err};
+        const auto position=ogi::probe_external_ids({payload_index.data(),payload_index.size()},hash,
+          {&request,[](void* context,uint64_t id) noexcept {
+            using action=ogi::external_id_index_action;
+            auto& value=*static_cast<payload_request*>(context);if(!id)return action::next;
+            if(!consume(value.limits,value.report,1,value.err))return action::reject;
+            const auto& candidate=value.owner.payloads_[size_t(id-1)];
+            if(candidate.hash==value.hash&&candidate.count==value.ordered.size()){
+              for(size_t i=0;i<value.ordered.size();++i){
+                if(!consume(value.limits,value.report,1,value.err))return action::reject;
+                const auto& entry=value.owner.entries_[size_t(candidate.begin)+i];const auto site=value.ordered[i];
+                if(entry.site!=site+1||entry.mask!=value.current[size_t(site)])return action::next;
+              }
+              return action::match;
             }
-            if(equal){payload=id;break;}
-          }
-          slot=(slot+1)&(payload_index.size()-1);
-        }
+            return action::next;
+          }});
+        if(!position)return observation_index_failure(position.error(),err);
+        uint64_t payload=position->id?position->id-1:__UINT64_MAX__;
         if(payload==__UINT64_MAX__){
           payload=payloads_.size();const auto begin=entries_.size();
           for(const auto site:ordered){
@@ -301,7 +324,7 @@ bool rs_tree::initialize(const graph& source,const load_options& options,rs_limi
             memory_->note_copy(sizeof(mask_entry));
           }
           if(!payloads_.push({begin,ordered.size(),hash},err))return false;
-          payload_index[slot]=payload+1;
+          payload_index[position->slot]=payload+1;
         }
         nodes_[size_t(node_id)].payload=payload;return true;
       };

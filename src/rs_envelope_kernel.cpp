@@ -1,5 +1,6 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_fold_internal.hpp"
+#include <ogi/external_id_index.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo::rs_envelope_detail {
@@ -37,6 +38,14 @@ bool collect_members(query& data,meter& work) noexcept {
 } // namespace ogi_phylo::rs_envelope_detail
 
 namespace ogi_phylo {
+namespace {
+bool envelope_index_failure(ogi::external_id_index_errc reason,rs_envelope_detail::meter& work) noexcept {
+  if(reason==ogi::external_id_index_errc::visitor_rejected)return false;
+  const bool overflow=reason==ogi::external_id_index_errc::extent_overflow;
+  return fail(work.err,overflow?errc::overflow:errc::invalid_graph,0,
+    overflow?"RS envelope memo capacity overflows":"RS envelope memo index is invalid");
+}
+}
 bool rs_fold::envelope_slot_roots(uint64_t p,uint64_t s,rs_envelope_detail::query& data,
     buffer<rs_form_ref>& roots,uint64_t& slot_leaves,rs_envelope_detail::meter& work) const noexcept {
   roots.clear();slot_leaves=0;
@@ -82,14 +91,17 @@ bool rs_fold::prepare_envelope_query(const rs_form_ref* roots,size_t root_count,
     if(data.index.size()>__SIZE_MAX__/2)return fail(work.err,errc::overflow,0,"RS envelope memo capacity overflows");
     const auto capacity=data.index.empty()?size_t{32}:data.index.size()*2;
     buffer<uint64_t> next{data.memory,true};if(!next.resize(capacity,work.err))return false;
+    struct rebuild_request {rs_envelope_detail::query& data;rs_envelope_detail::meter& work;} request{data,work};
     for(size_t id=0;id<data.nodes.size();++id){
-      auto slot=size_t(hash_ref(data.nodes[id].ref))&(capacity-1);
-      for(;;){
-        if(!work.take())return false;
-        ++data.metrics.memo_probes;
-        if(!next[slot])break;
-        slot=(slot+1)&(capacity-1);}
-      next[slot]=id+1;
+      const auto position=ogi::probe_external_ids({next.data(),next.size()},hash_ref(data.nodes[id].ref),
+        {&request,[](void* context,uint64_t) noexcept {
+          using action=ogi::external_id_index_action;
+          auto& value=*static_cast<rebuild_request*>(context);
+          if(!value.work.take())return action::reject;
+          ++value.data.metrics.memo_probes;return action::next;
+        }});
+      if(!position)return envelope_index_failure(position.error(),work);
+      next[position->slot]=id+1;
     }
     data.index=static_cast<buffer<uint64_t>&&>(next);return true;
   };
@@ -100,18 +112,19 @@ bool rs_fold::prepare_envelope_query(const rs_form_ref* roots,size_t root_count,
     if(&data.memory==owner->memory_)
       return fail(work.err,errc::invalid_graph,0,"RS envelope query aliases a retained form owner");
     if(data.index.empty()||data.nodes.size()>=data.index.size()/2)if(!grow())return false;
-    auto slot=size_t(hash_ref(ref))&(data.index.size()-1);
-    while(data.index[slot]){
-      if(!work.take())return false;
-      ++data.metrics.memo_probes;
-      const auto id=data.index[slot]-1;
-      if(data.nodes[size_t(id)].ref==ref){out=id;++data.metrics.memo_hits;return true;}
-      slot=(slot+1)&(data.index.size()-1);
-    }
-    if(!work.take())return false;
-    ++data.metrics.memo_probes;
+    struct form_request {rs_envelope_detail::query& data;rs_envelope_detail::meter& work;rs_form_ref ref;} request{data,work,ref};
+    const auto position=ogi::probe_external_ids({data.index.data(),data.index.size()},hash_ref(ref),
+      {&request,[](void* context,uint64_t id) noexcept {
+        using action=ogi::external_id_index_action;
+        auto& value=*static_cast<form_request*>(context);
+        if(!value.work.take())return action::reject;
+        ++value.data.metrics.memo_probes;
+        return id&&value.data.nodes[size_t(id-1)].ref==value.ref?action::match:action::next;
+      }});
+    if(!position)return envelope_index_failure(position.error(),work);
+    if(position->id){out=position->id-1;++data.metrics.memo_hits;return true;}
     out=data.nodes.size();if(!data.nodes.push({ref},work.err))return false;
-    data.index[slot]=out+1;data.memory.note_copy(sizeof(rs_form_ref));
+    data.index[position->slot]=out+1;data.memory.note_copy(sizeof(rs_form_ref));
     data.metrics.reachable_forms=data.nodes.size();return true;
   };
   for(size_t i=0;i<root_count;++i){uint64_t id{};

@@ -1,5 +1,6 @@
 #include "rs_context_internal.hpp"
 #include "rs_clade_remap_internal.hpp"
+#include <ogi/external_id_index.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo::rs_context_detail {
@@ -10,6 +11,12 @@ uint64_t source_hash(uint64_t value) noexcept {
   value=(value^(value>>27))*uint64_t{0x94d049bb133111ebULL};
   return value^(value>>31);
 }
+bool source_index_failure(ogi::external_id_index_errc reason,meter& work) noexcept {
+  if(reason==ogi::external_id_index_errc::visitor_rejected)return false;
+  const bool overflow=reason==ogi::external_id_index_errc::extent_overflow;
+  return fail(work.err,overflow?errc::overflow:errc::invalid_graph,0,
+    overflow?"RS context source index overflows":"RS context source index is invalid");
+}
 bool grow_source_index(fixed_tree& tree,meter& work) noexcept {
   const auto old=tree.members.size();
   if(old>__SIZE_MAX__/2)return fail(work.err,errc::overflow,0,"RS context source index overflows");
@@ -17,12 +24,13 @@ bool grow_source_index(fixed_tree& tree,meter& work) noexcept {
   if(!tree.members.resize(capacity,work.err))return false;
   for(size_t i=0;i<old;++i){if(!work.take())return false;tree.members[i]=0;}
   for(size_t id=0;id<tree.nodes.size();++id){
-    auto slot=size_t(source_hash(tree.nodes[id].source))&(capacity-1);
-    for(;;){if(!work.take())return false;
-      if(!tree.members[slot])break;
-      slot=(slot+1)&(capacity-1);
-    }
-    tree.members[slot]=id+1;
+    const auto position=ogi::probe_external_ids({tree.members.data(),tree.members.size()},source_hash(tree.nodes[id].source),
+      {&work,[](void* context,uint64_t) noexcept {
+        using action=ogi::external_id_index_action;
+        return static_cast<meter*>(context)->take()?action::next:action::reject;
+      }});
+    if(!position)return source_index_failure(position.error(),work);
+    tree.members[position->slot]=id+1;
   }
   return true;
 }
@@ -122,17 +130,20 @@ bool prepare_tree(const rs_fold& source,uint64_t root_source,uint64_t selected_c
         if(tree.nodes.size()>=source_count)
           return fail(work.err,errc::invalid_graph,child_source,"RS context fixed subtree exceeds its source");
         if(tree.nodes.size()>=tree.members.size()/2&&!grow_source_index(tree,work))return false;
-        auto index=size_t(source_hash(child_source))&(tree.members.size()-1);
-        while(tree.members[index]){
-          if(!work.take())return false;
-          if(tree.nodes[size_t(tree.members[index]-1)].source==child_source)
-            return fail(work.err,errc::invalid_graph,child_source,"RS context fixed child has multiple incoming edges");
-          index=(index+1)&(tree.members.size()-1);
-        }
-        if(!work.take())return false;
+        struct source_request {const fixed_tree& tree;meter& work;uint64_t source;} request{tree,work,child_source};
+        const auto position=ogi::probe_external_ids({tree.members.data(),tree.members.size()},source_hash(child_source),
+          {&request,[](void* context,uint64_t id) noexcept {
+            using action=ogi::external_id_index_action;
+            auto& value=*static_cast<source_request*>(context);
+            if(!value.work.take())return action::reject;
+            return id&&value.tree.nodes[size_t(id-1)].source==value.source?action::match:action::next;
+          }});
+        if(!position)return source_index_failure(position.error(),work);
+        if(position->id)
+          return fail(work.err,errc::invalid_graph,child_source,"RS context fixed child has multiple incoming edges");
         const auto child=tree.nodes.size();
         if(!tree.nodes.push({child_source,id,none,0,0,current.selected||child_source==selected_cut},work.err))return false;
-        tree.members[index]=child+1;
+        tree.members[position->slot]=child+1;
         if(!tree.children.push(child,work.err))return false;
       }
     }

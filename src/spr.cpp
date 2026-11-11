@@ -1,6 +1,7 @@
 #include <ogi_phylo/spr.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/anchored.hpp>
+#include <ogi/external_id_index.hpp>
 #include <ogi/ranges.hpp>
 #include "genome_transfer.hpp"
 #include "graph_internal.hpp"
@@ -108,6 +109,11 @@ text_ref sample_name(const graph& g, uint64_t id) noexcept {
   const auto& n = g.nodes[id];
   return n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
 }
+bool sample_index_failure(ogi::external_id_index_errc reason,error& err) noexcept {
+  const bool overflow=reason==ogi::external_id_index_errc::extent_overflow;
+  return fail(err,overflow?errc::overflow:errc::invalid_graph,0,
+    overflow?"SPR sample index overflow":"SPR sample index is invalid");
+}
 bool unique_samples(const graph& g, memory_budget& memory, bool force_collisions, error& err) noexcept {
   uint64_t leaves = 0;
   for (uint64_t i = 0; i < g.nodes.size(); ++i) leaves += g.nodes[i].kind == node_kind::leaf;
@@ -125,13 +131,16 @@ bool unique_samples(const graph& g, memory_budget& memory, bool force_collisions
     uint64_t hash = 0xcbf29ce484222325ULL;
     for (uint64_t j = 0; j < text.size; ++j) hash = (hash ^ g.strings[text.offset+j]) * 0x100000001b3ULL;
     if (force_collisions) hash = 0;
-    size_t slot = size_t(hash) & (capacity-1);
-    while (index[slot]) {
-      if (same_text(g,text,g,sample_name(g,index[slot]-1)))
-        return fail(err, errc::invalid_graph, i, "SPR sample identities must be unique");
-      slot = (slot+1) & (capacity-1);
-    }
-    index[slot] = i+1;
+    struct sample_request {const graph& source;text_ref text;} request{g,text};
+    const auto position=ogi::probe_external_ids({index.data(),index.size()},hash,
+      {&request,[](void* context,uint64_t id) noexcept {
+        using action=ogi::external_id_index_action;
+        const auto& value=*static_cast<sample_request*>(context);
+        return id&&same_text(value.source,value.text,value.source,sample_name(value.source,id-1))?action::match:action::next;
+      }});
+    if(!position)return sample_index_failure(position.error(),err);
+    if(position->id)return fail(err,errc::invalid_graph,i,"SPR sample identities must be unique");
+    index[position->slot] = i+1;
   }
   return true;
 }
@@ -154,13 +163,17 @@ bool unique_view_samples(const sampled_tree_view& view, memory_budget& memory,
     uint64_t hash = 0xcbf29ce484222325ULL;
     for (uint64_t j = 0; j < text.size; ++j) hash = (hash ^ g.strings[text.offset+j]) * 0x100000001b3ULL;
     if (force_collisions) hash = 0;
-    size_t slot = size_t(hash) & (capacity-1);
-    while (index[slot]) {
-      if (same_text(g,text,g,sample_name(g,view.source_node_id(index[slot]-1))))
-        return fail(err, errc::invalid_graph, i, "SPR sample identities must be unique");
-      slot = (slot+1) & (capacity-1);
-    }
-    index[slot] = i+1;
+    struct sample_request {const graph& source;const sampled_tree_view& view;text_ref text;} request{g,view,text};
+    const auto position=ogi::probe_external_ids({index.data(),index.size()},hash,
+      {&request,[](void* context,uint64_t id) noexcept {
+        using action=ogi::external_id_index_action;
+        const auto& value=*static_cast<sample_request*>(context);
+        return id&&same_text(value.source,value.text,value.source,sample_name(value.source,value.view.source_node_id(id-1)))?
+          action::match:action::next;
+      }});
+    if(!position)return sample_index_failure(position.error(),err);
+    if(position->id)return fail(err,errc::invalid_graph,i,"SPR sample identities must be unique");
+    index[position->slot] = i+1;
   }
   return true;
 }

@@ -1,6 +1,15 @@
 #include "rs_fold_internal.hpp"
+#include <ogi/external_id_index.hpp>
 
 namespace ogi_phylo {
+namespace {
+bool union_index_failure(ogi::external_id_index_errc reason,error& err) noexcept {
+  if(reason==ogi::external_id_index_errc::visitor_rejected)return false;
+  const bool overflow=reason==ogi::external_id_index_errc::extent_overflow;
+  return fail(err,overflow?errc::overflow:errc::invalid_graph,0,
+    overflow?"RS union slot-index capacity overflows":"RS union slot index is invalid");
+}
+}
 rs_form_ref rs_fold::root_form() const noexcept{return usable()?rs_form_ref{storage_.get(),storage_->root_}:rs_form_ref{};}
 bool rs_fold::form_view(rs_form_ref ref,rs_form_view& out,error& err) const noexcept {
   const auto* owner=static_cast<const backing*>(ref.owner_);
@@ -131,12 +140,20 @@ bool rs_fold::union_from(const rs_fold& left,const rs_fold& right,const load_opt
             uint64_t hash=uint64_t(reinterpret_cast<uintptr_t>(form.owner_));
             hash^=form.id_+0x9e3779b97f4a7c15ULL+(hash<<6)+(hash>>2);
             if(storage_->force_collisions_)hash=1;
-            size_t slot=size_t(hash)&(capacity-1);bool duplicate{};
-            while(seen[slot]){if(!take(1))return false;
-              if(storage_->qualified_alternatives_[size_t(seen[slot]-1)]==form){duplicate=true;break;}slot=(slot+1)&(capacity-1);}
-            if(duplicate)continue;
+            struct alternative_request {
+              decltype(take)& charge;const buffer<rs_form_ref>& alternatives;rs_form_ref form;
+            } request{take,storage_->qualified_alternatives_,form};
+            const auto position=ogi::probe_external_ids({seen.data(),seen.size()},hash,
+              {&request,[](void* context,uint64_t id) noexcept {
+                using action=ogi::external_id_index_action;
+                auto& value=*static_cast<alternative_request*>(context);if(!id)return action::next;
+                if(!value.charge(1))return action::reject;
+                return value.alternatives[size_t(id-1)]==value.form?action::match:action::next;
+              }});
+            if(!position)return union_index_failure(position.error(),err);
+            if(position->id)continue;
             if(!storage_->qualified_alternatives_.push(form,err))return false;
-            output.memory->note_copy(sizeof(rs_form_ref));seen[slot]=storage_->qualified_alternatives_.size();
+            output.memory->note_copy(sizeof(rs_form_ref));seen[position->slot]=storage_->qualified_alternatives_.size();
           }
         }
         if(!storage_->slot_keys_.push(av.clade,err)||
