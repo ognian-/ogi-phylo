@@ -8,6 +8,39 @@ constexpr uint64_t work=4000000000ULL,mib=uint64_t{1}<<20,infinity=uint64_t{1}<<
 inline const char* phase="setup";
 [[noreturn]] inline void fail(const char* expression,int line){fprintf(stderr,"App372 ORIGINAL staging:%d %s phase=%s\n",line,expression,phase);abort();}
 #define S372(x) do{if(!(x))::staging372::fail(#x,__LINE__);}while(false)
+
+// Public outer-v3 compatibility is local to these completed staging originals.
+// The old shared v1/v2 inspector and all of its existing checks remain intact.
+struct archive_layout {uint64_t version{},epoch_words{},epoch[37]{};};
+inline archive_layout read_archive(const archive372::bytes& file,uint64_t committed_moves){
+ S372(file.size>=8);archive_layout result{};
+ if(memcmp(file.data,"L3LOCA3\0",8)){
+  const auto old=archive372::outer(file);result.version=old.version;result.epoch_words=old.epoch_words;
+  for(unsigned i=0;i<37;++i)result.epoch[i]=old.epoch[i];
+  return result;
+ }
+ S372(file.size>=8+48*8+24);archive372::integrity(file,"L3LOCA3\0","L3LOCE3\0");
+ result.version=3;const auto body=file.size-24;uint64_t header[48]{},sections[6]{};
+ for(unsigned i=0;i<48;++i)header[i]=file.u64(8+8*i);
+ S372(header[0]==3&&header[1]==1&&header[2]==6);uint64_t at=8+48*8;
+ for(unsigned i=0;i<6;++i){const auto bytes=header[31+i];S372(at<=body&&bytes&&bytes<=body-at);sections[i]=at;at+=bytes;}
+ S372(at==body&&header[34]>=35*8);const auto epoch_version=file.u64(sections[3]);S372(epoch_version==1||epoch_version==2);
+ result.epoch_words=epoch_version==1?35:37;S372(header[34]>=result.epoch_words*8);
+ for(unsigned i=0;i<result.epoch_words;++i)result.epoch[i]=file.u64(sections[3]+8*i);
+ const auto* epoch=result.epoch;
+ S372(epoch[30]<=16&&epoch[31]<=8192&&epoch[32]<=65536&&epoch[33]<=1024&&epoch[34]<=64);
+ const auto payload=(epoch[30]*11+epoch[31]+epoch[32]+epoch[33]+epoch[34]*3)*8;
+ S372(header[34]==result.epoch_words*8+payload);
+ S372(header[35]==37*8&&sections[4]+37*8==sections[5]&&file.u64(sections[4])==1);
+ // Acquisition-only regression: no fork/refinement/policy/LAST/identity arrays
+ // are claimed. Known actual trials dominate committed rows; their exact
+ // count is not inferred from those rows.
+ S372(header[36]==84*8&&file.u64(sections[5])==1&&file.u64(sections[5]+8)==1);
+ const auto actual_trials=file.u64(sections[5]+16);S372(actual_trials>=committed_moves&&actual_trials<=12672320);
+ for(unsigned i=3;i<84;++i)S372(file.u64(sections[5]+8*i)==0);
+ return result;
+}
+
 // Exactly seven lower caps; no producer formula or runtime-authored cap list.
 constexpr unsigned fractions[]{1,2,3,4,5,6,7};
 inline uint64_t lower_cap(uint64_t initial,uint64_t actual_call_work,unsigned eighths){S372(eighths>=1&&eighths<=7&&actual_call_work<=work);return previous::add(initial,(actual_call_work*eighths)/8);}

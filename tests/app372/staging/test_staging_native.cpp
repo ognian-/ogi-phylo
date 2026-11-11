@@ -8,7 +8,7 @@ void retain(s::native_owner& n,const rs_local_domain_metrics& after,const char* 
  char archive[1024]{};s::previous::path(archive,directory,"staging.native.archive");s::previous::io_roles io{};rs_local_domain_persistence_metrics saved{};error e{};
  S372(n.owner.checkpoint(archive,io.budgets(n.memory.roles.scratch),io.io,s::previous::persistence(),saved,e)&&saved.completed&&saved.published&&io.empty());
  S372(saved.carrier.verified&&saved.carrier.reload_score.completed&&saved.carrier.reload_score.score==after.score&&saved.carrier.reload_score.ua_score==after.ua);s::previous::same_attempt(after.attempt,saved.domain.attempt);
- archive372::bytes wire;wire.read(archive);const auto frame=archive372::outer(wire);S372(frame.version==2&&frame.epoch_words==37&&frame.epoch[30]==1);
+ archive372::bytes wire;wire.read(archive);const auto frame=s::read_archive(wire,after.moves);S372((frame.version==2||frame.version==3)&&frame.epoch_words==37&&frame.epoch[30]==1);
  s::resources reload_memory{};
  {rs_local_domain reload{};s::previous::io_roles reload_io{};rs_local_domain_persistence_metrics loaded{};uint64_t extra{};
   S372(reload.restore(archive,reload_memory.roles.budgets(),reload_memory.roles.output(),reload_io.budgets(reload_memory.roles.scratch),reload_io.io,s::previous::persistence(),extra,loaded,e)&&loaded.restored&&loaded.completed&&reload_io.empty());
