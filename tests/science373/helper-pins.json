@@ -1,0 +1,25 @@
+{
+  "scope": "Completed independent ORIGINAL code and curated public APIs/documentation only; no current producer/private/source-review/ELF access or author execution",
+  "science371_host": {"path":"/home/ogi-agent/github/ogi-phylo-app366/tests/science371/run_science371.py","sha256":"a03dfa208cc9e54cd78276f5ccc14dffe4c15b7bb18b7497bac5c34a0f8c797c"},
+  "science372_host": {"path":"/home/ogi-agent/github/ogi-phylo-results/campaign340-larch372.6r00f150/Science372-attempt-original/payload/tests/science372/run_science372.py","sha256":"d0fa2279b94d8e31c8a4c8633a4814dd5d10b6cd9eeee0124dc2c7a69dcb16cc"},
+  "closed369_sha256":"41a2c0ce89a57f1d86e22321c03a5fc87c00049d18f32d3766c3571ad9095bff",
+  "completed_originals": [
+    {"path":"/home/ogi-agent/github/ogi-phylo-app366/tests/science371/adapter371.cpp","sha256":"011713e7cedaf8ce6423e44606df1bbbcb752a5bcf1e1ffffb35cc10eba8fef0"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app366/tests/science371/helper-pins.json","sha256":"0ae78ff73736ec08efe330854551c65392bcd190de60e5c4a839d18e3491d08f"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-results/campaign340-larch372.6r00f150/Science372-attempt-original/payload/tests/science372/adapter372.cpp","sha256":"834d4813f3e50f573ac5acc16e9445bdbaebf7bea01cde521b286e5ba275119d"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app366/tests/science368/run_science368.py","sha256":"b37ecd0728037ab66663b00eaf16f76cb91864ff51702721fc767637d0b204b2"}
+  ],
+  "public_contracts": [
+    {"path":"/home/ogi-agent/github/ogi-phylo-app366/include/ogi_phylo/rs_local_refinement.hpp","sha256":"adf5bab77ed5960fbf5d7bfca90653f85ecfebc9284ef355d0a43645a9154985"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app366/include/ogi_phylo/rs_local_contributors.hpp","sha256":"85645d0c63f1fdd44c57f0f28745a906262a09ed3f594a8302e9f3a6ba2c52f8"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app366/include/ogi_phylo/rs_conditional_chart.hpp","sha256":"6731f7b50c24f9fe2ee136e3e882c5dea722b3ff243e791244a937fea4d21dc3"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app366/docs/RS-LOCAL-ARCHIVE-V3.md","sha256":"0434e4614c142a44925087141340587a25e8c582bec0012785dd9fd04a1abe05"}
+  ],
+  "completed_qualifier_lineage": {
+    "science366_host":"3bf0644308ca76827644e14a21793a4fc7c1f5b94419deb0313122dfd8c4e841",
+    "original_observation_audit":"1a25bb62a98dc600443be2c185c3b3c015fb0e1651485f38d38b6dd357f57517",
+    "separate_fourstate_source":"90339b5de896dede1c5d25584c102116d609f6d10a3ad3fb3d98a7121c1d84d2",
+    "actual_executable_metadata":"52ac5442ac7a92038893fb6f52b38aab2548fec93f86f142772203b714b5a7b3",
+    "authority":"Completed pinned helper loader binds actual original MAT/reference/native reader and separately executes the independent scorer at Root runtime. No scorer/import/runtime was executed in authoring."
+  }
+}

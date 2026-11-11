@@ -1,0 +1,41 @@
+{
+  "scope": "EXPLICIT_OWNED_QUALIFIED_PARENT_FORK_AND_CURRENT_LAST_REFINEMENT_ONLY",
+  "parent_archive": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign340-larch372.6r00f150/science372-run4/science1/restore/final.local",
+    "bytes": 20806092,
+    "sha256": "6ed39e7f441ad598898c002313940388f03187030f4cc83ec3fe4aef7da13d0a"
+  },
+  "parent_pb": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign340-larch372.6r00f150/science372-run4/science1/restore/final.pb",
+    "bytes": 6658149,
+    "sha256": "ca43881715368523e273387f9235a8b873b44dda8b61edcad5bb117ca13eff4f"
+  },
+  "accepted_historical_audit": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign341-larch373.5j_coyao/historical-counter-audit/Root-accepted-historical-trials.json",
+    "sha256": "07c8890af3dfc4ea23b02008f8211255320022b9bd9f261a626f57df2b61d0f3"
+  },
+  "historical_actual_trials": 1802004,
+  "historical_trial_authority": "Root-accepted direct full-pattern completion observer, same semantic historical replay; returned_moves equality observed, not inferred; no B4 binary identity; all physical audit costs separate",
+  "parent_TOTAL": 59882,
+  "parent_UA": 2,
+  "parent_revision": 4,
+  "parent_RNG": 5232703935550177304,
+  "parent_loci": 1,
+  "parent_values": 161,
+  "parent_W_limit": 60000000000,
+  "parent_W_spent": 54875951213,
+  "parent_P_limit": 600000000000,
+  "parent_P_spent": 67666195449,
+  "added_child_W": 500000000000,
+  "child_W_limit": 560000000000,
+  "extra_parent_W": 0,
+  "normal_caller_EXTRA_P": 0,
+  "joint_actual_trial_ceiling": 12672320,
+  "remaining_actual_trials_at_fork": 10870316,
+  "target_member_source": "Completed Science372-run4 science1/start native.stdout locus ordinal1, public inspect_locus(0); old cut61762 and PLAN63 are historical diagnostics only",
+  "target_members_sha256_compact_JSON": "30ac1d666bf2e333e43dd3787bd78a601e4b10cc1c087ff6fd0fabb2aadd03a1",
+  "target_members": [129,297,298,338,972,989,1021,1045,1356,1371,1428,1899,2664,3153,5528,5694,8853,9482,9607,9748,9893,9961,10003,10414,11936,12516,12678,12679,13441,14372,14702,15522,16339,17148,17286,17442,17450,17453,17462,17485,17487,17501,17506,17507,17512,17525,17531,17539,17638,17643,17646,17676,17704,17726,17739,17756,17785,17786,17794,17795,17797,17817,17819,17839,17867,17873,17883,17884,17885,17896,17902,17911,17921,17923,17934,18057,18079,18099,18109,18115,18122,18127,18131,18144,18151,18157,18159,18168,18173,18180,18183,18191,18194,18196,18203,18210,18215,18216,18226,18232,18234,18235,18239,18253,18262,18267,18278,18291,18296,18300,18309,18316,18334,18336,18345,18346,18353,18354,18355,18362,18372,18417,18437,18438,18439,18440,18447,18449,18451,18455,18464,18467,18471,18476,18477,18484,18487,18488,18493,18499,18507,18508,18509,18512,18513,18514,18515,18523,18525,18556,18575,18580,18582,18585,18593,18596,18598,18603,18604,18620,18629,18630,18632,18635,18639,18742,18757,18759,18767,18771,19397,19833,22279,23013,23765,24040,24041,24054,24090,24110,24146,24149,24156,24169,24204,24226,24240,24271,24273,24287,24299,24302,24312,24334,24335,24362,24408,24485,24493,24513,24514,24528,24742,24864,25423,30921,30948,32724,32896],
+  "original_observations": {"leaves":33039,"sites":29903,"positive_weighted_classes":14966,"original_mask_comparisons":987965217},
+  "target_TOTAL": 59699,
+  "credit": "No prospective gain, plateau, optimality, retention or campaign credit; Root must grant and execute after source/original peer and required build/sanitizer closure"
+}

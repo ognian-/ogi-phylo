@@ -1775,6 +1775,9 @@ include(tests/science371/proposed-CMake.cmake)
 # Explicit Root-reserved moderate-part science, never part of ALL or CTest.
 include(tests/science372/proposed-CMake.cmake)
 
+# Explicit owned-parent refinement science, never part of ALL or CTest.
+include(tests/science373/proposed-CMake.cmake)
+
 # Borrowed external-ID index and complete genome/leaf-set consumer originals.
 include(tests/u339_external_ids/proposed-CMake.cmake)
 
