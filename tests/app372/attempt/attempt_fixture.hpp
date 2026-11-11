@@ -52,7 +52,7 @@ inline void initialize(rs_fold& f,memory_budget& backing,const old::tree& tree,c
 inline rs_locus_trajectory_limits legacy_policy(){
  rs_locus_trajectory_limits p{};p.domain=rs_locus_search_domain::whole_locus;p.endpoint_storage=rs_locus_endpoint_storage::owned_local;p.max_loci=4;p.whole={13,100,2};
  p.search.starts=2;p.search.max_sweeps=3;p.search.perturbations=1;p.search.max_keys=128;p.search.max_donors=8;
- p.search.local.kernel=old::calls();p.search.local.max_nodes=199;p.search.local.max_moves=39601;p.search.local.max_trials=12672320;p.search.local.cut_batch=8;return p;
+ p.search.local.kernel=old::calls();p.search.local.max_nodes=199;p.search.local.max_moves=39601;p.search.local.max_trials=12672320;p.search.local.cut_batch=1;return p;
 }
 struct fixture {
  old::roles roles{};memory_budget backing{128*mib},input_domain{64*mib},input_query{64*mib};

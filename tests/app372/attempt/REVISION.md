@@ -74,3 +74,28 @@ data, requested policies, caps, scientific oracles, assertion requirements
 and coverage remain unchanged. No cause or parameter repair is inferred from
 the missing error. Root owns rebuild and rerun; the author performed no
 native/build/preprocess/import/probe/test/scorer or repository mutation.
+
+Root's diagnostic Release retry was preserved under
+`../App372-attempt-runtime-failure2/`. The authorized own raw log
+`App-R-attempt-diagnostic-failed-retry1.log` reported native errc6,
+`local experiment policy exceeds its bounded route`, with zero work, and
+workspace errc2, `invalid object name (identifier, at most 63 bytes)`, before
+input open. Root supplied the existing English admission contract: the legacy
+owned route permits only cut_batch1; the moderate route retains batches2..8.
+Workspace object names must be identifiers. No producer constraint body was
+opened or inferred beyond that supplied contract.
+
+Exact a107 source and manifest were preserved first in
+`revisions/v3-a10714b5/`, with all ten file hashes and SHA256SUMS hash
+`a10714b52511edb708dd871a03842cfbc1625623852d498487bd59f5af5555d0`
+verified. The fixture admission correction changes only native legacy
+cut_batch8 to1 and the two workspace object names to `attempt_original` and
+`attempt_restored`. Filesystem paths and literal data are unchanged. Native
+max-loci4, starts2, sweeps3, perturbation1, keys128, donors8, max-nodes199,
+max-moves39601, max-trials12672320 and all allowances remain held. Moderate
+workspace batch8 remains unchanged. Exact3+1 classes, UA3, geometry, window,
+rollback, retained-prefix, outer-failure and restore assertions and coverage
+are unchanged. ORACLE.md now accurately records legacy batch1. This is a
+test-fixture admission correction, with no production change or cap widening;
+Root owns the next build/run and the author performed no native execution or
+repository mutation.

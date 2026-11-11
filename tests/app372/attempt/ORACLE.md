@@ -110,7 +110,7 @@ identical after inspection, invalid calls, restore and owner retirement.
 ## Explicit limits
 
 The mixed science/control and failure cuts use a small legacy whole-locus
-owner: 18 total leaves, two starts, at most three sweeps, one perturbation, batch8. The
+owner: 18 total leaves, two starts, at most three sweeps, one perturbation, batch1. The
 moderate 103-leaf workspace case is a real active0 acquisition with the exact
 10-start/16-perturbation preset. This packet does not claim mixed-pattern
 moderate scaling, a biological improvement, exhaustive phase or allocation

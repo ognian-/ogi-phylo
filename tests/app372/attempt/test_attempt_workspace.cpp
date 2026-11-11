@@ -21,7 +21,7 @@ int main(int argc,char** argv){
  const auto literal=a::old::make_tree(101,2);const a::masks masks{false,101};const auto primary=write_source(source,literal,masks);memory_budget main{256*a::mib};
  {workspace ws{main,a::old::workspace_options()};error e{};rs_local_domain_handle h{};resident_rs_local_domain_report begin{};const rs_conditional_port_spec plan[]{{primary,rs_conditional_port_role::mandatory}};
   a::phase="moderate workspace initialization and empty diagnostic";
-  const bool initialized=ws.begin_rs_local_experiment("attempt-original",source,plan,1,{101,300},primary,19,a::old::policy(2),a::old::allowance(113,227),h,begin,e);
+  const bool initialized=ws.begin_rs_local_experiment("attempt_original",source,plan,1,{101,300},primary,19,a::old::policy(2),a::old::allowance(113,227),h,begin,e);
   if(!initialized||!begin.published)fprintf(stderr,"App372 ORIGINAL workspace initialization returned=%u error=%u offset=%llu message=%s attempted=%u published=%u ready=%u retained=%u outcome=%u stop=%u input_opened=%u loaded=%u finalized=%u prepared=%u verified=%u work=%llu W=%llu/%llu P=%llu/%llu\n",unsigned(initialized),unsigned(e.code),(unsigned long long)e.offset,e.message?e.message:"",unsigned(begin.attempted),unsigned(begin.published),unsigned(begin.domain.ready),unsigned(begin.domain.retained),unsigned(begin.domain.outcome),unsigned(begin.domain.stop),unsigned(begin.experiment_input_opened),unsigned(begin.experiment_loaded),unsigned(begin.experiment_finalized),unsigned(begin.experiment_preparation.prepared),unsigned(begin.experiment_verification.completed),(unsigned long long)begin.domain.work,(unsigned long long)begin.domain.allowances.work_spent,(unsigned long long)begin.domain.allowances.work_limit,(unsigned long long)begin.domain.allowances.persistence_spent,(unsigned long long)begin.domain.allowances.persistence_limit);
   A372(initialized&&begin.published);
   a::empty(begin.domain.attempt);auto before=inspect(ws,h);a::empty(before.attempt);A372(before.allowances.work_spent>113);invalid(ws,h,before);
@@ -38,7 +38,7 @@ int main(int argc,char** argv){
   archive372::bytes bytes;bytes.read(saved_file);const auto wire=archive372::outer(bytes);A372(wire.version==2&&wire.epoch_words==37&&wire.epoch[30]==1);
   const auto held=inspect(ws,h);a::same_attempt(after.attempt,held.attempt);A372(ws.drop_rs_local_domain(h,e));
   uint64_t extra{};rs_local_domain_handle fresh{};resident_rs_local_persistence_report restored{};
-  A372(ws.restore_rs_local_domain("attempt-restored",saved_file,a::persistence(),extra,fresh,restored,e)&&restored.persistence.completed&&restored.persistence.restored);const auto got=inspect(ws,fresh);
+  A372(ws.restore_rs_local_domain("attempt_restored",saved_file,a::persistence(),extra,fresh,restored,e)&&restored.persistence.completed&&restored.persistence.restored);const auto got=inspect(ws,fresh);
   a::empty(got.attempt);a::empty(restored.persistence.domain.attempt);A372(got.loci==held.loci&&got.revision==held.revision&&got.moves==held.moves&&got.starts==held.starts&&got.next_rng==held.next_rng&&got.score==held.score&&got.ua==held.ua&&got.allowances.work_spent==held.allowances.work_spent);
   a::empty(inspect(ws,fresh).attempt);A372(ws.drop_rs_local_domain(fresh,e));archive372::bytes unchanged;unchanged.read(saved_file);A372(unchanged.size==bytes.size&&!memcmp(unchanged.data,bytes.data,size_t(bytes.size)));
  }
