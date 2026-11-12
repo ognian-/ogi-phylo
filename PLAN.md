@@ -1,5 +1,23 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C343-App375-progress:begin -->
+## C343 / App375 — Genuine local starts, useful retention and verified 59879
+
+**Tenth and final substantial four-track campaign: C334–343 / App366–375 closes at exactly 10/10. No successor is selected.** Full C, the broader authored grammar migration, full RS, non-ML/NN parity and production/release qualification remain unfinished. The startmat target is **UNMET: 59879 / UA 2, gap 180 to 59699**. Campaign completion does not establish numerical attainment.
+
+Independent required-clade starts and separately seeded depth-bounded NNI perturbations now feed existing exact context descent through the authored scripting/workspace surface. Best plus a distinct structural representative can survive in the existing two endpoint slots. Version2 inner history adds17 fixed cells, imports v1 legacy defaults without allowance refill, and jointly charges each generated seed once. Reviewed repair `99d1d1f` rejects impossible aggregate-minus-LAST histories; tests/current adapter use `b633798`. All 27 reject predicates remain active after migrating six old wire clients; actual first failures remain preserved.
+
+The [final independent scientific review](../ogi-phylo-results/campaign343-larch375.0ox6sn5f/Science375-stage2-actual-data-review.md) qualifies **59879 / UA 2** on all 33039 named leaves, 29903 sites and 14966 weighted patterns. Eight genuine generated starts over seven parts plus one LAST continuation score 2404864 new candidates and eight seeds, accept 59 NNI / 21 SPR local edits, and yield two strict whole adoptions: 59882→59880→59879. The query closes only the current **26325-word language**: 122 prefix transactions, 89 bounds, 33 prunes, identity returned and no new adoption. Both gains and the final restore in both arms pass fresh original observation checks over all **987965217 masks** and a separately executed four-state Sankoff verifier; native scoring remains Fitch. All 63 CONTROL artifacts match literally. Final CP is `9dd90c613d995a77a607dc3822aecb1774e0ce788bfb38e53e319e563b8a285d`.
+
+Final per-arm W/P **334510732842 / 488351837113** includes inherited **101965575568 / 172831905247** once. Campaign-new physical costs across both actual arms are **W465090314548 / P631039863732**, including Stage1 once. Joint trials are 4369362; 12 native processes per arm include nine refinements, one query and two normal restores. The original five-hour window/deadline is unchanged; terminal exit leaves 6807.67 seconds. Providers and process groups drain.
+
+The next unselected Larch3 frontier follows the user's startmat direction: richer retained part choices, longer useful descent, larger/hierarchical parts and explicit scaffold/domain expansion, coupled to measured preparation/publication reuse. Current owned acquisition is capped at 300 leaves, the 79-part mandatory scaffold remains fixed, and a refinement call admits three SPR edits. Repeating exact search of this closed language cannot cover omitted trees. Continue C through current authored syntax/semantic stages, local dependency waits/invalidation and small compiled leaves, retiring displaced bootstrap code. Generalize utilities only from demonstrated consumer friction.
+
+The final accumulated checkpoint passes **105 distinct ASan / 103 nonrecovering UBSan parents**, including still-relevant pre-midpoint work. Current affected Release checks and twelve independent technical data reviews pass. Historical failures and narrow repairs remain preserved; unchanged passes are explicitly retained. ASan leaks are off; generated assembly and libc receive no host-sanitizer instrumentation claim. No full historical conformance sweep or timing win is claimed.
+
+[Campaign account](../ckit/CAMPAIGN-343.md); [selected scope](../ogi-phylo-results/campaign343-larch375.0ox6sn5f/selection.json); [source-first seal](../ogi-phylo-results/campaign343-larch375.0ox6sn5f/all-four-source-first.json); [technical verification](../ogi-phylo-results/campaign343-larch375.0ox6sn5f/focused-verification-final.json); [final checkpoint](../ogi-phylo-results/campaign343-larch375.0ox6sn5f/final-accumulated-checkpoint.json); [actual ledger](../ogi-phylo-results/ten334-state.json).
+<!-- C343-App375-progress:end -->
+
 <!-- C342-App374-progress:begin -->
 ## C342 / App374 — Dependency-driven four-state response reuse in owned queries
 
