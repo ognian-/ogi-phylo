@@ -6,7 +6,7 @@ const char* phase="setup";
 #define W376(x) do{if(!(x))fail(#x,__LINE__);}while(false)
 uint64_t mutations{};
 void path(char (&out)[1024],const char* directory,const char* name){t::old::path(out,directory,name);}
-void checkpoint(rs_local_domain& d,const char* file,t::old::roles& roles,t::io_roles& io){t::old::checkpoint(d,file,roles,io);}
+void save_checkpoint376(rs_local_domain& d,const char* file,t::old::roles& roles,t::io_roles& io){t::old::checkpoint(d,file,roles,io);}
 rs_local_prepared_metrics inspect(const rs_local_domain& d){rs_local_prepared_metrics m{};error e{};W376(d.inspect_prepared_refinement(m,e));return m;}
 void truth(const rs_local_domain& d,const t::fixture& f){error e{};const auto* whole=d.carrier_view(e);W376(whole);const auto score=t::old::verify(*whole,f.observations,f.part);const auto actual=t::inspect(d);W376(actual.score==score.total&&actual.ua==score.ua);}
 rs_local_prepared_start declarations[3]{{rs_local_refinement_seed_kind::current,0,0},{rs_local_refinement_seed_kind::independent,103,0},{rs_local_refinement_seed_kind::perturbed,709,5}};
@@ -27,19 +27,19 @@ void reject(const char* file,const w::bytes& b){
 }
 void old_outer_default(const char* directory){
   char original[1024]{},resaved[1024]{};path(original,directory,"unrefined-outer2.bin");path(resaved,directory,"unrefined-outer2-resaved.bin");
-  t::fixture f{};f.retire();t::io_roles io{};checkpoint(f.owner,original,f.memory,io);w::bytes bytes{};W376(w::old::read(original,bytes)&&bytes.count>=32&&!::memcmp(bytes.data,"L3LOCA2\0",8));
+  t::fixture f{};f.retire();t::io_roles io{};save_checkpoint376(f.owner,original,f.memory,io);w::bytes bytes{};W376(w::old::read(original,bytes)&&bytes.count>=32&&!::memcmp(bytes.data,"L3LOCA2\0",8));
   t::old::roles roles{};t::io_roles load{};rs_local_domain d{};uint64_t extra{};rs_local_domain_persistence_metrics m{};error e{};
   W376(d.restore(original,roles.budgets(),roles.output(),load.budgets(roles.scratch),load.io,t::persistence(),extra,m,e)&&m.restored);
   const auto prepared=inspect(d);W376(!prepared.open&&!prepared.summary.attempts&&!prepared.summary.work);
   truth(d,f);
-  checkpoint(d,resaved,roles,load);w::bytes again{};W376(w::old::read(resaved,again)&&!::memcmp(again.data,"L3LOCA2\0",8));
+  save_checkpoint376(d,resaved,roles,load);w::bytes again{};W376(w::old::read(resaved,again)&&!::memcmp(again.data,"L3LOCA2\0",8));
   d.reset();W376(roles.empty()&&load.empty());w::old::release(again);w::old::release(bytes);W376(::unlink(original)==0&&::unlink(resaved)==0);
 }
 void roundtrip_and_corrupt(const char* directory){
   char file[1024]{},bad[1024]{};path(file,directory,"completed-prepared-v3.bin");path(bad,directory,"rejected-prepared-v3.bin");
   t::fixture f{};f.retire();const auto published=session(f,false);W376(published.summary.attempts==1&&published.summary.finished==1&&!published.summary.failures&&!published.summary.discards);
   const auto discarded=session(f,true);W376(discarded.summary.attempts==2&&discarded.summary.finished==1&&discarded.summary.discards==1&&discarded.summary.last.work>=96);
-  t::io_roles io{};checkpoint(f.owner,file,f.memory,io);w::bytes bytes{};W376(w::old::read(file,bytes));const auto layout=w::parse(bytes);
+  t::io_roles io{};save_checkpoint376(f.owner,file,f.memory,io);w::bytes bytes{};W376(w::old::read(file,bytes));const auto layout=w::parse(bytes);
   const auto saved=t::inspect(f.owner);const auto history=inspect(f.owner).summary;
   W376(layout.valid&&layout.version==3&&w::matches(layout,history));
   // None of the three completed start objectives is an old one-shot call.
@@ -76,7 +76,7 @@ void open_checkpoint_fence(const char* directory){
   t::io_roles io{};rs_local_domain_persistence_metrics refused{};const auto before=t::inspect(f.owner);
   W376(!f.owner.checkpoint(file,io.budgets(f.memory.scratch),io.io,t::persistence(),refused,e)&&!refused.published&&::access(file,F_OK)!=0&&io.empty());
   const auto still=inspect(f.owner);W376(still.open&&!still.summary.attempts);t::old::canonical(before,t::inspect(f.owner),true);
-  W376(f.owner.discard_prepared_refinement(m,e)&&!m.open&&m.summary.last.discarded);checkpoint(f.owner,file,f.memory,io);W376(::unlink(file)==0);
+  W376(f.owner.discard_prepared_refinement(m,e)&&!m.open&&m.summary.last.discarded);save_checkpoint376(f.owner,file,f.memory,io);W376(::unlink(file)==0);
 }
 void cancelled_history(const char* directory){
   char file[1024]{};path(file,directory,"cancelled-prepared-v3.bin");t::fixture f{};f.retire();const auto before=t::inspect(f.owner);const auto basis=t::basis(f.owner);
@@ -84,7 +84,7 @@ void cancelled_history(const char* directory){
   ogi::stop_source stop{};W376(stop.request_stop());W376(f.owner.advance_prepared_refinement(basis,1,t::calls(),m,e,stop.get_token())==rs_local_refinement_outcome::unavailable&&!m.open&&m.cancelled&&!m.published&&!m.adopted);
   const auto summary=inspect(f.owner).summary;W376(summary.attempts==1&&summary.failures==1&&!summary.finished&&!summary.discards&&summary.last.cancelled&&summary.last.work>=96);
   const auto spent=t::inspect(f.owner);t::old::canonical(before,spent);W376(spent.allowances.work_spent>before.allowances.work_spent);
-  t::io_roles io{};checkpoint(f.owner,file,f.memory,io);w::bytes bytes{};W376(w::old::read(file,bytes));const auto parsed=w::parse(bytes);W376(parsed.valid&&parsed.version==3&&w::matches(parsed,summary));
+  t::io_roles io{};save_checkpoint376(f.owner,file,f.memory,io);w::bytes bytes{};W376(w::old::read(file,bytes));const auto parsed=w::parse(bytes);W376(parsed.valid&&parsed.version==3&&w::matches(parsed,summary));
   t::old::roles roles{};t::io_roles load{};rs_local_domain d{};uint64_t extra{};rs_local_domain_persistence_metrics restored{};W376(d.restore(file,roles.budgets(),roles.output(),load.budgets(roles.scratch),load.io,t::persistence(),extra,restored,e)&&restored.restored);
   const auto imported=inspect(d);W376(!imported.open&&w::matches(parsed,imported.summary));truth(d,f);d.reset();W376(roles.empty()&&load.empty());w::old::release(bytes);W376(::unlink(file)==0);
 }
@@ -93,14 +93,14 @@ void cancelled_history(const char* directory){
 void legacy_inner_versions(const char* directory){
   char modern[1024]{},legacy[1024]{},resaved[1024]{};path(modern,directory,"legacy-current-inner2.bin");path(legacy,directory,"CONSTRUCTED-current-inner1.bin");path(resaved,directory,"legacy-import-resaved-inner2.bin");
   t::fixture f{};f.retire();error e{};rs_local_refinement_metrics r{};auto policy=t::old::limits(1,0);W376(f.owner.refine_part(t::basis(f.owner),t::port(f.owner,f.part),{},policy,r,e)!=rs_local_refinement_outcome::unavailable&&r.finished);
-  t::io_roles io{};checkpoint(f.owner,modern,f.memory,io);w::bytes bytes{};W376(w::old::read(modern,bytes));const auto original=w::parse(bytes);W376(original.valid&&original.version==2&&w::matches(original,inspect(f.owner).summary));
+  t::io_roles io{};save_checkpoint376(f.owner,modern,f.memory,io);w::bytes bytes{};W376(w::old::read(modern,bytes));const auto original=w::parse(bytes);W376(original.valid&&original.version==2&&w::matches(original,inspect(f.owner).summary));
   const auto held=t::old::summary(f.owner);W376(w::old::matches(original.held,held));
   w::bytes old{};old.count=bytes.count-17*8;old.data=static_cast<uint8_t*>(::malloc(old.count));W376(old.data);const auto offset=original.held.refinement_offset;
   ::memcpy(old.data,bytes.data,offset+84*8);::memcpy(old.data+offset+84*8,bytes.data+offset+101*8,bytes.count-offset-101*8);
   W376(w::old::set(old,offset,1)&&w::old::set(old,8+36*8,original.held.header[36]-17*8)&&w::old::seal(old)&&w::parse(old).valid&&w::old::write(legacy,old));
   for(unsigned variant=0;variant<2;++variant){const char* input=variant?legacy:modern;t::old::roles roles{};t::io_roles load{};rs_local_domain d{};uint64_t extra{};rs_local_domain_persistence_metrics m{};
     W376(d.restore(input,roles.budgets(),roles.output(),load.budgets(roles.scratch),load.io,t::persistence(),extra,m,e)&&m.restored);const auto s=inspect(d);W376(!s.open&&!s.summary.attempts&&!s.summary.work);truth(d,f);
-    W376(t::old::summary(d).attempts==held.attempts&&t::old::summary(d).work==held.work);checkpoint(d,resaved,roles,load);w::bytes output{};W376(w::old::read(resaved,output));const auto p=w::parse(output);W376(p.valid&&p.version==2&&w::at(p,85)==(variant?held.attempts:0)&&w::matches(p,s.summary));
+    W376(t::old::summary(d).attempts==held.attempts&&t::old::summary(d).work==held.work);save_checkpoint376(d,resaved,roles,load);w::bytes output{};W376(w::old::read(resaved,output));const auto p=w::parse(output);W376(p.valid&&p.version==2&&w::at(p,85)==(variant?held.attempts:0)&&w::matches(p,s.summary));
     for(unsigned cell=2;cell<=84;++cell)W376(w::at(p,cell)==w::at(original,cell));
     const auto bank_bytes=bytes.count-w::old::footer_bytes-original.held.member_offset;W376(bank_bytes==output.count-w::old::footer_bytes-p.held.member_offset&&!::memcmp(bytes.data+original.held.member_offset,output.data+p.held.member_offset,bank_bytes));
     d.reset();W376(roles.empty()&&load.empty());w::old::release(output);W376(::unlink(resaved)==0);}
