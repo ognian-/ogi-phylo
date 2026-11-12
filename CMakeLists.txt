@@ -1897,6 +1897,15 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   target_compile_options(test_campaign345_large_native PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
   add_test(NAME campaign345_large_native COMMAND test_campaign345_large_native)
   set_tests_properties(campaign345_large_native PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+
+  add_executable(test_campaign345_large_wire tests/campaign345_large_prepared/wire.cpp)
+  target_include_directories(test_campaign345_large_wire PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+  target_link_libraries(test_campaign345_large_wire PRIVATE ogi_phylo)
+  target_compile_options(test_campaign345_large_wire PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  set(CAMPAIGN345_LARGE_WIRE_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-campaign345-large-wire")
+  file(MAKE_DIRECTORY "${CAMPAIGN345_LARGE_WIRE_DIR}")
+  add_test(NAME campaign345_large_wire COMMAND test_campaign345_large_wire "${CAMPAIGN345_LARGE_WIRE_DIR}")
+  set_tests_properties(campaign345_large_wire PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
 endif()
 
 # Explicit Root-only large full-pattern scientific client; no default execution.
