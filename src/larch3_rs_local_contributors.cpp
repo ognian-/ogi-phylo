@@ -68,6 +68,7 @@ bool prepared_basis(rs_local_domain& domain,uint64_t revision,rs_local_prepared_
     rs_local_query_basis& basis,error& err) noexcept {
   if(!domain.query_basis(basis,err))return false;
   if(basis.revision==revision)return true;
+  if(!domain.inspect_prepared_refinement(report,err))return false;
   report.stale=true;
   return fail(err,errc::invalid_graph,revision,"workspace prepared refinement expected revision is stale");
 }
