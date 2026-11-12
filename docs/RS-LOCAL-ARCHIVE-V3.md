@@ -241,3 +241,38 @@ observations; provider peaks, copies and WORK retain their actual spent prefix.
 Withdrawal after successful setup retains that completed storage observation.
 A compiled immutable plan may remain ready when reusable numerical responses
 are withdrawn; `responses_ready` and `reuse_ready` describe their availability.
+
+## Workspace provider roles
+
+The workspace's local-domain adapter derives its eight held provider limits
+from `workspace_options` in this order:
+
+| Index | Held role | Option |
+| --- | --- | --- |
+| 0 | Controller | `controller_bytes` |
+| 1 | Domain | `controller_bytes` |
+| 2 | Observations | `working_bytes` |
+| 3 | Context | `working_bytes` |
+| 4 | Local owner | `controller_bytes` |
+| 5 | Scratch | `score_bytes` |
+| 6 | Primary | `output_bytes` |
+| 7 | Alternate | `output_bytes` |
+
+Checkpoint and restore expose five temporary providers in
+`resident_rs_local_persistence_report::temporary`, in this order:
+
+| Index | Persistence role | Limit |
+| --- | --- | --- |
+| 0 | Writer | Fixed bounded workspace writer allowance, reported as `limit_bytes` |
+| 1 | Reload graph | `working_bytes` |
+| 2 | Reload fold | `working_bytes` |
+| 3 | Query | The held local-domain scratch provider (`score_bytes`) |
+| 4 | I/O | `score_bytes` |
+
+All thirteen receiving provider ceilings must respect the saved ceilings.
+These rules apply in both directions, including a direct native restore of a
+workspace checkpoint. A caller can use the public held and temporary limit
+reports to plan receiving providers; the writer allowance is separate from
+the configurable controller allowance. Providers must outlive their restored
+owners and views. Memory-limit alignment leaves saved W/P limits, paid work,
+query/refinement history and numerical expectations intact.
