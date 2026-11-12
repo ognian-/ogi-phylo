@@ -3,6 +3,12 @@ namespace t=prep376;namespace fault=app370_fault;using namespace ogi_phylo;
 namespace {
 void unchanged(t::fixture& f,const rs_local_domain_metrics& before){t::old::canonical(before,t::inspect(f.owner));t::verify(f);}
 void close_if_open(t::fixture& f){if(t::prepared(f.owner).open)t::discard(f);A376(!f.memory.context.current()&&!f.memory.scratch.current());}
+void same_progress(const rs_local_prepared_metrics& a,const rs_local_prepared_metrics& b){t::same_live(a,b);
+ A376(a.work==b.work&&a.preparation_work==b.preparation_work&&a.search_work==b.search_work&&a.staging_work==b.staging_work&&a.verification_work==b.verification_work&&a.control_work==b.control_work&&a.copy_bytes==b.copy_bytes);
+ A376(a.active_start==b.active_start&&a.node_class_cells==b.node_class_cells&&a.edge_class_cells==b.edge_class_cells&&a.active_classes==b.active_classes&&a.invariant_classes==b.invariant_classes&&a.tiles==b.tiles);
+ A376(a.open==b.open&&a.attempted==b.attempted&&a.published==b.published&&a.adopted==b.adopted&&a.cancelled==b.cancelled);
+ const auto& x=a.summary;const auto& y=b.summary;A376(x.attempts==y.attempts&&x.finished==y.finished&&x.failures==y.failures&&x.discards==y.discards&&x.adoptions==y.adoptions&&x.work==y.work&&x.candidates_scored==y.candidates_scored&&x.seed_evaluations==y.seed_evaluations&&x.starts_started==y.starts_started&&x.starts_completed==y.starts_completed&&x.accepted_nni==y.accepted_nni&&x.accepted_spr==y.accepted_spr&&x.retained==y.retained);
+}
 void invalid(){for(unsigned mode=0;mode<17;++mode){t::fixture f{};const auto before=t::inspect(f.owner);auto declarations=t::declarations();auto limits=t::limits();size_t count=1;uint64_t port=0;const rs_local_prepared_start* rows=declarations.rows;
   if(mode<4)declarations.rows[0].kind=static_cast<rs_local_refinement_seed_kind>(mode==3?6:mode+1);
   if(mode==4)declarations.rows[0].generator_seed=1;if(mode==5)declarations.rows[0].generator_depth=1;
@@ -21,11 +27,13 @@ void invalid(){for(unsigned mode=0;mode<17;++mode){t::fixture f{};const auto bef
 }
 void currentness_and_fences(const char* directory){t::fixture f{},foreign{};const rs_local_prepared_start start{};const auto before=t::inspect(f.owner);
  rs_local_prepared_metrics m{};error e{};A376(!f.owner.begin_prepared_refinement(t::basis(foreign.owner),0,&start,1,t::limits(),m,e)&&m.stale&&!m.work);unchanged(f,before);
- t::begin(f,&start,1);const auto good=t::basis(f.owner);f.retire();const auto live=t::prepared(f.owner);auto stale=good;++stale.revision;
+ t::begin(f,&start,1);const auto good=t::basis(f.owner);f.retire();const auto live=t::prepared(f.owner);const auto live_domain=t::inspect(f.owner);auto stale=good;++stale.revision;
  for(unsigned mode=0;mode<4;++mode){rs_local_prepared_metrics rejected{};const auto bad=mode%2?stale:t::basis(foreign.owner);
   const auto out=mode<2?f.owner.advance_prepared_refinement(bad,1,t::calls(),rejected,e):f.owner.publish_prepared_refinement(bad,t::calls(),rejected,e);
-  A376(out==rs_local_refinement_outcome::unavailable&&rejected.stale&&!rejected.work&&!rejected.published);const auto now=t::prepared(f.owner);
-  A376(now.open&&now.work==live.work&&now.candidates_scored==live.candidates_scored&&now.next_spr==live.next_spr);}
+  // Reports carry session-total counters, including the already spent begin.
+  // An unadmitted stale/foreign operation preserves that exact progress.
+  A376(out==rs_local_refinement_outcome::unavailable&&rejected.stale&&rejected.work==live.work&&!rejected.published);same_progress(rejected,live);const auto now=t::prepared(f.owner);
+  A376(now.open);same_progress(now,live);t::old::canonical(live_domain,t::inspect(f.owner),true);}
  rs_local_prepared_metrics double_begin{};A376(!f.owner.begin_prepared_refinement(good,0,&start,1,t::limits(),double_begin,e));
  rs_local_domain_metrics acquisition{};A376(f.owner.advance(1,acquisition,e)==rs_local_spr_outcome::unavailable);
  rs_local_refinement_metrics old{};A376(f.owner.refine_part(good,0,{},t::old::limits(),old,e)==rs_local_refinement_outcome::unavailable&&!old.published);
