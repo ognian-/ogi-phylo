@@ -229,13 +229,14 @@ def main():
     assert initial['whole']==Path(inputs['parent_pb']['path']).read_bytes() and initial['header'][7:13]==(59879,2,c.W_LIMIT,c.W0,c.P_LIMIT,c.P0)
     assert initial['refinement']['prepared']['summary']['attempts']==0
     assert initial['refinement']['acquisition_trials']+initial['refinement']['summary']['candidates_scored']+initial['refinement']['summary']['seed_evaluations']==4369362
-    previous_stage=recovery_parent=None
+    previous_stage=recovery_parent=prior_unmatched_CONTROL=None
     assert not (g.get('previous_stage') and g.get('recovery_parent'))
     if g.get('previous_stage'):
         s.verify(g['previous_stage']); previous_stage=s.read(g['previous_stage']['path'])
         assert previous_stage['status']=='PREPARED_STAGE_QUALIFIED_LITERAL_CONTROL'
         assert previous_stage['window_start_utc']==g['window_start_utc'] and previous_stage['window_seconds']==g['window_seconds']
         assert previous_stage['campaign_initial_archive']==inputs['parent_archive']; parents=previous_stage['final_archives']
+        prior_unmatched_CONTROL=previous_stage.get('prior_unmatched_CONTROL')
     elif g.get('recovery_parent'):
         s.verify(g['recovery_parent']); recovery_parent=s.read(g['recovery_parent']['path'])
         assert recovery_parent['status']=='FAILED_BEGIN_LITERAL_CONTROL_MATCHED_COSTS_PRESERVED'
@@ -246,8 +247,13 @@ def main():
         assert recovery_parent['window_start_utc']==g['window_start_utc'] and recovery_parent['window_seconds']==g['window_seconds']
         assert recovery_parent['final_normal_fresh_restore_still_required'] and not recovery_parent['normal_fresh_restore_completed']
         parents=recovery_parent['final_archives']
+        prior_unmatched_CONTROL=recovery_parent['prior_unmatched_CONTROL']
     else: parents={side:inputs['parent_archive'] for side in ('science1','science2')}
     assert g['parents']==parents and type(g['final_stage']) is bool
+    if prior_unmatched_CONTROL:
+        assert prior_unmatched_CONTROL['status']=='PRIOR_UNMATCHED_CONTROL_PATH_GEOMETRY_COST_PRESERVED'
+        assert (prior_unmatched_CONTROL['new_W'],prior_unmatched_CONTROL['new_P'])==(9810328430,26294583795)
+        assert prior_unmatched_CONTROL['CONTROL_literal'] is False and prior_unmatched_CONTROL['continuation_parent'] is False
     parent_policies={}
     for side,item in parents.items():
         parent=c.archive(item['path'],old,legacy,prior373,g,closed375)
@@ -270,6 +276,9 @@ def main():
     all_pins += [held.pin(HERE/name) for name in FILES]+[s.verify(g['source_first'])]+[s.verify(p) for p in parents.values()]
     if previous_stage: all_pins.append(s.verify(g['previous_stage']))
     if recovery_parent: all_pins.append(s.verify(g['recovery_parent']))
+    if prior_unmatched_CONTROL:
+        all_pins += [s.verify(prior_unmatched_CONTROL[key]) for key in ('admission','failure_record')]
+        all_pins += [s.verify(item) for item in prior_unmatched_CONTROL['process_files'].values()]
     s.write(root/'admission.json',dict(originals=originals,grant=g,pins=all_pins,window_start_utc=g['window_start_utc'],
         absolute_deadline_utc=datetime.fromtimestamp(deadline,timezone.utc).isoformat(),remaining_seconds=remaining(),
         actual_public_parent_policies=parent_policies,
@@ -330,6 +339,9 @@ def main():
         stage_physical_costs_by_arm=costs,inherited_campaign_W_once=c.W0,inherited_campaign_P_once=c.P0,
         campaign_new_physical_W_both_arms=sum(v['campaign_new_W'] for v in costs.values()),
         campaign_new_physical_P_both_arms=sum(v['campaign_new_P'] for v in costs.values()),
+        prior_unmatched_CONTROL=prior_unmatched_CONTROL,
+        campaign_new_physical_W_all_native_processes=sum(v['campaign_new_W'] for v in costs.values())+(prior_unmatched_CONTROL['new_W'] if prior_unmatched_CONTROL else 0),
+        campaign_new_physical_P_all_native_processes=sum(v['campaign_new_P'] for v in costs.values())+(prior_unmatched_CONTROL['new_P'] if prior_unmatched_CONTROL else 0),
         host_control_measurement=dict(wall_seconds=time.monotonic()-host_started,
             user_seconds=host_finished.ru_utime-host_usage.ru_utime,system_seconds=host_finished.ru_stime-host_usage.ru_stime,
             input_blocks=host_finished.ru_inblock-host_usage.ru_inblock,output_blocks=host_finished.ru_oublock-host_usage.ru_oublock,

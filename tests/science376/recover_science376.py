@@ -28,6 +28,8 @@ FAILED_FILES=('request_json','request_tokens','native_stdout','native_stderr','p
               'final_archive','boundary_pb','native_measurement','checker_measurement','checker_failure','failure_record')
 OLD_ORIGINAL_FILES=('adapter376.cpp','run_science376.py','check_science376.py','CONTRACT.md',
                     'public-inputs.json','helper-pins.json','proposed-CMake.cmake','SOURCE-MANIFEST.sha256')
+UNMATCHED_FILES=('request_json','request_tokens','native_stdout','native_stderr','prepared_archive','prepared_pb',
+                 'final_archive','boundary_pb','native_measurement','checker_measurement','boundary_refusal','checker_exit')
 
 
 def load_support(args,g):
@@ -47,6 +49,71 @@ def load_support(args,g):
     closed,old,held=base.helpers(args.closed369)
     assert s.sha(held.MAT)==inputs['original_MAT']['sha256'] and s.sha(held.REF)==inputs['original_reference']['sha256']
     return s,inputs,support,base,legacy,prior373,closed375,old,held
+
+
+def prior_unmatched_control(g,s,legacy,prior373,closed375,old,held,parent,original_events):
+    """Retain the one actual longer-path replay as an unmatched physical cost.
+
+    This never relaxes the new replay's literal comparisons or supplies a
+    continuation parent. Only the observed five path-copy rows may differ.
+    """
+    prior=g['prior_unmatched_control']; files=prior['process_files']
+    assert set(files)==set(UNMATCHED_FILES)
+    pins=[s.verify(prior[key]) for key in ('admission','failure_record')]+[s.verify(item) for item in files.values()]
+    admission=s.read(prior['admission']['path']); prior_grant=admission['grant']
+    failure=s.read(prior['failure_record']['path'])
+    assert failure['status']=='STOP_PRESERVE_FAILED_OR_UNMATCHED_CONTROL_NO_RETRY'
+    assert failure['error']=="AssertionError(('failed literal CONTROL mismatch', 'native.stdout'))" and failure['native_success'] is False
+    assert prior_grant['scope']=='SCIENCE376_FAILED_BEGIN_CONTROL_REPLAY' and prior_grant['authorized_by']=='Root'
+    assert prior_grant['window_start_utc']==g['window_start_utc'] and prior_grant['window_seconds']==g['window_seconds']
+    assert prior_grant['source_first']==g['source_first'] and prior_grant['original_parent']==g['original_parent']
+    assert prior_grant['old_adapter']==g['old_adapter'] and prior_grant['role_caps']==g['role_caps']
+    assert prior_grant['failed_science1_files']==g['failed_science1_files']
+    assert admission['originals']['commit']==prior_grant['originals_commit']
+    original_files=g['failed_science1_files']; original_directory=Path(original_files['native_stdout']['path']).parent
+    directory=Path(files['native_stdout']['path']).parent
+    assert all(Path(item['path']).parent==directory for item in files.values())
+    assert len(str(directory).encode('utf-8'))-len(str(original_directory).encode('utf-8'))==17
+    assert prior_grant['root']==str(directory.parent.parent)
+    assert Path(prior['admission']['path']).parent==Path(prior_grant['root']) and Path(prior['failure_record']['path']).parent==Path(prior_grant['root'])
+    assert failure['original_failed_archive']==original_files['final_archive']
+    for key in ('request_json','request_tokens','native_stderr','prepared_archive','prepared_pb','final_archive','boundary_pb'):
+        assert held.same_bytes(files[key]['path'],original_files[key]['path']),('prior unmatched archive/request identity',key)
+    measurement=s.read(files['native_measurement']['path'])
+    assert measurement['exit_code']==1 and not measurement['hard_timeout'] and measurement['process_group_drained']
+    assert measurement['argv']==[g['old_adapter']['path'],g['original_parent']['path'],str(directory),files['request_tokens']['path'],*map(str,g['role_caps'])]
+    assert measurement['stdout']==files['native_stdout'] and measurement['stderr']==files['native_stderr']
+    checker=s.read(files['checker_measurement']['path'])
+    assert checker['exit_code']==0 and checker['process_drained'] and s.read(files['checker_exit']['path'])['status']==0
+    assert s.read(files['boundary_refusal']['path'])['not_a_success_gate'] is True
+    events=legacy.prefix_rows(Path(files['native_stdout']['path']))
+    assert failure['reported_CONTROL_prefix']==events
+    prepared=c.archive(files['prepared_archive']['path'],old,legacy,prior373,g,closed375)
+    failed=c.archive(files['final_archive']['path'],old,legacy,prior373,g,closed375)
+    classification=c.validate_failed_begin(events,parent,prepared,failed,s.read(files['request_json']['path']),g,s,True)
+    original_lines=Path(original_files['native_stdout']['path']).read_bytes().splitlines(keepends=True)
+    actual_lines=Path(files['native_stdout']['path']).read_bytes().splitlines(keepends=True)
+    assert len(events)==len(original_events)==len(original_lines)==len(actual_lines)
+    differences=[]
+    for i,(a,b,line,actual) in enumerate(zip(original_events,events,original_lines,actual_lines)):
+        changes={}
+        if a['phase']=='checkpoint': changes={'copy_bytes':102}
+        elif a['phase']=='provider' and a['role']=='cp_io': changes={'peak':68,'copy_bytes':68}
+        elif a['phase']=='destroyed_budget' and a['role']=='scratch': changes={'copy_bytes':68}
+        expected=dict(a)
+        for key,delta in changes.items():
+            expected[key]+=delta
+            token=f'"{key}":{a[key]}'.encode('ascii'); replacement=f'"{key}":{expected[key]}'.encode('ascii')
+            assert line.count(token)==1; line=line.replace(token,replacement,1)
+        assert b==expected and actual==line,('prior mismatch exceeds observed host path-copy geometry',i)
+        if changes: differences.append(dict(row=i,phase=a['phase'],role=a.get('role'),deltas=changes))
+    assert len(differences)==5 and not held.same_bytes(files['native_stdout']['path'],original_files['native_stdout']['path'])
+    record=dict(status='PRIOR_UNMATCHED_CONTROL_PATH_GEOMETRY_COST_PRESERVED',admission=prior['admission'],failure_record=prior['failure_record'],
+        process_files=files,native_measurement=measurement,checker_measurement=checker,classification=classification,
+        new_W=classification['new_W'],new_P=classification['new_P'],observed_raw_differences=differences,
+        CONTROL_literal=False,native_success=False,discovery_credit=0,continuation_parent=False,qualifications_executed=False)
+    assert (record['new_W'],record['new_P'])==(9810328430,26294583795)
+    return record,pins
 
 
 def replay(args,g,s,base,legacy,prior373,closed375,old,held,parent,failed_source,directory,remaining):
@@ -123,10 +190,14 @@ def main():
     for name in ('root','adapter','grant','closed369'): parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--originals-commit',required=True); args=parser.parse_args(); assert not sys.flags.optimize
     g=json.loads(args.grant.read_text())
+    root=args.root.resolve(); assert str(root)==g['root']
+    original_directory=Path(g['failed_science1_files']['native_stdout']['path']).parent
+    directory=root/'science2'/'01-prepared'
+    original_path_bytes=len(str(original_directory).encode('utf-8')); replay_path_bytes=len(str(directory).encode('utf-8'))
+    assert replay_path_bytes==original_path_bytes,('literal CONTROL requires equal UTF-8 native output-directory path lengths before any native process',replay_path_bytes,original_path_bytes)
     s,inputs,support,base,legacy,prior373,closed375,old,held=load_support(args,g)
     assert g['authorized_by']=='Root' and g['scope']=='SCIENCE376_FAILED_BEGIN_CONTROL_REPLAY'
     assert g['originals_commit']==args.originals_commit; originals=r.committed(args.originals_commit)
-    root=args.root.resolve(); assert str(root)==g['root']
     assert g['exclusive_native_reservation'] and g['native_builds_and_checkpoint_drained'] and g['normal_extra_P']==0
     assert g['W_limit']==c.W_LIMIT and g['P_limit']==c.P_LIMIT
     assert datetime.fromisoformat(g['window_start_utc'])==datetime.fromisoformat(WINDOW_START) and g['window_seconds']==WINDOW_SECONDS
@@ -186,15 +257,19 @@ def main():
     assert request==r.normalize(old_grant['steps'][0],parent,parent,closed375),'complete original request differs from original stage admission'
     original_events=legacy.prefix_rows(Path(failed_files['native_stdout']['path']))
     original_classification=c.validate_failed_begin(original_events,parent,prepared,failed,request,g,s,True)
+    unmatched,unmatched_pins=prior_unmatched_control(g,s,legacy,prior373,closed375,old,held,parent,original_events)
+    support+=unmatched_pins
     assert g['expected_failure_native_exit']==1 and g['expected_failed_W']==failed['header'][10] and g['expected_failed_P']==failed['header'][12]
     r.integer(g['current_native_process_P_bound'],1,c.P_LIMIT); r.integer(g['reserve_after_process_W'],0,c.W_LIMIT); r.integer(g['reserve_after_process_P'],0,c.P_LIMIT)
     assert c.W_LIMIT-parent['header'][10]>=original_classification['new_W']+g['reserve_after_process_W']
     assert c.P_LIMIT-parent['header'][12]>=g['current_native_process_P_bound']+g['reserve_after_process_P']
-    root.mkdir(parents=True,exist_ok=False); directory=root/'science2'/'01-prepared'; directory.mkdir(parents=True,exist_ok=False)
+    root.mkdir(parents=True,exist_ok=False); directory.mkdir(parents=True,exist_ok=False)
     all_pins=support+[held.pin(args.grant),held.pin(args.closed369)]+[held.pin(HERE/name) for name in r.FILES]
     s.write(root/'admission.json',dict(status='EXPLICIT_OLD_ELF_FAILED_CONTROL_REPLAY_ADMITTED',grant=g,originals=originals,
         old_originals_manifest=s.verify(g['old_originals_manifest']),old_originals_commit=g['old_originals_commit'],
         original_failure=original_classification,pins=all_pins,absolute_deadline_utc=datetime.fromtimestamp(deadline,timezone.utc).isoformat(),
+        native_output_directory_utf8_bytes=replay_path_bytes,original_native_output_directory_utf8_bytes=original_path_bytes,
+        prior_unmatched_CONTROL=unmatched,
         no_native_restore_process_added=True,no_new_allowance_or_domain=True,native_success=False))
     try:
         events,control,control_classification,measurement=replay(args,g,s,base,legacy,prior373,closed375,old,held,parent,failed,directory,remaining)
@@ -226,6 +301,10 @@ def main():
             historical_failed_orchestrator_self_measurement_available=False,
             stage_physical_costs_by_arm=costs,inherited_campaign_W_once=c.W0,inherited_campaign_P_once=c.P0,
             campaign_new_physical_W_both_arms=sum(x['new_W'] for x in costs.values()),campaign_new_physical_P_both_arms=sum(x['new_P'] for x in costs.values()),
+            prior_unmatched_CONTROL=unmatched,
+            campaign_new_physical_W_all_native_processes=sum(x['new_W'] for x in costs.values())+unmatched['new_W'],
+            campaign_new_physical_P_all_native_processes=sum(x['new_P'] for x in costs.values())+unmatched['new_P'],
+            native_output_directory_utf8_bytes=replay_path_bytes,original_native_output_directory_utf8_bytes=original_path_bytes,
             W_remaining=c.W_LIMIT-failed['header'][10],P_remaining=c.P_LIMIT-failed['header'][12],
             failed_boundaries_independently_qualified=True,executed_failed_boundary_qualifications=qualifications,
             normal_fresh_restore_completed=False,final_normal_fresh_restore_still_required=True,no_native_restore_process_added=True,
@@ -238,6 +317,7 @@ def main():
         prefix=legacy.prefix_rows(directory/'native.stdout') if (directory/'native.stdout').exists() else []
         s.write(root/'recovery-failure.json',dict(status='STOP_PRESERVE_FAILED_OR_UNMATCHED_CONTROL_NO_RETRY',error=repr(exc),
             original_failed_archive=s.verify(failed_files['final_archive']),reported_CONTROL_prefix=prefix,
+            prior_unmatched_CONTROL=unmatched,
             native_success=False,no_refill_refund_or_hidden_next_step=True,campaign_credit=False)); raise
 
 

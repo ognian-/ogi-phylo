@@ -301,3 +301,35 @@ last requested real normal fresh-process restore and independent qualification.
 All replay, review, qualifiers and continuation share the original inclusive
 2026-11-12T07:47:14.506164+00:00 through12:47:14.506164+00:00 window. Its18000s
 timer is never restarted by recovery, qualification or a later grant.
+
+The first failure-CONTROL replay also exited1 and reproduced the error6/state/
+request/CP/PB, but its output directory was17 UTF-8 bytes longer. Its stdout
+differed in two checkpoint copy-byte counters (+102 each), two cp_io peak/copy
+rows (+68 per field) and the final scratch-copy counter (+68). It failed the
+literal stdout check before either independent qualifier ran. Archive equality
+does not satisfy the literal raw requirement; this process remains an unmatched
+CONTROL with zero discovery or continuation-parent credit.
+
+Before ANY new native process, recovery now requires equal UTF-8 byte lengths
+for the original and replay native output directories. The literal stdout/
+stderr/request/CP/PB assertions remain unchanged. Root explicitly selects a fresh
+same-length destination and authorizes one corrected replay; the host makes no
+automatic retry or destination choice.
+
+The corrected replay grant must additionally supply prior_unmatched_control:
+pins named admission and failure_record plus process_files named request_json,
+request_tokens, native_stdout, native_stderr, prepared_archive, prepared_pb,
+final_archive, boundary_pb, native_measurement, checker_measurement,
+boundary_refusal and checker_exit. The host validates this actual prior process's
+old ELF/parent/caps/window/request, complete failure ledger/provider drain, exact
+archive identity and the five observed path-copy raw differences. This narrow
+classification never treats its stdout as literal and never filters the new
+replay's output. Its9810328430W/26294583795P is preserved as a separate physical
+cost. Its files are read-only, pinned and rechecked; no cost is refunded.
+
+Recovery and every later normal recovery_parent/previous_stage result carry
+that one prior_unmatched_CONTROL record unchanged. Existing both-trajectory
+campaign marginals keep their meaning. Separate all-native-process W/P totals
+add the unmatched process exactly once, without adding it again at each stage.
+Actual continuation CP metrics/history receive no synthetic extra debit and no
+reset: the two actual literal-matched failed CPs remain the only parents.
