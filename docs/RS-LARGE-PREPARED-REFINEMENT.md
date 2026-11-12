@@ -80,3 +80,50 @@ once even when later retention fails. The fixed immutable start basis,
 complete-neighborhood continuation and strict fresh whole-TOTAL adoption rules
 remain in force. Work retirement can change tight-cap stop positions; it does
 not establish a timing win, unrestricted optimum or biological improvement.
+
+## Public archive framing
+
+All word indices below are zero based. Words are unsigned64-bit little-endian;
+the eight-byte magic is separate from the word array. The large outer archive
+uses `L3LOCA3\0`,48 header words, then six consecutive sections. Its header is
+392 bytes. The header word groups are:
+
+| Words | Fields, in order |
+|---|---|
+|0..3|version3, policy2, section count6, normalization|
+|4..8|leaves, sites, classes, whole TOTAL, UA|
+|9..13|W limit, W spent, P limit, P spent, persistence operation work limit|
+|14..26|thirteen saved memory-role limits, in the existing archive order|
+|27..30|storage kind, output maximum nodes, output maximum edges, output record limit|
+|31..36|byte lengths of native, identity, value, epoch, query and refinement sections|
+|37..43|local entries, changed parts, new contexts, no change, outside projections, retired ports, retired contexts|
+|44..47|outcome, stop, archive byte limit, archive record limit|
+
+The six lengths locate the sections starting at byte392; they do not include
+the header or trailer. The existing binary trailer has eight-byte ending magic
+`L3LOCE3\0`, body byte count and FNV-1a64 body checksum, with the same encoding
+and hash convention as earlier local archives. The body includes the header.
+
+The epoch section starts with37 words for both moderate epoch version2 and
+large epoch version3. Version3 preserves the first35-word layout and appends
+the same two fields as version2; it does not insert fields into that prefix.
+
+| Words | Fields, in order |
+|---|---|
+|0..5|epoch version, leaves, W limit, W spent, P limit, P spent|
+|6..10|initial RNG, next RNG, moves, starts, adoptions|
+|11..16|max loci, domain, endpoint storage, minimum leaves, maximum leaves, retain per locus|
+|17..24|search starts, max sweeps, perturbations, max keys, max donors, local max nodes, local max moves, local max trials|
+|25..29|workers, factor-invariant flag, kernel work limit, kernel maximum classes, kernel tile classes|
+|30..34|row count, history-member count, part-member count, changed-part count, part-key count|
+|35..36|experiment kind, cut batch|
+
+Large requires epoch word0=3 and word35=2. Moderate uses2 and1 respectively.
+Cut batch is1..8. Legacy epoch version1 ends its header after word34 and has
+implicit legacy kind and cut batch1. Rows and following record banks retain
+their existing formats. The outer version3 refinement section is unchanged by
+the large-profile addition: its existing payload version2 remains in use before
+any prepared attempt is recorded, and payload version3 carries the prepared
+history after such an attempt. These payload versions are independent of the
+outer archive version3 and the epoch version3. Readers must validate all bounds, section lengths,
+checksum and outer/inner profile agreement before installing a domain.
