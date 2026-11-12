@@ -1908,14 +1908,9 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   set_tests_properties(campaign345_large_wire PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
 endif()
 
-# Explicit Root-only large full-pattern scientific client; no default execution.
+# Current reviewed large full-pattern client; no default execution.
+# Earlier failed original bodies remain frozen for history and evidence.
 if(OGI_PHYLO_BUILD_LARCH3)
-  add_executable(science377_adapter EXCLUDE_FROM_ALL tests/science377/adapter377.cpp)
-  target_link_libraries(science377_adapter PRIVATE ogi_larch3)
-  add_executable(science377_recovery_adapter EXCLUDE_FROM_ALL tests/science377-recovery1/adapter377r1.cpp)
-  target_link_libraries(science377_recovery_adapter PRIVATE ogi_larch3)
-  add_executable(science377_recovery2_adapter EXCLUDE_FROM_ALL tests/science377-recovery2/adapter377r2.cpp)
-  target_link_libraries(science377_recovery2_adapter PRIVATE ogi_larch3)
   add_executable(science377_recovery3_adapter EXCLUDE_FROM_ALL tests/science377-recovery3/adapter377r3.cpp)
   target_link_libraries(science377_recovery3_adapter PRIVATE ogi_larch3)
 endif()
