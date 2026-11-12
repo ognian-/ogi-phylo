@@ -1,0 +1,107 @@
+{
+  "_template_only": true,
+  "_overlay_instructions": "Overlay these fields on the fully populated existing normal grant. Merge request into the complete normal request, preserving its other fields. Replace every angle-bracket placeholder with an actual Root-pinned value. Replace the normal request's operation list with the full _operation_overrides rows and remove template-only keys before materializing the runtime grant. Preserve the existing starts/advances schema. Only Root can supply runtime authorization; this template does not.",
+  "authorized_by": "ROOT_TEMPLATE_NOT_AUTHORIZATION",
+  "scope": "SCIENCE378_CONTINUED_LARGE_STAGE",
+  "purpose": "terminal_restart",
+  "previous_stage": {
+    "path": "<ACTUAL_SUCCESSFUL_GRANT_CAPTURE_MAIN_RESULT>",
+    "sha256": "<EXACT_SUCCESSFUL_GRANT_CAPTURE_MAIN_RESULT_SHA256>"
+  },
+  "window_start_utc": "2026-11-12T20:01:48.388346+00:00",
+  "window_seconds": 28800,
+  "request": {"restore_P_prefix": 0},
+  "parents": {
+    "science1": {
+      "path": "<FAILED_ROOT>/science1/01-stage/boundary-001.local",
+      "sha256": "0023278d1c075db31a1911bfebc6d6733cda56441d9465632e58b72f0afa0507"
+    },
+    "science2": {
+      "path": "<FAILED_ROOT>/science1/01-stage/boundary-001.local",
+      "sha256": "0023278d1c075db31a1911bfebc6d6733cda56441d9465632e58b72f0afa0507"
+    }
+  },
+  "failed_prefix": {
+    "authorized_by": "Root",
+    "diagnosis": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign346-larch378.2_v96lid/Science378-terminal-seed-root-diagnosis.json",
+      "sha256": "5e34b11bf7cef67f72e3a11fe058158e8f546d946c62f4e94fd2bd4801b52161"
+    },
+    "admission": {
+      "path": "<FAILED_ROOT>/admission.json",
+      "sha256": "<ACTUAL_FAILED_ADMISSION_SHA256>"
+    },
+    "original_manifest": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign346-larch378.2_v96lid/original-Science/SOURCE-MANIFEST.sha256",
+      "sha256": "<EXACT_OLD_858_MANIFEST_SHA256>"
+    },
+    "files": {
+      "request.json": {"path": "<FAILED_ROOT>/science1/01-stage/request.json", "sha256": "<ACTUAL_REQUEST_JSON_SHA256>"},
+      "request.tokens": {"path": "<FAILED_ROOT>/science1/01-stage/request.tokens", "sha256": "<ACTUAL_REQUEST_TOKENS_SHA256>"},
+      "native.stdout": {"path": "<FAILED_ROOT>/science1/01-stage/native.stdout", "sha256": "<ACTUAL_NATIVE_STDOUT_SHA256>"},
+      "native.stderr": {"path": "<FAILED_ROOT>/science1/01-stage/native.stderr", "sha256": "<ACTUAL_NATIVE_STDERR_SHA256>"},
+      "native.measurement.json": {"path": "<FAILED_ROOT>/science1/01-stage/native.measurement.json", "sha256": "<ACTUAL_NATIVE_MEASUREMENT_SHA256>"},
+      "checker.measurement.json": {"path": "<FAILED_ROOT>/science1/01-stage/checker.measurement.json", "sha256": "<ACTUAL_CHECKER_MEASUREMENT_SHA256>"},
+      "checker-failure.json": {"path": "<FAILED_ROOT>/science1/01-stage/checker-failure.json", "sha256": "<ACTUAL_CHECKER_FAILURE_SHA256>"},
+      "boundary-001.local": {"path": "<FAILED_ROOT>/science1/01-stage/boundary-001.local", "sha256": "0023278d1c075db31a1911bfebc6d6733cda56441d9465632e58b72f0afa0507"},
+      "boundary-001-qualification.json": {"path": "<FAILED_ROOT>/science1/01-stage/boundary-001-qualification.json", "sha256": "<ACTUAL_ALREADY_EXECUTED_QUALIFICATION_RECEIPT_SHA256>"}
+    },
+    "physical_W": 18991176630,
+    "physical_P": 15638860141
+  },
+  "_source_binding": {
+    "W_limit": 1950000000000,
+    "P_limit": 1950000000000,
+    "W_spent": 1331845268597,
+    "P_spent": 733716896498,
+    "terminal_attempt": 7,
+    "actual_joint_trials": 13113126,
+    "saved_joint_ceiling": 50689280,
+    "restore_P_prefix": 0,
+    "native_cpp": "<SAME_BYTE_EXACT_OLD_858_CPP_AND_FROZEN_ADAPTER_PINS>"
+  },
+  "_completion_requirements": {
+    "preserve_proof_source_descriptor": true,
+    "independent_terminal_restart_gate": "A successful fresh-process replay must bind an actual source descriptor with seed_kind4; terminal-derived attempt7 evidence does not satisfy this gate.",
+    "later_two_arm_normal_restore_required": true,
+    "engineering_complete_requires_both": true
+  },
+  "_operation_overrides": [
+    {
+      "kind": "prepared",
+      "close": "publish",
+      "target": 0,
+      "work": 80000000000,
+      "neighborhoods": 512,
+      "spr": 0,
+      "retain": 16,
+      "publish_work": 80000000000,
+      "spr_policy": 1,
+      "fences": false,
+      "require_terminal_bank": false,
+      "starts": [{"kind": "terminal", "seed": 0, "depth": 0, "terminal_attempt": 7, "terminal_index": 0}],
+      "advances": [
+        {"start": 0, "neighborhoods": 512, "work": 20000000000},
+        {"start": 0, "neighborhoods": 512, "work": 20000000000}
+      ]
+    },
+    {
+      "kind": "prepared",
+      "close": "publish",
+      "target": 0,
+      "work": 200000000000,
+      "neighborhoods": 512,
+      "spr": 128,
+      "retain": 16,
+      "publish_work": 200000000000,
+      "spr_policy": 1,
+      "fences": false,
+      "require_terminal_bank": true,
+      "starts": [{"kind": "independent", "seed": 378037103, "depth": 0, "terminal_attempt": 0, "terminal_index": 0}],
+      "advances": [
+        {"start": 0, "neighborhoods": 512, "work": 60000000000},
+        {"start": 0, "neighborhoods": 512, "work": 60000000000}
+      ]
+    }
+  ]
+}

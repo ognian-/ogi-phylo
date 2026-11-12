@@ -1,0 +1,17 @@
+# INERT App378 ORIGINAL integration data. Root alone installs/configures/runs.
+# Keep source and include roots aligned if Root copies this packet into tests/.
+set(APP378_ORIGINAL_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/tests/app378")
+foreach(APP378_KIND IN ITEMS native wire workspace)
+  add_executable(test_app378_${APP378_KIND} "${APP378_ORIGINAL_ROOT}/${APP378_KIND}.cpp")
+  target_include_directories(test_app378_${APP378_KIND} PRIVATE "${APP378_ORIGINAL_ROOT}" "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  target_link_libraries(test_app378_${APP378_KIND} PRIVATE ogi_phylo)
+  target_compile_options(test_app378_${APP378_KIND} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  if(APP378_KIND STREQUAL "native")
+    add_test(NAME app378_${APP378_KIND} COMMAND test_app378_${APP378_KIND})
+  else()
+    set(APP378_ARTIFACT_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-app378-${APP378_KIND}")
+    file(MAKE_DIRECTORY "${APP378_ARTIFACT_DIR}")
+    add_test(NAME app378_${APP378_KIND} COMMAND test_app378_${APP378_KIND} "${APP378_ARTIFACT_DIR}")
+  endif()
+  set_tests_properties(app378_${APP378_KIND} PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+endforeach()

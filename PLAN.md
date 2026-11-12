@@ -1,5 +1,19 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C346-App378-progress:begin -->
+## C346 / App378 — General macros and structural continuation
+
+Continued-large kind2→3 admission preserves paid history/W/P/J/RNG after a fresh current-language query. First-improving SPR accepts only complete all-pattern cuts, with prefix versus whole-neighborhood scope explicit. Up to eight certified terminal keys/members persist and rebind in a later process without generator replay. Actual independent descent and later restart together accept46 NNI and45 SPR moves; these are local-start edits with no whole adoption. Expanded retained values reach89/revision72, and the independent-specific owned-source restart gate passes in both literal arms.
+
+Affected Release and relevant bounded ASan/nonrecovering UBSan checks pass; focused Core TSan workers1/4 passes. Seven distinct parents yield20 deduplicated profile passes. Native host ASan/UBSan remains due at the accumulated fifth/final checkpoints; generated assembly is not claimed instrumented. Actual failures remain preserved before narrow repairs and affected-only retries.
+
+Actual independent descent and its later owned-source restart retain89 values at revision72. Their45 accepted SPR edits are complete improving cut prefixes; resource stops establish no full-SPR plateau. Current query3 closes the1080-word retained language with a verified identity winner. Best whole TOTAL59876/UA2 remains gap177 to59699, with no new whole adoption. All33039 names/29903 sites/14966 patterns/987965217 masks remain required. Both real final normal restores, fresh full-data qualifiers, owned outputs and provider/process drain pass;46 selected artifact pairs match literally across the successful scientific stages. The qualified failed prefix remains failed and charged once.
+
+Final saved W1616333500489/P806895969138/J13947825 retains all history and acquisition RNG377037001. Query WORK policy is80b/prefix512; current closure is scoped to the retained language. Remaining allowances are not described as exhaustion. This is the third substantial four-track delivery in C344–353/App376–385; actual credit follows the closing audit and ledger. Accumulated ASan/UBSan after five and ten remain pending, with no sixth before the fifth checkpoint.
+
+[Campaign account](../ckit/CAMPAIGN-346.md); [technical verification](../ogi-phylo-results/campaign346-larch378.2_v96lid/focused-verification-final.json); [independent restart review](../ogi-phylo-results/campaign346-larch378.2_v96lid/Science378-independent-restart-actual-review.md); [normal restore review](../ogi-phylo-results/campaign346-larch378.2_v96lid/Science378-normal-restore-actual-review.md); [actual ledger](../ogi-phylo-results/ten344-state.json). Full C/grammar migration, full RS/non-ML parity and release qualification remain unfinished. Source-reviewed next options remain unselected here.
+<!-- C346-App378-progress:end -->
+
 <!-- C345-App377-progress:begin -->
 ## C345 / App377 — Logical preprocessing and large hierarchical retained search
 

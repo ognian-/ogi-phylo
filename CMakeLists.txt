@@ -1914,3 +1914,16 @@ if(OGI_PHYLO_BUILD_LARCH3)
   add_executable(science377_recovery3_adapter EXCLUDE_FROM_ALL tests/science377-recovery3/adapter377r3.cpp)
   target_link_libraries(science377_recovery3_adapter PRIVATE ogi_larch3)
 endif()
+
+# Root-installed independently reviewed App378 originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app378/proposed-CMake.cmake)
+  target_link_libraries(test_app378_workspace PRIVATE ogi_larch3)
+endif()
+
+# Reviewed Root-only full-pattern client; no automatic scientific execution.
+if(OGI_PHYLO_BUILD_LARCH3)
+  add_executable(science378_adapter EXCLUDE_FROM_ALL
+    tests/science378/adapter378.cpp)
+  target_link_libraries(science378_adapter PRIVATE ogi_larch3)
+endif()

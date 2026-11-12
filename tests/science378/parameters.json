@@ -1,0 +1,39 @@
+{
+  "status":"SOURCE_DESIGN_ONLY_NO_RUNTIME_GRANT",
+  "scope":"SCIENCE378_CONTINUED_LARGE_STAGE",
+  "required_grant_fields":["authorized_by=Root","scope","purpose","root","parents","previous_stage when continuing","source_first opaque pin","original_manifest","adapter","compile_record","link_record","role_caps[8]","window_start_utc NEW Science378","window_seconds finite","exclusive_native_reservation=true","native_builds_and_checkpoint_drained=true","request","matched_controls for capture/continued search"],
+  "matched_controls":[{"cold_operation":"Root declared CURRENT-only discard operation index","warm_operation":"Root declared later publish operation index on same paid basis","warm_start":"matching CURRENT index; per-start advance rows/policy identical"}],
+  "seed_novelty_attested_by":"Root (required for unchanged-carrier new generated search)",
+  "new_seed_declarations":"Root explicit numeric [kind4or5,seed,depth] tuples from published starts, attested genuinely new against CLOSED C345 and all prior Science378 requests; the host only checks known old literals and request membership, not automatic full-history novelty",
+  "source_owner_W":1063501578648,
+  "source_owner_P":676194071265,
+  "source_W_limit":1950000000000,
+  "source_P_limit":1950000000000,
+  "source_J":12672320,
+  "trial_transition_maximum":50689280,
+  "begin_main_window_after_query":"Optional explicit Root true ONLY query49-to-grant_capture transition; permits Root-declared postquery main window while every saved/physical cost and allowance stays held. Otherwise windows must match; all continued-kind3 stages keep the chosen main window.",
+  "old_physical_W_once":1538552683277,
+  "old_physical_P_once":812633367788,
+  "request_fields":{"mode":"operations or normal_restore","checkpoint_P_cap":"Root integer1..600b","restore_P_prefix":"Root actual paid EXTRA_P; zero when embedded in sourceCP","selection_cap":"Root byte cap fitting owner+selection+10GiB provider envelope<=48GiB","operations":"Root explicit finite list below"},
+  "operation_fields":{
+    "query":{"kind":"query","work":"Root positive<=600b; saved/current policy and remaining also narrow","prefixes":"Root finite<=saved query prefix cap512 on first source"},
+    "grant":{"kind":"grant","expected_query":"ACTUAL current verified postquery ordinal","J":"ACTUAL joint usage, no prepared double count","old_cap":"ACTUAL saved oldcap, equals J","new_cap":"Root explicit oldcap<target<=50689280, once only","work":"Root13..600b, successful scalar debit exactly13"},
+    "prepared":{"kind":"prepared","close":"publish or discard","target":"0 full exact505 member key or1 nested292 key; rebind current PLAN","work":"Root positive inclusive session<=600b","neighborhoods":"Root1..512","spr":"Root0..128","retain":"Root1..16","publish_work":"Root<=session work with deliberate publication headroom","spr_policy":"0 best_complete or1 exact first_improving_cut","fences":false,"require_terminal_bank":"Root boolean; missing capture means explicit engineering incomplete","starts":"1..8 explicit declarations","advances":"1..8192 ordered {start,neighborhoods1..512,work<=session}, sustained useful finite quanta"},
+    "inspect":{"kind":"inspect"}
+  },
+  "start_fields":{
+    "current":{"kind":"current","seed":0,"depth":0},
+    "perturbed":{"kind":"perturbed","seed":"Root genuinely NEW explicit u64","depth":"Root1..64"},
+    "independent":{"kind":"independent","seed":"Root genuinely NEW explicit u64","depth":0},
+    "terminal":{"kind":"terminal","terminal_attempt":"ACTUAL committed bank attempt","terminal_index":"ACTUAL bank index0..7","seed":0,"depth":0}
+  },
+  "stage_sequence":[
+    "purpose query49: same initial qualifiedCP both literal arms; modeoperations, exactly one fresh coherent query on CURRENT49-value bank. Verified feasible incomplete allowed. Actual queryCP/qualified outputs/owned finish/drop.",
+    "purpose grant_capture: Root reviews actual query ordinal/revision/J/oldcap and declares new finite target/window/W. Actual source normalrestore; ONE grant; meaningful current-only discard versus samebasis mixed controls with matched Root scope; new explicit seeds and first-cut prepared publication; real bankCP and fresh qualifiers. Bank0 remains honest engineering incomplete; no retry/regrant.",
+    "purpose continued_attempt if needed: actual continuedCP same admission/newcap/spent/history, Root new finite attempt only. No reset/regrant; new seed or actual changed carrier. Never reconstruct lost C345 terminal keys from labels.",
+    "purpose terminal_restart: NEW native process from capturedCP after previous owners/provider drain; terminal declaration first when identity-equal behavior matters; one fresh full seed score/no generator replay; sustain useful descent, publish, optionally fresh enriched query under Root caps.",
+    "purpose normal_restore: separate actual finalCPs in TWO arms, modenormal_restore, no operations, prefix0 if saved debt embedded; literal7+all-mask/separate4state+owned retirement/provider zero. Engineering complete requires actual cross-process terminal restart evidence."
+  ],
+  "limits":"No actual target, W allocation, new seed or Science378 UTC window is granted by this file. Root chooses finite values after source/technical review. Main search should sustain useful NNI/SPR until actual terminal/budget or explicit finite useful call bound; no forced walltime/adoption/timing/biological win.",
+  "controls":"Root explicitly declares the matched scope. Current-only discard and mixed CURRENT on same paid owner/members/protection/policy must compare complete resource-free numerical records; partial scans/prefixes/plateaus/interruption reported honestly. Every control cost is physically retained, shared past once."
+}

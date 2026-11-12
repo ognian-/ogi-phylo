@@ -1,0 +1,76 @@
+{
+  "closed374_host": {
+    "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science374/run_science374.py",
+    "sha256": "f565fdbc7bb68a63c1a4e6b045638fb89b8ed0230d275c215f25ae0411c7bd63"
+  },
+  "previous_result":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3-normal-restore/result.json","sha256":"ae232e600a11d0b553e82c38e4038393001387ed2dcd523e0945694df9cbb362"},
+  "closed375_catalog": {
+    "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science375/helper-pins.json",
+    "sha256": "512cb8fda117dc2946206a3d0e14af0166daa9444431c12a1358a538933e8581"
+  },
+  "closed375_checker": {
+    "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science375/check_science375.py",
+    "sha256": "a34eaf4302ec137476716a7e983ceb1c3a0a68dac607a83eb4273c40145dae96"
+  },
+  "closed377_checker": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3/check_science377.py",
+    "sha256": "c27dcc4c2f2ceb61643550cc699ba05924d531816126b050c001c480c6aabae6"
+  },
+  "closed377_client": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3/adapter377r3.cpp",
+    "sha256": "02a53b7c77cebf53aeaa8e33a18d403047f232041e1ae7d267f5c8fba941d444"
+  },
+  "parent_archive": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3-normal-restore/science1/01-restore/final.local",
+    "bytes": 20550436,
+    "sha256": "d75cd7d5161cea40d46c09fe11ef85d3b23204be450c7c6ef6348f9f6e4baf73"
+  },
+  "parent_pb": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3-normal-restore/science1/01-restore/final.pb",
+    "bytes": 6658149,
+    "sha256": "0bf975c825127f05c8a3d187e918c6dd24c6b784fc54f2667199d935fa6d8982"
+  },
+  "original_MAT": {
+    "path": "/home/ogi-agent/matsen/larch/data/startmat/startmat_no_ancestral.pb.gz",
+    "sha256": "b4386d3063f60acbc3f9671f0c26dea8238af3b30deab0459f8e7999d3d6341c"
+  },
+  "reference": {
+    "path": "/home/ogi-agent/matsen/larch/data/startmat/refseq.txt.gz",
+    "sha256": "7967bb554ba007ae65589f1f16a8f59dbd154c8b15b8439ef96576ae76a00073"
+  },
+  "public_contracts": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTINUED-PREPARED-REFINEMENT.md",
+      "sha256": "843ec17bbc347afb84e4415e124199cb9ab5c09aba659fabfd667b7d7b7609e7"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-LARGE-PREPARED-REFINEMENT.md",
+      "sha256": "e6f9cefc8277474dd6522a3f3c94cdb4f81ad1a81260db3ab2884c68eb39e08b"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-REFINEMENT.md",
+      "sha256": "4d2136aa2fea907d4b34352ae7ed06d16870c638a607810116814a971a16e703"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-TRIAL-CEILINGS.md",
+      "sha256": "5ed8f54acf5c37bd31e5f9f6576d0b38cdec2e76469a39caacb23e594634ca76"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp",
+      "sha256": "7f4242974f500fdc3d7d86e6d7b830a50eaed74ec91a22c92ab3aab01779b0c1"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp",
+      "sha256": "7e49b2f611109fbfb83b9045b671c2b2ec58c96c09b01c2f55574bc9bbf250ff"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_refinement.hpp",
+      "sha256": "49bff8a16d38ecb58e98f0b70d703206389a7255c51fc9d0f73b66bb3c692b33"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_locus_trajectory.hpp",
+      "sha256": "edbd635aeb02790757fa30236cbe0fcace291a5a69163195af4560f12fb64807"
+    }
+  ],
+  "reuse_notice": "Closed ORIGINAL structural decoders and original MAT/ref/all-mask audit plus separate actually executed four-state Sankoff. Native Fitch is not that independent oracle. Root alone executes; no producer/private/current checkpoint/ELF/sourcearchive reads by authors."
+}
