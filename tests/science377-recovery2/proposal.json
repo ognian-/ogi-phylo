@@ -1,0 +1,23 @@
+{
+  "status":"SOURCE_ONLY_NO_EXECUTION_GRANT",
+  "seal_scope":"SCIENCE377_RECOVERY2_PREFIX",
+  "stage_scope":"SCIENCE377_RECOVERY2_STAGE",
+  "window_start_utc":"2026-11-12T14:01:36.607834+00:00",
+  "window_seconds":18000,
+  "W_limit":1950000000000,
+  "P_limit":1950000000000,
+  "acquisition_seed":377037001,
+  "max_loci":1,
+  "previous_shared_prefix":"Root pins actual science377-shared-prefix-recovery1/result.json",
+  "failed_restore_admission":"Root pins actual science377-recovery1-continuation/admission.json",
+  "failed_restore_files":"exact request_json/request_tokens/native_stdout/native_stderr/native_measurement/checker_measurement/checker_failure pins from the single actual failed R1 child",
+  "stage_mode":"continuation",
+  "native_request_version":2,
+  "native_header_cells":21,
+  "request":"Original failed experiment request unchanged except mode continuation, W_spent658864456703, P_spent613650190488, expected_TOTAL59876/UA2, original operations[2:], added restore_P_prefix5030467426. All other limits/caps/seeds/schedules unchanged.",
+  "restore_P_prefix":5030467426,
+  "logical_paid_before_restore_P":618680657914,
+  "all_past_native_physical_W_once":754102010774,
+  "all_past_native_physical_P_once":713239686480,
+  "normal_restore":"Separate final mode2 restores actual new arm CPs with restore_P_prefix0 because those CPs already embed all prior P. Keep fixed window/shared_prefix/previous_stage, fresh native reload/finalCP qualifiers and literal7."
+}

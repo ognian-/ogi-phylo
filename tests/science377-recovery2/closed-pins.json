@@ -1,0 +1,56 @@
+{
+  "reuse_notice": "CLOSED C344 and earlier ORIGINAL transports/decoders, original MAT mask audit and independent four-state Sankoff. Root alone imports/runs; no current producer access.",
+  "closed374_host": {
+    "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science374/run_science374.py",
+    "sha256": "f565fdbc7bb68a63c1a4e6b045638fb89b8ed0230d275c215f25ae0411c7bd63"
+  },
+  "closed375_catalog": {
+    "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science375/helper-pins.json",
+    "sha256": "512cb8fda117dc2946206a3d0e14af0166daa9444431c12a1358a538933e8581"
+  },
+  "closed375_checker": {
+    "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science375/check_science375.py",
+    "sha256": "a34eaf4302ec137476716a7e983ceb1c3a0a68dac607a83eb4273c40145dae96"
+  },
+  "closed376_checker": {
+    "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science376/check_science376.py",
+    "sha256": "332509e39696fb7a2c6a40db317c450af6d436ec53f5c65a883a9da77b557f27"
+  },
+  "closed376_client": {
+    "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science376/adapter376v3.cpp",
+    "sha256": "e16a0af04cf5131259785097173cd19e09af516dfa9a5a2bf7b0940624b80eaf"
+  },
+  "parent_archive": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign344-larch376.k49pczfx/science376-v3-restore/science1/01-restore/final.local",
+    "sha256": "a1a1b90efb8a9371e6c868d4b36b5ced98c08f6b8219077fd4fc0a9bed8f1d8b"
+  },
+  "parent_pb": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign344-larch376.k49pczfx/science376-v3-restore/science1/01-restore/final.pb",
+    "sha256": "f14613da1bdbb922b3c54c36d123f676469dd68f702c79da48afd126cd45ef01"
+  },
+  "previous_result": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign344-larch376.k49pczfx/science376-v3-restore/result.json",
+    "sha256": "bbd790c07986f3475aeda1fa0abe0571bccefad916060285e26a385017090ee4"
+  },
+  "public_contracts": [
+    {"path":"/home/ogi-agent/github/ogi-phylo-app376/docs/RS-LOCAL-ARCHIVE-V3.md","sha256":"a3ec7566b52a46c3ee10b049f1f0a53c6cfd4d6f8f0c0bef524a6c035ff0df01"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app376/docs/RS-LOCAL-STARTS-V2.md","sha256":"22a287bc78c31b8c30db3ebc9c0c0de7f8abd5564cae6633b41afe9672675770"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-REFINEMENT.md","sha256":"b4285f461c3776cd64545d91cd2a87b3416f0abfb1ee47a709ab70e5b0541697"},
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-LARGE-PREPARED-REFINEMENT.md",
+      "sha256": "e0cfcd799ef7b3f5a64c1b5be488e785fdca78bf8e2a899163cb7290b266c343"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp",
+      "sha256": "b87488da7c1b91852149ef9303c186ca41329de62e7389a9549476836afd3526"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_locus_trajectory.hpp",
+      "sha256": "b527df2f68447e6459da808ccd011b9f933d66e1a276d9b041d09bc02be2e2bd"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp",
+      "sha256": "de31bc70257d5c0e2cd088b7a2b43cb05e577cbbb6ff8e5d4ebc5231bdf848aa"
+    }
+  ]
+}
