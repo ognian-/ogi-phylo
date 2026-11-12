@@ -1,0 +1,22 @@
+{
+  "status":"SOURCE_ONLY_NO_EXECUTION_GRANT",
+  "seal_scope":"SCIENCE377_RECOVERY3_PREFIX",
+  "stage_scope":"SCIENCE377_RECOVERY3_STAGE",
+  "window_start_utc":"2026-11-12T14:01:36.607834+00:00",
+  "window_seconds":18000,
+  "W_limit":1950000000000,
+  "P_limit":1950000000000,
+  "acquisition_seed":377037001,
+  "max_loci":1,
+  "previous_shared_prefix":"Root pins actual passed recovery2 shared-prefix result",
+  "failed_query_admission":"Root pins actual science377-recovery2-continuation/admission.json",
+  "failed_query_files":"Exact request_json/request_tokens/native_stdout/native_stderr/native_measurement/checker_measurement/checker_failure/checkpoint pins from the single actual failed R2 child",
+  "query_qualification":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery2-continuation/science1/01-continuation/boundary-001-qualification.json","sha256":"aab31a0e5f32f62d9cf89d2b6037524ba391a2b4cde841257201c9f7168c6d8f"},
+  "next_parent":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery2-continuation/science1/01-continuation/boundary-001.local","sha256":"778212520ff89456d8db0de24976c8e77eacacc5f5ac9c7def58d79bc33039d2"},
+  "request":"Original experiment request unchanged except mode continuation, W_spent683688028090, P_spent634313803308, expected_TOTAL59876/UA2, operations original[3:] (two prepared publications), restore_P_prefix0. Both parents SAME actual new saved CP. All other caps/seeds/schedules unchanged.",
+  "shared_physical_prefix_W_once":211798486498,
+  "shared_physical_prefix_P_once":35729950241,
+  "all_past_native_physical_W_once":778925582161,
+  "all_past_native_physical_P_once":728872831874,
+  "normal_restore":"Separate final mode2/zero ops/restore_P_prefix0 from actual new arm CPs; previous_stage and shared_prefix held, same window, literal7 and full fresh qualifiers/owned finish mandatory."
+}
