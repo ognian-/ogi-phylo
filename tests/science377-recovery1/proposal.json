@@ -1,0 +1,21 @@
+{
+  "status":"SOURCE_ONLY_NO_EXECUTION_GRANT",
+  "seal_scope":"SCIENCE377_RECOVERY1_PREFIX",
+  "stage_scope":"SCIENCE377_RECOVERY1_STAGE",
+  "mode":"continuation",
+  "native_mode":3,
+  "W_limit":1950000000000,
+  "P_limit":1950000000000,
+  "acquisition_seed":377037001,
+  "max_loci":1,
+  "request_source":"EXACT original failed admission grant.request with mode=continuation, W_spent=658864456703, P_spent=613650190488, expected_TOTAL=59876, expected_UA=2, operations=original grant.request.operations[2:]. Every other scalar/cap/seed/schedule stays unchanged.",
+  "parents":"Both explicit literal-tail arms use the same actual failed boundary-001.local pinned by the independently qualified shared-prefix result. No experiment replay/fork API.",
+  "window_start_utc":"2026-11-12T14:01:36.607834+00:00",
+  "window_seconds":18000,
+  "shared_physical_prefix_W_once":186974915111,
+  "shared_physical_prefix_P_once":15066337421,
+  "all_past_native_physical_W_once":754102010774,
+  "all_past_native_physical_P_once":708209219054,
+  "qualification":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-first-CP-independent-qualification/qualification.json","bytes":5688,"sha256":"b23a2a72113fd2809ddd01c96e45fe912224612c0632173e4c5390ad04e653d2"},
+  "normal_restore":"After actual qualified literal tails, separate mode=restore/native2, no operations, parents actual respective-arm finalCPs, previous_stage and shared_prefix pinned, literal7/fresh qualifiers/owned finish required. Same window/limits/saved policy; actual spent W/P/objective from parents."
+}
