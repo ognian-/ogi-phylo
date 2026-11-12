@@ -27,6 +27,7 @@ struct shape {
 };
 struct source_extent {
   uint64_t nodes{},leaves{},members{},local_members{},local_nodes{},local_volume{},whole_volume{},protected_cuts{},word_count{},compatibility{};
+  bool cardinality_tree{};
 };
 bool spans(const values& model,range value,meter& work) noexcept {
   return valid_range(value,model.members.size())||
@@ -144,7 +145,10 @@ bool projection_cost(const shape& s,uint64_t input_validation,uint64_t identity_
     const source_extent& source,uint64_t& result,meter& work) noexcept {
   if(!work.take())return false;
   result=input_validation;
-  uint64_t locate=source.whole_volume,queries=s.ports;
+  // Equal-cardinality clades in a complete binary tree are disjoint: member
+  // comparisons across all matching clades total at most the leaf universe.
+  // Keep the general volume bound unless the whole-tree check certified this.
+  uint64_t locate=source.cardinality_tree?source.leaves:source.whole_volume,queries=s.ports;
   return add(result,source.local_nodes,work.err)&&term(result,2,source.local_volume,work.err)&&
     add(result,source.local_members,work.err)&&add(result,3,work.err)&&
     term(result,10,source.nodes,work.err)&&add(result,s.core_members,work.err)&&
@@ -207,7 +211,8 @@ bool compile_cost(const shape& s,const shape& previous,uint64_t validation,const
   result=validation;
   uint64_t queries=s.ports,locate=source.nodes,depths=s.ports,annotations=s.annotations;
   if(!add(result,source.compatibility,work.err)||!add(result,previous.ports,work.err)||!add(result,previous.partitions,work.err)||
-     !add(queries,1,work.err)||!add(queries,s.protected_count,work.err)||!add(locate,source.whole_volume,work.err)||
+     !add(queries,1,work.err)||!add(queries,s.protected_count,work.err)||
+     !add(locate,source.cardinality_tree?source.leaves:source.whole_volume,work.err)||
      !term(result,queries,locate,work.err)||!term(result,7,source.nodes,work.err)||!term(result,17,s.ports,work.err)||
      !term(result,10,s.partitions,work.err)||!term(result,6,s.contexts,work.err)||!term(result,3,s.port_members,work.err)||
      !term(result,2,s.side_members,work.err)||!term(result,20,s.annotations,work.err)||!term(result,17,s.outside,work.err)||
@@ -302,6 +307,23 @@ bool staging_headroom(const rs_fold& carrier,const values& model,const epoch& cu
     rs_context_detail::fixed_tree temporary{scratch};const auto before=report.work;
     if(!rs_context_detail::prepare_tree(carrier,carrier.root(),carrier.root(),temporary,work))return false;
     fixed_tree=report.work-before;
+    // prepare_tree rejects shared incoming edges and repeated logical leaves.
+    // Also require complete binary coverage and exact clade cardinalities;
+    // unary, incomplete or otherwise different geometry keeps the old bound.
+    source.cardinality_tree=temporary.nodes.size()==source.nodes&&temporary.members.size()==source.leaves;
+    buffer<uint64_t> counts{scratch,true};if(!counts.resize(temporary.nodes.size(),err))return false;
+    for(size_t id=temporary.nodes.size();id-- >0;){
+      if(!work.take())return false;
+      const auto& node=temporary.nodes[id];uint64_t count=node.logical_leaf==none?0:1;
+      if(node.logical_leaf==none?node.child_count!=2:node.child_count!=0)source.cardinality_tree=false;
+      for(uint64_t c=0;c<node.child_count;++c){
+        if(!work.take()||!add(count,counts[size_t(temporary.children[size_t(node.children_begin+c)])],err))return false;
+      }
+      if(!work.take())return false;
+      counts[id]=count;scratch.note_copy(sizeof(uint64_t));
+      const auto* original=carrier.node(node.source);
+      if(!original||original->clade.count!=count)source.cardinality_tree=false;
+    }
   }
   uint64_t inventory{};
   {

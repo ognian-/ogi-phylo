@@ -211,15 +211,6 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
     if(!protect(s.model.primary))return false;
     for(const auto set:s.model.protected_members)if(!protect(set))return false;
     for(const auto& port:s.model.ports)if(port.role==rs_conditional_port_role::mandatory&&!protect(port.members))return false;
-    const bool contextual=p.profile.initialize(p.context,s.carrier(),p.cut,*s.budgets.context,*s.budgets.scratch,limits(gates),p.progress.context,err);
-    p.progress.cancelled|=p.progress.context.cancelled;
-    if(!absorb(s,p.progress.context.work,p.progress.preparation_work,err)||!contextual)return false;
-    auto local_policy=s.cursor.policy.search.local;local_policy.kernel=limits(gates);local_policy.workers=1;
-    const bool built=numerical::access::initialize(p.problem,p.context,protection.data(),protection.size(),seed,*s.budgets.local_owner,*s.budgets.scratch,
-      local_policy,p.progress.preparation,err);
-    p.progress.cancelled|=p.progress.preparation.cancelled;
-    if(!absorb(s,p.progress.preparation.work,p.progress.preparation_work,err)||!built)return false;
-    p.progress.active_classes=p.progress.preparation.patterns.active_classes;p.progress.invariant_classes=p.progress.preparation.patterns.invariant_classes;
     local::metrics planned{};uint64_t reserve{};
     const bool planned_ok=local::staging_headroom(s.carrier(),s.model,s.cursor,exact.size(),protection.size(),*s.budgets.scratch,limits(gates),reserve,planned,err,requested.retain);
     uint64_t export_work{},nodes{};
@@ -229,7 +220,20 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
     if(!absorb(s,planned.work,p.progress.preparation_work,err)||!planned_ok||!checked_add(reserve,gates,p.publication_reserve)||
        !checked_add(p.publication_reserve,export_work,p.publication_reserve))
       return err.code!=errc::none?false:fail(err,errc::overflow,0,"prepared publication reserve overflows");
+    if(!limits(p.publication_reserve).work.max_work)
+      return fail(err,errc::resource_limit,p.publication_reserve,"prepared begin cannot reserve finite postsearch publication");
+    const bool contextual=p.profile.initialize(p.context,s.carrier(),p.cut,*s.budgets.context,*s.budgets.scratch,limits(gates),p.progress.context,err);
+    p.progress.cancelled|=p.progress.context.cancelled;
+    if(!absorb(s,p.progress.context.work,p.progress.preparation_work,err)||!contextual)return false;
+    auto local_policy=s.cursor.policy.search.local;local_policy.kernel=limits(gates);local_policy.workers=1;
+    const bool built=numerical::access::initialize(p.problem,p.context,protection.data(),protection.size(),seed,*s.budgets.local_owner,*s.budgets.scratch,
+      local_policy,p.progress.preparation,err);
+    p.progress.cancelled|=p.progress.preparation.cancelled;
+    if(!absorb(s,p.progress.preparation.work,p.progress.preparation_work,err)||!built)return false;
+    p.progress.active_classes=p.progress.preparation.patterns.active_classes;p.progress.invariant_classes=p.progress.preparation.patterns.invariant_classes;
     numerical::prepared_search_metrics numeric{};auto policy=p.policy;policy.kernel=limits(p.publication_reserve);
+    if(!policy.kernel.work.max_work)
+      return fail(err,errc::resource_limit,p.publication_reserve,"prepared begin cannot reserve finite numerical WORK");
     const bool ready=numerical::access::begin_prepared(p.problem,p.profile,starts,count,policy,*s.budgets.controller,p.search,numeric,err);
     observe_numeric(p,numeric);
     return absorb(s,numeric.work,p.progress.preparation_work,err)&&ready;
