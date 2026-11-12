@@ -257,7 +257,7 @@ rs_local_refinement_outcome rs_local_domain::advance_prepared_refinement(rs_loca
   limits.max_classes=minimum(limits.max_classes,requested.max_classes);limits.tile_classes=minimum(limits.tile_classes,requested.tile_classes);
   limits.cancellation=requested.cancellation;
   if(requested.work.max_work<=prepared::terminal_cells||!limits.work.max_work||limits.max_classes<s.model.classes){
-    fail(err,errc::resource_limit,0,"prepared quantum cannot admit search and terminal accounting");expose(s,report);return rs_local_refinement_outcome::retained_incomplete;}
+    fail(err,errc::resource_limit,0,"prepared quantum cannot admit search and terminal accounting");expose(s,report);return rs_local_refinement_outcome::unavailable;}
   limits.work.max_work=minimum(limits.work.max_work,requested.work.max_work-prepared::terminal_cells);
   numerical::prepared_search_metrics numeric{};
   const auto trial_limit=minimum(12672320,s.cursor.policy.search.local.max_trials);

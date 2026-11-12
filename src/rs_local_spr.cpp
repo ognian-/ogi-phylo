@@ -2288,6 +2288,7 @@ struct rs_local_refinement_detail::access::kernel {
   memory_budget& control;
   rs_local_refinement_record& record;
   rs_local_refinement_metrics report{};
+  prepared_search* arrivals{};
   rs_local_contributor_detail::endpoint saved[2];
   buffer<uint64_t> key;
   buffer<rs_local_nni_detail::edge> edges;
@@ -2309,6 +2310,7 @@ struct rs_local_refinement_detail::access::kernel {
       checked_add(finish,finish_extra,finish)&&finish<limits.kernel.work.max_work)||
       fail(err,errc::resource_limit,0,"RS refinement cannot reserve complete endpoint export");
   }
+  bool retain_arrival(uint64_t,uint64_t,rs_context_limits,error&) noexcept;
   bool run(uint64_t quantum,error&) noexcept;
   bool export_to(rs_local_contributor_detail::collection&,error&) noexcept;
 };
@@ -2333,6 +2335,9 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
   };
   const auto retain=[&](uint64_t total,uint64_t ua) noexcept {
     if(++certificates>key_limit)return fail(err,errc::resource_limit,certificates,"RS refinement exact key limit reached");
+    // The prepared working subset sees each complete structural arrival,
+    // before the compatible two-endpoint filter can discard it.
+    if(arrivals&&!retain_arrival(total,ua,numerical,err))return false;
     for(uint64_t i=0;i<count;++i){bool same=saved[i].words.size()==key.size();
       for(size_t j=0;same&&j<key.size();++j){if(!work.take())return false;same=saved[i].words[j]==key[j];}
       if(same)return (saved[i].contextual_total==total&&saved[i].contextual_ua==ua)||
@@ -2541,36 +2546,47 @@ struct rs_local_refinement_detail::prepared_search {
       out.candidates_scored+=records[i].candidates_scored;out.seed_evaluations+=records[i].seed_evaluations;
       out.accepted_nni+=records[i].accepted_nni;out.accepted_spr+=records[i].accepted_spr;}
   }
-  bool merge(const rs_local_contributor_detail::endpoint& candidate,rs_context_limits limits,
+  bool merge(ogi::span<const uint64_t> key,ogi::span<const uint64_t> members,uint64_t total,uint64_t ua,rs_context_limits limits,
       uint64_t& spent,bool& cancelled,error& err) noexcept {
     meter work{limits,spent,cancelled,err};
-    for(uint64_t i=0;i<retained_count;++i){bool same=retained[size_t(i)].words.size()==candidate.words.size();
-      for(size_t j=0;same&&j<candidate.words.size();++j){if(!work.take())return false;same=retained[size_t(i)].words[j]==candidate.words[j];}
-      if(same)return (retained[size_t(i)].contextual_total==candidate.contextual_total&&retained[size_t(i)].contextual_ua==candidate.contextual_ua)||
-        fail(err,errc::invalid_graph,i,"prepared refinement duplicate topology has contradictory objectives");
-    }
     if(!work.take())return false;
+    for(uint64_t i=0;i<retained_count;++i){if(!work.take())return false;bool same=retained[size_t(i)].words.size()==key.size();
+      for(size_t j=0;same&&j<key.size();++j){if(!work.take())return false;same=retained[size_t(i)].words[j]==key[j];}
+      if(same){if(!work.take(2))return false;
+        return (retained[size_t(i)].contextual_total==total&&retained[size_t(i)].contextual_ua==ua)||
+          fail(err,errc::invalid_graph,i,"prepared refinement duplicate topology has contradictory objectives");}
+    }
+    if(!work.take(3))return false;
     // This is the declared working subset: first structural arrivals, plus
     // every new strict global best. Equal scores never identify a topology.
-    const bool better=!retained_count||candidate.contextual_total<retained[0].contextual_total;
+    const bool better=!retained_count||total<retained[0].contextual_total;
     if(retained_count==limits_retain()&&!better)return true;
-    const auto at=retained_count<limits_retain()?retained_count:retained_count-1;
+    const bool append=retained_count<limits_retain();
+    const auto at=append?retained_count:retained_count-1;
     rs_local_contributor_detail::endpoint replacement{control};
-    if(!replacement.assign({candidate.words.data(),candidate.words.size()},
-        {candidate.members.data(),candidate.members.size()},candidate.contextual_total,candidate.contextual_ua,
-        limits,spent,cancelled,err))return false;
+    if(!replacement.assign(key,members,total,ua,limits,spent,cancelled,err))return false;
     auto exchange=[](rs_local_contributor_detail::endpoint& a,rs_local_contributor_detail::endpoint& b) noexcept {
       auto words=static_cast<buffer<uint64_t>&&>(a.words);a.words=static_cast<buffer<uint64_t>&&>(b.words);b.words=static_cast<buffer<uint64_t>&&>(words);
       auto members=static_cast<buffer<uint64_t>&&>(a.members);a.members=static_cast<buffer<uint64_t>&&>(b.members);b.members=static_cast<buffer<uint64_t>&&>(members);
       const auto total=a.contextual_total,ua=a.contextual_ua;a.contextual_total=b.contextual_total;a.contextual_ua=b.contextual_ua;
       b.contextual_total=total;b.contextual_ua=ua;
     };
-    exchange(retained[size_t(at)],replacement);if(retained_count<limits_retain())++retained_count;
+    // Admit the complete commit before changing the owned subset. Copies,
+    // comparisons and this control tail all use the caller's numerical meter.
+    if(!work.take(1+uint64_t(append)+uint64_t(better&&at)))return false;
+    exchange(retained[size_t(at)],replacement);if(append)++retained_count;
     if(better&&at)exchange(retained[0],retained[size_t(at)]);
     return true;
   }
   uint64_t limits_retain() const noexcept{return limits.retain;}
 };
+
+bool rs_local_refinement_detail::access::kernel::retain_arrival(uint64_t total,uint64_t ua,
+    rs_context_limits numerical,error& err) noexcept {
+  const auto& members=prepared.data_->tree.members;
+  return arrivals->merge({key.data(),key.size()},{members.data(),members.size()},total,ua,
+    numerical,spent,cancelled,err);
+}
 
 bool rs_local_refinement_detail::access::begin_prepared(rs_local_spr& prepared,
     const rs_local_endpoint_detail::context_profile& profile,const rs_local_prepared_start* starts,size_t count,
@@ -2669,6 +2685,7 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
       rs_local_refinement_limits policy{};policy.kernel=remaining();policy.max_neighborhoods=owner.limits.max_neighborhoods;
       policy.max_spr_escapes=owner.limits.max_spr_escapes;policy.max_trials=remaining_joint_trials;policy.retain=owner.limits.retain>1?2:1;
       owner.current=::new(owner.kernel_storage) kernel{owner.prepared,owner.profile,policy,owner.control,record};
+      owner.current->arrivals=&owner;
       owner.current->key_limit=1024;
       owner.current->canonical_keys=true;
       if(!checked_mul(owner.key_words,owner.limits.retain,owner.current->finish_extra)||
@@ -2687,8 +2704,6 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
     cancelled|=current.cancelled;report.node_class_cells=current.report.node_class_cells;
     report.edge_class_cells=current.report.edge_class_cells;report.tiles=current.report.tiles;
     if(!advanced)return false;
-    for(uint64_t i=0;i<current.count;++i)
-      if(!owner.merge(current.saved[size_t(i)],limits,used,cancelled,err))return false;
     record.selected_endpoints=current.count;
     record.endpoint_total=current.saved[0].contextual_total;record.endpoint_ua=current.saved[0].contextual_ua;
     record.outcome=current.complete?rs_local_refinement_outcome::complete:rs_local_refinement_outcome::retained_incomplete;
@@ -2718,8 +2733,6 @@ bool rs_local_refinement_detail::access::export_prepared(prepared_search& owner,
   result.attempted_=true;bool cancelled{};meter work{limits,report.work,cancelled,err};
   const bool done=[&]() noexcept {
     if(!work.take())return false;
-    if(owner.current&&owner.current->initialized)for(uint64_t i=0;i<owner.current->count;++i)
-      if(!owner.merge(owner.current->saved[size_t(i)],limits,report.work,cancelled,err))return false;
     if(!owner.retained_count)return fail(err,errc::invalid_graph,0,"prepared refinement has no complete exact endpoint");
     if(!result.prepare(owner.retained_count,err))return false;
     for(uint64_t i=0;i<owner.retained_count;++i){const auto& candidate=owner.retained[size_t(i)];
