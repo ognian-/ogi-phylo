@@ -1,5 +1,21 @@
 # ogi-phylo campaign results
 
+<!-- C344-App376-progress:begin -->
+## C344 / App376 — Prepared multistart descent and a broader retained language
+
+First new substantial four-track delivery in C344–353 / App376–385. The actual ledger owns completion credit.
+
+Prepared exact local refinement owns a carrier/part/protection context across up to eight explicit starts and complete-neighborhood quanta, retains a bounded union up to16 structural alternatives and publishes through one staged merge with fresh whole checks and strict TOTAL adoption. Explicit bounds allow512 neighborhoods and128 SPR escapes; partial numerical scans remain terminal and incomplete prefixes stay honest. Open sessions fence incompatible operations; history persists without archiving live planes.
+
+Actual startmat work exposed and repaired an overlarge staging reservation and inconsistent first/later-start basis numbering. Certified binary carriers now receive proved locate bounds with generic fallback; admission occurs before numerical work, and prepared start restores the immutable common basis. Focused changed-behavior and old one-shot/staging checks pass with independent data review. Old failures, saved states and their costs remain preserved. Larger/hierarchical parts, repartition/scaffold/cross-boundary search and full RS/non-ML parity remain unfinished.
+
+Affected Release and risk-triggered ASan/nonrecovering UBSan checks pass, including only the affected checks after actual narrow repairs. Independent technical and scientific data reviews accept the results; failed source/ELFs/raw evidence remains preserved. Accumulated new-batch checkpoints after five and ten remain pending.
+
+The startmat workflow completes matched prepared cold/warm searches, a same-owner query over the expanded175500-word retained language, and two real normal fresh-process restores. All16 actual artifact pairs are literal; every saved scientific checkpoint has fresh original-observation and separately executed four-state qualification. Best TOTAL59879/UA2 remains gap180 to59699, with no new whole adoption. Normal restore retains W471889541592/P598583853067 and drains every owner/provider/process. The language closes with remaining allowance; this is neither unrestricted optimality nor budget exhaustion.
+
+[Campaign account](../ckit/CAMPAIGN-344.md); [technical verification](../ogi-phylo-results/campaign344-larch376.k49pczfx/focused-verification-final.json); [compound review](../ogi-phylo-results/campaign344-larch376.k49pczfx/Science376-V3-compound-actual-review.md); [normal restore review](../ogi-phylo-results/campaign344-larch376.k49pczfx/Science376-V3-normal-restore-actual-review.md); [actual ledger](../ogi-phylo-results/ten344-state.json). Full C, decoupled grammar migration, full RS/non-ML parity and release qualification remain unfinished. No successor is selected here.
+<!-- C344-App376-progress:end -->
+
 <!-- C343-App375-progress:begin -->
 ## C343 / App375 — Genuine local starts, useful retention and verified 59879
 
