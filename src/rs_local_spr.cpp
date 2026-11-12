@@ -2618,6 +2618,7 @@ bool rs_local_refinement_detail::access::begin_prepared(rs_local_spr& prepared,
     if(!work.take()||!checked_mul(s.tree.nodes.size(),2,owner->key_words)||
         !owner->basis_key.reserve(size_t(owner->key_words),err)||
         !rs_spr_detail::snapshot(s.tree,none,none,owner->basis,control,work)||
+        !s.adopt(owner->basis,rs_local_spr_limits{.kernel=limits.kernel},work)||
         !s.key_into(owner->basis_key,control,work,true))return false;
     uint64_t all_keys{};if(!checked_mul(owner->key_words,count,all_keys)||all_keys>__SIZE_MAX__)
       return fail(err,errc::overflow,count,"prepared refinement start keys overflow");
