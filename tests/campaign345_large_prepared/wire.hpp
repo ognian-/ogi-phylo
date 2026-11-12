@@ -87,12 +87,12 @@ inline layout parse(const bytes& b,uint64_t initial_plan=2,uint64_t band_min=101
   for(unsigned i=0;i<l.refinement_cells;++i)l.refinement[i]=old::u64(b,section.offset+8*i);
   if(rv==1)l.refinement[84]=l.refinement[26];
   uint64_t cells=l.refinement_cells,choices{},endpoint{},extent{},joint{};
-  // Tag2 uses its declared saved trial ceiling. Only tag1 inherits the closed
-  // legacy hard joint ceiling; no different preset's geometry is inferred.
+  // Global paid history is separate from the saved local admission ceiling.
+  // A zero/lower local ceiling remains a legal read-only archive state.
   if(!old::multiply64(r(l,81),4,choices)||!old::multiply64(r(l,82),4,endpoint)||
       !old::add64(cells,r(l,80),cells)||!old::add64(cells,choices,cells)||!old::add64(cells,endpoint,cells)||
       !old::add64(cells,r(l,83),cells)||!old::add64(cells,r(l,84),cells)||!old::multiply64(cells,8,extent)||extent!=section.size||
-      !old::add64(r(l,3),r(l,36),joint)||!old::add64(joint,r(l,91),joint)||(l.tag==1&&joint>12672320)||joint>e(l,25)||
+      !old::add64(r(l,3),r(l,36),joint)||!old::add64(joint,r(l,91),joint)||joint>12672320||
       !prepared_laws(l,initial_plan))return l;
   l.banks=section.offset+8*l.refinement_cells;
   // Historical old one-shot banks are preserved verbatim. Their independent
