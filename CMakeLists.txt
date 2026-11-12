@@ -1888,3 +1888,13 @@ endif()
 # Reviewed V3 compound client; V1/V2 remain frozen as historical evidence.
 # Execution needs Root's explicit schedule, budgets and native reservation.
 include(tests/science376/proposed-CMake-v3.cmake)
+
+# Independent C345/App377 literal large-profile ownership and refresh original.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  add_executable(test_campaign345_large_native tests/campaign345_large_prepared/native.cpp)
+  target_include_directories(test_campaign345_large_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+  target_link_libraries(test_campaign345_large_native PRIVATE ogi_phylo)
+  target_compile_options(test_campaign345_large_native PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  add_test(NAME campaign345_large_native COMMAND test_campaign345_large_native)
+  set_tests_properties(campaign345_large_native PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+endif()
