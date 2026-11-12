@@ -1,5 +1,23 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C345-App377-progress:begin -->
+## C345 / App377 — Logical preprocessing and large hierarchical retained search
+
+The explicit large owned-local profile supports301–1300-member acquisition and hierarchical proper parts with checked full-carrier geometry, separate2T cumulative W/P and unchanged600b per-operation bounds. Its large wire identity carries paid costs while new-domain trial/RNG histories stay explicitly cold. Existing immutable-payload ownership replaces duplicate prepared global/local/publication copies.
+
+Actual full-pattern startmat search uses a proper505 parent and nested292 child. The initial matched CURRENT/mixed search gains3 whole points; later sustained parent/nested work adds retained alternatives and exercises work- and trial-limited independent starts honestly. Final49 values are owned and reloadable. Publication retires numerical preparation; compatible cross-publication reuse and explicit history-preserving trial continuation remain open, alongside changed-domain/scaffold/cross-boundary work and full RS/non-ML parity.
+
+Affected Release and focused ASan/nonrecovering UBSan checks pass, plus the Core ownership/currentness TSan parent with workers1/4. Actual failing source/ELFs/raw remain preserved; repairs and affected-only retries are distinguished from retained passes. Capacity UBSan covers the admitted256-unit boundary; full overflow/preflight passed earlier Release/manual ASan. No large sanitizer dataset or generated-ASM sanitizer claim. Accumulated new-batch ASan/UBSan checkpoints after five and ten remain pending.
+
+Best native TOTAL59876/UA2 is gain3 this campaign and gap177 to59699. All33039 names,29903 sites,14966 weighted patterns and987965217 masks remain in scope. Two continuation arms and separate real normal restores pass fresh observation/separate four-state qualification,16 literal artifact pairs, owned retirement and complete drain. Final saved W1063501578648/P676194071265 retains every paid prefix; old/shared physical history is counted once.
+
+Parent independent search stops on work; nested independent search reaches the saved12672320 joint trial ceiling with W/P headroom. Current/perturbed starts reach SPR plateaus. No whole adoption follows the initial gain. The old56-word query at revision17 is historical; the final49-value bank at revision45 is not queried here and has no current-language/global optimum claim.
+
+Second substantial four-track delivery in C344–353/App376–385; actual completion credit follows the ledger and closing audit. User changes and history remain preserved; local commits only, no push. Full C, broader grammar migration, full RS/non-ML parity and production/release qualification remain unfinished. No successor is selected in this account.
+
+[Campaign account](../ckit/CAMPAIGN-345.md); [verification](../ogi-phylo-results/campaign345-larch377.ews_z_vz/focused-verification-final.json); [continuation review](../ogi-phylo-results/campaign345-larch377.ews_z_vz/Science377-recovery3-continuation-actual-review.md); [normal restore review](../ogi-phylo-results/campaign345-larch377.ews_z_vz/Science377-recovery3-normal-restore-actual-review.md); [actual ledger](../ogi-phylo-results/ten344-state.json).
+<!-- C345-App377-progress:end -->
+
 <!-- C344-App376-progress:begin -->
 ## C344 / App376 — Prepared multistart descent and a broader retained language
 
