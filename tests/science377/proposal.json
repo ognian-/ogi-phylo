@@ -1,0 +1,5297 @@
+{
+  "status": "AUTHOR_SOURCE_PROPOSAL_ONLY_NO_EXECUTION_AUTHORIZATION",
+  "scope": "SCIENCE377_LARGE_STAGE",
+  "W_limit": 1950000000000,
+  "P_limit": 1950000000000,
+  "acquisition_seed": 377037001,
+  "max_loci": 1,
+  "normal_restore_P_reserve": 200000000000,
+  "request": {
+    "mode": "experiment",
+    "W_spent": 471889541592,
+    "P_spent": 598583853067,
+    "kernel_work": 600000000000,
+    "initialization_W_cap": 28110458408,
+    "import_P_cap": 100000000000,
+    "checkpoint_P_cap": 100000000000,
+    "clade_work_cap": 600000000000,
+    "input_caps": [
+      1073741824,
+      4294967296,
+      8589934592,
+      1073741824
+    ],
+    "expected_TOTAL": 59879,
+    "expected_UA": 2,
+    "operations": [
+      {
+        "kind": "prepared",
+        "target": 0,
+        "close": "discard",
+        "work": 300000000000,
+        "neighborhoods": 16,
+        "spr": 4,
+        "retain": 16,
+        "publish_work": 300000000000,
+        "fences": false,
+        "starts": [
+          {
+            "kind": "current",
+            "seed": 0,
+            "depth": 0
+          }
+        ],
+        "advances": [
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          }
+        ]
+      },
+      {
+        "kind": "prepared",
+        "target": 0,
+        "close": "publish",
+        "work": 300000000000,
+        "neighborhoods": 16,
+        "spr": 4,
+        "retain": 16,
+        "publish_work": 300000000000,
+        "fences": false,
+        "starts": [
+          {
+            "kind": "current",
+            "seed": 0,
+            "depth": 0
+          },
+          {
+            "kind": "perturbed",
+            "seed": 376037064,
+            "depth": 64
+          },
+          {
+            "kind": "independent",
+            "seed": 377037101,
+            "depth": 0
+          }
+        ],
+        "advances": [
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          }
+        ]
+      },
+      {
+        "kind": "query",
+        "work": 250000000000,
+        "prefixes": 512
+      },
+      {
+        "kind": "prepared",
+        "target": 0,
+        "close": "publish",
+        "work": 300000000000,
+        "neighborhoods": 64,
+        "spr": 16,
+        "retain": 16,
+        "publish_work": 300000000000,
+        "fences": false,
+        "starts": [
+          {
+            "kind": "current",
+            "seed": 0,
+            "depth": 0
+          },
+          {
+            "kind": "perturbed",
+            "seed": 376037064,
+            "depth": 64
+          },
+          {
+            "kind": "independent",
+            "seed": 377037101,
+            "depth": 0
+          }
+        ],
+        "advances": [
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          }
+        ]
+      },
+      {
+        "kind": "prepared",
+        "target": 1,
+        "close": "publish",
+        "work": 300000000000,
+        "neighborhoods": 64,
+        "spr": 16,
+        "retain": 16,
+        "publish_work": 300000000000,
+        "fences": false,
+        "starts": [
+          {
+            "kind": "current",
+            "seed": 0,
+            "depth": 0
+          },
+          {
+            "kind": "perturbed",
+            "seed": 376037064,
+            "depth": 64
+          },
+          {
+            "kind": "independent",
+            "seed": 377037101,
+            "depth": 0
+          }
+        ],
+        "advances": [
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 0,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 1,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          },
+          {
+            "start": 2,
+            "neighborhoods": 1,
+            "work": 300000000000
+          }
+        ]
+      }
+    ]
+  },
+  "window": "Root must explicitly declare a new fixed UTC window; none inferred",
+  "required_grant_keys": [
+    "authorized_by",
+    "scope",
+    "mode",
+    "root",
+    "source_first",
+    "W_limit",
+    "P_limit",
+    "acquisition_seed",
+    "max_loci",
+    "normal_restore_P_reserve",
+    "request",
+    "parents",
+    "old_parent_archive",
+    "old_parent_pb",
+    "previous_campaign_result",
+    "adapter",
+    "compile_record",
+    "link_record",
+    "original_manifest",
+    "window_start_utc",
+    "window_seconds",
+    "role_caps",
+    "previous_stage when restore"
+  ],
+  "max_new_declared_search_W": 1450000000000,
+  "old_owner_W_spent": 471889541592,
+  "old_owner_P_spent": 598583853067,
+  "old_all_native_physical_W_once": 567127095663,
+  "old_all_native_physical_P_once": 693142881633,
+  "per_operation_maximum": 600000000000,
+  "normal_restore": "Root creates a second stage after actual qualified experiment: mode restore; no operations; carried W/P and expected TOTAL/UA must equal actual experiment CP; same fixed window/limits/seed, parents actual respective-arm CPs, previous_stage pins actual result. import_P_cap ignored; checkpoint_P_cap covers both actual restore operation and its fresh final CP separately."
+}

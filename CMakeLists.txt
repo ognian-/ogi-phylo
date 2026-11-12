@@ -1898,3 +1898,9 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   add_test(NAME campaign345_large_native COMMAND test_campaign345_large_native)
   set_tests_properties(campaign345_large_native PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
 endif()
+
+# Explicit Root-only large full-pattern scientific client; no default execution.
+if(OGI_PHYLO_BUILD_LARCH3)
+  add_executable(science377_adapter EXCLUDE_FROM_ALL tests/science377/adapter377.cpp)
+  target_link_libraries(science377_adapter PRIVATE ogi_larch3)
+endif()
