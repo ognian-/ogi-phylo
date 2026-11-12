@@ -155,6 +155,27 @@ base-field expression. Old one-shot attempts remain separate. Prepared admission
 respects the smaller of12672320 and the saved local trial ceiling. Existing spent
 costs and old histories remain intact.
 
+The saved local ceiling is `policy.search.local.max_trials`, available through
+`rs_local_domain::inspect_policy(policy, geometry, error)` or workspace
+`inspect_rs_local_domain_policy(handle, policy, geometry, error)`. Inspect the
+restored policy before admission; a fresh request cannot enlarge this value.
+On the wire it is **cell25 of section4, the acquisition epoch payload**:
+zero-based epoch array `e[24]`, byte offset192 within that section, encoded u64
+little-endian. This coordinate is identical in epoch versions1 and2; moderate
+epoch-v2's extra experiment/batch cells occur later. It is a saved policy ceiling,
+distinct from epoch cell9 (`moves`, the acquired-locus trial total), refinement
+base cell3 (A+P usage), and the old one-shot refinement policy's own trial field.
+Prepared remaining trial allowance is
+`min(12672320, e[24]) - joint_trials`, when the carried usage fits that ceiling.
+
+For an outer-v3 checkpoint, the epoch starts after its392-byte magic/header
+prefix and sections1–3. If L1,L2,L3 are the section byte lengths in outer header
+cells32–34, the local ceiling's file offset is
+`392 + L1 + L2 + L3 + 192`. The
+[outer framing table](RS-LOCAL-ARCHIVE-V3.md#framing-and-compatibility) describes
+those length fields; max_trials is in the epoch section, not an outer header
+ceiling. Read it only as part of a fully framed, validated checkpoint.
+
 Live and closing `rs_local_prepared_metrics` work, phase, copy and numerical
 counters are session totals, including earlier quanta. After closure, a fresh
 inspection has no live numerical state; its `summary` contains completed history.

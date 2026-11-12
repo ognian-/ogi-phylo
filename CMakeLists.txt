@@ -1879,3 +1879,8 @@ endif()
 
 # Explicit Root-only generated-start full-data client; no default execution.
 include(tests/science375/proposed-CMake.cmake)
+
+# Root-installed, independently reviewed App376 originals after all-four source-first.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app376_prepared/proposed-CMake.cmake)
+endif()
