@@ -308,7 +308,7 @@ template<class State> header describe(const State& value,const rs_checkpoint_met
     rs_checkpoint_budgets transient,memory_budget& io,const rs_chart_persistence_limits& limits) noexcept {
   header h{};h.normalization=uint64_t(value.carrier().metrics().normalization);
   const auto& r=value.refinement;
-  if(r.fork_present||r.bound||r.summary.attempts||(r.trials_known&&r.acquisition_trials!=value.cursor.moves)){
+  if(r.fork_present||r.bound||r.summary.attempts||r.prepared.attempts||(r.trials_known&&r.acquisition_trials!=value.cursor.moves)){
     h.version=refinement_version;h.sections=section_count;}
   const auto& observed=value.carrier().observations();h.leaves=observed.leaf_count();h.sites=observed.site_count();h.classes=observed.class_count();
   h.score=native.source_score.score;h.ua=native.source_score.ua_score;
@@ -596,6 +596,7 @@ bool rs_local_domain::checkpoint(const char* path,rs_checkpoint_budgets native,m
   report={};
   if(!data_||!data_->carrier().usable()||!data_->verification.completed)
     return fail(err,errc::invalid_graph,0,"local archive needs a ready verified local owner");
+  if(data_->prepared)return fail(err,errc::invalid_graph,0,"local archive requires publishing or discarding the open prepared session");
   if(!valid_path(path,err)||!rs_local_domain_access::valid_budgets(data_->budgets,data_->output,err)||
      !private_roles(data_->budgets,native,io,err))return false;
   report.attempted=true;

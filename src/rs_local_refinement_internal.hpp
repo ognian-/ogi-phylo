@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/rs_local_refinement.hpp>
+#include <ogi_phylo/rs_local_prepared_refinement.hpp>
 #include "rs_local_contributor_epoch.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
@@ -12,6 +13,7 @@ struct refinement_state {
   uint64_t legacy_attempts{};
   rs_local_fork_record fork{};rs_local_refinement_limits policy{};
   rs_local_refinement_summary summary{};
+  rs_local_prepared_summary prepared{};
   buffer<uint64_t> members,seed_key,endpoint_key;
   buffer<rs_conditional_chart_choice> seed_word,endpoint_word;
   explicit refinement_state(memory_budget& m) noexcept

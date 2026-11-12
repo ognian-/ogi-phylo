@@ -2363,6 +2363,11 @@ struct local_domain_operation {object_query query;local_domain_policy policy;con
 constexpr atom local_fork_keyword{atom_kind::literal,{"rs_local_domain_fork",sizeof("rs_local_domain_fork")-1}};
 constexpr atom local_refine_keyword{atom_kind::literal,{"rs_local_domain_refine",sizeof("rs_local_domain_refine")-1}};
 constexpr atom local_refine_status_keyword{atom_kind::literal,{"rs_local_domain_refine_status",sizeof("rs_local_domain_refine_status")-1}};
+constexpr atom local_prepare_keyword{atom_kind::literal,{"rs_local_prepare",sizeof("rs_local_prepare")-1}};
+constexpr atom local_refine_next_keyword{atom_kind::literal,{"rs_local_refine_next",sizeof("rs_local_refine_next")-1}};
+constexpr atom local_refine_publish_keyword{atom_kind::literal,{"rs_local_refine_publish",sizeof("rs_local_refine_publish")-1}};
+constexpr atom local_refine_discard_keyword{atom_kind::literal,{"rs_local_refine_discard",sizeof("rs_local_refine_discard")-1}};
+constexpr atom local_refine_prepared_status_keyword{atom_kind::literal,{"rs_local_refine_prepared_status",sizeof("rs_local_refine_prepared_status")-1}};
 constexpr atom local_fork_shape[]{local_fork_keyword,opening,
   {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},2,1},comma,
   {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,
@@ -2373,17 +2378,43 @@ constexpr atom local_refine_shape[]{local_refine_keyword,opening,
   {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
   {atom_kind::native_terminal,{},{},1,6},closing};
 constexpr atom local_refine_status_shape[]{local_refine_status_keyword,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr atom local_prepare_shape[]{local_prepare_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},2,3},comma,
+  {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
+  {atom_kind::native_terminal,{},{},1,6},comma,{atom_kind::native_terminal,{},{},1,7},closing};
+constexpr atom local_refine_next_shape[]{local_refine_next_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},closing};
+constexpr atom local_refine_publish_shape[]{local_refine_publish_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},closing};
+constexpr atom local_refine_discard_shape[]{local_refine_discard_keyword,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr atom local_refine_prepared_status_shape[]{local_refine_prepared_status_keyword,opening,{atom_kind::native_terminal,{},{},0,0},closing};
 constexpr production local_refinement_productions[]{
   {1,uint64_t{1}<<(stats_kind-1),local_fork_shape,sizeof(local_fork_shape)/sizeof(*local_fork_shape)},
   {2,uint64_t{1}<<(stats_kind-1),local_refine_shape,sizeof(local_refine_shape)/sizeof(*local_refine_shape)},
-  {3,uint64_t{1}<<(stats_kind-1),local_refine_status_shape,sizeof(local_refine_status_shape)/sizeof(*local_refine_status_shape)}};
+  {3,uint64_t{1}<<(stats_kind-1),local_refine_status_shape,sizeof(local_refine_status_shape)/sizeof(*local_refine_status_shape)},
+  {4,uint64_t{1}<<(stats_kind-1),local_prepare_shape,sizeof(local_prepare_shape)/sizeof(*local_prepare_shape)},
+  {5,uint64_t{1}<<(stats_kind-1),local_refine_next_shape,sizeof(local_refine_next_shape)/sizeof(*local_refine_next_shape)},
+  {6,uint64_t{1}<<(stats_kind-1),local_refine_publish_shape,sizeof(local_refine_publish_shape)/sizeof(*local_refine_publish_shape)},
+  {7,uint64_t{1}<<(stats_kind-1),local_refine_discard_shape,sizeof(local_refine_discard_shape)/sizeof(*local_refine_discard_shape)},
+  {8,uint64_t{1}<<(stats_kind-1),local_refine_prepared_status_shape,sizeof(local_refine_prepared_status_shape)/sizeof(*local_refine_prepared_status_shape)}};
 constexpr production local_refinement_prefixes[]{
-  {1,0,&local_fork_keyword,1},{2,0,&local_refine_keyword,1},{3,0,&local_refine_status_keyword,1}};
-constexpr syntax_description local_refinement_keywords{local_refinement_prefixes,3,false};
+  {1,0,&local_fork_keyword,1},{2,0,&local_refine_keyword,1},{3,0,&local_refine_status_keyword,1},
+  {4,0,&local_prepare_keyword,1},{5,0,&local_refine_next_keyword,1},{6,0,&local_refine_publish_keyword,1},
+  {7,0,&local_refine_discard_keyword,1},{8,0,&local_refine_prepared_status_keyword,1}};
+constexpr syntax_description local_refinement_keywords{local_refinement_prefixes,8,false};
 constexpr local_domain_operation local_refinement_operations[]{
   {object_query::rs_local_domain_fork,{1,4,1},"rs_local_domain_fork","expected rs_local_domain_fork(NAME, \"PARENT\", ADDED_W, INHERITED_TRIALS, EXTRA_W, EXTRA_P)"},
   {object_query::rs_local_domain_refine,{1,5,1},"rs_local_domain_refine","expected rs_local_domain_refine(NAME, EXPECTED_REVISION, PORT, \"CHOICE\", NEIGHBORHOODS, SPR_ESCAPES, WORK)"},
-  {object_query::rs_local_domain_refine_status,{1,0,0},"rs_local_domain_refine_status","expected rs_local_domain_refine_status(NAME)"}};
+  {object_query::rs_local_domain_refine_status,{1,0,0},"rs_local_domain_refine_status","expected rs_local_domain_refine_status(NAME)"},
+  {object_query::rs_local_prepare,{1,6,1},"rs_local_prepare","expected rs_local_prepare(NAME, REV, PORT, \"STARTS\", NEIGHBORHOODS, SPR_SCANS, RETAIN, WORK)"},
+  {object_query::rs_local_refine_next,{1,3,0},"rs_local_refine_next","expected rs_local_refine_next(NAME, REV, NEIGHBORHOODS, WORK)"},
+  {object_query::rs_local_refine_publish,{1,2,0},"rs_local_refine_publish","expected rs_local_refine_publish(NAME, REV, WORK)"},
+  {object_query::rs_local_refine_discard,{1,0,0},"rs_local_refine_discard","expected rs_local_refine_discard(NAME)"},
+  {object_query::rs_local_refine_prepared_status,{1,0,0},"rs_local_refine_prepared_status","expected rs_local_refine_prepared_status(NAME)"}};
+static_assert(sizeof(local_prepare_shape)/sizeof(*local_prepare_shape)<=max_atoms&&8<=max_captures&&8<=max_alternatives);
 constexpr local_domain_operation local_domain_operations[]{
   {object_query::rs_local_domain_begin,{2,7,0},"rs_local_domain_begin","expected rs_local_domain_begin(NAME, BUILDER, SEED, LOCI, STARTS, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)"},
   {object_query::rs_local_domain_advance,{1,1,0},"rs_local_domain_advance","expected rs_local_domain_advance(NAME, LOCI)"},
@@ -2536,22 +2567,22 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
 }
 
 bool local_domain_query(object_query q) noexcept {
-  return q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_domain_refine_status;
+  return q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_refine_prepared_status;
 }
 local_domain_policy local_domain_command_policy(object_query q) noexcept {
-  if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_domain_refine_status)
+  if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].policy;
   if(q==object_query::rs_local_domain_experiment)return {1,7,2};
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].policy:local_domain_policy{};
 }
 const char* local_domain_command_name(object_query q) noexcept {
-  if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_domain_refine_status)
+  if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].name;
   if(q==object_query::rs_local_domain_experiment)return "rs_local_domain_experiment";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].name:"invalid_local_domain_command";
 }
 const char* local_domain_command_signature(object_query q) noexcept {
-  if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_domain_refine_status)
+  if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].signature;
   if(q==object_query::rs_local_domain_experiment)return "expected rs_local_domain_experiment(NAME, \"PB\", \"PLAN\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].signature:"invalid local domain command";
@@ -2563,7 +2594,7 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
   const token_stream words{&lexical,count,token_at};syntax_matches prefixes{};
   const auto refinement_status=match(local_refinement_keywords,words,0,count,prefixes);
   if(refinement_status==status::matched){
-    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>3)return status::invalid;
+    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>8)return status::invalid;
     const auto which=size_t(prefixes.matches[0].id-1);const auto& op=local_refinement_operations[which];
     out={};out.query=op.query;out.problem=context.subject().source;
     original_arguments arguments{};const auto composed=compose_original_arguments(context,begin,end,arguments);
@@ -2579,8 +2610,9 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
       if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;}
     out.names=p.names;out.numbers=p.numbers;out.strings=p.strings;out.name_ranges[0]=arguments.ranges[0];
     if(which==0){out.literal=arguments.ranges[1];for(size_t i=0;i<4;++i)out.expressions[i]=arguments.ranges[i+2];}
-    else if(which==1){out.literal=arguments.ranges[3];out.expressions[0]=arguments.ranges[1];out.expressions[1]=arguments.ranges[2];
-      for(size_t i=2;i<5;++i)out.expressions[i]=arguments.ranges[i+2];}
+    else if(which==1||which==3){out.literal=arguments.ranges[3];out.expressions[0]=arguments.ranges[1];out.expressions[1]=arguments.ranges[2];
+      for(size_t i=2;i<p.numbers;++i)out.expressions[i]=arguments.ranges[i+2];}
+    else for(size_t i=0;i<p.numbers;++i)out.expressions[i]=arguments.ranges[i+1];
     return status::matched;
   }
   if(refinement_status!=status::no_match)return refinement_status;
@@ -4264,6 +4296,11 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_local_domain_fork:
     case object_query::rs_local_domain_refine:
     case object_query::rs_local_domain_refine_status:
+    case object_query::rs_local_prepare:
+    case object_query::rs_local_refine_next:
+    case object_query::rs_local_refine_publish:
+    case object_query::rs_local_refine_discard:
+    case object_query::rs_local_refine_prepared_status:
       return local_domain_command_signature(query);
     case object_query::rs_part_bank_carrier:return "expected rs_part_bank_carrier(OUT, BANK)";
     case object_query::rs_spr_begin:return "expected rs_spr_begin(SESSION, CARRIER, CUT_BATCH)";

@@ -105,6 +105,7 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
   report={};err={};
   if(!data_||!generation_)return fail(err,errc::invalid_graph,0,"refinement needs a current owner"),report.summary.last.outcome;
   auto& s=*data_;auto& history=s.refinement;
+  if(s.prepared)return fail(err,errc::invalid_graph,0,"refinement requires closing the open prepared session"),rs_local_refinement_outcome::unavailable;
   const auto expose=[&]() noexcept {rs_local_domain_access::refresh(s);report.domain=s.progress;report.summary=history.summary;report.retained=s.verification.completed;};
   expose();
   if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision){

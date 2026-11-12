@@ -9,5 +9,5 @@ struct epoch;
 // No provider/owner/view survives this synchronous call.
 bool staging_headroom(const rs_fold&,const values&,const epoch&,
     uint64_t selected_members,uint64_t protected_cuts,memory_budget& scratch,
-    rs_context_limits,uint64_t& reserve,metrics& report,error&) noexcept;
+    rs_context_limits,uint64_t& reserve,metrics& report,error&,uint64_t endpoint_count=2) noexcept;
 } // namespace ogi_phylo::rs_local_contributor_detail

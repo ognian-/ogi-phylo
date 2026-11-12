@@ -86,6 +86,7 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
     return rs_scaffold_outcome::unavailable;
   }
   auto& s=*data_;
+  if(s.prepared){fail(err,errc::invalid_graph,0,"local query requires closing the open prepared session");return rs_scaffold_outcome::unavailable;}
   const auto expose=[&]() noexcept {rs_local_domain_access::refresh(s);report.domain=s.progress;
     report.summary=s.queries.summary;report.retained=s.verification.completed;};
   expose();

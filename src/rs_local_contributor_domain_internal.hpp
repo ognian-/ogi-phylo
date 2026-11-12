@@ -3,6 +3,7 @@
 #include "rs_local_contributor_epoch.hpp"
 #include "rs_local_contributor_query_internal.hpp"
 #include "rs_local_refinement_internal.hpp"
+#include "rs_local_prepared_internal.hpp"
 #include "rs_locus_trajectory_internal.hpp"
 
 namespace ogi_phylo {
@@ -18,6 +19,7 @@ struct rs_local_domain::state {
   rs_local_locus_metrics details[16]{};
   rs_local_contributor_detail::query_state queries{};
   rs_local_contributor_detail::refinement_state refinement;
+  rs_local_prepared_detail::state* prepared{};
   // The first public persistence attempt binds its explicit transient roles
   // and wire guards. Restore applies saved/current minima permanently; later
   // calls cannot regain a wider role through a fresh argument.
@@ -28,6 +30,7 @@ struct rs_local_domain::state {
     :budgets{b},output{o},model{*b.domain},cursor{*b.controller},refinement{*b.controller}{
     output.native_clade_cancellation={};
   }
+  ~state(){rs_local_prepared_detail::destroy(prepared);}
   const rs_fold& carrier() const noexcept{return carriers[active];}
   rs_fold& carrier() noexcept{return carriers[active];}
 };

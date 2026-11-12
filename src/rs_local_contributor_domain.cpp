@@ -221,6 +221,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
   report={};err={};
   if(!data_||!maximum||maximum>16){fail(err,errc::invalid_graph,maximum,"local domain advance needs a live owner and bounded positive prefix");return report.outcome;}
   auto& s=*data_;const auto entry=s.cursor.rows.size();const auto work_before=s.cursor.acquisition.spent;
+  if(s.prepared){fail(err,errc::invalid_graph,0,"local acquisition requires closing the open prepared session");report=s.progress;return rs_local_spr_outcome::unavailable;}
   using phase=rs_local_attempt_phase;
   auto& attempt=s.progress.attempt;
   const auto begin_attempt=[&]() noexcept {

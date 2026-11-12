@@ -41,7 +41,7 @@ bool port_shape(const port_extent& base,unsigned increment,bool identity,port_ex
 bool describe_shape(const shape& base,const buffer<port_extent>& ports,unsigned increment,bool identity,
     uint64_t nodes,shape& out,meter& work) noexcept {
   out=base;out.partitions=out.contexts=out.annotations=out.side_members=0;
-  if(identity||increment==3)out.outside=nodes>base.outside?nodes:base.outside;
+  if(identity||increment>=3)out.outside=nodes>base.outside?nodes:base.outside;
   for(const auto& old:ports){
     if(!work.take())return false;
     port_extent current{};
@@ -269,11 +269,11 @@ struct copy_observer {
 
 bool staging_headroom(const rs_fold& carrier,const values& model,const epoch& cursor,
     uint64_t selected_members,uint64_t protected_cuts,memory_budget& scratch,
-    rs_context_limits limits,uint64_t& reserve,metrics& report,error& err) noexcept {
+    rs_context_limits limits,uint64_t& reserve,metrics& report,error& err,uint64_t endpoint_count) noexcept {
   report={};reserve=0;
   copy_observer copies{scratch,report,scratch.tracked_copy_bytes()};meter work{limits,report.work,report.cancelled,err};
   if(!work.take(0))return false;
-  if((cursor.policy.experiment!=rs_locus_experiment_kind::legacy&&
+  if(!endpoint_count||endpoint_count>16||(cursor.policy.experiment!=rs_locus_experiment_kind::legacy&&
       cursor.policy.experiment!=rs_locus_experiment_kind::moderate)||selected_members<2||
      selected_members>cursor.policy.whole.max_leaves||&scratch==&model.memory||&scratch==&cursor.memory)
     return fail(err,errc::invalid_graph,0,"local staging admission needs a bounded current owner and private scratch");
@@ -292,8 +292,8 @@ bool staging_headroom(const rs_fold& carrier,const values& model,const epoch& cu
      !rs_local_endpoint_detail::decode_work_bound(source.local_nodes,selected_members,decode,err))return false;
   splice=selected_members;
   if(!add(splice,2,err)||!add(splice,decode,err)||!term(splice,3,source.local_nodes,err)||!add(splice,source.local_volume,err))return false;
-  shape shapes[4]{},identity{};uint64_t validations[4]{},identity_validation{};
-  for(unsigned i=0;i<4;++i)if(!describe_shape(base,ports,i,false,source.nodes,shapes[i],work)||
+  shape shapes[18]{},identity{};uint64_t validations[18]{},identity_validation{};
+  for(unsigned i=0;i<endpoint_count+2;++i)if(!describe_shape(base,ports,i,false,source.nodes,shapes[i],work)||
       !validation_cost(shapes[i],ports,i,false,source,validations[i],work))return false;
   if(!describe_shape(base,ports,0,true,source.nodes,identity,work)||
      !validation_cost(identity,ports,0,true,source,identity_validation,work))return false;
@@ -313,7 +313,7 @@ bool staging_headroom(const rs_fold& carrier,const values& model,const epoch& cu
   if(!add(bound,model.protected_members.size(),err)||!add(bound,model.ports.size(),err)||
      !add(bound,model.partitions.size(),err)||!add(bound,model.contexts.size(),err)||
      !add(bound,model.nodes.size(),err)||!add(bound,model.outside.size(),err)||!add(bound,model.members.size(),err))return false;
-  for(unsigned i=0;i<2;++i){
+  for(unsigned i=0;i<endpoint_count;++i){
     uint64_t projected{},merged{};
     if(!projection_cost(shapes[i],validations[i],identity_validation,source,projected,work)||
        !update_cost(shapes[i],ports,i,false,validations[i],identity_validation,validations[i+1],identity.outside,merged,work)||
@@ -321,9 +321,9 @@ bool staging_headroom(const rs_fold& carrier,const values& model,const epoch& cu
   }
   uint64_t materialized{},projected{},rebased{},compiled{},epoch_work{},control=base.ports;
   if(!materialization_cost(source,decode,fixed_tree,materialized,work)||
-     !projection_cost(shapes[2],validations[2],identity_validation,source,projected,work)||
-     !update_cost(shapes[2],ports,2,true,validations[2],identity_validation,validations[3],identity.outside,rebased,work)||
-     !compile_cost(shapes[3],shapes[0],validations[3],source,compiled,work)||
+     !projection_cost(shapes[endpoint_count],validations[endpoint_count],identity_validation,source,projected,work)||
+     !update_cost(shapes[endpoint_count],ports,unsigned(endpoint_count),true,validations[endpoint_count],identity_validation,validations[endpoint_count+1],identity.outside,rebased,work)||
+     !compile_cost(shapes[endpoint_count+1],shapes[0],validations[endpoint_count+1],source,compiled,work)||
      !epoch_cost(cursor,ports,selected_members,epoch_work,work)||!add(control,1,err)||
      !mul(control,base.ports,control,err)||!mul(control,2,control,err)||!add(control,base.ports,err)||!add(control,2,err)||
      !add(bound,materialized,err)||!add(bound,splice,err)||!add(bound,projected,err)||!add(bound,rebased,err)||

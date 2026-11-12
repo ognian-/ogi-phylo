@@ -64,6 +64,20 @@ template<class Owner> rs_local_domain_budgets budgets(Owner& owner) noexcept {
 template<class Owner> void observe_roles(const Owner& owner,resident_rs_local_domain_report& report) noexcept {
   for(unsigned i=0;i<role_count;++i)if(owner.providers[i])report.budgets[i]=observe(owner.providers[i]->budget);
 }
+bool prepared_basis(rs_local_domain& domain,uint64_t revision,rs_local_prepared_metrics& report,
+    rs_local_query_basis& basis,error& err) noexcept {
+  if(!domain.query_basis(basis,err))return false;
+  if(basis.revision==revision)return true;
+  report.stale=true;
+  return fail(err,errc::invalid_graph,revision,"workspace prepared refinement expected revision is stale");
+}
+template<class Owner> bool observe_prepared(Owner& owner,resident_rs_local_prepared_report& report,error& err) noexcept {
+  error observed{};const bool inspected=owner.value.inspect(report.common.domain,observed);
+  if(!inspected&&err.code==errc::none)err=observed;
+  report.prepared.domain=report.common.domain;observe_roles(owner,report.common);
+  report.common.attempted=report.prepared.attempted;report.common.published=report.prepared.published;
+  report.common.cancelled=report.prepared.cancelled;return inspected;
+}
 struct persistence_observation {
   resident_rs_local_persistence_report& report;memory_budget* providers[5];
   ~persistence_observation(){for(unsigned i=0;i<5;++i)if(providers[i])report.temporary[i]=observe(*providers[i]);}
@@ -472,6 +486,66 @@ rs_local_refinement_outcome workspace::refine_rs_local_domain(rs_local_domain_ha
 }
 bool workspace::inspect_rs_local_refinement(rs_local_domain_handle handle,rs_local_refinement_summary& report,error& err) const noexcept {
   report={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_refinement(report,err);
+}
+bool workspace::begin_rs_local_prepared_refinement(rs_local_domain_handle handle,uint64_t revision,uint64_t root,
+    const rs_local_prepared_start* starts,size_t count,rs_local_prepared_limits limits,
+    resident_rs_local_prepared_report& report,error& err,ogi::stop_token caller) noexcept {
+  report={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  rs_local_query_basis basis{};
+  if(!prepared_basis(local_domain_->value,revision,report.prepared,basis,err)||!admission(0,false,err))return false;
+  report.common.reserved_bytes=reserved_bytes();clamp_kernel(limits.kernel,options_);
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.kernel.cancellation=cancellation.get_token();
+  const bool result=local_domain_->value.begin_prepared_refinement(basis,root,starts,count,limits,
+    report.prepared,err,cancellation.get_token());
+  const bool observed=observe_prepared(*local_domain_,report,err);return result&&observed;
+}
+rs_local_refinement_outcome workspace::advance_rs_local_prepared_refinement(rs_local_domain_handle handle,
+    uint64_t revision,uint64_t neighborhoods,rs_context_limits limits,resident_rs_local_prepared_report& report,
+    error& err,ogi::stop_token caller) noexcept {
+  report={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return rs_local_refinement_outcome::unavailable;
+  rs_local_query_basis basis{};
+  if(!prepared_basis(local_domain_->value,revision,report.prepared,basis,err)||!admission(0,false,err))return rs_local_refinement_outcome::unavailable;
+  report.common.reserved_bytes=reserved_bytes();clamp_kernel(limits,options_);
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();
+  const auto result=local_domain_->value.advance_prepared_refinement(basis,neighborhoods,limits,
+    report.prepared,err,cancellation.get_token());
+  return observe_prepared(*local_domain_,report,err)?result:rs_local_refinement_outcome::unavailable;
+}
+rs_local_refinement_outcome workspace::publish_rs_local_prepared_refinement(rs_local_domain_handle handle,
+    uint64_t revision,rs_context_limits limits,resident_rs_local_prepared_report& report,error& err,
+    ogi::stop_token caller) noexcept {
+  report={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return rs_local_refinement_outcome::unavailable;
+  rs_local_query_basis basis{};
+  if(!prepared_basis(local_domain_->value,revision,report.prepared,basis,err)||!admission(0,false,err))return rs_local_refinement_outcome::unavailable;
+  report.common.reserved_bytes=reserved_bytes();clamp_kernel(limits,options_);
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();
+  const auto result=local_domain_->value.publish_prepared_refinement(basis,limits,report.prepared,err,cancellation.get_token());
+  return observe_prepared(*local_domain_,report,err)?result:rs_local_refinement_outcome::unavailable;
+}
+bool workspace::discard_rs_local_prepared_refinement(rs_local_domain_handle handle,resident_rs_local_prepared_report& report,
+    error& err) noexcept {
+  report={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  report.common.reserved_bytes=reserved_bytes();
+  const bool result=local_domain_->value.discard_prepared_refinement(report.prepared,err);
+  const bool observed=observe_prepared(*local_domain_,report,err);return result&&observed;
+}
+bool workspace::inspect_rs_local_prepared_refinement(rs_local_domain_handle handle,resident_rs_local_prepared_report& report,
+    error& err) const noexcept {
+  report={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  report.common.reserved_bytes=reserved_bytes();
+  const bool result=local_domain_->value.inspect_prepared_refinement(report.prepared,err);
+  const bool observed=observe_prepared(*local_domain_,report,err);return result&&observed;
 }
 bool workspace::fork_rs_local_domain(const char* name,const char* path,rs_local_fork_request request,
     rs_chart_persistence_limits limits,uint64_t& extra_persistence_work,rs_local_domain_handle& result,

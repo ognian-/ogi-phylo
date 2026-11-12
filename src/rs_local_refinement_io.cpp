@@ -4,7 +4,7 @@
 
 namespace ogi_phylo::rs_local_contributor_detail {
 namespace {
-constexpr uint64_t payload_version=2,maximum_work=600000000000ULL,maximum_trials=12672320;
+constexpr uint64_t payload_version=2,prepared_payload_version=3,prepared_fixed_cells=67,maximum_work=600000000000ULL,maximum_trials=12672320;
 constexpr uint64_t allocation_header_bytes=2*sizeof(uint64_t);
 struct metadata {
   bool trials_known{true},fork_present{},bound{};
@@ -12,6 +12,7 @@ struct metadata {
   uint64_t legacy_attempts{};
   rs_local_fork_record fork{};rs_local_refinement_limits policy{};
   rs_local_refinement_summary summary{};
+  rs_local_prepared_summary prepared{};
 };
 uint64_t minimum(uint64_t a,uint64_t b) noexcept {return a<b?a:b;}
 
@@ -65,8 +66,33 @@ template<class S,class D,class F> bool extension_cells(S& s,D& d,F&& f) noexcept
     f(x.duplicate_starts,y.duplicate_starts)&&f(x.seed_evaluations,y.seed_evaluations)&&f(x.required_groups,y.required_groups)&&
     f(x.structural_retention,y.structural_retention);
 }
+template<class S,class D,class F> bool prepared_cells(S& s,D& d,F&& f) noexcept {
+  if(!f(s.attempts,d.attempts)||!f(s.finished,d.finished)||!f(s.failures,d.failures)||!f(s.discards,d.discards)||!f(s.adoptions,d.adoptions)||
+     !f(s.work,d.work)||!f(s.candidates_scored,d.candidates_scored)||!f(s.seed_evaluations,d.seed_evaluations)||
+     !f(s.starts_started,d.starts_started)||!f(s.starts_completed,d.starts_completed)||!f(s.accepted_nni,d.accepted_nni)||
+     !f(s.accepted_spr,d.accepted_spr)||!f(s.retained,d.retained))return false;
+  auto& a=s.last;auto& b=d.last;
+  if(!(f(a.ordinal,b.ordinal)&&f(a.input_revision,b.input_revision)&&f(a.result_revision,b.result_revision)&&
+    f(a.part,b.part)&&f(a.before_work,b.before_work)&&f(a.after_work,b.after_work)&&f(a.work,b.work)&&
+    f(a.before_total,b.before_total)&&f(a.before_ua,b.before_ua)&&f(a.after_total,b.after_total)&&f(a.after_ua,b.after_ua)&&
+    f(a.starts,b.starts)&&f(a.starts_started,b.starts_started)&&f(a.starts_completed,b.starts_completed)&&
+    f(a.candidates_scored,b.candidates_scored)&&f(a.seed_evaluations,b.seed_evaluations)&&
+    f(a.accepted_nni,b.accepted_nni)&&f(a.accepted_spr,b.accepted_spr)&&f(a.retained,b.retained)&&
+    f(a.new_contexts,b.new_contexts)&&f(a.retired_ports,b.retired_ports)&&f(a.retired_contexts,b.retired_contexts)&&
+    f(a.max_neighborhoods,b.max_neighborhoods)&&f(a.max_spr_escapes,b.max_spr_escapes)&&f(a.retain_limit,b.retain_limit)&&
+    f(a.published,b.published)&&f(a.adopted,b.adopted)&&f(a.cancelled,b.cancelled)&&f(a.discarded,b.discarded)&&f(a.error_code,b.error_code)))return false;
+  for(unsigned i=0;i<8;++i)if(!f(a.declared[i].kind,b.declared[i].kind)||
+      !f(a.declared[i].generator_seed,b.declared[i].generator_seed)||!f(a.declared[i].generator_depth,b.declared[i].generator_depth))return false;
+  return true;
+}
+bool empty_prepared(const rs_local_prepared_summary& value) noexcept {
+  rs_local_prepared_summary zero{};bool empty=true;
+  (void)prepared_cells(value,zero,[&](const auto& a,const auto& b) noexcept {if(a!=b)empty=false;return true;});
+  return empty;
+}
 template<class S,class D,class F> bool metadata_cells(S& s,D& d,F&& f) noexcept {
-  return base_metadata_cells(s,d,f)&&extension_cells(s,d,f);
+  return base_metadata_cells(s,d,f)&&extension_cells(s,d,f)&&
+    (empty_prepared(s.prepared)||prepared_cells(s.prepared,d.prepared,f));
 }
 template<class T> bool inspect(const T& source,metadata& out,meter& work) noexcept {
   return metadata_cells(source,out,[&](const auto& a,auto& b) noexcept {
@@ -109,10 +135,54 @@ bool fixed_valid(const metadata& value,const values& model,const epoch& cursor,c
   const auto& s=value.summary;const auto& r=s.last;
   uint64_t joint{},combined_work{};
   if(!work.take())return false;
-  if(!checked_add(s.work,queries.summary.work,combined_work)||combined_work>cursor.acquisition.spent||
+  if(!checked_add(s.work,queries.summary.work,combined_work)||!checked_add(combined_work,value.prepared.work,combined_work)||combined_work>cursor.acquisition.spent||
      !checked_add(value.acquisition_trials,s.candidates_scored,joint)||!checked_add(joint,s.seed_evaluations,joint)||joint>maximum_trials||
      (value.trials_known?value.acquisition_trials<cursor.moves:value.acquisition_trials||s.attempts||value.fork_present))
     return fail(err,errc::invalid_graph,r.ordinal,"refinement cumulative WORK or actual trials are inconsistent");
+  const auto& p=value.prepared;const auto& q=p.last;uint64_t boundaries{},prepared_trials{},prepared_after{},prepared_accepts{},max_accepts{},max_retained{},max_starts{},minimum_prepared_work{};
+  if(!p.attempts){if(!empty_prepared(p))return fail(err,errc::invalid_graph,0,"empty prepared history is not canonical");}
+  else if(!checked_add(p.finished,p.failures,boundaries)||!checked_add(boundaries,p.discards,boundaries)||boundaries!=p.attempts||p.adoptions>p.finished||
+      !checked_add(p.candidates_scored,p.seed_evaluations,prepared_trials)||prepared_trials>value.acquisition_trials||
+      !checked_mul(p.attempts,8,max_starts)||p.starts_started>max_starts||p.starts_completed>p.starts_started||p.seed_evaluations>p.starts_started||
+      !checked_mul(max_starts,512,max_accepts)||!checked_add(p.accepted_nni,p.accepted_spr,prepared_accepts)||prepared_accepts>max_accepts||
+      !checked_mul(p.attempts,16,max_retained)||p.retained>max_retained||
+      !checked_mul(p.attempts,96,minimum_prepared_work)||p.work<minimum_prepared_work||
+      q.ordinal!=p.attempts||!q.input_revision||q.input_revision>q.result_revision||q.result_revision>model.revision||
+      (q.part>=cursor.part_keys.size()&&(q.part!=none||q.published||q.discarded||q.starts_started))||
+      !q.starts||q.starts>8||q.starts_started>q.starts||q.starts_completed>q.starts_started||q.seed_evaluations>q.starts_started||
+      !q.max_neighborhoods||q.max_neighborhoods>512||q.max_spr_escapes>128||!q.retain_limit||q.retain_limit>16||q.retained>q.retain_limit||
+      !value.trials_known||q.work<96||q.work>p.work||p.work>cursor.acquisition.spent||!checked_add(q.before_work,q.work,prepared_after)||prepared_after!=q.after_work||q.after_work>cursor.acquisition.spent||
+      p.work-q.work>q.before_work||q.candidates_scored>p.candidates_scored||q.seed_evaluations>p.seed_evaluations||
+      q.starts_started>p.starts_started||q.starts_completed>p.starts_completed||q.retained>p.retained||
+      q.accepted_nni>p.accepted_nni||q.accepted_spr>p.accepted_spr||q.before_ua>q.before_total||q.after_ua>q.after_total||
+      uint64_t(q.error_code)>uint64_t(errc::invalid_graph)||(q.published||q.discarded)!=(q.error_code==errc::none)||
+      (q.published?(!p.finished||q.cancelled||q.discarded):(q.discarded?(!p.discards||q.cancelled):!p.failures))||
+      (q.published?(!q.retained||!q.seed_evaluations):(q.result_revision!=q.input_revision))||
+      (!q.published&&(q.adopted||q.new_contexts||q.retired_ports||q.retired_contexts))||
+      (q.adopted?(!p.adoptions||q.after_total>=q.before_total):(q.after_total!=q.before_total||q.after_ua!=q.before_ua)))
+    return fail(err,errc::invalid_graph,q.ordinal,"prepared refinement completed history is inconsistent");
+  if(p.attempts){
+    const auto prior=p.attempts-1,prior_starts=p.starts_started-q.starts_started;
+    uint64_t prior_start_bound{},prior_edit_bound{},prior_retained_bound{},last_edit_bound{},last_edits{};
+    if(!checked_mul(prior,8,prior_start_bound)||prior_starts>prior_start_bound||
+       p.starts_completed-q.starts_completed>prior_starts||p.seed_evaluations-q.seed_evaluations>prior_starts||
+       !checked_mul(prior_starts,512,prior_edit_bound)||
+       p.accepted_nni-q.accepted_nni>prior_edit_bound||
+       p.accepted_spr-q.accepted_spr>prior_edit_bound-(p.accepted_nni-q.accepted_nni)||
+       !checked_mul(prior,16,prior_retained_bound)||p.retained-q.retained>prior_retained_bound||
+       !checked_mul(q.starts_started,q.max_neighborhoods,last_edit_bound)||
+       !checked_add(q.accepted_nni,q.accepted_spr,last_edits)||last_edits>last_edit_bound||
+       p.work-q.work<minimum_prepared_work-96)
+      return fail(err,errc::invalid_graph,q.ordinal,"prepared aggregate-minus-LAST history is impossible");
+  }
+  if(p.attempts)for(unsigned i=0;i<8;++i){const auto& declared=q.declared[i];
+    if(i>=q.starts){if(declared.kind!=rs_local_refinement_seed_kind::current||declared.generator_seed||declared.generator_depth)
+      return fail(err,errc::invalid_graph,i,"prepared history has an undeclared start");}
+    else if(declared.kind==rs_local_refinement_seed_kind::current?(declared.generator_seed||declared.generator_depth):
+        declared.kind==rs_local_refinement_seed_kind::independent?bool(declared.generator_depth):
+        declared.kind!=rs_local_refinement_seed_kind::perturbed||!declared.generator_depth||declared.generator_depth>64)
+      return fail(err,errc::invalid_graph,i,"prepared history start declaration is invalid");
+  }
   if(!value.fork_present){
     if(!empty_fork(value.fork))return fail(err,errc::invalid_graph,0,"absent refinement fork has hidden lineage");
   }else{
@@ -403,8 +473,8 @@ struct stream {
   }
 };
 bool prefix(stream& io,metadata& value) noexcept {
-  uint64_t version=payload_version;
-  if(!io.transfer(version)||(version!=1&&version!=payload_version))return io.err.code!=errc::none?false:
+  uint64_t version=value.prepared.attempts?prepared_payload_version:payload_version;
+  if(!io.transfer(version)||(version!=1&&version!=payload_version&&version!=prepared_payload_version))return io.err.code!=errc::none?false:
     fail(io.err,errc::malformed,0,"refinement payload version is unsupported");
   if(!io.io.reading&&!value.bound){
     value.policy.kernel.work.max_work=0;value.policy.kernel.max_classes=0;value.policy.kernel.tile_classes=0;
@@ -416,6 +486,9 @@ bool prefix(stream& io,metadata& value) noexcept {
       return fail(io.err,errc::malformed,0,"legacy refinement payload contains a generated seed kind");
     value.legacy_attempts=value.summary.attempts;
   }else if(!extension_cells(value,value,[&](const auto&,auto& cell) noexcept {return io.transfer(cell);}))return false;
+  if(version==prepared_payload_version&&(!prepared_cells(value.prepared,value.prepared,
+      [&](const auto&,auto& cell) noexcept {return io.transfer(cell);})||!value.prepared.attempts))
+    return io.err.code!=errc::none?false:fail(io.err,errc::malformed,0,"prepared payload requires a nonempty completed history");
   value.policy.kernel.cancellation={};
   if(!value.bound&&(value.policy.kernel.work.max_work||value.policy.kernel.max_classes||value.policy.kernel.tile_classes||
      value.policy.max_neighborhoods||value.policy.max_spr_escapes||value.policy.max_trials||value.policy.retain))
@@ -507,7 +580,7 @@ bool refinement_payload(codec io,refinement_state& value,const values& model,con
   const bool done=[&]() noexcept {
     if(!io.number||!io.complete||(io.reading&&!io.remaining))
       return fail(err,errc::invalid_graph,0,"refinement payload codec is incomplete");
-    if(io.reading&&(value.bound||value.fork_present||value.acquisition_trials||value.legacy_attempts||!empty_summary(value.summary)||!empty_fork(value.fork)||!empty_arrays(value)))
+    if(io.reading&&(value.bound||value.fork_present||value.acquisition_trials||value.legacy_attempts||!empty_summary(value.summary)||!empty_prepared(value.prepared)||!empty_fork(value.fork)||!empty_arrays(value)))
       return fail(err,errc::invalid_graph,0,"refinement payload needs an empty private destination");
     if(io.reading&&io.remaining(io.context)<refinement_legacy_fixed_cells*sizeof(uint64_t))
       return fail(err,errc::malformed,0,"refinement payload fixed prefix is truncated");
@@ -528,10 +601,11 @@ bool refinement_payload(codec io,refinement_state& value,const values& model,con
     if(io.reading){
       // These are private staged stores, each representing an actual state
       // cell. Publication below copies all100 v2 state cells after its gate.
-      if(!work.take(refinement_fixed_cells-1))return false;
+      const auto fixed=refinement_fixed_cells-1+(fields.prepared.attempts?prepared_fixed_cells:0);
+      if(!work.take(fixed))return false;
       (void)metadata_cells(fields,staged,[&](const auto& a,auto& b) noexcept {b=a;cursor.memory.note_copy(sizeof(b));return true;});
       if(!validate_remaining(staged,model,cursor,queries,total,ua,query,limits,report,err)||
-         !work.take(refinement_fixed_cells-1))return false;
+         !work.take(fixed))return false;
       (void)metadata_cells(staged,value,[&](const auto& a,auto& b) noexcept {b=a;cursor.memory.note_copy(sizeof(b));return true;});
       value.members=static_cast<buffer<uint64_t>&&>(staged.members);
       value.seed_word=static_cast<buffer<rs_conditional_chart_choice>&&>(staged.seed_word);

@@ -10,6 +10,7 @@ bool rs_local_domain_access::prepare_contributions(rs_local_domain::state& s,rs_
     const local::collection& endpoints,uint64_t final_reserve,uint64_t terminal,const local::refinement_call_budget* call,
     local::contribution_stage& stage,error& err,ogi::stop_token cancellation) noexcept {
   using phase=rs_local_attempt_phase;
+  if(endpoints.count()>16)return fail(err,errc::invalid_graph,endpoints.count(),"local stage endpoint bound is invalid");
   const auto at=[&](phase p) noexcept {if(!call){s.progress.attempt.phase=p;s.progress.attempt.phase_completed=false;}};
   const auto completed=[&]() noexcept {if(!call)s.progress.attempt.phase_completed=true;};
   const auto limits_for=[&](uint64_t reserve=0) noexcept {

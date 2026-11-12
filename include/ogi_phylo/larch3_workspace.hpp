@@ -277,6 +277,7 @@ struct resident_rs_local_query_report {
   // CONTEXT reservation. It is observed separately, not an added reservation.
 };
 struct resident_rs_local_refinement_report;struct resident_rs_local_fork_report;
+struct resident_rs_local_prepared_report;
 struct resident_rs_local_retirement_report {
   rs_local_domain_handle handle{};
   uint64_t current_root_topologies{},all_root_topologies{},extra_topologies{},root_handles{};
@@ -3621,6 +3622,15 @@ class workspace {
   rs_local_refinement_outcome refine_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t root,
       rs_local_refinement_seed,rs_local_refinement_limits,resident_rs_local_refinement_report&,error&,ogi::stop_token={}) noexcept;
   bool inspect_rs_local_refinement(rs_local_domain_handle,rs_local_refinement_summary&,error&) const noexcept;
+  bool begin_rs_local_prepared_refinement(rs_local_domain_handle,uint64_t expected_revision,uint64_t root,
+      const rs_local_prepared_start*,size_t,rs_local_prepared_limits,resident_rs_local_prepared_report&,
+      error&,ogi::stop_token={}) noexcept;
+  rs_local_refinement_outcome advance_rs_local_prepared_refinement(rs_local_domain_handle,uint64_t expected_revision,
+      uint64_t neighborhoods,rs_context_limits,resident_rs_local_prepared_report&,error&,ogi::stop_token={}) noexcept;
+  rs_local_refinement_outcome publish_rs_local_prepared_refinement(rs_local_domain_handle,uint64_t expected_revision,
+      rs_context_limits,resident_rs_local_prepared_report&,error&,ogi::stop_token={}) noexcept;
+  bool discard_rs_local_prepared_refinement(rs_local_domain_handle,resident_rs_local_prepared_report&,error&) noexcept;
+  bool inspect_rs_local_prepared_refinement(rs_local_domain_handle,resident_rs_local_prepared_report&,error&) const noexcept;
   bool fork_rs_local_domain(const char*,const char*,rs_local_fork_request,rs_chart_persistence_limits,uint64_t&,
       rs_local_domain_handle&,resident_rs_local_fork_report&,error&) noexcept;
   bool inspect_rs_local_domain_locus(rs_local_domain_handle,uint64_t,rs_local_locus_metrics&,error&) const noexcept;

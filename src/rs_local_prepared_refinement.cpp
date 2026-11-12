@@ -1,0 +1,329 @@
+#include "rs_local_contributor_stage.hpp"
+#include "rs_local_contributor_staging.hpp"
+#include "rs_local_refinement_search_internal.hpp"
+#include "rs_local_prepared_internal.hpp"
+
+namespace ogi_phylo::rs_local_prepared_detail {
+namespace local=rs_local_contributor_detail;
+namespace numerical=rs_local_refinement_detail;
+struct state {
+  memory_budget& memory;
+  rs_local_query_basis basis{};
+  uint64_t root{},cut{},entry_work{},whole_work{},publication_reserve{};
+  uint64_t copies[8]{};
+  rs_local_prepared_limits policy{};
+  rs_local_prepared_record record{};
+  rs_local_prepared_metrics progress{};
+  rs_context context;
+  rs_local_endpoint_detail::context_profile profile;
+  rs_local_spr problem;
+  numerical::prepared_search* search{};
+  explicit state(rs_local_domain_budgets b) noexcept:memory{*b.controller},profile{*b.context}{}
+  ~state(){numerical::access::destroy_prepared(search);}
+};
+void destroy(state*& p) noexcept {
+  if(!p)return;
+  auto& memory=p->memory;p->~state();memory.deallocate(p);p=nullptr;
+}
+} // namespace ogi_phylo::rs_local_prepared_detail
+
+namespace ogi_phylo {
+namespace {
+namespace local=rs_local_contributor_detail;
+namespace prepared=rs_local_prepared_detail;
+namespace numerical=rs_local_refinement_detail;
+using control=rs_conditional_chart_detail::configuration_access;
+uint64_t minimum(uint64_t a,uint64_t b) noexcept{return a<b?a:b;}
+void clear_fold(rs_fold& fold) noexcept{fold.~rs_fold();::new(static_cast<void*>(&fold)) rs_fold{};}
+template<class S> rs_context_limits remaining(const S& s,const prepared::state& p,rs_context_limits requested,uint64_t reserve) noexcept {
+  auto k=p.policy.kernel;
+  k.work.max_work=minimum(k.work.max_work,requested.work.max_work);
+  k.max_classes=minimum(k.max_classes,requested.max_classes);k.tile_classes=minimum(k.tile_classes,requested.tile_classes);
+  const auto spent=s.cursor.acquisition.spent-p.entry_work;
+  const auto left=spent<=p.policy.kernel.work.max_work?p.policy.kernel.work.max_work-spent:0;
+  k.work.max_work=minimum(k.work.max_work,s.cursor.remaining(local::work_role::acquisition,left));
+  k.work.max_work=reserve<=k.work.max_work?k.work.max_work-reserve:0;k.cancellation=requested.cancellation;return k;
+}
+template<class S> bool absorb(S& s,uint64_t amount,uint64_t& phase,error& err) noexcept {
+  return s.cursor.absorb(local::work_role::acquisition,amount,err)&&
+    (checked_add(phase,amount,phase)||fail(err,errc::overflow,amount,"prepared phase WORK overflows"));
+}
+void observe_numeric(prepared::state& p,const numerical::prepared_search_metrics& n) noexcept {
+  auto& r=p.progress;
+  for(unsigned i=0;i<8;++i)r.start[i]=n.start[i];
+  r.starts_started=n.starts_started;r.starts_completed=n.starts_completed;r.active_start=n.active_start;
+  r.candidates_scored=n.candidates_scored;r.seed_evaluations=n.seed_evaluations;
+  r.accepted_nni=n.accepted_nni;r.accepted_spr=n.accepted_spr;r.retained=n.retained;
+  r.next_spr=n.next_spr;r.completed=n.completed;r.cancelled|=n.cancelled;
+  r.node_class_cells+=n.node_class_cells;r.edge_class_cells+=n.edge_class_cells;r.tiles+=n.tiles;
+}
+template<class S> void expose(S& s,rs_local_prepared_metrics& out) noexcept {
+  if(s.prepared){auto& p=*s.prepared;p.progress.work=s.cursor.acquisition.spent-p.entry_work;
+    memory_budget* roles[]{s.budgets.controller,s.budgets.domain,s.budgets.observations,s.budgets.context,s.budgets.local_owner,s.budgets.scratch,s.budgets.primary,s.budgets.alternate};
+    p.progress.copy_bytes=0;
+    for(unsigned i=0;i<8;++i){const auto now=roles[i]->tracked_copy_bytes();
+      if(now>=p.copies[i])p.progress.copy_bytes+=now-p.copies[i];}
+    out=p.progress;
+  }
+  rs_local_domain_access::refresh(s);out.domain=s.progress;out.summary=s.refinement.prepared;
+  out.open=bool(s.prepared);
+}
+template<class S> void close(S& s,rs_local_prepared_metrics& out,error& err,bool published,bool cancelled,bool discarded=false) noexcept {
+  auto& p=*s.prepared;auto& r=p.record;auto& h=s.refinement.prepared;
+  // Every entry/advance leaves these actual scalar publications admitted.
+  if(!s.cursor.absorb(local::work_role::acquisition,prepared::terminal_cells,err))published=false;
+  p.progress.control_work+=prepared::terminal_cells;
+  r.result_revision=s.model.revision;r.after_work=s.cursor.acquisition.spent;r.work=r.after_work-r.before_work;
+  cancelled=!published&&!discarded&&cancelled;
+  r.after_total=s.verification.score;r.after_ua=s.verification.ua_score;r.published=published;r.cancelled=cancelled;r.discarded=discarded;
+  r.error_code=published||discarded?errc::none:(err.code==errc::none?errc::resource_limit:err.code);
+  r.starts_started=p.progress.starts_started;r.starts_completed=p.progress.starts_completed;
+  r.candidates_scored=p.progress.candidates_scored;r.seed_evaluations=p.progress.seed_evaluations;
+  r.accepted_nni=p.progress.accepted_nni;r.accepted_spr=p.progress.accepted_spr;r.retained=p.progress.retained;
+  if(!published){r.adopted=false;r.new_contexts=r.retired_ports=r.retired_contexts=0;}
+  ++h.attempts;h.finished+=published;h.failures+=!published&&!discarded;h.discards+=discarded;h.adoptions+=r.adopted;h.work+=r.work;
+  h.candidates_scored+=r.candidates_scored;h.seed_evaluations+=r.seed_evaluations;
+  h.starts_started+=r.starts_started;h.starts_completed+=r.starts_completed;
+  h.accepted_nni+=r.accepted_nni;h.accepted_spr+=r.accepted_spr;h.retained+=r.retained;h.last=r;
+  s.budgets.controller->note_copy(sizeof(h));
+  expose(s,out);out.work=r.work;out.published=published;out.adopted=r.adopted;out.cancelled=cancelled;
+  prepared::destroy(s.prepared);clear_fold(s.carriers[1-s.active]);expose(s,out);
+}
+template<class S> bool charge_numeric(S& s,prepared::state& p,const numerical::prepared_search_metrics& n,error& err) noexcept {
+  const auto before=p.progress.candidates_scored+p.progress.seed_evaluations;
+  uint64_t now{},acquired{},joint{};
+  if(!checked_add(n.candidates_scored,n.seed_evaluations,now)||now<before||
+      !checked_add(s.refinement.acquisition_trials,now-before,acquired)||
+      !checked_add(acquired,s.refinement.summary.candidates_scored,joint)||
+      !checked_add(joint,s.refinement.summary.seed_evaluations,joint)||joint>minimum(12672320,s.cursor.policy.search.local.max_trials))
+    return fail(err,errc::overflow,now,"prepared actual trials exceed the cumulative joint allowance");
+  s.refinement.acquisition_trials=acquired;
+  s.budgets.controller->note_copy(sizeof(uint64_t));observe_numeric(p,n);
+  return absorb(s,n.work,p.progress.search_work,err);
+}
+}
+
+bool rs_local_domain::inspect_prepared_refinement(rs_local_prepared_metrics& out,error& err) const noexcept {
+  out={};err={};if(!data_)return fail(err,errc::invalid_graph,0,"prepared inspection needs a current owner");
+  expose(*data_,out);return true;
+}
+bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,uint64_t root,
+    const rs_local_prepared_start* starts,size_t count,rs_local_prepared_limits requested,
+    rs_local_prepared_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
+  report={};err={};if(!data_||!generation_)return fail(err,errc::invalid_graph,0,"prepared refinement needs a current owner");
+  auto& s=*data_;expose(s,report);
+  if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision){report.stale=true;return fail(err,errc::invalid_graph,0,"prepared basis is foreign or stale");}
+  if(s.prepared||!starts||!count||count>8||root>=s.model.ports.size()||!s.verification.completed||!s.refinement.trials_known||
+      s.budgets.context->current()||s.budgets.local_owner->current())
+    return fail(err,errc::invalid_graph,root,"prepared begin needs one exact part and empty private roles");
+  if(control::uses_budget(s.language,s.budgets.local_owner)||control::uses_budget(s.language,s.budgets.scratch))
+    return fail(err,errc::invalid_graph,0,"prepared private roles alias the immutable language");
+  uint64_t initial_trials{};
+  if(!checked_add(s.refinement.acquisition_trials,s.refinement.summary.candidates_scored,initial_trials)||
+      !checked_add(initial_trials,s.refinement.summary.seed_evaluations,initial_trials))
+    return fail(err,errc::overflow,0,"prepared initial joint trial history overflows");
+  if(initial_trials>=minimum(12672320,s.cursor.policy.search.local.max_trials))
+    return fail(err,errc::resource_limit,initial_trials,"prepared begin has no admitted joint trial allowance");
+  if(!requested.kernel.work.max_work||!requested.kernel.max_classes||!requested.kernel.tile_classes||requested.kernel.tile_classes>64||
+      !requested.max_neighborhoods||requested.max_neighborhoods>512||requested.max_spr_escapes>128||!requested.retain||requested.retain>16)
+    return fail(err,errc::invalid_graph,0,"prepared policy requires explicit finite limits");
+  for(size_t i=0;i<count;++i){const auto& start=starts[i];
+    if(start.kind==rs_local_refinement_seed_kind::current?(start.generator_seed||start.generator_depth):
+       start.kind==rs_local_refinement_seed_kind::independent?bool(start.generator_depth):
+       start.kind!=rs_local_refinement_seed_kind::perturbed||!start.generator_depth||start.generator_depth>64)
+      return fail(err,errc::invalid_graph,i,"prepared start declaration is invalid");
+  }
+  requested.kernel.work.max_work=minimum(requested.kernel.work.max_work,s.model.limits.kernel.work.max_work);
+  requested.kernel.work.max_work=minimum(requested.kernel.work.max_work,s.cursor.policy.search.local.kernel.work.max_work);
+  requested.kernel.max_classes=minimum(requested.kernel.max_classes,s.model.limits.kernel.max_classes);
+  requested.kernel.max_classes=minimum(requested.kernel.max_classes,s.cursor.policy.search.local.kernel.max_classes);
+  requested.kernel.tile_classes=minimum(requested.kernel.tile_classes,s.model.limits.kernel.tile_classes);
+  requested.kernel.tile_classes=minimum(requested.kernel.tile_classes,s.cursor.policy.search.local.kernel.tile_classes);
+  if(requested.kernel.max_classes<s.model.classes||requested.kernel.work.max_work<=prepared::terminal_cells||
+      s.cursor.remaining(local::work_role::acquisition,requested.kernel.work.max_work)<=prepared::terminal_cells)
+    return fail(err,errc::resource_limit,0,"prepared begin cannot admit complete accounting");
+  auto* allocation=s.budgets.controller->allocate(sizeof(prepared::state),err);if(!allocation)return false;
+  s.prepared=::new(allocation) prepared::state{s.budgets};auto& p=*s.prepared;
+  p.basis=expected;p.root=root;p.policy=requested;p.policy.kernel.cancellation={};p.entry_work=s.cursor.acquisition.spent;
+  memory_budget* roles[]{s.budgets.controller,s.budgets.domain,s.budgets.observations,s.budgets.context,s.budgets.local_owner,s.budgets.scratch,s.budgets.primary,s.budgets.alternate};
+  for(unsigned i=0;i<8;++i)p.copies[i]=roles[i]->tracked_copy_bytes();
+  p.record={};p.record.ordinal=s.refinement.prepared.attempts+1;p.record.part=local::none;
+  p.record.input_revision=p.record.result_revision=s.model.revision;p.record.before_work=p.entry_work;
+  p.record.before_total=p.record.after_total=s.verification.score;p.record.before_ua=p.record.after_ua=s.verification.ua_score;
+  p.record.starts=count;p.record.max_neighborhoods=requested.max_neighborhoods;p.record.max_spr_escapes=requested.max_spr_escapes;p.record.retain_limit=requested.retain;
+  for(size_t i=0;i<count;++i)p.record.declared[i]=starts[i];
+  s.budgets.controller->note_copy(sizeof(p.record)+sizeof(p.policy)+sizeof(p.basis));
+  p.progress.attempted=true;p.progress.starts=count;
+  ogi::stop_source linked{};const auto stop=[&]() noexcept{(void)linked.request_stop();};
+  ogi::stop_callback caller_stop{cancellation,stop},request_stop{requested.kernel.cancellation,stop};
+  auto operation=requested.kernel;operation.cancellation=linked.get_token();
+  const auto limits=[&](uint64_t reserve=prepared::terminal_cells) noexcept{return remaining(s,p,operation,reserve);};
+  const auto take=[&](uint64_t amount=1) noexcept {uint64_t work{};bool cancelled{};local::meter meter{limits(),work,cancelled,err};
+    const bool ok=meter.take(amount);p.progress.cancelled|=cancelled;return absorb(s,work,p.progress.preparation_work,err)&&ok;};
+  const bool done=[&]() noexcept {
+    const bool scored=s.carrier().score({limits().work.max_work},p.progress.source,err,s.budgets.scratch);
+    if(!absorb(s,p.progress.source.work,p.progress.verification_work,err)||!scored)return false;
+    if(p.progress.source.score!=s.verification.score||p.progress.source.ua_score!=s.verification.ua_score)
+      return fail(err,errc::invalid_graph,0,"prepared source fresh TOTAL/UA differs");
+    p.whole_work=p.progress.source.work;uint64_t gates{};
+    if(!checked_mul(p.whole_work,3,gates)||!checked_add(gates,prepared::terminal_cells,gates))return fail(err,errc::overflow,0,"prepared verification reserve overflows");
+    const auto members=s.model.ports[size_t(root)].members;buffer<uint64_t> exact{*s.budgets.controller,true};
+    for(uint64_t i=0;i<members.count;++i){if(!take()||!exact.push(s.model.members[size_t(members.first+i)],err))return false;s.budgets.controller->note_copy(sizeof(uint64_t));}
+    // Persist the original epoch key coordinate, never a rebound current port
+    // ordinal. The epoch already owns its complete immutable member identity.
+    uint64_t epoch_key=local::none;
+    for(size_t i=0;i<s.cursor.part_keys.size();++i){if(!take())return false;const auto set=s.cursor.part_keys[i];
+      if(set.count!=exact.size())continue;
+      bool same=true;
+      for(size_t j=0;j<exact.size();++j){if(!take())return false;if(s.cursor.part_members[size_t(set.first+j)]!=exact[j]){same=false;break;}}
+      if(same){if(epoch_key!=local::none)return fail(err,errc::invalid_graph,i,"prepared initial member key is ambiguous");epoch_key=i;}}
+    if(epoch_key==local::none)return fail(err,errc::invalid_graph,root,"prepared part is absent from the owned epoch keys");
+    p.record.part=epoch_key;
+    p.cut=local::none;
+    for(uint64_t id=0;id<s.carrier().node_count();++id){if(!take())return false;const auto* n=s.carrier().node(id);if(n->clade.count!=exact.size())continue;
+      auto cursor=s.carrier().begin_clade(id);uint64_t leaf{};bool same=true;
+      for(const auto expected_leaf:exact){if(!take())return false;if(!s.carrier().next_clade(cursor,leaf)||leaf!=expected_leaf){same=false;break;}}
+      if(same){if(p.cut!=local::none)return fail(err,errc::invalid_graph,id,"prepared part membership is ambiguous");p.cut=id;}}
+    if(p.cut==local::none||p.cut==s.carrier().root()||exact.size()>s.cursor.policy.whole.max_leaves)
+      return fail(err,errc::invalid_graph,root,"prepared refinement needs a proper admitted PLAN part");
+    buffer<rs_conditional_chart_choice> word{*s.budgets.controller,true};local::metrics keyed{};
+    const bool worded=local::identity_word(s.model,root,word,*s.budgets.controller,*s.budgets.scratch,limits(gates),keyed,err);
+    if(!absorb(s,keyed.work,p.progress.preparation_work,err)||!worded)return false;
+    buffer<uint64_t> key{*s.budgets.controller,true};local::metrics expanded{};
+    const bool expanded_ok=local::refinement_word_key(s.model,root,{word.data(),word.size()},{exact.data(),exact.size()},{},&key,
+      *s.budgets.scratch,limits(gates),expanded,err);
+    if(!absorb(s,expanded.work,p.progress.preparation_work,err)||!expanded_ok)return false;
+    local::endpoint seed{*s.budgets.controller};uint64_t copied{};bool stopped{};
+    const bool assigned=seed.assign({key.data(),key.size()},{exact.data(),exact.size()},0,0,limits(gates),copied,stopped,err);
+    p.progress.cancelled|=stopped;if(!absorb(s,copied,p.progress.preparation_work,err)||!assigned)return false;
+    buffer<uint64_t> protection{*s.budgets.scratch,true};
+    const auto protect=[&](local::range set) noexcept {
+      uint64_t found=local::none;
+      for(uint64_t id=0;id<s.carrier().node_count();++id){if(!take())return false;const auto* n=s.carrier().node(id);if(n->clade.count!=set.count)continue;
+        auto cursor=s.carrier().begin_clade(id);uint64_t leaf{};bool same=true;
+        for(uint64_t i=0;i<set.count;++i){if(!take())return false;if(!s.carrier().next_clade(cursor,leaf)||leaf!=s.model.members[size_t(set.first+i)]){same=false;break;}}
+        if(same){if(found!=local::none)return fail(err,errc::invalid_graph,id,"prepared protection is ambiguous");found=id;}}
+      if(found==local::none)return fail(err,errc::invalid_graph,0,"prepared required clade is absent");
+      for(const auto old:protection){if(!take())return false;if(old==found)return true;}
+      if(!take()||!protection.push(found,err))return false;
+      s.budgets.scratch->note_copy(sizeof(uint64_t));return true;
+    };
+    if(!protect(s.model.primary))return false;
+    for(const auto set:s.model.protected_members)if(!protect(set))return false;
+    for(const auto& port:s.model.ports)if(port.role==rs_conditional_port_role::mandatory&&!protect(port.members))return false;
+    const bool contextual=p.profile.initialize(p.context,s.carrier(),p.cut,*s.budgets.context,*s.budgets.scratch,limits(gates),p.progress.context,err);
+    p.progress.cancelled|=p.progress.context.cancelled;
+    if(!absorb(s,p.progress.context.work,p.progress.preparation_work,err)||!contextual)return false;
+    auto local_policy=s.cursor.policy.search.local;local_policy.kernel=limits(gates);local_policy.workers=1;
+    const bool built=numerical::access::initialize(p.problem,p.context,protection.data(),protection.size(),seed,*s.budgets.local_owner,*s.budgets.scratch,
+      local_policy,p.progress.preparation,err);
+    p.progress.cancelled|=p.progress.preparation.cancelled;
+    if(!absorb(s,p.progress.preparation.work,p.progress.preparation_work,err)||!built)return false;
+    p.progress.active_classes=p.progress.preparation.patterns.active_classes;p.progress.invariant_classes=p.progress.preparation.patterns.invariant_classes;
+    local::metrics planned{};uint64_t reserve{};
+    const bool planned_ok=local::staging_headroom(s.carrier(),s.model,s.cursor,exact.size(),protection.size(),*s.budgets.scratch,limits(gates),reserve,planned,err,requested.retain);
+    uint64_t export_work{},nodes{};
+    if(!checked_mul(exact.size(),2,nodes)||!nodes||!checked_mul(nodes-1,2,export_work)||
+       !checked_add(export_work,exact.size(),export_work)||!checked_mul(export_work,requested.retain,export_work)||
+       !checked_add(export_work,1024,export_work))return fail(err,errc::overflow,0,"prepared export reserve overflows");
+    if(!absorb(s,planned.work,p.progress.preparation_work,err)||!planned_ok||!checked_add(reserve,gates,p.publication_reserve)||
+       !checked_add(p.publication_reserve,export_work,p.publication_reserve))
+      return err.code!=errc::none?false:fail(err,errc::overflow,0,"prepared publication reserve overflows");
+    numerical::prepared_search_metrics numeric{};auto policy=p.policy;policy.kernel=limits(p.publication_reserve);
+    const bool ready=numerical::access::begin_prepared(p.problem,p.profile,starts,count,policy,*s.budgets.controller,p.search,numeric,err);
+    observe_numeric(p,numeric);
+    return absorb(s,numeric.work,p.progress.preparation_work,err)&&ready;
+  }();
+  if(!done){const bool stopped=p.progress.cancelled||linked.stop_requested();
+    if(err.code==errc::none)fail(err,stopped?errc::resource_limit:errc::invalid_graph,0,"prepared begin did not complete");
+    close(s,report,err,false,stopped);return false;}
+  expose(s,report);return true;
+}
+
+rs_local_refinement_outcome rs_local_domain::advance_prepared_refinement(rs_local_query_basis expected,uint64_t neighborhoods,
+    rs_context_limits requested,rs_local_prepared_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
+  report={};err={};if(!data_||!data_->prepared)return fail(err,errc::invalid_graph,0,"prepared advance needs an open session"),rs_local_refinement_outcome::unavailable;
+  auto& s=*data_;auto& p=*s.prepared;expose(s,report);
+  if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision||expected.revision!=p.basis.revision){
+    report.stale=true;return fail(err,errc::invalid_graph,0,"prepared advance basis is foreign or stale"),rs_local_refinement_outcome::unavailable;}
+  if(!neighborhoods||neighborhoods>512||!requested.work.max_work||!requested.max_classes||!requested.tile_classes||requested.tile_classes>64)
+    return fail(err,errc::invalid_graph,0,"prepared advance needs a bounded neighborhood quantum"),rs_local_refinement_outcome::unavailable;
+  uint64_t joint{};if(!checked_add(s.refinement.acquisition_trials,s.refinement.summary.candidates_scored,joint)||
+      !checked_add(joint,s.refinement.summary.seed_evaluations,joint)||joint>minimum(12672320,s.cursor.policy.search.local.max_trials))
+    return fail(err,errc::invalid_graph,0,"prepared cumulative trial history is invalid"),rs_local_refinement_outcome::unavailable;
+  ogi::stop_source linked{};const auto stop=[&]() noexcept{(void)linked.request_stop();};
+  ogi::stop_callback caller_stop{cancellation,stop},request_stop{requested.cancellation,stop};requested.cancellation=linked.get_token();
+  auto limits=remaining(s,p,p.policy.kernel,p.publication_reserve);
+  limits.max_classes=minimum(limits.max_classes,requested.max_classes);limits.tile_classes=minimum(limits.tile_classes,requested.tile_classes);
+  limits.cancellation=requested.cancellation;
+  if(requested.work.max_work<=prepared::terminal_cells||!limits.work.max_work||limits.max_classes<s.model.classes){
+    fail(err,errc::resource_limit,0,"prepared quantum cannot admit search and terminal accounting");expose(s,report);return rs_local_refinement_outcome::retained_incomplete;}
+  limits.work.max_work=minimum(limits.work.max_work,requested.work.max_work-prepared::terminal_cells);
+  numerical::prepared_search_metrics numeric{};
+  const auto trial_limit=minimum(12672320,s.cursor.policy.search.local.max_trials);
+  const bool advanced=numerical::access::advance_prepared(*p.search,neighborhoods,trial_limit-joint,limits,numeric,err);
+  const bool charged=charge_numeric(s,p,numeric,err);p.progress.cancelled|=linked.stop_requested();
+  if(!charged||p.progress.cancelled||(!advanced&&err.code!=errc::resource_limit)){
+    if(err.code==errc::none)fail(err,errc::resource_limit,0,"prepared quantum cancelled");
+    close(s,report,err,false,p.progress.cancelled);return rs_local_refinement_outcome::unavailable;}
+  expose(s,report);return numeric.completed?rs_local_refinement_outcome::complete:rs_local_refinement_outcome::retained_incomplete;
+}
+
+rs_local_refinement_outcome rs_local_domain::publish_prepared_refinement(rs_local_query_basis expected,rs_context_limits requested,
+    rs_local_prepared_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
+  report={};err={};if(!data_||!data_->prepared)return fail(err,errc::invalid_graph,0,"prepared publication needs an open session"),rs_local_refinement_outcome::unavailable;
+  auto& s=*data_;auto& p=*s.prepared;expose(s,report);
+  if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision||expected.revision!=p.basis.revision){
+    report.stale=true;return fail(err,errc::invalid_graph,0,"prepared publication basis is foreign or stale"),rs_local_refinement_outcome::unavailable;}
+  if(!requested.work.max_work||!requested.max_classes||!requested.tile_classes||requested.tile_classes>64)
+    return fail(err,errc::invalid_graph,0,"prepared publication needs explicit finite WORK"),rs_local_refinement_outcome::unavailable;
+  ogi::stop_source linked{};const auto stop=[&]() noexcept{(void)linked.request_stop();};
+  ogi::stop_callback caller_stop{cancellation,stop},request_stop{requested.cancellation,stop};requested.cancellation=linked.get_token();
+  uint64_t gates{};
+  if(!checked_mul(p.whole_work,3,gates)||!checked_add(gates,prepared::terminal_cells,gates))
+    return fail(err,errc::overflow,0,"prepared publication verification reserve overflows"),rs_local_refinement_outcome::unavailable;
+  const auto entry=s.cursor.acquisition.spent;auto all=remaining(s,p,requested,0);
+  if(all.work.max_work<prepared::terminal_cells){
+    fail(err,errc::resource_limit,0,"prepared publication cannot admit terminal accounting");return rs_local_refinement_outcome::unavailable;}
+  const local::refinement_call_budget call{entry,all.work.max_work,all.max_classes,all.tile_classes};
+  bool completed=p.progress.completed;
+  const bool published=[&]() noexcept {
+    local::collection endpoints{*s.budgets.controller};numerical::prepared_search_metrics numeric{};
+    const bool exported=numerical::access::export_prepared(*p.search,endpoints,remaining(s,p,requested,gates),numeric,err);
+    if(!charge_numeric(s,p,numeric,err)||!exported)return false;
+    if(linked.stop_requested()||numeric.cancelled)return fail(err,errc::resource_limit,0,"prepared publication cancelled");
+    if(!endpoints.usable()||!endpoints.count()||endpoints.count()>p.policy.retain)
+      return fail(err,errc::invalid_graph,0,"prepared publication has no complete bounded endpoint union");
+    err={};local::contribution_stage stage{s.budgets};const auto before=s.cursor.acquisition.spent;
+    const bool staged=rs_local_domain_access::prepare_contributions(s,p.problem,p.cut,endpoints,p.whole_work,prepared::terminal_cells,&call,stage,err,linked.get_token());
+    p.progress.staging_work+=s.cursor.acquisition.spent-before;if(!staged)return false;
+    const auto before_final=s.cursor.acquisition.spent;
+    const bool verified=rs_local_domain_access::verify_boundary(s,p.whole_work,prepared::terminal_cells,&call,stage,err,linked.get_token());
+    p.progress.verification_work+=s.cursor.acquisition.spent-before_final;if(!verified)return false;
+    if(linked.stop_requested())return fail(err,errc::resource_limit,0,"prepared publication cancelled before commit");
+    const auto used=s.cursor.acquisition.spent-entry;
+    if(used>call.operation_limit||call.operation_limit-used<prepared::terminal_cells)
+      return fail(err,errc::resource_limit,0,"prepared publication lost terminal accounting reserve");
+    uint64_t retired_ports{},retired_contexts{};
+    if(!checked_add(s.progress.retired_ports,stage.retired_ports,retired_ports)||
+       !checked_add(s.progress.retired_contexts,stage.retired_contexts,retired_contexts))return fail(err,errc::overflow,0,"prepared retirement counters overflow");
+    p.progress.winner=stage.winner;p.progress.round=stage.round;p.progress.final=stage.final;
+    p.record.new_contexts=stage.new_contexts;p.record.retired_ports=stage.retired_ports;p.record.retired_contexts=stage.retired_contexts;p.record.adopted=stage.adopted;
+    if(stage.changed){control::exchange(s.language,stage.language);rs_local_domain_access::exchange_values(s.model,stage.model);}
+    if(stage.adopted)s.active=stage.target;
+    s.verification=stage.final;s.progress.whole_backings=stage.whole_backings;
+    s.progress.retired_ports=retired_ports;s.progress.retired_contexts=retired_contexts;return true;
+  }();
+  const bool stopped=p.progress.cancelled||linked.stop_requested();
+  if(!published&&err.code==errc::none)fail(err,stopped?errc::resource_limit:errc::invalid_graph,0,"prepared publication did not complete");
+  close(s,report,err,published,stopped);
+  return published?(completed?rs_local_refinement_outcome::complete:rs_local_refinement_outcome::retained_incomplete):rs_local_refinement_outcome::unavailable;
+}
+
+bool rs_local_domain::discard_prepared_refinement(rs_local_prepared_metrics& report,error& err) noexcept {
+  report={};err={};if(!data_||!data_->prepared)return fail(err,errc::invalid_graph,0,"prepared discard needs an open session");
+  // Discard retires only unpublished part alternatives. Actual preparation,
+  // trials and search WORK remain spent in the enclosing durable owner.
+  close(*data_,report,err,false,false,true);return true;
+}
+} // namespace ogi_phylo
