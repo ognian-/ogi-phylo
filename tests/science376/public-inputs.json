@@ -1,0 +1,20 @@
+{
+  "scope":"SAME_OWNER_COLD_DISCARD_VS_WARM_PREPARED_STARTS_ENRICHMENT_QUERY_FRESH_RESTORE_LITERAL_CONTROL",
+  "source_first_sha256":"a53ac25e2cf9117cfcdaf6d18480c5a3c56b22a4f42e2495877b65bcb3551c24",
+  "source_first_policy":"Opaque audit pin only during ORIGINAL authorship; Root supplies and verifies its absolute path at runtime",
+  "parent_archive":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign343-larch375.0ox6sn5f/science375-stage2/science1/09-restore/final.local","bytes":21013164,"sha256":"9dd90c613d995a77a607dc3822aecb1774e0ce788bfb38e53e319e563b8a285d"},
+  "parent_pb":{"path":"/home/ogi-agent/github/ogi-phylo-results/campaign343-larch375.0ox6sn5f/science375-stage2/science1/09-restore/final.pb","bytes":6658149,"sha256":"f14613da1bdbb922b3c54c36d123f676469dd68f702c79da48afd126cd45ef01"},
+  "initial_TOTAL":59879,"initial_UA":2,"target_TOTAL":59699,"initial_gap":180,
+  "W_limit":560000000000,"W_spent":334510732842,"P_limit":600000000000,"P_spent":488351837113,
+  "W_remaining_before_new_costs":225489267158,"P_remaining_before_new_costs":111648162887,
+  "acquisition_actual_trials":1802004,"joint_actual_trials":4369362,"joint_trial_ceiling":12672320,
+  "saved_limits_policy":"Actually decoded parent policy and native-held smaller trial ceiling are authoritative; Root pins them before admission",
+  "acquisition_RNG":5232703935550177304,"mandatory_parts":79,"maximum_declared_starts":8,"maximum_retained_endpoints":16,
+  "pilot_starts_minimum":2,"pilot_starts_maximum":4,"scientific_parameters":"Only a subsequent explicit Root grant supplies part, seeds, depths, neighborhoods, SPR scans, retain, quanta and WORK",
+  "original_MAT":{"path":"/home/ogi-agent/matsen/larch/data/startmat/startmat_no_ancestral.pb.gz","sha256":"b4386d3063f60acbc3f9671f0c26dea8238af3b30deab0459f8e7999d3d6341c"},
+  "original_reference":{"path":"/home/ogi-agent/matsen/larch/data/startmat/refseq.txt.gz","sha256":"7967bb554ba007ae65589f1f16a8f59dbd154c8b15b8439ef96576ae76a00073"},
+  "observations":{"logical_leaves":33039,"original_sites":29903,"positive_weighted_classes":14966,"leaf_site_masks":987965217},
+  "maximum_inclusive_window_seconds":18000,"normal_restore_caller_initial_extra_P":0,
+  "excluded":"No refork/refill/reset/new domain/trial allowance/acquisition RNG movement; no warm state across publication/adoption/domain/query mutation; no repeated unchanged closed query",
+  "credit":"Source-only ORIGINAL proposal; no author configure/build/preprocess/probe/test/scorer/hostdata execution, native result, gain, timing, plateau, optimum or campaign credit"
+}

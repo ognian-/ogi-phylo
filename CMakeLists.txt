@@ -1884,3 +1884,7 @@ include(tests/science375/proposed-CMake.cmake)
 if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   include(tests/app376_prepared/proposed-CMake.cmake)
 endif()
+
+# Independently reviewed public scientific client. Execution needs Root's
+# explicit dataset, schedule, budgets and drained native reservation.
+include(tests/science376/proposed-CMake.cmake)

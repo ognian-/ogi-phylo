@@ -1,0 +1,18 @@
+{
+  "scope":"Public contracts and CLOSED <=Science375 ORIGINAL transport/decoders/qualifiers only; source-only authoring",
+  "closed374_host":{"path":"/home/ogi-agent/github/ogi-phylo-app376/tests/science374/run_science374.py","sha256":"f565fdbc7bb68a63c1a4e6b045638fb89b8ed0230d275c215f25ae0411c7bd63"},
+  "closed375_pins":{"path":"/home/ogi-agent/github/ogi-phylo-app376/tests/science375/helper-pins.json","sha256":"512cb8fda117dc2946206a3d0e14af0166daa9444431c12a1358a538933e8581"},
+  "closed375_checker":{"path":"/home/ogi-agent/github/ogi-phylo-app376/tests/science375/check_science375.py","sha256":"a34eaf4302ec137476716a7e983ceb1c3a0a68dac607a83eb4273c40145dae96"},
+  "closed_originals":[
+    {"path":"/home/ogi-agent/github/ogi-phylo-app376/tests/science375/adapter375.cpp","sha256":"c5486eac2316d54de2978847a2e0c12a5fe481852cb7dd9e7633a3a0ecd16e45"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app376/tests/science375/run_science375.py","sha256":"dcfd611f302f21518eff5759b194501e856edcaaf1fb41caba13a744227cda21"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app376/tests/science375/check_science375.py","sha256":"a34eaf4302ec137476716a7e983ceb1c3a0a68dac607a83eb4273c40145dae96"}
+  ],
+  "public_contracts":[
+    {"path":"/home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-REFINEMENT.md","sha256":"b4285f461c3776cd64545d91cd2a87b3416f0abfb1ee47a709ab70e5b0541697"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp","sha256":"de31bc70257d5c0e2cd088b7a2b43cb05e577cbbb6ff8e5d4ebc5231bdf848aa"},
+    {"path":"/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp","sha256":"5c7d3f46fb7bba38e3362055988599b54267229c34cda0e05bd5c69984a5a1a0"}
+  ],
+  "independent_qualifier_reuse_notice":"Closed375->374->371->369->368->366 loaders pin the original observation audit and separately compiled four-state Sankoff source/executable. Root runtime freshly executes both for every strict gain and every stage-final archive in each physical arm; native Fitch never substitutes for this independent check.",
+  "completed_qualifiers":{"original_observation_audit":"1a25bb62a98dc600443be2c185c3b3c015fb0e1651485f38d38b6dd357f57517","separate_fourstate_source":"90339b5de896dede1c5d25584c102116d609f6d10a3ad3fb3d98a7121c1d84d2","actual_sankoff366_executable":"52ac5442ac7a92038893fb6f52b38aab2548fec93f86f142772203b714b5a7b3"}
+}
