@@ -9,7 +9,7 @@ and CLOSED <=Science375 ORIGINAL clients/helpers were consulted. No configure,
 build, preprocess, probe, test, scorer, import, host-data or scientific execution
 was performed by the author. The CMake file is proposal data only; Root reviews,
 installs, commits, compiles, checks and freezes everything before a later grant.
-SOURCE-MANIFEST.sha256 records the seven source/protocol files; the runner also
+SOURCE-MANIFEST.sha256 records the eight source/protocol files; the runner also
 requires that manifest to belong to the exact Root-installed ORIGINAL commit.
 
 The campaign starts from the qualified Science375 stage2 science1/09-restore
@@ -203,3 +203,101 @@ TOTAL/UA and remaining gap. A bounded incomplete/no-winner result remains litera
 TOTAL<=59699 is unmet until an actual native witness passes the full independent
 checks. Every record keeps campaign_credit=false; this packet itself is no
 scientific pass, target attainment, plateau, optimum or production qualification.
+
+## Explicit recovery after the actual first failed begin
+
+The first Science376 stage did not complete its pilot. Its first CURRENT begin
+on the103-member initial part37 returned unavailable/error6 after actual
+9810328430W:5360278030 preparation+4450050304 verification+96 control. It started
+no seed, scored no candidate and published/adopted nothing. Prepared history is
+one attempt/one failure, with no open numerical state. The committed carrier,
+revision25, TOTAL59879/UA2 and188 values stayed unchanged. Its saved failed CP is
+W344321061272/P514646420908. The native process then received the original host's
+boundary refusal and exited1 with providers_zero1; it produced no owned-finish
+receipt. These are observed failure facts, not a budget diagnosis or success.
+
+The explicit Root-only recovery API is:
+
+```sh
+python3 -I -B tests/science376/recover_science376.py --root RECOVERY_OUTPUT \
+  --adapter FROZEN_OLD_ADAPTER --grant ROOT_REPLAY_GRANT \
+  --originals-commit CURRENT_HOST_COMMIT --closed369 CLOSED369_HOST
+```
+
+The grant scope is SCIENCE376_FAILED_BEGIN_CONTROL_REPLAY. It requires Root
+authorization and the same source_first/W/P/role caps/exclusive reservation,
+current packet hash pins, current originals_commit and fixed original window.
+Additional required pins are original_stage_admission, original_parent,
+old_originals_commit, old_originals_manifest,
+old_adapter, old_compile_record and old_link_record. The old closed originals
+snapshot's closed-originals-pins.json is verified, then its fixed eight original
+file hashes and commit are bound to the original stage admission. This is the
+Root-extracted ONLY-originals directory with no producer/private source; no
+producer archive is accessed and no old source body is imported or executed.
+An optional old_originals_archive pin may additionally bind Root's112640-byte
+ONLY-originals tar SHA69b93c5c600ba76f686bc8d8fdbe59b0459577a105c716dfc36256601931f10f.
+It is verified opaquely without extraction and never substitutes for the
+fixed original-file manifest/commit checks.
+The new host commit is checked separately. The protocol does not pretend that
+current HEAD is the old compiled client or rebuild the old executable.
+
+failed_science1_files names exact pins for request_json, request_tokens,
+native_stdout, native_stderr, prepared_archive, prepared_pb, final_archive,
+boundary_pb, native_measurement, checker_measurement, checker_failure and
+failure_record. They identify the immutable actual failed directory, not a
+synthetic replacement. The grant also supplies expected_failure_native_exit=1,
+expected_failed_W344321061272, expected_failed_P514646420908, a positive
+current_native_process_P_bound and nonnegative reserve_after_process_W/P.
+qualify_failed_boundaries defaults true and this narrow recovery requires it.
+No scientific parameters are selected or changed by the recovery host.
+
+The host verifies the original request/caps against the old native argv and old
+stage admission, then launches exactly one CONTROL process using the frozen OLD
+ELF, original parent and literal original request tokens. It allows the same
+prepared boundary, validates the actually admitted failed-begin prefix and saved
+CP, and deliberately refuses the same final boundary. Exit1 is required. Every
+native stdout/stderr byte, request byte, prepared/final CP and extracted PB must
+match the actual failed science1 process. The expected-failure gate completing
+does not relabel the native process, failed summary or pilot as successful.
+The old science1 failed files are read-only and rechecked after all work.
+
+The independent failed-state classifier checks both fresh native checkpoint
+source/reload scores, fresh restore reload, exact unchanged whole/language/
+observation/acquisition/old-refinement/query state, exact W/P phase debits, one
+failed begin with zero seed/candidate/accepted/retained counters, closed summary
+and actual provider drain. Unknown unreported native work is false only after
+the actual destroyed/provider-zero record. No owned-finish observation is
+invented. Original and CONTROL native/checker measurements retain their own
+scopes, and recovery host/control plus independent qualifier costs are separate.
+The failed original orchestrator's unavailable self measurement is stated
+explicitly; no native logical cost is inferred from that unavailable metric.
+
+After literal replay, BOTH actual failed boundary PBs freshly execute the
+original MAT/reference/name/mask audit and the separate four-state Sankoff
+qualifier. This audits their saved current carrier; it does not repair the
+failed process or issue success credit. No extra native restore process is
+inserted for these qualifications. One failed path spent9810328430W and
+26294583795P above the immutable campaign source; both physical paths are
+reported once, while inherited334510732842W/488351837113P is shown once.
+
+The recovery result status is FAILED_BEGIN_LITERAL_CONTROL_MATCHED_COSTS_PRESERVED,
+native_success=false, discovery_credit=0, normal_fresh_restore_completed=false.
+It pins the actual science1 failed CP and actual science2 matched failed CP as
+final_archives, preserves failed LAST/aggregates and records both executed full
+qualifications. Its W/P is carried forward rather than refunded or reset.
+
+A future explicit normal stage grant may supply recovery_parent, an exact pin
+to this recovery result. It is mutually exclusive with previous_stage. Parents
+must be these two actual failed archives, with their exact W/P/failure history,
+source lineage and original window. The normal success path otherwise stays
+unchanged; later previous_stage grants retain its existing result authority.
+Root alone supplies any later steps/parts/seeds/caps; the original103-member
+part37 request remains evidence only until a new explicit grant. Every new
+cost debits the actual failed parent, and campaign-from-source totals include
+the failed work once. No restarted original parent, new allowance or hidden
+scientific retry is admitted. Final end-to-end completion still requires the
+last requested real normal fresh-process restore and independent qualification.
+
+All replay, review, qualifiers and continuation share the original inclusive
+2026-11-12T07:47:14.506164+00:00 through12:47:14.506164+00:00 window. Its18000s
+timer is never restarted by recovery, qualification or a later grant.

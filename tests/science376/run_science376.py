@@ -23,7 +23,7 @@ sys.dont_write_bytecode=True
 HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('science376_public_checker',HERE/'check_science376.py')
 c=importlib.util.module_from_spec(spec); spec.loader.exec_module(c)
-FILES=('adapter376.cpp','run_science376.py','check_science376.py','CONTRACT.md','public-inputs.json','helper-pins.json','proposed-CMake.cmake','SOURCE-MANIFEST.sha256')
+FILES=('adapter376.cpp','run_science376.py','recover_science376.py','check_science376.py','CONTRACT.md','public-inputs.json','helper-pins.json','proposed-CMake.cmake','SOURCE-MANIFEST.sha256')
 KIND={'current':0,'independent':4,'perturbed':5}
 
 
@@ -229,12 +229,23 @@ def main():
     assert initial['whole']==Path(inputs['parent_pb']['path']).read_bytes() and initial['header'][7:13]==(59879,2,c.W_LIMIT,c.W0,c.P_LIMIT,c.P0)
     assert initial['refinement']['prepared']['summary']['attempts']==0
     assert initial['refinement']['acquisition_trials']+initial['refinement']['summary']['candidates_scored']+initial['refinement']['summary']['seed_evaluations']==4369362
-    previous_stage=None
+    previous_stage=recovery_parent=None
+    assert not (g.get('previous_stage') and g.get('recovery_parent'))
     if g.get('previous_stage'):
         s.verify(g['previous_stage']); previous_stage=s.read(g['previous_stage']['path'])
         assert previous_stage['status']=='PREPARED_STAGE_QUALIFIED_LITERAL_CONTROL'
         assert previous_stage['window_start_utc']==g['window_start_utc'] and previous_stage['window_seconds']==g['window_seconds']
         assert previous_stage['campaign_initial_archive']==inputs['parent_archive']; parents=previous_stage['final_archives']
+    elif g.get('recovery_parent'):
+        s.verify(g['recovery_parent']); recovery_parent=s.read(g['recovery_parent']['path'])
+        assert recovery_parent['status']=='FAILED_BEGIN_LITERAL_CONTROL_MATCHED_COSTS_PRESERVED'
+        assert recovery_parent['native_success'] is False and recovery_parent['expected_native_exit']==1
+        assert recovery_parent['CONTROL_literal'] and not recovery_parent['unknown_unreported_work']
+        assert recovery_parent['failed_boundaries_independently_qualified'] and len(recovery_parent['executed_failed_boundary_qualifications'])==2
+        assert recovery_parent['campaign_initial_archive']==inputs['parent_archive'] and recovery_parent['source_first']==g['source_first']
+        assert recovery_parent['window_start_utc']==g['window_start_utc'] and recovery_parent['window_seconds']==g['window_seconds']
+        assert recovery_parent['final_normal_fresh_restore_still_required'] and not recovery_parent['normal_fresh_restore_completed']
+        parents=recovery_parent['final_archives']
     else: parents={side:inputs['parent_archive'] for side in ('science1','science2')}
     assert g['parents']==parents and type(g['final_stage']) is bool
     parent_policies={}
@@ -242,18 +253,23 @@ def main():
         parent=c.archive(item['path'],old,legacy,prior373,g,closed375)
         assert list(parent['refinement']['policy'])==g['expected_parent_old_refinement_policy']
         assert parent['epoch'][24]==g['expected_parent_local_trial_ceiling']
+        if recovery_parent:
+            assert (parent['header'][10],parent['header'][12])==(recovery_parent['W'],recovery_parent['P'])==(344321061272,514646420908)
+            assert parent['refinement']['prepared']['summary']==recovery_parent['failed_prepared_summary']
+            assert parent['refinement']['prepared']['last']==recovery_parent['failed_prepared_last']
         parent_policies[side]=dict(old_refinement_policy=list(parent['refinement']['policy']),
             saved_local_trial_ceiling=parent['epoch'][24],effective_prepared_trial_ceiling=parent['prepared_trial_ceiling'],
             joint_actual_trials=parent['joint_trials'],remaining_prepared_trials=parent['prepared_trial_ceiling']-parent['joint_trials'],
             W=parent['header'][10],P=parent['header'][12])
     assert 1<=len(g['steps'])<=8
-    if not previous_stage:
+    if not previous_stage and not recovery_parent:
         assert g['steps'][0]['mode']=='prepared' and g['steps'][0]['pilot']
     if g['final_stage']: assert g['steps'][-1]['mode']=='restore','final campaign stage requires an actual normal fresh-process restore'
     root.mkdir(parents=True,exist_ok=False)
     all_pins=support+[held.pin(p) for p in (args.grant,args.adapter,args.compile_record,args.link_record,args.closed369)]
     all_pins += [held.pin(HERE/name) for name in FILES]+[s.verify(g['source_first'])]+[s.verify(p) for p in parents.values()]
     if previous_stage: all_pins.append(s.verify(g['previous_stage']))
+    if recovery_parent: all_pins.append(s.verify(g['recovery_parent']))
     s.write(root/'admission.json',dict(originals=originals,grant=g,pins=all_pins,window_start_utc=g['window_start_utc'],
         absolute_deadline_utc=datetime.fromtimestamp(deadline,timezone.utc).isoformat(),remaining_seconds=remaining(),
         actual_public_parent_policies=parent_policies,
@@ -318,7 +334,7 @@ def main():
             user_seconds=host_finished.ru_utime-host_usage.ru_utime,system_seconds=host_finished.ru_stime-host_usage.ru_stime,
             input_blocks=host_finished.ru_inblock-host_usage.ru_inblock,output_blocks=host_finished.ru_oublock-host_usage.ru_oublock,
             peak_rss_kib=host_finished.ru_maxrss,scope='orchestrator self only; excludes separately measured native/checker/qualifier children; RSS is process lifetime peak'),
-        previous_stage=g.get('previous_stage'),prepared_observations_this_stage=observations,actual_schedule=actual_schedule,
+        previous_stage=g.get('previous_stage'),recovery_parent=g.get('recovery_parent'),prepared_observations_this_stage=observations,actual_schedule=actual_schedule,
         prepared_summary=history['prepared']['summary'],prepared_last=history['prepared']['last'],old_refinement_summary=history['summary'],
         joint_actual_trials=history['acquisition_trials']+history['summary']['candidates_scored']+history['summary']['seed_evaluations'],
         saved_local_refinement_policy=history['policy'],query_summary=q[10:],current_language_closed=bool(q[33] and q[34] and q[16]==final['value_header'][1]),

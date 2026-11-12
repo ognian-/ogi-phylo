@@ -313,3 +313,113 @@ def pilot_comparison(sessions):
                 numerical_scope='all14966_weighted_patterns; public counters and scores only',
                 staging_and_verification_only_in_warm_publication=True,preparation_once_warm=True,
                 old_acquisition_SPR_policy_comparison=False,exact_live_key_diversity_credit=0,timing_win_claim=False)
+
+
+def validate_failed_begin(events,parent,prepared_boundary,failed,request,g,s,process_complete=False):
+    """The actually observed first Science376 failure, never a success path.
+
+    This narrow recovery classifier validates saved public values and actual
+    prefixes. It neither repairs a producer nor authorizes another attempt.
+    """
+    assert parent['header'][7:13]==(59879,2,W_LIMIT,W0,P_LIMIT,P0)
+    assert (failed['header'][10],failed['header'][12])==(344321061272,514646420908)
+    assert request['mode']=='prepared' and request['pilot'] and request['sessions']
+    first=request['sessions'][0]
+    assert first['initial_part']==first['part']==37 and len(first['members'])==103
+    assert first['starts']==[[0,0,0]]
+    assert tuple(first['members'])==parent['initial_members'][37]
+    for item in (prepared_boundary,failed):
+        for key in ('whole','identity','language','raw','value_header','metadata','durable_rows','selected',
+                    'changed_members','epoch_tail','initial_members','query_cells'):
+            assert item[key]==parent[key],('failed begin changed committed source',key)
+        same_old(parent,item)
+        assert item['epoch'][:2]==parent['epoch'][:2] and item['epoch'][6:]==parent['epoch'][6:]
+        s.minima(parent,item)
+        assert item['header'][35:42]==parent['header'][35:42]
+        assert item['refinement']['acquisition_trials']==parent['refinement']['acquisition_trials']
+        assert item['joint_trials']==4369362 and item['header'][7:9]==(59879,2)
+        assert item['value_header'][1]==25 and item['header'][35]==188
+    before=prepared_boundary['refinement']['prepared']; after=failed['refinement']['prepared']
+    assert before['summary']==parent['refinement']['prepared']['summary']==dict.fromkeys(AGG,0)
+    expected=dict.fromkeys(AGG,0); expected.update(attempts=1,failures=1,work=9810328430)
+    assert after['summary']==expected and failed['refinement']['wire_version']==3
+    last=after['last']
+    assert (last['ordinal'],last['input_revision'],last['result_revision'],last['part'])==(1,25,25,37)
+    assert (last['before_work'],last['after_work'],last['work'])==(W0,344321061272,9810328430)
+    assert (last['before_total'],last['before_ua'],last['after_total'],last['after_ua'])==(59879,2,59879,2)
+    assert last['starts']==1 and last['error_code']==6
+    for key in ('starts_started','starts_completed','candidates_scored','seed_evaluations','accepted_nni','accepted_spr',
+                'retained','new_contexts','retired_ports','retired_contexts','published','adopted','cancelled','discarded'):
+        assert not last[key]
+    assert (last['max_neighborhoods'],last['max_spr_escapes'],last['retain_limit'])==(
+        first['neighborhoods'],first['spr'],first['retain'])
+    assert after['declared']==((0,0,0),)*8
+    operation=single(events,'prepared_operation')
+    assert (operation['operation'],operation['session'],operation['op'],operation['outcome'],operation['error'])==('begin',0,0,0,6)
+    assert operation['attempted'] and not any(operation[key] for key in ('open','completed','published','adopted','cancelled','stale'))
+    assert operation['work']==9810328430 and sum(operation[key] for key in PHASES)==operation['work']
+    assert (operation['preparation_work'],operation['verification_work'],operation['control_work'])==(5360278030,4450050304,96)
+    for key in ('search_work','staging_work','starts_started','starts_completed','candidates_scored','seed_evaluations',
+                'accepted_nni','accepted_spr','retained','node_class_cells','edge_class_cells','tiles'):
+        assert not operation[key]
+    assert operation['starts']==1 and operation['active_classes']+operation['invariant_classes']==14966
+    assert len(rows(events,'prepared_request'))==len(rows(events,'prepared_admission'))==len(rows(events,'target'))==1
+    advertised=single(events,'prepared_request'); target=single(events,'target'); admission=single(events,'prepared_admission')
+    assert advertised['session']==0 and advertised['part']==37 and advertised['basis_revision']==25
+    for native,key in (('session_work','work'),('neighborhoods','neighborhoods'),('spr','spr'),('retain','retain'),('publish_work','publish_work')):
+        assert advertised[native]==first[key]
+    assert advertised['starts']==1 and advertised['advances']==len(first['advances']) and advertised['publish']==(first['close']=='publish')
+    assert target['members']==first['members'] and target['current_part']==37 and target['leaves']==103 and target['role']==0
+    assert admission['saved_local_trial_ceiling']==parent['epoch'][24]
+    assert admission['effective_trial_ceiling']==parent['prepared_trial_ceiling'] and admission['joint_actual_trials']==4369362
+    assert admission['remaining_trials']==parent['prepared_trial_ceiling']-4369362
+    for phase in ('prepared_advance_request','prepared_advance_skipped','prepared_schedule_stop','open_fences','query','retirement','phase_complete'):
+        assert not rows(events,phase),('failed prefix unexpectedly ran a later phase',phase)
+    assert not [r for r in rows(events,'state') if r['label']=='after_prepared_session']
+    for origin in ('returned','closed-inspect'):
+        a=single(events,'prepared_summary',0,origin=origin); r=single(events,'prepared_last',0,origin=origin)
+        assert {key:a[key] for key in AGG}==after['summary']
+        assert {key:r[key] for key in LAST}==last and tuple(map(tuple,r['declared']))==after['declared']
+    closed=single(events,'prepared_closed')
+    assert not any(closed[key] for key in ('open','live_work','live_starts','live_node_class_cells','live_edge_class_cells','usable','close_error'))
+    live=single(events,'prepared_start')
+    assert not any(live[key] for key in (*START_COUNTERS,'seed_ready','prefix_ready','seed_key_words','endpoint_key_words'))
+    w,p=W0,P0; restore_count=checkpoint_count=0
+    baseline=s.one([r for r in rows(events,'state') if r['label']=='prepared'],'state')
+    for row in events:
+        phase=row['phase']
+        if phase=='restore':
+            restore_count+=1
+            assert row['completed'] and row['restored'] and not row['cancelled'] and row['extra_P']==row['work']
+            assert row['reload_fresh'] and 0<row['reload_work']<=row['work']
+            assert (row['reload_TOTAL'],row['reload_UA'])==(59879,2)
+            assert (row['leaves'],row['sites'],row['classes'])==(33039,29903,14966); p+=row['work']
+            assert (row['W'],row['P'])==(w,p)
+        elif phase=='checkpoint':
+            checkpoint_count+=1
+            assert row['completed'] and row['published'] and not row['cancelled'] and row['source_fresh'] and row['reload_fresh']
+            assert (row['source_TOTAL'],row['source_UA'])==(row['reload_TOTAL'],row['reload_UA'])==(59879,2)
+            assert row['source_work']+row['reload_work']<=row['work']; p+=row['work']
+            assert (row['W'],row['P'])==(w,p)
+        elif phase=='prepared_operation':
+            assert (row['before_W'],row['before_P'])==(w,p); w+=row['work']; assert (row['W'],row['P'])==(w,p)
+        elif phase=='state':
+            assert (row['W'],row['P'])==(w,p)
+            for key in STATE_INVENTORY: assert row[key]==baseline[key],('failed state changed current inventory',key)
+        elif phase=='source_policy': assert not row['source_score_reused']
+        elif phase=='provider': assert not row['current']
+        elif phase in ('budget','destroyed_budget'):
+            assert row['limit']==g['role_caps'][s.ROLES.index(row['role'])]
+            assert 0<=row['current']<=row['peak']<=row['limit']
+            if phase=='destroyed_budget': assert not row['current']
+    assert restore_count==1 and checkpoint_count==2 and (w,p)==(failed['header'][10],failed['header'][12])
+    if process_complete:
+        destroyed=single(events,'destroyed'); assert destroyed['result']==1 and destroyed['providers_zero']
+        assert len(rows(events,'destroyed_budget'))==8
+    else: assert not rows(events,'destroyed')
+    return dict(status='ADMITTED_BEGIN_INVALID_GRAPH_BEFORE_SEARCH_SAVED_CP_HOST_REFUSED',native_success=False,
+                expected_native_exit=1,begin_error=6,attempted=True,completed=False,published=False,adopted=False,
+                starts_started=0,candidates_scored=0,seed_evaluations=0,prepared_summary=after['summary'],
+                W=w,P=p,new_W=w-W0,new_P=p-P0,whole_gain=0,discovery_credit=0,
+                owned_finish_receipt=False,process_drained=process_complete,
+                unknown_unreported_work=False if process_complete else None)
