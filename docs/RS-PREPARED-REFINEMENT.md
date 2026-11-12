@@ -11,6 +11,10 @@ This interface does not change the saved PLAN, leaf band or acquisition policy.
 It does not carry preparation across publication, adoption or a changed domain.
 The existing one-shot refinement API and its limits remain available; see
 [generated starts and refinement payload v2](RS-LOCAL-STARTS-V2.md).
+The explicitly admitted continued-large profile adds a finite one-time trial
+extension, first-improving complete cuts and newly captured terminal starts;
+see [continued prepared refinement](RS-CONTINUED-PREPARED-REFINEMENT.md).
+The legacy/moderate/large defaults and wire contracts below remain held.
 
 ## Native and workspace API
 
@@ -67,6 +71,7 @@ the owner and its preparation; no unpublished alternative becomes a whole output
 | `current = 0` | Seed and depth must both be zero. |
 | `independent = 4` | Explicit u64 seed; depth must be zero. |
 | `perturbed = 5` | Explicit u64 seed and legal NNI depth1..64. |
+| `prepared_terminal = 6` | Continued-large only: explicit terminal attempt/index; generator fields zero. |
 
 Each start uses the same pinned current-part basis. Independent construction
 preserves required clades; perturbation performs legal NNI edits. Construction
@@ -110,7 +115,8 @@ rs_local_refine_prepared_status(NAME)
 `STARTS` is a quoted semicolon-separated list such as
 `"current;independent:11;perturbed:17:8"`. Coordinates use unsigned decimal u64
 text. Retained selectors, complete choice words and `last` are not prepared-start
-declarations. `PORT` must identify an explicit current proper part; it has no
+declarations. Continued-large additionally admits `terminal:ATTEMPT:K` under
+the linked extension contract. `PORT` must identify an explicit current proper part; it has no
 automatic-LAST sentinel. `REV` must be the current domain revision.
 
 Prepare's WORK is the session work ceiling. Next and publish supply separate
@@ -154,6 +160,8 @@ The separate prepared summary describes P; do not add P a second time to the
 base-field expression. Old one-shot attempts remain separate. Prepared admission
 respects the smaller of12672320 and the saved local trial ceiling. Existing spent
 costs and old histories remain intact.
+The one-time continued-large transition instead binds its explicit saved joint
+target; it does not reset this actual trial expression or add a per-call refill.
 
 The saved local ceiling is `policy.search.local.max_trials`, available through
 `rs_local_domain::inspect_policy(policy, geometry, error)` or workspace

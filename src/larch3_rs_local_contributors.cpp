@@ -466,6 +466,39 @@ rs_scaffold_outcome workspace::query_rs_local_domain(rs_local_domain_handle hand
 bool workspace::inspect_rs_local_query(rs_local_domain_handle handle,rs_local_query_summary& report,error& err) const noexcept {
   report={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_query(report,err);
 }
+bool workspace::continue_rs_local_domain(rs_local_domain_handle handle,uint64_t revision,uint64_t expected_query,
+    uint64_t expected_joint,uint64_t expected_old_ceiling,uint64_t new_joint_ceiling,uint64_t operation_work,
+    resident_rs_local_continuation_report& report,error& err) noexcept {
+  report={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  rs_local_query_basis basis{};if(!local_domain_->value.query_basis(basis,err))return false;
+  if(basis.revision!=revision){
+    if(!local_domain_->value.inspect_continuation(report.continuation,err))return false;
+    report.continuation.stale=true;
+    return fail(err,errc::invalid_graph,revision,"workspace continuation expected revision is stale");
+  }
+  if(!admission(0,false,err))return false;
+  report.common.reserved_bytes=reserved_bytes();
+  operation_work=minimum(operation_work,options_.max_node_site_work);
+  const bool result=local_domain_->value.admit_prepared_continuation(basis,expected_query,expected_joint,
+    expected_old_ceiling,new_joint_ceiling,operation_work,report.continuation,err);
+  error observed{};const bool current=local_domain_->value.inspect(report.common.domain,observed);
+  if(!current&&err.code==errc::none)err=observed;
+  report.continuation.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.attempted=report.continuation.attempted;report.common.published=report.continuation.published;
+  return result&&current;
+}
+bool workspace::inspect_rs_local_continuation(rs_local_domain_handle handle,
+    resident_rs_local_continuation_report& report,error& err) const noexcept {
+  report={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  report.common.reserved_bytes=reserved_bytes();
+  const bool result=local_domain_->value.inspect_continuation(report.continuation,err);
+  error observed{};const bool current=local_domain_->value.inspect(report.common.domain,observed);
+  if(!current&&err.code==errc::none)err=observed;
+  report.continuation.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  return result&&current;
+}
 rs_local_refinement_outcome workspace::refine_rs_local_domain(rs_local_domain_handle handle,uint64_t expected_revision,
     uint64_t root,rs_local_refinement_seed seed,rs_local_refinement_limits limits,
     resident_rs_local_refinement_report& report,error& err,ogi::stop_token caller) noexcept {

@@ -2,15 +2,18 @@
 #include <ogi_phylo/rs_local_refinement.hpp>
 
 namespace ogi_phylo {
-// A declared start is always constructed from the same pinned current part.
-// Only current, independent and perturbed are admitted by this interface.
+enum class rs_local_prepared_spr_policy : uint8_t {best_complete,first_improving_cut};
+// Starts bind one pinned current part. Current/independent/perturbed use its
+// immutable basis; continued-large also admits an exact saved terminal key.
 struct rs_local_prepared_start {
   rs_local_refinement_seed_kind kind{rs_local_refinement_seed_kind::current};
   uint64_t generator_seed{},generator_depth{};
+  uint64_t terminal_attempt{},terminal_index{};
 };
 struct rs_local_prepared_limits {
   rs_context_limits kernel{.tile_classes=64};
   uint64_t max_neighborhoods{512},max_spr_escapes{128},retain{16};
+  rs_local_prepared_spr_policy spr_policy{rs_local_prepared_spr_policy::best_complete};
 };
 struct rs_local_prepared_record {
   // PART names the original epoch's owned exact member key. UINT64_MAX is
@@ -20,6 +23,8 @@ struct rs_local_prepared_record {
   uint64_t starts{},starts_started{},starts_completed{},candidates_scored{},seed_evaluations{},accepted_nni{},accepted_spr{},retained{};
   uint64_t new_contexts{},retired_ports{},retired_contexts{};
   uint64_t max_neighborhoods{},max_spr_escapes{},retain_limit{};
+  uint64_t spr_improving_prefixes{};
+  rs_local_prepared_spr_policy spr_policy{rs_local_prepared_spr_policy::best_complete};
   rs_local_prepared_start declared[8]{};
   bool published{},adopted{},cancelled{},discarded{};
   errc error_code{errc::none};
@@ -29,7 +34,16 @@ struct rs_local_prepared_record {
 struct rs_local_prepared_summary {
   uint64_t attempts{},finished{},failures{},discards{},adoptions{},work{};
   uint64_t candidates_scored{},seed_evaluations{},starts_started{},starts_completed{},accepted_nni{},accepted_spr{},retained{};
+  uint64_t spr_improving_prefixes{};
   rs_local_prepared_record last{};
+};
+// Historical local structure/provenance only. Restart binds current context
+// and evaluates a new full objective; these numbers grant no score authority.
+struct rs_local_prepared_terminal {
+  uint64_t declaration{},seed_identity{},generator_seed{},generator_depth{},generator_next_rng{},generator_draws{},generator_edits{};
+  uint64_t members{},key_words{},total{},ua{};
+  rs_local_refinement_seed_kind seed_kind{rs_local_refinement_seed_kind::current};
+  rs_local_refinement_stop stop{rs_local_refinement_stop::none};
 };
 struct rs_local_prepared_metrics {
   rs_local_domain_metrics domain{};rs_local_prepared_summary summary{};
@@ -40,6 +54,8 @@ struct rs_local_prepared_metrics {
   uint64_t work{},preparation_work{},search_work{},staging_work{},verification_work{},control_work{},copy_bytes{};
   uint64_t starts{},starts_started{},starts_completed{},active_start{},candidates_scored{},seed_evaluations{},accepted_nni{},accepted_spr{},retained{};
   uint64_t node_class_cells{},edge_class_cells{},active_classes{},invariant_classes{},tiles{};
+  uint64_t spr_improving_prefixes{},terminal_attempt{},terminal_part{},terminal_count{};
+  rs_local_prepared_terminal terminal[8]{};
   bool open{},attempted{},completed{},published{},adopted{},cancelled{},stale{},next_spr{};
 };
 } // namespace ogi_phylo

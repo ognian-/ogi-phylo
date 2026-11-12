@@ -13,6 +13,7 @@
 #include "rs_local_refinement_search_internal.hpp"
 #include "rs_local_nni_response_internal.hpp"
 #include "rs_local_start_internal.hpp"
+#include "rs_local_experiment_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/intrusive_ref_count.hpp>
 
@@ -440,7 +441,15 @@ struct rs_local_spr::state {
   }
   bool scan(rs_local_spr_limits limits,uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,
       rs_local_spr_metrics& report,error& err,bool* trial_limited=nullptr,
-      rs_local_spr_execution_detail::context* execution=nullptr,uint64_t* completed_trials=nullptr) noexcept {
+      rs_local_spr_execution_detail::context* execution=nullptr,uint64_t* completed_trials=nullptr,
+      rs_local_prepared_spr_policy selection=rs_local_prepared_spr_policy::best_complete,
+      rs_local_refinement_detail::spr_scan_result* scope=nullptr) noexcept {
+    using decision=rs_local_refinement_detail::spr_scan_result;
+    if(scope)*scope=decision::interrupted;
+    if(selection!=rs_local_prepared_spr_policy::best_complete&&
+       (selection!=rs_local_prepared_spr_policy::first_improving_cut||limits.cut_batch!=1)){
+      if(scope)*scope=decision::invalid;
+      return fail(err,errc::invalid_graph,0,"RS first-improving-cut scan needs serial complete cuts");}
     if(limits.cut_batch>1)return scan_batched(limits,best,chosen_cut,chosen_target,report,err,trial_limited,execution,completed_trials);
     auto& s=*this;meter work{limits.kernel,report.work,report.cancelled,err};
     return [&]() noexcept {
@@ -493,11 +502,25 @@ struct rs_local_spr::state {
           return fail(err,errc::resource_limit,report.moves_scored,"RS local SPR trial limit reached within a cut");
         }
         if(!add(report.cuts_completed,1,err))return false;
+        if(selection==rs_local_prepared_spr_policy::first_improving_cut&&chosen_cut!=none){
+          if(scope)*scope=decision::improving_cut;
+          return work.take(0);
+        }
       }
       if(report.moves_scored!=s.eligible_moves()||report.cuts_completed!=s.metrics.cuts)
         return fail(err,errc::invalid_graph,0,"RS local SPR complete neighborhood coverage disagrees");
+      if(scope)*scope=decision::exhausted;
       return work.take(0);
     }();
+  }
+  rs_local_refinement_detail::spr_scan_result scan_first_cut(rs_local_spr_limits limits,
+      uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,rs_local_spr_metrics& report,
+      error& err,bool* trial_limited,uint64_t* completed_trials) noexcept {
+    using decision=rs_local_refinement_detail::spr_scan_result;
+    decision scope=decision::interrupted;limits.cut_batch=1;
+    if(scan(limits,best,chosen_cut,chosen_target,report,err,trial_limited,nullptr,completed_trials,
+        rs_local_prepared_spr_policy::first_improving_cut,&scope))return scope;
+    return err.code==errc::resource_limit?decision::interrupted:decision::invalid;
   }
   bool scan_batched(rs_local_spr_limits limits,uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,
       rs_local_spr_metrics& report,error& err,bool* trial_limited,
@@ -1255,6 +1278,38 @@ bool rs_local_contributor_detail::endpoint_policy::try_retain(endpoint_backing* 
 void rs_local_contributor_detail::endpoint_policy::release(endpoint_backing* p) noexcept {
   if(!ogi::confined_ref_count_ops::release_last(p->references))return;
   auto& memory=p->memory;p->~endpoint_backing();memory.deallocate(p);
+}
+const rs_local_contributor_detail::endpoint* rs_local_contributor_detail::endpoint_payload(
+    const endpoint_handle& value) noexcept {
+  return value?&value->payload:nullptr;
+}
+bool rs_local_contributor_detail::restore_endpoint(endpoint_handle& out,endpoint& staged,
+    rs_context_limits limits,uint64_t& cost,bool& cancelled,error& err) noexcept {
+  if(out)return fail(err,errc::invalid_graph,0,"endpoint restore needs an empty owning handle");
+  uint64_t nodes{},words{};
+  if(staged.members.empty()||staged.words.empty()||staged.contextual_ua>staged.contextual_total||
+     !checked_mul(staged.members.size(),2,nodes)||!nodes||!checked_mul(nodes-1,2,words)||words!=staged.words.size())
+    return fail(err,errc::invalid_graph,0,"endpoint restore has invalid owned payload dimensions");
+  if(limits.work.max_work<2)return fail(err,errc::resource_limit,cost,"endpoint restore has no control allowance");
+  // A failed partial payload still needs its release and empty-handle store.
+  auto bounded=limits;bounded.work.max_work-=2;meter work{bounded,cost,cancelled,err};
+  endpoint_handle created;
+  auto& memory=staged.memory;
+  const bool done=[&]() noexcept {
+    if(!work.take(2))return false;
+    auto* allocation=memory.allocate(sizeof(endpoint_backing),err);if(!allocation)return false;
+    created.reset_adopt(::new(allocation) endpoint_backing{memory});
+    memory.note_copy(sizeof(memory_budget*)+sizeof(uint64_t)+sizeof(endpoint_handle));
+    if(!work.take(6))return false;
+    auto& payload=created->payload;
+    payload.words=static_cast<buffer<uint64_t>&&>(staged.words);
+    payload.members=static_cast<buffer<uint64_t>&&>(staged.members);
+    payload.contextual_total=staged.contextual_total;payload.contextual_ua=staged.contextual_ua;
+    out=static_cast<endpoint_handle&&>(created);
+    memory.note_copy(4*sizeof(buffer<uint64_t>)+2*sizeof(uint64_t)+2*sizeof(endpoint_handle));return true;
+  }();
+  if(created){cost+=2;created.clear();memory.note_copy(sizeof(endpoint_handle));}
+  return done;
 }
 void* rs_local_contributor_detail::collection::acquire(void* context,size_t bytes) noexcept {
   auto& owner=*static_cast<collection*>(context);
@@ -2329,12 +2384,13 @@ struct rs_local_refinement_detail::access::kernel {
   rs_local_refinement_record& record;
   rs_local_refinement_metrics report{};
   prepared_search* arrivals{};
+  rs_local_prepared_spr_policy spr_policy{rs_local_prepared_spr_policy::best_complete};
   one_shot_endpoints* legacy{};
   buffer<uint64_t> key;
   buffer<rs_local_nni_detail::edge> edges;
   rs_materialize_detail::tree next;
   rs_local_nni_detail::responses response;
-  uint64_t certificates{},constant_ua{},current_total{},current_ua{},spent{},finish{},key_limit{128};
+  uint64_t certificates{},constant_ua{},current_total{},current_ua{},spent{},finish{},capture_reserve{},key_limit{128};
   bool initialized{},complete{},spr_next{},seed_objective_pending{},cancelled{},terminal{},canonical_keys{};
   kernel(rs_local_spr& p,const rs_local_endpoint_detail::context_profile& f,
       rs_local_refinement_limits l,memory_budget& c,rs_local_refinement_record& r,one_shot_endpoints* old=nullptr) noexcept
@@ -2343,7 +2399,7 @@ struct rs_local_refinement_detail::access::kernel {
      seed_objective_pending{r.structural_retention}{}
   bool begin_call(rs_context_limits requested,error& err) noexcept {
     report={};spent=0;cancelled=false;limits.kernel=requested;
-    if(arrivals){finish=0;return requested.work.max_work||fail(err,errc::resource_limit,0,"RS prepared numerical WORK is unavailable");}
+    if(arrivals){finish=capture_reserve;return finish<requested.work.max_work||fail(err,errc::resource_limit,0,"RS prepared numerical WORK is unavailable");}
     if(!legacy)return fail(err,errc::invalid_graph,0,"RS refinement endpoint owner is unavailable");
     uint64_t words{};const auto& s=*prepared.data_;
     return (checked_mul(s.tree.nodes.size(),2,words)&&checked_add(words,s.tree.members.size(),finish)&&
@@ -2488,12 +2544,21 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
         if(!s.rebuild_protection(work))return false;
         auto policy=rs_local_spr_limits{.kernel=remaining()};policy.cut_batch=8;policy.max_trials=limits.max_trials-record.candidates_scored-record.seed_evaluations;
         rs_local_spr_metrics scanned{};bool trials{};uint64_t actual_trials{};
-        const bool swept=s.scan(policy,best,chosen_cut,chosen_target,scanned,err,&trials,nullptr,&actual_trials);
+        auto scope=spr_scan_result::exhausted;
+        const bool swept=[&]() noexcept {
+          if(spr_policy==rs_local_prepared_spr_policy::first_improving_cut){
+            scope=s.scan_first_cut(policy,best,chosen_cut,chosen_target,scanned,err,&trials,&actual_trials);
+            return scope==spr_scan_result::improving_cut||scope==spr_scan_result::exhausted;
+          }
+          return s.scan(policy,best,chosen_cut,chosen_target,scanned,err,&trials,nullptr,&actual_trials);
+        }();
         cancelled|=scanned.cancelled;
         if(!add(spent,scanned.work,err)||!add(record.candidates_scored,actual_trials,err))return false;
         if(swept&&actual_trials!=scanned.moves_scored)return fail(err,errc::invalid_graph,0,"RS refinement complete SPR trial observations differ");
         if(!swept){if(trials)record.stop=rs_local_refinement_stop::trial_limit;return false;}
-        ++record.spr_completed;record.prefix_completed=true;
+        if(scope==spr_scan_result::improving_cut){if(!add(record.spr_improving_prefixes,1,err))return false;}
+        else ++record.spr_completed;
+        record.prefix_completed=true;
         if(chosen_cut==none){record.spr_plateau=true;record.stop=rs_local_refinement_stop::spr_plateau;complete=true;break;}
         strict=true;if(!rs_spr_detail::snapshot(s.tree,chosen_cut,chosen_target,next,*s.scratch,work))return false;
       }
@@ -2564,18 +2629,21 @@ struct rs_local_refinement_detail::prepared_search {
   rs_local_prepared_start starts[8]{};
   rs_local_refinement_record records[8]{};
   uint64_t start_count{},active{},started{},completed{},retained_count{},key_words{};
-  bool stopped{},failed{},cancelled{};
+  bool stopped{},failed{},cancelled{},capture_terminals{};
   rs_materialize_detail::tree basis;
   buffer<uint64_t> basis_key,generated_key,start_keys;
   ogi::owned_object_array<rs_local_contributor_detail::endpoint_handle> retained;
   rs_local_contributor_detail::endpoint_handle local[2];
+  rs_local_contributor_detail::endpoint_handle restarts[8];
+  rs_local_contributor_detail::terminal_bank terminals;
+  uint64_t captured_declarations{};
   uint64_t local_count{};
   error allocation_error{};
   void* kernel_storage{};
   access::kernel* current{};
   prepared_search(rs_local_spr& p,const rs_local_endpoint_detail::context_profile& f,
-      memory_budget& c,rs_local_prepared_limits l) noexcept
-    :prepared{p},profile{f},control{c},limits{l},basis{c},basis_key{c,true},generated_key{c,true},start_keys{c,true}{limits.kernel.cancellation={};}
+      memory_budget& c,rs_local_prepared_limits l,bool capture) noexcept
+    :prepared{p},profile{f},control{c},limits{l},capture_terminals{capture},basis{c},basis_key{c,true},generated_key{c,true},start_keys{c,true}{limits.kernel.cancellation={};}
   ~prepared_search(){if(current)current->~kernel();if(kernel_storage)control.deallocate(kernel_storage);}
   static void* acquire(void* context,size_t bytes) noexcept {
     auto& owner=*static_cast<prepared_search*>(context);return owner.control.allocate(bytes,owner.allocation_error);
@@ -2589,7 +2657,40 @@ struct rs_local_refinement_detail::prepared_search {
     out.cancelled=cancelled;out.ready=!failed&&(retained_count||(current&&current->initialized));
     for(size_t i=0;i<8;++i){out.start[i]=records[i];
       out.candidates_scored+=records[i].candidates_scored;out.seed_evaluations+=records[i].seed_evaluations;
-      out.accepted_nni+=records[i].accepted_nni;out.accepted_spr+=records[i].accepted_spr;}
+      out.accepted_nni+=records[i].accepted_nni;out.accepted_spr+=records[i].accepted_spr;
+      out.spr_improving_prefixes+=records[i].spr_improving_prefixes;}
+  }
+  bool capture_current(rs_context_limits limits,uint64_t& spent,bool& cancelled,error& err) noexcept {
+    using handle=rs_local_contributor_detail::endpoint_handle;
+    if(!capture_terminals||!local_count||active>=start_count||active>=8||
+       (captured_declarations&(uint64_t{1}<<active)))return true;
+    if(spent>limits.work.max_work||terminal_capture_work>limits.work.max_work-spent)
+      return fail(err,errc::resource_limit,spent,"prepared terminal capture cannot admit its control tail");
+    meter work{limits,spent,cancelled,err};handle pinned;
+    const bool done=[&]() noexcept {
+      if(!work.take(2))return false;
+      if(terminals.count>=8||!local[0])return fail(err,errc::invalid_graph,active,"prepared terminal capture bank is inconsistent");
+      if(!work.take())return false;
+      if(!pinned.try_share_from(local[0]))return fail(err,errc::resource_limit,active,"prepared terminal reference is unavailable");
+      control.note_copy(sizeof(handle));
+      if(!work.take()||!work.take(16))return false;
+      const auto& record=records[size_t(active)];const auto& payload=pinned->payload;
+      rs_local_prepared_terminal provenance{};
+      provenance.declaration=active;provenance.seed_identity=record.seed_identity;
+      provenance.generator_seed=record.generator_seed;provenance.generator_depth=record.generator_depth;
+      provenance.generator_next_rng=record.generator_next_rng;provenance.generator_draws=record.generator_draws;
+      provenance.generator_edits=record.generator_edits;provenance.members=payload.members.size();
+      provenance.key_words=payload.words.size();provenance.total=payload.contextual_total;provenance.ua=payload.contextual_ua;
+      provenance.seed_kind=record.seed_kind;provenance.stop=record.stop;
+      auto& entry=terminals.entries[size_t(terminals.count)];
+      entry.value=static_cast<handle&&>(pinned);entry.provenance=provenance;
+      ++terminals.count;captured_declarations|=uint64_t{1}<<active;
+      control.note_copy(sizeof(handle)+sizeof(provenance)+2*sizeof(uint64_t));return true;
+    }();
+    // Release of an unpublished temporary cannot be cancelled. The complete
+    // capture tail was admitted above, including this possible release/store.
+    if(pinned){spent+=2;pinned.clear();control.note_copy(sizeof(handle));}
+    return done;
   }
   bool merge(ogi::span<const uint64_t> key,ogi::span<const uint64_t> members,uint64_t total,uint64_t ua,rs_context_limits limits,
       uint64_t& spent,bool& cancelled,error& err) noexcept {
@@ -2670,12 +2771,15 @@ bool rs_local_refinement_detail::access::kernel::retain_arrival(uint64_t total,u
 
 bool rs_local_refinement_detail::access::begin_prepared(rs_local_spr& prepared,
     const rs_local_endpoint_detail::context_profile& profile,const rs_local_prepared_start* starts,size_t count,
-    rs_local_prepared_limits limits,memory_budget& control,prepared_search*& output,
+    rs_local_prepared_limits limits,memory_budget& control,const rs_local_contributor_detail::terminal_bank* input,
+    bool capture_terminals,prepared_search*& output,
     prepared_search_metrics& report,error& err) noexcept {
   report={};err={};
   if(output||!prepared.usable()||!starts||!count||count>8||!limits.retain||limits.retain>16||
       !limits.max_neighborhoods||limits.max_neighborhoods>512||limits.max_spr_escapes>128||
-      !limits.kernel.work.max_work||!limits.kernel.max_classes||!limits.kernel.tile_classes||limits.kernel.tile_classes>64)
+      !limits.kernel.work.max_work||!limits.kernel.max_classes||!limits.kernel.tile_classes||limits.kernel.tile_classes>64||
+      uint64_t(limits.spr_policy)>uint64_t(rs_local_prepared_spr_policy::first_improving_cut)||
+      (!capture_terminals&&limits.spr_policy!=rs_local_prepared_spr_policy::best_complete))
     return fail(err,errc::invalid_graph,0,"prepared refinement requires a fresh finite declared session");
   auto& s=*prepared.data_;
   const auto width=limits.kernel.tile_classes<s.pattern_count()?limits.kernel.tile_classes:s.pattern_count();
@@ -2684,16 +2788,22 @@ bool rs_local_refinement_detail::access::begin_prepared(rs_local_spr& prepared,
   if(limits.kernel.max_classes<s.metrics.classes||width>s.numeric_stride)
     return fail(err,errc::invalid_graph,0,"prepared refinement limits exceed its prepared numerical geometry");
   for(size_t i=0;i<count;++i){const auto& seed=starts[i];
+    const bool terminal=seed.kind==rs_local_refinement_seed_kind::prepared_terminal;
     if((seed.kind!=rs_local_refinement_seed_kind::current&&seed.kind!=rs_local_refinement_seed_kind::independent&&
-        seed.kind!=rs_local_refinement_seed_kind::perturbed)||
+        seed.kind!=rs_local_refinement_seed_kind::perturbed&&!terminal)||
+        (terminal?(!capture_terminals||!seed.terminal_attempt||seed.terminal_index>=8||seed.generator_seed||seed.generator_depth):
+          bool(seed.terminal_attempt||seed.terminal_index))||
         (seed.kind==rs_local_refinement_seed_kind::current&&(seed.generator_seed||seed.generator_depth))||
         (seed.kind==rs_local_refinement_seed_kind::independent&&seed.generator_depth)||
         (seed.kind==rs_local_refinement_seed_kind::perturbed&&(!seed.generator_depth||seed.generator_depth>64)))
       return fail(err,errc::invalid_graph,i,"prepared refinement start declaration is invalid");
   }
   auto* allocation=control.allocate(sizeof(prepared_search),err);if(!allocation)return false;
-  auto* owner=::new(allocation) prepared_search{prepared,profile,control,limits};
-  bool cancelled{};meter work{limits.kernel,report.work,cancelled,err};
+  auto* owner=::new(allocation) prepared_search{prepared,profile,control,limits,capture_terminals};
+  auto construction=limits.kernel;
+  const auto cleanup_reserve=capture_terminals?uint64_t{16}:0;
+  construction.work.max_work=cleanup_reserve<=construction.work.max_work?construction.work.max_work-cleanup_reserve:0;
+  bool cancelled{};meter work{construction,report.work,cancelled,err};
   const bool done=[&]() noexcept {
     if(!work.take()||!checked_mul(s.tree.nodes.size(),2,owner->key_words)||
         !owner->basis_key.reserve(size_t(owner->key_words),err)||
@@ -2712,11 +2822,30 @@ bool rs_local_refinement_detail::access::begin_prepared(rs_local_spr& prepared,
       control.note_copy(sizeof(rs_local_contributor_detail::endpoint_handle));
     }
     owner->kernel_storage=control.allocate(sizeof(kernel),err);if(!owner->kernel_storage)return false;
-    for(size_t i=0;i<count;++i){if(!work.take())return false;owner->starts[i]=starts[i];}
+    for(size_t i=0;i<count;++i){if(!work.take())return false;owner->starts[i]=starts[i];
+      if(starts[i].kind==rs_local_refinement_seed_kind::prepared_terminal){
+        if(!work.take(3))return false;
+        if(!input||input->count>8||input->attempt!=starts[i].terminal_attempt||starts[i].terminal_index>=input->count)
+          return fail(err,errc::invalid_graph,i,"prepared terminal declaration is unavailable");
+        const auto& entry=input->entries[size_t(starts[i].terminal_index)];const auto* payload=rs_local_contributor_detail::endpoint_payload(entry.value);
+        if(!payload||payload->members.size()!=s.tree.members.size()||payload->words.size()!=owner->key_words||
+           entry.provenance.members!=payload->members.size()||entry.provenance.key_words!=payload->words.size())
+          return fail(err,errc::invalid_graph,i,"prepared terminal dimensions differ from the current part");
+        for(size_t j=0;j<payload->members.size();++j){if(!work.take())return false;
+          if(payload->members[j]!=s.tree.members[j])return fail(err,errc::invalid_graph,i,"prepared terminal changes exact current part members");}
+        if(!work.take())return false;
+        if(!owner->restarts[i].try_share_from(entry.value))return fail(err,errc::resource_limit,i,"prepared terminal start reference is unavailable");
+        control.note_copy(sizeof(rs_local_contributor_detail::endpoint_handle));
+        if(!work.take())return false;
+      }
+    }
     owner->start_count=count;control.note_copy(count*sizeof(rs_local_prepared_start));return work.take(0);
   }();
   report.cancelled=cancelled;
-  if(!done){owner->~prepared_search();control.deallocate(owner);return false;}
+  if(!done){
+    for(auto& value:owner->restarts)if(value){report.work+=2;value.clear();control.note_copy(sizeof(rs_local_contributor_detail::endpoint_handle));}
+    owner->~prepared_search();control.deallocate(owner);return false;
+  }
   output=owner;owner->observe(report);return true;
 }
 
@@ -2727,7 +2856,9 @@ bool rs_local_refinement_detail::access::prepared_terminal(const prepared_search
 bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner,uint64_t quantum,
     uint64_t remaining_joint_trials,rs_context_limits limits,prepared_search_metrics& report,error& err) noexcept {
   report={};err={};
-  if(!quantum||quantum>512||remaining_joint_trials>12672320||owner.failed||owner.stopped||owner.active>=owner.start_count||!limits.work.max_work){
+  const auto trial_ceiling=rs_local_contributor_detail::experiment_profile(owner.capture_terminals?
+    rs_locus_experiment_kind::continued_large:rs_locus_experiment_kind::large).trial_ceiling;
+  if(!quantum||quantum>512||!trial_ceiling||remaining_joint_trials>trial_ceiling||owner.failed||owner.stopped||owner.active>=owner.start_count||!limits.work.max_work){
     owner.observe(report);return fail(err,errc::invalid_graph,owner.active,"prepared refinement advance needs a live declared start");}
   auto& s=*owner.prepared.data_;
   if(!limits.tile_classes||limits.tile_classes>owner.limits.kernel.tile_classes||
@@ -2735,7 +2866,7 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
     owner.observe(report);return fail(err,errc::invalid_graph,0,"prepared refinement advance changes its captured numerical geometry");}
   uint64_t used{};bool cancelled{};meter work{limits,used,cancelled,err};
   const auto remaining=[&]() noexcept {auto out=limits;out.work.max_work=used<=limits.work.max_work?limits.work.max_work-used:0;return out;};
-  bool duplicate{};
+  bool duplicate{},capture_attempted{};
   const bool done=[&]() noexcept {
     if(!work.take())return false;
     auto& record=owner.records[size_t(owner.active)];
@@ -2749,6 +2880,21 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
       owner.generated_key.clear();
       if(seed.kind==rs_local_refinement_seed_kind::current){
         if(!s.key_into(owner.generated_key,owner.control,work,true))return false;
+      }else if(seed.kind==rs_local_refinement_seed_kind::prepared_terminal){
+        const auto* saved=rs_local_contributor_detail::endpoint_payload(owner.restarts[size_t(owner.active)]);
+        if(!saved)return fail(err,errc::invalid_graph,owner.active,"prepared terminal start lost its owning pin");
+        rs_materialize_detail::tree decoded{*s.scratch};
+        if(!rs_local_endpoint_detail::decode_key({saved->words.data(),saved->words.size()},
+            {saved->members.data(),saved->members.size()},decoded,*s.scratch,limits,used,cancelled,err))return false;
+        s.nni_mode=true;
+        if(!s.adopt(decoded,rs_local_spr_limits{.kernel=remaining()},work)||
+           !s.key_into(owner.generated_key,owner.control,work,true))return false;
+        if(owner.generated_key.size()!=saved->words.size())return fail(err,errc::invalid_graph,owner.active,"prepared terminal key extent changed");
+        for(size_t i=0;i<owner.generated_key.size();++i){if(!work.take())return false;
+          if(owner.generated_key[i]!=saved->words[i])return fail(err,errc::invalid_graph,owner.active,"prepared terminal key is not canonical");}
+        record.seed_identity=seed.terminal_attempt;
+        if(!work.take(2))return false;
+        owner.restarts[size_t(owner.active)].clear();owner.control.note_copy(sizeof(rs_local_contributor_detail::endpoint_handle));
       }else{
         rs_local_refinement_seed request{};request.kind=seed.kind;request.generator_seed=seed.generator_seed;request.generator_depth=seed.generator_depth;
         uint64_t generated{};bool stopped{};
@@ -2774,6 +2920,8 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
       policy.max_spr_escapes=owner.limits.max_spr_escapes;policy.max_trials=remaining_joint_trials;policy.retain=owner.limits.retain>1?2:1;
       owner.current=::new(owner.kernel_storage) kernel{owner.prepared,owner.profile,policy,owner.control,record};
       owner.current->arrivals=&owner;
+      owner.current->spr_policy=owner.limits.spr_policy;
+      owner.current->capture_reserve=owner.capture_terminals?terminal_capture_work:0;
       owner.current->key_limit=1024;
       owner.current->canonical_keys=true;
     }
@@ -2793,6 +2941,8 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
     record.outcome=current.complete?rs_local_refinement_outcome::complete:rs_local_refinement_outcome::retained_incomplete;
     if(current.terminal){
       record.finished=true;++owner.completed;
+      capture_attempted=true;
+      if(!owner.capture_current(limits,used,cancelled,err))return false;
       if(record.stop==rs_local_refinement_stop::work_limit||record.stop==rs_local_refinement_stop::trial_limit||
           record.stop==rs_local_refinement_stop::key_limit){owner.stopped=true;return true;}
       if(!work.take(2*owner.local_count+1))return false;
@@ -2803,11 +2953,17 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
     }
     return work.take(0);
   }();
-  report.work=used;owner.cancelled|=cancelled;
   if(!done){
     if(cancelled||err.code!=errc::resource_limit){owner.failed=true;owner.cancelled|=cancelled;}
-    else owner.stopped=true;
+    else{
+      owner.stopped=true;
+      if(owner.capture_terminals&&owner.current&&!capture_attempted){auto& record=owner.records[size_t(owner.active)];
+        if(record.stop==rs_local_refinement_stop::none)record.stop=rs_local_refinement_stop::work_limit;
+        (void)owner.capture_current(limits,used,cancelled,err);
+      }
+    }
   }
+  report.work=used;owner.cancelled|=cancelled;
   if(owner.current)owner.current->limits.kernel.cancellation={};
   owner.observe(report);return done;
 }
@@ -2839,6 +2995,58 @@ bool rs_local_refinement_detail::access::export_prepared(prepared_search& owner,
   }();
   owner.cancelled|=cancelled;if(cancelled)owner.failed=true;
   owner.observe(report);return done;
+}
+bool rs_local_refinement_detail::access::export_terminals(prepared_search& owner,
+    rs_local_contributor_detail::terminal_bank& output,rs_context_limits limits,
+    prepared_search_metrics& report,error& err) noexcept {
+  namespace local=rs_local_contributor_detail;
+  report={};err={};
+  if(!owner.capture_terminals||owner.failed||owner.cancelled||output.count){
+    owner.observe(report);return fail(err,errc::invalid_graph,0,"prepared terminal export needs a fresh staged bank");}
+  // Keep release/store cells per possible temporary pin. Failure cleanup is
+  // unavoidable ownership work and must remain admitted after cancellation.
+  auto bounded=limits;bounded.work.max_work=bounded.work.max_work>=16?bounded.work.max_work-16:0;
+  bool cancelled{};meter work{bounded,report.work,cancelled,err};local::endpoint_handle pending[8];
+  const bool done=[&]() noexcept {
+    if(!owner.capture_current(bounded,report.work,cancelled,err)||!work.take())return false;
+    for(const auto& entry:output.entries){if(!work.take())return false;
+      if(entry.value)return fail(err,errc::invalid_graph,0,"prepared terminal export destination owns hidden entries");}
+    if(owner.terminals.count>8)return fail(err,errc::invalid_graph,0,"prepared terminal export count exceeds its bank");
+    for(uint64_t i=0;i<owner.terminals.count;++i){
+      if(!work.take(2))return false;
+      if(!owner.terminals.entries[size_t(i)].value)return fail(err,errc::invalid_graph,i,"prepared terminal export entry is empty");
+      if(!pending[size_t(i)].try_share_from(owner.terminals.entries[size_t(i)].value))
+        return fail(err,errc::resource_limit,i,"prepared terminal publication reference is unavailable");
+      owner.control.note_copy(sizeof(local::endpoint_handle));
+    }
+    if(!work.take(owner.terminals.count+10))return false;
+    for(uint64_t i=0;i<8;++i){
+      if(i<owner.terminals.count){
+        output.entries[size_t(i)].value=static_cast<local::endpoint_handle&&>(pending[size_t(i)]);
+        output.entries[size_t(i)].provenance=owner.terminals.entries[size_t(i)].provenance;
+      }else output.entries[size_t(i)].provenance={};
+    }
+    output.count=owner.terminals.count;output.spr_policy=owner.limits.spr_policy;
+    owner.control.note_copy(owner.terminals.count*sizeof(local::endpoint_handle)+8*sizeof(rs_local_prepared_terminal)+
+      sizeof(output.count)+sizeof(output.spr_policy));return true;
+  }();
+  for(auto& value:pending)if(value){report.work+=2;value.clear();owner.control.note_copy(sizeof(local::endpoint_handle));}
+  owner.cancelled|=cancelled;if(cancelled)owner.failed=true;
+  owner.observe(report);return done;
+}
+uint64_t rs_local_refinement_detail::access::prepared_retirement_work(const prepared_search& owner) noexcept {
+  uint64_t work{};
+  for(const auto& value:owner.restarts)if(value)work+=2;
+  for(const auto& entry:owner.terminals.entries)if(entry.value)work+=2;
+  return work;
+}
+void rs_local_refinement_detail::access::retire_prepared_terminals(prepared_search& owner) noexcept {
+  // The domain admits prepared_retirement_work before its nonfallible close.
+  // Each live slot pays one release and one handle store, including pins for
+  // declared starts which were never reached.
+  for(auto& value:owner.restarts)if(value){value.clear();owner.control.note_copy(sizeof(value));}
+  for(auto& entry:owner.terminals.entries)if(entry.value){
+    entry.value.clear();owner.control.note_copy(sizeof(entry.value));}
 }
 void rs_local_refinement_detail::access::destroy_prepared(prepared_search*& owner) noexcept {
   if(!owner)return;

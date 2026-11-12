@@ -2,6 +2,7 @@
 #include "rs_local_contributor_staging.hpp"
 #include "rs_local_refinement_search_internal.hpp"
 #include "rs_local_prepared_internal.hpp"
+#include "rs_local_experiment_internal.hpp"
 
 namespace ogi_phylo::rs_local_prepared_detail {
 namespace local=rs_local_contributor_detail;
@@ -54,6 +55,7 @@ void observe_numeric(prepared::state& p,const numerical::prepared_search_metrics
   r.starts_started=n.starts_started;r.starts_completed=n.starts_completed;r.active_start=n.active_start;
   r.candidates_scored=n.candidates_scored;r.seed_evaluations=n.seed_evaluations;
   r.accepted_nni=n.accepted_nni;r.accepted_spr=n.accepted_spr;r.retained=n.retained;
+  r.spr_improving_prefixes=n.spr_improving_prefixes;
   r.next_spr=n.next_spr;r.completed=n.completed;r.cancelled|=n.cancelled;
   r.node_class_cells+=n.node_class_cells;r.edge_class_cells+=n.edge_class_cells;r.tiles+=n.tiles;
 }
@@ -66,10 +68,17 @@ template<class S> void expose(S& s,rs_local_prepared_metrics& out) noexcept {
     out=p.progress;
   }
   rs_local_domain_access::refresh(s);out.domain=s.progress;out.summary=s.refinement.prepared;
+  const auto& bank=s.refinement.terminals;
+  out.terminal_attempt=bank.attempt;out.terminal_part=bank.part;out.terminal_count=bank.count;
+  for(unsigned i=0;i<8;++i)out.terminal[i]=bank.entries[i].provenance;
   out.open=bool(s.prepared);
 }
 template<class S> void close(S& s,rs_local_prepared_metrics& out,error& err,bool published,bool cancelled,bool discarded=false) noexcept {
   auto& p=*s.prepared;auto& r=p.record;auto& h=s.refinement.prepared;
+  const auto retirement=p.search?numerical::access::prepared_retirement_work(*p.search):0;
+  if(retirement&&!s.cursor.absorb(local::work_role::acquisition,retirement,err))published=false;
+  if(p.search)numerical::access::retire_prepared_terminals(*p.search);
+  p.progress.control_work+=retirement;
   // Every entry/advance leaves these actual scalar publications admitted.
   if(!s.cursor.absorb(local::work_role::acquisition,prepared::terminal_cells,err))published=false;
   p.progress.control_work+=prepared::terminal_cells;
@@ -80,11 +89,13 @@ template<class S> void close(S& s,rs_local_prepared_metrics& out,error& err,bool
   r.starts_started=p.progress.starts_started;r.starts_completed=p.progress.starts_completed;
   r.candidates_scored=p.progress.candidates_scored;r.seed_evaluations=p.progress.seed_evaluations;
   r.accepted_nni=p.progress.accepted_nni;r.accepted_spr=p.progress.accepted_spr;r.retained=p.progress.retained;
+  r.spr_improving_prefixes=p.progress.spr_improving_prefixes;
   if(!published){r.adopted=false;r.new_contexts=r.retired_ports=r.retired_contexts=0;}
   ++h.attempts;h.finished+=published;h.failures+=!published&&!discarded;h.discards+=discarded;h.adoptions+=r.adopted;h.work+=r.work;
   h.candidates_scored+=r.candidates_scored;h.seed_evaluations+=r.seed_evaluations;
   h.starts_started+=r.starts_started;h.starts_completed+=r.starts_completed;
   h.accepted_nni+=r.accepted_nni;h.accepted_spr+=r.accepted_spr;h.retained+=r.retained;h.last=r;
+  h.spr_improving_prefixes+=r.spr_improving_prefixes;
   s.budgets.controller->note_copy(sizeof(h));
   expose(s,out);out.work=r.work;out.published=published;out.adopted=r.adopted;out.cancelled=cancelled;
   prepared::destroy(s.prepared);clear_fold(s.carriers[1-s.active]);expose(s,out);
@@ -95,7 +106,7 @@ template<class S> bool charge_numeric(S& s,prepared::state& p,const numerical::p
   if(!checked_add(n.candidates_scored,n.seed_evaluations,now)||now<before||
       !checked_add(s.refinement.acquisition_trials,now-before,acquired)||
       !checked_add(acquired,s.refinement.summary.candidates_scored,joint)||
-      !checked_add(joint,s.refinement.summary.seed_evaluations,joint)||joint>minimum(12672320,s.cursor.policy.search.local.max_trials))
+      !checked_add(joint,s.refinement.summary.seed_evaluations,joint)||joint>local::experiment_joint_ceiling(s.cursor.policy))
     return fail(err,errc::overflow,now,"prepared actual trials exceed the cumulative joint allowance");
   s.refinement.acquisition_trials=acquired;
   s.budgets.controller->note_copy(sizeof(uint64_t));observe_numeric(p,n);
@@ -122,15 +133,24 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
   if(!checked_add(s.refinement.acquisition_trials,s.refinement.summary.candidates_scored,initial_trials)||
       !checked_add(initial_trials,s.refinement.summary.seed_evaluations,initial_trials))
     return fail(err,errc::overflow,0,"prepared initial joint trial history overflows");
-  if(initial_trials>=minimum(12672320,s.cursor.policy.search.local.max_trials))
+  if(initial_trials>=local::experiment_joint_ceiling(s.cursor.policy))
     return fail(err,errc::resource_limit,initial_trials,"prepared begin has no admitted joint trial allowance");
   if(!requested.kernel.work.max_work||!requested.kernel.max_classes||!requested.kernel.tile_classes||requested.kernel.tile_classes>64||
-      !requested.max_neighborhoods||requested.max_neighborhoods>512||requested.max_spr_escapes>128||!requested.retain||requested.retain>16)
+      !requested.max_neighborhoods||requested.max_neighborhoods>512||requested.max_spr_escapes>128||!requested.retain||requested.retain>16||
+      uint64_t(requested.spr_policy)>uint64_t(rs_local_prepared_spr_policy::first_improving_cut))
     return fail(err,errc::invalid_graph,0,"prepared policy requires explicit finite limits");
+  const bool continued=s.cursor.policy.experiment==rs_locus_experiment_kind::continued_large;
+  const auto close_reserve=prepared::terminal_cells+(continued?32:0);
+  if(!continued&&requested.spr_policy!=rs_local_prepared_spr_policy::best_complete)
+    return fail(err,errc::invalid_graph,0,"first improving cut requires the explicitly continued large profile");
   for(size_t i=0;i<count;++i){const auto& start=starts[i];
-    if(start.kind==rs_local_refinement_seed_kind::current?(start.generator_seed||start.generator_depth):
+    if(start.kind==rs_local_refinement_seed_kind::prepared_terminal?
+        (!continued||start.generator_seed||start.generator_depth||!start.terminal_attempt||
+          start.terminal_attempt!=s.refinement.terminals.attempt||start.terminal_index>=s.refinement.terminals.count):
+       (start.terminal_attempt||start.terminal_index||
+       (start.kind==rs_local_refinement_seed_kind::current?(start.generator_seed||start.generator_depth):
        start.kind==rs_local_refinement_seed_kind::independent?bool(start.generator_depth):
-       start.kind!=rs_local_refinement_seed_kind::perturbed||!start.generator_depth||start.generator_depth>64)
+       start.kind!=rs_local_refinement_seed_kind::perturbed||!start.generator_depth||start.generator_depth>64)))
       return fail(err,errc::invalid_graph,i,"prepared start declaration is invalid");
   }
   requested.kernel.work.max_work=minimum(requested.kernel.work.max_work,s.model.limits.kernel.work.max_work);
@@ -139,8 +159,8 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
   requested.kernel.max_classes=minimum(requested.kernel.max_classes,s.cursor.policy.search.local.kernel.max_classes);
   requested.kernel.tile_classes=minimum(requested.kernel.tile_classes,s.model.limits.kernel.tile_classes);
   requested.kernel.tile_classes=minimum(requested.kernel.tile_classes,s.cursor.policy.search.local.kernel.tile_classes);
-  if(requested.kernel.max_classes<s.model.classes||requested.kernel.work.max_work<=prepared::terminal_cells||
-      s.cursor.remaining(local::work_role::acquisition,requested.kernel.work.max_work)<=prepared::terminal_cells)
+  if(requested.kernel.max_classes<s.model.classes||requested.kernel.work.max_work<=close_reserve||
+      s.cursor.remaining(local::work_role::acquisition,requested.kernel.work.max_work)<=close_reserve)
     return fail(err,errc::resource_limit,0,"prepared begin cannot admit complete accounting");
   auto* allocation=s.budgets.controller->allocate(sizeof(prepared::state),err);if(!allocation)return false;
   s.prepared=::new(allocation) prepared::state{s.budgets};auto& p=*s.prepared;
@@ -151,13 +171,14 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
   p.record.input_revision=p.record.result_revision=s.model.revision;p.record.before_work=p.entry_work;
   p.record.before_total=p.record.after_total=s.verification.score;p.record.before_ua=p.record.after_ua=s.verification.ua_score;
   p.record.starts=count;p.record.max_neighborhoods=requested.max_neighborhoods;p.record.max_spr_escapes=requested.max_spr_escapes;p.record.retain_limit=requested.retain;
+  p.record.spr_policy=requested.spr_policy;
   for(size_t i=0;i<count;++i)p.record.declared[i]=starts[i];
   s.budgets.controller->note_copy(sizeof(p.record)+sizeof(p.policy)+sizeof(p.basis));
   p.progress.attempted=true;p.progress.starts=count;
   ogi::stop_source linked{};const auto stop=[&]() noexcept{(void)linked.request_stop();};
   ogi::stop_callback caller_stop{cancellation,stop},request_stop{requested.kernel.cancellation,stop};
   auto operation=requested.kernel;operation.cancellation=linked.get_token();
-  const auto limits=[&](uint64_t reserve=prepared::terminal_cells) noexcept{return remaining(s,p,operation,reserve);};
+  const auto limits=[&](uint64_t reserve=local::none) noexcept{return remaining(s,p,operation,reserve==local::none?close_reserve:reserve);};
   const auto take=[&](uint64_t amount=1) noexcept {uint64_t work{};bool cancelled{};local::meter meter{limits(),work,cancelled,err};
     const bool ok=meter.take(amount);p.progress.cancelled|=cancelled;return absorb(s,work,p.progress.preparation_work,err)&&ok;};
   const bool done=[&]() noexcept {
@@ -166,7 +187,7 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
     if(p.progress.source.score!=s.verification.score||p.progress.source.ua_score!=s.verification.ua_score)
       return fail(err,errc::invalid_graph,0,"prepared source fresh TOTAL/UA differs");
     p.whole_work=p.progress.source.work;uint64_t gates{};
-    if(!checked_mul(p.whole_work,3,gates)||!checked_add(gates,prepared::terminal_cells,gates))return fail(err,errc::overflow,0,"prepared verification reserve overflows");
+    if(!checked_mul(p.whole_work,3,gates)||!checked_add(gates,close_reserve,gates))return fail(err,errc::overflow,0,"prepared verification reserve overflows");
     const auto members=s.model.ports[size_t(root)].members;buffer<uint64_t> exact{*s.budgets.controller,true};
     for(uint64_t i=0;i<members.count;++i){if(!take()||!exact.push(s.model.members[size_t(members.first+i)],err))return false;s.budgets.controller->note_copy(sizeof(uint64_t));}
     // Persist the original epoch key coordinate, never a rebound current port
@@ -218,6 +239,8 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
     uint64_t export_work{};
     if(!checked_mul(requested.retain,3,export_work)||
        !checked_add(export_work,1024,export_work))return fail(err,errc::overflow,0,"prepared export reserve overflows");
+    if(continued&&!checked_add(export_work,numerical::terminal_capture_work+numerical::terminal_export_work+38+16,export_work))
+      return fail(err,errc::overflow,0,"prepared terminal export reserve overflows");
     if(!absorb(s,planned.work,p.progress.preparation_work,err)||!planned_ok||!checked_add(reserve,gates,p.publication_reserve)||
        !checked_add(p.publication_reserve,export_work,p.publication_reserve))
       return err.code!=errc::none?false:fail(err,errc::overflow,0,"prepared publication reserve overflows");
@@ -235,7 +258,8 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
     numerical::prepared_search_metrics numeric{};auto policy=p.policy;policy.kernel=limits(p.publication_reserve);
     if(!policy.kernel.work.max_work)
       return fail(err,errc::resource_limit,p.publication_reserve,"prepared begin cannot reserve finite numerical WORK");
-    const bool ready=numerical::access::begin_prepared(p.problem,p.profile,starts,count,policy,*s.budgets.controller,p.search,numeric,err);
+    const bool ready=numerical::access::begin_prepared(p.problem,p.profile,starts,count,policy,*s.budgets.controller,
+      continued?&s.refinement.terminals:nullptr,continued,p.search,numeric,err);
     observe_numeric(p,numeric);
     return absorb(s,numeric.work,p.progress.preparation_work,err)&&ready;
   }();
@@ -256,18 +280,21 @@ rs_local_refinement_outcome rs_local_domain::advance_prepared_refinement(rs_loca
   if(numerical::access::prepared_terminal(*p.search))
     return fail(err,errc::invalid_graph,0,"prepared search is terminal; publish or discard its retained prefix"),rs_local_refinement_outcome::unavailable;
   uint64_t joint{};if(!checked_add(s.refinement.acquisition_trials,s.refinement.summary.candidates_scored,joint)||
-      !checked_add(joint,s.refinement.summary.seed_evaluations,joint)||joint>minimum(12672320,s.cursor.policy.search.local.max_trials))
+      !checked_add(joint,s.refinement.summary.seed_evaluations,joint)||joint>local::experiment_joint_ceiling(s.cursor.policy))
     return fail(err,errc::invalid_graph,0,"prepared cumulative trial history is invalid"),rs_local_refinement_outcome::unavailable;
   ogi::stop_source linked{};const auto stop=[&]() noexcept{(void)linked.request_stop();};
   ogi::stop_callback caller_stop{cancellation,stop},request_stop{requested.cancellation,stop};requested.cancellation=linked.get_token();
   auto limits=remaining(s,p,p.policy.kernel,p.publication_reserve);
   limits.max_classes=minimum(limits.max_classes,requested.max_classes);limits.tile_classes=minimum(limits.tile_classes,requested.tile_classes);
   limits.cancellation=requested.cancellation;
-  if(requested.work.max_work<=prepared::terminal_cells||!limits.work.max_work||limits.max_classes<s.model.classes){
+  const auto close_reserve=prepared::terminal_cells+(s.cursor.policy.experiment==rs_locus_experiment_kind::continued_large?32:0);
+  if(requested.work.max_work<=close_reserve||!limits.work.max_work||limits.max_classes<s.model.classes){
     fail(err,errc::resource_limit,0,"prepared quantum cannot admit search and terminal accounting");expose(s,report);return rs_local_refinement_outcome::unavailable;}
-  limits.work.max_work=minimum(limits.work.max_work,requested.work.max_work-prepared::terminal_cells);
+  limits.work.max_work=minimum(limits.work.max_work,requested.work.max_work-close_reserve);
+  if(s.cursor.policy.experiment==rs_locus_experiment_kind::continued_large&&limits.work.max_work<=numerical::terminal_capture_work){
+    fail(err,errc::resource_limit,0,"prepared quantum cannot admit terminal capture accounting");expose(s,report);return rs_local_refinement_outcome::unavailable;}
   numerical::prepared_search_metrics numeric{};
-  const auto trial_limit=minimum(12672320,s.cursor.policy.search.local.max_trials);
+  const auto trial_limit=local::experiment_joint_ceiling(s.cursor.policy);
   const bool advanced=numerical::access::advance_prepared(*p.search,neighborhoods,trial_limit-joint,limits,numeric,err);
   const bool charged=charge_numeric(s,p,numeric,err);p.progress.cancelled|=linked.stop_requested();
   if(!charged||p.progress.cancelled||(!advanced&&err.code!=errc::resource_limit)){
@@ -286,34 +313,74 @@ rs_local_refinement_outcome rs_local_domain::publish_prepared_refinement(rs_loca
     return fail(err,errc::invalid_graph,0,"prepared publication needs explicit finite WORK"),rs_local_refinement_outcome::unavailable;
   ogi::stop_source linked{};const auto stop=[&]() noexcept{(void)linked.request_stop();};
   ogi::stop_callback caller_stop{cancellation,stop},request_stop{requested.cancellation,stop};requested.cancellation=linked.get_token();
+  const bool continued=s.cursor.policy.experiment==rs_locus_experiment_kind::continued_large;
+  const auto terminal=prepared::terminal_cells+(continued?32+38+16:0);
   uint64_t gates{};
-  if(!checked_mul(p.whole_work,3,gates)||!checked_add(gates,prepared::terminal_cells,gates))
+  if(!checked_mul(p.whole_work,3,gates)||!checked_add(gates,terminal,gates))
     return fail(err,errc::overflow,0,"prepared publication verification reserve overflows"),rs_local_refinement_outcome::unavailable;
   const auto entry=s.cursor.acquisition.spent;auto all=remaining(s,p,requested,0);
-  if(all.work.max_work<prepared::terminal_cells){
+  if(all.work.max_work<terminal){
     fail(err,errc::resource_limit,0,"prepared publication cannot admit terminal accounting");return rs_local_refinement_outcome::unavailable;}
   const local::refinement_call_budget call{entry,all.work.max_work,all.max_classes,all.tile_classes};
+  const auto publication_limits=[&](uint64_t reserve) noexcept {
+    auto out=remaining(s,p,requested,reserve);
+    const auto used=s.cursor.acquisition.spent-entry;
+    const auto left=used<=call.operation_limit?call.operation_limit-used:0;
+    out.work.max_work=minimum(out.work.max_work,reserve<=left?left-reserve:0);return out;
+  };
   bool completed=p.progress.completed;
   const bool published=[&]() noexcept {
+    local::terminal_bank terminals;
+    const auto release_staged=[&]() noexcept {
+      if(!continued)return;
+      uint64_t retired{};
+      for(const auto& entry:terminals.entries)if(entry.value)retired+=2;
+      if(retired){
+        (void)absorb(s,retired,p.progress.control_work,err);
+        for(auto& entry:terminals.entries)if(entry.value){entry.value.clear();s.budgets.controller->note_copy(sizeof(local::endpoint_handle));}
+      }
+    };
+    struct staged_cleanup {const decltype(release_staged)& call;~staged_cleanup(){call();}} cleanup{release_staged};
     local::collection endpoints{*s.budgets.controller};numerical::prepared_search_metrics numeric{};
-    const bool exported=numerical::access::export_prepared(*p.search,endpoints,remaining(s,p,requested,gates),numeric,err);
+    const bool exported=numerical::access::export_prepared(*p.search,endpoints,publication_limits(gates),numeric,err);
     if(!charge_numeric(s,p,numeric,err)||!exported)return false;
     if(linked.stop_requested()||numeric.cancelled)return fail(err,errc::resource_limit,0,"prepared publication cancelled");
     if(!endpoints.usable()||!endpoints.count()||endpoints.count()>p.policy.retain)
       return fail(err,errc::invalid_graph,0,"prepared publication has no complete bounded endpoint union");
+    if(continued){
+      const bool captured=numerical::access::export_terminals(*p.search,terminals,publication_limits(gates),numeric,err);
+      if(!charge_numeric(s,p,numeric,err)||!captured)return false;
+      if(linked.stop_requested()||numeric.cancelled)return fail(err,errc::resource_limit,0,"prepared terminal capture cancelled");
+    }
     err={};local::contribution_stage stage{s.budgets};const auto before=s.cursor.acquisition.spent;
-    const bool staged=rs_local_domain_access::prepare_contributions(s,p.problem,p.cut,endpoints,p.whole_work,prepared::terminal_cells,&call,stage,err,linked.get_token());
+    const bool staged=rs_local_domain_access::prepare_contributions(s,p.problem,p.cut,endpoints,p.whole_work,terminal,&call,stage,err,linked.get_token());
     p.progress.staging_work+=s.cursor.acquisition.spent-before;if(!staged)return false;
     const auto before_final=s.cursor.acquisition.spent;
-    const bool verified=rs_local_domain_access::verify_boundary(s,p.whole_work,prepared::terminal_cells,&call,stage,err,linked.get_token());
+    const bool verified=rs_local_domain_access::verify_boundary(s,p.whole_work,terminal,&call,stage,err,linked.get_token());
     p.progress.verification_work+=s.cursor.acquisition.spent-before_final;if(!verified)return false;
     if(linked.stop_requested())return fail(err,errc::resource_limit,0,"prepared publication cancelled before commit");
     const auto used=s.cursor.acquisition.spent-entry;
-    if(used>call.operation_limit||call.operation_limit-used<prepared::terminal_cells)
+    const auto install_work=continued?22+s.refinement.terminals.count+terminals.count:0;
+    if(used>call.operation_limit||call.operation_limit-used<prepared::terminal_cells+(continued?32:0)+install_work)
       return fail(err,errc::resource_limit,0,"prepared publication lost terminal accounting reserve");
     uint64_t retired_ports{},retired_contexts{};
     if(!checked_add(s.progress.retired_ports,stage.retired_ports,retired_ports)||
        !checked_add(s.progress.retired_contexts,stage.retired_contexts,retired_contexts))return fail(err,errc::overflow,0,"prepared retirement counters overflow");
+    if(continued&&!absorb(s,install_work,p.progress.control_work,err))return false;
+    // The new bank and language/carrier share one nonfallible commit. All
+    // payloads are already pinned; replacement only moves refs and releases
+    // old refs through the stable external provider, with no allocation.
+    if(continued){auto& bank=s.refinement.terminals;
+      for(unsigned i=0;i<8;++i){
+        bank.entries[i].value=static_cast<local::endpoint_handle&&>(terminals.entries[i].value);
+        bank.entries[i].provenance=terminals.entries[i].provenance;
+      }
+      bank.attempt=p.record.ordinal;bank.input_revision=p.record.input_revision;
+      bank.result_revision=stage.changed?stage.model.revision:s.model.revision;
+      bank.part=p.record.part;bank.count=terminals.count;bank.spr_policy=terminals.spr_policy;
+      s.budgets.controller->note_copy(8*(sizeof(local::endpoint_handle)+sizeof(rs_local_prepared_terminal))+
+        5*sizeof(uint64_t)+sizeof(rs_local_prepared_spr_policy));
+    }
     p.progress.winner=stage.winner;p.progress.round=stage.round;p.progress.final=stage.final;
     p.record.new_contexts=stage.new_contexts;p.record.retired_ports=stage.retired_ports;p.record.retired_contexts=stage.retired_contexts;p.record.adopted=stage.adopted;
     if(stage.changed){control::exchange(s.language,stage.language);rs_local_domain_access::exchange_values(s.model,stage.model);}

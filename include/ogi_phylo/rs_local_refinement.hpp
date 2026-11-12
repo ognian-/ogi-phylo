@@ -6,7 +6,7 @@ enum class rs_local_refinement_outcome : uint8_t {unavailable,complete,retained_
 enum class rs_local_refinement_stop : uint8_t {
   none,nni_plateau,spr_plateau,no_eligible,neighborhood_limit,spr_limit,trial_limit,work_limit,key_limit,cancelled,invalid
 };
-enum class rs_local_refinement_seed_kind : uint8_t {current,root_selector,complete_word,last,independent,perturbed};
+enum class rs_local_refinement_seed_kind : uint8_t {current,root_selector,complete_word,last,independent,perturbed,prepared_terminal};
 struct rs_local_refinement_seed {
   rs_local_refinement_seed_kind kind{rs_local_refinement_seed_kind::current};
   uint64_t root_selector{};
@@ -28,6 +28,8 @@ struct rs_local_refinement_record {
   uint64_t ordinal{},input_revision{},result_revision{},part{},before_work{},after_work{},work{};
   uint64_t before_total{},before_ua{},seed_total{},seed_ua{},endpoint_total{},endpoint_ua{},after_total{},after_ua{};
   uint64_t nni_attempted{},nni_completed{},spr_attempted{},spr_completed{},candidates_scored{},accepted_nni{},accepted_spr{},selected_endpoints{};
+  // Prepared first-improving-cut scans finish a cut, not a whole neighborhood.
+  uint64_t spr_improving_prefixes{};
   uint64_t new_contexts{},retired_ports{},retired_contexts{};
   rs_local_refinement_stop stop{rs_local_refinement_stop::none};
   rs_local_refinement_outcome outcome{rs_local_refinement_outcome::unavailable};

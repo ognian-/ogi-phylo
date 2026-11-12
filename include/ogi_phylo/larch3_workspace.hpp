@@ -278,6 +278,7 @@ struct resident_rs_local_query_report {
 };
 struct resident_rs_local_refinement_report;struct resident_rs_local_fork_report;
 struct resident_rs_local_prepared_report;
+struct resident_rs_local_continuation_report;
 struct resident_rs_local_retirement_report {
   rs_local_domain_handle handle{};
   uint64_t current_root_topologies{},all_root_topologies{},extra_topologies{},root_handles{};
@@ -3619,6 +3620,10 @@ class workspace {
   rs_scaffold_outcome query_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
       rs_chart_session_limits,resident_rs_local_query_report&,error&,ogi::stop_token={}) noexcept;
   bool inspect_rs_local_query(rs_local_domain_handle,rs_local_query_summary&,error&) const noexcept;
+  bool continue_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t expected_query,
+      uint64_t expected_joint,uint64_t expected_old_ceiling,uint64_t new_joint_ceiling,uint64_t operation_work,
+      resident_rs_local_continuation_report&,error&) noexcept;
+  bool inspect_rs_local_continuation(rs_local_domain_handle,resident_rs_local_continuation_report&,error&) const noexcept;
   rs_local_refinement_outcome refine_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t root,
       rs_local_refinement_seed,rs_local_refinement_limits,resident_rs_local_refinement_report&,error&,ogi::stop_token={}) noexcept;
   bool inspect_rs_local_refinement(rs_local_domain_handle,rs_local_refinement_summary&,error&) const noexcept;

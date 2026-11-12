@@ -1,6 +1,7 @@
 #pragma once
 
 #include "rs_local_contributor_internal.hpp"
+#include <ogi_phylo/rs_local_prepared_refinement.hpp>
 #include <ogi/intrusive_owner.hpp>
 #include <ogi/owned_object_array.hpp>
 
@@ -14,6 +15,24 @@ struct endpoint_policy {
   static void release(endpoint_backing*) noexcept;
 };
 using endpoint_handle=ogi::intrusive_owner<endpoint_backing,endpoint_policy>;
+const endpoint* endpoint_payload(const endpoint_handle&) noexcept;
+// Constructs a private bounded wire payload without another key/member copy.
+// Caller validates complete structure before owner publication. Both banks
+// were constructed under STAGED.memory's stable provider, which outlives every
+// handle. Failure leaves STAGED and the empty OUT unchanged.
+bool restore_endpoint(endpoint_handle& out,endpoint& staged,rs_context_limits,
+    uint64_t& work,bool& cancelled,error&) noexcept;
+struct terminal_entry {
+  endpoint_handle value;
+  rs_local_prepared_terminal provenance{};
+};
+// Embedded bounded metadata, with payload release bound only to the external
+// stable provider. No allocator callback points at a bank or prepared session.
+struct terminal_bank {
+  uint64_t attempt{},input_revision{},result_revision{},part{},count{};
+  rs_local_prepared_spr_policy spr_policy{rs_local_prepared_spr_policy::best_complete};
+  terminal_entry entries[8];
+};
 // One structural multistart result. Its provider context is this immovable
 // owner; entries and their exact key/member buffers retire before that context.
 // There is no whole fold, accepted score receipt or donor-fold view here.

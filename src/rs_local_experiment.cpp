@@ -3,6 +3,23 @@
 
 namespace ogi_phylo {
 namespace rs_local_contributor_detail {
+experiment_profile_limits experiment_profile(rs_locus_experiment_kind kind) noexcept {
+  switch(kind){
+    case rs_locus_experiment_kind::legacy:return {experiment_work_ceiling,experiment_trial_ceiling,true,false,false,false,1,1};
+    case rs_locus_experiment_kind::moderate:return {experiment_work_ceiling,experiment_trial_ceiling,true,true,false,true,1,2};
+    case rs_locus_experiment_kind::large:return {2000000000000ULL,experiment_trial_ceiling,true,true,true,true,2,3};
+    case rs_locus_experiment_kind::continued_large:return {2000000000000ULL,continued_trial_ceiling,true,true,true,false,3,4};
+  }
+  return {};
+}
+bool is_fresh_experiment(rs_locus_experiment_kind kind) noexcept {return experiment_profile(kind).fresh;}
+uint64_t experiment_cumulative_ceiling(rs_locus_experiment_kind kind) noexcept {return experiment_profile(kind).cumulative_work;}
+uint64_t experiment_joint_ceiling(const rs_locus_trajectory_limits& policy,bool narrow_saved) noexcept {
+  auto limit=experiment_profile(policy.experiment).trial_ceiling;
+  if((narrow_saved||policy.experiment==rs_locus_experiment_kind::continued_large)&&policy.search.local.max_trials<limit)
+    limit=policy.search.local.max_trials;
+  return limit;
+}
 bool trial_bound(const rs_locus_trajectory_limits& p,uint64_t leaves,uint64_t& out,error& err) noexcept {
   uint64_t nodes{},raw{},starts{};
   if(!leaves||!checked_mul(leaves,2,nodes)||!nodes||!checked_mul(nodes-1,nodes-1,raw)||
@@ -13,19 +30,20 @@ bool trial_bound(const rs_locus_trajectory_limits& p,uint64_t leaves,uint64_t& o
 }
 bool policy_geometry(const rs_locus_trajectory_limits& p,rs_local_experiment_geometry& out,error& err) noexcept {
   out={};const auto& s=p.search;const auto& l=s.local;
-  const bool fresh=is_fresh_experiment(p.experiment),large=p.experiment==rs_locus_experiment_kind::large;
-  if(p.experiment!=rs_locus_experiment_kind::legacy&&!fresh)
+  const auto profile=experiment_profile(p.experiment);
+  const bool modern=profile.modern,large=profile.large;
+  if(!profile.known)
     return fail(err,errc::invalid_graph,0,"unknown local experiment policy");
-  const auto maximum_leaves=large?1300u:fresh?300u:100u;
-  const auto minimum_leaves=large?301u:fresh?101u:3u;
+  const auto maximum_leaves=large?1300u:modern?300u:100u;
+  const auto minimum_leaves=large?301u:modern?101u:3u;
   if(!p.max_loci||p.max_loci>16||p.domain!=rs_locus_search_domain::whole_locus||
      p.endpoint_storage!=rs_locus_endpoint_storage::owned_local||p.whole.min_leaves<minimum_leaves||
      p.whole.min_leaves>p.whole.max_leaves||p.whole.max_leaves>maximum_leaves||
      !p.whole.retain_per_locus||p.whole.retain_per_locus>2||!s.starts||s.starts>10||
-     !s.max_sweeps||s.max_sweeps>3||s.perturbations>(fresh?16u:1u)||s.max_keys>128||s.max_donors>16||
-     !l.max_nodes||(fresh&&(l.max_nodes>100000||l.kernel.work.max_work>experiment_work_ceiling))||!l.workers||l.workers>4||
+     !s.max_sweeps||s.max_sweeps>3||s.perturbations>(modern?16u:1u)||s.max_keys>128||s.max_donors>16||
+     !l.max_nodes||(modern&&(l.max_nodes>100000||l.kernel.work.max_work>experiment_work_ceiling))||!l.workers||l.workers>4||
      !l.kernel.work.max_work||!l.kernel.max_classes||!l.kernel.tile_classes||l.kernel.tile_classes>64||
-     !l.cut_batch||l.cut_batch>8||(!fresh&&l.cut_batch!=1)||l.max_trials>experiment_trial_ceiling)
+     !l.cut_batch||l.cut_batch>8||(!modern&&l.cut_batch!=1)||l.max_trials>profile.trial_ceiling)
     return fail(err,errc::invalid_graph,0,"local experiment policy exceeds its bounded route");
   uint64_t doubled{};
   if(!checked_mul(p.whole.max_leaves,2,doubled)||!doubled||
@@ -34,7 +52,7 @@ bool policy_geometry(const rs_locus_trajectory_limits& p,rs_local_experiment_geo
     return fail(err,errc::overflow,0,"local experiment geometry overflows");
   out.local_nodes=doubled-1;
   // The held legacy raw ceiling is unchanged even for a narrower leaf band.
-  const auto raw_ceiling=fresh?out.raw_moves:uint64_t{39601};
+  const auto raw_ceiling=modern?out.raw_moves:uint64_t{39601};
   if(l.max_moves>raw_ceiling)return fail(err,errc::invalid_graph,l.max_moves,"local experiment raw-move ceiling is invalid");
   out.cumulative_trials=l.max_trials;
   return trial_bound(p,p.whole.max_leaves,out.per_locus_trials,err);

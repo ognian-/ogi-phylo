@@ -118,9 +118,15 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_drop,rs_local_domain_checkpoint,rs_local_domain_restore,rs_local_domain_query,
   rs_local_domain_experiment,rs_local_domain_fork,rs_local_domain_refine,rs_local_domain_refine_status,
   rs_local_prepare,rs_local_refine_next,rs_local_refine_publish,rs_local_refine_discard,rs_local_refine_prepared_status,
-  rs_local_domain_large_experiment };
+  rs_local_domain_large_experiment,rs_local_domain_continue,rs_local_prepare_first };
 inline constexpr bool local_experiment_query(object_query q) noexcept {
   return q==object_query::rs_local_domain_experiment||q==object_query::rs_local_domain_large_experiment;
+}
+inline constexpr bool local_continued_query(object_query q) noexcept {
+  return q==object_query::rs_local_domain_continue||q==object_query::rs_local_prepare_first;
+}
+inline constexpr bool local_preparation_query(object_query q) noexcept {
+  return q==object_query::rs_local_prepare||q==object_query::rs_local_prepare_first;
 }
 // Conditional commands keep the existing sixteen-word fact: names1..4,
 // numeric count5/values6..7, string byte spans9..12, query13/environment14.
@@ -163,6 +169,7 @@ ckit::grammar::status recognize_local_domain_command(ckit::context&,size_t,size_
 // Action0..7 follows BEGIN, ADVANCE, STATUS, FINISH, DROP, CHECKPOINT, RESTORE, QUERY.
 const ckit::grammar::semantic_description& local_domain_semantics() noexcept;
 const ckit::grammar::semantic_description& local_refinement_semantics() noexcept;
+const ckit::grammar::semantic_description& local_continued_semantics() noexcept;
 const ckit::grammar::semantic_description& local_experiment_semantics() noexcept;
 const char* local_domain_number_error(object_query,size_t source_order,uint64_t) noexcept;
 const char* local_domain_numbers_error(object_query,const uint64_t*,size_t) noexcept;

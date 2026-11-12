@@ -98,6 +98,18 @@ struct rs_local_query_metrics {
   uint64_t retired_ports{},retired_contexts{};
   bool attempted{},finished{},adopted{},retained{},published{},cancelled{},stale{};
 };
+// Exactly one explicit finite large -> continued-large policy transition.
+// W/P limits and every paid/history prefix survive unchanged except its W.
+struct rs_local_continuation_record {
+  uint64_t revision{},query_ordinal{},joint_trials{},old_ceiling{},new_ceiling{};
+  uint64_t before_work{},after_work{},work{};
+  bool present{};
+};
+struct rs_local_continuation_metrics {
+  rs_local_domain_metrics domain{};rs_local_continuation_record admission{};
+  uint64_t work{},copy_bytes{};
+  bool attempted{},published{},stale{};
+};
 // One additive structural language and completed-boundary acquisition epoch.
 // Local entries are contextual/structural, never whole receipts. Only the
 // current fully verified carrier can be returned as an owned whole witness.
@@ -151,6 +163,10 @@ class rs_local_domain {
   bool finish(rs_fold&,rs_local_domain_metrics&,error&) const noexcept;
   bool query_basis(rs_local_query_basis&,error&) const noexcept;
   bool inspect_query(rs_local_query_summary&,error&) const noexcept;
+  bool admit_prepared_continuation(rs_local_query_basis,uint64_t expected_query,
+      uint64_t expected_joint,uint64_t expected_old_ceiling,uint64_t new_joint_ceiling,
+      uint64_t operation_work,rs_local_continuation_metrics&,error&) noexcept;
+  bool inspect_continuation(rs_local_continuation_metrics&,error&) const noexcept;
   // Fresh synchronous query over one immutable input version. Every actual
   // phase debits existing W; no locus/RNG row or paused cursor is created.
   // A verified strict incumbent may adopt without proving search optimality.

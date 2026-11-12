@@ -2423,7 +2423,35 @@ constexpr local_domain_operation local_refinement_operations[]{
   {object_query::rs_local_refine_publish,{1,2,0},"rs_local_refine_publish","expected rs_local_refine_publish(NAME, REV, WORK)"},
   {object_query::rs_local_refine_discard,{1,0,0},"rs_local_refine_discard","expected rs_local_refine_discard(NAME)"},
   {object_query::rs_local_refine_prepared_status,{1,0,0},"rs_local_refine_prepared_status","expected rs_local_refine_prepared_status(NAME)"}};
+// A separate two-alternative family keeps the existing eight-alternative
+// refinement grammar and its action identities unchanged.
+constexpr atom local_continue_keyword{atom_kind::literal,{"rs_local_domain_continue",sizeof("rs_local_domain_continue")-1}};
+constexpr atom local_prepare_first_keyword{atom_kind::literal,{"rs_local_prepare_first",sizeof("rs_local_prepare_first")-1}};
+constexpr atom local_continue_shape[]{local_continue_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,
+  {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
+  {atom_kind::native_terminal,{},{},1,6},closing};
+constexpr atom local_prepare_first_shape[]{local_prepare_first_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},2,3},comma,
+  {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
+  {atom_kind::native_terminal,{},{},1,6},comma,{atom_kind::native_terminal,{},{},1,7},closing};
+constexpr production local_continued_productions[]{
+  {1,uint64_t{1}<<(stats_kind-1),local_continue_shape,sizeof(local_continue_shape)/sizeof(*local_continue_shape)},
+  {2,uint64_t{1}<<(stats_kind-1),local_prepare_first_shape,sizeof(local_prepare_first_shape)/sizeof(*local_prepare_first_shape)}};
+constexpr production local_continued_prefixes[]{
+  {1,0,&local_continue_keyword,1},{2,0,&local_prepare_first_keyword,1}};
+constexpr syntax_description local_continued_keywords{local_continued_prefixes,2,false};
+constexpr local_domain_operation local_continued_operations[]{
+  {object_query::rs_local_domain_continue,{1,6,0},"rs_local_domain_continue","expected rs_local_domain_continue(NAME, REV, QUERY, JOINT, OLD_CAP, NEW_CAP, WORK)"},
+  {object_query::rs_local_prepare_first,{1,6,1},"rs_local_prepare_first","expected rs_local_prepare_first(NAME, REV, PORT, \"STARTS\", NEIGHBORHOODS, SPR_SCANS, RETAIN, WORK)"}};
+const local_domain_operation* local_continued_operation(object_query query) noexcept {
+  for(const auto& operation:local_continued_operations)if(operation.query==query)return &operation;
+  return nullptr;
+}
 static_assert(sizeof(local_prepare_shape)/sizeof(*local_prepare_shape)<=max_atoms&&8<=max_captures&&8<=max_alternatives);
+static_assert(sizeof(local_prepare_first_shape)/sizeof(*local_prepare_first_shape)<=max_atoms);
 constexpr local_domain_operation local_domain_operations[]{
   {object_query::rs_local_domain_begin,{2,7,0},"rs_local_domain_begin","expected rs_local_domain_begin(NAME, BUILDER, SEED, LOCI, STARTS, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)"},
   {object_query::rs_local_domain_advance,{1,1,0},"rs_local_domain_advance","expected rs_local_domain_advance(NAME, LOCI)"},
@@ -2576,15 +2604,18 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
 }
 
 bool local_domain_query(object_query q) noexcept {
-  return (q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_refine_prepared_status)||local_experiment_query(q);
+  return (q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_refine_prepared_status)||
+    local_experiment_query(q)||local_continued_query(q);
 }
 local_domain_policy local_domain_command_policy(object_query q) noexcept {
+  if(const auto* operation=local_continued_operation(q))return operation->policy;
   if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].policy;
   if(local_experiment_query(q))return {1,7,2};
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].policy:local_domain_policy{};
 }
 const char* local_domain_command_name(object_query q) noexcept {
+  if(const auto* operation=local_continued_operation(q))return operation->name;
   if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].name;
   if(q==object_query::rs_local_domain_experiment)return "rs_local_domain_experiment";
@@ -2592,6 +2623,7 @@ const char* local_domain_command_name(object_query q) noexcept {
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].name:"invalid_local_domain_command";
 }
 const char* local_domain_command_signature(object_query q) noexcept {
+  if(const auto* operation=local_continued_operation(q))return operation->signature;
   if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].signature;
   if(q==object_query::rs_local_domain_experiment)return "expected rs_local_domain_experiment(NAME, \"PB\", \"PLAN\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
@@ -2603,25 +2635,31 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
   lexical_input lexical{&context,begin,end};size_t count{};
   for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
   const token_stream words{&lexical,count,token_at};syntax_matches prefixes{};
-  const auto refinement_status=match(local_refinement_keywords,words,0,count,prefixes);
+  auto refinement_status=match(local_refinement_keywords,words,0,count,prefixes);bool continued{};
+  if(refinement_status==status::no_match){
+    prefixes={};refinement_status=match(local_continued_keywords,words,0,count,prefixes);
+    continued=refinement_status==status::matched;
+  }
   if(refinement_status==status::matched){
-    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>8)return status::invalid;
-    const auto which=size_t(prefixes.matches[0].id-1);const auto& op=local_refinement_operations[which];
+    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>(continued?2u:8u))return status::invalid;
+    const auto which=size_t(prefixes.matches[0].id-1);
+    const auto& op=continued?local_continued_operations[which]:local_refinement_operations[which];
     out={};out.query=op.query;out.problem=context.subject().source;
     original_arguments arguments{};const auto composed=compose_original_arguments(context,begin,end,arguments);
     if(composed!=status::matched){out.problem=arguments.problem;return composed;}
     const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
     argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
     const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
-    const syntax_description description{local_refinement_productions+which,1,true};
+    const syntax_description description{(continued?local_continued_productions:local_refinement_productions)+which,1,true};
     const auto matched=match(description,stream,0,stream.count,matches,{local_experiment_role,&input,3});
     if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
     const auto p=op.policy;if(matches.count!=1||arguments.count!=size_t(p.names+p.numbers+p.strings))return status::invalid;
     for(size_t i=0;i<arguments.count;++i){const auto& capture=matches.matches[0].captures[i];
       if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;}
     out.names=p.names;out.numbers=p.numbers;out.strings=p.strings;out.name_ranges[0]=arguments.ranges[0];
-    if(which==0){out.literal=arguments.ranges[1];for(size_t i=0;i<4;++i)out.expressions[i]=arguments.ranges[i+2];}
-    else if(which==1||which==3){out.literal=arguments.ranges[3];out.expressions[0]=arguments.ranges[1];out.expressions[1]=arguments.ranges[2];
+    if(op.query==object_query::rs_local_domain_fork){out.literal=arguments.ranges[1];for(size_t i=0;i<4;++i)out.expressions[i]=arguments.ranges[i+2];}
+    else if(op.query==object_query::rs_local_domain_refine||local_preparation_query(op.query)){
+      out.literal=arguments.ranges[3];out.expressions[0]=arguments.ranges[1];out.expressions[1]=arguments.ranges[2];
       for(size_t i=2;i<p.numbers;++i)out.expressions[i]=arguments.ranges[i+2];}
     else for(size_t i=0;i<p.numbers;++i)out.expressions[i]=arguments.ranges[i+1];
     return status::matched;
@@ -4311,6 +4349,8 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_local_domain_refine:
     case object_query::rs_local_domain_refine_status:
     case object_query::rs_local_prepare:
+    case object_query::rs_local_prepare_first:
+    case object_query::rs_local_domain_continue:
     case object_query::rs_local_refine_next:
     case object_query::rs_local_refine_publish:
     case object_query::rs_local_refine_discard:

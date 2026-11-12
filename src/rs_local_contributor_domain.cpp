@@ -230,10 +230,11 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
   report={};err={};
   if(!data_||!maximum||maximum>16){fail(err,errc::invalid_graph,maximum,"local domain advance needs a live owner and bounded positive prefix");return report.outcome;}
   auto& s=*data_;const auto entry=s.cursor.rows.size();const auto work_before=s.cursor.acquisition.spent;
+  const auto joint_limit=local::experiment_joint_ceiling(s.cursor.policy);
   if(s.prepared){fail(err,errc::invalid_graph,0,"local acquisition requires closing the open prepared session");report=s.progress;return rs_local_spr_outcome::unavailable;}
   const local::refinement_call_budget call{work_before,local::experiment_work_ceiling,
     s.cursor.policy.search.local.kernel.max_classes,s.cursor.policy.search.local.kernel.tile_classes,true};
-  const auto* staging_call=s.cursor.policy.experiment==rs_locus_experiment_kind::large?&call:nullptr;
+  const auto* staging_call=local::experiment_profile(s.cursor.policy.experiment).large?&call:nullptr;
   using phase=rs_local_attempt_phase;
   auto& attempt=s.progress.attempt;
   const auto begin_attempt=[&]() noexcept {
@@ -292,9 +293,9 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
     uint64_t trial_spent=s.cursor.moves;
     if(s.refinement.trials_known&&(!checked_add(s.refinement.acquisition_trials,s.refinement.summary.candidates_scored,trial_spent)||
        !checked_add(trial_spent,s.refinement.summary.seed_evaluations,trial_spent)||
-       trial_spent>s.cursor.policy.search.local.max_trials)){
+       trial_spent>joint_limit)){
       fail(err,errc::invalid_graph,0,"local domain complete-prefix trial history is invalid");failed=true;break;}
-    if(trial_spent>=s.cursor.policy.search.local.max_trials){s.progress.stop=rs_locus_trajectory_stop::trial_limit;break;}
+    if(trial_spent>=joint_limit){s.progress.stop=rs_locus_trajectory_stop::trial_limit;break;}
     if(attempted)begin_attempt();
     const auto row_index=s.cursor.rows.size();rs_local_locus_metrics detail{};uint64_t round_reserve{};
     at(phase::round_admission);
@@ -354,8 +355,8 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       completed();at(phase::preparation);
       rs_local_spr problem;rs_local_spr_preparation_metrics preparation{};auto search=policy.search;
       search.local.kernel=limits_for(round_reserve);
-      search.local.max_trials-=trial_spent;
-      if(local::is_fresh_experiment(policy.experiment)){uint64_t bounded_trials{};
+      search.local.max_trials=joint_limit-trial_spent;
+      if(local::experiment_profile(policy.experiment).modern){uint64_t bounded_trials{};
         if(!take(1,round_reserve)||!local::trial_bound(policy,selection.size(),bounded_trials,err))return false;
         if(search.local.max_trials>bounded_trials)search.local.max_trials=bounded_trials;
       }
@@ -373,7 +374,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       if(!take(1,round_reserve)||!witness.source.share_from(s.carrier(),err))return false;
       witness.verification=s.verification;s.budgets.controller->note_copy(sizeof(rs_score_metrics)+sizeof(rs_fold*));
       uint64_t search_reserve=round_reserve;
-      if(local::is_fresh_experiment(policy.experiment)){
+      if(local::experiment_profile(policy.experiment).modern){
         uint64_t staging{};local::metrics planned{};
         const bool bounded=local::staging_headroom(s.carrier(),s.model,s.cursor,selection.size(),protected_cuts.size(),
           *s.budgets.scratch,limits_for(round_reserve),staging,planned,err);
@@ -401,8 +402,9 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       if(!absorb(detail.search.work))return false;
       if(s.refinement.trials_known){uint64_t after{};
         if(!checked_add(s.refinement.acquisition_trials,endpoints.actual_trials(),after)||
-           s.refinement.summary.seed_evaluations>s.cursor.policy.search.local.max_trials-s.refinement.summary.candidates_scored||
-           after>s.cursor.policy.search.local.max_trials-s.refinement.summary.candidates_scored-s.refinement.summary.seed_evaluations)
+           s.refinement.summary.candidates_scored>joint_limit||
+           s.refinement.summary.seed_evaluations>joint_limit-s.refinement.summary.candidates_scored||
+           after>joint_limit-s.refinement.summary.candidates_scored-s.refinement.summary.seed_evaluations)
           return fail(err,errc::invalid_graph,0,"local domain actual trial prefix exceeds its held ceiling");
         // This one held terminal store journals already executed trials even
         // when the numerical call returned cancellation. It is not another

@@ -4,7 +4,7 @@
 namespace ogi_phylo {
 enum class rs_locus_search_domain : uint8_t { child_slot,whole_locus };
 enum class rs_locus_endpoint_storage : uint8_t { eager_whole,owned_local };
-enum class rs_locus_experiment_kind : uint8_t { legacy=0,moderate=1,large=2 };
+enum class rs_locus_experiment_kind : uint8_t { legacy=0,moderate=1,large=2,continued_large=3 };
 struct rs_whole_locus_policy {
   uint64_t min_leaves{13},max_leaves{100},retain_per_locus{2};
 };
@@ -20,7 +20,8 @@ struct rs_locus_trajectory_limits {
   // Existing native/default/session callers remain eager. The authored WHOLE
   // trajectory explicitly selects owned_local; child-slot mode rejects it.
   rs_locus_endpoint_storage endpoint_storage{rs_locus_endpoint_storage::eager_whole};
-  // A named fresh experiment, never a widening operation on a saved owner.
+  // Fresh initialization admits moderate/large. Continued-large is installed
+  // only by the single explicit closed-owner policy transition.
   rs_locus_experiment_kind experiment{rs_locus_experiment_kind::legacy};
 };
 struct rs_local_experiment_geometry {

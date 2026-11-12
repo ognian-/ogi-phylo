@@ -5,6 +5,10 @@ parts301..1300 and an explicit laminar PLAN in101..1300, including nested
 mandatory parts. Legacy and moderate profiles retain their existing policies,
 saved ceilings and archive interpretation. A prepared request, restore or fork
 does not widen an existing owner.
+An exhausted large owner has a separate explicit one-time
+[continued-large admission](RS-CONTINUED-PREPARED-REFINEMENT.md), after a fresh
+current-bank query. That route preserves its histories and W/P rather than
+reinitializing it; it is neither a new preset nor a checkpoint fork.
 
 Native callers use `rs_large_locus_policy` and the existing
 `rs_local_domain::initialize_experiment`. Workspace callers use

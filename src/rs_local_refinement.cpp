@@ -3,6 +3,7 @@
 #include "rs_local_refinement_search_internal.hpp"
 #include "rs_local_endpoint_decode_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
+#include "rs_local_experiment_internal.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
 bool refinement_word_key(const values& model,uint64_t root,ogi::span<const rs_conditional_chart_choice> word,
@@ -131,10 +132,11 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
   if(history.bound)narrow(policy,history.policy);
   if(!policy_valid(policy,err))return rs_local_refinement_outcome::unavailable;
   if(policy.kernel.max_classes<s.model.classes)return fail(err,errc::resource_limit,0,"refinement class ceiling does not cover its source"),rs_local_refinement_outcome::unavailable;
+  const auto joint_limit=local::experiment_joint_ceiling(s.cursor.policy,false);
   uint64_t joint{};if(!checked_add(history.acquisition_trials,history.summary.candidates_scored,joint)||
-     !checked_add(joint,history.summary.seed_evaluations,joint)||joint>12672320)
+     !checked_add(joint,history.summary.seed_evaluations,joint)||joint>joint_limit)
     return fail(err,errc::invalid_graph,0,"refinement joint trial history is invalid"),rs_local_refinement_outcome::unavailable;
-  if(generated&&joint==12672320)
+  if(generated&&joint==joint_limit)
     return fail(err,errc::resource_limit,joint,"refinement generated seed has no joint trial allowance"),rs_local_refinement_outcome::unavailable;
   const local::refinement_call_budget call{s.cursor.acquisition.spent,s.cursor.remaining(local::work_role::acquisition,policy.kernel.work.max_work),
     policy.kernel.max_classes,policy.kernel.tile_classes};
@@ -288,7 +290,7 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
       report.cancelled|=stopped;if(!absorb(used,report.preparation_work)||!made)return false;
       payload.seed_key=static_cast<buffer<uint64_t>&&>(generated_key);
     }
-    local::collection endpoints{*s.budgets.controller};auto search=policy;search.kernel=remaining(R);search.max_trials=minimum(policy.max_trials,12672320-joint);
+    local::collection endpoints{*s.budgets.controller};auto search=policy;search.kernel=remaining(R);search.max_trials=minimum(policy.max_trials,joint_limit-joint);
     const bool searched=rs_local_refinement_detail::access::search(problem,profile,search,endpoints,report,record,err);
     const auto search_work=report.search_work;uint64_t search_charged{};
     if(!absorb(search_work,search_charged)||!searched){record.prefix_ready=record.prefix_completed=false;return false;}

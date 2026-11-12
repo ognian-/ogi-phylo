@@ -12,4 +12,7 @@ struct resident_rs_local_fork_report {
 struct resident_rs_local_prepared_report {
   resident_rs_local_domain_report common{};rs_local_prepared_metrics prepared{};
 };
+struct resident_rs_local_continuation_report {
+  resident_rs_local_domain_report common{};rs_local_continuation_metrics continuation{};
+};
 } // namespace ogi_phylo::larch3

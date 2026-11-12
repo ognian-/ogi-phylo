@@ -280,7 +280,7 @@ bool staging_headroom(const rs_fold& carrier,const values& model,const epoch& cu
   copy_observer copies{scratch,report,scratch.tracked_copy_bytes()};meter work{limits,report.work,report.cancelled,err};
   if(!work.take(0))return false;
   if(!endpoint_count||endpoint_count>16||(cursor.policy.experiment!=rs_locus_experiment_kind::legacy&&
-      !is_fresh_experiment(cursor.policy.experiment))||selected_members<2||
+      !experiment_profile(cursor.policy.experiment).modern)||selected_members<2||
      selected_members>cursor.policy.whole.max_leaves||&scratch==&model.memory||&scratch==&cursor.memory)
     return fail(err,errc::invalid_graph,0,"local staging admission needs a bounded current owner and private scratch");
   buffer<port_extent> ports{scratch,true};shape base{};source_extent source{};
