@@ -3,7 +3,10 @@
 #include "rs_local_contributor_search.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
-struct refinement_call_budget {uint64_t entry_spent{},operation_limit{},max_classes{},tile_classes{};};
+struct refinement_call_budget {
+  uint64_t entry_spent{},operation_limit{},max_classes{},tile_classes{};
+  bool acquisition_attempt{};
+};
 struct contribution_stage {
   values model;rs_conditional_chart_builder language;
   buffer<uint64_t> changed_keys;

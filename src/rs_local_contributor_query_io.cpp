@@ -1,4 +1,5 @@
 #include "rs_local_contributor_query_internal.hpp"
+#include "rs_local_experiment_internal.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
 namespace {
@@ -130,7 +131,7 @@ bool validate_query(const query_state& source,const values& model,const epoch& c
   query_state inspected{};if(!inspect_query(source,inspected,work))return false;
   const auto& value=inspected;
   if(!model.revision||!model.leaves||model.leaves!=cursor.original_leaves||ua>total||
-     !cursor.acquisition.limit||cursor.acquisition.limit>maximum_work||cursor.acquisition.spent>cursor.acquisition.limit)
+     !cursor.acquisition.limit||cursor.acquisition.limit>experiment_cumulative_ceiling(cursor.policy.experiment)||cursor.acquisition.spent>cursor.acquisition.limit)
     return fail(err,errc::invalid_graph,0,"local query payload lacks a valid current boundary");
   const auto& s=value.summary;const auto& r=s.last;
   if(!value.bound){

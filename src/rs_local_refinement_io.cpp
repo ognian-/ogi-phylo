@@ -1,6 +1,7 @@
 #include "rs_local_refinement_internal.hpp"
 #include "rs_local_contributor_query_internal.hpp"
 #include "rs_local_endpoint_decode_internal.hpp"
+#include "rs_local_experiment_internal.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
 namespace {
@@ -128,9 +129,10 @@ bool policy_valid(const rs_local_refinement_limits& p,const values& model,const 
 }
 bool fixed_valid(const metadata& value,const values& model,const epoch& cursor,const query_state& queries,
     uint64_t total,uint64_t ua,meter& work,error& err) noexcept {
+  const auto cumulative_ceiling=experiment_cumulative_ceiling(cursor.policy.experiment);
   if(!model.revision||!model.leaves||model.leaves!=cursor.original_leaves||ua>total||
-     !cursor.acquisition.limit||cursor.acquisition.limit>maximum_work||cursor.acquisition.spent>cursor.acquisition.limit||
-     !cursor.persistence.limit||cursor.persistence.limit>maximum_work||cursor.persistence.spent>cursor.persistence.limit)
+     !cursor.acquisition.limit||cursor.acquisition.limit>cumulative_ceiling||cursor.acquisition.spent>cursor.acquisition.limit||
+     !cursor.persistence.limit||cursor.persistence.limit>cumulative_ceiling||cursor.persistence.spent>cursor.persistence.limit)
     return fail(err,errc::invalid_graph,0,"refinement metadata lacks a valid current boundary");
   const auto& s=value.summary;const auto& r=s.last;
   uint64_t joint{},combined_work{};
@@ -187,7 +189,7 @@ bool fixed_valid(const metadata& value,const values& model,const epoch& cursor,c
     if(!empty_fork(value.fork))return fail(err,errc::invalid_graph,0,"absent refinement fork has hidden lineage");
   }else{
     const auto& f=value.fork;uint64_t limit{},spent{},persisted{},parent_moves{};
-    if(!value.trials_known||!f.parent_archive_bytes||!f.parent_work_limit||f.parent_work_limit>maximum_work||
+    if(cursor.policy.experiment==rs_locus_experiment_kind::large||!value.trials_known||!f.parent_archive_bytes||!f.parent_work_limit||f.parent_work_limit>maximum_work||
        f.parent_work_spent>f.parent_work_limit||!f.parent_persistence_limit||f.parent_persistence_limit>maximum_work||
        f.parent_persistence_spent>f.parent_persistence_limit||!f.added_work||
        !checked_add(f.parent_work_limit,f.added_work,limit)||limit>maximum_work||limit!=cursor.acquisition.limit||

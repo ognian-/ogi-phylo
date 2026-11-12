@@ -14,6 +14,7 @@
 #include "rs_local_nni_response_internal.hpp"
 #include "rs_local_start_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
+#include <ogi/intrusive_ref_count.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -1242,6 +1243,19 @@ struct local_retention {
     :profile{p},selected{s},whole{scratch},free_rows{control,true},retain{keep}{s={};}
 };
 }
+struct rs_local_contributor_detail::endpoint_backing {
+  memory_budget& memory;
+  uint64_t references{1};
+  endpoint payload;
+  explicit endpoint_backing(memory_budget& m) noexcept:memory{m},payload{m}{}
+};
+bool rs_local_contributor_detail::endpoint_policy::try_retain(endpoint_backing* p) noexcept {
+  return ogi::confined_ref_count_ops::try_retain(p->references);
+}
+void rs_local_contributor_detail::endpoint_policy::release(endpoint_backing* p) noexcept {
+  if(!ogi::confined_ref_count_ops::release_last(p->references))return;
+  auto& memory=p->memory;p->~endpoint_backing();memory.deallocate(p);
+}
 void* rs_local_contributor_detail::collection::acquire(void* context,size_t bytes) noexcept {
   auto& owner=*static_cast<collection*>(context);
   return owner.memory_.allocate(bytes,owner.allocation_error_);
@@ -1250,7 +1264,7 @@ void rs_local_contributor_detail::collection::release(void* context,void* alloca
   static_cast<collection*>(context)->memory_.deallocate(allocation);
 }
 bool rs_local_contributor_detail::collection::prepare(uint64_t count,error& err) noexcept {
-  if(count>16||entries_.size()||entries_.capacity())
+  if(count>16||entries_.size()||entries_.capacity()||shared_entries_.capacity())
     return fail(err,errc::invalid_graph,count,"RS structural collection needs a fresh bounded endpoint bank");
   allocation_error_={};
   const auto allocated=entries_.try_allocate(size_t(count),{this,acquire,release});
@@ -1264,11 +1278,29 @@ bool rs_local_contributor_detail::collection::prepare(uint64_t count,error& err)
       return fail(err,errc::invalid_graph,count,"RS structural endpoint bank prefix exceeds capacity");
   return true;
 }
+bool rs_local_contributor_detail::collection::prepare_shared(uint64_t count,meter& work,error& err) noexcept {
+  if(count>16||entries_.capacity()||shared_entries_.capacity())
+    return fail(err,errc::invalid_graph,count,"RS shared collection needs a fresh bounded endpoint bank");
+  allocation_error_={};
+  const auto allocated=shared_entries_.try_allocate(size_t(count),{this,acquire,release});
+  if(!allocated){
+    if(allocation_error_.code!=errc::none){err=allocation_error_;return false;}
+    return fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::resource_limit,
+      count,"RS shared endpoint bank cannot be prepared");
+  }
+  while(shared_entries_.size()<count){
+    if(!work.take())return false;
+    if(!shared_entries_.try_emplace_back())return fail(err,errc::invalid_graph,count,"RS shared endpoint bank prefix exceeds capacity");
+    memory_.note_copy(sizeof(endpoint_handle));
+  }
+  return true;
+}
 const rs_local_contributor_detail::endpoint* rs_local_contributor_detail::collection::at(uint64_t index,error& err) const noexcept {
   err={};
-  if(!ready_||index>=entries_.size()){
+  if(!ready_||index>=count()){
     fail(err,errc::invalid_graph,index,"RS structural endpoint is unavailable");return nullptr;
   }
+  if(shared_entries_.size())return &shared_entries_[size_t(index)]->payload;
   return &entries_[size_t(index)];
 }
 rs_local_spr_collection::rs_local_spr_collection() noexcept=default;
@@ -2281,6 +2313,14 @@ bool rs_local_refinement_detail::access::generate(rs_local_spr& prepared,rs_loca
 // Both the compatible one-shot operation and the owned multi-start operation
 // use this exact neighborhood engine. Mutable geometry and the next NNI/SPR
 // phase survive only while the caller pins the same immutable context.
+namespace rs_local_refinement_detail {
+struct one_shot_endpoints {
+  rs_local_contributor_detail::endpoint saved[2];
+  uint64_t count{};
+  explicit one_shot_endpoints(memory_budget& c) noexcept
+    :saved{rs_local_contributor_detail::endpoint{c},rs_local_contributor_detail::endpoint{c}}{}
+};
+}
 struct rs_local_refinement_detail::access::kernel {
   rs_local_spr& prepared;
   const rs_local_endpoint_detail::context_profile& profile;
@@ -2289,25 +2329,25 @@ struct rs_local_refinement_detail::access::kernel {
   rs_local_refinement_record& record;
   rs_local_refinement_metrics report{};
   prepared_search* arrivals{};
-  rs_local_contributor_detail::endpoint saved[2];
+  one_shot_endpoints* legacy{};
   buffer<uint64_t> key;
   buffer<rs_local_nni_detail::edge> edges;
   rs_materialize_detail::tree next;
   rs_local_nni_detail::responses response;
-  uint64_t count{},certificates{},constant_ua{},current_total{},current_ua{},spent{},finish{},finish_extra{},key_limit{128};
+  uint64_t certificates{},constant_ua{},current_total{},current_ua{},spent{},finish{},key_limit{128};
   bool initialized{},complete{},spr_next{},seed_objective_pending{},cancelled{},terminal{},canonical_keys{};
   kernel(rs_local_spr& p,const rs_local_endpoint_detail::context_profile& f,
-      rs_local_refinement_limits l,memory_budget& c,rs_local_refinement_record& r) noexcept
-    :prepared{p},profile{f},limits{l},control{c},record{r},
-     saved{rs_local_contributor_detail::endpoint{c},rs_local_contributor_detail::endpoint{c}},
+      rs_local_refinement_limits l,memory_budget& c,rs_local_refinement_record& r,one_shot_endpoints* old=nullptr) noexcept
+    :prepared{p},profile{f},limits{l},control{c},record{r},legacy{old},
      key{c,true},edges{*p.data_->scratch,true},next{*p.data_->scratch},response{*p.data_->scratch},
      seed_objective_pending{r.structural_retention}{}
   bool begin_call(rs_context_limits requested,error& err) noexcept {
     report={};spent=0;cancelled=false;limits.kernel=requested;
+    if(arrivals){finish=0;return requested.work.max_work||fail(err,errc::resource_limit,0,"RS prepared numerical WORK is unavailable");}
+    if(!legacy)return fail(err,errc::invalid_graph,0,"RS refinement endpoint owner is unavailable");
     uint64_t words{};const auto& s=*prepared.data_;
     return (checked_mul(s.tree.nodes.size(),2,words)&&checked_add(words,s.tree.members.size(),finish)&&
-      checked_mul(finish,limits.retain,finish)&&checked_add(finish,1024,finish)&&
-      checked_add(finish,finish_extra,finish)&&finish<limits.kernel.work.max_work)||
+      checked_mul(finish,limits.retain,finish)&&checked_add(finish,1024,finish)&&finish<limits.kernel.work.max_work)||
       fail(err,errc::resource_limit,0,"RS refinement cannot reserve complete endpoint export");
   }
   bool retain_arrival(uint64_t,uint64_t,rs_context_limits,error&) noexcept;
@@ -2337,7 +2377,8 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
     if(++certificates>key_limit)return fail(err,errc::resource_limit,certificates,"RS refinement exact key limit reached");
     // The prepared working subset sees each complete structural arrival,
     // before the compatible two-endpoint filter can discard it.
-    if(arrivals&&!retain_arrival(total,ua,numerical,err))return false;
+    if(arrivals)return retain_arrival(total,ua,numerical,err);
+    auto& saved=legacy->saved;auto& count=legacy->count;
     for(uint64_t i=0;i<count;++i){bool same=saved[i].words.size()==key.size();
       for(size_t j=0;same&&j<key.size();++j){if(!work.take())return false;same=saved[i].words[j]==key[j];}
       if(same)return (saved[i].contextual_total==total&&saved[i].contextual_ua==ua)||
@@ -2481,7 +2522,8 @@ bool rs_local_refinement_detail::access::kernel::export_to(
     rs_local_contributor_detail::collection& result,error& err) noexcept {
   namespace local=rs_local_contributor_detail;
   auto& s=*prepared.data_;const auto* source=s.context.carrier_view(err);if(!source)return false;
-  if(!initialized||cancelled)return fail(err,errc::invalid_graph,0,"RS refinement has no exact endpoint prefix");
+  if(!legacy||!initialized||cancelled)return fail(err,errc::invalid_graph,0,"RS refinement has no exact endpoint prefix");
+  auto& saved=legacy->saved;const auto count=legacy->count;
   // The reserved copy tail is available to this exact complete-key export.
   meter final{limits.kernel,spent,cancelled,err};
   if(!final.take()||!result.prepare(count,err))return false;
@@ -2505,7 +2547,8 @@ bool rs_local_refinement_detail::access::search(rs_local_spr& prepared,
   if(!prepared.usable()||result.attempted_||!limits.retain||limits.retain>2)
     return fail(err,errc::invalid_graph,0,"RS refinement needs a fresh bounded endpoint owner");
   result.attempted_=true;
-  kernel engine{prepared,profile,limits,result.memory_,record};
+  one_shot_endpoints retained{result.memory_};
+  kernel engine{prepared,profile,limits,result.memory_,record,&retained};
   const bool done=engine.begin_call(limits.kernel,err)&&engine.run(limits.max_neighborhoods,err)&&engine.export_to(result,err);
   report.search_work=engine.spent;report.cancelled|=engine.cancelled;
   if(!add(report.node_class_cells,engine.report.node_class_cells,err)||
@@ -2524,7 +2567,9 @@ struct rs_local_refinement_detail::prepared_search {
   bool stopped{},failed{},cancelled{};
   rs_materialize_detail::tree basis;
   buffer<uint64_t> basis_key,generated_key,start_keys;
-  ogi::owned_object_array<rs_local_contributor_detail::endpoint> retained;
+  ogi::owned_object_array<rs_local_contributor_detail::endpoint_handle> retained;
+  rs_local_contributor_detail::endpoint_handle local[2];
+  uint64_t local_count{};
   error allocation_error{};
   void* kernel_storage{};
   access::kernel* current{};
@@ -2548,34 +2593,69 @@ struct rs_local_refinement_detail::prepared_search {
   }
   bool merge(ogi::span<const uint64_t> key,ogi::span<const uint64_t> members,uint64_t total,uint64_t ua,rs_context_limits limits,
       uint64_t& spent,bool& cancelled,error& err) noexcept {
+    using handle=rs_local_contributor_detail::endpoint_handle;
     meter work{limits,spent,cancelled,err};
     if(!work.take())return false;
-    for(uint64_t i=0;i<retained_count;++i){if(!work.take())return false;bool same=retained[size_t(i)].words.size()==key.size();
-      for(size_t j=0;same&&j<key.size();++j){if(!work.take())return false;same=retained[size_t(i)].words[j]==key[j];}
-      if(same){if(!work.take(2))return false;
-        return (retained[size_t(i)].contextual_total==total&&retained[size_t(i)].contextual_ua==ua)||
-          fail(err,errc::invalid_graph,i,"prepared refinement duplicate topology has contradictory objectives");}
-    }
-    if(!work.take(3))return false;
-    // This is the declared working subset: first structural arrivals, plus
-    // every new strict global best. Equal scores never identify a topology.
-    const bool better=!retained_count||total<retained[0].contextual_total;
-    if(retained_count==limits_retain()&&!better)return true;
-    const bool append=retained_count<limits_retain();
-    const auto at=append?retained_count:retained_count-1;
-    rs_local_contributor_detail::endpoint replacement{control};
-    if(!replacement.assign(key,members,total,ua,limits,spent,cancelled,err))return false;
-    auto exchange=[](rs_local_contributor_detail::endpoint& a,rs_local_contributor_detail::endpoint& b) noexcept {
-      auto words=static_cast<buffer<uint64_t>&&>(a.words);a.words=static_cast<buffer<uint64_t>&&>(b.words);b.words=static_cast<buffer<uint64_t>&&>(words);
-      auto members=static_cast<buffer<uint64_t>&&>(a.members);a.members=static_cast<buffer<uint64_t>&&>(b.members);b.members=static_cast<buffer<uint64_t>&&>(members);
-      const auto total=a.contextual_total,ua=a.contextual_ua;a.contextual_total=b.contextual_total;a.contextual_ua=b.contextual_ua;
-      b.contextual_total=total;b.contextual_ua=ua;
+    const handle* source{};bool global_duplicate{},local_duplicate{};
+    const auto inspect=[&](const handle& value,bool& duplicate) noexcept {
+      if(!work.take())return false;
+      bool same=source&&source->get()==value.get();
+      if(!same){const auto& payload=value->payload;same=payload.words.size()==key.size();
+        for(size_t j=0;same&&j<key.size();++j){if(!work.take())return false;same=payload.words[j]==key[j];}}
+      if(!same)return true;
+      if(!work.take(2))return false;
+      if(value->payload.contextual_total!=total||value->payload.contextual_ua!=ua)
+        return fail(err,errc::invalid_graph,0,"prepared refinement duplicate topology has contradictory objectives");
+      duplicate=true;if(!source)source=&value;return true;
     };
-    // Admit the complete commit before changing the owned subset. Copies,
-    // comparisons and this control tail all use the caller's numerical meter.
-    if(!work.take(1+uint64_t(append)+uint64_t(better&&at)))return false;
-    exchange(retained[size_t(at)],replacement);if(append)++retained_count;
-    if(better&&at)exchange(retained[0],retained[size_t(at)]);
+    for(uint64_t i=0;i<retained_count&&!global_duplicate;++i)if(!inspect(retained[size_t(i)],global_duplicate))return false;
+    if(!work.take(3))return false;
+    const bool better=!retained_count||total<retained[0]->payload.contextual_total;
+    const bool append=retained_count<limits_retain();
+    const bool keep_global=!global_duplicate&&(append||better);
+    handle created;
+    const auto materialize=[&]() noexcept {
+      if(source)return true;
+      if(!work.take(2))return false;
+      auto* allocation=control.allocate(sizeof(rs_local_contributor_detail::endpoint_backing),err);if(!allocation)return false;
+      auto* backing=::new(allocation) rs_local_contributor_detail::endpoint_backing{control};created.reset_adopt(backing);
+      control.note_copy(sizeof(memory_budget*)+sizeof(uint64_t));
+      if(!backing->payload.assign(key,members,total,ua,limits,spent,cancelled,err))return false;
+      source=&created;return true;
+    };
+    const auto acquire=[&](handle& out,const handle& from) noexcept {
+      // One counted reference acquisition and one typed owning-slot store.
+      if(!work.take(2))return false;
+      if(!out.try_share_from(from))return fail(err,errc::resource_limit,0,"prepared endpoint reference is unavailable");
+      control.note_copy(sizeof(handle));return true;
+    };
+    const auto exchange=[&](handle& a,handle& b) noexcept {
+      auto old=static_cast<handle&&>(a);a=static_cast<handle&&>(b);b=static_cast<handle&&>(old);
+      control.note_copy(3*sizeof(handle));
+    };
+    if(keep_global){
+      const auto at=append?retained_count:retained_count-1;handle replacement;
+      if(!materialize()||!acquire(replacement,*source)||!work.take(3+uint64_t(append)+3*uint64_t(better&&at)+uint64_t(!append)))return false;
+      exchange(retained[size_t(at)],replacement);
+      if(append){++retained_count;control.note_copy(sizeof(uint64_t));}
+      if(better&&at)exchange(retained[0],retained[size_t(at)]);
+    }
+    // Global complete certificates survive a later local diagnostic stop.
+    // Local slots are independent strong views, never movable global indices.
+    for(uint64_t i=0;i<local_count&&!local_duplicate;++i)if(!inspect(local[size_t(i)],local_duplicate))return false;
+    if(!work.take(3))return false;
+    const auto local_limit=limits_retain()>1?uint64_t{2}:uint64_t{1};
+    const bool local_better=local_count&&total<local[0]->payload.contextual_total;
+    const bool keep_local=!local_duplicate&&(local_count<local_limit||local_better);
+    if(keep_local){
+      handle replacement,previous;const bool preserve=local_better&&local_count==1&&local_limit==2;
+      if(!materialize()||!acquire(replacement,*source)||(preserve&&!acquire(previous,local[0])))return false;
+      const bool local_append=!local_better;
+      if(!work.take(3+uint64_t(local_better)+3*uint64_t(preserve)+uint64_t(local_append||preserve)))return false;
+      if(preserve){exchange(local[1],previous);local_count=2;control.note_copy(sizeof(uint64_t));}
+      exchange(local[size_t(local_better?0:local_count)],replacement);
+      if(local_append){++local_count;control.note_copy(sizeof(uint64_t));}
+    }
     return true;
   }
   uint64_t limits_retain() const noexcept{return limits.retain;}
@@ -2626,8 +2706,11 @@ bool rs_local_refinement_detail::access::begin_prepared(rs_local_spr& prepared,
     owner->allocation_error={};const auto allocated=owner->retained.try_allocate(size_t(limits.retain),{owner,prepared_search::acquire,prepared_search::release});
     if(!allocated){if(owner->allocation_error.code!=errc::none){err=owner->allocation_error;return false;}
       return fail(err,errc::resource_limit,limits.retain,"prepared refinement local retention allocation failed");}
-    for(uint64_t i=0;i<limits.retain;++i)if(!owner->retained.try_emplace_back(control))
-      return fail(err,errc::invalid_graph,i,"prepared refinement retention construction failed");
+    for(uint64_t i=0;i<limits.retain;++i){
+      if(!work.take())return false;
+      if(!owner->retained.try_emplace_back())return fail(err,errc::invalid_graph,i,"prepared refinement retention construction failed");
+      control.note_copy(sizeof(rs_local_contributor_detail::endpoint_handle));
+    }
     owner->kernel_storage=control.allocate(sizeof(kernel),err);if(!owner->kernel_storage)return false;
     for(size_t i=0;i<count;++i){if(!work.take())return false;owner->starts[i]=starts[i];}
     owner->start_count=count;control.note_copy(count*sizeof(rs_local_prepared_start));return work.take(0);
@@ -2693,10 +2776,6 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
       owner.current->arrivals=&owner;
       owner.current->key_limit=1024;
       owner.current->canonical_keys=true;
-      if(!checked_mul(owner.key_words,owner.limits.retain,owner.current->finish_extra)||
-          !checked_mul(owner.current->finish_extra,2,owner.current->finish_extra)||
-          !checked_add(owner.current->finish_extra,16,owner.current->finish_extra))
-        return fail(err,errc::overflow,owner.key_words,"prepared refinement union reserve overflows");
     }
     auto& current=*owner.current;
     uint64_t old_trials{};
@@ -2709,13 +2788,17 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
     cancelled|=current.cancelled;report.node_class_cells=current.report.node_class_cells;
     report.edge_class_cells=current.report.edge_class_cells;report.tiles=current.report.tiles;
     if(!advanced)return false;
-    record.selected_endpoints=current.count;
-    record.endpoint_total=current.saved[0].contextual_total;record.endpoint_ua=current.saved[0].contextual_ua;
+    record.selected_endpoints=owner.local_count;
+    if(owner.local_count){record.endpoint_total=owner.local[0]->payload.contextual_total;record.endpoint_ua=owner.local[0]->payload.contextual_ua;}
     record.outcome=current.complete?rs_local_refinement_outcome::complete:rs_local_refinement_outcome::retained_incomplete;
     if(current.terminal){
       record.finished=true;++owner.completed;
       if(record.stop==rs_local_refinement_stop::work_limit||record.stop==rs_local_refinement_stop::trial_limit||
           record.stop==rs_local_refinement_stop::key_limit){owner.stopped=true;return true;}
+      if(!work.take(2*owner.local_count+1))return false;
+      for(auto& value:owner.local)value.clear();
+      owner.control.note_copy(owner.local_count*sizeof(rs_local_contributor_detail::endpoint_handle)+sizeof(uint64_t));
+      owner.local_count=0;
       current.~kernel();owner.current=nullptr;++owner.active;
     }
     return work.take(0);
@@ -2739,11 +2822,11 @@ bool rs_local_refinement_detail::access::export_prepared(prepared_search& owner,
   const bool done=[&]() noexcept {
     if(!work.take())return false;
     if(!owner.retained_count)return fail(err,errc::invalid_graph,0,"prepared refinement has no complete exact endpoint");
-    if(!result.prepare(owner.retained_count,err))return false;
-    for(uint64_t i=0;i<owner.retained_count;++i){const auto& candidate=owner.retained[size_t(i)];
-      if(!result.entries_[size_t(i)].assign({candidate.words.data(),candidate.words.size()},
-          {candidate.members.data(),candidate.members.size()},candidate.contextual_total,candidate.contextual_ua,
-          limits,report.work,cancelled,err))return false;
+    if(!result.prepare_shared(owner.retained_count,work,err))return false;
+    for(uint64_t i=0;i<owner.retained_count;++i){
+      if(!work.take(2)||!result.shared_entries_[size_t(i)].try_share_from(owner.retained[size_t(i)]))
+        return err.code!=errc::none?false:fail(err,errc::resource_limit,i,"prepared publication endpoint reference is unavailable");
+      result.memory_.note_copy(sizeof(rs_local_contributor_detail::endpoint_handle));
     }
     auto& s=*owner.prepared.data_;const auto* source=s.context.carrier_view(err);if(!source)return false;
     uint64_t per{},edges{};rs_context_metrics context{};
@@ -2751,7 +2834,7 @@ bool rs_local_refinement_detail::access::export_prepared(prepared_search& owner,
         !checked_add(per,1,per)||!checked_mul(per,source->observations().class_count(),result.score_work_))
       return fail(err,errc::overflow,0,"prepared refinement whole score geometry overflows");
     if(!s.context.inspect(context,err)||!work.take(0))return false;
-    result.best_=owner.retained[0].contextual_total<context.identity_total?0:rs_local_contributor_detail::none;
+    result.best_=owner.retained[0]->payload.contextual_total<context.identity_total?0:rs_local_contributor_detail::none;
     result.actual_trials_=0;result.ready_=true;return true;
   }();
   owner.cancelled|=cancelled;if(cancelled)owner.failed=true;

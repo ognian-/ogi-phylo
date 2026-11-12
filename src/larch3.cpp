@@ -1185,7 +1185,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       if(token.kind!=ckit::token_kind::quoted||offset>__UINT32_MAX__||length>__UINT32_MAX__){
         delta.fail("local refinement quoted literal extent exceeds uint32",token.source);return;}
       syntax.words[3]=uint64_t(offset)|(uint64_t(length)<<32);
-    }else if(local_domain.query==grammar_detail::object_query::rs_local_domain_experiment){
+    }else if(grammar_detail::local_experiment_query(local_domain.query)){
       const ckit::grammar::token_range literals[]{local_domain.literal,local_domain.experiment_plan};
       for(size_t i=0;i<2;++i){const auto token=context.token_at(literals[i].begin);
         const auto offset=token.source.begin-origin,length=token.source.end-token.source.begin;
@@ -1681,7 +1681,7 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_trajectory_whole);
   const bool local_seven=value.words[0]==grammar_detail::stats_kind&&
     ((mode==expression_action::plain_names&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_begin))||
-     (mode==expression_action::one_name&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_experiment)));
+     (mode==expression_action::one_name&&grammar_detail::local_experiment_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))));
   const bool local_six=value.words[0]==grammar_detail::stats_kind&&mode==expression_action::one_name&&
     value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_prepare);
   const bool local_five=value.words[0]==grammar_detail::stats_kind&&
@@ -1892,7 +1892,7 @@ ckit::grammar::native_result prepare_local_domain_command(ckit::context& context
   using result=ckit::grammar::native_result;using a=grammar_detail::expression_action;
   const auto query=grammar_detail::object_query(value.words[grammar_detail::object_query_word]);
   const auto policy=grammar_detail::local_domain_command_policy(query);
-  const bool experiment=query==grammar_detail::object_query::rs_local_domain_experiment;
+  const bool experiment=grammar_detail::local_experiment_query(query);
   const bool refinement=query>=grammar_detail::object_query::rs_local_domain_fork&&
     query<=grammar_detail::object_query::rs_local_refine_prepared_status;
   if(!policy.names||(experiment?action!=0:refinement?
@@ -1961,7 +1961,7 @@ void resolve_local_domain_command(ckit::context& context,ckit::delta& delta) noe
   if(!found){delta.fail("command owner is not in source order",context.subject().source);return;}
   const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
   const auto fact=context.owner().fact(context.subject().handle,syntax_key);
-  const bool experiment=fact.present&&fact.value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_experiment);
+  const bool experiment=fact.present&&grammar_detail::local_experiment_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool refinement=fact.present&&fact.value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_local_domain_fork)&&
     fact.value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_local_refine_prepared_status);
   const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,experiment?1u:8u};
@@ -4543,7 +4543,7 @@ bool local_domain_response(FILE* output,const char* verb,const char* name,worksp
     rs_locus_trajectory_limits policy{};rs_local_experiment_geometry geometry{};
     if(!owner.inspect_rs_local_domain_policy(report.handle,policy,geometry,err)||
        fprintf(output,"rs_local_domain_policy %s kind=%s",name,
-         policy.experiment==rs_locus_experiment_kind::moderate?"moderate":"legacy")<0)return false;
+         policy.experiment==rs_locus_experiment_kind::large?"large":policy.experiment==rs_locus_experiment_kind::moderate?"moderate":"legacy")<0)return false;
     const response_number fields[]{{"min_leaves",policy.whole.min_leaves},{"max_leaves",policy.whole.max_leaves},
       {"max_loci",policy.max_loci},{"starts",policy.search.starts},{"sweeps",policy.search.max_sweeps},
       {"perturbations",policy.search.perturbations},{"cut_batch",policy.search.local.cut_batch},
@@ -4552,8 +4552,8 @@ bool local_domain_response(FILE* output,const char* verb,const char* name,worksp
       {"cumulative_trials",geometry.cumulative_trials},{"maximum_history_members",geometry.maximum_history_members}};
     if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))return false;
   }
-  if(!strcmp(verb,"rs_local_domain_experiment")){
-    if(fprintf(output,"rs_local_domain_experiment_bootstrap %s",name)<0)return false;
+  if(!strcmp(verb,"rs_local_domain_experiment")||!strcmp(verb,"rs_local_domain_large_experiment")){
+    if(fprintf(output,"%s_bootstrap %s",verb,name)<0)return false;
     const response_number fields[]{{"input_opened",report.experiment_input_opened},{"loaded",report.experiment_loaded},
       {"finalized",report.experiment_finalized},{"persistence_work",report.experiment_persistence_work},
       {"plan_work",report.experiment_plan_work},{"copy_bytes",report.experiment_copy_bytes},
@@ -8272,7 +8272,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           fail(err,errc::malformed,0,"local refinement literal range is invalid");return failed();}
         choice_text={bytes.data+size_t(begin),size_t(length)};
         if(query==q::rs_local_domain_fork&&!decode_path(choice_text,path,err,false))return failed();
-      }else if(policy.strings&&query!=q::rs_local_domain_experiment){const auto owner=unpack_owner(value.words[8]);
+      }else if(policy.strings&&!grammar_detail::local_experiment_query(query)){const auto owner=unpack_owner(value.words[8]);
         if(!owner||!impl_->graph.contains(owner)){fail(err,errc::malformed,0,"invalid local domain path owner");return failed();}
         const auto bytes=impl_->graph.bytes(owner);const auto begin=value.words[9],end=value.words[10];
         if(begin>end||end>bytes.size||!decode_path({bytes.data+size_t(begin),size_t(end-begin)},path,err,false))return failed();
@@ -8364,7 +8364,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         ++impl_->committed;
       }else{
         bool completed=true;
-        if(query==q::rs_local_domain_experiment){
+        if(grammar_detail::local_experiment_query(query)){
           const auto literal_owner=unpack_owner(value.words[15]);
           if(!literal_owner||!(literal_owner==region.handle)||!impl_->graph.contains(literal_owner)){
             fail(err,errc::malformed,0,"experiment literals need their exact current command owner");return failed();}
@@ -8376,11 +8376,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           }
           buffer<detail::conditional_preorder_spec> plan{*memory_,true};
           if(!decode_path(literals[0],path,err,false)||!conditional_plan_literal(literals[1],&plan,err))return failed();
-          rs_locus_trajectory_limits limits{};rs_context_limits kernel{};kernel.work.max_work=numbers[3];
-          if(!rs_moderate_locus_policy(numbers[2],kernel,limits,err))return failed();
+          rs_locus_trajectory_limits limits{};rs_context_limits kernel{};
+          kernel.work.max_work=numbers[3]<600000000000ULL?numbers[3]:600000000000ULL;
+          const bool large=query==q::rs_local_domain_large_experiment;
+          if(!(large?rs_large_locus_policy(numbers[2],kernel,limits,err):rs_moderate_locus_policy(numbers[2],kernel,limits,err)))return failed();
           const rs_local_domain_allowances allowances{numbers[3],numbers[5],numbers[4],numbers[6]};
           completed=workspace.begin_rs_local_experiment_preorder(names[0],path,plan.data(),plan.size(),
-            {101,300},numbers[0],numbers[1],limits,allowances,handle,report,err);
+            {101,large?uint64_t{1300}:uint64_t{300}},numbers[0],numbers[1],limits,allowances,handle,report,err);
         }else if(query==q::rs_local_domain_begin){rs_conditional_chart_builder_handle builder{};
           if(!workspace.lookup_rs_conditional_chart_builder(names[1],builder,err))return failed();
           rs_locus_trajectory_limits limits{};limits.domain=rs_locus_search_domain::whole_locus;
@@ -11310,6 +11312,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_locus_trajectory_whole(OUT,BUILDER,SEED,MIN,MAX,LOCI,STARTS,WORK); uniform distinct whole loci in an independent inclusive band with partitioned BANK, mandatory protection and at most2 retained endpoints per locus; three-sweep initial quantum, no global plateau claim.\n"
         "rs_local_domain_begin(NAME,BUILDER,SEED,LOCI,STARTS,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); convert the complete represented conditional PLAN to owned local values, uniform13..100 acquisition, loci<=16/starts<=10 and explicit cumulative budgets<=600e9. Legacy BANK/aliases retire explicitly.\n"
         "rs_local_domain_experiment(NAME,\"PB\",\"PLAN\",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); new separate moderate experiment, proper native carrier PRIMARY, PLAN preorder rows in101..300, uniform101..300 acquisition/10starts/3sweeps/perturb16/cut-batch8. Prior owner language/history is not imported; explicit failed-prefix spent persists.\n"
+        "rs_local_domain_large_experiment(NAME,\"PB\",\"PLAN\",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); separate large profile,301..1300 acquisition and hierarchical PLAN101..1300; explicit cumulative W/P through2T with carried paid prefixes, every operation at most600b. Old language/trials/RNG/pruning are not imported. Whole-carrier node/class and workspace role admission remain explicit.\n"
         "rs_local_domain_advance(NAME,LOCI); commit a bounded prefix with fresh whole winner/round/final gates. rs_local_domain_status(NAME); exact committed members/coverage/RNG and local/outside/adoption intersections.\n"
         "rs_local_domain_query(NAME,EXPECTED_REVISION,WORK,MAX_PREFIXES,MAX_EXTRA_WITNESSES); query the owned conditional language synchronously and adopt only a fresh verified strict TOTAL improvement. Explicit query bounds debit existing W; acquisition history/RNG remain literal. Status includes the durable query summary.\n"
         "rs_local_domain_finish(OUT,NAME); share only its current whole verified carrier. rs_local_domain_drop(NAME); retire the local owner.\n"

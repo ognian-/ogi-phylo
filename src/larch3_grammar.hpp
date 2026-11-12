@@ -117,7 +117,11 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_begin,rs_local_domain_advance,rs_local_domain_status,rs_local_domain_finish,
   rs_local_domain_drop,rs_local_domain_checkpoint,rs_local_domain_restore,rs_local_domain_query,
   rs_local_domain_experiment,rs_local_domain_fork,rs_local_domain_refine,rs_local_domain_refine_status,
-  rs_local_prepare,rs_local_refine_next,rs_local_refine_publish,rs_local_refine_discard,rs_local_refine_prepared_status };
+  rs_local_prepare,rs_local_refine_next,rs_local_refine_publish,rs_local_refine_discard,rs_local_refine_prepared_status,
+  rs_local_domain_large_experiment };
+inline constexpr bool local_experiment_query(object_query q) noexcept {
+  return q==object_query::rs_local_domain_experiment||q==object_query::rs_local_domain_large_experiment;
+}
 // Conditional commands keep the existing sixteen-word fact: names1..4,
 // numeric count5/values6..7, string byte spans9..12, query13/environment14.
 // Accumulation BEGIN alone has five numeric values6..10 and no strings.

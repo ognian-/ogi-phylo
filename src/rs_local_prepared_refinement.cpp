@@ -213,9 +213,10 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
     for(const auto& port:s.model.ports)if(port.role==rs_conditional_port_role::mandatory&&!protect(port.members))return false;
     local::metrics planned{};uint64_t reserve{};
     const bool planned_ok=local::staging_headroom(s.carrier(),s.model,s.cursor,exact.size(),protection.size(),*s.budgets.scratch,limits(gates),reserve,planned,err,requested.retain);
-    uint64_t export_work{},nodes{};
-    if(!checked_mul(exact.size(),2,nodes)||!nodes||!checked_mul(nodes-1,2,export_work)||
-       !checked_add(export_work,exact.size(),export_work)||!checked_mul(export_work,requested.retain,export_work)||
+    // Publication constructs bounded owning views and acquires their refs;
+    // immutable key/member payloads are not copied into a second bank.
+    uint64_t export_work{};
+    if(!checked_mul(requested.retain,3,export_work)||
        !checked_add(export_work,1024,export_work))return fail(err,errc::overflow,0,"prepared export reserve overflows");
     if(!absorb(s,planned.work,p.progress.preparation_work,err)||!planned_ok||!checked_add(reserve,gates,p.publication_reserve)||
        !checked_add(p.publication_reserve,export_work,p.publication_reserve))

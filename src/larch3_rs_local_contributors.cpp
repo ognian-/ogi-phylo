@@ -25,6 +25,7 @@ resident_sample_budget observe(const memory_budget& memory) noexcept {
 bool add(uint64_t& value,uint64_t amount,error& err) noexcept {
   return checked_add(value,amount,value)||fail(err,errc::overflow,value,"workspace local domain accounting overflows");
 }
+uint64_t minimum(uint64_t a,uint64_t b) noexcept{return a<b?a:b;}
 void role_limits(const workspace_options& options,uint64_t (&limits)[role_count]) noexcept {
   limits[controller]=limits[domain]=limits[local_owner]=options.controller_bytes;
   limits[observations]=limits[context]=options.working_bytes;limits[scratch]=options.score_bytes;
@@ -216,10 +217,11 @@ bool workspace::begin_rs_local_experiment_impl(const char* name,const char* pb_p
   if(path_size==4096)return fail(err,errc::resource_limit,0,"local experiment PB path exceeds4095 bytes");
   if((plan&&preorder_plan)||(plan_count&&!plan&&!preorder_plan))
     return fail(err,errc::invalid_graph,0,"local experiment needs one explicit PLAN representation");
-  if(policy.experiment!=rs_locus_experiment_kind::moderate)
-    return fail(err,errc::unsupported,0,"workspace experiment requires explicit moderate policy");
-  if(!allowances.work_limit||allowances.work_limit>600000000000ULL||allowances.work_spent>allowances.work_limit||
-     !allowances.persistence_limit||allowances.persistence_limit>600000000000ULL||allowances.persistence_spent>allowances.persistence_limit)
+  if(!rs_local_contributor_detail::is_fresh_experiment(policy.experiment))
+    return fail(err,errc::unsupported,0,"workspace experiment requires a named fresh policy");
+  const auto cumulative_ceiling=rs_local_contributor_detail::experiment_cumulative_ceiling(policy.experiment);
+  if(!allowances.work_limit||allowances.work_limit>cumulative_ceiling||allowances.work_spent>allowances.work_limit||
+     !allowances.persistence_limit||allowances.persistence_limit>cumulative_ceiling||allowances.persistence_spent>allowances.persistence_limit)
     return fail(err,errc::invalid_graph,0,"workspace experiment needs explicit cumulative W/P allowances");
   clamp_kernel(policy.search.local.kernel,options_);
   if(policy.search.local.max_nodes>options_.max_search_nodes)policy.search.local.max_nodes=options_.max_search_nodes;
@@ -241,7 +243,7 @@ bool workspace::begin_rs_local_experiment_impl(const char* name,const char* pb_p
   ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
   ogi::stop_callback caller_stop{policy.search.local.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
   policy.search.local.kernel.cancellation=cancellation.get_token();
-  rs_context_limits persistence_limits{.work={options_.max_node_site_work},.max_classes=options_.max_active_sites,
+  rs_context_limits persistence_limits{.work={minimum(options_.max_node_site_work,rs_local_contributor_detail::experiment_work_ceiling)},.max_classes=options_.max_active_sites,
     .tile_classes=options_.tile_sites,.cancellation=cancellation.get_token()};
   const auto persistence_available=allowances.persistence_limit-allowances.persistence_spent;
   if(persistence_limits.work.max_work>persistence_available)persistence_limits.work.max_work=persistence_available;

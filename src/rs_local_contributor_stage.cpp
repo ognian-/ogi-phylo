@@ -11,8 +11,8 @@ bool rs_local_domain_access::prepare_contributions(rs_local_domain::state& s,rs_
     local::contribution_stage& stage,error& err,ogi::stop_token cancellation) noexcept {
   using phase=rs_local_attempt_phase;
   if(endpoints.count()>16)return fail(err,errc::invalid_graph,endpoints.count(),"local stage endpoint bound is invalid");
-  const auto at=[&](phase p) noexcept {if(!call){s.progress.attempt.phase=p;s.progress.attempt.phase_completed=false;}};
-  const auto completed=[&]() noexcept {if(!call)s.progress.attempt.phase_completed=true;};
+  const auto at=[&](phase p) noexcept {if(!call||call->acquisition_attempt){s.progress.attempt.phase=p;s.progress.attempt.phase_completed=false;}};
+  const auto completed=[&]() noexcept {if(!call||call->acquisition_attempt)s.progress.attempt.phase_completed=true;};
   const auto limits_for=[&](uint64_t reserve=0) noexcept {
     auto limits=s.cursor.policy.search.local.kernel;limits.cancellation=cancellation;
     if(limits.work.max_work>s.model.limits.kernel.work.max_work)limits.work=s.model.limits.kernel.work;
@@ -98,7 +98,7 @@ bool rs_local_domain_access::prepare_contributions(rs_local_domain::state& s,rs_
         if(!score(s.carriers[target],round_verified,2*final_reserve))return false;
         if(round_verified.score!=best->contextual_total||round_verified.ua_score!=best->contextual_ua)
           return fail(err,errc::invalid_graph,0,"local winner fresh whole TOTAL/UA differs from exact context");
-        if(call){stage.winner=round_verified;s.budgets.controller->note_copy(sizeof(rs_score_metrics));}
+        if(call&&!call->acquisition_attempt){stage.winner=round_verified;s.budgets.controller->note_copy(sizeof(rs_score_metrics));}
         completed();at(phase::endpoint_binding);
         local::splice replacement{*s.budgets.scratch};uint64_t setup{};
         const bool spliced=replacement.initialize(s.carrier(),cut,*best,limits_for(2*final_reserve),setup,stopped,err);
@@ -135,8 +135,8 @@ bool rs_local_domain_access::prepare_contributions(rs_local_domain::state& s,rs_
 bool rs_local_domain_access::verify_boundary(rs_local_domain::state& s,uint64_t final_reserve,uint64_t terminal,
     const local::refinement_call_budget* call,local::contribution_stage& stage,error& err,ogi::stop_token cancellation) noexcept {
   using phase=rs_local_attempt_phase;
-  const auto at=[&](phase p) noexcept {if(!call){s.progress.attempt.phase=p;s.progress.attempt.phase_completed=false;}};
-  const auto completed=[&]() noexcept {if(!call)s.progress.attempt.phase_completed=true;};
+  const auto at=[&](phase p) noexcept {if(!call||call->acquisition_attempt){s.progress.attempt.phase=p;s.progress.attempt.phase_completed=false;}};
+  const auto completed=[&]() noexcept {if(!call||call->acquisition_attempt)s.progress.attempt.phase_completed=true;};
   const auto limits_for=[&](uint64_t reserve=0) noexcept {
     auto limits=s.cursor.policy.search.local.kernel;limits.cancellation=cancellation;
     if(limits.work.max_work>s.model.limits.kernel.work.max_work)limits.work=s.model.limits.kernel.work;

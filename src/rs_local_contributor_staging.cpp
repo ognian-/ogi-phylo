@@ -1,4 +1,5 @@
 #include "rs_local_contributor_staging.hpp"
+#include "rs_local_experiment_internal.hpp"
 #include "rs_local_contributor_epoch.hpp"
 #include "rs_local_endpoint_decode_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
@@ -279,7 +280,7 @@ bool staging_headroom(const rs_fold& carrier,const values& model,const epoch& cu
   copy_observer copies{scratch,report,scratch.tracked_copy_bytes()};meter work{limits,report.work,report.cancelled,err};
   if(!work.take(0))return false;
   if(!endpoint_count||endpoint_count>16||(cursor.policy.experiment!=rs_locus_experiment_kind::legacy&&
-      cursor.policy.experiment!=rs_locus_experiment_kind::moderate)||selected_members<2||
+      !is_fresh_experiment(cursor.policy.experiment))||selected_members<2||
      selected_members>cursor.policy.whole.max_leaves||&scratch==&model.memory||&scratch==&cursor.memory)
     return fail(err,errc::invalid_graph,0,"local staging admission needs a bounded current owner and private scratch");
   buffer<port_extent> ports{scratch,true};shape base{};source_extent source{};

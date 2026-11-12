@@ -127,9 +127,9 @@ bool rs_local_domain::initialize(const rs_conditional_chart_builder& legacy,cons
 bool rs_local_domain::initialize_selected(bool experiment,const rs_conditional_chart_builder& legacy,const rs_fold& carrier,
     uint64_t primary_cut,const uint64_t* protected_cuts,size_t protected_count,uint64_t seed,
     rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
-    const load_options& output,rs_local_domain_metrics& report,error& err) noexcept {
+    const load_options& output,rs_local_domain_metrics& report,error& err,uint64_t operation_entry) noexcept {
   report={};
-  if(policy.experiment!=(experiment?rs_locus_experiment_kind::moderate:rs_locus_experiment_kind::legacy))
+  if(experiment?!local::is_fresh_experiment(policy.experiment):policy.experiment!=rs_locus_experiment_kind::legacy)
     return fail(err,errc::unsupported,0,"local experiment policy requires its named initializer");
   if(!rs_local_domain_access::generation_available(*this,err))return false;
   if(data_||(!protected_cuts&&protected_count)||!rs_local_domain_access::valid_budgets(budgets,output,err))
@@ -138,9 +138,13 @@ bool rs_local_domain::initialize_selected(bool experiment,const rs_conditional_c
   const memory_budget* source_roles[]{budgets.controller,budgets.domain,budgets.context,budgets.local_owner,
     budgets.scratch,budgets.primary,budgets.alternate};
   if(!rs_conditional_chart_detail::io_sources(carrier,nullptr,0,source_roles,7,err))return false;
-  if(!allowances.work_limit||allowances.work_limit>600000000000ULL||allowances.work_spent>allowances.work_limit||
-     !allowances.persistence_limit||allowances.persistence_limit>600000000000ULL||allowances.persistence_spent>allowances.persistence_limit)
+  const auto cumulative_ceiling=local::experiment_cumulative_ceiling(policy.experiment);
+  if(!allowances.work_limit||allowances.work_limit>cumulative_ceiling||allowances.work_spent>allowances.work_limit||
+     !allowances.persistence_limit||allowances.persistence_limit>cumulative_ceiling||allowances.persistence_spent>allowances.persistence_limit)
     return fail(err,errc::invalid_graph,0,"local domain requires cumulative W/P allowances");
+  if(operation_entry==__UINT64_MAX__)operation_entry=allowances.work_spent;
+  if(operation_entry>allowances.work_spent||allowances.work_spent-operation_entry>local::experiment_work_ceiling)
+    return fail(err,errc::resource_limit,0,"local domain conversion exhausted its operation allowance");
   if(!local::valid_epoch_policy(policy,err))return false;
   copy_observation copies{budgets};
   memory_=budgets.controller;void* raw=memory_->allocate(sizeof(state),err);if(!raw){memory_=nullptr;return false;}
@@ -149,10 +153,15 @@ bool rs_local_domain::initialize_selected(bool experiment,const rs_conditional_c
   const auto remaining=[&]() noexcept {
     auto limits=policy.search.local.kernel;
     const auto available=allowances.work_limit-spent;if(limits.work.max_work>available)limits.work.max_work=available;
+    const auto used=spent-operation_entry;
+    const auto operation_left=used<=local::experiment_work_ceiling?local::experiment_work_ceiling-used:0;
+    if(limits.work.max_work>operation_left)limits.work.max_work=operation_left;
     return limits;
   };
   const auto consume=[&](uint64_t amount) noexcept {
-    return (amount<=allowances.work_limit-spent&&add(spent,amount,err))||
+    const auto used=spent-operation_entry;
+    return (used<=local::experiment_work_ceiling&&amount<=local::experiment_work_ceiling-used&&
+      amount<=allowances.work_limit-spent&&add(spent,amount,err))||
       fail(err,errc::overflow,spent,"local domain conversion exceeded cumulative W");
   };
   const bool done=[&]() noexcept {
@@ -222,6 +231,9 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
   if(!data_||!maximum||maximum>16){fail(err,errc::invalid_graph,maximum,"local domain advance needs a live owner and bounded positive prefix");return report.outcome;}
   auto& s=*data_;const auto entry=s.cursor.rows.size();const auto work_before=s.cursor.acquisition.spent;
   if(s.prepared){fail(err,errc::invalid_graph,0,"local acquisition requires closing the open prepared session");report=s.progress;return rs_local_spr_outcome::unavailable;}
+  const local::refinement_call_budget call{work_before,local::experiment_work_ceiling,
+    s.cursor.policy.search.local.kernel.max_classes,s.cursor.policy.search.local.kernel.tile_classes,true};
+  const auto* staging_call=s.cursor.policy.experiment==rs_locus_experiment_kind::large?&call:nullptr;
   using phase=rs_local_attempt_phase;
   auto& attempt=s.progress.attempt;
   const auto begin_attempt=[&]() noexcept {
@@ -240,9 +252,17 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
     if(limits.max_classes>s.model.limits.kernel.max_classes)limits.max_classes=s.model.limits.kernel.max_classes;
     if(limits.tile_classes>s.model.limits.kernel.tile_classes)limits.tile_classes=s.model.limits.kernel.tile_classes;
     limits.work.max_work=s.cursor.remaining(local::work_role::acquisition,limits.work.max_work);
+    const auto used=s.cursor.acquisition.spent-work_before;
+    const auto operation_left=used<=call.operation_limit?call.operation_limit-used:0;
+    if(limits.work.max_work>operation_left)limits.work.max_work=operation_left;
     limits.work.max_work=reserve<=limits.work.max_work?limits.work.max_work-reserve:0;return limits;
   };
-  const auto absorb=[&](uint64_t amount) noexcept {return s.cursor.absorb(local::work_role::acquisition,amount,err);};
+  const auto absorb=[&](uint64_t amount) noexcept {
+    const auto used=s.cursor.acquisition.spent-work_before;
+    if(used>call.operation_limit||amount>call.operation_limit-used)
+      return fail(err,errc::overflow,used,"local acquisition exceeded operation WORK");
+    return s.cursor.absorb(local::work_role::acquisition,amount,err);
+  };
   const auto take=[&](uint64_t amount=1,uint64_t reserve=0) noexcept {
     uint64_t charged{};bool stopped{};local::meter work{limits_for(reserve),charged,stopped,err};
     const bool ok=work.take(amount);s.progress.cancelled|=stopped;return absorb(charged)&&ok;
@@ -335,7 +355,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       rs_local_spr problem;rs_local_spr_preparation_metrics preparation{};auto search=policy.search;
       search.local.kernel=limits_for(round_reserve);
       search.local.max_trials-=trial_spent;
-      if(policy.experiment==rs_locus_experiment_kind::moderate){uint64_t bounded_trials{};
+      if(local::is_fresh_experiment(policy.experiment)){uint64_t bounded_trials{};
         if(!take(1,round_reserve)||!local::trial_bound(policy,selection.size(),bounded_trials,err))return false;
         if(search.local.max_trials>bounded_trials)search.local.max_trials=bounded_trials;
       }
@@ -353,7 +373,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       if(!take(1,round_reserve)||!witness.source.share_from(s.carrier(),err))return false;
       witness.verification=s.verification;s.budgets.controller->note_copy(sizeof(rs_score_metrics)+sizeof(rs_fold*));
       uint64_t search_reserve=round_reserve;
-      if(policy.experiment==rs_locus_experiment_kind::moderate){
+      if(local::is_fresh_experiment(policy.experiment)){
         uint64_t staging{};local::metrics planned{};
         const bool bounded=local::staging_headroom(s.carrier(),s.model,s.cursor,selection.size(),protected_cuts.size(),
           *s.budgets.scratch,limits_for(round_reserve),staging,planned,err);
@@ -393,7 +413,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       if(searched==rs_local_spr_outcome::unavailable)return false;
       if(detail.search.cancelled||cancellation.stop_requested())return fail(err,errc::resource_limit,0,"local domain acquisition cancelled");
       local::contribution_stage stage{s.budgets};
-      if(!rs_local_domain_access::prepare_contributions(s,problem,cut,endpoints,final_reserve,0,nullptr,stage,err,cancellation))return false;
+      if(!rs_local_domain_access::prepare_contributions(s,problem,cut,endpoints,final_reserve,0,staging_call,stage,err,cancellation))return false;
       auto& staged_model=stage.model;auto& changed_keys=stage.changed_keys;auto& candidate=stage.language;
       const auto adopted=stage.adopted;const auto target=stage.target;const auto admitted_contexts=stage.new_contexts;
       const auto outside_changed=stage.outside_changed,any_change=stage.changed;auto& round_verified=stage.round;
@@ -424,7 +444,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
       detail.new_contexts=admitted_contexts;detail.changed_parts=coverage.size();detail.outside_changed=outside_changed;
       detail.no_change=!admitted_contexts&&!adopted;detail.score=round_verified.score;detail.ua=round_verified.ua_score;
       detail.committed=detail.detail_available=true;
-      if(!rs_local_domain_access::verify_boundary(s,final_reserve,0,nullptr,stage,err,cancellation))return false;
+      if(!rs_local_domain_access::verify_boundary(s,final_reserve,0,staging_call,stage,err,cancellation))return false;
       const auto backings=stage.whole_backings;auto& final=stage.final;
       staged_epoch.acquisition=s.cursor.acquisition;staged_epoch.persistence=s.cursor.persistence;
       // All fallible operations have completed. Exchange only private owned

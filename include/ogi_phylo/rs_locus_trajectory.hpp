@@ -4,7 +4,7 @@
 namespace ogi_phylo {
 enum class rs_locus_search_domain : uint8_t { child_slot,whole_locus };
 enum class rs_locus_endpoint_storage : uint8_t { eager_whole,owned_local };
-enum class rs_locus_experiment_kind : uint8_t { legacy,moderate };
+enum class rs_locus_experiment_kind : uint8_t { legacy=0,moderate=1,large=2 };
 struct rs_whole_locus_policy {
   uint64_t min_leaves{13},max_leaves{100},retain_per_locus{2};
 };
@@ -29,6 +29,10 @@ struct rs_local_experiment_geometry {
 // Exact selected moderate preset. The caller supplies budgets/initial spent
 // separately; this function grants no WORK or memory and creates no owner.
 bool rs_moderate_locus_policy(uint64_t max_loci,rs_context_limits,
+    rs_locus_trajectory_limits&,error&) noexcept;
+// Fresh 301..1300-member acquisition profile. Initial spent values and finite
+// W/P limits remain explicit; neither the preset nor restoration grants work.
+bool rs_large_locus_policy(uint64_t max_loci,rs_context_limits,
     rs_locus_trajectory_limits&,error&) noexcept;
 enum class rs_locus_trajectory_stop : uint8_t {
   none,no_eligible,locus_limit,trial_limit,donor_limit,source_limit,work_limit,

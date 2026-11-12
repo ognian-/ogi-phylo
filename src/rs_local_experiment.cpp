@@ -7,25 +7,25 @@ bool trial_bound(const rs_locus_trajectory_limits& p,uint64_t leaves,uint64_t& o
   uint64_t nodes{},raw{},starts{};
   if(!leaves||!checked_mul(leaves,2,nodes)||!nodes||!checked_mul(nodes-1,nodes-1,raw)||
      !checked_mul(raw,p.search.starts,starts)||!checked_mul(starts,p.search.max_sweeps,out))
-    return fail(err,errc::overflow,leaves,"moderate local trial geometry overflows");
+    return fail(err,errc::overflow,leaves,"local experiment trial geometry overflows");
   if(out>p.search.local.max_trials)out=p.search.local.max_trials;
   return true;
 }
 bool policy_geometry(const rs_locus_trajectory_limits& p,rs_local_experiment_geometry& out,error& err) noexcept {
   out={};const auto& s=p.search;const auto& l=s.local;
-  const bool moderate=p.experiment==rs_locus_experiment_kind::moderate;
-  if(p.experiment!=rs_locus_experiment_kind::legacy&&!moderate)
+  const bool fresh=is_fresh_experiment(p.experiment),large=p.experiment==rs_locus_experiment_kind::large;
+  if(p.experiment!=rs_locus_experiment_kind::legacy&&!fresh)
     return fail(err,errc::invalid_graph,0,"unknown local experiment policy");
-  const auto maximum_leaves=moderate?300u:100u;
-  const auto minimum_leaves=moderate?101u:3u;
+  const auto maximum_leaves=large?1300u:fresh?300u:100u;
+  const auto minimum_leaves=large?301u:fresh?101u:3u;
   if(!p.max_loci||p.max_loci>16||p.domain!=rs_locus_search_domain::whole_locus||
      p.endpoint_storage!=rs_locus_endpoint_storage::owned_local||p.whole.min_leaves<minimum_leaves||
      p.whole.min_leaves>p.whole.max_leaves||p.whole.max_leaves>maximum_leaves||
      !p.whole.retain_per_locus||p.whole.retain_per_locus>2||!s.starts||s.starts>10||
-     !s.max_sweeps||s.max_sweeps>3||s.perturbations>(moderate?16u:1u)||s.max_keys>128||s.max_donors>16||
-     !l.max_nodes||(moderate&&(l.max_nodes>100000||l.kernel.work.max_work>experiment_work_ceiling))||!l.workers||l.workers>4||
+     !s.max_sweeps||s.max_sweeps>3||s.perturbations>(fresh?16u:1u)||s.max_keys>128||s.max_donors>16||
+     !l.max_nodes||(fresh&&(l.max_nodes>100000||l.kernel.work.max_work>experiment_work_ceiling))||!l.workers||l.workers>4||
      !l.kernel.work.max_work||!l.kernel.max_classes||!l.kernel.tile_classes||l.kernel.tile_classes>64||
-     !l.cut_batch||l.cut_batch>8||(!moderate&&l.cut_batch!=1)||l.max_trials>experiment_trial_ceiling)
+     !l.cut_batch||l.cut_batch>8||(!fresh&&l.cut_batch!=1)||l.max_trials>experiment_trial_ceiling)
     return fail(err,errc::invalid_graph,0,"local experiment policy exceeds its bounded route");
   uint64_t doubled{};
   if(!checked_mul(p.whole.max_leaves,2,doubled)||!doubled||
@@ -34,7 +34,7 @@ bool policy_geometry(const rs_locus_trajectory_limits& p,rs_local_experiment_geo
     return fail(err,errc::overflow,0,"local experiment geometry overflows");
   out.local_nodes=doubled-1;
   // The held legacy raw ceiling is unchanged even for a narrower leaf band.
-  const auto raw_ceiling=moderate?out.raw_moves:uint64_t{39601};
+  const auto raw_ceiling=fresh?out.raw_moves:uint64_t{39601};
   if(l.max_moves>raw_ceiling)return fail(err,errc::invalid_graph,l.max_moves,"local experiment raw-move ceiling is invalid");
   out.cumulative_trials=l.max_trials;
   return trial_bound(p,p.whole.max_leaves,out.per_locus_trials,err);
@@ -57,6 +57,22 @@ bool rs_moderate_locus_policy(uint64_t max_loci,rs_context_limits kernel,
   p.search.local.max_moves=geometry.raw_moves;out=p;return true;
 }
 
+bool rs_large_locus_policy(uint64_t max_loci,rs_context_limits kernel,
+    rs_locus_trajectory_limits& out,error& err) noexcept {
+  rs_locus_trajectory_limits p{};p.domain=rs_locus_search_domain::whole_locus;
+  p.endpoint_storage=rs_locus_endpoint_storage::owned_local;p.experiment=rs_locus_experiment_kind::large;
+  p.max_loci=max_loci;p.whole={301,1300,2};p.search.starts=10;p.search.max_sweeps=3;p.search.perturbations=16;
+  p.search.max_keys=128;p.search.max_donors=16;p.search.local.kernel=kernel;
+  p.search.local.max_nodes=100000;
+  uint64_t nodes{};
+  if(!checked_mul(p.whole.max_leaves,2,nodes)||!nodes||!checked_mul(nodes-1,nodes-1,p.search.local.max_moves))
+    return fail(err,errc::overflow,0,"large preset raw geometry overflows");
+  p.search.local.max_trials=rs_local_contributor_detail::experiment_trial_ceiling;p.search.local.cut_batch=8;
+  rs_local_experiment_geometry geometry{};
+  if(!rs_local_contributor_detail::policy_geometry(p,geometry,err))return false;
+  p.search.local.max_moves=geometry.raw_moves;out=p;return true;
+}
+
 bool rs_local_domain::inspect_policy(rs_locus_trajectory_limits& policy,rs_local_experiment_geometry& geometry,error& err) const noexcept {
   if(!data_)return fail(err,errc::invalid_graph,0,"local experiment owner is unavailable");
   rs_local_experiment_geometry checked{};
@@ -69,18 +85,25 @@ bool rs_local_domain::initialize_experiment(const rs_fold& carrier,const rs_cond
     rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
     const load_options& output,rs_local_domain_metrics& report,error& err) noexcept {
   report={};report.allowances=allowances;
-  if(data_||policy.experiment!=rs_locus_experiment_kind::moderate||
+  if(data_||!rs_local_contributor_detail::is_fresh_experiment(policy.experiment)||
      !rs_local_domain_access::generation_available(*this,err)||!rs_local_domain_access::valid_budgets(budgets,output,err))
-    return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"new experiment needs an empty owner and explicit moderate policy");
+    return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"new experiment needs an empty owner and explicit fresh profile");
   rs_local_experiment_geometry geometry{};
   if(!rs_local_contributor_detail::policy_geometry(policy,geometry,err))return false;
   const auto* anchor=carrier.node(primary);
   if(!carrier.usable()||!anchor||!anchor->clade.count||anchor->clade.count>=carrier.observations().leaf_count()||
      (!protected_cuts&&protected_count))
     return fail(err,errc::invalid_graph,primary,"new experiment needs an explicit proper primary and valid protection");
-  if(!allowances.work_limit||allowances.work_limit>rs_local_contributor_detail::experiment_work_ceiling||
+  if(policy.experiment==rs_locus_experiment_kind::large){
+    if(band.min_leaves<101||band.min_leaves>band.max_leaves||band.max_leaves>1300)
+      return fail(err,errc::invalid_graph,0,"large experiment PLAN band must stay within101..1300");
+    if(carrier.node_count()>policy.search.local.max_nodes||carrier.observations().class_count()>policy.search.local.kernel.max_classes)
+      return fail(err,errc::resource_limit,carrier.node_count(),"large experiment carrier exceeds held source-node or class policy");
+  }
+  const auto cumulative_ceiling=rs_local_contributor_detail::experiment_cumulative_ceiling(policy.experiment);
+  if(!allowances.work_limit||allowances.work_limit>cumulative_ceiling||
      allowances.work_spent>allowances.work_limit||!allowances.persistence_limit||
-     allowances.persistence_limit>rs_local_contributor_detail::experiment_work_ceiling||allowances.persistence_spent>allowances.persistence_limit)
+     allowances.persistence_limit>cumulative_ceiling||allowances.persistence_spent>allowances.persistence_limit)
     return fail(err,errc::invalid_graph,0,"new experiment needs explicit cumulative allowances");
   memory_budget* roles[]{budgets.controller,budgets.domain,budgets.observations,budgets.context,
     budgets.local_owner,budgets.scratch,budgets.primary,budgets.alternate};
@@ -100,7 +123,7 @@ bool rs_local_domain::initialize_experiment(const rs_fold& carrier,const rs_cond
     report.allowances=allowances;report.work=allowances.work_spent-entry;report.cancelled=built.update.cancelled;
     if(ready&&charged){
       initialized=initialize_selected(true,bootstrap,carrier,primary,protected_cuts,protected_count,seed,
-        policy,allowances,budgets,output,report,err);
+        policy,allowances,budgets,output,report,err,entry);
       // Early validation can fail before common initialization installs its
       // report. The already executed bootstrap is nevertheless spent.
       if(report.allowances.work_spent<allowances.work_spent)report.allowances=allowances;

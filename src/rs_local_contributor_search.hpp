@@ -1,12 +1,19 @@
 #pragma once
 
 #include "rs_local_contributor_internal.hpp"
+#include <ogi/intrusive_owner.hpp>
 #include <ogi/owned_object_array.hpp>
 
 namespace ogi_phylo::rs_locus_trajectory_detail {struct access;}
 namespace ogi_phylo::rs_local_refinement_detail {struct access;}
 
 namespace ogi_phylo::rs_local_contributor_detail {
+struct endpoint_backing;
+struct endpoint_policy {
+  static bool try_retain(endpoint_backing*) noexcept;
+  static void release(endpoint_backing*) noexcept;
+};
+using endpoint_handle=ogi::intrusive_owner<endpoint_backing,endpoint_policy>;
 // One structural multistart result. Its provider context is this immovable
 // owner; entries and their exact key/member buffers retire before that context.
 // There is no whole fold, accepted score receipt or donor-fold view here.
@@ -16,18 +23,20 @@ class collection {
   memory_budget& memory_;
   error allocation_error_{};
   ogi::owned_object_array<endpoint> entries_;
+  ogi::owned_object_array<endpoint_handle> shared_entries_;
   uint64_t best_{none},score_work_{},actual_trials_{};
   bool attempted_{},ready_{};
   static void* acquire(void*,size_t) noexcept;
   static void release(void*,void*) noexcept;
   bool prepare(uint64_t,error&) noexcept;
+  bool prepare_shared(uint64_t,meter&,error&) noexcept;
  public:
   explicit collection(memory_budget& m) noexcept:memory_{m}{}
   ~collection()=default;
   collection(const collection&)=delete;collection& operator=(const collection&)=delete;
   collection(collection&&)=delete;collection& operator=(collection&&)=delete;
   bool usable() const noexcept{return ready_;}
-  uint64_t count() const noexcept{return ready_?entries_.size():0;}
+  uint64_t count() const noexcept{return ready_?(shared_entries_.size()?shared_entries_.size():entries_.size()):0;}
   const endpoint* at(uint64_t,error&) const noexcept;
   // MAX retains the strict-first seed. A finite index is contextual-exact
   // only; the caller must materialize and freshly verify any adopted winner.

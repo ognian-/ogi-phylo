@@ -1,4 +1,5 @@
 #include "rs_local_contributor_domain_internal.hpp"
+#include "rs_local_experiment_internal.hpp"
 #include "rs_chart_identity_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "native_writer_internal.hpp"
@@ -307,8 +308,11 @@ bool read_header(mapping& input,journal& work,header& h) noexcept {
 template<class State> header describe(const State& value,const rs_checkpoint_metrics& native,
     rs_checkpoint_budgets transient,memory_budget& io,const rs_chart_persistence_limits& limits) noexcept {
   header h{};h.normalization=uint64_t(value.carrier().metrics().normalization);
+  h.policy=value.cursor.policy.experiment==rs_locus_experiment_kind::large?2:1;
   const auto& r=value.refinement;
-  if(r.fork_present||r.bound||r.summary.attempts||r.prepared.attempts||(r.trials_known&&r.acquisition_trials!=value.cursor.moves)){
+  // The new profile always carries explicit trial knowledge, including an
+  // empty cold journal; old outer v1/v2 migration intentionally lacks it.
+  if(h.policy==2||r.fork_present||r.bound||r.summary.attempts||r.prepared.attempts||(r.trials_known&&r.acquisition_trials!=value.cursor.moves)){
     h.version=refinement_version;h.sections=section_count;}
   const auto& observed=value.carrier().observations();h.leaves=observed.leaf_count();h.sites=observed.site_count();h.classes=observed.class_count();
   h.score=native.source_score.score;h.ua=native.source_score.ua_score;
@@ -327,9 +331,12 @@ template<class State> header describe(const State& value,const rs_checkpoint_met
   h.archive_limit=limits.max_bytes;h.record_limit=limits.max_record_bytes;return h;
 }
 bool header_valid(const header& h,journal& work) noexcept {
-  if(!supported_version(h.version)||h.policy!=1||h.sections!=sections_for(h.version)||h.normalization>uint64_t(rs_normalization::explicit_binary)||
-     !h.leaves||!h.sites||!h.classes||h.classes>h.sites||h.ua>h.score||!h.Wlimit||h.Wlimit>maximum_work||h.Wspent>h.Wlimit||
-     !h.Plimit||h.Plimit>maximum_work||h.Pspent>h.Plimit||!h.persistence_work_limit||h.persistence_work_limit>maximum_work||
+  const auto cumulative_ceiling=h.policy==1?local::experiment_work_ceiling:
+    h.policy==2?local::experiment_cumulative_ceiling(rs_locus_experiment_kind::large):0;
+  if(!supported_version(h.version)||!cumulative_ceiling||(h.policy==2&&h.version!=refinement_version)||
+     h.sections!=sections_for(h.version)||h.normalization>uint64_t(rs_normalization::explicit_binary)||
+     !h.leaves||!h.sites||!h.classes||h.classes>h.sites||h.ua>h.score||!h.Wlimit||h.Wlimit>cumulative_ceiling||h.Wspent>h.Wlimit||
+     !h.Plimit||h.Plimit>cumulative_ceiling||h.Pspent>h.Plimit||!h.persistence_work_limit||h.persistence_work_limit>maximum_work||
      h.storage>uint64_t(storage_backend::cdra)||!h.max_nodes||!h.max_edges||!h.output_record_limit||
      h.outcome>uint64_t(rs_local_spr_outcome::complete)||h.stop>uint64_t(rs_locus_trajectory_stop::final_verification)||
      !h.archive_limit||!h.record_limit)
@@ -707,8 +714,10 @@ bool rs_local_domain::restore_selected(const char* path,rs_local_domain_budgets 
   const bool done=[&]() noexcept {
     mapping input;if(!input.open(path,io,work))return false;report.bytes=input.view().size;
     header h{};
-    if(!read_header(input,work,h)||!header_valid(h,work)||!bind_restore(work,h,entry_extra)||
-       !current_roles(h,budgets,output,native,io,err))return false;
+    if(!read_header(input,work,h)||!header_valid(h,work))return false;
+    if(reserve&&h.policy==2)
+      return fail(err,errc::unsupported,0,"large local archive fork is unsupported");
+    if(!bind_restore(work,h,entry_extra)||!current_roles(h,budgets,output,native,io,err))return false;
     if(reserve>work.operation_limit||work.report.work>work.operation_limit-reserve)
       return fail(err,errc::resource_limit,work.report.work,"local fork cannot hold its import terminal cells");
     work.operation_limit-=reserve;
@@ -753,8 +762,13 @@ bool rs_local_domain::restore_selected(const char* path,rs_local_domain_budgets 
     wire cursor{work,phase::epoch,sections[epoch_section]};
     if(!epoch_payload(cursor,staged->cursor,h.leaves,kernel)||!exact_allowances(h,staged->cursor,err)||
        !checked_summaries(h,staged->cursor,work))return false;
+    if(h.policy!=(staged->cursor.policy.experiment==rs_locus_experiment_kind::large?2u:1u))
+      return fail(err,errc::malformed,0,"local archive policy tag and epoch profile differ");
+    if(h.policy==2&&(staged->carrier().node_count()>staged->cursor.policy.search.local.max_nodes||
+       h.classes>staged->cursor.policy.search.local.kernel.max_classes))
+      return fail(err,errc::malformed,0,"large local archive carrier exceeds its saved source-node or class policy");
     if(h.version==legacy_version&&staged->cursor.policy.experiment!=rs_locus_experiment_kind::legacy)
-      return fail(err,errc::malformed,0,"legacy local archive cannot contain a moderate epoch");
+      return fail(err,errc::malformed,0,"legacy local archive cannot contain a fresh experiment epoch");
     if(!work.take(1,phase::epoch))return false;
     if(staged->model.leaves!=h.leaves||staged->model.sites!=h.sites||staged->model.classes!=h.classes)
       return fail(err,errc::malformed,0,"local archive model dimensions differ from its freshly verified carrier");

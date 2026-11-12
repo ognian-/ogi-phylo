@@ -113,7 +113,8 @@ class rs_local_domain {
   friend struct rs_local_domain_access;
   bool initialize_selected(bool experiment,const rs_conditional_chart_builder&,const rs_fold&,uint64_t,
       const uint64_t*,size_t,uint64_t,rs_locus_trajectory_limits,rs_local_domain_allowances,
-      rs_local_domain_budgets,const load_options&,rs_local_domain_metrics&,error&) noexcept;
+      rs_local_domain_budgets,const load_options&,rs_local_domain_metrics&,error&,
+      uint64_t operation_entry=__UINT64_MAX__) noexcept;
   bool restore_selected(const char*,rs_local_domain_budgets,const load_options&,rs_checkpoint_budgets,
       memory_budget&,rs_chart_persistence_limits,uint64_t&,rs_local_domain_persistence_metrics&,error&,uint64_t) noexcept;
  public:
