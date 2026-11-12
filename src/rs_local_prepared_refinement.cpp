@@ -248,6 +248,8 @@ rs_local_refinement_outcome rs_local_domain::advance_prepared_refinement(rs_loca
     report.stale=true;return fail(err,errc::invalid_graph,0,"prepared advance basis is foreign or stale"),rs_local_refinement_outcome::unavailable;}
   if(!neighborhoods||neighborhoods>512||!requested.work.max_work||!requested.max_classes||!requested.tile_classes||requested.tile_classes>64)
     return fail(err,errc::invalid_graph,0,"prepared advance needs a bounded neighborhood quantum"),rs_local_refinement_outcome::unavailable;
+  if(numerical::access::prepared_terminal(*p.search))
+    return fail(err,errc::invalid_graph,0,"prepared search is terminal; publish or discard its retained prefix"),rs_local_refinement_outcome::unavailable;
   uint64_t joint{};if(!checked_add(s.refinement.acquisition_trials,s.refinement.summary.candidates_scored,joint)||
       !checked_add(joint,s.refinement.summary.seed_evaluations,joint)||joint>minimum(12672320,s.cursor.policy.search.local.max_trials))
     return fail(err,errc::invalid_graph,0,"prepared cumulative trial history is invalid"),rs_local_refinement_outcome::unavailable;

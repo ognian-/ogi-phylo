@@ -2636,6 +2636,10 @@ bool rs_local_refinement_detail::access::begin_prepared(rs_local_spr& prepared,
   output=owner;owner->observe(report);return true;
 }
 
+bool rs_local_refinement_detail::access::prepared_terminal(const prepared_search& owner) noexcept {
+  return owner.stopped||owner.active>=owner.start_count;
+}
+
 bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner,uint64_t quantum,
     uint64_t remaining_joint_trials,rs_context_limits limits,prepared_search_metrics& report,error& err) noexcept {
   report={};err={};

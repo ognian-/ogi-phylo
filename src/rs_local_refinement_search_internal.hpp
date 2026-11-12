@@ -28,6 +28,7 @@ struct access {
   static bool begin_prepared(rs_local_spr&,const rs_local_endpoint_detail::context_profile&,
       const rs_local_prepared_start*,size_t,rs_local_prepared_limits,memory_budget&,
       prepared_search*&,prepared_search_metrics&,error&) noexcept;
+  static bool prepared_terminal(const prepared_search&) noexcept;
   static bool advance_prepared(prepared_search&,uint64_t neighborhoods,uint64_t remaining_joint_trials,
       rs_context_limits,prepared_search_metrics&,error&) noexcept;
   static bool export_prepared(prepared_search&,rs_local_contributor_detail::collection&,
