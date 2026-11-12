@@ -55,15 +55,15 @@ void cancellation(){for(unsigned mode=0;mode<2;++mode){t::fixture f{};f.retire()
 void small_trials_and_operation_work(){t::fixture f{false,false,3};const auto before=t::inspect(f.owner);const rs_local_prepared_start start{};
  t::begin(f,&start,1);const auto b=t::basis(f.owner);auto m=t::complete(f,b,512);A376(m.candidates_scored+m.seed_evaluations<=3&&m.start[0].stop==rs_local_refinement_stop::trial_limit);
  const auto spent=m.work,trials=m.candidates_scored+m.seed_evaluations;rs_local_prepared_metrics repeat{};error e{};
- f.owner.advance_prepared_refinement(b,512,t::calls(),repeat,e);const auto after=t::prepared(f.owner);A376(after.work>=spent&&after.candidates_scored+after.seed_evaluations==trials);
- if(after.retained){const auto closed=t::publish(f,b);t::accounting(before,closed,f);}else t::discard(f);
+ A376(f.owner.advance_prepared_refinement(b,512,t::calls(),repeat,e)==rs_local_refinement_outcome::unavailable);const auto after=t::prepared(f.owner);A376(after.open&&after.work==spent&&after.candidates_scored+after.seed_evaluations==trials);same_progress(after,m);same_progress(repeat,m);
+ if(after.retained){const auto closed=t::publish(f,b);t::accounting(before,closed,f);t::verify(f);}else t::discard(f);
  t::fixture open{};t::begin(open,&start,1);const auto current=t::prepared(open.owner);rs_local_prepared_metrics refused{};
  A376(open.owner.advance_prepared_refinement(t::basis(open.owner),1,t::calls(1),refused,e)==rs_local_refinement_outcome::unavailable);
  const auto still=t::prepared(open.owner);A376(still.open&&still.work==current.work&&still.candidates_scored==current.candidates_scored);t::discard(open);
 }
 enum class operation {begin,advance,publish};
 fault::control invoke(t::fixture& f,operation op,uint64_t allocation,rs_local_prepared_metrics& m,bool corrupt_ua=false,uint64_t refuse_score=0){const rs_local_prepared_start start{};error e{};
- if(op!=operation::begin){t::begin(f,&start,1);if(op==operation::publish)t::complete(f,t::basis(f.owner),512);}
+ if(op!=operation::begin){t::begin(f,&start,1);if(op==operation::publish)A376(t::complete(f,t::basis(f.owner),512).completed);}
  fault::control inject{};inject.fail_allocation=allocation;inject.refuse_score=refuse_score;if(corrupt_ua)inject.change_ua_score=refuse_score;
  if(corrupt_ua)inject.refuse_score=0;fault::arm(inject);
  if(op==operation::begin)f.owner.begin_prepared_refinement(t::basis(f.owner),0,&start,1,t::limits(),m,e);

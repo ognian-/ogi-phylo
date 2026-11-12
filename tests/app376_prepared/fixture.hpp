@@ -67,15 +67,19 @@ inline rs_local_prepared_metrics step(fixture& f,rs_local_query_basis b,uint64_t
 inline rs_local_prepared_metrics publish(fixture& f,rs_local_query_basis b,rs_context_limits policy=calls()){
  rs_local_prepared_metrics m{};error e{};A376(f.owner.publish_prepared_refinement(b,policy,m,e)!=rs_local_refinement_outcome::unavailable&&m.published&&!m.open);return m;}
 inline rs_local_prepared_metrics discard(fixture& f){rs_local_prepared_metrics m{};error e{};A376(f.owner.discard_prepared_refinement(m,e)&&!m.open&&!m.published&&!m.adopted);return m;}
+inline bool numerical_terminal(const rs_local_prepared_metrics& m){for(unsigned i=0;i<m.starts&&i<8;++i){const auto stop=m.start[i].stop;
+ if(stop==rs_local_refinement_stop::work_limit||stop==rs_local_refinement_stop::trial_limit||stop==rs_local_refinement_stop::key_limit)return true;}return false;}
 inline rs_local_prepared_metrics complete(fixture& f,rs_local_query_basis b,uint64_t quantum){rs_local_prepared_metrics m=prepared(f.owner);
- for(unsigned i=0;!m.completed&&i<1024;++i)m=step(f,b,quantum);A376(m.completed&&m.open);return m;}
+ // A terminal incomplete numerical prefix must publish or discard; it is not
+ // an unfinished whole-neighborhood quantum that can be advanced again.
+ for(unsigned i=0;!m.completed&&!numerical_terminal(m)&&i<1024;++i)m=step(f,b,quantum);A376(m.open&&(m.completed||numerical_terminal(m)));return m;}
 inline void epoch(const rs_local_domain_metrics& a,const rs_local_domain_metrics& b){closed::epoch(a,b);}
 inline void accounting(const rs_local_domain_metrics& before,const rs_local_prepared_metrics& m,const fixture& f){const auto after=inspect(f.owner);
  A376(m.work==after.allowances.work_spent-before.allowances.work_spent&&after.allowances.work_spent<=after.allowances.work_limit);
  A376(add(add(m.preparation_work,m.search_work),add(add(m.staging_work,m.verification_work),m.control_work))<=m.work);
  epoch(before,after);A376(m.candidates_scored<=joint&&m.seed_evaluations<=joint-m.candidates_scored&&m.retained<=16);
  if(m.published){A376(m.summary.last.published&&m.summary.last.work==m.work&&m.summary.last.after_work==after.allowances.work_spent);
-  A376(m.winner.completed&&m.round.completed&&m.final.completed);if(m.adopted)A376(after.score<before.score);else A376(after.score==before.score&&after.ua==before.ua);}
+  A376(m.round.completed&&m.final.completed);if(m.adopted)A376(m.winner.completed&&after.score<before.score);else A376(after.score==before.score&&after.ua==before.ua);}
 }
 inline closed::values language(const fixture& f){return closed::language(f.owner,f.observations,f.part);}
 inline void distinct(const closed::values& v){for(unsigned i=0;i<v.count;++i)for(unsigned j=0;j<i;++j)A376(!math::equal(v.local[i],v.local[j]));}

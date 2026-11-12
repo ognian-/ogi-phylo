@@ -14,7 +14,7 @@ void partitioned(bool neutral,bool protect){t::fixture small{neutral,protect},la
   const auto now=t::inspect(small.owner);A376(now.revision==before.revision&&now.score==before.score&&now.ua==before.ua);
   A376(t::basis(small.owner).generation==x.generation&&t::basis(small.owner).revision==x.revision);}
  A376(a.completed&&a.starts==8&&a.starts_started<=8&&a.starts_completed<=a.starts_started&&a.retained<=16);
- b=t::complete(large,y,512);t::declared(a,starts.rows,starts.count);t::declared(b,starts.rows,starts.count);t::same_live(a,b);
+ b=t::complete(large,y,512);A376(b.completed);t::declared(a,starts.rows,starts.count);t::declared(b,starts.rows,starts.count);t::same_live(a,b);
  const auto pa=t::publish(small,x),pb=t::publish(large,y);t::accounting(before,pa,small);t::accounting(other_before,pb,large);
  t::verify(small);t::verify(large);retained(small);retained(large);t::closed::same_values(t::language(small),t::language(large));
  A376(pa.adopted==pb.adopted&&t::inspect(small.owner).score==t::inspect(large.owner).score&&t::inspect(small.owner).ua==t::inspect(large.owner).ua);
@@ -28,7 +28,7 @@ void phase(){t::fixture split{true},uninterrupted{true};const rs_local_prepared_
  const auto b=t::basis(split.owner),c=t::basis(uninterrupted.owner);split.retire();uninterrupted.retire();
  auto first=t::step(split,b,1);A376(first.open&&!first.completed&&first.next_spr&&first.start[0].nni_completed==1&&first.start[0].spr_attempted==0&&first.seed_evaluations==1);
  const auto original_preparation=first.preparation_work;auto last=t::complete(split,b,1),whole=t::complete(uninterrupted,c,512);
- A376(last.preparation_work==original_preparation);t::declared(last,&start,1);t::declared(whole,&start,1);t::same_live(last,whole);A376(last.start[0].nni_plateau&&last.start[0].spr_plateau);
+ A376(last.completed&&whole.completed&&last.preparation_work==original_preparation);t::declared(last,&start,1);t::declared(whole,&start,1);t::same_live(last,whole);A376(last.start[0].nni_plateau&&last.start[0].spr_plateau);
  const auto result=t::publish(split,b);t::accounting(before,result,split);t::publish(uninterrupted,c);t::closed::same_values(t::language(split),t::language(uninterrupted));
  A376(!result.adopted&&result.summary.last.max_neighborhoods==512&&result.summary.last.max_spr_escapes==128&&result.summary.last.retain_limit==16);
  // A new cold owner and a new session use a fresh preparation. No cross-carrier
@@ -40,7 +40,7 @@ void phase(){t::fixture split{true},uninterrupted{true};const rs_local_prepared_
  const auto after_query=t::begin(split,&start,1);A376(after_query.preparation_work&&!after_query.seed_evaluations);t::discard(split);t::verify(split);
 }
 void same_seed_cold(){for(bool perturbed:{false,true}){t::fixture a{},b{};const rs_local_prepared_start start{perturbed?rs_local_refinement_seed_kind::perturbed:rs_local_refinement_seed_kind::independent,UINT64_MAX,perturbed?3u:0u};
-  t::begin(a,&start,1);t::begin(b,&start,1);const auto x=t::basis(a.owner),y=t::basis(b.owner);a.retire();b.retire();const auto left=t::complete(a,x,1),right=t::complete(b,y,512);t::declared(left,&start,1);t::declared(right,&start,1);t::same_live(left,right);
+  t::begin(a,&start,1);t::begin(b,&start,1);const auto x=t::basis(a.owner),y=t::basis(b.owner);a.retire();b.retire();const auto left=t::complete(a,x,1),right=t::complete(b,y,512);A376(left.completed&&right.completed);t::declared(left,&start,1);t::declared(right,&start,1);t::same_live(left,right);
   // A basis-equal generated start can be an honest duplicate. If no endpoint
   // exists it is discarded; otherwise both deterministic unions must agree.
   if(left.retained){t::publish(a,x);t::publish(b,y);t::closed::same_values(t::language(a),t::language(b));t::verify(a);t::verify(b);}else{t::discard(a);t::discard(b);}
