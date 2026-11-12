@@ -45,6 +45,14 @@ struct rs_local_prepared_terminal {
   rs_local_refinement_seed_kind seed_kind{rs_local_refinement_seed_kind::current};
   rs_local_refinement_stop stop{rs_local_refinement_stop::none};
 };
+// Live session diagnostics, never additional trial/WORK charges or restored
+// historical breakdowns. Provider peak spans its external budget lifetime.
+struct rs_local_prepared_spr_metrics {
+  rs_local_spr_batch_metrics batch{};
+  uint64_t work{},candidates_scored{},cuts_completed{},tiles{},frozen_cells{},patched_cells{},reused_rows{};
+  uint64_t scratch_entry_bytes{},scratch_return_bytes{},scratch_peak_bytes{};
+  bool attempted{};
+};
 struct rs_local_prepared_metrics {
   rs_local_domain_metrics domain{};rs_local_prepared_summary summary{};
   rs_context_metrics context{};rs_local_spr_preparation_metrics preparation{};
@@ -56,6 +64,7 @@ struct rs_local_prepared_metrics {
   uint64_t node_class_cells{},edge_class_cells{},active_classes{},invariant_classes{},tiles{};
   uint64_t spr_improving_prefixes{},terminal_attempt{},terminal_part{},terminal_count{};
   rs_local_prepared_terminal terminal[8]{};
+  rs_local_prepared_spr_metrics spr{};
   bool open{},attempted{},completed{},published{},adopted{},cancelled{},stale{},next_spr{};
 };
 } // namespace ogi_phylo

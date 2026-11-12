@@ -4538,7 +4538,7 @@ bool local_batch_response(FILE* output,const rs_local_spr_batch_metrics& b) noex
     {"batches_started",b.batches_started},{"batches_completed",b.batches_completed},
     {"batch_freezes",b.freezes},{"batch_cut_replays",b.cut_replays},{"batch_target_rows",b.target_rows},
     {"batch_copy_bytes",b.copy_bytes},{"batch_metadata_capacity_bytes",b.metadata_capacity_bytes},
-    {"batch_subtotal_capacity_bytes",b.subtotal_capacity_bytes}};
+    {"batch_subtotal_capacity_bytes",b.subtotal_capacity_bytes},{"batch_outside_capacity_bytes",b.outside_capacity_bytes}};
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
 }
 bool local_continuation_record_response(FILE* output,const char* name,
@@ -4768,7 +4768,9 @@ bool local_prepared_response(FILE* output,const char* verb,const char* name,
     const resident_rs_local_prepared_report& report,const error& problem,
     rs_local_refinement_outcome outcome) noexcept {
   const auto& m=report.prepared;const auto& common=report.common;const auto& s=m.summary;const auto& last=s.last;
-  if(fprintf(output,"%s %s outcome=%s stop_error=%s",verb,name,local_refinement_outcome_name(outcome),
+  if(fprintf(output,"%s %s outcome=%s stop_error=%s spr_scope=live_session_totals spr_accounting=diagnostic_subset"
+      " spr_target_rows_unit=target_class_leases spr_capacity_scope=payload spr_outside_plane=H"
+      " spr_scratch_peak_scope=provider_lifetime",verb,name,local_refinement_outcome_name(outcome),
       conditional_error_name(problem.code))<0||!local_domain_fields(output,common.domain,true))return false;
   const response_number fields[]{
     {"stop_error_offset",problem.offset},{"prepared_open",m.open},{"prepared_attempted",m.attempted},
@@ -4785,6 +4787,17 @@ bool local_prepared_response(FILE* output,const char* verb,const char* name,
     {"terminal_attempt",m.terminal_attempt},{"terminal_part",m.terminal_part},{"terminal_count",m.terminal_count},
     {"prepared_node_class_cells",m.node_class_cells},{"prepared_edge_class_cells",m.edge_class_cells},
     {"prepared_active_classes",m.active_classes},{"prepared_invariant_classes",m.invariant_classes},{"prepared_tiles",m.tiles},
+    {"spr_attempted",m.spr.attempted},{"spr_scan_work",m.spr.work},{"spr_candidates_scored",m.spr.candidates_scored},
+    {"spr_cuts_completed",m.spr.cuts_completed},{"spr_tiles",m.spr.tiles},{"spr_frozen_cells",m.spr.frozen_cells},
+    {"spr_patched_cells",m.spr.patched_cells},{"spr_reused_rows",m.spr.reused_rows},
+    {"spr_scratch_entry_bytes",m.spr.scratch_entry_bytes},{"spr_scratch_return_bytes",m.spr.scratch_return_bytes},
+    {"spr_scratch_peak_bytes",m.spr.scratch_peak_bytes},{"spr_batch_requested",m.spr.batch.requested},
+    {"spr_batch_max_cuts_used",m.spr.batch.max_cuts_used},{"spr_batches_started",m.spr.batch.batches_started},
+    {"spr_batches_completed",m.spr.batch.batches_completed},{"spr_batch_freezes",m.spr.batch.freezes},
+    {"spr_batch_cut_replays",m.spr.batch.cut_replays},{"spr_batch_target_class_leases",m.spr.batch.target_rows},
+    {"spr_batch_copy_bytes",m.spr.batch.copy_bytes},{"spr_batch_metadata_capacity_bytes",m.spr.batch.metadata_capacity_bytes},
+    {"spr_batch_subtotal_capacity_bytes",m.spr.batch.subtotal_capacity_bytes},
+    {"spr_batch_outside_capacity_bytes",m.spr.batch.outside_capacity_bytes},
     {"context_work",m.context.work},{"context_prepared",m.context.prepared},{"context_cut",m.context.cut},
     {"context_parent",m.context.parent},{"context_part_leaves",m.context.part_leaves},{"context_classes",m.context.classes},
     {"context_sites",m.context.sites},

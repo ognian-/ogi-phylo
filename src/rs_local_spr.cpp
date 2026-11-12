@@ -443,11 +443,12 @@ struct rs_local_spr::state {
       rs_local_spr_metrics& report,error& err,bool* trial_limited=nullptr,
       rs_local_spr_execution_detail::context* execution=nullptr,uint64_t* completed_trials=nullptr,
       rs_local_prepared_spr_policy selection=rs_local_prepared_spr_policy::best_complete,
-      rs_local_refinement_detail::spr_scan_result* scope=nullptr) noexcept {
+      rs_local_refinement_detail::spr_scan_result* scope=nullptr,
+      rs_local_spr_execution_detail::batch_scratch* outside=nullptr) noexcept {
     using decision=rs_local_refinement_detail::spr_scan_result;
     if(scope)*scope=decision::interrupted;
     if(selection!=rs_local_prepared_spr_policy::best_complete&&
-       (selection!=rs_local_prepared_spr_policy::first_improving_cut||limits.cut_batch!=1)){
+       (selection!=rs_local_prepared_spr_policy::first_improving_cut||limits.cut_batch!=1||!outside)){
       if(scope)*scope=decision::invalid;
       return fail(err,errc::invalid_graph,0,"RS first-improving-cut scan needs serial complete cuts");}
     if(limits.cut_batch>1)return scan_batched(limits,best,chosen_cut,chosen_target,report,err,trial_limited,execution,completed_trials);
@@ -477,6 +478,35 @@ struct rs_local_spr::state {
         if(!s.select_cut(cut,work))return false;
         rs_local_spr_score_metrics phase{};meter phase_work{limits.kernel,report.work,report.cancelled,err};
         const bool scored=[&]() noexcept {
+          // FIRST borrows the existing single-cut banks only until scalar
+          // execution returns. Admission and stable reduction stay below.
+          if(selection==rs_local_prepared_spr_policy::first_improving_cut&&outside&&s.pattern_count()){
+            using rs_local_spr_execution_detail::batch_cut;
+            using rs_local_spr_execution_detail::batch_plan;
+            if(!phase_work.take())return false;
+            const batch_cut row{cut,0,{s.path.data(),s.path.size()},
+              {s.targets.data(),size_t(used)},{s.patched.data(),s.patched.size()}};
+            phase.batch.requested=phase.batch.max_cuts_used=phase.batch.batches_started=1;
+            phase.batch.metadata_capacity_bytes=sizeof(row);
+            if(!add(phase.batch.copy_bytes,sizeof(row),err))return false;
+            s.scratch->note_copy(sizeof(row));
+            for(uint64_t first=0;first<s.pattern_count();){
+              const auto left=s.pattern_count()-first,columns=left<limits.kernel.tile_classes?left:limits.kernel.tile_classes;
+              const auto* source=s.context.carrier_view(err);if(!source)return false;
+              if(!phase_work.take())return false;
+              const batch_plan plan{*source,s.context,s.tree,{&row,1},first,columns,used,
+                s.pattern_map(),s.metrics.patterns.enabled,{s.enter.data(),s.enter.size()},
+                {s.leave.data(),s.leave.size()},{}};
+              phase.batch.metadata_capacity_bytes=sizeof(row)+sizeof(plan);
+              if(!add(phase.batch.copy_bytes,sizeof(plan),err))return false;
+              s.scratch->note_copy(sizeof(plan));
+              if(!rs_local_spr_execution_detail::execute_batch(nullptr,plan,s.numeric_rows(),s.totals,*outside,phase_work,phase,
+                  first+columns==s.pattern_count()?completed_trials:nullptr))return false;
+              first+=columns;
+            }
+            if(!phase_work.take(0))return false;
+            phase.batch.batches_completed=1;return true;
+          }
           for(uint64_t first=0;first<s.pattern_count();){
             const auto left=s.pattern_count()-first,columns=left<limits.kernel.tile_classes?left:limits.kernel.tile_classes;
             const auto* source=s.context.carrier_view(err);if(!source)return false;
@@ -489,8 +519,9 @@ struct rs_local_spr::state {
           }
           return phase_work.take(0);
         }();
+        const bool batch_observed=!outside||rs_local_spr_execution_detail::observe_batch(report.batch,phase.batch,err);
         if(!add(report.tiles,phase.tiles,err)||!add(report.frozen_cells,phase.frozen_cells,err)||
-           !add(report.patched_cells,phase.patched_cells,err)||!add(report.reused_rows,phase.reused_rows,err)||!scored)return false;
+           !add(report.patched_cells,phase.patched_cells,err)||!add(report.reused_rows,phase.reused_rows,err)||!batch_observed||!scored)return false;
         if(!add(report.moves_scored,used,err))return false;
         for(uint64_t target=0;target<used;++target){
           if(!work.take())return false;
@@ -518,8 +549,18 @@ struct rs_local_spr::state {
       error& err,bool* trial_limited,uint64_t* completed_trials) noexcept {
     using decision=rs_local_refinement_detail::spr_scan_result;
     decision scope=decision::interrupted;limits.cut_batch=1;
-    if(scan(limits,best,chosen_cut,chosen_target,report,err,trial_limited,nullptr,completed_trials,
-        rs_local_prepared_spr_policy::first_improving_cut,&scope))return scope;
+    report.batch.requested=1;
+    // Reserve the noncancellable release/store tail, charging it only if this
+    // scan actually acquired H. Capacity is reused across its cuts and tiles.
+    if(pattern_count())limits.kernel.work.max_work=limits.kernel.work.max_work>=2?limits.kernel.work.max_work-2:0;
+    rs_local_spr_execution_detail::batch_scratch outside{*scratch};
+    const bool scanned=scan(limits,best,chosen_cut,chosen_target,report,err,trial_limited,nullptr,completed_trials,
+      rs_local_prepared_spr_policy::first_improving_cut,&scope,&outside);
+    if(outside.serial.capacity()){
+      report.work+=2;outside.serial=buffer<cost_row>{*scratch,true};scratch->note_copy(sizeof(buffer<cost_row>));
+      if(!add(report.batch.copy_bytes,sizeof(buffer<cost_row>),err))return decision::invalid;
+    }
+    if(scanned)return scope;
     return err.code==errc::resource_limit?decision::interrupted:decision::invalid;
   }
   bool scan_batched(rs_local_spr_limits limits,uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,
@@ -2383,6 +2424,7 @@ struct rs_local_refinement_detail::access::kernel {
   memory_budget& control;
   rs_local_refinement_record& record;
   rs_local_refinement_metrics report{};
+  rs_local_prepared_spr_metrics spr{};
   prepared_search* arrivals{};
   rs_local_prepared_spr_policy spr_policy{rs_local_prepared_spr_policy::best_complete};
   one_shot_endpoints* legacy{};
@@ -2398,7 +2440,7 @@ struct rs_local_refinement_detail::access::kernel {
      key{c,true},edges{*p.data_->scratch,true},next{*p.data_->scratch},response{*p.data_->scratch},
      seed_objective_pending{r.structural_retention}{}
   bool begin_call(rs_context_limits requested,error& err) noexcept {
-    report={};spent=0;cancelled=false;limits.kernel=requested;
+    report={};spr={};spent=0;cancelled=false;limits.kernel=requested;
     if(arrivals){finish=capture_reserve;return finish<requested.work.max_work||fail(err,errc::resource_limit,0,"RS prepared numerical WORK is unavailable");}
     if(!legacy)return fail(err,errc::invalid_graph,0,"RS refinement endpoint owner is unavailable");
     uint64_t words{};const auto& s=*prepared.data_;
@@ -2544,6 +2586,7 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
         if(!s.rebuild_protection(work))return false;
         auto policy=rs_local_spr_limits{.kernel=remaining()};policy.cut_batch=8;policy.max_trials=limits.max_trials-record.candidates_scored-record.seed_evaluations;
         rs_local_spr_metrics scanned{};bool trials{};uint64_t actual_trials{};
+        const auto scratch_entry=s.scratch->current();
         auto scope=spr_scan_result::exhausted;
         const bool swept=[&]() noexcept {
           if(spr_policy==rs_local_prepared_spr_policy::first_improving_cut){
@@ -2553,7 +2596,16 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
           return s.scan(policy,best,chosen_cut,chosen_target,scanned,err,&trials,nullptr,&actual_trials);
         }();
         cancelled|=scanned.cancelled;
-        if(!add(spent,scanned.work,err)||!add(record.candidates_scored,actual_trials,err))return false;
+        const bool charged=add(spent,scanned.work,err)&&add(record.candidates_scored,actual_trials,err);
+        if(arrivals){
+          rs_local_prepared_spr_metrics observed{};observed.attempted=true;
+          observed.batch=scanned.batch;observed.work=scanned.work;observed.candidates_scored=actual_trials;
+          observed.cuts_completed=scanned.cuts_completed;observed.tiles=scanned.tiles;
+          observed.frozen_cells=scanned.frozen_cells;observed.patched_cells=scanned.patched_cells;observed.reused_rows=scanned.reused_rows;
+          observed.scratch_entry_bytes=scratch_entry;observed.scratch_return_bytes=s.scratch->current();observed.scratch_peak_bytes=s.scratch->peak();
+          const bool diagnosed=observe_spr_metrics(spr,observed,err);
+          if(!charged||!diagnosed)return false;
+        }else if(!charged)return false;
         if(swept&&actual_trials!=scanned.moves_scored)return fail(err,errc::invalid_graph,0,"RS refinement complete SPR trial observations differ");
         if(!swept){if(trials)record.stop=rs_local_refinement_stop::trial_limit;return false;}
         if(scope==spr_scan_result::improving_cut){if(!add(record.spr_improving_prefixes,1,err))return false;}
@@ -2932,6 +2984,7 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
       return fail(err,errc::overflow,old_trials,"prepared refinement remaining trial ceiling overflows");
     const bool advanced=current.begin_call(remaining(),err)&&current.run(quantum,err);
     current.limits.kernel.cancellation={};
+    report.spr=current.spr;
     if(!add(used,current.spent,err))return false;
     cancelled|=current.cancelled;report.node_class_cells=current.report.node_class_cells;
     report.edge_class_cells=current.report.edge_class_cells;report.tiles=current.report.tiles;

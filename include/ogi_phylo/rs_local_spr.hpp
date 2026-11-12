@@ -33,6 +33,8 @@ struct rs_local_spr_batch_metrics {
   // not full-class candidates or committed scored trials.
   uint64_t requested{},max_cuts_used{},batches_started{},batches_completed{};
   uint64_t freezes{},cut_replays{},target_rows{},copy_bytes{},metadata_capacity_bytes{},subtotal_capacity_bytes{};
+  // Live logical outside-plane capacity, not a restored historical bill.
+  uint64_t outside_capacity_bytes{};
 };
 struct rs_local_spr_pattern_metrics {
   uint64_t classes{},active_classes{},invariant_classes{},constant_total{};

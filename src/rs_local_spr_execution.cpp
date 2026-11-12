@@ -529,6 +529,17 @@ bool execute_tile(context* execution,const cut_plan& plan,numeric_buffers serial
 bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers serial,buffer<uint64_t>& totals,
     batch_scratch& storage,meter& work,rs_local_spr_score_metrics& report,uint64_t* completed_targets) noexcept {
   auto& scratch=storage.memory;
+  struct outside_capacity_observation {
+    batch_scratch& storage;rs_local_spr_batch_metrics& report;error& problem;
+    ~outside_capacity_observation(){
+      uint64_t bytes{};
+      bool valid=checked_mul(storage.serial.capacity(),sizeof(cost_row),bytes);
+      for(size_t i=0;i<storage.outside.size();++i){const auto& plane=storage.outside[i];uint64_t part{};
+        valid=checked_mul(plane.capacity(),sizeof(cost_row),part)&&checked_add(bytes,part,bytes)&&valid;}
+      if(!valid){if(problem.code==errc::none)fail(problem,errc::overflow,0,"RS local outside capacity overflows");return;}
+      if(bytes>report.outside_capacity_bytes)report.outside_capacity_bytes=bytes;
+    }
+  } outside_observed{storage,report.batch,work.err};
   struct batch_leases {
     context* owner;batch_scratch& storage;
     ~batch_leases(){if(owner)clear_borrows(*owner);storage.views.clear();}

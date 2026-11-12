@@ -185,7 +185,10 @@ those length fields; max_trials is in the epoch section, not an outer header
 ceiling. Read it only as part of a fully framed, validated checkpoint.
 
 Live and closing `rs_local_prepared_metrics` work, phase, copy and numerical
-counters are session totals, including earlier quanta. After closure, a fresh
+counters are session totals, including earlier quanta. The additive
+[`spr` diagnostics](RS-PREPARED-FIRST-H.md) distinguish scan component work,
+full-pattern candidate completions, target/class leases and H/provider capacity;
+they do not add to actual W/J or alter checkpoint history. After closure, a fresh
 inspection has no live numerical state; its `summary` contains completed history.
 Role-budget observations remain separate from logical work and copy counts.
 

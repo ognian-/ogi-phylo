@@ -71,8 +71,9 @@ rs_local_prepare_first(NAME,REV,PORT,"STARTS",NEIGHBORHOODS,SPR_SCANS,RETAIN,WOR
 ```
 
 Existing `rs_local_prepare` keeps best-complete/batch8 behavior. First-cut mode
-uses the existing serial exact kernel with stable cut/target order and cut
-batch1. It evaluates every legal target of a cut over every weighted pattern,
+uses the existing serial cut coordinator with stable cut/target order and cut
+batch1. Its [one-cut prepared H scorer](RS-PREPARED-FIRST-H.md) reuses the exact
+prepared outside-response leaf without lookahead. It evaluates every legal target of a cut over every weighted pattern,
 including exact invariant contributions, selects the existing best target/tie
 order within that cut, then may stop at the first strict improving complete
 cut. The selected structure is realized and freshly identity-scored before an

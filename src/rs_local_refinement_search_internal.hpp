@@ -8,6 +8,7 @@ struct prepared_search;
 enum class spr_scan_result : uint8_t {improving_cut,exhausted,interrupted,invalid};
 // Reservation only: actual captures/exports debit their executed prefixes.
 inline constexpr uint64_t terminal_capture_work=32,terminal_export_work=64;
+bool observe_spr_metrics(rs_local_prepared_spr_metrics&,const rs_local_prepared_spr_metrics&,error&) noexcept;
 struct prepared_search_metrics {
   rs_local_refinement_record start[8]{};
   // WORK and numerical-cell counters describe this call. Search/start/trial
@@ -16,6 +17,8 @@ struct prepared_search_metrics {
   uint64_t starts_started{},starts_completed{},active_start{},retained{};
   uint64_t candidates_scored{},seed_evaluations{},accepted_nni{},accepted_spr{};
   uint64_t spr_improving_prefixes{};
+  // Actual component deltas for this call; the domain accumulates them once.
+  rs_local_prepared_spr_metrics spr{};
   bool next_spr{},completed{},cancelled{},ready{};
 };
 struct access {

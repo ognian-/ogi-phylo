@@ -3,6 +3,23 @@
 #include "rs_local_refinement_search_internal.hpp"
 #include "rs_local_prepared_internal.hpp"
 #include "rs_local_experiment_internal.hpp"
+#include "rs_local_spr_execution_internal.hpp"
+
+namespace ogi_phylo::rs_local_refinement_detail {
+bool observe_spr_metrics(rs_local_prepared_spr_metrics& out,const rs_local_prepared_spr_metrics& in,error& err) noexcept {
+  if(!in.attempted)return true;
+  const bool first=!out.attempted;out.attempted=true;
+  if(first)out.scratch_entry_bytes=in.scratch_entry_bytes;
+  out.scratch_return_bytes=in.scratch_return_bytes;
+  if(in.scratch_peak_bytes>out.scratch_peak_bytes)out.scratch_peak_bytes=in.scratch_peak_bytes;
+  const auto add=[&](uint64_t& value,uint64_t delta) noexcept {
+    return checked_add(value,delta,value)||fail(err,errc::overflow,delta,"prepared SPR diagnostic total overflows");
+  };
+  return rs_local_spr_execution_detail::observe_batch(out.batch,in.batch,err)&&
+    add(out.work,in.work)&&add(out.candidates_scored,in.candidates_scored)&&add(out.cuts_completed,in.cuts_completed)&&
+    add(out.tiles,in.tiles)&&add(out.frozen_cells,in.frozen_cells)&&add(out.patched_cells,in.patched_cells)&&add(out.reused_rows,in.reused_rows);
+}
+}
 
 namespace ogi_phylo::rs_local_prepared_detail {
 namespace local=rs_local_contributor_detail;
@@ -49,7 +66,7 @@ template<class S> bool absorb(S& s,uint64_t amount,uint64_t& phase,error& err) n
   return s.cursor.absorb(local::work_role::acquisition,amount,err)&&
     (checked_add(phase,amount,phase)||fail(err,errc::overflow,amount,"prepared phase WORK overflows"));
 }
-void observe_numeric(prepared::state& p,const numerical::prepared_search_metrics& n) noexcept {
+bool observe_numeric(prepared::state& p,const numerical::prepared_search_metrics& n,error& err) noexcept {
   auto& r=p.progress;
   for(unsigned i=0;i<8;++i)r.start[i]=n.start[i];
   r.starts_started=n.starts_started;r.starts_completed=n.starts_completed;r.active_start=n.active_start;
@@ -58,6 +75,7 @@ void observe_numeric(prepared::state& p,const numerical::prepared_search_metrics
   r.spr_improving_prefixes=n.spr_improving_prefixes;
   r.next_spr=n.next_spr;r.completed=n.completed;r.cancelled|=n.cancelled;
   r.node_class_cells+=n.node_class_cells;r.edge_class_cells+=n.edge_class_cells;r.tiles+=n.tiles;
+  return numerical::observe_spr_metrics(r.spr,n.spr,err);
 }
 template<class S> void expose(S& s,rs_local_prepared_metrics& out) noexcept {
   if(s.prepared){auto& p=*s.prepared;p.progress.work=s.cursor.acquisition.spent-p.entry_work;
@@ -109,8 +127,9 @@ template<class S> bool charge_numeric(S& s,prepared::state& p,const numerical::p
       !checked_add(joint,s.refinement.summary.seed_evaluations,joint)||joint>local::experiment_joint_ceiling(s.cursor.policy))
     return fail(err,errc::overflow,now,"prepared actual trials exceed the cumulative joint allowance");
   s.refinement.acquisition_trials=acquired;
-  s.budgets.controller->note_copy(sizeof(uint64_t));observe_numeric(p,n);
-  return absorb(s,n.work,p.progress.search_work,err);
+  s.budgets.controller->note_copy(sizeof(uint64_t));
+  const bool charged=absorb(s,n.work,p.progress.search_work,err);
+  const bool observed=observe_numeric(p,n,err);return charged&&observed;
 }
 }
 
@@ -260,8 +279,8 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
       return fail(err,errc::resource_limit,p.publication_reserve,"prepared begin cannot reserve finite numerical WORK");
     const bool ready=numerical::access::begin_prepared(p.problem,p.profile,starts,count,policy,*s.budgets.controller,
       continued?&s.refinement.terminals:nullptr,continued,p.search,numeric,err);
-    observe_numeric(p,numeric);
-    return absorb(s,numeric.work,p.progress.preparation_work,err)&&ready;
+    const bool charged=absorb(s,numeric.work,p.progress.preparation_work,err);
+    const bool observed=observe_numeric(p,numeric,err);return charged&&observed&&ready;
   }();
   if(!done){const bool stopped=p.progress.cancelled||linked.stop_requested();
     if(err.code==errc::none)fail(err,stopped?errc::resource_limit:errc::invalid_graph,0,"prepared begin did not complete");

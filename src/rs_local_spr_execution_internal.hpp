@@ -56,8 +56,9 @@ bool prepare_outside(const batch_plan&,const cut_plan&,uint64_t,uint64_t,numeric
     rs_context_detail::meter&,rs_local_spr_score_metrics&) noexcept;
 bool target_prepared(const batch_plan&,const cut_plan&,uint64_t,uint64_t,numeric_buffers,
     uint64_t&,rs_context_detail::meter&,rs_local_spr_score_metrics&) noexcept;
-// B>1 only. Stable view copies borrow these private planes until every job
-// joins. Keep their owners out of the legacy lane/job/context records.
+// Reusable outside-response planes for one to eight cuts. Stable view copies
+// borrow them until scalar return or every job joins. Keep their owners out of
+// the legacy lane/job/context records.
 struct batch_scratch {
   memory_budget& memory;error allocation_error{};
   buffer<rs_context_detail::cost_row> serial;

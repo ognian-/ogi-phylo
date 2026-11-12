@@ -24,6 +24,7 @@ bool observe_batch(rs_local_spr_batch_metrics& out,const rs_local_spr_batch_metr
   if(in.max_cuts_used>out.max_cuts_used)out.max_cuts_used=in.max_cuts_used;
   if(in.metadata_capacity_bytes>out.metadata_capacity_bytes)out.metadata_capacity_bytes=in.metadata_capacity_bytes;
   if(in.subtotal_capacity_bytes>out.subtotal_capacity_bytes)out.subtotal_capacity_bytes=in.subtotal_capacity_bytes;
+  if(in.outside_capacity_bytes>out.outside_capacity_bytes)out.outside_capacity_bytes=in.outside_capacity_bytes;
   return add(out.batches_started,in.batches_started,err)&&add(out.batches_completed,in.batches_completed,err)&&
     add(out.freezes,in.freezes,err)&&add(out.cut_replays,in.cut_replays,err)&&
     add(out.target_rows,in.target_rows,err)&&add(out.copy_bytes,in.copy_bytes,err);
