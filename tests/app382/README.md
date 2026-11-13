@@ -1,12 +1,31 @@
-# App382 independent original packet v2
+# App382 independent original packet v3
 
 This is an inert source-independent consumer test packet. Root must obtain
 clean peer review before installing, building or executing it. No author build,
 probe, AST, import, execution, score, commit or scientific grant is claimed.
 
-V2 changes only getter-coverage wording and revision records; every executable
-source, input and independent numerical/lifecycle oracle is byte-identical to
-the immutable v1 packet. See `CHANGES.md`.
+V1/v2 remain immutable. This bounded v3 observation addendum affects only the
+existing integration parent, through `language_observation.hpp`; all prior
+mathematical, resource and authored oracles/inputs remain held. It adds no
+campaign credit, graph/domain fixture or test target. Root can review/build/run
+only the affected integration parent. See `CHANGES.md` and the exact
+`OBSERVATION-DIFF.patch`.
+
+The newly reviewed public owned-language getters inspect the actual current
+single mandatory1320-member PLAN after begin, query, normal restore, existing
+owned finish and explicit repartition. They do not use report.builder as a
+resident alias. Every reported scalar is compared on repeated reads and on
+typed-sentinel preservation after missing/foreign/stale/unavailable-port
+failure. Current cut/preorder metadata is bound to the existing owned output's
+exact independently known part members while that owner is live. Native IDs,
+revisions and physical gauges are not treated as durable archive identities.
+Initial workspace word counts also match the existing native language's fully
+materialized, distinct-key/DP-verified count, without an additional fixture run.
+
+The new observation loop checks main/eight-provider allocation/copy/current/
+peak observations plus domain W/P/RNG/J and the query summary. It makes no
+host-malloc claim. Existing independent whole-key/DP checks and all prior trial
+getter coverage remain unchanged.
 
 The new literal has six original weighted classes, with weights5/3/7/2/11/13
 and41 sites. Each atom normally has three interleaved biological leaf ranks.
@@ -55,7 +74,7 @@ requires the independent complete-objective count once and zero one-shot
 refinement fields in fresh owners. Sixty-four repeated reads must preserve all
 eight role-provider allocation/copy/current counters, domain W/P and actual J.
 Host-malloc activity and coherent-query summary counters are not observed during
-that read loop. Query and checkpoint/restore preserve
+that held trial-accounting read loop. Query and checkpoint/restore preserve
 J; explicit fresh repartition has a new history while carrying its actual W/P
 prefix. Failed late publication still reports completed objectives, counted once
 in the caller's attempted-cost account; an unavailable/stale getter preserves

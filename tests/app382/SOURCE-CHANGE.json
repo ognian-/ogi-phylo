@@ -1,0 +1,32 @@
+{
+  "revision": "App382 v2 to v3 bounded owned-language observation",
+  "extra_campaign_credit": 0,
+  "affected_parent": "integration",
+  "changed_executable_member": {
+    "path": "integration.cpp",
+    "before_sha256": "329abb623c0fa62750e3a67b199c197cd6648f3acb64999145f9aff7b2212fe2",
+    "after_sha256": "1549350af23ed65d1231de4e2c28965958dd02770ea8a639bfbe36e9eb95b368",
+    "bounded_literal_replacements": 14,
+    "reverse_replacements_exactly_recover_v2": true,
+    "all_previous_assertions_preserved": true
+  },
+  "added_helper": {
+    "path": "language_observation.hpp",
+    "sha256": "715799cdf6346ea697a2084c5110264f03a7213e1206a6328ca4a3728efcc6a5"
+  },
+  "exact_source_diff": {
+    "path": "OBSERVATION-DIFF.patch",
+    "sha256": "6f6cef2f8234f28cd3b805bef391f546a564e8669f923b1d9f21738524692c8d"
+  },
+  "metadata_oracle": "Existing single mandatory1320-member PLAN; matching native language count already materialized with distinct keys/full scalar DP; current cut/preorder from live owned output members",
+  "negative_guards": ["missing/default", "foreign owner in either receiver", "stale old/dropped generation", "port1", "port UINT64_MAX"],
+  "preservation": "Every output scalar; repeated metadata; main/eight-provider counters; domain W/P/RNG/J and query summary",
+  "cross_restore_scope": "Fresh semantic port/word metadata only; no durable native-ID/revision/byte identity claim",
+  "byte_identical_to_v2": ["fixture.hpp", "numerical.cpp", "resources.cpp", "integration_support.hpp", "authored.cpp", "malloc_fault.hpp", "malloc_fault.cpp", "proposed-CMake.cmake"],
+  "new_fixture_or_target": false,
+  "public_routing_v3_sha256": "ec186de8e4d0d1d99f3d74a6af2674e148c5416e987718d612956ff93c1501f6",
+  "owned_language_source_first_sha256": "2a2c312f8a66218a4609afd6db0622572b5a1b7df637e1a564f94912c8df40cf",
+  "gate_acquisition": "Hash/stat only; private body never read",
+  "author_native_execution": false,
+  "Source_private_runtime_Science_artifact_access": false
+}

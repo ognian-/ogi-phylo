@@ -1,4 +1,4 @@
-# App382 acquisition readlist v2
+# App382 acquisition readlist v3
 
 Roots: `W=/home/ogi-agent/github/ogi-phylo-app376`,
 `E7=/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u`.
@@ -68,3 +68,30 @@ runtime raw or artifact was read. The author's own frozen v1 fourteen manifest
 members were copied by literal text reads and apply_patch, and its manifest/
 FROZEN seals were read/hashed. V1 remains unchanged. All executable v2 files
 are byte-identical to v1; no assertion or oracle was edited or run.
+
+V3-only public/own acquisitions:
+
+- E7/public-contracts-for-Originals-v3.json; exact routed
+  W/docs/RS-OWNED-DOMAIN-LANGUAGE-INSPECTION.md and updated public workspace
+  getter declarations. Public v3 pins are recorded in public-dependencies.
+- E7/source-first-owned-language-inspection-supplement.json was SHA-256/stat
+  only. Expected2a2c312f8a66218a4609afd6db0622572b5a1b7df637e1a564f94912c8df40cf;
+  its private body was never read or parsed.
+- Public SDK scalar definitions in rs_chart_builder.hpp,
+  rs_conditional_chart.hpp and rs_local_contributors.hpp for complete typed
+  output/query-summary comparisons. No implementation body was followed.
+- The author's immutable v2 manifest members and seals, copied as text through
+  apply_patch. Explicit own-file diffs and reverse insertion checks preserve all
+  original integration assertions and the other executable bytes.
+- Clean child read-only review used the exact public v3 index/addendum/workspace
+  excerpts and own frozen v2 fixture.hpp, integration_support.hpp and
+  integration.cpp. It returned public field/invariant advice only; no writes,
+  native/project execution or private/current Source information was acquired.
+  Its final bounded text check read only v3 language_observation.hpp and
+  integration.cpp plus frozen v2 integration.cpp, found no concrete defect,
+  and made no edits or native calls. It did not read seals or other metadata.
+
+Only original-App382-v3 is written. There is no new graph/domain fixture,
+framework, target, real-data grant or campaign credit. No native/build/probe/
+AST/import/run/score/commit or Source/gate-body/ScienceOriginal/raw/data/ELF
+acquisition occurred; no agent metadata query occurred.

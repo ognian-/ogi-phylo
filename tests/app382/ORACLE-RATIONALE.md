@@ -55,8 +55,26 @@ acquisition_trials; one-shot refinement fields are added once for joint J.
 Query work is separate; checkpoint/restore must preserve J. No moves-based
 inference, report equality alone or private wire offset supplies this oracle.
 
-The repeated-getter loop observes the eight provider allocation/copy/current
+The held trial-accounting getter loop observes the eight provider allocation/copy/current
 counters, domain W/P and authoritative J. It does not instrument host malloc
 or compare coherent-query summary counters during those reads. Public contract
 language about allocation/state is broader than this bounded test observation;
 the packet claims only the counters it actually checks.
+
+The v3 owned-language observation addendum reuses the exact existing single
+mandatory PLAN. Aggregate/port metadata must describe that current1320-member
+language, with available matching positive word counts and a topology-distinct
+retained new language. Current cut/preorder coordinates are compared only with
+the live existing owned output's exact part-membership/preorder construction;
+they are not carried as durable identities across owners or restore.
+The corresponding native owned-language run already materializes every word
+and verifies distinct keys and complete scalar DP values. Its exact count is
+returned as the workspace aggregate/port word-count oracle; no new source or
+fixture run is introduced.
+
+Repeated value observations and negative guards compare every public scalar
+field, including typed sentinels. The loop observes main/eight-provider budget
+counters, domain W/P/RNG/J and every query-summary field. Cross-restore checks
+compare semantic single-port shape/word counts, with fresh current metadata;
+physical bytes, native IDs and revision fields are not presumed portable. The
+original expanded-key/frozen-clade/scalar-DP and J oracles remain unchanged.

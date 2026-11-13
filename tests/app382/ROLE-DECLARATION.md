@@ -1,4 +1,4 @@
-# App382 clean original declaration v2
+# App382 clean original declaration v3
 
 Role: clean Source-independent App382 original consumer-test author. No current
 App382 producer/private source, grammar body, diff, Source review/notes/manifest,
@@ -11,9 +11,9 @@ dated `2026-11-13T21:02:53.517445+00:00`.
 The exact E7/all-four-source-first.json was checked only by SHA-256 and stat;
 its body remains unread. App382 actual batch completion was6/10 at acquisition.
 
-V1 was frozen under sibling `original-App382-v1` and remains immutable.
+V1/v2 remain immutable under their sibling packet directories.
 This revision's writes are confined to
-`/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v2`.
+`/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v3`.
 Only apply_patch creates/edits source and records. Host text reads, hashes,
 bounded text checks and clock calls are permitted; no native/configure/build/
 preprocess/probe/project import/AST/test/helper execution/scoring/commit/push
@@ -45,3 +45,13 @@ summary state. V2 scopes the prose accordingly without changing any executable
 source, assertion, input, limit or independent oracle. Only public peer messages
 and this author's immutable v1 packet were acquired for the revision. No Source,
 private review, runtime result or artifact was read, and no native work occurred.
+
+V3 acquired only Root's routed public v3 index, updated public workspace getter
+declarations and exact owned-language-inspection public addendum. Its new Source-
+first fact is2a2c312f8a66218a4609afd6db0622572b5a1b7df637e1a564f94912c8df40cf
+at2026-11-13T23:01:35.473261+00:00. The exact supplement file was hash/stat only,
+never body. A clean child reviewed these same public contracts and the own v2
+fixture/integration source read-only, with no writes or execution. No private
+Source/diff/review, Science Original, runtime raw/data/ELF/archive or agent
+metadata was acquired. Only bounded getter observations in the existing
+integration test and their records were added; campaign-credit increment is0.

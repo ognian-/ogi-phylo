@@ -10,7 +10,7 @@ da3ac0821b651ff229c0b9e2d71544f28603d740f3bcbcfe91dca445d776aa8a  /home/ogi-agen
 a3720530c0a471eede6ab36a81f26f89bdb93839ec2c91d7088aeeeed85ca7bf  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold.hpp
 a10c0c046dc39d9930f07b83ff4f3f4f3e117b7462e6955c45af13ec89f0a957  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold_domain.hpp
 bb422507e2586815fee544b34b1717c3cbc44ebe0c0fb527aa661ba7321d3fde  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp
-2260ea783760bd79e7ec316cd354c46e3f7983cc8e38f0157b7ef43432e26e2b  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp
+ec11c1cd76bf1b9e33f509bc0e67afaa0f35fd895e7c22133b7e7b045d0edc38  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp
 23e4dd826866aa45a755376d14df4554307f5e9dd6cc7c2770a7eea71612b4a7  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_locus_trajectory.hpp
 a84b4c23e483003a6abfcfd8b97d15763a609e28abda2253cb63b41eec2bf763  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_fold.hpp
 9ef95d7c9e6233b1b891bd4b4988c24b8b642ce4e09e3f66897cc422a730d737  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_context.hpp
@@ -27,3 +27,10 @@ ba3f489d12f09af0015e21112c1c02f0f006b241bf8edb61519aa66b533bd355  /home/ogi-agen
 # V2 author-owned immutable v1 seals; no Source/runtime artifact acquisition.
 a59e971c5d3145d19688a703da41157d53f4b45c0bab5bdcc6c4f94e449b130b  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v1/MANIFEST.sha256
 54695d2fdce238151b8fc04b8ef60d464ca81f291381f9bf165b4c67fae6e51f  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v1/FROZEN.json
+# Bounded v3 owned-language public routing/addendum. Supplement HASH/STAT ONLY.
+ec186de8e4d0d1d99f3d74a6af2674e148c5416e987718d612956ff93c1501f6  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-contracts-for-Originals-v3.json
+2a2c312f8a66218a4609afd6db0622572b5a1b7df637e1a564f94912c8df40cf  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/source-first-owned-language-inspection-supplement.json
+a3c3a9c555047daf004bceaa2d20f6e6a898399e9d4af2bf13fe1d7e69474cb8  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-DOMAIN-LANGUAGE-INSPECTION.md
+c37556a2bd938e7643b7a7a49f9dc553c727d979039bbdfd3f837a430567d699  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_chart_builder.hpp
+b5e89c682868fddf6f8b66aa139b164d72a49cee8795914c4e34b57efc6545d4  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v2/MANIFEST.sha256
+ba7308d48658f6027181fff821e52799b6ad9e7f27ec4c3126729ff1266d6381  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v2/FROZEN.json
