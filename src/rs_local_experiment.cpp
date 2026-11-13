@@ -98,6 +98,22 @@ bool rs_local_domain::inspect_policy(rs_locus_trajectory_limits& policy,rs_local
   if(!rs_local_contributor_detail::policy_geometry(data_->cursor.policy,checked,err))return false;
   policy=data_->cursor.policy;policy.search.local.kernel.cancellation={};geometry=checked;return true;
 }
+bool rs_local_domain::inspect_trials(rs_local_trial_accounting& report,error& err) const noexcept {
+  err={};
+  if(!data_)return fail(err,errc::invalid_graph,0,"trial inspection needs a current owner");
+  const auto& history=data_->refinement;
+  if(!history.trials_known)
+    return fail(err,errc::unsupported,0,"actual trial history is unavailable in this imported owner");
+  rs_local_trial_accounting staged{};
+  staged.acquisition_trials=history.acquisition_trials;
+  staged.refinement_candidates=history.summary.candidates_scored;
+  staged.refinement_seed_evaluations=history.summary.seed_evaluations;
+  if(!checked_add(staged.acquisition_trials,staged.refinement_candidates,staged.joint_trials)||
+     !checked_add(staged.joint_trials,staged.refinement_seed_evaluations,staged.joint_trials))
+    return fail(err,errc::overflow,0,"actual owner joint trial history overflows");
+  staged.joint_ceiling=rs_local_contributor_detail::experiment_joint_ceiling(data_->cursor.policy);
+  report=staged;return true;
+}
 
 bool rs_local_domain::initialize_experiment(const rs_fold& carrier,const rs_conditional_port_spec* plan,size_t plan_count,
     rs_chart_band band,uint64_t primary,const uint64_t* protected_cuts,size_t protected_count,uint64_t seed,

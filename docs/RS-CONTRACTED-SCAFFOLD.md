@@ -110,6 +110,23 @@ unchanged by this in-memory operation. No source handle, archive restore or
 profile ceiling grants a new budget, seed or execution window. Root must
 declare any real new experiment and preserve old paid costs once.
 
+Actual owner J is publicly observable without inspecting a wire format:
+`rs_local_domain::inspect_trials(rs_local_trial_accounting&, error&) const`
+and workspace `inspect_rs_local_domain_trials(handle, report, error)` return
+`acquisition_trials`, `refinement_candidates`, `refinement_seed_evaluations`,
+their checked sum `joint_trials`, and the saved held acquisition/prepared
+`joint_ceiling` (including an explicit continued ceiling). Scaffold and
+prepared evaluations are already included in `acquisition_trials`; adding
+their operation diagnostics again would double count them. Coherent-language
+query counters are separate and do not change this numerical J definition.
+Historical one-shot refinement retains its existing hard-cap policy, so a
+separately narrowed acquisition ceiling is not a new validity bound on J.
+The observation allocates nothing, changes no state, and debits no W/P/J.
+It remains usable after query and checkpoint/restore when actual history is
+known. An unavailable native owner or stale workspace handle fails ordinarily;
+an old imported owner without actual trial history returns `unsupported`.
+Every failure leaves the caller's accounting output unchanged.
+
 Invocation reports distinguish real logical leaves from atoms, full class
 count, complete objectives and attempted neighborhoods, accepted steps, retained structures,
 response bytes/work, search work, native work/copies, new contexts, adoption and

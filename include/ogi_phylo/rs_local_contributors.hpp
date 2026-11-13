@@ -15,6 +15,12 @@ struct rs_local_domain_budgets {
 struct rs_local_domain_allowances {
   uint64_t work_limit{},work_spent{},persistence_limit{},persistence_spent{};
 };
+// Read-only actual owner accounting. Scaffold/prepared objectives already
+// belong to acquisition_trials and must not be counted a second time.
+struct rs_local_trial_accounting {
+  uint64_t acquisition_trials{},refinement_candidates{},refinement_seed_evaluations{};
+  uint64_t joint_trials{},joint_ceiling{};
+};
 enum class rs_local_attempt_phase : uint8_t {
   none,source_verification,round_admission,selection_index,selection,member_binding,protection,
   context,preparation,seed_binding,search,model_copy,endpoint_binding,projection,merge,
@@ -152,6 +158,10 @@ class rs_local_domain {
       rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_budgets,
       const load_options&,rs_local_domain_metrics&,error&) noexcept;
   bool inspect_policy(rs_locus_trajectory_limits&,rs_local_experiment_geometry&,error&) const noexcept;
+  // No allocation, debit or mutation. Output is unchanged on failure; old
+  // archives without actual trial history return unsupported. The ceiling is
+  // the saved held acquisition/prepared ceiling, including continuation.
+  bool inspect_trials(rs_local_trial_accounting&,error&) const noexcept;
   // Explicit changed-domain scaffold acquisition. The PLAN must contain the
   // complete envelope; PRIMARY and requested genuine clades remain protected.
   // New scalar profile/tag is distinct from the older bounded PLAN profiles.

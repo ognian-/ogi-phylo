@@ -3650,6 +3650,7 @@ class workspace {
       rs_local_experiment_geometry&,error&) const noexcept;
   bool lookup_rs_local_domain(const char*,rs_local_domain_handle&,error&) const noexcept;
   bool inspect_rs_local_domain(rs_local_domain_handle,resident_rs_local_domain_report&,error&) const noexcept;
+  bool inspect_rs_local_domain_trials(rs_local_domain_handle,rs_local_trial_accounting&,error&) const noexcept;
   rs_local_spr_outcome advance_rs_local_domain(rs_local_domain_handle,uint64_t max_loci,
       resident_rs_local_domain_report&,error&,ogi::stop_token={}) noexcept;
   rs_scaffold_outcome query_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
