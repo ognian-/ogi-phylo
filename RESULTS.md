@@ -1,5 +1,30 @@
 # ogi-phylo campaign results
 
+<!-- C348-App380-progress:begin -->
+## C348 / App380 — Ordered source context and owned large-domain search
+
+Finished owned folds now initialize staged fresh large experiments while sharing immutable backing/provider leases. Eight role budgets account overlap and atomic replacement; failure preserves old ownership/history and empties the new handle. The consumer PB roundtrip retires. Actual full-pattern changed-domain acquisition and prepared descent improve whole TOTAL 59876→59863, UA 2; no timing or global-optimum claim follows.
+
+The accumulated checkpoint passes 43 distinct ASan and 43 nonrecovering UBSan parents (Core 4/C 15/App 16/native 8), with exact instrumentation/runtime/retention records. Full default capacity passes under the manual 1500-second bound; leaks are off and emitted assembly is uninstrumented. The final ten-campaign checkpoint still covers pre-midpoint scope. Actual failures remain preserved before narrow repairs; Source-informed old-fixture maintenance earns no independent feature credit.
+
+STARTMAT searches actual 600/610/343-member disjoint regions and a 1167-member prepared context on all 14966 patterns. Seven useful same-context advances grow the bank 2→8/revision 11; fresh original-mask and separately executed four-state checks verify 59863/UA 2, gap 164 to 59699. The new seven-word language closes at an all-pattern root bound equal to its verified upper bound, with zero prefix traversal. The repaired observer revalidates the same paid native attempt without rerunning it; early failed 922 P is carried separately once. Both fresh normal restores preserve the current query/history, retain usable owned output after retirement and drain all providers/processes. Final owner W 1794849990477/P 167463671538 is explicit. Completion credit follows the closing audit and actual ledger; no sixth scope is selected.
+
+[Campaign account](../ckit/CAMPAIGN-348.md), [technical audit](../ogi-phylo-results/campaign348-larch380.hdjt91hh/C348-technical-closing-audit.md), [final normal result](../ogi-phylo-results/campaign348-larch380.hdjt91hh/science380-normal-restore1/result.json), and [actual ledger](../ogi-phylo-results/ten344-state.json). Full C, complete RS/non-ML parity and release qualification remain unfinished. Local commits only; no push.
+<!-- C348-App380-progress:end -->
+
+<!-- C348-App380-selected:begin -->
+## C348 / App380 selected — Ordered C17 context and fresh RS domains
+
+Fifth substantial four-track scope follows the implemented, reviewed, verified and locally committed C347/App379 result. Actual batch credit is4/10. C now targets ordered line/presumed locations, invocation-correct intrinsics, immutable translation constants, owned intentional errors and one pragma/operator policy through the existing authored PP owner; native Driver consumers must use the broader real graph/C/MIR/hardware route. Mature Libogi byte/typed ownership, ranges and fallible construction support complete context/name/message/trace consolidation and the shared carrier handoff, with displaced copies/lifetime paths retired rather than a speculative API.
+
+Larch3 adds finished-owned-carrier initialization of a staged fresh experiment through the existing native/provider machinery. The delivery must actually search newly declared proper full-pattern301–1300 regions crossing former convenience boundaries, enrich/query/materialize/freshly verify and strictly adopt only real gains, then refresh/checkpoint/restore. A facade alone earns no campaign. New PLANs remain laminar closed clades; old2222-word pruning does not transfer. Actual grants, seeds and windows require later Root declarations; old physical history is retained once and the expired old window is never silently refilled.
+
+All four production outcomes need Source review, affected Release compilation and local Source-first commits before new independent Originals. Root owns global4 native jobs, serial profiles/CTest1 and drained science; authors do not build or run. The integrated accumulated ASan/nonrecovering UBSan checkpoint after actual five also covers this campaign's new ownership/bounds triggers, once on the final affected union, BEFORE fifth completion or sixth selection. The final ten checkpoint still covers pre-midpoint work. No historical full-conformance or unchanged-repository matrix is added.
+
+[Selected outcomes and public policies](../ogi-phylo-results/campaign348-larch380.hdjt91hh/selection.json); [verified predecessor](../ogi-phylo-results/campaign347-larch379.0zdawkpp/qualification.json); [actual ledger](../ogi-phylo-results/ten344-state.json). Native59699 attainment remains separate and unmet at59876/UA2/gap177. Full C/complete C17 PP, full RS/non-ML parity and release qualification remain unfinished. Preserve all user bytes; local commits only, no push.
+<!-- C348-App380-selected:end -->
+
+
 <!-- C347-App379-progress:begin -->
 ## C347 / App379 — Ordered preprocessing, stable edits and prepared cut scoring
 
