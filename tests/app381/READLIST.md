@@ -1,4 +1,4 @@
-# Acquisition readlist v2
+# Acquisition readlist v3
 
 Roots: `B=/home/ogi-agent/github`, `W=B/ogi-phylo-app376`,
 `E=B/ogi-phylo-results/campaign349-larch381.myksir2f`.
@@ -75,4 +75,21 @@ V2-only additions authorized explicitly by Root:
 No additional project source, implementation, compiled artifact, generated
 archive/data body, team/status metadata, build, probe, AST, import, scoring or
 helper execution was acquired or performed for v2.
+
+V3-only acquisitions:
+
+- Root's opaque message reporting test-only argument-dependent lookup
+  ambiguity at the author's own `states`/`score` calls. No failure receipt,
+  raw log, preserved source/archive body, installed canonical source or other
+  Original was read. The preservation receipt mentioned by Root was not even
+  hashed by this author.
+- The author's own frozen `E/original-App381-v2/` thirteen manifest members,
+  `MANIFEST.sha256` and `FROZEN.json`. A bounded whole-file text diff of own
+  v2/v3 `fixture.hpp` showed only eight inserted `app381::` qualifiers. No AST
+  or native tool was used. Other executable source members were copied byte
+  for byte and independently hashed.
+
+V1/v2 were preserved unchanged. V3 source, review records, index and seals
+were written only under `E/original-App381-v3/` using apply_patch. No current
+producer information or execution was acquired.
 

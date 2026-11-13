@@ -1,0 +1,20 @@
+{
+  "revision": "v2 to v3",
+  "scope": "Explicitly qualify own DP call sites to avoid argument-dependent lookup ambiguity",
+  "changed_executable_member": "fixture.hpp",
+  "before_sha256": "ce07aed1b44efc351a5781483ae1032059aa37b59715bb64974c7ab1868e0071",
+  "after_sha256": "250a45da912d31ae0e7e7a8f540ac3aaa7bf4e1448a94e4e49e54ff20e92cd27",
+  "inserted_prefix": "app381::",
+  "insertions": 8,
+  "qualified_states_calls": 3,
+  "qualified_score_calls": 5,
+  "source_lines": [21, 22, 27, 32, 58, 59, 62],
+  "explicit_h_score_preserved": true,
+  "assertions_equations_weights_inputs_preserved": true,
+  "other_executable_members_byte_identical_to_v2": [
+    "numerical.cpp", "resources.cpp", "workspace.cpp", "authored.cpp",
+    "malloc_fault.hpp", "malloc_fault.cpp", "proposed-CMake.cmake"
+  ],
+  "failure_information": "Root opaque test-only ADL message only; no receipt, log, archive or Source read",
+  "author_native_execution": false
+}

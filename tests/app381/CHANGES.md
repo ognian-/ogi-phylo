@@ -1,4 +1,22 @@
-# Narrow v2 revision
+# Narrow v3 revision
+
+Root reported a test-only v2 compile failure caused by argument-dependent
+lookup also finding CLOSED `app379::states` / `app379::score` through the
+publicly reused `h::data` argument. The author received only Root's opaque
+failure description and did not open the preserved receipt, log or archives.
+
+V3 inserts exactly eight `app381::` qualifiers in the author's own
+`fixture.hpp`: three `states` calls and five `score` calls. Explicit
+`h::score` remains unchanged as the closed independent cross-check. No
+assertion, equation, literal weight, input, limit, numerical/J expectation,
+resource path, tie/key law or oracle was weakened or otherwise changed.
+Every other executable source member and the CMake recipe is byte-identical
+to v2. `SOURCE-CHANGE.json` indexes the exact call sites and source hashes.
+
+The complete v1/v2 freezes remain unchanged. V3 is inert and uncompiled by
+the author, pending separate clean peer review before Root installation.
+
+## Retained v2 change account
 
 The public static Original review held v1 solely because it compared reported
 candidates/seeds without independently reading actual inclusive owner J after

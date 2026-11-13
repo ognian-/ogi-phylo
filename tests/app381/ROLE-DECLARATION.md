@@ -1,4 +1,4 @@
-# Original-author declaration v2
+# Original-author declaration v3
 
 Role: clean, Source-independent App381 original native/workspace/authored test
 author. Acquired the public policy and public headers/docs, then Root's exact
@@ -11,8 +11,10 @@ Gate mtime: `2026-11-13 19:27:57.286123372 +0200`.
 
 The original v1 authoring wrote only inside sibling `original-App381` and
 froze it with manifest `9afca085d0e5105546af4f30d4fb558314e46829884ab6ad94e60cee88536398`.
-This revision preserves v1 unchanged and writes only inside
-`/home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v2`.
+V2 was frozen separately with manifest
+`142c76eacd38c797d6721aaada9e4e83a8a8dc9b7ebf7a92a61238c9ead2529d`.
+This revision preserves v1/v2 unchanged and writes only inside
+`/home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v3`.
 No current producer source/private implementation/diff, Source peer review,
 selection body, Root LATEST, generated executable/object/source archive,
 scientific checkpoint/data or agent team/tree/list/status metadata was read.
@@ -37,5 +39,13 @@ the already authorized public prepared-J contract and CLOSED fresh large-kind2
 framing reader, and the author's own frozen v1 packet. Its narrow actual-J
 changes and literal output-name/reference-identity checks introduce no new
 producer-derived reference. No Source/private material or current Source peer
-review was acquired. V2 is still uncompiled and unexecuted.
+review was acquired. The author performed no compilation or execution.
+
+V3 used only the author's frozen v2 source, its seals and Root's opaque
+test-only ADL failure message. Root reported the initial v2 compilation failed;
+the author did not open the failure receipt, raw log, archives, producer source
+or other Original packet. The sole executable difference is eight explicit
+namespace qualifiers in our own `fixture.hpp` calls. `h::score` is preserved.
+All numerical/J/resource/oracle assertions, equations, weights and inputs are
+unchanged. V3 has not been compiled, probed or executed by the author.
 

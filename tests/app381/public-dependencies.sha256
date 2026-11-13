@@ -64,4 +64,7 @@ c18fe3bab1932854115d10b8c48f2a61dcc885709e31536291dbbc7f994fe102  /home/ogi-agen
 c8e77d80a817d3edb45af6813f0a923d80321c819fc06996c193c37cd29b5d48  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/App381-independent-Original-review.json
 9afca085d0e5105546af4f30d4fb558314e46829884ab6ad94e60cee88536398  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381/MANIFEST.sha256
 bc5e16a62a2345f0e9c98419d7b470b1c6c9fed460ee5eec2ac0075da9a2f8c0  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381/FROZEN.json
+# V3 immutable author-owned v2 seals. No failed-run receipt/log/archive read.
+142c76eacd38c797d6721aaada9e4e83a8a8dc9b7ebf7a92a61238c9ead2529d  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v2/MANIFEST.sha256
+04626f8833b34cf663feb70adbfed94128717ba04bcb3f635fdff10d0a8ed257  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v2/FROZEN.json
 
