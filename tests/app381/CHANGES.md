@@ -1,4 +1,49 @@
-# Narrow v3 revision
+# Narrow v4 revision
+
+Root's opaque v3 failure report was followed by public API diagnostics. The
+FIRST begin was refused with `first improving cut requires the explicitly
+continued large profile`. The newly routed public continued-refinement
+contract explicitly admits FIRST only there. The authored eight-argument
+`rs_local_prepare_first` syntax already matches that contract; its strict
+dispatch-count assertion is retained.
+
+FIRST fixtures now initialize a fresh large owner with saved local ceiling0,
+query its current owned bank to a verified no-adopt boundary, and explicitly
+perform the one-time0→12,672,320 continuation. The transaction's known actual
+J0, exact13 W, unchanged W/P limits, P spent, carrier objective and acquisition
+RNG are checked. FIRST then uses the proper continued profile; BEST and every
+resource fixture keep their prior fresh-large setup. The acceptance/quota-tail
+FIRST test uses the same legitimate native setup. Authored FIRST restores a
+separate zero-cap fixture and performs the public typed workspace query and
+transition before its unchanged FIRST command.
+
+Actual-J assertions and independent expected candidate/seed equations are
+unchanged. BEST still requires fresh outer tag2/epochv3/kind2. FIRST explicitly
+selects CLOSED continued framing and requires outer tag3/epochv4/kind3, the
+declared0→12,672,320 admission and13 W transaction. Both readers feed the same
+inclusive-J checks; FIRST additionally checks held prefix/policy summary cells.
+No live checkpoint, implicit refill, seed replay or numerical resumption was
+introduced. All original weights, masks, names, reference, topology/moves,
+tie/key/TOTAL/UA expectations and full-pattern candidate counts are retained.
+
+The workspace failure was an unsupported cross-time equality. Public
+FIRST-H diagnostics define `scratch_return_bytes` as the latest SPR-return
+sample after H retirement, while held provider current bytes are observed
+later, potentially after NNI or publication. Held role5 is publicly SCRATCH.
+V4 retains current≤peak≤limit and scratch-subset bounds, native entry/return
+sample≤native provider-lifetime peak≤the same provider's later peak, component
+accounting, and every direct resource/H cleanup, retirement and drain control.
+It removes only equality of the old sample and later current bytes. Root's
+diagnostic values are not hardcoded or treated as a pass.
+
+`resources.cpp`, fault wrappers and CMake recipe are byte-identical to v3.
+Changes are confined to FIRST admission/profile-aware J transport, the two
+FIRST native callers, authored FIRST setup and the workspace gauge assertion.
+No failure receipt/log/archive/ELF/Source/other Original was read. V1–v3 remain
+immutable; v4 is uncompiled and unexecuted by the author and needs clean review
+before Root installation. `SOURCE-CHANGE.json` indexes whole-file changes.
+
+## Retained v3 change account
 
 Root reported a test-only v2 compile failure caused by argument-dependent
 lookup also finding CLOSED `app379::states` / `app379::score` through the

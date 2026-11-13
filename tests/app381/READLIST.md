@@ -1,4 +1,4 @@
-# Acquisition readlist v3
+# Acquisition readlist v4
 
 Roots: `B=/home/ogi-agent/github`, `W=B/ogi-phylo-app376`,
 `E=B/ogi-phylo-results/campaign349-larch381.myksir2f`.
@@ -92,4 +92,30 @@ V3-only acquisitions:
 V1/v2 were preserved unchanged. V3 source, review records, index and seals
 were written only under `E/original-App381-v3/` using apply_patch. No current
 producer information or execution was acquired.
+
+V4-only acquisitions explicitly routed by Root:
+
+- Root's opaque report of v3 test failures and public diagnostics. FIRST's
+  public error was `first improving cut requires the explicitly continued
+  large profile`. Workspace's diagnostic located the old SPR-return sample
+  before later NNI completion; no diagnostic numeric value becomes an oracle.
+  Root's failure receipt, raw output, preserved archives/ELFs and current Source
+  were neither read nor hashed.
+- Exact newly authorized public
+  `W/docs/RS-CONTINUED-PREPARED-REFINEMENT.md`; SHA-256
+  `912b9d9032d0deb01e8a897bdd783810019a5b99c80ca4f9f204e20ced17a7ee`.
+- Re-read allowed public FIRST-H, prepared, large-profile and local-archive
+  role/gauge contracts; relevant public headers including
+  `W/include/ogi_phylo/rs_local_spr_search.hpp`, `rs_local_spr.hpp`,
+  `rs_locus_trajectory.hpp`, `rs_local_prepared_refinement.hpp`,
+  `rs_local_contributors.hpp`, `larch3_workspace.hpp` and
+  `larch3_rs_refinement.hpp`.
+- Re-read already authorized CLOSED `app378/fixture.hpp`, `app379/fixture.hpp`
+  and `app378/wire.hpp` for the documented explicit query/transition and
+  continued epochv4/kind3 framing. No helper was executed.
+- The author's own frozen v3 manifest members and seals, copied as text using
+  apply_patch. V1/v2/v3 are preserved unchanged.
+
+Only v4 files were written. No private help implementation, script/frontend
+source, Source review, agent metadata or additional evidence search was read.
 

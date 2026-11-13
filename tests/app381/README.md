@@ -1,4 +1,4 @@
-# App381 independent original packet v3
+# App381 independent original packet v4
 
 This is an inert, unexecuted original test packet for the public complete-cut
 prepared-SPR quantum. Root reviews, installs and runs it after this packet is
@@ -6,12 +6,15 @@ frozen. The author has neither compiled nor executed these programs.
 
 V2 preserves the complete v1 oracle set and addresses its static Original HOLD
 with direct serialized **actual inclusive owner J** checks. See `CHANGES.md`.
-The immutable v1/v2 packets remain in siblings `original-App381/` and
-`original-App381-v2/`. V3 only qualifies eight calls to our own DP functions
-as `app381::states` / `app381::score`, preventing argument-dependent lookup
-from also finding CLOSED `app379` helpers through `h::data`. No assertion,
-equation, observation, weight or input changed. Every executable member other
-than `fixture.hpp` is byte-identical to v2. See `SOURCE-CHANGE.json`.
+The immutable v1/v2/v3 packets remain in their sibling directories. V3's eight
+explicit own-DP qualifiers are retained. V4 corrects FIRST's fixture admission
+to its documented continued-large profile: a verified current-bank query and
+one explicit0→12,672,320 trial-ceiling transition, with known actual J0 and no
+W/P/RNG reset. BEST remains fresh large. The matching closed archive reader is
+selected explicitly for each profile. Workspace checks distinguish a historical
+post-H SPR-return sample from later current provider storage. Scientific data,
+manual expected counts, J equations, resource controls and output oracles are
+retained. See `CHANGES.md` and `SOURCE-CHANGE.json`.
 
 Install these files unchanged as `W/tests/app381/`, retaining the explicitly
 authorized closed helper closure under `W/tests/`. Review the inert
@@ -59,10 +62,12 @@ covers the whole enumerated neighborhood. Canonical endpoint and published
 language keys are compared exactly across schedules, independently rescoring
 each actual whole output from original masks.
 
-The fresh large-kind2 framing reader independently reads refinement base
+The fresh large-kind2 reader for BEST and continued epochv4/kind3 reader for
+FIRST independently read refinement base
 cell3 (`A+prepared candidates+seeds`), old one-shot candidate/seed cells36/91,
 and prepared aggregate cells108/109. Baseline A/O/P are explicitly zero in
-these fresh fixtures. Final actual J must equal the actual baseline plus the
+these acquisition-free fixtures. FIRST's explicit transition starts at actual
+J0 and does not charge a seed or candidate. Final actual J must equal the actual baseline plus the
 independently enumerated complete candidate count and one seed, once. BEST
 mixed tails start only after two positive same-neighborhood resumes. A second
 hard-trial case admits three independently counted complete positive cuts and
@@ -70,6 +75,14 @@ one target in the next cut before a terminal stop, refuses replay and checks
 the actual serialized debit. Workspace checkpoint/restore/resave and authored
 FIRST/BEST controls have the same direct debit checks. Open checkpoint fencing
 is preserved; no live numerical archive is introduced.
+
+Held role5 is SCRATCH. Its current/peak/limit and scratch-subset bounds remain
+checked. The embedded SPR entry/return samples stay below its observed lifetime
+peak, which stays below the same provider's later peak. Return is sampled after
+H retirement; later NNI/publication may change current bytes. Exact equality
+between those different-time samples is not a public contract. All direct
+resource cleanup, source/owner/output retirement and final provider drains
+remain checked.
 
 Every actual output also checks all304 literal name byte strings and the
 original reference identity, supplementing masks, class weights and keys.

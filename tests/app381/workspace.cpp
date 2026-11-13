@@ -2,7 +2,11 @@
 namespace t=app381;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
 namespace {
 void drain(workspace& w){workspace_snapshot s{};error e{};A381(w.list_objects(s,e)&&!s.has_local_domain&&!s.graph_count&&!s.fold_count&&!s.private_owned_bytes&&!s.private_reserved_bytes);}
-void roles(const resident_rs_local_prepared_report& r){for(const auto& b:r.common.budgets)A381(b.current_bytes<=b.peak_bytes&&b.peak_bytes<=b.limit_bytes);A381(r.common.budgets[5].current_bytes==r.prepared.spr.scratch_return_bytes||!r.prepared.spr.attempted);t::accounting(r.prepared);}
+void roles(const resident_rs_local_prepared_report& r){for(const auto& b:r.common.budgets)A381(b.current_bytes<=b.peak_bytes&&b.peak_bytes<=b.limit_bytes&&b.scratch_peak_bytes<=b.peak_bytes);
+ // Role5 is held SCRATCH. Native return bytes sample the latest SPR return,
+ // after H retirement; later NNI/publication can change current storage.
+ // Its lifetime peak remains bounded by the same provider's later peak.
+ if(r.prepared.spr.attempted)A381(r.prepared.spr.scratch_entry_bytes<=r.prepared.spr.scratch_peak_bytes&&r.prepared.spr.scratch_return_bytes<=r.prepared.spr.scratch_peak_bytes&&r.prepared.spr.scratch_peak_bytes<=r.common.budgets[5].peak_bytes);t::accounting(r.prepared);}
 void run(const char* directory){char initial[1024]{},closed[1024]{},open[1024]{};t::h::path(initial,directory,"App381-workspace-initial.l3");t::h::path(closed,directory,"App381-workspace-closed.l3");t::h::path(open,directory,"App381-workspace-open-refused.l3");unsigned group{};t::h::data input{};uint64_t original_score{};t::oracle manual{};
  {t::fixture f{};group=f.group;input=f.input;manual=t::enumerate(f);original_score=t::inspect(f.owner).score;t::save(f,initial);} // every source wrapper/provider retires here
  const auto actual_base=t::joint_file(initial,{});const auto expected_candidates=2*manual.nni+manual.count;

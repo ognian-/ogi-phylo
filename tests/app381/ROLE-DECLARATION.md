@@ -1,4 +1,4 @@
-# Original-author declaration v3
+# Original-author declaration v4
 
 Role: clean, Source-independent App381 original native/workspace/authored test
 author. Acquired the public policy and public headers/docs, then Root's exact
@@ -13,8 +13,10 @@ The original v1 authoring wrote only inside sibling `original-App381` and
 froze it with manifest `9afca085d0e5105546af4f30d4fb558314e46829884ab6ad94e60cee88536398`.
 V2 was frozen separately with manifest
 `142c76eacd38c797d6721aaada9e4e83a8a8dc9b7ebf7a92a61238c9ead2529d`.
-This revision preserves v1/v2 unchanged and writes only inside
-`/home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v3`.
+V3 was frozen with manifest
+`89ef6997dbc1bb02e603656ae4de66744c5d0bd7ac6e47e687d8c9b390d13818`.
+This revision preserves v1/v2/v3 unchanged and writes only inside
+`/home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v4`.
 No current producer source/private implementation/diff, Source peer review,
 selection body, Root LATEST, generated executable/object/source archive,
 scientific checkpoint/data or agent team/tree/list/status metadata was read.
@@ -48,4 +50,14 @@ or other Original packet. The sole executable difference is eight explicit
 namespace qualifiers in our own `fixture.hpp` calls. `h::score` is preserved.
 All numerical/J/resource/oracle assertions, equations, weights and inputs are
 unchanged. V3 has not been compiled, probed or executed by the author.
+
+V4 received Root's opaque v3 runtime-failure summary and separately obtained
+public API diagnostics. The exact public FIRST refusal named the explicitly
+continued-large profile. Root authorized and the author read the public
+`RS-CONTINUED-PREPARED-REFINEMENT.md`; the fixture repair follows that contract.
+Workspace diagnostics confirmed only the different sampling times, and their
+numeric values are not used as expected results. No preserved failure receipt,
+raw log, archive, ELF, producer source or other current Original was read.
+The author performed no build, probe, AST, import, execution, scoring, commit or
+canonical edit. V4 remains inert pending separate clean peer review.
 

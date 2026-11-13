@@ -3,7 +3,7 @@ namespace t=app381;using namespace ogi_phylo;
 namespace {
 struct result{rs_local_prepared_metrics numerical{},published{};t::values language{};t::key final{};};
 result run(rs_local_prepared_spr_policy policy,unsigned schedule,bool invariant=false,bool neutral=false,bool deep=false){
- t::fixture f{invariant,neutral,deep};const auto manual=t::enumerate(f);const auto actual_base=t::joint_checkpoint(f,{});const auto before=t::inspect(f.owner);const auto opened=t::begin(f,policy);const auto context_work=opened.context.work,preparation_work=opened.preparation_work;f.retire();
+ t::fixture f{invariant,neutral,deep,12672320,policy==rs_local_prepared_spr_policy::first_improving_cut};const auto manual=t::enumerate(f);const auto actual_base=t::joint_checkpoint(f,{});const auto before=t::inspect(f.owner);const auto opened=t::begin(f,policy);const auto context_work=opened.context.work,preparation_work=opened.preparation_work;f.retire();
  auto m=opened;uint64_t positives{},pending_returns{},calls{};bool saw_spr_to_nni=false,tail_exercised=false;
  while(!m.completed&&!t::terminal(m)&&calls++<1024){const auto old=m;uint64_t cuts{},neighborhoods=1;bool scalar=false;
   switch(schedule){case 0:scalar=true;neighborhoods=3;break;case 1:cuts=0;neighborhoods=3;break;case 2:cuts=1;break;case 3:cuts=(calls%3)+1;break;case 4:cuts=1;if(positives>=2||tail_exercised){cuts=0;scalar=true;tail_exercised=true;}break;default:cuts=2;neighborhoods=2;if(positives>=2||tail_exercised){cuts=0;tail_exercised=true;}break;}
@@ -38,7 +38,7 @@ void captured_cap(){t::fixture f{true};t::begin(f,rs_local_prepared_spr_policy::
  for(unsigned n=0;!m.completed&&n<1024;++n){const auto old=m;m=t::step(f,1,1);A381(m.start[0].spr_attempted==1&&m.start[0].nni_attempted==1&&m.seed_evaluations==1);if(old.spr.pending&&m.spr.candidates_scored>old.spr.candidates_scored&&m.spr.cuts_completed>old.spr.cuts_completed)++positives;}
  A381(m.completed&&positives>=2&&m.start[0].spr_completed==1&&m.start[0].spr_plateau&&!m.spr.pending);t::publish(f);
 }
-void acceptance_spends_quota(){t::fixture f{};rs_local_prepared_start current{};auto policy=t::limits(rs_local_prepared_spr_policy::first_improving_cut,6);policy.max_spr_escapes=2;rs_local_prepared_metrics m{};error e{};A381(f.owner.begin_prepared_refinement(t::basis(f.owner),t::base::port(f.owner,f.part),&current,1,policy,m,e));bool accepted=false,second=false;
+void acceptance_spends_quota(){t::fixture f{false,false,false,12672320,true};rs_local_prepared_start current{};auto policy=t::limits(rs_local_prepared_spr_policy::first_improving_cut,6);policy.max_spr_escapes=2;rs_local_prepared_metrics m{};error e{};A381(f.owner.begin_prepared_refinement(t::basis(f.owner),t::base::port(f.owner,f.part),&current,1,policy,m,e));bool accepted=false,second=false;
  for(unsigned n=0;!m.completed&&n<1024;++n){const auto old=m;m=t::step(f,6,1);A381(m.spr.cuts_completed-old.spr.cuts_completed<=1);A381(m.seed_evaluations==1);if(m.accepted_spr>old.accepted_spr)accepted=true;if(accepted&&m.spr.neighborhood==2){second=true;A381(m.start[0].spr_attempted==2);}}
  A381(accepted&&second&&m.completed&&m.accepted_spr==1&&m.start[0].spr_plateau);t::publish(f);
 }

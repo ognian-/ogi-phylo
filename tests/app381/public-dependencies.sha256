@@ -67,4 +67,9 @@ bc5e16a62a2345f0e9c98419d7b470b1c6c9fed460ee5eec2ac0075da9a2f8c0  /home/ogi-agen
 # V3 immutable author-owned v2 seals. No failed-run receipt/log/archive read.
 142c76eacd38c797d6721aaada9e4e83a8a8dc9b7ebf7a92a61238c9ead2529d  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v2/MANIFEST.sha256
 04626f8833b34cf663feb70adbfed94128717ba04bcb3f635fdff10d0a8ed257  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v2/FROZEN.json
+# V4 newly routed public FIRST contract/header and immutable v3 seals.
+912b9d9032d0deb01e8a897bdd783810019a5b99c80ca4f9f204e20ced17a7ee  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTINUED-PREPARED-REFINEMENT.md
+a808009eb57607234481f32742bb750a62772a5cf92e27a4d17a37a7b3b38577  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_spr_search.hpp
+89ef6997dbc1bb02e603656ae4de66744c5d0bd7ac6e47e687d8c9b390d13818  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v3/MANIFEST.sha256
+943f5fcbfe8c1b325d57e3a27d4b42c368269cb39f6cd4e414f8dab9aab9056d  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v3/FROZEN.json
 
