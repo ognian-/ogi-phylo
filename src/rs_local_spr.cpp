@@ -8,6 +8,7 @@
 #include "rs_local_spr_execution_internal.hpp"
 #include "rs_local_endpoint_context_internal.hpp"
 #include "rs_local_endpoint_decode_internal.hpp"
+#include "rs_local_endpoint_graft_internal.hpp"
 #include "rs_local_spr_search_internal.hpp"
 #include "rs_local_contributor_search.hpp"
 #include "rs_local_refinement_search_internal.hpp"
@@ -1143,36 +1144,12 @@ bool rs_local_spr::emit_local(const state& s,const rs_context_detail::fixed_tree
     const rs_materialize_detail::tree& local,rs_fold& selected,const load_options& output,
     rs_context_limits limits,uint64_t& work_count,bool& cancelled,rs_joint_metrics& emitted,error& err) noexcept {
   const auto* source=s.context.carrier_view(err);if(!source)return false;
-  meter work{limits,work_count,cancelled,err};
     rs_materialize_detail::tree whole_selected{*s.scratch};
-    struct queued {uint64_t id{};bool local{};};buffer<queued> queue{*s.scratch,true};
     return [&]() noexcept {
       if(whole.nodes.size()!=source->node_count()||local.nodes.empty())
         return fail(err,errc::invalid_graph,0,"RS local endpoint splice source geometry differs");
-      if(!queue.push({0,false},err))return false;
-      s.scratch->note_copy(sizeof(queued));
-      uint64_t replacements{};
-      for(size_t id=0;id<queue.size();++id){
-        if(!work.take())return false;
-        auto current=queue[id];
-        if(!current.local&&whole.nodes[size_t(current.id)].source==s.metrics.anchor_cut){current={0,true};++replacements;}
-        rs_materialize_detail::node node{};node.children_begin=whole_selected.children.size();
-        node.logical_leaf=current.local?local.nodes[size_t(current.id)].logical_leaf:whole.nodes[size_t(current.id)].logical_leaf;
-        const auto child_count=current.local?local.nodes[size_t(current.id)].child_count:whole.nodes[size_t(current.id)].child_count;
-        const auto children_begin=current.local?local.nodes[size_t(current.id)].children_begin:whole.nodes[size_t(current.id)].children_begin;
-        for(uint64_t c=0;c<child_count;++c){
-          if(!work.take())return false;
-          const auto child=current.local?local.children[size_t(children_begin+c)]:whole.children[size_t(children_begin+c)];
-          if(queue.size()>=whole.nodes.size())return fail(err,errc::invalid_graph,id,"RS local SPR whole splice exceeds carrier");
-          const auto next=queue.size();
-          if(!queue.push({child,current.local},err)||!whole_selected.children.push(next,err))return false;
-          s.scratch->note_copy(sizeof(queued)+sizeof(uint64_t));
-        }
-        node.child_count=child_count;if(!whole_selected.nodes.push(node,err))return false;
-        s.scratch->note_copy(sizeof(node));
-      }
-      if(replacements!=1||whole_selected.nodes.size()!=whole.nodes.size())
-        return fail(err,errc::invalid_graph,replacements,"RS local SPR whole splice did not replace exactly one local clade");
+      if(!rs_local_endpoint_detail::graft(whole,local,s.metrics.anchor_cut,whole_selected,*s.scratch,
+          limits,work_count,cancelled,err))return false;
       rs_envelope_limits emission{.work=limits.work,.max_classes=limits.max_classes,
         .tile_classes=limits.tile_classes,.cancellation=limits.cancellation,.retain_rows=false};
       rs_envelope_detail::meter emit_work{emission,work_count,cancelled,err};

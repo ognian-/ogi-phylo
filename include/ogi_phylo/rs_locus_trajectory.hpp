@@ -4,7 +4,7 @@
 namespace ogi_phylo {
 enum class rs_locus_search_domain : uint8_t { child_slot,whole_locus };
 enum class rs_locus_endpoint_storage : uint8_t { eager_whole,owned_local };
-enum class rs_locus_experiment_kind : uint8_t { legacy=0,moderate=1,large=2,continued_large=3 };
+enum class rs_locus_experiment_kind : uint8_t { legacy=0,moderate=1,large=2,continued_large=3,scaffold=4 };
 struct rs_whole_locus_policy {
   uint64_t min_leaves{13},max_leaves{100},retain_per_locus{2};
 };

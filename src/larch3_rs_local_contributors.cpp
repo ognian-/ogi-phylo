@@ -224,11 +224,23 @@ bool workspace::begin_rs_local_experiment_from_fold_preorder(const char* name,rs
   return begin_rs_local_experiment_from_fold_impl(name,source,nullptr,plan,plan_count,band,primary_cut,seed,
     policy,allowances,result,report,err);
 }
+bool workspace::begin_rs_local_scaffold_experiment(const char* name,rs_fold_handle source,
+    rs_scaffold_nni_spec spec,const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,
+    uint64_t primary_cut,uint64_t seed,rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,
+    rs_scaffold_nni_limits limits,rs_local_domain_handle& result,resident_rs_local_scaffold_report& report,
+    error& err) noexcept {
+  report={};policy.experiment=rs_locus_experiment_kind::scaffold;
+  const bool begun=begin_rs_local_experiment_from_fold_impl(name,source,plan,nullptr,plan_count,band,primary_cut,seed,
+    policy,allowances,result,report.common,err,&spec,&limits,&report.scaffold);
+  report.scaffold.published=report.common.published;
+  return begun;
+}
 bool workspace::begin_rs_local_experiment_from_fold_impl(const char* name,rs_fold_handle source,
     const rs_conditional_port_spec* plan,const detail::conditional_preorder_spec* preorder_plan,size_t plan_count,
     rs_chart_band band,uint64_t primary_cut,uint64_t seed,rs_locus_trajectory_limits policy,
     rs_local_domain_allowances allowances,rs_local_domain_handle& result,resident_rs_local_domain_report& report,
-    error& err) noexcept {
+    error& err,const rs_scaffold_nni_spec* scaffold_spec,const rs_scaffold_nni_limits* scaffold_limits,
+    rs_local_scaffold_metrics* scaffold_report) noexcept {
   report={};result={};err={};report.source=source;report.experiment_from_fold=true;report.domain.allowances=allowances;
   timer elapsed{report.total_ns};reclaim_rs_budgets();
   const auto entry_work=allowances.work_spent;
@@ -253,7 +265,7 @@ bool workspace::begin_rs_local_experiment_from_fold_impl(const char* name,rs_fol
   if(policy.whole.max_leaves>options_.max_search_leaves)policy.whole.max_leaves=options_.max_search_leaves;
   rs_local_experiment_geometry geometry{};
   if(!rs_local_contributor_detail::policy_geometry(policy,geometry,err))return false;
-  if(policy.experiment==rs_locus_experiment_kind::large&&
+  if(!scaffold_spec&&policy.experiment==rs_locus_experiment_kind::large&&
      (band.min_leaves<101||band.min_leaves>band.max_leaves||band.max_leaves>1300))
     return fail(err,errc::invalid_graph,0,"large experiment PLAN band must stay within101..1300");
   if(carrier->node_count()>policy.search.local.max_nodes||
@@ -329,7 +341,17 @@ bool workspace::begin_rs_local_experiment_from_fold_impl(const char* name,rs_fol
     const load_options output{.memory=owned.primary,.storage=options_.storage,.workers=1,
       .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
     rs_local_domain_metrics initialized{};
-    const bool converted=rs_local_domain_access::initialize_experiment(staged->value,pinned,selected,plan_count,band,
+    bool converted{};
+    if(scaffold_spec){
+      auto remaining_policy=policy;auto limits=*scaffold_limits;
+      const auto remaining=kernel.work.max_work-prefix;
+      remaining_policy.search.local.kernel.work.max_work=remaining;
+      clamp_kernel(limits.kernel,options_);
+      if(limits.kernel.work.max_work>remaining)limits.kernel.work.max_work=remaining;
+      converted=staged->value.initialize_scaffold_experiment(pinned,*scaffold_spec,selected,plan_count,band,
+        primary_cut,seed,remaining_policy,allowances,owned,output,limits,*scaffold_report,err);
+      initialized=scaffold_report->domain;
+    }else converted=rs_local_domain_access::initialize_experiment(staged->value,pinned,selected,plan_count,band,
       primary_cut,nullptr,0,seed,policy,allowances,owned,output,initialized,err,entry_work,kernel.work.max_work);
     if(!initialized.allowances.work_limit&&initialized.work==0)initialized.allowances=allowances;
     report.domain=initialized;

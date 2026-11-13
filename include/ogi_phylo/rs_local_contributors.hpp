@@ -69,6 +69,7 @@ struct rs_local_refinement_seed;struct rs_local_refinement_limits;struct rs_loca
 struct rs_local_refinement_summary;struct rs_local_fork_request;struct rs_local_fork_metrics;
 struct rs_local_prepared_start;struct rs_local_prepared_limits;struct rs_local_prepared_metrics;
 struct rs_local_prepared_quantum;
+struct rs_scaffold_nni_spec;struct rs_scaffold_nni_limits;struct rs_local_scaffold_metrics;
 enum class rs_local_refinement_outcome : uint8_t;
 // Process-local guard, valid only within this native owner's C++ lifetime.
 // It is neither a version pin nor saved query authority.
@@ -151,6 +152,13 @@ class rs_local_domain {
       rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_budgets,
       const load_options&,rs_local_domain_metrics&,error&) noexcept;
   bool inspect_policy(rs_locus_trajectory_limits&,rs_local_experiment_geometry&,error&) const noexcept;
+  // Explicit changed-domain scaffold acquisition. The PLAN must contain the
+  // complete envelope; PRIMARY and requested genuine clades remain protected.
+  // New scalar profile/tag is distinct from the older bounded PLAN profiles.
+  bool initialize_scaffold_experiment(const rs_fold&,rs_scaffold_nni_spec,
+      const rs_conditional_port_spec*,size_t,rs_chart_band,uint64_t primary,uint64_t seed,
+      rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_budgets,
+      const load_options&,rs_scaffold_nni_limits,rs_local_scaffold_metrics&,error&) noexcept;
   // A bounded completed-locus prefix. Each committed boundary passes distinct
   // fresh round/final whole gates before publication. A failed later attempt
   // leaves that prior committed frontier usable and charges its actual work.

@@ -7,6 +7,7 @@
 
 namespace ogi_phylo {
 namespace rs_locus_trajectory_detail {struct access;}
+struct rs_local_scaffold_access;
 namespace rs_checkpoint_detail {struct access;struct source_objective;}
 namespace rs_local_spr_session_detail {struct access;}
 namespace rs_chart_session_detail {struct core;struct batch;}
@@ -236,6 +237,7 @@ struct rs_joint_metrics {
 // successful initialization. The private budget outlives this owner and scores
 // are serial operations on that budget.
 class rs_fold {
+  friend struct rs_local_scaffold_access;
   friend struct rs_locus_trajectory_detail::access;
   friend struct rs_checkpoint_detail::access;
   friend struct rs_local_spr_session_detail::access;

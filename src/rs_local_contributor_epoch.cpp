@@ -4,7 +4,7 @@
 namespace ogi_phylo::rs_local_contributor_detail {
 namespace {
 constexpr uint64_t maximum_loci=16;
-constexpr uint64_t epoch_version=1,moderate_epoch_version=2,large_epoch_version=3,continued_epoch_version=4,fixed_header_words=35;
+constexpr uint64_t epoch_version=1,moderate_epoch_version=2,large_epoch_version=3,continued_epoch_version=4,scaffold_epoch_version=5,fixed_header_words=35;
 constexpr uint64_t allocation_header_bytes=2*sizeof(uint64_t);
 
 bool add(uint64_t& destination,uint64_t amount,error& err) noexcept {
@@ -314,7 +314,8 @@ bool validate_epoch(const epoch& value,uint64_t original_leaves,rs_context_limit
   for(size_t p=0;p<value.part_keys.size();++p){const auto span=value.part_keys[p];ogi::span<const uint64_t> members{};
     if(!work.take()||value.part_roles[p]>uint8_t(rs_conditional_port_role::optional)||
        span.first!=part_end||span.count<2||span.count>=original_leaves||
-       (experiment_profile(value.policy.experiment).large&&(span.count<101||span.count>1300))||
+       (experiment_profile(value.policy.experiment).large&&value.policy.experiment!=rs_locus_experiment_kind::scaffold&&
+         (span.count<101||span.count>1300))||
        !view(value.part_members,span,members,err))
       return err.code!=errc::none?false:fail(err,errc::invalid_graph,p,"local epoch initial part span is invalid");
     if(!members_valid(members,original_leaves,work)||!checked_add(part_end,span.count,part_end))
@@ -383,7 +384,9 @@ bool validate_epoch_model(const values& model,const epoch& cursor,rs_context_lim
   if(!model.leaves||model.leaves!=cursor.original_leaves||!model.sites||!model.classes||model.classes>model.sites||
      cursor.part_roles.size()!=cursor.part_keys.size()||
      model.ports.size()>cursor.part_keys.size()||
-     (experiment_profile(cursor.policy.experiment).large&&
+     (cursor.policy.experiment==rs_locus_experiment_kind::scaffold&&
+       (model.band.min_leaves<2||model.band.min_leaves>model.band.max_leaves||model.band.max_leaves>=model.leaves))||
+     (experiment_profile(cursor.policy.experiment).large&&cursor.policy.experiment!=rs_locus_experiment_kind::scaffold&&
        (model.band.min_leaves<101||model.band.min_leaves>model.band.max_leaves||model.band.max_leaves>1300)))
     return fail(err,errc::invalid_graph,0,"local epoch/model dimensions or PLAN counts differ");
   size_t initial{};
@@ -492,7 +495,7 @@ bool configuration(stream& io,header& h) noexcept {
   auto domain=uint64_t(h.policy.domain),storage=uint64_t(h.policy.endpoint_storage);
   uint64_t workers=h.policy.search.local.workers;
   if(!io.number(h.version))return false;
-  if(h.version!=epoch_version&&h.version!=moderate_epoch_version&&h.version!=large_epoch_version&&h.version!=continued_epoch_version)
+  if(h.version!=epoch_version&&h.version!=moderate_epoch_version&&h.version!=large_epoch_version&&h.version!=continued_epoch_version&&h.version!=scaffold_epoch_version)
     return fail(io.err,errc::malformed,0,"local epoch payload version is unsupported");
   uint64_t* prefix[]{&h.leaves,&h.W.limit,&h.W.spent,&h.P.limit,&h.P.spent,&h.initial_rng,
     &h.next_rng,&h.moves,&h.starts,&h.adoptions,&h.policy.max_loci,&domain,&storage,
@@ -508,7 +511,7 @@ bool configuration(stream& io,header& h) noexcept {
   if(h.version!=epoch_version){
     uint64_t kind=uint64_t(h.policy.experiment),batch=h.policy.search.local.cut_batch;
     if(!io.extent(2)||!io.number(kind)||!io.number(batch))return false;
-    if(kind>uint64_t(rs_locus_experiment_kind::continued_large)||
+    if(kind>uint64_t(rs_locus_experiment_kind::scaffold)||
        experiment_profile(rs_locus_experiment_kind(kind)).epoch_version!=h.version||!batch||batch>8)
       return fail(io.err,errc::malformed,0,"local epoch kind or batch is invalid");
     h.policy.experiment=rs_locus_experiment_kind(kind);h.policy.search.local.cut_batch=uint32_t(batch);

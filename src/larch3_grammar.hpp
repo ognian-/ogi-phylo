@@ -119,10 +119,10 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_experiment,rs_local_domain_fork,rs_local_domain_refine,rs_local_domain_refine_status,
   rs_local_prepare,rs_local_refine_next,rs_local_refine_publish,rs_local_refine_discard,rs_local_refine_prepared_status,
   rs_local_domain_large_experiment,rs_local_domain_continue,rs_local_prepare_first,
-  rs_local_domain_large_experiment_from_fold,rs_local_refine_next_cuts };
+  rs_local_domain_large_experiment_from_fold,rs_local_refine_next_cuts,rs_local_domain_scaffold };
 inline constexpr bool local_experiment_query(object_query q) noexcept {
   return q==object_query::rs_local_domain_experiment||q==object_query::rs_local_domain_large_experiment||
-    q==object_query::rs_local_domain_large_experiment_from_fold;
+    q==object_query::rs_local_domain_large_experiment_from_fold||q==object_query::rs_local_domain_scaffold;
 }
 inline constexpr bool local_continued_query(object_query q) noexcept {
   return q==object_query::rs_local_domain_continue||q==object_query::rs_local_prepare_first||

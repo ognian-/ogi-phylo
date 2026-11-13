@@ -332,7 +332,8 @@ template<class State> header describe(const State& value,const rs_checkpoint_met
 }
 bool header_valid(const header& h,journal& work) noexcept {
   const auto profile=local::experiment_profile(h.policy==1?rs_locus_experiment_kind::legacy:
-    h.policy==2?rs_locus_experiment_kind::large:h.policy==3?rs_locus_experiment_kind::continued_large:rs_locus_experiment_kind(255));
+    h.policy==2?rs_locus_experiment_kind::large:h.policy==3?rs_locus_experiment_kind::continued_large:
+    h.policy==4?rs_locus_experiment_kind::scaffold:rs_locus_experiment_kind(255));
   const auto cumulative_ceiling=profile.cumulative_work;
   if(!supported_version(h.version)||!cumulative_ceiling||(profile.large&&h.version!=refinement_version)||
      h.sections!=sections_for(h.version)||h.normalization>uint64_t(rs_normalization::explicit_binary)||

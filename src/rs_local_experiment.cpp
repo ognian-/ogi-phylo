@@ -9,6 +9,7 @@ experiment_profile_limits experiment_profile(rs_locus_experiment_kind kind) noex
     case rs_locus_experiment_kind::moderate:return {experiment_work_ceiling,experiment_trial_ceiling,true,true,false,true,1,2};
     case rs_locus_experiment_kind::large:return {2000000000000ULL,experiment_trial_ceiling,true,true,true,true,2,3};
     case rs_locus_experiment_kind::continued_large:return {2000000000000ULL,continued_trial_ceiling,true,true,true,false,3,4};
+    case rs_locus_experiment_kind::scaffold:return {2000000000000ULL,experiment_trial_ceiling,true,true,true,true,4,5};
   }
   return {};
 }
@@ -129,9 +130,11 @@ bool rs_local_domain::initialize_experiment_selected(const rs_fold& carrier,cons
   if(!carrier.usable()||!anchor||!anchor->clade.count||anchor->clade.count>=carrier.observations().leaf_count()||
      (!protected_cuts&&protected_count))
     return fail(err,errc::invalid_graph,primary,"new experiment needs an explicit proper primary and valid protection");
-  if(policy.experiment==rs_locus_experiment_kind::large){
-    if(band.min_leaves<101||band.min_leaves>band.max_leaves||band.max_leaves>1300)
-      return fail(err,errc::invalid_graph,0,"large experiment PLAN band must stay within101..1300");
+  if(rs_local_contributor_detail::experiment_profile(policy.experiment).large){
+    const bool scaffold=policy.experiment==rs_locus_experiment_kind::scaffold;
+    if(band.min_leaves<(scaffold?2u:101u)||band.min_leaves>band.max_leaves||
+       band.max_leaves>(scaffold?carrier.observations().leaf_count()-1:1300))
+      return fail(err,errc::invalid_graph,0,"experiment PLAN band exceeds its declared profile geometry");
     if(carrier.node_count()>policy.search.local.max_nodes||carrier.observations().class_count()>policy.search.local.kernel.max_classes)
       return fail(err,errc::resource_limit,carrier.node_count(),"large experiment carrier exceeds held source-node or class policy");
   }

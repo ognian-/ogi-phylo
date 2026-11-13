@@ -496,10 +496,16 @@ constexpr predicate local_fold_experiment_matches[]{
   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_large_experiment_from_fold)},
   {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0},{0,4,__UINT64_MAX__,0}
 };
+constexpr predicate local_scaffold_experiment_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},
+  {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_scaffold)},
+  {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0},{0,4,__UINT64_MAX__,0}
+};
 constexpr clause local_experiment_clauses[]{
   {local_experiment_matches,4,0,0,{},false,true,0},{local_large_experiment_matches,4,0,0,{},false,true,0},
-  {local_fold_experiment_matches,5,0,0,{},false,true,0}};
-constexpr semantic_description local_experiment_meaning{inputs,2,local_experiment_clauses,3,command_key,ckit::fact_domain::semantic};
+  {local_fold_experiment_matches,5,0,0,{},false,true,0},
+  {local_scaffold_experiment_matches,5,0,0,{},false,true,0}};
+constexpr semantic_description local_experiment_meaning{inputs,2,local_experiment_clauses,4,command_key,ckit::fact_domain::semantic};
 static_assert(8<=max_alternatives);
 constexpr predicate rs_scaffold_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_scaffold_bounds)},
@@ -1651,7 +1657,8 @@ const char* local_domain_number_error(object_query query,size_t source_order,uin
     if(source_order==3&&value>3)return "RS local refinement SPR_ESCAPES must be0..3";
     if(source_order==4&&(!value||value>maximum_work))return "RS local refinement WORK must be1..600000000000";
   }
-  if(query==object_query::rs_local_domain_large_experiment||query==object_query::rs_local_domain_large_experiment_from_fold){
+  if(query==object_query::rs_local_domain_large_experiment||query==object_query::rs_local_domain_large_experiment_from_fold||
+      query==object_query::rs_local_domain_scaffold){
     constexpr uint64_t maximum_large=2000000000000ULL;
     if(source_order==2&&(!value||value>16))return "RS large experiment LOCI must be1..16";
     if((source_order==3||source_order==4)&&(!value||value>maximum_large))return "RS large experiment W/P_LIMIT must be1..2000000000000";

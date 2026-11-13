@@ -13,6 +13,7 @@
 #include <ogi_phylo/rs_local_spr_search.hpp>
 #include <ogi_phylo/rs_local_spr_session.hpp>
 #include <ogi_phylo/rs_local_contributors.hpp>
+#include <ogi_phylo/rs_local_scaffold_domain.hpp>
 #include <ogi_phylo/rs_locus_trajectory.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
@@ -279,6 +280,9 @@ struct resident_rs_local_query_report {
   resident_rs_local_domain_report common{};rs_local_query_metrics query{};
   // QUERY.secondary is the actual synchronous provider funded by the empty
   // CONTEXT reservation. It is observed separately, not an added reservation.
+};
+struct resident_rs_local_scaffold_report {
+  resident_rs_local_domain_report common{};rs_local_scaffold_metrics scaffold{};
 };
 struct resident_rs_local_refinement_report;struct resident_rs_local_fork_report;
 struct resident_rs_local_prepared_report;
@@ -3075,7 +3079,8 @@ class workspace {
   bool begin_rs_local_experiment_from_fold_impl(const char*,rs_fold_handle,const rs_conditional_port_spec*,
       const detail::conditional_preorder_spec*,size_t,rs_chart_band,uint64_t primary,uint64_t seed,
       rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
-      resident_rs_local_domain_report&,error&) noexcept;
+      resident_rs_local_domain_report&,error&,const rs_scaffold_nni_spec* =nullptr,
+      const rs_scaffold_nni_limits* =nullptr,rs_local_scaffold_metrics* =nullptr) noexcept;
   bool prepare_rs_local_domain_source(rs_conditional_chart_builder_handle,rs_fold_handle,
       const rs_conditional_chart_builder*&,const rs_fold*&,uint64_t& primary_cut,buffer<uint64_t>& protected_cuts,
       memory_budget& query,rs_context_limits& kernel,uint64_t max_operation_work,uint64_t& work,bool& cancelled,error&) const noexcept;
@@ -3635,6 +3640,12 @@ class workspace {
       const detail::conditional_preorder_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary,
       uint64_t seed,rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
       resident_rs_local_domain_report&,error&) noexcept;
+  // Explicit new-domain scaffold search. Coordinates are native source node
+  // IDs; old local-domain protection and search history are not inferred.
+  bool begin_rs_local_scaffold_experiment(const char* name,rs_fold_handle source,
+      rs_scaffold_nni_spec,const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band,
+      uint64_t primary,uint64_t seed,rs_locus_trajectory_limits,rs_local_domain_allowances,
+      rs_scaffold_nni_limits,rs_local_domain_handle&,resident_rs_local_scaffold_report&,error&) noexcept;
   bool inspect_rs_local_domain_policy(rs_local_domain_handle,rs_locus_trajectory_limits&,
       rs_local_experiment_geometry&,error&) const noexcept;
   bool lookup_rs_local_domain(const char*,rs_local_domain_handle&,error&) const noexcept;
