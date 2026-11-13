@@ -1,6 +1,18 @@
-# App380 independently authored ORIGINAL packet, revision v5
+# App380 independently authored ORIGINAL packet, revision v7
 
-V5 adds exactly one checked positioning operation in authored replay:
+V7 is derived directly from v5 and corrects only the unsupported singleton
+PRIMARY rejection. Native and authored matrices retain every meaningful invalid
+case and strict recovery check; isolated positive controls now require the
+promised constructor semantics for a proper current singleton PRIMARY with a
+valid301+200 PLAN. They verify cold history, exact original observations/keys,
+old-owner replacement, current query, source retirement and ownership drains.
+See `PUBLIC-SINGLETON-CLASSIFICATION-V7.md` and
+`v7-singleton-public-law.patch`. No diagnostic-v6 instrumentation is included.
+Resources/numerical/shared fixture/CMake/malloc sources remain byte-identical
+to v5. Earlier frozen packets remain immutable; no native or restricted
+activity occurred in this revision.
+
+V5 added exactly one checked positioning operation in authored replay:
 `fseeko(stream, 0, SEEK_END)` after `before_output.read(stream)` and before
 repeat dispatch. This defines the update stream's input-to-output transition
 so a buggy replay that writes bytes is observed through valid stdio usage.

@@ -81,3 +81,13 @@ The exact complete output-byte comparison and all owned-world/source-handle/
 reference/key/history/counter receipts are unchanged. Numerical and shared
 fixture closure remains byte-identical to v4/v3. No native execution, build,
 configure, probe, import-helper, test, commit or restricted access occurred.
+
+## V7 singleton PRIMARY classification
+
+V7 is based directly on frozen v5 and replaces only the unsupported singleton
+PRIMARY refusal rows with isolated native/authored positive controls. The
+current exact leaf coordinate is proper; PLAN/acquisition bands retain their
+separate authority. `PUBLIC-SINGLETON-CLASSIFICATION-V7.md` records the public
+law, allowed Original diagnostic evidence and full positive control scope.
+Strict recovery/resource/scientific/identity/retirement oracles remain intact;
+no diagnostic-v6 instrumentation is imported into canonical-ready v7.
