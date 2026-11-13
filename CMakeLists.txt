@@ -2002,3 +2002,12 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(test_app382_${_app382_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
   endforeach()
 endif()
+
+# Independently reviewed scaffold client; Root grants each real-data invocation.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  add_executable(science382_adapter EXCLUDE_FROM_ALL tests/science382/adapter382.cpp)
+  target_link_libraries(science382_adapter PRIVATE ogi_larch3)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(science382_adapter PRIVATE -nostdinc++)
+  endif()
+endif()
