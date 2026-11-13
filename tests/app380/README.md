@@ -1,6 +1,17 @@
-# App380 independently authored ORIGINAL packet, revision v7
+# App380 independently authored ORIGINAL packet, revision v8
 
-V7 is derived directly from v5 and corrects only the unsupported singleton
+V8 is derived directly from v7 and corrects only the unsupported authored
+empty-PLAN refusal. An isolated positive case requires zero PLAN ports, actual
+new-owner replacement/cold history, exact original observations/DP/Fitch/key,
+explicit W/P, zero-choice carrier display through checkpoint/restore, current
+query, source retirement, useful output and provider drain. The explicit
+empty PLAN grants no reduced observation universe. All malformed nonempty
+rows, role/band/stale-ID and strict recovery checks remain intact. See
+`PUBLIC-EMPTY-PLAN-CLASSIFICATION-V8.md` and `v8-empty-plan-public-law.patch`.
+Only authored.cpp changes among source files; earlier packets stay immutable.
+No native or restricted activity occurred in this revision.
+
+V7 was derived directly from v5 and corrects only the unsupported singleton
 PRIMARY rejection. Native and authored matrices retain every meaningful invalid
 case and strict recovery check; isolated positive controls now require the
 promised constructor semantics for a proper current singleton PRIMARY with a

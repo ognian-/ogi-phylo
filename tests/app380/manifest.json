@@ -3,6 +3,7 @@
     "authored_cpp": "/root/app380_originals/authored",
     "authored_cpp_v4_parent_amendment": "/root/app380_originals; repeat-effect receipt only; child initial artifact preserved",
     "authored_cpp_v7_parent_amendment": "/root/app380_originals; singleton PRIMARY positive semantics only; child initial artifact preserved",
+    "authored_cpp_v8_parent_amendment": "/root/app380_originals; explicit empty-PLAN classification and isolated positive semantics only; child initial artifact preserved",
     "clean_child_confirmed": true,
     "coordinator": "/root/app380_originals",
     "peer_must_be_distinct_nonauthor": true
@@ -101,44 +102,42 @@
   "readlist_note": "Public-only targeted searches plus listed public/closed text. Closed dependency closure was traversed as text for local include pinning only. No executable helper imported.",
   "revision": {
     "child_initial_clean_fence_still_declared": true,
-    "diagnostic_packet_used_for_public_classification": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-diagnostic-v6",
-    "diagnostic_v6_instrumentation_imported": false,
-    "kind": "canonical-ready-public-singleton-classification",
+    "kind": "canonical-ready-public-empty-PLAN-classification",
     "native_or_private_activity": false,
-    "number": 7,
-    "numerical_pass_reuse": "Root controls reuse only for exact unchanged closure; numerical/shared fixture/CMake/malloc source files and closed pins unchanged relative to v5.",
-    "parent_frozen_index_sha256": "5222f37a785bce1c0865c47db58474c2ee8021213fc03d5c64d5993bfab4f2f4",
-    "parent_manifest_sha256": "2c9377ebb3139667d85815b9d42b702ae406036924c8f4abbd8ea6649c3b70fe",
-    "parent_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v5",
-    "positive_singleton_oracles": [
-      "proper actual current leaf ID by exact members",
-      "actual successful old-owner replacement and old handle/name invalidation",
-      "cold seed/trial/query/prepared history",
-      "explicit W/P and unchanged P",
-      "same named-source/object/load/inspection counters",
-      "complete original masks/sites/weighted DP/Fitch and whole structural keys",
-      "exact301+200 PLAN checked through checkpoint/restore",
-      "coherent current query",
-      "source retirement and useful independently owned output",
-      "final provider drain"
+    "number": 8,
+    "only_source_file_changed": "authored.cpp",
+    "parent_frozen_index_sha256": "4cfa5747d123e9cc9a0fa25cd465a8c04727b5a426942e5d5ebf80c5d4e09e7e",
+    "parent_manifest_sha256": "90cca2262151ec0c4df2b4efe548fcdc14b2e40647f215f64c42e2ed6dc91e23",
+    "parent_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v7",
+    "positive_empty_PLAN_oracles": [
+      "explicit empty row string and current proper PRIMARY",
+      "actual successful replacement and old owner/name/handle invalidation",
+      "zero current ports with full303-leaf15-site3-class carrier",
+      "cold histories and explicit seed/W/P with unchanged P",
+      "unchanged object/load/inspection counters",
+      "public checkpoint/normal restore and verified display(nullptr,0)",
+      "complete original masks/names/weighted DP/Fitch and whole structural keys",
+      "current whole query after named-source retirement",
+      "independently owned whole output and complete provider drain"
     ],
-    "resource_source_byte_identical_to_v5": true,
     "retained_invalid_cases": [
-      "real root PRIMARY",
-      "stale and foreign handles",
-      "unavailable PRIMARY ID",
+      "malformed nonempty PLAN rows and roles",
+      "overflow/unavailable preorder",
+      "optional without mandatory parent",
+      "duplicate coordinates",
       "singleton/out-of-band PLAN row",
-      "invalid source/object/name",
-      "role/range/allowance/profile failures",
-      "nonfixed union source"
+      "wrong argument representation",
+      "real-root and unavailable PRIMARY",
+      "wrong source/destination/owner roles",
+      "explicit allowance/profile/range violations"
     ],
-    "root_reported_resource_status": "Unchanged canonical v5 resources PASS0.13s on root-reviewed current production; author did not execute or inspect production.",
+    "root_reported_prior_status": "V7 workspace PASS0.08s; unchanged v5 resources current PASS, author did not execute. Root owns exact closure/PASS reuse.",
     "source_changes": [
-      "workspace.cpp: replace only unsupported proper singleton PRIMARY refusal matrix call with isolated accepted singleton semantic/ownership control",
-      "authored.cpp: replace only unsupported proper singleton PRIMARY refusal matrix call with isolated accepted singleton authored semantic/ownership control"
+      "authored.cpp: remove only empty string from invalid PLAN row list; add isolated accepted explicit-empty zero-port carrier-language semantic/ownership control"
     ],
     "strict_recovery_checks_weakened": false,
     "unchanged_source_files": [
+      "workspace.cpp",
       "resources.cpp",
       "numerical.cpp",
       "fixture.hpp",
@@ -249,16 +248,68 @@
         "malloc_fault.cpp",
         "malloc_fault.hpp"
       ]
+    },
+    {
+      "child_initial_clean_fence_still_declared": true,
+      "diagnostic_packet_used_for_public_classification": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-diagnostic-v6",
+      "diagnostic_v6_instrumentation_imported": false,
+      "kind": "canonical-ready-public-singleton-classification",
+      "native_or_private_activity": false,
+      "number": 7,
+      "numerical_pass_reuse": "Root controls reuse only for exact unchanged closure; numerical/shared fixture/CMake/malloc source files and closed pins unchanged relative to v5.",
+      "parent_frozen_index_sha256": "5222f37a785bce1c0865c47db58474c2ee8021213fc03d5c64d5993bfab4f2f4",
+      "parent_manifest_sha256": "2c9377ebb3139667d85815b9d42b702ae406036924c8f4abbd8ea6649c3b70fe",
+      "parent_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v5",
+      "positive_singleton_oracles": [
+        "proper actual current leaf ID by exact members",
+        "actual successful old-owner replacement and old handle/name invalidation",
+        "cold seed/trial/query/prepared history",
+        "explicit W/P and unchanged P",
+        "same named-source/object/load/inspection counters",
+        "complete original masks/sites/weighted DP/Fitch and whole structural keys",
+        "exact301+200 PLAN checked through checkpoint/restore",
+        "coherent current query",
+        "source retirement and useful independently owned output",
+        "final provider drain"
+      ],
+      "resource_source_byte_identical_to_v5": true,
+      "retained_invalid_cases": [
+        "real root PRIMARY",
+        "stale and foreign handles",
+        "unavailable PRIMARY ID",
+        "singleton/out-of-band PLAN row",
+        "invalid source/object/name",
+        "role/range/allowance/profile failures",
+        "nonfixed union source"
+      ],
+      "root_reported_resource_status": "Unchanged canonical v5 resources PASS0.13s on root-reviewed current production; author did not execute or inspect production.",
+      "source_changes": [
+        "workspace.cpp: replace only unsupported proper singleton PRIMARY refusal matrix call with isolated accepted singleton semantic/ownership control",
+        "authored.cpp: replace only unsupported proper singleton PRIMARY refusal matrix call with isolated accepted singleton authored semantic/ownership control"
+      ],
+      "strict_recovery_checks_weakened": false,
+      "unchanged_source_files": [
+        "resources.cpp",
+        "numerical.cpp",
+        "fixture.hpp",
+        "proposed-CMake.cmake",
+        "malloc_fault.cpp",
+        "malloc_fault.hpp"
+      ]
     }
   ],
   "revision_readlist_sha256": {
     "App380-R-Original-v3-run-v1.log": "553fa37ba702a255507c7c95e69a5b5a26a0d88317ed9b2e1a659cba60c3ee6a",
+    "App380-R-Original-v7-affected2-run.json": "b6b34b788147c01068338d5792fcc73b9a4d38232b0b1fe232097a12c3864648",
+    "App380-R-Original-v7-affected2-run.log": "ba1bd5cdec4704ab5ed87678b178f2bc84f7d6dc9be5bd6a117327f19b033aee",
     "App380-R-diagnostic-v6-authored-run.log": "458c99fc3e85fd9e001cdc8a5c4f3c8ff4ea32fa33371c32e3a1a621f242a0ab",
     "App380-R-diagnostic-v6-workspace-run.log": "e64296a609a1206dd210fdd2d71cbb954c4b967cba656f26ebef3acaebdc4834",
+    "README.md": "ffad3bc18a343cc2381833775dfd689bebc1354dd5b9f8aaba07c291a49251d4",
     "docs/RS-LARGE-PREPARED-REFINEMENT.md": "5bdaf7d24bfc8f721d60a591ece9e865b1f734cbf1246331366228cfdce06d61",
     "docs/RS-OWNED-EXPERIMENT-HANDOFF.md": "686bbb1273e5e463396197906794fd020bdcde1ad7b3d8f8863d6c0bcf222d10",
     "include/ogi_phylo/larch3_frontend.hpp": "a70f04c8163984d9c79625e100bcd420940105eeaf5a55c1d3f6217fdeb20d1d",
     "include/ogi_phylo/larch3_workspace.hpp": "047512e8ca21be5d45724640167f2204deaa5b49189c67ed712a89e78822388c",
+    "include/ogi_phylo/rs_conditional_chart.hpp": "261e3242f690731b242b91ea014a6423cfe21a6766348de452a0ca1bfbbbe210",
     "include/ogi_phylo/rs_fold.hpp": "ca1abe6a88697fc8f2f418f21a34ec8fa66683f5833b5629b043960901864d42",
     "include/ogi_phylo/rs_local_contributors.hpp": "3b69352837720cb6d543085d23f59818a5d3711abd55010f34ed15ae36c052e2",
     "original-App380-v2/FROZEN.sha256": "d882a8dcf40836648b36f8b7747db0ee77edd6d90abde78575c5b73e388e0e6d",
@@ -280,6 +331,11 @@
     "original-App380-v5/manifest.json": "2c9377ebb3139667d85815b9d42b702ae406036924c8f4abbd8ea6649c3b70fe",
     "original-App380-v5/resources.cpp": "140444fdb3b300b74ab578bdbe320d22b70bc941840f7fe1425521a595c27695",
     "original-App380-v5/workspace.cpp": "99ac4152b85c210c0ee7ad0db56163ce3bb658d1c6a3f9cd86cccc7470e9a984",
+    "original-App380-v7/FROZEN.sha256": "4cfa5747d123e9cc9a0fa25cd465a8c04727b5a426942e5d5ebf80c5d4e09e7e",
+    "original-App380-v7/authored.cpp": "2a8d767e12b38392c9765cf08b26a2fe23bc25faac5fccdeba883028c011ecb9",
+    "original-App380-v7/manifest.json": "90cca2262151ec0c4df2b4efe548fcdc14b2e40647f215f64c42e2ed6dc91e23",
+    "original-App380-v7/resources.cpp": "140444fdb3b300b74ab578bdbe320d22b70bc941840f7fe1425521a595c27695",
+    "original-App380-v7/workspace.cpp": "6aecd84b4ae9c97de8dd2b5ea41b3dc24c01b1cfa0642dea39204c8b4d0d8aba",
     "original-App380/FROZEN.sha256": "f6200f1fe301b6465bc26ea6b17106b0d100628a6630c4a53d03e831d6668fbb",
     "original-App380/README.md": "71167a9c81e50aef67747c53830841b7ca308b2bd02e0d0e89af56f1673ae291",
     "original-App380/fixture.hpp": "a8c7579ae0d15b374cb52ecd3487184a98f2cb2d26dab840f8a7e13d89b953bd",
@@ -287,9 +343,12 @@
     "tests/app372/bootstrap/test_cli.py": "82eb81f2621afe3bcaf79fc96b43476b912ad5b0f6c74243791b771502062bfa",
     "tests/app372/bootstrap/test_frontend.cpp": "113c2d78889c08ee49140eea252b68d459b0f51fc9e61a23a52471372a266ae9",
     "tests/app376_prepared/workspace.cpp": "6e073baf04b9bbb25d87a3e2edaaf561cfd32361c059b2b55d0de0ec311928eb",
+    "tests/app378/fixture.hpp": "00ae13ca24c26204a7e5edd793e5980885fe6cf42f103864428c7215d7be97c5",
     "tests/app378/workspace.cpp": "545e480151e535a24f903d2ffb1f4aab0be5b0744730e30d59b2177903a083f1",
     "tests/app379/workspace.cpp": "39e81fa4d902719a12f804b482fb1df56d234209d45bdd5399c495d5686ebda8",
-    "tests/test_larch3_frontend_sdk.cpp": "703ce97c9e29ff441177ca0479a6e220b0118a7c189cad0d0d714f30ded52629"
+    "tests/test_larch3_frontend_sdk.cpp": "703ce97c9e29ff441177ca0479a6e220b0118a7c189cad0d0d714f30ded52629",
+    "tests/test_larch3_rs_conditional_accumulation_cli.py": "effbb366c590531396b8dde5dea1b2b7a202c8e4dfe70c8d93724808d644daf1",
+    "tests/test_larch3_rs_conditional_chart_cli.py": "8dc6c9b91bcf19e826d9f66cf5bf1f2ec2b19d6f01028f34ea987998bc466213"
   },
   "root_execution_only": {
     "argv": "one dedicated existing empty output directory",
@@ -297,12 +356,13 @@
     "resources_link_wrap": "malloc",
     "serial_ctest": true
   },
-  "schema": "App380-original-frozen-text-v7",
+  "schema": "App380-original-frozen-text-v8",
   "source_files_sha256": {
-    "PUBLIC-CONTRACT-CLASSIFICATION.md": "147dc1cc3ae85c2bf5f8cb9150cdcc19745e29235979e32d895301d2dda577a7",
+    "PUBLIC-CONTRACT-CLASSIFICATION.md": "1a15d675aaed19abcb86c749197f62c013ab7a097478aedd5e25b40bd3826489",
+    "PUBLIC-EMPTY-PLAN-CLASSIFICATION-V8.md": "c2cd6311104b49ff8ba0d4a989c2d610e133c3f80b5952d119e7471ba28b0ee7",
     "PUBLIC-SINGLETON-CLASSIFICATION-V7.md": "6dba7b0f37ced5d7db49c18526085082d3050312cdce227f8417e3896b523197",
-    "README.md": "ff90c9973c7b04b3c70acc2eb9f049acffcb04088b8e30bc7755f54b340bcd6d",
-    "authored.cpp": "2a8d767e12b38392c9765cf08b26a2fe23bc25faac5fccdeba883028c011ecb9",
+    "README.md": "0e74aefac8b459cb941cf3c21e72e7b2d6051bb8aa0076305b03ed80a4b24fab",
+    "authored.cpp": "5330211335138b0845fc27de369864c5d7f14c11ec218da030cbe72e0dafd88a",
     "current-cut-rebind.patch": "97ee87dfffa2b844ea425902491f06b5a2c634838e22d3304f11e3c45cd9fde9",
     "fixture.hpp": "101ebed25e690982b6de31b781e45fd9e8c00b247ad215f81f4af24678b8b1dc",
     "malloc_fault.cpp": "3365da0a39715fbd28378c5938a38599b88c0b663ccc19b22486ddc8992969ad",
@@ -314,6 +374,7 @@
     "v4-public-contract-correction.patch": "32a1e2c64db1bc140d395133063644aed93c9cf61ab63a4d90944792933fa125",
     "v5-stdio-transition.patch": "e5602acb86ae8577fea4a6d5f20f6fb6b406ff8e3f574034f0395d6d6bbb95ad",
     "v7-singleton-public-law.patch": "8775c112e9d9966ed603ab1dd91e8b6cf4fd2466d308610839dc9e51af137bff",
+    "v8-empty-plan-public-law.patch": "531a95caf9530ac4c353b81485f76b678146f4ce588a763681484956011a141a",
     "workspace.cpp": "6aecd84b4ae9c97de8dd2b5ea41b3dc24c01b1cfa0642dea39204c8b4d0d8aba"
   }
 }

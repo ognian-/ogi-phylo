@@ -91,3 +91,14 @@ separate authority. `PUBLIC-SINGLETON-CLASSIFICATION-V7.md` records the public
 law, allowed Original diagnostic evidence and full positive control scope.
 Strict recovery/resource/scientific/identity/retirement oracles remain intact;
 no diagnostic-v6 instrumentation is imported into canonical-ready v7.
+
+## V8 explicit empty PLAN classification
+
+V8 corrects only the unsupported authored empty-string PLAN refusal. The public
+creation contract specifies no nonempty row minimum. An isolated positive case
+requires the zero-port exact carrier-only language, a verified empty-assignment
+display, cold replacement ownership, original observations/keys/scoring, explicit
+W/P, useful current query/output and drain. Malformed nonempty row/role/band/ID
+and strict recovery oracles remain unchanged. The public classification and
+allowed Original raw provenance are in
+`PUBLIC-EMPTY-PLAN-CLASSIFICATION-V8.md`.
