@@ -1,5 +1,38 @@
 # ogi-phylo campaign results
 
+<!-- C350-App382-selected:begin -->
+## C350 / App382 selected — Identifier identity and exact scaffold search
+
+Seventh substantial four-track scope follows qualified C349/App381; actual
+completion credit remains six of ten. C targets one decoded UCN/direct-UTF8
+identifier identity across macro, pending and effective-C consumers, plus early
+contextual header admission, while preserving raw spelling and provenance.
+Libogi's mature kernels support complete include/lookup/root/history ownership
+and text/path consolidation with displaced lifecycle engines retired. Broader
+root/header programs must reach real graph/C/MIR/ASM/object/link/hardware in
+both existing ABIs; no unrelated backend or generic API edit is required.
+
+Larch3 targets caller-bounded 2–64-atom contracted-scaffold NNI with exact frozen
+subtree responses/internal costs, complete weighted patterns, coherent expansion,
+fresh whole verification and strict adoption, plus owned changed-domain retention,
+query, refresh and reload. Actual search must expose the former1167 boundary;
+no fake global leaf IDs or repeated closed seven-word DFS. Root will separately
+declare the real domain and finite scientific grant, preserving old paid history.
+
+All four reviewed, Release-compiled production outcomes are committed locally
+Source-first before new Originals. Root owns global4 native jobs, serial profiles,
+CTest1 and drained science. Focused risk-triggered sanitizers apply; final-ten
+accumulated ASan/UBSan still includes pre-midpoint scope. Selection earns no credit.
+By8 remaining PP-profile closure and actual boundary search remain required.
+Preserve user bytes; local commits, no push; exactly10 then stop, no eleventh.
+
+[Public outcomes and independent check designs](../ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-outcome-policy.md),
+[qualified predecessor](../ogi-phylo-results/campaign349-larch381.myksir2f/qualification.json),
+and [actual ledger](../ogi-phylo-results/ten344-state.json).
+Full C, complete RS/non-ML parity, release qualification and numerical59699
+remain separate unfinished targets; current verified TOTAL59863/UA2, gap164.
+<!-- C350-App382-selected:end -->
+
 <!-- C349-App381-progress:begin -->
 ## C349 / App381 — Canonical tokens, exact text and complete-cut continuation
 
