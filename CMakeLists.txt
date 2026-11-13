@@ -1994,3 +1994,11 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(science381_adapter PRIVATE -nostdinc++)
   endif()
 endif()
+
+# Independently reviewed exact scaffold and owned-domain Originals, doc v2.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app382/proposed-CMake.cmake)
+  foreach(_app382_parent IN ITEMS numerical resources integration authored)
+    target_compile_options(test_app382_${_app382_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  endforeach()
+endif()

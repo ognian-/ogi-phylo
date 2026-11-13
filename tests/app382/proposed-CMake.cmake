@@ -1,0 +1,12 @@
+# INERT proposal: Root reviews/installs and owns all native work.
+foreach(parent numerical resources integration authored)
+  add_executable(test_app382_${parent} tests/app382/${parent}.cpp)
+  target_include_directories(test_app382_${parent} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+  target_link_libraries(test_app382_${parent} PRIVATE ogi_larch3)
+  set(APP382_${parent}_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-app382-${parent}")
+  file(MAKE_DIRECTORY "${APP382_${parent}_DIR}")
+  add_test(NAME app382_${parent} COMMAND test_app382_${parent} "${APP382_${parent}_DIR}")
+  set_tests_properties(app382_${parent} PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+endforeach()
+target_sources(test_app382_resources PRIVATE tests/app382/malloc_fault.cpp)
+target_link_options(test_app382_resources PRIVATE "LINKER:--wrap=malloc")
