@@ -1,5 +1,17 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C347-App379-progress:begin -->
+## C347 / App379 — Ordered preprocessing, stable edits and prepared cut scoring
+
+Prepared FIRST single-cut scoring now reuses numeric_batch width one and execute_batch(nullptr), retaining serial cut order, eligible admission, ties, complete-cut gates, last-tile J accounting and the old defaults. H capacity is reused across cuts/tiles without treating old contents as valid. Live SPR/H diagnostics propagate through prepared, workspace and authored reports; capacities and lifetime peaks are distinguished, and diagnostic work/copies remain subsets. Independent scalar/tree oracles, exact keys, full whole scores, partial tiles, invariant classes, resource/publication controls, J-once accounting and owned retirement pass. Exact H-specific allocation refusal remains an explicit public-observability coverage limit; early scratch refusal and H-positive later trial rollback are distinct accepted checks, as recorded in the external App379-coverage-adjustment.json.
+
+The logical-root edit repair preserves exact mapped owners/MIR storage and gates pending authority. One Core parent passes Release/ASan/nonrecovering UBSan. Five C parents pass current Release after the later shared scope/control publication repair; their recorded ASan/UBSan passes qualify the preceding source epoch. The semantic repair restores enclosing condition VALUE meaning, preserves inner TYPE choices and retires duplicate legacy loops. Its unchanged storage, bounds, lifetime and read assumptions permit sanitizer deferral to checkpoint five. Three App parents pass current-Core Release; their earlier sanitizer passes retain their recorded dependency epoch. Current native Release passes67 hardware observations/115 reaped children;35 other affected historical C parents pass current Release. The fresh independent public condition check passes unchanged; all36 affected historical C parents now pass current Release. Historical maintenance earns no independent credit. Accumulated integrated ASan/UBSan, including native HOST checks, remains required after five and ten; the midpoint has not run. Leak detection is disabled and emitted assembly is not claimed instrumented. Actual failures remain preserved before repairs.
+
+This is the fourth substantial four-track delivery; completion credit follows the closing audit and actual ledger. FIRST-H completes scoped NNI+SPR; OLD-FIRST stops WORK-limited. Separate seeded descent executes55NNI edits/79complete improving SPR-cut prefixes, retaining16 alternatives and adding22contexts (111values/revision88). Query4 closes the new2222-word retained language; both actual fresh normal final restores pass with original-mask and separate four-state verification. Whole TOTAL59876/UA2 remains gap177 to59699. This is finite-language closure, not global optimality. Unspent owner W82486868024 is explicit. No fifth scope is selected.
+
+Evidence: [final technical verification](../ogi-phylo-results/campaign347-larch379.0zdawkpp/focused-verification-final.json), [declared scope](../ogi-phylo-results/campaign347-larch379.0zdawkpp/selection.json), [final normal scientific review](../ogi-phylo-results/campaign347-larch379.0zdawkpp/Science379-normal-restore1-actual-review.md), and [campaign account](../ckit/CAMPAIGN-347.md). Full C, complete RS, non-ML/NN parity and release qualification remain separate unfinished targets.
+<!-- C347-App379-progress:end -->
+
 <!-- C346-App378-progress:begin -->
 ## C346 / App378 — General macros and structural continuation
 
