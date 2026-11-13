@@ -159,7 +159,7 @@ ckit::grammar::semantic_description const& conditional_chart_semantics(object_qu
 // FROM_FOLD packs its two names in words1/2 and PLAN in word3, leaving word4
 // zero. This preserves seven numeric expressions and the same owner/environment.
 inline ckit::span local_domain_name_span(object_query q,const ckit::fact_value& value,size_t index) noexcept {
-  if(q==object_query::rs_local_domain_large_experiment_from_fold){
+  if(q==object_query::rs_local_domain_large_experiment_from_fold||q==object_query::rs_local_domain_scaffold){
     const auto packed=value.words[1+index];
     const auto begin=uint64_t(uint32_t(packed)),length=uint64_t(uint32_t(packed>>32));
     return {size_t(begin),size_t(begin+length)};

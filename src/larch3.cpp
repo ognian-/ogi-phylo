@@ -1254,7 +1254,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     syntax.words[grammar_detail::object_query_word]=uint64_t(local_domain.query);
     syntax.words[numeric_count_word]=policy.numbers;const auto origin=context.subject().source.begin;
     for(size_t i=0;i<policy.names;++i){const auto token=context.token_at(local_domain.name_ranges[i].begin);
-      if(local_domain.query==grammar_detail::object_query::rs_local_domain_large_experiment_from_fold){
+      if(local_domain.query==grammar_detail::object_query::rs_local_domain_large_experiment_from_fold||
+         local_domain.query==grammar_detail::object_query::rs_local_domain_scaffold){
         const auto offset=token.source.begin-origin,length=token.source.end-token.source.begin;
         if(offset>__UINT32_MAX__||length>__UINT32_MAX__){
           delta.fail("experiment object name extent exceeds uint32",token.source);return;}
