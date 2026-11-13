@@ -1,5 +1,19 @@
 # ogi-phylo campaign results
 
+<!-- C349-App381-selected:begin -->
+## C349 / App381 selected — Canonical PP tokens, owned text and complete-cut continuation
+
+Sixth substantial four-track scope follows qualified C348/App380; actual credit is 5/10. C targets phase-1-before-splice provenance and one maximal PP-token family shared by source, paste/raw/stringify, predicates, headers and effective readers. Complete consumer migration retires displaced recognizers; a width/quota increase is insufficient. Raw literal/UCN admission and demanded conversion policies stay explicit, with local grammarlet waits/currentness and physical/presumed mapping preserved.
+
+Libogi's mature byte ownership and checked string construction support complete C context/message and Driver diagnostic consolidation. Retire duplicate allocation/copy/NUL/release paths, retain consumer interning/sharing/budget/error policies, and add a small generic leaf only for a demonstrated shared gap. Broader root/header programs must reach real C graph/MIR/ASM/object/link/hardware in both ABIs; no unrelated emitter edit is required.
+
+Larch3 targets soft complete-cut SPR continuation inside one expensive prepared neighborhood, retaining exact best/ties/order/cumulative W/J and one live context without replaying setup or incrementing an existing SPR attempt. Full neighborhood alone grants plateau/completion; partial numerical/hard-resource stops remain terminal. Integrate native/workspace/script rules and retire displaced monolithic prepared coordination. Actual full-pattern useful same-neighborhood resumes and fresh original-mask/separate executed four-state output/reload checks are required; no forced gain or timing.
+
+All four coherent production outcomes require Source review, affected Release compilation and local Source-first commits before current new Originals. Root alone owns max four native jobs, serial profiles/CTest1 and drained science; authors never build/run. Focused new ownership/bounds/cursor sanitizers gate this scope. Midpoint 43 ASan/43 nonrecovering UBSan already passed; the final ten checkpoint still includes pre-midpoint work. No new seed/window/allowance, seventh scope or completion follows from selection. Preserve user changes; local commits only, no push.
+
+[Public outcome policy](../ogi-phylo-results/campaign349-larch381.myksir2f/public-outcome-policy.md), [qualified predecessor](../ogi-phylo-results/campaign348-larch380.hdjt91hh/qualification.json), and [actual ledger](../ogi-phylo-results/ten344-state.json). Full C17 PP/C, complete RS/non-ML parity, release qualification and numerical 59,699 remain unfinished.
+<!-- C349-App381-selected:end -->
+
 <!-- C348-App380-progress:begin -->
 ## C348 / App380 — Ordered source context and owned large-domain search
 
