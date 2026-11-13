@@ -40,6 +40,13 @@ struct phase_charge {
   phase_charge(uint64_t& value,uint64_t& phase) noexcept:total{value},bucket{phase},before{value}{}
   ~phase_charge(){bucket+=total-before;}
 };
+// Only complete cuts publish this process-local cursor. No numerical plane,
+// invocation-local plan or target span escapes a scan call.
+struct spr_cut_cursor {
+  memory_budget* memory{};
+  uint64_t next{},cuts{},moves{};
+  bool yielded{};
+};
 }
 
 struct rs_local_spr::state {
@@ -444,21 +451,43 @@ struct rs_local_spr::state {
       rs_local_spr_execution_detail::context* execution=nullptr,uint64_t* completed_trials=nullptr,
       rs_local_prepared_spr_policy selection=rs_local_prepared_spr_policy::best_complete,
       rs_local_refinement_detail::spr_scan_result* scope=nullptr,
-      rs_local_spr_execution_detail::batch_scratch* outside=nullptr) noexcept {
+      rs_local_spr_execution_detail::batch_scratch* outside=nullptr,
+      spr_cut_cursor* cursor=nullptr,uint64_t cut_quota=none) noexcept {
     using decision=rs_local_refinement_detail::spr_scan_result;
     if(scope)*scope=decision::interrupted;
     if(selection!=rs_local_prepared_spr_policy::best_complete&&
        (selection!=rs_local_prepared_spr_policy::first_improving_cut||limits.cut_batch!=1||!outside)){
       if(scope)*scope=decision::invalid;
       return fail(err,errc::invalid_graph,0,"RS first-improving-cut scan needs serial complete cuts");}
-    if(limits.cut_batch>1)return scan_batched(limits,best,chosen_cut,chosen_target,report,err,trial_limited,execution,completed_trials);
+    if(limits.cut_batch>1)return scan_batched(limits,best,chosen_cut,chosen_target,report,err,trial_limited,execution,completed_trials,cursor,cut_quota);
     auto& s=*this;meter work{limits.kernel,report.work,report.cancelled,err};
+    if(cursor){
+      if(!work.take())return false;
+      cursor->yielded=false;cursor->memory->note_copy(sizeof(bool));
+    }
+    const auto yield=[&]() noexcept {
+      if(!work.take())return false;
+      cursor->yielded=true;cursor->memory->note_copy(sizeof(bool));return work.take(0);
+    };
+    const auto old_cuts=cursor?cursor->cuts:0,old_moves=cursor?cursor->moves:0;
+    const auto publish=[&](uint64_t next) noexcept {
+      if(!cursor)return true;
+      if(!work.take(3))return false;
+      cursor->next=next;cursor->cuts=old_cuts+report.cuts_completed;cursor->moves=old_moves+report.moves_scored;
+      cursor->memory->note_copy(3*sizeof(uint64_t));return true;
+    };
     return [&]() noexcept {
-      for(auto cut:s.order){
+      for(size_t ordinal=cursor?size_t(cursor->next):0;ordinal<s.order.size();++ordinal){
         if(!work.take())return false;
+        const auto cut=s.order[ordinal];
         if(!cut)continue;
         const auto count=s.cut_moves(cut);
-        if(!count){if(!add(report.cuts_completed,1,err))return false;continue;}
+        if(!count){
+          if(!add(report.cuts_completed,1,err)||!publish(ordinal+1))return false;
+          if(cursor&&report.cuts_completed>=cut_quota&&ordinal+1<s.order.size()){
+            return yield();}
+          continue;
+        }
         if(report.moves_scored>=limits.max_trials){
           if(trial_limited)*trial_limited=true;
           return fail(err,errc::resource_limit,report.moves_scored,"RS local SPR trial limit reached");
@@ -533,20 +562,25 @@ struct rs_local_spr::state {
           return fail(err,errc::resource_limit,report.moves_scored,"RS local SPR trial limit reached within a cut");
         }
         if(!add(report.cuts_completed,1,err))return false;
+        if(!publish(ordinal+1))return false;
         if(selection==rs_local_prepared_spr_policy::first_improving_cut&&chosen_cut!=none){
           if(scope)*scope=decision::improving_cut;
           return work.take(0);
         }
+        if(cursor&&report.cuts_completed>=cut_quota&&ordinal+1<s.order.size()){
+          return yield();}
       }
-      if(report.moves_scored!=s.eligible_moves()||report.cuts_completed!=s.metrics.cuts)
+      if(old_moves+report.moves_scored!=s.eligible_moves()||old_cuts+report.cuts_completed!=s.metrics.cuts)
         return fail(err,errc::invalid_graph,0,"RS local SPR complete neighborhood coverage disagrees");
+      if(!publish(s.order.size()))return false;
       if(scope)*scope=decision::exhausted;
       return work.take(0);
     }();
   }
   rs_local_refinement_detail::spr_scan_result scan_first_cut(rs_local_spr_limits limits,
       uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,rs_local_spr_metrics& report,
-      error& err,bool* trial_limited,uint64_t* completed_trials) noexcept {
+      error& err,bool* trial_limited,uint64_t* completed_trials,
+      spr_cut_cursor* cursor=nullptr,uint64_t cut_quota=none) noexcept {
     using decision=rs_local_refinement_detail::spr_scan_result;
     decision scope=decision::interrupted;limits.cut_batch=1;
     report.batch.requested=1;
@@ -555,20 +589,29 @@ struct rs_local_spr::state {
     if(pattern_count())limits.kernel.work.max_work=limits.kernel.work.max_work>=2?limits.kernel.work.max_work-2:0;
     rs_local_spr_execution_detail::batch_scratch outside{*scratch};
     const bool scanned=scan(limits,best,chosen_cut,chosen_target,report,err,trial_limited,nullptr,completed_trials,
-      rs_local_prepared_spr_policy::first_improving_cut,&scope,&outside);
+      rs_local_prepared_spr_policy::first_improving_cut,&scope,&outside,cursor,cut_quota);
     if(outside.serial.capacity()){
       report.work+=2;outside.serial=buffer<cost_row>{*scratch,true};scratch->note_copy(sizeof(buffer<cost_row>));
       if(!add(report.batch.copy_bytes,sizeof(buffer<cost_row>),err))return decision::invalid;
     }
-    if(scanned)return scope;
+    if(scanned)return cursor&&cursor->yielded?decision::yielded:scope;
     return err.code==errc::resource_limit?decision::interrupted:decision::invalid;
   }
   bool scan_batched(rs_local_spr_limits limits,uint64_t& best,uint64_t& chosen_cut,uint64_t& chosen_target,
       rs_local_spr_metrics& report,error& err,bool* trial_limited,
-      rs_local_spr_execution_detail::context* execution,uint64_t* completed_trials) noexcept {
+      rs_local_spr_execution_detail::context* execution,uint64_t* completed_trials,
+      spr_cut_cursor* cursor=nullptr,uint64_t cut_quota=none) noexcept {
     using rs_local_spr_execution_detail::batch_cut;
     meter work{limits.kernel,report.work,report.cancelled,err};
     if(limits.cut_batch<2||limits.cut_batch>8)return fail(err,errc::invalid_graph,limits.cut_batch,"RS local cut batch must be1..8");
+    if(cursor){
+      if(!work.take())return false;
+      cursor->yielded=false;cursor->memory->note_copy(sizeof(bool));
+    }
+    const auto yield=[&]() noexcept {
+      if(!work.take())return false;
+      cursor->yielded=true;cursor->memory->note_copy(sizeof(bool));return work.take(0);
+    };
     report.batch.requested=limits.cut_batch;
     const auto n=tree.nodes.size();uint64_t cells{},metadata{},subtotals{},bytes{};
     if(!checked_mul(n,limits.cut_batch,cells)||cells>__SIZE_MAX__||
@@ -610,10 +653,17 @@ struct rs_local_spr::state {
       if(!add(report.batch.copy_bytes,amount,err))return false;
       scratch->note_copy(amount);return true;
     };
-    size_t next{};
+    const auto old_cuts=cursor?cursor->cuts:0,old_moves=cursor?cursor->moves:0;
+    const auto publish=[&](size_t next) noexcept {
+      if(!cursor)return true;
+      if(!work.take(3))return false;
+      cursor->next=next;cursor->cuts=old_cuts+report.cuts_completed;cursor->moves=old_moves+report.moves_scored;
+      cursor->memory->note_copy(3*sizeof(uint64_t));return true;
+    };
+    size_t next=cursor?size_t(cursor->next):0;
     while(next<order.size()){
       cuts.clear();paths.clear();maps.clear();selected_targets.clear();sums.clear();bool limited{};
-      while(next<order.size()&&cuts.size()<limits.cut_batch){
+      while(next<order.size()&&cuts.size()<limits.cut_batch&&report.cuts_completed+cuts.size()<cut_quota){
         if(!work.take())return false;
         const auto cut=order[next++];if(!cut)continue;
         const auto count=cut_moves(cut);
@@ -685,8 +735,11 @@ struct rs_local_spr::state {
         }
       }
       if(limited){if(trial_limited)*trial_limited=true;return fail(err,errc::resource_limit,report.moves_scored,"RS local batch trial limit reached");}
+      if(!publish(next))return false;
+      if(cursor&&report.cuts_completed>=cut_quota&&next<order.size()){
+        return yield();}
     }
-    if(report.moves_scored!=eligible_moves()||report.cuts_completed!=metrics.cuts)
+    if(old_moves+report.moves_scored!=eligible_moves()||old_cuts+report.cuts_completed!=metrics.cuts)
       return fail(err,errc::invalid_graph,0,"RS local batch neighborhood coverage differs");
     return work.take(0);
   }
@@ -2433,6 +2486,9 @@ struct rs_local_refinement_detail::access::kernel {
   rs_materialize_detail::tree next;
   rs_local_nni_detail::responses response;
   uint64_t certificates{},constant_ua{},current_total{},current_ua{},spent{},finish{},capture_reserve{},key_limit{128};
+  spr_cut_cursor spr_cursor{};
+  uint64_t spr_best{},spr_cut{none},spr_target{none},cut_limit{none};
+  bool spr_pending{},spr_cursored{};
   bool initialized{},complete{},spr_next{},seed_objective_pending{},cancelled{},terminal{},canonical_keys{};
   kernel(rs_local_spr& p,const rs_local_endpoint_detail::context_profile& f,
       rs_local_refinement_limits l,memory_budget& c,rs_local_refinement_record& r,one_shot_endpoints* old=nullptr) noexcept
@@ -2515,7 +2571,7 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
       add(report.edge_class_cells,scored.edge_class_cells,err)&&add(report.tiles,scored.tiles,err)&&
       add(record.candidates_scored,scored.candidates_completed,err)&&done;
   };
-  const auto before_neighborhoods=record.nni_attempted+record.spr_attempted;
+  uint64_t call_neighborhoods{},call_cuts{};
   const bool done=[&]() noexcept {
     if(!initialized){
     if(!profile.matches(s.context))return fail(err,errc::invalid_graph,0,"RS refinement free boundary differs");
@@ -2533,9 +2589,10 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
     if(!retain(current_total,current_ua))return false;
     initialized=true;record.seed_ready=true;record.seed_total=current_total;record.seed_ua=current_ua;record.prefix_ready=true;
     }
-    while(record.nni_attempted+record.spr_attempted<limits.max_neighborhoods&&
-        record.nni_attempted+record.spr_attempted-before_neighborhoods<quantum){
-      if(record.candidates_scored+record.seed_evaluations>=limits.max_trials){record.stop=rs_local_refinement_stop::trial_limit;break;}
+    while(call_neighborhoods<quantum&&(spr_pending||record.nni_attempted+record.spr_attempted<limits.max_neighborhoods)){
+      if(spr_next&&call_cuts==cut_limit)break;
+      ++call_neighborhoods;
+      if(!spr_pending&&record.candidates_scored+record.seed_evaluations>=limits.max_trials){record.stop=rs_local_refinement_stop::trial_limit;break;}
       uint64_t chosen_cut=none,chosen_target=none,best=current_total,best_ua=current_ua;
       bool strict{};
       if(!spr_next){
@@ -2581,19 +2638,34 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
           spr_next=true;continue;
         }
       }else{
-        if(record.spr_attempted>=limits.max_spr_escapes){record.stop=rs_local_refinement_stop::spr_limit;break;}
-        ++record.spr_attempted;s.nni_mode=false;
-        if(!s.rebuild_protection(work))return false;
+        if(!spr_pending){
+          if(record.spr_attempted>=limits.max_spr_escapes){record.stop=rs_local_refinement_stop::spr_limit;break;}
+          ++record.spr_attempted;s.nni_mode=false;
+          if(!s.rebuild_protection(work))return false;
+          const bool cursor_enabled=cut_limit!=none;
+          // Admit provider/coordinate, best/tie and phase stores before the
+          // new cursor is installed. Refusal leaves no newly installed cursor.
+          if(cursor_enabled&&!work.take(10))return false;
+          spr_cursored=cursor_enabled;
+          if(cursor_enabled)spr_cursor={&control};
+          spr_best=current_total;spr_cut=spr_target=none;
+          spr_pending=true;
+          if(cursor_enabled)control.note_copy(sizeof(spr_cut_cursor)+3*sizeof(uint64_t)+2*sizeof(bool));
+        }
         auto policy=rs_local_spr_limits{.kernel=remaining()};policy.cut_batch=8;policy.max_trials=limits.max_trials-record.candidates_scored-record.seed_evaluations;
         rs_local_spr_metrics scanned{};bool trials{};uint64_t actual_trials{};
         const auto scratch_entry=s.scratch->current();
         auto scope=spr_scan_result::exhausted;
         const bool swept=[&]() noexcept {
           if(spr_policy==rs_local_prepared_spr_policy::first_improving_cut){
-            scope=s.scan_first_cut(policy,best,chosen_cut,chosen_target,scanned,err,&trials,&actual_trials);
-            return scope==spr_scan_result::improving_cut||scope==spr_scan_result::exhausted;
+            scope=s.scan_first_cut(policy,spr_best,spr_cut,spr_target,scanned,err,&trials,&actual_trials,
+              spr_cursored?&spr_cursor:nullptr,cut_limit-call_cuts);
+            return scope==spr_scan_result::improving_cut||scope==spr_scan_result::exhausted||scope==spr_scan_result::yielded;
           }
-          return s.scan(policy,best,chosen_cut,chosen_target,scanned,err,&trials,nullptr,&actual_trials);
+          const bool done=s.scan(policy,spr_best,spr_cut,spr_target,scanned,err,&trials,nullptr,&actual_trials,
+            rs_local_prepared_spr_policy::best_complete,nullptr,nullptr,spr_cursored?&spr_cursor:nullptr,cut_limit-call_cuts);
+          if(done&&spr_cursored&&spr_cursor.yielded)scope=spr_scan_result::yielded;
+          return done;
         }();
         cancelled|=scanned.cancelled;
         const bool charged=add(spent,scanned.work,err)&&add(record.candidates_scored,actual_trials,err);
@@ -2601,6 +2673,9 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
           rs_local_prepared_spr_metrics observed{};observed.attempted=true;
           observed.batch=scanned.batch;observed.work=scanned.work;observed.candidates_scored=actual_trials;
           observed.cuts_completed=scanned.cuts_completed;observed.tiles=scanned.tiles;
+          observed.neighborhood=record.spr_attempted;observed.next_cut=spr_cursored?spr_cursor.next:none;
+          observed.neighborhood_cuts=spr_cursored?spr_cursor.cuts:scanned.cuts_completed;
+          observed.advances=1;observed.pending=observed.yielded=swept&&scope==spr_scan_result::yielded;
           observed.frozen_cells=scanned.frozen_cells;observed.patched_cells=scanned.patched_cells;observed.reused_rows=scanned.reused_rows;
           observed.scratch_entry_bytes=scratch_entry;observed.scratch_return_bytes=s.scratch->current();observed.scratch_peak_bytes=s.scratch->peak();
           const bool diagnosed=observe_spr_metrics(spr,observed,err);
@@ -2608,6 +2683,9 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
         }else if(!charged)return false;
         if(swept&&actual_trials!=scanned.moves_scored)return fail(err,errc::invalid_graph,0,"RS refinement complete SPR trial observations differ");
         if(!swept){if(trials)record.stop=rs_local_refinement_stop::trial_limit;return false;}
+        if(!add(call_cuts,scanned.cuts_completed,err))return false;
+        if(scope==spr_scan_result::yielded)return work.take(0);
+        spr_pending=false;best=spr_best;chosen_cut=spr_cut;chosen_target=spr_target;
         if(scope==spr_scan_result::improving_cut){if(!add(record.spr_improving_prefixes,1,err))return false;}
         else ++record.spr_completed;
         record.prefix_completed=true;
@@ -2623,7 +2701,7 @@ bool rs_local_refinement_detail::access::kernel::run(uint64_t quantum,error& err
       if(spr_next)++record.accepted_spr;else ++record.accepted_nni;
       spr_next=false;record.nni_plateau=record.spr_plateau=false;
     }
-    if(record.stop==rs_local_refinement_stop::none&&
+    if(!spr_pending&&record.stop==rs_local_refinement_stop::none&&
         record.nni_attempted+record.spr_attempted==limits.max_neighborhoods)
       record.stop=rs_local_refinement_stop::neighborhood_limit;
     return work.take(0);
@@ -2905,12 +2983,12 @@ bool rs_local_refinement_detail::access::prepared_terminal(const prepared_search
   return owner.stopped||owner.active>=owner.start_count;
 }
 
-bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner,uint64_t quantum,
+bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner,rs_local_prepared_quantum quantum,
     uint64_t remaining_joint_trials,rs_context_limits limits,prepared_search_metrics& report,error& err) noexcept {
   report={};err={};
   const auto trial_ceiling=rs_local_contributor_detail::experiment_profile(owner.capture_terminals?
     rs_locus_experiment_kind::continued_large:rs_locus_experiment_kind::large).trial_ceiling;
-  if(!quantum||quantum>512||!trial_ceiling||remaining_joint_trials>trial_ceiling||owner.failed||owner.stopped||owner.active>=owner.start_count||!limits.work.max_work){
+  if(!quantum.neighborhoods||quantum.neighborhoods>512||quantum.spr_cuts>100000||!trial_ceiling||remaining_joint_trials>trial_ceiling||owner.failed||owner.stopped||owner.active>=owner.start_count||!limits.work.max_work){
     owner.observe(report);return fail(err,errc::invalid_graph,owner.active,"prepared refinement advance needs a live declared start");}
   auto& s=*owner.prepared.data_;
   if(!limits.tile_classes||limits.tile_classes>owner.limits.kernel.tile_classes||
@@ -2978,11 +3056,12 @@ bool rs_local_refinement_detail::access::advance_prepared(prepared_search& owner
       owner.current->canonical_keys=true;
     }
     auto& current=*owner.current;
+    current.cut_limit=quantum.spr_cuts?quantum.spr_cuts:none;
     uint64_t old_trials{};
     if(!checked_add(record.candidates_scored,record.seed_evaluations,old_trials)||
         !checked_add(old_trials,remaining_joint_trials,current.limits.max_trials))
       return fail(err,errc::overflow,old_trials,"prepared refinement remaining trial ceiling overflows");
-    const bool advanced=current.begin_call(remaining(),err)&&current.run(quantum,err);
+    const bool advanced=current.begin_call(remaining(),err)&&current.run(quantum.neighborhoods,err);
     current.limits.kernel.cancellation={};
     report.spr=current.spr;
     if(!add(used,current.spent,err))return false;

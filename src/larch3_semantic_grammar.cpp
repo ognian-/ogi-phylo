@@ -473,11 +473,14 @@ constexpr predicate local_continued_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_continue)},
     {0,local_domain_count_word,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_prepare_first)},
-    {0,local_domain_count_word,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,0}}};
+    {0,local_domain_count_word,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_refine_next_cuts)},
+    {0,local_domain_count_word,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}}};
 constexpr clause local_continued_clauses[]{
   {local_continued_matches[0],4,0,0,{},false,true,0},
-  {local_continued_matches[1],4,1,0,{},false,true,0}};
-constexpr semantic_description local_continued_meaning{inputs,2,local_continued_clauses,2,command_key,ckit::fact_domain::semantic};
+  {local_continued_matches[1],4,1,0,{},false,true,0},
+  {local_continued_matches[2],4,2,0,{},false,true,0}};
+constexpr semantic_description local_continued_meaning{inputs,2,local_continued_clauses,3,command_key,ckit::fact_domain::semantic};
 constexpr predicate local_experiment_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},
   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_experiment)},
@@ -1630,6 +1633,11 @@ const char* local_domain_number_error(object_query query,size_t source_order,uin
     if(source_order==0&&!value)return "RS local prepared refinement REV must be positive";
     if(source_order==1&&(!value||value>512))return "RS local prepared refinement NEIGHBORHOODS must be1..512";
     if(source_order==2&&(!value||value>maximum_work))return "RS local prepared refinement WORK must be1..600000000000";
+  }else if(query==object_query::rs_local_refine_next_cuts){
+    if(source_order==0&&!value)return "RS local prepared refinement REV must be positive";
+    if(source_order==1&&(!value||value>512))return "RS local prepared refinement NEIGHBORHOODS must be1..512";
+    if(source_order==2&&(!value||value>100000))return "RS local prepared refinement CUTS must be1..100000";
+    if(source_order==3&&(!value||value>maximum_work))return "RS local prepared refinement WORK must be1..600000000000";
   }else if(query==object_query::rs_local_refine_publish){
     if(source_order==0&&!value)return "RS local prepared publication REV must be positive";
     if(source_order==1&&(!value||value>maximum_work))return "RS local prepared publication WORK must be1..600000000000";

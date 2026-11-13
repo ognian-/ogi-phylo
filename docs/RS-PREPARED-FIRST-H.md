@@ -7,7 +7,7 @@ It prepares the residual outside H responses once per cut/tile, replacing this
 consumer's repeated target ancestor walks. Default best-complete/batch8 and
 direct/one-shot batch1 retain their existing numerical dispatch.
 
-There is no new command, scoring objective, lookahead, width field, wire
+The numerical binding adds no scoring objective, lookahead, width field, wire
 revision, trial grant or W/P refill. Existing `rs_local_prepare_first` and
 `rs_local_prepared_limits::spr_policy` select FIRST. Its start generation,
 canonical keys, target eligibility/admission/order, best-target strict `<` tie
@@ -32,12 +32,16 @@ their existing gates.
 
 ## Scratch lifetime and actual costs
 
-One existing `batch_scratch` owns H for one FIRST scan. Its capacity is reused
-across that scan's cuts/tiles; contents rebuild for each current cut/tile. The
-one-row plans borrow existing stable path/patched/target and interval views
+One existing `batch_scratch` owns H for one FIRST invocation or complete-cut
+slice. Its capacity is reused across that slice's cuts/tiles; contents rebuild
+for each current cut/tile. The one-row plans borrow existing stable
+path/patched/target and interval views
 until synchronous execution returns. No worker, new allocator or whole-carrier
-clone is introduced. H does not survive the scan, adoption, publication or
-restart and is never persisted as numerical authority.
+clone is introduced. H retires before each slice returns and does not survive
+adoption, publication or restart. A soft yield retains only the prepared
+scalar cut/best/tie cursor; it does not retain H rows or claim cross-call H
+capacity reuse. Repeated allocation/release and their actual control/copy
+costs remain charged. No numerical plane is persisted as authority.
 
 Logical H capacity is `N × stride × sizeof(cost_row)`, with checked geometry.
 For505 binary local members, N1009/stride64/four-u64 rows give2,066,432 bytes.
@@ -69,6 +73,9 @@ the current or just-closed live session and has:
 |`work`|Actual scan component WORK, including scan numerical/coordinator/H cleanup; it excludes surrounding protection, accepted-step and publication phases.|
 |`candidates_scored`|Actual full-pattern SPR candidate completions, including complete targets in a later interrupted cut. Seeds/NNI are outside this component.|
 |`cuts_completed`|Complete-cut observations from the attempted scans. This is not a whole-neighborhood plateau assertion.|
+|`neighborhood`, `next_cut`, `neighborhood_cuts`|Current/last SPR ordinal within its start, next stable-order cut index and completed cuts there; interpret with the active start and unchanged context/basis.|
+|`advances`|SPR coordinator invocations across this session, including resumed slices; one call can enter several neighborhoods.|
+|`pending`, `yielded`|A pending same-topology SPR neighborhood and a soft complete-cut boundary. These do not denote a partial numerical cursor or plateau.|
 |`tiles`, `frozen_cells`, `patched_cells`, `reused_rows`|Actual SPR response observations; they are distinct from the existing NNI response counters.|
 |`batch`|Existing `rs_local_spr_batch_metrics`: requested/used width, bundles, freezes, cut replays, target/class leases, copies and capacity gauges. `outside_capacity_bytes` is logical outside/H payload capacity.|
 |`scratch_entry_bytes`|Provider current bytes at the first observed scan entry.|
@@ -84,7 +91,9 @@ before failure returns. Export/inspection do not re-add old numerical deltas.
 Workspace prepared reports embed the native diagnostics. Existing authored
 prepared responses emit `spr_scope=live_session_totals`,
 `spr_accounting=diagnostic_subset`, `spr_scan_work`, `spr_candidates_scored`,
-`spr_cuts_completed`, the response-row counters, `spr_scratch_*`, `spr_batch_*`
+`spr_cuts_completed`, `spr_neighborhood`, `spr_next_cut`,
+`spr_neighborhood_cuts`, `spr_advances`, `spr_pending`, `spr_yielded`,
+the response-row counters, `spr_scratch_*`, `spr_batch_*`
 and `spr_batches_*`. `spr_batch_target_class_leases` has explicit lease units;
 `spr_batch_outside_capacity_bytes` describes H payload capacity;
 `spr_scratch_peak_scope=provider_lifetime` identifies the peak gauge. Failure
@@ -92,6 +101,10 @@ responses include these fields as well. Generic batch responses also expose
 `outside_capacity_bytes`.
 
 These diagnostics are not new durable history or a restored SPR breakdown.
+The optional `rs_local_refine_next_cuts` command supplies the public typed
+complete-cut quantum described in [prepared refinement](RS-PREPARED-REFINEMENT.md).
+The original advance remains the no-additional-cut-quota adapter; FIRST retains
+width1 and its first complete improving cut, including across soft yields.
 For active FIRST cuts, metadata capacity is the fixed logical one-row/one-plan
 view payload, not an assertion that those stack views allocate provider bytes.
 Copy counts cover actually constructed views. Generic outside-capacity gauges

@@ -3656,6 +3656,8 @@ class workspace {
       error&,ogi::stop_token={}) noexcept;
   rs_local_refinement_outcome advance_rs_local_prepared_refinement(rs_local_domain_handle,uint64_t expected_revision,
       uint64_t neighborhoods,rs_context_limits,resident_rs_local_prepared_report&,error&,ogi::stop_token={}) noexcept;
+  rs_local_refinement_outcome advance_rs_local_prepared_refinement(rs_local_domain_handle,uint64_t expected_revision,
+      rs_local_prepared_quantum,rs_context_limits,resident_rs_local_prepared_report&,error&,ogi::stop_token={}) noexcept;
   rs_local_refinement_outcome publish_rs_local_prepared_refinement(rs_local_domain_handle,uint64_t expected_revision,
       rs_context_limits,resident_rs_local_prepared_report&,error&,ogi::stop_token={}) noexcept;
   bool discard_rs_local_prepared_refinement(rs_local_domain_handle,resident_rs_local_prepared_report&,error&) noexcept;

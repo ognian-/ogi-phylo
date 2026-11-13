@@ -717,6 +717,11 @@ bool workspace::begin_rs_local_prepared_refinement(rs_local_domain_handle handle
 rs_local_refinement_outcome workspace::advance_rs_local_prepared_refinement(rs_local_domain_handle handle,
     uint64_t revision,uint64_t neighborhoods,rs_context_limits limits,resident_rs_local_prepared_report& report,
     error& err,ogi::stop_token caller) noexcept {
+  return advance_rs_local_prepared_refinement(handle,revision,rs_local_prepared_quantum{neighborhoods,0},limits,report,err,caller);
+}
+rs_local_refinement_outcome workspace::advance_rs_local_prepared_refinement(rs_local_domain_handle handle,
+    uint64_t revision,rs_local_prepared_quantum quantum,rs_context_limits limits,resident_rs_local_prepared_report& report,
+    error& err,ogi::stop_token caller) noexcept {
   report={};timer elapsed{report.common.total_ns};
   if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return rs_local_refinement_outcome::unavailable;
   rs_local_query_basis basis{};
@@ -725,7 +730,7 @@ rs_local_refinement_outcome workspace::advance_rs_local_prepared_refinement(rs_l
   ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
   ogi::stop_callback caller_stop{caller,stop},request_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
   limits.cancellation=cancellation.get_token();
-  const auto result=local_domain_->value.advance_prepared_refinement(basis,neighborhoods,limits,
+  const auto result=local_domain_->value.advance_prepared_refinement(basis,quantum,limits,
     report.prepared,err,cancellation.get_token());
   return observe_prepared(*local_domain_,report,err)?result:rs_local_refinement_outcome::unavailable;
 }

@@ -1915,7 +1915,8 @@ ckit::grammar::native_result prepare_local_domain_command(ckit::context& context
   const bool refinement=query>=grammar_detail::object_query::rs_local_domain_fork&&
     query<=grammar_detail::object_query::rs_local_refine_prepared_status;
   if(!policy.names||(experiment?action!=0:continued?
-      action!=(query==grammar_detail::object_query::rs_local_domain_continue?0u:1u):refinement?
+      action!=(query==grammar_detail::object_query::rs_local_domain_continue?0u:
+        query==grammar_detail::object_query::rs_local_prepare_first?1u:2u):refinement?
       (action>=8||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_fork)!=action):
       (action>=8||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_begin)!=action))){
     semantic_diagnostics diagnostics{};diagnostics.fail("invalid local domain native grammar binding",context.subject().source);
@@ -1986,7 +1987,7 @@ void resolve_local_domain_command(ckit::context& context,ckit::delta& delta) noe
   const bool experiment=fact.present&&grammar_detail::local_experiment_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool refinement=fact.present&&fact.value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_local_domain_fork)&&
     fact.value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_local_refine_prepared_status);
-  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,continued?2u:experiment?1u:8u};
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,continued?3u:experiment?1u:8u};
   const auto& semantics=continued?grammar_detail::local_continued_semantics():experiment?grammar_detail::local_experiment_semantics():
     refinement?grammar_detail::local_refinement_semantics():grammar_detail::local_domain_semantics();
   const auto status=ckit::grammar::apply(semantics,bindings,context,delta);
@@ -4802,6 +4803,9 @@ bool local_prepared_response(FILE* output,const char* verb,const char* name,
     {"prepared_active_classes",m.active_classes},{"prepared_invariant_classes",m.invariant_classes},{"prepared_tiles",m.tiles},
     {"spr_attempted",m.spr.attempted},{"spr_scan_work",m.spr.work},{"spr_candidates_scored",m.spr.candidates_scored},
     {"spr_cuts_completed",m.spr.cuts_completed},{"spr_tiles",m.spr.tiles},{"spr_frozen_cells",m.spr.frozen_cells},
+    {"spr_neighborhood",m.spr.neighborhood},{"spr_next_cut",m.spr.next_cut},
+    {"spr_neighborhood_cuts",m.spr.neighborhood_cuts},{"spr_advances",m.spr.advances},
+    {"spr_pending",m.spr.pending},{"spr_yielded",m.spr.yielded},
     {"spr_patched_cells",m.spr.patched_cells},{"spr_reused_rows",m.spr.reused_rows},
     {"spr_scratch_entry_bytes",m.spr.scratch_entry_bytes},{"spr_scratch_return_bytes",m.spr.scratch_return_bytes},
     {"spr_scratch_peak_bytes",m.spr.scratch_peak_bytes},{"spr_batch_requested",m.spr.batch.requested},
@@ -8369,7 +8373,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         const auto bytes=impl_->graph.bytes(owner);const auto begin=value.words[9],end=value.words[10];
         if(begin>end||end>bytes.size||!decode_path({bytes.data+size_t(begin),size_t(end-begin)},path,err,false))return failed();
       }
-      if((query>=q::rs_local_prepare&&query<=q::rs_local_refine_prepared_status)||query==q::rs_local_prepare_first){
+      if((query>=q::rs_local_prepare&&query<=q::rs_local_refine_prepared_status)||query==q::rs_local_prepare_first||
+          query==q::rs_local_refine_next_cuts){
         if(!workspace.lookup_rs_local_domain(names[0],handle,err))return failed();
         resident_rs_local_prepared_report prepared{};bool completed{};
         auto outcome=rs_local_refinement_outcome::unavailable;
@@ -8381,9 +8386,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if(query==q::rs_local_prepare_first)limits.spr_policy=rs_local_prepared_spr_policy::first_improving_cut;
           completed=workspace.begin_rs_local_prepared_refinement(handle,numbers[0],numbers[1],starts,count,limits,prepared,err);
           if(completed)outcome=rs_local_refinement_outcome::retained_incomplete;
-        }else if(query==q::rs_local_refine_next){
-          rs_context_limits limits{};limits.work.max_work=numbers[2];limits.tile_classes=64;
-          outcome=workspace.advance_rs_local_prepared_refinement(handle,numbers[0],numbers[1],limits,prepared,err);
+        }else if(query==q::rs_local_refine_next||query==q::rs_local_refine_next_cuts){
+          const bool sliced=query==q::rs_local_refine_next_cuts;
+          rs_context_limits limits{};limits.work.max_work=numbers[sliced?3:2];limits.tile_classes=64;
+          const rs_local_prepared_quantum quantum{numbers[1],sliced?numbers[2]:0};
+          outcome=workspace.advance_rs_local_prepared_refinement(handle,numbers[0],quantum,limits,prepared,err);
           completed=outcome!=rs_local_refinement_outcome::unavailable;
         }else if(query==q::rs_local_refine_publish){
           rs_context_limits limits{};limits.work.max_work=numbers[1];limits.tile_classes=64;
@@ -11432,6 +11439,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_local_domain_continue(NAME,REV,QUERY,JOINT,OLD_CAP,NEW_CAP,WORK); one explicit exhausted large-to-continued-large transition after a fresh verified current-bank query. NEW_CAP<=50689280, with exact expected query/trials/old cap; preserves W/P limits, spent/history/RNG/PLAN/language. No refill, repeat grant, direct initialization or fork.\n"
         "rs_local_prepare_first(NAME,REV,PORT,\"STARTS\",NEIGHBORHOODS,SPR_SCANS,RETAIN,WORK); continued-large only: exact all-pattern first improving COMPLETE cut; an improving prefix is not a full SPR plateau. Both prepared policies admit terminal:ATTEMPT:K starts (K0..7) only in continued-large, from the last successful captured terminal bank. Restart freshly binds/scores that structure after retirement/restore; historical scores are not authority.\n"
         "rs_local_refine_next(NAME,REV,NEIGHBORHOODS,WORK); continue the prepared numerical phase across a bounded quantum. rs_local_refine_publish(NAME,REV,WORK); stage the retained union once, freshly verify/adopt, then retire preparation. rs_local_refine_discard(NAME); retire private preparation while preserving spent costs. rs_local_refine_prepared_status(NAME); inspect live preparation and completed history. Query/checkpoint/domain mutation require closed preparation; numerical planes are process-local.\n"
+        "rs_local_refine_next_cuts(NAME,REV,NEIGHBORHOODS,CUTS,WORK); continue the same prepared context with an additional soft quota of1..100000 complete all-pattern SPR cuts per call. A yielded cut cursor is process-local and grants no WORK/trial/RNG refill; interrupted partial cuts remain terminal.\n"
         "rs_part_bank_carrier(OUT,BANK); name an immutable alias of the exact current BANK carrier, including after restore.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"

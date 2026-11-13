@@ -7,16 +7,22 @@
 
 namespace ogi_phylo::rs_local_refinement_detail {
 bool observe_spr_metrics(rs_local_prepared_spr_metrics& out,const rs_local_prepared_spr_metrics& in,error& err) noexcept {
-  if(!in.attempted)return true;
+  if(!in.attempted){
+    // An admitted hard stop may precede the next scan (including begin_call).
+    // Withdraw resumability without replaying the preceding numeric totals.
+    out.pending=out.yielded=false;return true;
+  }
   const bool first=!out.attempted;out.attempted=true;
   if(first)out.scratch_entry_bytes=in.scratch_entry_bytes;
   out.scratch_return_bytes=in.scratch_return_bytes;
+  out.neighborhood=in.neighborhood;out.next_cut=in.next_cut;out.neighborhood_cuts=in.neighborhood_cuts;
+  out.pending=in.pending;out.yielded=in.yielded;
   if(in.scratch_peak_bytes>out.scratch_peak_bytes)out.scratch_peak_bytes=in.scratch_peak_bytes;
   const auto add=[&](uint64_t& value,uint64_t delta) noexcept {
     return checked_add(value,delta,value)||fail(err,errc::overflow,delta,"prepared SPR diagnostic total overflows");
   };
   return rs_local_spr_execution_detail::observe_batch(out.batch,in.batch,err)&&
-    add(out.work,in.work)&&add(out.candidates_scored,in.candidates_scored)&&add(out.cuts_completed,in.cuts_completed)&&
+    add(out.advances,in.advances)&&add(out.work,in.work)&&add(out.candidates_scored,in.candidates_scored)&&add(out.cuts_completed,in.cuts_completed)&&
     add(out.tiles,in.tiles)&&add(out.frozen_cells,in.frozen_cells)&&add(out.patched_cells,in.patched_cells)&&add(out.reused_rows,in.reused_rows);
 }
 }
@@ -93,6 +99,7 @@ template<class S> void expose(S& s,rs_local_prepared_metrics& out) noexcept {
 }
 template<class S> void close(S& s,rs_local_prepared_metrics& out,error& err,bool published,bool cancelled,bool discarded=false) noexcept {
   auto& p=*s.prepared;auto& r=p.record;auto& h=s.refinement.prepared;
+  p.progress.spr.pending=p.progress.spr.yielded=false;
   const auto retirement=p.search?numerical::access::prepared_retirement_work(*p.search):0;
   if(retirement&&!s.cursor.absorb(local::work_role::acquisition,retirement,err))published=false;
   if(p.search)numerical::access::retire_prepared_terminals(*p.search);
@@ -290,11 +297,15 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
 
 rs_local_refinement_outcome rs_local_domain::advance_prepared_refinement(rs_local_query_basis expected,uint64_t neighborhoods,
     rs_context_limits requested,rs_local_prepared_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
+  return advance_prepared_refinement(expected,rs_local_prepared_quantum{neighborhoods,0},requested,report,err,cancellation);
+}
+rs_local_refinement_outcome rs_local_domain::advance_prepared_refinement(rs_local_query_basis expected,rs_local_prepared_quantum quantum,
+    rs_context_limits requested,rs_local_prepared_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
   report={};err={};if(!data_||!data_->prepared)return fail(err,errc::invalid_graph,0,"prepared advance needs an open session"),rs_local_refinement_outcome::unavailable;
   auto& s=*data_;auto& p=*s.prepared;expose(s,report);
   if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision||expected.revision!=p.basis.revision){
     report.stale=true;return fail(err,errc::invalid_graph,0,"prepared advance basis is foreign or stale"),rs_local_refinement_outcome::unavailable;}
-  if(!neighborhoods||neighborhoods>512||!requested.work.max_work||!requested.max_classes||!requested.tile_classes||requested.tile_classes>64)
+  if(!quantum.neighborhoods||quantum.neighborhoods>512||quantum.spr_cuts>100000||!requested.work.max_work||!requested.max_classes||!requested.tile_classes||requested.tile_classes>64)
     return fail(err,errc::invalid_graph,0,"prepared advance needs a bounded neighborhood quantum"),rs_local_refinement_outcome::unavailable;
   if(numerical::access::prepared_terminal(*p.search))
     return fail(err,errc::invalid_graph,0,"prepared search is terminal; publish or discard its retained prefix"),rs_local_refinement_outcome::unavailable;
@@ -314,7 +325,7 @@ rs_local_refinement_outcome rs_local_domain::advance_prepared_refinement(rs_loca
     fail(err,errc::resource_limit,0,"prepared quantum cannot admit terminal capture accounting");expose(s,report);return rs_local_refinement_outcome::unavailable;}
   numerical::prepared_search_metrics numeric{};
   const auto trial_limit=local::experiment_joint_ceiling(s.cursor.policy);
-  const bool advanced=numerical::access::advance_prepared(*p.search,neighborhoods,trial_limit-joint,limits,numeric,err);
+  const bool advanced=numerical::access::advance_prepared(*p.search,quantum,trial_limit-joint,limits,numeric,err);
   const bool charged=charge_numeric(s,p,numeric,err);p.progress.cancelled|=linked.stop_requested();
   if(!charged||p.progress.cancelled||(!advanced&&err.code!=errc::resource_limit)){
     if(err.code==errc::none)fail(err,errc::resource_limit,0,"prepared quantum cancelled");

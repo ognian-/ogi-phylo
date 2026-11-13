@@ -68,6 +68,7 @@ class rs_local_domain;
 struct rs_local_refinement_seed;struct rs_local_refinement_limits;struct rs_local_refinement_metrics;
 struct rs_local_refinement_summary;struct rs_local_fork_request;struct rs_local_fork_metrics;
 struct rs_local_prepared_start;struct rs_local_prepared_limits;struct rs_local_prepared_metrics;
+struct rs_local_prepared_quantum;
 enum class rs_local_refinement_outcome : uint8_t;
 // Process-local guard, valid only within this native owner's C++ lifetime.
 // It is neither a version pin nor saved query authority.
@@ -186,6 +187,8 @@ class rs_local_domain {
   bool begin_prepared_refinement(rs_local_query_basis,uint64_t,const rs_local_prepared_start*,size_t,
       rs_local_prepared_limits,rs_local_prepared_metrics&,error&,ogi::stop_token={}) noexcept;
   rs_local_refinement_outcome advance_prepared_refinement(rs_local_query_basis,uint64_t,
+      rs_context_limits,rs_local_prepared_metrics&,error&,ogi::stop_token={}) noexcept;
+  rs_local_refinement_outcome advance_prepared_refinement(rs_local_query_basis,rs_local_prepared_quantum,
       rs_context_limits,rs_local_prepared_metrics&,error&,ogi::stop_token={}) noexcept;
   rs_local_refinement_outcome publish_prepared_refinement(rs_local_query_basis,
       rs_context_limits,rs_local_prepared_metrics&,error&,ogi::stop_token={}) noexcept;

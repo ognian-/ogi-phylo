@@ -15,6 +15,12 @@ struct rs_local_prepared_limits {
   uint64_t max_neighborhoods{512},max_spr_escapes{128},retain{16};
   rs_local_prepared_spr_policy spr_policy{rs_local_prepared_spr_policy::best_complete};
 };
+// Per-call soft boundaries only. Zero spr_cuts keeps the legacy unlimited-cut
+// behavior; positive values1..100000 yield after complete all-pattern cuts.
+// Neither field replenishes captured session WORK, owner WORK or joint trials.
+struct rs_local_prepared_quantum {
+  uint64_t neighborhoods{1},spr_cuts{};
+};
 struct rs_local_prepared_record {
   // PART names the original epoch's owned exact member key. UINT64_MAX is
   // an unresolved early failure before any start was constructed.
@@ -51,7 +57,15 @@ struct rs_local_prepared_spr_metrics {
   rs_local_spr_batch_metrics batch{};
   uint64_t work{},candidates_scored{},cuts_completed{},tiles{},frozen_cells{},patched_cells{},reused_rows{};
   uint64_t scratch_entry_bytes{},scratch_return_bytes{},scratch_peak_bytes{};
-  bool attempted{};
+  // Current/last SPR ordinal within its start, next stable-order index and
+  // completed cuts there. advances counts observed SPR coordinator invocations
+  // across the session. pending/yielded mark a resumable complete-cut return.
+  // These are process-local, never numerical archive continuation.
+  // next_cut is UINT64_MAX without a retained cursor. On hard failure, cursor
+  // coordinates describe the last published boundary; cuts_completed still
+  // includes every actually completed cut in the failed numerical prefix.
+  uint64_t neighborhood{},next_cut{},neighborhood_cuts{},advances{};
+  bool attempted{},pending{},yielded{};
 };
 struct rs_local_prepared_metrics {
   rs_local_domain_metrics domain{};rs_local_prepared_summary summary{};

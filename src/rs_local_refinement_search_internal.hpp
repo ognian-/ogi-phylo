@@ -5,7 +5,7 @@
 #include <ogi_phylo/rs_local_prepared_refinement.hpp>
 namespace ogi_phylo::rs_local_refinement_detail {
 struct prepared_search;
-enum class spr_scan_result : uint8_t {improving_cut,exhausted,interrupted,invalid};
+enum class spr_scan_result : uint8_t {improving_cut,exhausted,yielded,interrupted,invalid};
 // Reservation only: actual captures/exports debit their executed prefixes.
 inline constexpr uint64_t terminal_capture_work=32,terminal_export_work=64;
 bool observe_spr_metrics(rs_local_prepared_spr_metrics&,const rs_local_prepared_spr_metrics&,error&) noexcept;
@@ -37,7 +37,7 @@ struct access {
       const rs_local_contributor_detail::terminal_bank*,bool capture_terminals,
       prepared_search*&,prepared_search_metrics&,error&) noexcept;
   static bool prepared_terminal(const prepared_search&) noexcept;
-  static bool advance_prepared(prepared_search&,uint64_t neighborhoods,uint64_t remaining_joint_trials,
+  static bool advance_prepared(prepared_search&,rs_local_prepared_quantum,uint64_t remaining_joint_trials,
       rs_context_limits,prepared_search_metrics&,error&) noexcept;
   static bool export_prepared(prepared_search&,rs_local_contributor_detail::collection&,
       rs_context_limits,prepared_search_metrics&,error&) noexcept;
