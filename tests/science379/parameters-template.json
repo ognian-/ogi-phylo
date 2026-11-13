@@ -1,0 +1,187 @@
+{
+  "_template_only": true,
+  "_instructions": "Root must materialize and authorize this template after review/build/native drain. Proposal caps may be changed before granting; no promised completion, gain or H fit. Remove underscore template fields.",
+  "authorized_by": "ROOT_TEMPLATE_NOT_AUTHORIZATION",
+  "scope": "SCIENCE379_PAIRED_FIRST_H",
+  "phase": "paired_comparison",
+  "root": "ROOT_PHASE_DIRECTORY",
+  "source_first": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/all-four-source-first.json",
+    "sha256": "3735d3d6f65c4a57a035cfac92bf3dd355088ed254ae13f835a81472fab83e35"
+  },
+  "original_manifest": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/SOURCE-MANIFEST.sha256",
+    "sha256": "ROOT_REVIEWED_NEW_MANIFEST_SHA"
+  },
+  "adapters": {
+    "old_first": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign346-larch378.2_v96lid/Science378-terminal-seed-actual-failure0/science378_adapter",
+      "bytes": 6081288,
+      "sha256": "9bc4e40f864bdf6ef080f9e1c562792a68e31553adad411a5761cefbcbd94f9a"
+    },
+    "first_h": {
+      "path": "ROOT_NEW_SCIENCE379_ADAPTER",
+      "sha256": "ROOT_NEW_BUILD_SHA",
+      "bytes": "ROOT_NEW_BUILD_BYTES"
+    }
+  },
+  "compile_record": {
+    "path": "ROOT_COMPILE_RECORD",
+    "sha256": "ROOT_COMPILE_RECORD_SHA"
+  },
+  "link_record": {
+    "path": "ROOT_LINK_RECORD",
+    "sha256": "ROOT_LINK_RECORD_SHA"
+  },
+  "exclusive_native_reservation": false,
+  "native_builds_and_checkpoint_drained": false,
+  "window_authorized_by": "ROOT_TEMPLATE_NOT_AUTHORIZATION",
+  "original_parent_deadline_utc": "2026-11-13T04:01:48.388346+00:00",
+  "window_decision": "ROOT_CHOOSES_carry_previous_deadline_OR_explicit_new_window",
+  "window_start_utc": "ROOT_ACTUAL_UTC_START",
+  "window_seconds": "ROOT_ACTUAL_FINITE_SECONDS_MAX43200",
+  "backends": [
+    "old_first",
+    "first_h"
+  ],
+  "previous_stage": null,
+  "parents": {
+    "old_first": {
+      "science1": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign346-larch378.2_v96lid/science378-recovery1-normal-restore/science1/01-stage/final.local",
+        "bytes": 21057052,
+        "sha256": "165382433f4b61bee7434d45ecc2082ea978eb9010eab96757ed88cee5111f25"
+      },
+      "science2": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign346-larch378.2_v96lid/science378-recovery1-normal-restore/science1/01-stage/final.local",
+        "bytes": 21057052,
+        "sha256": "165382433f4b61bee7434d45ecc2082ea978eb9010eab96757ed88cee5111f25"
+      }
+    },
+    "first_h": {
+      "science1": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign346-larch378.2_v96lid/science378-recovery1-normal-restore/science1/01-stage/final.local",
+        "bytes": 21057052,
+        "sha256": "165382433f4b61bee7434d45ecc2082ea978eb9010eab96757ed88cee5111f25"
+      },
+      "science2": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign346-larch378.2_v96lid/science378-recovery1-normal-restore/science1/01-stage/final.local",
+        "bytes": 21057052,
+        "sha256": "165382433f4b61bee7434d45ecc2082ea978eb9010eab96757ed88cee5111f25"
+      }
+    }
+  },
+  "role_caps": "ROOT_COPIES_ACTUAL_SAVED_PARENT_8_ROLE_CAPS_LITERAL",
+  "request": {
+    "mode": "operations",
+    "checkpoint_P_cap": 100000000000,
+    "restore_P_prefix": 0,
+    "selection_cap": 1073741824,
+    "operations": [
+      {
+        "kind": "prepared",
+        "close": "publish",
+        "target": 0,
+        "work": 160000000000,
+        "neighborhoods": 512,
+        "spr": 1,
+        "retain": 16,
+        "publish_work": 160000000000,
+        "spr_policy": 1,
+        "fences": false,
+        "require_terminal_bank": false,
+        "starts": [
+          {
+            "kind": "current",
+            "seed": 0,
+            "depth": 0
+          }
+        ],
+        "advances": [
+          {
+            "start": 0,
+            "neighborhoods": 512,
+            "work": 120000000000
+          }
+        ]
+      }
+    ]
+  },
+  "_optional_later_sustained_request": {
+    "phase": "continuation",
+    "backends": [
+      "first_h"
+    ],
+    "previous_stage": "ROOT_PINS_ACTUAL_PAIRED_RESULT",
+    "parents": "ROOT_PINS_ACTUAL_FIRST_H_FINAL_ARCHIVES",
+    "request": {
+      "mode": "operations",
+      "checkpoint_P_cap": 100000000000,
+      "restore_P_prefix": 0,
+      "selection_cap": 1073741824,
+      "operations": [
+        {
+          "kind": "prepared",
+          "close": "publish",
+          "target": 0,
+          "work": 80000000000,
+          "neighborhoods": 512,
+          "spr": 128,
+          "retain": 16,
+          "publish_work": 80000000000,
+          "spr_policy": 1,
+          "fences": false,
+          "require_terminal_bank": false,
+          "starts": [
+            {
+              "kind": "independent",
+              "seed": "ROOT_DECLARES_GENUINELY_NEW_SEED_INTEGER",
+              "depth": 0
+            }
+          ],
+          "advances": [
+            {
+              "start": 0,
+              "neighborhoods": 512,
+              "work": 50000000000
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "_optional_later_query_request": {
+    "phase": "continuation",
+    "backends": [
+      "first_h"
+    ],
+    "previous_stage": "ROOT_PINS_ACTUAL_ENRICHED_RESULT",
+    "request": {
+      "mode": "operations",
+      "checkpoint_P_cap": 100000000000,
+      "restore_P_prefix": 0,
+      "selection_cap": 1073741824,
+      "operations": [
+        {
+          "kind": "query",
+          "work": 80000000000,
+          "prefixes": 512
+        }
+      ]
+    }
+  },
+  "_required_later_normal_restore_request": {
+    "phase": "normal_restore",
+    "backends": [
+      "first_h"
+    ],
+    "previous_stage": "ROOT_PINS_ACTUAL_QUERY_RESULT",
+    "request": {
+      "mode": "normal_restore",
+      "checkpoint_P_cap": 100000000000,
+      "restore_P_prefix": 0,
+      "selection_cap": 1073741824,
+      "operations": []
+    }
+  }
+}

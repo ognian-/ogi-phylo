@@ -1927,3 +1927,29 @@ if(OGI_PHYLO_BUILD_LARCH3)
     tests/science378/adapter378.cpp)
   target_link_libraries(science378_adapter PRIVATE ogi_larch3)
 endif()
+
+# Independently authored/reviewed Science379 client; Root-only scientific execution.
+if(OGI_PHYLO_BUILD_LARCH3)
+  add_executable(science379_adapter EXCLUDE_FROM_ALL tests/science379/adapter379.cpp)
+  target_link_libraries(science379_adapter PRIVATE ogi_larch3)
+endif()
+
+# Independently authored/reviewed App379 FIRST/H bounded Originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  foreach(_app379_parent numerical resources workspace)
+    add_executable(test_app379_h_${_app379_parent} EXCLUDE_FROM_ALL
+      tests/app379/${_app379_parent}.cpp)
+    target_include_directories(test_app379_h_${_app379_parent} PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(test_app379_h_${_app379_parent} PRIVATE ogi_phylo)
+    if(_app379_parent STREQUAL "workspace")
+      target_link_libraries(test_app379_h_${_app379_parent} PRIVATE ogi_larch3)
+    endif()
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/app379-h-${_app379_parent}-v4")
+    add_test(NAME app379_h_${_app379_parent}
+      COMMAND test_app379_h_${_app379_parent}
+      "${CMAKE_CURRENT_BINARY_DIR}/app379-h-${_app379_parent}-v4")
+    set_tests_properties(app379_h_${_app379_parent} PROPERTIES
+      RUN_SERIAL TRUE TIMEOUT 300)
+  endforeach()
+endif()

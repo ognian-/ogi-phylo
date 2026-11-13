@@ -1,0 +1,296 @@
+{
+  "schema": "App379-independent-original-source-v4",
+  "status": "FROZEN_SOURCE_ONLY_PENDING_INDEPENDENT_ORIGINAL_PEER_NO_RUNTIME_CREDIT",
+  "campaign": 347,
+  "app": 379,
+  "author": "/root/app376_original_author",
+  "independent_peer": "/root/app231",
+  "source_first": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/all-four-source-first.json",
+    "sha256": "3735d3d6f65c4a57a035cfac92bf3dd355088ed254ae13f835a81472fab83e35",
+    "metadata_only": true,
+    "production_commit_opaque": "d730605bc759c564490f4d3d8f386fb8f9d7008e"
+  },
+  "write_root": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-App379",
+  "install_suggestion": "W/tests/app379 (Root only)",
+  "actual_CMake_native_and_commit_owner": "Root",
+  "files": [
+    {
+      "path": "fixture.hpp",
+      "bytes": 21539,
+      "sha256": "bd09dc066ac00358f910e79ff476870e276b723bb0cf01907de322db4bed5f3b"
+    },
+    {
+      "path": "numerical.cpp",
+      "bytes": 11835,
+      "sha256": "a587274cc694ab7f4fbe0df3880b99d45a5679667d42042968fe3d30174bb389"
+    },
+    {
+      "path": "resources.cpp",
+      "bytes": 7988,
+      "sha256": "998a87f0b5b5a6fe7bf6eb91aac6e76e21545c1e2db45d16d84b9a78657eaa68"
+    },
+    {
+      "path": "workspace.cpp",
+      "bytes": 9393,
+      "sha256": "39e81fa4d902719a12f804b482fb1df56d234209d45bdd5399c495d5686ebda8"
+    },
+    {
+      "path": "README.md",
+      "bytes": 8418,
+      "sha256": "e16df70ed2641d88b424a21d37354cf87e26d2de6efe123a2c18e11655f260a3"
+    }
+  ],
+  "public_inputs": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-FIRST-H.md",
+      "sha256": "18096b5679b7a42a210913703d679cc8035165987b4d820da3cb4b17efe29e62"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTINUED-PREPARED-REFINEMENT.md",
+      "sha256": "912b9d9032d0deb01e8a897bdd783810019a5b99c80ca4f9f204e20ced17a7ee"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-REFINEMENT.md",
+      "sha256": "f31e8ffb90d5501eeab12718fee115df2f339dfecddd2947a8ea5fbdc37c6a43"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-LOCAL-ARCHIVE-V3.md",
+      "sha256": "db4a960d56440ddcafc5133674928de2b1ad230d49026b48722463ee884b3bc8"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-LARGE-PREPARED-REFINEMENT.md",
+      "sha256": "e6f9cefc8277474dd6522a3f3c94cdb4f81ad1a81260db3ab2884c68eb39e08b"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp",
+      "sha256": "4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp",
+      "sha256": "e9861771d9ae75361c2047cfee5f9ef734f1829eb0e9692b370ff23080cc463a"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_refinement.hpp",
+      "sha256": "49bff8a16d38ecb58e98f0b70d703206389a7255c51fc9d0f73b66bb3c692b33"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_spr.hpp",
+      "sha256": "0d27b52d112e2a3b22ebb88f2ce8af3d06d1a9aac4feffa289eccc1fed8886ad"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp",
+      "sha256": "7f4242974f500fdc3d7d86e6d7b830a50eaed74ec91a22c92ab3aab01779b0c1"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_context.hpp",
+      "sha256": "9ef95d7c9e6233b1b891bd4b4988c24b8b642ce4e09e3f66897cc422a730d737"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_conditional_chart.hpp",
+      "sha256": "261e3242f690731b242b91ea014a6423cfe21a6766348de452a0ca1bfbbbe210"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp",
+      "sha256": "bc12de183f6b8842d4e2b30f49da6bc1e455f6f290af72507aeee6113e813ad9"
+    }
+  ],
+  "closed_inputs": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/app378/fixture.hpp",
+      "sha256": "00ae13ca24c26204a7e5edd793e5980885fe6cf42f103864428c7215d7be97c5"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/app378/wire.hpp",
+      "sha256": "9db0061c9ca51b4c8c045e61f2528c7341c88900f9646aee445af8bc742c67a1"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/campaign345_large_prepared/fixture.hpp",
+      "sha256": "99c4610dc955ccfb8af159b614b1f09b02a7a06e5fbae90912d1728a30f65ebc"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/campaign345_large_prepared/wire.hpp",
+      "sha256": "f7f8673a1fedb9f987a77d4dcbd47b63c3ace2d2b9bff471b32e9b2a81c0fd39"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/app376_prepared/fixture.hpp",
+      "sha256": "23bd57e05fafc3318c0e78dfcfae74246b4a08a53f961762ca50e880028646ce"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/app372/bootstrap/bootstrap_fixture.hpp",
+      "sha256": "0444ff94911131230d34304def699be8ef9c3f988bf3cdfc59cfb8c75219553f"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/app373/refinement/refine_wire.hpp",
+      "sha256": "abe1cea0e3bf95d3597f07678b1733078fcfb6f9cf837d2c273d6a5948c174af"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/app378/native.cpp",
+      "sha256": "4d8b93125216123d117ed6a9ed780fa7b32fe7b47fee915b796c9dd1969bc0ad"
+    }
+  ],
+  "targets": [
+    {
+      "target": "test_app379_h_numerical",
+      "CTest": "app379_h_numerical",
+      "source": "numerical.cpp",
+      "links": [
+        "ogi_phylo"
+      ]
+    },
+    {
+      "target": "test_app379_h_resources",
+      "CTest": "app379_h_resources",
+      "source": "resources.cpp",
+      "links": [
+        "ogi_phylo"
+      ]
+    },
+    {
+      "target": "test_app379_h_workspace",
+      "CTest": "app379_h_workspace",
+      "source": "workspace.cpp",
+      "links": [
+        "ogi_phylo",
+        "ogi_larch3"
+      ]
+    }
+  ],
+  "target_needs": "Repository public C++/Libogi -nostdinc++ conventions; packet include directory and W/tests; one fresh existing artifact directory argument per parent/profile/retry; Root serial CTest and Release/ASan/UBSan only. No CMake file authored.",
+  "oracle": {
+    "carrier_tips": 304,
+    "binary_nodes": 607,
+    "proper_primary": 303,
+    "selected_part": 101,
+    "patterns": 5,
+    "sites": 39,
+    "active_patterns": 3,
+    "invariant_patterns": 2,
+    "required_clades": 279,
+    "class_ID_noncontiguity": "Select actual class-map gap using three active label sets with pair intersections1,1,2; no site-order ID assumption",
+    "independent_controls": "Four-state Sankoff plus separate Fitch/reference closure; explicit legal protected NNI/SPR whole topology enumeration and canonical keys",
+    "objectives": "Improving seed142/UA0; all improving cuts share142-selected_active_weight_sum (127/115/113); active-neutral71/UA0; all-invariant39/UA39",
+    "prepared_order": "Opaque. No direct source-ID coordinate mapping; unambiguous numerical minima and deterministic same-carrier repeats only.",
+    "H": "Actual logical payload/cuts/tiles/lease counts and provider entry/return/lifetime peaks; subset/no doublecharge; no fit/timing claim",
+    "joint": "Existing CLOSED public payload4 reader binds actual prepared candidates+seeds to inclusive base exactly once; no new wire revision"
+  },
+  "limits": [
+    "No producer/private/Source-review/design/ELF/archive/current Science or current other Original bodies; Source-first metadata only.",
+    "No author configure/build/preprocess/probe/import/native/test/scorer execution or commits. All claimed checks are authored obligations, not passes.",
+    "Allocation pressure is not attributed to a specific private H allocation; bounded WORK case records whether SPR was observed.",
+    "No asynchronous inside-row cancellation, exhaustive allocator matrix, forced16 arrivals/eight-start matrix, or opaque later-better-cut ordering claim.",
+    "Toy objective changes grant no scientific/biological/timing or full-data credit; Root's separate science stream is untouched."
+  ],
+  "revision_v2": {
+    "root_grant": "Only three calls to existing spr_equal(...,{}) at numerical retirement/fresh-restore and workspace retirement sites; no other source/oracle change",
+    "previous_FROZEN_sha256": "d32036cbccd1fe0e4d2f92f49aef00c492ae4a3d35f6c1d83ec43c8824974550",
+    "previous_manifest_sha256": "3ad45ca518ad9dd0f3e433faa41504c6403a8649e7e6f372cf37d823c5e71751",
+    "root_preserved_v1": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/App-Original-source-review-finding0",
+    "author_preserved_v1": "history/v1-d320 (all six old payloads and old FROZEN verified before edit)",
+    "source_changes": {
+      "numerical_cpp_added_calls": 2,
+      "workspace_cpp_added_calls": 1,
+      "helper_fixture_resources_README_held": true
+    },
+    "receipt": [
+      {
+        "path": "revision-v2/numerical.patch",
+        "bytes": 3699,
+        "sha256": "5e78453a9150afa698a30f28ab3dc0af54bcdaf2cc05e4054f5b8aa83b8dcfb6"
+      },
+      {
+        "path": "revision-v2/workspace.patch",
+        "bytes": 3649,
+        "sha256": "0107191859a17b7f09036b35c3f9f06d3295b403c133952eb510decb8e218e7f"
+      },
+      {
+        "path": "revision-v2/README.md",
+        "bytes": 2272,
+        "sha256": "0b8e0734482edebb2e845f8921ffdee428704c125f53f53bd99aae85dbeef64e"
+      }
+    ],
+    "author_native_or_preprocess_execution": false
+  },
+  "revision_v3": {
+    "root_grant": "Only direct() transport: initialize once/prepared/protection bounds, raw metric relation, exact independent eligible count, eligible pair loop/sentinel and labeled raw/eligible diagnostic",
+    "previous_FROZEN_sha256": "ef02e2d415f7d5c574df65a0f00a18cd0f1400a439d58514c03faeb6f3a86893",
+    "previous_manifest_sha256": "a40e64d2dbf26cc6e8ce41eef74cc80cf451f6c3a80ade753cf803fd3f3925d7",
+    "root_preserved_actual_failure": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/App-numerical-actual-failure0",
+    "author_preserved_v2": "history/v2-ef02 (all nine V2 payload/receipt files and FROZEN verified before edit)",
+    "permitted_own_diagnostic": {
+      "path": "../C347-App-R-numerical-diagnostic-v2.log",
+      "sha256": "4bcbd4fd51a2451d492cb3bcde784561826dc8b09c7814a1ff1f47d723286c41"
+    },
+    "public_basis": "Public rs_local_spr.hpp separate raw/eligible protection fields; no current producer implementation read",
+    "closed_example": {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/app372/batch/test_rs_local_cut_batches.cpp",
+      "sha256": "1b0df4a1fc14b3bd279e399b9c7c4e608e66f8edd69ec15c1ca4a3386edf685d"
+    },
+    "source_change": "numerical.cpp direct() only; all independently enumerated pairs, scores, strict source-order ties, sweep moves_scored equality, fixtures, helpers, resources, workspace and caps held",
+    "observed_raw_count_hardcoded_in_source": false,
+    "receipt": [
+      {
+        "path": "revision-v3/numerical.patch",
+        "bytes": 4592,
+        "sha256": "741c4b84ff5d6e4dfc0fad32ed36bd7dcdb28ebbb720f3df80806756d7661d8a"
+      },
+      {
+        "path": "revision-v3/numerical.inverse.patch",
+        "bytes": 4592,
+        "sha256": "47d4c199dfceac211c0c7840d994fc52a26449d271aaef22ec03e03fef085ff6"
+      },
+      {
+        "path": "revision-v3/README.md",
+        "bytes": 2703,
+        "sha256": "9e245cccc18668bc940b31107ab9c422fd1495e82453ffb28f981eb42d0c9afc"
+      }
+    ],
+    "author_native_or_preprocess_execution": false,
+    "prepared_H_runtime_credit": false
+  },
+  "revision_v4": {
+    "root_grant": "Only two existing successful completed-objective lease equalities (improving and active-neutral plateau) become checked class-SPAN conservation; README corrects only unit overclaim",
+    "previous_FROZEN_sha256": "6faef7aa75b97397c74131356d0102f2dda80cfcfd1f3efc51cf3f3aedb0a8be",
+    "previous_manifest_sha256": "193bd9f00736900bd9c2f065487e93135f28ad171affa6b6b3c8c22a6fe49804",
+    "root_preserved_actual_failure": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/App-numerical-actual-failure1",
+    "author_preserved_v3": "history/v3-6fae (all twelve V3 payload/receipt files and FROZEN verified before edit)",
+    "permitted_own_diagnostic": {
+      "path": "../C347-App-R-numerical-lease-diagnostic-v1.log",
+      "sha256": "ac6f1df10937e61820a412042155eac3861d460862d8197cdc3bd6c44c60a965"
+    },
+    "public_basis": "Root-curated public class-span lease units; public FIRST-H/SPR documentation does not promise one scalar class per lease",
+    "conservation": "For A=3 complete active classes and requested tile upper bound T>0: C*ceil(3/T)<=completed target/class-span leases<=3*C. Compute ceil as1+2/T and use held checked add/mul. ScalarT1 exact3*C; no forcedT2packing.",
+    "scope": "Only completed successful improving-cut control and complete active-neutral SPR plateau after existing objective gates; no bounds added to partial/failure cases",
+    "source_held": "fixture.hpp/resources.cpp/workspace.cpp and every score/key/order/tie/protection/class/cap/J-once/whole/provider oracle; no production/helper/math/parameter change",
+    "observed_candidate_lease_ratio_hardcoded_in_source": false,
+    "receipt": [
+      {
+        "path": "revision-v4/numerical.patch",
+        "bytes": 4024,
+        "sha256": "0c5768e8b2d41bf8c5a47f9ebe281af2bca6473daad16ae5a45402f6e82c873a"
+      },
+      {
+        "path": "revision-v4/numerical.inverse.patch",
+        "bytes": 4024,
+        "sha256": "8d784cf442798b63c1754d5ab9a5184b4248e6e075ce6ed2fb4d9ba3a1affcdb"
+      },
+      {
+        "path": "revision-v4/README.patch",
+        "bytes": 971,
+        "sha256": "00339b8317235c26404c72562236b15ca8ca2a6dfa359b8cfc8c5a1e0251c48b"
+      },
+      {
+        "path": "revision-v4/README.inverse.patch",
+        "bytes": 971,
+        "sha256": "a370800c9d26f8ce79e9fc79d5a6e0fd2084895bcfdb6ad983df090a5df85917"
+      },
+      {
+        "path": "revision-v4/README.md",
+        "bytes": 2677,
+        "sha256": "75045912c03e24824db2cbd6ccbf229ddc7de77729e084db5d02b67647fff7cf"
+      }
+    ],
+    "author_native_or_preprocess_execution": false,
+    "final_key_whole_J_runtime_credit": false
+  }
+}

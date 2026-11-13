@@ -1,0 +1,17 @@
+--- V3/README.md
++++ V4/README.md
+@@ -101,8 +101,12 @@
+ ## Exact accounting and limitations
+ 
+ Public spr work/candidates/copies are checked as subsets, never added again
+-to session W/J. Full successful active scans require three target/class leases
+-per completed SPR candidate; lease units are not trials. Actual W, candidate/
++to session W/J. Successful complete-objective controls with three active
++classes require C*ceil(3/T) <= completed target/class-SPAN leases <= 3*C,
++where C counts completed candidates and T is the requested class-tile upper
++bound. Scalar T1 remains exactly 3*C; T2 need not pack every span fully.
++These bounds are not applied to failed/partial cuts; lease units are not trials.
++Actual W, candidate/
+ seed counts, cuts, tiles, logical H payload, scratch entry/return/lifetime peak
+ and retention are printed. Per-call control overhead may differ across quanta;
+ the packet does not require equal W or copy costs for different schedules.
