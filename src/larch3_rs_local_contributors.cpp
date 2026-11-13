@@ -229,7 +229,7 @@ bool workspace::begin_rs_local_experiment_from_fold_impl(const char* name,rs_fol
     rs_chart_band band,uint64_t primary_cut,uint64_t seed,rs_locus_trajectory_limits policy,
     rs_local_domain_allowances allowances,rs_local_domain_handle& result,resident_rs_local_domain_report& report,
     error& err) noexcept {
-  report={};result={};report.source=source;report.experiment_from_fold=true;report.domain.allowances=allowances;
+  report={};result={};err={};report.source=source;report.experiment_from_fold=true;report.domain.allowances=allowances;
   timer elapsed{report.total_ns};reclaim_rs_budgets();
   const auto entry_work=allowances.work_spent;
   if(local_domain_generation_==none||(local_domain_&&local_domain_generation_==none-1))
