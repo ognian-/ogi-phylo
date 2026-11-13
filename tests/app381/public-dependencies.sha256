@@ -1,0 +1,67 @@
+# Acquired input hashes; absolute paths preserve the exact routed roots.
+# The gate below was hashed/stat'ed ONLY; its body was never read.
+fec11518bacd6e955dd1961f616f1e341a9a6db74a869595538d6688eac4cda1  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/all-four-source-first.json
+6a6fa173d2909c5c115b3ac9aab200b99a30f2dabfb16d1d89de9062cb2fbeb2  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/public-outcome-policy.md
+125dfdbf0739b7cc46751a0df14aa3eba1b7f4bc07a42fbc5e38bbbc969e7b98  /home/ogi-agent/github/libogi/AGENTS.md
+ba3f489d12f09af0015e21112c1c02f0f006b241bf8edb61519aa66b533bd355  /home/ogi-agent/github/ckit/VERIFICATION-POLICY.md
+664f0639ee9a9a03addc5d01b2c6cb552ff61d68bde770cef35e0f6242c8f498  /home/ogi-agent/github/libogi/common/include/ogi/coro/stop_token.hpp
+83505a70f1af08112f94081ed68a9fdc0f2a4667c54e139b5f96192dbcf7aa3c  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-REFINEMENT.md
+0dd4d5c8e0398172c2a0b8e3f5ad0a16732ddf9de93b11bee3cbdba7fb348f6c  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-FIRST-H.md
+5bdaf7d24bfc8f721d60a591ece9e865b1f734cbf1246331366228cfdce06d61  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-LARGE-PREPARED-REFINEMENT.md
+db4a960d56440ddcafc5133674928de2b1ad230d49026b48722463ee884b3bc8  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-LOCAL-ARCHIVE-V3.md
+686bbb1273e5e463396197906794fd020bdcde1ad7b3d8f8863d6c0bcf222d10  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-EXPERIMENT-HANDOFF.md
+0b0fa78c4863e4e5b9cd89ad19f899a3b180af34b4b2518f6c205fbc950566a1  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp
+49bff8a16d38ecb58e98f0b70d703206389a7255c51fc9d0f73b66bb3c692b33  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_refinement.hpp
+1713aa6a54b9e85113a6f88732e640d443ac6f5b0d033a550c67f8cfcfc5a917  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp
+0d27b52d112e2a3b22ebb88f2ce8af3d06d1a9aac4feffa289eccc1fed8886ad  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_spr.hpp
+6b1d46dea78a2d586cb8ba962ace3505fb94f818e03a9eea14783d3690f813e3  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_spr_session.hpp
+edbd635aeb02790757fa30236cbe0fcace291a5a69163195af4560f12fb64807  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_locus_trajectory.hpp
+261e3242f690731b242b91ea014a6423cfe21a6766348de452a0ca1bfbbbe210  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_conditional_chart.hpp
+b81c14e563d9563a437bfc4c1d1a91031d74d2e31d870acb6804c6f6849f8726  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_part_family.hpp
+81edad09d51925df03b5b75de5a5f471d396ceb267586c6002f0e3613a8113c1  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_part_types.hpp
+14507a3a066e41ce091e4dcaf4ffad8b578d0348eb80a88ead4e6a6be60dece9  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_chart_session.hpp
+c37556a2bd938e7643b7a7a49f9dc553c727d979039bbdfd3f837a430567d699  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_chart_builder.hpp
+9ef95d7c9e6233b1b891bd4b4988c24b8b642ce4e09e3f66897cc422a730d737  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_context.hpp
+ca1abe6a88697fc8f2f418f21a34ec8fa66683f5833b5629b043960901864d42  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_fold.hpp
+fe6669610d2963bcbb9bbf5349c893da16b6f24fb2859dd1ab2ccfdcc584f1c5  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_tree.hpp
+5c0acd8c55ef11d059802f8a6c636cfcf6cb700ae3818b50bce896791bc4c12a  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_checkpoint.hpp
+a70f04c8163984d9c79625e100bcd420940105eeaf5a55c1d3f6217fdeb20d1d  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_frontend.hpp
+96bc8020c1974d399b3587243befaa6366699a328b1890bb1859db0e9743d757  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp
+483f6af51c8f9b2a435290a673af623779efe44f113eb82c1e67a72027e6c3a7  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_rs_refinement.hpp
+f1226fdb3c08f608aa956b0217364d4e41671241c6593f3e7712ff5e274ac319  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/fasta_newick.hpp
+f2e0ffb383393a858046677632978deec3c4a05b13e35bdcb656771bbfcb00c2  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/graph.hpp
+a3648fbe9099d8485b426372e759690ffe26ef89531882df593022ca33fd0a62  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/genome.hpp
+b7ef729a84ad7f74973716de37fe185131b75c8bddca31d9023919df56ecaa9a  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/storage.hpp
+4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp
+d1993c952be29177d1e4ad94be65270493ec245a31354a9fecab0725fe4e9b7e  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/input.hpp
+5fe545fcfdd5fc8eae6b26bbcf0b883a16c687e05ef044998cd3f59a53d879be  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/wire.hpp
+# CLOSED helper dependency closure; unchanged in current sixth scope.
+bd09dc066ac00358f910e79ff476870e276b723bb0cf01907de322db4bed5f3b  /home/ogi-agent/github/ogi-phylo-app376/tests/app379/fixture.hpp
+00ae13ca24c26204a7e5edd793e5980885fe6cf42f103864428c7215d7be97c5  /home/ogi-agent/github/ogi-phylo-app376/tests/app378/fixture.hpp
+9db0061c9ca51b4c8c045e61f2528c7341c88900f9646aee445af8bc742c67a1  /home/ogi-agent/github/ogi-phylo-app376/tests/app378/wire.hpp
+99c4610dc955ccfb8af159b614b1f09b02a7a06e5fbae90912d1728a30f65ebc  /home/ogi-agent/github/ogi-phylo-app376/tests/campaign345_large_prepared/fixture.hpp
+f7f8673a1fedb9f987a77d4dcbd47b63c3ace2d2b9bff471b32e9b2a81c0fd39  /home/ogi-agent/github/ogi-phylo-app376/tests/campaign345_large_prepared/wire.hpp
+23bd57e05fafc3318c0e78dfcfae74246b4a08a53f961762ca50e880028646ce  /home/ogi-agent/github/ogi-phylo-app376/tests/app376_prepared/fixture.hpp
+51ef1578752978ed9dd99a6f21913911deb297799187f1b714e9ca076d2914ac  /home/ogi-agent/github/ogi-phylo-app376/tests/app375/starts/start_fixture.hpp
+6d3ebb406e8844947639f88c33ce4ef219ca53ad28b472fb3ea4f60247d8f8a5  /home/ogi-agent/github/ogi-phylo-app376/tests/app370/pruning_fault.hpp
+abe1cea0e3bf95d3597f07678b1733078fcfb6f9cf837d2c273d6a5948c174af  /home/ogi-agent/github/ogi-phylo-app376/tests/app373/refinement/refine_wire.hpp
+23f57601b2c19b7f3f2f8f1ddb69cd94b1eeee39f173e58695637a00f72dd6bb  /home/ogi-agent/github/ogi-phylo-app376/tests/app373/refinement/refine_fixture.hpp
+745dea0908ac9f2134aedd8a0d988bf5814c6f26bf447ba77af8b43b86122bff  /home/ogi-agent/github/ogi-phylo-app376/tests/app373/refinement/refine_oracle.hpp
+0444ff94911131230d34304def699be8ef9c3f988bf3cdfc59cfb8c75219553f  /home/ogi-agent/github/ogi-phylo-app376/tests/app372/bootstrap/bootstrap_fixture.hpp
+# CLOSED App380 reference reads; these are not included by the packet.
+101ebed25e690982b6de31b781e45fd9e8c00b247ad215f81f4af24678b8b1dc  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v8/fixture.hpp
+c3f3fcd4dd347502ed9e3bb533bbeb36093cba0ac7c060322f2b939f2156e489  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v8/malloc_fault.hpp
+3365da0a39715fbd28378c5938a38599b88c0b663ccc19b22486ddc8992969ad  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v8/malloc_fault.cpp
+d372baaa1893fe449ea0e861aec61e5dbf8d0f2f7a0e055aeb4d556b6042b2f9  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v8/proposed-CMake.cmake
+5330211335138b0845fc27de369864c5d7f14c11ec218da030cbe72e0dafd88a  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v8/authored.cpp
+6aecd84b4ae9c97de8dd2b5ea41b3dc24c01b1cfa0642dea39204c8b4d0d8aba  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v8/workspace.cpp
+d4981d2d62a43b3fcf118bf5d35c09c49c3bbef966f1d7bb25725a1edcb8cf06  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v8/numerical.cpp
+140444fdb3b300b74ab578bdbe320d22b70bc941840f7fe1425521a595c27695  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v8/resources.cpp
+# Transparent accidental generic nonproject skill acquisition, not an input oracle.
+208bb19dcdfa7cdcae5e6766ff3fd6bf7268d235c12a426869c8151a33e5c3ab  /home/ogi-agent/.codex/skills/.system/openai-docs/SKILL.md
+# V2 public Original review and immutable author-owned v1 seals.
+c18fe3bab1932854115d10b8c48f2a61dcc885709e31536291dbbc7f994fe102  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/App381-independent-Original-review.md
+c8e77d80a817d3edb45af6813f0a923d80321c819fc06996c193c37cd29b5d48  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/App381-independent-Original-review.json
+9afca085d0e5105546af4f30d4fb558314e46829884ab6ad94e60cee88536398  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381/MANIFEST.sha256
+bc5e16a62a2345f0e9c98419d7b470b1c6c9fed460ee5eec2ac0075da9a2f8c0  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381/FROZEN.json
+

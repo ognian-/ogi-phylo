@@ -1982,3 +1982,13 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(science380_adapter_v4 PRIVATE -nostdinc++)
   endif()
 endif()
+
+# Independently reviewed complete-cut continuation and actual-J originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app381/proposed-CMake.cmake)
+  add_executable(science381_adapter EXCLUDE_FROM_ALL tests/science381/adapter381.cpp)
+  target_link_libraries(science381_adapter PRIVATE ogi_larch3)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(science381_adapter PRIVATE -nostdinc++)
+  endif()
+endif()
