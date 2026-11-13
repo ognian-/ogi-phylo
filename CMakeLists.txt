@@ -1953,3 +1953,22 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
       RUN_SERIAL TRUE TIMEOUT 300)
   endforeach()
 endif()
+
+# Independently authored/reviewed App380 owning-carrier handoff Originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  foreach(_app380_parent numerical workspace authored resources)
+    add_executable(test_app380_${_app380_parent} EXCLUDE_FROM_ALL
+      tests/app380/${_app380_parent}.cpp)
+    target_include_directories(test_app380_${_app380_parent} PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(test_app380_${_app380_parent} PRIVATE ogi_larch3)
+    set(_app380_directory "${CMAKE_CURRENT_BINARY_DIR}/original-app380-${_app380_parent}")
+    file(MAKE_DIRECTORY "${_app380_directory}")
+    add_test(NAME app380_${_app380_parent}
+      COMMAND test_app380_${_app380_parent} "${_app380_directory}")
+    set_tests_properties(app380_${_app380_parent} PROPERTIES
+      RUN_SERIAL TRUE TIMEOUT 900)
+  endforeach()
+  target_sources(test_app380_resources PRIVATE tests/app380/malloc_fault.cpp)
+  target_link_options(test_app380_resources PRIVATE "LINKER:--wrap=malloc")
+endif()

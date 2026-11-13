@@ -1,0 +1,11 @@
+--- original-App380-v4/authored.cpp
++++ original-App380-v5/authored.cpp
+@@ -49,7 +49,7 @@
+    C380(d.committed_commands==expected_commits);if(text)text->read(stream);
+    // Public once-effect law: prove no second owned effect or output write.
+    // The replay result's prefix count has no per-call-zero requirement.
+-   if(ok){effect_receipt before{},after{};capture before_output{},after_output{};observe(ws,before);before_output.read(stream);dispatch_result again{};C380(frontend.dispatch(ws,stream,again,e));observe(ws,after);after_output.read(stream);unchanged(before,after);C380(before_output.count==after_output.count&&!::memcmp(before_output.data,after_output.data,before_output.count));}C380(::fclose(stream)==0);
++   if(ok){effect_receipt before{},after{};capture before_output{},after_output{};observe(ws,before);before_output.read(stream);C380(::fseeko(stream,0,SEEK_END)==0);dispatch_result again{};C380(frontend.dispatch(ws,stream,again,e));observe(ws,after);after_output.read(stream);unchanged(before,after);C380(before_output.count==after_output.count&&!::memcmp(before_output.data,after_output.data,before_output.count));}C380(::fclose(stream)==0);
+   }else C380(parsed==parse_status::invalid&&!expected_commits);
+  }C380(!parse.current());return ok;
+ }

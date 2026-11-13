@@ -1,0 +1,257 @@
+{
+  "authors": {
+    "authored_cpp": "/root/app380_originals/authored",
+    "authored_cpp_v4_parent_amendment": "/root/app380_originals; repeat-effect receipt only; child initial artifact preserved",
+    "clean_child_confirmed": true,
+    "coordinator": "/root/app380_originals",
+    "peer_must_be_distinct_nonauthor": true
+  },
+  "canonical_worktree": "/home/ogi-agent/github/ogi-phylo-app376",
+  "closed_fixture_dependency_closure_sha256": {
+    "tests/app370/pruning_fault.hpp": "6d3ebb406e8844947639f88c33ce4ef219ca53ad28b472fb3ea4f60247d8f8a5",
+    "tests/app372/bootstrap/bootstrap_fixture.hpp": "0444ff94911131230d34304def699be8ef9c3f988bf3cdfc59cfb8c75219553f",
+    "tests/app373/refinement/refine_fixture.hpp": "23f57601b2c19b7f3f2f8f1ddb69cd94b1eeee39f173e58695637a00f72dd6bb",
+    "tests/app373/refinement/refine_oracle.hpp": "745dea0908ac9f2134aedd8a0d988bf5814c6f26bf447ba77af8b43b86122bff",
+    "tests/app373/refinement/refine_wire.hpp": "abe1cea0e3bf95d3597f07678b1733078fcfb6f9cf837d2c273d6a5948c174af",
+    "tests/app375/starts/start_fixture.hpp": "51ef1578752978ed9dd99a6f21913911deb297799187f1b714e9ca076d2914ac",
+    "tests/app376_prepared/fixture.hpp": "23bd57e05fafc3318c0e78dfcfae74246b4a08a53f961762ca50e880028646ce",
+    "tests/app378/fixture.hpp": "00ae13ca24c26204a7e5edd793e5980885fe6cf42f103864428c7215d7be97c5",
+    "tests/campaign345_large_prepared/fixture.hpp": "99c4610dc955ccfb8af159b614b1f09b02a7a06e5fbae90912d1728a30f65ebc"
+  },
+  "closed_readlist_sha256": {
+    "tests/app368/test_local_domain_cli.py": "c3c2f4fe03ef096e15d4e7da8893eddc04e36baf9f410903c3886105c5964a61",
+    "tests/app372/bootstrap/test_cli.py": "82eb81f2621afe3bcaf79fc96b43476b912ad5b0f6c74243791b771502062bfa",
+    "tests/app372/bootstrap/test_frontend.cpp": "113c2d78889c08ee49140eea252b68d459b0f51fc9e61a23a52471372a266ae9",
+    "tests/app376_prepared/fixture.hpp": "23bd57e05fafc3318c0e78dfcfae74246b4a08a53f961762ca50e880028646ce",
+    "tests/app376_prepared/proposed-CMake.cmake": "ed0d8c79c902f9b1997da99b4453ed5ef9650b542c32726f76aee95139a4bb1d",
+    "tests/app376_prepared/workspace.cpp": "6e073baf04b9bbb25d87a3e2edaaf561cfd32361c059b2b55d0de0ec311928eb",
+    "tests/app378/fixture.hpp": "00ae13ca24c26204a7e5edd793e5980885fe6cf42f103864428c7215d7be97c5",
+    "tests/app378/workspace.cpp": "545e480151e535a24f903d2ffb1f4aab0be5b0744730e30d59b2177903a083f1",
+    "tests/app379/fixture.hpp": "bd09dc066ac00358f910e79ff476870e276b723bb0cf01907de322db4bed5f3b",
+    "tests/app379/numerical.cpp": "a587274cc694ab7f4fbe0df3880b99d45a5679667d42042968fe3d30174bb389",
+    "tests/app379/resources.cpp": "998a87f0b5b5a6fe7bf6eb91aac6e76e21545c1e2db45d16d84b9a78657eaa68",
+    "tests/app379/workspace.cpp": "39e81fa4d902719a12f804b482fb1df56d234209d45bdd5399c495d5686ebda8",
+    "tests/campaign345_large_prepared/fixture.hpp": "99c4610dc955ccfb8af159b614b1f09b02a7a06e5fbae90912d1728a30f65ebc",
+    "tests/campaign345_large_prepared/wire.hpp": "f7f8673a1fedb9f987a77d4dcbd47b63c3ace2d2b9bff471b32e9b2a81c0fd39",
+    "tests/test_larch3_rs_conditional_accumulation_cli.py": "effbb366c590531396b8dde5dea1b2b7a202c8e4dfe70c8d93724808d644daf1",
+    "tests/test_larch3_rs_conditional_chart_cli.py": "8dc6c9b91bcf19e826d9f66cf5bf1f2ec2b19d6f01028f34ea987998bc466213"
+  },
+  "coverage_limits": [
+    "Bounded complete303-tip original observations, not real STARTMAT science",
+    "No timing/performance/biological claim",
+    "No direct construction of private forward-only preorder DTO",
+    "No assertion-superset claim over older campaigns"
+  ],
+  "fence": {
+    "commits": 0,
+    "configure_preprocess_probe": 0,
+    "current_source_private_peer_material_read": false,
+    "gate_body_followed": false,
+    "implementation_source_reads": false,
+    "native_builds": 0,
+    "native_tests": 0,
+    "team_metadata_calls": false,
+    "text_only": true
+  },
+  "known_api_friction": "The public _preorder API DTO is forward-declared only; native tests use public port specs and authored commands cover preorder mapping without private reads.",
+  "packet_destination": "tests/app380",
+  "permission_boundary_only": {
+    "body_opened": false,
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/all-four-source-first.json",
+    "sha256": "c79000671058b4ca2b6dbf8338440ac045778d750dc5f62a9739f40d794bd3b9",
+    "timestamp_utc": "2026-11-13T09:42:29.483688UTC"
+  },
+  "proposed_targets": [
+    "test_app380_numerical",
+    "test_app380_workspace",
+    "test_app380_authored",
+    "test_app380_resources"
+  ],
+  "public_authority_sha256": {
+    "README.md": "ffad3bc18a343cc2381833775dfd689bebc1354dd5b9f8aaba07c291a49251d4",
+    "docs/RS-CONTINUED-PREPARED-REFINEMENT.md": "912b9d9032d0deb01e8a897bdd783810019a5b99c80ca4f9f204e20ced17a7ee",
+    "docs/RS-LARGE-ARCHIVE-WIRE.md": "90fb6743d5fc336b9c025ce3781b0856f366234bb32d400cf523c113d4072fde",
+    "docs/RS-LARGE-PREPARED-REFINEMENT.md": "5bdaf7d24bfc8f721d60a591ece9e865b1f734cbf1246331366228cfdce06d61",
+    "docs/RS-LOCAL-ARCHIVE-V3.md": "db4a960d56440ddcafc5133674928de2b1ad230d49026b48722463ee884b3bc8",
+    "docs/RS-LOCAL-STARTS-V2.md": "22a287bc78c31b8c30db3ebc9c0c0de7f8abd5564cae6633b41afe9672675770",
+    "docs/RS-OWNED-EXPERIMENT-HANDOFF.md": "686bbb1273e5e463396197906794fd020bdcde1ad7b3d8f8863d6c0bcf222d10",
+    "docs/RS-PREPARED-REFINEMENT.md": "f31e8ffb90d5501eeab12718fee115df2f339dfecddd2947a8ea5fbdc37c6a43",
+    "include/ogi_phylo/base.hpp": "4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79",
+    "include/ogi_phylo/input.hpp": "d1993c952be29177d1e4ad94be65270493ec245a31354a9fecab0725fe4e9b7e",
+    "include/ogi_phylo/larch3_frontend.hpp": "a70f04c8163984d9c79625e100bcd420940105eeaf5a55c1d3f6217fdeb20d1d",
+    "include/ogi_phylo/larch3_rs_refinement.hpp": "483f6af51c8f9b2a435290a673af623779efe44f113eb82c1e67a72027e6c3a7",
+    "include/ogi_phylo/larch3_workspace.hpp": "047512e8ca21be5d45724640167f2204deaa5b49189c67ed712a89e78822388c",
+    "include/ogi_phylo/rs_chart_session.hpp": "14507a3a066e41ce091e4dcaf4ffad8b578d0348eb80a88ead4e6a6be60dece9",
+    "include/ogi_phylo/rs_checkpoint.hpp": "5c0acd8c55ef11d059802f8a6c636cfcf6cb700ae3818b50bce896791bc4c12a",
+    "include/ogi_phylo/rs_conditional_chart.hpp": "261e3242f690731b242b91ea014a6423cfe21a6766348de452a0ca1bfbbbe210",
+    "include/ogi_phylo/rs_context.hpp": "9ef95d7c9e6233b1b891bd4b4988c24b8b642ce4e09e3f66897cc422a730d737",
+    "include/ogi_phylo/rs_fold.hpp": "ca1abe6a88697fc8f2f418f21a34ec8fa66683f5833b5629b043960901864d42",
+    "include/ogi_phylo/rs_local_contributors.hpp": "3b69352837720cb6d543085d23f59818a5d3711abd55010f34ed15ae36c052e2",
+    "include/ogi_phylo/rs_local_prepared_refinement.hpp": "e9861771d9ae75361c2047cfee5f9ef734f1829eb0e9692b370ff23080cc463a",
+    "include/ogi_phylo/rs_local_refinement.hpp": "49bff8a16d38ecb58e98f0b70d703206389a7255c51fc9d0f73b66bb3c692b33",
+    "include/ogi_phylo/rs_local_spr.hpp": "0d27b52d112e2a3b22ebb88f2ce8af3d06d1a9aac4feffa289eccc1fed8886ad",
+    "include/ogi_phylo/rs_local_spr_search.hpp": "a808009eb57607234481f32742bb750a62772a5cf92e27a4d17a37a7b3b38577",
+    "include/ogi_phylo/rs_local_spr_session.hpp": "6b1d46dea78a2d586cb8ba962ace3505fb94f818e03a9eea14783d3690f813e3",
+    "include/ogi_phylo/rs_locus_trajectory.hpp": "edbd635aeb02790757fa30236cbe0fcace291a5a69163195af4560f12fb64807",
+    "include/ogi_phylo/rs_part_family.hpp": "b81c14e563d9563a437bfc4c1d1a91031d74d2e31d870acb6804c6f6849f8726",
+    "include/ogi_phylo/rs_tree.hpp": "fe6669610d2963bcbb9bbf5349c893da16b6f24fb2859dd1ab2ccfdcc584f1c5",
+    "include/ogi_phylo/save_native.hpp": "e4d4f755d0219e355899b380dd4e2ac443837ea76d3ad31c2e7a115f9a91e0fc"
+  },
+  "readlist_note": "Public-only targeted searches plus listed public/closed text. Closed dependency closure was traversed as text for local include pinning only. No executable helper imported.",
+  "revision": {
+    "child_initial_clean_fence_still_declared": true,
+    "feedback": "Root-routed clean nonauthor Original peer B3 only: define update-stream input-to-output transition before replay",
+    "native_or_private_activity": false,
+    "number": 5,
+    "numerical_pass_reuse": "Root controls reuse only for exact unchanged closure; numerical source/shared fixture/CMake/closed dependency pins unchanged relative to v4/v3.",
+    "oracle_drops": false,
+    "parent_frozen_index_sha256": "7ed5bd344dfb4d0435170812c06d9b3da765ef2f9624e3b526d56daefa39ce5c",
+    "parent_manifest_sha256": "21e3572520d0805eb379c269dcbd629dfad56d48c968b17274a25f785f263f50",
+    "parent_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v4",
+    "producer_suspect_now": false,
+    "source_changes": [
+      "authored.cpp: add checked fseeko(stream,0,SEEK_END)==0 after before_output.read(stream), before repeated dispatch"
+    ],
+    "unchanged_source_files": [
+      "numerical.cpp",
+      "workspace.cpp",
+      "resources.cpp",
+      "fixture.hpp",
+      "proposed-CMake.cmake",
+      "malloc_fault.cpp",
+      "malloc_fault.hpp"
+    ]
+  },
+  "revision_history": [
+    {
+      "authored_cpp_byte_identical": true,
+      "child_clean_fence_still_declared": true,
+      "feedback": "Root-routed clean nonauthor Original peer public CURRENT supplied-fold node-ID requirement",
+      "native_or_private_activity": false,
+      "number": 2,
+      "parent_frozen_index_sha256": "f6200f1fe301b6465bc26ea6b17106b0d100628a6630c4a53d03e831d6668fbb",
+      "parent_manifest_sha256": "8f52bca26cc061b237133ec13957971bf6d0d1921e700ccddd7868cc6a60e7da",
+      "parent_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380",
+      "preserved_oracles": [
+        "manual original masks",
+        "whole four-state DP",
+        "separate Fitch",
+        "64-color quartet oracle",
+        "complete structural keys",
+        "negative/refusal checks",
+        "rollback checks",
+        "work-accounting checks",
+        "provider/lifetime checks"
+      ],
+      "source_changes": [
+        "fixture.hpp: after finish_rs_local_domain, resolve primary/nested/changed anew by complete exact members from named finished fold before later from_fold calls"
+      ]
+    },
+    {
+      "all_cpp_files_byte_identical_to_v2": true,
+      "child_clean_fence_still_declared": true,
+      "feedback": "Root-routed clean nonauthor Original peer B2 same-scope current binding collision; B1 rebinding semantically correct",
+      "native_or_private_activity": false,
+      "number": 3,
+      "parent_frozen_index_sha256": "d882a8dcf40836648b36f8b7747db0ee77edd6d90abde78575c5b73e388e0e6d",
+      "parent_manifest_sha256": "45788ea77c6bfd40800c9363d899ba6f7fe1e019f50b3e646601993534655cd6",
+      "parent_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v2",
+      "preserved_oracles": [
+        "v2 exact-member CURRENT finished-fold rebinding",
+        "manual original masks",
+        "whole four-state DP",
+        "separate Fitch",
+        "64-color quartet oracle",
+        "complete structural keys",
+        "negative/refusal checks",
+        "rollback checks",
+        "work-accounting checks",
+        "provider/lifetime checks"
+      ],
+      "source_changes": [
+        "fixture.hpp: rename only new current finished-fold reference to finished_view and its exact-member lookup/root references"
+      ]
+    },
+    {
+      "child_initial_clean_fence_still_declared": true,
+      "feedback": "Root-routed actual v3 Original-only raw failures and public-contract classification; no producer/private/Source access",
+      "native_or_private_activity": false,
+      "number": 4,
+      "numerical_pass_reuse": "Root controls reuse only for unchanged closure. Numerical source, shared fixture and closed dependency pins unchanged in this revision.",
+      "parent_frozen_index_sha256": "0bc53d09ced32a943cac1e9fbb55579e106be3ff3c9cee5a2e039b3f4b200d23",
+      "parent_manifest_sha256": "33bfb4b084bc3055a8b9d06227e46e17d4df346354d44d376321fb8e3239f86b",
+      "parent_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-App380-v3",
+      "producer_suspect_now": false,
+      "producer_suspect_rule": "Any actual corrected-oracle contradiction must be preserved and reported to root, not weakened.",
+      "root_provided_raw_log": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/App380-R-Original-v3-run-v1.log",
+        "read_scope": "Allowed Original raw only; conjunction failures do not isolate individual conditions",
+        "sha256": "553fa37ba702a255507c7c95e69a5b5a26a0d88317ed9b2e1a659cba60c3ee6a"
+      },
+      "source_changes": [
+        "workspace.cpp: failed new-output handle must be empty, with old-owner checks retained",
+        "resources.cpp: bounded-W/allocation/cancellation new-output handles must be empty; error/cap/drain/paid-prefix/old-owner checks retained",
+        "authored.cpp: replace unsupported repeat per-call-zero count with exact world/fold-key/refcount/history/counter/output-byte effect receipts"
+      ],
+      "unchanged_source_files": [
+        "numerical.cpp",
+        "fixture.hpp",
+        "proposed-CMake.cmake",
+        "malloc_fault.cpp",
+        "malloc_fault.hpp"
+      ]
+    }
+  ],
+  "revision_readlist_sha256": {
+    "App380-R-Original-v3-run-v1.log": "553fa37ba702a255507c7c95e69a5b5a26a0d88317ed9b2e1a659cba60c3ee6a",
+    "docs/RS-OWNED-EXPERIMENT-HANDOFF.md": "686bbb1273e5e463396197906794fd020bdcde1ad7b3d8f8863d6c0bcf222d10",
+    "include/ogi_phylo/larch3_frontend.hpp": "a70f04c8163984d9c79625e100bcd420940105eeaf5a55c1d3f6217fdeb20d1d",
+    "include/ogi_phylo/larch3_workspace.hpp": "047512e8ca21be5d45724640167f2204deaa5b49189c67ed712a89e78822388c",
+    "original-App380-v2/FROZEN.sha256": "d882a8dcf40836648b36f8b7747db0ee77edd6d90abde78575c5b73e388e0e6d",
+    "original-App380-v2/README.md": "840aec4132f72bdde6d15f246c82a666280517244481a79006af45bb5b0d2d59",
+    "original-App380-v2/fixture.hpp": "e8a253c9cfc0645e29f3cb11f91dfb8cfa2ae56310dab64ace60a481142dce98",
+    "original-App380-v2/manifest.json": "45788ea77c6bfd40800c9363d899ba6f7fe1e019f50b3e646601993534655cd6",
+    "original-App380-v3/FROZEN.sha256": "0bc53d09ced32a943cac1e9fbb55579e106be3ff3c9cee5a2e039b3f4b200d23",
+    "original-App380-v3/authored.cpp": "e8e8b0ff1ecec808070ae84d28b70da77cdb7d87eced6f50f68a360b713abc03",
+    "original-App380-v3/manifest.json": "33bfb4b084bc3055a8b9d06227e46e17d4df346354d44d376321fb8e3239f86b",
+    "original-App380-v3/resources.cpp": "4957c135e5849879764d0ab35feb14d243dfa59b60c3eb3183e19f0dcfb62e37",
+    "original-App380-v3/workspace.cpp": "d5f239d40e11a244006c8b6b8398ef9086573ddd29fe4277e7dfcc13fb6e71bf",
+    "original-App380-v4/FROZEN.sha256": "7ed5bd344dfb4d0435170812c06d9b3da765ef2f9624e3b526d56daefa39ce5c",
+    "original-App380-v4/PUBLIC-CONTRACT-CLASSIFICATION.md": "410a47e3d7d313d3cba8f25edc9d7e84ceba5b7adac6cb747dfbc3ff2c574049",
+    "original-App380-v4/README.md": "58c29ee64d04a66fdc9c5a7969f28b8b24f53ce6592a7a94bcb7512ee132799c",
+    "original-App380-v4/authored.cpp": "cdc90ba87642fc83dbdfb12e0f660227e21100fb43619e26c0cc26a3926105af",
+    "original-App380-v4/manifest.json": "21e3572520d0805eb379c269dcbd629dfad56d48c968b17274a25f785f263f50",
+    "original-App380/FROZEN.sha256": "f6200f1fe301b6465bc26ea6b17106b0d100628a6630c4a53d03e831d6668fbb",
+    "original-App380/README.md": "71167a9c81e50aef67747c53830841b7ca308b2bd02e0d0e89af56f1673ae291",
+    "original-App380/fixture.hpp": "a8c7579ae0d15b374cb52ecd3487184a98f2cb2d26dab840f8a7e13d89b953bd",
+    "original-App380/manifest.json": "8f52bca26cc061b237133ec13957971bf6d0d1921e700ccddd7868cc6a60e7da",
+    "tests/app372/bootstrap/test_frontend.cpp": "113c2d78889c08ee49140eea252b68d459b0f51fc9e61a23a52471372a266ae9",
+    "tests/app376_prepared/workspace.cpp": "6e073baf04b9bbb25d87a3e2edaaf561cfd32361c059b2b55d0de0ec311928eb",
+    "tests/app378/workspace.cpp": "545e480151e535a24f903d2ffb1f4aab0be5b0744730e30d59b2177903a083f1",
+    "tests/app379/workspace.cpp": "39e81fa4d902719a12f804b482fb1df56d234209d45bdd5399c495d5686ebda8",
+    "tests/test_larch3_frontend_sdk.cpp": "703ce97c9e29ff441177ca0479a6e220b0118a7c189cad0d0d714f30ded52629"
+  },
+  "root_execution_only": {
+    "argv": "one dedicated existing empty output directory",
+    "jobs_global_owned_by_root": true,
+    "resources_link_wrap": "malloc",
+    "serial_ctest": true
+  },
+  "schema": "App380-original-frozen-text-v5",
+  "source_files_sha256": {
+    "PUBLIC-CONTRACT-CLASSIFICATION.md": "a5e453b21d0292558d78f02c754aa97c418a3acf54ebc7bb98a78d6ea1f8f577",
+    "README.md": "c26bb8c9dbc950d61df13a66a740484e3a78ff6156eb43bc2524e45cd89d0bb9",
+    "authored.cpp": "959caded40718c163a68b5ebb3865b3a37b8a1d7f97ed8425bc473c400626d82",
+    "current-cut-rebind.patch": "97ee87dfffa2b844ea425902491f06b5a2c634838e22d3304f11e3c45cd9fde9",
+    "fixture.hpp": "101ebed25e690982b6de31b781e45fd9e8c00b247ad215f81f4af24678b8b1dc",
+    "malloc_fault.cpp": "3365da0a39715fbd28378c5938a38599b88c0b663ccc19b22486ddc8992969ad",
+    "malloc_fault.hpp": "c3f3fcd4dd347502ed9e3bb533bbeb36093cba0ac7c060322f2b939f2156e489",
+    "numerical.cpp": "d4981d2d62a43b3fcf118bf5d35c09c49c3bbef966f1d7bb25725a1edcb8cf06",
+    "proposed-CMake.cmake": "d372baaa1893fe449ea0e861aec61e5dbf8d0f2f7a0e055aeb4d556b6042b2f9",
+    "resources.cpp": "140444fdb3b300b74ab578bdbe320d22b70bc941840f7fe1425521a595c27695",
+    "v3-binding-rename.patch": "f262f39df0307d6430c8228cc4c66cc9014fcad2d50c16dd031b49647cf9e550",
+    "v4-public-contract-correction.patch": "32a1e2c64db1bc140d395133063644aed93c9cf61ab63a4d90944792933fa125",
+    "v5-stdio-transition.patch": "e5602acb86ae8577fea4a6d5f20f6fb6b406ff8e3f574034f0395d6d6bbb95ad",
+    "workspace.cpp": "99ac4152b85c210c0ee7ad0db56163ce3bb658d1c6a3f9cd86cccc7470e9a984"
+  }
+}
