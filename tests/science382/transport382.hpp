@@ -1,5 +1,6 @@
 // CLEAN Science382 public transport. Root alone builds/runs/scores.
 #pragma once
+#include <ogi_phylo/larch3_rs_refinement.hpp>
 #include "/home/ogi-agent/github/ogi-phylo-app376/tests/science381/transport381.hpp"
 #include <ogi_phylo/rs_local_scaffold_domain.hpp>
 #include <stdint.h>
