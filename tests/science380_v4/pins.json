@@ -1,0 +1,208 @@
+{
+  "source_first": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/all-four-source-first.json",
+    "sha256": "c79000671058b4ca2b6dbf8338440ac045778d750dc5f62a9739f40d794bd3b9"
+  },
+  "qualified_parent": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/science379-normal-restore1/first_h__/science1/01-stage/final.local",
+    "sha256": "cd29f70ccda139625eece3051fb5d215498169aa834cb3196982430601cd710b",
+    "bytes": 21300332
+  },
+  "qualified_result": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/science379-normal-restore1/result.json",
+    "sha256": "4d886ef1c53cc7de1fc7812351c09ad59ec55fb94ee92f8f630c1eaca4882169"
+  },
+  "public_reads": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-EXPERIMENT-HANDOFF.md",
+      "sha256": "686bbb1273e5e463396197906794fd020bdcde1ad7b3d8f8863d6c0bcf222d10"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-LARGE-PREPARED-REFINEMENT.md",
+      "sha256": "5bdaf7d24bfc8f721d60a591ece9e865b1f734cbf1246331366228cfdce06d61"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-LOCAL-STARTS-V2.md",
+      "sha256": "22a287bc78c31b8c30db3ebc9c0c0de7f8abd5564cae6633b41afe9672675770"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp",
+      "sha256": "047512e8ca21be5d45724640167f2204deaa5b49189c67ed712a89e78822388c"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_rs_refinement.hpp",
+      "sha256": "483f6af51c8f9b2a435290a673af623779efe44f113eb82c1e67a72027e6c3a7"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_conditional_chart.hpp",
+      "sha256": "261e3242f690731b242b91ea014a6423cfe21a6766348de452a0ca1bfbbbe210"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp",
+      "sha256": "3b69352837720cb6d543085d23f59818a5d3711abd55010f34ed15ae36c052e2"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp",
+      "sha256": "e9861771d9ae75361c2047cfee5f9ef734f1829eb0e9692b370ff23080cc463a"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_refinement.hpp",
+      "sha256": "49bff8a16d38ecb58e98f0b70d703206389a7255c51fc9d0f73b66bb3c692b33"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_locus_trajectory.hpp",
+      "sha256": "edbd635aeb02790757fa30236cbe0fcace291a5a69163195af4560f12fb64807"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_spr_search.hpp",
+      "sha256": "a808009eb57607234481f32742bb750a62772a5cf92e27a4d17a37a7b3b38577"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_spr.hpp",
+      "sha256": "0d27b52d112e2a3b22ebb88f2ce8af3d06d1a9aac4feffa289eccc1fed8886ad"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_spr_execution.hpp",
+      "sha256": "68d8c4aa4552ab073031b23cca03f737543b90b89f476be5c5dcee707cad19f4"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_locus_round.hpp",
+      "sha256": "a0baad97349bbe2d5d097cf9cd8e83ad2ff1dd2b6f322c5933bdb53bca5c0110"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_fold.hpp",
+      "sha256": "ca1abe6a88697fc8f2f418f21a34ec8fa66683f5833b5629b043960901864d42"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/RS-DIRECTION.md",
+      "sha256": "f7ac921a7d64b9793004553b4c15897541d36381af145e49f9b012248ad5dc21"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo/RS-STARTMAT-59699-HANDOFF.md",
+      "sha256": "8090f2a02fe193135841794f80f5d83b5aaca15cd88154c80527d35c27e8413d"
+    },
+    {
+      "path": "/home/ogi-agent/tmp/startmat-59699.md",
+      "sha256": "c784ad5502248aa0e207d92f9532f4023b34f800e23a14ad478b6701726d19c1"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTINUED-PREPARED-REFINEMENT.md",
+      "sha256": "912b9d9032d0deb01e8a897bdd783810019a5b99c80ca4f9f204e20ced17a7ee"
+    }
+  ],
+  "closed_text_dependencies": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/adapter379.cpp",
+      "sha256": "ba3f9c9b02746727627fc81271fbb4294b5df024fde42433fb6302dad61281f1"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/run_science379.py",
+      "sha256": "6ec7f8fb615688bb5679b8da171f0151d80c1d9786f29487e05ecd5f3a341fa4"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/check_science379.py",
+      "sha256": "62f824cc4ff70e10f06227b1613e680e51080ffaa69bc48734dd57ee59b874fc"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/pins.json",
+      "sha256": "4eb915be36a589344ba5cdce215ac33c52517adfab04835ace822c65368ebd09"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/README.md",
+      "sha256": "5b8f25d2021be84429b11e346290a5370fcc921407a48df23543c0fdffd51511"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/client-schema.md",
+      "sha256": "f8229108d8ad6f7a9e45bf70c4ad4fb6968a7d0d2252dd738a992a7a1330109e"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science376/adapter376v3.cpp",
+      "sha256": "e16a0af04cf5131259785097173cd19e09af516dfa9a5a2bf7b0940624b80eaf"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science375/adapter375.cpp",
+      "sha256": "c5486eac2316d54de2978847a2e0c12a5fe481852cb7dd9e7633a3a0ecd16e45"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science371/adapter371.cpp",
+      "sha256": "011713e7cedaf8ce6423e44606df1bbbcb752a5bcf1e1ffffb35cc10eba8fef0"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science371/run_science371.py",
+      "sha256": "a03dfa208cc9e54cd78276f5ccc14dffe4c15b7bb18b7497bac5c34a0f8c797c"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science375/helper-pins.json",
+      "sha256": "512cb8fda117dc2946206a3d0e14af0166daa9444431c12a1358a538933e8581"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science368/run_science368.py",
+      "sha256": "b37ecd0728037ab66663b00eaf16f76cb91864ff51702721fc767637d0b204b2"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3/check_science377.py",
+      "sha256": "c27dcc4c2f2ceb61643550cc699ba05924d531816126b050c001c480c6aabae6"
+    }
+  ],
+  "base371": {
+    "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science371/run_science371.py",
+    "sha256": "a03dfa208cc9e54cd78276f5ccc14dffe4c15b7bb18b7497bac5c34a0f8c797c"
+  },
+  "value_decoder": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3/check_science377.py",
+    "sha256": "c27dcc4c2f2ceb61643550cc699ba05924d531816126b050c001c480c6aabae6"
+  },
+  "closed369_sha256": "41a2c0ce89a57f1d86e22321c03a5fc87c00049d18f32d3766c3571ad9095bff",
+  "original_MAT": {
+    "path": "/home/ogi-agent/matsen/larch/data/startmat/startmat_no_ancestral.pb.gz",
+    "sha256": "b4386d3063f60acbc3f9671f0c26dea8238af3b30deab0459f8e7999d3d6341c"
+  },
+  "reference": {
+    "path": "/home/ogi-agent/matsen/larch/data/startmat/refseq.txt.gz",
+    "sha256": "7967bb554ba007ae65589f1f16a8f59dbd154c8b15b8439ef96576ae76a00073"
+  },
+  "sankoff366": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign334-larch366.tx3pdmj5/sankoff366",
+    "sha256": "52ac5442ac7a92038893fb6f52b38aab2548fec93f86f142772203b714b5a7b3"
+  },
+  "original_observation_helper": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/startmat-rs-drewqsup/verify_observations.py",
+    "sha256": "1a25bb62a98dc600443be2c185c3b3c015fb0e1651485f38d38b6dd357f57517"
+  },
+  "prior_physical_once": {
+    "W": 3473799652221,
+    "P": 1214852475383
+  },
+  "metadata_only_notice": "Qualified result/CP/dataset/scorer hashes were supplied by Root/closed pins, not opened or executed by author. Root runtime closed369->368->366 helper chain independently checks the actual complete oracle dependencies. No old Source pins are current proof.",
+  "v1_original_manifest": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380/SOURCE-MANIFEST.sha256",
+    "sha256": "469ccd9e9c1290a36c5e4c6978c80d85e6ed52b31929547448ecf3806b68c1bc"
+  },
+  "public_peer_findings": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v1.md",
+      "sha256": "97d4bcf4db461490d04b62e7ef9286d4ee18270bfe96cb89a96f308fe0867cee"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v1.json",
+      "sha256": "2ccc10ae00179870bc96498be4b4db5b71f0fbc4ef95744a388dda77326cbaf9"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v2.md",
+      "sha256": "cb466216104b9f22731348c6f465e00d5fea2c4033470d739e6fad6332292487"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v2.json",
+      "sha256": "a9f8dc7c0af0cb9609ded091844c99899dcd246f8eaaced2d2323da3c0f2df91"
+    }
+  ],
+  "revision": "Science380 independent Original v4 OPTIONAL SOURCE-ONLY CANDIDATE: exact explicit continued-trials seam and returned restore EXTRA_P accounting; predecessor3/4 migration; no installation/build/science authority.",
+  "v2_original_manifest": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v2/SOURCE-MANIFEST.sha256",
+    "sha256": "786b335e12386b2eeebf8933949350e81c95ba43a51be91cd2532bda255ada93"
+  },
+  "v3_original_manifest": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v3/SOURCE-MANIFEST.sha256",
+    "sha256": "90fcc8d0e4026cc5582f9a7798e1d50c2ca964f040488ab573e1e74ddd2b786f"
+  }
+}

@@ -1979,3 +1979,13 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     tests/science380/adapter380.cpp)
   target_link_libraries(science380_adapter PRIVATE ogi_larch3)
 endif()
+
+# Explicit one-time trial continuation client; Root alone grants scientific runs.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  add_executable(science380_adapter_v4 EXCLUDE_FROM_ALL
+    tests/science380_v4/adapter380.cpp)
+  target_link_libraries(science380_adapter_v4 PRIVATE ogi_larch3)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(science380_adapter_v4 PRIVATE -nostdinc++)
+  endif()
+endif()
