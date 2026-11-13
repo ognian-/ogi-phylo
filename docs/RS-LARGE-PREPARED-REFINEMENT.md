@@ -19,6 +19,22 @@ policy. The authored creation command is:
 rs_local_domain_large_experiment(NAME,"PB","PLAN",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT)
 ```
 
+A named finished owning fold can instead use the transactional
+[in-memory experiment handoff](RS-OWNED-EXPERIMENT-HANDOFF.md), with no PB
+write/reload roundtrip. Both routes use the same fresh native initializer and
+held policy; neither continues another experiment's search history.
+
+```text
+rs_local_domain_large_experiment_from_fold(NAME,SOURCE,"PLAN",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT)
+```
+
+SOURCE names a current owning fixed RS fold, including an output of
+`rs_local_domain_finish`; it is an object name, not a file path or local-domain
+name. NAME must be unused and distinct from the old local-owner name. The new
+PLAN and explicit allowances create a cold history; no source domain's old
+language, exclusions, trial/RNG history or pruning is inherited. Success alone
+replaces the previous local owner after complete validation and provider pinning.
+
 It has the same argument representation as the moderate creation command.
 PRIMARY is a proper current carrier node, and PLAN preorder rows retain the
 existing mandatory/optional and hierarchy rules. Acquisition selects301..1300;

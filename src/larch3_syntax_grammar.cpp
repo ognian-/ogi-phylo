@@ -2342,6 +2342,7 @@ constexpr production local_domain_prefixes[]{
 constexpr syntax_description local_domain_keywords{local_domain_prefixes,8,false};
 constexpr atom local_experiment_keyword{atom_kind::literal,{"rs_local_domain_experiment",sizeof("rs_local_domain_experiment")-1}};
 constexpr atom local_large_experiment_keyword{atom_kind::literal,{"rs_local_domain_large_experiment",sizeof("rs_local_domain_large_experiment")-1}};
+constexpr atom local_fold_experiment_keyword{atom_kind::literal,{"rs_local_domain_large_experiment_from_fold",sizeof("rs_local_domain_large_experiment_from_fold")-1}};
 constexpr atom local_experiment_shape[]{local_experiment_keyword,opening,
   {atom_kind::native_terminal,{},{},0,no_capture},comma,{atom_kind::native_terminal,{},{},2,no_capture},comma,
   {atom_kind::native_terminal,{},{},2,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
@@ -2354,13 +2355,22 @@ constexpr atom local_large_experiment_shape[]{local_large_experiment_keyword,ope
   {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,
   {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
   {atom_kind::native_terminal,{},{},1,6},comma,{atom_kind::native_terminal,{},{},1,7},closing};
-constexpr production local_experiment_prefixes[]{{1,0,&local_experiment_keyword,1},{2,0,&local_large_experiment_keyword,1}};
+constexpr atom local_fold_experiment_shape[]{local_fold_experiment_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,no_capture},comma,{atom_kind::native_terminal,{},{},0,no_capture},comma,
+  {atom_kind::native_terminal,{},{},2,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,
+  {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
+  {atom_kind::native_terminal,{},{},1,6},comma,{atom_kind::native_terminal,{},{},1,7},closing};
+constexpr production local_experiment_prefixes[]{{1,0,&local_experiment_keyword,1},{2,0,&local_large_experiment_keyword,1},
+  {3,0,&local_fold_experiment_keyword,1}};
 constexpr production local_experiment_productions[]{
   {1,uint64_t{1}<<(stats_kind-1),local_experiment_shape,sizeof(local_experiment_shape)/sizeof(*local_experiment_shape)},
-  {2,uint64_t{1}<<(stats_kind-1),local_large_experiment_shape,sizeof(local_large_experiment_shape)/sizeof(*local_large_experiment_shape)}};
-constexpr syntax_description local_experiment_keywords{local_experiment_prefixes,2,false};
+  {2,uint64_t{1}<<(stats_kind-1),local_large_experiment_shape,sizeof(local_large_experiment_shape)/sizeof(*local_large_experiment_shape)},
+  {3,uint64_t{1}<<(stats_kind-1),local_fold_experiment_shape,sizeof(local_fold_experiment_shape)/sizeof(*local_fold_experiment_shape)}};
+constexpr syntax_description local_experiment_keywords{local_experiment_prefixes,3,false};
 static_assert(8<=max_captures&&sizeof(local_experiment_shape)/sizeof(*local_experiment_shape)<=max_atoms);
 static_assert(sizeof(local_large_experiment_shape)/sizeof(*local_large_experiment_shape)<=max_atoms);
+static_assert(sizeof(local_fold_experiment_shape)/sizeof(*local_fold_experiment_shape)<=max_atoms);
 bool local_experiment_role(void const* opaque,uint16_t terminal,token_stream const& stream,size_t ordinal) noexcept {
   if(terminal<2)return argument_role(opaque,terminal,stream,ordinal);
   const auto& in=*static_cast<const argument_input*>(opaque);
@@ -2611,6 +2621,7 @@ local_domain_policy local_domain_command_policy(object_query q) noexcept {
   if(const auto* operation=local_continued_operation(q))return operation->policy;
   if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].policy;
+  if(q==object_query::rs_local_domain_large_experiment_from_fold)return {2,7,1};
   if(local_experiment_query(q))return {1,7,2};
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].policy:local_domain_policy{};
 }
@@ -2620,6 +2631,7 @@ const char* local_domain_command_name(object_query q) noexcept {
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].name;
   if(q==object_query::rs_local_domain_experiment)return "rs_local_domain_experiment";
   if(q==object_query::rs_local_domain_large_experiment)return "rs_local_domain_large_experiment";
+  if(q==object_query::rs_local_domain_large_experiment_from_fold)return "rs_local_domain_large_experiment_from_fold";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].name:"invalid_local_domain_command";
 }
 const char* local_domain_command_signature(object_query q) noexcept {
@@ -2628,6 +2640,7 @@ const char* local_domain_command_signature(object_query q) noexcept {
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].signature;
   if(q==object_query::rs_local_domain_experiment)return "expected rs_local_domain_experiment(NAME, \"PB\", \"PLAN\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
   if(q==object_query::rs_local_domain_large_experiment)return "expected rs_local_domain_large_experiment(NAME, \"PB\", \"PLAN\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
+  if(q==object_query::rs_local_domain_large_experiment_from_fold)return "expected rs_local_domain_large_experiment_from_fold(NAME, SOURCE, \"PLAN\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].signature:"invalid local domain command";
 }
 ckit::grammar::status recognize_local_domain_command(ckit::context& context,size_t begin,size_t end,
@@ -2668,9 +2681,11 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
   prefixes={};
   const auto experiment_status=match(local_experiment_keywords,words,0,count,prefixes);
   if(experiment_status==status::matched){
-    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>2)return status::invalid;
+    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>3)return status::invalid;
     const auto which=size_t(prefixes.matches[0].id-1);
-    out={};out.query=which?object_query::rs_local_domain_large_experiment:object_query::rs_local_domain_experiment;out.problem=context.subject().source;
+    const bool from_fold=which==2;
+    out={};out.query=from_fold?object_query::rs_local_domain_large_experiment_from_fold:
+      which?object_query::rs_local_domain_large_experiment:object_query::rs_local_domain_experiment;out.problem=context.subject().source;
     original_arguments arguments{};
     const auto composed=compose_original_arguments(context,begin,end,{},arguments,10);
     if(composed!=status::matched){out.problem=arguments.problem;return composed;}
@@ -2684,8 +2699,9 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
     if(matches.count!=1||matches.matches[0].id!=which+1)return status::invalid;
     for(size_t i=2;i<10;++i){const auto& capture=matches.matches[0].captures[i-2];
       if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;}
-    out.names=1;out.numbers=7;out.strings=2;out.name_ranges[0]=arguments.ranges[0];
-    out.literal=arguments.ranges[1];out.experiment_plan=arguments.ranges[2];
+    out.names=from_fold?2:1;out.numbers=7;out.strings=from_fold?1:2;out.name_ranges[0]=arguments.ranges[0];
+    if(from_fold)out.name_ranges[1]=arguments.ranges[1];
+    out.literal=arguments.ranges[from_fold?2:1];out.experiment_plan=arguments.ranges[2];
     for(size_t i=0;i<7;++i)out.expressions[i]=arguments.ranges[i+3];
     return status::matched;
   }
@@ -4345,6 +4361,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_local_domain_query:
     case object_query::rs_local_domain_experiment:
     case object_query::rs_local_domain_large_experiment:
+    case object_query::rs_local_domain_large_experiment_from_fold:
     case object_query::rs_local_domain_fork:
     case object_query::rs_local_domain_refine:
     case object_query::rs_local_domain_refine_status:

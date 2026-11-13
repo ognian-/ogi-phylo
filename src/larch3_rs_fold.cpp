@@ -5542,7 +5542,7 @@ void workspace::reclaim_rs_budgets() noexcept {
   auto** link=&rs_budgets_;
   while(*link){
     auto* holder=*link;
-    if(holder->budget.current()||rs_chart_session_uses_budget(&holder->budget)||rs_local_spr_session_uses_budget(&holder->budget)||
+    if(holder->leases||holder->budget.current()||rs_chart_session_uses_budget(&holder->budget)||rs_local_spr_session_uses_budget(&holder->budget)||
        rs_local_domain_uses_budget(&holder->budget)||(descent_session_&&
        (holder==descent_session_->primary||holder==descent_session_->alternate||
         &holder->budget==descent_session_->source_budget))){link=&holder->next;continue;}

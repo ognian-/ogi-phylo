@@ -260,8 +260,12 @@ struct resident_rs_local_domain_report {
   // P includes loader/finalizer phase boundaries and actual checkpoint/score
   // WORK. Native clade repair has its own separately bounded counter.
   uint64_t experiment_persistence_work{},experiment_plan_work{},experiment_copy_bytes{};
+  // In-memory bootstrap inventories actual transitive backing providers and
+  // retains their leases. No PB I/O or persistence WORK is performed.
+  uint64_t experiment_source_backings{},experiment_source_providers{};
   uint64_t native_clade_repair_work{},native_clade_repair_limit{};
   bool experiment_input_opened{},experiment_loaded{},experiment_finalized{};
+  bool experiment_from_fold{},experiment_replaced_owner{};
   bool attempted{},published{},cancelled{};
 };
 struct resident_rs_local_persistence_report {
@@ -3010,6 +3014,7 @@ class workspace {
   struct rs_budget_holder {
     memory_budget budget;
     rs_budget_holder* next{};
+    uint64_t leases{};
     explicit rs_budget_holder(uint64_t bytes,rs_budget_holder* tail) noexcept:budget{bytes},next{tail}{}
   };
   struct entry {
@@ -3064,6 +3069,10 @@ class workspace {
   bool allocate_rs_local_domain_owner(const char*,rs_local_domain_owner*&,error&) noexcept;
   bool describe_rs_local_domain(resident_rs_local_domain_report&,error&) const noexcept;
   bool begin_rs_local_experiment_impl(const char*,const char*,const rs_conditional_port_spec*,
+      const detail::conditional_preorder_spec*,size_t,rs_chart_band,uint64_t primary,uint64_t seed,
+      rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
+      resident_rs_local_domain_report&,error&) noexcept;
+  bool begin_rs_local_experiment_from_fold_impl(const char*,rs_fold_handle,const rs_conditional_port_spec*,
       const detail::conditional_preorder_spec*,size_t,rs_chart_band,uint64_t primary,uint64_t seed,
       rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
       resident_rs_local_domain_report&,error&) noexcept;
@@ -3610,6 +3619,21 @@ class workspace {
   bool begin_rs_local_experiment_preorder(const char* name,const char* pb_path,
       const detail::conditional_preorder_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary,
       uint64_t seed,rs_locus_trajectory_limits policy,rs_local_domain_allowances,rs_local_domain_handle&,
+      resident_rs_local_domain_report&,error&) noexcept;
+  // Fresh carrier-only experiment from a named immutable owning fold. All
+  // transitive source providers remain leased until the new owner retires.
+  // An existing local owner remains live throughout staging; only successful
+  // validation replaces it and invalidates its handle. Failure preserves it
+  // exactly, while the returned report debits the attempted new experiment.
+  // Explicit allowances belong to the new history; no old policy, pruning,
+  // RNG, trials, or additional allowance is inferred from the source owner.
+  bool begin_rs_local_experiment_from_fold(const char* name,rs_fold_handle source,
+      const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary,
+      uint64_t seed,rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
+      resident_rs_local_domain_report&,error&) noexcept;
+  bool begin_rs_local_experiment_from_fold_preorder(const char* name,rs_fold_handle source,
+      const detail::conditional_preorder_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary,
+      uint64_t seed,rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
       resident_rs_local_domain_report&,error&) noexcept;
   bool inspect_rs_local_domain_policy(rs_local_domain_handle,rs_locus_trajectory_limits&,
       rs_local_experiment_geometry&,error&) const noexcept;

@@ -35,6 +35,11 @@ struct rs_local_domain::state {
   rs_fold& carrier() noexcept{return carriers[active];}
 };
 struct rs_local_domain_access {
+// Workspace preparation and native bootstrap share one operation WORK cap.
+static bool initialize_experiment(rs_local_domain&,const rs_fold&,const rs_conditional_port_spec*,size_t,
+    rs_chart_band,uint64_t,const uint64_t*,size_t,uint64_t,rs_locus_trajectory_limits,
+    rs_local_domain_allowances,rs_local_domain_budgets,const load_options&,rs_local_domain_metrics&,
+    error&,uint64_t operation_entry,uint64_t operation_limit) noexcept;
 static bool prepare_contributions(rs_local_domain::state&,rs_local_spr&,uint64_t,
     const rs_local_contributor_detail::collection&,uint64_t,uint64_t,
     const rs_local_contributor_detail::refinement_call_budget*,rs_local_contributor_detail::contribution_stage&,

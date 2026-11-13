@@ -1177,7 +1177,12 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     syntax.words[grammar_detail::object_query_word]=uint64_t(local_domain.query);
     syntax.words[numeric_count_word]=policy.numbers;const auto origin=context.subject().source.begin;
     for(size_t i=0;i<policy.names;++i){const auto token=context.token_at(local_domain.name_ranges[i].begin);
-      syntax.words[1+2*i]=token.source.begin-origin;syntax.words[2+2*i]=token.source.end-origin;}
+      if(local_domain.query==grammar_detail::object_query::rs_local_domain_large_experiment_from_fold){
+        const auto offset=token.source.begin-origin,length=token.source.end-token.source.begin;
+        if(offset>__UINT32_MAX__||length>__UINT32_MAX__){
+          delta.fail("experiment object name extent exceeds uint32",token.source);return;}
+        syntax.words[1+i]=uint64_t(offset)|(uint64_t(length)<<32);
+      }else{syntax.words[1+2*i]=token.source.begin-origin;syntax.words[2+2*i]=token.source.end-origin;}}
     for(size_t i=0;i<policy.numbers;++i){const auto capture=local_domain.expressions[i];
       const raw_token_range range{capture.begin,capture.end};uint64_t unused{};
       if(!numeric_expression{context,diagnostics,range,false}.read(unused))return;
@@ -1195,7 +1200,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       syntax.words[3]=uint64_t(offset)|(uint64_t(length)<<32);
     }else if(grammar_detail::local_experiment_query(local_domain.query)){
       const ckit::grammar::token_range literals[]{local_domain.literal,local_domain.experiment_plan};
-      for(size_t i=0;i<2;++i){const auto token=context.token_at(literals[i].begin);
+      for(size_t i=0;i<policy.strings;++i){const auto token=context.token_at(literals[i].begin);
         const auto offset=token.source.begin-origin,length=token.source.end-token.source.begin;
         if(token.kind!=ckit::token_kind::quoted||offset>__UINT32_MAX__||length>__UINT32_MAX__){
           delta.fail("experiment quoted literal extent exceeds uint32",token.source);return;}
@@ -1689,7 +1694,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_trajectory_whole);
   const bool local_seven=value.words[0]==grammar_detail::stats_kind&&
     ((mode==expression_action::plain_names&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_begin))||
-     (mode==expression_action::one_name&&grammar_detail::local_experiment_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))));
+     ((mode==expression_action::one_name||mode==expression_action::plain_names)&&
+      grammar_detail::local_experiment_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))));
   const bool local_six=value.words[0]==grammar_detail::stats_kind&&mode==expression_action::one_name&&
     (grammar_detail::local_preparation_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))||
      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_continue));
@@ -1716,7 +1722,10 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
   value.words[environment_word] = environment;
   const auto source = context.bytes();
   for (size_t i = 0; i < policy.names; ++i) {
-    const auto begin = value.words[1+2*i], end = value.words[2+2*i];
+    const auto range=grammar_detail::local_domain_name_span(
+      value.words[0]==grammar_detail::stats_kind?grammar_detail::object_query(value.words[grammar_detail::object_query_word]):
+        grammar_detail::object_query::inventory,value,i);
+    const auto begin=range.begin,end=range.end;
     if (begin > end || end > source.size || end-begin > 63) {
       diagnostics.fail("object name exceeds 63 bytes"); return failed();
     }
@@ -1941,11 +1950,12 @@ ckit::grammar::native_result prepare_local_domain_command(ckit::context& context
     value.words[15]=pack_owner(context.subject().handle);
   }else if(experiment){
     const auto bytes=context.bytes();
-    for(size_t i=0;i<2;++i){const auto packed=value.words[3+i];
+    for(size_t i=0;i<policy.strings;++i){const auto packed=value.words[3+i];
       const auto begin=uint64_t(uint32_t(packed)),length=uint64_t(uint32_t(packed>>32));uint64_t end{};
       if(!checked_add(begin,length,end)||end>bytes.size){diagnostics.fail("experiment quoted literal range is invalid",context.subject().source);return failed();}
       const ckit::text_view text{bytes.data+size_t(begin),size_t(length)};error err{};
-      const bool valid=i?conditional_plan_literal(text,nullptr,err):decode_path(text,nullptr,err,false);
+      const bool valid=i||query==grammar_detail::object_query::rs_local_domain_large_experiment_from_fold?
+        conditional_plan_literal(text,nullptr,err):decode_path(text,nullptr,err,false);
       if(!valid){diagnostics.fail(err.message,context.subject().source);return failed();}
     }
     value.words[15]=pack_owner(context.subject().handle);
@@ -4580,10 +4590,13 @@ bool local_domain_response(FILE* output,const char* verb,const char* name,worksp
          !local_continuation_record_response(output,name,continuation.continuation))return false;
     }
   }
-  if(!strcmp(verb,"rs_local_domain_experiment")||!strcmp(verb,"rs_local_domain_large_experiment")){
+  if(!strcmp(verb,"rs_local_domain_experiment")||!strcmp(verb,"rs_local_domain_large_experiment")||
+      !strcmp(verb,"rs_local_domain_large_experiment_from_fold")){
     if(fprintf(output,"%s_bootstrap %s",verb,name)<0)return false;
     const response_number fields[]{{"input_opened",report.experiment_input_opened},{"loaded",report.experiment_loaded},
       {"finalized",report.experiment_finalized},{"persistence_work",report.experiment_persistence_work},
+      {"from_fold",report.experiment_from_fold},{"replaced_owner",report.experiment_replaced_owner},
+      {"source_backings",report.experiment_source_backings},{"source_providers",report.experiment_source_providers},
       {"plan_work",report.experiment_plan_work},{"copy_bytes",report.experiment_copy_bytes},
       {"native_clade_repair_work",report.native_clade_repair_work},{"native_clade_repair_limit",report.native_clade_repair_limit},
       {"preparation_work",report.experiment_preparation.work},{"verification_work",report.experiment_verification.work},
@@ -7934,8 +7947,16 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       expected.names=policy.names;expected.numbers=policy.numbers;}
     if(grammar_detail::local_domain_query(query)){const auto policy=grammar_detail::local_domain_command_policy(query);
       expected.names=policy.names;expected.numbers=policy.numbers;}
-    for (size_t i = 0; i < expected.names; ++i)
-      memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
+    if(expected.names>sizeof(names)/sizeof(*names)){
+      fail(err,errc::malformed,region.source.begin,"invalid command object name count");return failed();
+    }
+    for (size_t i = 0; i < expected.names; ++i){
+      const auto span=grammar_detail::local_domain_name_span(query,value,i);
+      if(span.begin>span.end||span.end>source.size||span.end-span.begin>=sizeof(names[i])){
+        fail(err,errc::malformed,region.source.begin,"invalid command object name range");return failed();
+      }
+      memcpy(names[i],source.data+span.begin,span.end-span.begin);
+    }
     const auto* numbers = value.words + (part3?grammar_detail::part3_numeric_word:(query==grammar_detail::object_query::rs_part_display||
       query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
       query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early)?grammar_detail::part_numeric_word:
@@ -8449,20 +8470,26 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if(!literal_owner||!(literal_owner==region.handle)||!impl_->graph.contains(literal_owner)){
             fail(err,errc::malformed,0,"experiment literals need their exact current command owner");return failed();}
           const auto bytes=impl_->graph.bytes(literal_owner);ckit::text_view literals[2]{};
-          for(size_t i=0;i<2;++i){const auto packed=value.words[3+i];
+          const bool from_fold=query==q::rs_local_domain_large_experiment_from_fold;
+          for(size_t i=0;i<policy.strings;++i){const auto packed=value.words[3+i];
             const auto begin=uint64_t(uint32_t(packed)),length=uint64_t(uint32_t(packed>>32));uint64_t end{};
             if(!checked_add(begin,length,end)||end>bytes.size){fail(err,errc::malformed,0,"experiment literal range is invalid");return failed();}
             literals[i]={bytes.data+size_t(begin),size_t(length)};
           }
           buffer<detail::conditional_preorder_spec> plan{*memory_,true};
-          if(!decode_path(literals[0],path,err,false)||!conditional_plan_literal(literals[1],&plan,err))return failed();
+          if((!from_fold&&!decode_path(literals[0],path,err,false))||
+             !conditional_plan_literal(literals[from_fold?0:1],&plan,err))return failed();
           rs_locus_trajectory_limits limits{};rs_context_limits kernel{};
           kernel.work.max_work=numbers[3]<600000000000ULL?numbers[3]:600000000000ULL;
-          const bool large=query==q::rs_local_domain_large_experiment;
+          const bool large=query==q::rs_local_domain_large_experiment||from_fold;
           if(!(large?rs_large_locus_policy(numbers[2],kernel,limits,err):rs_moderate_locus_policy(numbers[2],kernel,limits,err)))return failed();
           const rs_local_domain_allowances allowances{numbers[3],numbers[5],numbers[4],numbers[6]};
-          completed=workspace.begin_rs_local_experiment_preorder(names[0],path,plan.data(),plan.size(),
-            {101,large?uint64_t{1300}:uint64_t{300}},numbers[0],numbers[1],limits,allowances,handle,report,err);
+          if(from_fold){rs_fold_handle carrier{};
+            if(!workspace.lookup_rs_fold(names[1],carrier,err))return failed();
+            completed=workspace.begin_rs_local_experiment_from_fold_preorder(names[0],carrier,plan.data(),plan.size(),
+              {101,1300},numbers[0],numbers[1],limits,allowances,handle,report,err);
+          }else completed=workspace.begin_rs_local_experiment_preorder(names[0],path,plan.data(),plan.size(),
+              {101,large?uint64_t{1300}:uint64_t{300}},numbers[0],numbers[1],limits,allowances,handle,report,err);
         }else if(query==q::rs_local_domain_begin){rs_conditional_chart_builder_handle builder{};
           if(!workspace.lookup_rs_conditional_chart_builder(names[1],builder,err))return failed();
           rs_locus_trajectory_limits limits{};limits.domain=rs_locus_search_domain::whole_locus;
@@ -11393,6 +11420,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_local_domain_begin(NAME,BUILDER,SEED,LOCI,STARTS,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); convert the complete represented conditional PLAN to owned local values, uniform13..100 acquisition, loci<=16/starts<=10 and explicit cumulative budgets<=600e9. Legacy BANK/aliases retire explicitly.\n"
         "rs_local_domain_experiment(NAME,\"PB\",\"PLAN\",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); new separate moderate experiment, proper native carrier PRIMARY, PLAN preorder rows in101..300, uniform101..300 acquisition/10starts/3sweeps/perturb16/cut-batch8. Prior owner language/history is not imported; explicit failed-prefix spent persists.\n"
         "rs_local_domain_large_experiment(NAME,\"PB\",\"PLAN\",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); separate large profile,301..1300 acquisition and hierarchical PLAN101..1300; explicit cumulative W/P through2T with carried paid prefixes, every operation at most600b. Old language/trials/RNG/pruning are not imported. Whole-carrier node/class and workspace role admission remain explicit.\n"
+        "rs_local_domain_large_experiment_from_fold(NAME,SOURCE,\"PLAN\",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); new large experiment from a named verified owned fold, retaining all backing/provider leases across staged owner replacement. Fresh domain/history/RNG and explicit budgets; no PB roundtrip. Failure preserves the prior owner.\n"
         "rs_local_domain_advance(NAME,LOCI); commit a bounded prefix with fresh whole winner/round/final gates. rs_local_domain_status(NAME); exact committed members/coverage/RNG and local/outside/adoption intersections.\n"
         "rs_local_domain_query(NAME,EXPECTED_REVISION,WORK,MAX_PREFIXES,MAX_EXTRA_WITNESSES); query the owned conditional language synchronously and adopt only a fresh verified strict TOTAL improvement. Explicit query bounds debit existing W; acquisition history/RNG remain literal. Status includes the durable query summary.\n"
         "rs_local_domain_finish(OUT,NAME); share only its current whole verified carrier. rs_local_domain_drop(NAME); retire the local owner.\n"

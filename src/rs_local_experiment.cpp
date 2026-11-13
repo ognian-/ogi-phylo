@@ -102,6 +102,23 @@ bool rs_local_domain::initialize_experiment(const rs_fold& carrier,const rs_cond
     rs_chart_band band,uint64_t primary,const uint64_t* protected_cuts,size_t protected_count,uint64_t seed,
     rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
     const load_options& output,rs_local_domain_metrics& report,error& err) noexcept {
+  return initialize_experiment_selected(carrier,plan,plan_count,band,primary,protected_cuts,protected_count,
+    seed,policy,allowances,budgets,output,report,err,allowances.work_spent,
+    rs_local_contributor_detail::experiment_work_ceiling);
+}
+bool rs_local_domain_access::initialize_experiment(rs_local_domain& owner,const rs_fold& carrier,
+    const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary,
+    const uint64_t* protected_cuts,size_t protected_count,uint64_t seed,rs_locus_trajectory_limits policy,
+    rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,const load_options& output,
+    rs_local_domain_metrics& report,error& err,uint64_t operation_entry,uint64_t operation_limit) noexcept {
+  return owner.initialize_experiment_selected(carrier,plan,plan_count,band,primary,protected_cuts,protected_count,
+    seed,policy,allowances,budgets,output,report,err,operation_entry,operation_limit);
+}
+bool rs_local_domain::initialize_experiment_selected(const rs_fold& carrier,const rs_conditional_port_spec* plan,
+    size_t plan_count,rs_chart_band band,uint64_t primary,const uint64_t* protected_cuts,size_t protected_count,
+    uint64_t seed,rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,
+    rs_local_domain_budgets budgets,const load_options& output,rs_local_domain_metrics& report,error& err,
+    uint64_t operation_entry,uint64_t operation_limit) noexcept {
   report={};report.allowances=allowances;
   if(data_||!rs_local_contributor_detail::is_fresh_experiment(policy.experiment)||
      !rs_local_domain_access::generation_available(*this,err)||!rs_local_domain_access::valid_budgets(budgets,output,err))
@@ -123,6 +140,9 @@ bool rs_local_domain::initialize_experiment(const rs_fold& carrier,const rs_cond
      allowances.work_spent>allowances.work_limit||!allowances.persistence_limit||
      allowances.persistence_limit>cumulative_ceiling||allowances.persistence_spent>allowances.persistence_limit)
     return fail(err,errc::invalid_graph,0,"new experiment needs explicit cumulative allowances");
+  if(!operation_limit||operation_limit>rs_local_contributor_detail::experiment_work_ceiling||
+     operation_entry>allowances.work_spent||allowances.work_spent-operation_entry>operation_limit)
+    return fail(err,errc::resource_limit,0,"new experiment exhausted its operation allowance");
   memory_budget* roles[]{budgets.controller,budgets.domain,budgets.observations,budgets.context,
     budgets.local_owner,budgets.scratch,budgets.primary,budgets.alternate};
   uint64_t before[8]{};for(unsigned i=0;i<8;++i)before[i]=roles[i]->tracked_copy_bytes();
@@ -133,15 +153,17 @@ bool rs_local_domain::initialize_experiment(const rs_fold& carrier,const rs_cond
     limits.kernel=policy.search.local.kernel;
     const auto remaining=allowances.work_limit-allowances.work_spent;
     if(limits.kernel.work.max_work>remaining)limits.kernel.work.max_work=remaining;
+    const auto operation_left=operation_limit-(allowances.work_spent-operation_entry);
+    if(limits.kernel.work.max_work>operation_left)limits.kernel.work.max_work=operation_left;
     rs_conditional_chart_update_metrics built{};
     const bool ready=bootstrap.initialize(carrier,nullptr,0,plan,plan_count,band,*budgets.domain,*budgets.scratch,limits,built,err);
-    const bool charged=built.update.work<=remaining;
+    const bool charged=built.update.work<=remaining&&built.update.work<=operation_left;
     if(charged)allowances.work_spent+=built.update.work;
     else fail(err,errc::overflow,built.update.work,"new experiment bootstrap exceeded W");
     report.allowances=allowances;report.work=allowances.work_spent-entry;report.cancelled=built.update.cancelled;
     if(ready&&charged){
       initialized=initialize_selected(true,bootstrap,carrier,primary,protected_cuts,protected_count,seed,
-        policy,allowances,budgets,output,report,err,entry);
+        policy,allowances,budgets,output,report,err,operation_entry,operation_limit);
       // Early validation can fail before common initialization installs its
       // report. The already executed bootstrap is nevertheless spent.
       if(report.allowances.work_spent<allowances.work_spent)report.allowances=allowances;

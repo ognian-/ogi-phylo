@@ -118,9 +118,11 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_drop,rs_local_domain_checkpoint,rs_local_domain_restore,rs_local_domain_query,
   rs_local_domain_experiment,rs_local_domain_fork,rs_local_domain_refine,rs_local_domain_refine_status,
   rs_local_prepare,rs_local_refine_next,rs_local_refine_publish,rs_local_refine_discard,rs_local_refine_prepared_status,
-  rs_local_domain_large_experiment,rs_local_domain_continue,rs_local_prepare_first };
+  rs_local_domain_large_experiment,rs_local_domain_continue,rs_local_prepare_first,
+  rs_local_domain_large_experiment_from_fold };
 inline constexpr bool local_experiment_query(object_query q) noexcept {
-  return q==object_query::rs_local_domain_experiment||q==object_query::rs_local_domain_large_experiment;
+  return q==object_query::rs_local_domain_experiment||q==object_query::rs_local_domain_large_experiment||
+    q==object_query::rs_local_domain_large_experiment_from_fold;
 }
 inline constexpr bool local_continued_query(object_query q) noexcept {
   return q==object_query::rs_local_domain_continue||q==object_query::rs_local_prepare_first;
@@ -153,6 +155,16 @@ ckit::grammar::semantic_description const& conditional_chart_semantics(object_qu
 // BEGIN owns word8 as its third number. Experiment packs two quoted spans in
 // words3/4; fork/refine pack one in word3. Packed spans are offset32/length32,
 // with exact current command owner15; all other legacy forms keep word15zero.
+// FROM_FOLD packs its two names in words1/2 and PLAN in word3, leaving word4
+// zero. This preserves seven numeric expressions and the same owner/environment.
+inline ckit::span local_domain_name_span(object_query q,const ckit::fact_value& value,size_t index) noexcept {
+  if(q==object_query::rs_local_domain_large_experiment_from_fold){
+    const auto packed=value.words[1+index];
+    const auto begin=uint64_t(uint32_t(packed)),length=uint64_t(uint32_t(packed>>32));
+    return {size_t(begin),size_t(begin+length)};
+  }
+  return {size_t(value.words[1+2*index]),size_t(value.words[2+2*index])};
+}
 inline constexpr size_t local_domain_numeric_word=6,local_domain_count_word=5;
 inline constexpr size_t local_domain_path_word=9,local_domain_path_owner_word=8;
 struct local_domain_policy {uint8_t names{},numbers{},strings{};};

@@ -137,7 +137,14 @@ bool map_experiment_preorder(const rs_fold& carrier,const detail::conditional_pr
 struct workspace::rs_local_domain_owner {
   char name[64]{};rs_fold_handle source{};rs_conditional_chart_builder_handle builder{};
   rs_budget_holder* providers[role_count]{};
+  buffer<rs_budget_holder*> source_providers;
   rs_local_domain value;
+  ~rs_local_domain_owner(){
+    // Native backing/observation release callbacks run before their external
+    // providers can become reclaimable. The metadata buffer uses CONTROLLER.
+    value.reset();
+    for(auto* provider:source_providers)--provider->leases;
+  }
 };
 
 const char* workspace::rs_local_domain_name() const noexcept {return local_domain_?local_domain_->name:nullptr;}
@@ -202,6 +209,175 @@ bool workspace::begin_rs_local_experiment_preorder(const char* name,const char* 
     uint64_t seed,rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_handle& result,
     resident_rs_local_domain_report& report,error& err) noexcept {
   return begin_rs_local_experiment_impl(name,pb_path,nullptr,plan,plan_count,band,primary_cut,seed,policy,allowances,result,report,err);
+}
+bool workspace::begin_rs_local_experiment_from_fold(const char* name,rs_fold_handle source,
+    const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary_cut,uint64_t seed,
+    rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_handle& result,
+    resident_rs_local_domain_report& report,error& err) noexcept {
+  return begin_rs_local_experiment_from_fold_impl(name,source,plan,nullptr,plan_count,band,primary_cut,seed,
+    policy,allowances,result,report,err);
+}
+bool workspace::begin_rs_local_experiment_from_fold_preorder(const char* name,rs_fold_handle source,
+    const detail::conditional_preorder_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary_cut,uint64_t seed,
+    rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_handle& result,
+    resident_rs_local_domain_report& report,error& err) noexcept {
+  return begin_rs_local_experiment_from_fold_impl(name,source,nullptr,plan,plan_count,band,primary_cut,seed,
+    policy,allowances,result,report,err);
+}
+bool workspace::begin_rs_local_experiment_from_fold_impl(const char* name,rs_fold_handle source,
+    const rs_conditional_port_spec* plan,const detail::conditional_preorder_spec* preorder_plan,size_t plan_count,
+    rs_chart_band band,uint64_t primary_cut,uint64_t seed,rs_locus_trajectory_limits policy,
+    rs_local_domain_allowances allowances,rs_local_domain_handle& result,resident_rs_local_domain_report& report,
+    error& err) noexcept {
+  report={};result={};report.source=source;report.experiment_from_fold=true;report.domain.allowances=allowances;
+  timer elapsed{report.total_ns};reclaim_rs_budgets();
+  const auto entry_work=allowances.work_spent;
+  if(local_domain_generation_==none||(local_domain_&&local_domain_generation_==none-1))
+    return fail(err,errc::overflow,0,"workspace local domain generation exhausted");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
+  const auto* carrier=rs_fold_view(source,err);if(!carrier)return false;
+  if(carrier->root()==none)return fail(err,errc::unsupported,0,"new experiment needs an owned fixed carrier");
+  const auto* anchor=carrier->node(primary_cut);
+  if(!anchor||!anchor->clade.count||anchor->clade.count>=carrier->observations().leaf_count())
+    return fail(err,errc::invalid_graph,primary_cut,"new experiment needs a proper current primary");
+  if((plan&&preorder_plan)||(plan_count&&!plan&&!preorder_plan))
+    return fail(err,errc::invalid_graph,0,"local experiment needs one explicit PLAN representation");
+  if(!rs_local_contributor_detail::is_fresh_experiment(policy.experiment))
+    return fail(err,errc::unsupported,0,"workspace experiment requires a named fresh policy");
+  const auto ceiling=rs_local_contributor_detail::experiment_cumulative_ceiling(policy.experiment);
+  if(!allowances.work_limit||allowances.work_limit>ceiling||allowances.work_spent>allowances.work_limit||
+     !allowances.persistence_limit||allowances.persistence_limit>ceiling||allowances.persistence_spent>allowances.persistence_limit)
+    return fail(err,errc::invalid_graph,0,"workspace experiment needs explicit cumulative W/P allowances");
+  clamp_kernel(policy.search.local.kernel,options_);
+  if(policy.search.local.max_nodes>options_.max_search_nodes)policy.search.local.max_nodes=options_.max_search_nodes;
+  if(policy.whole.max_leaves>options_.max_search_leaves)policy.whole.max_leaves=options_.max_search_leaves;
+  rs_local_experiment_geometry geometry{};
+  if(!rs_local_contributor_detail::policy_geometry(policy,geometry,err))return false;
+  if(policy.experiment==rs_locus_experiment_kind::large&&
+     (band.min_leaves<101||band.min_leaves>band.max_leaves||band.max_leaves>1300))
+    return fail(err,errc::invalid_graph,0,"large experiment PLAN band must stay within101..1300");
+  if(carrier->node_count()>policy.search.local.max_nodes||
+     carrier->observations().class_count()>policy.search.local.kernel.max_classes||plan_count>carrier->node_count())
+    return fail(err,errc::resource_limit,carrier->node_count(),"owned experiment carrier exceeds held source geometry");
+  uint64_t extra{},reservation{};
+  if(!role_reservation(options_,extra,err)||!checked_add(reserved_bytes(),extra,reservation))
+    return err.code!=errc::none?false:fail(err,errc::overflow,0,"owned experiment overlap reservation overflows");
+  report.reserved_bytes=reservation;if(!admission(extra,false,err))return false;
+  rs_local_domain_owner* staged{};if(!allocate_rs_local_domain_owner(name,staged,err))return false;
+  const auto owned=budgets(*staged);
+  staged->source=source;staged->source_providers=buffer<rs_budget_holder*>{*owned.controller};
+  report.attempted=true;
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{policy.search.local.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  policy.search.local.kernel.cancellation=cancellation.get_token();
+  bool cancelled{};uint64_t prefix{};
+  auto kernel=policy.search.local.kernel;
+  kernel.work.max_work=minimum(kernel.work.max_work,allowances.work_limit-entry_work);
+  kernel.work.max_work=minimum(kernel.work.max_work,rs_local_contributor_detail::experiment_work_ceiling);
+  rs_context_detail::meter work{kernel,prefix,cancelled,err};
+  const bool begun=[&]() noexcept {
+    // This real immutable pin is independent of both the named wrapper and
+    // the old mutable experiment. Its matching release is prepaid here.
+    rs_fold pinned;
+    if(!work.take(2)||!pinned.share_from(*carrier,err))return false;
+    owned.controller->note_copy(sizeof(void*));
+    const rs_fold* roots[]{&pinned};
+    buffer<rs_local_contributor_detail::backing_record> backing{*owned.scratch,true};
+    if(!rs_locus_trajectory_detail::access::observe_backings(roots,1,*owned.scratch,backing,kernel,prefix,cancelled,err))return false;
+    report.experiment_source_backings=backing.size();
+    if(!work.take()||!staged->source_providers.reserve(backing.size(),err))return false;
+    bool main_provider{};
+    for(const auto& row:backing){
+      if(!work.take())return false;
+      if(row.provider==memory_){
+        if(!main_provider){main_provider=true;++report.experiment_source_providers;}
+        continue;
+      }
+      bool seen{};
+      for(auto* prior:staged->source_providers){
+        if(!work.take())return false;
+        if(&prior->budget==row.provider){seen=true;break;}
+      }
+      if(seen)continue;
+      rs_budget_holder* provider{};
+      for(auto* candidate=rs_budgets_;candidate;candidate=candidate->next){
+        if(!work.take())return false;
+        if(&candidate->budget==row.provider){provider=candidate;break;}
+      }
+      if(!provider)return fail(err,errc::invalid_graph,0,"owned experiment source has no stable workspace provider");
+      if(provider->leases==none)return fail(err,errc::overflow,0,"owned experiment source provider lease overflows");
+      // One acquisition and its eventual release; reserve already covers all
+      // distinct providers, so no fallible operation follows acquisition.
+      if(!work.take(2)||!staged->source_providers.push(provider,err))return false;
+      ++provider->leases;++report.experiment_source_providers;
+      owned.controller->note_copy(sizeof(provider));
+    }
+    report.source_preparation_work=prefix;
+    buffer<rs_conditional_port_spec> mapped{*owned.scratch,true};const auto* selected=plan;
+    if(preorder_plan){const auto before=prefix;
+      const bool converted=map_experiment_preorder(pinned,preorder_plan,plan_count,*owned.scratch,mapped,work);
+      report.experiment_plan_work=prefix-before;if(!converted)return false;selected=mapped.data();
+    }
+    // Reserve the constant publication control before native initialization.
+    // No fallible allocation or validation follows the final report and
+    // cancellation checks before the workspace swap below.
+    if(!work.take(2))return false;
+    allowances.work_spent=entry_work+prefix;
+    report.domain.allowances=allowances;
+    if(prefix==kernel.work.max_work)
+      return fail(err,errc::resource_limit,prefix,"owned experiment exhausted its operation allowance before bootstrap");
+    const load_options output{.memory=owned.primary,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    rs_local_domain_metrics initialized{};
+    const bool converted=rs_local_domain_access::initialize_experiment(staged->value,pinned,selected,plan_count,band,
+      primary_cut,nullptr,0,seed,policy,allowances,owned,output,initialized,err,entry_work,kernel.work.max_work);
+    if(!initialized.allowances.work_limit&&initialized.work==0)initialized.allowances=allowances;
+    report.domain=initialized;
+    if(initialized.allowances.work_limit!=allowances.work_limit||
+       initialized.allowances.persistence_limit!=allowances.persistence_limit||
+       initialized.allowances.work_spent<allowances.work_spent||
+       initialized.allowances.work_spent>allowances.work_limit||
+       initialized.allowances.work_spent-entry_work>kernel.work.max_work||
+       initialized.allowances.persistence_spent!=allowances.persistence_spent)
+      return fail(err,errc::overflow,0,"owned experiment initialization changed cumulative allowances");
+    allowances=initialized.allowances;cancelled|=initialized.cancelled;
+    if(!converted)return false;
+    if(cancellation.stop_requested()){
+      cancelled=true;return fail(err,errc::resource_limit,0,"owned experiment cancelled before publication");
+    }
+    return true;
+  }();
+  // All invocation-local source/scratch pins have now retired. The staged
+  // native carrier and its provider leases independently own the new lifetime.
+  if(allowances.work_spent<entry_work+prefix)allowances.work_spent=entry_work+prefix;
+  report.domain.allowances=allowances;report.domain.work=allowances.work_spent-entry_work;
+  if(!report.source_preparation_work)report.source_preparation_work=prefix-report.experiment_plan_work;
+  uint64_t copies{};
+  memory_budget* roles[]{owned.controller,owned.domain,owned.observations,owned.context,owned.local_owner,
+    owned.scratch,owned.primary,owned.alternate};
+  for(auto* provider:roles)
+    if(!add(copies,provider->tracked_copy_bytes(),err))break;
+  report.experiment_copy_bytes=copies;report.cancelled=cancelled||cancellation.stop_requested();
+  if(report.cancelled&&err.code==errc::none)
+    fail(err,errc::resource_limit,0,"owned experiment cancelled before publication");
+  const bool complete=begun&&err.code==errc::none&&!owned.scratch->current()&&!report.cancelled;
+  if(begun&&owned.scratch->current())fail(err,errc::invalid_graph,0,"owned experiment scratch did not drain");
+  if(!complete){
+    staged->~rs_local_domain_owner();memory_->deallocate(staged);
+    for(unsigned i=0;i<role_count;++i)report.budgets[i]=observe(*roles[i]);
+    report.experiment_temporary[3]=observe(*owned.scratch);
+    report.domain.controller_current_bytes=report.budgets[controller].current_bytes;
+    report.domain.domain_current_bytes=report.budgets[domain].current_bytes;
+    report.domain.outcome=rs_local_spr_outcome::unavailable;report.domain.stop_error=err;
+    report.domain.cancelled=report.cancelled;report.domain.ready=report.domain.retained=report.domain.published=false;
+    reclaim_rs_budgets();return false;
+  }
+  auto* previous=local_domain_;local_domain_=staged;
+  if(previous){++local_domain_generation_;previous->~rs_local_domain_owner();memory_->deallocate(previous);
+    report.experiment_replaced_owner=true;}
+  result={local_domain_generation_,this};report.handle=result;report.published=report.domain.published=true;
+  observe_roles(*staged,report);report.experiment_temporary[3]=observe(*owned.scratch);
+  reclaim_rs_budgets();return true;
 }
 bool workspace::begin_rs_local_experiment_impl(const char* name,const char* pb_path,const rs_conditional_port_spec* plan,
     const detail::conditional_preorder_spec* preorder_plan,size_t plan_count,rs_chart_band band,uint64_t primary_cut,

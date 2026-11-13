@@ -127,7 +127,7 @@ bool rs_local_domain::initialize(const rs_conditional_chart_builder& legacy,cons
 bool rs_local_domain::initialize_selected(bool experiment,const rs_conditional_chart_builder& legacy,const rs_fold& carrier,
     uint64_t primary_cut,const uint64_t* protected_cuts,size_t protected_count,uint64_t seed,
     rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
-    const load_options& output,rs_local_domain_metrics& report,error& err,uint64_t operation_entry) noexcept {
+    const load_options& output,rs_local_domain_metrics& report,error& err,uint64_t operation_entry,uint64_t operation_limit) noexcept {
   report={};
   if(experiment?!local::is_fresh_experiment(policy.experiment):policy.experiment!=rs_locus_experiment_kind::legacy)
     return fail(err,errc::unsupported,0,"local experiment policy requires its named initializer");
@@ -143,7 +143,8 @@ bool rs_local_domain::initialize_selected(bool experiment,const rs_conditional_c
      !allowances.persistence_limit||allowances.persistence_limit>cumulative_ceiling||allowances.persistence_spent>allowances.persistence_limit)
     return fail(err,errc::invalid_graph,0,"local domain requires cumulative W/P allowances");
   if(operation_entry==__UINT64_MAX__)operation_entry=allowances.work_spent;
-  if(operation_entry>allowances.work_spent||allowances.work_spent-operation_entry>local::experiment_work_ceiling)
+  if(!operation_limit||operation_limit>local::experiment_work_ceiling||
+     operation_entry>allowances.work_spent||allowances.work_spent-operation_entry>operation_limit)
     return fail(err,errc::resource_limit,0,"local domain conversion exhausted its operation allowance");
   if(!local::valid_epoch_policy(policy,err))return false;
   copy_observation copies{budgets};
@@ -154,13 +155,13 @@ bool rs_local_domain::initialize_selected(bool experiment,const rs_conditional_c
     auto limits=policy.search.local.kernel;
     const auto available=allowances.work_limit-spent;if(limits.work.max_work>available)limits.work.max_work=available;
     const auto used=spent-operation_entry;
-    const auto operation_left=used<=local::experiment_work_ceiling?local::experiment_work_ceiling-used:0;
+    const auto operation_left=used<=operation_limit?operation_limit-used:0;
     if(limits.work.max_work>operation_left)limits.work.max_work=operation_left;
     return limits;
   };
   const auto consume=[&](uint64_t amount) noexcept {
     const auto used=spent-operation_entry;
-    return (used<=local::experiment_work_ceiling&&amount<=local::experiment_work_ceiling-used&&
+    return (used<=operation_limit&&amount<=operation_limit-used&&
       amount<=allowances.work_limit-spent&&add(spent,amount,err))||
       fail(err,errc::overflow,spent,"local domain conversion exceeded cumulative W");
   };
