@@ -1,5 +1,15 @@
 # ogi-phylo campaign results
 
+<!-- C349-App381-progress:begin -->
+## C349 / App381 — Canonical tokens, exact text and complete-cut continuation
+
+App `9b4f7cc` replaces the independent monolithic prepared coordination with shared resumable complete-cut coordination and a live scalar cursor. A soft yield preserves topology/context and cumulative WORK/J; full nonimprovement alone permits SPR completion/plateau. Partial cut/tile/trial, hard-WORK, cancellation and provider failure remain terminal, with actual completed-prefix costs charged and stale resumability cleared. Already admitted pending neighborhoods can finish at their start's admission cap; scalar overloads remain no-extra-cut-quota adapters. H scratch retires before each slice returns, so repeated allocation/control/copy costs remain paid and partitioned WORK need not be identical. Structural endpoint/archive history and strict fresh whole-TOTAL/UA publication gates remain separate from the live cursor. Bounded partition equivalence and actual-J checks pass all three profiles. Real full-pattern continuation and both fresh normal restores qualify at59863/UA2; the31 complete cuts remain an unfinished SPR neighborhood. No timing or global-optimum claim is made.
+
+Focused technical Release, ASan and nonrecovering UBSan checks pass; leaks are off and generated assembly is not claimed instrumented. Real1167-member/all14966-pattern work advances31 complete cuts in one live SPR neighborhood, with positive numerical resumes and no setup/seed/attempt replay. This remains a partial neighborhood at59863/UA2, gap164. Both fresh normal restores and independent scientific review pass with the unchanged current seven-word query; no repeat DFS or budget refill occurs. Completion credit follows the closing audit and actual ledger; no seventh scope is selected here. The final-ten accumulated sanitizer union still includes pre-midpoint work. Full C17 PP/C, complete RS/non-ML parity, release qualification and59,699 remain unfinished.
+
+[Technical evidence](../ogi-phylo-results/campaign349-larch381.myksir2f/Root-technical-verification-current.json), [final scientific result](../ogi-phylo-results/campaign349-larch381.myksir2f/science381-normal-restore1/result.json), [actual ledger](../ogi-phylo-results/ten344-state.json).
+<!-- C349-App381-progress:end -->
+
 <!-- C349-App381-selected:begin -->
 ## C349 / App381 selected — Canonical PP tokens, owned text and complete-cut continuation
 

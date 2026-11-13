@@ -1,5 +1,15 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C349-App381-progress:begin -->
+## C349 / App381 — Canonical tokens, exact text and complete-cut continuation
+
+Prepared SPR can now yield only at complete all-pattern cut boundaries within one live neighborhood/context. Typed native/workspace/authored cut quanta retain exact next-cut/best/tie state without replaying preparation, seed/generator or an existing SPR attempt. FIRST keeps width1 and its first complete improving cut; BEST keeps batch8 policy and trims plans to remaining cut quota. Continue using bounded active-pattern tiles, with no node-by-all-pattern plane or serialized numerical cursor.
+
+Focused technical Release, ASan and nonrecovering UBSan checks pass; leaks are off and generated assembly is not claimed instrumented. Real1167-member/all14966-pattern work advances31 complete cuts in one live SPR neighborhood, with positive numerical resumes and no setup/seed/attempt replay. This remains a partial neighborhood at59863/UA2, gap164. Both fresh normal restores and independent scientific review pass with the unchanged current seven-word query; no repeat DFS or budget refill occurs. Completion credit follows the closing audit and actual ledger; no seventh scope is selected here. The final-ten accumulated sanitizer union still includes pre-midpoint work. Full C17 PP/C, complete RS/non-ML parity, release qualification and59,699 remain unfinished.
+
+[Technical evidence](../ogi-phylo-results/campaign349-larch381.myksir2f/Root-technical-verification-current.json), [final scientific result](../ogi-phylo-results/campaign349-larch381.myksir2f/science381-normal-restore1/result.json), [actual ledger](../ogi-phylo-results/ten344-state.json).
+<!-- C349-App381-progress:end -->
+
 <!-- C349-App381-selected:begin -->
 ## C349 / App381 selected — Canonical PP tokens, owned text and complete-cut continuation
 
