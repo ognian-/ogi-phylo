@@ -1972,3 +1972,10 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   target_sources(test_app380_resources PRIVATE tests/app380/malloc_fault.cpp)
   target_link_options(test_app380_resources PRIVATE "LINKER:--wrap=malloc")
 endif()
+
+# Root-only scientific client; no automatic data run or CTest admission.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  add_executable(science380_adapter EXCLUDE_FROM_ALL
+    tests/science380/adapter380.cpp)
+  target_link_libraries(science380_adapter PRIVATE ogi_larch3)
+endif()
