@@ -197,6 +197,19 @@ bool workspace::inspect_rs_local_domain(rs_local_domain_handle handle,resident_r
 bool workspace::inspect_rs_local_domain_trials(rs_local_domain_handle handle,rs_local_trial_accounting& report,error& err) const noexcept {
   return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_trials(report,err);
 }
+bool workspace::inspect_rs_local_domain_language(rs_local_domain_handle handle,rs_conditional_chart_metrics& report,error& err) const noexcept {
+  err={};if(!valid_rs_local_domain(handle,err))return false;
+  const auto* language=local_domain_->value.language_view(err);rs_conditional_chart_metrics staged{};
+  if(!language||!language->inspect(staged,err))return false;
+  report=staged;return true;
+}
+bool workspace::inspect_rs_local_domain_language_port(rs_local_domain_handle handle,uint64_t ordinal,
+    rs_conditional_port_metrics& report,error& err) const noexcept {
+  err={};if(!valid_rs_local_domain(handle,err))return false;
+  const auto* language=local_domain_->value.language_view(err);rs_conditional_port_metrics staged{};
+  if(!language||!language->inspect_port(ordinal,staged,err))return false;
+  report=staged;return true;
+}
 bool workspace::inspect_rs_local_domain_policy(rs_local_domain_handle handle,rs_locus_trajectory_limits& policy,
     rs_local_experiment_geometry& geometry,error& err) const noexcept {
   policy={};geometry={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_policy(policy,geometry,err);

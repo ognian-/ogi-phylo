@@ -250,6 +250,8 @@ struct resident_rs_local_domain_report {
   rs_local_domain_handle handle{};rs_fold_handle source{},result{};
   // Experiment begin reports the full new-W delta in domain.work, including
   // PLAN mapping. Later native inspection retains its own last-event WORK.
+  // Source-builder provenance; this is not an alias for the current owned
+  // language. Inspect that language through the local-domain handle below.
   rs_conditional_chart_builder_handle builder{};rs_local_domain_metrics domain{};
   resident_sample_budget budgets[8]{};
   uint64_t source_preparation_work{},reserved_bytes{},total_ns{};
@@ -3651,6 +3653,11 @@ class workspace {
   bool lookup_rs_local_domain(const char*,rs_local_domain_handle&,error&) const noexcept;
   bool inspect_rs_local_domain(rs_local_domain_handle,resident_rs_local_domain_report&,error&) const noexcept;
   bool inspect_rs_local_domain_trials(rs_local_domain_handle,rs_local_trial_accounting&,error&) const noexcept;
+  // Current owned language observations: no resident builder alias, allocation
+  // or debit. Every failure preserves the caller's output.
+  bool inspect_rs_local_domain_language(rs_local_domain_handle,rs_conditional_chart_metrics&,error&) const noexcept;
+  bool inspect_rs_local_domain_language_port(rs_local_domain_handle,uint64_t,
+      rs_conditional_port_metrics&,error&) const noexcept;
   rs_local_spr_outcome advance_rs_local_domain(rs_local_domain_handle,uint64_t max_loci,
       resident_rs_local_domain_report&,error&,ogi::stop_token={}) noexcept;
   rs_scaffold_outcome query_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
