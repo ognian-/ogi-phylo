@@ -34,3 +34,7 @@ a3c3a9c555047daf004bceaa2d20f6e6a898399e9d4af2bf13fe1d7e69474cb8  /home/ogi-agen
 c37556a2bd938e7643b7a7a49f9dc553c727d979039bbdfd3f837a430567d699  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_chart_builder.hpp
 b5e89c682868fddf6f8b66aa139b164d72a49cee8795914c4e34b57efc6545d4  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v2/MANIFEST.sha256
 ba7308d48658f6027181fff821e52799b6ad9e7f27ec4c3126729ff1266d6381  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v2/FROZEN.json
+# V4 public depth clarification and own immutable v3 seals; no Source body.
+de62b62bbc6af55982973d090c1c1720ecb601ddf6172de23c466748dd88d635  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-PORT-METRICS.md
+9634a8c14bb9f513dc241077a525e92dad7859fb432fd90894b2b8f721f8d827  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v3/MANIFEST.sha256
+73c9b9c198692515bfcf47b9cd219da47a5d6434ad81cb930095a11a2f51d861  /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v3/FROZEN.json

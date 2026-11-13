@@ -1,4 +1,4 @@
-# App382 acquisition readlist v3
+# App382 acquisition readlist v4
 
 Roots: `W=/home/ogi-agent/github/ogi-phylo-app376`,
 `E7=/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u`.
@@ -91,7 +91,31 @@ V3-only public/own acquisitions:
   integration.cpp plus frozen v2 integration.cpp, found no concrete defect,
   and made no edits or native calls. It did not read seals or other metadata.
 
-Only original-App382-v3 is written. There is no new graph/domain fixture,
+V3 wrote only original-App382-v3. There is no new graph/domain fixture,
 framework, target, real-data grant or campaign credit. No native/build/probe/
 AST/import/run/score/commit or Source/gate-body/ScienceOriginal/raw/data/ELF
 acquisition occurred; no agent metadata query occurred.
+
+V4-only acquisition:
+
+- Root's opaque task identifies an incorrect fixture depth0 expectation and
+  routes only W/docs/RS-PORT-METRICS.md,1184B, SHA-256
+  de62b62bbc6af55982973d090c1c1720ecb601ddf6172de23c466748dd88d635.
+  Its public body was read; parent/depth are one-based declared-port nesting.
+- This author's immutable v3 manifest members/seals were read as text/hash;
+  exact own-file comparison preserves every source byte except depth0-to1.
+  The inherited OBSERVATION-DIFF.patch stays byte-held as the v2-to-v3 history;
+  DEPTH-DIFF.patch records only the current v3-to-v4 correction.
+- A clean child read only this exact public addendum and own immutable v3
+  helper for a bounded text check. It confirmed top-level depth1 and the held
+  sole-mandatory-port word-count relation. No edits/native/private/runtime
+  acquisition occurred. The same child then read/hash-checked only v4
+  language_observation.hpp and DEPTH-DIFF.patch and verified the sole depth
+  literal correction; every other helper byte was unchanged. No writes or
+  execution occurred.
+
+V4 writes only original-App382-v4 using apply_patch. V1/v2/v3 are immutable.
+No native/configure/build/preprocess/probe/import/AST/test/run/score/commit,
+Source-private/gate-body/currentScience/raw/data/ELF/archive acquisition or agent
+metadata query occurred. The opaque prior failure is not treated as a pass or
+as numerical oracle input. Root owns the affected integration retry.

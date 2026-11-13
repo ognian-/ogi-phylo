@@ -78,3 +78,12 @@ counters, domain W/P/RNG/J and every query-summary field. Cross-restore checks
 compare semantic single-port shape/word counts, with fresh current metadata;
 physical bytes, native IDs and revision fields are not presumed portable. The
 original expanded-key/frozen-clade/scalar-DP and J oracles remain unchanged.
+
+V4 changes only the new helper's expected top-level port depth from0 to1.
+The public RS-PORT-METRICS.md defines parent/depth by declared-port nesting,
+independently of carrier-cut depth: the sole top-level declared port has no
+parent and depth1. Its one mandatory port with fixed outside also justifies
+matching per-port/whole-language word counts. All other geometry/word/current-
+owner, exact scalar-DP, resource, J, authored and restoration checks remain
+byte-held. No producer value supplies this correction; other conditions are
+not claimed runtime-proven before Root's retry.

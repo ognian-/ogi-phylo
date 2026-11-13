@@ -1,3 +1,27 @@
+# Narrow v4 declared-port depth correction
+
+The exact public RS-PORT-METRICS.md clarification defines declared-port depth
+as one-based. The existing sole mandatory top-level port therefore has parent
+UINT64_MAX and depth1, independent of carrier-cut depth. V3 incorrectly expected
+depth0. V4 changes exactly one source token in language_observation.hpp:
+`out.port.depth==0` becomes `out.port.depth==1`. DEPTH-DIFF.patch is the exact
+v3-to-v4 source diff; SOURCE-CHANGE.json indexes this correction.
+
+Every other source/CMake member, assertion, input, weight, mathematical/DP/J,
+resource, ownership, currentness, no-debit and authored oracle is byte-identical
+to v3. The inherited OBSERVATION-DIFF.patch remains unchanged historical
+v2-to-v3 source evidence. No new fixture, framework, target or campaign credit
+is introduced. V1/v2/v3 remain immutable. Public doc/dependency and own revision
+records are refreshed; no production or installed test was edited.
+
+The Root-provided correction conveyed no numerical result or implementation
+body. No preserved failure/raw/ELF/archive, private Source/current Science/data
+artifact was read. Author native work is0. Root must rerun the affected
+integration parent; the other compound conditions remain unproved by that
+retry until it occurs. No pass is claimed here.
+
+## Retained v3 change account
+
 # Narrow v3 owned-language observation addendum
 
 This is a bounded App382 observation extension with zero extra campaign credit.

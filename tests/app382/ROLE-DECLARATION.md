@@ -1,4 +1,4 @@
-# App382 clean original declaration v3
+# App382 clean original declaration v4
 
 Role: clean Source-independent App382 original consumer-test author. No current
 App382 producer/private source, grammar body, diff, Source review/notes/manifest,
@@ -11,9 +11,9 @@ dated `2026-11-13T21:02:53.517445+00:00`.
 The exact E7/all-four-source-first.json was checked only by SHA-256 and stat;
 its body remains unread. App382 actual batch completion was6/10 at acquisition.
 
-V1/v2 remain immutable under their sibling packet directories.
+V1/v2/v3 remain immutable under their sibling packet directories.
 This revision's writes are confined to
-`/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v3`.
+`/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v4`.
 Only apply_patch creates/edits source and records. Host text reads, hashes,
 bounded text checks and clock calls are permitted; no native/configure/build/
 preprocess/probe/project import/AST/test/helper execution/scoring/commit/push
@@ -55,3 +55,13 @@ fixture/integration source read-only, with no writes or execution. No private
 Source/diff/review, Science Original, runtime raw/data/ELF/archive or agent
 metadata was acquired. Only bounded getter observations in the existing
 integration test and their records were added; campaign-credit increment is0.
+
+V4 acquired only Root's opaque fixture-contract correction, this author's
+immutable v3 members/seals, and the exact public W/docs/RS-PORT-METRICS.md.
+The public addendum states top-level declared-port parent UINT64_MAX/depth1;
+only the helper's depth0 literal is corrected to1. The unchanged2a2 Source-
+first supplement remains hash/stat-only. No failure preservation/raw/ELF,
+Source-private/current Science/data artifact or new runtime value was acquired.
+Every other source byte and old assertion/oracle is held. No author native work,
+canonical edit or extra campaign credit occurred; no unobserved retry pass is
+claimed.

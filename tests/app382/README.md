@@ -1,15 +1,22 @@
-# App382 independent original packet v3
+# App382 independent original packet v4
 
 This is an inert source-independent consumer test packet. Root must obtain
 clean peer review before installing, building or executing it. No author build,
 probe, AST, import, execution, score, commit or scientific grant is claimed.
 
-V1/v2 remain immutable. This bounded v3 observation addendum affects only the
+V1/v2/v3 remain immutable. V4 corrects only the new helper's top-level declared-
+port expectation from depth0 to depth1, following the public RS-PORT-METRICS.md
+clarification. Parent/depth describe declared-port nesting, independently of
+carrier-cut depth. DEPTH-DIFF.patch is the exact v3-to-v4 source delta; every
+other source/CMake member is byte-identical to v3. Other compound conditions
+remain subject to Root's affected integration retry; no retry result is claimed.
+
+The inherited bounded v3 observation addendum affects only the
 existing integration parent, through `language_observation.hpp`; all prior
 mathematical, resource and authored oracles/inputs remain held. It adds no
 campaign credit, graph/domain fixture or test target. Root can review/build/run
 only the affected integration parent. See `CHANGES.md` and the exact
-`OBSERVATION-DIFF.patch`.
+historical v2-to-v3 `OBSERVATION-DIFF.patch`.
 
 The newly reviewed public owned-language getters inspect the actual current
 single mandatory1320-member PLAN after begin, query, normal restore, existing
