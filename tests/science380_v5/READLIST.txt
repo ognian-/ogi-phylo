@@ -1,0 +1,78 @@
+SCIENCE380 V5 OBSERVER-only repair additional allowed reads:
+  Own immutable original-Science380-v4 source/schema/manifest/metadata and own v5 candidate text.
+  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-REFINEMENT.md (public exact-current-part binding/completed-history contract).
+  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp (public extent/binding declarations).
+  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/science380-prepared1/: ONLY Root-permitted actual text JSON/log/TSV receipts/native observations. Source/final CP and PB were neither parsed nor opened by author; only recorded pin metadata was consulted.
+  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/science380-prepared1-Root-grant.json (Root-permitted original grant text).
+  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/science380-acquire2/result.json (Root-permitted predecessor result metadata; no pointed CP/PB opened).
+  /home/ogi-agent/github/ogi-phylo-app376/tests/science368/run_science368.py (already-routed CLOSED helper top-level/pure parser definitions as text, no import/helper execution).
+  /home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3/check_science377.py (already-routed CLOSED decoder definitions/top-level as text only).
+The native/stdout/receipt/vector bodies permitted here are actual Original observations, not a Source-only finding. Root's classification was public-only: no universal nonzero prepared-start member extent promise. Original Root journal/log are future opaque recovery-grant pins; author did not read their bodies or follow any archive/ELF/producer pointer. No original MAT/ref/ELF/Source/private/Source-peer/preserved-failure-archive/current-other-Original/team metadata read. No packet/helper imports, AST, builds/native/probes/control/scoring/science/tests/commits. No canonical edit, install or mutation of v1–v4. Text authoring/JSON/bytes/hashes only. The inherited lists below record earlier revisions, not a denial of these expressly permitted v5 actual text reads.
+
+SCIENCE380 V4 optional candidate additional allowed reads:
+  Own frozen /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v3 source/schema/manifest/metadata.
+  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTINUED-PREPARED-REFINEMENT.md (public contract).
+  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp (public continuation declarations/records excerpt).
+  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_refinement.hpp (public declaration excerpt).
+  /home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/adapter379.cpp (already-routed CLOSED admission helper excerpt only).
+No Root scientific outputs/data/CP/ELF, Source/private/Source-peer findings/current other Original, archive body or team metadata read. No packet/helper imports, AST, builds/native/probes/control tests/scoring/science/commits. No installation and no current v3/canonical mutation. Only this separate optional source packet and temporary text-authoring scripts written. Inherited readlist below records earlier provenance, not fresh v4 reads.
+
+SCIENCE380 V3 additional allowed reads: own immutable v2 source/metadata and Root-routed public v2 peer finding only.
+  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v2/ (own source packet and manifest metadata)
+  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v2.md (public finding body)
+  Companion public v2 review JSON: supplied/hash metadata only; body unopened and pointers unfollowed.
+No new Source/private/Source-peer/current-other-Original/ELF/archive/raw/team metadata, packet/helper import, AST/probe/build/test/control/science execution or commit. V1/v2 remain immutable. Prior readlist below is inherited provenance, not a claim of fresh v3 reads.
+
+SCIENCE380 V2 additional allowed reads: own immutable v1 packet and Root-routed public peer finding below. No new Source/private/current-other-Original/ELF/raw/support bodies read.
+  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380/{adapter380.cpp,transport379.hpp,run_science380.py,check_science380.py,pins.json,request-schema.json,README.md,client-schema.md,proposed-CMake.cmake,READLIST.txt,ROLE-DECLARATION.json,SOURCE-MANIFEST.sha256}
+  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v1.md (public finding body)
+  Companion public review JSON: supplied hash metadata only, body not opened/followed.
+V1 files remain unchanged. V2 writes are confined to the separate packet plus temporary text-authoring scripts; no imported/new helper or executable was run. Existing readlist below is inherited provenance, not a claim of fresh reads in v2.
+
+SCIENCE380 CLEAN ORIGINAL author readlist; text/hash only.
+Current allowed public W=/home/ogi-agent/github/ogi-phylo-app376:
+  docs/RS-OWNED-EXPERIMENT-HANDOFF.md
+  docs/RS-LARGE-PREPARED-REFINEMENT.md
+  docs/RS-LOCAL-STARTS-V2.md
+  include/ogi_phylo/larch3_workspace.hpp
+  include/ogi_phylo/larch3_rs_refinement.hpp
+  include/ogi_phylo/rs_conditional_chart.hpp
+  include/ogi_phylo/rs_local_contributors.hpp
+  include/ogi_phylo/rs_local_prepared_refinement.hpp
+  include/ogi_phylo/rs_local_refinement.hpp
+  include/ogi_phylo/rs_locus_trajectory.hpp
+  include/ogi_phylo/rs_local_spr_search.hpp
+  include/ogi_phylo/rs_local_spr.hpp (pattern/protection declaration excerpt)
+  include/ogi_phylo/rs_spr_execution.hpp
+  include/ogi_phylo/rs_locus_round.hpp
+  include/ogi_phylo/rs_fold.hpp
+Canonical user direction (current W direction not substituted):
+  /home/ogi-agent/github/ogi-phylo/RS-DIRECTION.md (requested read; output truncated, historical sections not used)
+  /home/ogi-agent/github/ogi-phylo/RS-STARTMAT-59699-HANDOFF.md (complete, read in segments)
+  /home/ogi-agent/tmp/startmat-59699.md (complete, read in segments)
+Approved CLOSED C347 Original Science379:
+  /home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/adapter379.cpp
+  /home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/run_science379.py
+  /home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/check_science379.py
+  /home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/client-schema.md
+  /home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/README.md
+  /home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/pins.json
+  /home/ogi-agent/github/ogi-phylo-results/campaign347-larch379.0zdawkpp/original-Science379/proposed-CMake.cmake
+Approved CLOSED referenced ORIGINAL transports/observers (text only):
+  /home/ogi-agent/github/ogi-phylo-app376/tests/science376/adapter376v3.cpp
+  /home/ogi-agent/github/ogi-phylo-app376/tests/science375/adapter375.cpp
+  /home/ogi-agent/github/ogi-phylo-app376/tests/science375/helper-pins.json
+  /home/ogi-agent/github/ogi-phylo-app376/tests/science371/adapter371.cpp
+  /home/ogi-agent/github/ogi-phylo-app376/tests/science371/run_science371.py
+  /home/ogi-agent/github/ogi-phylo-app376/tests/science368/run_science368.py (qualify body)
+  /home/ogi-agent/github/ogi-phylo-results/campaign346-larch378.2_v96lid/original-Science-recovery1/run_science378.py
+  /home/ogi-agent/github/ogi-phylo-results/campaign346-larch378.2_v96lid/original-Science-recovery1/check_science378.py
+  /home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3/check_science377.py
+File-list/symbol searches limited to public include/docs and named CLOSED originals.
+Current all-four-source-first gate: existence/hash/timestamp only; body not read,
+parsed, imported or followed. Qualified C347 CP/result and original MAT/ref/scorer:
+metadata supplied by Root; no payload/oracle/ELF body opened by author.
+No current private/src/producer/Source-peer/design/selection/raw/archive bodies read.
+No team-tree/list/status/metadata tool used. No sibling/current Original packet read.
+No native build/configure/preprocess/probe/import/helper execution/test/scoring/science.
+Only this result-directory packet was written. No production/plans/CMake/commit edits.

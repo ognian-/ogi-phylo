@@ -1,0 +1,45 @@
+{
+  "comparison": "Literal text/byte metadata only; no import, AST or execution",
+  "frozen_v3_manifest": "90fcc8d0e4026cc5582f9a7798e1d50c2ca964f040488ab573e1e74ddd2b786f",
+  "frozen_v4_manifest": "b9d1dd61808c29c299f5fb60fb92ed7e41942f239cfe3773bbf6158c4dcf2a4c",
+  "areas": [
+    {
+      "scope": "signal_drain_preservation_helpers",
+      "bytes": 4715,
+      "sha256": "1a4dcb7ded3be8c5d3129efc00df175cf750063995bbcf4eb975aeb8517cb696",
+      "byte_identical_v3_v4_v5": true
+    },
+    {
+      "scope": "native_fork_control",
+      "bytes": 792,
+      "sha256": "f897b3662710a76ecf91998680537564da0b99ecc1b521b714122e9229a980c5",
+      "byte_identical_v3_v4_v5": true
+    },
+    {
+      "scope": "native_cleanup_control",
+      "bytes": 751,
+      "sha256": "c1c0b239fe768b5f9d45020e23a839bc40de49dd078cdb3225e883b1211c76e2",
+      "byte_identical_v3_v4_v5": true
+    },
+    {
+      "scope": "main",
+      "bytes": 701,
+      "sha256": "84f4b9775be38f356d2e68ad5bbf4c132a75ee7ffb61eecb53513c2bee8e0962",
+      "byte_identical_v3_v4_v5": true
+    }
+  ],
+  "native_sources": [
+    {
+      "path": "adapter380.cpp",
+      "bytes": 38055,
+      "sha256": "1069d6913d74ca2d241eb37890b4bdbe185832c72a7dc0ccaec470a65a950791",
+      "byte_identical_v4": true
+    },
+    {
+      "path": "transport379.hpp",
+      "bytes": 21966,
+      "sha256": "6af977b4d9656cf57511d6eb5571795798f56beaffd1c65ec1586909687adb53",
+      "byte_identical_v4": true
+    }
+  ]
+}

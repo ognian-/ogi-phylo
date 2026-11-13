@@ -1,0 +1,222 @@
+# Narrow v2-to-v3 source/text diff; V2-TO-V3.diff itself is a separate manifest payload.
+--- v2/run_science380.py
++++ v3/run_science380.py
+@@ -21,7 +21,7 @@
+ HERE=Path(__file__).resolve().parent
+ PRIOR_W,PRIOR_P=3473799652221,1214852475383
+ OLD_DEADLINE='2026-11-13T04:01:48.388346+00:00'
+-FILES=('adapter380.cpp','transport379.hpp','run_science380.py','check_science380.py','pins.json','request-schema.json','client-schema.md','README.md','proposed-CMake.cmake','READLIST.txt','ROLE-DECLARATION.json','REVISION.md','V1-TO-V2.diff','STOP-CONTROL-CASES.md')
++FILES=('adapter380.cpp','transport379.hpp','run_science380.py','check_science380.py','pins.json','request-schema.json','client-schema.md','README.md','proposed-CMake.cmake','READLIST.txt','ROLE-DECLARATION.json','REVISION.md','V1-TO-V2.diff','STOP-CONTROL-CASES.md','V2-TO-V3.diff')
+ ROLES=('controller','domain','observations','context','local_owner','scratch','primary','alternate')
+ WS=('main_cap','aggregate','workers','controller','seed','working','score','merge','output','max_nodes','max_edges','search_nodes','search_leaves','node_work','active_sites','tile_sites')
+ 
+@@ -142,8 +142,9 @@
+ 
+ def stop_signal(signum,frame):
+     global _first_signal
+-    if _terminating or _first_signal is not None:return
++    if _first_signal is not None:return
+     _first_signal=signum
++    if _terminating:return
+     raise HostSignal(signum)
+ 
+ def arm_host_control():
+@@ -378,7 +379,7 @@
+ def run(a):
+     assert not sys.flags.optimize
+     original=manifest();p=read(HERE/'pins.json')
+-    verified=[verify(x) for x in p['public_reads']+p['closed_text_dependencies']+p['public_peer_findings']+[p['v1_original_manifest']]]
++    verified=[verify(x) for x in p['public_reads']+p['closed_text_dependencies']+p['public_peer_findings']+[p['v1_original_manifest'],p['v2_original_manifest']]]
+     g=read(a.grant);assert g['authorized_by']=='Root' and g['scope']=='SCIENCE380_CHANGED_DOMAIN_OWNED_HANDOFF'
+     assert g['phase'] in ('handoff','work','normal_restore') and g['root']==str(a.root.resolve())
+     assert g['exclusive_science_reservation'] and g['native_builds_drained'] and 1<=g['global_native_jobs_max']<=4
+@@ -397,7 +398,7 @@
+     assert g['prior_physical_once']==dict(W=PRIOR_W,P=PRIOR_P)
+     previous=None
+     if g['previous_stage'] is not None:
+-        verified.append(verify(g['previous_stage']));previous=read(g['previous_stage']['path']);assert previous['status']=='SCIENCE380_PHASE_QUALIFIED' and previous['original_revision']==2
++        verified.append(verify(g['previous_stage']));previous=read(g['previous_stage']['path']);assert previous['status']=='SCIENCE380_PHASE_QUALIFIED' and previous['original_revision']==3
+         assert previous['source_first']==g['source_first'] and previous['domain']==g['domain']
+         # A different window is legal only through these explicit Root fields;
+         # elapsed time and a previous result never authorize renewal.
+@@ -430,7 +431,7 @@
+         sustained=any(x['phase']=='work' and x['request']['operation']=='prepared' and any(y['details']['changed_domain_target'] and y['details']['multiple_useful_same_context_quanta'] and y['details']['last']['published'] and y['details']['last']['candidates_scored']>0 and any(z['nni_attempted'] for z in y['details']['starts']) and any(z['spr_attempted'] for z in y['details']['starts']) for y in x['results']) for x in history)
+         enriched=any(x['phase']=='work' and any(y['final_entries']>y['input_entries'] for y in x['results']) for x in history)
+         normal=g['phase']=='normal_restore' and len(results)==2
+-        write(root/'result.json',dict(status='SCIENCE380_PHASE_QUALIFIED',original_revision=2,phase=g['phase'],domain=g['domain'],results=results,final_archive=results[-1]['final_archive'],final_payload=results[-1]['final_payload'],
++        write(root/'result.json',dict(status='SCIENCE380_PHASE_QUALIFIED',original_revision=3,phase=g['phase'],domain=g['domain'],results=results,final_archive=results[-1]['final_archive'],final_payload=results[-1]['final_payload'],
+             TOTAL=results[-1]['TOTAL'],UA=results[-1]['UA'],target_TOTAL=59699,target_met=results[-1]['TOTAL']<=59699,remaining_gap=max(0,results[-1]['TOTAL']-59699),
+             prior_physical_once=g['prior_physical_once'],campaign_new_physical_W=campaign_W,campaign_new_physical_P=campaign_P,all_native_physical_W=PRIOR_W+campaign_W,all_native_physical_P=PRIOR_P+campaign_P,
+             host_process_peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,source_first=g['source_first'],window_start_utc=g['window_start_utc'],window_seconds=seconds,workflow_history=history,normal_final_restore_completed=normal,actual_prepared_multiple_useful_same_context_NNI_SPR_observed=sustained,actual_multiple_useful_same_owner_acquisition_observed=acquisition,actual_retained_domain_growth_observed=enriched,
+--- v2/check_science380.py
++++ v3/check_science380.py
+@@ -179,7 +179,7 @@
+ 
+ def whole_identity(path,old,held):
+     """Independently parse the actual PB carrier, preserving all leaf ranks."""
+-    tree=old.pb_tree(held,path);todo=[tree];tokens=[]
++    tree=old.pb_tree(held,Path(path).read_bytes());todo=[tree];tokens=[]
+     while todo:
+         node=todo.pop()
+         if node[0]=='leaf':tokens.append(node[1])
+--- v2/pins.json
++++ v3/pins.json
+@@ -182,7 +182,19 @@
+     {
+       "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v1.json",
+       "sha256": "2ccc10ae00179870bc96498be4b4db5b71f0fbc4ef95744a388dda77326cbaf9"
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v2.md",
++      "sha256": "cb466216104b9f22731348c6f465e00d5fea2c4033470d739e6fad6332292487"
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v2.json",
++      "sha256": "a9f8dc7c0af0cb9609ded091844c99899dcd246f8eaaced2d2323da3c0f2df91"
+     }
+   ],
+-  "revision": "Science380 independent Original v2; prior reviewed public/closed/oracle pins unchanged; only own v1 and public peer finding added"
++  "revision": "Science380 independent Original v3; only two routed residual fixes plus source-revision/integration metadata; all inherited scientific/support/oracle pins unchanged",
++  "v2_original_manifest": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v2/SOURCE-MANIFEST.sha256",
++    "sha256": "786b335e12386b2eeebf8933949350e81c95ba43a51be91cd2532bda255ada93"
++  }
+ }
+--- v2/request-schema.json
++++ v3/request-schema.json
+@@ -195,7 +195,7 @@
+   ],
+   "additionalProperties": false,
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+-  "title": "Inert Root grant schema for SCIENCE380 Original v2; no defaults confer authority",
++  "title": "Inert Root grant schema for SCIENCE380 Original v3; no defaults confer authority",
+   "$defs": {
+     "pin": {
+       "type": "object",
+--- v2/client-schema.md
++++ v3/client-schema.md
+@@ -178,7 +178,14 @@
+ and their copies/peaks are observed separately from native kernel W/P.
+ 
+ Only the final workflow result may report `engineering_complete`; native
+-`phase_complete` reports `boundary_gate_complete`. V2 follow-on results identify
+-`original_revision:2`. TERM/HUP handling, Linux subreaper cleanup, actual reaping
++`phase_complete` reports `boundary_gate_complete`. V3 follow-on results identify
++`original_revision:3`. TERM/HUP handling, Linux subreaper cleanup, actual reaping
+ and final artifact preservation precede propagation. A malformed partial final
+ stdout line is retained as raw, not misread as a successful cost/score receipt.
++
++
++V3 retains the V2 observation gates and request shape. Its two narrow fixes read
++actual PB bytes for the existing structural parser and retain the first stop
++signal during an already active cleanup/preservation without reentrant cleanup.
++The existing outer path propagates that recorded signal after drain/preservation.
++No resource, seed, domain, window, run or scientific-method change is implied.
+--- v2/README.md
++++ v3/README.md
+@@ -1,4 +1,4 @@
+-# Science380 clean ORIGINAL scientific client — v2
++# Science380 clean ORIGINAL scientific client — v3
+ 
+ This packet is inert. Root alone reviews, configures, builds, imports, runs,
+ measures and scores it under the shared native budget. The author performed
+@@ -210,3 +210,20 @@
+ an explicit cleanup failure. No scientific retry follows. Root's later small
+ host-control verification is described in STOP-CONTROL-CASES.md; it has not
+ been executed here.
++
++
++## V3 narrow public rebind corrections
++
++V1 and v2 remain immutable. This v3 packet fixes only the two residual public
++v2 HOLD defects: `whole_identity` reads the actual PB bytes before calling the
++unchanged closed parser, and the signal handler records a first TERM/HUP/INT
++even when cleanup/preservation is already active. That signal does not interrupt
++or restart cleanup; the existing final path propagates it after bounded drain
++and preservation. V2-TO-V3.diff records the exact inherited-file changes.
++
++All accepted useful-multiplicity, full14,966-pattern, actual301..1300-target,
++exact per-quantum no-adoption structure, strict adoption, independent audit/
++Sankoff/vector, resource-accounting and source checks remain unchanged. Only
++packet revision/integration metadata advances to3. No imports, AST, builds,
++control tests, native/scoring/scientific execution or grants were performed by
++the author. Root's separate clean peer rebind and later verification remain.
+--- v2/proposed-CMake.cmake
++++ v3/proposed-CMake.cmake
+@@ -2,7 +2,7 @@
+ # No production CMake modification and no automatic CTest/scientific run.
+ if(OGI_PHYLO_BUILD_LARCH3)
+   add_executable(science380_adapter EXCLUDE_FROM_ALL
+-    /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v2/adapter380.cpp)
++    /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v3/adapter380.cpp)
+   target_link_libraries(science380_adapter PRIVATE ogi_larch3)
+   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+     target_compile_options(science380_adapter PRIVATE -nostdinc++)
+--- v2/READLIST.txt
++++ v3/READLIST.txt
+@@ -1,3 +1,9 @@
++SCIENCE380 V3 additional allowed reads: own immutable v2 source/metadata and Root-routed public v2 peer finding only.
++  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v2/ (own source packet and manifest metadata)
++  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v2.md (public finding body)
++  Companion public v2 review JSON: supplied/hash metadata only; body unopened and pointers unfollowed.
++No new Source/private/Source-peer/current-other-Original/ELF/archive/raw/team metadata, packet/helper import, AST/probe/build/test/control/science execution or commit. V1/v2 remain immutable. Prior readlist below is inherited provenance, not a claim of fresh v3 reads.
++
+ SCIENCE380 V2 additional allowed reads: own immutable v1 packet and Root-routed public peer finding below. No new Source/private/current-other-Original/ELF/raw/support bodies read.
+   /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380/{adapter380.cpp,transport379.hpp,run_science380.py,check_science380.py,pins.json,request-schema.json,README.md,client-schema.md,proposed-CMake.cmake,READLIST.txt,ROLE-DECLARATION.json,SOURCE-MANIFEST.sha256}
+   /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v1.md (public finding body)
+--- v2/ROLE-DECLARATION.json
++++ v3/ROLE-DECLARATION.json
+@@ -18,8 +18,10 @@
+     "observed_mtime_utc": "2026-11-13T09:42:29.484759989+00:00",
+     "observed_bytes": 11406
+   },
+-  "verification": "Text-only repair/self-review addressing public S380-B1/B2/B3. No packet/helper import or AST/probe, signal control execution, native build/run/test, science or commit. Root clean peer rebind and later explicitly authorized verification remain unperformed.",
+-  "revision": "v2, separate from immutable v1",
++  "verification": "Text-only narrow correction of the two residual v2 HOLD findings: actual PB bytes passed to the unchanged parser; first stop signal recorded during cleanup without reentrant interruption. No packet/helper import, AST, native build/run/test, control test/probe, science, commit or new grant. Root clean peer rebind remains pending.",
++  "revision": "v3, separate from immutable v1 and v2",
+   "v1_original_manifest_sha256": "469ccd9e9c1290a36c5e4c6978c80d85e6ed52b31929547448ecf3806b68c1bc",
+-  "public_peer_finding_sha256": "97d4bcf4db461490d04b62e7ef9286d4ee18270bfe96cb89a96f308fe0867cee"
++  "public_peer_finding_sha256": "97d4bcf4db461490d04b62e7ef9286d4ee18270bfe96cb89a96f308fe0867cee",
++  "v2_original_manifest_sha256": "786b335e12386b2eeebf8933949350e81c95ba43a51be91cd2532bda255ada93",
++  "public_v2_peer_finding_sha256": "cb466216104b9f22731348c6f465e00d5fea2c4033470d739e6fad6332292487"
+ }
+--- v2/REVISION.md
++++ v3/REVISION.md
+@@ -1,3 +1,37 @@
++# Science380 Original v3 — two residual public HOLD fixes
++
++This is a separate source-only v3. V2 remains immutable under manifest
++`786b335e12386b2eeebf8933949350e81c95ba43a51be91cd2532bda255ada93`.
++The routed v2 public finding is SHA
++`cb466216104b9f22731348c6f465e00d5fea2c4033470d739e6fad6332292487`.
++Only own Original text and that public finding were read. No import/AST,
++preprocess/build/native/probe/control test/scoring/science or commit occurred.
++
++1. `whole_identity` now passes `Path(path).read_bytes()` to the unchanged
++   pinned closed368 `pb_tree`, satisfying its actual PB-byte input contract.
++   Whole identity still compares complete canonical token tuples and binds
++   every actual quantum/input/final carrier; no parser or scoring method is
++   replaced, no mask/score shortcut is introduced.
++2. `stop_signal` first rejects an already recorded signal, then records a new
++   first signal, and only afterward checks `_terminating`. A first TERM/HUP/INT
++   during ordinary failure cleanup or preservation is therefore retained but
++   does not raise again or restart cleanup. The existing outer code reads the
++   recorded signal and propagates it after bounded reaping and preservation.
++   Repeated signals remain ignored. Cleanup bounds and descendant logic are
++   unchanged; no new execution window or scheduler is added.
++
++V2-TO-V3.diff contains the two executable semantic changes plus provenance,
++version and integration metadata. C++ adapter/transport, stop-control cases,
++all scientific/WORK/P predicates, prior physical history, public/closed support
++and oracle identities remain unchanged. The v3 manifest/pins bind both prior
++immutable manifests and the new public finding. Result revision is3 to keep
++held-v2 results out of v3 continuation evidence; no scientific request or
++allowance was widened. Root's independent peer rebind and all later actual
++verification remain pending.
++
++The inherited v2 account follows as historical provenance; V1-TO-V2.diff is
++retained unchanged and does not describe the two new v3 changes.
++
+ # Science380 Original v2 — public HOLD repairs
+ 
+ This separate packet supersedes the held v1 for review only. The original12

@@ -1,0 +1,738 @@
+# Text-only v1-to-v2 diff; new REVISION.md and STOP-CONTROL-CASES.md are separate manifest payloads.
+--- v1/adapter380.cpp
++++ v2/adapter380.cpp
+@@ -1,6 +1,7 @@
+ // CLEAN ORIGINAL SCIENCE380. Root alone builds, imports, executes and scores.
+ // Public API only. No private DTO/helper, producer, Source-peer or ELF read.
+ #include <ogi_phylo/larch3_rs_refinement.hpp>
++#include <stdint.h>
+ #include "transport379.hpp"
+ namespace science380 {
+ using namespace ogi_phylo;
+@@ -106,7 +107,7 @@
+  return common&&(restoring?(p.restored&&extra==p.work&&p.domain.allowances.work_spent==r.W_spent&&p.domain.allowances.persistence_spent==r.P_spent+extra&&p.domain.score==r.total&&p.domain.ua==r.ua):(p.published&&p.carrier.source_score.completed&&p.carrier.source_score.score==p.domain.score&&p.carrier.source_score.ua_score==p.domain.ua));
+ }
+ static bool language(rs_local_domain& owner,const request& req,const char* label,error& e){const auto* l=owner.language_view(e);if(!l)return false;rs_conditional_chart_metrics m{};if(!l->inspect(m,e))return false;begin("language");text("label",label);n("active_words",m.active_words);n("active_words_available",m.active_words_available);n("mandatory_ports",m.mandatory_ports);n("optional_ports",m.optional_ports);end();rs_local_domain_metrics d{};if(!owner.inspect(d,e))return false;for(uint64_t p=0;p<d.ports;++p){rs_conditional_port_metrics port{};if(!l->inspect_port(p,port,e))return false;begin("actual_port");text("label",label);n("part",p);n("role",uint64_t(port.role));n("parent",port.parent);n("depth",port.depth);n("partitions",port.partitions);n("contexts",port.local_selectors);printf(",\"members\":[");for(uint64_t j=0;j<port.leaves;++j){uint64_t rank{};if(!l->inspect_member(p,j,rank,e))return false;if(j)putchar(',');printf("%llu",old371::U(rank));}puts("]}");}return true;}
+-static void acquisition_report(const rs_local_domain_metrics& m,const error& e,rs_local_spr_outcome out){begin("acquisition");n("outcome",uint64_t(out));n("error",uint64_t(e.code));text("error_message",e.message);n("work",m.work);n("copies",m.copy_bytes);n("loci",m.loci);n("moves",m.moves);n("starts",m.starts);n("W",m.allowances.work_spent);n("P",m.allowances.persistence_spent);const auto& a=m.attempt;
++static void acquisition_report(const rs_local_domain_metrics& m,const error& e,rs_local_spr_outcome out,uint64_t step){begin("acquisition");n("step",step);n("outcome",uint64_t(out));n("error",uint64_t(e.code));text("error_message",e.message);n("work",m.work);n("copies",m.copy_bytes);n("loci",m.loci);n("moves",m.moves);n("starts",m.starts);n("W",m.allowances.work_spent);n("P",m.allowances.persistence_spent);const auto& a=m.attempt;
+ #define A(x) n(#x,uint64_t(a.x))
+  n("attempt_phase",uint64_t(a.phase));A(search_outcome);A(search_stop);A(source_error);A(search_error);A(failure_code);A(locus_ordinal);A(input_revision);A(work_before_spent);A(work_after_spent);A(source_work);A(context_work);A(preparation_work);A(search_work);A(member_count);A(local_nodes);A(classes);A(active_classes);A(invariant_classes);A(starts_attempted);A(starts_finished);A(start_duplicates);A(sweeps_attempted);A(sweeps_completed);A(moves_scored);A(local_endpoints);A(selected_endpoints);A(present);A(phase_completed);A(selected);A(context_entered);A(context_complete);A(preparation_entered);A(preparation_complete);A(profile_complete);A(search_entered);A(search_returned);A(search_retained);A(committed);A(cancelled);
+ #undef A
+@@ -124,21 +125,40 @@
+  X(workers_requested);X(workers_used);X(lanes_peak);X(parallel_tiles);X(serial_tiles);X(serial_tail_tiles);X(submitted);X(succeeded);X(failed);X(peak_active_jobs);X(planning_work);X(kernel_work);X(reduction_work);X(scratch_peak_bytes);X(runtime_control_bytes);X(runtime_stack_bytes);X(joins);X(drains);X(total_ns);X(attempted);X(prepared);X(completed);X(cancelled);X(serial_fallback);X(joined);X(drained);
+ #undef X
+  end();}
++// Caller-side complete structural observation; no score/optimizer or native
++// WORK grant. All temporary backing uses Root's explicit selection provider.
++static bool carrier_structure(rs_local_domain& owner,memory_budget& selection,uint64_t step,const char* side,error& e){
++ const auto* f=owner.carrier_view(e);if(!f)return false;const uint64_t leaves=f->observations().leaf_count();
++ if(leaves!=33039)return reject(e,"carrier identity requires full observation universe");const uint64_t nodes=2*leaves-1;buffer<rs_form_ref> pending{selection};buffer<uint64_t> words{selection};
++ for(uint64_t i=0;i<nodes;++i)if(!pending.push(rs_form_ref{},e))return false;uint64_t count=1,visited=0;pending[0]=f->root_form();
++ while(count){if(++visited>nodes)return reject(e,"whole carrier is not a fixed binary tree");const auto ref=pending[--count];rs_form_view form{};if(!f->form_view(ref,form,e))return false;
++  if(form.logical_leaf!=none){if(form.partition_count||form.logical_leaf>=leaves)return reject(e,"invalid actual carrier leaf");if(!words.push(form.logical_leaf,e))return false;continue;}
++  if(form.partition_count!=1)return reject(e,"carrier identity encountered an alternative grammar");rs_partition_ref partition{};rs_partition_view pv{};
++  if(!f->partition_at(ref,0,partition,e)||!f->partition_view(partition,pv,e))return false;if(pv.slot_count!=2)return reject(e,"carrier identity requires binary internal nodes");rs_form_ref child[2]{};
++  for(uint64_t i=0;i<2;++i){rs_slot_ref slot{};rs_slot_view sv{};if(!f->slot_at(partition,i,slot,e)||!f->slot_view(slot,sv,e))return false;if(sv.alternative_count!=1)return reject(e,"carrier slot is not fixed");if(!f->alternative_at(slot,0,child[i],e))return false;}
++  if(count+2>nodes)return reject(e,"carrier identity stack bound");if(!words.push(none,e))return false;pending[count++]=child[1];pending[count++]=child[0];
++ }
++ if(visited!=nodes||words.size()!=nodes)return reject(e,"carrier identity incomplete whole traversal");begin("carrier_structure");n("step",step);text("side",side);n("pid",uint64_t(getpid()));n("owner_cookie",uint64_t(reinterpret_cast<uintptr_t>(&owner)));n("leaves",leaves);n("nodes",nodes);text("encoding","fixed_binary_preorder_global_rank_uint64max_internal");printf(",\"tokens\":[");for(uint64_t i=0;i<words.size();++i){if(i)putchar(',');printf("%llu",old371::U(words[i]));}puts("]}");return true;
++}
+ static int continued(const char* source,const char* dir,const request& r){funding money{r.role_caps};memory_budget selection{r.selection_cap};int result{};{
+  rs_local_domain owner{};rs_fold owned{};error e{};auto body=[&]()->int{
+   if(!persistence(owner,money,source,dir,r,true,e))return bad("normal_restore",e);rs_local_domain_metrics before{},after{};if(!owner.inspect(before,e)||!full(before,e)||before.next_rng!=r.rng)return bad("source_state",e);domain("restored",before);if(!old375::patterns(owner,e)||!science379::policy(owner,"restored",e)||!language(owner,r,"restored",e)||!science379::overview(owner,"restored",none,e)||!old375::wait(dir,"restored",e))return bad("restored_gate",e);
+   bool usable=true,captured=false;error call{};
+   if(r.mode==1&&r.kind==1){
+-    for(uint64_t step=0;step<r.acquire_loci;++step){rs_local_domain_metrics entry{};if(!owner.inspect(entry,e))return bad("acquisition_entry",e);const auto outcome=owner.advance(1,after,e);call=e;begin("acquisition_quantum");n("step",step);n("declared_quanta",r.acquire_loci);n("before_W",entry.allowances.work_spent);n("before_P",entry.allowances.persistence_spent);end();acquisition_report(after,call,outcome);usable=after.retained&&!after.cancelled&&(call.code==errc::none||call.code==errc::resource_limit);
+-      if(after.loci>entry.loci){rs_local_locus_metrics locus{};if(!owner.inspect_locus(entry.loci,locus,e))return bad("actual_locus",e);acquired_details(locus);begin("acquired_locus");n("ordinal",entry.loci);n("members",locus.member_count);n("initial_rng",locus.initial_rng);n("next_rng",locus.next_rng);n("moves",locus.moves);n("starts",locus.starts);n("committed",locus.committed);n("adopted",locus.adopted);n("TOTAL",locus.score);n("UA",locus.ua);printf(",\"exact_members\":[");for(uint64_t j=0;j<locus.member_count;++j){uint64_t x{};if(!owner.inspect_locus_member(entry.loci,j,x,e))return bad("actual_locus_member",e);if(j)putchar(',');printf("%llu",old371::U(x));}puts("]}");}
+-      if(after.score<entry.score){char label[64]{},filename[80]{};snprintf(label,sizeof label,"gain-%03llu",old371::U(step));snprintf(filename,sizeof filename,"%s.local",label);if(!persistence(owner,money,nullptr,dir,r,false,e,filename,label)||!old375::wait(dir,label,e))return bad("acquisition_gain_gate",e);}
++    for(uint64_t step=0;step<r.acquire_loci;++step){rs_local_domain_metrics entry{};if(!owner.inspect(entry,e))return bad("acquisition_entry",e);if(!carrier_structure(owner,selection,step,"before",e))return bad("acquisition_input_structure",e);const auto outcome=owner.advance(1,after,e);call=e;begin("acquisition_quantum");n("step",step);n("declared_quanta",r.acquire_loci);n("before_W",entry.allowances.work_spent);n("before_P",entry.allowances.persistence_spent);n("before_loci",entry.loci);n("pid",uint64_t(getpid()));n("owner_cookie",uint64_t(reinterpret_cast<uintptr_t>(&owner)));end();acquisition_report(after,call,outcome,step);usable=after.retained&&!after.cancelled&&(call.code==errc::none||call.code==errc::resource_limit);
++      if(after.loci>entry.loci){rs_local_locus_metrics locus{};if(!owner.inspect_locus(entry.loci,locus,e))return bad("actual_locus",e);acquired_details(locus);begin("acquired_locus");n("step",step);n("pid",uint64_t(getpid()));n("owner_cookie",uint64_t(reinterpret_cast<uintptr_t>(&owner)));n("ordinal",entry.loci);n("members",locus.member_count);n("initial_rng",locus.initial_rng);n("next_rng",locus.next_rng);n("moves",locus.moves);n("starts",locus.starts);n("committed",locus.committed);n("adopted",locus.adopted);n("TOTAL",locus.score);n("UA",locus.ua);printf(",\"exact_members\":[");for(uint64_t j=0;j<locus.member_count;++j){uint64_t x{};if(!owner.inspect_locus_member(entry.loci,j,x,e))return bad("actual_locus_member",e);if(j)putchar(',');printf("%llu",old371::U(x));}puts("]}");}
++      rs_local_domain_metrics actual{};if(!owner.inspect(actual,e)||!carrier_structure(owner,selection,step,"after",e))return bad("acquisition_actual_output_structure",e);if(actual.adoptions<entry.adoptions||actual.adoptions-entry.adoptions>1)return bad("acquisition_adoption_count",(reject(e,"one quantum changed adoption count outside0..1"),e));const bool adopted=actual.adoptions>entry.adoptions;
++      begin("acquisition_identity_boundary");n("step",step);n("pid",uint64_t(getpid()));n("owner_cookie",uint64_t(reinterpret_cast<uintptr_t>(&owner)));n("before_total",entry.score);n("before_ua",entry.ua);n("after_total",actual.score);n("after_ua",actual.ua);n("before_adoptions",entry.adoptions);n("after_adoptions",actual.adoptions);n("adopted",adopted);n("committed",actual.loci>entry.loci);end();
++      char identity_label[96]{};snprintf(identity_label,sizeof identity_label,"acquisition-identity-%03llu",old371::U(step));if(!old375::wait(dir,identity_label,e))return bad("acquisition_whole_identity_gate",e);
++      if(adopted&&actual.score>=entry.score)return bad("strict_acquisition_adoption",(reject(e,"acquisition adoption is not a strict TOTAL improvement"),e));if(!adopted&&(actual.score!=entry.score||actual.ua!=entry.ua))return bad("acquisition_nonadopted_score",(reject(e,"non-adoption changed current objective"),e));
++      if(adopted){char label[64]{},filename[80]{};snprintf(label,sizeof label,"gain-%03llu",old371::U(step));snprintf(filename,sizeof filename,"%s.local",label);if(!persistence(owner,money,nullptr,dir,r,false,e,filename,label)||!old375::wait(dir,label,e))return bad("acquisition_gain_gate",e);}
+       if(!usable||after.loci==entry.loci||after.completed||call.code!=errc::none)break;
+     }
+   }else if(r.mode==1&&r.kind==2){buffer<uint64_t> keybuf{selection};for(uint64_t i=0;i<r.plan[r.target].members.count;++i)if(!keybuf.push(r.plan[r.target].members.member[i],e))return bad("target_copy",e);uint64_t part{};if(!science379::resolve(owner,keybuf,r.target,0,part,e))return bad("complete_key_resolution",e);usable=science379::prepared(owner,money,r.prepared,0,part,dir,captured,e);call=e;
+   }else if(r.mode==1&&r.kind==3){rs_local_query_summary old{};rs_local_query_basis b{};if(!owner.inspect_query(old,e)||!owner.query_basis(b,e))return bad("query_basis",e);if(old.attempts&&old.last.result_revision==before.revision)return bad("unchanged_language",(reject(e,"no repeated query of unchanged closed/current language"),e));rs_context_limits k{};uint64_t effective{};if(!science379::current_kernel(owner,r.query_work,k,effective,e))return bad("query_work",e);rs_chart_session_limits limits{};limits.family.kernel=k;limits.family.max_sources=r.query_sources;limits.family.max_options=r.query_options;limits.family.max_derivations=r.query_derivations;limits.max_prefixes=r.prefixes;limits.max_extra_witnesses=r.query_witnesses;rs_local_query_metrics q{};const auto out=owner.query_and_adopt(b,limits,q,e);call=e;old375::query_report(out,q,call,effective,r.prefixes,before);usable=q.attempted&&q.retained&&!q.cancelled&&!q.stale&&(call.code==errc::none||call.code==errc::resource_limit);
+   }
+   if(!owner.inspect(after,e)||!full(after,e)||!language(owner,r,"after",e)||!science379::overview(owner,"after",none,e))return bad("actual_paid_prefix",e);domain("after",after);if(!persistence(owner,money,nullptr,dir,r,false,e)||!old375::wait(dir,"final",e))return bad("final_checkpoint_gate",e);
+-  if(!owner.finish(owned,after,e))return bad("owned_finish",e);owner.reset();begin("retirement");n("owner_reset",1);n("owned_usable",owned.usable());n("owned_leaves",owned.observations().leaf_count());n("owned_sites",owned.observations().site_count());n("owned_classes",owned.observations().class_count());end();money.report("budget");begin("phase_complete");n("campaign",380);n("mode",r.mode);n("operation",r.kind);n("usable",usable);n("terminal_bank_captured",captured);n("required_terminal_bank",r.prepared.require_terminal_bank);n("engineering_complete",usable&&(!r.prepared.require_terminal_bank||captured));end();return usable?0:bad("retained_failed_prefix",call);
++  if(!owner.finish(owned,after,e))return bad("owned_finish",e);owner.reset();begin("retirement");n("owner_reset",1);n("owned_usable",owned.usable());n("owned_leaves",owned.observations().leaf_count());n("owned_sites",owned.observations().site_count());n("owned_classes",owned.observations().class_count());end();money.report("budget");begin("phase_complete");n("campaign",380);n("mode",r.mode);n("operation",r.kind);n("usable",usable);n("terminal_bank_captured",captured);n("required_terminal_bank",r.prepared.require_terminal_bank);n("boundary_gate_complete",usable&&(!r.prepared.require_terminal_bank||captured));end();return usable?0:bad("retained_failed_prefix",call);
+  };result=body();}money.report("destroyed_budget");old375::provider("selection",selection);begin("destroyed");n("result",result);n("providers_zero",money.empty()&&!selection.current());n("client_request_bytes",sizeof(request));end();return result||!money.empty()||selection.current()?1:0;}
+ }
+ int main(int argc,char** argv){setvbuf(stdout,nullptr,_IONBF,0);if(argc!=4)return 2;auto* req=static_cast<science380::request*>(calloc(1,sizeof(science380::request)));if(!req)return 2;const bool ok=science380::read_request(argv[3],*req);int result=2;if(ok){science380::begin("request");science380::n("campaign",380);science380::n("mode",req->mode);science380::n("kind",req->kind);science380::end();result=req->mode==0?science380::handoff(argv[1],argv[2],*req):science380::continued(argv[1],argv[2],*req);}free(req);return result;}
+--- v1/transport379.hpp
++++ v2/transport379.hpp
+@@ -92,7 +92,7 @@
+ #undef P
+  end();}
+ static void prepared_report(const char* operation,uint64_t session,uint64_t op,const rs_local_prepared_metrics& m,const session_request& declared,const error& e,uint64_t outcome,uint64_t before_W,uint64_t before_P){
+-  begin("prepared_operation");text("operation",operation);n("session",session);n("op",op);n("outcome",outcome);n("error",uint64_t(e.code));text("error_message",e.message);n("before_W",before_W);n("before_P",before_P);n("spr_policy",declared.spr_policy);
++  begin("prepared_operation");text("operation",operation);n("session",session);n("op",op);n("pid",uint64_t(getpid()));n("outcome",outcome);n("error",uint64_t(e.code));text("error_message",e.message);n("before_W",before_W);n("before_P",before_P);n("spr_policy",declared.spr_policy);
+ #define M(x) n(#x,uint64_t(m.x))
+   M(work);M(preparation_work);M(search_work);M(staging_work);M(verification_work);M(control_work);M(copy_bytes);M(starts);M(starts_started);M(starts_completed);M(active_start);M(candidates_scored);M(seed_evaluations);M(accepted_nni);M(accepted_spr);M(retained);M(node_class_cells);M(edge_class_cells);M(active_classes);M(invariant_classes);M(tiles);M(spr_improving_prefixes);M(terminal_attempt);M(terminal_part);M(terminal_count);M(open);M(attempted);M(completed);M(published);M(adopted);M(cancelled);M(stale);M(next_spr);
+ #undef M
+@@ -111,11 +111,11 @@
+ static bool prepared(rs_local_domain& owner,funding& money,const session_request& s,uint64_t index,uint64_t part,const char* directory,bool& captured,error& e){
+   rs_local_query_basis basis{};rs_local_domain_metrics before{};rs_context_limits k{};uint64_t effective{};rs_locus_trajectory_limits saved{};rs_local_experiment_geometry geometry{};rs_local_prepared_metrics previous{};rs_local_refinement_summary old{};if(!owner.inspect(before,e)||!owner.inspect_policy(saved,geometry,e)||!owner.inspect_prepared_refinement(previous,e)||!owner.inspect_refinement(old,e)||!current_kernel(owner,s.work,k,effective,e)||!owner.query_basis(basis,e))return false;
+   const uint64_t observed_joint=old.candidates_scored+old.seed_evaluations+previous.summary.candidates_scored+previous.summary.seed_evaluations;begin("prepared_admission");n("session",index);n("saved_local_trial_ceiling",saved.search.local.max_trials);n("joint_observed_from_old_and_prepared",observed_joint);n("acquisition_history_trials",0);n("remaining_trials",observed_joint<=saved.search.local.max_trials?saved.search.local.max_trials-observed_joint:0);n("trial_refill",0);end();
+-  begin("prepared_request");n("session",index);n("operation_index",index);n("target",s.target);n("part",part);n("session_work",s.work);n("effective_session_work",effective);n("neighborhoods",s.neighborhoods);n("spr",s.spr);n("retain",s.retain);n("starts",s.starts);n("advances",s.advances);n("publish",s.publish);n("publish_work",s.publish_work);n("spr_policy",s.spr_policy);n("require_terminal_bank",s.require_terminal_bank);n("source_terminal_attempt",previous.terminal_attempt);n("source_terminal_count",previous.terminal_count);n("basis_generation",basis.generation);n("basis_revision",basis.revision);end();
++  begin("prepared_request");n("session",index);n("operation_index",index);n("target",s.target);n("part",part);n("session_work",s.work);n("effective_session_work",effective);n("neighborhoods",s.neighborhoods);n("spr",s.spr);n("retain",s.retain);n("starts",s.starts);n("advances",s.advances);n("publish",s.publish);n("publish_work",s.publish_work);n("spr_policy",s.spr_policy);n("require_terminal_bank",s.require_terminal_bank);n("pid",uint64_t(getpid()));n("source_terminal_attempt",previous.terminal_attempt);n("source_terminal_count",previous.terminal_count);n("basis_generation",basis.generation);n("basis_revision",basis.revision);end();
+   rs_local_prepared_limits limits{};limits.kernel=k;limits.max_neighborhoods=s.neighborhoods;limits.max_spr_escapes=s.spr;limits.retain=s.retain;limits.spr_policy=rs_local_prepared_spr_policy(s.spr_policy);rs_local_prepared_metrics m{};uint64_t ordinal{},next_row{},calls{},skips{};const bool opened=owner.begin_prepared_refinement(basis,part,s.start,size_t(s.starts),limits,m,e);error call=e;prepared_report("begin",index,ordinal++,m,s,call,opened,before.allowances.work_spent,before.allowances.persistence_spent);bool usable=opened&&m.open&&call.code==errc::none,resource_terminal=false;
+   if(usable&&s.fences){e={};if(!old376::fences(owner,money,basis,part,index,directory,e)){usable=false;if(e.code==errc::none)reject(e,"limited open-owner refusal observation changed owner");call=e;}}
+   for(uint64_t i=0;usable&&i<s.advances;++i){const auto& a=s.advance[i];if(m.completed||m.starts_completed>a.start){next_row=i+1;++skips;begin("prepared_advance_skipped");n("session",index);n("row",i);n("start",a.start);n("completed",m.completed);n("starts_completed",m.starts_completed);end();continue;}if(m.active_start>a.start||a.start>m.starts_completed||(m.active_start<a.start&&m.starts_started>m.starts_completed)){reject(e,"finite schedule attempted to switch an unfinished active start");call=e;usable=false;break;}
+-    rs_local_domain_metrics prior{};rs_context_limits quantum{};uint64_t quantum_work{};if(!owner.inspect(prior,e)||!current_kernel(owner,a.work,quantum,quantum_work,e)){usable=false;call=e;break;}const auto old_start=m.start[a.start];const uint64_t old_started=m.starts_started,old_completed=m.starts_completed;e={};const auto outcome=owner.advance_prepared_refinement(basis,a.neighborhoods,quantum,m,e);call=e;next_row=i+1;++calls;begin("prepared_advance_request");n("session",index);n("op",ordinal);n("row",i);n("start",a.start);n("neighborhoods",a.neighborhoods);n("work",a.work);n("effective_work",quantum_work);end();prepared_report("advance",index,ordinal++,m,s,call,uint64_t(outcome),prior.allowances.work_spent,prior.allowances.persistence_spent);
++    rs_local_domain_metrics prior{};rs_context_limits quantum{};uint64_t quantum_work{};if(!owner.inspect(prior,e)||!current_kernel(owner,a.work,quantum,quantum_work,e)){usable=false;call=e;break;}const auto old_start=m.start[a.start];const uint64_t old_started=m.starts_started,old_completed=m.starts_completed;e={};const auto outcome=owner.advance_prepared_refinement(basis,a.neighborhoods,quantum,m,e);call=e;next_row=i+1;++calls;begin("prepared_advance_request");n("session",index);n("op",ordinal);n("pid",uint64_t(getpid()));n("basis_generation",basis.generation);n("basis_revision",basis.revision);n("part",part);n("row",i);n("start",a.start);n("neighborhoods",a.neighborhoods);n("work",a.work);n("effective_work",quantum_work);end();prepared_report("advance",index,ordinal++,m,s,call,uint64_t(outcome),prior.allowances.work_spent,prior.allowances.persistence_spent);
+     if(!m.open||m.cancelled||m.stale||(call.code!=errc::none&&call.code!=errc::resource_limit)){usable=false;break;}const auto& current=m.start[a.start];const auto stop=current.stop;if(stop==rs_local_refinement_stop::trial_limit||stop==rs_local_refinement_stop::work_limit||stop==rs_local_refinement_stop::key_limit){resource_terminal=true;begin("prepared_schedule_stop");n("session",index);n("op",ordinal-1);n("row",i);n("start",a.start);n("stop",uint64_t(stop));n("error",uint64_t(call.code));n("next_unexecuted_row",next_row);n("unexecuted_tail",s.advances-next_row);end();break;}
+     const bool progress=m.starts_started>old_started||m.starts_completed>old_completed||current.nni_attempted>old_start.nni_attempted||current.spr_attempted>old_start.spr_attempted||current.spr_improving_prefixes>old_start.spr_improving_prefixes||current.constructions>old_start.constructions||current.generator_draws>old_start.generator_draws||current.seed_evaluations>old_start.seed_evaluations||current.duplicate_starts>old_start.duplicate_starts||current.seed_ready!=old_start.seed_ready||current.finished!=old_start.finished||current.stop!=old_start.stop;begin("prepared_progress");n("session",index);n("op",ordinal-1);n("row",i);n("progressed",progress);end();if(call.code==errc::none&&!progress){reject(e,"advance returned without public construction/start/neighborhood progress");call=e;usable=false;break;}if(call.code==errc::resource_limit)break;
+   }
+--- v1/run_science380.py
++++ v2/run_science380.py
+@@ -5,6 +5,7 @@
+ scoring kernel, imported witness, automatic retry, budget grant or seed exists.
+ """
+ import argparse
++import ctypes
+ from datetime import datetime,timezone
+ import hashlib
+ import importlib.util
+@@ -20,7 +21,7 @@
+ HERE=Path(__file__).resolve().parent
+ PRIOR_W,PRIOR_P=3473799652221,1214852475383
+ OLD_DEADLINE='2026-11-13T04:01:48.388346+00:00'
+-FILES=('adapter380.cpp','transport379.hpp','run_science380.py','check_science380.py','pins.json','request-schema.json','client-schema.md','README.md','proposed-CMake.cmake','READLIST.txt','ROLE-DECLARATION.json')
++FILES=('adapter380.cpp','transport379.hpp','run_science380.py','check_science380.py','pins.json','request-schema.json','client-schema.md','README.md','proposed-CMake.cmake','READLIST.txt','ROLE-DECLARATION.json','REVISION.md','V1-TO-V2.diff','STOP-CONTROL-CASES.md')
+ ROLES=('controller','domain','observations','context','local_owner','scratch','primary','alternate')
+ WS=('main_cap','aggregate','workers','controller','seed','working','score','merge','output','max_nodes','max_edges','search_nodes','search_leaves','node_work','active_sites','tile_sites')
+ 
+@@ -130,15 +131,132 @@
+             for a in p['advances']:cells += [a['start'],a['neighborhoods'],a['work']]
+     with path.open('x') as f:f.write('\n'.join(map(str,cells))+'\n')
+ 
++# Linux host-control only. No scientific scheduling, retry or run allowance.
++STOP_SIGNALS=(signal.SIGTERM,signal.SIGHUP,signal.SIGINT)
++_first_signal=None
++_terminating=False
++_subreaper_armed=False
++
++class HostSignal(BaseException):
++    def __init__(self,signum):self.signum=signum;super().__init__('host received signal '+str(signum))
++
++def stop_signal(signum,frame):
++    global _first_signal
++    if _terminating or _first_signal is not None:return
++    _first_signal=signum
++    raise HostSignal(signum)
++
++def arm_host_control():
++    global _subreaper_armed
++    for signum in STOP_SIGNALS:signal.signal(signum,stop_signal)
++    assert sys.platform=='linux', 'bounded separate-session descendant reaping requires Linux subreaper/proc support'
++    libc=ctypes.CDLL(None,use_errno=True)
++    # PR_SET_CHILD_SUBREAPER: orphaned grandchildren become reapable here.
++    if libc.prctl(36,1,0,0,0)!=0:raise OSError(ctypes.get_errno(),'PR_SET_CHILD_SUBREAPER')
++    assert Path('/proc/self/task').is_dir()
++    _subreaper_armed=True
++
++def child_pids(pid):
++    result=set()
++    try:tasks=list((Path('/proc')/str(pid)/'task').iterdir())
++    except FileNotFoundError:return result
++    for task in tasks:
++        try:result.update(map(int,(task/'children').read_text().split()))
++        except FileNotFoundError:pass
++    result.discard(os.getpid());return result
++
++def descendants():
++    result=set();todo=list(child_pids(os.getpid()))
++    while todo:
++        pid=todo.pop()
++        if pid in result:continue
++        result.add(pid);todo.extend(child_pids(pid)-result)
++    return result
++
++def drain_descendants():
++    """Bounded TERM then KILL; re-scan all sessions and reap adopted orphans.
++
++    Called only after work admission has stopped and synchronous helpers have
++    unwound. Never reap a child out from under a running scientific helper.
++    """
++    global _terminating
++    _terminating=True
++    if not _subreaper_armed:
++        remaining=sorted(descendants())
++        return dict(subreaper=False,observed=remaining,reaped=[],remaining=remaining,all_descendants_reaped=not remaining,scope='arming failed before any child admission')
++    began=time.monotonic();reaped=[];observed=set();sent=[];errors=[];stable=0
++    host_group=os.getpgrp()
++    while time.monotonic()-began<8:
++        elapsed=time.monotonic()-began;sig=signal.SIGTERM if elapsed<2 else signal.SIGKILL
++        current=descendants();observed.update(current)
++        for pid in sorted(current):
++            try:
++                group=os.getpgid(pid)
++                if group!=host_group:os.killpg(group,sig)
++                else:os.kill(pid,sig)
++                key=(pid,int(sig))
++                if key not in sent:sent.append(key)
++            except ProcessLookupError:pass
++            except OSError as exc:errors.append(dict(pid=pid,error=repr(exc)))
++        while True:
++            try:pid,status,usage=os.wait4(-1,os.WNOHANG)
++            except ChildProcessError:break
++            if pid==0:break
++            reaped.append(dict(pid=pid,status=os.waitstatus_to_exitcode(status),user_seconds=usage.ru_utime,system_seconds=usage.ru_stime,maxrss_kib=usage.ru_maxrss))
++        if not descendants():
++            stable+=1
++            if stable>=2:break
++        else:stable=0
++        time.sleep(.05)
++    remaining=sorted(descendants())
++    return dict(subreaper=True,seconds=time.monotonic()-began,term_grace_seconds=2,total_bound_seconds=8,
++        observed=sorted(observed),signals=sent,reaped=reaped,remaining=remaining,all_descendants_reaped=not remaining,errors=errors)
++
++def failure_events(path):
++    if not Path(path).exists():return []
++    result=[]
++    for number,line in enumerate(Path(path).read_text(errors='replace').splitlines(),1):
++        if not line.startswith('{'):continue
++        try:result.append(json.loads(line))
++        except json.JSONDecodeError:result.append(dict(phase='unparsed_native_stdout',line=number,text=line))
++    return result
++
++def preserve_host_stop(root,exc,cleanup):
++    # Called after final process drain. Existing raw/result/failure files are
++    # retained; this exclusive receipt does not rewrite their interpretation.
++    root=Path(root).resolve();root.mkdir(parents=True,exist_ok=True)
++    files=[]
++    for item in root.iterdir():
++        if item.is_file():files.append(pin(item))
++        elif item.is_dir():files.extend(pin(x) for x in item.iterdir() if x.is_file())
++    value=dict(status='HOST_STOP_PRESERVE_ALL_ACTUAL',signal=_first_signal,error=repr(exc),cleanup=cleanup,artifacts=files,
++        result_preserved=(root/'result.json').exists(),failure_preserved=(root/'failure.json').exists(),no_retry_reset_refill=True)
++    target=root/('host-stop-%d.json'%os.getpid());write(target,value)
++    return target
++
+ def native_call(g,source,r,source_pin,directory,adapter,c,base,old,held,closed377,remaining):
+     directory.mkdir(parents=True,exist_ok=False);tokens(g,source,r,directory/'request.tokens');write(directory/'request.json',r)
+     write(directory/'input-state.json',dict(source=source_pin,W=source['header'][10],P=source['header'][12],mode=r['mode'],fresh=g.get('fresh')))
+-    out=directory/'native.stdout';err=directory/'native.stderr';began=time.monotonic();child=os.fork()
++    out=directory/'native.stdout';err=directory/'native.stderr';began=time.monotonic()
++    identity_receipts=[];current_identity=None;current_identity_score=source['header'][7:9]
++    if r['mode']=='work' and r['operation']=='acquire':
++        with (directory/'input.whole.pb').open('xb') as f:f.write(source['whole'])
++        current_identity,input_identity=c.whole_identity(directory/'input.whole.pb',old,held)
++        write(directory/'input-whole-identity.json',dict(payload=pin(directory/'input.whole.pb'),identity=input_identity,scope='independent exact structural observation, not a score or mask qualification'))
++    old_mask=signal.pthread_sigmask(signal.SIG_BLOCK,STOP_SIGNALS)
++    try:child=os.fork()
++    except BaseException:
++        signal.pthread_sigmask(signal.SIG_SETMASK,old_mask);raise
+     if child==0:
+-        os.setsid()
+-        a=os.open(out,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600);b=os.open(err,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+-        os.dup2(a,1);os.dup2(b,2);os.close(a);os.close(b)
+-        os.execv(str(adapter),[str(adapter),source_pin['path'],str(directory),str(directory/'request.tokens')]);os._exit(127)
++        try:
++            for signum in STOP_SIGNALS:signal.signal(signum,signal.SIG_DFL)
++            os.setsid();signal.pthread_sigmask(signal.SIG_SETMASK,old_mask)
++            a=os.open(out,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600);b=os.open(err,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
++            os.dup2(a,1);os.dup2(b,2);os.close(a);os.close(b)
++            os.execv(str(adapter),[str(adapter),source_pin['path'],str(directory),str(directory/'request.tokens')])
++        except BaseException:traceback.print_exc()
++        os._exit(127)
++    signal.pthread_sigmask(signal.SIG_SETMASK,old_mask)
+     completed=False;seen=set();snapshots=[];restored_gate=False;domain=None;status=None;usage=None
+     try:
+         while True:
+@@ -154,6 +272,12 @@
+                     state=[x for x in c.rows(ev,'state') if x['label']=='restored'];assert len(state)==1
+                     assert (state[0]['W'],state[0]['P'])==(source['header'][10],source['header'][12]+native['work'])
+                     restored_gate=True;write(directory/'restored-check.json',dict(status='ACTUAL_NORMAL_NATIVE_RESTORE',native=native,state=state[0]))
++                elif label.startswith('acquisition-identity-'):
++                    assert r['mode']=='work' and r['operation']=='acquire'
++                    step=int(label.rsplit('-',1)[1]);assert step==len(identity_receipts)
++                    current_identity,current_identity_score,receipt=c.acquisition_identity_step(ev,step,current_identity,current_identity_score,child)
++                    if identity_receipts:assert receipt['owner_cookie']==identity_receipts[0]['owner_cookie']
++                    write(directory/(label+'-check.json'),receipt);identity_receipts.append(receipt)
+                 elif label=='failed-attempt':
+                     before=[x for x in c.rows(ev,'state') if x['label']=='old_before'];after=[x for x in c.rows(ev,'state') if x['label']=='old_after_failed_attempt'];assert len(before)==len(after)==1
+                     assert {k:v for k,v in before[0].items() if k!='label'}=={k:v for k,v in after[0].items() if k!='label'}
+@@ -174,6 +298,11 @@
+                     # when a subsequent domain/history diagnostic refuses.
+                     qualification=old.qualify(held,pb,directory,label,current['header'][7:9],domain,remaining,native)
+                     write(directory/(label+'-qualification.json'),qualification)
++                    if r['mode']=='work' and r['operation']=='acquire':
++                        actual_identity,observation=c.whole_identity(pb,old,held)
++                        assert identity_receipts and actual_identity==current_identity
++                        assert current['header'][7:9]==tuple(current_identity_score)
++                        write(directory/(label+'-whole-identity.json'),dict(payload=pin(pb),identity=observation,last_quantum=identity_receipts[-1]['step'],binds_actual_final_carrier=True))
+                     if label=='old-preserved':
+                         assert r['mode']=='handoff' and current['whole']==source['whole'] and current['identity']==source['identity']
+                         assert all(current['sections'][i]==source['sections'][i] for i in (2,4,5))
+@@ -210,50 +339,46 @@
+             old_union=set().union(*map(set,g['domain']['old_searched_members']));newly=sorted(set(exact_target)-old_union)
+             detail['actual_search_members']=exact_target;detail['newly_searched_members']=newly;detail['formerly_frozen_members']=newly
+             detail['crossed_old_boundaries']=[k for k in g['domain']['old_searched_members'] if set(k)<set(exact_target)]
+-            detail['changed_domain_target']=bool(newly and detail['crossed_old_boundaries'])
++            detail['actual_target_members']=len(exact_target);detail['changed_domain_target']=bool(301<=len(exact_target)<=1300 and newly and detail['crossed_old_boundaries'])
++            assert c.one(ev,'prepared_request')['pid']==child
++            for start in detail['starts']:
++                if start['candidates_scored']:assert start['member_count']==len(exact_target)
+         if r['mode']=='work' and r['operation']=='acquire':
+-            loci=c.rows(ev,'acquired_locus');assert len(loci)<=r['acquisition_quanta']
+-            for locus in loci:
+-                key=c.exact(locus['exact_members']);assert 301<=len(key)<=1300 and locus['committed']
++            detail=c.acquisition_diagnostics(ev,r,identity_receipts)
+             old_union=set().union(*map(set,g['domain']['old_searched_members']))
+-            for locus in loci:locus['newly_searched_members']=sorted(set(locus['exact_members'])-old_union)
+-            detail=dict(actual_loci=loci,attempts=c.rows(ev,'acquisition'),declared_quanta=r['acquisition_quanta'],executed_quanta=len(c.rows(ev,'acquisition_quantum')))
++            for locus in detail['actual_loci']:locus['newly_searched_members']=sorted(set(locus['exact_members'])-old_union)
++            if not any(x['adopted'] for x in identity_receipts):
++                source_identity,_=c.whole_identity(directory/'input.whole.pb',old,held)
++                final_identity,_=c.whole_identity(snapshots[-1]['payload']['path'],old,held)
++                assert final_identity==source_identity, 'no-adoption stage changed the actual whole carrier'
++            detail['no_adoption_final_structure_preserved']=not any(x['adopted'] for x in identity_receipts)
+         return dict(directory=str(directory),measurement=measurement,snapshots=snapshots,final_archive=snapshots[-1]['archive'],final_payload=snapshots[-1]['payload'],paid=paid,
+             TOTAL=final['header'][7],UA=final['header'][8],input_entries=source['header'][37],final_entries=final['header'][37],input_revision=source['value_header'][1],actual_domain=c.admitted_domain(final,g['domain'],cold=r['mode']=='handoff'),details=detail,
+-            current_query_verified=bool(final['query'][31] and final['query'][17]==final['value_header'][1]),language_revision=final['value_header'][1],query_result_revision=final['query'][17],providers_zero=True,engineering_gate_complete=(True if r['mode']=='handoff' else bool(c.one(ev,'phase_complete')['engineering_complete'])))
++            current_query_verified=bool(final['query'][31] and final['query'][17]==final['value_header'][1]),language_revision=final['value_header'][1],query_result_revision=final['query'][17],providers_zero=True,boundary_gate_complete=(True if r['mode']=='handoff' else bool(c.one(ev,'phase_complete')['boundary_gate_complete'])))
+     finally:
+         if not completed:
+-            try:os.killpg(child,signal.SIGTERM)
+-            except ProcessLookupError:pass
+-            cutoff=time.monotonic()+10
+-            while time.monotonic()<cutoff:
+-                waited,wait_status,ru=os.wait4(child,os.WNOHANG)
+-                if waited:completed=True;status=os.waitstatus_to_exitcode(wait_status);usage=ru;break
+-                time.sleep(.1)
+-            if not completed:
+-                try:os.killpg(child,signal.SIGKILL)
+-                except ProcessLookupError:pass
+-                _,wait_status,usage=os.wait4(child,0);status=os.waitstatus_to_exitcode(wait_status);completed=True
+-            if not (directory/'native-measurement.json').exists():write(directory/'native-measurement.json',dict(status=status,seconds=time.monotonic()-began,user_seconds=usage.ru_utime,system_seconds=usage.ru_stime,maxrss_kib=usage.ru_maxrss,process_drained=True,stopped_after_host_refusal=True))
++            cleanup=drain_descendants();write(directory/'descendant-cleanup.json',cleanup)
++            measured=[x for x in cleanup['reaped'] if x['pid']==child]
++            record=measured[-1] if measured else dict(pid=child,status=None,user_seconds=None,system_seconds=None,maxrss_kib=None)
++            if not (directory/'native-measurement.json').exists():write(directory/'native-measurement.json',dict(record,seconds=time.monotonic()-began,process_drained=cleanup['all_descendants_reaped'],stopped_after_host_refusal=True,returned_native_counters_only=True))
++            if not cleanup['all_descendants_reaped']:raise RuntimeError('bounded cleanup has unreaped descendants; see actual preservation receipt')
+ 
+ def failed_paid(directory,ev):
+     basis=read(directory/'input-state.json');mode=basis['mode'];counters=[x for x in ev if 'W' in x and 'P' in x]
+     if mode!='handoff':
+-        return dict(W=max([basis['W']]+[x['W'] for x in counters])-basis['W'],P=max([basis['P']]+[x['P'] for x in counters])-basis['P'],scope='actual returned owner counters, includes failed prefixes; unqualified receipt')
++        return dict(W=max([basis['W']]+[x['W'] for x in counters])-basis['W'],P=max([basis['P']]+[x['P'] for x in counters])-basis['P'],interrupted_unreturned_costs_unknown=_first_signal is not None,scope='actual returned owner counters only; interrupted unreturned prefixes are unknown, never free; unqualified receipt')
+     checkpoints=[x for x in ev if x['phase']=='checkpoint'];attempt=[x for x in ev if x['phase']=='state' and x['label']=='fresh_attempt_returned']
+     oldrows=[x for x in ev if x['phase']=='restore' or (x['phase']=='state' and x['label'] in ('old_restored','old_before','old_after_failed_attempt'))]
+     oldP=max([basis['P']]+[x['P'] for x in oldrows]+([checkpoints[0]['P']] if checkpoints else []))-basis['P']
+     if not attempt:return dict(old_owner_P=oldP,fresh_attempt_W=None,fresh_attempt_P=None,scope='fresh operation report absent; do not assume zero or reuse allowance')
+     fresh=basis['fresh'];w=attempt[-1]['W']-fresh['W_spent'];p=attempt[-1]['P']-fresh['P_spent']
+     if len(checkpoints)>1:p=checkpoints[-1]['P']-fresh['P_spent']
+-    return dict(W=w,P=oldP+p,old_owner_P=oldP,fresh_attempt_W=w,fresh_attempt_P=p,scope='actual returned separate-owner counters; unqualified paid prefix')
+-
+-def main():
+-    parser=argparse.ArgumentParser(description=__doc__)
+-    for k in ('root','adapter','grant','closed369'):parser.add_argument('--'+k,type=Path,required=True)
+-    a=parser.parse_args();assert not sys.flags.optimize
++    return dict(W=w,P=oldP+p,old_owner_P=oldP,fresh_attempt_W=w,fresh_attempt_P=p,interrupted_unreturned_costs_unknown=_first_signal is not None,scope='actual returned separate-owner counters; interrupted unreturned prefixes remain unknown; unqualified paid prefix')
++
++def run(a):
++    assert not sys.flags.optimize
+     original=manifest();p=read(HERE/'pins.json')
+-    verified=[verify(x) for x in p['public_reads']+p['closed_text_dependencies']]
++    verified=[verify(x) for x in p['public_reads']+p['closed_text_dependencies']+p['public_peer_findings']+[p['v1_original_manifest']]]
+     g=read(a.grant);assert g['authorized_by']=='Root' and g['scope']=='SCIENCE380_CHANGED_DOMAIN_OWNED_HANDOFF'
+     assert g['phase'] in ('handoff','work','normal_restore') and g['root']==str(a.root.resolve())
+     assert g['exclusive_science_reservation'] and g['native_builds_drained'] and 1<=g['global_native_jobs_max']<=4
+@@ -272,7 +397,7 @@
+     assert g['prior_physical_once']==dict(W=PRIOR_W,P=PRIOR_P)
+     previous=None
+     if g['previous_stage'] is not None:
+-        verified.append(verify(g['previous_stage']));previous=read(g['previous_stage']['path']);assert previous['status']=='SCIENCE380_PHASE_QUALIFIED'
++        verified.append(verify(g['previous_stage']));previous=read(g['previous_stage']['path']);assert previous['status']=='SCIENCE380_PHASE_QUALIFIED' and previous['original_revision']==2
+         assert previous['source_first']==g['source_first'] and previous['domain']==g['domain']
+         # A different window is legal only through these explicit Root fields;
+         # elapsed time and a previous result never authorize renewal.
+@@ -294,26 +419,40 @@
+             step_g=dict(g,expected_saved=dict(W_limit=current['header'][9],P_limit=current['header'][11],W_spent=current['header'][10],P_spent=current['header'][12],TOTAL=current['header'][7],UA=current['header'][8],RNG=current['epoch'][7]))
+             item=native_call(step_g,current,r,parent,root/('restore%d'%(i+1) if count==2 else 'stage'),a.adapter,c,base,old,held,closed377,remaining)
+             results.append(item);parent=item['final_archive'];current=c.framed(parent['path'],old,closed377)
++        assert not descendants(), 'native/checker descendants remain before result publication'
+         verify(g['parent']);verify(g['adapter']);manifest();remaining()
+         new_W=sum(x['paid']['new_W'] for x in results);new_P=sum(x['paid']['new_P'] for x in results)
+         campaign_W=(previous['campaign_new_physical_W'] if previous else 0)+new_W;campaign_P=(previous['campaign_new_physical_P'] if previous else 0)+new_P
+         history=(previous['workflow_history'] if previous else [])+[dict(phase=g['phase'],request=r,results=results)]
+         prepared=any(x['phase']=='work' and x['request']['operation']=='prepared' and any(y['details']['last']['published'] for y in x['results']) for x in history)
+-        acquisition=any(x['phase']=='work' and x['request']['operation']=='acquire' and any(y['details']['actual_loci'] for y in x['results']) for x in history)
++        acquisition=any(x['phase']=='work' and x['request']['operation']=='acquire' and any(y['details']['multiple_useful_same_owner_quanta'] for y in x['results']) for x in history)
+         queries=any(x['phase']=='work' and x['request']['operation']=='query' for x in history)
+-        sustained=any(x['phase']=='work' and x['request']['operation']=='prepared' and any(y['details']['changed_domain_target'] and y['details']['last']['published'] and y['details']['last']['candidates_scored']>0 and any(z['nni_attempted'] for z in y['details']['starts']) and any(z['spr_attempted'] for z in y['details']['starts']) for y in x['results']) for x in history)
++        sustained=any(x['phase']=='work' and x['request']['operation']=='prepared' and any(y['details']['changed_domain_target'] and y['details']['multiple_useful_same_context_quanta'] and y['details']['last']['published'] and y['details']['last']['candidates_scored']>0 and any(z['nni_attempted'] for z in y['details']['starts']) and any(z['spr_attempted'] for z in y['details']['starts']) for y in x['results']) for x in history)
+         enriched=any(x['phase']=='work' and any(y['final_entries']>y['input_entries'] for y in x['results']) for x in history)
+         normal=g['phase']=='normal_restore' and len(results)==2
+-        write(root/'result.json',dict(status='SCIENCE380_PHASE_QUALIFIED',phase=g['phase'],domain=g['domain'],results=results,final_archive=results[-1]['final_archive'],final_payload=results[-1]['final_payload'],
++        write(root/'result.json',dict(status='SCIENCE380_PHASE_QUALIFIED',original_revision=2,phase=g['phase'],domain=g['domain'],results=results,final_archive=results[-1]['final_archive'],final_payload=results[-1]['final_payload'],
+             TOTAL=results[-1]['TOTAL'],UA=results[-1]['UA'],target_TOTAL=59699,target_met=results[-1]['TOTAL']<=59699,remaining_gap=max(0,results[-1]['TOTAL']-59699),
+             prior_physical_once=g['prior_physical_once'],campaign_new_physical_W=campaign_W,campaign_new_physical_P=campaign_P,all_native_physical_W=PRIOR_W+campaign_W,all_native_physical_P=PRIOR_P+campaign_P,
+-            host_process_peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,source_first=g['source_first'],window_start_utc=g['window_start_utc'],window_seconds=seconds,workflow_history=history,normal_final_restore_completed=normal,actual_prepared_NNI_and_SPR_observed=sustained,actual_retained_domain_growth_observed=enriched,
+-            engineering_complete=bool(normal and prepared and sustained and enriched and acquisition and queries and results[-1]['current_query_verified'] and all(y['engineering_gate_complete'] for x in history for y in x['results'])),campaign_credit=False,
++            host_process_peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,source_first=g['source_first'],window_start_utc=g['window_start_utc'],window_seconds=seconds,workflow_history=history,normal_final_restore_completed=normal,actual_prepared_multiple_useful_same_context_NNI_SPR_observed=sustained,actual_multiple_useful_same_owner_acquisition_observed=acquisition,actual_retained_domain_growth_observed=enriched,
++            engineering_complete=bool(normal and prepared and sustained and enriched and acquisition and queries and results[-1]['current_query_verified'] and all(y['boundary_gate_complete'] for x in history for y in x['results'])),campaign_credit=False,
+             claim='Bounded changed-domain native search only; partial/budget/no-winner stops are not convergence, forced gain, full SPR exhaustion or global optimality.'))
+     except BaseException as exc:
+-        actual={str(d):dict(paid_prefix=failed_paid(d,events(d/'native.stdout')),events=events(d/'native.stdout'),archives=[pin(x) for x in sorted(d.glob('*.local'))],measurement=read(d/'native-measurement.json') if (d/'native-measurement.json').exists() else None) for d in root.iterdir() if d.is_dir()}
++        actual={str(d):dict(paid_prefix=failed_paid(d,failure_events(d/'native.stdout')),events=failure_events(d/'native.stdout'),archives=[pin(x) for x in sorted(d.glob('*.local'))],measurement=read(d/'native-measurement.json') if (d/'native-measurement.json').exists() else None) for d in root.iterdir() if d.is_dir()}
+         write(root/'failure.json',dict(status='STOP_PRESERVE_ALL_ACTUAL_NO_RETRY',error=repr(exc),traceback=traceback.format_exc(),grant=pin(a.grant),completed_native_results=results,actual=actual,
+-            prior_physical_once=g['prior_physical_once'],failed_prefix_is_paid=True,failed_fresh_attempt_does_not_refill_old_owner=True))
++            prior_physical_once=g['prior_physical_once'],failed_prefix_is_paid=True,interrupted_unreturned_costs_are_unknown=_first_signal is not None,failed_fresh_attempt_does_not_refill_old_owner=True))
+         raise
+ 
++def main():
++    parser=argparse.ArgumentParser(description=__doc__)
++    for k in ('root','adapter','grant','closed369'):parser.add_argument('--'+k,type=Path,required=True)
++    a=parser.parse_args()
++    try:arm_host_control();run(a)
++    except BaseException as exc:
++        cleanup=drain_descendants();preserve_host_stop(a.root,exc,cleanup)
++        if not cleanup['all_descendants_reaped']:raise RuntimeError('bounded cleanup incomplete; actual residual PIDs recorded') from exc
++        if _first_signal is not None:
++            signal.signal(_first_signal,signal.SIG_DFL);os.kill(os.getpid(),_first_signal)
++            raise SystemExit(128+_first_signal)
++        raise
++
+ if __name__=='__main__':main()
+--- v1/check_science380.py
++++ v2/check_science380.py
+@@ -99,14 +99,20 @@
+ 
+ def prepared_diagnostics(events,request,scratch_cap):
+     calls=rows(events,'prepared_operation');assert calls and calls[0]['operation']=='begin'
+-    declared=request['prepared'];previous_work=0;last=None
++    assert sum(x['operation']=='begin' for x in calls)==1 and len({x['op'] for x in calls})==len(calls)
++    declared=request['prepared'];binding=one(events,'prepared_request');session=(binding['pid'],binding['session'],binding['basis_generation'],binding['basis_revision'],binding['part'])
++    advances=rows(events,'prepared_advance_request');assert len({x['op'] for x in advances})==len(advances)
++    by_op={x['op']:x for x in advances};previous_work=0;last=None;useful=[];actual_advances=[]
+     for call in calls:
++        assert (call['pid'],call['session'])==session[:2]
+         assert previous_work<=call['work']<=declared['work']
+         assert sum(call[k] for k in ('preparation_work','search_work','staging_work','verification_work','control_work'))==call['work']
+-        assert call['W']==call['before_W']+call['work']-previous_work and call['P']==call['before_P']
++        delta_W=call['work']-previous_work
++        assert call['W']==call['before_W']+delta_W and call['P']==call['before_P']
+         assert call['spr_policy']==declared['spr_policy'] and call['spr_accounting']=='diagnostic_subset'
+         assert call['spr_work']==call['spr_scan_work']<=call['search_work']
+-        if call['active_classes']+call['invariant_classes']:assert call['active_classes']+call['invariant_classes']==14966
++        pattern_sum=call['active_classes']+call['invariant_classes']
++        assert pattern_sum in (0,14966), 'a nonzero partial class roster cannot be called full-pattern'
+         assert call['spr_candidates_scored']<=call['candidates_scored'] and call['spr_batch_copy_bytes']<=call['copy_bytes']
+         assert 0<=call['spr_scratch_entry_bytes']<=call['spr_scratch_peak_bytes']<=scratch_cap
+         assert 0<=call['spr_scratch_return_bytes']<=call['spr_scratch_peak_bytes']
+@@ -114,9 +120,23 @@
+         if last:
+             for k in ('work','copy_bytes','candidates_scored','seed_evaluations','starts_started','starts_completed','accepted_nni','accepted_spr','spr_improving_prefixes','spr_scan_work','spr_cuts_completed'):
+                 assert call[k]>=last[k],k
++        if call['operation']=='advance':
++            assert last is not None and call['op'] in by_op
++            a=by_op[call['op']]
++            assert (a['pid'],a['session'],a['basis_generation'],a['basis_revision'],a['part'])==session
++            assert a['row']<len(declared['advances']) and a['start']==declared['advances'][a['row']]['start']
++            assert a['neighborhoods']==declared['advances'][a['row']]['neighborhoods'] and a['work']==declared['advances'][a['row']]['work']
++            numerical=call['candidates_scored']-last['candidates_scored'];search=call['search_work']-last['search_work']
++            effective=bool(delta_W>0 and numerical>0 and search>0 and pattern_sum==14966 and not call['cancelled'] and not call['stale'] and call['error'] in (0,4))
++            quantum=dict(op=call['op'],row=a['row'],start=a['start'],positive_W=delta_W,new_candidates=numerical,new_full_pattern_candidates=(numerical if pattern_sum==14966 else None),search_W=search,
++                pattern_classes=pattern_sum,full14966_patterns=pattern_sum==14966,useful=effective,session_binding=session,error=call['error'])
++            actual_advances.append(quantum)
++            if effective:useful.append(quantum)
+         previous_work=call['work'];last=call
++    assert len(actual_advances)==len(advances)
+     closed=one(events,'prepared_closed');assert not closed['open']
+     bound=one(events,'prepared_schedule_bound');assert bound['declared_rows']==len(declared['advances'])
++    assert bound['advance_calls']==len(actual_advances)
+     assert bound['visited_rows']==bound['advance_calls']+bound['skipped_rows'] and bound['unexecuted_tail']==bound['declared_rows']-bound['visited_rows']
+     assert not bound['plateau_inferred_from_bound']
+     starts=[x for x in rows(events,'prepared_start') if x['op']==max(x['op'] for x in rows(events,'prepared_start'))]
+@@ -124,7 +144,99 @@
+     return dict(calls=calls,last=last,starts=starts,schedule=bound,completed=bool(last['completed']),retained=last['retained'],
+         complete_spr_neighborhoods=sum(x['spr_completed'] for x in starts),improving_cut_prefixes=last['spr_improving_prefixes'],
+         accepted_nni=last['accepted_nni'],accepted_spr=last['accepted_spr'],partial=bool(bound['finite_call_cap_reached'] or bound['public_resource_terminal']),
++        actual_advances=actual_advances,useful_advances=useful,useful_advance_count=len(useful),single_context_session=session,
++        multiple_useful_same_context_quanta=len(useful)>=2,full_pattern_evidence_scope='each counted useful advance, positive complete candidate delta; zero is unknown, never full',
+         diagnostic_work_and_copies_are_subsets=True)
++
++
++def structure_identity(tokens):
++    """Exact rooted-unordered whole structure, not a score or mask oracle.
++
++    Canonicalize actual binary observations by each child's unique minimum
++    logical leaf rank; compare full canonical token tuples, not only digests.
++    """
++    tokens=tuple(tokens);assert len(tokens)==66077
++    node=[];pending=[];seen=set()
++    for word in reversed(tokens):
++        assert type(word) is int and 0<=word<=U64
++        if word!=U64:
++            assert word<33039 and word not in seen;seen.add(word)
++            node.append((-1,-1,word,word));pending.append(len(node)-1)
++        else:
++            assert len(pending)>=2
++            left,right=pending.pop(),pending.pop()
++            if node[left][3]>node[right][3]:left,right=right,left
++            node.append((left,right,U64,node[left][3]));pending.append(len(node)-1)
++    assert len(pending)==1 and seen==set(range(33039))
++    todo=pending;canonical=[]
++    while todo:
++        left,right,word,_=node[todo.pop()];canonical.append(word)
++        if word==U64:todo.extend((right,left))
++    assert len(canonical)==66077
++    digest=hashlib.sha256(b''.join(x.to_bytes(8,'little') for x in canonical)).hexdigest()
++    return tuple(canonical),dict(sha256=digest,nodes=66077,leaves=33039,scope='exact_full_rooted_unordered_global_logical_leaf_rank_tree')
++
++
++def whole_identity(path,old,held):
++    """Independently parse the actual PB carrier, preserving all leaf ranks."""
++    tree=old.pb_tree(held,path);todo=[tree];tokens=[]
++    while todo:
++        node=todo.pop()
++        if node[0]=='leaf':tokens.append(node[1])
++        else:
++            assert len(node)==3;tokens.append(U64);todo.extend((node[2],node[1]))
++    return structure_identity(tokens)
++
++
++def acquisition_identity_step(events,step,previous,previous_score,native_pid):
++    def pick(phase):
++        found=[x for x in rows(events,phase) if x['step']==step];assert len(found)==1,(phase,step,len(found));return found[0]
++    boundary=pick('acquisition_identity_boundary');q=pick('acquisition_quantum')
++    pair=[x for x in rows(events,'carrier_structure') if x['step']==step];assert len(pair)==2
++    parts={x['side']:x for x in pair};assert set(parts)=={'before','after'}
++    identity=(native_pid,q['owner_cookie'])
++    assert q['pid']==native_pid and boundary['pid']==native_pid and boundary['owner_cookie']==identity[1]
++    for x in pair:
++        assert (x['pid'],x['owner_cookie'])==identity and (x['leaves'],x['nodes'])==(33039,66077)
++        assert x['encoding']=='fixed_binary_preorder_global_rank_uint64max_internal'
++    before,before_observation=structure_identity(parts['before']['tokens']);after,after_observation=structure_identity(parts['after']['tokens'])
++    assert before==previous, 'actual quantum input is not the qualified/preceding whole carrier'
++    assert (boundary['before_total'],boundary['before_ua'])==tuple(previous_score)
++    change=boundary['after_adoptions']-boundary['before_adoptions'];assert change in (0,1) and bool(change)==bool(boundary['adopted'])
++    if boundary['adopted']:assert boundary['committed'] and boundary['after_total']<boundary['before_total']
++    else:
++        assert before==after, 'non-adopted acquisition changed the actual whole carrier structure'
++        assert (boundary['after_total'],boundary['after_ua'])==tuple(previous_score)
++    loci=[x for x in rows(events,'acquired_locus') if x['step']==step]
++    if boundary['committed']:
++        assert len(loci)==1 and loci[0]['committed'] and bool(loci[0]['adopted'])==bool(boundary['adopted'])
++        assert (loci[0]['pid'],loci[0]['owner_cookie'])==identity
++    else:assert not loci and not boundary['adopted']
++    receipt=dict(step=step,pid=native_pid,owner_cookie=identity[1],before=before_observation,after=after_observation,
++        exact_structure_preserved=before==after,adopted=bool(boundary['adopted']),committed=bool(boundary['committed']),
++        before_TOTAL=boundary['before_total'],before_UA=boundary['before_ua'],after_TOTAL=boundary['after_total'],after_UA=boundary['after_ua'])
++    return after,(boundary['after_total'],boundary['after_ua']),receipt
++
++
++def acquisition_diagnostics(events,request,identity_receipts):
++    quanta=rows(events,'acquisition_quantum');calls=rows(events,'acquisition');loci=rows(events,'acquired_locus')
++    assert len(quanta)==len(calls)==len(identity_receipts)<=request['acquisition_quanta']
++    assert [x['step'] for x in quanta]==list(range(len(quanta)))==[x['step'] for x in calls]
++    assert len({(x['pid'],x['owner_cookie']) for x in quanta})==1
++    useful=[];details=[]
++    for q,a,identity in zip(quanta,calls,identity_receipts):
++        assert a['step']==identity['step']==q['step'] and a['W']-q['before_W']==a['work'] and a['P']==q['before_P']
++        current=[x for x in loci if x['step']==q['step']]
++        full=a['profile_complete'] and a['classes']==14966 and a['active_classes']+a['invariant_classes']==14966
++        real=bool(a['work']>0 and identity['committed'] and a['committed'] and a['search_entered'] and a['search_returned'] and a['search_retained'] and a['moves_scored']>0 and full)
++        if current:
++            key=exact(current[0]['exact_members']);assert 301<=len(key)<=1300 and current[0]['members']==len(key)
++        detail=dict(step=q['step'],work=a['work'],moves_scored=a['moves_scored'],full14966_patterns=bool(full),committed=identity['committed'],useful=real,identity=identity)
++        details.append(detail)
++        if real:useful.append(detail)
++    return dict(actual_loci=loci,attempts=calls,declared_quanta=request['acquisition_quanta'],executed_quanta=len(quanta),
++        useful_quanta=useful,useful_quantum_count=len(useful),multiple_useful_same_owner_quanta=len(useful)>=2,quanta=details,
++        same_owner_binding=(quanta[0]['pid'],quanta[0]['owner_cookie']) if quanta else None,identity_checked_at_every_quantum=True)
+ 
+ def closing(events,source,final,request,g):
+     destroyed=one(events,'destroyed');assert destroyed['result']==0 and destroyed['providers_zero']
+--- v1/pins.json
++++ v2/pins.json
+@@ -169,5 +169,20 @@
+     "W": 3473799652221,
+     "P": 1214852475383
+   },
+-  "metadata_only_notice": "Qualified result/CP/dataset/scorer hashes were supplied by Root/closed pins, not opened or executed by author. Root runtime closed369->368->366 helper chain independently checks the actual complete oracle dependencies. No old Source pins are current proof."
++  "metadata_only_notice": "Qualified result/CP/dataset/scorer hashes were supplied by Root/closed pins, not opened or executed by author. Root runtime closed369->368->366 helper chain independently checks the actual complete oracle dependencies. No old Source pins are current proof.",
++  "v1_original_manifest": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380/SOURCE-MANIFEST.sha256",
++    "sha256": "469ccd9e9c1290a36c5e4c6978c80d85e6ed52b31929547448ecf3806b68c1bc"
++  },
++  "public_peer_findings": [
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v1.md",
++      "sha256": "97d4bcf4db461490d04b62e7ef9286d4ee18270bfe96cb89a96f308fe0867cee"
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v1.json",
++      "sha256": "2ccc10ae00179870bc96498be4b4db5b71f0fbc4ef95744a388dda77326cbaf9"
++    }
++  ],
++  "revision": "Science380 independent Original v2; prior reviewed public/closed/oracle pins unchanged; only own v1 and public peer finding added"
+ }
+--- v1/request-schema.json
++++ v2/request-schema.json
+@@ -195,7 +195,7 @@
+   ],
+   "additionalProperties": false,
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+-  "title": "Inert Root grant schema for SCIENCE380; no defaults confer authority",
++  "title": "Inert Root grant schema for SCIENCE380 Original v2; no defaults confer authority",
+   "$defs": {
+     "pin": {
+       "type": "object",
+@@ -771,5 +771,6 @@
+         ]
+       }
+     }
+-  ]
++  ],
++  "$comment": "Requests remain flexible. Engineering completion additionally requires actual multiple useful same-session full14966-pattern prepared advances on an actual changed301..1300-member target, actual multiple useful full14966-pattern acquisition quanta under one owner, structural no-adoption preservation, query and two normal restores. Counts of requested rows or no-op calls do not satisfy these predicates."
+ }
+--- v1/client-schema.md
++++ v2/client-schema.md
+@@ -150,3 +150,35 @@
+ failed paid prefixes, memory/copies/peaks and drains remain explicit. A result
+ with engineering_complete:false does not qualify the requested engineering
+ outcome; no forced gain or optimum is inferred from engineering completion.
++
++## V2 observation gates (no request-shape grant changes)
++
++Requests remain flexible and no resource, seed or window default was added.
++At least TWO actual useful positive-work prepared advances in ONE PID/session/
++basis-generation/basis-revision/part are required for the sustained workflow
++claim. Each must add completed candidate evaluations and search W, with
++active+invariant classes exactly14,966. A zero class roster supplies no such
++evidence. The actual rebound changed target must have301..1300 members.
++A single advance can establish a legitimate local plateau, but cannot satisfy
++the required multiple-quantum engineering predicate.
++
++Acquisition likewise needs at least TWO actual positive-work committed search
++quanta under one PID/owner, each with nonzero scored moves,301..1300 actual
++members and complete14,966-pattern evidence. Declared/requested rows and no-op
++attempts are reported but not counted. Root chooses the actual useful schedule;
++no score gain, forced plateau, resource fit or timing result is required.
++
++Each acquisition quantum emits full actual carrier token streams and stops at
++`acquisition-identity-NNN`. The host verifies the actual input/previous/output
++structure independently and releases that identity gate only when no adoption
++preserves the whole tree, or a real strict-TOTAL adoption is observed. These
++identity gates create no checkpoint and spend no P. Existing gain/final CP
++scientific gates remain required; their actual PB structure must also match.
++The caller traversal's bounded buffers use the already explicit selection cap,
++and their copies/peaks are observed separately from native kernel W/P.
++
++Only the final workflow result may report `engineering_complete`; native
++`phase_complete` reports `boundary_gate_complete`. V2 follow-on results identify
++`original_revision:2`. TERM/HUP handling, Linux subreaper cleanup, actual reaping
++and final artifact preservation precede propagation. A malformed partial final
++stdout line is retained as raw, not misread as a successful cost/score receipt.
+--- v1/README.md
++++ v2/README.md
+@@ -1,4 +1,4 @@
+-# Science380 clean ORIGINAL scientific client
++# Science380 clean ORIGINAL scientific client — v2
+ 
+ This packet is inert. Root alone reviews, configures, builds, imports, runs,
+ measures and scores it under the shared native budget. The author performed
+@@ -80,7 +80,8 @@
+   calls the public one-locus advance against the same owner, retaining actual
+   RNG/exclusions and avoiding process/restore per locus. Every committed locus
+   emits exact members, starts, duplicates, sweeps, edits, retention, pattern,
+-  protection and executor reports. Every strict whole-carrier gain creates an
++  protection and executor reports. Each quantum also emits actual before/after
++  whole structure and waits at its lightweight independent identity gate. Every strict whole-carrier gain creates an
+   intermediate `gain-NNN.local` gate before the next locus. Nongain loci can
+   continue under the same owner. Actual native stops end the finite tail.
+ - Prepared refinement resolves Root's full immutable member tuple against the
+@@ -111,8 +112,10 @@
+ checkpoint with source/reload scoring, run both independent qualifiers, own an
+ output after local owner reset and drain all providers. They do no search.
+ Engineering completion requires the actual changed-domain handoff, committed
+-acquisition, actual prepared NNI and SPR work, retained-domain growth, prepared
+-publication, query, current queried revision, both final
++at least two useful positive-work acquisition quanta in one owner, at least two
++useful positive-work full-pattern prepared advances in one context on an actual
++changed301..1300-member target with NNI and SPR work, retained-domain growth,
++prepared publication, query, current queried revision, both final
+ normal restores and any explicitly requested terminal-bank gate. A partial
+ finite search can be valid evidence while a requested engineering gate remains
+ incomplete. Campaign credit remains Root's separate decision.
+@@ -173,3 +176,37 @@
+ has no automatic continuation/repair authority. Keep all prior raw and packets
+ immutable. The author has not compiled, imported or executed this packet;
+ Root's clean peer review and actual verification remain required.
++
++## V2 public review repairs
++
++This is the separate v2 packet. V1 remains held and immutable. REVISION.md maps
++S380-B1/B2/B3 to the source changes; V1-TO-V2.diff records the inherited-file
++edits. Existing support/oracle identities and the complete scientific methods
++remain unchanged. Root must rebind the clean review and run the separately
++authorized verification; the author has performed text work only.
++
++Aggregate `engineering_complete` now requires at least two ACTUAL useful
++positive-work prepared advances in one pinned context and at least two ACTUAL
++useful positive-work acquisition quanta in one owner. Counted prepared advances
++must score new full14,966-pattern candidates, and the actual changed target
++must contain301..1300 members. Counted acquisition quanta must commit a genuine
++locus with nonzero search and full-pattern evidence. One-call plateaus, smaller
++ports, skipped/seed-only/no-op rows and budget prefixes remain usable honest
++local evidence while the aggregate engineering outcome stays incomplete.
++Native records use `boundary_gate_complete` for their narrower closed-boundary
++status; it is not the complete-workflow claim.
++
++Every acquisition quantum additionally emits the complete actual binary
++carrier before/after and waits at an independent structural-identity gate.
++No adoption preserves exact whole rooted-unordered structure, not merely score
++and masks. Gain/final PBs bind to that actual carrier, and a no-adoption stage
++binds its final PB to its input. Full scientific audit/Sankoff qualification
++still executes at every gain/final checkpoint. Caller traversal buffers use
++the explicit selection provider and are included in measured process costs.
++
++TERM/HUP/INT unwind through cleanup. The Linux host subreaper also drains and
++reaps separate-session native/checker descendants, preserves raw/failure/result
++and a final cleanup receipt, then propagates the signal. Residual PIDs produce
++an explicit cleanup failure. No scientific retry follows. Root's later small
++host-control verification is described in STOP-CONTROL-CASES.md; it has not
++been executed here.
+--- v1/proposed-CMake.cmake
++++ v2/proposed-CMake.cmake
+@@ -2,7 +2,7 @@
+ # No production CMake modification and no automatic CTest/scientific run.
+ if(OGI_PHYLO_BUILD_LARCH3)
+   add_executable(science380_adapter EXCLUDE_FROM_ALL
+-    /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380/adapter380.cpp)
++    /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v2/adapter380.cpp)
+   target_link_libraries(science380_adapter PRIVATE ogi_larch3)
+   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+     target_compile_options(science380_adapter PRIVATE -nostdinc++)
+--- v1/READLIST.txt
++++ v2/READLIST.txt
+@@ -1,3 +1,9 @@
++SCIENCE380 V2 additional allowed reads: own immutable v1 packet and Root-routed public peer finding below. No new Source/private/current-other-Original/ELF/raw/support bodies read.
++  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380/{adapter380.cpp,transport379.hpp,run_science380.py,check_science380.py,pins.json,request-schema.json,README.md,client-schema.md,proposed-CMake.cmake,READLIST.txt,ROLE-DECLARATION.json,SOURCE-MANIFEST.sha256}
++  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/Original-C348-peer/Science380-original-review-v1.md (public finding body)
++  Companion public review JSON: supplied hash metadata only, body not opened/followed.
++V1 files remain unchanged. V2 writes are confined to the separate packet plus temporary text-authoring scripts; no imported/new helper or executable was run. Existing readlist below is inherited provenance, not a claim of fresh reads in v2.
++
+ SCIENCE380 CLEAN ORIGINAL author readlist; text/hash only.
+ Current allowed public W=/home/ogi-agent/github/ogi-phylo-app376:
+   docs/RS-OWNED-EXPERIMENT-HANDOFF.md
+--- v1/ROLE-DECLARATION.json
++++ v2/ROLE-DECLARATION.json
+@@ -18,5 +18,8 @@
+     "observed_mtime_utc": "2026-11-13T09:42:29.484759989+00:00",
+     "observed_bytes": 11406
+   },
+-  "verification": "Self-reviewed as text only. Compilation, Python import, execution, fixtures, science and qualification remain unperformed by author. Separate clean peer review is assigned by Root."
++  "verification": "Text-only repair/self-review addressing public S380-B1/B2/B3. No packet/helper import or AST/probe, signal control execution, native build/run/test, science or commit. Root clean peer rebind and later explicitly authorized verification remain unperformed.",
++  "revision": "v2, separate from immutable v1",
++  "v1_original_manifest_sha256": "469ccd9e9c1290a36c5e4c6978c80d85e6ed52b31929547448ecf3806b68c1bc",
++  "public_peer_finding_sha256": "97d4bcf4db461490d04b62e7ef9286d4ee18270bfe96cb89a96f308fe0867cee"
+ }

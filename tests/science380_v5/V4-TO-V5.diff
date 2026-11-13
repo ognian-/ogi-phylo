@@ -1,0 +1,452 @@
+--- v4/run_science380.py
++++ v5/run_science380.py
+@@ -21,7 +21,7 @@
+ HERE=Path(__file__).resolve().parent
+ PRIOR_W,PRIOR_P=3473799652221,1214852475383
+ OLD_DEADLINE='2026-11-13T04:01:48.388346+00:00'
+-FILES=('adapter380.cpp','transport379.hpp','run_science380.py','check_science380.py','pins.json','request-schema.json','client-schema.md','README.md','proposed-CMake.cmake','READLIST.txt','ROLE-DECLARATION.json','REVISION.md','V1-TO-V2.diff','STOP-CONTROL-CASES.md','V2-TO-V3.diff','V3-TO-V4.diff','OPTIONAL-CONTINUATION.md','CONTROL-BYTE-IDENTITY.json')
++FILES=('adapter380.cpp','transport379.hpp','run_science380.py','check_science380.py','pins.json','request-schema.json','client-schema.md','README.md','proposed-CMake.cmake','READLIST.txt','ROLE-DECLARATION.json','REVISION.md','V1-TO-V2.diff','STOP-CONTROL-CASES.md','V2-TO-V3.diff','V3-TO-V4.diff','OPTIONAL-CONTINUATION.md','CONTROL-BYTE-IDENTITY.json','V4-TO-V5.diff','revalidate_prepared1.py','revalidate-prepared1-schema.json','REVALIDATE-PREPARED1.md')
+ ROLES=('controller','domain','observations','context','local_owner','scratch','primary','alternate')
+ WS=('main_cap','aggregate','workers','controller','seed','working','score','merge','output','max_nodes','max_edges','search_nodes','search_leaves','node_work','active_sites','tile_sites')
+ 
+@@ -349,16 +349,7 @@
+         if r['mode']=='work' and r['operation']=='continue_trials':
+             detail=c.continuation_diagnostics(ev,source,final,r);assert detail['request']['pid']==child
+         if r['mode']=='work' and r['operation']=='prepared':
+-            detail=c.prepared_diagnostics(ev,r,g['role_caps'][5]);target=c.one(ev,'target');binding=c.one(ev,'target_binding');announced=c.one(ev,'prepared_request')
+-            exact_target=tuple(g['domain']['plan'][r['prepared']['target']]['members']);assert tuple(target['members'])==exact_target and target['role']==0
+-            assert binding['exact_matches']==1 and binding['revision']==source['value_header'][1] and binding['current_part']==target['current_part']==announced['part']
+-            old_union=set().union(*map(set,g['domain']['old_searched_members']));newly=sorted(set(exact_target)-old_union)
+-            detail['actual_search_members']=exact_target;detail['newly_searched_members']=newly;detail['formerly_frozen_members']=newly
+-            detail['crossed_old_boundaries']=[k for k in g['domain']['old_searched_members'] if set(k)<set(exact_target)]
+-            detail['actual_target_members']=len(exact_target);detail['changed_domain_target']=bool(301<=len(exact_target)<=1300 and newly and detail['crossed_old_boundaries'])
+-            assert c.one(ev,'prepared_request')['pid']==child
+-            for start in detail['starts']:
+-                if start['candidates_scored']:assert start['member_count']==len(exact_target)
++            detail=c.prepared_details(ev,source,final,r,g['domain'],g['role_caps'][5],child)
+         if r['mode']=='work' and r['operation']=='acquire':
+             detail=c.acquisition_diagnostics(ev,r,identity_receipts)
+             old_union=set().union(*map(set,g['domain']['old_searched_members']))
+@@ -394,10 +385,27 @@
+     if len(checkpoints)>1:p=checkpoints[-1]['P']-fresh['P_spent']
+     return dict(W=w,P=oldP+p,old_owner_P=oldP,restore_extra_P=extra_P,fresh_attempt_W=w,fresh_attempt_P=p,interrupted_unreturned_costs_unknown=_first_signal is not None,scope='actual returned separate-owner counters; interrupted unreturned prefixes remain unknown; unqualified paid prefix')
+ 
++def phase_result(g,r,results,previous,host_peak_rss):
++    new_W=sum(x['paid']['new_W'] for x in results);new_P=sum(x['paid']['new_P'] for x in results)
++    campaign_W=(previous['campaign_new_physical_W'] if previous else 0)+new_W;campaign_P=(previous['campaign_new_physical_P'] if previous else 0)+new_P
++    history=(previous['workflow_history'] if previous else [])+[dict(phase=g['phase'],request=r,results=results)]
++    prepared=any(x['phase']=='work' and x['request']['operation']=='prepared' and any(y['details']['last']['published'] for y in x['results']) for x in history)
++    acquisition=any(x['phase']=='work' and x['request']['operation']=='acquire' and any(y['details']['multiple_useful_same_owner_quanta'] for y in x['results']) for x in history)
++    queries=any(x['phase']=='work' and x['request']['operation']=='query' for x in history)
++    sustained=any(x['phase']=='work' and x['request']['operation']=='prepared' and any(y['details']['changed_domain_target'] and y['details']['multiple_useful_same_context_quanta'] and y['details']['last']['published'] and y['details']['last']['candidates_scored']>0 and any(z['nni_attempted'] for z in y['details']['starts']) and any(z['spr_attempted'] for z in y['details']['starts']) for y in x['results']) for x in history)
++    enriched=any(x['phase']=='work' and any(y['final_entries']>y['input_entries'] for y in x['results']) for x in history)
++    normal=g['phase']=='normal_restore' and len(results)==2
++    return dict(status='SCIENCE380_PHASE_QUALIFIED',original_revision=5,phase=g['phase'],domain=g['domain'],results=results,final_archive=results[-1]['final_archive'],final_payload=results[-1]['final_payload'],
++        TOTAL=results[-1]['TOTAL'],UA=results[-1]['UA'],target_TOTAL=59699,target_met=results[-1]['TOTAL']<=59699,remaining_gap=max(0,results[-1]['TOTAL']-59699),
++        prior_physical_once=g['prior_physical_once'],campaign_new_physical_W=campaign_W,campaign_new_physical_P=campaign_P,all_native_physical_W=PRIOR_W+campaign_W,all_native_physical_P=PRIOR_P+campaign_P,
++        host_process_peak_rss_kib=host_peak_rss,source_first=g['source_first'],predecessor_original_revision=previous['original_revision'] if previous else None,window_start_utc=g['window_start_utc'],window_seconds=g['window_seconds'],workflow_history=history,normal_final_restore_completed=normal,actual_prepared_multiple_useful_same_context_NNI_SPR_observed=sustained,actual_multiple_useful_same_owner_acquisition_observed=acquisition,actual_retained_domain_growth_observed=enriched,
++        engineering_complete=bool(normal and prepared and sustained and enriched and acquisition and queries and results[-1]['current_query_verified'] and all(y['boundary_gate_complete'] for x in history for y in x['results'])),campaign_credit=False,
++        claim='Bounded changed-domain native search only; partial/budget/no-winner stops are not convergence, forced gain, full SPR exhaustion or global optimality.')
++
+ def run(a):
+     assert not sys.flags.optimize
+     original=manifest();p=read(HERE/'pins.json')
+-    verified=[verify(x) for x in p['public_reads']+p['closed_text_dependencies']+p['public_peer_findings']+[p['v1_original_manifest'],p['v2_original_manifest'],p['v3_original_manifest']]]
++    verified=[verify(x) for x in p['public_reads']+p['closed_text_dependencies']+p['public_peer_findings']+[p['v1_original_manifest'],p['v2_original_manifest'],p['v3_original_manifest'],p['v4_original_manifest']]]
+     g=read(a.grant);assert g['authorized_by']=='Root' and g['scope']=='SCIENCE380_CHANGED_DOMAIN_OWNED_HANDOFF'
+     assert g['phase'] in ('handoff','work','normal_restore') and g['root']==str(a.root.resolve())
+     assert g['exclusive_science_reservation'] and g['native_builds_drained'] and 1<=g['global_native_jobs_max']<=4
+@@ -416,7 +424,7 @@
+     assert g['prior_physical_once']==dict(W=PRIOR_W,P=PRIOR_P)
+     previous=None
+     if g['previous_stage'] is not None:
+-        verified.append(verify(g['previous_stage']));previous=read(g['previous_stage']['path']);assert previous['status']=='SCIENCE380_PHASE_QUALIFIED' and previous['original_revision'] in (3,4)
++        verified.append(verify(g['previous_stage']));previous=read(g['previous_stage']['path']);assert previous['status']=='SCIENCE380_PHASE_QUALIFIED' and previous['original_revision'] in (3,4,5)
+         assert previous['source_first']==g['source_first'] and previous['domain']==g['domain']
+         # A different window is legal only through these explicit Root fields;
+         # elapsed time and a previous result never authorize renewal.
+@@ -440,21 +448,7 @@
+             results.append(item);parent=item['final_archive'];current=c.framed(parent['path'],old,closed377)
+         assert not descendants(), 'native/checker descendants remain before result publication'
+         verify(g['parent']);verify(g['adapter']);manifest();remaining()
+-        new_W=sum(x['paid']['new_W'] for x in results);new_P=sum(x['paid']['new_P'] for x in results)
+-        campaign_W=(previous['campaign_new_physical_W'] if previous else 0)+new_W;campaign_P=(previous['campaign_new_physical_P'] if previous else 0)+new_P
+-        history=(previous['workflow_history'] if previous else [])+[dict(phase=g['phase'],request=r,results=results)]
+-        prepared=any(x['phase']=='work' and x['request']['operation']=='prepared' and any(y['details']['last']['published'] for y in x['results']) for x in history)
+-        acquisition=any(x['phase']=='work' and x['request']['operation']=='acquire' and any(y['details']['multiple_useful_same_owner_quanta'] for y in x['results']) for x in history)
+-        queries=any(x['phase']=='work' and x['request']['operation']=='query' for x in history)
+-        sustained=any(x['phase']=='work' and x['request']['operation']=='prepared' and any(y['details']['changed_domain_target'] and y['details']['multiple_useful_same_context_quanta'] and y['details']['last']['published'] and y['details']['last']['candidates_scored']>0 and any(z['nni_attempted'] for z in y['details']['starts']) and any(z['spr_attempted'] for z in y['details']['starts']) for y in x['results']) for x in history)
+-        enriched=any(x['phase']=='work' and any(y['final_entries']>y['input_entries'] for y in x['results']) for x in history)
+-        normal=g['phase']=='normal_restore' and len(results)==2
+-        write(root/'result.json',dict(status='SCIENCE380_PHASE_QUALIFIED',original_revision=4,phase=g['phase'],domain=g['domain'],results=results,final_archive=results[-1]['final_archive'],final_payload=results[-1]['final_payload'],
+-            TOTAL=results[-1]['TOTAL'],UA=results[-1]['UA'],target_TOTAL=59699,target_met=results[-1]['TOTAL']<=59699,remaining_gap=max(0,results[-1]['TOTAL']-59699),
+-            prior_physical_once=g['prior_physical_once'],campaign_new_physical_W=campaign_W,campaign_new_physical_P=campaign_P,all_native_physical_W=PRIOR_W+campaign_W,all_native_physical_P=PRIOR_P+campaign_P,
+-            host_process_peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,source_first=g['source_first'],predecessor_original_revision=previous['original_revision'] if previous else None,window_start_utc=g['window_start_utc'],window_seconds=seconds,workflow_history=history,normal_final_restore_completed=normal,actual_prepared_multiple_useful_same_context_NNI_SPR_observed=sustained,actual_multiple_useful_same_owner_acquisition_observed=acquisition,actual_retained_domain_growth_observed=enriched,
+-            engineering_complete=bool(normal and prepared and sustained and enriched and acquisition and queries and results[-1]['current_query_verified'] and all(y['boundary_gate_complete'] for x in history for y in x['results'])),campaign_credit=False,
+-            claim='Bounded changed-domain native search only; partial/budget/no-winner stops are not convergence, forced gain, full SPR exhaustion or global optimality.'))
++        write(root/'result.json',phase_result(g,r,results,previous,resource.getrusage(resource.RUSAGE_SELF).ru_maxrss))
+     except BaseException as exc:
+         actual={str(d):dict(paid_prefix=failed_paid(d,failure_events(d/'native.stdout')),events=failure_events(d/'native.stdout'),archives=[pin(x) for x in sorted(d.glob('*.local'))],measurement=read(d/'native-measurement.json') if (d/'native-measurement.json').exists() else None) for d in root.iterdir() if d.is_dir()}
+         write(root/'failure.json',dict(status='STOP_PRESERVE_ALL_ACTUAL_NO_RETRY',error=repr(exc),traceback=traceback.format_exc(),grant=pin(a.grant),completed_native_results=results,actual=actual,
+--- v4/check_science380.py
++++ v5/check_science380.py
+@@ -149,6 +149,55 @@
+         multiple_useful_same_context_quanta=len(useful)>=2,full_pattern_evidence_scope='each counted useful advance, positive complete candidate delta; zero is unknown, never full',
+         diagnostic_work_and_copies_are_subsets=True)
+ 
++
++def prepared_details(events,source,final,request,domain,scratch_cap,native_pid):
++    """Shared public scope/numerical observer for ordinary and preserved runs.
++
++    Per-start extent fields are reported diagnostics. They are not authority
++    for the prepared binding and no zero/nonzero promise is imposed on any kind.
++    """
++    detail=prepared_diagnostics(events,request,scratch_cap)
++    target=one(events,'target');binding=one(events,'target_binding');announced=one(events,'prepared_request')
++    exact_target=exact(domain['plan'][request['prepared']['target']]['members'])
++    assert exact(target['members'])==exact_target and target['leaves']==len(exact_target) and target['role']==0
++    assert binding['exact_matches']==1 and binding['revision']==source['value_header'][1]==announced['basis_revision']
++    assert binding['target']==announced['target']==request['prepared']['target']
++    assert binding['current_part']==target['current_part']==announced['part']
++    assert (binding['W'],binding['P'])==(source['header'][10],source['header'][12]+one(events,'restore')['work'])
++    assert announced['pid']==native_pid and detail['single_context_session']==(native_pid,announced['session'],announced['basis_generation'],announced['basis_revision'],announced['part'])
++    patterns=one(events,'patterns')
++    assert (patterns['leaves'],patterns['sites'],len(patterns['classes']),len(patterns['site_classes']))==(33039,29903,14966,29903)
++    profiles=rows(events,'pattern_profile');assert len(profiles)==len(detail['calls'])
++    counted={x['op'] for x in detail['useful_advances']}
++    for call,profile in zip(detail['calls'],profiles):
++        assert profile['origin']==call['operation'] and profile['classes'] in (0,14966)
++        assert profile['active_classes']+profile['invariant_classes']==profile['classes']
++        assert all(call[k]>=0 for k in ('node_class_cells','edge_class_cells','tiles','active_classes','invariant_classes'))
++        if call['op'] in counted:
++            assert profile['prepared'] and not profile['cancelled'] and profile['classes']==14966
++            assert (profile['active_classes'],profile['invariant_classes'])==(call['active_classes'],call['invariant_classes'])
++            if profile['active_classes']:assert 1<=profile['numeric_tile_classes']<=64
++    old_union=set().union(*map(set,domain['old_searched_members']));newly=sorted(set(exact_target)-old_union)
++    detail['actual_search_members']=exact_target;detail['newly_searched_members']=newly;detail['formerly_frozen_members']=newly
++    detail['crossed_old_boundaries']=[k for k in domain['old_searched_members'] if set(k)<set(exact_target)]
++    detail['actual_target_members']=len(exact_target);detail['changed_domain_target']=bool(301<=len(exact_target)<=1300 and newly and detail['crossed_old_boundaries'])
++    detail['target_binding']=binding;detail['prepared_binding']=announced
++    detail['scope_authority']='complete target.members + unique current-part/revision binding + one pinned PID/session/basis/part; per-start extents are diagnostic only'
++    # The public67-word completed prepared history binds actual aggregate/LAST
++    # and declaration triples; no per-start member extent is substituted.
++    aggregate=('attempts','finished','failures','discards','adoptions','work','candidates_scored','seed_evaluations','starts_started','starts_completed','accepted_nni','accepted_spr','retained')
++    last_names=('ordinal','input_revision','result_revision','part','before_work','after_work','work','before_total','before_ua','after_total','after_ua','starts','starts_started','starts_completed','candidates_scored','seed_evaluations','accepted_nni','accepted_spr','retained','new_contexts','retired_ports','retired_contexts','max_neighborhoods','max_spr_escapes','retain_limit','published','adopted','cancelled','discarded','error_code')
++    summaries=[x for x in rows(events,'prepared_summary') if x['origin']=='closed-inspect'];lasts=[x for x in rows(events,'prepared_last') if x['origin']=='closed-inspect'];assert len(summaries)==len(lasts)==1
++    saved=final['prepared'];assert tuple(summaries[0][k] for k in aggregate)==saved[:13]
++    assert tuple(lasts[0][k] for k in last_names)==saved[13:43]
++    declarations=tuple(tuple(saved[i:i+3]) for i in range(43,67,3))
++    expected=tuple(tuple(x[:3]) for x in request['prepared']['starts'])+((0,0,0),)*(8-len(request['prepared']['starts']))
++    assert declarations==expected
++    assert final['joint_trials']-source['joint_trials']==detail['last']['candidates_scored']+detail['last']['seed_evaluations']
++    assert final['epoch'][6:]==source['epoch'][6:] and final['sections'][3][37*8:]==source['sections'][3][37*8:]
++    assert detail['last']['adopted']==lasts[0]['adopted']
++    detail['saved_completed_history_matched']=True
++    return detail
+ 
+ def structure_identity(tokens):
+     """Exact rooted-unordered whole structure, not a score or mask oracle.
+--- v4/pins.json
++++ v5/pins.json
+@@ -88,6 +88,10 @@
+     {
+       "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTINUED-PREPARED-REFINEMENT.md",
+       "sha256": "912b9d9032d0deb01e8a897bdd783810019a5b99c80ca4f9f204e20ced17a7ee"
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-REFINEMENT.md",
++      "sha256": "f31e8ffb90d5501eeab12718fee115df2f339dfecddd2947a8ea5fbdc37c6a43"
+     }
+   ],
+   "closed_text_dependencies": [
+@@ -173,7 +177,7 @@
+     "W": 3473799652221,
+     "P": 1214852475383
+   },
+-  "metadata_only_notice": "Qualified result/CP/dataset/scorer hashes were supplied by Root/closed pins, not opened or executed by author. Root runtime closed369->368->366 helper chain independently checks the actual complete oracle dependencies. No old Source pins are current proof.",
++  "metadata_only_notice": "Qualified result/CP/dataset/scorer hashes were supplied by Root/closed pins, not opened or executed by author. Root runtime closed369->368->366 helper chain independently checks the actual complete oracle dependencies. No old Source pins are current proof. V5 additionally reads only Root-permitted prepared1 actual text/receipt/vector outputs, its original grant, and acquisition2/result metadata. Author never opens either source/final CP, PB, original MAT/ref, ELF, Source/private, or preserved-failure archive. Root-only preserved-run observer opens exact explicitly pinned CP/PB and uses recorded actually executed oracle receipts, never reruns them.",
+   "v1_original_manifest": {
+     "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380/SOURCE-MANIFEST.sha256",
+     "sha256": "469ccd9e9c1290a36c5e4c6978c80d85e6ed52b31929547448ecf3806b68c1bc"
+@@ -196,7 +200,7 @@
+       "sha256": "a9f8dc7c0af0cb9609ded091844c99899dcd246f8eaaced2d2323da3c0f2df91"
+     }
+   ],
+-  "revision": "Science380 independent Original v4 OPTIONAL SOURCE-ONLY CANDIDATE: exact explicit continued-trials seam and returned restore EXTRA_P accounting; predecessor3/4 migration; no installation/build/science authority.",
++  "revision": "Science380 Original v5 OBSERVER-ONLY repair: public complete-part binding, no universal per-start extent assertion; same-paid-attempt revalidation only; native sources and host controls unchanged.",
+   "v2_original_manifest": {
+     "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v2/SOURCE-MANIFEST.sha256",
+     "sha256": "786b335e12386b2eeebf8933949350e81c95ba43a51be91cd2532bda255ada93"
+@@ -204,5 +208,10 @@
+   "v3_original_manifest": {
+     "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v3/SOURCE-MANIFEST.sha256",
+     "sha256": "90fcc8d0e4026cc5582f9a7798e1d50c2ca964f040488ab573e1e74ddd2b786f"
++  },
++  "v4_original_manifest": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v4/SOURCE-MANIFEST.sha256",
++    "sha256": "b9d1dd61808c29c299f5fb60fb92ed7e41942f239cfe3773bbf6158c4dcf2a4c",
++    "bytes": 1499
+   }
+ }
+--- v4/request-schema.json
++++ v5/request-schema.json
+@@ -195,7 +195,7 @@
+   ],
+   "additionalProperties": false,
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+-  "title": "Inert Root grant schema for SCIENCE380 Original v4 optional candidate; no defaults confer authority",
++  "title": "Inert Root grant schema for SCIENCE380 Original v5 observer repair; no defaults confer authority",
+   "$defs": {
+     "pin": {
+       "type": "object",
+@@ -841,5 +841,5 @@
+       }
+     }
+   ],
+-  "$comment": "Requests remain flexible. Engineering completion additionally requires actual multiple useful same-session full14966-pattern prepared advances on an actual changed301..1300-member target, actual multiple useful full14966-pattern acquisition quanta under one owner, structural no-adoption preservation, query and two normal restores. Counts of requested rows or no-op calls do not satisfy these predicates. Optional continue_trials is one explicit Root-declared public continuation transaction only. Root explicitly selects actual_current_after_restore basis binding and supplies exact persisted semantic/query/J/cap/work inputs. It is never automatic, changes no W/P limit or RNG/history, executes no search, and contributes no acquisition/prepared/query completion credit. V4 may migrate a pinned qualified revision3 predecessor and publishes revision4."
++  "$comment": "Requests remain flexible. Engineering completion additionally requires actual multiple useful same-session full14966-pattern prepared advances on an actual changed301..1300-member target, actual multiple useful full14966-pattern acquisition quanta under one owner, structural no-adoption preservation, query and two normal restores. Counts of requested rows or no-op calls do not satisfy these predicates. Optional continue_trials is one explicit Root-declared public continuation transaction only. Root explicitly selects actual_current_after_restore basis binding and supplies exact persisted semantic/query/J/cap/work inputs. It is never automatic, changes no W/P limit or RNG/history, executes no search, and contributes no acquisition/prepared/query completion credit. V4 may migrate a pinned qualified revision3 predecessor and publishes revision4. V5 makes the exact full current target/PART member binding authoritative for all seed kinds; per-start member/choice/key extents are diagnostic. Ordinary predecessor revisions3/4/5 may be explicitly pinned; new results are5. The separate revalidation schema authorizes no native rerun."
+ }
+--- v4/client-schema.md
++++ v5/client-schema.md
+@@ -1,3 +1,22 @@
++# V5 observer and result migration
++
++The ordinary request/token protocol is byte-identical to v4. Qualified
++predecessors with Original revision3,4 or5 are accepted; this host publishes5.
++The shared `prepared_details` observer binds complete actual target membership,
++unique target/current part/source revision, native PID, session and genuine basis
++to every declared/executed prepared advance. Each counted useful quantum keeps
++positive work/search/full14966 candidate progress and complete profile/dimension
++checks. Per-start member/choice/seed-key extents are retained as diagnostics with
++no universal extent assertion for any start kind. Actual301..1300 changed target,
++same-context multiplicity, NNI/SPR, enrichment, strict adoption, full qualification
++and retirement remain required for their existing claims.
++
++The separate exact-attempt recovery CLI/schema are REVALIDATE-PREPARED1.md and
++revalidate-prepared1-schema.json. They are observer-only and do not amend the
++ordinary Root native request or grant any continuation/window/budget.
++
++The following is inherited protocol detail; older version labels are provenance.
++
+ # Root grant and native token contract
+ 
+ `request-schema.json` describes plain Root fields with no defaults. JSON
+--- v4/README.md
++++ v5/README.md
+@@ -1,7 +1,43 @@
+-This is an INERT optional v4 candidate, not an installation or execution grant.
+-Frozen v3 remains unchanged. See OPTIONAL-CONTINUATION.md and V3-TO-V4.diff.
+-
+-# Science380 clean ORIGINAL scientific client — v4 OPTIONAL CANDIDATE
++# Science380 Original v5 — observer repair, native v4 unchanged
++
++This separate inert packet repairs one unsupported observer assertion. The
++complete actual `target.members` key must match the Root PLAN key; a unique
++current-part/revision binding must match the prepared request and every advance
++PID/session/basis/part. The checker retains full14966-pattern/profile/dimension
++and positive numerical-completion evidence. It imposes no universal zero or
++nonzero promise on any prepared-start extent field or start kind.
++
++`adapter380.cpp` and `transport379.hpp` are byte-identical to v4. Signal, drain,
++fork, cleanup and main control spans are byte-identical to v4 and reviewed v3.
++All acquisition identity, >300 changed-membership, actual useful multiplicity,
++NNI/SPR, growth, strict TOTAL adoption, retirement, score and engineering gates
++remain. A qualified phase may remain partial and engineering-incomplete.
++
++`revalidate_prepared1.py` is a separate Root-only observer for exactly the
++completed native-v4 prepared1 attempt. It never launches an adapter, checker
++process, scorer or optimizer and does not read an ELF or original MAT/reference.
++It consumes pinned preserved execution receipts, all site/class/inside vectors,
++and explicitly pinned source/final archives; invokes the SAME repaired observer
++and shared result gates; and joins the already-paid native delta to original
++acquisition2 once. It does not replace the original v4 failure or rerun science.
++See REVALIDATE-PREPARED1.md and revalidate-prepared1-schema.json. No recovery
++request, execution permission, budget, cap, domain, seed or window is supplied.
++
++Ordinary v5 accepts pinned qualified predecessor Original revisions3,4 or5 and
++publishes revision5, recording its predecessor. This is an observer migration;
++its native token protocol is unchanged. Later query/normal/native work requires
++Root's separate ordinary grant and open explicit window. The historical paid
++attempt's window is carried verbatim during revalidation and grants no time.
++
++Author verification was text/JSON/hash/byte comparison only. No packet/helper
++import, AST, build/native/test/scoring/control execution or commit occurred.
++V1–v4 and canonical files remain immutable. V4-TO-V5.diff is the narrow inherited
++payload diff; the new observer/schema/document are separate manifest payloads.
++
++The following client description retains earlier workflow detail. The v5
++observer/migration notes above govern version and extent-field interpretation.
++
++# Science380 clean ORIGINAL scientific client
+ 
+ This packet is inert. Root alone reviews, configures, builds, imports, runs,
+ measures and scores it under the shared native budget. The author performed
+@@ -241,8 +277,8 @@
+ query work. It cannot satisfy any existing engineering predicate by itself.
+ The full actual checkpoint/audit/Sankoff/retirement gates remain required.
+ 
+-A pinned qualified Original revision3 or4 predecessor may migrate into this
+-candidate; new results explicitly publish revision4 and retain predecessor
++A pinned qualified Original revision3,4 or5 predecessor may migrate into v5;
++new results explicitly publish revision5 and retain predecessor
+ revision/history/costs. The reviewed signal/drain/main control functions remain
+ byte-identical to v3. Failed-prefix reporting also retains returned restore
+ EXTRA_P without inventing an installed owner or missing fresh counters.
+--- v4/proposed-CMake.cmake
++++ v5/proposed-CMake.cmake
+@@ -1,3 +1,6 @@
++# V5 is an observer-only revision. No new native target or build is needed.
++# The unchanged v4 native target description below is inherited only; do not
++# configure/build/install it as part of preserved-run revalidation.
+ # Optional inert v4 candidate. Never relinks or replaces the running v3 target/ELF.
+ # Inert clean ORIGINAL proposal. Root alone reviews/installs/builds/runs.
+ # No production CMake modification and no automatic CTest/scientific run.
+--- v4/READLIST.txt
++++ v5/READLIST.txt
+@@ -1,3 +1,14 @@
++SCIENCE380 V5 OBSERVER-only repair additional allowed reads:
++  Own immutable original-Science380-v4 source/schema/manifest/metadata and own v5 candidate text.
++  /home/ogi-agent/github/ogi-phylo-app376/docs/RS-PREPARED-REFINEMENT.md (public exact-current-part binding/completed-history contract).
++  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp (public extent/binding declarations).
++  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/science380-prepared1/: ONLY Root-permitted actual text JSON/log/TSV receipts/native observations. Source/final CP and PB were neither parsed nor opened by author; only recorded pin metadata was consulted.
++  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/science380-prepared1-Root-grant.json (Root-permitted original grant text).
++  /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/science380-acquire2/result.json (Root-permitted predecessor result metadata; no pointed CP/PB opened).
++  /home/ogi-agent/github/ogi-phylo-app376/tests/science368/run_science368.py (already-routed CLOSED helper top-level/pure parser definitions as text, no import/helper execution).
++  /home/ogi-agent/github/ogi-phylo-results/campaign345-larch377.ews_z_vz/science377-recovery3/check_science377.py (already-routed CLOSED decoder definitions/top-level as text only).
++The native/stdout/receipt/vector bodies permitted here are actual Original observations, not a Source-only finding. Root's classification was public-only: no universal nonzero prepared-start member extent promise. Original Root journal/log are future opaque recovery-grant pins; author did not read their bodies or follow any archive/ELF/producer pointer. No original MAT/ref/ELF/Source/private/Source-peer/preserved-failure-archive/current-other-Original/team metadata read. No packet/helper imports, AST, builds/native/probes/control/scoring/science/tests/commits. No canonical edit, install or mutation of v1–v4. Text authoring/JSON/bytes/hashes only. The inherited lists below record earlier revisions, not a denial of these expressly permitted v5 actual text reads.
++
+ SCIENCE380 V4 optional candidate additional allowed reads:
+   Own frozen /home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/original-Science380-v3 source/schema/manifest/metadata.
+   /home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTINUED-PREPARED-REFINEMENT.md (public contract).
+--- v4/ROLE-DECLARATION.json
++++ v5/ROLE-DECLARATION.json
+@@ -18,13 +18,19 @@
+     "observed_mtime_utc": "2026-11-13T09:42:29.484759989+00:00",
+     "observed_bytes": 11406
+   },
+-  "verification": "Text-only optional public-API client extension and returned restore.EXTRA_P accounting. No Root science output/data/CP/ELF/private/Source-peer finding or team metadata read; only own frozen v3, routed CLOSED379 helper excerpt and current public declarations/docs. No packet/helper import, AST, build/native/test/control/science/commit or installation. Signal/drain/main control bytes retained from v3; clean review routing belongs to Root.",
+-  "revision": "v4 optional inert candidate, separate from immutable v1/v2/v3",
++  "verification": "Text-only observer repair, same-paid-attempt recovery source authoring, JSON/byte/hash comparisons. Root expressly permitted prepared1 actual text/receipt/vector output subtree and original grant plus acquire2/result metadata. No source/final CP or PB body was opened by author; no original MAT/ref, producer/private, Source-only finding, ELF, preserved-failure archive or team metadata was read. No packet/helper import, AST, build/native/test/control/scoring/science/commit or installation. C++/transport and signal/drain/main/fork/cleanup bytes retained from v4/v3. Root alone supplies recovery paths/grant/pins and runs any observer or native action; clean review routing belongs to Root.",
++  "revision": "v5 observer-only repair and inert exact-attempt revalidation candidate, separate from immutable v1/v2/v3/v4",
+   "v1_original_manifest_sha256": "469ccd9e9c1290a36c5e4c6978c80d85e6ed52b31929547448ecf3806b68c1bc",
+   "public_peer_finding_sha256": "97d4bcf4db461490d04b62e7ef9286d4ee18270bfe96cb89a96f308fe0867cee",
+   "v2_original_manifest_sha256": "786b335e12386b2eeebf8933949350e81c95ba43a51be91cd2532bda255ada93",
+   "public_v2_peer_finding_sha256": "cb466216104b9f22731348c6f465e00d5fea2c4033470d739e6fad6332292487",
+   "v3_original_manifest_sha256": "90fcc8d0e4026cc5582f9a7798e1d50c2ca964f040488ab573e1e74ddd2b786f",
+   "no_execution_grant": true,
+-  "no_automatic_continuation": true
++  "no_automatic_continuation": true,
++  "v4_original_manifest_sha256": "b9d1dd61808c29c299f5fb60fb92ed7e41942f239cfe3773bbf6158c4dcf2a4c",
++  "author_read_actual_output_text_receipts_vectors_with_Root_permission": true,
++  "author_opened_actual_CP_or_PB": false,
++  "native_sources_byte_identical_v4": true,
++  "host_controls_byte_identical_v4": true,
++  "no_native_rerun_or_new_paid_attempt_authorized": true
+ }
+--- v4/REVISION.md
++++ v5/REVISION.md
+@@ -1,3 +1,41 @@
++# Science380 Original v5 — observer repair, native v4 unchanged
++
++This separate inert packet repairs one unsupported observer assertion. The
++complete actual `target.members` key must match the Root PLAN key; a unique
++current-part/revision binding must match the prepared request and every advance
++PID/session/basis/part. The checker retains full14966-pattern/profile/dimension
++and positive numerical-completion evidence. It imposes no universal zero or
++nonzero promise on any prepared-start extent field or start kind.
++
++`adapter380.cpp` and `transport379.hpp` are byte-identical to v4. Signal, drain,
++fork, cleanup and main control spans are byte-identical to v4 and reviewed v3.
++All acquisition identity, >300 changed-membership, actual useful multiplicity,
++NNI/SPR, growth, strict TOTAL adoption, retirement, score and engineering gates
++remain. A qualified phase may remain partial and engineering-incomplete.
++
++`revalidate_prepared1.py` is a separate Root-only observer for exactly the
++completed native-v4 prepared1 attempt. It never launches an adapter, checker
++process, scorer or optimizer and does not read an ELF or original MAT/reference.
++It consumes pinned preserved execution receipts, all site/class/inside vectors,
++and explicitly pinned source/final archives; invokes the SAME repaired observer
++and shared result gates; and joins the already-paid native delta to original
++acquisition2 once. It does not replace the original v4 failure or rerun science.
++See REVALIDATE-PREPARED1.md and revalidate-prepared1-schema.json. No recovery
++request, execution permission, budget, cap, domain, seed or window is supplied.
++
++Ordinary v5 accepts pinned qualified predecessor Original revisions3,4 or5 and
++publishes revision5, recording its predecessor. This is an observer migration;
++its native token protocol is unchanged. Later query/normal/native work requires
++Root's separate ordinary grant and open explicit window. The historical paid
++attempt's window is carried verbatim during revalidation and grants no time.
++
++Author verification was text/JSON/hash/byte comparison only. No packet/helper
++import, AST, build/native/test/scoring/control execution or commit occurred.
++V1–v4 and canonical files remain immutable. V4-TO-V5.diff is the narrow inherited
++payload diff; the new observer/schema/document are separate manifest payloads.
++
++The following revision accounts are inherited historical provenance.
++
+ # Science380 Original v4 — optional explicit continuation candidate
+ 
+ V3 remains immutable under manifest
+--- v4/OPTIONAL-CONTINUATION.md
++++ v5/OPTIONAL-CONTINUATION.md
+@@ -1,3 +1,8 @@
++V5 retains this v4 native protocol without any C++/transport change. Its ordinary
++observer accepts qualified revisions3/4/5 and emits5; the following v4 notes are
++inherited provenance. Exact preserved-run observer recovery is described in
++REVALIDATE-PREPARED1.md and grants no native continuation or execution.
++
+ # Optional Science380 v4 candidate — no execution grant
+ 
+ This packet is inert and separate from immutable v3. It is not installed and
+--- v4/CONTROL-BYTE-IDENTITY.json
++++ v5/CONTROL-BYTE-IDENTITY.json
+@@ -1,30 +1,45 @@
+ {
+   "comparison": "Literal text/byte metadata only; no import, AST or execution",
+   "frozen_v3_manifest": "90fcc8d0e4026cc5582f9a7798e1d50c2ca964f040488ab573e1e74ddd2b786f",
++  "frozen_v4_manifest": "b9d1dd61808c29c299f5fb60fb92ed7e41942f239cfe3773bbf6158c4dcf2a4c",
+   "areas": [
+     {
+       "scope": "signal_drain_preservation_helpers",
+       "bytes": 4715,
+       "sha256": "1a4dcb7ded3be8c5d3129efc00df175cf750063995bbcf4eb975aeb8517cb696",
+-      "byte_identical": true
++      "byte_identical_v3_v4_v5": true
+     },
+     {
+       "scope": "native_fork_control",
+       "bytes": 792,
+       "sha256": "f897b3662710a76ecf91998680537564da0b99ecc1b521b714122e9229a980c5",
+-      "byte_identical": true
++      "byte_identical_v3_v4_v5": true
+     },
+     {
+       "scope": "native_cleanup_control",
+       "bytes": 751,
+       "sha256": "c1c0b239fe768b5f9d45020e23a839bc40de49dd078cdb3225e883b1211c76e2",
+-      "byte_identical": true
++      "byte_identical_v3_v4_v5": true
+     },
+     {
+       "scope": "main",
+       "bytes": 701,
+       "sha256": "84f4b9775be38f356d2e68ad5bbf4c132a75ee7ffb61eecb53513c2bee8e0962",
+-      "byte_identical": true
++      "byte_identical_v3_v4_v5": true
++    }
++  ],
++  "native_sources": [
++    {
++      "path": "adapter380.cpp",
++      "bytes": 38055,
++      "sha256": "1069d6913d74ca2d241eb37890b4bdbe185832c72a7dc0ccaec470a65a950791",
++      "byte_identical_v4": true
++    },
++    {
++      "path": "transport379.hpp",
++      "bytes": 21966,
++      "sha256": "6af977b4d9656cf57511d6eb5571795798f56beaffd1c65ec1586909687adb53",
++      "byte_identical_v4": true
+     }
+   ]
+ }

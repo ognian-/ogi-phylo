@@ -1,0 +1,296 @@
+{
+  "type": "object",
+  "properties": {
+    "authorized_by": {
+      "const": "Root"
+    },
+    "scope": {
+      "const": "SCIENCE380_REVALIDATE_PREPARED1_SAME_PAID_ATTEMPT"
+    },
+    "root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempt": {
+      "const": "/home/ogi-agent/github/ogi-phylo-results/campaign348-larch380.hdjt91hh/science380-prepared1"
+    },
+    "observer_failure_classification": {
+      "const": "unsupported_prepared_start_extent_assertion"
+    },
+    "same_paid_attempt": {
+      "const": true
+    },
+    "no_native_rerun": {
+      "const": true
+    },
+    "no_new_physical_cost": {
+      "const": true
+    },
+    "reclassify_not_repeat_cost": {
+      "const": true
+    },
+    "native_status": {
+      "const": 0
+    },
+    "native_pid": {
+      "const": 918408
+    },
+    "expected_TOTAL": {
+      "const": 59863
+    },
+    "expected_UA": {
+      "const": 2
+    },
+    "expected_target_members": {
+      "const": 1167
+    },
+    "paid_attempt_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "artifacts": {
+      "type": "object",
+      "properties": {
+        "admission.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "failure.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "host-stop-918407.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/input-state.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/request.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/request.tokens": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/native.stdout": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/native.stderr": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/native-measurement.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/restored-check.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/restored.ready": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/allow-restored": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final.ready": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/allow-final": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final.local": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final.pb": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final-qualification.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final.sites.tsv": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final.weighted.tsv": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final-original-observations.measurement.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final-original-observations.stdout": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final-original-observations.stderr": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final-independent-fourstate.measurement.json": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final-independent-fourstate.stdout": {
+          "$ref": "#/$defs/pin"
+        },
+        "stage/final-independent-fourstate.stderr": {
+          "$ref": "#/$defs/pin"
+        }
+      },
+      "required": [
+        "admission.json",
+        "failure.json",
+        "host-stop-918407.json",
+        "stage/input-state.json",
+        "stage/request.json",
+        "stage/request.tokens",
+        "stage/native.stdout",
+        "stage/native.stderr",
+        "stage/native-measurement.json",
+        "stage/restored-check.json",
+        "stage/restored.ready",
+        "stage/allow-restored",
+        "stage/final.ready",
+        "stage/allow-final",
+        "stage/final.local",
+        "stage/final.pb",
+        "stage/final-qualification.json",
+        "stage/final.sites.tsv",
+        "stage/final.weighted.tsv",
+        "stage/final-original-observations.measurement.json",
+        "stage/final-original-observations.stdout",
+        "stage/final-original-observations.stderr",
+        "stage/final-independent-fourstate.measurement.json",
+        "stage/final-independent-fourstate.stdout",
+        "stage/final-independent-fourstate.stderr"
+      ],
+      "additionalProperties": false
+    },
+    "original_grant": {
+      "$ref": "#/$defs/pin"
+    },
+    "previous_result": {
+      "$ref": "#/$defs/pin"
+    },
+    "previous_checkpoint": {
+      "$ref": "#/$defs/pin"
+    },
+    "v4_manifest": {
+      "$ref": "#/$defs/pin"
+    },
+    "v5_manifest": {
+      "$ref": "#/$defs/pin"
+    },
+    "journal": {
+      "$ref": "#/$defs/pin"
+    },
+    "log": {
+      "$ref": "#/$defs/pin"
+    },
+    "parser_bindings": {
+      "type": "object",
+      "properties": {
+        "framing": {
+          "$ref": "#/$defs/recorded_pin"
+        },
+        "values": {
+          "$ref": "#/$defs/recorded_pin"
+        }
+      },
+      "required": [
+        "framing",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "recorded_oracle_closure": {
+      "type": "object",
+      "properties": {
+        "original_MAT": {
+          "$ref": "#/$defs/recorded_pin"
+        },
+        "reference": {
+          "$ref": "#/$defs/recorded_pin"
+        },
+        "observation_helper": {
+          "$ref": "#/$defs/recorded_pin"
+        },
+        "four_state_scorer": {
+          "$ref": "#/$defs/recorded_pin"
+        }
+      },
+      "required": [
+        "original_MAT",
+        "reference",
+        "observation_helper",
+        "four_state_scorer"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "authorized_by",
+    "scope",
+    "root",
+    "attempt",
+    "observer_failure_classification",
+    "same_paid_attempt",
+    "no_native_rerun",
+    "no_new_physical_cost",
+    "reclassify_not_repeat_cost",
+    "native_status",
+    "native_pid",
+    "expected_TOTAL",
+    "expected_UA",
+    "expected_target_members",
+    "paid_attempt_id",
+    "artifacts",
+    "original_grant",
+    "previous_result",
+    "previous_checkpoint",
+    "v4_manifest",
+    "v5_manifest",
+    "journal",
+    "log",
+    "parser_bindings",
+    "recorded_oracle_closure"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Root-only data revalidation of the SAME completed prepared1 native-v4 attempt; no native/scoring execution authority",
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "additionalProperties": false
+    },
+    "recorded_pin": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$comment": "All artifact paths are fixed to the exact prepared1 subtree; predecessor CP requires its explicit Root pin and must match acquire2/result and the original actual grant/input-state. ELF and original MAT/ref/helper/scorer files are metadata identities only and are never opened. Missing/changed facts produce HOLD."
+}
