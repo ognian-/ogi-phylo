@@ -1,4 +1,38 @@
-# Narrow v4 revision
+# Narrow v5 revision
+
+The independent CLOSED literal has two constructions. Flat joins the free8
+clade with a balanced93-member filler. Deep instead performs93 successive
+single-leaf joins above free8, so the selected101-member root's child is a
+larger protected prefix containing free8. The v4 language helper incorrectly
+assumed that free8 was always the root's direct child. This is a fixture
+addressing error; no expected geometry or score was learned from a producer.
+
+V5 changes only `language()` in `fixture.hpp` and its metadata. It reconstructs
+the independent literal for `input.deep`, locates the exact part member key,
+and derives both immediate child sets of the primary and local ports. Every
+public partition child is matched against those complete member arrays,
+including a bijection of public side numbers. The unchanged protected root
+partition remains unique. The child containing the complete free8 key is
+identified by members; the protected other child retains its singleton context
+requirement without a fixed left/right or8/93 address.
+
+The helper enumerates the full left/right context product of both mandatory
+PLAN ports using root-first complete choice words. Checked multiplication
+bounds the total64-entry buffer and independently determines expected local
+and ancestor word counts. Each actual whole display still receives complete
+mask/name/reference, protected-clade, four-state DP/TOTAL/UA and exact local-key
+checks. Structural duplicates remain refused, exact word counts are checked,
+and each output/scratch owner must drain after that word.
+
+All other executable members, FIRST admission, actual-J readers/equations,
+partition schedules, resource paths, weights/data, authored/workspace tests,
+manual move enumeration and numerical expectations are byte-identical to v4.
+No public diagnostic was needed: the own/CLOSED constructor and public member
+inspection interface supply the geometry. No preserved failure artifacts or
+current Source were read, and no author build/execution/probe/import/AST/score
+occurred. V1–v4 remain immutable; clean v5 review precedes Root installation.
+
+## Retained v4 change account
 
 Root's opaque v3 failure report was followed by public API diagnostics. The
 FIRST begin was refused with `first improving cut requires the explicitly

@@ -1,4 +1,4 @@
-# App381 independent original packet v4
+# App381 independent original packet v5
 
 This is an inert, unexecuted original test packet for the public complete-cut
 prepared-SPR quantum. Root reviews, installs and runs it after this packet is
@@ -6,7 +6,7 @@ frozen. The author has neither compiled nor executed these programs.
 
 V2 preserves the complete v1 oracle set and addresses its static Original HOLD
 with direct serialized **actual inclusive owner J** checks. See `CHANGES.md`.
-The immutable v1/v2/v3 packets remain in their sibling directories. V3's eight
+The immutable v1/v2/v3/v4 packets remain in their sibling directories. V3's eight
 explicit own-DP qualifiers are retained. V4 corrects FIRST's fixture admission
 to its documented continued-large profile: a verified current-bank query and
 one explicit0→12,672,320 trial-ceiling transition, with known actual J0 and no
@@ -14,7 +14,12 @@ W/P/RNG reset. BEST remains fresh large. The matching closed archive reader is
 selected explicitly for each profile. Workspace checks distinguish a historical
 post-H SPR-return sample from later current provider storage. Scientific data,
 manual expected counts, J equations, resource controls and output oracles are
-retained. See `CHANGES.md` and `SOURCE-CHANGE.json`.
+retained. V5 corrects only the language enumerator's flat-child assumption:
+partition member sets now come from the independent flat/deep literal, public
+child sides are matched by complete members, and every context choice of both
+PLAN ports is enumerated. DP, keys, uniqueness and exact word-count bounds
+remain checked. All other executable files are byte-identical to v4.
+See `CHANGES.md` and `SOURCE-CHANGE.json`.
 
 Install these files unchanged as `W/tests/app381/`, retaining the explicitly
 authorized closed helper closure under `W/tests/`. Review the inert

@@ -1,4 +1,4 @@
-# Acquisition readlist v4
+# Acquisition readlist v5
 
 Roots: `B=/home/ogi-agent/github`, `W=B/ogi-phylo-app376`,
 `E=B/ogi-phylo-results/campaign349-larch381.myksir2f`.
@@ -118,4 +118,22 @@ V4-only acquisitions explicitly routed by Root:
 
 Only v4 files were written. No private help implementation, script/frontend
 source, Source review, agent metadata or additional evidence search was read.
+
+V5-only acquisitions:
+
+- Root's opaque failure location in the author's deep language helper and the
+  instruction to derive geometry from the own/CLOSED literal. No preservation
+  receipt, raw log, ELF, archive, Source, other Original or actual owned-output
+  file was read or hashed. Root's unrelated test-directory setup/retry did not
+  alter any fixture or oracle here.
+- Re-read exact authorized `W/tests/app379/fixture.hpp` literal, required-clade
+  and public-view helpers and
+  `W/include/ogi_phylo/rs_conditional_chart.hpp` inspection/display declarations.
+- The author's frozen v4 source/document members, manifest and FROZEN seal,
+  copied by literal text reads and apply_patch writes only. No native helper
+  or AST was used. Correct flat/deep child sets derive from the independent
+  literal; no runtime output supplied expected sets, keys or scores.
+
+V1–v4 are preserved. V5 writes only its own packet directory. Public/closed
+input hashes remain held, and v4 seals are added as immutable own inputs.
 

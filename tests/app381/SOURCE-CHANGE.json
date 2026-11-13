@@ -1,46 +1,27 @@
 {
-  "revision": "v3 to v4",
-  "scope": "Documented FIRST continued-large admission and profile-aware actual-J framing; workspace provider-sample timing",
-  "basis": [
-    "Public RS-CONTINUED-PREPARED-REFINEMENT.md: verified current-bank query then one-time explicit continuation; FIRST is admitted by continued_large",
-    "Public RS-PREPARED-FIRST-H.md: scratch_return_bytes samples the latest SPR return after H retirement; scratch_peak_bytes spans provider lifetime",
-    "Public RS-LOCAL-ARCHIVE-V3.md and workspace header: held role5 is SCRATCH"
+  "revision": "v4 to v5",
+  "scope": "Language enumeration geometry for independently constructed flat/deep literals",
+  "changed_executable_member": "fixture.hpp",
+  "changed_function": "app381::language",
+  "before_sha256": "36d8bfcf3364aba3fe0d7a23dd714d340c77933e5f4375890bcc98dbb09aede9",
+  "after_sha256": "747d55d6080a7573a717a77877f207c04b3d94050bbf0876151dc0d9db60de9d",
+  "independent_geometry_basis": "CLOSED app379::literal(input.deep), exact primary/part member keys and child member sets",
+  "public_address_binding": "inspect_partition_member complete child-set equality and side bijection",
+  "choice_enumeration": "Full left/right context product for primary and part; root-first complete two-port words",
+  "preserved_oracles": [
+    "all-pattern four-state DP, exact TOTAL and UA",
+    "literal masks, weights, names and reference identity",
+    "protected-clade and canonical member/key checks",
+    "structural uniqueness and exact active-word counts",
+    "checked64-entry bounds and per-output/scratch retirement"
   ],
-  "root_diagnostics_used": "Public API refusal/profile and sampling-time diagnostics only; no diagnostic numeric value is an expected numerical result",
-  "changed_executable_members": [
-    {
-      "file": "fixture.hpp",
-      "before_sha256": "250a45da912d31ae0e7e7a8f540ac3aaa7bf4e1448a94e4e49e54ff20e92cd27",
-      "after_sha256": "36d8bfcf3364aba3fe0d7a23dd714d340c77933e5f4375890bcc98dbb09aede9",
-      "change": "FIRST-only zero-cap query/explicit transition; fresh-kind2 and continued-kind3 readers feed unchanged independent inclusive-J equations"
-    },
-    {
-      "file": "numerical.cpp",
-      "before_sha256": "dd50bb129aefec16e9ce2d505d97f085460500ddab1e0c16a47d0fff47c32bde",
-      "after_sha256": "0e2183bbd60e867fd2fc238f0cb5860c9b7c18e3a8b5efb9932d0a2946b69682",
-      "change": "Two FIRST callers explicitly select legitimate continued profile; schedules and every numerical/J assertion remain unchanged"
-    },
-    {
-      "file": "workspace.cpp",
-      "before_sha256": "b55c3a0eb1a95b2dd843cedaa5c813d3bf3a40c12f6823123c2b7ea05951b0c0",
-      "after_sha256": "364bf92dbdd01b4c76da7776881a83bae7e64e8d5563fdee48ddf5b4c9839eba",
-      "change": "Replace unsupported different-time current/return equality with each gauge's bounds and same-provider lifetime-peak monotonicity; all retirement/drain controls retained"
-    },
-    {
-      "file": "authored.cpp",
-      "before_sha256": "46fa28d0af10ad6b88bf124bddd66b31722fb16e3bdd3355435ea946e96ffe8b",
-      "after_sha256": "71b7935fe1cffa0ba12c6b46cd352dea96ed137f37e4cc34284a1de4d1259f0f",
-      "change": "Separate zero-cap FIRST transport, public typed query/continue before unchanged command, explicit continued-J selection; strict command count and all output/numeric assertions retained"
-    }
+  "byte_identical_to_v4": [
+    "numerical.cpp", "resources.cpp", "workspace.cpp", "authored.cpp",
+    "malloc_fault.hpp", "malloc_fault.cpp", "proposed-CMake.cmake"
   ],
-  "byte_identical_to_v3": ["resources.cpp", "malloc_fault.hpp", "malloc_fault.cpp", "proposed-CMake.cmake"],
-  "unchanged_weights": [2, 4, 8, 11, 14],
-  "first_initial_local_ceiling": 0,
-  "first_explicit_new_ceiling": 12672320,
-  "first_actual_joint_at_transition": 0,
-  "first_transition_work": 13,
-  "best_setup_and_all_manual_move_DP_key_objective_J_oracles_preserved": true,
-  "v1_v2_v3_immutable": true,
+  "FIRST_admission_J_data_weights_resources_authored_workspace_unchanged": true,
+  "no_runtime_geometry_or_score_learned": true,
+  "v1_v2_v3_v4_immutable": true,
   "author_native_execution": false,
-  "failure_receipt_log_archive_ELF_Source_reads": false
+  "failure_receipt_log_archive_owned_output_ELF_Source_reads": false
 }

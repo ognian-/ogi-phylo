@@ -1,4 +1,4 @@
-# Original-author declaration v4
+# Original-author declaration v5
 
 Role: clean, Source-independent App381 original native/workspace/authored test
 author. Acquired the public policy and public headers/docs, then Root's exact
@@ -15,8 +15,10 @@ V2 was frozen separately with manifest
 `142c76eacd38c797d6721aaada9e4e83a8a8dc9b7ebf7a92a61238c9ead2529d`.
 V3 was frozen with manifest
 `89ef6997dbc1bb02e603656ae4de66744c5d0bd7ac6e47e687d8c9b390d13818`.
-This revision preserves v1/v2/v3 unchanged and writes only inside
-`/home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v4`.
+V4 was frozen with manifest
+`1f2e8732a83953d6e83ac20af2f15b6a2656f369e1f522476b6c0d129e850c23`.
+This revision preserves v1/v2/v3/v4 unchanged and writes only inside
+`/home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-App381-v5`.
 No current producer source/private implementation/diff, Source peer review,
 selection body, Root LATEST, generated executable/object/source archive,
 scientific checkpoint/data or agent team/tree/list/status metadata was read.
@@ -60,4 +62,14 @@ numeric values are not used as expected results. No preserved failure receipt,
 raw log, archive, ELF, producer source or other current Original was read.
 The author performed no build, probe, AST, import, execution, scoring, commit or
 canonical edit. V4 remains inert pending separate clean peer review.
+
+V5 received only Root's opaque report locating a deep-fixture failure in the
+author's fixed8/93 language helper. The author re-read the already authorized
+CLOSED literal constructor and public chart inspection/display interface.
+Correct child geometry is derived from that independent literal and bound by
+complete logical member sets, not inferred from producer output or a runtime
+diagnostic. No preservation receipt, raw output, archive, owned output, ELF,
+Source or other Original was read. Only the language helper and metadata change;
+every other executable source remains byte-identical to v4. No author build,
+probe, AST, import, execution, scoring, commit or canonical edit occurred.
 
