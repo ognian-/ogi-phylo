@@ -1256,7 +1256,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     syntax.words[numeric_count_word]=policy.numbers;const auto origin=context.subject().source.begin;
     for(size_t i=0;i<policy.names;++i){const auto token=context.token_at(local_domain.name_ranges[i].begin);
       if(local_domain.query==grammar_detail::object_query::rs_local_domain_large_experiment_from_fold||
-         local_domain.query==grammar_detail::object_query::rs_local_domain_scaffold){
+         grammar_detail::local_scaffold_query(local_domain.query)){
         const auto offset=token.source.begin-origin,length=token.source.end-token.source.begin;
         if(offset>__UINT32_MAX__||length>__UINT32_MAX__){
           delta.fail("experiment object name extent exceeds uint32",token.source);return;}
@@ -2035,7 +2035,7 @@ ckit::grammar::native_result prepare_local_domain_command(ckit::context& context
       if(!checked_add(begin,length,end)||end>bytes.size){diagnostics.fail("experiment quoted literal range is invalid",context.subject().source);return failed();}
       const ckit::text_view text{bytes.data+size_t(begin),size_t(length)};error err{};
       rs_scaffold_nni_spec scaffold_spec{};rs_scaffold_nni_limits scaffold_limits{};
-      const bool valid=query==grammar_detail::object_query::rs_local_domain_scaffold?
+      const bool valid=grammar_detail::local_scaffold_query(query)?
         local_scaffold_literal(text,scaffold_spec,scaffold_limits,nullptr,nullptr,nullptr,err):
         i||query==grammar_detail::object_query::rs_local_domain_large_experiment_from_fold?
           conditional_plan_literal(text,nullptr,err):decode_path(text,nullptr,err,false);
@@ -4674,7 +4674,8 @@ bool local_domain_response(FILE* output,const char* verb,const char* name,worksp
     }
   }
   if(!strcmp(verb,"rs_local_domain_experiment")||!strcmp(verb,"rs_local_domain_large_experiment")||
-      !strcmp(verb,"rs_local_domain_large_experiment_from_fold")||!strcmp(verb,"rs_local_domain_scaffold")){
+      !strcmp(verb,"rs_local_domain_large_experiment_from_fold")||!strcmp(verb,"rs_local_domain_scaffold")||
+      !strcmp(verb,"rs_local_domain_scaffold_spr")){
     if(fprintf(output,"%s_bootstrap %s",verb,name)<0)return false;
     const response_number fields[]{{"input_opened",report.experiment_input_opened},{"loaded",report.experiment_loaded},
       {"finalized",report.experiment_finalized},{"persistence_work",report.experiment_persistence_work},
@@ -8559,7 +8560,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if(!literal_owner||!(literal_owner==region.handle)||!impl_->graph.contains(literal_owner)){
             fail(err,errc::malformed,0,"experiment literals need their exact current command owner");return failed();}
           const auto bytes=impl_->graph.bytes(literal_owner);ckit::text_view literals[2]{};
-          const bool scaffold=query==q::rs_local_domain_scaffold;
+          const bool scaffold=grammar_detail::local_scaffold_query(query);
+          const bool rooted_spr=query==q::rs_local_domain_scaffold_spr;
           const bool from_fold=query==q::rs_local_domain_large_experiment_from_fold||scaffold;
           for(size_t i=0;i<policy.strings;++i){const auto packed=value.words[3+i];
             const auto begin=uint64_t(uint32_t(packed)),length=uint64_t(uint32_t(packed>>32));uint64_t end{};
@@ -8588,11 +8590,17 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
               if(leaves<3){fail(err,errc::invalid_graph,leaves,"scaffold domain needs a proper envelope");return failed();}
               limits.experiment=rs_locus_experiment_kind::scaffold;scaffold_limits.kernel.tile_classes=64;
               resident_rs_local_scaffold_report scaffolded{};
-              completed=workspace.begin_rs_local_scaffold_experiment(names[0],carrier,scaffold_spec,native_plan.data(),native_plan.size(),
-                {2,leaves-1},numbers[0],numbers[1],limits,allowances,scaffold_limits,handle,scaffolded,err);
+              if(rooted_spr){
+                const rs_scaffold_spr_limits spr_limits{scaffold_limits.kernel,scaffold_limits.max_atoms,scaffold_limits.max_neighborhoods,
+                  scaffold_limits.max_candidates,scaffold_limits.retain};
+                completed=workspace.begin_rs_local_scaffold_spr_experiment(names[0],carrier,scaffold_spec,native_plan.data(),native_plan.size(),
+                  {2,leaves-1},numbers[0],numbers[1],limits,allowances,spr_limits,handle,scaffolded,err);
+              }else completed=workspace.begin_rs_local_scaffold_experiment(names[0],carrier,scaffold_spec,native_plan.data(),native_plan.size(),
+                  {2,leaves-1},numbers[0],numbers[1],limits,allowances,scaffold_limits,handle,scaffolded,err);
               report=scaffolded.common;
               if(output){const auto& m=scaffolded.scaffold;const auto& n=m.scaffold;
-                if(fprintf(output,"rs_local_domain_scaffold_search %s scope=contracted_frozen_atoms stop_error=%s",names[0],
+                if(fprintf(output,"%s %s scope=contracted_frozen_atoms stop_error=%s",
+                    rooted_spr?"rs_local_domain_scaffold_spr_search":"rs_local_domain_scaffold_search",names[0],
                     conditional_error_name(n.stop_error.code))<0)written=-1;
                 const response_number fields[]{{"atoms",n.atoms},{"logical_leaves",n.logical_leaves},{"classes",n.classes},
                   {"neighborhoods",n.neighborhoods},{"candidates",n.candidates},{"accepted",n.accepted},{"retained",n.retained},
@@ -8608,6 +8616,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
                   {"plateau",n.plateau},{"completed",n.completed},{"cancelled",m.cancelled},
                   {"adopted",m.adopted},{"published",m.published}};
                 if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))written=-1;
+                if(rooted_spr){const auto& s=m.spr;
+                  const response_number spr_fields[]{{"cuts_attempted",s.cuts_attempted},{"cuts_completed",s.cuts_completed},
+                    {"pairs_available",s.pairs_available},{"pairs_completed",s.pairs_completed}};
+                  if(!response_numbers(output,spr_fields,sizeof(spr_fields)/sizeof(*spr_fields)))written=-1;}
               }
             }else completed=workspace.begin_rs_local_experiment_from_fold_preorder(names[0],carrier,plan.data(),plan.size(),
               {101,1300},numbers[0],numbers[1],limits,allowances,handle,report,err);
@@ -11557,6 +11569,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_local_refine_next(NAME,REV,NEIGHBORHOODS,WORK); continue the prepared numerical phase across a bounded quantum. rs_local_refine_publish(NAME,REV,WORK); stage the retained union once, freshly verify/adopt, then retire preparation. rs_local_refine_discard(NAME); retire private preparation while preserving spent costs. rs_local_refine_prepared_status(NAME); inspect live preparation and completed history. Query/checkpoint/domain mutation require closed preparation; numerical planes are process-local.\n"
         "rs_local_refine_next_cuts(NAME,REV,NEIGHBORHOODS,CUTS,WORK); continue the same prepared context with an additional soft quota of1..100000 complete all-pattern SPR cuts per call. A yielded cut cursor is process-local and grants no WORK/trial/RNG refill; interrupted partial cuts remain terminal.\n"
         "rs_local_domain_scaffold(NAME,SOURCE,\"SPEC\",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); explicit fresh owned scaffold domain. SPEC has envelope=N;atoms=N,N;required=N or empty;plan=M:N,O:N;atomcap>=2;neighborhoods=1..64;candidates=1..1000000;retain=1..8;work=1..600000000000. Actual atom count must fit atomcap, the proper envelope, checked storage sizes, providers and WORK/J; default64 is not a representation ceiling. All coordinates are native source node IDs. Complete frozen clades must exactly cover a proper envelope; no old protection, history or allowance is inferred. Retained full-pattern coherent NNI structures enter the new owned language; fresh whole checks alone authorize strict adoption.\n"
+        "rs_local_domain_scaffold_spr(NAME,SOURCE,\"SPEC\",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); distinct exact frozen-atom rooted SPR with the same explicit SPEC/limits. Complete-cut residual inside/fixed/free responses cover all patterns; protected atom groups rebind after accepted suppression/grafts. Root-edge, self/descendant, sibling/no-op guards remain exact. J admits each full cut; hard partial cuts are terminal and only earlier complete retained keys survive noncancelled resource stops. No warm/cursor restore, allowance refill or forced adoption.\n"
         "rs_part_bank_carrier(OUT,BANK); name an immutable alias of the exact current BANK carrier, including after restore.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"

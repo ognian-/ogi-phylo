@@ -3082,7 +3082,7 @@ class workspace {
       const detail::conditional_preorder_spec*,size_t,rs_chart_band,uint64_t primary,uint64_t seed,
       rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
       resident_rs_local_domain_report&,error&,const rs_scaffold_nni_spec* =nullptr,
-      const rs_scaffold_nni_limits* =nullptr,rs_local_scaffold_metrics* =nullptr) noexcept;
+      const rs_scaffold_nni_limits* =nullptr,rs_local_scaffold_metrics* =nullptr,bool rooted_spr=false) noexcept;
   bool prepare_rs_local_domain_source(rs_conditional_chart_builder_handle,rs_fold_handle,
       const rs_conditional_chart_builder*&,const rs_fold*&,uint64_t& primary_cut,buffer<uint64_t>& protected_cuts,
       memory_budget& query,rs_context_limits& kernel,uint64_t max_operation_work,uint64_t& work,bool& cancelled,error&) const noexcept;
@@ -3648,6 +3648,10 @@ class workspace {
       rs_scaffold_nni_spec,const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band,
       uint64_t primary,uint64_t seed,rs_locus_trajectory_limits,rs_local_domain_allowances,
       rs_scaffold_nni_limits,rs_local_domain_handle&,resident_rs_local_scaffold_report&,error&) noexcept;
+  bool begin_rs_local_scaffold_spr_experiment(const char* name,rs_fold_handle source,
+      rs_scaffold_spr_spec,const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band,
+      uint64_t primary,uint64_t seed,rs_locus_trajectory_limits,rs_local_domain_allowances,
+      rs_scaffold_spr_limits,rs_local_domain_handle&,resident_rs_local_scaffold_report&,error&) noexcept;
   bool inspect_rs_local_domain_policy(rs_local_domain_handle,rs_locus_trajectory_limits&,
       rs_local_experiment_geometry&,error&) const noexcept;
   bool lookup_rs_local_domain(const char*,rs_local_domain_handle&,error&) const noexcept;

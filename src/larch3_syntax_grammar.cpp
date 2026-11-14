@@ -1,4 +1,7 @@
 #include "larch3_grammar.hpp"
+#include <ckit/structural_group_index.hpp>
+#include <ogi/owned_object_array.hpp>
+#include <stdlib.h>
 
 namespace ogi_phylo::larch3::grammar_detail {
 namespace {
@@ -2344,6 +2347,7 @@ constexpr atom local_experiment_keyword{atom_kind::literal,{"rs_local_domain_exp
 constexpr atom local_large_experiment_keyword{atom_kind::literal,{"rs_local_domain_large_experiment",sizeof("rs_local_domain_large_experiment")-1}};
 constexpr atom local_fold_experiment_keyword{atom_kind::literal,{"rs_local_domain_large_experiment_from_fold",sizeof("rs_local_domain_large_experiment_from_fold")-1}};
 constexpr atom local_scaffold_experiment_keyword{atom_kind::literal,{"rs_local_domain_scaffold",sizeof("rs_local_domain_scaffold")-1}};
+constexpr atom local_scaffold_spr_experiment_keyword{atom_kind::literal,{"rs_local_domain_scaffold_spr",sizeof("rs_local_domain_scaffold_spr")-1}};
 constexpr atom local_experiment_shape[]{local_experiment_keyword,opening,
   {atom_kind::native_terminal,{},{},0,no_capture},comma,{atom_kind::native_terminal,{},{},2,no_capture},comma,
   {atom_kind::native_terminal,{},{},2,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
@@ -2368,18 +2372,27 @@ constexpr atom local_scaffold_experiment_shape[]{local_scaffold_experiment_keywo
   {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,
   {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
   {atom_kind::native_terminal,{},{},1,6},comma,{atom_kind::native_terminal,{},{},1,7},closing};
+constexpr atom local_scaffold_spr_experiment_shape[]{local_scaffold_spr_experiment_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,no_capture},comma,{atom_kind::native_terminal,{},{},0,no_capture},comma,
+  {atom_kind::native_terminal,{},{},2,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,
+  {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
+  {atom_kind::native_terminal,{},{},1,6},comma,{atom_kind::native_terminal,{},{},1,7},closing};
 constexpr production local_experiment_prefixes[]{{1,0,&local_experiment_keyword,1},{2,0,&local_large_experiment_keyword,1},
-  {3,0,&local_fold_experiment_keyword,1},{4,0,&local_scaffold_experiment_keyword,1}};
+  {3,0,&local_fold_experiment_keyword,1},{4,0,&local_scaffold_experiment_keyword,1},
+  {5,0,&local_scaffold_spr_experiment_keyword,1}};
 constexpr production local_experiment_productions[]{
   {1,uint64_t{1}<<(stats_kind-1),local_experiment_shape,sizeof(local_experiment_shape)/sizeof(*local_experiment_shape)},
   {2,uint64_t{1}<<(stats_kind-1),local_large_experiment_shape,sizeof(local_large_experiment_shape)/sizeof(*local_large_experiment_shape)},
   {3,uint64_t{1}<<(stats_kind-1),local_fold_experiment_shape,sizeof(local_fold_experiment_shape)/sizeof(*local_fold_experiment_shape)},
-  {4,uint64_t{1}<<(stats_kind-1),local_scaffold_experiment_shape,sizeof(local_scaffold_experiment_shape)/sizeof(*local_scaffold_experiment_shape)}};
-constexpr syntax_description local_experiment_keywords{local_experiment_prefixes,4,false};
+  {4,uint64_t{1}<<(stats_kind-1),local_scaffold_experiment_shape,sizeof(local_scaffold_experiment_shape)/sizeof(*local_scaffold_experiment_shape)},
+  {5,uint64_t{1}<<(stats_kind-1),local_scaffold_spr_experiment_shape,sizeof(local_scaffold_spr_experiment_shape)/sizeof(*local_scaffold_spr_experiment_shape)}};
+constexpr syntax_description local_experiment_keywords{local_experiment_prefixes,5,false};
 static_assert(8<=max_captures&&sizeof(local_experiment_shape)/sizeof(*local_experiment_shape)<=max_atoms);
 static_assert(sizeof(local_large_experiment_shape)/sizeof(*local_large_experiment_shape)<=max_atoms);
 static_assert(sizeof(local_fold_experiment_shape)/sizeof(*local_fold_experiment_shape)<=max_atoms);
 static_assert(sizeof(local_scaffold_experiment_shape)/sizeof(*local_scaffold_experiment_shape)<=max_atoms);
+static_assert(sizeof(local_scaffold_spr_experiment_shape)/sizeof(*local_scaffold_spr_experiment_shape)<=max_atoms);
 bool local_experiment_role(void const* opaque,uint16_t terminal,token_stream const& stream,size_t ordinal) noexcept {
   if(terminal<2)return argument_role(opaque,terminal,stream,ordinal);
   const auto& in=*static_cast<const argument_input*>(opaque);
@@ -2638,7 +2651,7 @@ local_domain_policy local_domain_command_policy(object_query q) noexcept {
   if(const auto* operation=local_continued_operation(q))return operation->policy;
   if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
     return local_refinement_operations[size_t(q)-size_t(object_query::rs_local_domain_fork)].policy;
-  if(q==object_query::rs_local_domain_large_experiment_from_fold||q==object_query::rs_local_domain_scaffold)return {2,7,1};
+  if(q==object_query::rs_local_domain_large_experiment_from_fold||local_scaffold_query(q))return {2,7,1};
   if(local_experiment_query(q))return {1,7,2};
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].policy:local_domain_policy{};
 }
@@ -2650,6 +2663,7 @@ const char* local_domain_command_name(object_query q) noexcept {
   if(q==object_query::rs_local_domain_large_experiment)return "rs_local_domain_large_experiment";
   if(q==object_query::rs_local_domain_large_experiment_from_fold)return "rs_local_domain_large_experiment_from_fold";
   if(q==object_query::rs_local_domain_scaffold)return "rs_local_domain_scaffold";
+  if(q==object_query::rs_local_domain_scaffold_spr)return "rs_local_domain_scaffold_spr";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].name:"invalid_local_domain_command";
 }
 const char* local_domain_command_signature(object_query q) noexcept {
@@ -2660,6 +2674,7 @@ const char* local_domain_command_signature(object_query q) noexcept {
   if(q==object_query::rs_local_domain_large_experiment)return "expected rs_local_domain_large_experiment(NAME, \"PB\", \"PLAN\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
   if(q==object_query::rs_local_domain_large_experiment_from_fold)return "expected rs_local_domain_large_experiment_from_fold(NAME, SOURCE, \"PLAN\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
   if(q==object_query::rs_local_domain_scaffold)return "expected rs_local_domain_scaffold(NAME, SOURCE, \"SPEC\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
+  if(q==object_query::rs_local_domain_scaffold_spr)return "expected rs_local_domain_scaffold_spr(NAME, SOURCE, \"SPEC\", PRIMARY, SEED, LOCI, W_LIMIT, P_LIMIT, W_SPENT, P_SPENT)";
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].signature:"invalid local domain command";
 }
 ckit::grammar::status recognize_local_domain_command(ckit::context& context,size_t begin,size_t end,
@@ -2700,10 +2715,10 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
   prefixes={};
   const auto experiment_status=match(local_experiment_keywords,words,0,count,prefixes);
   if(experiment_status==status::matched){
-    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>4)return status::invalid;
+    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>5)return status::invalid;
     const auto which=size_t(prefixes.matches[0].id-1);
     const bool from_fold=which>=2;
-    out={};out.query=which==3?object_query::rs_local_domain_scaffold:from_fold?object_query::rs_local_domain_large_experiment_from_fold:
+    out={};out.query=which==4?object_query::rs_local_domain_scaffold_spr:which==3?object_query::rs_local_domain_scaffold:from_fold?object_query::rs_local_domain_large_experiment_from_fold:
       which?object_query::rs_local_domain_large_experiment:object_query::rs_local_domain_experiment;out.problem=context.subject().source;
     original_arguments arguments{};
     const auto composed=compose_original_arguments(context,begin,end,{},arguments,10);
@@ -2837,40 +2852,53 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
   if (opening_at == end) return status::native_error;
   const auto owner = context.subject().handle;
   const auto group_count = context.owner().grammarlet_count(owner);
-  const auto group_at = [&](size_t token) noexcept {
-    for (size_t i = 0; i < group_count; ++i) {
-      const auto group = context.owner().grammarlet(owner,i);
-      if (group.kind == ckit::grammarlet_kind::parentheses && group.first_token == token) return group;
-    }
-    return ckit::grammarlet_view{};
-  };
-  const auto parenthesis_parent = [&](ckit::grammarlet_handle parent) noexcept {
-    while (parent) {
-      const auto group = context.owner().grammarlet(owner,parent.index);
-      if (group.kind == ckit::grammarlet_kind::parentheses) return parent;
-      parent = group.parent;
-    }
-    return ckit::grammarlet_handle{};
-  };
-  const auto wrapper = group_at(opening_at);
-  if (!wrapper.handle || !wrapper.closed || !wrapper.parent)
+  if(!group_count||group_count>__UINT32_MAX__||group_count-1>context.token_count())
     return status::native_error;
-  if (expected_parent ? !(wrapper.parent == expected_parent)
-      : context.owner().grammarlet(owner,wrapper.parent.index).kind != ckit::grammarlet_kind::region)
+  // Bounded transient parser metadata, not a scientific workspace allocation.
+  // Owned arrays supply contiguous live entries; raw graph storage is read
+  // solely through its checked descriptor API and has no data() assumption.
+  ogi::owned_object_array<ckit::structural_group_index_entry> group_scratch;
+  const ogi::byte_callback_allocator provider{nullptr,
+    [](void*,size_t bytes) noexcept -> void* {return malloc(bytes);},
+    [](void*,void* bytes) noexcept {free(bytes);}};
+  if(!group_scratch.try_allocate(group_count,provider))return status::exhausted;
+  for(size_t i=0;i<group_count;++i)if(!group_scratch.try_emplace_back())return status::exhausted;
+  struct raw_groups {ckit::graph const* graph;ckit::region_handle owner;};
+  const raw_groups source{&context.owner(),owner};
+  const auto read_group=[](void const* opaque,size_t ordinal,
+      ckit::structural_group_descriptor& out) noexcept {
+    const auto& source=*static_cast<raw_groups const*>(opaque);
+    const auto group=source.graph->grammarlet(source.owner,ordinal);
+    if(!group.handle||group.handle.owner!=source.owner||group.handle.index!=ordinal||
+       (group.parent&&group.parent.owner!=source.owner))return false;
+    out={group.first_token,group.token_count,
+      group.parent?group.parent.index:ckit::no_structural_group,group.kind,group.closed};
+    return true;
+  };
+  ckit::structural_group_index groups;
+  if(ckit::build_structural_group_index(context.token_count(),
+       {&source,group_count,read_group},group_scratch.data(),group_scratch.size(),groups)
+       !=ckit::group_index_status::ready)return status::native_error;
+  const auto wrapper_id=groups.opening(opening_at,ckit::grammarlet_kind::parentheses);
+  const auto* wrapper=groups.group(wrapper_id);
+  if (!wrapper || !wrapper->closed || wrapper->parent==ckit::no_structural_group)
     return status::native_error;
-  if (wrapper.first_token+wrapper.token_count != end) {
-    if (wrapper.first_token+wrapper.token_count > end ||
+  if (expected_parent ? !(expected_parent.owner==owner&&wrapper->parent==expected_parent.index)
+      : groups.group(wrapper->parent)->kind != ckit::grammarlet_kind::region)
+    return status::native_error;
+  if (wrapper->first_token+wrapper->token_count != end) {
+    if (wrapper->first_token+wrapper->token_count > end ||
         !boundary_token(nullptr,2,{&context,context.token_count(),raw_argument_token},end-1))
       return status::native_error;
     // A sibling suffix is NEVER accepted: the SAME traversal below encounters
     // this wrapper's depth-zero close. Earlier empty/cap failures keep their
     // original priority; no separate error walker or fabricated wrapper exists.
   }
-  original_arguments prepared{}; prepared.wrapper = wrapper.handle;
+  original_arguments prepared{}; prepared.wrapper = {owner,wrapper_id};
   const token_stream stream{&context,context.token_count(),raw_argument_token};
   const auto closing_at = end-1;
   size_t first = opening_at+1, depth{};
-  auto current = wrapper.handle;
+  auto current = wrapper_id;
   const auto append = [&](size_t last) noexcept {
     const auto start = meaningful(first,last);
     while (last > start && context.token_at(last-1).kind == ckit::token_kind::newline) --last;
@@ -2885,15 +2913,16 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
     switch (argument_boundary_semantics(component,depth != 0)) {
       case argument_action::keep: break;
       case argument_action::enter: {
-        const auto group = group_at(cursor);
-        if (!group.handle || !group.closed || group.first_token+group.token_count > closing_at ||
-            !(parenthesis_parent(group.parent) == current)) return status::native_error;
-        current = group.handle; ++depth; break;
+        const auto id=groups.opening(cursor,ckit::grammarlet_kind::parentheses);
+        const auto* group=groups.group(id);
+        if (!group || !group->closed || group->first_token+group->token_count > closing_at ||
+            groups.ancestor(id,ckit::grammarlet_kind::parentheses)!=current) return status::native_error;
+        current = id; ++depth; break;
       }
       case argument_action::leave: {
-        const auto group = context.owner().grammarlet(owner,current.index);
-        if (group.first_token+group.token_count != cursor+1) return status::native_error;
-        current = parenthesis_parent(group.parent); --depth; break;
+        const auto* group=groups.group(current);
+        if (!group || group->first_token+group->token_count != cursor+1) return status::native_error;
+        current = groups.ancestor(current,ckit::grammarlet_kind::parentheses); --depth; break;
       }
       case argument_action::separate:
         if (!append(cursor)) return status::native_error;
@@ -2903,7 +2932,7 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
         output.problem = context.token_at(cursor).source; return status::native_error;
     }
   }
-  if (depth || !(current == wrapper.handle)) return status::native_error;
+  if (depth || current != wrapper_id) return status::native_error;
   if (meaningful(first,closing_at) != closing_at && !append(closing_at)) return status::native_error;
   // A separator followed only by whitespace is not an empty argument list.
   if (prepared.count && meaningful(first,closing_at) == closing_at) return status::native_error;
@@ -4382,6 +4411,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_local_domain_large_experiment:
     case object_query::rs_local_domain_large_experiment_from_fold:
     case object_query::rs_local_domain_scaffold:
+    case object_query::rs_local_domain_scaffold_spr:
     case object_query::rs_local_domain_fork:
     case object_query::rs_local_domain_refine:
     case object_query::rs_local_domain_refine_status:

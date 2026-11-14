@@ -13,7 +13,22 @@ bool rs_local_domain::initialize_scaffold_experiment(const rs_fold& source,rs_sc
     const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary,uint64_t seed,
     rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
     const load_options& output,rs_scaffold_nni_limits requested,rs_local_scaffold_metrics& report,error& err) noexcept {
-  report={};err={};report.domain.allowances=allowances;
+  return initialize_scaffold_selected(source,spec,plan,plan_count,band,primary,seed,policy,allowances,budgets,
+    output,requested,report,err,false);
+}
+bool rs_local_domain::initialize_scaffold_spr_experiment(const rs_fold& source,rs_scaffold_nni_spec spec,
+    const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary,uint64_t seed,
+    rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
+    const load_options& output,rs_scaffold_spr_limits requested,rs_local_scaffold_metrics& report,error& err) noexcept {
+  const rs_scaffold_nni_limits shared{requested.kernel,requested.max_atoms,requested.max_neighborhoods,requested.max_candidates,requested.retain};
+  return initialize_scaffold_selected(source,spec,plan,plan_count,band,primary,seed,policy,allowances,budgets,
+    output,shared,report,err,true);
+}
+bool rs_local_domain::initialize_scaffold_selected(const rs_fold& source,rs_scaffold_nni_spec spec,
+    const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,uint64_t primary,uint64_t seed,
+    rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,rs_local_domain_budgets budgets,
+    const load_options& output,rs_scaffold_nni_limits requested,rs_local_scaffold_metrics& report,error& err,bool rooted_spr) noexcept {
+  report={};err={};report.domain.allowances=allowances;report.rooted_spr=rooted_spr;
   if(data_||policy.experiment!=rs_locus_experiment_kind::scaffold||!source.usable()||source.root()==local::none||
      !rs_local_domain_access::valid_budgets(budgets,output,err))
     return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"scaffold needs a fresh explicit domain");
@@ -73,8 +88,16 @@ bool rs_local_domain::initialize_scaffold_experiment(const rs_fold& source,rs_sc
       return fail(err,errc::resource_limit,reserve,"scaffold needs preparation/publication headroom");
     numerical.kernel.work.max_work-=reserve;
     numerical.max_candidates=minimum(numerical.max_candidates,local::experiment_joint_ceiling(policy));
-    rs_scaffold_nni engine;
-    const bool searched=engine.initialize(source,spec,{budgets.local_owner,budgets.context,budgets.scratch},numerical,report.scaffold,err);
+    rs_scaffold_nni engine;rs_scaffold_spr spr_engine;bool searched{};
+    if(rooted_spr){
+      const rs_scaffold_spr_limits selected{numerical.kernel,numerical.max_atoms,numerical.max_neighborhoods,numerical.max_candidates,numerical.retain};
+      rs_scaffold_spr_metrics metrics{};
+      searched=spr_engine.initialize(source,spec,{budgets.local_owner,budgets.context,budgets.scratch},selected,metrics,err);
+      report.scaffold=metrics.search;report.spr=metrics.spr;
+    }else searched=engine.initialize(source,spec,{budgets.local_owner,budgets.context,budgets.scratch},numerical,report.scaffold,err);
+    const auto endpoint=[&](uint64_t index,rs_scaffold_nni_endpoint& view) noexcept {
+      return rooted_spr?spr_engine.endpoint(index,view,err):engine.endpoint(index,view,err);
+    };
     report.cancelled=report.scaffold.cancelled;
     if(!consume(report.scaffold.work)||!searched)return false;
     const bool initialized=initialize_experiment_selected(source,plan,plan_count,band,primary,
@@ -90,7 +113,7 @@ bool rs_local_domain::initialize_scaffold_experiment(const rs_fold& source,rs_sc
     if(!initialized)return false;
     auto& s=*data_;uint64_t best=local::none,best_total=s.verification.score;
     for(uint64_t i=0;i<report.scaffold.retained;++i){
-      rs_scaffold_nni_endpoint view{};if(!engine.endpoint(i,view,err))return false;
+      rs_scaffold_nni_endpoint view{};if(!endpoint(i,view))return false;
       if(view.total<best_total){best=i;best_total=view.total;}
       local::endpoint endpoint{*budgets.controller};uint64_t cost{};bool cancelled{};
       const bool assigned=endpoint.assign({view.words,view.word_count},{view.members,view.member_count},view.total,view.ua,
@@ -114,7 +137,7 @@ bool rs_local_domain::initialize_scaffold_experiment(const rs_fold& source,rs_sc
       }
     }
     if(best!=local::none){
-      rs_scaffold_nni_endpoint view{};if(!engine.endpoint(best,view,err))return false;
+      rs_scaffold_nni_endpoint view{};if(!endpoint(best,view))return false;
       local::endpoint endpoint{*budgets.controller};uint64_t cost{};bool cancelled{};
       const bool assigned=endpoint.assign({view.words,view.word_count},{view.members,view.member_count},view.total,view.ua,
         remaining(),cost,cancelled,err);

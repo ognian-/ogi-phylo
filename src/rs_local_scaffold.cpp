@@ -1,6 +1,8 @@
 #include "rs_local_scaffold_internal.hpp"
 #include "rs_local_scaffold_retention_internal.hpp"
 #include "rs_local_scaffold_binding_internal.hpp"
+#include "rs_local_scaffold_spr_internal.hpp"
+#include <ogi_phylo/rs_local_scaffold_spr.hpp>
 #include "rs_locus_trajectory_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 
@@ -10,6 +12,7 @@ namespace local=rs_local_scaffold_detail;
 using rs_context_detail::cost_row;
 using rs_context_detail::meter;
 using rs_context_detail::sum_cost;
+using local::attached;using local::joined;using local::weighted;
 constexpr auto none=local::none;
 bool add(uint64_t& value,uint64_t delta,error& err) noexcept {
   return checked_add(value,delta,value)||fail(err,errc::overflow,delta,"scaffold NNI counter overflows");
@@ -17,29 +20,6 @@ bool add(uint64_t& value,uint64_t delta,error& err) noexcept {
 template<class T> bool put(buffer<T>& out,const T& value,memory_budget& memory,meter& work) noexcept {
   if(!work.take()||!out.push(value,work.err))return false;
   memory.note_copy(sizeof(T));return true;
-}
-bool attached(const cost_row& row,unsigned state,uint64_t& result,meter& work) noexcept {
-  result=none;
-  for(unsigned from=0;from<4;++from){uint64_t cost{};
-    if(!work.take()||!sum_cost(row.cost[from],uint64_t(from!=state),cost,work.err))return false;
-    if(cost<result)result=cost;
-  }
-  return true;
-}
-bool joined(const cost_row& a,const cost_row& b,cost_row& out,meter& work) noexcept {
-  for(unsigned state=0;state<4;++state){uint64_t x{},y{};
-    if(!attached(a,state,x,work)||!attached(b,state,y,work)||!sum_cost(x,y,out.cost[state],work.err))return false;
-  }
-  return true;
-}
-bool weighted(uint64_t fixed,uint64_t open,uint64_t baseline,uint64_t weight,local::score& out,meter& work) noexcept {
-  if(fixed==none||open==none||open>fixed||fixed-open>1)
-    return fail(work.err,errc::invalid_graph,0,"scaffold fixed/free closure differs");
-  uint64_t total{},ua{},raw{};
-  if(!work.take(2)||!checked_add(fixed,baseline,raw)||!checked_mul(raw,weight,total)||
-     !checked_mul(fixed-open,weight,ua)||!checked_add(out.total,total,total)||!checked_add(out.ua,ua,ua))
-    return work.err.code!=errc::none?false:fail(work.err,errc::overflow,0,"scaffold weighted objective overflows");
-  out={total,ua};return true;
 }
 struct phase {
   uint64_t& total;uint64_t& bucket;uint64_t before;
@@ -51,26 +31,27 @@ struct phase {
 struct rs_scaffold_nni::state {
   rs_scaffold_nni_budgets budgets;rs_scaffold_nni_limits limits;
   rs_scaffold_nni_metrics progress{};
+  rs_scaffold_spr_counters spr_progress{};
   rs_fold source;
   rs_context context;
   rs_local_endpoint_detail::context_profile profile;
   buffer<local::node> current;
-  buffer<uint64_t> atoms,atom_nodes,atom_minimum,atom_offsets,atom_words,members;
+  buffer<uint64_t> atoms,atom_nodes,atom_minimum,atom_offsets,atom_words,members,required_groups;
   local::source_binding binding;
   buffer<uint8_t> protected_nodes;
   buffer<local::atom_response> rows;
   rs_local_contributor_detail::endpoint retained[8];
   buffer<uint64_t> retained_shapes[8];
-  uint64_t count{},envelope{};bool ready{};
-  state(rs_scaffold_nni_budgets b,rs_scaffold_nni_limits l) noexcept
+  uint64_t count{},envelope{},group_count{},group_words{};bool ready{},rooted_spr{};
+  state(rs_scaffold_nni_budgets b,rs_scaffold_nni_limits l,bool spr) noexcept
     :budgets{b},limits{l},profile{*b.responses},current{*b.owner},atoms{*b.owner},atom_nodes{*b.owner},
-     atom_minimum{*b.owner},atom_offsets{*b.owner},atom_words{*b.owner},members{*b.owner},binding{*b.owner},protected_nodes{*b.owner},
+     atom_minimum{*b.owner},atom_offsets{*b.owner},atom_words{*b.owner},members{*b.owner},required_groups{*b.owner},binding{*b.owner},protected_nodes{*b.owner},
      rows{*b.responses},retained{rs_local_contributor_detail::endpoint{*b.owner},rs_local_contributor_detail::endpoint{*b.owner},
        rs_local_contributor_detail::endpoint{*b.owner},rs_local_contributor_detail::endpoint{*b.owner},
        rs_local_contributor_detail::endpoint{*b.owner},rs_local_contributor_detail::endpoint{*b.owner},
        rs_local_contributor_detail::endpoint{*b.owner},rs_local_contributor_detail::endpoint{*b.owner}},
      retained_shapes{buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},
-       buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner}}{}
+       buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner}},rooted_spr{spr}{}
   rs_context_limits remaining() const noexcept {
     auto out=limits.kernel;out.work.max_work=progress.work<=out.work.max_work?out.work.max_work-progress.work:0;return out;
   }
@@ -83,10 +64,11 @@ struct rs_scaffold_nni::state {
   bool key(const buffer<local::node>& tree,buffer<uint64_t>& words,meter& work,bool expanded=true) noexcept;
   bool compact_key(const buffer<local::node>&,buffer<uint64_t>&,meter&) noexcept;
   bool retain(const buffer<local::node>& tree,local::score value,meter& work) noexcept;
-  bool publish(const local::descriptor_bank&,ogi::span<const local::edge>,meter&) noexcept;
+  bool publish(const local::descriptor_bank&,ogi::span<const local::edge>,meter&,bool spr=false) noexcept;
   bool prepare(rs_scaffold_nni_spec,error&) noexcept;
   bool evaluate(ogi::span<const local::edge>,buffer<local::score>&,local::score&,bool&,error&) noexcept;
   bool search(error&) noexcept;
+  bool search_spr(error&,const rs_scaffold_spr_observer*) noexcept;
 };
 
 bool rs_scaffold_nni::state::order(const buffer<local::node>& tree,buffer<uint64_t>& post,
@@ -284,6 +266,13 @@ bool rs_scaffold_nni::state::prepare(rs_scaffold_nni_spec spec,error& err) noexc
   // refused, preserving their clades through subsequent intact branch moves.
   buffer<uint64_t> post{*budgets.scratch,true},mins{*budgets.scratch,true};
   if(!order(current,post,mins,work))return false;
+  if(rooted_spr){
+    group_words=(atoms.size()-1)/64+1;
+    if(!local::capture_spr_groups({current.data(),current.size()},{protected_nodes.data(),protected_nodes.size()},
+        atoms.size(),required_groups,group_count,*budgets.owner,*budgets.scratch,work))return false;
+    if(!work.take())return false;
+    protected_nodes.clear();budgets.owner->note_copy(sizeof(size_t));
+  }
   rs_context_metrics contextual{};
   const bool context_ready=profile.initialize(context,source,envelope,*budgets.responses,*budgets.scratch,remaining(),contextual,err);
   progress.cancelled|=contextual.cancelled;
@@ -434,7 +423,7 @@ bool nni_swap(buffer<local::node>& tree,local::edge edge,ogi::span<const uint8_t
 }
 }
 bool rs_scaffold_nni::state::publish(const local::descriptor_bank& bank,ogi::span<const local::edge> edges,
-    meter& work) noexcept {
+    meter& work,bool spr) noexcept {
   if(!bank.count||bank.count>limits.retain)return fail(work.err,errc::invalid_graph,bank.count,"scaffold selected descriptor bank is invalid");
   bool unchanged=bank.count==count;
   for(uint64_t i=0;i<bank.count;++i){if(!work.take())return false;if(bank.rows[size_t(i)].existing!=i)unchanged=false;}
@@ -450,14 +439,23 @@ bool rs_scaffold_nni::state::publish(const local::descriptor_bank& bank,ogi::spa
     if(!work.take()||!shapes[i].reserve(row.key.size(),work.err))return false;
     for(const auto word:row.key)if(!put(shapes[i],word,*budgets.owner,work))return false;
     if(row.existing!=none){
-      if(row.existing>=count||row.candidate!=none||used[row.existing])
+      if(row.existing>=count||row.candidate!=none||row.target!=none||used[row.existing])
         return fail(work.err,errc::invalid_graph,i,"scaffold descriptor repeats or escapes an existing endpoint");
       used[row.existing]=true;continue;
     }
-    if(row.candidate>=edges.size())return fail(work.err,errc::invalid_graph,i,"scaffold descriptor candidate is unavailable");
-    candidate.clear();if(!work.take()||!candidate.reserve(current.size(),work.err))return false;
-    for(const auto& node:current)if(!put(candidate,node,*budgets.scratch,work))return false;
-    if(!nni_swap(candidate,edges[size_t(row.candidate)],{protected_nodes.data(),protected_nodes.size()},*budgets.scratch,work))return false;
+    candidate.clear();
+    if(spr){
+      if(!local::spr_candidate({current.data(),current.size()},{row.candidate,row.target},
+          {atom_minimum.data(),atom_minimum.size()},candidate,*budgets.scratch,work))return false;
+      local::spr_geometry checked{*budgets.scratch};
+      if(!checked.initialize({candidate.data(),candidate.size()},atoms.size(),{required_groups.data(),required_groups.size()},
+          group_count,group_words,work))return false;
+    }else{
+      if(row.candidate>=edges.size()||row.target!=none)return fail(work.err,errc::invalid_graph,i,"scaffold descriptor candidate is unavailable");
+      if(!work.take()||!candidate.reserve(current.size(),work.err))return false;
+      for(const auto& node:current)if(!put(candidate,node,*budgets.scratch,work))return false;
+      if(!nni_swap(candidate,edges[size_t(row.candidate)],{protected_nodes.data(),protected_nodes.size()},*budgets.scratch,work))return false;
+    }
     buffer<uint64_t> actual{*budgets.scratch,true},words{*budgets.scratch,true};
     if(!compact_key(candidate,actual,work)||actual.size()!=row.key.size())
       return work.err.code!=errc::none?false:fail(work.err,errc::invalid_graph,i,"scaffold descriptor geometry changed before expansion");
@@ -545,6 +543,113 @@ bool rs_scaffold_nni::state::search(error& err) noexcept {
   return fail(err,errc::resource_limit,progress.neighborhoods,"scaffold configured neighborhood bound reached");
 }
 
+bool rs_scaffold_nni::state::search_spr(error& err,const rs_scaffold_spr_observer* observer) noexcept {
+  phase measured{progress.work,progress.search_work};meter work{limits.kernel,progress.work,progress.cancelled,err};
+  struct observation_scope {
+    state& owner;const rs_scaffold_spr_observer* observer{};ogi::span<const uint64_t> basis{};
+    static bool emit(void* opaque,uint64_t cut,uint64_t target,local::score value,meter& work) noexcept {
+      auto& self=*static_cast<observation_scope*>(opaque);auto& report=self.owner.spr_progress;
+      if(report.observations_emitted==self.observer->max_records){
+        if(!report.observation_saturated){report.observation_saturated=true;self.owner.budgets.owner->note_copy(sizeof(bool));}
+        return true;
+      }
+      const auto before=work.work;if(!work.take(10))return false;
+      const rs_scaffold_spr_pair_observation record{self.owner.progress.neighborhoods,cut,target,value.total,value.ua,
+        self.basis.data,self.basis.size()};
+      self.owner.budgets.scratch->note_copy(sizeof(record));
+      self.observer->completed_pair(self.observer->context,record);
+      ++report.observations_emitted;
+      return add(report.observation_work,work.work-before,work.err);
+    }
+  } observations{*this,observer,{}};
+  local::spr_pair_sink sink{&observations,observation_scope::emit};
+  if(observer){if(!work.take()||!add(spr_progress.observation_work,1,err))return false;}
+  const auto adopt_geometry=[&](const buffer<local::node>& staged) noexcept {
+    if(staged.size()!=current.size())return fail(err,errc::invalid_graph,0,"SPR canonical topology changes atom geometry");
+    if(!work.take(current.size()))return false;
+    for(size_t i=0;i<current.size();++i)current[i]=staged[i];
+    budgets.owner->note_copy(current.size()*sizeof(local::node));return true;
+  };
+  {buffer<local::node> canonical{*budgets.scratch,true};
+    if(!local::spr_candidate({current.data(),current.size()},{},{atom_minimum.data(),atom_minimum.size()},canonical,*budgets.scratch,work)||
+       !adopt_geometry(canonical))return false;}
+  for(uint64_t attempt=0;attempt<limits.max_neighborhoods;++attempt){
+    local::spr_geometry geometry{*budgets.scratch};
+    if(!geometry.initialize({current.data(),current.size()},atoms.size(),{required_groups.data(),required_groups.size()},
+        group_count,group_words,work)||!work.take())return false;
+    ++progress.neighborhoods;
+    buffer<uint64_t> observation_basis{*budgets.scratch,true};
+    struct clear_basis {observation_scope& source;~clear_basis(){source.basis={};}} basis_lifetime{observations};
+    if(observer&&spr_progress.observations_emitted<observer->max_records){const auto before=work.work;
+      if(!compact_key(current,observation_basis,work)){
+        (void)add(spr_progress.observation_work,work.work-before,err);return false;}
+      observations.basis={observation_basis.data(),observation_basis.size()};
+      if(!add(spr_progress.observation_work,work.work-before,err))return false;
+    }
+    const local::score expected{retained[0].contextual_total,retained[0].contextual_ua};
+    uint64_t best=expected.total,chosen_ua{};local::spr_pair chosen{};bool identity_pending=true;
+    for(const auto cut:geometry.order){
+      if(!cut)continue;
+      buffer<uint64_t> targets{*budgets.scratch,true};
+      if(!work.take()||!targets.reserve(current.size(),err))return false;
+      for(const auto target:geometry.order){if(!work.take())return false;
+        if(!geometry.legal(cut,target))continue;
+        if(!put(targets,target,*budgets.scratch,work)||!work.take()||!add(spr_progress.pairs_available,1,err))return false;}
+      if(targets.empty())continue;
+      uint64_t required{};
+      if(!checked_add(targets.size(),uint64_t(identity_pending),required))return fail(err,errc::overflow,cut,"SPR complete-cut objective extent overflows");
+      if(progress.candidates>limits.max_candidates||required>limits.max_candidates-progress.candidates)
+        return fail(err,errc::resource_limit,progress.candidates,"SPR cannot admit the next complete cut within actual J");
+      if(!work.take(2)||!add(spr_progress.cuts_attempted,1,err))return false;
+      buffer<local::score> totals{*budgets.scratch,true};local::score identity{};local::spr_cut_metrics numerical{};
+      const bool scored=local::evaluate_spr_cut(source,context,profile,{current.data(),current.size()},geometry,
+        {rows.data(),rows.size()},progress.classes,cut,{targets.data(),targets.size()},identity_pending,
+        totals,identity,numerical,*budgets.scratch,work,observer?&sink:nullptr);
+      // Completed objective prefixes survive every later stop/store. No partial
+      // cut is retained or resumed, and identity is counted only once here.
+      if(!add(progress.candidates,numerical.completed_objectives,err)||
+         !add(spr_progress.pairs_completed,numerical.completed_pairs,err)||!scored)return false;
+      if(numerical.completed_pairs!=targets.size()||numerical.completed_objectives!=required||totals.size()!=targets.size())
+        return fail(err,errc::invalid_graph,cut,"SPR complete-cut numerical counters differ");
+      if(identity_pending&&(identity.total!=expected.total||identity.ua!=expected.ua))
+        return fail(err,errc::invalid_graph,cut,"SPR identity differs from its exact current boundary");
+      identity_pending=false;
+      if(!add(spr_progress.cuts_completed,1,err))return false;
+      local::descriptor_bank selected{*budgets.scratch,limits.retain};
+      for(uint64_t i=0;i<count;++i)
+        if(!selected.existing({retained_shapes[i].data(),retained_shapes[i].size()},
+            {retained[i].contextual_total,retained[i].contextual_ua},i,work))return false;
+      for(size_t i=0;i<targets.size();++i){const auto value=totals[i];
+        if(value.total<best){best=value.total;chosen={cut,targets[i]};chosen_ua=value.ua;}
+        if(value.total>expected.total||!selected.wants(value))continue;
+        buffer<local::node> candidate{*budgets.scratch,true};buffer<uint64_t> shape{*budgets.scratch,true};
+        if(!local::spr_candidate({current.data(),current.size()},{cut,targets[i]},
+            {atom_minimum.data(),atom_minimum.size()},candidate,*budgets.scratch,work)||
+           !work.take(2)||!compact_key(candidate,shape,work)||!add(progress.descriptor_candidates,1,err))return false;
+        bool duplicate{};const bool kept=selected.consider({shape.data(),shape.size()},value,cut,duplicate,work,targets[i]);
+        if(duplicate&&!add(progress.descriptor_duplicates,1,err))return false;
+        if(!kept)return false;
+      }
+      if(!publish(selected,{},work,true))return false;
+    }
+    if(chosen.cut==none){progress.completed=progress.plateau=true;return true;}
+    if(progress.candidates==limits.max_candidates)
+      return fail(err,errc::resource_limit,progress.candidates,"SPR accepted identity has no objective allowance");
+    buffer<local::node> accepted{*budgets.scratch,true};
+    if(!local::spr_candidate({current.data(),current.size()},chosen,{atom_minimum.data(),atom_minimum.size()},
+        accepted,*budgets.scratch,work)||!adopt_geometry(accepted))return false;
+    local::spr_geometry rebound{*budgets.scratch};
+    if(!rebound.initialize({current.data(),current.size()},atoms.size(),{required_groups.data(),required_groups.size()},
+        group_count,group_words,work))return false;
+    buffer<local::score> unused{*budgets.scratch,true};local::score verified{};bool complete{};
+    if(!evaluate({},unused,verified,complete,err)||!complete)return false;
+    if(verified.total!=best||verified.ua!=chosen_ua)
+      return fail(err,errc::invalid_graph,chosen.cut,"SPR accepted identity differs from its complete candidate");
+    ++progress.accepted;
+  }
+  return fail(err,errc::resource_limit,progress.neighborhoods,"SPR configured neighborhood bound reached");
+}
+
 rs_scaffold_nni::~rs_scaffold_nni(){reset();}
 void rs_scaffold_nni::reset() noexcept {
   if(data_){auto* old=data_;data_=nullptr;old->~state();memory_->deallocate(old);}
@@ -552,7 +657,16 @@ void rs_scaffold_nni::reset() noexcept {
 }
 bool rs_scaffold_nni::initialize(const rs_fold& source,rs_scaffold_nni_spec spec,rs_scaffold_nni_budgets budgets,
     rs_scaffold_nni_limits limits,rs_scaffold_nni_metrics& report,error& err) noexcept {
+  return initialize_selected(source,spec,budgets,limits,false,report,nullptr,err);
+}
+bool rs_scaffold_nni::initialize_selected(const rs_fold& source,rs_scaffold_nni_spec spec,rs_scaffold_nni_budgets budgets,
+    rs_scaffold_nni_limits limits,bool rooted_spr,rs_scaffold_nni_metrics& report,rs_scaffold_spr_counters* spr_report,error& err,
+    const rs_scaffold_spr_observer* observer) noexcept {
+  if(spr_report)*spr_report={};
   report={};err={};if(attempted_)return fail(err,errc::invalid_graph,0,"scaffold NNI owner initialized twice");attempted_=true;
+  const bool observed=observer&&(observer->context||observer->completed_pair||observer->max_records);
+  if(observed&&(!rooted_spr||!observer->completed_pair||!observer->max_records||observer->max_records>limits.max_candidates))
+    return fail(err,errc::invalid_graph,0,"SPR observation needs a bounded no-return callback");
   if(!source.usable()||source.root()==none||!spec.atoms||spec.atom_count<2||
      (spec.required_count&&!spec.required)||spec.required_count>source.node_count()||limits.max_atoms<2||spec.atom_count>limits.max_atoms||
      !limits.max_neighborhoods||limits.max_neighborhoods>64||!limits.max_candidates||limits.max_candidates>1000000||
@@ -573,7 +687,7 @@ bool rs_scaffold_nni::initialize(const rs_fold& source,rs_scaffold_nni_spec spec
     for(unsigned j=0;j<i;++j)if(providers[i]==providers[j])return fail(err,errc::invalid_graph,i,"scaffold providers must be distinct");}
   uint64_t before[3]{};for(unsigned i=0;i<3;++i)before[i]=providers[i]->tracked_copy_bytes();
   memory_=budgets.owner;auto* raw=memory_->allocate(sizeof(state),err);if(!raw){memory_=nullptr;return false;}
-  data_=::new(raw) state{budgets,limits};auto& s=*data_;
+  data_=::new(raw) state{budgets,limits,rooted_spr};auto& s=*data_;
   meter work{limits.kernel,s.progress.work,s.progress.cancelled,err};
   bool done=[&]() noexcept {
     if(!work.take(2)||!s.source.share_from(source,err))return false;
@@ -583,7 +697,7 @@ bool rs_scaffold_nni::initialize(const rs_fold& source,rs_scaffold_nni_spec spec
     for(const auto& row:backing)for(const auto* provider:providers){if(!work.take())return false;
       if(row.provider==provider)return fail(err,errc::invalid_graph,0,"scaffold provider aliases source backing");}
     if(!s.prepare(spec,err))return false;
-    return s.search(err);
+    return rooted_spr?s.search_spr(err,observed?observer:nullptr):s.search(err);
   }();
   // Even terminal/no-eligible-edge paths cross the invocation's final
   // cancellation boundary before any retained endpoint becomes public.
@@ -598,6 +712,7 @@ bool rs_scaffold_nni::initialize(const rs_fold& source,rs_scaffold_nni_spec spec
   for(unsigned i=0;i<3;++i){const auto now=providers[i]->tracked_copy_bytes();
     if(now<before[i]||!checked_add(copies,now-before[i],copies)){usable=false;fail(err,errc::overflow,i,"scaffold copy observation overflows");s.progress.stop_error=err;break;}}
   s.progress.copy_bytes=copies;report=s.progress;
+  if(spr_report)*spr_report=s.spr_progress;
   if(!usable){
     report.retained=report.score=report.ua=0;s.ready=false;
     auto* old=data_;data_=nullptr;old->~state();memory_->deallocate(old);memory_=nullptr;return false;
@@ -610,5 +725,14 @@ bool rs_scaffold_nni::endpoint(uint64_t index,rs_scaffold_nni_endpoint& out,erro
 }
 bool rs_scaffold_nni::inspect(rs_scaffold_nni_metrics& out,error& err) const noexcept {
   out={};if(!data_||!data_->ready)return fail(err,errc::invalid_graph,0,"scaffold NNI owner is unavailable");out=data_->progress;return true;
+}
+bool rs_scaffold_spr::initialize(const rs_fold& source,rs_scaffold_spr_spec spec,rs_scaffold_spr_budgets budgets,
+    rs_scaffold_spr_limits limits,rs_scaffold_spr_metrics& report,error& err,rs_scaffold_spr_observer observer) noexcept {
+  report={};const rs_scaffold_nni_limits shared{limits.kernel,limits.max_atoms,limits.max_neighborhoods,limits.max_candidates,limits.retain};
+  return engine_.initialize_selected(source,spec,budgets,shared,true,report.search,&report.spr,err,&observer);
+}
+bool rs_scaffold_spr::inspect(rs_scaffold_spr_metrics& out,error& err) const noexcept {
+  out={};if(!engine_.inspect(out.search,err))return false;
+  out.spr=engine_.data_->spr_progress;return true;
 }
 } // namespace ogi_phylo

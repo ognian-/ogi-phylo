@@ -90,6 +90,7 @@ target_sources(ogi_phylo PRIVATE src/rs_local_nni_response.cpp src/rs_local_star
   src/rs_local_refinement_io.cpp src/rs_local_fork.cpp src/rs_local_contributor_stage.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_prepared_refinement.cpp src/rs_local_continuation.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_scaffold.cpp src/rs_local_scaffold_retention.cpp src/rs_local_scaffold_binding.cpp)
+target_sources(ogi_phylo PRIVATE src/rs_local_scaffold_response.cpp src/rs_local_scaffold_spr.cpp src/rs_local_scaffold_spr_geometry.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_scaffold_domain.cpp src/rs_local_scaffold_materialize.cpp src/rs_local_endpoint_graft.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_endpoint_decode_internal.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_fold_clone.cpp src/rs_local_spr_session.cpp src/rs_local_spr_session_io.cpp)

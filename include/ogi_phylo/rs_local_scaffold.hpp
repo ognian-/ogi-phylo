@@ -2,6 +2,7 @@
 #include <ogi_phylo/rs_context.hpp>
 
 namespace ogi_phylo {
+class rs_scaffold_spr;struct rs_scaffold_spr_counters;struct rs_scaffold_spr_observer;
 // Source form IDs. The disjoint fixed atom clades must exactly cover the
 // envelope. Required source clades remain exact; atoms are never split.
 struct rs_scaffold_nni_spec {
@@ -62,6 +63,10 @@ struct rs_scaffold_nni_endpoint {
 // false and expose no endpoint. No numerical state is a persistence artifact.
 class rs_scaffold_nni {
   struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
+  friend class rs_scaffold_spr;
+  bool initialize_selected(const rs_fold&,rs_scaffold_nni_spec,rs_scaffold_nni_budgets,
+      rs_scaffold_nni_limits,bool rooted_spr,rs_scaffold_nni_metrics&,rs_scaffold_spr_counters*,error&,
+      const rs_scaffold_spr_observer* =nullptr) noexcept;
  public:
   rs_scaffold_nni() noexcept=default;
   ~rs_scaffold_nni();

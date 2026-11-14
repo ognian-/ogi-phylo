@@ -10,8 +10,8 @@ bool copy_key(buffer<uint64_t>& out,ogi::span<const uint64_t> key,memory_budget&
   return true;
 }
 void move_descriptor(descriptor& out,descriptor&& in,memory_budget& memory) noexcept {
-  out.key=static_cast<buffer<uint64_t>&&>(in.key);out.existing=in.existing;out.candidate=in.candidate;out.value=in.value;
-  memory.note_copy(2*sizeof(uint64_t)+sizeof(score));
+  out.key=static_cast<buffer<uint64_t>&&>(in.key);out.existing=in.existing;out.candidate=in.candidate;out.target=in.target;out.value=in.value;
+  memory.note_copy(3*sizeof(uint64_t)+sizeof(score));
 }
 }
 descriptor_bank::descriptor_bank(memory_budget& memory,uint64_t cap) noexcept
@@ -21,9 +21,9 @@ bool descriptor_bank::wants(score value) const noexcept {
   return count<limit||(count&&value.total<rows[0].value.total);
 }
 bool descriptor_bank::install(uint64_t slot,descriptor&& staged,rs_context_detail::meter& work) noexcept {
-  // Each move transfers one owned key and four scalar metadata fields.
+  // Each move transfers one owned key and five scalar metadata fields.
   const bool first=slot&&staged.value.total<rows[0].value.total;
-  if(!work.take(first?20:5))return false;
+  if(!work.take(first?24:6))return false;
   move_descriptor(rows[size_t(slot)],static_cast<descriptor&&>(staged),memory_);
   if(first){descriptor old{memory_};move_descriptor(old,static_cast<descriptor&&>(rows[0]),memory_);
     move_descriptor(rows[0],static_cast<descriptor&&>(rows[size_t(slot)]),memory_);
@@ -42,7 +42,7 @@ bool descriptor_bank::existing(ogi::span<const uint64_t> key,score value,uint64_
   ++count;memory_.note_copy(sizeof(count));return true;
 }
 bool descriptor_bank::consider(ogi::span<const uint64_t> key,score value,uint64_t candidate,
-    bool& duplicate,rs_context_detail::meter& work) noexcept {
+    bool& duplicate,rs_context_detail::meter& work,uint64_t target) noexcept {
   duplicate=false;if(!wants(value))return true;
   for(uint64_t i=0;i<count;++i){const auto& prior=rows[size_t(i)];bool same=prior.key.size()==key.size();
     for(size_t j=0;same&&j<key.size();++j){if(!work.take())return false;same=prior.key[j]==key[j];}
@@ -50,9 +50,9 @@ bool descriptor_bank::consider(ogi::span<const uint64_t> key,score value,uint64_
       fail(work.err,errc::invalid_graph,i,"scaffold descriptor has inconsistent objective");}}
   descriptor staged{memory_};if(!copy_key(staged.key,key,memory_,work))return false;
   const bool grows=count<limit;
-  if(!work.take(grows?4:3))return false;
-  staged.candidate=candidate;staged.value=value;const auto slot=count<limit?count:uint64_t{0};
-  memory_.note_copy(sizeof(uint64_t)+sizeof(score));
+  if(!work.take(grows?5:4))return false;
+  staged.candidate=candidate;staged.target=target;staged.value=value;const auto slot=count<limit?count:uint64_t{0};
+  memory_.note_copy(2*sizeof(uint64_t)+sizeof(score));
   if(!install(slot,static_cast<descriptor&&>(staged),work))return false;
   if(grows){++count;memory_.note_copy(sizeof(count));}
   return true;

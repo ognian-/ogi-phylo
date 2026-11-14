@@ -119,10 +119,13 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_experiment,rs_local_domain_fork,rs_local_domain_refine,rs_local_domain_refine_status,
   rs_local_prepare,rs_local_refine_next,rs_local_refine_publish,rs_local_refine_discard,rs_local_refine_prepared_status,
   rs_local_domain_large_experiment,rs_local_domain_continue,rs_local_prepare_first,
-  rs_local_domain_large_experiment_from_fold,rs_local_refine_next_cuts,rs_local_domain_scaffold };
+  rs_local_domain_large_experiment_from_fold,rs_local_refine_next_cuts,rs_local_domain_scaffold,rs_local_domain_scaffold_spr };
+inline constexpr bool local_scaffold_query(object_query q) noexcept {
+  return q==object_query::rs_local_domain_scaffold||q==object_query::rs_local_domain_scaffold_spr;
+}
 inline constexpr bool local_experiment_query(object_query q) noexcept {
   return q==object_query::rs_local_domain_experiment||q==object_query::rs_local_domain_large_experiment||
-    q==object_query::rs_local_domain_large_experiment_from_fold||q==object_query::rs_local_domain_scaffold;
+    q==object_query::rs_local_domain_large_experiment_from_fold||local_scaffold_query(q);
 }
 inline constexpr bool local_continued_query(object_query q) noexcept {
   return q==object_query::rs_local_domain_continue||q==object_query::rs_local_prepare_first||
@@ -159,7 +162,7 @@ ckit::grammar::semantic_description const& conditional_chart_semantics(object_qu
 // FROM_FOLD packs its two names in words1/2 and PLAN in word3, leaving word4
 // zero. This preserves seven numeric expressions and the same owner/environment.
 inline ckit::span local_domain_name_span(object_query q,const ckit::fact_value& value,size_t index) noexcept {
-  if(q==object_query::rs_local_domain_large_experiment_from_fold||q==object_query::rs_local_domain_scaffold){
+  if(q==object_query::rs_local_domain_large_experiment_from_fold||local_scaffold_query(q)){
     const auto packed=value.words[1+index];
     const auto begin=uint64_t(uint32_t(packed)),length=uint64_t(uint32_t(packed>>32));
     return {size_t(begin),size_t(begin+length)};

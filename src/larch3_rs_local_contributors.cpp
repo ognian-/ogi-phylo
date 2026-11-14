@@ -251,12 +251,23 @@ bool workspace::begin_rs_local_scaffold_experiment(const char* name,rs_fold_hand
   report.scaffold.published=report.common.published;
   return begun;
 }
+bool workspace::begin_rs_local_scaffold_spr_experiment(const char* name,rs_fold_handle source,
+    rs_scaffold_spr_spec spec,const rs_conditional_port_spec* plan,size_t plan_count,rs_chart_band band,
+    uint64_t primary_cut,uint64_t seed,rs_locus_trajectory_limits policy,rs_local_domain_allowances allowances,
+    rs_scaffold_spr_limits limits,rs_local_domain_handle& result,resident_rs_local_scaffold_report& report,
+    error& err) noexcept {
+  report={};policy.experiment=rs_locus_experiment_kind::scaffold;
+  const rs_scaffold_nni_limits shared{limits.kernel,limits.max_atoms,limits.max_neighborhoods,limits.max_candidates,limits.retain};
+  const bool begun=begin_rs_local_experiment_from_fold_impl(name,source,plan,nullptr,plan_count,band,primary_cut,seed,
+    policy,allowances,result,report.common,err,&spec,&shared,&report.scaffold,true);
+  report.scaffold.published=report.common.published;return begun;
+}
 bool workspace::begin_rs_local_experiment_from_fold_impl(const char* name,rs_fold_handle source,
     const rs_conditional_port_spec* plan,const detail::conditional_preorder_spec* preorder_plan,size_t plan_count,
     rs_chart_band band,uint64_t primary_cut,uint64_t seed,rs_locus_trajectory_limits policy,
     rs_local_domain_allowances allowances,rs_local_domain_handle& result,resident_rs_local_domain_report& report,
     error& err,const rs_scaffold_nni_spec* scaffold_spec,const rs_scaffold_nni_limits* scaffold_limits,
-    rs_local_scaffold_metrics* scaffold_report) noexcept {
+    rs_local_scaffold_metrics* scaffold_report,bool rooted_spr) noexcept {
   report={};result={};err={};report.source=source;report.experiment_from_fold=true;report.domain.allowances=allowances;
   timer elapsed{report.total_ns};reclaim_rs_budgets();
   const auto entry_work=allowances.work_spent;
@@ -364,8 +375,12 @@ bool workspace::begin_rs_local_experiment_from_fold_impl(const char* name,rs_fol
       remaining_policy.search.local.kernel.work.max_work=remaining;
       clamp_kernel(limits.kernel,options_);
       if(limits.kernel.work.max_work>remaining)limits.kernel.work.max_work=remaining;
-      converted=staged->value.initialize_scaffold_experiment(pinned,*scaffold_spec,selected,plan_count,band,
-        primary_cut,seed,remaining_policy,allowances,owned,output,limits,*scaffold_report,err);
+      if(rooted_spr){
+        const rs_scaffold_spr_limits spr_limits{limits.kernel,limits.max_atoms,limits.max_neighborhoods,limits.max_candidates,limits.retain};
+        converted=staged->value.initialize_scaffold_spr_experiment(pinned,*scaffold_spec,selected,plan_count,band,
+          primary_cut,seed,remaining_policy,allowances,owned,output,spr_limits,*scaffold_report,err);
+      }else converted=staged->value.initialize_scaffold_experiment(pinned,*scaffold_spec,selected,plan_count,band,
+          primary_cut,seed,remaining_policy,allowances,owned,output,limits,*scaffold_report,err);
       initialized=scaffold_report->domain;
     }else converted=rs_local_domain_access::initialize_experiment(staged->value,pinned,selected,plan_count,band,
       primary_cut,nullptr,0,seed,policy,allowances,owned,output,initialized,err,entry_work,kernel.work.max_work);
