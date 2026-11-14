@@ -43,7 +43,8 @@ struct part_capture {
   bool (*eligible)(void*,const lateral_pair&) noexcept{};
   bool (*capture)(void*,const working_tree&,const spr_result&,const radius_spr_candidate&,const radius_spr_report&,error&) noexcept{};
 };
-bool run_scan(radius_spr_job&, ogi::stop_token,const part_capture* = nullptr) noexcept;
+bool run_scan(radius_spr_job&, ogi::stop_token,const part_capture* = nullptr,
+    working_fitch_detail::scan_index* retained=nullptr) noexcept;
 // Validated coordinator/range calls only. Enumeration uses the restored
 // baseline and writes only pair identity. Range scoring shares the serial
 // pair evaluator, takes one known baseline and never commits a trial.

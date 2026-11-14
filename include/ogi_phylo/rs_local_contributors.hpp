@@ -77,6 +77,7 @@ struct rs_local_prepared_start;struct rs_local_prepared_limits;struct rs_local_p
 struct rs_local_prepared_quantum;
 struct rs_scaffold_nni_spec;struct rs_scaffold_nni_limits;struct rs_local_scaffold_metrics;
 struct rs_scaffold_spr_limits;
+struct rs_local_rich_sweep_limits;struct rs_local_rich_sweep_metrics;
 struct rs_local_enrichment_limits;struct rs_local_enrichment_metrics;struct rs_local_enrichment_summary;
 enum class rs_local_refinement_outcome : uint8_t;
 // Process-local guard, valid only within this native owner's C++ lifetime.
@@ -146,6 +147,8 @@ class rs_local_domain {
       const load_options&,rs_scaffold_nni_limits,rs_local_scaffold_metrics&,error&,bool rooted_spr) noexcept;
   bool restore_selected(const char*,rs_local_domain_budgets,const load_options&,rs_checkpoint_budgets,
       memory_budget&,rs_chart_persistence_limits,uint64_t&,rs_local_domain_persistence_metrics&,error&,uint64_t) noexcept;
+  rs_scaffold_outcome query_selected_word(rs_local_query_basis,rs_chart_session_limits,
+      const rs_conditional_chart_choice*,size_t,uint64_t,uint64_t,rs_local_query_metrics&,error&,ogi::stop_token) noexcept;
  public:
   rs_local_domain() noexcept=default;
   ~rs_local_domain();
@@ -167,12 +170,19 @@ class rs_local_domain {
   // archives without actual trial history return unsupported. The ceiling is
   // the saved held acquisition/prepared ceiling, including continuation.
   bool inspect_trials(rs_local_trial_accounting&,error&) const noexcept;
-  // Explicit matching whole ordinary carrier; exactly two disjoint proper
-  // mandatory PLAN ports are required. Enrich one current port, preserving the
-  // other port and all old alternatives. No implicit carrier conversion or
-  // adoption. A successful publication invalidates the old query basis.
+  // Exact whole ordinary carrier and a proper current PLAN envelope. Protect
+  // every mandatory/explicit clade, admit legitimate descendant contributions,
+  // and preserve all old alternatives. Adoption is a separate whole operation.
   bool enrich_ordinary_part(rs_local_query_basis,const graph&,uint64_t port,
       rs_local_enrichment_limits,rs_local_enrichment_metrics&,error&,ogi::stop_token={}) noexcept;
+  // A retained preparation OWNS its exact ordinary source, WORK and sparse
+  // index. Caller graph/provider may retire. Language-only unions reuse it;
+  // close before other acquisition/checkpoint operations. No budget is refilled.
+  bool begin_ordinary_enrichment(rs_local_query_basis,const graph&,rs_local_enrichment_limits,
+      rs_local_enrichment_metrics&,error&,ogi::stop_token={}) noexcept;
+  bool enrich_prepared_part(rs_local_query_basis,uint64_t,rs_local_enrichment_limits,
+      rs_local_enrichment_metrics&,error&,ogi::stop_token={}) noexcept;
+  bool discard_ordinary_enrichment(rs_local_enrichment_metrics&,error&) noexcept;
   bool inspect_enrichment(rs_local_enrichment_summary&,error&) const noexcept;
   // Explicit changed-domain scaffold acquisition. The PLAN must contain the
   // complete envelope; PRIMARY and requested genuine clades remain protected.
@@ -213,6 +223,8 @@ class rs_local_domain {
   // A verified strict incumbent may adopt without proving search optimality.
   rs_scaffold_outcome query_and_adopt(rs_local_query_basis,rs_chart_session_limits,
       rs_local_query_metrics&,error&,ogi::stop_token={}) noexcept;
+  rs_scaffold_outcome sweep_one_away(rs_local_query_basis,rs_local_rich_sweep_limits,
+      rs_local_rich_sweep_metrics&,error&,ogi::stop_token={}) noexcept;
   rs_local_refinement_outcome refine_part(rs_local_query_basis,uint64_t,
       rs_local_refinement_seed,rs_local_refinement_limits,rs_local_refinement_metrics&,error&,ogi::stop_token={}) noexcept;
   bool inspect_refinement(rs_local_refinement_summary&,error&) const noexcept;

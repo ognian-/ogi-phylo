@@ -232,7 +232,7 @@ rs_local_spr_outcome rs_local_domain::advance(uint64_t maximum,rs_local_domain_m
   if(!data_||!maximum||maximum>16){fail(err,errc::invalid_graph,maximum,"local domain advance needs a live owner and bounded positive prefix");return report.outcome;}
   auto& s=*data_;const auto entry=s.cursor.rows.size();const auto work_before=s.cursor.acquisition.spent;
   const auto joint_limit=local::experiment_joint_ceiling(s.cursor.policy);
-  if(s.prepared){fail(err,errc::invalid_graph,0,"local acquisition requires closing the open prepared session");report=s.progress;return rs_local_spr_outcome::unavailable;}
+  if(s.prepared||s.ordinary){fail(err,errc::invalid_graph,0,"local acquisition requires closing the open prepared session");report=s.progress;return rs_local_spr_outcome::unavailable;}
   const local::refinement_call_budget call{work_before,local::experiment_work_ceiling,
     s.cursor.policy.search.local.kernel.max_classes,s.cursor.policy.search.local.kernel.tile_classes,true};
   const auto* staging_call=local::experiment_profile(s.cursor.policy.experiment).large?&call:nullptr;

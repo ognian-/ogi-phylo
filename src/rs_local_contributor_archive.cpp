@@ -605,7 +605,7 @@ bool rs_local_domain::checkpoint(const char* path,rs_checkpoint_budgets native,m
   report={};
   if(!data_||!data_->carrier().usable()||!data_->verification.completed)
     return fail(err,errc::invalid_graph,0,"local archive needs a ready verified local owner");
-  if(data_->prepared)return fail(err,errc::invalid_graph,0,"local archive requires publishing or discarding the open prepared session");
+  if(data_->prepared||data_->ordinary)return fail(err,errc::invalid_graph,0,"local archive requires publishing or discarding the open prepared session");
   if(!valid_path(path,err)||!rs_local_domain_access::valid_budgets(data_->budgets,data_->output,err)||
      !private_roles(data_->budgets,native,io,err))return false;
   report.attempted=true;

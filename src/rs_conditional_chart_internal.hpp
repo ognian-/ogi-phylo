@@ -67,6 +67,25 @@ struct saved_search {
   const rs_conditional_chart_choice* last{};size_t last_count{};
   const rs_conditional_chart_choice* incumbent{};size_t incumbent_count{};
 };
+struct coherent_query_metrics {
+  uint64_t work{},projection_work{},tiles{},classes_completed{},node_class_cells{},total{};
+  rs_conditional_compact_metrics compact{};
+  bool completed{},cancelled{};
+};
+// One immutable grammar/version and its reusable compact full-pattern scorer.
+// Complete canonical reached words only; no relaxed subtotal becomes a score.
+class coherent_query {
+  struct state;state* data_{};
+  memory_budget& owner_;memory_budget& scratch_;
+ public:
+  coherent_query(memory_budget& owner,memory_budget& scratch) noexcept:owner_{owner},scratch_{scratch}{}
+  ~coherent_query();
+  coherent_query(const coherent_query&)=delete;coherent_query& operator=(const coherent_query&)=delete;
+  bool initialize(const rs_conditional_chart_builder&,rs_context_limits,coherent_query_metrics&,error&) noexcept;
+  bool canonical(const uint64_t* selectors,size_t,buffer<rs_conditional_chart_choice>&,
+      rs_context_limits,coherent_query_metrics&,error&) noexcept;
+  bool score(const rs_conditional_chart_choice*,size_t,rs_context_limits,coherent_query_metrics&,error&) noexcept;
+};
 enum class rebase_plan_policy : uint8_t {preserve_all,retire_missing_optional};
 struct rebase_retirement_observer {
   void* context{};

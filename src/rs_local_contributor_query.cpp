@@ -1,5 +1,6 @@
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
+#include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -80,6 +81,11 @@ bool rs_local_domain::inspect_query(rs_local_query_summary& out,error& err) cons
 
 rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expected,rs_chart_session_limits requested,
     rs_local_query_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
+  return query_selected_word(expected,requested,nullptr,0,__UINT64_MAX__,__UINT64_MAX__,report,err,cancellation);
+}
+rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis expected,rs_chart_session_limits requested,
+    const rs_conditional_chart_choice* selected_word,size_t selected_count,uint64_t selected_total,uint64_t selected_ua,
+    rs_local_query_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
   report={};err={};
   if(!data_||!generation_){
     if(err.code==errc::none)fail(err,errc::invalid_graph,0,"local query needs a ready owner");
@@ -92,6 +98,13 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
   expose();
   if(expected.owner!=this||expected.generation!=generation_||!expected.revision||expected.revision!=s.model.revision){
     report.stale=true;fail(err,errc::invalid_graph,expected.revision,"local query basis is foreign or stale");
+    return rs_scaffold_outcome::unavailable;
+  }
+  rs_local_enrichment_metrics retired_preparation{};
+  if(!discard_ordinary_enrichment(retired_preparation,err))return rs_scaffold_outcome::unavailable;
+  const bool supplied=selected_total!=__UINT64_MAX__;
+  if(supplied&&((selected_count&&!selected_word)||selected_count>s.model.ports.size()||selected_ua>selected_total)){
+    fail(err,errc::invalid_graph,selected_count,"local selected-word transaction has invalid coordinates");
     return rs_scaffold_outcome::unavailable;
   }
   if(!s.carrier().usable()||!s.verification.completed||!valid_policy(requested,err))return rs_scaffold_outcome::unavailable;
@@ -187,7 +200,45 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
     if(report.source.score!=s.verification.score||report.source.ua_score!=s.verification.ua_score)
       return fail(err,errc::invalid_graph,0,"local query fresh current TOTAL/UA differs");
     bool searched{};
-    {
+    if(supplied){
+      if(selected_total>report.source.score||!word.resize(selected_count,err))
+        return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"selected coherent word worsens the carrier");
+      for(size_t i=0;i<selected_count;++i){if(!take(1,reserve))return false;
+        word[i]=selected_word[i];s.budgets.controller->note_copy(sizeof(word[i]));}
+      // A supplied sweep word is not an exact-chart proof. Re-display and
+      // independently whole-score it before using the shared adoption tail.
+      memory_budget secondary{minimum(s.budgets.context->limit(),minimum(s.budgets.primary->limit(),s.budgets.alternate->limit()))};
+      {
+        rs_fold temporary;auto output=s.output;output.memory=&secondary;
+        rs_conditional_chart_query_metrics displayed{};
+        const bool shown=frozen.display(word.data(),word.size(),temporary,output,*s.budgets.scratch,
+          remaining(reserve),displayed,err);
+        report.cancelled|=displayed.cancelled;
+        if(!absorb(displayed.work,report.search_work)||!shown)return false;
+        if(!displayed.verified||displayed.total!=selected_total||displayed.ua!=selected_ua)
+          return fail(err,errc::invalid_graph,0,"selected coherent word independent TOTAL/UA differs");
+        auto& result=report.search.search;
+        result.upper_bound=displayed.total;result.witness_verified=true;
+        result.returned_identity=displayed.total==report.source.score;
+        if(result.returned_identity&&displayed.ua!=report.source.ua_score)
+          return fail(err,errc::invalid_graph,0,"selected coherent identity changed UA");
+        const auto& observed=temporary.observations();auto& verified=result.verification;
+        verified.status=rs_status::complete;verified.nodes=temporary.node_count();verified.edges=temporary.alternative_count();
+        verified.physical_leaves=observed.physical_leaf_count();verified.logical_leaves=observed.leaf_count();
+        verified.payloads=observed.payload_count();verified.sites=observed.site_count();verified.classes=observed.class_count();
+        verified.work=displayed.verification_work;verified.score=displayed.total;verified.ua_score=displayed.ua;
+        verified.prepared=verified.completed=true;
+        result.status=rs_status::incomplete;result.outcome=rs_scaffold_outcome::retained_incomplete;
+        result.stop=rs_chart_optimize_stop::prefix_limit;
+        report.search.phase=rs_chart_session_phase::stopped;report.search.version=expected.revision;
+        report.search.work=displayed.work;
+      }
+      report.secondary=observe(secondary);
+      if(secondary.current())return fail(err,errc::invalid_graph,0,"selected-word temporary provider did not drain");
+      const auto gates=selected_total<report.source.score?three_scores:two_scores;
+      if(!checked_add(gates,terminal,incumbent_reserve))return fail(err,errc::overflow,0,"selected-word adoption reserve overflows");
+      searched=true;
+    }else{
       // This provider substitutes only the exclusive empty CONTEXT funding
       // slot. No fold or borrowed session view may outlive this scope.
       memory_budget secondary{minimum(s.budgets.context->limit(),minimum(s.budgets.primary->limit(),s.budgets.alternate->limit()))};
@@ -302,10 +353,31 @@ rs_scaffold_outcome rs_local_domain::query_and_adopt(rs_local_query_basis expect
       const bool projected=local::identity_from_carrier(s.model,s.carriers[target],identity,*s.budgets.scratch,
         remaining(two+terminal),extracted,err);
       if(!nested(extracted,report.identity_work)||!projected)return false;
+      if(supplied){
+        // The rich route promises to retain its entire old language. Legacy
+        // query adoption may retire absent optional definitions; that policy
+        // is deliberately unavailable for a rich supplied-word transaction.
+        if(identity.ports.size()!=s.model.ports.size())
+          return fail(err,errc::unsupported,0,"rich adoption would remove an old optional PLAN definition");
+        for(size_t p=0;p<s.model.ports.size();++p){
+          ogi::span<const uint64_t> before{},after{};
+          if(!local::member_view(s.model,s.model.ports[p].members,before,err)||
+             !local::member_view(identity,identity.ports[p].members,after,err))return false;
+          if(before.size()!=after.size())
+            return fail(err,errc::unsupported,p,"rich adoption would change an old exact PLAN member set");
+          for(size_t i=0;i<before.size();++i){
+            if(!take(1,two+terminal))return false;
+            if(before[i]!=after[i])
+              return fail(err,errc::unsupported,p,"rich adoption would change an old exact PLAN member set");
+          }
+        }
+      }
       local::metrics rebased_cost{};
       const bool changed=local::rebase(s.model,identity,rebased,*s.budgets.scratch,remaining(two+terminal),rebased_cost,
         report.retired_ports,report.retired_contexts,err);
       if(!nested(rebased_cost,report.rebase_work)||!changed)return false;
+      if(supplied&&(report.retired_ports||report.retired_contexts))
+        return fail(err,errc::unsupported,0,"rich adoption would retire old PLAN definitions or contexts");
       if(!checked_add(s.progress.retired_ports,report.retired_ports,after_retired_ports)||
          !checked_add(s.progress.retired_contexts,report.retired_contexts,after_retired_contexts))
         return fail(err,errc::overflow,0,"local query retirement aggregate overflows");

@@ -3988,6 +3988,100 @@ bool roles(const version& v,const memory_budget* const* values,size_t n,error& e
   return true;
 }
 }
+struct coherent_query::state {
+  version_owner model;
+  projection projected;
+  compact::prepared_query compact;
+  buffer<rs_envelope_detail::message> plane;
+  buffer<rs_envelope_detail::cost_row> inside;
+  buffer<uint8_t> active;
+  bool ready{};
+  state(memory_budget& owner,memory_budget& scratch) noexcept
+    :projected{scratch},compact{owner,scratch},plane{scratch,true},inside{scratch,true},active{scratch,true}{}
+};
+coherent_query::~coherent_query(){if(data_){data_->~state();owner_.deallocate(data_);}}
+bool coherent_query::initialize(const rs_conditional_chart_builder& builder,rs_context_limits limits,
+    coherent_query_metrics& report,error& err) noexcept {
+  report={};
+  if(data_)return fail(err,errc::invalid_graph,0,"coherent query initialized twice");
+  builder_view view{};
+  if(!configuration_access::view(builder,view,err))return false;
+  const memory_budget* providers[]{&owner_,&scratch_};
+  if(!roles(*view.model,providers,2,err))return false;
+  if(!limits.tile_classes||view.ordered[0]->observations().class_count()>limits.max_classes)
+    return fail(err,errc::resource_limit,0,"coherent query class policy does not cover its grammar");
+  auto* raw=owner_.allocate(sizeof(state),err);if(!raw)return false;
+  data_=::new(raw) state{owner_,scratch_};
+  rs_envelope_limits numerical{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,
+    .cancellation=limits.cancellation,.retain_rows=false};
+  meter work{numerical,report.work,report.cancelled,err};
+  const bool done=[&]() noexcept {
+    if(!work.take()||!version_policy::try_retain(const_cast<version*>(view.model)))
+      return err.code!=errc::none?false:fail(err,errc::resource_limit,0,"coherent query version pin refused");
+    data_->model.reset_adopt(const_cast<version*>(view.model));
+    uint64_t copied{};const auto before=report.work;
+    if(!project(*view.model,data_->projected,work,copied))return false;
+    report.projection_work=report.work-before;
+    const auto classes=view.ordered[0]->observations().class_count();
+    const auto width=classes<limits.tile_classes?classes:limits.tile_classes;
+    if(!data_->compact.compile(data_->projected.data.grammar,data_->projected.data.root,data_->projected.data.port_nodes,
+        view.model,*view.ordered[0],work)||!data_->compact.prepare(width,work)||!work.take(0))return false;
+    data_->ready=true;return true;
+  }();
+  report.compact=data_->compact.metrics();report.completed=done;return done;
+}
+bool coherent_query::canonical(const uint64_t* selectors,size_t count,buffer<rs_conditional_chart_choice>& word,
+    rs_context_limits limits,coherent_query_metrics& report,error& err) noexcept {
+  report={};word.clear();
+  if(!data_||!data_->ready||!selectors||count!=data_->model->ports.size())
+    return fail(err,errc::invalid_graph,count,"coherent selector vector has a different domain");
+  rs_envelope_limits numerical{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,
+    .cancellation=limits.cancellation,.retain_rows=false};
+  meter work{numerical,report.work,report.cancelled,err};const auto& v=*data_->model;
+  const bool done=[&]() noexcept {
+    if(!data_->active.resize(count,err))return false;
+    for(size_t p=0;p<count;++p){if(!work.take())return false;data_->active[p]=v.ports[p].parent==none?2:0;}
+    for(size_t p=0;p<count;++p){
+      if(!work.take())return false;
+      if(v.ports[p].parent!=none&&data_->active[size_t(v.ports[p].parent)]==1)data_->active[p]=1;
+      if(data_->active[p]!=2)continue;
+      rs_conditional_chart_choice selected{};
+      if(!local_choice(v,p,selectors[p],selected,err)||!word.push(selected,err))return false;
+      scratch_.note_copy(sizeof(selected));data_->active[p]=3;
+      for(size_t q=p+1;q<count;++q){if(!work.take())return false;if(v.ports[q].parent==p)data_->active[q]=1;}
+      const auto& part=*v.families[p]->parts[size_t(selected.partition)];
+      const context_record* contexts[]{part.sides[0][size_t(selected.left)],part.sides[1][size_t(selected.right)]};
+      for(const auto* context:contexts)for(const auto& node:context->nodes){
+        if(!work.take())return false;
+        if(node.kind!=rs_conditional_annotation_kind::selected_reference)continue;
+        if(node.value>=count||v.ports[size_t(node.value)].parent!=p||data_->active[size_t(node.value)]!=1)
+          return fail(err,errc::invalid_graph,p,"coherent selected reference is repeated or foreign");
+        data_->active[size_t(node.value)]=2;
+      }
+    }
+    return work.take(0);
+  }();
+  report.completed=done;return done;
+}
+bool coherent_query::score(const rs_conditional_chart_choice* word,size_t count,rs_context_limits limits,
+    coherent_query_metrics& report,error& err) noexcept {
+  report={};
+  if(!data_||!data_->ready)return fail(err,errc::invalid_graph,0,"coherent numerical query is unavailable");
+  rs_envelope_limits numerical{.work=limits.work,.max_classes=limits.max_classes,.tile_classes=limits.tile_classes,
+    .cancellation=limits.cancellation,.retain_rows=false};
+  meter work{numerical,report.work,report.cancelled,err};const auto& v=*data_->model;
+  const bool done=[&]() noexcept {
+    prefix_state checked{scratch_};
+    if(!prefix(v,word,count,checked,work))return false;
+    if(!checked.complete)return fail(err,errc::invalid_graph,count,"coherent score needs a complete reached word");
+    if(!data_->compact.select_prefix(word,count,work))return false;
+    return pass(v,data_->projected,data_->plane,data_->inside,work,report.total,report.tiles,report.classes_completed,
+      report.node_class_cells,nullptr,nullptr,nullptr,&data_->compact);
+  }();
+  report.compact=data_->compact.metrics();report.completed=done;
+  if(!done)report.total=0;
+  return done;
+}
 struct search {
   memory_budget& primary;
   memory_budget& alternate;

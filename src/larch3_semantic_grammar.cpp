@@ -487,6 +487,19 @@ constexpr clause local_continued_clauses[]{
   {local_continued_matches[3],4,3,0,{},false,true,0},
   {local_continued_matches[4],4,4,0,{},false,true,0}};
 constexpr semantic_description local_continued_meaning{inputs,2,local_continued_clauses,5,command_key,ckit::fact_domain::semantic};
+constexpr predicate local_enrichment_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_enrich_begin)},
+    {0,local_domain_count_word,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_enrich_part)},
+    {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_enrich_end)},
+    {0,local_domain_count_word,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_sweep)},
+    {0,local_domain_count_word,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}}};
+constexpr clause local_enrichment_clauses[]{
+  {local_enrichment_matches[0],4,0,0,{},false,true,0},{local_enrichment_matches[1],4,1,0,{},false,true,0},
+  {local_enrichment_matches[2],4,2,0,{},false,true,0},{local_enrichment_matches[3],4,3,0,{},false,true,0}};
+constexpr semantic_description local_enrichment_meaning{inputs,2,local_enrichment_clauses,4,command_key,ckit::fact_domain::semantic};
 constexpr predicate local_experiment_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},
   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_experiment)},
@@ -1630,6 +1643,7 @@ ckit::grammar::semantic_description const& rs_locus_trajectory_whole_semantics()
 const ckit::grammar::semantic_description& local_domain_semantics() noexcept {return local_domain_meaning;}
 const ckit::grammar::semantic_description& local_refinement_semantics() noexcept {return local_refinement_meaning;}
 const ckit::grammar::semantic_description& local_continued_semantics() noexcept {return local_continued_meaning;}
+const ckit::grammar::semantic_description& local_enrichment_semantics() noexcept {return local_enrichment_meaning;}
 const ckit::grammar::semantic_description& local_experiment_semantics() noexcept {return local_experiment_meaning;}
 const char* local_domain_number_error(object_query query,size_t source_order,uint64_t value) noexcept {
   constexpr uint64_t maximum_work=600000000000ULL;
@@ -1663,12 +1677,21 @@ const char* local_domain_number_error(object_query query,size_t source_order,uin
     if(source_order==0&&(!value||value>maximum_work))return "RS local fork ADDED_W must be 1..600000000000";
     if(source_order==1&&value>12672320)return "RS local fork INHERITED_TRIALS exceeds12672320";
     if(source_order>=2&&value>maximum_work)return "RS local fork EXTRA_W/P exceeds600000000000";
-  }else if(query==object_query::rs_local_domain_enrich){
+  }else if(query==object_query::rs_local_domain_enrich||query==object_query::rs_local_domain_enrich_part){
     if(source_order==0&&!value)return "RS enrichment REV must be positive";
-    if(source_order==1&&value>1)return "RS enrichment PORT must be0..1";
     if((source_order==2||source_order==3)&&!value)return "RS enrichment RADIUS/CAP must be positive";
     if((source_order==4||source_order==5)&&value>128)return "RS enrichment quota exceeds128";
     if(source_order==6&&(!value||value>maximum_work))return "RS enrichment WORK must be1..600000000000";
+  }else if(query==object_query::rs_local_domain_enrich_begin){
+    if(source_order==0&&!value)return "RS enrichment REV must be positive";
+    if(source_order==1&&(!value||value>maximum_work))return "RS enrichment WORK must be1..600000000000";
+  }else if(query==object_query::rs_local_domain_enrich_end){
+    if(source_order==0&&!value)return "RS enrichment REV must be positive";
+  }else if(query==object_query::rs_local_domain_sweep){
+    if(source_order==0&&!value)return "RS one-away sweep REV must be positive";
+    if(source_order==1&&!value)return "RS one-away sweep POOL must be positive";
+    if(source_order==2&&!value)return "RS one-away sweep SWEEPS must be positive";
+    if(source_order==3&&(!value||value>maximum_work))return "RS one-away sweep WORK must be1..600000000000";
   }else if(query==object_query::rs_local_domain_refine){
     if(source_order==0&&!value)return "RS local refinement EXPECTED_REVISION must be positive";
     if(source_order==2&&(!value||value>64))return "RS local refinement NEIGHBORHOODS must be1..64";
@@ -1715,9 +1738,9 @@ const char* local_domain_numbers_error(object_query query,const uint64_t* number
     if(numbers[2]!=numbers[3])return "RS continuation JOINT must equal exhausted OLD_CAP";
     if(numbers[4]<=numbers[3])return "RS continuation NEW_CAP must exceed OLD_CAP";
   }
-  if(query==object_query::rs_local_domain_enrich&&(!numbers[4]&&!numbers[5]))
+  if((query==object_query::rs_local_domain_enrich||query==object_query::rs_local_domain_enrich_part)&&(!numbers[4]&&!numbers[5]))
     return "RS enrichment needs a positive NEUTRAL or IMPROVING quota";
-  if(query==object_query::rs_local_domain_enrich&&numbers[4]+numbers[5]>128)
+  if((query==object_query::rs_local_domain_enrich||query==object_query::rs_local_domain_enrich_part)&&numbers[4]+numbers[5]>128)
     return "RS enrichment combined quotas exceed the authored cumulative retention128";
   if(query==object_query::rs_local_domain_begin||local_experiment_query(query)){
     if(numbers[5]>numbers[3])return "RS local domain W_SPENT exceeds W_LIMIT";

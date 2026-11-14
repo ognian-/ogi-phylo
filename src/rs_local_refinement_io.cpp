@@ -273,7 +273,7 @@ bool fixed_valid(const metadata& value,const values& model,const epoch& cursor,c
        !checked_mul(e.attempts,19,minimum_work)||e.work<minimum_work||
        !checked_add(e.captured,e.attempts,context_bound)||e.context_objectives>context_bound||
        e.captured>e.work||e.context_objectives>e.work||e.new_contexts>e.work||
-       e.last_port>=2||!e.input_revision||e.input_revision>e.result_revision||
+       (e.result_revision==model.revision&&e.last_port>=model.ports.size())||!e.input_revision||e.input_revision>e.result_revision||
        e.result_revision>model.revision||e.stop==rs_local_enrichment_stop::none||
        uint64_t(e.stop)>uint64_t(rs_local_enrichment_stop::invalid)||
        !checked_add(combined_work,e.work,combined_work)||combined_work>cursor.acquisition.spent)

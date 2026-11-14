@@ -13,6 +13,7 @@
 #include <ogi_phylo/rs_local_spr_search.hpp>
 #include <ogi_phylo/rs_local_spr_session.hpp>
 #include <ogi_phylo/rs_local_contributors.hpp>
+#include <ogi_phylo/rs_local_rich_sweep.hpp>
 #include <ogi_phylo/rs_local_scaffold_domain.hpp>
 #include <ogi_phylo/rs_locus_trajectory.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
@@ -282,6 +283,10 @@ struct resident_rs_local_query_report {
   resident_rs_local_domain_report common{};rs_local_query_metrics query{};
   // QUERY.secondary is the actual synchronous provider funded by the empty
   // CONTEXT reservation. It is observed separately, not an added reservation.
+};
+struct resident_rs_local_rich_sweep_report {
+  resident_rs_local_domain_report common{};rs_local_rich_sweep_metrics sweep{};
+  uint64_t pool_per_port{},max_sweeps{},max_candidates{},max_work{},max_classes{},tile_classes{};
 };
 struct resident_rs_local_scaffold_report {
   resident_rs_local_domain_report common{};rs_local_scaffold_metrics scaffold{};
@@ -3685,7 +3690,17 @@ class workspace {
   // inferred from a fold handle; native exact matching/refusals apply.
   bool enrich_rs_local_domain(rs_local_domain_handle,object_handle source,uint64_t expected_revision,uint64_t port,
       rs_local_enrichment_limits,resident_rs_local_enrichment_report&,error&,ogi::stop_token={}) noexcept;
+  // Retained preparation owns its exact ordinary source; warm part calls need
+  // no graph handle and remain guarded by the current domain revision.
+  bool begin_rs_local_enrichment(rs_local_domain_handle,object_handle source,uint64_t expected_revision,
+      rs_local_enrichment_limits,resident_rs_local_enrichment_report&,error&,ogi::stop_token={}) noexcept;
+  bool enrich_prepared_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t port,
+      rs_local_enrichment_limits,resident_rs_local_enrichment_report&,error&,ogi::stop_token={}) noexcept;
+  bool end_rs_local_enrichment(rs_local_domain_handle,uint64_t expected_revision,
+      resident_rs_local_enrichment_report&,error&) noexcept;
   bool inspect_rs_local_enrichment(rs_local_domain_handle,rs_local_enrichment_summary&,error&) const noexcept;
+  rs_scaffold_outcome sweep_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
+      rs_local_rich_sweep_limits,resident_rs_local_rich_sweep_report&,error&,ogi::stop_token={}) noexcept;
   bool continue_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t expected_query,
       uint64_t expected_joint,uint64_t expected_old_ceiling,uint64_t new_joint_ceiling,uint64_t operation_work,
       resident_rs_local_continuation_report&,error&) noexcept;

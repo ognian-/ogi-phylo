@@ -114,6 +114,9 @@ class rs_tree {
   byte_view reference_identity() const noexcept;
   uint64_t payload_id(uint64_t logical_leaf) const noexcept;
   bool mask(uint64_t logical_leaf, uint64_t one_based_site, uint8_t&, error&) const noexcept;
+  // Exact sparse singleton projection check for ordinary mutable-tree intake.
+  // The raw observation payload remains authoritative; ambiguity is refused.
+  bool matches_genome(uint64_t,const genome_store&,genome_handle,rs_limits,uint64_t& work,bool&,error&) const noexcept;
   uint64_t site_class(uint64_t one_based_site) const noexcept;
   const rs_site_class* class_info(uint64_t) const noexcept;
 };

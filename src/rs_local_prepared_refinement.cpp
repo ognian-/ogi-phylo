@@ -150,7 +150,7 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
   report={};err={};if(!data_||!generation_)return fail(err,errc::invalid_graph,0,"prepared refinement needs a current owner");
   auto& s=*data_;expose(s,report);
   if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision){report.stale=true;return fail(err,errc::invalid_graph,0,"prepared basis is foreign or stale");}
-  if(s.prepared||!starts||!count||count>8||root>=s.model.ports.size()||!s.verification.completed||!s.refinement.trials_known||
+  if(s.prepared||s.ordinary||!starts||!count||count>8||root>=s.model.ports.size()||!s.verification.completed||!s.refinement.trials_known||
       s.budgets.context->current()||s.budgets.local_owner->current())
     return fail(err,errc::invalid_graph,root,"prepared begin needs one exact part and empty private roles");
   if(control::uses_budget(s.language,s.budgets.local_owner)||control::uses_budget(s.language,s.budgets.scratch))

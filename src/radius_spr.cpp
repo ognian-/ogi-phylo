@@ -356,7 +356,8 @@ bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t inde
 } // namespace
 
 static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
-                               bool commit_best,const radius_spr_detail::part_capture* capture=nullptr) noexcept {
+                               bool commit_best,const radius_spr_detail::part_capture* capture=nullptr,
+                               working_fitch_detail::scan_index* retained=nullptr) noexcept {
   const auto started = clock_ns();
   error problem{};
   if (!preflight(job, problem)) {
@@ -368,7 +369,7 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
   observation observed{job, job.memory->allocation_count() + job.working->memory()->allocation_count(),
                         job.memory->tracked_copy_bytes() + job.working->memory()->tracked_copy_bytes(), started};
   working_fitch_detail::scan_index scoring_index{*job.memory};
-  auto* baseline = job.operation.scoring == working_fitch_scoring::affected_ancestors ? &scoring_index : nullptr;
+  auto* baseline = job.operation.scoring == working_fitch_scoring::affected_ancestors ? (retained?retained:&scoring_index) : nullptr;
   auto& report = job.report; auto& working = *job.working;
   report.attempted = true;
   report.initial_nodes = working.live_node_count(); report.initial_edges = working.live_edge_count();
@@ -386,12 +387,14 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
       if (baseline) {
         phase_timer timed{report.query_ns};
         ++report.query_count;
-        if (!scoring_index.prepare(working, job.algorithm, job.leaf_access, report.index, job.problem,nullptr,stop)) {
+        const bool prepared=retained?retained->baseline(working,job.algorithm,job.leaf_access,report.index,job.problem,stop):
+          scoring_index.prepare(working, job.algorithm, job.leaf_access, report.index, job.problem,nullptr,stop);
+        if (!prepared) {
           if(stop.stop_requested())(void)stopped();
           return false;
         }
-        report.baseline_score = scoring_index.baseline_score();
-        report.baseline_ua_score = scoring_index.baseline_ua_score();
+        report.baseline_score = baseline->baseline_score();
+        report.baseline_ua_score = baseline->baseline_ua_score();
       } else if (!query(job, report.baseline_score, report.baseline_ua_score)) return false;
     }
     report.baseline_scored = true;
@@ -413,12 +416,12 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
         const auto index = report.pairs++;
         auto& record = job.candidates[index];
         record.src = pair.src; record.dst = pair.dst; record.lca = pair.lca; record.attempted = true;
-        if (!score_pair(job, record, index, stop, baseline,nullptr,nullptr,false,capture)) return false;
+        if (!score_pair(job, record, index, stop, baseline,nullptr,nullptr,retained!=nullptr,capture)) return false;
       }
     }
     // Every trial has rolled back. No cached baseline state survives an
     // accepted replay, and release itself has no failure/stop boundary.
-    if (baseline) scoring_index.release();
+    if (baseline&&!retained) scoring_index.release();
     report.complete = true;
     if (stopped()) return false;
     if (!commit_best) return true;
@@ -443,8 +446,9 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
 bool run_radius_spr(radius_spr_job& job, ogi::stop_token stop) noexcept {
   return run_radius_spr_impl(job, stop, true);
 }
-bool radius_spr_detail::run_scan(radius_spr_job& job, ogi::stop_token stop,const part_capture* capture) noexcept {
-  return run_radius_spr_impl(job, stop, false,capture);
+bool radius_spr_detail::run_scan(radius_spr_job& job, ogi::stop_token stop,const part_capture* capture,
+    working_fitch_detail::scan_index* retained) noexcept {
+  return run_radius_spr_impl(job, stop, false,capture,retained);
 }
 
 bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop,

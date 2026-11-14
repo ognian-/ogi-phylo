@@ -275,6 +275,44 @@ bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_lim
   if(&scratch==storage_->memory_||&scratch==other.storage_->memory_||
      &scratch==storage_->observation_owner_->memory_||&scratch==other.storage_->observation_owner_->memory_){report.status=rs_status::invalid;
     return fail(err,errc::invalid_graph,0,"RS compatibility needs distinct private query scratch");}
+  if(storage_.get()==other.storage_.get()||storage_->policy_!=other.storage_->policy_){
+    if(!limits.max_work){report.status=rs_status::incomplete;return fail(err,errc::resource_limit,0,"RS compatibility work limit reached");}
+    report.work=1;report.completed=true;report.status=rs_status::complete;
+    report.compatible=storage_.get()==other.storage_.get();report.reason=report.compatible?rs_compatibility::compatible:rs_compatibility::policy;return true;
+  }
+  const auto* owner=other.storage_->observation_owner_;
+  return compatible_observation_map(owner->observations_,owner->canonical_to_observation_.data(),owner->canonical_to_observation_.size(),
+      storage_->force_collisions_||other.storage_->force_collisions_,false,scratch,limits,report,err);
+}
+bool rs_fold::compatible_observations(const rs_tree& other,memory_budget& scratch,rs_limits limits,
+    rs_compat_metrics& report,error& err,bool singletons) const noexcept {
+  report={};
+  if(!usable()||!other.usable()||&scratch==storage_->memory_||&scratch==storage_->observation_owner_->memory_||&scratch==other.memory_){
+    report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS observation comparison needs ready private inputs");}
+  uint64_t work{};const auto take=[&](uint64_t n) noexcept {if(n>limits.max_work-work)return fail(err,errc::resource_limit,work,"RS observation name ordering work limit reached");work+=n;return true;};
+  buffer<uint64_t> order{scratch,true};
+  const bool ordered=[&]() noexcept {
+    if(!take(1)||!order.resize(other.leaves_.size(),err))return false;
+    for(size_t i=0;i<order.size();++i){if(!take(1))return false;order[i]=i;}
+    struct names {const rs_tree& tree;decltype(take)& charge;} context{other,take};
+    return ogi::fallible_sort_u64(order.data(),order.size(),[](void* p,uint64_t a,uint64_t b,int& out) noexcept {
+      auto& value=*static_cast<names*>(p);const auto x=value.tree.name(a),y=value.tree.name(b);const auto common=x.size<y.size?x.size:y.size;out=0;
+      for(size_t i=0;i<common;++i){if(!value.charge(1))return false;if(x.data[i]!=y.data[i]){out=x.data[i]<y.data[i]?-1:1;return true;}}
+      out=x.size<y.size?-1:x.size>y.size?1:0;return true;
+    },&context);
+  }();
+  if(!ordered){report.work=work;report.status=failure_status(err);return false;}
+  auto remaining=limits;remaining.max_work-=work;
+  const bool equal=compatible_observation_map(other,order.data(),order.size(),storage_->force_collisions_,singletons,scratch,remaining,report,err);
+  report.work+=work;return equal;
+}
+bool rs_fold::compatible_observation_map(const rs_tree& other,const uint64_t* mapping,size_t count,
+    bool collisions,bool singletons,memory_budget& scratch,rs_limits limits,rs_compat_metrics& report,error& err) const noexcept {
+  report={};
+  if(!usable()||!other.usable()||(count&&!mapping)){report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,0,"RS compatibility needs ready observations and complete logical mapping");}
+  if(&scratch==storage_->memory_||&scratch==storage_->observation_owner_->memory_||&scratch==other.memory_){
+    report.status=rs_status::invalid;return fail(err,errc::invalid_graph,0,"RS compatibility needs distinct private query scratch");}
   const auto take=[&](uint64_t count) noexcept {
     if(count>limits.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS compatibility work limit reached");
     report.work+=count;return true;
@@ -282,10 +320,8 @@ bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_lim
   const auto different=[&](rs_compatibility reason) noexcept {report.reason=reason;report.compatible=false;return true;};
   const bool completed=[&]() noexcept {
     if(!take(1))return false;
-    if(storage_.get()==other.storage_.get()){report.compatible=true;report.reason=rs_compatibility::compatible;return true;}
-    if(storage_->policy_!=other.storage_->policy_)return different(rs_compatibility::policy);
-    const auto* left_owner=storage_->observation_owner_;const auto* right_owner=other.storage_->observation_owner_;
-    const auto& left=left_owner->observations_;const auto& right=right_owner->observations_;
+    const auto* left_owner=storage_->observation_owner_;
+    const auto& left=left_owner->observations_;const auto& right=other;
     const auto left_reference=left.reference_identity(),right_reference=right.reference_identity();
     if(left_reference.size!=right_reference.size)return different(rs_compatibility::reference_identity);
     for(size_t i=0;i<left_reference.size;++i){
@@ -299,10 +335,15 @@ bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_lim
       ++report.reference_sites;
       if(left.reference_[i]!=right.reference_[i])return different(rs_compatibility::reference_states);
     }
-    if(left_owner->canonical_to_observation_.size()!=right_owner->canonical_to_observation_.size())return different(rs_compatibility::leaf_names);
+    if(left_owner->canonical_to_observation_.size()!=count)return different(rs_compatibility::leaf_names);
+    if(singletons){
+      for(const auto& entry:left.entries_){if(!take(1))return false;
+        if(!entry.mask||(entry.mask&(entry.mask-1)))return different(rs_compatibility::masks);}
+      for(const auto& entry:right.entries_){if(!take(1))return false;
+        if(!entry.mask||(entry.mask&(entry.mask-1)))return different(rs_compatibility::masks);}
+    }
     struct payload_pair {uint64_t left{__UINT64_MAX__},right{__UINT64_MAX__};};
     buffer<payload_pair> cache{scratch,true};size_t pairs{};
-    const bool collisions=storage_->force_collisions_||other.storage_->force_collisions_;
     const auto pair_hash=[&](uint64_t a,uint64_t b) noexcept -> uint64_t {
       if(collisions)return uint64_t{1};
       auto value=a+0x9e3779b97f4a7c15ULL;value=(value^(value>>30))*0xbf58476d1ce4e5b9ULL;
@@ -326,11 +367,11 @@ bool rs_fold::compatible_with(const rs_fold& other,memory_budget& scratch,rs_lim
     for(size_t rank=0;rank<left_owner->canonical_to_observation_.size();++rank){
       if(!take(1))return false;
       ++report.names_checked;
-      const auto a=name(rank),b=other.name(rank);
+      const auto a=name(rank),b=right.name(mapping[rank]);
       if(a.size!=b.size)return different(rs_compatibility::leaf_names);
       for(size_t i=0;i<a.size;++i){if(!take(1))return false;if(a.data[i]!=b.data[i])return different(rs_compatibility::leaf_names);}
       const auto lp=left.leaves_[size_t(left_owner->canonical_to_observation_[rank])].payload;
-      const auto rp=right.leaves_[size_t(right_owner->canonical_to_observation_[rank])].payload;
+      const auto rp=right.leaves_[size_t(mapping[rank])].payload;
       if(cache.empty()||pairs>=cache.size()/2)if(!grow())return false;
       auto slot=size_t(pair_hash(lp,rp))&(cache.size()-1);bool hit{};
       while(cache[slot].left!=__UINT64_MAX__){

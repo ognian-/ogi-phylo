@@ -393,4 +393,34 @@ bool rs_tree::score(rs_limits limits,rs_score_metrics& report,error& err) const 
   if(!success){report.score=0;report.ua_score=0;}
   report.completed=success;report.status=success?rs_status::complete:failure_status(err);return success;
 }
+bool rs_tree::matches_genome(uint64_t leaf,const genome_store& store,genome_handle genome,
+    rs_limits limits,uint64_t& work,bool& equal,error& err) const noexcept {
+  equal=false;
+  const auto take=[&](uint64_t n=1) noexcept {
+    if(work>limits.max_work||n>limits.max_work-work)
+      return fail(err,errc::resource_limit,work,"RS sparse genome comparison work limit reached");
+    work+=n;return true;
+  };
+  if(!ready_||leaf>=leaves_.size())return fail(err,errc::invalid_graph,leaf,"RS sparse genome comparison leaf is unavailable");
+  int valid{};if(!store.compare(genome,genome,valid,err))return false;
+  const auto& payload=payloads_[size_t(leaves_[size_t(leaf)].payload)];uint64_t at{};
+  auto cursor=store.begin(genome);genome_entry current{};genome_work scanned{};
+  for(;;){
+    const auto branches=scanned.branch_visits,leaves=scanned.leaf_visits;
+    const bool present=store.next(cursor,current,&scanned);
+    uint64_t visited{};
+    if(!checked_add(scanned.branch_visits-branches,scanned.leaf_visits-leaves,visited)||!take(visited))return false;
+    if(!present)break;
+    if(!take())return false;
+    if(current.position<=0||uint64_t(current.position)>reference_.size()||current.base<0||current.base>3)
+      return fail(err,errc::invalid_graph,leaf,"RS ordinary genome entry is invalid");
+    const auto site=uint64_t(current.position);
+    if(current.base==reference_[size_t(site-1)])continue;
+    if(at>=payload.count)return true;
+    const auto& expected=entries_[size_t(payload.begin+at++)];
+    if(expected.site!=site||expected.mask!=uint8_t(1U<<unsigned(current.base)))return true;
+  }
+  if(at!=payload.count)return true;
+  equal=true;return true;
+}
 } // namespace ogi_phylo

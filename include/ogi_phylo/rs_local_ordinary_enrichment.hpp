@@ -51,6 +51,13 @@ struct rs_local_enrichment_metrics {
   spr_metrics topology{};
   uint64_t work{},bridge_work{},capture_work{},context_work{},staging_work{},compile_work{},control_work{},copy_bytes{};
   uint64_t captured{},duplicates{},admitted{},new_contexts{},context_objectives{};
+  uint64_t preparation_work{},observation_work{},context_prepare_work{},preparation_copy_bytes{};
+  // Current persistent support charge across its actual providers; peak is
+  // the observed public-boundary high-water, not a sum of provider maxima.
+  // Workspace role metrics separately retain all transient allocation peaks.
+  uint64_t preparation_current_bytes{},preparation_peak_bytes{},prepared_contexts{};
+  uint64_t preparation_ns{},bridge_ns{},capture_ns{},context_ns{},staging_ns{},compile_ns{};
   bool attempted{},finished{},published{},cancelled{},stale{};
+  bool preparation_ready{},preparation_reused{},context_reused{};
 };
 } // namespace ogi_phylo

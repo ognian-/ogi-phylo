@@ -8,6 +8,7 @@
 
 namespace ogi_phylo {
 namespace rs_local_contributor_detail {struct contribution_stage;struct refinement_call_budget;class collection;}
+namespace rs_local_ordinary_detail {struct preparation;void destroy(preparation*&) noexcept;}
 struct rs_local_domain::state {
   rs_local_domain_budgets budgets{};load_options output{};
   rs_local_contributor_detail::values model;
@@ -20,6 +21,7 @@ struct rs_local_domain::state {
   rs_local_contributor_detail::query_state queries{};
   rs_local_contributor_detail::refinement_state refinement;
   rs_local_prepared_detail::state* prepared{};
+  rs_local_ordinary_detail::preparation* ordinary{};
   // The first public persistence attempt binds its explicit transient roles
   // and wire guards. Restore applies saved/current minima permanently; later
   // calls cannot regain a wider role through a fresh argument.
@@ -30,7 +32,7 @@ struct rs_local_domain::state {
     :budgets{b},output{o},model{*b.domain},cursor{*b.controller},refinement{*b.controller}{
     output.native_clade_cancellation={};
   }
-  ~state(){rs_local_prepared_detail::destroy(prepared);}
+  ~state(){rs_local_ordinary_detail::destroy(ordinary);rs_local_prepared_detail::destroy(prepared);}
   const rs_fold& carrier() const noexcept{return carriers[active];}
   rs_fold& carrier() noexcept{return carriers[active];}
 };

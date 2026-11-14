@@ -295,6 +295,8 @@ class rs_fold {
   };
   using backing_owner=ogi::intrusive_owner<backing,backing_policy>;
   bool fixed_storage() const noexcept;
+  bool compatible_observation_map(const rs_tree&,const uint64_t*,size_t,bool,bool,
+      memory_budget&,rs_limits,rs_compat_metrics&,error&) const noexcept;
   backing_owner storage_{};
   // Empty accessors keep safe unavailable records without dynamic singletons;
   // these default objects allocate no payload.
@@ -348,6 +350,11 @@ class rs_fold {
   // owners. Other ancestor budgets are caller-owned lifetime obligations;
   // retain/release and construction remain serial.
   bool compatible_with(const rs_fold&,memory_budget& scratch,rs_limits,rs_compat_metrics&,error&) const noexcept;
+  // Same exact sparse observation equality, without building a second fold.
+  // Ordinary intake additionally requires singleton masks; it never projects
+  // ambiguity to obtain admission. No topology or whole-score claim is made.
+  bool compatible_observations(const rs_tree&,memory_budget& scratch,rs_limits,rs_compat_metrics&,error&,
+      bool require_singletons=false) const noexcept;
   bool score(rs_limits,rs_score_metrics&,error&,memory_budget* scratch=nullptr) const noexcept;
   bool spr_sweep_from(const rs_fold&,const load_options&,memory_budget& query,
       rs_spr_limits,rs_spr_metrics&,error&) noexcept;
