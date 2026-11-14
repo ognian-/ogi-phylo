@@ -1,5 +1,29 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C353-App385-selected:begin -->
+## C353 / App385 — final campaign selected
+
+Nine actual deliveries are qualified. The final selected scope is authored
+FUNCTION identities and adjusted parameter plans with complete typed payload
+ownership consolidation; actual root/header direct calls in both native ABIs;
+and repeated whole-context sparse SPR enrichment of two proper conditional RS
+parts, preserving old alternatives. Mature shared kernels serve real consumers.
+
+[Declared outcomes and checks](../ogi-phylo-results/campaign353-larch385.r8qxk2i5/public-outcome-policy.md)
+and [actual ledger](../ogi-phylo-results/ten344-state.json) distinguish selection,
+implementation and qualification. No tenth completion is granted here. Source
+must be independently reviewed, Release compiled and locally committed before
+new independent checks. Root alone executes native work, max4 globally, serial
+profiles/guarded CTest1 and drained science. Final whole current ASan and
+nonrecovering UBSan covers all 92 prepared parents plus final additions, including
+pre-midpoint and full DEFAULT C345 capacity. Preserve user bytes and paid/UNKNOWN
+history; local commits, no push. After tenth qualification and closing audit,
+complete the goal and stop; no C354/App386. Historical selection prose below
+describes its original point in time. Full C, full RS, matOptimize performance
+parity and non-ML/NN parity remain unfinished.
+<!-- C353-App385-selected:end -->
+
+
 <!-- C352-App384-verified:begin -->
 ## C352 / App384 verified frontier
 
