@@ -11,8 +11,11 @@ struct rs_scaffold_nni_spec {
 };
 struct rs_scaffold_nni_limits {
   rs_context_limits kernel{.tile_classes=64};
-  // atoms 2..64, neighborhoods 1..64, complete objectives 1..1,000,000,
-  // retained expanded keys 1..8. WORK is positive and at most 600 billion.
+  // max_atoms is an explicit caller ceiling >=2; 64 is the default, not a
+  // representation limit. The actual exact cover also fits the proper
+  // envelope, checked 2*A-1 and A*C sizes, providers, WORK and objective bound.
+  // Neighborhoods 1..64, complete objectives 1..1,000,000, retained expanded
+  // keys 1..8. WORK is positive and at most 600 billion.
   uint64_t max_atoms{64},max_neighborhoods{64},max_candidates{1000000},retain{2};
 };
 // Distinct external providers and every source-backing provider outlive this
@@ -27,6 +30,10 @@ struct rs_scaffold_nni_metrics {
   // response_bytes is the logical atom-response payload; provider observations
   // additionally include context/free-boundary rows, headers and overlap.
   uint64_t work{},response_work{},search_work{},copy_bytes{},response_bytes{},score{},ua{};
+  // Source-map root lookups, compact keys considered, exact duplicate compact
+  // keys, and completed expanded biological keys (including identity).
+  // These diagnostics are not additional objective evaluations or J debits.
+  uint64_t source_bindings{},descriptor_candidates{},descriptor_duplicates{},expanded_keys{};
   bool prepared{},completed{},plateau{},cancelled{};error stop_error{};
 };
 // A borrowed expanded LOCAL binary key: preorder (0,global logical rank) leaf
@@ -47,6 +54,9 @@ struct rs_scaffold_nni_endpoint {
 // Retained keys are exact identity, neutral arrivals and strict improvements;
 // the strict best is index zero. A plateau is scoped to eligible NNI moves of
 // this fixed atom cover, including a cover with no unprotected internal edge.
+// Exact owned source binding and protected central-edge tags replace scalar
+// atom-set masks. Distinct bounded skeleton descriptors are retained before
+// their expanded biological keys are constructed; atom IDs stay local.
 // A noncancelled resource/bound stop can return true with a usable retained
 // prefix and stop_error; it proves no plateau. Cancellation/invalidity return
 // false and expose no endpoint. No numerical state is a persistence artifact.

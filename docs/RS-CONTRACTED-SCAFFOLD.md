@@ -1,7 +1,9 @@
 # Exact contracted-scaffold NNI and owned domain handoff
 
-The scaffold route searches attachment topologies of 2..64 frozen complete
-subtrees inside one proper current envelope. An atom is an exact owned subtree,
+The scaffold route searches attachment topologies of at least two frozen complete
+subtrees inside one proper current envelope, under an explicit caller atom
+ceiling. The native default is 64 atoms; it is not a representation limit.
+An atom is an exact owned subtree,
 including every logical member and its internal costs. Local atom indexes never
 replace biological leaf ranks. All global weighted patterns, original masks,
 names and reference states remain in scope.
@@ -37,8 +39,12 @@ The request's envelope, atom roots, required roots, PLAN rows and PRIMARY are
 actual node IDs in the named fixed source fold. None is a preorder, a prior
 domain port or an atom index. The envelope must be proper, atom subtrees must
 be pairwise disjoint complete clades, and their union must equal its complete
-logical member set. A positive explicit atom ceiling bounds the actual atom
-count and all checked allocations; the supported ceiling is 64.
+logical member set. The explicit `max_atoms` ceiling is at least two; the actual
+count must not exceed it or the envelope's logical leaf count. Checked `2*A-1`
+scaffold-node and `A*C` atom-by-class extents, provider capacities, WORK and
+objective limits constrain each actual request. No fixed 64-bit cover mask or
+127-node representation ceiling limits a larger request. See
+[scalable scaffold storage and retention](RS-SCALABLE-SCAFFOLD.md).
 
 Required clades are validated against every lifted candidate. PRIMARY and
 required new-domain structure must remain representable after adoption. The
@@ -95,13 +101,17 @@ permits that expanded PLAN; ordinary moderate/large acquisition leaf policies
 remain held. `PRIMARY` is still a proper current node, separately declared from
 the envelope. Its genuine protection must be compatible with the scaffold.
 
-`atomcap` is 2..64; `neighborhoods` is 1..64; `candidates` is 1..1000000;
+`atomcap` is a decimal uint64 ceiling of at least two; `neighborhoods` is 1..64;
+`candidates` is 1..1000000;
 `retain` is 1..8 and `work` is 1..600000000000. All fields are explicit, decimal
 unsigned integers with no escape sequences. The seven outer numeric arguments
 retain the existing large experiment representation: explicit PRIMARY, seed,
 LOCI 1..16, W/P limits at most 2T and already-spent W/P no greater than their
 limits. Seed initializes only the fresh acquisition history; numerical scaffold
-NNI is deterministic and grants no RNG refill.
+NNI is deterministic and grants no RNG refill. The atom list uses checked
+`size_t` counting and ordinary input/provider bounds, then must fit `atomcap`;
+there is no separate hard 64-atom list limit. Class tile width 64 and the
+64-neighborhood maximum are independent of the atom ceiling.
 
 WORK is shared by source-provider inventory, numerical preparation/search,
 retention, expansion, conditional-language construction and fresh whole gates,

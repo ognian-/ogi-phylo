@@ -1,4 +1,6 @@
 #include "rs_local_scaffold_internal.hpp"
+#include "rs_local_scaffold_retention_internal.hpp"
+#include "rs_local_scaffold_binding_internal.hpp"
 #include "rs_locus_trajectory_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 
@@ -53,17 +55,22 @@ struct rs_scaffold_nni::state {
   rs_context context;
   rs_local_endpoint_detail::context_profile profile;
   buffer<local::node> current;
-  buffer<uint64_t> atoms,atom_nodes,atom_minimum,atom_offsets,atom_words,members,required;
+  buffer<uint64_t> atoms,atom_nodes,atom_minimum,atom_offsets,atom_words,members;
+  local::source_binding binding;
+  buffer<uint8_t> protected_nodes;
   buffer<local::atom_response> rows;
   rs_local_contributor_detail::endpoint retained[8];
+  buffer<uint64_t> retained_shapes[8];
   uint64_t count{},envelope{};bool ready{};
   state(rs_scaffold_nni_budgets b,rs_scaffold_nni_limits l) noexcept
     :budgets{b},limits{l},profile{*b.responses},current{*b.owner},atoms{*b.owner},atom_nodes{*b.owner},
-     atom_minimum{*b.owner},atom_offsets{*b.owner},atom_words{*b.owner},members{*b.owner},required{*b.owner},
+     atom_minimum{*b.owner},atom_offsets{*b.owner},atom_words{*b.owner},members{*b.owner},binding{*b.owner},protected_nodes{*b.owner},
      rows{*b.responses},retained{rs_local_contributor_detail::endpoint{*b.owner},rs_local_contributor_detail::endpoint{*b.owner},
        rs_local_contributor_detail::endpoint{*b.owner},rs_local_contributor_detail::endpoint{*b.owner},
        rs_local_contributor_detail::endpoint{*b.owner},rs_local_contributor_detail::endpoint{*b.owner},
-       rs_local_contributor_detail::endpoint{*b.owner},rs_local_contributor_detail::endpoint{*b.owner}}{}
+       rs_local_contributor_detail::endpoint{*b.owner},rs_local_contributor_detail::endpoint{*b.owner}},
+     retained_shapes{buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},
+       buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner},buffer<uint64_t>{*b.owner}}{}
   rs_context_limits remaining() const noexcept {
     auto out=limits.kernel;out.work.max_work=progress.work<=out.work.max_work?out.work.max_work-progress.work:0;return out;
   }
@@ -71,21 +78,27 @@ struct rs_scaffold_nni::state {
     return (progress.work<=limits.kernel.work.max_work&&amount<=limits.kernel.work.max_work-progress.work&&
       add(progress.work,amount,err))||fail(err,errc::overflow,amount,"scaffold dependency exceeded admitted WORK");
   }
-  bool order(const buffer<local::node>& tree,buffer<uint64_t>& post,buffer<uint64_t>& masks,
+  bool order(const buffer<local::node>& tree,buffer<uint64_t>& post,
       buffer<uint64_t>& minimum,meter& work) noexcept;
-  bool key(const buffer<local::node>& tree,buffer<uint64_t>& words,meter& work) noexcept;
+  bool key(const buffer<local::node>& tree,buffer<uint64_t>& words,meter& work,bool expanded=true) noexcept;
+  bool compact_key(const buffer<local::node>&,buffer<uint64_t>&,meter&) noexcept;
   bool retain(const buffer<local::node>& tree,local::score value,meter& work) noexcept;
+  bool publish(const local::descriptor_bank&,ogi::span<const local::edge>,meter&) noexcept;
   bool prepare(rs_scaffold_nni_spec,error&) noexcept;
   bool evaluate(ogi::span<const local::edge>,buffer<local::score>&,local::score&,bool&,error&) noexcept;
   bool search(error&) noexcept;
 };
 
 bool rs_scaffold_nni::state::order(const buffer<local::node>& tree,buffer<uint64_t>& post,
-    buffer<uint64_t>& masks,buffer<uint64_t>& minimum,meter& work) noexcept {
+    buffer<uint64_t>& minimum,meter& work) noexcept {
   const auto n=tree.size();post.clear();
-  buffer<uint64_t> pending{*budgets.scratch,true};buffer<uint8_t> seen{*budgets.scratch,true};
-  if(!n||n>127||!work.take()||!pending.reserve(n,work.err)||!post.reserve(n,work.err)||
-     !seen.resize(n,work.err)||!masks.resize(n,work.err)||!minimum.resize(n,work.err)||
+  uint64_t expected{};
+  if(!checked_mul(atoms.size(),2,expected)||!expected||n!=expected-1)
+    return fail(work.err,errc::invalid_graph,n,"scaffold node geometry differs from its atom cover");
+  buffer<uint64_t> pending{*budgets.scratch,true};
+  buffer<uint8_t> seen{*budgets.scratch,true},atom_seen{*budgets.scratch,true};
+  if(!work.take()||!pending.reserve(n,work.err)||!post.reserve(n,work.err)||
+     !seen.resize(n,work.err)||!atom_seen.resize(atoms.size(),work.err)||!minimum.resize(n,work.err)||
      !put(pending,uint64_t{0},*budgets.scratch,work))return false;
   while(!pending.empty()){
     if(!work.take())return false;
@@ -96,9 +109,11 @@ bool rs_scaffold_nni::state::order(const buffer<local::node>& tree,buffer<uint64
       return fail(work.err,errc::invalid_graph,id,"scaffold parent is invalid");
     if(!put(post,id,*budgets.scratch,work))return false;
     if(row.atom!=none){
-      if(row.atom>=atoms.size()||row.left!=none||row.right!=none)
+      if(row.atom>=atoms.size()||row.left!=none||row.right!=none||atom_seen[size_t(row.atom)])
         return fail(work.err,errc::invalid_graph,id,"scaffold atom node is invalid");
-      masks[size_t(id)]=uint64_t{1}<<row.atom;minimum[size_t(id)]=atom_minimum[size_t(row.atom)];
+      if(!work.take(2))return false;
+      atom_seen[size_t(row.atom)]=1;minimum[size_t(id)]=atom_minimum[size_t(row.atom)];
+      budgets.scratch->note_copy(sizeof(uint8_t)+sizeof(uint64_t));
     }else{
       if(row.left>=n||row.right>=n||row.left==row.right||tree[size_t(row.left)].parent!=id||tree[size_t(row.right)].parent!=id)
         return fail(work.err,errc::invalid_graph,id,"scaffold binary ownership is invalid");
@@ -109,31 +124,27 @@ bool rs_scaffold_nni::state::order(const buffer<local::node>& tree,buffer<uint64
   for(size_t at=post.size();at-- >0;){
     if(!work.take())return false;
     const auto id=post[at];const auto& row=tree[size_t(id)];if(row.atom!=none)continue;
-    const auto a=masks[size_t(row.left)],b=masks[size_t(row.right)];
-    if(a&b)return fail(work.err,errc::invalid_graph,id,"scaffold atoms overlap");
-    masks[size_t(id)]=a|b;
     const auto x=minimum[size_t(row.left)],y=minimum[size_t(row.right)];minimum[size_t(id)]=x<y?x:y;
   }
-  const auto all=atoms.size()==64?none:(uint64_t{1}<<atoms.size())-1;
-  if(masks[0]!=all)return fail(work.err,errc::invalid_graph,0,"scaffold atom cover differs");
-  for(const auto wanted:required){bool found{};
-    for(const auto actual:masks){if(!work.take())return false;if(actual==wanted){found=true;break;}}
-    if(!found)return fail(work.err,errc::invalid_graph,wanted,"scaffold loses a required complete clade");
-  }
+  for(const auto present:atom_seen){if(!work.take())return false;
+    if(!present)return fail(work.err,errc::invalid_graph,0,"scaffold atom cover omits an atom");}
   return work.take(0);
 }
 
-bool rs_scaffold_nni::state::key(const buffer<local::node>& tree,buffer<uint64_t>& words,meter& work) noexcept {
-  buffer<uint64_t> post{*budgets.scratch,true},masks{*budgets.scratch,true},minimum{*budgets.scratch,true},pending{*budgets.scratch,true};
-  if(!order(tree,post,masks,minimum,work))return false;
+bool rs_scaffold_nni::state::key(const buffer<local::node>& tree,buffer<uint64_t>& words,meter& work,bool expanded) noexcept {
+  buffer<uint64_t> post{*budgets.scratch,true},minimum{*budgets.scratch,true},pending{*budgets.scratch,true};
+  if(!order(tree,post,minimum,work))return false;
   uint64_t nodes{},extent{};
-  if(!checked_mul(members.size(),2,nodes)||!nodes||!checked_mul(nodes-1,2,extent)||extent>__SIZE_MAX__)
+  if(!checked_mul(expanded?members.size():atoms.size(),2,nodes)||!nodes||!checked_mul(nodes-1,2,extent)||extent>__SIZE_MAX__)
     return fail(work.err,errc::overflow,0,"scaffold expanded key extent overflows");
+  if(expanded&&!work.take())return false;
   words.clear();if(!work.take()||!words.reserve(size_t(extent),work.err)||!put(pending,uint64_t{0},*budgets.scratch,work))return false;
   while(!pending.empty()){
     if(!work.take())return false;
     const auto id=pending[pending.size()-1];pending.pop();const auto& row=tree[size_t(id)];
     if(row.atom!=none){
+      if(!expanded){if(!put(words,uint64_t{0},*budgets.scratch,work)||!put(words,row.atom,*budgets.scratch,work))return false;
+        continue;}
       const auto first=atom_offsets[size_t(row.atom)],end=atom_offsets[size_t(row.atom+1)];
       if(first>end||end>atom_words.size())return fail(work.err,errc::invalid_graph,row.atom,"scaffold atom key span is invalid");
       for(auto at=first;at<end;++at)if(!put(words,atom_words[size_t(at)],*budgets.scratch,work))return false;
@@ -143,32 +154,22 @@ bool rs_scaffold_nni::state::key(const buffer<local::node>& tree,buffer<uint64_t
       if(!put(pending,right,*budgets.scratch,work)||!put(pending,left,*budgets.scratch,work))return false;
     }
   }
-  return words.size()==extent||fail(work.err,errc::invalid_graph,words.size(),"scaffold expanded key does not cover the envelope");
+  if(words.size()!=extent)return fail(work.err,errc::invalid_graph,words.size(),"scaffold key does not cover its declared leaves");
+  return !expanded||add(progress.expanded_keys,1,work.err);
+}
+bool rs_scaffold_nni::state::compact_key(const buffer<local::node>& tree,buffer<uint64_t>& words,meter& work) noexcept {
+  return key(tree,words,work,false);
 }
 
 bool rs_scaffold_nni::state::retain(const buffer<local::node>& tree,local::score value,meter& work) noexcept {
-  const bool better=count&&value.total<retained[0].contextual_total;
-  if(count==limits.retain&&!better)return true;
-  buffer<uint64_t> words{*budgets.scratch,true};if(!key(tree,words,work))return false;
-  for(uint64_t i=0;i<count;++i){bool same=words.size()==retained[i].words.size();
-    for(size_t j=0;same&&j<words.size();++j){if(!work.take())return false;same=words[j]==retained[i].words[j];}
-    if(same)return (retained[i].contextual_total==value.total&&retained[i].contextual_ua==value.ua)||
-      fail(work.err,errc::invalid_graph,i,"scaffold exact key has inconsistent objective");
-  }
-  rs_local_contributor_detail::endpoint staged{*budgets.owner};
-  if(!staged.assign({words.data(),words.size()},{members.data(),members.size()},value.total,value.ua,
+  if(count)return fail(work.err,errc::invalid_graph,count,"scaffold seed retention needs an empty bank");
+  buffer<uint64_t> shape{*budgets.scratch,true},words{*budgets.scratch,true};
+  if(!compact_key(tree,shape,work)||!work.take()||!retained_shapes[0].reserve(shape.size(),work.err))return false;
+  for(const auto word:shape)if(!put(retained_shapes[0],word,*budgets.owner,work))return false;
+  if(!key(tree,words,work)||!retained[0].assign({words.data(),words.size()},{members.data(),members.size()},value.total,value.ua,
       limits.kernel,progress.work,progress.cancelled,work.err))return false;
-  const auto slot=count<limits.retain?count++:uint64_t{0};
-  retained[slot].words=static_cast<buffer<uint64_t>&&>(staged.words);
-  retained[slot].members=static_cast<buffer<uint64_t>&&>(staged.members);
-  retained[slot].contextual_total=value.total;retained[slot].contextual_ua=value.ua;
-  if(slot&&value.total<retained[0].contextual_total){
-    auto w=static_cast<buffer<uint64_t>&&>(retained[0].words);retained[0].words=static_cast<buffer<uint64_t>&&>(retained[slot].words);retained[slot].words=static_cast<buffer<uint64_t>&&>(w);
-    auto m=static_cast<buffer<uint64_t>&&>(retained[0].members);retained[0].members=static_cast<buffer<uint64_t>&&>(retained[slot].members);retained[slot].members=static_cast<buffer<uint64_t>&&>(m);
-    const auto t=retained[0].contextual_total,u=retained[0].contextual_ua;
-    retained[0].contextual_total=value.total;retained[0].contextual_ua=value.ua;
-    retained[slot].contextual_total=t;retained[slot].contextual_ua=u;
-  }
+  if(!work.take(4))return false;
+  count=1;budgets.owner->note_copy(4*sizeof(uint64_t));
   progress.retained=count;progress.score=retained[0].contextual_total;progress.ua=retained[0].contextual_ua;return true;
 }
 
@@ -185,11 +186,16 @@ bool rs_scaffold_nni::state::prepare(rs_scaffold_nni_spec spec,error& err) noexc
   progress.atoms=spec.atom_count;progress.logical_leaves=members.size();progress.classes=source.observations().class_count();
   buffer<uint64_t> atom_at{*budgets.scratch,true},owner_at{*budgets.scratch,true},minimum{*budgets.scratch,true};
   if(!work.take()||!atom_at.resize(full.nodes.size(),err)||!owner_at.resize(full.nodes.size(),err)||!minimum.resize(full.nodes.size(),err))return false;
+  if(!binding.initialize({full.nodes.data(),full.nodes.size()},work))return false;
   for(size_t id=0;id<full.nodes.size();++id){if(!work.take(2))return false;atom_at[id]=owner_at[id]=none;}
-  for(size_t a=0;a<spec.atom_count;++a){uint64_t found=none;
-    for(size_t id=0;id<full.nodes.size();++id){if(!work.take())return false;if(full.nodes[id].source==spec.atoms[a]){found=id;break;}}
+  for(size_t a=0;a<spec.atom_count;++a){
+    if(!work.take())return false;
+    uint64_t found{};
+    if(!binding.lookup(spec.atoms[a],found,work))return false;
+    if(!add(progress.source_bindings,1,err))return false;
     if(found==none||atom_at[size_t(found)]!=none)return fail(err,errc::invalid_graph,a,"scaffold atom is repeated or outside the envelope");
-    atom_at[size_t(found)]=a;
+    if(!work.take())return false;
+    atom_at[size_t(found)]=a;budgets.scratch->note_copy(sizeof(uint64_t));
     if(!put(atoms,spec.atoms[a],*budgets.owner,work)||!put(atom_nodes,found,*budgets.owner,work))return false;
   }
   for(size_t id=0;id<full.nodes.size();++id){
@@ -227,11 +233,15 @@ bool rs_scaffold_nni::state::prepare(rs_scaffold_nni_spec spec,error& err) noexc
     }
   }
   if(!put(atom_offsets,uint64_t(atom_words.size()),*budgets.owner,work))return false;
-  buffer<uint64_t> full_of{*budgets.scratch,true};
+  buffer<uint64_t> full_of{*budgets.scratch,true},skeleton_at{*budgets.scratch,true};
+  if(!work.take()||!skeleton_at.reserve(full.nodes.size(),err))return false;
+  for(size_t id=0;id<full.nodes.size();++id)if(!put(skeleton_at,none,*budgets.scratch,work))return false;
   if(!put(current,local::node{},*budgets.owner,work)||!put(full_of,uint64_t{0},*budgets.scratch,work))return false;
   for(size_t id=0;id<current.size();++id){
     if(!work.take())return false;
     const auto original=full_of[id];const auto& row=full.nodes[size_t(original)];
+    if(!work.take())return false;
+    skeleton_at[size_t(original)]=id;budgets.scratch->note_copy(sizeof(uint64_t));
     if(atom_at[size_t(original)]!=none){current[id].atom=atom_at[size_t(original)];continue;}
     if(row.child_count!=2)return fail(err,errc::invalid_graph,original,"scaffold contracted leaf is not an atom");
     const auto left=uint64_t(current.size()),right=left+1;current[id].left=left;current[id].right=right;
@@ -239,19 +249,17 @@ bool rs_scaffold_nni::state::prepare(rs_scaffold_nni_spec spec,error& err) noexc
        !put(full_of,full.children[size_t(row.children_begin)],*budgets.scratch,work)||
        !put(full_of,full.children[size_t(row.children_begin+1)],*budgets.scratch,work))return false;
   }
-  if(current.size()!=2*atoms.size()-1)return fail(err,errc::invalid_graph,current.size(),"scaffold contraction is not an exact binary cover");
-  buffer<uint64_t> bits{*budgets.scratch,true};if(!work.take()||!bits.resize(full.nodes.size(),err))return false;
-  for(size_t id=full.nodes.size();id-- >0;){
-    if(!work.take())return false;
-    const auto& row=full.nodes[id];
-    if(atom_at[id]!=none)bits[id]=uint64_t{1}<<atom_at[id];
-    else if(owner_at[id]!=none)bits[id]=0;
-    else if(row.logical_leaf==none)bits[id]=bits[size_t(full.children[size_t(row.children_begin)])]|bits[size_t(full.children[size_t(row.children_begin+1)])];
-  }
+  uint64_t expected_nodes{};
+  if(!checked_mul(atoms.size(),2,expected_nodes)||!expected_nodes||current.size()!=expected_nodes-1)
+    return fail(err,errc::invalid_graph,current.size(),"scaffold contraction is not an exact binary cover");
+  if(!work.take()||!protected_nodes.reserve(current.size(),err))return false;
+  if(!work.take(current.size())||!protected_nodes.resize(current.size(),err))return false;
+  budgets.owner->note_copy(current.size()*sizeof(uint8_t));
   for(size_t k=0;k<spec.required_count;++k){
     const auto* required_node=source.node(spec.required[k]);if(!required_node)return fail(err,errc::invalid_graph,spec.required[k],"scaffold required clade is unavailable");
-    uint64_t found=none;
-    for(size_t id=0;id<full.nodes.size();++id){if(!work.take())return false;if(full.nodes[id].source==spec.required[k]){found=id;break;}}
+    if(!work.take())return false;
+    uint64_t found{};if(!binding.lookup(spec.required[k],found,work))return false;
+    if(!add(progress.source_bindings,1,err))return false;
     if(found==none){
       // In a fixed tree an external required clade is disjoint from or contains
       // this envelope. Check the complete sorted set rather than assume it.
@@ -265,12 +273,17 @@ bool rs_scaffold_nni::state::prepare(rs_scaffold_nni_spec spec,error& err) noexc
       continue;
     }
     if(owner_at[size_t(found)]!=none)continue;
-    const auto mask=bits[size_t(found)];bool seen{};
-    for(const auto previous:required){if(!work.take())return false;if(previous==mask){seen=true;break;}}
-    if(!seen&&!put(required,mask,*budgets.owner,work))return false;
+    const auto selected=skeleton_at[size_t(found)];
+    if(selected==none||selected>=protected_nodes.size())
+      return fail(err,errc::invalid_graph,k,"scaffold required clade has no exact contracted binding");
+    if(!work.take())return false;
+    protected_nodes[size_t(selected)]=1;budgets.owner->note_copy(sizeof(uint8_t));
   }
-  buffer<uint64_t> post{*budgets.scratch,true},masks{*budgets.scratch,true},mins{*budgets.scratch,true};
-  if(!order(current,post,masks,mins,work))return false;
+  // A rooted NNI changes only its central lower-node clade. These exact
+  // source-bound tags stay with stable node identities; tagged centers are
+  // refused, preserving their clades through subsequent intact branch moves.
+  buffer<uint64_t> post{*budgets.scratch,true},mins{*budgets.scratch,true};
+  if(!order(current,post,mins,work))return false;
   rs_context_metrics contextual{};
   const bool context_ready=profile.initialize(context,source,envelope,*budgets.responses,*budgets.scratch,remaining(),contextual,err);
   progress.cancelled|=contextual.cancelled;
@@ -328,8 +341,8 @@ bool rs_scaffold_nni::state::evaluate(ogi::span<const local::edge> edges,buffer<
   meter work{limits.kernel,progress.work,progress.cancelled,err};complete=false;identity={};totals.clear();
   if(progress.candidates>limits.max_candidates||edges.size()+1>limits.max_candidates-progress.candidates)
     return fail(err,errc::resource_limit,progress.candidates,"scaffold objective allowance is exhausted");
-  buffer<uint64_t> post{*budgets.scratch,true},masks{*budgets.scratch,true},minimum{*budgets.scratch,true};
-  if(!order(current,post,masks,minimum,work)||!work.take()||!totals.resize(edges.size(),err))return false;
+  buffer<uint64_t> post{*budgets.scratch,true},minimum{*budgets.scratch,true};
+  if(!order(current,post,minimum,work)||!work.take()||!totals.resize(edges.size(),err))return false;
   buffer<cost_row> inside{*budgets.scratch,true},fixed{*budgets.scratch,true},open{*budgets.scratch,true};
   if(!work.take()||!inside.resize(current.size(),err)||!fixed.resize(current.size(),err)||!open.resize(current.size(),err))return false;
   for(uint64_t cls=0;cls<progress.classes;++cls){
@@ -404,8 +417,10 @@ bool rs_scaffold_nni::state::evaluate(ogi::span<const local::edge> edges,buffer<
 }
 
 namespace {
-bool nni_swap(buffer<local::node>& tree,local::edge edge,memory_budget& memory,meter& work) noexcept {
-  if(edge.child>=tree.size()||edge.swap>1)return fail(work.err,errc::invalid_graph,edge.child,"scaffold swap edge is invalid");
+bool nni_swap(buffer<local::node>& tree,local::edge edge,ogi::span<const uint8_t> protection,
+    memory_budget& memory,meter& work) noexcept {
+  if(edge.child>=tree.size()||edge.swap>1||protection.size()!=tree.size()||protection[size_t(edge.child)])
+    return fail(work.err,errc::invalid_graph,edge.child,"scaffold swap edge is invalid or protected");
   auto& lower=tree[size_t(edge.child)];const auto parent=lower.parent;
   if(lower.atom!=none||parent>=tree.size())return fail(work.err,errc::invalid_graph,edge.child,"scaffold swap needs a proper binary edge");
   auto& upper=tree[size_t(parent)];const bool is_left=upper.left==edge.child;
@@ -418,15 +433,62 @@ bool nni_swap(buffer<local::node>& tree,local::edge edge,memory_budget& memory,m
   tree[size_t(sibling)].parent=edge.child;tree[size_t(selected)].parent=parent;memory.note_copy(4*sizeof(uint64_t));return true;
 }
 }
+bool rs_scaffold_nni::state::publish(const local::descriptor_bank& bank,ogi::span<const local::edge> edges,
+    meter& work) noexcept {
+  if(!bank.count||bank.count>limits.retain)return fail(work.err,errc::invalid_graph,bank.count,"scaffold selected descriptor bank is invalid");
+  bool unchanged=bank.count==count;
+  for(uint64_t i=0;i<bank.count;++i){if(!work.take())return false;if(bank.rows[size_t(i)].existing!=i)unchanged=false;}
+  if(unchanged)return work.take(0);
+  rs_local_contributor_detail::endpoint staged[8]{rs_local_contributor_detail::endpoint{*budgets.owner},rs_local_contributor_detail::endpoint{*budgets.owner},
+    rs_local_contributor_detail::endpoint{*budgets.owner},rs_local_contributor_detail::endpoint{*budgets.owner},
+    rs_local_contributor_detail::endpoint{*budgets.owner},rs_local_contributor_detail::endpoint{*budgets.owner},
+    rs_local_contributor_detail::endpoint{*budgets.owner},rs_local_contributor_detail::endpoint{*budgets.owner}};
+  buffer<uint64_t> shapes[8]{buffer<uint64_t>{*budgets.owner},buffer<uint64_t>{*budgets.owner},buffer<uint64_t>{*budgets.owner},buffer<uint64_t>{*budgets.owner},
+    buffer<uint64_t>{*budgets.owner},buffer<uint64_t>{*budgets.owner},buffer<uint64_t>{*budgets.owner},buffer<uint64_t>{*budgets.owner}};
+  buffer<local::node> candidate{*budgets.scratch,true};bool used[8]{};
+  for(uint64_t i=0;i<bank.count;++i){const auto& row=bank.rows[size_t(i)];
+    if(!work.take()||!shapes[i].reserve(row.key.size(),work.err))return false;
+    for(const auto word:row.key)if(!put(shapes[i],word,*budgets.owner,work))return false;
+    if(row.existing!=none){
+      if(row.existing>=count||row.candidate!=none||used[row.existing])
+        return fail(work.err,errc::invalid_graph,i,"scaffold descriptor repeats or escapes an existing endpoint");
+      used[row.existing]=true;continue;
+    }
+    if(row.candidate>=edges.size())return fail(work.err,errc::invalid_graph,i,"scaffold descriptor candidate is unavailable");
+    candidate.clear();if(!work.take()||!candidate.reserve(current.size(),work.err))return false;
+    for(const auto& node:current)if(!put(candidate,node,*budgets.scratch,work))return false;
+    if(!nni_swap(candidate,edges[size_t(row.candidate)],{protected_nodes.data(),protected_nodes.size()},*budgets.scratch,work))return false;
+    buffer<uint64_t> actual{*budgets.scratch,true},words{*budgets.scratch,true};
+    if(!compact_key(candidate,actual,work)||actual.size()!=row.key.size())
+      return work.err.code!=errc::none?false:fail(work.err,errc::invalid_graph,i,"scaffold descriptor geometry changed before expansion");
+    for(size_t word=0;word<actual.size();++word){if(!work.take())return false;
+      if(actual[word]!=row.key[word])return fail(work.err,errc::invalid_graph,i,"scaffold exact descriptor changed before expansion");}
+    if(!key(candidate,words,work)||!staged[i].assign({words.data(),words.size()},{members.data(),members.size()},row.value.total,row.value.ua,
+        limits.kernel,progress.work,progress.cancelled,work.err))return false;
+  }
+  // All fallible expansion is complete. Move selected existing endpoints via
+  // a separate bank, so permutations never overwrite a still-needed source.
+  if(!work.take(10*bank.count+4))return false;
+  for(uint64_t i=0;i<bank.count;++i){const auto prior=bank.rows[size_t(i)].existing;if(prior==none)continue;
+    staged[i].words=static_cast<buffer<uint64_t>&&>(retained[prior].words);
+    staged[i].members=static_cast<buffer<uint64_t>&&>(retained[prior].members);
+    staged[i].contextual_total=retained[prior].contextual_total;staged[i].contextual_ua=retained[prior].contextual_ua;
+    budgets.owner->note_copy(2*sizeof(uint64_t));}
+  for(uint64_t i=0;i<bank.count;++i){
+    retained[i].words=static_cast<buffer<uint64_t>&&>(staged[i].words);retained[i].members=static_cast<buffer<uint64_t>&&>(staged[i].members);
+    retained[i].contextual_total=staged[i].contextual_total;retained[i].contextual_ua=staged[i].contextual_ua;
+    retained_shapes[i]=static_cast<buffer<uint64_t>&&>(shapes[i]);budgets.owner->note_copy(2*sizeof(uint64_t));}
+  count=bank.count;progress.retained=count;progress.score=retained[0].contextual_total;progress.ua=retained[0].contextual_ua;
+  budgets.owner->note_copy(4*sizeof(uint64_t));return true;
+}
 bool rs_scaffold_nni::state::search(error& err) noexcept {
   phase measured{progress.work,progress.search_work};meter work{limits.kernel,progress.work,progress.cancelled,err};
   for(uint64_t attempt=0;attempt<limits.max_neighborhoods;++attempt){
-    buffer<uint64_t> post{*budgets.scratch,true},masks{*budgets.scratch,true},minimum{*budgets.scratch,true};
-    if(!order(current,post,masks,minimum,work))return false;
+    buffer<uint64_t> post{*budgets.scratch,true},minimum{*budgets.scratch,true};
+    if(!order(current,post,minimum,work))return false;
     buffer<local::edge> all{*budgets.scratch,true};
     for(size_t id=1;id<current.size();++id){if(!work.take())return false;if(current[id].atom!=none)continue;
-      bool protected_edge{};for(const auto mark:required){if(!work.take())return false;if(mark==masks[id]){protected_edge=true;break;}}
-      if(protected_edge)continue;
+      if(protected_nodes[id])continue;
       if(!put(all,local::edge{uint64_t(id),0},*budgets.scratch,work)||!put(all,local::edge{uint64_t(id),1},*budgets.scratch,work))return false;
     }
     if(all.empty()){progress.completed=progress.plateau=true;return true;}
@@ -451,19 +513,29 @@ bool rs_scaffold_nni::state::search(error& err) noexcept {
     }
     if(identity.total!=current_total||identity.ua!=current_ua)return fail(err,errc::invalid_graph,attempt,"scaffold identity changed against its exact boundary");
     uint64_t best=identity.total,chosen=none;
+    local::descriptor_bank selected{*budgets.scratch,limits.retain};
+    for(uint64_t i=0;i<count;++i)
+      if(!selected.existing({retained_shapes[i].data(),retained_shapes[i].size()},
+          {retained[i].contextual_total,retained[i].contextual_ua},i,work))return false;
     buffer<local::node> candidate{*budgets.scratch,true};
     for(uint64_t i=0;i<admitted;++i){
       if(totals[size_t(i)].total<best){best=totals[size_t(i)].total;chosen=i;}
       if(totals[size_t(i)].total>identity.total)continue;
-      if(count==limits.retain&&totals[size_t(i)].total>=retained[0].contextual_total)continue;
+      if(!selected.wants(totals[size_t(i)]))continue;
       candidate.clear();if(!work.take()||!candidate.reserve(current.size(),err))return false;
       for(const auto& row:current)if(!put(candidate,row,*budgets.scratch,work))return false;
-      if(!nni_swap(candidate,all[size_t(i)],*budgets.scratch,work)||!retain(candidate,totals[size_t(i)],work))return false;
+      if(!nni_swap(candidate,all[size_t(i)],{protected_nodes.data(),protected_nodes.size()},*budgets.scratch,work))return false;
+      buffer<uint64_t> shape{*budgets.scratch,true};
+      if(!work.take(2)||!compact_key(candidate,shape,work)||!add(progress.descriptor_candidates,1,err))return false;
+      bool duplicate{};const bool kept=selected.consider({shape.data(),shape.size()},totals[size_t(i)],i,duplicate,work);
+      if(duplicate&&!add(progress.descriptor_duplicates,1,err))return false;
+      if(!kept)return false;
     }
+    if(!publish(selected,{all.data(),size_t(admitted)},work))return false;
     if(admitted!=all.size())return fail(err,errc::resource_limit,progress.candidates,"scaffold NNI neighborhood was trial-truncated");
     if(chosen==none){progress.completed=progress.plateau=true;return true;}
     if(progress.candidates==limits.max_candidates)return fail(err,errc::resource_limit,progress.candidates,"scaffold accepted identity has no objective allowance");
-    if(!nni_swap(current,all[size_t(chosen)],*budgets.owner,work))return false;
+    if(!nni_swap(current,all[size_t(chosen)],{protected_nodes.data(),protected_nodes.size()},*budgets.owner,work))return false;
     buffer<local::score> unused{*budgets.scratch,true};local::score verified{};bool verified_complete{};
     if(!evaluate({},unused,verified,verified_complete,err)||!verified_complete)return false;
     if(verified.total!=best||verified.ua!=totals[size_t(chosen)].ua)
@@ -481,12 +553,21 @@ void rs_scaffold_nni::reset() noexcept {
 bool rs_scaffold_nni::initialize(const rs_fold& source,rs_scaffold_nni_spec spec,rs_scaffold_nni_budgets budgets,
     rs_scaffold_nni_limits limits,rs_scaffold_nni_metrics& report,error& err) noexcept {
   report={};err={};if(attempted_)return fail(err,errc::invalid_graph,0,"scaffold NNI owner initialized twice");attempted_=true;
-  if(!source.usable()||source.root()==none||!spec.atoms||spec.atom_count<2||spec.atom_count>64||
-     (spec.required_count&&!spec.required)||spec.required_count>source.node_count()||limits.max_atoms<2||limits.max_atoms>64||spec.atom_count>limits.max_atoms||
+  if(!source.usable()||source.root()==none||!spec.atoms||spec.atom_count<2||
+     (spec.required_count&&!spec.required)||spec.required_count>source.node_count()||limits.max_atoms<2||spec.atom_count>limits.max_atoms||
      !limits.max_neighborhoods||limits.max_neighborhoods>64||!limits.max_candidates||limits.max_candidates>1000000||
      !limits.retain||limits.retain>8||!limits.kernel.work.max_work||limits.kernel.work.max_work>600000000000ULL||!limits.kernel.max_classes||
      !limits.kernel.tile_classes||limits.kernel.tile_classes>64||!source.observations().class_count()||source.observations().class_count()>limits.kernel.max_classes)
     return fail(err,errc::invalid_graph,0,"scaffold NNI needs bounded explicit fixed inputs");
+  const auto* envelope=source.node(spec.envelope);uint64_t nodes{},response_cells{},key_words{};
+  if(!envelope||spec.envelope==source.root()||envelope->clade.count>=source.observations().leaf_count()||
+     spec.atom_count>envelope->clade.count)
+    return fail(err,errc::invalid_graph,spec.envelope,"scaffold atoms exceed the proper envelope geometry");
+  if(!checked_mul(spec.atom_count,2,nodes)||!nodes||nodes-1>source.node_count()||
+     nodes-1>__SIZE_MAX__/sizeof(local::node)||!checked_mul(nodes-1,2,key_words)||key_words>__SIZE_MAX__/sizeof(uint64_t)||
+     !checked_mul(spec.atom_count,source.observations().class_count(),response_cells)||response_cells>__SIZE_MAX__/sizeof(local::atom_response)||
+     source.node_count()>__SIZE_MAX__/sizeof(uint64_t))
+    return fail(err,errc::overflow,spec.atom_count,"scaffold caller geometry exceeds addressable storage");
   memory_budget* providers[]{budgets.owner,budgets.responses,budgets.scratch};
   for(unsigned i=0;i<3;++i){if(!providers[i]||!providers[i]->limit())return fail(err,errc::invalid_graph,i,"scaffold needs three positive providers");
     for(unsigned j=0;j<i;++j)if(providers[i]==providers[j])return fail(err,errc::invalid_graph,i,"scaffold providers must be distinct");}

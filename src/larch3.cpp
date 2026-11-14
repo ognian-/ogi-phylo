@@ -621,7 +621,8 @@ bool local_scaffold_literal(ckit::text_view text,rs_scaffold_nni_spec& spec,
           if(at==end||text.data[at++]!=':')return fail(err,errc::malformed,at,"scaffold PLAN row needs ':'");
         }
         uint64_t value{};if(!number(value))return false;
-        if(field==1){if(++spec.atom_count>64)return fail(err,errc::resource_limit,at,"scaffold supports at most64 atoms");
+        if(field==1){if(spec.atom_count==__SIZE_MAX__)return fail(err,errc::overflow,at,"scaffold atom count exceeds size_t");
+          ++spec.atom_count;
           if(atoms&&!atoms->push(value,err))return false;
         }else if(field==2){if(++spec.required_count>100000)return fail(err,errc::resource_limit,at,"scaffold required span exceeds100000");
           if(required&&!required->push(value,err))return false;
@@ -646,7 +647,7 @@ bool local_scaffold_literal(ckit::text_view text,rs_scaffold_nni_spec& spec,
     if(text.data[at++]!=';')return fail(err,errc::malformed,at,"scaffold fields require ';'");
     spaces();if(at==end)return fail(err,errc::malformed,at,"scaffold SPEC has trailing semicolon");
   }
-  if(seen!=511||spec.atom_count<2||limits.max_atoms<2||limits.max_atoms>64||spec.atom_count>limits.max_atoms||
+  if(seen!=511||spec.atom_count<2||limits.max_atoms<2||spec.atom_count>limits.max_atoms||
      !limits.max_neighborhoods||limits.max_neighborhoods>64||!limits.max_candidates||limits.max_candidates>1000000||
      !limits.retain||limits.retain>8||!limits.kernel.work.max_work||limits.kernel.work.max_work>600000000000ULL)
     return fail(err,errc::malformed,at,"scaffold SPEC needs all explicit fields within finite atom/search bounds");
@@ -8597,6 +8598,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
                   {"neighborhoods",n.neighborhoods},{"candidates",n.candidates},{"accepted",n.accepted},{"retained",n.retained},
                   {"numerical_work",n.work},{"response_work",n.response_work},{"search_work",n.search_work},
                   {"response_bytes",n.response_bytes},{"copy_bytes",m.copy_bytes},{"native_work",m.work},{"new_contexts",m.new_contexts},
+                  {"source_bindings",n.source_bindings},{"descriptor_candidates",n.descriptor_candidates},
+                  {"descriptor_duplicates",n.descriptor_duplicates},{"expanded_keys",n.expanded_keys},
                   {"prepared",n.prepared},{"numerical_total",n.score},{"numerical_ua",n.ua},
                   {"winner_completed",m.winner.completed},{"winner_total",m.winner.score},{"winner_ua",m.winner.ua_score},
                   {"winner_work",m.winner.work},{"round_completed",m.round.completed},{"round_total",m.round.score},
@@ -11553,7 +11556,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_local_prepare_first(NAME,REV,PORT,\"STARTS\",NEIGHBORHOODS,SPR_SCANS,RETAIN,WORK); continued-large only: exact all-pattern first improving COMPLETE cut; an improving prefix is not a full SPR plateau. Both prepared policies admit terminal:ATTEMPT:K starts (K0..7) only in continued-large, from the last successful captured terminal bank. Restart freshly binds/scores that structure after retirement/restore; historical scores are not authority.\n"
         "rs_local_refine_next(NAME,REV,NEIGHBORHOODS,WORK); continue the prepared numerical phase across a bounded quantum. rs_local_refine_publish(NAME,REV,WORK); stage the retained union once, freshly verify/adopt, then retire preparation. rs_local_refine_discard(NAME); retire private preparation while preserving spent costs. rs_local_refine_prepared_status(NAME); inspect live preparation and completed history. Query/checkpoint/domain mutation require closed preparation; numerical planes are process-local.\n"
         "rs_local_refine_next_cuts(NAME,REV,NEIGHBORHOODS,CUTS,WORK); continue the same prepared context with an additional soft quota of1..100000 complete all-pattern SPR cuts per call. A yielded cut cursor is process-local and grants no WORK/trial/RNG refill; interrupted partial cuts remain terminal.\n"
-        "rs_local_domain_scaffold(NAME,SOURCE,\"SPEC\",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); explicit fresh owned scaffold domain. SPEC has envelope=N;atoms=N,N;required=N or empty;plan=M:N,O:N;atomcap=2..64;neighborhoods=1..64;candidates=1..1000000;retain=1..8;work=1..600000000000. All coordinates are native source node IDs. Complete frozen clades must exactly cover a proper envelope; no old protection, history or allowance is inferred. Retained full-pattern coherent NNI structures enter the new owned language; fresh whole checks alone authorize strict adoption.\n"
+        "rs_local_domain_scaffold(NAME,SOURCE,\"SPEC\",PRIMARY,SEED,LOCI,W_LIMIT,P_LIMIT,W_SPENT,P_SPENT); explicit fresh owned scaffold domain. SPEC has envelope=N;atoms=N,N;required=N or empty;plan=M:N,O:N;atomcap>=2;neighborhoods=1..64;candidates=1..1000000;retain=1..8;work=1..600000000000. Actual atom count must fit atomcap, the proper envelope, checked storage sizes, providers and WORK/J; default64 is not a representation ceiling. All coordinates are native source node IDs. Complete frozen clades must exactly cover a proper envelope; no old protection, history or allowance is inferred. Retained full-pattern coherent NNI structures enter the new owned language; fresh whole checks alone authorize strict adoption.\n"
         "rs_part_bank_carrier(OUT,BANK); name an immutable alias of the exact current BANK carrier, including after restore.\n"
         "rs_spr_begin(SESSION,CARRIER,CUT_BATCH); pin one cumulative full-pattern SPR search.\n"
         "rs_spr_advance(SESSION,MAX_BATCHES); yield after whole cut batches; zero is passive.\n"
