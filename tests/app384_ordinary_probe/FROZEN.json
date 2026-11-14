@@ -1,0 +1,25 @@
+{
+  "packet": "original-App384-ordinary-probe-v1",
+  "role": "optional public ordinary-SPR measurement adapter",
+  "status": "frozen for Root clean review; no native qualification",
+  "manifest": "MANIFEST.sha256",
+  "manifest_sha256": "cb7dcd2299f97f73da69d28f3ae57f25b4ebcb759cfb1da59c9bf2b236282db5",
+  "manifest_members": [
+    "probe.cpp",
+    "proposed-CMake.cmake",
+    "README.md",
+    "ROLE-DECLARATION.md",
+    "READLIST.md",
+    "public-dependencies.sha256"
+  ],
+  "public_dependency_count": 20,
+  "author_native_actions": 0,
+  "author_actual_input_or_dataset_reads": 0,
+  "author_producer_private_reads": 0,
+  "gate_body_reads": 0,
+  "independent_scientific_oracle": false,
+  "new_production_api": false,
+  "scientific_run_grant": false,
+  "campaign_credit": false,
+  "root_review_compile_grant_run": "pending"
+}

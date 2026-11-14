@@ -2055,3 +2055,11 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(test_app384_sparse_${_app384_sparse_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
   endforeach()
 endif()
+
+# Reviewed public-API measurement client; every input invocation is Root-granted.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app384_ordinary_probe/proposed-CMake.cmake)
+  app384_add_ordinary_probe(ogi_larch3)
+  set_target_properties(app384_ordinary_probe PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  target_compile_options(app384_ordinary_probe PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+endif()
