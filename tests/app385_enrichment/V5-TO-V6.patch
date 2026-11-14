@@ -1,0 +1,194 @@
+--- original-App385-v5/CHANGED-PINS.json
++++ original-App385-v6/CHANGED-PINS.json
+@@ -1,51 +1,18 @@
+ {
+-  "revision": "App385 Original v5",
++  "revision": "App385 Original v6",
+   "status": "immutable_source_only_no_native_execution",
+-  "predecessor": "../original-App385-v4",
++  "predecessor": "../original-App385-v5",
+   "predecessor_complete_hashes_verified_unchanged": true,
+   "changed_source_pins": [
+     {
+       "file": "resources.cpp",
+-      "v4_sha256": "dfada91a3912c9ed5ff99672932d71249bc088bc83629f86bcbc768ad4dfe6b1",
+-      "v5_sha256": "bbd7beca995e171940333293ca35d957e60bc50f9fc33cdc912068ef032b8a86"
+-    },
+-    {
+-      "file": "wire.hpp",
+-      "v4_sha256": "191952b2ab1bd6a473ea9d8d360d0d8ac64197ac1d9490d042dcc5fdcfc00e00",
+-      "v5_sha256": "8d963509c1bd5bdc8800c16499bff90bd7874c28737be5a45c3c9f8505f2174d"
++      "v5_sha256": "bbd7beca995e171940333293ca35d957e60bc50f9fc33cdc912068ef032b8a86",
++      "v6_sha256": "22544ac3e3f49b04d748267543fbcf2a1e321049c4a8b117da11648c610a49b8"
+     }
+   ],
+-  "unchanged_numerical_continued_and_reload_pins": [
+-    {
+-      "file": "numerical.cpp",
+-      "sha256": "00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e"
+-    },
+-    {
+-      "file": "continued_extension.hpp",
+-      "sha256": "3a5ce6c8a413aeb90d989a1753a6993da16d41f476394b3131ea05cf5d3a54d3"
+-    },
+-    {
+-      "file": "integration.cpp",
+-      "sha256": "9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684"
+-    },
+-    {
+-      "file": "integration_support.hpp",
+-      "sha256": "6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f"
+-    },
+-    {
+-      "file": "authored.cpp",
+-      "sha256": "13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711"
+-    },
+-    {
+-      "file": "proposed-continued-CMake.cmake",
+-      "sha256": "81952d1b0290fdf576489de4163fa19a7990f3fef0a2fadd2783457874f51622"
+-    }
+-  ],
+-  "public_clarification": {
+-    "file": "public-App385-restore-control-observations.md",
+-    "sha256": "9f4b9f5fb05cd25caa0898960bb8c0335d00d02399b9d4e66ae961fe7abfe3d0"
+-  },
+-  "retained_inner3_positive_ctest": "app376_prepared_wire",
++  "exact_source_change": "workspace positive identifier within-saved385 -> within385",
++  "all_other_source_pins_unchanged": true,
++  "all_assertions_unchanged": true,
+   "native_execution": 0,
+   "canonical_repositories_modified": false
+ }
+--- original-App385-v5/CONTRACT.md
++++ original-App385-v6/CONTRACT.md
+@@ -1,4 +1,4 @@
+-# App385 independent Original packet v5
++# App385 independent Original packet v6
+ 
+ This packet is authored against the public SDK and prior Original fixtures. It
+ has not been compiled, configured, preprocessed, executed, probed, scored or
+@@ -132,3 +132,8 @@
+ RETAINED-COMPATIBILITY.md. Actual modern5 normal/new-process restores, all
+ numerical/history assertions and the actual continued4/6 branch are unchanged.
+ No Original actor executed anything or read Root diagnostic/raw/failure files.
++
++V6 applies the same public identifier rule to the within-ceiling positive
++control: its workspace name is within385. This changes one source literal
++only; its positive restore/science/history/language/provider assertions and
++every other source file remain unchanged from v5. No native retry was run.
+--- original-App385-v5/CORE-MANIFEST.sha256
++++ original-App385-v6/CORE-MANIFEST.sha256
+@@ -2,7 +2,7 @@
+ 1d8e60b5577447f72a116a0ca153ad8eac2aa424c29b0f1d1e2812a7e10f98ad  original_spr.hpp
+ 2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d  fixture.hpp
+ 00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e  numerical.cpp
+-bbd7beca995e171940333293ca35d957e60bc50f9fc33cdc912068ef032b8a86  resources.cpp
++22544ac3e3f49b04d748267543fbcf2a1e321049c4a8b117da11648c610a49b8  resources.cpp
+ 9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684  integration.cpp
+ 6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f  integration_support.hpp
+ 8d963509c1bd5bdc8800c16499bff90bd7874c28737be5a45c3c9f8505f2174d  wire.hpp
+--- original-App385-v5/COVERAGE.json
++++ original-App385-v6/COVERAGE.json
+@@ -141,8 +141,8 @@
+   ],
+   "legacy_maintenance": "../original-legacy-contract-maintenance-v1/ogi-phylo/tests/app382/{resources.cpp,authored.cpp}",
+   "canonical_repositories_modified": false,
+-  "revision": "v5",
+-  "frozen_predecessor": "../original-App385-v4",
++  "revision": "v6",
++  "frozen_predecessor": "../original-App385-v5",
+   "assertion_corrections": [
+     "every_tiny_verified_fold_per_site_reference_and_exact_coalesced_class_weights_partition_representatives",
+     "strict_CAP1_incomplete_with_paid_objective_cells_and_completed_history",
+@@ -185,6 +185,13 @@
+     "actual_modern_v5_restore_assertions_preserved": true,
+     "retained_inner3_positive": "app376_prepared_wire",
+     "continued_specific_sources_unchanged": true,
++    "runtime_observed_by_Original": false,
++    "valid_positive_workspace_name": "within385"
++  },
++  "one_literal_identifier_correction": {
++    "previous": "within-saved385",
++    "current": "within385",
++    "basis": "same approved public workspace identifier rule",
+     "runtime_observed_by_Original": false
+   }
+ }
+--- original-App385-v5/COVERAGE.md
++++ original-App385-v6/COVERAGE.md
+@@ -1,4 +1,4 @@
+-# App385 v5 authored coverage
++# App385 v6 authored coverage
+ 
+ No native result is claimed. All compilation and Release/ASan/UBSan execution
+ remain Root-owned. The optional404-leaf continued invocation remains a separate
+@@ -29,3 +29,6 @@
+ positives, rejects impossible empty prepared3 exactly, and names retained real
+ prepared3 positive coverage in RETAINED-COMPATIBILITY.md. Normal5 and continued4/6
+ assertions remain unchanged. No new runtime pass is claimed.
++
++V6 changes only the positive within-ceiling workspace name to valid within385.
++All assertions and all other source files remain unchanged.
+--- original-App385-v5/READLIST.md
++++ original-App385-v6/READLIST.md
+@@ -68,3 +68,6 @@
+ No Root diagnostic source/raw/archive/failure/gate/ELF was read. The public
+ reported modern restore and constructed1/2 debugging outcomes are not new
+ Original qualification results. No numerical cost oracle was added.
++
++V6 was a source-only check of own resources.cpp under the same already approved
++public identifier rule; no new external material or native execution.
+--- original-App385-v5/README.md
++++ original-App385-v6/README.md
+@@ -1,5 +1,5 @@
+-Immutable v5 restore-control correction; frozen v1/v2/v3/v4 remain unchanged.
+-See V4-TO-V5.patch and CHANGED-PINS.json for this exact delta.
++Immutable v6 one-literal positive workspace-name correction; frozen v1/v2/v3/v4/v5 remain unchanged.
++See V5-TO-V6.patch and CHANGED-PINS.json for this exact delta.
+ RETAINED-COMPATIBILITY.md distinguishes real prepared3 positive coverage from its new empty-history negative.
+ Use a fresh owned output directory; no-replace files from earlier failed runs are not reused.
+ V1-TO-V2.patch preserves the earlier peer-assertion correction history.
+--- original-App385-v5/V5-MANIFEST.sha256
++++ /dev/null
+@@ -1,30 +0,0 @@
+-2ab6c1740609327ff4f0004573585d83f0c01fcc40faa35b21ecc0469accfc90  CHANGED-PINS.json
+-2c21be12be3e39d6eb3ad755139a5a8da137ae1441ea4a214ac1928d3617d9f1  CONTRACT.md
+-3be6e12a6542705fc98fe5602d53763921305507776b97a6117be78683679181  CORE-MANIFEST.sha256
+-77551466055187cf054b857a72d6a1307693b47b3fbc2f8eb1a39f34fe3744ed  COVERAGE.json
+-02aef425e43834796db1392b26988291a2357cf8360590932b975a01025fc810  COVERAGE.md
+-99129c4cb18990de208e2569237ef731529459dabaa101b72a68bab84c7c141f  EXTENSION-MANIFEST.sha256
+-d11cdb836b5fa2e126f85f8626908a50c05b95801cc7a660f54928ca418791ff  LEGACY-MANIFEST.sha256
+-73ed1105109e2e2dad9ed6653d437ba2e7f1ef432a24bf7519a4fc5412100987  MEASUREMENT-CLIENT-PROPOSAL.md
+-158f38722059e181203fafcfc901aa5998688ff028f3c657bb511ee0ca6a847a  READLIST.md
+-db025d7b9eb9f5ddc61e64afc8064c210a33e3ccfcd8bebef9ced75bc768df8a  README.md
+-be7dd58a35419f20dee421d025f5f6b25e9ae908694ec5073109fbe5e0c33246  RETAINED-COMPATIBILITY.md
+-2c2c001fbe8fe5c56f561f38f7b2e6d33a1dda6cec1db52626cadc180d15a247  V1-TO-V2.patch
+-e6853ad438cebddf01554e5b583f2ea768a33fa01259c4b831597795535fd3d1  V2-TO-V3.patch
+-83c59d24aa3e80e87931b3ee3b62ba9afe397622ebc5f6b9f4d1882ec6f1dd71  V3-TO-V4.patch
+-89472a367eb88f130a0ea475b520bdfb5d054b0a0569f0da40cc40071411d57a  V4-TO-V5.patch
+-13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711  authored.cpp
+-3a5ce6c8a413aeb90d989a1753a6993da16d41f476394b3131ea05cf5d3a54d3  continued_extension.hpp
+-2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d  fixture.hpp
+-9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684  integration.cpp
+-6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f  integration_support.hpp
+-a5f2dcabaaae1054e93e347f8b6e4d608cebf85437be2df60eaa5fb171b803d0  malloc_fault.cpp
+-1af513271ff21ab63260a107d9be8875717cf413d2c4f044c8a055800076f1b5  malloc_fault.hpp
+-00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e  numerical.cpp
+-e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842  original_oracle.hpp
+-1d8e60b5577447f72a116a0ca153ad8eac2aa424c29b0f1d1e2812a7e10f98ad  original_spr.hpp
+-42d14985cb322785b17eb62da959b5beeff6ac671a9957e62cd9a30d19308c9b  proposed-CMake.cmake
+-81952d1b0290fdf576489de4163fa19a7990f3fef0a2fadd2783457874f51622  proposed-continued-CMake.cmake
+-e0ec00fc8a38b594d30d67af54914d1f4736c1ad3f0cc2410b5f55a09fd2aee3  public-dependencies.sha256
+-bbd7beca995e171940333293ca35d957e60bc50f9fc33cdc912068ef032b8a86  resources.cpp
+-8d963509c1bd5bdc8800c16499bff90bd7874c28737be5a45c3c9f8505f2174d  wire.hpp
+--- original-App385-v5/resources.cpp
++++ original-App385-v6/resources.cpp
+@@ -28,7 +28,7 @@
+  }
+  A385(!main.current());i::same_domain(before,t::inspect(held.owner));i::same(history,t::summary(held.owner));i::same(trials,i::trials(held.owner));i::choices unchanged{};i::capture(held.owner,held.source.source,unchanged);i::same(language,unchanged);
+  {workspace receiving{main,t::options()};rs_local_domain_handle restored{};resident_rs_local_persistence_report imported{};uint64_t extra{};error e{};
+-  A385(receiving.restore_rs_local_domain("within-saved385",archive,t::persistence(),extra,restored,imported,e)&&imported.persistence.restored&&extra==imported.persistence.work);
++  A385(receiving.restore_rs_local_domain("within385",archive,t::persistence(),extra,restored,imported,e)&&imported.persistence.restored&&extra==imported.persistence.work);
+   auto expected=before;expected.allowances.persistence_spent=t::add(expected.allowances.persistence_spent,extra);i::same_domain(expected,i::inspect(receiving,restored));i::same(history,i::summary(receiving,restored));i::same(trials,i::trials(receiving,restored));i::choices actual{};i::capture(receiving,restored,held.source.source,actual);i::same(language,actual);A385(receiving.drop_rs_local_domain(restored,e));workspace_snapshot empty{};A385(receiving.list_objects(empty,e)&&!empty.has_local_domain&&!empty.graph_count&&!empty.fold_count&&!empty.private_owned_bytes&&!empty.private_reserved_bytes);
+  }
+  A385(!main.current()&&::unlink(archive)==0);

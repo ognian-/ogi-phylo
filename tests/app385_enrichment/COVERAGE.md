@@ -1,4 +1,4 @@
-# App385 v4 authored coverage
+# App385 v6 authored coverage
 
 No native result is claimed. All compilation and Release/ASan/UBSan execution
 remain Root-owned. The optional404-leaf continued invocation remains a separate
@@ -24,3 +24,11 @@ inputs after adoption, while strict pre-admission controls remain strict.
 Workspace restore uses saved64MiB role ceilings and separately refuses128MiB.
 Typed integration actually exhausts one held7-round policy before restored
 non-refill checks. Root debugging costs are not numerical test expectations.
+
+V5 uses valid wide385 and exact role offset2. It retains constructed1/2
+positives, rejects impossible empty prepared3 exactly, and names retained real
+prepared3 positive coverage in RETAINED-COMPATIBILITY.md. Normal5 and continued4/6
+assertions remain unchanged. No new runtime pass is claimed.
+
+V6 changes only the positive within-ceiling workspace name to valid within385.
+All assertions and all other source files remain unchanged.

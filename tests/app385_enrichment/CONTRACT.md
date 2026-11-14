@@ -1,4 +1,4 @@
-# App385 independent Original packet v4
+# App385 independent Original packet v6
 
 This packet is authored against the public SDK and prior Original fixtures. It
 has not been compiled, configured, preprocessed, executed, probed, scored or
@@ -68,7 +68,7 @@ The four parents have distinct responsibilities:
   completed status output before a later refusal, then strict query authority.
 
 `wire.hpp` independently validates old public framing/checksum extents and the
-new v5 nineteen-cell extension. It constructs explicit unbound old1/2/3 reader
+new v5 nineteen-cell extension. It constructs explicit unbound old1/2 reader
 cases from a saved current language and checks normal restore. These are
 constructed compatibility fixtures, not claimed historical producer files.
 Valid-checksum hidden-unbound history, mixed profile tags and impossible
@@ -122,3 +122,18 @@ match the native saved64MiB ceilings; a working128MiB mismatch is refused while
 within64MiB restore succeeds and the live native baseline remains unchanged.
 Numerical and continued-specific source bytes are preserved. Root public
 Source-aware debugging facts are not independent qualification outcomes.
+
+V5 corrects two caller controls only. The over-ceiling receiving workspace uses
+valid identifier wide385 and expects the observations-role resource-limit
+offset2 for working128MiB against saved64MiB. Constructed legal unprepared
+inner1/2 remain positives; empty prepared3 is now an exact malformed negative.
+Genuine prepared3 positive coverage is supplied by retained
+app376_prepared_wire and its companion Original parents, as detailed in
+RETAINED-COMPATIBILITY.md. Actual modern5 normal/new-process restores, all
+numerical/history assertions and the actual continued4/6 branch are unchanged.
+No Original actor executed anything or read Root diagnostic/raw/failure files.
+
+V6 applies the same public identifier rule to the within-ceiling positive
+control: its workspace name is within385. This changes one source literal
+only; its positive restore/science/history/language/provider assertions and
+every other source file remain unchanged from v5. No native retry was run.

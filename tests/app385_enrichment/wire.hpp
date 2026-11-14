@@ -38,8 +38,9 @@ inline layout parse(const bytes& b){
  out.valid=true;return out;
 }
 inline void summary_matches(const layout& l,const rs_local_enrichment_summary& summary){A385(l.valid&&(l.version==5||l.version==6));uint64_t cells[19]{};i::summary_cells(summary,cells);const size_t base=l.version==5?168:307;A385(!::memcmp(l.cell+base,cells,sizeof cells));}
-inline void reject(const char* file,const bytes& b){write(file,b);t::roles memory{};i::io_roles io{};rs_local_domain owner{};uint64_t extra{};rs_local_domain_persistence_metrics m{};error e{};
+inline void reject(const char* file,const bytes& b,errc expected=errc::none,const char* message=nullptr){write(file,b);t::roles memory{};i::io_roles io{};rs_local_domain owner{};uint64_t extra{};rs_local_domain_persistence_metrics m{};error e{};
  A385(!owner.restore(file,memory.budgets(),memory.output(),io.budgets(memory.scratch),io.io,t::persistence(),extra,m,e)&&!m.restored&&!m.published);
+ if(expected!=errc::none)A385(e.code==expected&&(!message||(e.message&&!::strcmp(e.message,message))));
  rs_local_enrichment_summary sentinel{};sentinel.attempts=11;const auto original=sentinel;A385(!owner.inspect_enrichment(sentinel,e));i::same(original,sentinel);owner.reset();A385(memory.empty()&&io.empty()&&::unlink(file)==0);
 }
 // An explicit old-format construction, never a claim that old producer code
@@ -63,14 +64,19 @@ inline void roundtrip_and_legacy(const char* directory,const char* archive,const
   if(variant==3)set(bad,extension+5*8,t::none); // Impossible admitted attempt count.
   seal(bad);reject(malformed,bad);
  }
- // This campaign does no one-shot/prepared refinement. Its old banks are
- // therefore a legal zero-history source for all three original payloads.
- for(unsigned version=1;version<=3;++version){bytes old{};downgrade(modern,parsed,version,old);write(legacy,old);
+ // Unprepared history supports constructed inner1/2 reader positives only.
+ // A prepared inner3 requires a real completed history; its positive is the
+ // retained app376_prepared_wire parent, not an invented zero-history record.
+ for(unsigned version=1;version<=2;++version){bytes old{};downgrade(modern,parsed,version,old);write(legacy,old);
   t::roles memory{};rs_local_domain owner{};i::restore(owner,legacy,memory);i::choices actual{};i::capture(owner,original,actual);i::same(expected,actual);i::verify_choices(actual,original,&owner);
   const auto history=t::summary(owner);A385(!history.bound&&!history.attempts&&!history.finished&&!history.failures&&!history.work&&!history.ordinary_objectives&&!history.ordinary_cells&&!history.context_objectives&&!history.captured&&!history.admitted&&!history.new_contexts);
   // All original observations and the adopted whole witness still bind.
   error e{};const auto* whole=owner.carrier_view(e);A385(whole);const auto truth=t::verify(*whole,original);const auto state=t::inspect(owner);A385(truth.total==state.score&&truth.ua==state.ua);
   owner.reset();A385(memory.empty()&&::unlink(legacy)==0);
  }
+ // The outer checksum and format extent are valid, but an empty prepared3
+ // history is semantically impossible. Do not count this as a reader positive.
+ bytes empty_prepared{};downgrade(modern,parsed,3,empty_prepared);char invalid_prepared[1024]{};t::path(invalid_prepared,directory,original.neutral?"App385-CONSTRUCTED-empty-neutral-prepared3-negative.l3":"App385-CONSTRUCTED-empty-strict-prepared3-negative.l3");
+ reject(invalid_prepared,empty_prepared,errc::malformed,"prepared payload requires a nonempty completed history");
 }
 } // namespace app385_wire

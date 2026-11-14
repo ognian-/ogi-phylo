@@ -113,11 +113,13 @@
     "all19_summary_and_complete_query_history_W_P_J_RNG",
     "restored_finite_round_nonrefill",
     "v5_extension19",
-    "constructed_old_v1_v2_v3_reader_cases",
     "hidden_unbound_history_profile_mix_impossible_history_refused",
     "stable_failed_outputs",
     "source_output_transient_drain",
-    "every_tiny_verify_per_site_reference_and_coalesced_class_binding"
+    "every_tiny_verify_per_site_reference_and_coalesced_class_binding",
+    "constructed_legal_old_v1_v2_reader_positives",
+    "constructed_empty_prepared_v3_exact_malformed_negative",
+    "retained_app376_prepared_wire_real_nonempty_v3_reader_positive"
   ],
   "authored": [
     "actual_decoupled_frontend_semantics_native_handler",
@@ -132,15 +134,15 @@
   ],
   "limitations": [
     "No runtime result is claimed; Root must compile and execute all required Release/ASan/UBSan scope.",
-    "Oldv1-3 compatibility fixtures are explicitly constructed downgrades, not historical producer artifacts.",
+    "Constructed old1/2 positives and empty old3 negative are not historical producer artifacts; genuine old3 positive is retained separately.",
     "Optional continued large branch is separately invoked after tiny qualification.",
     "Fault runner allocation ceiling4096 and large-language capacity16 are explicit bounded fixture limits.",
     "No real-data scientific or performance experiment was acquired or run."
   ],
   "legacy_maintenance": "../original-legacy-contract-maintenance-v1/ogi-phylo/tests/app382/{resources.cpp,authored.cpp}",
   "canonical_repositories_modified": false,
-  "revision": "v4",
-  "frozen_predecessor": "../original-App385-v3",
+  "revision": "v6",
+  "frozen_predecessor": "../original-App385-v5",
   "assertion_corrections": [
     "every_tiny_verified_fold_per_site_reference_and_exact_coalesced_class_weights_partition_representatives",
     "strict_CAP1_incomplete_with_paid_objective_cells_and_completed_history",
@@ -167,8 +169,29 @@
     "tiny_integration_round_policy": 7,
     "round_refusal_witness": "actually fill same finite history to7 using explicit matching graph, then wider request refused",
     "workspace_receiving_role_caps": 67108864,
-    "saved_role_profile_negative": "receiving working128MiB exceeds saved64MiB; exact resource_limit offset0 message; within64MiB positive restore",
+    "saved_role_profile_negative": "receiving working128MiB exceeds saved64MiB; exact resource_limit offset2 message with valid wide385 identifier; within64MiB positive restore",
     "numeric_cost_oracles_added": false,
     "source_aware_debug_facts_are_independent_qualification": false
+  },
+  "restore_control_correction": {
+    "valid_workspace_name": "wide385",
+    "saved_role_limit_bytes": 67108864,
+    "receiving_working_limit_bytes": 134217728,
+    "expected_error": "resource_limit",
+    "expected_offset": 2,
+    "expected_message": "local archive current memory role exceeds saved ceiling",
+    "constructed_empty_inner3_expected_error": "malformed",
+    "constructed_empty_inner3_expected_message": "prepared payload requires a nonempty completed history",
+    "actual_modern_v5_restore_assertions_preserved": true,
+    "retained_inner3_positive": "app376_prepared_wire",
+    "continued_specific_sources_unchanged": true,
+    "runtime_observed_by_Original": false,
+    "valid_positive_workspace_name": "within385"
+  },
+  "one_literal_identifier_correction": {
+    "previous": "within-saved385",
+    "current": "within385",
+    "basis": "same approved public workspace identifier rule",
+    "runtime_observed_by_Original": false
   }
 }

@@ -1,0 +1,355 @@
+--- original-App385-v4/CHANGED-PINS.json
++++ original-App385-v5/CHANGED-PINS.json
+@@ -1,69 +1,51 @@
+ {
+-  "revision": "App385 Original v4",
++  "revision": "App385 Original v5",
+   "status": "immutable_source_only_no_native_execution",
+-  "predecessor": "../original-App385-v3",
++  "predecessor": "../original-App385-v4",
+   "predecessor_complete_hashes_verified_unchanged": true,
+   "changed_source_pins": [
+     {
+-      "file": "fixture.hpp",
+-      "v3_sha256": "3596e40c2232749eaaff1be10d93660899e1aa918630ea85ab1347a990c4ef09",
+-      "v4_sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d"
++      "file": "resources.cpp",
++      "v4_sha256": "dfada91a3912c9ed5ff99672932d71249bc088bc83629f86bcbc768ad4dfe6b1",
++      "v5_sha256": "bbd7beca995e171940333293ca35d957e60bc50f9fc33cdc912068ef032b8a86"
+     },
+     {
+-      "file": "resources.cpp",
+-      "v3_sha256": "4f8357237d2611ce6fa2324dd9bb602a9b8e9b3306a466597847ab1df52ec0a3",
+-      "v4_sha256": "dfada91a3912c9ed5ff99672932d71249bc088bc83629f86bcbc768ad4dfe6b1"
+-    },
+-    {
+-      "file": "integration.cpp",
+-      "v3_sha256": "1a36b7a6a9896656e8501c5a349cc3fb4d099e7ef336837cda37bb49aa6fd80e",
+-      "v4_sha256": "9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684"
+-    },
+-    {
+-      "file": "integration_support.hpp",
+-      "v3_sha256": "0a08a2c25eef80249857a6b374b9eda29188ce65afc63939ca6ae1a238f07e81",
+-      "v4_sha256": "6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f"
+-    },
+-    {
+-      "file": "authored.cpp",
+-      "v3_sha256": "a854d349cab2077623e0cec7cf85d2bbf47468b9495cdbc2428fdeaf49121237",
+-      "v4_sha256": "13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711"
++      "file": "wire.hpp",
++      "v4_sha256": "191952b2ab1bd6a473ea9d8d360d0d8ac64197ac1d9490d042dcc5fdcfc00e00",
++      "v5_sha256": "8d963509c1bd5bdc8800c16499bff90bd7874c28737be5a45c3c9f8505f2174d"
+     }
+   ],
+-  "unchanged_numerical_and_continued_specific_pins": [
++  "unchanged_numerical_continued_and_reload_pins": [
+     {
+       "file": "numerical.cpp",
+       "sha256": "00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e"
+-    },
+-    {
+-      "file": "original_oracle.hpp",
+-      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842"
+-    },
+-    {
+-      "file": "original_spr.hpp",
+-      "sha256": "1d8e60b5577447f72a116a0ca153ad8eac2aa424c29b0f1d1e2812a7e10f98ad"
+     },
+     {
+       "file": "continued_extension.hpp",
+       "sha256": "3a5ce6c8a413aeb90d989a1753a6993da16d41f476394b3131ea05cf5d3a54d3"
+     },
+     {
++      "file": "integration.cpp",
++      "sha256": "9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684"
++    },
++    {
++      "file": "integration_support.hpp",
++      "sha256": "6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f"
++    },
++    {
++      "file": "authored.cpp",
++      "sha256": "13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711"
++    },
++    {
+       "file": "proposed-continued-CMake.cmake",
+       "sha256": "81952d1b0290fdf576489de4163fa19a7990f3fef0a2fadd2783457874f51622"
+     }
+   ],
+-  "shared_integration_entry_pin_changed_only_for_tiny_paid_controls": true,
+-  "public_clarifications": [
+-    {
+-      "file": "public-App385-paid-validation-clarification.md",
+-      "sha256": "8e048b0955fc46e7afb2d2ca60cfdba279cbf0eb13550d7f25376e98bb60bea2"
+-    },
+-    {
+-      "file": "public-App385-validation-observations.md",
+-      "sha256": "075a4aac1389d129a0ac03483c98e7952988696a32288565b4845d778c639b17"
+-    }
+-  ],
+-  "no_exact_numeric_cost_oracle_added": true,
++  "public_clarification": {
++    "file": "public-App385-restore-control-observations.md",
++    "sha256": "9f4b9f5fb05cd25caa0898960bb8c0335d00d02399b9d4e66ae961fe7abfe3d0"
++  },
++  "retained_inner3_positive_ctest": "app376_prepared_wire",
+   "native_execution": 0,
+   "canonical_repositories_modified": false
+ }
+--- original-App385-v4/CONTRACT.md
++++ original-App385-v5/CONTRACT.md
+@@ -1,4 +1,4 @@
+-# App385 independent Original packet v4
++# App385 independent Original packet v5
+ 
+ This packet is authored against the public SDK and prior Original fixtures. It
+ has not been compiled, configured, preprocessed, executed, probed, scored or
+@@ -68,7 +68,7 @@
+   completed status output before a later refusal, then strict query authority.
+ 
+ `wire.hpp` independently validates old public framing/checksum extents and the
+-new v5 nineteen-cell extension. It constructs explicit unbound old1/2/3 reader
++new v5 nineteen-cell extension. It constructs explicit unbound old1/2 reader
+ cases from a saved current language and checks normal restore. These are
+ constructed compatibility fixtures, not claimed historical producer files.
+ Valid-checksum hidden-unbound history, mixed profile tags and impossible
+@@ -122,3 +122,13 @@
+ within64MiB restore succeeds and the live native baseline remains unchanged.
+ Numerical and continued-specific source bytes are preserved. Root public
+ Source-aware debugging facts are not independent qualification outcomes.
++
++V5 corrects two caller controls only. The over-ceiling receiving workspace uses
++valid identifier wide385 and expects the observations-role resource-limit
++offset2 for working128MiB against saved64MiB. Constructed legal unprepared
++inner1/2 remain positives; empty prepared3 is now an exact malformed negative.
++Genuine prepared3 positive coverage is supplied by retained
++app376_prepared_wire and its companion Original parents, as detailed in
++RETAINED-COMPATIBILITY.md. Actual modern5 normal/new-process restores, all
++numerical/history assertions and the actual continued4/6 branch are unchanged.
++No Original actor executed anything or read Root diagnostic/raw/failure files.
+--- original-App385-v4/CORE-MANIFEST.sha256
++++ original-App385-v5/CORE-MANIFEST.sha256
+@@ -2,10 +2,10 @@
+ 1d8e60b5577447f72a116a0ca153ad8eac2aa424c29b0f1d1e2812a7e10f98ad  original_spr.hpp
+ 2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d  fixture.hpp
+ 00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e  numerical.cpp
+-dfada91a3912c9ed5ff99672932d71249bc088bc83629f86bcbc768ad4dfe6b1  resources.cpp
++bbd7beca995e171940333293ca35d957e60bc50f9fc33cdc912068ef032b8a86  resources.cpp
+ 9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684  integration.cpp
+ 6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f  integration_support.hpp
+-191952b2ab1bd6a473ea9d8d360d0d8ac64197ac1d9490d042dcc5fdcfc00e00  wire.hpp
++8d963509c1bd5bdc8800c16499bff90bd7874c28737be5a45c3c9f8505f2174d  wire.hpp
+ 13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711  authored.cpp
+ 1af513271ff21ab63260a107d9be8875717cf413d2c4f044c8a055800076f1b5  malloc_fault.hpp
+ a5f2dcabaaae1054e93e347f8b6e4d608cebf85437be2df60eaa5fb171b803d0  malloc_fault.cpp
+--- original-App385-v4/COVERAGE.json
++++ original-App385-v5/COVERAGE.json
+@@ -113,11 +113,13 @@
+     "all19_summary_and_complete_query_history_W_P_J_RNG",
+     "restored_finite_round_nonrefill",
+     "v5_extension19",
+-    "constructed_old_v1_v2_v3_reader_cases",
+     "hidden_unbound_history_profile_mix_impossible_history_refused",
+     "stable_failed_outputs",
+     "source_output_transient_drain",
+-    "every_tiny_verify_per_site_reference_and_coalesced_class_binding"
++    "every_tiny_verify_per_site_reference_and_coalesced_class_binding",
++    "constructed_legal_old_v1_v2_reader_positives",
++    "constructed_empty_prepared_v3_exact_malformed_negative",
++    "retained_app376_prepared_wire_real_nonempty_v3_reader_positive"
+   ],
+   "authored": [
+     "actual_decoupled_frontend_semantics_native_handler",
+@@ -132,15 +134,15 @@
+   ],
+   "limitations": [
+     "No runtime result is claimed; Root must compile and execute all required Release/ASan/UBSan scope.",
+-    "Oldv1-3 compatibility fixtures are explicitly constructed downgrades, not historical producer artifacts.",
++    "Constructed old1/2 positives and empty old3 negative are not historical producer artifacts; genuine old3 positive is retained separately.",
+     "Optional continued large branch is separately invoked after tiny qualification.",
+     "Fault runner allocation ceiling4096 and large-language capacity16 are explicit bounded fixture limits.",
+     "No real-data scientific or performance experiment was acquired or run."
+   ],
+   "legacy_maintenance": "../original-legacy-contract-maintenance-v1/ogi-phylo/tests/app382/{resources.cpp,authored.cpp}",
+   "canonical_repositories_modified": false,
+-  "revision": "v4",
+-  "frozen_predecessor": "../original-App385-v3",
++  "revision": "v5",
++  "frozen_predecessor": "../original-App385-v4",
+   "assertion_corrections": [
+     "every_tiny_verified_fold_per_site_reference_and_exact_coalesced_class_weights_partition_representatives",
+     "strict_CAP1_incomplete_with_paid_objective_cells_and_completed_history",
+@@ -167,8 +169,22 @@
+     "tiny_integration_round_policy": 7,
+     "round_refusal_witness": "actually fill same finite history to7 using explicit matching graph, then wider request refused",
+     "workspace_receiving_role_caps": 67108864,
+-    "saved_role_profile_negative": "receiving working128MiB exceeds saved64MiB; exact resource_limit offset0 message; within64MiB positive restore",
++    "saved_role_profile_negative": "receiving working128MiB exceeds saved64MiB; exact resource_limit offset2 message with valid wide385 identifier; within64MiB positive restore",
+     "numeric_cost_oracles_added": false,
+     "source_aware_debug_facts_are_independent_qualification": false
++  },
++  "restore_control_correction": {
++    "valid_workspace_name": "wide385",
++    "saved_role_limit_bytes": 67108864,
++    "receiving_working_limit_bytes": 134217728,
++    "expected_error": "resource_limit",
++    "expected_offset": 2,
++    "expected_message": "local archive current memory role exceeds saved ceiling",
++    "constructed_empty_inner3_expected_error": "malformed",
++    "constructed_empty_inner3_expected_message": "prepared payload requires a nonempty completed history",
++    "actual_modern_v5_restore_assertions_preserved": true,
++    "retained_inner3_positive": "app376_prepared_wire",
++    "continued_specific_sources_unchanged": true,
++    "runtime_observed_by_Original": false
+   }
+ }
+--- original-App385-v4/COVERAGE.md
++++ original-App385-v5/COVERAGE.md
+@@ -1,4 +1,4 @@
+-# App385 v4 authored coverage
++# App385 v5 authored coverage
+ 
+ No native result is claimed. All compilation and Release/ASan/UBSan execution
+ remain Root-owned. The optional404-leaf continued invocation remains a separate
+@@ -24,3 +24,8 @@
+ Workspace restore uses saved64MiB role ceilings and separately refuses128MiB.
+ Typed integration actually exhausts one held7-round policy before restored
+ non-refill checks. Root debugging costs are not numerical test expectations.
++
++V5 uses valid wide385 and exact role offset2. It retains constructed1/2
++positives, rejects impossible empty prepared3 exactly, and names retained real
++prepared3 positive coverage in RETAINED-COMPATIBILITY.md. Normal5 and continued4/6
++assertions remain unchanged. No new runtime pass is claimed.
+--- original-App385-v4/READLIST.md
++++ original-App385-v5/READLIST.md
+@@ -62,3 +62,9 @@
+ were not used as exact-value expectations. No Root diagnostic source, raw
+ output, failure archive, ELF, gate or production source was read. Existing
+ clean integration helper edited only v4 integration.cpp/support/authored.cpp.
++
++V5 read only public-App385-restore-control-observations.md, own frozen v4/new
++v5 bodies, and approved retained app376_prepared/CONTRACT.md and proposed-CMake.cmake.
++No Root diagnostic source/raw/archive/failure/gate/ELF was read. The public
++reported modern restore and constructed1/2 debugging outcomes are not new
++Original qualification results. No numerical cost oracle was added.
+--- original-App385-v4/README.md
++++ original-App385-v5/README.md
+@@ -1,5 +1,6 @@
+-Immutable v4 public paid-validation/caller-role correction; frozen v1/v2/v3 remain unchanged.
+-See V3-TO-V4.patch and CHANGED-PINS.json for this exact delta.
++Immutable v5 restore-control correction; frozen v1/v2/v3/v4 remain unchanged.
++See V4-TO-V5.patch and CHANGED-PINS.json for this exact delta.
++RETAINED-COMPATIBILITY.md distinguishes real prepared3 positive coverage from its new empty-history negative.
+ Use a fresh owned output directory; no-replace files from earlier failed runs are not reused.
+ V1-TO-V2.patch preserves the earlier peer-assertion correction history.
+ 
+--- /dev/null
++++ original-App385-v5/RETAINED-COMPATIBILITY.md
+@@ -0,0 +1,29 @@
++# Truthful legacy reader coverage in App385 v5
++
++This is authored scope, not a new observed test result. Root alone executes the
++whole final qualification and all required Release/ASan/UBSan invocations.
++
++| Payload | Positive coverage | New negative/control |
++| --- | --- | --- |
++| Inner1 | Explicitly constructed legal unprepared downgrade in app385_integration. | Existing malformed cases retained. |
++| Inner2 | Explicitly constructed legal unprepared downgrade in app385_integration. | Existing malformed cases retained. |
++| Prepared inner3 | Retained genuine completed prepared-history Original, especially CTest app376_prepared_wire. | App385 now constructs empty prepared3 only as a malformed negative, requiring `prepared payload requires a nonempty completed history`. |
++| Continued inner4 | Actual public positive-J continuation checkpoint in separately invoked app385_continued. | Its existing profile/unbound cases retained. |
++| Enriched inner5 | Actual native/workspace saves and normal same/new-process restores in app385_integration. | Existing hidden-unbound/profile/history cases retained. |
++| Enriched continued inner6 | Actual public enrichment after positive-J continuation, separately invoked app385_continued. | Its existing profile/unbound cases retained. |
++
++The retained prepared sources are W/tests/app376_prepared/{fixture.hpp,wire.cpp,
++wire.hpp,numerical.cpp,refusals.cpp,workspace.cpp,CONTRACT.md,proposed-CMake.cmake}.
++Their four already retained CTest names are app376_prepared_numerical,
++app376_prepared_refusals, app376_prepared_wire and app376_prepared_workspace.
++The corresponding executable names add the `test_` prefix. Their declared wire
++parent creates real nonempty prepared histories through public operations and
++checks the prepared payload, normal restore, trial/work preservation and
++independent whole scores. It uses retained outer framing as documented in that
++Original contract; App385 does not relabel an impossible empty prepared history
++as a reader positive.
++
++Root states these retained parents remain in the whole final scope; this packet
++neither duplicates their registration nor claims to execute them. They and the
++separate continued logical invocation must remain in final sanitizer coverage.
++W=/home/ogi-agent/github/ogi-phylo-app376.
+--- original-App385-v4/V4-MANIFEST.sha256
++++ /dev/null
+@@ -1,28 +0,0 @@
+-71a2838734019574b8e8e409ae334348e63405919fdc0e30023c9c728491629a  CHANGED-PINS.json
+-e0a3550a07810188fca10251635d9f5cc12390b37c5e54ee4e330de30a914add  CONTRACT.md
+-eed25d7e5d2d0dd60dbbdfe0cdaaee5f42f18bf44ddcc75967c7d513429bec9d  CORE-MANIFEST.sha256
+-c56300b67317f5383f065f4562ea576f1fbfc76170b847af89805f0dd038de8b  COVERAGE.json
+-cc2769322679055d122dbae1cda05528223d5830087cccea97e61a79172a1916  COVERAGE.md
+-99129c4cb18990de208e2569237ef731529459dabaa101b72a68bab84c7c141f  EXTENSION-MANIFEST.sha256
+-d11cdb836b5fa2e126f85f8626908a50c05b95801cc7a660f54928ca418791ff  LEGACY-MANIFEST.sha256
+-73ed1105109e2e2dad9ed6653d437ba2e7f1ef432a24bf7519a4fc5412100987  MEASUREMENT-CLIENT-PROPOSAL.md
+-bded660f85028d211f7be65a2f604c9f838fe348afcd965f72afab702fc07095  READLIST.md
+-b199317c0f28c681dd33292aba0829eb860005740e780d9d4f5d681ae1a5c737  README.md
+-2c2c001fbe8fe5c56f561f38f7b2e6d33a1dda6cec1db52626cadc180d15a247  V1-TO-V2.patch
+-e6853ad438cebddf01554e5b583f2ea768a33fa01259c4b831597795535fd3d1  V2-TO-V3.patch
+-83c59d24aa3e80e87931b3ee3b62ba9afe397622ebc5f6b9f4d1882ec6f1dd71  V3-TO-V4.patch
+-13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711  authored.cpp
+-3a5ce6c8a413aeb90d989a1753a6993da16d41f476394b3131ea05cf5d3a54d3  continued_extension.hpp
+-2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d  fixture.hpp
+-9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684  integration.cpp
+-6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f  integration_support.hpp
+-a5f2dcabaaae1054e93e347f8b6e4d608cebf85437be2df60eaa5fb171b803d0  malloc_fault.cpp
+-1af513271ff21ab63260a107d9be8875717cf413d2c4f044c8a055800076f1b5  malloc_fault.hpp
+-00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e  numerical.cpp
+-e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842  original_oracle.hpp
+-1d8e60b5577447f72a116a0ca153ad8eac2aa424c29b0f1d1e2812a7e10f98ad  original_spr.hpp
+-42d14985cb322785b17eb62da959b5beeff6ac671a9957e62cd9a30d19308c9b  proposed-CMake.cmake
+-81952d1b0290fdf576489de4163fa19a7990f3fef0a2fadd2783457874f51622  proposed-continued-CMake.cmake
+-e0ec00fc8a38b594d30d67af54914d1f4736c1ad3f0cc2410b5f55a09fd2aee3  public-dependencies.sha256
+-dfada91a3912c9ed5ff99672932d71249bc088bc83629f86bcbc768ad4dfe6b1  resources.cpp
+-191952b2ab1bd6a473ea9d8d360d0d8ac64197ac1d9490d042dcc5fdcfc00e00  wire.hpp
+--- original-App385-v4/resources.cpp
++++ original-App385-v5/resources.cpp
+@@ -23,7 +23,7 @@
+  const auto before=t::inspect(held.owner);const auto history=t::summary(held.owner);const auto trials=i::trials(held.owner);i::choices language{};i::capture(held.owner,held.source.source,language);
+  memory_budget main{256*t::mib};
+  {auto options=t::options();options.working_bytes=128*t::mib;workspace receiving{main,options};rs_local_domain_handle absent{};resident_rs_local_persistence_report refused{};uint64_t extra{};error e{};
+-  A385(!receiving.restore_rs_local_domain("too-wide385",archive,t::persistence(),extra,absent,refused,e)&&e.code==errc::resource_limit&&e.offset==0&&e.message&&!::strcmp(e.message,"local archive current memory role exceeds saved ceiling"));
++  A385(!receiving.restore_rs_local_domain("wide385",archive,t::persistence(),extra,absent,refused,e)&&e.code==errc::resource_limit&&e.offset==2&&e.message&&!::strcmp(e.message,"local archive current memory role exceeds saved ceiling"));
+   A385(!absent.owner&&!refused.persistence.restored&&!refused.persistence.published);workspace_snapshot empty{};A385(receiving.list_objects(empty,e)&&!empty.has_local_domain&&!empty.graph_count&&!empty.fold_count&&!empty.private_owned_bytes&&!empty.private_reserved_bytes);
+  }
+  A385(!main.current());i::same_domain(before,t::inspect(held.owner));i::same(history,t::summary(held.owner));i::same(trials,i::trials(held.owner));i::choices unchanged{};i::capture(held.owner,held.source.source,unchanged);i::same(language,unchanged);
+--- original-App385-v4/wire.hpp
++++ original-App385-v5/wire.hpp
+@@ -38,8 +38,9 @@
+  out.valid=true;return out;
+ }
+ inline void summary_matches(const layout& l,const rs_local_enrichment_summary& summary){A385(l.valid&&(l.version==5||l.version==6));uint64_t cells[19]{};i::summary_cells(summary,cells);const size_t base=l.version==5?168:307;A385(!::memcmp(l.cell+base,cells,sizeof cells));}
+-inline void reject(const char* file,const bytes& b){write(file,b);t::roles memory{};i::io_roles io{};rs_local_domain owner{};uint64_t extra{};rs_local_domain_persistence_metrics m{};error e{};
++inline void reject(const char* file,const bytes& b,errc expected=errc::none,const char* message=nullptr){write(file,b);t::roles memory{};i::io_roles io{};rs_local_domain owner{};uint64_t extra{};rs_local_domain_persistence_metrics m{};error e{};
+  A385(!owner.restore(file,memory.budgets(),memory.output(),io.budgets(memory.scratch),io.io,t::persistence(),extra,m,e)&&!m.restored&&!m.published);
++ if(expected!=errc::none)A385(e.code==expected&&(!message||(e.message&&!::strcmp(e.message,message))));
+  rs_local_enrichment_summary sentinel{};sentinel.attempts=11;const auto original=sentinel;A385(!owner.inspect_enrichment(sentinel,e));i::same(original,sentinel);owner.reset();A385(memory.empty()&&io.empty()&&::unlink(file)==0);
+ }
+ // An explicit old-format construction, never a claim that old producer code
+@@ -63,14 +64,19 @@
+   if(variant==3)set(bad,extension+5*8,t::none); // Impossible admitted attempt count.
+   seal(bad);reject(malformed,bad);
+  }
+- // This campaign does no one-shot/prepared refinement. Its old banks are
+- // therefore a legal zero-history source for all three original payloads.
+- for(unsigned version=1;version<=3;++version){bytes old{};downgrade(modern,parsed,version,old);write(legacy,old);
++ // Unprepared history supports constructed inner1/2 reader positives only.
++ // A prepared inner3 requires a real completed history; its positive is the
++ // retained app376_prepared_wire parent, not an invented zero-history record.
++ for(unsigned version=1;version<=2;++version){bytes old{};downgrade(modern,parsed,version,old);write(legacy,old);
+   t::roles memory{};rs_local_domain owner{};i::restore(owner,legacy,memory);i::choices actual{};i::capture(owner,original,actual);i::same(expected,actual);i::verify_choices(actual,original,&owner);
+   const auto history=t::summary(owner);A385(!history.bound&&!history.attempts&&!history.finished&&!history.failures&&!history.work&&!history.ordinary_objectives&&!history.ordinary_cells&&!history.context_objectives&&!history.captured&&!history.admitted&&!history.new_contexts);
+   // All original observations and the adopted whole witness still bind.
+   error e{};const auto* whole=owner.carrier_view(e);A385(whole);const auto truth=t::verify(*whole,original);const auto state=t::inspect(owner);A385(truth.total==state.score&&truth.ua==state.ua);
+   owner.reset();A385(memory.empty()&&::unlink(legacy)==0);
+  }
++ // The outer checksum and format extent are valid, but an empty prepared3
++ // history is semantically impossible. Do not count this as a reader positive.
++ bytes empty_prepared{};downgrade(modern,parsed,3,empty_prepared);char invalid_prepared[1024]{};t::path(invalid_prepared,directory,original.neutral?"App385-CONSTRUCTED-empty-neutral-prepared3-negative.l3":"App385-CONSTRUCTED-empty-strict-prepared3-negative.l3");
++ reject(invalid_prepared,empty_prepared,errc::malformed,"prepared payload requires a nonempty completed history");
+ }
+ } // namespace app385_wire

@@ -23,12 +23,12 @@ void workspace_role_ceiling(const char* directory){
  const auto before=t::inspect(held.owner);const auto history=t::summary(held.owner);const auto trials=i::trials(held.owner);i::choices language{};i::capture(held.owner,held.source.source,language);
  memory_budget main{256*t::mib};
  {auto options=t::options();options.working_bytes=128*t::mib;workspace receiving{main,options};rs_local_domain_handle absent{};resident_rs_local_persistence_report refused{};uint64_t extra{};error e{};
-  A385(!receiving.restore_rs_local_domain("too-wide385",archive,t::persistence(),extra,absent,refused,e)&&e.code==errc::resource_limit&&e.offset==0&&e.message&&!::strcmp(e.message,"local archive current memory role exceeds saved ceiling"));
+  A385(!receiving.restore_rs_local_domain("wide385",archive,t::persistence(),extra,absent,refused,e)&&e.code==errc::resource_limit&&e.offset==2&&e.message&&!::strcmp(e.message,"local archive current memory role exceeds saved ceiling"));
   A385(!absent.owner&&!refused.persistence.restored&&!refused.persistence.published);workspace_snapshot empty{};A385(receiving.list_objects(empty,e)&&!empty.has_local_domain&&!empty.graph_count&&!empty.fold_count&&!empty.private_owned_bytes&&!empty.private_reserved_bytes);
  }
  A385(!main.current());i::same_domain(before,t::inspect(held.owner));i::same(history,t::summary(held.owner));i::same(trials,i::trials(held.owner));i::choices unchanged{};i::capture(held.owner,held.source.source,unchanged);i::same(language,unchanged);
  {workspace receiving{main,t::options()};rs_local_domain_handle restored{};resident_rs_local_persistence_report imported{};uint64_t extra{};error e{};
-  A385(receiving.restore_rs_local_domain("within-saved385",archive,t::persistence(),extra,restored,imported,e)&&imported.persistence.restored&&extra==imported.persistence.work);
+  A385(receiving.restore_rs_local_domain("within385",archive,t::persistence(),extra,restored,imported,e)&&imported.persistence.restored&&extra==imported.persistence.work);
   auto expected=before;expected.allowances.persistence_spent=t::add(expected.allowances.persistence_spent,extra);i::same_domain(expected,i::inspect(receiving,restored));i::same(history,i::summary(receiving,restored));i::same(trials,i::trials(receiving,restored));i::choices actual{};i::capture(receiving,restored,held.source.source,actual);i::same(language,actual);A385(receiving.drop_rs_local_domain(restored,e));workspace_snapshot empty{};A385(receiving.list_objects(empty,e)&&!empty.has_local_domain&&!empty.graph_count&&!empty.fold_count&&!empty.private_owned_bytes&&!empty.private_reserved_bytes);
  }
  A385(!main.current()&&::unlink(archive)==0);

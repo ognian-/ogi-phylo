@@ -62,3 +62,12 @@ in public-App385-validation-observations.md. Root numerical diagnostic costs
 were not used as exact-value expectations. No Root diagnostic source, raw
 output, failure archive, ELF, gate or production source was read. Existing
 clean integration helper edited only v4 integration.cpp/support/authored.cpp.
+
+V5 read only public-App385-restore-control-observations.md, own frozen v4/new
+v5 bodies, and approved retained app376_prepared/CONTRACT.md and proposed-CMake.cmake.
+No Root diagnostic source/raw/archive/failure/gate/ELF was read. The public
+reported modern restore and constructed1/2 debugging outcomes are not new
+Original qualification results. No numerical cost oracle was added.
+
+V6 was a source-only check of own resources.cpp under the same already approved
+public identifier rule; no new external material or native execution.
