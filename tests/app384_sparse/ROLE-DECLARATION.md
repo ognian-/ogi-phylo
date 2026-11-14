@@ -1,4 +1,4 @@
-# Revised App384 sparse Original v3 role
+# Revised App384 sparse Original v5 role
 
 Source-independent Original acquisition followed Root's opaque revised gate:
 SHA256314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3,
@@ -7,7 +7,7 @@ The gate body/path was not acquired, searched, opened, parsed or decoded.
 The prior frozen-atom packet is retained work; this revised packet earns no
 campaign credit itself and selects no tenth campaign.
 
-All writes are apply_patch-only under E9/original-App384-sparse-v3.
+All writes are apply_patch-only under E9/original-App384-sparse-v5.
 No canonical/installed source, old frozen packet, goal, plan or user file is edited.
 No native/configure/build/preprocess/probe/project CLI/import/AST/test/helper/
 scorer/run/install/commit/push/ELF/archive action occurred. Ordinary host text,
@@ -42,3 +42,20 @@ Source/ELF/archive/preservation record was acquired. Root also routed public-
 retained-WALK-memory-binding.md before the two caller-binding changes. This
 is public role repair, not producer-derived numerical data or weakened tests.
 Authors still ran nothing and edited no canonical or previous frozen file.
+
+Root explicitly routed two additional OWN v3 promotion outputs for diagnosis:
+App384-R-sparse-v3-promotion-runtime.log and the exact LastTest.log below
+Root-failure-App384-R-sparse-v3-segmented. No sibling preservation/Source/ELF/
+archive was acquired. Only those outputs, own v3 and already routed public SDK
+were read. Root authorized diagnostic-only v4 and separately requested a
+Source-only public API clarification; Original authors did not contact Source
+actors or acquire their bodies/notes. V1-v3 and the separate probe stay frozen.
+
+V4 was sealed unchanged as diagnostic-only. Root then routed the public neutral
+reentry/lane-admission note, SHA
+68a96f57a14f48135c9632da3263f25f29b0b10ab8f7bef1e60bea8cd930ed65.
+Only that public fact and own v4/v5 source were read for this functional repair.
+No new runtime/Source/private/ELF/data/CP/probe-window permission was exercised.
+Lane status rearming and the exact zero-lane expected class are client setup/
+classification repairs; no Source algorithm or expected mathematical answer
+was obtained. V1-v4 and the separate probe remain immutable.

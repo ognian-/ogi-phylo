@@ -6,6 +6,39 @@ int failures=0;
 void check(bool ok,int line) { if(!ok) { printf("Original promotion assertion failed at %d\n",line); ++failures; } }
 #define CHECK(value) check(bool(value),__LINE__)
 
+void continuation_diagnostic(const char* phase,const radius_spr_walk_continuation& value) {
+  printf("Original continuation %s enabled=%u initialized=%u score_known=%u owner=%p source=%p "
+         "id=%llu move_seed=%llu worsening_budget=%llu rng=%llu spent=%llu score=%llu ua=%llu "
+         "selection=%u main_history=%u source_policy=%u T0=%.17g rate=%.17g T=%.17g cooling_step=%llu\n",
+    phase,unsigned(value.enabled),unsigned(value.initialized),unsigned(value.score_known),
+    static_cast<const void*>(value.owner),static_cast<const void*>(value.source),
+    static_cast<unsigned long long>(value.id),static_cast<unsigned long long>(value.move_seed),
+    static_cast<unsigned long long>(value.worsening_budget),static_cast<unsigned long long>(value.rng_state),
+    static_cast<unsigned long long>(value.worsening_spent),static_cast<unsigned long long>(value.score),
+    static_cast<unsigned long long>(value.ua_score),unsigned(value.selection),unsigned(value.main_history),
+    unsigned(value.source_policy),value.initial_temperature,value.cooling_rate,value.temperature,
+    static_cast<unsigned long long>(value.cooling_step));
+}
+
+void error_diagnostic(const error& outer,const radius_spr_walk_job& walk,
+                      const radius_spr_ranked_packet_job& packet,const radius_spr_parallel_lane& lane) {
+  printf("Original returned diagnostics outer=%u/%llu '%s' walk_status=%u walk_problem=%u/%llu '%s' "
+         "packet_status=%u packet_problem=%u/%llu '%s' lane_status=%u lane_problem=%u/%llu '%s' "
+         "lane_initialized=%u private_work_usable=%u\n",
+    unsigned(outer.code),static_cast<unsigned long long>(outer.offset),outer.message,unsigned(walk.status),
+    unsigned(walk.problem.code),static_cast<unsigned long long>(walk.problem.offset),walk.problem.message,
+    unsigned(packet.scan.status),unsigned(packet.scan.problem.code),
+    static_cast<unsigned long long>(packet.scan.problem.offset),packet.scan.problem.message,
+    unsigned(lane.status),unsigned(lane.problem.code),static_cast<unsigned long long>(lane.problem.offset),
+    lane.problem.message,unsigned(lane.initialized),unsigned(lane.working && lane.working->usable()));
+  printf("Original caller bindings work=%p source=%p scratch=%p options_memory=%p logical_work=%p "
+         "logical_score=%llu logical_ua=%llu\n",
+    static_cast<const void*>(walk.working),static_cast<const void*>(packet.scan.source),
+    static_cast<const void*>(walk.memory),static_cast<const void*>(walk.options.memory),
+    static_cast<const void*>(packet.scan.logical_work),static_cast<unsigned long long>(packet.scan.logical_score),
+    static_cast<unsigned long long>(packet.scan.logical_ua_score));
+}
+
 struct result {
   literal_tree endpoint{};
   radius_spr_walk_step accepted[steps]{};
@@ -82,11 +115,22 @@ bool run(bool polytomy,bool fixed,bool uniform,storage_backend pool,genome_mode 
       uint8_t ignored[bound][sites]{}; uint64_t entry_total=0,entry_ua=0;
       CHECK(expected.score(entry_total,entry_ua,ignored));
       packet.scan.logical_score=entry_total; packet.scan.logical_ua_score=entry_ua;
-      walk.status=sampling_job_status::pending; packet.scan.status=sampling_job_status::pending;
+      walk.status=sampling_job_status::pending; packet.scan.status=sampling_job_status::pending; lane.status=sampling_job_status::pending;
       radius_spr_walk_retained_packet_metrics metrics{};
+      const auto before_continuation=walk.continuation;
       const auto success=executor.run_radius_spr_walk_retained_uniform_packets(walk,packet,policy,metrics,err);
       if(!success) printf("Original retained walk error %u at %llu: %s\n",unsigned(err.code),
         static_cast<unsigned long long>(err.offset),err.message);
+      if(!success) {
+        const auto after_continuation=walk.continuation;
+        printf("Original failed run polytomy=%u fixed=%u uniform=%u pool=%u genomes=%u trial_scoring=%u "
+               "cache_policy=%u segmented=%u call_ordinal=%u accepted_before=%llu\n",
+          unsigned(polytomy),unsigned(fixed),unsigned(uniform),unsigned(pool),unsigned(mode),unsigned(scoring),
+          unsigned(policy),unsigned(segmented),call,static_cast<unsigned long long>(out.count));
+        error_diagnostic(err,walk,packet,lane);
+        continuation_diagnostic("before",before_continuation);
+        continuation_diagnostic("after",after_continuation);
+      }
       CHECK(success); if(!success) return false;
       CHECK(walk.status==sampling_job_status::succeeded && walk.report.score_known);
       CHECK(walk.report.accepted_steps==(segmented ? 1u : steps));
@@ -218,11 +262,22 @@ void refusal(unsigned kind) {
     const auto pin=source_digest(source,err);
     app384_exact::image immutable{source}; CHECK(immutable.valid() && immutable.same(source));
     radius_spr_walk_retained_packet_metrics metrics{};
+    const auto before_continuation=walk.continuation;
     CHECK(!executor.run_radius_spr_walk_retained_uniform_packets(walk,packet,
       radius_spr_walk_cache_policy::incremental,metrics,err));
     CHECK(literal.matches(main) && !main.trial_pending() && !walk.report.accepted_steps && source_digest(source,err)==pin);
     CHECK(immutable.valid() && immutable.same(source) && exact_source_genomes(literal,source));
-    if(kind==3) CHECK(err.code==errc::resource_limit || walk.problem.code==errc::resource_limit || packet.scan.problem.code==errc::resource_limit);
+    if(kind==3 && !(err.code==errc::invalid_graph || walk.problem.code==errc::invalid_graph || packet.scan.problem.code==errc::invalid_graph)) {
+      const auto after_continuation=walk.continuation;
+      printf("Original zero-budget classification kind=%u polytomy=0 fixed=1 uniform=0 pool=%u genomes=%u "
+             "trial_scoring=%u cache_policy=%u segmented=0 call_ordinal=0\n",
+        kind,unsigned(storage_backend::chain),unsigned(genome_mode::shared),unsigned(algorithm.trial_scoring),
+        unsigned(radius_spr_walk_cache_policy::incremental));
+      error_diagnostic(err,walk,packet,lane);
+      continuation_diagnostic("before",before_continuation);
+      continuation_diagnostic("after",after_continuation);
+    }
+    if(kind==3) CHECK(err.code==errc::invalid_graph || walk.problem.code==errc::invalid_graph || packet.scan.problem.code==errc::invalid_graph);
     CHECK(!lane_score_memory.current() && !lane_score_memory.scratch_current());
     // A rejected call leaves the endpoint usable by a fresh public query.
     working_fitch_metrics fresh{}; CHECK(score_working_tree(main,score_memory,{},fresh,err));

@@ -1,0 +1,181 @@
+--- a/promotion.cpp
++++ b/promotion.cpp
+@@ -115,7 +115,7 @@
+       uint8_t ignored[bound][sites]{}; uint64_t entry_total=0,entry_ua=0;
+       CHECK(expected.score(entry_total,entry_ua,ignored));
+       packet.scan.logical_score=entry_total; packet.scan.logical_ua_score=entry_ua;
+-      walk.status=sampling_job_status::pending; packet.scan.status=sampling_job_status::pending;
++      walk.status=sampling_job_status::pending; packet.scan.status=sampling_job_status::pending; lane.status=sampling_job_status::pending;
+       radius_spr_walk_retained_packet_metrics metrics{};
+       const auto before_continuation=walk.continuation;
+       const auto success=executor.run_radius_spr_walk_retained_uniform_packets(walk,packet,policy,metrics,err);
+@@ -267,7 +267,7 @@
+       radius_spr_walk_cache_policy::incremental,metrics,err));
+     CHECK(literal.matches(main) && !main.trial_pending() && !walk.report.accepted_steps && source_digest(source,err)==pin);
+     CHECK(immutable.valid() && immutable.same(source) && exact_source_genomes(literal,source));
+-    if(kind==3 && !(err.code==errc::resource_limit || walk.problem.code==errc::resource_limit || packet.scan.problem.code==errc::resource_limit)) {
++    if(kind==3 && !(err.code==errc::invalid_graph || walk.problem.code==errc::invalid_graph || packet.scan.problem.code==errc::invalid_graph)) {
+       const auto after_continuation=walk.continuation;
+       printf("Original zero-budget classification kind=%u polytomy=0 fixed=1 uniform=0 pool=%u genomes=%u "
+              "trial_scoring=%u cache_policy=%u segmented=0 call_ordinal=0\n",
+@@ -277,7 +277,7 @@
+       continuation_diagnostic("before",before_continuation);
+       continuation_diagnostic("after",after_continuation);
+     }
+-    if(kind==3) CHECK(err.code==errc::resource_limit || walk.problem.code==errc::resource_limit || packet.scan.problem.code==errc::resource_limit);
++    if(kind==3) CHECK(err.code==errc::invalid_graph || walk.problem.code==errc::invalid_graph || packet.scan.problem.code==errc::invalid_graph);
+     CHECK(!lane_score_memory.current() && !lane_score_memory.scratch_current());
+     // A rejected call leaves the endpoint usable by a fresh public query.
+     working_fitch_metrics fresh{}; CHECK(score_working_tree(main,score_memory,{},fresh,err));
+--- a/README.md
++++ b/README.md
+@@ -1,4 +1,4 @@
+-# Revised App384 sparse ordinary-SPR independent Original v4
++# Revised App384 sparse ordinary-SPR independent Original v5
+ 
+ This is an inert four-parent packet: numerical, promotion, guards and integration.
+ Root owns clean review, installation, all native execution and any qualification.
+@@ -92,3 +92,12 @@
+ and before/after continuation state before unchanged assertions. No descriptor
+ reset, functional repair, extra search, budget/cap/fixture/expected-score change
+ or test weakening is made. V4 must run before a cause or repair is inferred.
++
++V5 applies the separately routed existing public reentry/admission constraints.
++Each joined call now rearms lane.status to pending beside the existing WALK/
++packet status resets, leaving all other lane metadata and continuation intact.
++The negative zero PRIVATE LANE SCORE case now requires invalid_graph; positive
++runtime allocation failures retain resource_limit elsewhere. Its positive
++WALK scratch budget does not change. All55 v4 diagnostic lines remain except
++the authorized expected class constant. All fixtures,192 planned edits, caps,
++budgets, independent math/EOF/source/name/refusal controls stay unchanged.
+--- a/ROLE-DECLARATION.md
++++ b/ROLE-DECLARATION.md
+@@ -1,4 +1,4 @@
+-# Revised App384 sparse Original v4 role
++# Revised App384 sparse Original v5 role
+ 
+ Source-independent Original acquisition followed Root's opaque revised gate:
+ SHA256314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3,
+@@ -7,7 +7,7 @@
+ The prior frozen-atom packet is retained work; this revised packet earns no
+ campaign credit itself and selects no tenth campaign.
+ 
+-All writes are apply_patch-only under E9/original-App384-sparse-v4.
++All writes are apply_patch-only under E9/original-App384-sparse-v5.
+ No canonical/installed source, old frozen packet, goal, plan or user file is edited.
+ No native/configure/build/preprocess/probe/project CLI/import/AST/test/helper/
+ scorer/run/install/commit/push/ELF/archive action occurred. Ordinary host text,
+@@ -50,3 +50,12 @@
+ were read. Root authorized diagnostic-only v4 and separately requested a
+ Source-only public API clarification; Original authors did not contact Source
+ actors or acquire their bodies/notes. V1-v3 and the separate probe stay frozen.
++
++V4 was sealed unchanged as diagnostic-only. Root then routed the public neutral
++reentry/lane-admission note, SHA
++68a96f57a14f48135c9632da3263f25f29b0b10ab8f7bef1e60bea8cd930ed65.
++Only that public fact and own v4/v5 source were read for this functional repair.
++No new runtime/Source/private/ELF/data/CP/probe-window permission was exercised.
++Lane status rearming and the exact zero-lane expected class are client setup/
++classification repairs; no Source algorithm or expected mathematical answer
++was obtained. V1-v4 and the separate probe remain immutable.
+--- a/READLIST.md
++++ b/READLIST.md
+@@ -95,3 +95,13 @@
+ checks. No lane reset, continuation workaround or score-derived expectation
+ was inferred. Exact v3/v4 text deltas/inverse are host-only checks; no project
+ code or test/helper/scorer was executed. All23 v3 manifested members remain held.
++
++V5 new exact public read: E9/public-retained-WALK-reentry-and-lane-admission.md,
++SHA68a96f57a14f48135c9632da3263f25f29b0b10ab8f7bef1e60bea8cd930ed65.
++It confirms segmented retained continuation, pending public lane statuses on
++reentry and invalid_graph for a zero private lane SCORE entry. Parent/helper
++verified the affected fixture variable is lane_score_memory at kind3; WALK
++score_memory stays positive16MiB. Only own v4/v5 source and metadata were read
++beside that note, with host literal/delta roundtrip checks; no new raw result,
++private implementation, Source-peer, probe-window data or artifact was acquired.
++All26 v4 manifest members and prior packets remain unchanged. Root alone runs.
+--- a/ORACLE-RATIONALE.md
++++ b/ORACLE-RATIONALE.md
+@@ -94,3 +94,14 @@
+ zero-budget refusal classification likewise prints its actual embedded facts
+ before its unchanged resource-limit assertion. These values establish no
+ producer cause, successful edit, numerical answer or cache-phase assumption.
++
++V5 follows existing public invocation rules, with no inferred implementation:
++the coordinator retires private WORK on return but preserves the caller's
++public lane status, so reentry explicitly sets that status pending. Other lane
++metadata is not reset and the same continuation retains RNG/spending/known
++scores. The negative kind3 case is verified to set only the PRIVATE LANE SCORE
++limit zero; its expected class is invalid_graph before execution. The original
++requirement of refusal, baseline preservation, source/EOF/provider/fresh retry
++and same outer/WALK/packet classification channels remains. No positive-budget
++runtime failure is reclassified. All mathematical/selection/fixture controls
++and planned192 accepted edits still require actual qualification.
+--- a/COVERAGE.json
++++ b/COVERAGE.json
+@@ -1,5 +1,5 @@
+ {
+-  "packet": "Revised App384 sparse ordinary-SPR independent Original v4",
++  "packet": "Revised App384 sparse ordinary-SPR independent Original v5",
+   "state": "Inert prospective tests; no execution or campaign credit",
+   "Source_first_fact": "314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3",
+   "numerical": {
+@@ -104,16 +104,18 @@
+   "commits": 0,
+   "private_Source_raw_ELF_data_CP_access": false,
+   "revision": {
+-    "base": "original-App384-sparse-v3",
+-    "diagnostic_only": true,
+-    "source_changed": "promotion.cpp additive returned-failure diagnostics only",
++    "base": "original-App384-sparse-v4",
++    "public_reentry_note_sha256": "68a96f57a14f48135c9632da3263f25f29b0b10ab8f7bef1e60bea8cd930ed65",
++    "source_changed": "promotion.cpp only: pending lane status before each joined call; exact zero PRIVATE LANE SCORE expected invalid_graph in same predicate channels",
+     "all_prior_assertions_fixtures_oracles_caps_controls_retained": true,
+-    "no_lane_reset_or_continuation_workaround": true,
+-    "v1_v2_v3_immutable": true
++    "all55_diagnostic_lines_retained_except_authorized_class_constant": true,
++    "no_other_lane_metadata_or_continuation_reset": true,
++    "v1_through_v4_immutable": true
+   },
+   "runtime_attribution": {
+     "v3": "Root reports owner admission passed; only segmented fresh path returned false, outer err0; zero-budget classification also failed. No failure reported by other3 control paths; no whole promotion PASS inferred.",
+     "v4": "Unexecuted diagnostics only; all192 planned edits and all original assertions remain required",
+-    "other_parents": "Root reports unchanged numerical/guards/integration R/AS/UB pass; no other runtime bodies acquired"
++    "other_parents": "Root reports unchanged numerical/guards/integration R/AS/UB pass; no other runtime bodies acquired",
++    "v5": "Unexecuted; no pass/192-edit qualification inferred from public facts"
+   }
+ }
+--- a/public-dependencies.sha256
++++ b/public-dependencies.sha256
+@@ -42,3 +42,7 @@
+ 15757fe3cd92663ae44a8616d1d67aa64cba3be007664e6140fc0fdfcfb2e112  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v3/FROZEN.json
+ fcc709b37e4c45e4b6a1f8f42146aff2cc62ffadcba38a2672bd2a446c1eb9f4  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/App384-R-sparse-v3-promotion-runtime.log
+ 25ba443db6a8b3d629c3ae3cb842011dc37ce2aa39e5bc8d80d23496e1c36eaf  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/Root-failure-App384-R-sparse-v3-segmented/LastTest.log
++# V5 immutable diagnostic v4 seals and Root-routed public reentry/lane admission fact.
++602c346626418fb7d7b3988ef4553220e196b9b87ae574aef0d603400c3c497c  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v4/MANIFEST.sha256
++986b28bd8c1d0c8bfb9de159500e043bdbd79bd5453bffb82d91d76ce31014c3  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v4/FROZEN.json
++68a96f57a14f48135c9632da3263f25f29b0b10ab8f7bef1e60bea8cd930ed65  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/public-retained-WALK-reentry-and-lane-admission.md
+--- /dev/null
++++ b/V5-CORRECTION.md
+@@ -0,0 +1,21 @@
++# V5 existing lane reentry and admission repair
++
++Diagnostic-only v4 remains frozen. Root's newly routed public note confirms
++segmented retained continuation is supported, but caller public lane statuses
++must be pending on each joined call even though private WORK is reconstructed.
++V5 adds that one pending-status assignment beside existing WALK/packet resets;
++no other descriptor/cache/continuation value is cleared.
++
++The same note classifies zero PRIVATE LANE SCORE as invalid_graph entry.
++The fixture's kind3 exactly sets lane_score_memory to0 while WALK's actual
++scratch limit stays16MiB. V5 changes only that expected constant in the same
++outer/WALK/packet diagnostic predicate and original logical assertion.
++All other refusal conditions and positive runtime allocation classifications
++remain. All55 diagnostic lines are kept except that authorized class value.
++
++Every fixture, budget/cap/P4/CAP256,192 planned edit, independent DP/chooser/
++fresh/rebuild/dense, source/EOF/name/cancellation/retirement assertion stays.
++Only promotion.cpp changes among source members; ten others are byte-held.
++Exact current forward/inverse deltas include metadata, and prior deltas remain
++historical byte-held. V1-v4/probe remain frozen. No author native, private Source
++or new raw/data/ELF action occurred; clean peer and Root affected retry pending.

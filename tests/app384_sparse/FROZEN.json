@@ -1,12 +1,12 @@
 {
-  "packet": "Revised App384 sparse ordinary-SPR independent Original v3",
-  "directory": "/home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v3",
-  "state": "FROZEN INERT v3; Root independent peer refresh and affected native promotion run pending",
-  "frozen_at_utc": "2026-11-14 10:30:53 UTC",
+  "packet": "Revised App384 sparse ordinary-SPR independent Original v5",
+  "directory": "/home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v5",
+  "state": "FROZEN INERT functional v5; independent peer review and Root affected promotion retry pending",
+  "frozen_at_utc": "2026-11-14 10:54:58 UTC",
   "manifest": "MANIFEST.sha256",
-  "manifest_sha256": "cf0ab4d88ee6430140c69029f6d1c3cfc99ad5592a7c3e249f7a51f8ca14a063",
-  "manifest_members": 23,
-  "selected_public_dependency_pins": 35,
+  "manifest_sha256": "c64395965bd646b3f55a33a65ba924b4304893bb25f0f98d9b78a095502d61bc",
+  "manifest_members": 29,
+  "selected_public_dependency_pins": 42,
   "public_dependency_file": "public-dependencies.sha256",
   "revised_Source_first": {
     "sha256_fact": "314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3",
@@ -64,7 +64,9 @@
     "producer_private_Source_design_reviews_gate_body_ELF_archives_Science_realdata_CP_access": false,
     "permitted_own_Original_runtime_output_reads": [
       "E9/App384-R-sparse-Original-v2-runtime.log",
-      "E9/Root-failure-App384-R-sparse-v2-promotion-admission/LastTest.log"
+      "E9/Root-failure-App384-R-sparse-v2-promotion-admission/LastTest.log",
+      "E9/App384-R-sparse-v3-promotion-runtime.log",
+      "E9/Root-failure-App384-R-sparse-v3-segmented/LastTest.log"
     ],
     "no_preservation_sibling_or_producer_body_acquired": true
   },
@@ -74,25 +76,31 @@
     "tenth_selected": false,
     "scientific_grant": false
   },
-  "runtime_result": "No author native action or v3 pass claimed",
+  "runtime_result": "No author native action or v5 pass claimed",
   "revision": {
-    "base": "original-App384-sparse-v2",
-    "base_manifest_sha256": "130c589c48c06c465cb900a7779d50ef62dd8b4da3225d234c4d6c360164bbaa",
-    "base_FROZEN_sha256": "9245a7315c70643920946402efffdfd07f150160105763b73330ea97ae20c729",
-    "base_all20_members_immutable": true,
-    "public_binding_note_sha256": "4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078",
+    "base": "original-App384-sparse-v4",
+    "base_manifest_sha256": "602c346626418fb7d7b3988ef4553220e196b9b87ae574aef0d603400c3c497c",
+    "base_FROZEN_sha256": "986b28bd8c1d0c8bfb9de159500e043bdbd79bd5453bffb82d91d76ce31014c3",
+    "base_all26_members_immutable": true,
+    "public_reentry_lane_note_sha256": "68a96f57a14f48135c9632da3263f25f29b0b10ab8f7bef1e60bea8cd930ed65",
     "changed_source_members": [
       "promotion.cpp"
     ],
-    "source_change": "Exactly two main/refusal WALK.options.memory bindings to already declared WALK.memory; null is not an autofallback",
-    "source_sha256": "b4f2dbbb70af7da31aab4a197249b30d2ef998de07f431179febd90c06a36765",
+    "source_sha256": "60a1c5a7b369fda7aae1f33cad392a536fff3a8cfa05dedeffe3aed2e74a2c14",
+    "changes": [
+      "Set public lane.status=pending before each joined call beside existing WALK/packet resets",
+      "Require invalid_graph for exact zero PRIVATE LANE SCORE negative control, same outer/WALK/packet predicate and diagnostic gate"
+    ],
+    "no_other_lane_metadata_or_cache_or_continuation_reset": true,
+    "actual_zero_budget_variable": "lane_score_memory at kind3; actual WALK score_memory remains positive16MiB",
+    "all55_diagnostic_lines_retained_except_authorized_expected_class_value": true,
     "ten_other_source_CMake_members_byteheld": true,
-    "all_prior_fixture_oracle_assertion_program_cap_budget_controls_retained": true,
-    "P4_CAP256_unchanged": true,
-    "parallel_packet_scan_options_memory_still_null": true,
-    "forward_patch_sha256": "a034a0fc8f0941eea1e2806b2126dc41e48fad11d55787102f8697df378a95d2",
-    "inverse_patch_sha256": "594cfc4b2c977204437aa03e577a7a8094f27d39ee7e552ebe61883e0349f804",
-    "host_text_forward_inverse_application_verified": true,
+    "all_fixtures_values_caps_budgets_controls_192plannededits_unchanged": true,
+    "P4_CAP256_and_null_packet_template_memory_unchanged": true,
+    "forward_patch_sha256": "0c55fbd44886c10d581ebe48cbc67844cbe9b0d9b32cd4b8b756648993cb2507",
+    "inverse_patch_sha256": "04bd875514847495c4571e3a0841e376e7dbebd0ef54cf7e011684687b196eb4",
+    "host_text_forward_inverse_verified": true,
+    "literal_three_replacements_and_inverse_verified": true,
     "held_members": [
       "fixture.hpp",
       "numerical.cpp",
@@ -106,7 +114,13 @@
       "exact_source.hpp",
       "V2-CORRECTION.md",
       "V1-TO-V2.patch",
-      "V2-TO-V1.patch"
+      "V2-TO-V1.patch",
+      "V3-CORRECTION.md",
+      "V2-TO-V3.patch",
+      "V3-TO-V2.patch",
+      "V4-CORRECTION.md",
+      "V3-TO-V4.patch",
+      "V4-TO-V3.patch"
     ]
   },
   "source_image": {
@@ -118,7 +132,9 @@
   "complete_genome_expected_EOF": true,
   "required_paid_normal_cancel_prefix": true,
   "runtime_attribution": {
-    "v2": "Root Release numerical/guards/integration PASS; promotion rejected at admission before accepted edits; no sanitizer result inferred",
-    "v3": "Unexecuted;192 planned accepted edits and all intended refusal controls still require actual qualification"
+    "v3": "Root reports only segmented fresh control failure and zero-budget classification assertion; outer error insufficient, embedded facts not yet observed",
+    "v4": "Unexecuted diagnostics; no cause, repair or pass inferred",
+    "other_parents": "Root reports unchanged numerical/guards/integration R/AS/UB PASS; their additional raw not acquired",
+    "v5": "Unexecuted; public role fixes do not qualify192 planned accepted edits or any v5 pass"
   }
 }

@@ -83,3 +83,25 @@ All20 v2 members were copied as text via apply_patch; v2 remains unchanged.
 Host exact two replacements/inverse and full packet text-delta round trips
 were checked without importing/compiling/executing project code. The optional
 probe remains separately frozen and was not edited/read for this repair.
+
+V4 exact new permitted output reads: E9/App384-R-sparse-v3-promotion-runtime.log,
+SHA fcc709b37e4c45e4b6a1f8f42146aff2cc62ffadcba38a2672bd2a446c1eb9f4;
+E9/Root-failure-App384-R-sparse-v3-segmented/LastTest.log,
+SHA25ba443db6a8b3d629c3ae3cb842011dc37ce2aa39e5bc8d80d23496e1c36eaf.
+No sibling source, archive, ELF or preservation body was read. Parent and
+promotion helper reread own v3 promotion.cpp and existing PUBLIC walk/sampling
+contracts. The missing call ordinal and embedded errors prevent diagnosis from
+outer err0. Root explicitly authorized additive diagnostics before unchanged
+checks. No lane reset, continuation workaround or score-derived expectation
+was inferred. Exact v3/v4 text deltas/inverse are host-only checks; no project
+code or test/helper/scorer was executed. All23 v3 manifested members remain held.
+
+V5 new exact public read: E9/public-retained-WALK-reentry-and-lane-admission.md,
+SHA68a96f57a14f48135c9632da3263f25f29b0b10ab8f7bef1e60bea8cd930ed65.
+It confirms segmented retained continuation, pending public lane statuses on
+reentry and invalid_graph for a zero private lane SCORE entry. Parent/helper
+verified the affected fixture variable is lane_score_memory at kind3; WALK
+score_memory stays positive16MiB. Only own v4/v5 source and metadata were read
+beside that note, with host literal/delta roundtrip checks; no new raw result,
+private implementation, Source-peer, probe-window data or artifact was acquired.
+All26 v4 manifest members and prior packets remain unchanged. Root alone runs.

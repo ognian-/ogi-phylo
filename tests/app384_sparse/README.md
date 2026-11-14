@@ -1,4 +1,4 @@
-# Revised App384 sparse ordinary-SPR independent Original v3
+# Revised App384 sparse ordinary-SPR independent Original v5
 
 This is an inert four-parent packet: numerical, promotion, guards and integration.
 Root owns clean review, installation, all native execution and any qualification.
@@ -84,3 +84,20 @@ records stay independent of CAP=256; budgets, fixtures,192 planned edits and
 every numerical/source/EOF/refusal check remain unchanged. V2's numerical,
 guards and integration Release results remain attributed to v2; promotion v3
 is unexecuted. See V3-CORRECTION.md and exact v2/v3 forward/inverse deltas.
+
+V4 is diagnostic-only. V3 passed owner admission, but its segmented fresh
+path returned false with no useful outer error; the public caller setup did
+not identify why. A separate zero-budget classification assertion also failed.
+Failure rows now print actual call/variant, WALK/packet/lane status/problem
+and before/after continuation state before unchanged assertions. No descriptor
+reset, functional repair, extra search, budget/cap/fixture/expected-score change
+or test weakening is made. V4 must run before a cause or repair is inferred.
+
+V5 applies the separately routed existing public reentry/admission constraints.
+Each joined call now rearms lane.status to pending beside the existing WALK/
+packet status resets, leaving all other lane metadata and continuation intact.
+The negative zero PRIVATE LANE SCORE case now requires invalid_graph; positive
+runtime allocation failures retain resource_limit elsewhere. Its positive
+WALK scratch budget does not change. All55 v4 diagnostic lines remain except
+the authorized expected class constant. All fixtures,192 planned edits, caps,
+budgets, independent math/EOF/source/name/refusal controls stay unchanged.

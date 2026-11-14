@@ -83,3 +83,25 @@ template and the four-entry reusable packet does not grow to CAP256. Before
 this correction the generic admission masked every planned promotion and the
 zero-budget refusal; no accepted edit had qualified. A future successful run
 must satisfy all192 planned independent replay/DP/EOF/source/lifetime checks.
+
+V4 does not change any mathematical or control assertion. Public continuation
+setup visibly preserves the same owner/source/id/seed/budget/policies, updates
+logical entry scores from the independent literal and resets the advertised
+job statuses to pending. Existing public declarations do not expose enough
+failure detail to attribute err0. Diagnostics copy caller-owned public
+continuation values before the call and print reached outer/job/lane errors
+and statuses after a failed return, before the original assertions. The
+zero-budget refusal classification likewise prints its actual embedded facts
+before its unchanged resource-limit assertion. These values establish no
+producer cause, successful edit, numerical answer or cache-phase assumption.
+
+V5 follows existing public invocation rules, with no inferred implementation:
+the coordinator retires private WORK on return but preserves the caller's
+public lane status, so reentry explicitly sets that status pending. Other lane
+metadata is not reset and the same continuation retains RNG/spending/known
+scores. The negative kind3 case is verified to set only the PRIVATE LANE SCORE
+limit zero; its expected class is invalid_graph before execution. The original
+requirement of refusal, baseline preservation, source/EOF/provider/fresh retry
+and same outer/WALK/packet classification channels remains. No positive-budget
+runtime failure is reclassified. All mathematical/selection/fixture controls
+and planned192 accepted edits still require actual qualification.

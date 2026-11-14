@@ -37,3 +37,12 @@ cdcfdf30881e0dcfb7785d418028febee79497a1ab4ee7db7d6b02df3fc6e3d3  /home/ogi-agen
 4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/public-retained-WALK-memory-binding.md
 2de06236b3bf66f16adf603495c3fccf4da2d6d53d02c9069ebcb0aa1413650a  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/App384-R-sparse-Original-v2-runtime.log
 fb6680f169733e25a6a5f4ddeee31091f443d4c510f7367fcc5992d592ed0942  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/Root-failure-App384-R-sparse-v2-promotion-admission/LastTest.log
+# V4 immutable v3 seals and exact additionally permitted OWN promotion diagnostics.
+cf0ab4d88ee6430140c69029f6d1c3cfc99ad5592a7c3e249f7a51f8ca14a063  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v3/MANIFEST.sha256
+15757fe3cd92663ae44a8616d1d67aa64cba3be007664e6140fc0fdfcfb2e112  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v3/FROZEN.json
+fcc709b37e4c45e4b6a1f8f42146aff2cc62ffadcba38a2672bd2a446c1eb9f4  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/App384-R-sparse-v3-promotion-runtime.log
+25ba443db6a8b3d629c3ae3cb842011dc37ce2aa39e5bc8d80d23496e1c36eaf  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/Root-failure-App384-R-sparse-v3-segmented/LastTest.log
+# V5 immutable diagnostic v4 seals and Root-routed public reentry/lane admission fact.
+602c346626418fb7d7b3988ef4553220e196b9b87ae574aef0d603400c3c497c  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v4/MANIFEST.sha256
+986b28bd8c1d0c8bfb9de159500e043bdbd79bd5453bffb82d91d76ce31014c3  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v4/FROZEN.json
+68a96f57a14f48135c9632da3263f25f29b0b10ab8f7bef1e60bea8cd930ed65  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/public-retained-WALK-reentry-and-lane-admission.md

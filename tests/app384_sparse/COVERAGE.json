@@ -1,5 +1,5 @@
 {
-  "packet": "Revised App384 sparse ordinary-SPR independent Original v3",
+  "packet": "Revised App384 sparse ordinary-SPR independent Original v5",
   "state": "Inert prospective tests; no execution or campaign credit",
   "Source_first_fact": "314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3",
   "numerical": {
@@ -104,16 +104,18 @@
   "commits": 0,
   "private_Source_raw_ELF_data_CP_access": false,
   "revision": {
-    "base": "original-App384-sparse-v2",
-    "public_binding_note_sha256": "4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078",
-    "changes": "Two actual main/refusal WALK.options.memory bindings to existing WALK.memory only",
-    "parallel_packet_template_memory_null": true,
-    "P4_independent_CAP256_unchanged": true,
+    "base": "original-App384-sparse-v4",
+    "public_reentry_note_sha256": "68a96f57a14f48135c9632da3263f25f29b0b10ab8f7bef1e60bea8cd930ed65",
+    "source_changed": "promotion.cpp only: pending lane status before each joined call; exact zero PRIVATE LANE SCORE expected invalid_graph in same predicate channels",
     "all_prior_assertions_fixtures_oracles_caps_controls_retained": true,
-    "v1_v2_immutable": true
+    "all55_diagnostic_lines_retained_except_authorized_class_constant": true,
+    "no_other_lane_metadata_or_continuation_reset": true,
+    "v1_through_v4_immutable": true
   },
   "runtime_attribution": {
-    "v2": "Root reports Release numerical/guards/integration PASS; promotion admission failed before any accepted edit",
-    "v3": "Unexecuted; no accepted edit qualified yet; no sanitizer pass inferred"
+    "v3": "Root reports owner admission passed; only segmented fresh path returned false, outer err0; zero-budget classification also failed. No failure reported by other3 control paths; no whole promotion PASS inferred.",
+    "v4": "Unexecuted diagnostics only; all192 planned edits and all original assertions remain required",
+    "other_parents": "Root reports unchanged numerical/guards/integration R/AS/UB pass; no other runtime bodies acquired",
+    "v5": "Unexecuted; no pass/192-edit qualification inferred from public facts"
   }
 }

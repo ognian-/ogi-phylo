@@ -1,0 +1,237 @@
+--- a/promotion.cpp
++++ b/promotion.cpp
+@@ -5,39 +5,6 @@
+ int failures=0;
+ void check(bool ok,int line) { if(!ok) { printf("Original promotion assertion failed at %d\n",line); ++failures; } }
+ #define CHECK(value) check(bool(value),__LINE__)
+-
+-void continuation_diagnostic(const char* phase,const radius_spr_walk_continuation& value) {
+-  printf("Original continuation %s enabled=%u initialized=%u score_known=%u owner=%p source=%p "
+-         "id=%llu move_seed=%llu worsening_budget=%llu rng=%llu spent=%llu score=%llu ua=%llu "
+-         "selection=%u main_history=%u source_policy=%u T0=%.17g rate=%.17g T=%.17g cooling_step=%llu\n",
+-    phase,unsigned(value.enabled),unsigned(value.initialized),unsigned(value.score_known),
+-    static_cast<const void*>(value.owner),static_cast<const void*>(value.source),
+-    static_cast<unsigned long long>(value.id),static_cast<unsigned long long>(value.move_seed),
+-    static_cast<unsigned long long>(value.worsening_budget),static_cast<unsigned long long>(value.rng_state),
+-    static_cast<unsigned long long>(value.worsening_spent),static_cast<unsigned long long>(value.score),
+-    static_cast<unsigned long long>(value.ua_score),unsigned(value.selection),unsigned(value.main_history),
+-    unsigned(value.source_policy),value.initial_temperature,value.cooling_rate,value.temperature,
+-    static_cast<unsigned long long>(value.cooling_step));
+-}
+-
+-void error_diagnostic(const error& outer,const radius_spr_walk_job& walk,
+-                      const radius_spr_ranked_packet_job& packet,const radius_spr_parallel_lane& lane) {
+-  printf("Original returned diagnostics outer=%u/%llu '%s' walk_status=%u walk_problem=%u/%llu '%s' "
+-         "packet_status=%u packet_problem=%u/%llu '%s' lane_status=%u lane_problem=%u/%llu '%s' "
+-         "lane_initialized=%u private_work_usable=%u\n",
+-    unsigned(outer.code),static_cast<unsigned long long>(outer.offset),outer.message,unsigned(walk.status),
+-    unsigned(walk.problem.code),static_cast<unsigned long long>(walk.problem.offset),walk.problem.message,
+-    unsigned(packet.scan.status),unsigned(packet.scan.problem.code),
+-    static_cast<unsigned long long>(packet.scan.problem.offset),packet.scan.problem.message,
+-    unsigned(lane.status),unsigned(lane.problem.code),static_cast<unsigned long long>(lane.problem.offset),
+-    lane.problem.message,unsigned(lane.initialized),unsigned(lane.working && lane.working->usable()));
+-  printf("Original caller bindings work=%p source=%p scratch=%p options_memory=%p logical_work=%p "
+-         "logical_score=%llu logical_ua=%llu\n",
+-    static_cast<const void*>(walk.working),static_cast<const void*>(packet.scan.source),
+-    static_cast<const void*>(walk.memory),static_cast<const void*>(walk.options.memory),
+-    static_cast<const void*>(packet.scan.logical_work),static_cast<unsigned long long>(packet.scan.logical_score),
+-    static_cast<unsigned long long>(packet.scan.logical_ua_score));
+-}
+ 
+ struct result {
+   literal_tree endpoint{};
+@@ -117,20 +84,9 @@
+       packet.scan.logical_score=entry_total; packet.scan.logical_ua_score=entry_ua;
+       walk.status=sampling_job_status::pending; packet.scan.status=sampling_job_status::pending;
+       radius_spr_walk_retained_packet_metrics metrics{};
+-      const auto before_continuation=walk.continuation;
+       const auto success=executor.run_radius_spr_walk_retained_uniform_packets(walk,packet,policy,metrics,err);
+       if(!success) printf("Original retained walk error %u at %llu: %s\n",unsigned(err.code),
+         static_cast<unsigned long long>(err.offset),err.message);
+-      if(!success) {
+-        const auto after_continuation=walk.continuation;
+-        printf("Original failed run polytomy=%u fixed=%u uniform=%u pool=%u genomes=%u trial_scoring=%u "
+-               "cache_policy=%u segmented=%u call_ordinal=%u accepted_before=%llu\n",
+-          unsigned(polytomy),unsigned(fixed),unsigned(uniform),unsigned(pool),unsigned(mode),unsigned(scoring),
+-          unsigned(policy),unsigned(segmented),call,static_cast<unsigned long long>(out.count));
+-        error_diagnostic(err,walk,packet,lane);
+-        continuation_diagnostic("before",before_continuation);
+-        continuation_diagnostic("after",after_continuation);
+-      }
+       CHECK(success); if(!success) return false;
+       CHECK(walk.status==sampling_job_status::succeeded && walk.report.score_known);
+       CHECK(walk.report.accepted_steps==(segmented ? 1u : steps));
+@@ -262,21 +218,10 @@
+     const auto pin=source_digest(source,err);
+     app384_exact::image immutable{source}; CHECK(immutable.valid() && immutable.same(source));
+     radius_spr_walk_retained_packet_metrics metrics{};
+-    const auto before_continuation=walk.continuation;
+     CHECK(!executor.run_radius_spr_walk_retained_uniform_packets(walk,packet,
+       radius_spr_walk_cache_policy::incremental,metrics,err));
+     CHECK(literal.matches(main) && !main.trial_pending() && !walk.report.accepted_steps && source_digest(source,err)==pin);
+     CHECK(immutable.valid() && immutable.same(source) && exact_source_genomes(literal,source));
+-    if(kind==3 && !(err.code==errc::resource_limit || walk.problem.code==errc::resource_limit || packet.scan.problem.code==errc::resource_limit)) {
+-      const auto after_continuation=walk.continuation;
+-      printf("Original zero-budget classification kind=%u polytomy=0 fixed=1 uniform=0 pool=%u genomes=%u "
+-             "trial_scoring=%u cache_policy=%u segmented=0 call_ordinal=0\n",
+-        kind,unsigned(storage_backend::chain),unsigned(genome_mode::shared),unsigned(algorithm.trial_scoring),
+-        unsigned(radius_spr_walk_cache_policy::incremental));
+-      error_diagnostic(err,walk,packet,lane);
+-      continuation_diagnostic("before",before_continuation);
+-      continuation_diagnostic("after",after_continuation);
+-    }
+     if(kind==3) CHECK(err.code==errc::resource_limit || walk.problem.code==errc::resource_limit || packet.scan.problem.code==errc::resource_limit);
+     CHECK(!lane_score_memory.current() && !lane_score_memory.scratch_current());
+     // A rejected call leaves the endpoint usable by a fresh public query.
+--- a/README.md
++++ b/README.md
+@@ -1,4 +1,4 @@
+-# Revised App384 sparse ordinary-SPR independent Original v4
++# Revised App384 sparse ordinary-SPR independent Original v3
+ 
+ This is an inert four-parent packet: numerical, promotion, guards and integration.
+ Root owns clean review, installation, all native execution and any qualification.
+@@ -84,11 +84,3 @@
+ every numerical/source/EOF/refusal check remain unchanged. V2's numerical,
+ guards and integration Release results remain attributed to v2; promotion v3
+ is unexecuted. See V3-CORRECTION.md and exact v2/v3 forward/inverse deltas.
+-
+-V4 is diagnostic-only. V3 passed owner admission, but its segmented fresh
+-path returned false with no useful outer error; the public caller setup did
+-not identify why. A separate zero-budget classification assertion also failed.
+-Failure rows now print actual call/variant, WALK/packet/lane status/problem
+-and before/after continuation state before unchanged assertions. No descriptor
+-reset, functional repair, extra search, budget/cap/fixture/expected-score change
+-or test weakening is made. V4 must run before a cause or repair is inferred.
+--- a/ROLE-DECLARATION.md
++++ b/ROLE-DECLARATION.md
+@@ -1,4 +1,4 @@
+-# Revised App384 sparse Original v4 role
++# Revised App384 sparse Original v3 role
+ 
+ Source-independent Original acquisition followed Root's opaque revised gate:
+ SHA256314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3,
+@@ -7,7 +7,7 @@
+ The prior frozen-atom packet is retained work; this revised packet earns no
+ campaign credit itself and selects no tenth campaign.
+ 
+-All writes are apply_patch-only under E9/original-App384-sparse-v4.
++All writes are apply_patch-only under E9/original-App384-sparse-v3.
+ No canonical/installed source, old frozen packet, goal, plan or user file is edited.
+ No native/configure/build/preprocess/probe/project CLI/import/AST/test/helper/
+ scorer/run/install/commit/push/ELF/archive action occurred. Ordinary host text,
+@@ -42,11 +42,3 @@
+ retained-WALK-memory-binding.md before the two caller-binding changes. This
+ is public role repair, not producer-derived numerical data or weakened tests.
+ Authors still ran nothing and edited no canonical or previous frozen file.
+-
+-Root explicitly routed two additional OWN v3 promotion outputs for diagnosis:
+-App384-R-sparse-v3-promotion-runtime.log and the exact LastTest.log below
+-Root-failure-App384-R-sparse-v3-segmented. No sibling preservation/Source/ELF/
+-archive was acquired. Only those outputs, own v3 and already routed public SDK
+-were read. Root authorized diagnostic-only v4 and separately requested a
+-Source-only public API clarification; Original authors did not contact Source
+-actors or acquire their bodies/notes. V1-v3 and the separate probe stay frozen.
+--- a/READLIST.md
++++ b/READLIST.md
+@@ -83,15 +83,3 @@
+ Host exact two replacements/inverse and full packet text-delta round trips
+ were checked without importing/compiling/executing project code. The optional
+ probe remains separately frozen and was not edited/read for this repair.
+-
+-V4 exact new permitted output reads: E9/App384-R-sparse-v3-promotion-runtime.log,
+-SHA fcc709b37e4c45e4b6a1f8f42146aff2cc62ffadcba38a2672bd2a446c1eb9f4;
+-E9/Root-failure-App384-R-sparse-v3-segmented/LastTest.log,
+-SHA25ba443db6a8b3d629c3ae3cb842011dc37ce2aa39e5bc8d80d23496e1c36eaf.
+-No sibling source, archive, ELF or preservation body was read. Parent and
+-promotion helper reread own v3 promotion.cpp and existing PUBLIC walk/sampling
+-contracts. The missing call ordinal and embedded errors prevent diagnosis from
+-outer err0. Root explicitly authorized additive diagnostics before unchanged
+-checks. No lane reset, continuation workaround or score-derived expectation
+-was inferred. Exact v3/v4 text deltas/inverse are host-only checks; no project
+-code or test/helper/scorer was executed. All23 v3 manifested members remain held.
+--- a/ORACLE-RATIONALE.md
++++ b/ORACLE-RATIONALE.md
+@@ -83,14 +83,3 @@
+ this correction the generic admission masked every planned promotion and the
+ zero-budget refusal; no accepted edit had qualified. A future successful run
+ must satisfy all192 planned independent replay/DP/EOF/source/lifetime checks.
+-
+-V4 does not change any mathematical or control assertion. Public continuation
+-setup visibly preserves the same owner/source/id/seed/budget/policies, updates
+-logical entry scores from the independent literal and resets the advertised
+-job statuses to pending. Existing public declarations do not expose enough
+-failure detail to attribute err0. Diagnostics copy caller-owned public
+-continuation values before the call and print reached outer/job/lane errors
+-and statuses after a failed return, before the original assertions. The
+-zero-budget refusal classification likewise prints its actual embedded facts
+-before its unchanged resource-limit assertion. These values establish no
+-producer cause, successful edit, numerical answer or cache-phase assumption.
+--- a/COVERAGE.json
++++ b/COVERAGE.json
+@@ -1,5 +1,5 @@
+ {
+-  "packet": "Revised App384 sparse ordinary-SPR independent Original v4",
++  "packet": "Revised App384 sparse ordinary-SPR independent Original v3",
+   "state": "Inert prospective tests; no execution or campaign credit",
+   "Source_first_fact": "314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3",
+   "numerical": {
+@@ -104,16 +104,16 @@
+   "commits": 0,
+   "private_Source_raw_ELF_data_CP_access": false,
+   "revision": {
+-    "base": "original-App384-sparse-v3",
+-    "diagnostic_only": true,
+-    "source_changed": "promotion.cpp additive returned-failure diagnostics only",
++    "base": "original-App384-sparse-v2",
++    "public_binding_note_sha256": "4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078",
++    "changes": "Two actual main/refusal WALK.options.memory bindings to existing WALK.memory only",
++    "parallel_packet_template_memory_null": true,
++    "P4_independent_CAP256_unchanged": true,
+     "all_prior_assertions_fixtures_oracles_caps_controls_retained": true,
+-    "no_lane_reset_or_continuation_workaround": true,
+-    "v1_v2_v3_immutable": true
++    "v1_v2_immutable": true
+   },
+   "runtime_attribution": {
+-    "v3": "Root reports owner admission passed; only segmented fresh path returned false, outer err0; zero-budget classification also failed. No failure reported by other3 control paths; no whole promotion PASS inferred.",
+-    "v4": "Unexecuted diagnostics only; all192 planned edits and all original assertions remain required",
+-    "other_parents": "Root reports unchanged numerical/guards/integration R/AS/UB pass; no other runtime bodies acquired"
++    "v2": "Root reports Release numerical/guards/integration PASS; promotion admission failed before any accepted edit",
++    "v3": "Unexecuted; no accepted edit qualified yet; no sanitizer pass inferred"
+   }
+ }
+--- a/public-dependencies.sha256
++++ b/public-dependencies.sha256
+@@ -37,8 +37,3 @@
+ 4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/public-retained-WALK-memory-binding.md
+ 2de06236b3bf66f16adf603495c3fccf4da2d6d53d02c9069ebcb0aa1413650a  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/App384-R-sparse-Original-v2-runtime.log
+ fb6680f169733e25a6a5f4ddeee31091f443d4c510f7367fcc5992d592ed0942  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/Root-failure-App384-R-sparse-v2-promotion-admission/LastTest.log
+-# V4 immutable v3 seals and exact additionally permitted OWN promotion diagnostics.
+-cf0ab4d88ee6430140c69029f6d1c3cfc99ad5592a7c3e249f7a51f8ca14a063  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v3/MANIFEST.sha256
+-15757fe3cd92663ae44a8616d1d67aa64cba3be007664e6140fc0fdfcfb2e112  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v3/FROZEN.json
+-fcc709b37e4c45e4b6a1f8f42146aff2cc62ffadcba38a2672bd2a446c1eb9f4  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/App384-R-sparse-v3-promotion-runtime.log
+-25ba443db6a8b3d629c3ae3cb842011dc37ce2aa39e5bc8d80d23496e1c36eaf  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/Root-failure-App384-R-sparse-v3-segmented/LastTest.log
+--- a/V4-CORRECTION.md
++++ /dev/null
+@@ -1,20 +0,0 @@
+-# V4 returned-failure observation only
+-
+-The exact own v3 runtime outputs show segmented fresh failure with outer
+-err0, plus a zero-budget refusal classification failure. Public setup alone
+-does not establish a cause. Root preserved matching artifacts before routing
+-only the two own output texts and explicitly authorized this diagnostic-only
+-revision. No Source/private body, sibling ELF/archive or preservation record
+-was acquired.
+-
+-Only promotion.cpp source changes, by adding read-only caller snapshots and
+-returned-failure prints before unchanged assertions. Rows identify variant/
+-call ordinal, outer error and WALK/packet/lane problem/status, and continuation
+-before/after. The intended zero-budget refusal prints actual classification
+-facts before its unchanged check. Every fixture,192 planned edits, functional
+-call/binding/control/cap/budget/RNG path, independent oracle, source/EOF/name/
+-retirement and refusal assertion stays. No lane reset or inferred workaround
+-is made. Ten other source/CMake files are byte-identical to v3; historical
+-corrections/deltas remain byte-held. Full current forward/inverse deltas bind
+-the additive diagnostics and metadata. V1-v3/probe remain frozen; author native0.
+-V4 is not a promotion pass and Root alone reviews/runs it to obtain facts.
