@@ -1,0 +1,702 @@
+--- /dev/null
++++ original-App385-measurement-v2/CHANGED-PINS.json
+@@ -0,0 +1,54 @@
++{
++  "revision": "App385 measurement v2",
++  "status": "immutable_source_only_unexecuted",
++  "predecessor": "../original-App385-measurement-v1",
++  "predecessor_complete_hashes_verified_unchanged": true,
++  "changed_source_pins": [
++    {
++      "file": "client.cpp",
++      "v1_sha256": "380e2afb4228da8f3ad6ade9c7cdb7d467625e338750d65c91321ef423ca1001",
++      "v2_sha256": "6db4c7665e647bde1f20663768e6801f8fbd635ff1ab08366572e107b1720c42"
++    },
++    {
++      "file": "settings.hpp",
++      "v1_sha256": "36ca2d6f4627b956e8f5fd0ce4a78dc8079d50402845ed1366c1b4e6beb4d631",
++      "v2_sha256": "036c55fca6aa1086cae8fb1697eb8b1602f94c78a59eddfdad74b3f359787e5a"
++    },
++    {
++      "file": "ledger.hpp",
++      "v1_sha256": "3ca7d33d92fd072a9da37c44134f8124e6fdf4693c88bfd5f8164dd232e026e6",
++      "v2_sha256": "5cb9a9ef0829a00c80e7422133f2ba5e4f2b299f43232854433442549451cfb8"
++    },
++    {
++      "file": "selection.hpp",
++      "v1_sha256": "90fa84a9ef2dd48bc65238b97c9cad73f40352966e9dcd3eba1b85c1f6b01212",
++      "v2_sha256": "f25c851f4d5b849a8866fdd8f11e71c361e2078a5cdc46764408cd3bb7793a91"
++    }
++  ],
++  "unchanged_source_pins": [
++    {
++      "file": "transport.hpp",
++      "sha256": "6f7031d9cc50776c66733591c0e31516938eb95364cdee807ddade9c5fad834a"
++    },
++    {
++      "file": "language.hpp",
++      "sha256": "4914393f9f74922df96b4670e6b107b7ab05fc840e87c3b63c8404d0c842f13c"
++    },
++    {
++      "file": "proposed-CMake.cmake",
++      "sha256": "0d667baa40607b38102ea1525c993ea141e18c3ae3cef02843628c5d530dcb91"
++    }
++  ],
++  "corrections": [
++    "Explicit finite protection_count/selector-list; full-name/current-clade binding before initialize, no guessing.",
++    "Protected exact member seams checked after enrichment/query/refresh/checkpoint/reload; source form IDs historical only.",
++    "LF-only requests, names and selector files; CR literal, no implicit stripping.",
++    "Exact19 enrichment-history and fullheldpolicy preservation across query; monotonic actual J within unchanged ceiling.",
++    "Pre/post successful CP actual report WORK equals P_spent delta; allother exposed state held.",
++    "Own measurement receipt version2/raw99 adds allmissing serializable policy controls and declared protection sets."
++  ],
++  "core_packets_untouched": true,
++  "native_execution": 0,
++  "actual_input_reads": 0,
++  "canonical_repository_edits": false
++}
+--- original-App385-measurement-v1/COVERAGE.json
++++ original-App385-measurement-v2/COVERAGE.json
+@@ -1,5 +1,5 @@
+ {
+-  "packet": "App385 generic measurement client v1",
++  "packet": "App385 generic measurement client v2",
+   "status": "authored_source_only_unexecuted_root_grant_required",
+   "native_commands": 0,
+   "configure": 0,
+@@ -19,7 +19,8 @@
+   },
+   "selectors": [
+     "node:DECIMAL means ordinary dense graph node, mapped through exact full names to original RS ranks",
+-    "names:PATH means explicit complete newline name list, byte-exact; unique complete proper clade required"
++    "names:PATH means explicit complete newline name list, byte-exact; unique complete proper clade required",
++    "protection_count plus protections PATH: exactly N explicit LF-only node/name-list complete-clade selectors; count0 requires empty path"
+   ],
+   "providers": {
+     "domain_roles": 8,
+@@ -36,7 +37,8 @@
+     "componentwise cumulative enrichment narrowing only",
+     "finite per-call radius/CAP/neutral/improving/kernel/ordinary work",
+     "explicit observation/comparison/export/IO/provider caps",
+-    "no automatic retry/refill/continuation/role widening"
++    "no automatic retry/refill/continuation/role widening",
++    "query preserves all19 enrichment history cells/policy and held joint ceiling; actual counts cannot reset/refill"
+   ],
+   "actual_accounting": [
+     "before/after public19-cell history and existing joint accounting",
+@@ -67,7 +69,10 @@
+     "explicit original-observation sparse ordinary export, two metered L*S passes",
+     "independent ordinary dense-ID/full-name canonical topology check",
+     "normal native whole PB and owned checkpoint, original-only measurement receipt",
+-    "fresh-process raw86 public state comparison permits only actual extraP; full language/whole topology/all-site PB observations verified"
++    "fresh-process raw99 public state comparison permits only actual extraP; full language/whole topology/all-site PB observations verified",
++    "caller-declared protected seams rebound after every operation/checkpoint/reload using exact member sets, not historical source form IDs",
++    "successful checkpoint permits only actual report WORK added to P_spent; W/J/history/query/science/exposed policies held",
++    "all99 public scalar cells include all serializable acquisition/search/local policy controls; cancellation tokens/private persistence binding bits excluded"
+   ],
+   "outputs": [
+     "PREFIX.owner.l3",
+@@ -82,5 +87,14 @@
+     "Child-reference/nested/optional or nonfixed language contexts outside supported two-disjoint-port observer are refused.",
+     "Empty/over-limit inspection/class geometry is reported, not silently broadened.",
+     "Request logical schema is documented; actual parser is explicit key=value text."
+-  ]
++  ],
++  "revision": "v2",
++  "frozen_predecessor": "../original-App385-measurement-v1",
++  "protocol_v2": {
++    "request": "LF-only key=value; CR literal, no stripping",
++    "names": "LF-only full-name lines; CR literal",
++    "protection_selectors": "LF-only node:DECIMAL/names:PATH lines; explicit exact count",
++    "measurement_receipt": "A385MC2 version2,99scalarcells, fullwholekey, exactpartsets, declaredprotectionsets, validatedlanguagepayload",
++    "native_checkpoint_format_changed": false
++  }
+ }
+--- original-App385-measurement-v1/COVERAGE.md
++++ original-App385-measurement-v2/COVERAGE.md
+@@ -1,4 +1,4 @@
+-# Authored measurement scope
++# Authored measurement v2 scope
+ 
+ No code in this packet was built or executed by an Original actor. Root review,
+ small-input qualification and an explicit subsequent input/window grant are
+@@ -19,3 +19,12 @@
+ No gain, timing result, full-neighborhood result, plateau or implicit allowance
+ is fabricated. See COVERAGE.json, README.md and request-schema.md for exact
+ flow, bounded limitations and output/receipt semantics.
++
++V2 adds explicit finite caller protection selectors (zero/empty is an explicit
++none declaration), resolves them before fresh initialize and checks their exact
++current complete-clade seams after operations and reload. All text protocols
++are LF-only with literal CR. Query must retain all19 enrichment history/policy
++cells and held joint ceiling; normal checkpoint permits only its actual WORK
++added to P_spent. The custom receipt now stores all99 serializable public state
++and policy cells plus declared protected rank sets; no process token or private
++persistence-binding bit is asserted. No native execution occurred.
+--- original-App385-measurement-v1/READLIST.md
++++ original-App385-measurement-v2/READLIST.md
+@@ -45,3 +45,12 @@
+ 
+ E=/home/ogi-agent/github/ogi-phylo-results/campaign353-larch385.r8qxk2i5
+ W=/home/ogi-agent/github/ogi-phylo-app376
++
++V2 correction provenance: own frozen measurement-v1/new-v2 files and public
++rs_locus_trajectory.hpp, rs_local_spr_search.hpp, rs_local_spr.hpp and
++rs_context.hpp scalar policy definitions. Root explicitly routed successful
++checkpoint accounting (reported WORK equals actual owner P_spent delta; other
++exposed state held; private persistence bindings may narrow) as public contract.
++No actual data/checkpoint/raw/result, producer/private source or native action
++was used. Existing clean helpers edited/reviewed disjoint v2 selection and
++client/accounting interfaces. All core test packets remain untouched.
+--- original-App385-measurement-v1/README.md
++++ original-App385-measurement-v2/README.md
+@@ -1,4 +1,4 @@
+-# Generic App385 measurement client
++# Generic App385 measurement client v2
+ 
+ Source-OFF Original authoring only. Nothing in this packet has been compiled,
+ configured, preprocessed, executed or scored by an Original actor. No actual
+@@ -22,18 +22,30 @@
+ and `part1` are `node:DECIMAL` ordinary dense node IDs or `names:PATH` full-name
+ lists. Dense native IDs are converted through exact full terminal names to
+ original RS logical ranks, then rebound to unique complete fixed-fold clades.
+-Name lists contain one complete byte-exact nonempty name per line, with LF or
+-CRLF separators and no trimming; names containing LF/NUL or a trailing CR require node selection.
+-`primary` is the caller part index0 or1. Preset moderate/large acquisition policy
++Name lists contain one complete byte-exact nonempty name per line, with LF-only
++separators and no trimming; CR is literal name data. Names containing LF/NUL
++require node selection.
++`primary` is the caller part index0 or1. Fresh `protection_count=N` and
++`protections=PATH` explicitly select genuine protected clades. The LF-only
++selector file contains exactly N nonempty `node:DECIMAL` or `names:PATH` lines;
++each binds to a unique complete proper source-carrier clade by exact full names.
++Count0 requires an explicitly empty path and means no additional fresh declared
++protections. No clade is inferred or guessed. Selected cuts are passed to the
++public initializer; exact rank sets are re-bound after enrichment, query,
++refresh, checkpoint and new-process reload. Their seams are preserved while
++internal topology remains free where the native protection rule permits it. Preset moderate/large acquisition policy
+ geometry is retained. The explicit PLAN band and positive W/P/J are validated
+ by the public initializer; moderate cumulative W/P cannot exceed600000000000.
+ 
+ Checkpoint mode restores the actual explicit owned checkpoint and separately
+ loads its explicit matching ordinary graph. It requires an existing language
+ with exactly two proper disjoint mandatory PLAN ports and available actual
+-trial accounting. Old one-port archives are refused; fresh mode supplies the
+-explicit two-part construction. All fresh-only request fields are empty/zero,
+-and they never override restored W/P/J/RNG, policies or history. Each of the
++trial accounting. A legacy unenriched archive can honestly lack known J; it is
++refused rather than interpreted as J0. Old one-port archives are refused; fresh mode supplies the
++explicit two-part construction. All fresh-only request fields, including protection count/path, are empty/zero,
++and they never override restored W/P/J/RNG, policies, saved native protections
++or history. Zero/empty in checkpoint mode declares no new caller-selected
++protection assertion; it does not erase the saved owner's actual protection set. Each of the
+ eight receiving role ceilings is explicit and must fit the archive's saved
+ ceiling; no role or allowance is automatically widened or refilled.
+ 
+@@ -79,8 +91,15 @@
+ The whole PB is an explicit topology/original-observation projection; it does
+ not claim to preserve unrelated native IDs, branch weights or MAT annotations.
+ Grammar, history and score authority remain in the owned checkpoint.
++On successful checkpoint, pre/post public state is compared with only the
++reported persistence WORK added to P_spent; W/J, all19 enrichment cells, query
++history, scientific state and exposed policies remain held. Query likewise
++preserves all19 enrichment cells and its held policy without refilling J.
+ The checkpoint preserves actual owner history; the measurement receipt stores
+-public scalar state, complete whole topology, exact two-part language keys,
++all99 declared public scalar cells (including every serializable acquisition
++policy control; process-local tokens excluded), complete whole topology, exact
++two-part language keys,
++caller-declared protected member sets,
+ copied original observation class/name identity and independent rows. Root must
+ run `reload` as a separate new process after the producing invocation has fully
+ retired. Reload compares raw saved state and complete language/topology, allows
+@@ -95,10 +114,13 @@
+ there are no automatic query/enrichment retries, continuation grants, random
+ refills, implicit policy transitions, biological claims or dataset-name logic.
+ 
+-The request wire is strict `key=value`, one key per line, no whitespace trimming,
++The request wire is strict LF-only `key=value`, one key per line, no whitespace trimming,
++and CR remains literal in string values (invalid in decimal values),
+ no duplicate or unknown keys, no embedded NUL and line length at most8191 bytes.
+ Every field is explicit; see `request-schema.md` and the ungranted example.
+-Paths are literal values. Output files must not already exist. Report strings
++Paths are literal values. Names files and protection-selector files are also
++LF-only; no implicit CRLF normalization occurs. The custom measurement receipt
++is version2; the normal owned checkpoint format is unchanged. Output files must not already exist. Report strings
+ escape arbitrary bytes as JSON-safe code points; numeric observations are exact
+ unsigned integers. `maxrss_native` includes its platform unit. Native call clock
+ boundaries exclude the separately logged observation/export overhead.
+--- original-App385-measurement-v1/SOURCE-MANIFEST.sha256
++++ original-App385-measurement-v2/SOURCE-MANIFEST.sha256
+@@ -1,7 +1,7 @@
+-380e2afb4228da8f3ad6ade9c7cdb7d467625e338750d65c91321ef423ca1001  client.cpp
+-36ca2d6f4627b956e8f5fd0ce4a78dc8079d50402845ed1366c1b4e6beb4d631  settings.hpp
+-3ca7d33d92fd072a9da37c44134f8124e6fdf4693c88bfd5f8164dd232e026e6  ledger.hpp
++6db4c7665e647bde1f20663768e6801f8fbd635ff1ab08366572e107b1720c42  client.cpp
++036c55fca6aa1086cae8fb1697eb8b1602f94c78a59eddfdad74b3f359787e5a  settings.hpp
++5cb9a9ef0829a00c80e7422133f2ba5e4f2b299f43232854433442549451cfb8  ledger.hpp
+ 6f7031d9cc50776c66733591c0e31516938eb95364cdee807ddade9c5fad834a  transport.hpp
+ 4914393f9f74922df96b4670e6b107b7ab05fc840e87c3b63c8404d0c842f13c  language.hpp
+-90fa84a9ef2dd48bc65238b97c9cad73f40352966e9dcd3eba1b85c1f6b01212  selection.hpp
++f25c851f4d5b849a8866fdd8f11e71c361e2078a5cdc46764408cd3bb7793a91  selection.hpp
+ 0d667baa40607b38102ea1525c993ea141e18c3ae3cef02843628c5d530dcb91  proposed-CMake.cmake
+--- original-App385-measurement-v1/client.cpp
++++ original-App385-measurement-v2/client.cpp
+@@ -12,6 +12,13 @@
+ bool observe(const rs_local_domain& owner,const c::request& r,lang::snapshot& out,error& e,const char* phase){lang::report reported{};const bool ok=lang::inspect(owner,c::observation_for(r),out,reported,e);c::language_report(phase,reported);return ok&&c::require(reported.complete&&!reported.incomplete,e,"complete bounded language observation is required; no automatic retry");}
+ bool copy_parts(const lang::snapshot& source,sel::members (&parts)[2],error& e){for(unsigned p=0;p<2;++p){if(!c::require(source.ports[p].member_count>=2&&source.ports[p].member_count<source.measured.leaves,e,"owned PLAN parts must be proper internal clades"))return false;if(!parts[p].ranks.resize(size_t(source.ports[p].member_count),e))return false;for(size_t n=0;n<parts[p].ranks.size();++n)parts[p].ranks[n]=source.ports[p].members[n];}return true;}
+ bool canonical(const rs_fold& f,const sel::members (&parts)[2],const c::request& r,sel::identity_result& out,error& e,const char* phase){sel::report reported{};const bool ok=sel::identity(f,parts,r.selection_work,out,reported,e);selection_report(phase,reported);return ok&&reported.complete;}
++bool protected_seams(const rs_local_domain& owner,const sel::protections& declared,const c::request& r,error& e,const char* phase){
++ const auto* carrier=owner.carrier_view(e);if(!carrier)return false;sel::report validation{};const bool ok=sel::validate_protections(*carrier,declared,r.selection_work,validation,e);selection_report(phase,validation);c::begin("declared_protection_seams");c::text("boundary",phase);c::n("caller_declared_count",declared.cuts.size());c::n("complete",ok&&validation.complete);c::n("measurement_work",validation.work);c::end();return ok&&validation.complete;
++}
++void protection_selection_report(const sel::protections& declared){
++ for(size_t p=0;p<declared.cuts.size();++p){c::begin("caller_protection_selected");c::n("ordinal",p);c::n("source_fixed_form",declared.cuts[p]);c::n("member_count",declared.offsets[p+1]-declared.offsets[p]);c::text("identity","exact original full-name logical-rank set; source form ID is historical after adoption");c::end();}
++}
++
+ bool save_whole(const graph& g,const char* file,memory_budget& writer,error& e){native_save_metrics m{};const bool ok=save_native(g,file,writer,e,m);c::begin("native_whole_output");c::text("path",file);c::n("okay",ok);c::n("nodes",m.nodes);c::n("edges",m.edges);c::n("mutations",m.mutations);c::n("alleles",m.alleles);c::n("encoded_bytes",m.encoded_bytes);c::n("written_bytes",m.bytes_written);c::n("tracked_copy_bytes",m.tracked_copy_bytes);c::n("scratch_charge_bytes",m.scratch_charge_bytes);c::n("total_ns",m.total_ns);c::end();return ok;}
+ bool observations_match(const rs_fold& source,const graph& original,const c::request& r,tr::funding& funds,error& e,const char* phase){
+  tr::observation_verification_metrics metrics{};c::clocks("observation_verification_begin");const bool same=tr::verify_matching_observations(source,original,funds.reload_fold,funds.export_scratch,r.max_nodes,r.max_edges,{r.prepare_work},metrics,e);c::clocks("observation_verification_end");c::begin(phase);c::n("okay",same);c::n("measurement_work",metrics.work);c::n("completed",metrics.completed);c::n("compatible",metrics.compatibility.compatible);c::text("scope","exact full names, reference identity/states and every original per-site leaf mask; observation-only, not topology or score authority");c::end();return same;
+@@ -22,64 +29,64 @@
+  c::state before{},after{};if(!c::inspect(owner,before,e))return false;tr::export_metrics metrics{};c::clocks("explicit_export_begin");const bool exported=tr::export_ordinary(*source,funds.ordinary,funds.export_scratch,c::load_for(r),{r.export_work,r.export_bytes,r.max_nodes,r.max_edges},destination,metrics,e);c::clocks("explicit_export_end");c::export_report(metrics);if(!exported){c::problem("explicit_refresh_failed",e);return false;}
+  buffer<uint64_t> graph_key{client};sel::report topology{};if(!sel::ordinary_identity(destination,*source,r.selection_work,graph_key,topology,e)){selection_report("refresh_ordinary_identity",topology);return false;}selection_report("refresh_ordinary_identity",topology);if(!c::exact_key(expected.full,graph_key,e,"explicit whole export changed named-rank topology"))return false;
+  tr::observation_verification_metrics observations{};const bool same=tr::verify_matching_observations(*source,destination,funds.reload_fold,funds.export_scratch,r.max_nodes,r.max_edges,{r.prepare_work},observations,e);c::begin("refresh_observations");c::n("okay",same);c::n("work",observations.work);c::n("compatible",observations.compatibility.compatible);c::end();if(!same)return false;
+- if(!c::inspect(owner,after,e))return false;uint64_t a[86]{},b[86]{};c::cells(before,a);c::cells(after,b);return c::require(!::memcmp(a,b,sizeof a),e,"client export changed owner allowances/history/J or science");
++ if(!c::inspect(owner,after,e))return false;uint64_t a[99]{},b[99]{};c::cells(before,a);c::cells(after,b);return c::require(!::memcmp(a,b,sizeof a),e,"client export changed owner allowances/history/J or science");
+ }
+-bool refresh_preserved(const rs_local_domain& owner,const sel::members (&parts)[2],const c::request& r,tr::funding& funds,memory_budget& client,graph& destination,lang::snapshot*& current,lang::snapshot*& next,error& e){
+- if(!refresh(owner,parts,r,funds,client,destination,e)||!observe(owner,r,*next,e,"after_explicit_refresh_language")||!c::language_subset(*current,*next,r.comparison_work,e,true))return false;
++bool refresh_preserved(const rs_local_domain& owner,const sel::members (&parts)[2],const sel::protections& declared,const c::request& r,tr::funding& funds,memory_budget& client,graph& destination,lang::snapshot*& current,lang::snapshot*& next,error& e){
++ if(!refresh(owner,parts,r,funds,client,destination,e)||!observe(owner,r,*next,e,"after_explicit_refresh_language")||!c::language_subset(*current,*next,r.comparison_work,e,true)||!protected_seams(owner,declared,r,e,"after_refresh_protections"))return false;
+  auto* previous=current;current=next;next=previous;next->reset();return true;
+ }
+ 
+-bool enrich_one(rs_local_domain& owner,const graph& ordinary,const sel::members (&parts)[2],unsigned which,const c::request& r,tr::funding& funds,memory_budget& client,lang::snapshot*& current,lang::snapshot*& next,error& e,bool& native_stopped){
++bool enrich_one(rs_local_domain& owner,const graph& ordinary,const sel::members (&parts)[2],const sel::protections& declared,unsigned which,const c::request& r,tr::funding& funds,memory_budget& client,lang::snapshot*& current,lang::snapshot*& next,error& e,bool& native_stopped){
+  c::state before{},after{};if(!c::inspect(owner,before,e))return false;const auto* carrier=owner.carrier_view(e);if(!carrier)return false;sel::identity_result identity_before{client};if(!canonical(*carrier,parts,r,identity_before,e,"before_enrichment_identity"))return false;
+  uint64_t ordinal{};sel::report binding{};if(!sel::find_owned_port(owner,parts[which],r.selection_work,ordinal,binding,e))return false;selection_report("current_part_binding",binding);unsigned other_bank{};if(!c::bank_for(*current,parts[1-which],other_bank,e))return false;
+  uint64_t copies[8]{};for(unsigned p=0;p<8;++p)copies[p]=funds.provider(p)->tracked_copy_bytes();rs_local_query_basis basis{};if(!owner.query_basis(basis,e))return false;rs_local_enrichment_metrics m{};c::begin("enrich_request");c::n("caller_part",which);c::n("current_plan_ordinal",ordinal);c::n("expected_revision",basis.revision);c::n("radius",r.radius);c::n("CAP",r.pair_cap);c::n("neutral",r.neutral);c::n("improving",r.improving);c::end();c::clocks("enrich_begin");const bool ok=owner.enrich_ordinary_part(basis,ordinary,ordinal,c::enrichment_for(r),m,e);c::clocks("enrich_end");const error call_error=e;c::enrichment_report(ok,m,call_error);
+  if(!c::inspect(owner,after,e))return false;c::state_report("after_enrichment",after);if(!c::reconcile(before,after,m,c::enrichment_for(r),e))return false;uint64_t copy_delta{};for(unsigned p=0;p<8;++p){const auto now=funds.provider(p)->tracked_copy_bytes();if(!c::require(now>=copies[p]&&now!=UINT64_MAX,e,"provider copy counter exhausted"))return false;if(!checked_add(copy_delta,now-copies[p],copy_delta))return fail(e,errc::overflow,0,"provider copy delta overflow");}if(!c::require(copy_delta==m.copy_bytes,e,"reported copy bytes differ from eight actual owner providers"))return false;
+  if(!observe(owner,r,*next,e,"after_enrichment_language")||!c::language_subset(*current,*next,r.comparison_work,e,!m.published))return false;unsigned next_other{};if(!c::bank_for(*next,parts[1-which],next_other,e))return false;if(!c::require(current->ports[other_bank].count==next->ports[next_other].count&&current->ports[other_bank].word_count==next->ports[next_other].word_count,e,"one-part enrichment changed other-part language"))return false;
+- carrier=owner.carrier_view(e);if(!carrier)return false;sel::identity_result identity_after{client};if(!canonical(*carrier,parts,r,identity_after,e,"after_enrichment_identity")||!c::exact_key(identity_before.full,identity_after.full,e,"enrichment adopted or changed a whole carrier"))return false;if(!observations_match(*carrier,ordinary,r,funds,e,"enrichment_observations_preserved"))return false;
++ carrier=owner.carrier_view(e);if(!carrier)return false;sel::identity_result identity_after{client};if(!canonical(*carrier,parts,r,identity_after,e,"after_enrichment_identity")||!c::exact_key(identity_before.full,identity_after.full,e,"enrichment adopted or changed a whole carrier"))return false;if(!observations_match(*carrier,ordinary,r,funds,e,"enrichment_observations_preserved"))return false;if(!protected_seams(owner,declared,r,e,"after_enrichment_protections"))return false;
+  if(!ok&&!c::require(!m.published&&!m.admitted&&!m.new_contexts,e,"failed enrichment published language"))return false;auto* previous=current;current=next;next=previous;next->reset();c::providers("after_enrichment_providers",funds,client);native_stopped=!ok;if(!ok)c::problem("enrichment_stopped_saved_prefix",call_error);return true;
+ }
+-bool query_once(rs_local_domain& owner,const graph& original_ordinary,const sel::members (&parts)[2],const c::request& r,tr::funding& funds,memory_budget& client,lang::snapshot*& current,lang::snapshot*& next,error& e,bool& native_stopped){
++bool query_once(rs_local_domain& owner,const graph& original_ordinary,const sel::members (&parts)[2],const sel::protections& declared,const c::request& r,tr::funding& funds,memory_budget& client,lang::snapshot*& current,lang::snapshot*& next,error& e,bool& native_stopped){
+  c::state before{},after{};if(!c::inspect(owner,before,e))return false;
+  if(before.query.attempts&&before.query.last.result_revision==before.domain.revision){c::begin("query_not_called_closed_current");c::n("revision",before.domain.revision);c::n("last_query",before.query.last.ordinal);c::text("reason","unchanged current language has an actual prior closed query; no automatic retry/refill");c::end();return true;}
+- const auto* carrier=owner.carrier_view(e);if(!carrier)return false;sel::identity_result old_key{client};if(!canonical(*carrier,parts,r,old_key,e,"before_query_identity"))return false;rs_local_query_basis basis{};if(!owner.query_basis(basis,e))return false;rs_local_query_metrics m{};c::clocks("query_begin");const auto outcome=owner.query_and_adopt(basis,c::query_for(r),m,e);c::clocks("query_end");const error call_error=e;c::query_report(outcome,m,call_error);if(!c::inspect(owner,after,e))return false;c::state_report("after_query",after);
++ const auto* carrier=owner.carrier_view(e);if(!carrier)return false;sel::identity_result old_key{client};if(!canonical(*carrier,parts,r,old_key,e,"before_query_identity"))return false;rs_local_query_basis basis{};if(!owner.query_basis(basis,e))return false;rs_local_query_metrics m{};c::clocks("query_begin");const auto outcome=owner.query_and_adopt(basis,c::query_for(r),m,e);c::clocks("query_end");const error call_error=e;c::query_report(outcome,m,call_error);if(!c::inspect(owner,after,e))return false;c::state_report("after_query",after);uint64_t old_history[19]{},new_history[19]{};c::history_cells(before.history,old_history);c::history_cells(after.history,new_history);if(!c::require(!::memcmp(old_history,new_history,sizeof old_history),e,"query changed held enrichment history or policy"))return false;if(!c::require(after.trials.joint_ceiling==before.trials.joint_ceiling&&after.trials.joint_trials>=before.trials.joint_trials&&after.trials.joint_trials<=after.trials.joint_ceiling&&after.trials.acquisition_trials>=before.trials.acquisition_trials&&after.trials.refinement_candidates>=before.trials.refinement_candidates&&after.trials.refinement_seed_evaluations>=before.trials.refinement_seed_evaluations,e,"query refilled/reset held joint accounting"))return false;uint64_t old_policy[99]{},new_policy[99]{};c::cells(before,old_policy);c::cells(after,new_policy);if(!c::require(!::memcmp(old_policy+73,new_policy+73,26*sizeof(uint64_t)),e,"query changed held acquisition policy or geometry"))return false;
+  if(m.adopted){if(!c::require(m.summary.last.verified&&m.winner.completed&&m.final.completed&&m.winner.score==after.domain.score&&m.final.score==after.domain.score&&m.winner.ua_score==after.domain.ua&&m.final.ua_score==after.domain.ua&&after.domain.score<before.domain.score,e,"adoption lacks coherent strict verified whole TOTAL reduction"))return false;}
+  else if(!c::require(after.domain.score==before.domain.score&&after.domain.ua==before.domain.ua,e,"query changed science without adoption"))return false;
+  if(!c::require(after.domain.next_rng==before.domain.next_rng&&after.domain.moves==before.domain.moves&&after.domain.loci==before.domain.loci&&after.domain.allowances.work_limit==before.domain.allowances.work_limit&&after.domain.allowances.persistence_limit==before.domain.allowances.persistence_limit&&after.domain.allowances.persistence_spent==before.domain.allowances.persistence_spent&&after.domain.allowances.work_spent>=before.domain.allowances.work_spent&&after.domain.allowances.work_spent-before.domain.allowances.work_spent==m.work,e,"query changed held allowances/acquisition state or misdebited WORK"))return false;
+- if(!observe(owner,r,*next,e,"after_query_language")||!c::language_subset(*current,*next,r.comparison_work,e))return false;carrier=owner.carrier_view(e);if(!carrier)return false;sel::identity_result new_key{client};if(!canonical(*carrier,parts,r,new_key,e,"after_query_identity")||!c::exact_key(old_key.outside,new_key.outside,e,"query/adoption changed outside selected two-part seams"))return false;if(!m.adopted&&!c::exact_key(old_key.full,new_key.full,e,"query changed topology without strict adoption"))return false;if(!observations_match(*carrier,original_ordinary,r,funds,e,"query_original_observations_preserved"))return false;
++ if(!observe(owner,r,*next,e,"after_query_language")||!c::language_subset(*current,*next,r.comparison_work,e))return false;carrier=owner.carrier_view(e);if(!carrier)return false;sel::identity_result new_key{client};if(!canonical(*carrier,parts,r,new_key,e,"after_query_identity")||!c::exact_key(old_key.outside,new_key.outside,e,"query/adoption changed outside selected two-part seams"))return false;if(!m.adopted&&!c::exact_key(old_key.full,new_key.full,e,"query changed topology without strict adoption"))return false;if(!observations_match(*carrier,original_ordinary,r,funds,e,"query_original_observations_preserved"))return false;if(!protected_seams(owner,declared,r,e,"after_query_protections"))return false;
+  auto* previous=current;current=next;next=previous;next->reset();native_stopped=outcome==rs_scaffold_outcome::unavailable||m.cancelled||m.stale||!m.summary.last.verified;if(native_stopped)c::problem("query_stopped_saved_prefix",call_error);return true;
+ }
+-bool final_outputs(rs_local_domain& owner,const sel::members (&parts)[2],const c::request& r,tr::funding& funds,memory_budget& client,lang::snapshot*& current,lang::snapshot*& next,graph& destination,bool matching_ready,bool stopped,error& e){
+- if(!matching_ready){if(!tr::empty_graph(destination))tr::retire(destination);if(!refresh_preserved(owner,parts,r,funds,client,destination,current,next,e))return false;}else if(!c::require(destination.finalized,e,"final whole output requires explicit current export"))return false;char whole[4096]{},checkpoint[4096]{},receipt[4096]{};if(!c::path(whole,r,".whole.pb",e)||!c::path(checkpoint,r,".owner.l3",e)||!c::path(receipt,r,".receipt",e))return false;if(!save_whole(destination,whole,funds.checkpoint_writer,e))return false;
+- rs_local_domain_persistence_metrics saved{};c::clocks("checkpoint_begin");const bool ok=owner.checkpoint(checkpoint,funds.checkpoint_budgets(),funds.io,c::persistence_for(r),saved,e);c::clocks("checkpoint_end");c::persistence_report("normal_checkpoint",ok,saved,0,e);if(!ok)return false;if(!observe(owner,r,*next,e,"after_checkpoint_language")||!c::language_subset(*current,*next,r.comparison_work,e,true))return false;auto* previous=current;current=next;next=previous;next->reset();c::state state{};if(!c::inspect(owner,state,e))return false;c::state_report("saved_checkpoint_boundary",state);const auto* carrier=owner.carrier_view(e);if(!carrier)return false;sel::identity_result identity{client};if(!canonical(*carrier,parts,r,identity,e,"saved_whole_identity"))return false;
+- if(!c::write_receipt(receipt,state,identity.full,parts,*current,e))return false;c::begin("output_boundary");c::n("native_operation_stopped",stopped);c::text("checkpoint",checkpoint);c::text("whole",whole);c::text("receipt",receipt);c::text("reload","invoke this executable in a new process with reload and an explicit reload request");c::end();return true;
++bool final_outputs(rs_local_domain& owner,const sel::members (&parts)[2],const sel::protections& declared,const c::request& r,tr::funding& funds,memory_budget& client,lang::snapshot*& current,lang::snapshot*& next,graph& destination,bool matching_ready,bool stopped,error& e){
++ if(!matching_ready){if(!tr::empty_graph(destination))tr::retire(destination);if(!refresh_preserved(owner,parts,declared,r,funds,client,destination,current,next,e))return false;}else if(!c::require(destination.finalized,e,"final whole output requires explicit current export"))return false;char whole[4096]{},checkpoint[4096]{},receipt[4096]{};if(!c::path(whole,r,".whole.pb",e)||!c::path(checkpoint,r,".owner.l3",e)||!c::path(receipt,r,".receipt",e))return false;if(!save_whole(destination,whole,funds.checkpoint_writer,e))return false;
++ c::state before_checkpoint{};if(!c::inspect(owner,before_checkpoint,e))return false;rs_local_domain_persistence_metrics saved{};c::clocks("checkpoint_begin");const bool ok=owner.checkpoint(checkpoint,funds.checkpoint_budgets(),funds.io,c::persistence_for(r),saved,e);c::clocks("checkpoint_end");c::persistence_report("normal_checkpoint",ok,saved,0,e);if(!ok)return false;if(!observe(owner,r,*next,e,"after_checkpoint_language")||!c::language_subset(*current,*next,r.comparison_work,e,true))return false;auto* previous=current;current=next;next=previous;next->reset();c::state state{};if(!c::inspect(owner,state,e))return false;uint64_t expected_state[99]{},actual_state[99]{};c::cells(before_checkpoint,expected_state);c::cells(state,actual_state);if(!checked_add(expected_state[18],saved.work,expected_state[18])||!c::require(expected_state[18]<=expected_state[17]&&!::memcmp(expected_state,actual_state,sizeof expected_state),e,"checkpoint changed held state beyond its actual persistence WORK debit"))return false;if(!protected_seams(owner,declared,r,e,"after_checkpoint_protections"))return false;c::state_report("saved_checkpoint_boundary",state);const auto* carrier=owner.carrier_view(e);if(!carrier)return false;sel::identity_result identity{client};if(!canonical(*carrier,parts,r,identity,e,"saved_whole_identity"))return false;
++ if(!c::write_receipt(receipt,state,identity.full,parts,declared,*current,e))return false;c::begin("output_boundary");c::n("native_operation_stopped",stopped);c::text("checkpoint",checkpoint);c::text("whole",whole);c::text("receipt",receipt);c::text("reload","invoke this executable in a new process with reload and an explicit reload request");c::end();return true;
+ }
+ int run(const char* mode,const c::request& r){
+  tr::funding funds{c::funding_for(r)};memory_budget client{r.client_bytes};int result=2;
+  {
+-  graph ordinary[2]{};rs_fold initial{};rs_local_domain owner{};sel::members parts[2]{sel::members{client},sel::members{client}};lang::snapshot first{client},second{client};lang::snapshot* current=&first;lang::snapshot* next=&second;error e{};
++  graph ordinary[2]{};rs_fold initial{};rs_local_domain owner{};sel::members parts[2]{sel::members{client},sel::members{client}};sel::protections declared{client};lang::snapshot first{client},second{client};lang::snapshot* current=&first;lang::snapshot* next=&second;error e{};
+   auto body=[&]()->int{
+    const bool reload=!::strcmp(mode,"reload"),fresh=!::strcmp(mode,"fresh");char checkpoint_path[4096]{},receipt_path[4096]{},whole_path[4096]{};if(!c::path(checkpoint_path,r,".owner.l3",e)||!c::path(receipt_path,r,".receipt",e)||!c::path(whole_path,r,".whole.pb",e))return 2;
+    if(!reload&&(!no_existing_output(checkpoint_path,e)||!no_existing_output(receipt_path,e)||!no_existing_output(whole_path,e)))return 2;
+    if(reload){
+-    uint64_t expected[86]{};buffer<uint64_t> full{client};lang::report loaded{};if(!c::read_receipt(receipt_path,r,expected,full,parts,*current,loaded,e))return 2;c::language_report("saved_receipt_language",loaded);
+-    uint64_t extra{};rs_local_domain_persistence_metrics restored{};c::clocks("reload_begin");const bool ok=owner.restore(checkpoint_path,funds.budgets(),funds.output(r.max_nodes,r.max_edges,r.max_record_bytes),funds.checkpoint_budgets(),funds.io,c::persistence_for(r),extra,restored,e);c::clocks("reload_end");c::persistence_report("fresh_process_normal_restore",ok,restored,extra,e);if(!ok)return 2;c::state actual{};if(!c::inspect(owner,actual,e))return 2;uint64_t observed[86]{};c::cells(actual,observed);if(!checked_add(expected[18],extra,expected[18])||!c::require(expected[18]<=expected[17]&&!::memcmp(expected,observed,sizeof expected),e,"normal restore changed saved W/P/J/query/policy/history beyond actual persistence work"))return 2;
+-    if(!observe(owner,r,*next,e,"fresh_process_restored_language")||!c::language_subset(*current,*next,r.comparison_work,e,true))return 2;const auto* carrier=owner.carrier_view(e);if(!carrier)return 2;sel::identity_result identity{client};if(!canonical(*carrier,parts,r,identity,e,"fresh_process_whole_identity")||!c::exact_key(full,identity.full,e,"normal restore changed complete saved whole topology"))return 2;
++    uint64_t expected[99]{};buffer<uint64_t> full{client};lang::report loaded{};if(!c::read_receipt(receipt_path,r,expected,full,parts,declared,*current,loaded,e))return 2;c::language_report("saved_receipt_language",loaded);
++    uint64_t extra{};rs_local_domain_persistence_metrics restored{};c::clocks("reload_begin");const bool ok=owner.restore(checkpoint_path,funds.budgets(),funds.output(r.max_nodes,r.max_edges,r.max_record_bytes),funds.checkpoint_budgets(),funds.io,c::persistence_for(r),extra,restored,e);c::clocks("reload_end");c::persistence_report("fresh_process_normal_restore",ok,restored,extra,e);if(!ok)return 2;c::state actual{};if(!c::inspect(owner,actual,e))return 2;uint64_t observed[99]{};c::cells(actual,observed);if(!checked_add(expected[18],extra,expected[18])||!c::require(expected[18]<=expected[17]&&!::memcmp(expected,observed,sizeof expected),e,"normal restore changed saved W/P/J/query/policy/history beyond actual persistence work"))return 2;
++    if(!observe(owner,r,*next,e,"fresh_process_restored_language")||!c::language_subset(*current,*next,r.comparison_work,e,true))return 2;const auto* carrier=owner.carrier_view(e);if(!carrier)return 2;sel::identity_result identity{client};if(!canonical(*carrier,parts,r,identity,e,"fresh_process_whole_identity")||!c::exact_key(full,identity.full,e,"normal restore changed complete saved whole topology"))return 2;if(!protected_seams(owner,declared,r,e,"fresh_process_protected_seams"))return 2;
+     input_metrics input{};validation_metrics validation{};if(!tr::load_ordinary(whole_path,c::input_for(r),c::load_for(r),funds.input,funds.ordinary,ordinary[0],input,e,&validation))return 2;buffer<uint64_t> whole_key{client};sel::report mapped{};if(!sel::ordinary_identity(ordinary[0],*carrier,r.selection_work,whole_key,mapped,e)||!c::exact_key(full,whole_key,e,"normal native whole output changed full named topology"))return 2;tr::observation_verification_metrics observations{};if(!tr::verify_matching_observations(*carrier,ordinary[0],funds.reload_fold,funds.export_scratch,r.max_nodes,r.max_edges,{r.prepare_work},observations,e))return 2;c::state_report("fresh_process_verified",actual);c::begin("fresh_process_reload_complete");c::n("enrichment_calls",0);c::n("query_calls",0);c::n("budget_refill",0);c::n("extra_actual_P",extra);c::end();return 0;
+    }
+    input_metrics input{};validation_metrics validation{};c::clocks("ordinary_load_begin");if(!tr::load_ordinary(r.ordinary,c::input_for(r),c::load_for(r),funds.input,funds.ordinary,ordinary[0],input,e,&validation))return 2;c::clocks("ordinary_load_end");c::begin("ordinary_input");c::text("path",r.ordinary);c::n("source_bytes",input.source_bytes);c::n("decoded_bytes",input.decoded_bytes);c::n("mapped_bytes",input.mapped_bytes);c::n("spool_bytes",input.spool_bytes);c::n("nodes",ordinary[0].nodes.size());c::n("edges",ordinary[0].edges.size());c::end();
+-   if(fresh){rs_fold_metrics prepared{};if(!tr::initialize_carrier(ordinary[0],funds.carrier,rs_normalization::input_order_left_comb,{r.prepare_work},r.max_nodes,r.max_edges,initial,prepared,e))return 2;rs_conditional_port_spec plan[2]{};const char* selectors[]{r.part0,r.part1};for(unsigned p=0;p<2;++p){sel::report selected{};if(!sel::select(ordinary[0],initial,selectors[p],r.selection_work,r.max_names_bytes,funds.export_scratch,funds.input,parts[p],selected,e)){selection_report("part_selection",selected);return 2;}selection_report("part_selection",selected);plan[p]={selected.carrier_cut,rs_conditional_port_role::mandatory};}sel::report pair{};pair.work_limit=r.selection_work;if(!sel::validate_pair(parts,pair,e))return 2;rs_locus_trajectory_limits policy{};const auto call_kernel=c::kernel(r,r.kernel_work);if(!::strcmp(r.profile,"moderate")){if(!rs_moderate_locus_policy(r.fresh_max_loci,call_kernel,policy,e))return 2;}else if(!rs_large_locus_policy(r.fresh_max_loci,call_kernel,policy,e))return 2;policy.search.local.max_trials=r.fresh_J_limit;rs_local_domain_metrics created{};c::clocks("fresh_domain_begin");const bool made=owner.initialize_experiment(initial,plan,2,{r.band_min,r.band_max},plan[r.primary].carrier_cut,nullptr,0,r.fresh_seed,policy,{r.fresh_W_limit,r.fresh_W_spent,r.fresh_P_limit,r.fresh_P_spent},funds.budgets(),funds.output(r.max_nodes,r.max_edges,r.max_record_bytes),created,e);c::clocks("fresh_domain_end");if(!made)return 2;
++   if(fresh){rs_fold_metrics prepared{};if(!tr::initialize_carrier(ordinary[0],funds.carrier,rs_normalization::input_order_left_comb,{r.prepare_work},r.max_nodes,r.max_edges,initial,prepared,e))return 2;rs_conditional_port_spec plan[2]{};const char* selectors[]{r.part0,r.part1};for(unsigned p=0;p<2;++p){sel::report selected{};if(!sel::select(ordinary[0],initial,selectors[p],r.selection_work,r.max_names_bytes,funds.export_scratch,funds.input,parts[p],selected,e)){selection_report("part_selection",selected);return 2;}selection_report("part_selection",selected);plan[p]={selected.carrier_cut,rs_conditional_port_role::mandatory};}sel::report pair{};pair.work_limit=r.selection_work;if(!sel::validate_pair(parts,pair,e))return 2;rs_locus_trajectory_limits policy{};const auto call_kernel=c::kernel(r,r.kernel_work);if(!::strcmp(r.profile,"moderate")){if(!rs_moderate_locus_policy(r.fresh_max_loci,call_kernel,policy,e))return 2;}else if(!rs_large_locus_policy(r.fresh_max_loci,call_kernel,policy,e))return 2;policy.search.local.max_trials=r.fresh_J_limit;sel::report protected_selection{};if(!sel::select_protections(ordinary[0],initial,r.protections,r.protection_count,r.selection_work,r.max_names_bytes,funds.export_scratch,funds.input,declared,protected_selection,e)){selection_report("protection_selection",protected_selection);return 2;}selection_report("protection_selection",protected_selection);protection_selection_report(declared);rs_local_domain_metrics created{};c::clocks("fresh_domain_begin");const bool made=owner.initialize_experiment(initial,plan,2,{r.band_min,r.band_max},plan[r.primary].carrier_cut,declared.cuts.data(),declared.cuts.size(),r.fresh_seed,policy,{r.fresh_W_limit,r.fresh_W_spent,r.fresh_P_limit,r.fresh_P_spent},funds.budgets(),funds.output(r.max_nodes,r.max_edges,r.max_record_bytes),created,e);c::clocks("fresh_domain_end");if(!made)return 2;
+    }else {uint64_t extra{};rs_local_domain_persistence_metrics restored{};const bool ok=owner.restore(r.checkpoint,funds.budgets(),funds.output(r.max_nodes,r.max_edges,r.max_record_bytes),funds.checkpoint_budgets(),funds.io,c::persistence_for(r),extra,restored,e);c::persistence_report("existing_checkpoint_restore",ok,restored,extra,e);if(!ok)return 2;}
+-   c::state initial_state{};if(!c::inspect(owner,initial_state,e))return 2;c::state_report("initial_owned_boundary",initial_state);if(!observe(owner,r,*current,e,"initial_owned_language")||!c::concrete(*current,e))return 2;if(!fresh&&!copy_parts(*current,parts,e))return 2;sel::report pair{};pair.work_limit=r.selection_work;if(!sel::validate_pair(parts,pair,e))return 2;const auto* carrier=owner.carrier_view(e);if(!carrier)return 2;{sel::identity_result original{client};if(!canonical(*carrier,parts,r,original,e,"initial_owned_identity"))return 2;buffer<uint64_t> supplied{client};sel::report binding{};if(!sel::ordinary_identity(ordinary[0],*carrier,r.selection_work,supplied,binding,e)||!c::exact_key(original.full,supplied,e,"explicit ordinary graph does not match current owned whole topology")||!observations_match(*carrier,ordinary[0],r,funds,e,"initial_matching_observations"))return 2;}
++   c::state initial_state{};if(!c::inspect(owner,initial_state,e))return 2;c::state_report("initial_owned_boundary",initial_state);if(!observe(owner,r,*current,e,"initial_owned_language")||!c::concrete(*current,e))return 2;if(!fresh&&!copy_parts(*current,parts,e))return 2;if(!fresh){const auto* held=owner.carrier_view(e);if(!held)return 2;sel::report none{};if(!sel::select_protections(ordinary[0],*held,"",0,r.selection_work,r.max_names_bytes,funds.export_scratch,funds.input,declared,none,e))return 2;}if(!protected_seams(owner,declared,r,e,"initial_owned_protected_seams"))return 2;sel::report pair{};pair.work_limit=r.selection_work;if(!sel::validate_pair(parts,pair,e))return 2;const auto* carrier=owner.carrier_view(e);if(!carrier)return 2;{sel::identity_result original{client};if(!canonical(*carrier,parts,r,original,e,"initial_owned_identity"))return 2;buffer<uint64_t> supplied{client};sel::report binding{};if(!sel::ordinary_identity(ordinary[0],*carrier,r.selection_work,supplied,binding,e)||!c::exact_key(original.full,supplied,e,"explicit ordinary graph does not match current owned whole topology")||!observations_match(*carrier,ordinary[0],r,funds,e,"initial_matching_observations"))return 2;}
+    unsigned active{};bool stopped=false;
+-   for(uint64_t cycle=0;cycle<r.cycles&&!stopped;++cycle){c::begin("cycle_begin");c::n("cycle",cycle);c::end();for(unsigned part=0;part<2;++part){if(!enrich_one(owner,ordinary[active],parts,part,r,funds,client,current,next,e,stopped))return 2;if(stopped)break;}if(stopped)break;if(!query_once(owner,ordinary[active],parts,r,funds,client,current,next,e,stopped))return 2;if(stopped)break;const unsigned replacement=1-active;if(!tr::empty_graph(ordinary[replacement]))tr::retire(ordinary[replacement]);if(!refresh_preserved(owner,parts,r,funds,client,ordinary[replacement],current,next,e))return 2;tr::retire(ordinary[active]);active=replacement;c::providers("cycle_providers",funds,client);}
+-   const unsigned output=stopped?1-active:active;if(!final_outputs(owner,parts,r,funds,client,current,next,ordinary[output],!stopped,stopped,e))return 2;return stopped?1:0;
++   for(uint64_t cycle=0;cycle<r.cycles&&!stopped;++cycle){c::begin("cycle_begin");c::n("cycle",cycle);c::end();for(unsigned part=0;part<2;++part){if(!enrich_one(owner,ordinary[active],parts,declared,part,r,funds,client,current,next,e,stopped))return 2;if(stopped)break;}if(stopped)break;if(!query_once(owner,ordinary[active],parts,declared,r,funds,client,current,next,e,stopped))return 2;if(stopped)break;const unsigned replacement=1-active;if(!tr::empty_graph(ordinary[replacement]))tr::retire(ordinary[replacement]);if(!refresh_preserved(owner,parts,declared,r,funds,client,ordinary[replacement],current,next,e))return 2;tr::retire(ordinary[active]);active=replacement;c::providers("cycle_providers",funds,client);}
++   const unsigned output=stopped?1-active:active;if(!final_outputs(owner,parts,declared,r,funds,client,current,next,ordinary[output],!stopped,stopped,e))return 2;return stopped?1:0;
+   };
+   result=body();if(result&&e.code!=errc::none)c::problem("client_stop",e);c::state final{};error inspection{};if(c::inspect(owner,final,inspection))c::state_report("before_owner_retirement",final);owner.reset();tr::retire(initial);tr::retire(ordinary[0]);tr::retire(ordinary[1]);
+  }
+  c::providers("all_owned_retired",funds,client);c::clocks("process_end");const bool drained=funds.empty()&&!client.current();c::begin("client_exit");c::n("result",result);c::n("all_providers_zero",drained);c::end();return drained?result:3;
+ }
+ }
+-int main(int argc,char** argv){::setvbuf(stdout,nullptr,_IONBF,0);if(argc!=3){::fprintf(stderr,"usage: %s fresh|checkpoint|reload EXPLICIT_REQUEST\n",argc?argv[0]:"app385_measurement");return 2;}c::clocks("process_begin");c::request request{};error e{};if(!c::read_request(argv[2],request,e)||!c::validate(request,argv[1],e)){c::problem("request_refused",e);return 2;}c::begin("request");c::text("mode",argv[1]);c::text("output_prefix",request.output_prefix);c::text("ordinary",request.ordinary);c::text("checkpoint",request.checkpoint);c::text("profile",request.profile);c::text("part0",request.part0);c::text("part1",request.part1);
++int main(int argc,char** argv){::setvbuf(stdout,nullptr,_IONBF,0);if(argc!=3){::fprintf(stderr,"usage: %s fresh|checkpoint|reload EXPLICIT_REQUEST\n",argc?argv[0]:"app385_measurement");return 2;}c::clocks("process_begin");c::request request{};error e{};if(!c::read_request(argv[2],request,e)||!c::validate(request,argv[1],e)){c::problem("request_refused",e);return 2;}c::begin("request");c::text("mode",argv[1]);c::text("output_prefix",request.output_prefix);c::text("ordinary",request.ordinary);c::text("checkpoint",request.checkpoint);c::text("profile",request.profile);c::text("part0",request.part0);c::text("part1",request.part1);c::text("protections",request.protections);
+ #define REPORT_REQUEST(name) c::n(#name,request.name);
+  APP385_NUMBERS(REPORT_REQUEST)
+ #undef REPORT_REQUEST
+--- original-App385-measurement-v1/ledger.hpp
++++ original-App385-measurement-v2/ledger.hpp
+@@ -19,7 +19,7 @@
+ inline void history_cells(const rs_local_enrichment_summary& s,uint64_t* out){const uint64_t values[]{uint64_t(s.bound),s.policy.max_rounds,s.policy.max_objectives,s.policy.max_cells,s.policy.max_retained,s.attempts,s.finished,s.failures,s.work,s.ordinary_objectives,s.ordinary_cells,s.context_objectives,s.captured,s.admitted,s.new_contexts,s.last_port,s.input_revision,s.result_revision,uint64_t(s.stop)};for(unsigned n=0;n<19;++n)out[n]=values[n];}
+ inline void trial_cells(const rs_local_trial_accounting& s,uint64_t* out){out[0]=s.acquisition_trials;out[1]=s.refinement_candidates;out[2]=s.refinement_seed_evaluations;out[3]=s.joint_trials;out[4]=s.joint_ceiling;}
+ inline void query_cells(const rs_local_query_summary& q,uint64_t* out){const auto& r=q.last;const uint64_t values[]{q.attempts,q.finished,q.failures,q.adoptions,q.work,r.ordinal,r.input_revision,r.result_revision,r.loci,r.before_work,r.after_work,r.work,r.before_total,r.before_ua,r.after_total,r.after_ua,r.candidate_total,r.candidate_ua,r.rank,uint64_t(r.outcome),uint64_t(r.stop),uint64_t(r.verified),uint64_t(r.rank_available),uint64_t(r.search_completed),uint64_t(r.optimal),uint64_t(r.adopted),uint64_t(r.cancelled)};for(unsigned n=0;n<27;++n)out[n]=values[n];}
+-inline void cells(const state& s,uint64_t (&out)[86]){domain_cells(s.domain,out);history_cells(s.history,out+22);trial_cells(s.trials,out+41);query_cells(s.query,out+46);const uint64_t policy[]{uint64_t(s.policy.experiment),s.policy.max_loci,uint64_t(s.policy.domain),uint64_t(s.policy.endpoint_storage),s.policy.whole.min_leaves,s.policy.whole.max_leaves,s.policy.whole.retain_per_locus,s.policy.search.local.max_trials,s.geometry.local_nodes,s.geometry.raw_moves,s.geometry.per_locus_trials,s.geometry.cumulative_trials,s.geometry.maximum_history_members};for(unsigned n=0;n<13;++n)out[73+n]=policy[n];}
++inline void cells(const state& s,uint64_t (&out)[99]){domain_cells(s.domain,out);history_cells(s.history,out+22);trial_cells(s.trials,out+41);query_cells(s.query,out+46);const uint64_t policy[]{uint64_t(s.policy.experiment),s.policy.max_loci,uint64_t(s.policy.domain),uint64_t(s.policy.endpoint_storage),s.policy.whole.min_leaves,s.policy.whole.max_leaves,s.policy.whole.retain_per_locus,s.policy.search.local.max_trials,s.geometry.local_nodes,s.geometry.raw_moves,s.geometry.per_locus_trials,s.geometry.cumulative_trials,s.geometry.maximum_history_members};for(unsigned n=0;n<13;++n)out[73+n]=policy[n];const auto& search=s.policy.search;const auto& local=search.local;const uint64_t additional[]{search.starts,search.max_sweeps,search.perturbations,search.max_keys,search.max_donors,local.kernel.work.max_work,local.kernel.max_classes,local.kernel.tile_classes,local.max_nodes,local.max_moves,uint64_t(local.workers),uint64_t(local.factor_invariant_patterns),uint64_t(local.cut_batch)};for(unsigned n=0;n<13;++n)out[86+n]=additional[n];}
+ inline bool same_trials(const rs_local_trial_accounting& a,const rs_local_trial_accounting& b,error& e){uint64_t x[5]{},y[5]{};trial_cells(a,x);trial_cells(b,y);return require(!::memcmp(x,y,sizeof x),e,"enrichment or inspection changed existing RS joint accounting");}
+ inline bool same_science(const rs_local_domain_metrics& before,const rs_local_domain_metrics& after,uint64_t paid_work,error& e){uint64_t x[22]{},y[22]{};domain_cells(before,x);domain_cells(after,y);if(!checked_add(x[16],paid_work,x[16]))return fail(e,errc::overflow,0,"owner WORK delta overflow");return require(!::memcmp(x,y,sizeof x),e,"no-adoption call changed scientific owner state or paid WORK incorrectly");}
+ inline bool carrier_science(const rs_local_domain_metrics& before,const rs_local_domain_metrics& after,uint64_t paid_work,error& e){
+@@ -45,6 +45,6 @@
+ inline bool exclusive_file(const char* path,FILE*& out,error& e){const int fd=::open(path,O_WRONLY|O_CREAT|O_EXCL,0600);if(fd<0)return fail(e,errc::io,0,"cannot exclusively create measurement receipt");out=::fdopen(fd,"wb");if(!out){::close(fd);return fail(e,errc::io,0,"measurement receipt fdopen failed");}return true;}
+ inline bool u64_write(FILE* f,uint64_t value,error& e){uint8_t bytes[8]{};for(unsigned k=0;k<8;++k)bytes[k]=uint8_t(value>>(8*k));return ::fwrite(bytes,1,8,f)==8||fail(e,errc::io,0,"receipt integer write failed");}
+ inline bool u64_read(FILE* f,uint64_t& value,error& e){uint8_t bytes[8]{};if(::fread(bytes,1,8,f)!=8)return fail(e,errc::io,0,"receipt integer read failed");value=0;for(unsigned k=0;k<8;++k)value|=uint64_t(bytes[k])<<(8*k);return true;}
+-inline bool write_receipt(const char* file,const state& owner,const buffer<uint64_t>& full,const sel::members (&parts)[2],const lang::snapshot& language,error& e){FILE* f{};if(!exclusive_file(file,f,e))return false;bool ok=::fwrite("A385MC1\0",1,8,f)==8;if(!ok)fail(e,errc::io,0,"receipt magic write failed");uint64_t values[86]{};cells(owner,values);if(ok)ok=u64_write(f,1,e)&&u64_write(f,86,e);for(unsigned k=0;ok&&k<86;++k)ok=u64_write(f,values[k],e);if(ok)ok=u64_write(f,full.size(),e);for(size_t k=0;ok&&k<full.size();++k)ok=u64_write(f,full[k],e);for(unsigned p=0;ok&&p<2;++p){ok=u64_write(f,parts[p].ranks.size(),e);for(size_t k=0;ok&&k<parts[p].ranks.size();++k)ok=u64_write(f,parts[p].ranks[k],e);}if(ok)ok=lang::write_receipt(f,language,e);if(::fclose(f)&&ok)ok=fail(e,errc::io,0,"receipt close failed");return ok;}
+-inline bool read_receipt(const char* file,const request& r,uint64_t (&values)[86],buffer<uint64_t>& full,sel::members (&parts)[2],lang::snapshot& language,lang::report& reported,error& e){FILE* f=::fopen(file,"rb");if(!f)return fail(e,errc::io,0,"cannot open explicit prior measurement receipt");struct stat st{};bool ok=!::fstat(::fileno(f),&st)&&st.st_size>=0&&uint64_t(st.st_size)<=r.max_input_bytes;char magic[8]{};uint64_t version{},count{};if(ok)ok=::fread(magic,1,8,f)==8&&!::memcmp(magic,"A385MC1\0",8)&&u64_read(f,version,e)&&version==1&&u64_read(f,count,e)&&count==86;for(unsigned k=0;ok&&k<86;++k)ok=u64_read(f,values[k],e);uint64_t words{},maximum{};if(ok)ok=checked_mul(r.max_nodes,2,maximum)&&u64_read(f,words,e)&&words<=maximum&&words<=__SIZE_MAX__&&full.resize(size_t(words),e);for(size_t k=0;ok&&k<full.size();++k)ok=u64_read(f,full[k],e);for(unsigned p=0;ok&&p<2;++p){uint64_t members{};ok=u64_read(f,members,e)&&members<r.max_nodes&&members<=__SIZE_MAX__&&parts[p].ranks.resize(size_t(members),e);for(size_t k=0;ok&&k<parts[p].ranks.size();++k){ok=u64_read(f,parts[p].ranks[k],e);if(ok&&k)ok=parts[p].ranks[k-1]<parts[p].ranks[k];}}if(ok)ok=lang::read_receipt(f,observation_for(r),language,reported,e)&&::fgetc(f)==EOF;if(ok){unsigned banks[2]{};ok=bank_for(language,parts[0],banks[0],e)&&bank_for(language,parts[1],banks[1],e)&&require(banks[0]!=banks[1]&&values[1]==language.measured.leaves&&values[2]==language.measured.sites&&values[3]==language.measured.classes&&values[4]==2,e,"outer receipt parts/dimensions do not bind its saved language");}if(::fclose(f)&&ok)ok=fail(e,errc::io,0,"receipt close failed");if(!ok&&e.code==errc::none)fail(e,errc::malformed,0,"measurement receipt framing or bounded extent is invalid");return ok;}
++inline bool write_receipt(const char* file,const state& owner,const buffer<uint64_t>& full,const sel::members (&parts)[2],const sel::protections& protected_sets,const lang::snapshot& language,error& e){FILE* f{};if(!exclusive_file(file,f,e))return false;bool ok=::fwrite("A385MC2\0",1,8,f)==8;if(!ok)fail(e,errc::io,0,"receipt magic write failed");uint64_t values[99]{};cells(owner,values);if(ok)ok=u64_write(f,2,e)&&u64_write(f,99,e);for(unsigned k=0;ok&&k<99;++k)ok=u64_write(f,values[k],e);if(ok)ok=u64_write(f,full.size(),e);for(size_t k=0;ok&&k<full.size();++k)ok=u64_write(f,full[k],e);for(unsigned p=0;ok&&p<2;++p){ok=u64_write(f,parts[p].ranks.size(),e);for(size_t k=0;ok&&k<parts[p].ranks.size();++k)ok=u64_write(f,parts[p].ranks[k],e);}if(ok)ok=u64_write(f,protected_sets.cuts.size(),e);for(size_t p=0;ok&&p<protected_sets.cuts.size();++p){const auto first=protected_sets.offsets[p],last=protected_sets.offsets[p+1];ok=u64_write(f,protected_sets.cuts[p],e)&&u64_write(f,last-first,e);for(uint64_t n=first;ok&&n<last;++n)ok=u64_write(f,protected_sets.ranks[size_t(n)],e);}if(ok)ok=lang::write_receipt(f,language,e);if(::fclose(f)&&ok)ok=fail(e,errc::io,0,"receipt close failed");return ok;}
++inline bool read_receipt(const char* file,const request& r,uint64_t (&values)[99],buffer<uint64_t>& full,sel::members (&parts)[2],sel::protections& protected_sets,lang::snapshot& language,lang::report& reported,error& e){FILE* f=::fopen(file,"rb");if(!f)return fail(e,errc::io,0,"cannot open explicit prior measurement receipt");struct stat st{};bool ok=!::fstat(::fileno(f),&st)&&st.st_size>=0&&uint64_t(st.st_size)<=r.max_input_bytes;char magic[8]{};uint64_t version{},count{};if(ok)ok=::fread(magic,1,8,f)==8&&!::memcmp(magic,"A385MC2\0",8)&&u64_read(f,version,e)&&version==2&&u64_read(f,count,e)&&count==99;for(unsigned k=0;ok&&k<99;++k)ok=u64_read(f,values[k],e);uint64_t words{},maximum{};if(ok)ok=checked_mul(r.max_nodes,2,maximum)&&u64_read(f,words,e)&&words<=maximum&&words<=__SIZE_MAX__&&full.resize(size_t(words),e);for(size_t k=0;ok&&k<full.size();++k)ok=u64_read(f,full[k],e);for(unsigned p=0;ok&&p<2;++p){uint64_t members{};ok=u64_read(f,members,e)&&members<r.max_nodes&&members<=__SIZE_MAX__&&parts[p].ranks.resize(size_t(members),e);for(size_t k=0;ok&&k<parts[p].ranks.size();++k){ok=u64_read(f,parts[p].ranks[k],e);if(ok&&k)ok=parts[p].ranks[k-1]<parts[p].ranks[k];}}uint64_t protections{};if(ok)ok=u64_read(f,protections,e)&&protections<r.max_nodes&&protections<=__SIZE_MAX__&&protected_sets.cuts.resize(size_t(protections),e)&&protected_sets.offsets.push(0,e);for(size_t p=0;ok&&p<size_t(protections);++p){uint64_t members{};ok=u64_read(f,protected_sets.cuts[p],e)&&u64_read(f,members,e)&&members>=2&&members<r.max_nodes;uint64_t previous{};for(uint64_t k=0;ok&&k<members;++k){uint64_t rank{};ok=u64_read(f,rank,e)&&(!k||rank>previous)&&protected_sets.ranks.push(rank,e);previous=rank;}if(ok)ok=protected_sets.offsets.push(protected_sets.ranks.size(),e);}if(ok)ok=lang::read_receipt(f,observation_for(r),language,reported,e)&&::fgetc(f)==EOF;if(ok){unsigned banks[2]{};ok=bank_for(language,parts[0],banks[0],e)&&bank_for(language,parts[1],banks[1],e)&&require(banks[0]!=banks[1]&&values[1]==language.measured.leaves&&values[2]==language.measured.sites&&values[3]==language.measured.classes&&values[4]==2,e,"outer receipt parts/dimensions do not bind its saved language");}if(ok)for(size_t n=0;n<protected_sets.ranks.size();++n)if(protected_sets.ranks[n]>=language.measured.leaves){ok=fail(e,errc::malformed,0,"receipt protection rank is outside original named observations");break;}if(::fclose(f)&&ok)ok=fail(e,errc::io,0,"receipt close failed");if(!ok&&e.code==errc::none)fail(e,errc::malformed,0,"measurement receipt framing or bounded extent is invalid");return ok;}
+ }
+--- /dev/null
++++ original-App385-measurement-v2/protections-template.selectors
+@@ -0,0 +1,2 @@
++names:/EXPLICIT/part0-protected.names
++names:/EXPLICIT/part1-protected.names
+--- original-App385-measurement-v1/reload-template.txt
++++ original-App385-measurement-v2/reload-template.txt
+@@ -5,6 +5,7 @@
+ profile=
+ part0=
+ part1=
++protections=
+ controller_bytes=67108864
+ domain_bytes=67108864
+ observations_bytes=67108864
+@@ -72,3 +73,4 @@
+ band_min=0
+ band_max=0
+ primary=0
++protection_count=0
+--- original-App385-measurement-v1/request-schema.json
++++ original-App385-measurement-v2/request-schema.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+-  "title": "Generic Source-OFF App385 client logical request",
+-  "description": "All fields explicit. Actual wire is key=value text, not JSON; mode is a separate CLI argument fresh/checkpoint/reload. Root alone chooses actual inputs and invocation windows.",
++  "title": "Generic Source-OFF App385 client logical request v2",
++  "description": "All fields explicit. Actual wire is LF-only key=value text, not JSON. CR remains literal; mode is separate CLI fresh/checkpoint/reload. Root alone chooses inputs and invocation windows.",
+   "type": "object",
+   "properties": {
+     "controller_bytes": {
+@@ -338,6 +338,12 @@
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 18446744073709551615
++    },
++    "protection_count": {
++      "type": "integer",
++      "minimum": 0,
++      "maximum": 18446744073709551615,
++      "description": "Fresh explicit finite number of caller-supplied complete-clade selectors; zero requires empty protections path. Inactive in checkpoint/reload; recorded declared sets reload from receipt."
+     },
+     "ordinary": {
+       "type": "string",
+@@ -367,6 +373,11 @@
+     "part1": {
+       "type": "string",
+       "maxLength": 4095
++    },
++    "protections": {
++      "type": "string",
++      "maxLength": 4095,
++      "description": "Fresh LF-only file with exactly protection_count nonempty node:DECIMAL or names:PATH selector lines; no implicit CR stripping."
+     }
+   },
+   "required": [
+@@ -437,13 +448,15 @@
+     "band_min",
+     "band_max",
+     "primary",
++    "protection_count",
+     "ordinary",
+     "checkpoint",
+     "output_prefix",
+     "profile",
+     "part0",
+-    "part1"
++    "part1",
++    "protections"
+   ],
+   "additionalProperties": false,
+-  "$comment": "Mode-specific positive/zero/empty conditions are enforced by settings.hpp and described in request-schema.md. This schema grants no actual input or budget."
++  "$comment": "No path, selector, budget or experiment is granted by this schema. Source-only caller protocols; no native execution."
+ }
+--- original-App385-measurement-v1/request-schema.md
++++ original-App385-measurement-v2/request-schema.md
+@@ -1,8 +1,10 @@
+ # Explicit request schema
+ 
+-The actual wire is `key=value` lines. All keys below occur exactly once.
++The actual wire is LF-only `key=value` lines. All keys below occur exactly once.
+ Decimal integers have no sign, whitespace, expressions or overflow beyond u64.
+-String values are literal bytes after `=`; there is no whitespace trimming.
++String values are literal bytes after `=`; there is no whitespace trimming or
++CR stripping. LF is the only line delimiter. A CR byte is part of the value,
++which means CRLF numeric request lines are invalid unsigned decimals.
+ Unknown/duplicate keys, embedded NUL and lines longer than8191 bytes are refused.
+ The JSON schema describes the logical object for review; the client does not
+ parse JSON. The CLI mode is a separate argument.
+@@ -11,6 +13,7 @@
+ | --- | --- | --- |
+ | Paths | ordinary, checkpoint, output_prefix | Explicit caller inputs and a new output prefix. |
+ | Fresh clades | profile, part0, part1, primary, band_min, band_max | Moderate/large preset; two `node:DECIMAL` ordinary-dense IDs or `names:PATH` complete-name lists; primary0/1; explicit supported PLAN band. |
++| Fresh protections | protection_count, protections | Explicit finite count plus LF-only selector-list file. Exactly N nonempty node:DECIMAL/names:PATH lines; same unique proper complete-clade/name binding as parts. Zero requires empty path. |
+ | Domain roles | controller_bytes, domain_bytes, observations_bytes, context_bytes, local_bytes, scratch_bytes, primary_bytes, alternate_bytes | Eight distinct native providers, each independently capped. Restored caps never widen saved roles. |
+ | Ancillary providers | ordinary_bytes, input_bytes, carrier_bytes, export_scratch_bytes, checkpoint_writer_bytes, reload_graph_bytes, reload_fold_bytes, io_bytes, client_bytes | Distinct ordinary source/output provider plus separate input/carrier/export/archive/observer providers. |
+ | IO/shape | max_input_bytes, max_spool_bytes, input_buffer_bytes, max_names_bytes, max_nodes, max_edges, max_record_bytes | Explicit input mappings/spool/buffer/name-list and native graph/record caps. |
+@@ -26,16 +29,18 @@
+ | Fresh allowances | fresh_W_limit, fresh_W_spent, fresh_P_limit, fresh_P_spent, fresh_J_limit, fresh_max_loci, fresh_seed | Caller-declared new domain allowances/actual initial spent/held joint ceiling and preset locus/seed parameters. No predecessor history is inferred. |
+ 
+ Fresh mode requires an ordinary path, empty checkpoint, moderate/large profile,
+-two nonempty selectors, positive cycles/W/P/J/max_loci, spent<=limit and valid
++two nonempty part selectors, explicit protection count/path, positive cycles/W/P/J/max_loci, spent<=limit and valid
+ primary/band. Moderate W/P limits must be<=600000000000. Preset geometry is not
+ rewritten to fit arbitrary clades; public native validation decides support.
+ 
+ Checkpoint mode requires ordinary+checkpoint paths and positive cycles. Profile,
+-selectors, all fresh allowances/seed/max_loci and band/primary are explicitly
++selectors, protection count/path, all fresh allowances/seed/max_loci and band/primary are explicitly
+ empty/zero. The actual restored two-port owner, history and allowances remain.
+ 
+ Reload requires empty ordinary/checkpoint/profile/selectors, cycles0 and all
+-fresh/band/primary values0. It reads only the explicit output prefix's normal
++fresh/band/primary/protection-count values0 and empty protection path. Recorded
++declared protected rank sets are read from the version2 measurement receipt
++and rebound, rather than replaced by inactive reload request settings. It reads only the explicit output prefix's normal
+ checkpoint, whole PB and measurement receipt. Positive provider/IO/observation
+ and other operation caps remain explicit, but no enrichment/query operation or
+ policy rebinding occurs. Root invokes reload in a separate new process after
+@@ -44,3 +49,8 @@
+ All provider/operation/class/word/shape bounds are positive. Neutral/improving
+ may independently be0 as above; primary and initial spent/seed may be0.
+ Outputs must be absent before a producing run. Requests are not experiment grants.
++
++Protected selector/name files are LF-only and byte-exact. CR is literal, not
++automatically removed. Protection rank sets are stored independently of source
++form IDs; source cuts become historical after adoption and never name a new
++current clade by accident. Zero count is an explicit none choice, not a default.
+--- original-App385-measurement-v1/request-template.txt
++++ original-App385-measurement-v2/request-template.txt
+@@ -5,6 +5,7 @@
+ profile=moderate
+ part0=names:/EXPLICIT/part0.names
+ part1=names:/EXPLICIT/part1.names
++protections=/EXPLICIT/protections.selectors
+ controller_bytes=67108864
+ domain_bytes=67108864
+ observations_bytes=67108864
+@@ -72,3 +73,4 @@
+ band_min=2
+ band_max=100
+ primary=0
++protection_count=2
+--- original-App385-measurement-v1/selection.hpp
++++ original-App385-measurement-v2/selection.hpp
+@@ -14,6 +14,16 @@
+  buffer<uint64_t> ranks;
+  explicit members(memory_budget& memory) noexcept:provider{&memory},ranks{memory}{}
+  members(const members&)=delete;members& operator=(const members&)=delete;
++};
++// Explicit caller-declared protection sets. offsets has cuts.size()+1 cells;
++// ranks[offsets[i]..offsets[i+1]) is one sorted, unique original-rank set.
++// cuts are source-carrier form IDs for fresh initialization/diagnostics only:
++// they are historical after adoption and never current binding authority.
++struct protections {
++ memory_budget* provider{};
++ buffer<uint64_t> cuts,offsets,ranks;
++ explicit protections(memory_budget& memory) noexcept:provider{&memory},cuts{memory},offsets{memory},ranks{memory}{}
++ protections(const protections&)=delete;protections& operator=(const protections&)=delete;
+ };
+ struct report {
+  bool complete{};
+@@ -503,4 +513,134 @@
+  if(!full.resize(size_t(key_words),e))return false;
+  observed.selected_leaves=leaves;observed.complete=true;guard.accepted=true;return true;
+ }
++
++namespace detail {
++inline bool same_protection(const protections& source,uint64_t a,uint64_t b,meter& paid,bool& same) noexcept {
++ same=false;if(!paid.tick())return false;
++ const auto first=source.offsets[size_t(a)],last=source.offsets[size_t(a+1)];
++ const auto other=source.offsets[size_t(b)],other_last=source.offsets[size_t(b+1)];
++ if(last-first!=other_last-other)return true;
++ for(uint64_t n=0;n<last-first;++n){if(!paid.tick())return false;
++  if(source.ranks[size_t(first+n)]!=source.ranks[size_t(other+n)])return true;}
++ same=true;return true;
++}
++inline bool protection_shape(const protections& source,meter& paid) noexcept {
++ uint64_t expected{};
++ if(!checked_add(source.cuts.size(),1,expected)||source.offsets.size()!=expected||
++    !source.offsets.size()||source.offsets[0]!=0||source.offsets[source.offsets.size()-1]!=source.ranks.size())
++  return malformed(paid.problem,"protection offsets do not exactly frame the declared rank sets");
++ for(uint64_t i=0;i<source.cuts.size();++i){
++  if(!paid.tick())return false;const auto first=source.offsets[size_t(i)],last=source.offsets[size_t(i+1)];
++  if(first>last||last>source.ranks.size()||last-first<2)
++   return malformed(paid.problem,"each declared protection needs at least two exact ranks");
++  for(uint64_t n=first+1;n<last;++n){if(!paid.tick())return false;
++   if(source.ranks[size_t(n)]<=source.ranks[size_t(n-1)])
++    return malformed(paid.problem,"declared protection ranks are not sorted and unique");}
++  for(uint64_t old=0;old<i;++old){bool same{};
++   if(!same_protection(source,old,i,paid,same))return false;
++   if(same)return malformed(paid.problem,"duplicate declared protection member sets");}
++ }
++ return true;
++}
++} // namespace detail
++
++// The supplied empty string with count0 is the explicit-none declaration; a
++// null path is never guessed as none. Nonzero lists are opened ONLY by runtime
++// callers, with the same finite per-input byte ceiling as nested names: files.
++// Exactly count nonempty LF-delimited selector lines are accepted, with an
++// optional final LF. CR is literal data; no whitespace/comment normalization.
++// Every nested select() receives the remaining TOTAL WORK, never a refill.
++inline bool select_protections(const graph& ordinary,const rs_fold& carrier,const char* selector_list_path,
++                               uint64_t count,uint64_t work_limit,uint64_t max_names_bytes,
++                               memory_budget& scratch,memory_budget& input,protections& out,
++                               report& observed,error& e) noexcept {
++ if(!detail::start(work_limit,observed,e))return false;detail::meter paid{observed,e};
++ if(!selector_list_path)return detail::malformed(e,"explicit protection selector path/none declaration is required");
++ if(!carrier.usable())return detail::unsupported(e,"protections require a usable current fixed carrier");
++ if((!count&&*selector_list_path)||(count&&!*selector_list_path))
++  return detail::malformed(e,"count0 requires explicit empty protection path; positive count requires a list path");
++ if(count>carrier.node_count())return detail::unsupported(e,"declared protection count exceeds fixed carrier forms");
++ protections pending{*out.provider};uint64_t offsets_count{};
++ if(!checked_add(count,1,offsets_count))
++  return fail(e,errc::overflow,count,"declared protection offset count overflow");
++ if(!detail::resize(pending.cuts,count,paid)||
++    !detail::resize(pending.offsets,offsets_count,paid))return false;
++ pending.offsets[0]=0;
++ if(count){
++  if(!max_names_bytes||max_names_bytes>__SIZE_MAX__)
++   return detail::unsupported(e,"positive finite protection-list byte ceiling is required");
++  input_limits cap{};cap.max_input_bytes=max_names_bytes;cap.max_spool_bytes=max_names_bytes;
++  cap.buffer_bytes=size_t(max_names_bytes<65536?max_names_bytes:65536);
++  input_source list{};if(!paid.tick()||!list.open(selector_list_path,cap,input,e))return false;
++  const auto text=list.view();observed.names_bytes=text.size;
++  if(!text.size||!text.data||text.size>max_names_bytes)
++   return detail::malformed(e,"protection selector list is empty or exceeds its explicit byte ceiling");
++  if(text.size==__SIZE_MAX__)return fail(e,errc::overflow,0,"protection list exceeds safe line-index range");
++  uint64_t selected{};size_t start{};buffer<char> line{scratch};
++  for(size_t end=0;end<=text.size;++end){
++   if(!paid.tick())return false;
++   if(end<text.size&&text.data[end]==0)return detail::malformed(e,"protection list contains an embedded NUL");
++   if(end<text.size&&text.data[end]!='\n')continue;
++   if(end==start){
++    if(end==text.size&&start==text.size)break;
++    return detail::malformed(e,"protection list contains an empty selector line");
++   }
++   if(selected==count)return detail::malformed(e,"protection list has more selectors than the explicit count");
++   const uint64_t length=end-start;
++   if(!detail::resize(line,length+1,paid)||!paid.tick(length+1))return false;
++   for(uint64_t n=0;n<length;++n)line[size_t(n)]=char(text.data[start+size_t(n)]);
++   line[size_t(length)]=0;scratch.note_copy(length);
++   if(observed.work==observed.work_limit)
++    return fail(e,errc::resource_limit,observed.work,"total protection selection WORK exhausted");
++   members chosen{scratch};report child{};
++   const bool okay=select(ordinary,carrier,line.data(),observed.work_limit-observed.work,max_names_bytes,
++                           scratch,input,chosen,child,e);
++   // Child WORK is a paid prefix even when that selector fails.
++   if(!checked_add(observed.work,child.work,observed.work)||observed.work>observed.work_limit)
++    return fail(e,errc::overflow,0,"nested protection selection WORK overflow");
++   if(!checked_add(observed.names_bytes,child.names_bytes,observed.names_bytes))
++    return fail(e,errc::overflow,0,"protection name/input byte count overflow");
++   if(!okay||!child.complete)return false;
++   pending.cuts[size_t(selected)]=child.carrier_cut;
++   for(size_t n=0;n<chosen.ranks.size();++n){
++    if(!paid.tick()||!pending.ranks.push(chosen.ranks[n],e))return false;
++   }
++   pending.offsets[size_t(selected+1)]=pending.ranks.size();
++   if(!checked_add(observed.selected_leaves,chosen.ranks.size(),observed.selected_leaves))
++    return fail(e,errc::overflow,0,"declared protection member count overflow");
++   for(uint64_t old=0;old<selected;++old){bool same{};
++    if(!detail::same_protection(pending,old,selected,paid,same))return false;
++    if(same)return detail::malformed(e,"duplicate declared protection member sets");}
++   ++selected;start=end+1;
++  }
++  if(selected!=count)return detail::malformed(e,"protection list has fewer selectors than the explicit count");
++ }
++ if(!detail::protection_shape(pending,paid))return false;
++ out.cuts=static_cast<buffer<uint64_t>&&>(pending.cuts);
++ out.offsets=static_cast<buffer<uint64_t>&&>(pending.offsets);
++ out.ranks=static_cast<buffer<uint64_t>&&>(pending.ranks);
++ observed.complete=true;return true;
++}
++
++// Rebind only the declared exact member sets in the CURRENT fixed fold.
++// Historical cuts are deliberately ignored. A protected clade remains a
++// complete seam; its internal topology is free to change.
++inline bool validate_protections(const rs_fold& carrier,const protections& declared,uint64_t work_limit,
++                                 report& observed,error& e) noexcept {
++ if(!detail::start(work_limit,observed,e))return false;detail::meter paid{observed,e};
++ if(!carrier.usable())return detail::unsupported(e,"protection validation requires a usable current fixed carrier");
++ if(!detail::protection_shape(declared,paid))return false;
++ if(!declared.cuts.size()){observed.complete=true;return true;}
++ detail::fixed_tree tree{*declared.provider};if(!detail::fixed(carrier,tree,paid))return false;
++ buffer<uint64_t> key{*declared.provider};
++ for(uint64_t i=0;i<declared.cuts.size();++i){
++  const auto first=declared.offsets[size_t(i)],last=declared.offsets[size_t(i+1)],count=last-first;
++  if(!detail::resize(key,count,paid))return false;
++  for(uint64_t n=0;n<count;++n){if(!paid.tick())return false;key[size_t(n)]=declared.ranks[size_t(first+n)];}
++  uint64_t current_cut{};if(!detail::clade(tree,key,current_cut,paid))return false;
++  if(!checked_add(observed.selected_leaves,count,observed.selected_leaves))
++   return fail(e,errc::overflow,0,"validated protection member count overflow");
++ }
++ observed.complete=true;return true;
++}
+ } // namespace app385_measure_selection
+--- original-App385-measurement-v1/settings.hpp
++++ original-App385-measurement-v2/settings.hpp
+@@ -23,12 +23,12 @@
+  X(cycles) X(query_work) X(query_prefixes) X(query_sources) X(query_options) X(query_derivations) X(query_witnesses) \
+  X(export_work) X(export_bytes) X(persistence_work) X(persistence_bytes) X(persistence_record_bytes) \
+  X(fresh_W_limit) X(fresh_W_spent) X(fresh_P_limit) X(fresh_P_spent) X(fresh_J_limit) X(fresh_max_loci) X(fresh_seed) \
+- X(band_min) X(band_max) X(primary)
++ X(band_min) X(band_max) X(primary) X(protection_count)
+ struct request {
+ #define DECLARE(n) uint64_t n{};
+  APP385_NUMBERS(DECLARE)
+ #undef DECLARE
+- char ordinary[4096]{},checkpoint[4096]{},output_prefix[4096]{},profile[32]{},part0[4096]{},part1[4096]{};
++ char ordinary[4096]{},checkpoint[4096]{},output_prefix[4096]{},profile[32]{},part0[4096]{},part1[4096]{},protections[4096]{};
+ };
+ inline bool number(const char* text,uint64_t& value,error& e){
+  if(!*text)return fail(e,errc::malformed,0,"empty unsigned decimal");value=0;
+@@ -43,9 +43,9 @@
+  numeric numbers[]{APP385_NUMBERS(FIELD)};
+ #undef FIELD
+  struct string {const char* name;char* value;size_t capacity;bool seen;};
+- string strings[]{{"ordinary",out.ordinary,sizeof out.ordinary,false},{"checkpoint",out.checkpoint,sizeof out.checkpoint,false},{"output_prefix",out.output_prefix,sizeof out.output_prefix,false},{"profile",out.profile,sizeof out.profile,false},{"part0",out.part0,sizeof out.part0,false},{"part1",out.part1,sizeof out.part1,false}};
++ string strings[]{{"ordinary",out.ordinary,sizeof out.ordinary,false},{"checkpoint",out.checkpoint,sizeof out.checkpoint,false},{"output_prefix",out.output_prefix,sizeof out.output_prefix,false},{"profile",out.profile,sizeof out.profile,false},{"part0",out.part0,sizeof out.part0,false},{"part1",out.part1,sizeof out.part1,false},{"protections",out.protections,sizeof out.protections,false}};
+  FILE* file=::fopen(path,"rb");if(!file)return fail(e,errc::io,0,"cannot open explicit request");bool ok=true;char line[8192]{};uint64_t ordinal{};
+- while(ok){size_t size{};const int status=request_line(file,line,size,e);if(status<0){ok=false;break;}if(!status)break;++ordinal;size_t end=size;while(end&&(line[end-1]=='\n'||line[end-1]=='\r'))line[--end]=0;if(!end||line[0]=='#')continue;
++ while(ok){size_t size{};const int status=request_line(file,line,size,e);if(status<0){ok=false;break;}if(!status)break;++ordinal;const size_t end=size;if(!end||line[0]=='#')continue;
+   char* equal=::strchr(line,'=');if(!equal){ok=fail(e,errc::malformed,ordinal,"request needs key=value");break;}*equal++=0;bool found=false;
+   for(auto& n:numbers)if(!::strcmp(line,n.name)){found=true;if(n.seen){ok=fail(e,errc::malformed,ordinal,"duplicate numeric request key");break;}n.seen=true;ok=number(equal,*n.value,e);break;}
+   if(!found)for(auto& s:strings)if(!::strcmp(line,s.name)){found=true;const size_t n=::strlen(equal);if(s.seen||n>=s.capacity){ok=fail(e,errc::malformed,ordinal,"duplicate or oversized string request key");break;}s.seen=true;::memcpy(s.value,equal,n+1);break;}
+@@ -64,8 +64,8 @@
+  if(!checked_mul(r.snapshot_memory,2,observers)||observers>=r.client_bytes)return fail(e,errc::resource_limit,0,"client bytes must exceed two explicit observer arenas");
+  if(r.input_buffer_bytes>__SIZE_MAX__||r.max_nodes>__SIZE_MAX__||r.snapshot_words>__SIZE_MAX__)return fail(e,errc::resource_limit,0,"request exceeds host index size");
+  if(!*r.output_prefix||(!reload&&(!*r.ordinary||!r.cycles))||(checkpoint&&!*r.checkpoint))return fail(e,errc::malformed,0,"explicit input/output paths and positive cycles required");
+- if(fresh){if(*r.checkpoint||!*r.part0||!*r.part1||!r.fresh_W_limit||!r.fresh_P_limit||!r.fresh_J_limit||!r.fresh_max_loci||r.fresh_W_spent>r.fresh_W_limit||r.fresh_P_spent>r.fresh_P_limit||r.primary>1||r.band_min<2||r.band_max<r.band_min)return fail(e,errc::malformed,0,"fresh needs explicit two selectors, profile, cumulative allowances/J and valid band");if(::strcmp(r.profile,"moderate")&&::strcmp(r.profile,"large"))return fail(e,errc::unsupported,0,"fresh profile must be moderate or large");if(!::strcmp(r.profile,"moderate")&&(r.fresh_W_limit>600000000000ULL||r.fresh_P_limit>600000000000ULL))return fail(e,errc::unsupported,0,"moderate cumulative W/P ceilings are600000000000");}
+- else if(*r.profile||*r.part0||*r.part1||r.fresh_W_limit||r.fresh_W_spent||r.fresh_P_limit||r.fresh_P_spent||r.fresh_J_limit||r.fresh_max_loci||r.fresh_seed||r.band_min||r.band_max||r.primary)return fail(e,errc::malformed,0,"inactive fresh settings must be explicit zero/empty on checkpoint/reload");
++ if(fresh){if((r.protection_count==0)!=(*r.protections==0)||r.protection_count>r.max_nodes)return fail(e,errc::malformed,0,"fresh requires explicit protection count/path; zero means empty path");if(*r.checkpoint||!*r.part0||!*r.part1||!r.fresh_W_limit||!r.fresh_P_limit||!r.fresh_J_limit||!r.fresh_max_loci||r.fresh_W_spent>r.fresh_W_limit||r.fresh_P_spent>r.fresh_P_limit||r.primary>1||r.band_min<2||r.band_max<r.band_min)return fail(e,errc::malformed,0,"fresh needs explicit two selectors, profile, cumulative allowances/J and valid band");if(::strcmp(r.profile,"moderate")&&::strcmp(r.profile,"large"))return fail(e,errc::unsupported,0,"fresh profile must be moderate or large");if(!::strcmp(r.profile,"moderate")&&(r.fresh_W_limit>600000000000ULL||r.fresh_P_limit>600000000000ULL))return fail(e,errc::unsupported,0,"moderate cumulative W/P ceilings are600000000000");}
++ else if(*r.profile||*r.part0||*r.part1||*r.protections||r.protection_count||r.fresh_W_limit||r.fresh_W_spent||r.fresh_P_limit||r.fresh_P_spent||r.fresh_J_limit||r.fresh_max_loci||r.fresh_seed||r.band_min||r.band_max||r.primary)return fail(e,errc::malformed,0,"inactive fresh settings must be explicit zero/empty on checkpoint/reload");
+  if(reload&&(r.cycles||*r.ordinary||*r.checkpoint))return fail(e,errc::malformed,0,"fresh-process reload reads only explicit output-prefix artifacts and has no cycles");return true;
+ }
+ inline tr::funding_limits funding_for(const request& r){tr::funding_limits v{};const uint64_t roles[]{r.controller_bytes,r.domain_bytes,r.observations_bytes,r.context_bytes,r.local_bytes,r.scratch_bytes,r.primary_bytes,r.alternate_bytes};for(unsigned p=0;p<8;++p)v.roles[p]=roles[p];v.ordinary=r.ordinary_bytes;v.input=r.input_bytes;v.carrier=r.carrier_bytes;v.export_scratch=r.export_scratch_bytes;v.checkpoint_writer=r.checkpoint_writer_bytes;v.reload_graph=r.reload_graph_bytes;v.reload_fold=r.reload_fold_bytes;v.io=r.io_bytes;return v;}

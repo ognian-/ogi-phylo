@@ -1,0 +1,462 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Generic Source-OFF App385 client logical request v2",
+  "description": "All fields explicit. Actual wire is LF-only key=value text, not JSON. CR remains literal; mode is separate CLI fresh/checkpoint/reload. Root alone chooses inputs and invocation windows.",
+  "type": "object",
+  "properties": {
+    "controller_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "domain_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "observations_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "context_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "local_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "scratch_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "primary_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "alternate_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "ordinary_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "input_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "carrier_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "export_scratch_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "checkpoint_writer_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "reload_graph_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "reload_fold_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "io_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "client_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "max_input_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "max_spool_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "input_buffer_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "max_names_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "max_nodes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "max_edges": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "max_record_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "prepare_work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "selection_work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "snapshot_work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "comparison_work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "snapshot_words": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "snapshot_classes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "snapshot_memory": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "kernel_work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "kernel_classes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "kernel_tile": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "ordinary_node_site_work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "ordinary_tile_sites": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "ordinary_active_sites": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "radius": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "pair_cap": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "neutral": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "improving": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "cumulative_rounds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "cumulative_objectives": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "cumulative_cells": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "cumulative_retained": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "cycles": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "query_work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "query_prefixes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "query_sources": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "query_options": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "query_derivations": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "query_witnesses": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "export_work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "export_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "persistence_work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "persistence_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "persistence_record_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "fresh_W_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "fresh_W_spent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "fresh_P_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "fresh_P_spent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "fresh_J_limit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "fresh_max_loci": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "fresh_seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "band_min": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "band_max": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "primary": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "protection_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "Fresh explicit finite number of caller-supplied complete-clade selectors; zero requires empty protections path. Inactive in checkpoint/reload; recorded declared sets reload from receipt."
+    },
+    "ordinary": {
+      "type": "string",
+      "maxLength": 4095
+    },
+    "checkpoint": {
+      "type": "string",
+      "maxLength": 4095
+    },
+    "output_prefix": {
+      "type": "string",
+      "maxLength": 4095
+    },
+    "profile": {
+      "type": "string",
+      "maxLength": 31,
+      "enum": [
+        "",
+        "moderate",
+        "large"
+      ]
+    },
+    "part0": {
+      "type": "string",
+      "maxLength": 4095
+    },
+    "part1": {
+      "type": "string",
+      "maxLength": 4095
+    },
+    "protections": {
+      "type": "string",
+      "maxLength": 4095,
+      "description": "Fresh LF-only file with exactly protection_count nonempty node:DECIMAL or names:PATH selector lines; no implicit CR stripping."
+    }
+  },
+  "required": [
+    "controller_bytes",
+    "domain_bytes",
+    "observations_bytes",
+    "context_bytes",
+    "local_bytes",
+    "scratch_bytes",
+    "primary_bytes",
+    "alternate_bytes",
+    "ordinary_bytes",
+    "input_bytes",
+    "carrier_bytes",
+    "export_scratch_bytes",
+    "checkpoint_writer_bytes",
+    "reload_graph_bytes",
+    "reload_fold_bytes",
+    "io_bytes",
+    "client_bytes",
+    "max_input_bytes",
+    "max_spool_bytes",
+    "input_buffer_bytes",
+    "max_names_bytes",
+    "max_nodes",
+    "max_edges",
+    "max_record_bytes",
+    "prepare_work",
+    "selection_work",
+    "snapshot_work",
+    "comparison_work",
+    "snapshot_words",
+    "snapshot_classes",
+    "snapshot_memory",
+    "kernel_work",
+    "kernel_classes",
+    "kernel_tile",
+    "ordinary_node_site_work",
+    "ordinary_tile_sites",
+    "ordinary_active_sites",
+    "radius",
+    "pair_cap",
+    "neutral",
+    "improving",
+    "cumulative_rounds",
+    "cumulative_objectives",
+    "cumulative_cells",
+    "cumulative_retained",
+    "cycles",
+    "query_work",
+    "query_prefixes",
+    "query_sources",
+    "query_options",
+    "query_derivations",
+    "query_witnesses",
+    "export_work",
+    "export_bytes",
+    "persistence_work",
+    "persistence_bytes",
+    "persistence_record_bytes",
+    "fresh_W_limit",
+    "fresh_W_spent",
+    "fresh_P_limit",
+    "fresh_P_spent",
+    "fresh_J_limit",
+    "fresh_max_loci",
+    "fresh_seed",
+    "band_min",
+    "band_max",
+    "primary",
+    "protection_count",
+    "ordinary",
+    "checkpoint",
+    "output_prefix",
+    "profile",
+    "part0",
+    "part1",
+    "protections"
+  ],
+  "additionalProperties": false,
+  "$comment": "No path, selector, budget or experiment is granted by this schema. Source-only caller protocols; no native execution."
+}

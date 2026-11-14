@@ -1,0 +1,100 @@
+{
+  "packet": "App385 generic measurement client v2",
+  "status": "authored_source_only_unexecuted_root_grant_required",
+  "native_commands": 0,
+  "configure": 0,
+  "preprocess": 0,
+  "build": 0,
+  "application_cli": 0,
+  "test_probe_scoring_import_commit": 0,
+  "actual_data_checkpoint_raw_result_reads": 0,
+  "canonical_repository_edits": false,
+  "target": "app385_measurement_client",
+  "recipe": "proposed-CMake.cmake",
+  "automatic_data_ctest": false,
+  "modes": {
+    "fresh": "explicit ordinary graph -> explicit two mandatory proper disjoint caller-selected clades -> supported preset owned domain",
+    "checkpoint": "actual explicit owned checkpoint plus explicitly matching ordinary graph; no profile/allowance override",
+    "reload": "separate new process; output-prefix checkpoint/whole/measurement receipt only; zero enrichment/query calls"
+  },
+  "selectors": [
+    "node:DECIMAL means ordinary dense graph node, mapped through exact full names to original RS ranks",
+    "names:PATH means explicit complete newline name list, byte-exact; unique complete proper clade required",
+    "protection_count plus protections PATH: exactly N explicit LF-only node/name-list complete-clade selectors; count0 requires empty path"
+  ],
+  "providers": {
+    "domain_roles": 8,
+    "ordinary_required_ninth_distinct": true,
+    "funding_providers_total": 16,
+    "separate_measurement_client_provider": true,
+    "each_domain_role_cap_explicit": true,
+    "retirement_current_zero_checked": true
+  },
+  "budgets": [
+    "explicit fresh W/P limits and spent/J/preset/max_loci/seed",
+    "moderate W/P max600000000000",
+    "actual restored W/P/J/RNG/profile/history retained",
+    "componentwise cumulative enrichment narrowing only",
+    "finite per-call radius/CAP/neutral/improving/kernel/ordinary work",
+    "explicit observation/comparison/export/IO/provider caps",
+    "no automatic retry/refill/continuation/role widening",
+    "query preserves all19 enrichment history cells/policy and held joint ceiling; actual counts cannot reset/refill"
+  ],
+  "actual_accounting": [
+    "before/after public19-cell history and existing joint accounting",
+    "actual completed ordinary baseline+trial objective diagnostics",
+    "actual baseline/query node+edge site cells",
+    "conditional context objectives separate from J",
+    "every native phase work/copy metric and actual eight-provider copy delta",
+    "per-provider CURRENT/PEAK/scratch/allocation/copy",
+    "wall/processCPU/maxrss observations with availability/platform unit",
+    "measurement observer/export costs separated from owner W/J"
+  ],
+  "language": [
+    "actual public inspector words, not builder provenance",
+    "canonical exact topology dedup, separate exact raw all4-row signatures",
+    "independent iterative Sankoff from original masks/classes/reference/weights",
+    "full names/reference/class sparse copies, no opaque class-ID identity",
+    "complete bounded snapshots required; incomplete signatures not presented as known zero",
+    "exact old-language subset each operation; exact other-part inventory preservation",
+    "exact language equality after explicit refresh and checkpoint"
+  ],
+  "whole_authority": [
+    "enrichment never adopts, full carrier key unchanged",
+    "query strict verified winner/final TOTAL and UA, no forced gain",
+    "actual closed-current query not retried",
+    "outside collapsed keys preserve both seams after adoption",
+    "initial ordinary matches full named topology and all-site observations",
+    "post-enrich and post-query observations independently compare retained old ordinary",
+    "explicit original-observation sparse ordinary export, two metered L*S passes",
+    "independent ordinary dense-ID/full-name canonical topology check",
+    "normal native whole PB and owned checkpoint, original-only measurement receipt",
+    "fresh-process raw99 public state comparison permits only actual extraP; full language/whole topology/all-site PB observations verified",
+    "caller-declared protected seams rebound after every operation/checkpoint/reload using exact member sets, not historical source form IDs",
+    "successful checkpoint permits only actual report WORK added to P_spent; W/J/history/query/science/exposed policies held",
+    "all99 public scalar cells include all serializable acquisition/search/local policy controls; cancellation tokens/private persistence binding bits excluded"
+  ],
+  "outputs": [
+    "PREFIX.owner.l3",
+    "PREFIX.whole.pb",
+    "PREFIX.receipt",
+    "JSON-lines stdout observations"
+  ],
+  "claims_excluded": [
+    "No runtime pass, sanitizer, speedup or biological gain claim.",
+    "No actual input selection, data grant or measurement invocation has occurred.",
+    "Whole PB projects topology/original observations; unrelated native IDs/weights/MAT annotations are not claimed preserved.",
+    "Child-reference/nested/optional or nonfixed language contexts outside supported two-disjoint-port observer are refused.",
+    "Empty/over-limit inspection/class geometry is reported, not silently broadened.",
+    "Request logical schema is documented; actual parser is explicit key=value text."
+  ],
+  "revision": "v2",
+  "frozen_predecessor": "../original-App385-measurement-v1",
+  "protocol_v2": {
+    "request": "LF-only key=value; CR literal, no stripping",
+    "names": "LF-only full-name lines; CR literal",
+    "protection_selectors": "LF-only node:DECIMAL/names:PATH lines; explicit exact count",
+    "measurement_receipt": "A385MC2 version2,99scalarcells, fullwholekey, exactpartsets, declaredprotectionsets, validatedlanguagepayload",
+    "native_checkpoint_format_changed": false
+  }
+}

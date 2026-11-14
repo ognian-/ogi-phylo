@@ -2074,3 +2074,10 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(test_app385_${_app385_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
   endforeach()
 endif()
+
+# Generic reviewed client; Root grants every data-bearing invocation explicitly.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app385_measurement/proposed-CMake.cmake)
+  set_target_properties(app385_measurement_client PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  target_compile_options(app385_measurement_client PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+endif()

@@ -1,0 +1,54 @@
+{
+  "revision": "App385 measurement v2",
+  "status": "immutable_source_only_unexecuted",
+  "predecessor": "../original-App385-measurement-v1",
+  "predecessor_complete_hashes_verified_unchanged": true,
+  "changed_source_pins": [
+    {
+      "file": "client.cpp",
+      "v1_sha256": "380e2afb4228da8f3ad6ade9c7cdb7d467625e338750d65c91321ef423ca1001",
+      "v2_sha256": "6db4c7665e647bde1f20663768e6801f8fbd635ff1ab08366572e107b1720c42"
+    },
+    {
+      "file": "settings.hpp",
+      "v1_sha256": "36ca2d6f4627b956e8f5fd0ce4a78dc8079d50402845ed1366c1b4e6beb4d631",
+      "v2_sha256": "036c55fca6aa1086cae8fb1697eb8b1602f94c78a59eddfdad74b3f359787e5a"
+    },
+    {
+      "file": "ledger.hpp",
+      "v1_sha256": "3ca7d33d92fd072a9da37c44134f8124e6fdf4693c88bfd5f8164dd232e026e6",
+      "v2_sha256": "5cb9a9ef0829a00c80e7422133f2ba5e4f2b299f43232854433442549451cfb8"
+    },
+    {
+      "file": "selection.hpp",
+      "v1_sha256": "90fa84a9ef2dd48bc65238b97c9cad73f40352966e9dcd3eba1b85c1f6b01212",
+      "v2_sha256": "f25c851f4d5b849a8866fdd8f11e71c361e2078a5cdc46764408cd3bb7793a91"
+    }
+  ],
+  "unchanged_source_pins": [
+    {
+      "file": "transport.hpp",
+      "sha256": "6f7031d9cc50776c66733591c0e31516938eb95364cdee807ddade9c5fad834a"
+    },
+    {
+      "file": "language.hpp",
+      "sha256": "4914393f9f74922df96b4670e6b107b7ab05fc840e87c3b63c8404d0c842f13c"
+    },
+    {
+      "file": "proposed-CMake.cmake",
+      "sha256": "0d667baa40607b38102ea1525c993ea141e18c3ae3cef02843628c5d530dcb91"
+    }
+  ],
+  "corrections": [
+    "Explicit finite protection_count/selector-list; full-name/current-clade binding before initialize, no guessing.",
+    "Protected exact member seams checked after enrichment/query/refresh/checkpoint/reload; source form IDs historical only.",
+    "LF-only requests, names and selector files; CR literal, no implicit stripping.",
+    "Exact19 enrichment-history and fullheldpolicy preservation across query; monotonic actual J within unchanged ceiling.",
+    "Pre/post successful CP actual report WORK equals P_spent delta; allother exposed state held.",
+    "Own measurement receipt version2/raw99 adds allmissing serializable policy controls and declared protection sets."
+  ],
+  "core_packets_untouched": true,
+  "native_execution": 0,
+  "actual_input_reads": 0,
+  "canonical_repository_edits": false
+}
