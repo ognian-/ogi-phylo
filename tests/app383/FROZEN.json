@@ -1,64 +1,39 @@
 {
-  "packet": "App383 Original v2 narrow strict90 fixture correction",
+  "packet": "App383 Original v3 narrow public-metadata/paid-prefix correction",
   "role": "CLEAN SOURCE-INDEPENDENT ORIGINAL AUTHOR",
-  "frozen_at_utc": "2026-11-14 02:15:04 UTC",
-  "root": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-App383-v2",
+  "frozen_at_utc": "2026-11-14 02:43:28 UTC",
+  "root": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-App383-v3",
   "manifest": "MANIFEST.sha256",
-  "manifest_sha256": "fac8eeb3e676af8a87c2ff11f53ce38f701a63df1f4f08241fa85e669476d049",
-  "manifest_members": 19,
-  "selected_public_and_own_dependency_pins": 42,
+  "manifest_sha256": "f39717e9deeb56f111d58eea2997e0597838976f3cb6584da946224b73e786bf",
+  "manifest_members": 21,
+  "selected_public_and_own_dependency_pins": 44,
   "preserved_v1_manifest_sha256": "c92845ccef62e03cca851c8472280c6d7da2855cba19901b2103cc433eaecb84",
   "preserved_v1_FROZEN_sha256": "dafbe98f3b3d6ff25e756e7bb619ef97d72d8be846a50f3ea521b175ec210369",
-  "v1_all_members_verified_unchanged": true,
+  "preserved_v2_manifest_sha256": "fac8eeb3e676af8a87c2ff11f53ce38f701a63df1f4f08241fa85e669476d049",
+  "preserved_v2_FROZEN_sha256": "61427ee62182d9b70f88be64ed72db190ae7c6afad540e431daa492e7bd1cfdb",
+  "prior_v1_v2_all_members_verified_unchanged": true,
   "source_changes": [
-    "fixture.hpp constructor skeleton geometry only",
-    "numerical.cpp independent target-node navigation through G1/G2 only"
+    "numerical.cpp diagnostic comparison only",
+    "resources.cpp observable complete-objective/incomplete-bank paid-prefix predicate, monotonicity and honest labels only"
   ],
-  "exact_diff": "FIXTURE-DIFF.patch",
-  "exact_diff_sha256": "02e606d6bfeb4d81dc3db9644da55f2c9ec6f28477fd8f73730a07d862460225",
+  "exact_diff": "METADATA-DIFF.patch",
+  "exact_diff_sha256": "805316d555e80cd33e5f6593030e1a56037111ab9588cbcd3a45c0d4c9b3b95b",
   "change_index": "SOURCE-CHANGE.json",
-  "static_derivation": "FIXTURE-CORRECTION.md",
-  "other_eight_source_CMake_members_byte_identical_to_v1": true,
-  "reverse_replacements_exactly_recover_both_v1_changed_sources": true,
-  "all_assertions_original_observations_weights_reference_names_atom_interiors_protected_members_DP_resource_J_oracles_preserved": true,
-  "fixture_cause": "Shared C ancestor made original motif fixes neutral; separate existing A guards restore strict4to3to2 path",
-  "static_normalized_carrier_rows": [
-    [
-      4,
-      5,
-      6,
-      6
-    ],
-    [
-      3,
-      5,
-      5,
-      5
-    ],
-    [
-      2,
-      4,
-      4,
-      4
-    ]
-  ],
-  "independent_manual_TOTALs": [
-    1699,
-    1681,
-    1663
-  ],
-  "independent_manual_UA": 7,
-  "eligible_neighborhood_entries": 173,
-  "one_neighborhood_completed_objectives": 175,
-  "two_neighborhood_completed_objectives": 349,
-  "clean_Original_peer_independent_static_algebra_confirmed": true,
+  "public_rationale": "OBSERVATION-CORRECTION.md",
+  "other_eight_source_CMake_members_byte_identical_to_v2": true,
+  "shared_fixture_integration_authored_bytes_held": true,
+  "all_exact_DP_key_member_protection_J_debit_lifetime_provider_prior_bank_assertions_preserved": true,
+  "numeric_metadata_relation": "descriptor_duplicates<=descriptor_candidates; no retained endpoint lower bound on new compact considerations",
+  "failure_witness": "resource_limit, noncancelled usable prefix,2 neighborhoods,full-control complete objectives/descriptors/duplicates; completed keys>=one and<full; exact prior complete bank retained",
+  "private_allocation_or_staging_phase_claim": false,
+  "fault_mechanism_and_bounded_sample_unchanged": true,
+  "nonempty_paid_prefix_witness_required": true,
+  "clean_Original_peer_independent_public_semantics_audit_confirmed": true,
   "affected_parents": [
     "numerical",
-    "resources",
-    "integration",
-    "authored"
+    "resources"
   ],
-  "prior_runtime_attribution": "Root-reported integration/authored passes remain v1 evidence only",
+  "unchanged_runtime_attribution": "Root-reported integration/authored v2 passes remain v2 evidence",
   "production_change": false,
   "source_first_gate_sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
   "gate_acquisition": "Hash/stat only; private body unread",
@@ -67,8 +42,8 @@
   "private_Source_runtime_raw_ELF_archive_Science_data_access": false,
   "agent_metadata_queries": 0,
   "dependency_hashes_verified": true,
-  "state": "Inert frozen repair; Root clean peer review followed by all4 affected App parents",
-  "runtime_result": "No v2 runtime/SAN pass or eighth completion claimed",
+  "state": "Inert frozen repair; Root clean peer review followed by affected numerical/resources retry",
+  "runtime_result": "No v3 runtime/SAN pass or eighth completion claimed; bounded fault witness prospective",
   "campaign_state": "7 complete; no ninth scope",
   "scientific_grant": false,
   "execution_grant": false

@@ -1,4 +1,4 @@
-# App383 independent Original packet v2
+# App383 independent Original packet v3
 
 This is an inert Source-independent consumer packet for the eighth acquisition.
 Seven campaigns were complete at acquisition. This packet does not claim eighth
@@ -14,7 +14,13 @@ nonzero internal baseline and unequal four-state costs. Ambiguity, missing masks
 reference ties, exact names/reference identity and separate weighted TOTAL/UA
 remain observable.
 
-V1 remains immutable. This narrow v2 repairs only strict90 geometry and the
+V1/v2 remain immutable. V3 changes only the numerical diagnostic relation and
+the resource fault witness, with all exact DP/key/protection/J/debit/lifetime
+oracles held. See OBSERVATION-CORRECTION.md and METADATA-DIFF.patch. It makes no
+private allocation-phase claim or v3 runtime-pass claim. The eight other source/
+CMake files are byte-identical to v2; integration/authored v2 passes remain v2.
+
+The inherited narrow v2 repairs only strict90 geometry and the
 independent target's node navigation; every assertion and all observations,
 weights, protected clades, resources/integration/authored helpers and CMake are
 held. See FIXTURE-DIFF.patch and FIXTURE-CORRECTION.md. No retry pass is claimed.
@@ -33,9 +39,10 @@ objective caps are complete prefixes and cannot claim plateau.
 Resources cover omission, duplicate/overlap/outside roots, explicit atom ceilings,
 SIZE_MAX metadata, provider alias/budget/work refusals, borrowed request overwrite,
 source-wrapper retirement, positive paid allocator/cancellation prefixes and
-provider drain. A late fault with completed second-neighborhood objectives and
-descriptors but partial next-bank expansion must expose exactly the prior
-complete endpoint bank. Cancellation exposes no endpoints. Actual completed
+provider drain. A resource-failed prefix with completed second-neighborhood objectives and
+descriptor observations but fewer completed keys than the full control must
+expose exactly the prior complete endpoint bank. This relative observation
+does not identify descriptor-storage versus key-allocation subphases. Cancellation exposes no endpoints. Actual completed
 objectives join external attempted J once; descriptor/expansion observations
 are reported separately. Physical work/copy/provider charges are measured and
 bounded, without requiring equality between independent physical controls.

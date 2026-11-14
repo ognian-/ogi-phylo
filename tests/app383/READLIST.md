@@ -1,4 +1,4 @@
-# App383 bounded acquisition readlist v2
+# App383 bounded acquisition readlist v3
 
 E8=/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk
 W=/home/ogi-agent/github/ogi-phylo-app376
@@ -65,3 +65,14 @@ read. The unchanged public contract/pins continue to apply. Only the new
 original-App383-v2 path is written; v1 remains immutable. The repair changes
 fixture geometry and independent target navigation only, retaining every
 mathematical/resource/lifecycle assertion and all observation values.
+
+V3-only acquisition: Root's opaque grouped diagnostic/aggregate failure facts,
+own exact frozen v2 members/seals and clean Original peer messages about public
+counter semantics. Re-read exact public W/docs/RS-SCALABLE-SCAFFOLD.md and
+W/include/ogi_phylo/rs_local_scaffold.hpp. No actual counter values, private
+allocation order, Source body, failure directory/raw/ELF/archive or runtime
+artifact was acquired. V3 only writes original-App383-v3; v1/v2 are immutable.
+Root requested the explicit resource_limit and cumulative >=one completed-key
+guard without a positive increment; these public guards are included.
+The bounded fault sample is prospective. Public relative observations identify
+an incomplete-key complete-objective prefix, not a private staging subphase.

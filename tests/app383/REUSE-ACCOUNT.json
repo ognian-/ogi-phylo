@@ -1,5 +1,5 @@
 {
-  "packet": "App383 independent Original v2",
+  "packet": "App383 independent Original v3",
   "status": "Inert source packet; no author native execution",
   "prior_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v4",
   "prior_manifest_sha256": "9a60a06564e2a19c0670a9ae6f78d1e3d0efde87812fd54e84ecc2988488b25f",
@@ -44,7 +44,7 @@
     "nested genuine protected P/P0/frozen clade across2 accepted NNIs",
     "reachable2-exchange full-tree target scored independently",
     "deterministic distinct equal-score retention and finite-prefix no plateau",
-    "partial second endpoint-bank staging failure preserves exact previous bank",
+    "observed complete-objective incomplete-key failure preserves exact previous bank",
     "complete objective J separate from additive metadata diagnostics",
     "independent complete owned-word materialization/whole DP/query minimum"
   ],
@@ -69,5 +69,10 @@
   "v1_manifest_sha256": "c92845ccef62e03cca851c8472280c6d7da2855cba19901b2103cc433eaecb84",
   "v1_FROZEN_sha256": "dafbe98f3b3d6ff25e756e7bb619ef97d72d8be846a50f3ea521b175ec210369",
   "v2_scope": "Independent A guards repair strict90 geometry; independent2-exchange target navigation follows those guards; all assertions/data held",
-  "v2_other_source_CMake_members_byteheld": 8
+  "v2_other_source_CMake_members_byteheld": 8,
+  "v2_manifest_sha256": "fac8eeb3e676af8a87c2ff11f53ce38f701a63df1f4f08241fa85e669476d049",
+  "v2_FROZEN_sha256": "61427ee62182d9b70f88be64ed72db190ae7c6afad540e431daa492e7bd1cfdb",
+  "v3_scope": "Only numerical descriptor relation and observable incomplete-key fault witness; no private phase/order inference",
+  "v3_other_source_CMake_members_byteheld": 8,
+  "v3_preserved": "All exact DP/key/protection/J/debit/lifetime and unchanged-prior-bank assertions"
 }

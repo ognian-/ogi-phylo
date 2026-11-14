@@ -48,10 +48,11 @@ and exact endpoint checks; no unsupported exact allocation/lookup count or
 compulsory timing/copy win is assumed.
 
 Faults use a bounded libc malloc wrapper. A successful deterministic run supplies
-only allocation injection positions, never expected scores. For a partial
-second-bank expansion after all second-neighborhood objectives/descriptors have
-completed, every exposed endpoint must equal the prior complete one-neighborhood
-bank. Positive actual failed/cancelled J/W prefixes accumulate once externally;
+only allocation injection positions, never expected scores. For a resource-failed prefix with all second-neighborhood objective and
+descriptor observations equal to the successful control but fewer completed
+keys, every exposed endpoint must equal the prior complete one-neighborhood
+bank. This observable relative prefix does not prove a private allocation or
+staging subphase. Positive actual failed/cancelled J/W prefixes accumulate once externally;
 cancellation withdraws all endpoints. Providers must drain after retirement.
 
 Owned language is independently materialized and every complete word is scored
@@ -75,3 +76,12 @@ raw(A,C,G,T)=(2,2,3,3); a corrected one has(1,2,3,3). The whole carrier variable
 costs become4,3,2 across the two independent fixes. All frozen atom baselines,
 full conditional rows, original masks/weights/reference/name identity and old
 assertions are unchanged. FIXTURE-CORRECTION.md gives the static derivation.
+
+V3 scopes metadata to its documented meanings: a seed endpoint can remain
+retained before any new compact candidate is considered, so considered-count
+is not bounded below by retained-count. Exact duplicate compact considerations
+are bounded by all considerations. Completed expanded keys include identity;
+usable endpoint keys must already be complete. Actual J remains the independent
+complete-objective count, separate from all descriptor/key diagnostics.
+The failure witness no longer requires any completed NEW key before failure;
+that premise cannot witness construction failure of a sole new selected key.

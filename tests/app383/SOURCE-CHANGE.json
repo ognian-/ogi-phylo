@@ -1,27 +1,25 @@
 {
-  "revision": "App383 v1 to v2 strict90 independent fixture repair",
-  "cause": "Shared C ancestor made original first fixes neutral; separate A guards restore independently proved strict2 path",
+  "revision": "App383 v2 to v3 public-metadata/prefix correction",
   "changed_sources": [
     {
-      "path": "fixture.hpp",
-      "before_sha256": "6640b241e58dd4c4df3a806550f9bf8eb099c9e2d7ed2fe0d4708a16a66ebe44",
-      "after_sha256": "eae8df4d6142431a6c1c472d7737dc8306347a1fd3a04de97e0c740d979cbabe",
-      "scope": "Constructor skeleton geometry only; all observations and protected P/P0 held"
+      "path": "numerical.cpp",
+      "before_sha256": "9ae98d5d7445aa62c8708a42afc0efe79778c4b70562f143f39f3c4199452fcb",
+      "after_sha256": "33e489afc21b34528cd6a4fcc9f77115a50160c6202b25a7dcfb082cbfbe6a67",
+      "scope": "Replace unpromised descriptor_candidates>=retained with descriptor_duplicates<=descriptor_candidates"
     },
     {
-      "path": "numerical.cpp",
-      "before_sha256": "335b78cc947ea537ee1486718ce35089843e2db05118cc111ee444d9f0e22abc",
-      "after_sha256": "9ae98d5d7445aa62c8708a42afc0efe79778c4b70562f143f39f3c4199452fcb",
-      "scope": "Independent target-node navigation through G1/G2"
+      "path": "resources.cpp",
+      "before_sha256": "310a14702f28f84d0fbc5d8f172e3b4d144adc42c0d0938a05709ca65d19c2e1",
+      "after_sha256": "5d4a1fcfae7f9b92aa80869b12ba19af3df6b213e9af774c315351b96d4c7695",
+      "scope": "Observable resource-limited complete-objective/incomplete-bank prefix; >=one and <full completed-key bounds; exact prior-bank assertions held; honest counter/diagnostic labels"
     }
   ],
   "exact_source_diff": {
-    "path": "FIXTURE-DIFF.patch",
-    "sha256": "02e606d6bfeb4d81dc3db9644da55f2c9ec6f28477fd8f73730a07d862460225"
+    "path": "METADATA-DIFF.patch",
+    "sha256": "805316d555e80cd33e5f6593030e1a56037111ab9588cbcd3a45c0d4c9b3b95b"
   },
-  "all_assertion_expressions_and_independent_DP_equations_preserved": true,
-  "other_eight_source_CMake_members_byte_identical_to_v1": [
-    "resources.cpp",
+  "byte_identical_to_v2": [
+    "fixture.hpp",
     "integration_support.hpp",
     "integration.cpp",
     "authored.cpp",
@@ -30,48 +28,29 @@
     "malloc_fault.cpp",
     "proposed-CMake.cmake"
   ],
-  "source_whole_rows_normalized": [
-    [
-      4,
-      5,
-      6,
-      6
-    ],
-    [
-      3,
-      5,
-      5,
-      5
-    ],
-    [
-      2,
-      4,
-      4,
-      4
-    ]
-  ],
-  "manual_TOTALs": [
-    1699,
-    1681,
-    1663
-  ],
-  "manual_UA": 7,
-  "manual_neighborhood_entries": 173,
-  "one_neighborhood_completed_objectives": 175,
-  "two_neighborhood_completed_objectives": 349,
-  "weights_masks_names_reference_atom_interiors_protected_members_limits_J_resource_oracles_held": true,
+  "preserved": "All exact DP/key/member/protection/J/debit/lifetime/provider/old-bank assertions; fixture and integration/authored inputs unchanged",
+  "witness_bounds": "resource_limit,2 neighborhoods,full-control candidates/descriptors/duplicates; one.expanded_keys<=observed.expanded_keys<full.expanded_keys",
+  "phase_scope": "Observed complete-objective/incomplete-bank paid prefix only; no private phase or malloc-order proof",
+  "fault_mechanism_and_sample_unchanged": true,
+  "nonempty_witness_still_required": true,
   "affected_parents": [
     "numerical",
-    "resources",
-    "integration",
-    "authored"
+    "resources"
   ],
-  "prior_pass_attribution": "Root-reported integration/authored passes belong to immutable v1 only",
+  "unchanged_parent_runtime_attribution": "Root-reported integration/authored v2 passes remain v2 evidence",
   "production_change": false,
   "author_native_execution": 0,
-  "private_Source_runtime_raw_ELF_access": false,
-  "source_first_gate_sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
-  "gate_access": "Hash/stat only, private body unread",
-  "clean_Original_peer_static_algebra_confirmed": true,
-  "runtime_result": "No v2 runtime or sanitizer pass claimed; Root clean review/rerun all4 required"
+  "Source_private_runtime_raw_ELF_access": false,
+  "public_basis": [
+    "docs/RS-SCALABLE-SCAFFOLD.md",
+    "include/ogi_phylo/rs_local_scaffold.hpp"
+  ],
+  "clean_Original_peer_static_confirmation": true,
+  "prior_geometry_diff_held": {
+    "path": "FIXTURE-DIFF.patch",
+    "sha256": "02e606d6bfeb4d81dc3db9644da55f2c9ec6f28477fd8f73730a07d862460225"
+  },
+  "runtime_result": "No v3 execution/pass or eighth completion; Root clean review and affected2 retry required",
+  "source_first_sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
+  "gate_access": "Hash/stat only; body unread"
 }
