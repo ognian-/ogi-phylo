@@ -42,6 +42,7 @@ if(OGI_PHYLO_BUILD_LARCH3 AND NOT TARGET ckit::core)
 endif()
 
 add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp src/save_native.cpp src/spr.cpp src/sampling.cpp src/minimum_sampling.cpp src/sampling_view.cpp src/sampling_batch.cpp src/sampling_session.cpp src/sampling_export.cpp src/sampling_spr.cpp src/spr_merge.cpp src/fitch.cpp src/fitch_batch.cpp src/working_fitch.cpp src/working_fitch_batch.cpp src/retained_spr.cpp src/scored_spr.cpp src/scored_spr_batch.cpp src/scored_spr_session.cpp src/anchored.cpp src/anchored_batch.cpp src/anchored_session.cpp)
+target_sources(ogi_phylo PRIVATE src/working_fitch_sparse.cpp src/working_fitch_sparse_query.cpp)
 target_sources(ogi_phylo PRIVATE src/save_newick.cpp)
 target_sources(ogi_phylo PRIVATE src/native_clade_repair.cpp)
 target_sources(ogi_phylo PRIVATE src/diverse_sampling.cpp)

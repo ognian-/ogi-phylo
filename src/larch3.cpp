@@ -6562,6 +6562,21 @@ bool spr_checkpoint_response(FILE* output,const char* name,const resident_spr_ch
     {"retained_cache_write_cells",maintenance.support_cache_write_cells},
     {"retained_cache_evicted_rows",maintenance.support_cache_evicted_rows},
     {"support_cache_rows_requested",r.operation.support_cache_rows},
+    {"trial_scoring",uint64_t(r.operation.trial_scoring)},
+    {"sparse_prepared",s.index.sparse_prepared},{"query_cancelled",s.index.query_cancelled},
+    {"baseline_mask_bytes",s.index.baseline_mask_bytes},{"sparse_records",s.index.sparse_records},{"sparse_bytes",s.index.sparse_bytes},
+    {"baseline_topology_ns",s.index.baseline_topology_ns},{"baseline_discovery_ns",s.index.baseline_discovery_ns},
+    {"baseline_dp_lane_ns",s.index.baseline_dp_lane_ns},{"ancestor_visits",s.index.ancestor_visits},{"topology_edge_visits",s.index.topology_edge_visits},
+    {"sparse_capture_cells",s.index.sparse_capture_cells},{"sparse_capture_ns",s.index.sparse_capture_ns},
+    {"sparse_seed_sites",s.index.sparse_seed_sites},{"sparse_row_sites",s.index.sparse_row_sites},
+    {"sparse_changed_masks",s.index.sparse_changed_masks},{"sparse_unchanged_masks",s.index.sparse_unchanged_masks},
+    {"sparse_support_lookups",s.index.sparse_support_lookups},{"sparse_default_lookups",s.index.sparse_default_lookups},
+    {"sparse_edge_deltas",s.index.sparse_edge_deltas},{"sparse_queue_pops",s.index.sparse_queue_pops},
+    {"retained_initial_sparse_records",initial.sparse_records},{"retained_initial_sparse_bytes",initial.sparse_bytes},
+    {"retained_sparse_rows_replaced",maintenance.sparse_rows_replaced},{"retained_sparse_records_written",maintenance.sparse_records_written},
+    {"retained_sparse_seed_sites",t.sparse_queries.sparse_seed_sites},{"retained_sparse_row_sites",t.sparse_queries.sparse_row_sites},
+    {"retained_sparse_changed_masks",t.sparse_queries.sparse_changed_masks},{"retained_sparse_unchanged_masks",t.sparse_queries.sparse_unchanged_masks},
+    {"retained_sparse_edge_deltas",t.sparse_queries.sparse_edge_deltas},{"retained_sparse_queue_pops",t.sparse_queries.sparse_queue_pops},
     {"support_cache_rows",s.index.support_cache_rows},{"support_cache_bytes",s.index.support_cache_bytes},
     {"support_cache_build_cells",s.index.support_cache_build_cells},{"support_cache_query_cells",s.index.support_cache_query_cells},
     {"support_cache_delta_cells",s.index.support_cache_delta_cells},{"support_cache_copy_bytes",r.support_cache_copy_bytes},
@@ -6579,6 +6594,9 @@ bool spr_checkpoint_response(FILE* output,const char* name,const resident_spr_ch
     {"best_score",c.best.score},{"best_ua_score",c.best.ua_score},{"scan_complete",s.complete},{"scan_incomplete",s.incomplete},
     {"invalid_pairs",s.invalid_pairs},{"profitable_pairs",s.profitable_pairs},{"ties",s.ties},{"worse",s.worse},
     {"query_count",s.query_count},{"attempted_packets",p.attempted_packets},{"last_begin",p.last_begin},{"last_end",p.last_end},
+    {"baseline_ns",s.baseline_ns},{"enumeration_ns",r.scan.enumeration_ns},{"scan_ns",s.scan_ns},{"rank_ns",s.rank_ns},
+    {"query_ns",s.query_ns},{"retained_promotion_ns",t.cohort.promotion_ns},
+    {"projection_ns",r.projection.total_ns},{"assignment_ns",r.assignment.total_ns},{"verification_ns",r.verification.total_ns},
     {"enumeration_complete",p.enumeration_complete},{"source_policy",uint64_t(r.scan.source_policy)},
     {"assigned_score",r.assignment.score},{"assigned_ua_score",r.assignment.ua_score},
     {"verified_score",r.verification.score},{"verified_ua_score",r.verification.ua_score},
@@ -10944,6 +10962,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           numbers[grouped?5:4],numbers[grouped?6:5],grouped?numbers[4]:1};
         if(!workspace.spr_checkpoint(names[0],source_handle,operation,handle,report,err)){
           if(report.published)++impl_->committed;
+          // Paid preparation/query/packet prefixes remain observable on a
+          // normal cancellation or resource refusal; no winner is fabricated.
+          if(output&&report.attempted){(void)spr_checkpoint_response(output,names[0],report);(void)fflush(output);}
           return failed();
         }
         ++impl_->committed;

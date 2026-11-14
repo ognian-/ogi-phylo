@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/working_fitch.hpp>
+#include "working_fitch_sparse_internal.hpp"
 
 namespace ogi_phylo::working_fitch_detail {
 // Lexical input only; prepare maps and copies selected runtime node IDs.
@@ -16,6 +17,8 @@ class scan_index {
   buffer<int32_t> sites_;
   buffer<uint8_t> masks_;
   buffer<uint64_t> support_rows_,support_cache_;
+  sparse_support sparse_;
+  uint64_t sparse_payload_{},sparse_records_{}; // diagnostic cache, refreshed only at owned publication
   uint8_t support_planes_[fitch_support_cache_capacity]{};
   uint64_t score_{}, ua_score_{};
   bool ready_{};
@@ -26,22 +29,36 @@ class scan_index {
   uint64_t preparation_started_{};
   const uint64_t growth_rows_{};
   void observe_preparation(working_fitch_index_metrics&) const noexcept;
+  bool initialize_sparse(working_fitch_index_metrics&,error&) noexcept;
+  void refresh_sparse_metrics() noexcept;
   bool prepare_common(const working_tree&,const fitch_options&,working_fitch_leaf_access,
-                      working_fitch_index_metrics&,error&,const support_row_plan*,bool) noexcept;
+                      working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token) noexcept;
   struct support_patch {uint64_t child{};uint8_t mode{};}; // remove/add/change
+  struct sparse_delta {uint64_t next{spr_no_id};uint8_t old_mask{},new_mask{};};
   struct query_scratch {
     buffer<uint8_t> marked,cells,old_patch_masks;
     buffer<uint64_t> pending,touched,queue,support,row_costs;
     buffer<support_patch> patches;
+    buffer<uint8_t> sparse_state;
+    buffer<uint64_t> sparse_heap,sparse_visited,sparse_heads;
+    buffer<sparse_cell> sparse_values;
+    buffer<sparse_delta> sparse_deltas;
+    buffer<sparse_entry> sparse_updates;
     query_scratch() noexcept=default;
     explicit query_scratch(memory_budget& memory) noexcept : marked{memory,true},cells{memory,true},old_patch_masks{memory,true},
-      pending{memory,true},touched{memory,true},queue{memory,true},support{memory,true},row_costs{memory,true},patches{memory,true} {}
+      pending{memory,true},touched{memory,true},queue{memory,true},support{memory,true},row_costs{memory,true},patches{memory,true},
+      sparse_state{memory,true},sparse_heap{memory,true},sparse_visited{memory,true},sparse_heads{memory,true},
+      sparse_values{memory,true},sparse_deltas{memory,true},sparse_updates{memory,true} {}
     uint64_t payload_bytes() const noexcept;
   };
   bool evaluate(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
                 bool include_cache,working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,
                 scan_index* promotion=nullptr,working_fitch_index_promotion_metrics* = nullptr,
-                query_scratch* = nullptr) const noexcept;
+                query_scratch* = nullptr,uint64_t expected_score=spr_no_id,uint64_t expected_ua=spr_no_id,
+                ogi::stop_token={}) const noexcept;
+  bool evaluate_sparse(const working_tree&,const spr_result&,memory_budget&,working_fitch_index_metrics&,
+      uint64_t&,uint64_t&,error&,scan_index*,working_fitch_index_promotion_metrics*,query_scratch&,
+      uint64_t expected_score,uint64_t expected_ua,ogi::stop_token) const noexcept;
  public:
   // Coordinator constructs one layout; joined workers write disjoint global
   // site ranges. Each lane exclusively owns its SCORE scratch and cost sums.
@@ -52,6 +69,7 @@ class scan_index {
     buffer<uint64_t> costs{};
     working_fitch_metrics work{};
     working_fitch_index_metrics index{};
+    buffer<sparse_entry> sparse_entries{};
     error problem{};
     bool completed{};
   };
@@ -78,24 +96,24 @@ class scan_index {
     // WORK/index borrow across coordinator promotion or exact rebinding.
     void retire_binding() noexcept { index_=nullptr;tree_=nullptr; }
     bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
-                     working_fitch_index_metrics&,uint64_t&,uint64_t&,error&) const noexcept;
+                     working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,ogi::stop_token={}) const noexcept;
   };
   explicit scan_index(memory_budget& memory,uint64_t growth_rows=0) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
-    sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},growth_rows_{growth_rows} {}
+    sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},sparse_{memory},growth_rows_{growth_rows} {}
   scan_index(const scan_index&)=delete;
   scan_index& operator=(const scan_index&)=delete;
   bool prepare(const working_tree&,const fitch_options&,working_fitch_leaf_access,
-               working_fitch_index_metrics&,error&,const support_row_plan* =nullptr) noexcept;
+               working_fitch_index_metrics&,error&,const support_row_plan* =nullptr,ogi::stop_token={}) noexcept;
   bool prepare_begin(const working_tree&,const fitch_options&,working_fitch_leaf_access,
-                     working_fitch_index_metrics&,error&,const support_row_plan* =nullptr) noexcept;
+                     working_fitch_index_metrics&,error&,const support_row_plan* =nullptr,ogi::stop_token={}) noexcept;
   uint64_t preparation_sites() const noexcept {return preparing_?sites_.size():0;}
   bool prepare_range(preparation_lane&,error&,ogi::stop_token={}) noexcept;
   // Workers have joined before this call. Their private cost buffers retire
   // here on success; failures leave the shared index unbindable.
-  bool prepare_finish(preparation_lane*,size_t,working_fitch_index_metrics&,error&) noexcept;
+  bool prepare_finish(preparation_lane*,size_t,working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   bool baseline(const working_tree&,const fitch_options&,working_fitch_leaf_access,
-                working_fitch_index_metrics&,error&) noexcept;
+                working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   bool prepared() const noexcept { return ready_; }
   // Requires the owning lane0's actual pending replay, after every query lane
   // has retired. Scratch-role rejection is staged; after replay admission,
@@ -104,13 +122,14 @@ class scan_index {
   // No full matrix recovery copy is retained.
   bool promote_trial(const working_tree&,const spr_result&,const fitch_options&,uint64_t expected_score,
                      uint64_t expected_ua,working_fitch_index_promotion_metrics&,error&,
-                     query_lane* retired=nullptr) noexcept;
+                     query_lane* retired=nullptr,ogi::stop_token={}) noexcept;
   bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
-                   working_fitch_index_metrics&,uint64_t& score,uint64_t& ua,error&) const noexcept;
+                   working_fitch_index_metrics&,uint64_t& score,uint64_t& ua,error&,ogi::stop_token={}) const noexcept;
   bool bind_lane(const working_tree&,memory_budget& scratch,query_lane&,error&) const noexcept;
   uint64_t retained_payload_bytes() const noexcept;
   uint64_t baseline_score() const noexcept { return score_; }
   uint64_t baseline_ua_score() const noexcept { return ua_score_; }
   void release() noexcept;
 };
+bool accumulate_sparse_metrics(working_fitch_index_metrics&,const working_fitch_index_metrics&,error&) noexcept;
 }

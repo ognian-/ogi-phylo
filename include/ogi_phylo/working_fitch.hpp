@@ -20,6 +20,8 @@ struct working_fitch_index_metrics {
   // Private query scratch ONLY; excludes the retained shared index.
   uint64_t query_workspace_bytes{};
   uint64_t prepare_ns{}, query_ns{};
+  uint64_t baseline_topology_ns{},baseline_discovery_ns{},baseline_dp_lane_ns{};
+  uint64_t ancestor_visits{},topology_edge_visits{};
   // Actual query scratch allocations and dense marked/dependency entries
   // initialized once per binding. Sparse reset counts both entries for every
   // touched row, including suppressed inactive rows and the virtual graft.
@@ -36,6 +38,16 @@ struct working_fitch_index_metrics {
   bool support_cache_request_planned{};
   uint64_t support_cache_plan_pairs{},support_cache_plan_entries{},support_cache_plan_ancestor_visits{};
   uint64_t support_cache_plan_bytes{},support_cache_plan_weight{},support_cache_plan_ns{};
+  // Sparse ordinary SPR uses native active-site indices, not RS class IDs.
+  // Records include hidden support deviations even with reference output and
+  // zero local cost. Local costs are node increments; their sum is TOTAL.
+  bool sparse_prepared{},query_cancelled{};
+  uint64_t baseline_mask_bytes{}; // temporary build plane; sparse retires it
+  // Capture cells count each successfully processed node/site, including
+  // skipped defaults and a completed prefix before a later allocation refusal.
+  uint64_t sparse_records{},sparse_bytes{},sparse_capture_cells{},sparse_capture_ns{};
+  uint64_t sparse_seed_sites{},sparse_row_sites{},sparse_changed_masks{},sparse_unchanged_masks{};
+  uint64_t sparse_support_lookups{},sparse_default_lookups{},sparse_edge_deltas{},sparse_queue_pops{};
 };
 // Coordinator-only maintenance, separate from candidate queries. Mask bytes
 // count only dirty writes; parent_writes counts changed values, not all rows.
@@ -45,6 +57,7 @@ struct working_fitch_index_promotion_metrics {
   // Coordinator-only snapshots and adjusted support writes. Eviction drops
   // metadata ownership; fixed plane capacity remains until index release.
   uint64_t support_cache_old_mask_bytes{},support_cache_write_cells{},support_cache_evicted_rows{};
+  uint64_t sparse_rows_replaced{},sparse_records_written{};
 };
 
 

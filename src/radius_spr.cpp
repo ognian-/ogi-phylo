@@ -89,7 +89,7 @@ struct observation {
 bool query(radius_spr_job& job, uint64_t& score, uint64_t& ua,
            working_fitch_detail::scan_index* index = nullptr,
            const spr_result* move = nullptr,
-           const working_fitch_detail::scan_index::query_lane* lane = nullptr) noexcept {
+           const working_fitch_detail::scan_index::query_lane* lane = nullptr,ogi::stop_token cancellation={}) noexcept {
   if (job.working->live_node_count() > job.options.max_nodes ||
       job.working->live_edge_count() > job.options.max_edges)
     return fail(job.problem, errc::resource_limit, job.id, "radius SPR candidate exceeds query graph bounds");
@@ -97,10 +97,10 @@ bool query(radius_spr_job& job, uint64_t& score, uint64_t& ua,
   ++job.report.query_count;
   if (lane && move)
     return lane->score_trial(*job.working, *move, job.algorithm,
-                             job.report.index, score, ua, job.problem);
+                             job.report.index, score, ua, job.problem,cancellation);
   if (index && move)
     return index->score_trial(*job.working, *move, job.algorithm,
-                              job.report.index, score, ua, job.problem);
+                              job.report.index, score, ua, job.problem,cancellation);
   working_fitch_metrics result{};
   const bool okay = score_working_tree(*job.working, *job.memory, job.algorithm,
                                        job.leaf_access, result, job.problem);
@@ -325,8 +325,9 @@ bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t inde
   bool scored{};
   {
     phase_timer timed{record.score_ns};
-    scored = query(job, record.score, record.ua_score, baseline, &move, lane);
+    scored = query(job, record.score, record.ua_score, baseline, &move, lane,stop);
   }
+  if(!scored&&stop.stop_requested())(void)stopped();
   record.scored = scored;
   const bool resolved = rollback(token, &record);
   if (!scored || !resolved) {
@@ -377,7 +378,10 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
       if (baseline) {
         phase_timer timed{report.query_ns};
         ++report.query_count;
-        if (!scoring_index.prepare(working, job.algorithm, job.leaf_access, report.index, job.problem)) return false;
+        if (!scoring_index.prepare(working, job.algorithm, job.leaf_access, report.index, job.problem,nullptr,stop)) {
+          if(stop.stop_requested())(void)stopped();
+          return false;
+        }
         report.baseline_score = scoring_index.baseline_score();
         report.baseline_ua_score = scoring_index.baseline_ua_score();
       } else if (!query(job, report.baseline_score, report.baseline_ua_score)) return false;
@@ -451,9 +455,9 @@ bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop
   if (index) {
     phase_timer queried{job.report.query_ns};
     ++job.report.query_count;
-    const bool prepared=plan?index->prepare(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem,plan):
-      index->baseline(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem);
-    if(!prepared)return false;
+    const bool prepared=plan?index->prepare(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem,plan,stop):
+      index->baseline(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem,stop);
+    if(!prepared){job.report.cancelled|=stop.stop_requested();return false;}
     job.report.baseline_score = index->baseline_score();
     job.report.baseline_ua_score = index->baseline_ua_score();
   } else if (!query(job,job.report.baseline_score,job.report.baseline_ua_score)) return false;

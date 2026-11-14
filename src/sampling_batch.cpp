@@ -2366,6 +2366,15 @@ void cache_preparation_metrics(working_fitch_index_metrics& a,const working_fitc
   a.support_cache_plan_ns=add(a.support_cache_plan_ns,b.support_cache_plan_ns);
   a.baseline_node_site_cells=add(a.baseline_node_site_cells,b.baseline_node_site_cells);
   a.baseline_edge_site_cells=add(a.baseline_edge_site_cells,b.baseline_edge_site_cells);a.prepare_ns=add(a.prepare_ns,b.prepare_ns);
+  // These counters are bounded actual preparation work; overflow saturation is
+  // diagnostic here, matching the existing cache-preparation accumulation.
+  a.sparse_prepared|=b.sparse_prepared;maximum(a.baseline_mask_bytes,b.baseline_mask_bytes);
+  maximum(a.sparse_records,b.sparse_records);maximum(a.sparse_bytes,b.sparse_bytes);
+  a.sparse_capture_cells=add(a.sparse_capture_cells,b.sparse_capture_cells);
+  a.sparse_capture_ns=add(a.sparse_capture_ns,b.sparse_capture_ns);
+  a.baseline_topology_ns=add(a.baseline_topology_ns,b.baseline_topology_ns);
+  a.baseline_discovery_ns=add(a.baseline_discovery_ns,b.baseline_discovery_ns);
+  a.baseline_dp_lane_ns=add(a.baseline_dp_lane_ns,b.baseline_dp_lane_ns);
 }
 bool plan_support_rows(const working_tree& tree,uint64_t radius,uint64_t limit,uint64_t requested,
     memory_budget& memory,ogi::stop_token stop,uint64_t* ids,working_fitch_detail::support_row_plan& plan,
@@ -2450,7 +2459,7 @@ bool plan_support_rows(const working_tree& tree,uint64_t radius,uint64_t limit,u
 bool prepare_packet_index(sampling_executor_impl& state,radius_spr_parallel_job& job,
     working_fitch_detail::scan_index& index,const working_fitch_detail::support_row_plan* plan,
     working_fitch_index_metrics& observed,error& err) noexcept {
-  if(!index.prepare_begin(*job.lanes[0].working,job.algorithm,job.leaf_access,observed,err,plan))return false;
+  if(!index.prepare_begin(*job.lanes[0].working,job.algorithm,job.leaf_access,observed,err,plan,state.options.cancellation))return false;
   using preparation_lane=working_fitch_detail::scan_index::preparation_lane;
   preparation_lane lanes[64]{};const auto sites=index.preparation_sites();
   const size_t active=sites?(sites<job.lane_count?size_t(sites):job.lane_count):1;
@@ -2482,7 +2491,7 @@ bool prepare_packet_index(sampling_executor_impl& state,radius_spr_parallel_job&
     }
     while(state.pool->drain_destroy(state.capacity)){}
   }
-  const bool complete=index.prepare_finish(lanes,active,observed,err);
+  const bool complete=index.prepare_finish(lanes,active,observed,err,state.options.cancellation);
   if(admission_problem.code!=errc::none){index.release();err=admission_problem;return false;}
   if(!complete){index.release();return false;}
   if(state.options.cancellation.stop_requested()){
@@ -2586,7 +2595,7 @@ class packet_execution {
     // Retained lanes fork the same runtime IDs before this first preview.
     // Later steps keep their selected rows and promoted counts, not a new plan.
     const bool retained_plan=retained_&&borrowed_index_&&!shared_index.prepared();
-    const bool request_plan=(prefix_plan||retained_plan)&&indexed&&job.algorithm.support_cache_rows&&
+    const bool request_plan=(prefix_plan||retained_plan)&&indexed&&job.algorithm.trial_scoring==fitch_trial_scoring::dense_control&&job.algorithm.support_cache_rows&&
       job.source_policy==radius_spr_source_policy::all_nodes;
     const auto observe_plan=[&]() noexcept {
       scan.index.support_cache_request_planned=planning.support_cache_request_planned;
@@ -2911,7 +2920,8 @@ bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& para
      parallel.leaf_access!=walk.leaf_access||parallel.max_moves!=1||parallel.mode!=radius_spr_collect_mode::ranked||
      parallel.algorithm.tile_sites!=walk.algorithm.tile_sites||parallel.algorithm.max_active_sites!=walk.algorithm.max_active_sites||
      parallel.algorithm.max_node_site_work!=walk.algorithm.max_node_site_work||parallel.algorithm.genome_access!=walk.algorithm.genome_access||
-     parallel.algorithm.emission!=walk.algorithm.emission||parallel.algorithm.max_journal_entries!=walk.algorithm.max_journal_entries)
+     parallel.algorithm.emission!=walk.algorithm.emission||parallel.algorithm.max_journal_entries!=walk.algorithm.max_journal_entries||
+     parallel.algorithm.trial_scoring!=walk.algorithm.trial_scoring)
     return fail(err,errc::invalid_graph,walk.id,current?
       "parallel WALK needs matching complete CURRENT scans":"parallel WALK needs one matching complete CURRENT scan");
   if(retained){uint64_t slots{},nodes{},edges{},tail{};
@@ -3128,7 +3138,7 @@ bool promote_walk_cohort(radius_spr_parallel_job& parallel,const spr_result& pri
       fail(err,errc::invalid_graph,i,"retained WALK cohort replay differs from MAIN");return failed();}
     if(!i&&index){
       ++metrics.cache_promotion_attempts;
-      if(!index->promote_trial(work,move,parallel.algorithm,expected_score,expected_ua,metrics.cache_maintenance,err,scratch)){
+      if(!index->promote_trial(work,move,parallel.algorithm,expected_score,expected_ua,metrics.cache_maintenance,err,scratch,stop)){
         const auto original=err;error unused{};(void)work.rollback_scratch_trial(token,unused);err=original;return failed();}
     }
     if(!work.commit_trial(token,err)){const auto original=err;error unused{};
@@ -3263,6 +3273,7 @@ bool retained_prefix(sampling_executor_impl& state,working_tree& main,radius_spr
     report.ties=add(report.ties,scan.ties);report.worse=add(report.worse,scan.worse);
     report.index_node_site_cells=add(report.index_node_site_cells,scan.index.node_site_cells);
     report.index_edge_site_cells=add(report.index_edge_site_cells,scan.index.edge_site_cells);
+    if(!working_fitch_detail::accumulate_sparse_metrics(report.sparse_queries,scan.index,err))return failed();
     report.support_cache_query_cells=add(report.support_cache_query_cells,scan.index.support_cache_query_cells);
     report.support_cache_delta_cells=add(report.support_cache_delta_cells,scan.index.support_cache_delta_cells);
     report.attempted_packets=add(report.attempted_packets,packet.packets.attempted_packets);

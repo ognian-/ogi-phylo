@@ -1253,6 +1253,9 @@ struct spr_checkpoint_options {
   // Typed opt-in only: >1 keeps a strict prefix cohort for bounded commits.
   // Requires indexed scoring; a soft budget covers the whole retained call.
   uint64_t max_commits{1};
+  // Process-local indexed query policy, captured in the returned operation.
+  // Authored commands use sparse; dense_control is a native qualification lane.
+  fitch_trial_scoring trial_scoring{fitch_trial_scoring::sparse};
 };
 struct resident_spr_checkpoint_report {
   object_handle source{},result{};

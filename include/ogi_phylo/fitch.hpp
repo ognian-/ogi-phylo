@@ -10,6 +10,9 @@ namespace fitch_generate_detail { struct prepared; }
 
 enum class fitch_genome_access { point, stream, stream_events, stream_bulk };
 enum class fitch_emission { two_pass, transition_journal };
+// Ordinary indexed SPR only. Sparse propagates exact changed-coordinate
+// support/messages; dense_control retains the independent all-site query.
+enum class fitch_trial_scoring : uint8_t { sparse, dense_control };
 
 // Concrete unit-cost A/C/G/T, with the existing reference projection. UA is
 // fixed to reference by default, or the explicit initialization boundary;
@@ -48,6 +51,11 @@ struct fitch_options {
   // a checked query-aware row plan; other indices select by degree. This never
   // changes candidates, scoring or tie policy.
   uint64_t support_cache_rows{};
+  // Full Fitch generation/verification is unaffected. The sparse index owns
+  // complete nondefault child supports for every row; the legacy 0..16 dense
+  // support planes above apply only to dense_control. A prepared cohort keeps
+  // this mode across queries and promotions.
+  fitch_trial_scoring trial_scoring{fitch_trial_scoring::sparse};
 };
 struct fitch_projection_metrics {
   // Logical projected cells in every policy; actual point calls exclude UA

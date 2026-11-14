@@ -619,6 +619,19 @@ bool radius_scoring_fields(FILE* output,const char* prefix,
   if(!observed)return true;
   for(size_t i=0;i<count;++i)
     if(fprintf(output," %s%s=%llu",prefix,fields[i].name,static_cast<unsigned long long>(fields[i].value))<0)return false;
+  const number sparse[]{
+    {"index_sparse_prepared",index.sparse_prepared},{"index_query_cancelled",index.query_cancelled},
+    {"index_baseline_mask_bytes",index.baseline_mask_bytes},{"index_sparse_records",index.sparse_records},{"index_sparse_bytes",index.sparse_bytes},
+    {"index_baseline_topology_ns",index.baseline_topology_ns},{"index_baseline_discovery_ns",index.baseline_discovery_ns},
+    {"index_baseline_dp_lane_ns",index.baseline_dp_lane_ns},{"index_ancestor_visits",index.ancestor_visits},
+    {"index_topology_edge_visits",index.topology_edge_visits},
+    {"index_sparse_capture_cells",index.sparse_capture_cells},{"index_sparse_capture_ns",index.sparse_capture_ns},
+    {"index_sparse_seed_sites",index.sparse_seed_sites},{"index_sparse_row_sites",index.sparse_row_sites},
+    {"index_sparse_changed_masks",index.sparse_changed_masks},{"index_sparse_unchanged_masks",index.sparse_unchanged_masks},
+    {"index_sparse_support_lookups",index.sparse_support_lookups},{"index_sparse_default_lookups",index.sparse_default_lookups},
+    {"index_sparse_edge_deltas",index.sparse_edge_deltas},{"index_sparse_queue_pops",index.sparse_queue_pops}};
+  for(const auto& field:sparse)
+    if(fprintf(output," %s%s=%llu",prefix,field.name,static_cast<unsigned long long>(field.value))<0)return false;
   return true;
 }
 }

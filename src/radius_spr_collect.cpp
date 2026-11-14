@@ -704,6 +704,7 @@ bool radius_spr_collect_detail::accumulate_parallel(radius_spr_parallel_job& job
           !checked_add(global.support_cache_delta_cells,local.support_cache_delta_cells,global.support_cache_delta_cells) ||
           !checked_add(global.query_ns,local.query_ns,global.query_ns))
         return fail(err,errc::overflow,job.id,"parallel indexed Fitch query work overflows");
+      if(!working_fitch_detail::accumulate_sparse_metrics(global,local,err))return false;
     }
   }
   return true;

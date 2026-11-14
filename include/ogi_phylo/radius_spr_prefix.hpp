@@ -28,6 +28,9 @@ struct radius_spr_retained_prefix_report {
   // Existing cohort ownership/maintenance observations. No uniform chooser
   // or lookup is run; execution lookup counters and RNG work stay zero.
   radius_spr_walk_retained_packet_metrics cohort{};
+  // Actual sparse query work summed across this call's scans, including a
+  // failed last packet. Preparation and maintenance remain separate in cohort.
+  working_fitch_index_metrics sparse_queries{};
 };
 // The executor's opt-in retained prefix consumer mutates one restored MAIN.
 // packet.scan.logical_work must be &MAIN and source its original frozen owner.

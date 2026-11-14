@@ -87,6 +87,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::overflow,0,"SPR checkpoint packet span overflows");
   if(operation.support_cache_rows>fitch_support_cache_capacity)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint ROWS must be 0..16");
+  if(operation.trial_scoring!=fitch_trial_scoring::sparse&&operation.trial_scoring!=fitch_trial_scoring::dense_control)
+    return fail(err,errc::invalid_graph,0,"SPR checkpoint trial scoring mode is invalid");
   if(operation.support_cache_rows&&options_.radius_scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint positive ROWS requires index scoring");
   if((options_.workers!=1&&options_.workers!=4)||!options_.controller_bytes||
@@ -146,7 +148,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     job.algorithm={.tile_sites=options_.tile_sites,.max_active_sites=options_.max_active_sites,
       .max_node_site_work=options_.max_node_site_work,.genome_access=options_.genome_access,
       .emission=options_.emission,.max_journal_entries=options_.max_journal_entries,
-      .support_cache_rows=operation.support_cache_rows};
+      .support_cache_rows=operation.support_cache_rows,.trial_scoring=operation.trial_scoring};
     job.operation={operation.radius,operation.pair_cap,options_.radius_scoring};job.max_moves=1;
     job.lanes=lanes;job.lane_count=options_.workers;job.candidates=candidates.data();
     job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;
@@ -165,12 +167,12 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
        !checked_mul(copy_cells,4*sizeof(uint64_t),report.support_cache_copy_bytes))
       report.support_cache_copy_bytes=__UINT64_MAX__;
     if(operation.max_commits>1)report.support_cache_copy_bytes=report.retained.support_cache_copy_bytes;
-    if(!scanned)return false;
-    report.scanned=operation.max_commits==1||report.retained.attempted_scans!=0;
     report.baseline_score=operation.max_commits>1?report.retained.initial_score:packet.checkpoint.baseline_score;
     report.baseline_ua_score=operation.max_commits>1?report.retained.initial_ua_score:packet.checkpoint.baseline_ua_score;
     report.score=operation.max_commits>1?report.retained.score:report.baseline_score;
     report.ua_score=operation.max_commits>1?report.retained.ua_score:report.baseline_ua_score;
+    if(!scanned)return false;
+    report.scanned=operation.max_commits==1||report.retained.attempted_scans!=0;
     if(operation.max_commits>1?!report.retained.committed_moves:!packet.checkpoint.available)return true;
     if(options_.cancellation.stop_requested()){
       report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before replay");
