@@ -21,6 +21,31 @@ void cold_history(const rs_local_domain& d,uint64_t seed){rs_local_query_summary
   W377(!m.loci&&!m.moves&&!m.starts&&!m.adoptions&&m.next_rng==seed&&!p.open&&!p.summary.attempts&&!p.summary.work&&!p.work&&!p.starts&&!p.node_class_cells&&!p.edge_class_cells);
   W377(d.inspect_query(q,e)&&!q.attempts&&!q.work&&d.inspect_refinement(old,e)&&!old.attempts&&!old.work);
 }
+void same_trials(const rs_local_trial_accounting& a,const rs_local_trial_accounting& b){
+  W377(a.acquisition_trials==b.acquisition_trials&&a.refinement_candidates==b.refinement_candidates&&
+      a.refinement_seed_evaluations==b.refinement_seed_evaluations&&a.joint_trials==b.joint_trials&&a.joint_ceiling==b.joint_ceiling);
+}
+rs_local_trial_accounting known_cold_trials(const rs_local_domain& owner){
+  rs_local_trial_accounting actual{};rs_locus_trajectory_limits policy{};rs_local_experiment_geometry geometry{};error e{};
+  W377(owner.inspect_trials(actual,e)&&owner.inspect_policy(policy,geometry,e));
+  W377(!actual.acquisition_trials&&!actual.refinement_candidates&&!actual.refinement_seed_evaluations&&!actual.joint_trials&&actual.joint_ceiling&&actual.joint_ceiling<=policy.search.local.max_trials);
+  W377(actual.acquisition_trials==t::inspect(owner).moves);return actual;
+}
+void unknown_trials(const rs_local_domain& owner){
+  const rs_local_trial_accounting sentinel{101,103,107,109,113};auto actual=sentinel;error e{};
+  W377(!owner.inspect_trials(actual,e)&&e.code==errc::unsupported);same_trials(sentinel,actual);
+}
+void cold_checkpoint_accounting(const rs_local_domain_metrics& before,const rs_local_domain_metrics& after,const rs_local_domain_persistence_metrics& report){
+  W377(report.completed&&report.published&&report.work);auto expected=before;
+  expected.allowances.persistence_spent=add(before.allowances.persistence_spent,report.work);canonical(expected,after);
+}
+void restore_large_cold(const char* file,const rs_local_domain_metrics& saved,const rs_local_trial_accounting& trials,uint64_t seed){
+  t::roles roles{};t::io_roles io{};rs_local_domain restored{};uint64_t extra{};error e{};rs_local_domain_persistence_metrics report{};
+  W377(restored.restore(file,roles.budgets(),roles.output(),io.budgets(roles.scratch),io.io,t::persistence(),extra,report,e)&&report.restored&&extra==report.work&&extra);
+  auto expected=saved;expected.allowances.persistence_spent=add(saved.allowances.persistence_spent,extra);canonical(expected,t::inspect(restored));
+  cold_history(restored,seed);same_trials(trials,known_cold_trials(restored));const auto truth=t::verify(restored);W377(truth.total==saved.score&&truth.ua==saved.ua);
+  restored.reset();W377(roles.empty()&&io.empty());
+}
 void inspect_policy(const rs_local_domain& d,const w::layout& l){rs_locus_trajectory_limits p{};rs_local_experiment_geometry geometry{};error e{};W377(d.inspect_policy(p,geometry,e));
   W377(p.experiment==rs_locus_experiment_kind::large&&p.whole.min_leaves==301&&p.whole.max_leaves==1300&&p.search.local.kernel.work.max_work<=w::legacy_ceiling&&
       p.search.local.cut_batch>=1&&p.search.local.cut_batch<=8&&w::e(l,37)==p.search.local.cut_batch&&w::e(l,25)==p.search.local.max_trials);
@@ -92,8 +117,12 @@ void large_roundtrip(const char* directory){
   char cold[1024]{},closed[1024]{},resaved[1024]{},bad[1024]{},blocked[1024]{},fresh[1024]{};
   path(cold,directory,"large-cold-inner2.bin");path(closed,directory,"large-completed-inner3.bin");path(resaved,directory,"large-restored-held-ceilings.bin");path(bad,directory,"large-rejected.bin");path(blocked,directory,"large-open-must-not-exist.bin");path(fresh,directory,"large-new-carried-cold.bin");
   t::fixture f{};f.retire();cold_history(f.owner,41);const auto initial=t::inspect(f.owner);W377(initial.score==17&&initial.ua==3&&initial.allowances.work_limit==1200000000000ULL&&initial.allowances.persistence_limit==1300000000000ULL&&initial.allowances.work_spent>=600000000011ULL&&initial.allowances.persistence_spent>=600000000029ULL);
-  t::io_roles io{};t::save377(f.owner,cold,f.memory,io);w::bytes cold_bytes{};const auto cold_layout=load_layout377(cold,cold_bytes);inspect_policy(f.owner,cold_layout);
-  W377(cold_layout.version==3&&cold_layout.tag==2&&w::e(cold_layout,1)==3&&w::e(cold_layout,36)==2&&w::r(cold_layout,1)==2&&cold_layout.sections[5].size==101*8&&w::matches(cold_layout,t::prepared(f.owner).summary)&&w::h(cold_layout,14)<=t::work);
+  const auto cold_trials=known_cold_trials(f.owner);t::io_roles io{};rs_local_domain_persistence_metrics cold_saved_report{};error cold_error{};
+  W377(f.owner.checkpoint(cold,io.budgets(f.memory.scratch),io.io,t::persistence(),cold_saved_report,cold_error)&&cold_saved_report.completed&&cold_saved_report.published&&io.empty());
+  const auto cold_saved=t::inspect(f.owner);cold_checkpoint_accounting(initial,cold_saved,cold_saved_report);same_trials(cold_trials,known_cold_trials(f.owner));
+  w::bytes cold_bytes{};const auto cold_layout=load_layout377(cold,cold_bytes);inspect_policy(f.owner,cold_layout);
+  W377(cold_layout.version==3&&cold_layout.tag==2&&w::e(cold_layout,1)==3&&w::e(cold_layout,36)==2&&w::r(cold_layout,1)==2&&w::r(cold_layout,2)==1&&!w::r(cold_layout,3)&&cold_layout.sections[5].size==101*8&&w::matches(cold_layout,t::prepared(f.owner).summary)&&w::h(cold_layout,14)<=t::work&&w::h(cold_layout,13)==cold_saved.allowances.persistence_spent);
+  restore_large_cold(cold,cold_saved,cold_trials,41);
   const rs_local_prepared_start current{};const auto b=t::basis(f.owner);rs_local_prepared_metrics m{};error e{};W377(f.owner.begin_prepared_refinement(b,t::port(f.owner,f.part),&current,1,t::limits(),m,e)&&m.open);
   const auto open=t::inspect(f.owner);rs_local_domain_persistence_metrics fence{};W377(!f.owner.checkpoint(blocked,io.budgets(f.memory.scratch),io.io,t::persistence(),fence,e)&&!fence.published&&::access(blocked,F_OK)!=0);canonical(open,t::inspect(f.owner));
   W377(f.owner.discard_prepared_refinement(m,e)&&!m.open&&m.summary.last.discarded);t::run_current(f);const auto done=t::inspect(f.owner);const auto history=t::prepared(f.owner).summary;
@@ -117,25 +146,62 @@ void large_roundtrip(const char* directory){
     // The source owner's wrapper retires here. Its external providers remain
     // alive until the new owner's last retained view has also retired.
     f.owner.reset();const auto independent=t::verify(owner);W377(independent.total==10&&independent.ua==3);
-    t::save377(owner,fresh,roles,fresh_io);w::bytes fresh_bytes{};const auto new_wire=load_layout377(fresh,fresh_bytes);W377(new_wire.tag==2&&w::r(new_wire,1)==2&&!w::r(new_wire,3)&&!w::r(new_wire,102)&&w::e(new_wire,7)==97&&w::e(new_wire,8)==97&&w::h(new_wire,10)==w::large_ceiling&&w::h(new_wire,12)==w::large_ceiling);
+    const auto fresh_trials=known_cold_trials(owner);rs_local_domain_persistence_metrics fresh_checkpoint{};
+    W377(owner.checkpoint(fresh,fresh_io.budgets(roles.scratch),fresh_io.io,t::persistence(),fresh_checkpoint,e)&&fresh_checkpoint.completed&&fresh_checkpoint.published&&fresh_io.empty());
+    const auto fresh_saved=t::inspect(owner);cold_checkpoint_accounting(new_state,fresh_saved,fresh_checkpoint);same_trials(fresh_trials,known_cold_trials(owner));
+    w::bytes fresh_bytes{};const auto new_wire=load_layout377(fresh,fresh_bytes);W377(new_wire.version==3&&new_wire.tag==2&&w::r(new_wire,1)==2&&w::r(new_wire,2)==1&&!w::r(new_wire,3)&&!w::r(new_wire,102)&&new_wire.sections[5].size==101*8&&w::e(new_wire,7)==97&&w::e(new_wire,8)==97&&w::h(new_wire,10)==w::large_ceiling&&w::h(new_wire,12)==w::large_ceiling&&w::h(new_wire,13)==fresh_saved.allowances.persistence_spent);
+    restore_large_cold(fresh,fresh_saved,fresh_trials,97);
     rs_local_prepared_metrics new_session{};W377(owner.begin_prepared_refinement(t::basis(owner),t::port(owner,f.part),&current,1,t::limits(),new_session,e)&&new_session.open&&!new_session.seed_evaluations&&!new_session.candidates_scored);W377(owner.discard_prepared_refinement(new_session,e)&&new_session.summary.attempts==1&&new_session.summary.discards==1);
     owner.reset();W377(roles.empty()&&fresh_io.empty()&&f.memory.empty());w::old::release(fresh_bytes);}
   zero_policy_readonly(directory,bytes,l,saved,history,f.part);malformed(bad,bytes,l);refused_fork(closed,l);w::old::release(again);w::old::release(bytes);w::old::release(cold_bytes);W377(io.empty()&&::unlink(cold)==0&&::unlink(closed)==0&&::unlink(resaved)==0&&::unlink(fresh)==0);
+}
+// Independently frame the public OLD outer2 representation of this exact
+// canonical cold state. This is a constructed compatibility control, never a
+// historical producer image. No scientific/profile/allowance cell is retagged.
+// Removing an actually nonempty refinement/prepared history is forbidden.
+void constructed_outer2(const w::bytes& original,const w::layout& l,w::bytes& out){
+  W377(l.valid&&l.version==3&&l.tag==1&&l.header_cells==48&&l.section_count==6&&l.refinement_cells==101&&
+      w::r(l,1)==2&&w::r(l,2)==1&&!w::r(l,3)&&w::old::zero(l.refinement+3,98)&&l.sections[5].size==101*8);
+  const auto rich=l.sections[5].size;W377(original.count>=8+rich+24);out.count=original.count-8-rich;
+  out.data=static_cast<uint8_t*>(::malloc(out.count));W377(out.data);::memcpy(out.data,"L3LOCA2\0",8);
+  unsigned next{};for(unsigned old=0;old<48;++old)if(old!=36){auto value=l.header[old];if(old==0)value=2;if(old==2)value=5;W377(w::old::set(out,8+8*next++,value));}W377(next==47);
+  const auto count=l.sections[5].offset-l.sections[0].offset;::memcpy(out.data+8+47*8,original.data+l.sections[0].offset,count);
+  W377(w::seal(out));const auto framed=w::parse(out,1,4,4);
+  W377(framed.valid&&framed.version==2&&framed.tag==l.tag&&framed.section_count==5&&w::e(framed,1)==w::e(l,1));
+  for(unsigned section=0;section<5;++section)W377(framed.sections[section].size==l.sections[section].size&&
+      !::memcmp(out.data+framed.sections[section].offset,original.data+l.sections[section].offset,l.sections[section].size));
 }
 void constructed_outer1(const w::bytes& original,const w::layout& l,w::bytes& out){W377(l.version==2&&l.section_count==5);const auto query=l.sections[4].size;out.count=original.count-8-query;out.data=static_cast<uint8_t*>(::malloc(out.count));W377(out.data);::memcpy(out.data,"L3LOCA1\0",8);
   for(unsigned old=0,next=0;old<47;++old)if(old!=35){auto value=l.header[old];if(old==0)value=1;if(old==2)value=4;W377(w::old::set(out,8+8*next++,value));}
   const auto count=l.sections[4].offset-l.sections[0].offset;::memcpy(out.data+8+46*8,original.data+l.sections[0].offset,count);W377(w::seal(out)&&w::parse(out,1,4,4).valid);
 }
 void legacy_tags(const char* directory){
-  char original[1024]{},old[1024]{},restored[1024]{},completed[1024]{},bad[1024]{};path(original,directory,"legacy-tag1-outer2.bin");path(old,directory,"CONSTRUCTED-legacy-tag1-outer1.bin");path(restored,directory,"legacy-import-resaved-outer2.bin");path(completed,directory,"legacy-tag1-outer3.bin");path(bad,directory,"legacy-cross-tag-rejected.bin");
-  legacy::fixture f{};f.retire();legacy::io_roles io{};legacy::checkpoint(f,original,io);w::bytes bytes{};W377(w::old::read(original,bytes));const auto l=w::parse(bytes,1,4,4);W377(l.valid&&l.version==2&&l.tag==1&&w::e(l,1)==1&&w::h(l,10)<=w::legacy_ceiling&&w::h(l,12)<=w::legacy_ceiling);
-  w::bytes v1{};constructed_outer1(bytes,l,v1);W377(w::old::write(old,v1));
-  for(unsigned version=0;version<2;++version){t::roles roles{};t::io_roles load{};rs_local_domain owner{};uint64_t extra{};error e{};rs_local_domain_persistence_metrics m{};W377(owner.restore(version?old:original,roles.budgets(),roles.output(),load.budgets(roles.scratch),load.io,legacy::persistence(),extra,m,e)&&m.restored);
-    const auto truth=legacy::old::verify(*owner.carrier_view(e),f.observations,f.part);W377(truth.total==t::inspect(owner).score&&truth.ua==t::inspect(owner).ua);t::save377(owner,restored,roles,load);w::bytes b{};W377(w::old::read(restored,b));const auto after=w::parse(b,1,4,4);W377(after.valid&&after.version==2&&after.tag==1&&w::e(after,1)==1&&w::h(after,10)==w::h(l,10)&&w::h(after,12)==w::h(l,12));
+  char original[1024]{},old2[1024]{},old[1024]{},restored[1024]{},completed[1024]{},bad[1024]{};
+  path(original,directory,"legacy-known-cold-outer3.bin");path(old2,directory,"CONSTRUCTED-legacy-tag1-outer2.bin");path(old,directory,"CONSTRUCTED-legacy-tag1-outer1.bin");path(restored,directory,"legacy-import-resaved.bin");path(completed,directory,"legacy-tag1-prepared-outer3.bin");path(bad,directory,"legacy-cross-tag-rejected.bin");
+  legacy::fixture f{};f.retire();cold_history(f.owner,83);const auto before=t::inspect(f.owner);const auto cold_trials=known_cold_trials(f.owner);legacy::io_roles io{};rs_local_domain_persistence_metrics cold_saved_report{};error cold_error{};
+  W377(f.owner.checkpoint(original,io.budgets(f.memory.scratch),io.io,legacy::persistence(),cold_saved_report,cold_error)&&cold_saved_report.completed&&cold_saved_report.published&&io.empty());
+  const auto cold_saved=t::inspect(f.owner);cold_checkpoint_accounting(before,cold_saved,cold_saved_report);same_trials(cold_trials,known_cold_trials(f.owner));
+  w::bytes bytes{};W377(w::old::read(original,bytes));const auto l=w::parse(bytes,1,4,4);
+  W377(l.valid&&l.version==3&&l.tag==1&&w::e(l,1)==1&&w::r(l,1)==2&&w::r(l,2)==1&&!w::r(l,3)&&l.sections[5].size==101*8&&
+      w::h(l,10)<=w::legacy_ceiling&&w::h(l,12)<=w::legacy_ceiling&&w::h(l,11)==cold_saved.allowances.work_spent&&w::h(l,13)==cold_saved.allowances.persistence_spent);
+  w::bytes v2{},v1{};constructed_outer2(bytes,l,v2);const auto old2_layout=w::parse(v2,1,4,4);W377(w::old::write(old2,v2));constructed_outer1(v2,old2_layout,v1);W377(w::old::write(old,v1));
+  const char* inputs[]{original,old2,old};
+  for(unsigned version=0;version<3;++version){const bool known=version==0;t::roles roles{};t::io_roles load{};rs_local_domain owner{};uint64_t extra{};error e{};rs_local_domain_persistence_metrics m{};
+    W377(owner.restore(inputs[version],roles.budgets(),roles.output(),load.budgets(roles.scratch),load.io,legacy::persistence(),extra,m,e)&&m.restored&&extra==m.work&&extra);
+    auto expected=cold_saved;expected.allowances.persistence_spent=add(cold_saved.allowances.persistence_spent,extra);canonical(expected,t::inspect(owner));cold_history(owner,83);
+    if(known)same_trials(cold_trials,known_cold_trials(owner));else unknown_trials(owner);
+    const auto truth=legacy::old::verify(*owner.carrier_view(e),f.observations,f.part);W377(truth.total==t::inspect(owner).score&&truth.ua==t::inspect(owner).ua);
+    const auto imported=t::inspect(owner);rs_local_domain_persistence_metrics resaved_report{};
+    W377(owner.checkpoint(restored,load.budgets(roles.scratch),load.io,t::persistence(),resaved_report,e)&&resaved_report.completed&&resaved_report.published&&load.empty());
+    const auto paid=t::inspect(owner);cold_checkpoint_accounting(imported,paid,resaved_report);
+    if(known)same_trials(cold_trials,known_cold_trials(owner));else unknown_trials(owner);
+    w::bytes b{};W377(w::old::read(restored,b));const auto after=w::parse(b,1,4,4);
+    W377(after.valid&&after.version==(known?3:2)&&after.tag==1&&w::e(after,1)==1&&w::h(after,10)==w::h(l,10)&&w::h(after,12)==w::h(l,12)&&w::h(after,11)==paid.allowances.work_spent&&w::h(after,13)==paid.allowances.persistence_spent);
+    if(known)W377(w::r(after,1)==2&&w::r(after,2)==1&&!w::r(after,3)&&after.sections[5].size==101*8);
     owner.reset();W377(roles.empty()&&load.empty()&&::unlink(restored)==0);w::old::release(b);}
-  for(unsigned field=0;field<3;++field){w::bytes b{};W377(w::old::clone(bytes,b));W377(w::set_h(b,l,field==0?2:field==1?10:12,field==0?2:w::legacy_ceiling+1));if(field)W377(w::set_e(b,l,field==1?3:5,w::legacy_ceiling+1));W377(w::seal(b)&&!w::parse(b,1,4,4).valid);reject(bad,b);w::old::release(b);}
+  for(unsigned field=0;field<3;++field){w::bytes b{};W377(w::old::clone(v2,b));W377(w::set_h(b,old2_layout,field==0?2:field==1?10:12,field==0?2:w::legacy_ceiling+1));if(field)W377(w::set_e(b,old2_layout,field==1?3:5,w::legacy_ceiling+1));W377(w::seal(b)&&!w::parse(b,1,4,4).valid);reject(bad,b);w::old::release(b);}
   const rs_local_prepared_start current{};legacy::begin(f,&current,1);legacy::discard(f);legacy::checkpoint(f,completed,io);w::bytes b{};W377(w::old::read(completed,b));const auto v3=w::parse(b,1,4,4);W377(v3.valid&&v3.version==3&&v3.tag==1&&w::e(v3,1)==1&&w::r(v3,1)==3);
-  W377(w::set_h(b,v3,2,2)&&w::seal(b)&&!w::parse(b,1,4,4).valid);reject(bad,b);w::old::release(b);w::old::release(v1);w::old::release(bytes);W377(io.empty()&&::unlink(original)==0&&::unlink(old)==0&&::unlink(completed)==0);
+  W377(w::set_h(b,v3,2,2)&&w::seal(b)&&!w::parse(b,1,4,4).valid);reject(bad,b);w::old::release(b);w::old::release(v1);w::old::release(v2);w::old::release(bytes);W377(io.empty()&&::unlink(original)==0&&::unlink(old2)==0&&::unlink(old)==0&&::unlink(completed)==0);
 }
 }
-int main(int argc,char** argv){W377(argc==2);phase="large-kind2-cold-completed-held-cost-roundtrip";large_roundtrip(argv[1]);phase="legacy-tags-unchanged-and-cross-profile-private-refusal";legacy_tags(argv[1]);::printf("App377 ORIGINAL wire PASS refused=%llu exact303tips_nested101 carried_costs_not_history constructed_outer1_not_historical_producer\n",(unsigned long long)refused);}
+int main(int argc,char** argv){W377(argc==2);phase="large-kind2-cold-completed-held-cost-roundtrip";large_roundtrip(argv[1]);phase="legacy-tags-unchanged-and-cross-profile-private-refusal";legacy_tags(argv[1]);::printf("App377 ORIGINAL wire PASS refused=%llu exact303tips_nested101 carried_costs_not_history known0_rich_cold typed_trials constructed_outer1_outer2_not_historical_producer\n",(unsigned long long)refused);}

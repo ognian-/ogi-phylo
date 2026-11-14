@@ -25,15 +25,58 @@ void reject(const char* file,const w::bytes& b){
   W376(!d.restore(file,roles.budgets(),roles.output(),io.budgets(roles.scratch),io.io,t::persistence(),extra,m,e)&&!m.published&&!m.restored);
   error empty{};W376(!d.carrier_view(empty));d.reset();W376(roles.empty()&&io.empty()&&::unlink(file)==0);++mutations;
 }
-void old_outer_default(const char* directory){
-  char original[1024]{},resaved[1024]{};path(original,directory,"unrefined-outer2.bin");path(resaved,directory,"unrefined-outer2-resaved.bin");
-  t::fixture f{};f.retire();t::io_roles io{};save_checkpoint376(f.owner,original,f.memory,io);w::bytes bytes{};W376(w::old::read(original,bytes)&&bytes.count>=32&&!::memcmp(bytes.data,"L3LOCA2\0",8));
-  t::old::roles roles{};t::io_roles load{};rs_local_domain d{};uint64_t extra{};rs_local_domain_persistence_metrics m{};error e{};
-  W376(d.restore(original,roles.budgets(),roles.output(),load.budgets(roles.scratch),load.io,t::persistence(),extra,m,e)&&m.restored);
-  const auto prepared=inspect(d);W376(!prepared.open&&!prepared.summary.attempts&&!prepared.summary.work);
-  truth(d,f);
-  save_checkpoint376(d,resaved,roles,load);w::bytes again{};W376(w::old::read(resaved,again)&&!::memcmp(again.data,"L3LOCA2\0",8));
-  d.reset();W376(roles.empty()&&load.empty());w::old::release(again);w::old::release(bytes);W376(::unlink(original)==0&&::unlink(resaved)==0);
+rs_local_trial_accounting trials(const rs_local_domain& d){rs_local_trial_accounting out{};error e{};W376(d.inspect_trials(out,e));return out;}
+void same_trials(const rs_local_trial_accounting& a,const rs_local_trial_accounting& b){
+  W376(a.acquisition_trials==b.acquisition_trials&&a.refinement_candidates==b.refinement_candidates&&a.refinement_seed_evaluations==b.refinement_seed_evaluations&&a.joint_trials==b.joint_trials&&a.joint_ceiling==b.joint_ceiling);
+}
+void unknown_trials(const rs_local_domain& d){
+  const auto before=t::inspect(d);rs_local_trial_accounting out{101,103,107,109,113};error e{};
+  W376(!d.inspect_trials(out,e)&&e.code==errc::unsupported&&out.acquisition_trials==101&&out.refinement_candidates==103&&out.refinement_seed_evaluations==107&&out.joint_trials==109&&out.joint_ceiling==113);
+  t::old::canonical(before,t::inspect(d),true);
+}
+void cold_checkpoint(rs_local_domain& d,const char* file,t::old::roles& roles,t::io_roles& io){
+  const auto before=t::inspect(d);rs_local_domain_persistence_metrics m{};error e{};
+  W376(d.checkpoint(file,io.budgets(roles.scratch),io.io,t::persistence(),m,e)&&m.completed&&m.published&&m.work&&io.empty());
+  auto expected=before;expected.allowances.persistence_spent=t::add(before.allowances.persistence_spent,m.work);t::old::canonical(expected,t::inspect(d),true);
+}
+// Public value construction, not an old producer artifact: remove the sixth
+// section and its length cell from a checked empty rich image. No scientific,
+// epoch, query, profile, W or P cell is edited. Old formats carry no known bit.
+void constructed_old_outer(const w::bytes& source,const w::layout& l,unsigned version,w::bytes& out){
+  W376(l.valid&&l.version==2&&(version==1||version==2)&&w::at(l,2)==1&&!w::at(l,3));
+  for(unsigned cell=4;cell<=101;++cell)W376(!w::at(l,cell));
+  const unsigned sections=version==2?5:4,header=version==2?47:46;
+  const auto first=l.held.sections[0].offset,last=l.held.sections[sections-1].offset+l.held.sections[sections-1].size;
+  W376(last>=first&&last<=l.held.body_size);out.count=8+8*header+(last-first)+24;out.data=static_cast<uint8_t*>(::malloc(out.count));W376(out.data);
+  ::memcpy(out.data,version==2?"L3LOCA2\0":"L3LOCA1\0",8);
+  unsigned next{};for(unsigned i=0;i<48;++i){if(i==36||(version==1&&i==35))continue;auto value=l.held.header[i];if(i==0)value=version;if(i==2)value=sections;W376(w::old::set(out,8+8*next++,value));}W376(next==header);
+  ::memcpy(out.data+8+8*header,source.data+first,last-first);
+  const auto body=out.count-24;W376(w::old::set(out,body,body)&&w::old::set(out,body+8,w::old::checksum(out.data,body)));::memcpy(out.data+body+16,version==2?"L3LOCE2\0":"L3LOCE1\0",8);
+}
+void old_outer_frame(const w::bytes& b,unsigned version){
+  W376(w::old::bounded(b)&&(version==1||version==2));const unsigned header=version==2?47:46,sections=version==2?5:4;W376(b.count>=8+8*header+24);
+  const auto body=b.count-24;W376(!::memcmp(b.data,version==2?"L3LOCA2\0":"L3LOCA1\0",8)&&!::memcmp(b.data+body+16,version==2?"L3LOCE2\0":"L3LOCE1\0",8));
+  W376(w::old::u64(b,body)==body&&w::old::u64(b,body+8)==w::old::checksum(b.data,body)&&w::old::u64(b,8)==version&&w::old::u64(b,24)==sections);
+  size_t cursor=8+8*header;for(unsigned i=0;i<sections;++i){const auto n=w::old::u64(b,8+8*(31+i));W376(n&&cursor<=body&&n<=body-cursor);cursor+=size_t(n);}W376(cursor==body);
+}
+void cold_known_and_constructed_old_readers(const char* directory){
+  char original[1024]{},resaved[1024]{},legacy[1024]{};path(original,directory,"cold-known-zero-outer3.bin");path(resaved,directory,"cold-resaved.bin");path(legacy,directory,"CONSTRUCTED-cold-old-outer.bin");
+  t::fixture f{};f.retire();const auto known=trials(f.owner);const auto initial=t::inspect(f.owner);
+  W376(!known.acquisition_trials&&!known.refinement_candidates&&!known.refinement_seed_evaluations&&!known.joint_trials&&known.joint_ceiling&&known.joint_ceiling<=t::joint&&!initial.moves);
+  t::io_roles io{};cold_checkpoint(f.owner,original,f.memory,io);same_trials(known,trials(f.owner));const auto saved=t::inspect(f.owner);w::bytes bytes{};W376(w::old::read(original,bytes));const auto rich=w::parse(bytes);
+  W376(rich.valid&&rich.version==2&&w::at(rich,2)==1&&!w::at(rich,3)&&rich.held.sections[5].size==101*8&&w::matches(rich,inspect(f.owner).summary));
+  {t::old::roles roles{};t::io_roles load{};rs_local_domain d{};uint64_t extra{};rs_local_domain_persistence_metrics m{};error e{};
+    W376(d.restore(original,roles.budgets(),roles.output(),load.budgets(roles.scratch),load.io,t::persistence(),extra,m,e)&&m.restored&&extra==m.work&&extra);
+    auto expected=saved;expected.allowances.persistence_spent=t::add(saved.allowances.persistence_spent,extra);t::old::canonical(expected,t::inspect(d),true);same_trials(known,trials(d));truth(d,f);
+    const auto prepared=inspect(d);W376(!prepared.open&&!prepared.summary.attempts&&!prepared.summary.work);cold_checkpoint(d,resaved,roles,load);same_trials(known,trials(d));w::bytes again{};W376(w::old::read(resaved,again));const auto output=w::parse(again);W376(output.valid&&output.version==2&&w::at(output,2)==1&&!w::at(output,3)&&w::matches(output,prepared.summary));
+    d.reset();W376(roles.empty()&&load.empty());w::old::release(again);W376(::unlink(resaved)==0);}
+  for(unsigned version=1;version<=2;++version){w::bytes old{};constructed_old_outer(bytes,rich,version,old);old_outer_frame(old,version);W376(w::old::write(legacy,old));
+    t::old::roles roles{};t::io_roles load{};rs_local_domain d{};uint64_t extra{};rs_local_domain_persistence_metrics m{};error e{};
+    W376(d.restore(legacy,roles.budgets(),roles.output(),load.budgets(roles.scratch),load.io,t::persistence(),extra,m,e)&&m.restored&&extra==m.work&&extra);
+    auto expected=saved;expected.allowances.persistence_spent=t::add(saved.allowances.persistence_spent,extra);t::old::canonical(expected,t::inspect(d),true);unknown_trials(d);truth(d,f);
+    const auto prepared=inspect(d);W376(!prepared.open&&!prepared.summary.attempts&&!prepared.summary.work);cold_checkpoint(d,resaved,roles,load);unknown_trials(d);w::bytes again{};W376(w::old::read(resaved,again));old_outer_frame(again,2);
+    d.reset();W376(roles.empty()&&load.empty());w::old::release(again);w::old::release(old);W376(::unlink(legacy)==0&&::unlink(resaved)==0);}
+  w::old::release(bytes);W376(io.empty()&&::unlink(original)==0);
 }
 void roundtrip_and_corrupt(const char* directory){
   char file[1024]{},bad[1024]{};path(file,directory,"completed-prepared-v3.bin");path(bad,directory,"rejected-prepared-v3.bin");
@@ -107,4 +150,4 @@ void legacy_inner_versions(const char* directory){
   w::old::release(old);w::old::release(bytes);W376(::unlink(modern)==0&&::unlink(legacy)==0);
 }
 }
-int main(int argc,char** argv){W376(argc==2);phase="unchanged-outer-v2-default-writer";old_outer_default(argv[1]);phase="completed-v3-scalar-history-fresh-load-and-corruption";roundtrip_and_corrupt(argv[1]);phase="open-preparation-checkpoint-fence";open_checkpoint_fence(argv[1]);phase="cancelled-v3-failed-boundary";cancelled_history(argv[1]);phase="CONSTRUCTED-old-inner1-and-inner2-preserve-literal-banks";legacy_inner_versions(argv[1]);::printf("App376 ORIGINAL wire PASS mutations=%llu constructed_history_not_executed_trials\n",(unsigned long long)mutations);}
+int main(int argc,char** argv){W376(argc==2);phase="cold-known-zero-rich-and-CONSTRUCTED-old-unknown-readers";cold_known_and_constructed_old_readers(argv[1]);phase="completed-v3-scalar-history-fresh-load-and-corruption";roundtrip_and_corrupt(argv[1]);phase="open-preparation-checkpoint-fence";open_checkpoint_fence(argv[1]);phase="cancelled-v3-failed-boundary";cancelled_history(argv[1]);phase="CONSTRUCTED-old-inner1-and-inner2-preserve-literal-banks";legacy_inner_versions(argv[1]);::printf("App376 ORIGINAL wire PASS mutations=%llu constructed_history_not_executed_trials\n",(unsigned long long)mutations);}
