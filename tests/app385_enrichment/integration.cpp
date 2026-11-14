@@ -28,10 +28,12 @@ void restore_process(const char* archive,const char* expected_file){
  i::choices restored{};i::capture(owner,original,restored);i::same(expected,restored);
  const auto minimum=i::verify_choices(restored,original,&owner);const auto* carrier=owner.carrier_view(e);A385(carrier);
  const auto truth=t::verify(*carrier,original);A385(truth.total==t::inspect(owner).score&&truth.ua==t::inspect(owner).ua&&minimum<=truth.total);
- // A fresh process and wider request cannot refill the saved five-call policy.
+ // A fresh process and wider request cannot refill the actually exhausted
+ // saved policy; paid validation refusals consume their real admitted rounds.
  memory_budget source_memory{64*t::mib};{
   graph matching{};t::graph_for(matching,source_memory,t::snapshot(*carrier),original.input);
   const auto before=t::inspect(owner);const auto history=t::summary(owner);auto wider=t::limits();wider.cumulative.max_rounds=16;
+  A385(history.bound&&history.attempts==i::held_rounds&&history.policy.max_rounds==i::held_rounds);i::enrichment_available(before,history,wider,false);
   rs_local_enrichment_metrics refused{};
   A385(!owner.enrich_ordinary_part(t::basis(owner),matching,restored.ordinal[0],wider,refused,e)&&!refused.attempted&&!refused.published&&!refused.work);
   i::same_domain(before,t::inspect(owner));i::same(history,t::summary(owner));
@@ -71,17 +73,24 @@ void native_owned(const char* executable,const char* directory,bool neutral){
   const auto* carrier=owner.carrier_view(e);A385(carrier);const auto truth=t::verify(*carrier,source.source);A385(truth.total==after_query.score&&truth.ua==after_query.ua);
   if(!neutral){
    const auto before=t::inspect(owner);const auto history=t::summary(owner);const auto before_trials=i::trials(owner);rs_local_enrichment_metrics refused{};
-   A385(!owner.enrich_ordinary_part(t::basis(owner),ordinary,adopted.ordinal[0],i::finite(),refused,e)&&!refused.attempted&&!refused.published&&!refused.work);
-   i::same_domain(before,t::inspect(owner));i::same(history,t::summary(owner));i::same(before_trials,i::trials(owner));
+   const auto limits=i::finite();i::enrichment_available(before,history,limits);
+   A385(!owner.enrich_ordinary_part(t::basis(owner),ordinary,adopted.ordinal[0],limits,refused,e));
+   i::paid_refusal(before,t::inspect(owner),history,t::summary(owner),before_trials,i::trials(owner),refused,limits,adopted.ordinal[0],e,i::stale_ordinary_mismatch);
    i::choices unchanged{};i::capture(owner,source.source,unchanged);i::same(adopted,unchanged);
   }
   // Conversion is explicit test transport, never an implicit enrichment bridge.
   memory_budget fresh_memory{64*t::mib};{
    graph matching{};t::graph_for(matching,fresh_memory,t::snapshot(*carrier),source.source.input);
-   const auto before=t::inspect(owner);const auto old_trials=i::trials(owner);rs_local_enrichment_metrics enriched{};
+   const auto before=t::inspect(owner);const auto before_history=t::summary(owner);const auto old_trials=i::trials(owner);rs_local_enrichment_metrics enriched{};i::enrichment_available(before,before_history,i::finite());
    A385(t::admitted(owner.enrich_ordinary_part(t::basis(owner),matching,adopted.ordinal[0],i::finite(),enriched,e),e,"native fresh matching ordinary"));
-   i::accounting(before,t::inspect(owner),enriched,old_trials,i::trials(owner));A385(enriched.summary.attempts==5);
+   i::accounting(before,t::inspect(owner),enriched,old_trials,i::trials(owner));A385(enriched.summary.attempts==t::add(before_history.attempts,1));
    i::choices refreshed{};i::capture(owner,source.source,refreshed);i::subset(adopted,refreshed);i::verify_choices(refreshed,source.source,&owner);
+   // Finish this same finite history using explicit matching input. These are
+   // real additional calls, rather than synthetic increments or a new policy.
+   while(t::summary(owner).attempts<i::held_rounds){
+    const auto prior=t::inspect(owner);const auto paid=t::summary(owner);const auto prior_J=i::trials(owner);i::choices prior_choices{};i::capture(owner,source.source,prior_choices);i::enrichment_available(prior,paid,i::finite());rs_local_enrichment_metrics extra{};
+    A385(owner.enrich_ordinary_part(t::basis(owner),matching,prior_choices.ordinal[1],i::finite(),extra,e));i::accounting(prior,t::inspect(owner),extra,prior_J,i::trials(owner));A385(extra.summary.attempts==t::add(paid.attempts,1));i::choices next{};i::capture(owner,source.source,next);i::subset(prior_choices,next);i::subset(adopted,next);i::verify_choices(next,source.source,&owner);
+   }A385(t::summary(owner).attempts==i::held_rounds);
   }A385(!fresh_memory.current());
  }
  A385(!ordinary_memory.current());t::retire(source.carrier);
@@ -131,9 +140,9 @@ void workspace_owned(const char* directory,bool neutral){
   i::choices adopted{};i::capture(w,owner,source.source,adopted);i::subset(grown,adopted);i::subset(original,adopted);
   i::verify_choices(adopted,source.source);
   if(!neutral){
-   const auto history=i::summary(w,owner);resident_rs_local_enrichment_report refused{};
-   A385(!w.enrich_rs_local_domain(owner,ordinary,after_query.revision,adopted.ordinal[0],i::finite(),refused,e)&&!refused.enrichment.attempted&&!refused.enrichment.published&&!refused.enrichment.work);
-   i::same_domain(after_query,i::inspect(w,owner));i::same(history,i::summary(w,owner));i::choices unchanged{};i::capture(w,owner,source.source,unchanged);i::same(adopted,unchanged);
+   const auto before=i::inspect(w,owner);const auto history=i::summary(w,owner);const auto prior_J=i::trials(w,owner);const auto limits=i::finite();i::enrichment_available(before,history,limits);resident_rs_local_enrichment_report refused{};
+   A385(!w.enrich_rs_local_domain(owner,ordinary,before.revision,adopted.ordinal[0],limits,refused,e));
+   i::paid_refusal(before,i::inspect(w,owner),history,i::summary(w,owner),prior_J,i::trials(w,owner),refused.enrichment,limits,adopted.ordinal[0],e,i::stale_ordinary_mismatch);i::choices unchanged{};i::capture(w,owner,source.source,unchanged);i::same(adopted,unchanged);
   }
   rs_fold_handle adopted_fold{};resident_rs_local_domain_report materialized{};
   A385(w.finish_rs_local_domain("adopted385",owner,adopted_fold,materialized,e));
@@ -143,8 +152,12 @@ void workspace_owned(const char* directory,bool neutral){
   A385(actual.total==after_query.score&&actual.ua==after_query.ua);
   for(unsigned p=0;p<2;++p)t::find(actual_tree,t::members(source.source.whole,source.source.part_roots[p]));
   fresh_ordinary_file(fresh_file,i::view(w,adopted_fold),source.source);object_handle matching{};A385(w.load("matching385",fresh_file,matching,e));
-  const auto before_fresh=i::inspect(w,owner);const auto old_trials=i::trials(w,owner);resident_rs_local_enrichment_report fresh{};
-  A385(t::admitted(w.enrich_rs_local_domain(owner,matching,before_fresh.revision,adopted.ordinal[0],i::finite(),fresh,e),e,"workspace fresh ordinary"));i::accounting(before_fresh,i::inspect(w,owner),fresh.enrichment,old_trials,i::trials(w,owner));A385(fresh.enrichment.summary.attempts==5);
+  const auto before_fresh=i::inspect(w,owner);const auto before_fresh_history=i::summary(w,owner);const auto old_trials=i::trials(w,owner);resident_rs_local_enrichment_report fresh{};i::enrichment_available(before_fresh,before_fresh_history,i::finite());
+  A385(t::admitted(w.enrich_rs_local_domain(owner,matching,before_fresh.revision,adopted.ordinal[0],i::finite(),fresh,e),e,"workspace fresh ordinary"));i::accounting(before_fresh,i::inspect(w,owner),fresh.enrichment,old_trials,i::trials(w,owner));A385(fresh.enrichment.summary.attempts==t::add(before_fresh_history.attempts,1));
+  while(i::summary(w,owner).attempts<i::held_rounds){
+   const auto prior=i::inspect(w,owner);const auto paid=i::summary(w,owner);const auto prior_J=i::trials(w,owner);i::choices prior_choices{};i::capture(w,owner,source.source,prior_choices);i::enrichment_available(prior,paid,i::finite());resident_rs_local_enrichment_report extra{};
+   A385(w.enrich_rs_local_domain(owner,matching,prior.revision,prior_choices.ordinal[1],i::finite(),extra,e));i::accounting(prior,i::inspect(w,owner),extra.enrichment,prior_J,i::trials(w,owner));A385(extra.enrichment.summary.attempts==t::add(paid.attempts,1));i::choices next{};i::capture(w,owner,source.source,next);i::subset(prior_choices,next);i::subset(adopted,next);i::verify_choices(next,source.source);
+  }A385(i::summary(w,owner).attempts==i::held_rounds);
   A385(w.drop_graph(matching,e)&&w.drop_graph(ordinary,e)&&w.drop_rs_fold(source_fold,e)&&w.drop_rs_fold(adopted_fold,e));
   i::choices final_choices{};i::capture(w,owner,source.source,final_choices);i::subset(adopted,final_choices);i::subset(original,final_choices);
   resident_rs_local_persistence_report checkpoint{};A385(w.checkpoint_rs_local_domain(owner,archive,t::persistence(),checkpoint,e)&&checkpoint.persistence.published);
@@ -154,6 +167,8 @@ void workspace_owned(const char* directory,bool neutral){
   auto expected=saved;expected.allowances.persistence_spent=t::add(expected.allowances.persistence_spent,extra);i::same_domain(expected,i::inspect(w,restored));i::same(saved_history,i::summary(w,restored));i::same(saved_trials,i::trials(w,restored));
   i::choices restored_choices{};i::capture(w,restored,source.source,restored_choices);i::same(final_choices,restored_choices);
   i::verify_choices(restored_choices,source.source);
+  object_handle restored_matching{};A385(w.load("restored_matching385",fresh_file,restored_matching,e));const auto before_limit=i::inspect(w,restored);const auto held=i::summary(w,restored);const auto held_J=i::trials(w,restored);auto wider=i::finite();wider.cumulative.max_rounds=16;i::enrichment_available(before_limit,held,wider,false);resident_rs_local_enrichment_report refused{};
+  A385(held.attempts==i::held_rounds&&held.policy.max_rounds==i::held_rounds&&!w.enrich_rs_local_domain(restored,restored_matching,before_limit.revision,restored_choices.ordinal[0],wider,refused,e)&&!refused.enrichment.attempted&&!refused.enrichment.published&&!refused.enrichment.work);i::same_domain(before_limit,i::inspect(w,restored));i::same(held,i::summary(w,restored));i::same(held_J,i::trials(w,restored));A385(w.drop_graph(restored_matching,e));
   rs_fold_handle final{};A385(w.finish_rs_local_domain("final385",restored,final,materialized,e)&&w.drop_rs_local_domain(restored,e));
   const auto truth=t::verify(i::view(w,final),source.source);A385(truth.total==saved.score&&truth.ua==saved.ua&&w.drop_rs_fold(final,e));
   workspace_snapshot empty{};A385(w.list_objects(empty,e)&&!empty.has_local_domain&&!empty.graph_count&&!empty.fold_count&&!empty.private_owned_bytes&&!empty.private_reserved_bytes);

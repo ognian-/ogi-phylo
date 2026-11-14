@@ -137,5 +137,5 @@ inline void same(const values& a,const values& b){A385(a.count==b.count&&a.words
 inline void path(char(&out)[1024],const char* directory,const char* filename){const auto n=::snprintf(out,sizeof out,"%s/%s",directory,filename);A385(n>0&&size_t(n)<sizeof out);}
 inline void write_native(const char* filename,const literal& source){memory_budget memory{64*mib};{graph g{};graph_for(g,memory,source);native_save_metrics m{};error e{};A385(save_native(g,filename,memory,e,m));}A385(!memory.current());}
 inline rs_chart_persistence_limits persistence(){rs_chart_persistence_limits out{};out.work={work};return out;}
-inline workspace_options options(){workspace_options out{};out.aggregate_bytes=16ULL<<30;out.max_search_nodes=10000;out.max_nodes=10000;out.max_edges=40000;out.max_node_site_work=1000000;return out;}
+inline workspace_options options(){workspace_options out{};out.aggregate_bytes=16ULL<<30;out.controller_bytes=64*mib;out.seed_bytes=64*mib;out.working_bytes=64*mib;out.score_bytes=64*mib;out.merge_bytes=64*mib;out.output_bytes=64*mib;out.merge_preparation_bytes=64*mib;out.merge_donor_bytes=0;out.max_search_nodes=10000;out.max_nodes=10000;out.max_edges=40000;out.max_node_site_work=1000000;return out;}
 }

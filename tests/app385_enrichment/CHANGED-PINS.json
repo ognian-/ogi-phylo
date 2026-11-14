@@ -1,51 +1,69 @@
 {
-  "revision": "App385 Original v3",
+  "revision": "App385 Original v4",
   "status": "immutable_source_only_no_native_execution",
-  "predecessor": "../original-App385-v2",
-  "predecessor_complete_hashes_unchanged_and_verified": true,
+  "predecessor": "../original-App385-v3",
+  "predecessor_complete_hashes_verified_unchanged": true,
   "changed_source_pins": [
     {
       "file": "fixture.hpp",
-      "v2_sha256": "93797ed8be7eac5537612924b696f84a9aff49d9bf043155eea43971404d6138",
-      "v3_sha256": "3596e40c2232749eaaff1be10d93660899e1aa918630ea85ab1347a990c4ef09"
+      "v3_sha256": "3596e40c2232749eaaff1be10d93660899e1aa918630ea85ab1347a990c4ef09",
+      "v4_sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d"
     },
     {
       "file": "resources.cpp",
-      "v2_sha256": "e9f3cbe2eaeba939fbf58d9fc872acfd0f8cb84d240880f4a690f24235bfe140",
-      "v3_sha256": "4f8357237d2611ce6fa2324dd9bb602a9b8e9b3306a466597847ab1df52ec0a3"
+      "v3_sha256": "4f8357237d2611ce6fa2324dd9bb602a9b8e9b3306a466597847ab1df52ec0a3",
+      "v4_sha256": "dfada91a3912c9ed5ff99672932d71249bc088bc83629f86bcbc768ad4dfe6b1"
+    },
+    {
+      "file": "integration.cpp",
+      "v3_sha256": "1a36b7a6a9896656e8501c5a349cc3fb4d099e7ef336837cda37bb49aa6fd80e",
+      "v4_sha256": "9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684"
+    },
+    {
+      "file": "integration_support.hpp",
+      "v3_sha256": "0a08a2c25eef80249857a6b374b9eda29188ce65afc63939ca6ae1a238f07e81",
+      "v4_sha256": "6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f"
+    },
+    {
+      "file": "authored.cpp",
+      "v3_sha256": "a854d349cab2077623e0cec7cf85d2bbf47468b9495cdbc2428fdeaf49121237",
+      "v4_sha256": "13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711"
     }
   ],
-  "unchanged_core_pins": [
-    "original_oracle.hpp",
-    "original_spr.hpp",
-    "numerical.cpp",
-    "integration.cpp",
-    "integration_support.hpp",
-    "wire.hpp",
-    "authored.cpp",
-    "malloc_fault.hpp",
-    "malloc_fault.cpp",
-    "proposed-CMake.cmake"
+  "unchanged_numerical_and_continued_specific_pins": [
+    {
+      "file": "numerical.cpp",
+      "sha256": "00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e"
+    },
+    {
+      "file": "original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842"
+    },
+    {
+      "file": "original_spr.hpp",
+      "sha256": "1d8e60b5577447f72a116a0ca153ad8eac2aa424c29b0f1d1e2812a7e10f98ad"
+    },
+    {
+      "file": "continued_extension.hpp",
+      "sha256": "3a5ce6c8a413aeb90d989a1753a6993da16d41f476394b3131ea05cf5d3a54d3"
+    },
+    {
+      "file": "proposed-continued-CMake.cmake",
+      "sha256": "81952d1b0290fdf576489de4163fa19a7990f3fef0a2fadd2783457874f51622"
+    }
   ],
-  "unchanged_extension_pins": [
-    "continued_extension.hpp",
-    "proposed-continued-CMake.cmake",
-    "integration.cpp"
+  "shared_integration_entry_pin_changed_only_for_tiny_paid_controls": true,
+  "public_clarifications": [
+    {
+      "file": "public-App385-paid-validation-clarification.md",
+      "sha256": "8e048b0955fc46e7afb2d2ca60cfdba279cbf0eb13550d7f25376e98bb60bea2"
+    },
+    {
+      "file": "public-App385-validation-observations.md",
+      "sha256": "075a4aac1389d129a0ac03483c98e7952988696a32288565b4845d778c639b17"
+    }
   ],
-  "public_clarification": "../public-App385-moderate-budget-clarification.md",
-  "public_clarification_sha256": "14939cec139d80327f3eb6849ee6520b4702b3e044d69c967f2c9f6193a10f1c",
-  "tiny_allowances": {
-    "work_limit": 600000000000,
-    "work_spent": 17,
-    "persistence_limit": 600000000000,
-    "persistence_spent": 23
-  },
-  "continued_allowances": {
-    "work_limit": 1200000000000,
-    "work_spent": 17,
-    "persistence_limit": 1200000000000,
-    "persistence_spent": 23
-  },
+  "no_exact_numeric_cost_oracle_added": true,
   "native_execution": 0,
   "canonical_repositories_modified": false
 }

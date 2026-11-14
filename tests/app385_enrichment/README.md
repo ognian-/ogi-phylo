@@ -1,5 +1,6 @@
-Immutable v3 moderate-budget correction; frozen v1/v2 remain unchanged.
-See V2-TO-V3.patch and CHANGED-PINS.json for this exact delta.
+Immutable v4 public paid-validation/caller-role correction; frozen v1/v2/v3 remain unchanged.
+See V3-TO-V4.patch and CHANGED-PINS.json for this exact delta.
+Use a fresh owned output directory; no-replace files from earlier failed runs are not reused.
 V1-TO-V2.patch preserves the earlier peer-assertion correction history.
 
 App385 Original source-only packet. No body has been compiled or executed by

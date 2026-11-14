@@ -1,4 +1,4 @@
-# App385 v3 authored coverage
+# App385 v4 authored coverage
 
 No native result is claimed. All compilation and Release/ASan/UBSan execution
 remain Root-owned. The optional404-leaf continued invocation remains a separate
@@ -18,3 +18,9 @@ remain. See COVERAGE.json and CONTRACT.md for the complete authored scope.
 V3 adds admitted moderate W/P600B initialization and isolated W/P600B+1
 refusal controls preserving a live positive baseline; initial spent17/23 and
 the separate continued-large1.2T limits remain explicit. V2 assertions stay.
+
+V4 adds exact paid-validation accounting for graph mismatches and stale ordinary
+inputs after adoption, while strict pre-admission controls remain strict.
+Workspace restore uses saved64MiB role ceilings and separately refuses128MiB.
+Typed integration actually exhausts one held7-round policy before restored
+non-refill checks. Root debugging costs are not numerical test expectations.

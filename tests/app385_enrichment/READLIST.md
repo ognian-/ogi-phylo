@@ -55,3 +55,10 @@ V3 read only the newly routed public-App385-moderate-budget-clarification.md
 and own frozen v2/new v3 bodies. No Root failure/ELF/raw/gate/private material
 was read. The public moderate ceiling is600000000000 for both W and P; the
 continued-large branch retains its existing separately declared finite limits.
+
+V4 read only own Original bodies, public SDK declarations,
+public-App385-paid-validation-clarification.md and the approved public facts
+in public-App385-validation-observations.md. Root numerical diagnostic costs
+were not used as exact-value expectations. No Root diagnostic source, raw
+output, failure archive, ELF, gate or production source was read. Existing
+clean integration helper edited only v4 integration.cpp/support/authored.cpp.

@@ -1,4 +1,4 @@
-# App385 independent Original packet v3
+# App385 independent Original packet v4
 
 This packet is authored against the public SDK and prior Original fixtures. It
 has not been compiled, configured, preprocessed, executed, probed, scored or
@@ -107,3 +107,18 @@ initialization now explicitly uses W/P limits600000000000 with initial spent
 and all continued-extension source bytes. Two positive-baseline controls refuse
 moderate W or P limits600000000001 without changing that baseline. All v2
 reference/class, exact-status and strict-CAP assertions remain unchanged.
+
+V4 separates strict cheap pre-admission argument/basis/role refusals from exact
+whole observation/topology validation, which may consume a real failed round
+and WORK. Every graph/original-mask negative gets its own positive baseline,
+available quotas, precise public error classification, no publication or new J,
+exact paid-prefix/owner-counter reconciliation, and complete old-language and
+scientific-state preservation. Native/workspace/authored post-adoption stale
+ordinary controls apply the same rule. The typed integration keeps one finite
+policy of7 rounds, spends real matching-input calls until actually exhausted,
+and proves normal restore cannot refill it. No synthetic attempt increment or
+exact numeric WORK oracle is used. Receiving workspace role ceilings explicitly
+match the native saved64MiB ceilings; a working128MiB mismatch is refused while
+within64MiB restore succeeds and the live native baseline remains unchanged.
+Numerical and continued-specific source bytes are preserved. Root public
+Source-aware debugging facts are not independent qualification outcomes.

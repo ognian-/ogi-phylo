@@ -179,11 +179,57 @@ inline void domain_cells(const rs_local_domain_metrics& m,uint64_t (&out)[22]){
  for(unsigned n=0;n<22;++n)out[n]=v[n];
 }
 inline void same_domain(const rs_local_domain_metrics& a,const rs_local_domain_metrics& b){uint64_t x[22]{},y[22]{};domain_cells(a,x);domain_cells(b,y);A385(!::memcmp(x,y,sizeof x));}
-inline rs_local_enrichment_limits finite(){auto out=t::limits();out.cumulative.max_rounds=5;return out;}
+inline constexpr uint64_t held_rounds=7;
+inline rs_local_enrichment_limits finite(){auto out=t::limits();out.cumulative.max_rounds=held_rounds;return out;}
+using refusal_classifier=bool(*)(const error&);
+inline bool stale_ordinary_mismatch(const error& failure){return failure.code==errc::invalid_graph&&failure.message&&!::strcmp(failure.message,"ordinary bridge clade topology differs");}
+struct refusal_observation {
+ bool attempted{},finished{},published{},cancelled{},stale{};
+ uint64_t work{},ordinary_objectives{},ordinary_cells{},context_objectives{},captured{},admitted{},new_contexts{};
+};
+inline void narrowed(const rs_local_enrichment_summary& before,const rs_local_enrichment_summary& after,rs_local_enrichment_policy requested){
+ const auto minimum=[](uint64_t a,uint64_t b){return a<b?a:b;};
+ const auto previous=before.bound?before.policy:requested;
+ A385(after.bound&&after.policy.max_rounds==minimum(previous.max_rounds,requested.max_rounds)&&after.policy.max_objectives==minimum(previous.max_objectives,requested.max_objectives)&&after.policy.max_cells==minimum(previous.max_cells,requested.max_cells)&&after.policy.max_retained==minimum(previous.max_retained,requested.max_retained));
+}
+inline void enrichment_available(const rs_local_domain_metrics& owner,const rs_local_enrichment_summary& history,rs_local_enrichment_limits requested,bool admit_round=true){
+ const auto minimum=[](uint64_t a,uint64_t b){return a<b?a:b;};const auto old=history.bound?history.policy:requested.cumulative;
+ const auto rounds=minimum(old.max_rounds,requested.cumulative.max_rounds),objectives=minimum(old.max_objectives,requested.cumulative.max_objectives),cells=minimum(old.max_cells,requested.cumulative.max_cells),retained=minimum(old.max_retained,requested.cumulative.max_retained);
+ A385(owner.allowances.work_spent<=owner.allowances.work_limit&&requested.kernel.work.max_work&&requested.kernel.work.max_work<=owner.allowances.work_limit-owner.allowances.work_spent);
+ A385((admit_round?history.attempts<rounds:history.attempts==rounds)&&history.ordinary_objectives<objectives&&history.ordinary_cells<cells&&history.captured<=retained&&t::add(requested.neutral,requested.improving)<=retained-history.captured);
+}
+// Native reports provide each physical index component. An authored caller may
+// instead supply a total observed through typed cumulative before/after history
+// when its public call record does not print the individual physical cells.
+inline void paid_refusal_observed(const rs_local_domain_metrics& before,const rs_local_domain_metrics& after,
+ const rs_local_enrichment_summary& before_history,const rs_local_enrichment_summary& after_history,
+ const rs_local_trial_accounting& before_J,const rs_local_trial_accounting& after_J,
+ refusal_observation call,rs_local_enrichment_limits requested,uint64_t selected_port,
+ const error& failure,refusal_classifier intended){
+ A385(intended&&intended(failure)&&!call.finished&&!call.published&&!call.cancelled&&!call.admitted&&!call.new_contexts);same(before_J,after_J);
+ auto expected=before;expected.allowances.work_spent=t::add(expected.allowances.work_spent,call.work);same_domain(expected,after);
+ A385(after.ready==before.ready&&after.retained==before.retained&&after.legacy_donors==before.legacy_donors&&after.carrier_handles==before.carrier_handles&&after.whole_backings==before.whole_backings&&after.outside_projections==before.outside_projections&&after.retired_ports==before.retired_ports&&after.retired_contexts==before.retired_contexts&&after.allowances.work_spent<=after.allowances.work_limit);
+ if(!call.attempted){A385(!call.work&&!call.ordinary_objectives&&!call.ordinary_cells&&!call.context_objectives&&!call.captured);same(before_history,after_history);return;}
+ A385(call.work&&selected_port<before.ports);narrowed(before_history,after_history,requested.cumulative);
+ A385(after_history.attempts==t::add(before_history.attempts,1)&&after_history.finished==before_history.finished&&after_history.failures==t::add(before_history.failures,1)&&after_history.work==t::add(before_history.work,call.work));
+ A385(after_history.attempts==t::add(after_history.finished,after_history.failures)&&after_history.ordinary_objectives==t::add(before_history.ordinary_objectives,call.ordinary_objectives)&&after_history.ordinary_cells==t::add(before_history.ordinary_cells,call.ordinary_cells)&&after_history.context_objectives==t::add(before_history.context_objectives,call.context_objectives)&&after_history.captured==t::add(before_history.captured,call.captured));
+ A385(after_history.admitted==before_history.admitted&&after_history.new_contexts==before_history.new_contexts&&after_history.last_port==selected_port&&after_history.input_revision==before.revision&&after_history.result_revision==after.revision&&after_history.stop==rs_local_enrichment_stop::invalid);
+}
+inline void paid_refusal(const rs_local_domain_metrics& before,const rs_local_domain_metrics& after,
+ const rs_local_enrichment_summary& before_history,const rs_local_enrichment_summary& after_history,
+ const rs_local_trial_accounting& before_J,const rs_local_trial_accounting& after_J,
+ const rs_local_enrichment_metrics& call,rs_local_enrichment_limits requested,uint64_t selected_port,
+ const error& failure,refusal_classifier intended){
+ const auto& index=call.ordinary.index;
+ const refusal_observation observed{call.attempted,call.finished,call.published,call.cancelled,call.stale,call.work,t::add(uint64_t(index.serial_baseline_objective),index.sparse_trial_objectives),t::add(t::add(index.baseline_node_site_cells,index.baseline_edge_site_cells),t::add(index.node_site_cells,index.edge_site_cells)),call.context_objectives,call.captured,call.admitted,call.new_contexts};
+ paid_refusal_observed(before,after,before_history,after_history,before_J,after_J,observed,requested,selected_port,failure,intended);
+ if(call.attempted)same(after_history,call.summary);
+ if(call.domain.ready)same_domain(after,call.domain);
+}
 inline void accounting(const rs_local_domain_metrics& before,const rs_local_domain_metrics& after,const rs_local_enrichment_metrics& call,const rs_local_trial_accounting& old_j,const rs_local_trial_accounting& new_j){
  same(old_j,new_j);A385(call.attempted&&call.finished&&!call.cancelled&&call.work&&after.allowances.work_spent==t::add(before.allowances.work_spent,call.work));
  A385(after.score==before.score&&after.ua==before.ua&&after.moves==before.moves&&after.starts==before.starts&&after.loci==before.loci&&after.adoptions==before.adoptions&&after.next_rng==before.next_rng&&after.allowances.persistence_spent==before.allowances.persistence_spent);
- A385(call.summary.bound&&call.summary.policy.max_rounds==5&&call.summary.last_port<2&&call.summary.result_revision==after.revision&&call.summary.input_revision==before.revision);
+ A385(call.summary.bound&&call.summary.policy.max_rounds==held_rounds&&call.summary.last_port<2&&call.summary.result_revision==after.revision&&call.summary.input_revision==before.revision);
  A385(call.context_objectives>=call.captured&&call.admitted<=call.captured&&call.published==(call.admitted!=0));
 }
 struct io_roles {memory_budget writer{256*t::mib},raw{64*t::mib},fold{64*t::mib},io{64*t::mib};rs_checkpoint_budgets budgets(memory_budget& query){return {&writer,&raw,&fold,&query};}bool empty()const{return !writer.current()&&!raw.current()&&!fold.current()&&!io.current();}};

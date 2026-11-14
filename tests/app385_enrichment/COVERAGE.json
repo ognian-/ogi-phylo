@@ -139,8 +139,8 @@
   ],
   "legacy_maintenance": "../original-legacy-contract-maintenance-v1/ogi-phylo/tests/app382/{resources.cpp,authored.cpp}",
   "canonical_repositories_modified": false,
-  "revision": "v3",
-  "frozen_predecessor": "../original-App385-v2",
+  "revision": "v4",
+  "frozen_predecessor": "../original-App385-v3",
   "assertion_corrections": [
     "every_tiny_verified_fold_per_site_reference_and_exact_coalesced_class_weights_partition_representatives",
     "strict_CAP1_incomplete_with_paid_objective_cells_and_completed_history",
@@ -159,5 +159,16 @@
     ],
     "positive_baseline_preserved": true,
     "runtime_observed_by_Original": false
+  },
+  "paid_validation_correction": {
+    "cheap_argument_basis_role_controls": "strict_no_admission_no_work_unchanged_history",
+    "whole_graph_mismatch_controls": "fresh_positive_owner_per_case; exact public errc/message; actual paid counter reconciliation",
+    "post_adoption_stale_ordinary": "native/workspace/authored no publication; actual paid prefix/history/W; full old language/science/J retained",
+    "tiny_integration_round_policy": 7,
+    "round_refusal_witness": "actually fill same finite history to7 using explicit matching graph, then wider request refused",
+    "workspace_receiving_role_caps": 67108864,
+    "saved_role_profile_negative": "receiving working128MiB exceeds saved64MiB; exact resource_limit offset0 message; within64MiB positive restore",
+    "numeric_cost_oracles_added": false,
+    "source_aware_debug_facts_are_independent_qualification": false
   }
 }
