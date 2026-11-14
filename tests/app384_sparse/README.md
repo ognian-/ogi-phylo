@@ -1,4 +1,4 @@
-# Revised App384 sparse ordinary-SPR independent Original v2
+# Revised App384 sparse ordinary-SPR independent Original v3
 
 This is an inert four-parent packet: numerical, promotion, guards and integration.
 Root owns clean review, installation, all native execution and any qualification.
@@ -76,3 +76,11 @@ source budgets keep exact histories; shared workspace MAIN may legitimately
 grow descriptor history, so its existing role bounds and final drain remain.
 Fixtures, numerical expectations, old assertions and four-parent controls are
 held. See V2-CORRECTION.md and exact forward/inverse packet deltas.
+
+V3 repairs only a missing public caller binding in promotion.cpp: each actual
+main/refusal WALK now sets options.memory to its already declared nonnull
+WALK.memory. The parallel packet initialization template remains null. P=4
+records stay independent of CAP=256; budgets, fixtures,192 planned edits and
+every numerical/source/EOF/refusal check remain unchanged. V2's numerical,
+guards and integration Release results remain attributed to v2; promotion v3
+is unexecuted. See V3-CORRECTION.md and exact v2/v3 forward/inverse deltas.

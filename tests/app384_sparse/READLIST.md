@@ -63,3 +63,23 @@ v1/v2 files; integration also read the same-packet exact observer. No new
 private/current Source or runtime acquisition occurred. The optional separate
 probe was held during disjoint integration changes and is outside this packet.
 New forward/inverse deltas are host text differences only, not executed code.
+
+V3 new exact permitted reads: E9/App384-R-sparse-Original-v2-runtime.log SHA
+2de06236b3bf66f16adf603495c3fccf4da2d6d53d02c9069ebcb0aa1413650a;
+E9/Root-failure-App384-R-sparse-v2-promotion-admission/LastTest.log SHA
+fb6680f169733e25a6a5f4ddeee31091f443d4c510f7367fcc5992d592ed0942.
+These are own Original test output only. No preservation.json, Source/test
+archive, producer record, ELF or other sibling was opened or searched.
+
+Parent and promotion helper reread own promotion.cpp and PUBLIC sampling.hpp/
+radius_spr_walk.hpp/radius_spr_collect.hpp/radius_spr.hpp. The packet P-independent-
+CAP promise was retained. Null WALK.options.memory could not be resolved from
+those header comments alone, so Root supplied exact public invocation note
+E9/public-retained-WALK-memory-binding.md, SHA
+4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078.
+It requires WALK.options.memory==nonnull WALK.memory and keeps packet template
+memory null. Only after that note, two explicit bindings were authored in v3.
+All20 v2 members were copied as text via apply_patch; v2 remains unchanged.
+Host exact two replacements/inverse and full packet text-delta round trips
+were checked without importing/compiling/executing project code. The optional
+probe remains separately frozen and was not edited/read for this repair.

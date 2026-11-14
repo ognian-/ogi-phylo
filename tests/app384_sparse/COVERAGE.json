@@ -1,5 +1,5 @@
 {
-  "packet": "Revised App384 sparse ordinary-SPR independent Original v2",
+  "packet": "Revised App384 sparse ordinary-SPR independent Original v3",
   "state": "Inert prospective tests; no execution or campaign credit",
   "Source_first_fact": "314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3",
   "numerical": {
@@ -104,9 +104,16 @@
   "commits": 0,
   "private_Source_raw_ELF_data_CP_access": false,
   "revision": {
-    "base": "original-App384-sparse-v1",
-    "own_Original_review_sha256": "90a3efc9794094d4a688018261712edb5ef678e5904b8d29b474d888f92a2654",
+    "base": "original-App384-sparse-v2",
+    "public_binding_note_sha256": "4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078",
+    "changes": "Two actual main/refusal WALK.options.memory bindings to existing WALK.memory only",
+    "parallel_packet_template_memory_null": true,
+    "P4_independent_CAP256_unchanged": true,
     "all_prior_assertions_fixtures_oracles_caps_controls_retained": true,
-    "v1_immutable": true
+    "v1_v2_immutable": true
+  },
+  "runtime_attribution": {
+    "v2": "Root reports Release numerical/guards/integration PASS; promotion admission failed before any accepted edit",
+    "v3": "Unexecuted; no accepted edit qualified yet; no sanitizer pass inferred"
   }
 }

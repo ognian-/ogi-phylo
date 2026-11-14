@@ -1,0 +1,124 @@
+{
+  "packet": "Revised App384 sparse ordinary-SPR independent Original v3",
+  "directory": "/home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v3",
+  "state": "FROZEN INERT v3; Root independent peer refresh and affected native promotion run pending",
+  "frozen_at_utc": "2026-11-14 10:30:53 UTC",
+  "manifest": "MANIFEST.sha256",
+  "manifest_sha256": "cf0ab4d88ee6430140c69029f6d1c3cfc99ad5592a7c3e249f7a51f8ca14a063",
+  "manifest_members": 23,
+  "selected_public_dependency_pins": 35,
+  "public_dependency_file": "public-dependencies.sha256",
+  "revised_Source_first": {
+    "sha256_fact": "314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3",
+    "bytes_fact": 7813,
+    "status_fact": "ALL_FOUR_REVIEWED_RELEASE_COMPILED_LOCALLY_COMMITTED_SOURCE_FIRST_REVISED_SCOPE",
+    "supplied_by_Root_before_acquisition": true,
+    "gate_body_or_path_acquired": false
+  },
+  "parents": [
+    "numerical",
+    "promotion",
+    "guards",
+    "integration"
+  ],
+  "independence": {
+    "whole_original_coordinate_scalar_fourstate_DP": true,
+    "explicit_dense_control_is_not_oracle": true,
+    "concrete_leaf_states": "0..3",
+    "internal_mask_controls": "All nonempty1..15 generated from concrete leaves",
+    "closed_historical_setup_only": [
+      "W/tests/radius_spr_fixture.hpp",
+      "W/tests/test_working_fitch.cpp"
+    ],
+    "fitch_fixture_include_followed": false,
+    "producer_algorithm_or_answer_table_used": false
+  },
+  "coverage_file": "COVERAGE.json",
+  "bounded_work": {
+    "exhaustive_three_leaf_baselines": 512,
+    "indexed_collect_calls_max": "2D+1069 including <=D+2 normal-cancel probes and optional bad-intake cases",
+    "general_pending_pairs": 81,
+    "public_retained_calls_max": 89,
+    "planned_promotion_accepted_edits": 192,
+    "integration_checkpoint_attempts_max": 20,
+    "Ctest_serial": true,
+    "CTest_timeout_seconds": 900,
+    "measured_D_time_or_resource_fit": "Unknown; no author runtime"
+  },
+  "public_domain_limit": "Every emitted lateral sparse pair exact. Arbitrary ancestor-target pending trials have FULL-only controls because public prepared arbitrary-trial cache owner does not exist.",
+  "ownership": "Exact failed original topology rollback, all scored paid prefixes independently checked, no failed ranks, source/provider/cancel guards, fresh verified output retirement and ordinary checkpoint reload",
+  "PB_limit": "Reference-UA archival only; nonreference fixed-UA stays in memory, no ambiguous-leaf extension",
+  "mode_limit": "Public invalid-mode refusal and consistent sparse/dense retained modes; private mid-promotion mismatch injection unavailable",
+  "real_input_adapter": false,
+  "optional_probe_status": "Separate original-App384-ordinary-probe-v1 remains frozen and untouched",
+  "role": {
+    "Source_OFF": true,
+    "parent_native_actions": 0,
+    "helper_native_actions": 0,
+    "project_import_AST_preprocess_configure_build_probe_run_score": 0,
+    "canonical_edits": 0,
+    "commits": 0,
+    "agent_metadata_inspection": false,
+    "helpers": "One existing clean integration author; one fresh clean promotion author",
+    "helpers_spawned_children": 0,
+    "producer_private_Source_design_reviews_gate_body_ELF_archives_Science_realdata_CP_access": false,
+    "permitted_own_Original_runtime_output_reads": [
+      "E9/App384-R-sparse-Original-v2-runtime.log",
+      "E9/Root-failure-App384-R-sparse-v2-promotion-admission/LastTest.log"
+    ],
+    "no_preservation_sibling_or_producer_body_acquired": true
+  },
+  "campaign": {
+    "prior_complete": 8,
+    "ninth_credit_claimed": false,
+    "tenth_selected": false,
+    "scientific_grant": false
+  },
+  "runtime_result": "No author native action or v3 pass claimed",
+  "revision": {
+    "base": "original-App384-sparse-v2",
+    "base_manifest_sha256": "130c589c48c06c465cb900a7779d50ef62dd8b4da3225d234c4d6c360164bbaa",
+    "base_FROZEN_sha256": "9245a7315c70643920946402efffdfd07f150160105763b73330ea97ae20c729",
+    "base_all20_members_immutable": true,
+    "public_binding_note_sha256": "4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078",
+    "changed_source_members": [
+      "promotion.cpp"
+    ],
+    "source_change": "Exactly two main/refusal WALK.options.memory bindings to already declared WALK.memory; null is not an autofallback",
+    "source_sha256": "b4f2dbbb70af7da31aab4a197249b30d2ef998de07f431179febd90c06a36765",
+    "ten_other_source_CMake_members_byteheld": true,
+    "all_prior_fixture_oracle_assertion_program_cap_budget_controls_retained": true,
+    "P4_CAP256_unchanged": true,
+    "parallel_packet_scan_options_memory_still_null": true,
+    "forward_patch_sha256": "a034a0fc8f0941eea1e2806b2126dc41e48fad11d55787102f8697df378a95d2",
+    "inverse_patch_sha256": "594cfc4b2c977204437aa03e577a7a8094f27d39ee7e552ebe61883e0349f804",
+    "host_text_forward_inverse_application_verified": true,
+    "held_members": [
+      "fixture.hpp",
+      "numerical.cpp",
+      "guards.cpp",
+      "fault.hpp",
+      "fault.cpp",
+      "promotion_fixture.hpp",
+      "integration.cpp",
+      "integration_fixture.hpp",
+      "proposed-CMake.cmake",
+      "exact_source.hpp",
+      "V2-CORRECTION.md",
+      "V1-TO-V2.patch",
+      "V2-TO-V1.patch"
+    ]
+  },
+  "source_image": {
+    "bounds": "64nodes,256edges,2048mutations/alleles,4096textbytes,64name/annotation spans,256adjacency,64topological,64entries/node; actual literals<=16sites/10nodes",
+    "always_exact": "Graph owner/provider pointer, every public graph record/table/text/reference/index/topological value and address, store metadata and every actual genome entry",
+    "dedicated_native_source_budgets": "Exact provider history plus prior old checks",
+    "shared_workspace_MAIN": "History equality disabled only for admitted unrelated MAIN descriptors/history; complete source records/entries/owner/address invariant and old role bounds/drain retained"
+  },
+  "complete_genome_expected_EOF": true,
+  "required_paid_normal_cancel_prefix": true,
+  "runtime_attribution": {
+    "v2": "Root Release numerical/guards/integration PASS; promotion rejected at admission before accepted edits; no sanitizer result inferred",
+    "v3": "Unexecuted;192 planned accepted edits and all intended refusal controls still require actual qualification"
+  }
+}

@@ -56,7 +56,7 @@ bool run(bool polytomy,bool fixed,bool uniform,storage_backend pool,genome_mode 
     fitch_options algorithm{.tile_sites=3,.support_cache_rows=2,.trial_scoring=scoring};
     radius_spr_walk_job walk{};
     walk.id=53; walk.working=&main; walk.memory=&walk_memory;
-    walk.options={.storage=pool,.genomes=mode}; walk.algorithm=algorithm;
+    walk.options={.memory=walk.memory,.storage=pool,.genomes=mode}; walk.algorithm=algorithm;
     walk.operation={.radius=3,.pair_cap=256,.max_steps=segmented ? 1u : steps,.move_seed=12039,
                     .accept_threshold=100,.worsening_budget=1000};
     walk.candidates=candidates; walk.candidate_capacity=packet_size;
@@ -197,6 +197,7 @@ void refusal(unsigned kind) {
     fitch_options algorithm{}; if(kind==1) algorithm.trial_scoring=static_cast<fitch_trial_scoring>(255);
     uint8_t assigned[bound][sites]{}; uint64_t total=0,ua=0; CHECK(literal.score(total,ua,assigned));
     radius_spr_walk_job walk{}; walk.id=71; walk.working=&main; walk.memory=&score_memory;
+    walk.options.memory=walk.memory;
     walk.algorithm=algorithm; walk.operation={.radius=3,.pair_cap=256,.max_steps=steps,.move_seed=100,
       .accept_threshold=100,.worsening_budget=1000};
     walk.scoring=working_fitch_scoring::affected_ancestors; walk.main_history=radius_spr_walk_main_history::commits_only;

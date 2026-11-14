@@ -1,4 +1,4 @@
-# Revised App384 sparse Original v2 role
+# Revised App384 sparse Original v3 role
 
 Source-independent Original acquisition followed Root's opaque revised gate:
 SHA256314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3,
@@ -7,7 +7,7 @@ The gate body/path was not acquired, searched, opened, parsed or decoded.
 The prior frozen-atom packet is retained work; this revised packet earns no
 campaign credit itself and selects no tenth campaign.
 
-All writes are apply_patch-only under E9/original-App384-sparse-v2.
+All writes are apply_patch-only under E9/original-App384-sparse-v3.
 No canonical/installed source, old frozen packet, goal, plan or user file is edited.
 No native/configure/build/preprocess/probe/project CLI/import/AST/test/helper/
 scorer/run/install/commit/push/ELF/archive action occurred. Ordinary host text,
@@ -34,3 +34,11 @@ facts, new fixture/algorithm/selection, campaign credit or native action.
 The integration helper held its separate optional probe while writing only its
 two v2 files; promotion helper owned its two disjoint v2 files. Parent owned
 the local exact observer, fixture/guard additions and all metadata/deltas.
+
+V3 exception to the earlier no-runtime-acquisition account: Root explicitly
+routed ONLY App384-R-sparse-Original-v2-runtime.log and the exact preserved
+LastTest.log copy for this own Original admission diagnosis. No sibling
+Source/ELF/archive/preservation record was acquired. Root also routed public-
+retained-WALK-memory-binding.md before the two caller-binding changes. This
+is public role repair, not producer-derived numerical data or weakened tests.
+Authors still ran nothing and edited no canonical or previous frozen file.

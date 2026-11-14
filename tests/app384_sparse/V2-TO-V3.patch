@@ -1,0 +1,176 @@
+--- a/promotion.cpp
++++ b/promotion.cpp
+@@ -56,7 +56,7 @@
+     fitch_options algorithm{.tile_sites=3,.support_cache_rows=2,.trial_scoring=scoring};
+     radius_spr_walk_job walk{};
+     walk.id=53; walk.working=&main; walk.memory=&walk_memory;
+-    walk.options={.storage=pool,.genomes=mode}; walk.algorithm=algorithm;
++    walk.options={.memory=walk.memory,.storage=pool,.genomes=mode}; walk.algorithm=algorithm;
+     walk.operation={.radius=3,.pair_cap=256,.max_steps=segmented ? 1u : steps,.move_seed=12039,
+                     .accept_threshold=100,.worsening_budget=1000};
+     walk.candidates=candidates; walk.candidate_capacity=packet_size;
+@@ -197,6 +197,7 @@
+     fitch_options algorithm{}; if(kind==1) algorithm.trial_scoring=static_cast<fitch_trial_scoring>(255);
+     uint8_t assigned[bound][sites]{}; uint64_t total=0,ua=0; CHECK(literal.score(total,ua,assigned));
+     radius_spr_walk_job walk{}; walk.id=71; walk.working=&main; walk.memory=&score_memory;
++    walk.options.memory=walk.memory;
+     walk.algorithm=algorithm; walk.operation={.radius=3,.pair_cap=256,.max_steps=steps,.move_seed=100,
+       .accept_threshold=100,.worsening_budget=1000};
+     walk.scoring=working_fitch_scoring::affected_ancestors; walk.main_history=radius_spr_walk_main_history::commits_only;
+--- a/README.md
++++ b/README.md
+@@ -1,4 +1,4 @@
+-# Revised App384 sparse ordinary-SPR independent Original v2
++# Revised App384 sparse ordinary-SPR independent Original v3
+ 
+ This is an inert four-parent packet: numerical, promotion, guards and integration.
+ Root owns clean review, installation, all native execution and any qualification.
+@@ -76,3 +76,11 @@
+ grow descriptor history, so its existing role bounds and final drain remain.
+ Fixtures, numerical expectations, old assertions and four-parent controls are
+ held. See V2-CORRECTION.md and exact forward/inverse packet deltas.
++
++V3 repairs only a missing public caller binding in promotion.cpp: each actual
++main/refusal WALK now sets options.memory to its already declared nonnull
++WALK.memory. The parallel packet initialization template remains null. P=4
++records stay independent of CAP=256; budgets, fixtures,192 planned edits and
++every numerical/source/EOF/refusal check remain unchanged. V2's numerical,
++guards and integration Release results remain attributed to v2; promotion v3
++is unexecuted. See V3-CORRECTION.md and exact v2/v3 forward/inverse deltas.
+--- a/ROLE-DECLARATION.md
++++ b/ROLE-DECLARATION.md
+@@ -1,4 +1,4 @@
+-# Revised App384 sparse Original v2 role
++# Revised App384 sparse Original v3 role
+ 
+ Source-independent Original acquisition followed Root's opaque revised gate:
+ SHA256314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3,
+@@ -7,7 +7,7 @@
+ The prior frozen-atom packet is retained work; this revised packet earns no
+ campaign credit itself and selects no tenth campaign.
+ 
+-All writes are apply_patch-only under E9/original-App384-sparse-v2.
++All writes are apply_patch-only under E9/original-App384-sparse-v3.
+ No canonical/installed source, old frozen packet, goal, plan or user file is edited.
+ No native/configure/build/preprocess/probe/project CLI/import/AST/test/helper/
+ scorer/run/install/commit/push/ELF/archive action occurred. Ordinary host text,
+@@ -34,3 +34,11 @@
+ The integration helper held its separate optional probe while writing only its
+ two v2 files; promotion helper owned its two disjoint v2 files. Parent owned
+ the local exact observer, fixture/guard additions and all metadata/deltas.
++
++V3 exception to the earlier no-runtime-acquisition account: Root explicitly
++routed ONLY App384-R-sparse-Original-v2-runtime.log and the exact preserved
++LastTest.log copy for this own Original admission diagnosis. No sibling
++Source/ELF/archive/preservation record was acquired. Root also routed public-
++retained-WALK-memory-binding.md before the two caller-binding changes. This
++is public role repair, not producer-derived numerical data or weakened tests.
++Authors still ran nothing and edited no canonical or previous frozen file.
+--- a/READLIST.md
++++ b/READLIST.md
+@@ -63,3 +63,23 @@
+ private/current Source or runtime acquisition occurred. The optional separate
+ probe was held during disjoint integration changes and is outside this packet.
+ New forward/inverse deltas are host text differences only, not executed code.
++
++V3 new exact permitted reads: E9/App384-R-sparse-Original-v2-runtime.log SHA
++2de06236b3bf66f16adf603495c3fccf4da2d6d53d02c9069ebcb0aa1413650a;
++E9/Root-failure-App384-R-sparse-v2-promotion-admission/LastTest.log SHA
++fb6680f169733e25a6a5f4ddeee31091f443d4c510f7367fcc5992d592ed0942.
++These are own Original test output only. No preservation.json, Source/test
++archive, producer record, ELF or other sibling was opened or searched.
++
++Parent and promotion helper reread own promotion.cpp and PUBLIC sampling.hpp/
++radius_spr_walk.hpp/radius_spr_collect.hpp/radius_spr.hpp. The packet P-independent-
++CAP promise was retained. Null WALK.options.memory could not be resolved from
++those header comments alone, so Root supplied exact public invocation note
++E9/public-retained-WALK-memory-binding.md, SHA
++4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078.
++It requires WALK.options.memory==nonnull WALK.memory and keeps packet template
++memory null. Only after that note, two explicit bindings were authored in v3.
++All20 v2 members were copied as text via apply_patch; v2 remains unchanged.
++Host exact two replacements/inverse and full packet text-delta round trips
++were checked without importing/compiling/executing project code. The optional
++probe remains separately frozen and was not edited/read for this repair.
+--- a/ORACLE-RATIONALE.md
++++ b/ORACLE-RATIONALE.md
+@@ -74,3 +74,12 @@
+ requires a real public prefix and assumes neither a completed-pair count nor
+ the purpose/order of any private allocation. Numerical+guards now have bound
+ 2D+1069 collect calls including optional bad-intake cases; runtime stays unknown.
++
++V3 changes no oracle, fixture, numerical cap, selection or lifecycle assertion.
++The public WALK options owner must be bound to its actual existing scratch
++provider, with no null autofallback. Both actual main and refusal jobs now
++supply that missing binding. Packet.scan.options remains the null per-lane
++template and the four-entry reusable packet does not grow to CAP256. Before
++this correction the generic admission masked every planned promotion and the
++zero-budget refusal; no accepted edit had qualified. A future successful run
++must satisfy all192 planned independent replay/DP/EOF/source/lifetime checks.
+--- a/COVERAGE.json
++++ b/COVERAGE.json
+@@ -1,5 +1,5 @@
+ {
+-  "packet": "Revised App384 sparse ordinary-SPR independent Original v2",
++  "packet": "Revised App384 sparse ordinary-SPR independent Original v3",
+   "state": "Inert prospective tests; no execution or campaign credit",
+   "Source_first_fact": "314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3",
+   "numerical": {
+@@ -104,9 +104,16 @@
+   "commits": 0,
+   "private_Source_raw_ELF_data_CP_access": false,
+   "revision": {
+-    "base": "original-App384-sparse-v1",
+-    "own_Original_review_sha256": "90a3efc9794094d4a688018261712edb5ef678e5904b8d29b474d888f92a2654",
++    "base": "original-App384-sparse-v2",
++    "public_binding_note_sha256": "4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078",
++    "changes": "Two actual main/refusal WALK.options.memory bindings to existing WALK.memory only",
++    "parallel_packet_template_memory_null": true,
++    "P4_independent_CAP256_unchanged": true,
+     "all_prior_assertions_fixtures_oracles_caps_controls_retained": true,
+-    "v1_immutable": true
++    "v1_v2_immutable": true
++  },
++  "runtime_attribution": {
++    "v2": "Root reports Release numerical/guards/integration PASS; promotion admission failed before any accepted edit",
++    "v3": "Unexecuted; no accepted edit qualified yet; no sanitizer pass inferred"
+   }
+ }
+--- a/public-dependencies.sha256
++++ b/public-dependencies.sha256
+@@ -31,3 +31,9 @@
+ 2e081ac7ff93c1cacb7f0c3023a30d151c525671fb6e0853048956638e3b390e  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v1/MANIFEST.sha256
+ cdcfdf30881e0dcfb7785d418028febee79497a1ab4ee7db7d6b02df3fc6e3d3  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v1/FROZEN.json
+ 90a3efc9794094d4a688018261712edb5ef678e5904b8d29b474d888f92a2654  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/App384-sparse-Original-clean-review.md
++# V3 immutable v2 seals, routed public binding note and exact permitted own runtime outputs.
++130c589c48c06c465cb900a7779d50ef62dd8b4da3225d234c4d6c360164bbaa  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v2/MANIFEST.sha256
++9245a7315c70643920946402efffdfd07f150160105763b73330ea97ae20c729  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v2/FROZEN.json
++4bf10a74a3f72c3f602149ff937f26f2ad2c673d790e61fcb90a52d1068e1078  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/public-retained-WALK-memory-binding.md
++2de06236b3bf66f16adf603495c3fccf4da2d6d53d02c9069ebcb0aa1413650a  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/App384-R-sparse-Original-v2-runtime.log
++fb6680f169733e25a6a5f4ddeee31091f443d4c510f7367fcc5992d592ed0942  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/Root-failure-App384-R-sparse-v2-promotion-admission/LastTest.log
+--- /dev/null
++++ b/V3-CORRECTION.md
+@@ -0,0 +1,23 @@
++# V3 promotion caller memory binding
++
++Root preserved all matching inputs before routing the own v2 runtime text.
++Numerical, guards and integration passed Release in v2; promotion was rejected
++at public invocation admission before any planned accepted edit. Those results
++are not v3 runtime results.
++
++The public packet specialization permits P records independently of CAP, so
++P4/CAP256 is held. Root's new public invocation note clarifies the missing role:
++WALK.options.memory must equal actual nonnull WALK.memory, with no automatic
++fallback. The parallel packet.scan.options.memory remains null for its per-lane
++initialization template. We changed precisely two caller bindings in
++promotion.cpp: the main path and the separate refusal path, preserving every
++other byte in that source under literal inverse. All other source/CMake files
++are byte-identical to v2. The declared owners/budget values do not change.
++
++Every fixture/weight/site/program/cap/chooser, all192 planned accepted edits,
++fresh/rebuild/dense controls, paid cancellation, exact source/EOF/name/retirement
++and intended refusal checks remain. No guard is waived or fitted to a score.
++Current exact v2/v3 forward/inverse deltas include metadata and this note;
++previous v1/v2 deltas remain historical byte-held records. V1/v2/probe seals
++remain immutable. No native/canonical/Source-private/data/ELF action occurred.
++V3 needs independent clean review and Root-only actual affected promotion run.

@@ -74,3 +74,12 @@ At most D+2 cancellation probes plus D allocation-failure probes run. This
 requires a real public prefix and assumes neither a completed-pair count nor
 the purpose/order of any private allocation. Numerical+guards now have bound
 2D+1069 collect calls including optional bad-intake cases; runtime stays unknown.
+
+V3 changes no oracle, fixture, numerical cap, selection or lifecycle assertion.
+The public WALK options owner must be bound to its actual existing scratch
+provider, with no null autofallback. Both actual main and refusal jobs now
+supply that missing binding. Packet.scan.options remains the null per-lane
+template and the four-entry reusable packet does not grow to CAP256. Before
+this correction the generic admission masked every planned promotion and the
+zero-budget refusal; no accepted edit had qualified. A future successful run
+must satisfy all192 planned independent replay/DP/EOF/source/lifetime checks.
