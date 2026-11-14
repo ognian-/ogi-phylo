@@ -1,5 +1,17 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C350-App382-progress:begin -->
+## C350 / App382 — current implementation and verification
+
+Exact2–64-atom scaffold NNI now builds four-state frozen-subtree responses/internal baselines over every weighted pattern and lifts coherent biological keys into an owned changed domain. Real2210-leaf/64-atom/all14966 work completed126 candidates with4 retained alternatives and no adoption; a new five-word coherent query is qualified/current through two fresh normal processes. Continue from the measured closed language,64-atom coverage boundary and dominant preparation/copy/publication costs; do not repeat the closed query. The larger2334 envelope requires90 complete clade atoms and remains outside the current64-atom contract.
+
+Technical Release and focused risk-triggered ASan/nonrecovering UBSan pass for the affected producer scope. Later pure owned-language value forwarders have independent Release integration coverage and no new immediate sanitizer trigger; accumulated current-source ASan/UBSan remains required at final campaign ten. Exact one-based port-depth and optional-winner report contracts corrected observer assumptions without changing algorithms or forcing a biological gain.
+
+The actual scientific workflow is qualified:2210-member/64-atom/all14966-pattern NNI,4 retained alternatives, current coherent query on the new five-word language, and two chained fresh normal restores. Final TOTAL59863/UA2 remains gap164 from59699. SavedW1865771397385/P287522749075/J126cap8192/RNG380038201/profile4/model5/currentquery1 are preserved. Five earlier failed prefixes retain W704995/P45223052829 lower bounds plus five UNKNOWN suffixes, joined externally once; the completed scaffold attempt was revalidated once offline without native/scorer replay. Complete-workflow subtotalW45956923500/P117758073008 excludes those failures. Global physical lower boundsW5339571754601/P1607850329070 are not exact totals. C350/App382 is campaign seven; actual completion follows the closing audit and ledger. No eighth scope is selected in this record. Full C, complete RS/non-ML parity and release qualification remain unfinished.
+
+[Current campaign record](../ckit/CAMPAIGN-350.md), [actual ledger](../ogi-phylo-results/ten344-state.json), [progress and evidence](../ogi-phylo-results/campaign350-larch382.mw5o3x5u/LATEST.md).
+<!-- C350-App382-progress:end -->
+
 <!-- C350-App382-selected:begin -->
 ## C350 / App382 selected — Identifier identity and exact scaffold search
 
