@@ -89,6 +89,19 @@ adds cut/pair counters; `scaffold` carries the shared numerical observations.
 The workspace operation is `begin_rs_local_scaffold_spr_experiment`, using the
 same resident report/provider leases/currentness/old-owner rollback contract.
 
+`workspace::inspect_rs_local_domain_language_view(handle,context,callback,err)`
+invokes a nonnull `void(void*,const rs_conditional_chart_builder&) noexcept`
+callback once with the actual current owned language, after the same handle,
+availability and currentness checks as the language-metrics getter. Its const
+member/partition/context/node inspectors expose exact retained choices rather
+than inferring them from counts. Use only its `inspect*` observers, with no
+query/search/persistence. The builder and all derived views borrow only the
+callback; retain no pointers, reenter no workspace operation, and perform
+no concurrent mutation or owner/source/provider control. The workspace creates
+no allocation, debit or resident builder alias. Refusal never invokes callback;
+success means observation ran, not semantic acceptance. Callback-owned outputs
+and their staging remain the consumer's responsibility.
+
 The authored command is:
 
 ```text

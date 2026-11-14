@@ -210,6 +210,14 @@ bool workspace::inspect_rs_local_domain_language_port(rs_local_domain_handle han
   if(!language||!language->inspect_port(ordinal,staged,err))return false;
   report=staged;return true;
 }
+bool workspace::inspect_rs_local_domain_language_view(rs_local_domain_handle handle,void* context,
+    void (*inspect)(void*,const rs_conditional_chart_builder&) noexcept,error& err) const noexcept {
+  err={};if(!valid_rs_local_domain(handle,err))return false;
+  if(!inspect)return fail(err,errc::invalid_graph,0,"local domain language inspection needs a callback");
+  const auto* language=local_domain_->value.language_view(err);rs_conditional_chart_metrics staged{};
+  if(!language||!language->inspect(staged,err))return false;
+  inspect(context,*language);return true;
+}
 bool workspace::inspect_rs_local_domain_policy(rs_local_domain_handle handle,rs_locus_trajectory_limits& policy,
     rs_local_experiment_geometry& geometry,error& err) const noexcept {
   policy={};geometry={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_policy(policy,geometry,err);

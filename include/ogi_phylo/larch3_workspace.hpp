@@ -3662,6 +3662,16 @@ class workspace {
   bool inspect_rs_local_domain_language(rs_local_domain_handle,rs_conditional_chart_metrics&,error&) const noexcept;
   bool inspect_rs_local_domain_language_port(rs_local_domain_handle,uint64_t,
       rs_conditional_port_metrics&,error&) const noexcept;
+  // Synchronous read-only access to the actual current owned language. After
+  // the same availability/currentness checks as the metrics getter, invoke
+  // a nonnull callback once. Use only the builder's inspect* observers, with no
+  // query/search/persistence. The builder and every derived view borrow only
+  // that callback: no pointer retention, reentry, concurrent workspace mutation,
+  // or mutation/control of the owner, sources or providers is permitted. No
+  // allocation/debit or resident-builder alias is created. True means only that
+  // observation ran, not semantic acceptance; refusals never invoke callback.
+  bool inspect_rs_local_domain_language_view(rs_local_domain_handle,void* context,
+      void (*inspect)(void*,const rs_conditional_chart_builder&) noexcept,error&) const noexcept;
   rs_local_spr_outcome advance_rs_local_domain(rs_local_domain_handle,uint64_t max_loci,
       resident_rs_local_domain_report&,error&,ogi::stop_token={}) noexcept;
   rs_scaffold_outcome query_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
