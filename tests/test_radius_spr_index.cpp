@@ -86,6 +86,7 @@ void catalogue(const graph& source,storage_backend pool,genome_mode mode,working
   for (unsigned s=0;s<2;++s) { radius_spr_collect_job job{.working=&trees[s],.memory=&score[s],.options=options(score[s],pool,mode),.algorithm={2,64,1000000},
       .operation={2,count,all?0u:4u,nonworsening?radius_spr_collect_acceptance::nonworsening:radius_spr_collect_acceptance::strict_profitable,all?radius_spr_collect_mode::all_profitable:radius_spr_collect_mode::ranked,s?working_fitch_scoring::affected_ancestors:working_fitch_scoring::full_tree},
       .leaf_access=access,.candidates=records[s],.candidate_capacity=rt::pair_capacity,.ranks=ranks[s],.rank_capacity=rt::pair_capacity};
+    job.algorithm.trial_scoring=fitch_trial_scoring::dense_control;
     REQUIRE(run_radius_spr_collect(job)); const auto& r=job.report;
     CHECK(r.complete && r.baseline_score==baseline && r.baseline_ua_score==ua && r.pairs==count && r.scored_pairs==valid && r.invalid_pairs==count-valid &&
       r.profitable_pairs==profitable && r.ties==ties && r.worse==worse && r.query_count==1+valid && r.ranked_moves==nrank && live(trees[s],final));
@@ -103,6 +104,7 @@ void accepted(storage_backend pool,genome_mode mode) {
     rt::model model{}; REQUIRE(model.initialize(input)); working_tree tree{}; REQUIRE(tree.initialize(input,options(work_memory,pool,mode,&input),err,{32})); fitch_test::frozen frozen{input};
     for (unsigned scan=0;scan<2;++scan) { const auto before=model; rt::expected expected{}; REQUIRE(rt::scan(model,2,8,expected)); radius_spr_candidate candidates[8]{};
       radius_spr_job job{.working=&tree,.memory=&score,.options=options(score,pool,mode),.algorithm={2,8,1000000},.operation={2,8,working_fitch_scoring::affected_ancestors},.candidates=candidates,.candidate_capacity=8};
+      job.algorithm.trial_scoring=fitch_trial_scoring::dense_control;
       REQUIRE(run_radius_spr(job)); const auto& r=job.report; CHECK(r.complete && r.committed==expected.committed && r.baseline_score==expected.baseline && r.baseline_ua_score==expected.baseline_ua && r.best_score==expected.best && r.best_ua_score==expected.best_ua && live(tree,model));
       rt::pair pairs[rt::pair_capacity]{}; size_t count{}; REQUIRE(before.enumerate(2,pairs,count)); CHECK(count==8);
       for (uint64_t i=0;i<count;++i) { const auto& a=candidates[i]; const auto& b=pairs[i]; CHECK(a.src==b.src && a.dst==b.dst && a.lca==b.lca && a.valid==b.valid && a.scored==b.valid); if (b.valid) CHECK(a.score==b.score && a.ua_score==b.ua); }
@@ -147,6 +149,7 @@ int measure(bool indexed) {
     radius_spr_collect_job job{.working=&tree,.memory=&score,.options=options(score),.algorithm={4,37,1000000},
       .operation={2,512,4,radius_spr_collect_acceptance::strict_profitable,radius_spr_collect_mode::ranked,indexed?working_fitch_scoring::affected_ancestors:working_fitch_scoring::full_tree},
       .candidates=candidates,.candidate_capacity=512,.ranks=ranks,.rank_capacity=4};
+    job.algorithm.trial_scoring=fitch_trial_scoring::dense_control;
     if (!run_radius_spr_collect(job)) { fprintf(stderr,"measure error %u at %llu\n",unsigned(job.problem.code),(unsigned long long)job.problem.offset); return 4; }
     const auto& r=job.report; if (r.pairs!=374 || r.scored_pairs!=248 || r.query_count!=249 || tree.metrics.trial_committed || tree.trial_pending() || score.current()) return 5;
     if (!repeat) { memcpy(first,candidates,sizeof(first)); memcpy(first_ranks,ranks,sizeof(ranks));
@@ -181,6 +184,7 @@ int parallel_measure(bool indexed,unsigned workers) {
     radius_spr_candidate candidates[512]{}; radius_spr_rank ranks[4]{}; auto init=options(source_memory,storage_backend::chain,genome_mode::shared,&source); init.memory=nullptr;
     radius_spr_parallel_job job{.source=&source,.options=init,.algorithm={4,37,1000000},.operation={2,512,indexed?working_fitch_scoring::affected_ancestors:working_fitch_scoring::full_tree},
       .max_moves=4,.lanes=lanes,.lane_count=workers,.candidates=candidates,.candidate_capacity=512,.ranks=ranks,.rank_capacity=4};
+    job.algorithm.trial_scoring=fitch_trial_scoring::dense_control;
     sampling_spr_batch_metrics batch{}; const auto at=now();
     if (!executor.run_radius_spr_parallel(job,batch,err)) { fprintf(stderr,"parallel measure error %u %s\n",unsigned(err.code),err.message); return 4; }
     api+=now()-at; const auto& r=job.report.scan; const auto& x=r.index;
