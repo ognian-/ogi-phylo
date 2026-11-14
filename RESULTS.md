@@ -1,6 +1,17 @@
 # ogi-phylo campaign results
 
 
+<!-- C352-App384-selected:begin -->
+## C352 / App384 selected — constructor plans and exact contracted SPR
+
+Exact frozen-atom rooted SPR will broaden the qualified NNI frontier using per-cut residual responses, complete four-state/weighted closure, correct suppression/protected-group legality, compact distinct retention and current owned workspace/authored publication.
+
+Ninth substantial four-track scope follows qualified C351/App383; actual credit remains8/10. All four reviewed, Release-compiled production outcomes must be locally committed Source-first before current independent Originals. Root alone admits max4 native jobs, serial profiles/CTest1 and drained science; authors native0. Focused risk-triggered sanitizers apply; final-ten current accumulated ASan/UBSan still includes pre-midpoint/full-capacity scope. New scientific experiments/budgets need explicit Root grants with old costs/history retained; no grant or tenth selection follows here. Preserve user changes; local commits/no push. Full C/RS/non-ML parity, release qualification and numerical59699 remain separate.
+
+[Outcomes and independent checks](../ogi-phylo-results/campaign352-larch384.qho72493/public-outcome-policy.md), [qualified predecessor](../ogi-phylo-results/campaign351-larch383.jxl6kwhk/qualification.json), [actual ledger](../ogi-phylo-results/ten344-state.json).
+<!-- C352-App384-selected:end -->
+
+
 <!-- C351-App383-progress:begin -->
 ## C351 / App383 — bounded PP closure and scalable exact scaffold workflow
 
