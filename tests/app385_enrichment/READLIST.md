@@ -1,0 +1,52 @@
+# Source-off read provenance
+
+Only the public SDK, public API contract, explicitly authorized prior Original
+fixture bodies/parsers, Root's Original-only maintenance note and newly authored
+Original files were read. No producer/private source, design, diff, gate,
+qualification, ELF, real dataset, real checkpoint or failure archive was read.
+No compiler, configure/preprocess command, application CLI, test/scoring/probe,
+project import or commit was run. Host tools only read and wrote authorized text.
+
+Public roots: E/public-sdk/ogi-phylo/include/ogi_phylo/*.hpp and
+E/public-sdk/ogi-phylo/docs/RS-ORDINARY-ENRICHMENT.md. W/docs of the same API
+contract was read once by the oracle helper; Root explicitly confirmed it is
+public and byte-identical to the packet copy. No libogi implementation was read;
+public runtime headers were allowed but no direct runtime-header read was needed.
+
+Prior Original bodies/parsers consulted:
+
+- W/tests/app384/{fixture.hpp,language_observation.hpp,integration_support.hpp,
+  integration.cpp,proposed-CMake.cmake,malloc_fault.hpp,malloc_fault.cpp}.
+- W/tests/app383/{integration_support.hpp,integration.cpp}.
+- W/tests/app382/{fixture.hpp,integration_support.hpp,integration.cpp,authored.cpp,
+  resources.cpp}.
+- W/tests/app381/fixture.hpp (including targeted public-Original reader references).
+- W/tests/app376_prepared/{fixture.hpp,wire.hpp,wire.cpp}.
+- W/tests/app373/refinement/refine_wire.hpp.
+- W/tests/app378/{fixture.hpp,wire.hpp}.
+- E/Old-App382-cap-contract-maintenance-preparation.md, explicitly routed by Root.
+
+Includes were not automatically followed into private source. File-name searches
+within allowed public SDK/prior fixture directories obtained names only. Failed
+reads of missing candidate public/Original paths obtained no contents.
+
+E=/home/ogi-agent/github/ogi-phylo-results/campaign353-larch385.r8qxk2i5
+W=/home/ogi-agent/github/ogi-phylo-app376
+
+Reuse: libc malloc wrapping follows prior Original test-only transport. Normal
+archive framing/FNV and old scalar extents84/101/168/307 follow the named public
+Original wire readers. No old numerical expected constants were reused. The new
+six-pattern12-leaf and three-pattern404-leaf inputs, explicit four-state weighted
+Sankoff/context recurrence, direct SPR construction, topology/rank keys and new
+assertions are Original authoring. All expected scores come from literal inputs
+and the independent recurrence, never production score/minimum/Fitch output.
+
+V2 correction provenance: own frozen v1/new v2 bodies and public SDK rs_tree.hpp;
+Root routed the stable observable authored status/operation prefixes and field
+labels as public behavior, with no producer body, design or private API.
+
+Root also clarified that ordinary.pairs counts filtered emitted prefix records,
+including native-invalid pairs; completed trial-objective diagnostics may be
+fewer than the CAP. V2 preserves that distinction. The reused integration
+helper read only v2 authored.cpp/integration_support.hpp/fixture.hpp for its
+correction. No new actors or producer/private content were used.

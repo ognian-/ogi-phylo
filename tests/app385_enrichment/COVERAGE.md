@@ -1,0 +1,16 @@
+# App385 v2 authored coverage
+
+No native result is claimed. All compilation and Release/ASan/UBSan execution
+remain Root-owned. The optional404-leaf continued invocation remains a separate
+logical parent from the four tiny default invocations.
+
+| Peer hold | V2 assertion |
+| --- | --- |
+| Tiny reference/class preservation | Every tiny `verify` independently groups full mask vectors plus reference; validates every expanded site's reference, summed class weight, exact class partition and representative binding. |
+| Authored status proof | Exact public status prefix, domain, enum stop spelling and stable numeric summary values, checked after paid calls and before a later refusal in the same program. |
+| Honest finite CAP prefix | Known multi-key neighborhood, CAP1, strict `incomplete`, ordinary incomplete/noncomplete, paid numerical/history increments and publication/admission consistency. |
+| Reference-state negative | A finalized graph keeps names, terminal masks, reference ID and topology while changing a reference state; refusal preserves old language/history. |
+
+All existing independent four-state, canonical topology, provider/fault,
+query/adoption/refresh, normal restore and optional actual-v4/v6 path assertions
+remain. See COVERAGE.json and CONTRACT.md for the complete authored scope.

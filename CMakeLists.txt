@@ -2065,3 +2065,12 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   set_target_properties(app384_ordinary_probe PROPERTIES EXCLUDE_FROM_ALL TRUE)
   target_compile_options(app384_ordinary_probe PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
 endif()
+
+# App385 independent multipart enrichment and finite-continuation Originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app385_enrichment/proposed-CMake.cmake)
+  include(tests/app385_enrichment/proposed-continued-CMake.cmake)
+  foreach(_app385_parent IN ITEMS numerical resources integration authored)
+    target_compile_options(test_app385_${_app385_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  endforeach()
+endif()

@@ -1,0 +1,13 @@
+# INERT Root recipe: include after defining ogi_larch3. Root owns all native work.
+set(APP385_ORIGINAL_DIR "${CMAKE_CURRENT_LIST_DIR}")
+foreach(parent numerical resources integration authored)
+  add_executable(test_app385_${parent} "${APP385_ORIGINAL_DIR}/${parent}.cpp")
+  target_include_directories(test_app385_${parent} PRIVATE "${APP385_ORIGINAL_DIR}")
+  target_link_libraries(test_app385_${parent} PRIVATE ogi_larch3)
+  set(APP385_${parent}_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-app385-${parent}")
+  file(MAKE_DIRECTORY "${APP385_${parent}_DIR}")
+  add_test(NAME app385_${parent} COMMAND test_app385_${parent} "${APP385_${parent}_DIR}")
+  set_tests_properties(app385_${parent} PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+endforeach()
+target_sources(test_app385_resources PRIVATE "${APP385_ORIGINAL_DIR}/malloc_fault.cpp")
+target_link_options(test_app385_resources PRIVATE "LINKER:--wrap=malloc")

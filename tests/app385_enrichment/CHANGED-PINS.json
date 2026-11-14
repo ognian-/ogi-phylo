@@ -1,0 +1,56 @@
+{
+  "revision": "App385 Original v2",
+  "status": "immutable_source_only_no_native_execution",
+  "predecessor": "../original-App385-v1",
+  "predecessor_core_and_extension_hashes_unchanged_and_verified": true,
+  "changed_source_pins": [
+    {
+      "file": "fixture.hpp",
+      "v1_sha256": "6d3341b48f3d6f6834a0f5332ec21bc55f8bbbe104e1edeca010f52b22be2d2a",
+      "v2_sha256": "93797ed8be7eac5537612924b696f84a9aff49d9bf043155eea43971404d6138"
+    },
+    {
+      "file": "numerical.cpp",
+      "v1_sha256": "befb1a46e189acb1247ee1feb5d0bc628ba4c7a1861f0f03b8b1d8454c369ab1",
+      "v2_sha256": "00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e"
+    },
+    {
+      "file": "resources.cpp",
+      "v1_sha256": "83f876d3cc9b7665752dff184145e169a76d211f669fd7855dc5bef90e625de3",
+      "v2_sha256": "e9f3cbe2eaeba939fbf58d9fc872acfd0f8cb84d240880f4a690f24235bfe140"
+    },
+    {
+      "file": "authored.cpp",
+      "v1_sha256": "b5e82592a35696da3b280cff151244e06b2ca93edb2b013659127ac0e7f07fe3",
+      "v2_sha256": "a854d349cab2077623e0cec7cf85d2bbf47468b9495cdbc2428fdeaf49121237"
+    }
+  ],
+  "unchanged_core_pins": [
+    "original_oracle.hpp",
+    "original_spr.hpp",
+    "integration.cpp",
+    "integration_support.hpp",
+    "wire.hpp",
+    "malloc_fault.hpp",
+    "malloc_fault.cpp",
+    "proposed-CMake.cmake"
+  ],
+  "unchanged_extension_pins": [
+    "continued_extension.hpp",
+    "proposed-continued-CMake.cmake",
+    "integration.cpp"
+  ],
+  "root_recipe": "include original-App385-v2/proposed-CMake.cmake; optional proposed-continued-CMake.cmake remains separate logical parent",
+  "native_execution": 0,
+  "canonical_repositories_modified": false,
+  "public_behavior_clarifications": [
+    "CAP pairs means filtered emitted prefix count including native-invalid; CAP1 known-neighborhood yields pairs1 and incomplete. Completed trial objectives are asserted via actual diagnostics, not presumed equal to pairs.",
+    "Stable authored status/operation/call prefixes and field labels routed by Root without producer body."
+  ],
+  "corrections": [
+    "Per-site reference/class coalescing/weight/partition/representative assertions in tiny verify; authored final output now uses verify.",
+    "Strict known-neighborhood CAP1 incomplete, ordinary incomplete/noncomplete, actual paid baseline/objective/cell/history and publication consistency.",
+    "Exact authored operation/status/call record/domain/stop and stable numeric fields against typed owner state; previous paid status record retained before later refusal.",
+    "Finalized reference-state-only mismatch negative preserves full names, terminal masks, reference ID and topology."
+  ]
+}

@@ -1,0 +1,374 @@
+--- /dev/null
++++ original-App385-v2/CHANGED-PINS.json
+@@ -0,0 +1,56 @@
++{
++  "revision": "App385 Original v2",
++  "status": "immutable_source_only_no_native_execution",
++  "predecessor": "../original-App385-v1",
++  "predecessor_core_and_extension_hashes_unchanged_and_verified": true,
++  "changed_source_pins": [
++    {
++      "file": "fixture.hpp",
++      "v1_sha256": "6d3341b48f3d6f6834a0f5332ec21bc55f8bbbe104e1edeca010f52b22be2d2a",
++      "v2_sha256": "93797ed8be7eac5537612924b696f84a9aff49d9bf043155eea43971404d6138"
++    },
++    {
++      "file": "numerical.cpp",
++      "v1_sha256": "befb1a46e189acb1247ee1feb5d0bc628ba4c7a1861f0f03b8b1d8454c369ab1",
++      "v2_sha256": "00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e"
++    },
++    {
++      "file": "resources.cpp",
++      "v1_sha256": "83f876d3cc9b7665752dff184145e169a76d211f669fd7855dc5bef90e625de3",
++      "v2_sha256": "e9f3cbe2eaeba939fbf58d9fc872acfd0f8cb84d240880f4a690f24235bfe140"
++    },
++    {
++      "file": "authored.cpp",
++      "v1_sha256": "b5e82592a35696da3b280cff151244e06b2ca93edb2b013659127ac0e7f07fe3",
++      "v2_sha256": "a854d349cab2077623e0cec7cf85d2bbf47468b9495cdbc2428fdeaf49121237"
++    }
++  ],
++  "unchanged_core_pins": [
++    "original_oracle.hpp",
++    "original_spr.hpp",
++    "integration.cpp",
++    "integration_support.hpp",
++    "wire.hpp",
++    "malloc_fault.hpp",
++    "malloc_fault.cpp",
++    "proposed-CMake.cmake"
++  ],
++  "unchanged_extension_pins": [
++    "continued_extension.hpp",
++    "proposed-continued-CMake.cmake",
++    "integration.cpp"
++  ],
++  "root_recipe": "include original-App385-v2/proposed-CMake.cmake; optional proposed-continued-CMake.cmake remains separate logical parent",
++  "native_execution": 0,
++  "canonical_repositories_modified": false,
++  "public_behavior_clarifications": [
++    "CAP pairs means filtered emitted prefix count including native-invalid; CAP1 known-neighborhood yields pairs1 and incomplete. Completed trial objectives are asserted via actual diagnostics, not presumed equal to pairs.",
++    "Stable authored status/operation/call prefixes and field labels routed by Root without producer body."
++  ],
++  "corrections": [
++    "Per-site reference/class coalescing/weight/partition/representative assertions in tiny verify; authored final output now uses verify.",
++    "Strict known-neighborhood CAP1 incomplete, ordinary incomplete/noncomplete, actual paid baseline/objective/cell/history and publication consistency.",
++    "Exact authored operation/status/call record/domain/stop and stable numeric fields against typed owner state; previous paid status record retained before later refusal.",
++    "Finalized reference-state-only mismatch negative preserves full names, terminal masks, reference ID and topology."
++  ]
++}
+--- original-App385-v1/CONTRACT.md
++++ original-App385-v2/CONTRACT.md
+@@ -1,4 +1,4 @@
+-# App385 independent Original packet
++# App385 independent Original packet v2
+ 
+ This packet is authored against the public SDK and prior Original fixtures. It
+ has not been compiled, configured, preprocessed, executed, probed, scored or
+@@ -25,6 +25,19 @@
+ suppresses and regrafts the literal binary tree. No production Fitch mask,
+ production score, class minimum, retained response row or source constant
+ defines expected numerical values.
++
++V2 preserves the frozen v1 packet. Its assertion corrections independently
++validate the reference state, exact coalesced class weight, class partition and
++matching representative for every expanded site whenever a tiny fold is
++verified, including published displays, adopted outputs and restored outputs.
++CAP1 on the independently established multi-key neighborhood must explicitly
++report `incomplete`, with paid baseline/objective/cell and completed-attempt
++history; complete/no-addition alternatives cannot satisfy this case. A finalized
++reference-state-only ordinary mismatch preserves names, terminal masks,
++reference identity and topology and must be refused before admission. Authored
++status checks bind the exact public prefix/domain/stop and every stable numeric
++summary field, including the completed status output before a later refusal.
++These remain unexecuted Root qualification assertions.
+ 
+ The four parents have distinct responsibilities:
+ 
+--- original-App385-v1/CORE-MANIFEST.sha256
++++ original-App385-v2/CORE-MANIFEST.sha256
+@@ -1,12 +1,12 @@
+ e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842  original_oracle.hpp
+ 1d8e60b5577447f72a116a0ca153ad8eac2aa424c29b0f1d1e2812a7e10f98ad  original_spr.hpp
+-6d3341b48f3d6f6834a0f5332ec21bc55f8bbbe104e1edeca010f52b22be2d2a  fixture.hpp
+-befb1a46e189acb1247ee1feb5d0bc628ba4c7a1861f0f03b8b1d8454c369ab1  numerical.cpp
+-83f876d3cc9b7665752dff184145e169a76d211f669fd7855dc5bef90e625de3  resources.cpp
++93797ed8be7eac5537612924b696f84a9aff49d9bf043155eea43971404d6138  fixture.hpp
++00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e  numerical.cpp
++e9f3cbe2eaeba939fbf58d9fc872acfd0f8cb84d240880f4a690f24235bfe140  resources.cpp
+ 1a36b7a6a9896656e8501c5a349cc3fb4d099e7ef336837cda37bb49aa6fd80e  integration.cpp
+ 0a08a2c25eef80249857a6b374b9eda29188ce65afc63939ca6ae1a238f07e81  integration_support.hpp
+ 191952b2ab1bd6a473ea9d8d360d0d8ac64197ac1d9490d042dcc5fdcfc00e00  wire.hpp
+-b5e82592a35696da3b280cff151244e06b2ca93edb2b013659127ac0e7f07fe3  authored.cpp
++a854d349cab2077623e0cec7cf85d2bbf47468b9495cdbc2428fdeaf49121237  authored.cpp
+ 1af513271ff21ab63260a107d9be8875717cf413d2c4f044c8a055800076f1b5  malloc_fault.hpp
+ a5f2dcabaaae1054e93e347f8b6e4d608cebf85437be2df60eaa5fb171b803d0  malloc_fault.cpp
+ 42d14985cb322785b17eb62da959b5beeff6ac671a9957e62cd9a30d19308c9b  proposed-CMake.cmake
+--- original-App385-v1/COVERAGE.json
++++ original-App385-v2/COVERAGE.json
+@@ -79,7 +79,8 @@
+     "protections_other_part_outside_preservation",
+     "ordinary_rollback",
+     "all_eight_provider_copy_delta",
+-    "ZERO_enrichment_joint_J"
++    "ZERO_enrichment_joint_J",
++    "strict_CAP1_incomplete_no_complete_or_no_addition_alternative"
+   ],
+   "resources": [
+     "invalid_currentness_observation_name_compat_reference_topology",
+@@ -95,7 +96,8 @@
+     "paid_context_capture_compile_prefixes",
+     "cooperative_stop_at_library_allocation_no_sleep",
+     "actually_paid_failed_prefix_normal_restore",
+-    "provider_drain"
++    "provider_drain",
++    "reference_state_mismatch_with_same_identity_names_masks_topology"
+   ],
+   "integration": [
+     "native_actual_owned_domain",
+@@ -114,7 +116,8 @@
+     "constructed_old_v1_v2_v3_reader_cases",
+     "hidden_unbound_history_profile_mix_impossible_history_refused",
+     "stable_failed_outputs",
+-    "source_output_transient_drain"
++    "source_output_transient_drain",
++    "every_tiny_verify_per_site_reference_and_coalesced_class_binding"
+   ],
+   "authored": [
+     "actual_decoupled_frontend_semantics_native_handler",
+@@ -124,7 +127,8 @@
+     "checked_expressions",
+     "invalid_controls_preserve_language_history",
+     "status_output_before_later_refusal",
+-    "strict_query_authority"
++    "strict_query_authority",
++    "exact_public_status_prefix_stop_and_all_numeric_summary_values_before_later_failure"
+   ],
+   "limitations": [
+     "No runtime result is claimed; Root must compile and execute all required Release/ASan/UBSan scope.",
+@@ -134,5 +138,13 @@
+     "No real-data scientific or performance experiment was acquired or run."
+   ],
+   "legacy_maintenance": "../original-legacy-contract-maintenance-v1/ogi-phylo/tests/app382/{resources.cpp,authored.cpp}",
+-  "canonical_repositories_modified": false
++  "canonical_repositories_modified": false,
++  "revision": "v2",
++  "frozen_predecessor": "../original-App385-v1",
++  "assertion_corrections": [
++    "every_tiny_verified_fold_per_site_reference_and_exact_coalesced_class_weights_partition_representatives",
++    "strict_CAP1_incomplete_with_paid_objective_cells_and_completed_history",
++    "exact_authored_status_prefix_domain_stop_all_stable_summary_values_including_before_later_refusal",
++    "finalized_reference_state_only_mismatch_refused_before_admission"
++  ]
+ }
+--- /dev/null
++++ original-App385-v2/COVERAGE.md
+@@ -0,0 +1,16 @@
++# App385 v2 authored coverage
++
++No native result is claimed. All compilation and Release/ASan/UBSan execution
++remain Root-owned. The optional404-leaf continued invocation remains a separate
++logical parent from the four tiny default invocations.
++
++| Peer hold | V2 assertion |
++| --- | --- |
++| Tiny reference/class preservation | Every tiny `verify` independently groups full mask vectors plus reference; validates every expanded site's reference, summed class weight, exact class partition and representative binding. |
++| Authored status proof | Exact public status prefix, domain, enum stop spelling and stable numeric summary values, checked after paid calls and before a later refusal in the same program. |
++| Honest finite CAP prefix | Known multi-key neighborhood, CAP1, strict `incomplete`, ordinary incomplete/noncomplete, paid numerical/history increments and publication/admission consistency. |
++| Reference-state negative | A finalized graph keeps names, terminal masks, reference ID and topology while changing a reference state; refusal preserves old language/history. |
++
++All existing independent four-state, canonical topology, provider/fault,
++query/adoption/refresh, normal restore and optional actual-v4/v6 path assertions
++remain. See COVERAGE.json and CONTRACT.md for the complete authored scope.
+--- original-App385-v1/READLIST.md
++++ original-App385-v2/READLIST.md
+@@ -40,3 +40,13 @@
+ Sankoff/context recurrence, direct SPR construction, topology/rank keys and new
+ assertions are Original authoring. All expected scores come from literal inputs
+ and the independent recurrence, never production score/minimum/Fitch output.
++
++V2 correction provenance: own frozen v1/new v2 bodies and public SDK rs_tree.hpp;
++Root routed the stable observable authored status/operation prefixes and field
++labels as public behavior, with no producer body, design or private API.
++
++Root also clarified that ordinary.pairs counts filtered emitted prefix records,
++including native-invalid pairs; completed trial-objective diagnostics may be
++fewer than the CAP. V2 preserves that distinction. The reused integration
++helper read only v2 authored.cpp/integration_support.hpp/fixture.hpp for its
++correction. No new actors or producer/private content were used.
+--- original-App385-v1/README.md
++++ original-App385-v2/README.md
+@@ -1,3 +1,6 @@
++Immutable v2 peer-assertion corrections; frozen v1 remains unchanged.
++See V1-TO-V2.patch and CHANGED-PINS.json for exact changes.
++
+ App385 Original source-only packet. No body has been compiled or executed by
+ an Original actor. Root owns review, installation and all native qualification.
+ 
+--- original-App385-v1/authored.cpp
++++ original-App385-v2/authored.cpp
+@@ -2,6 +2,68 @@
+ namespace t=app385;namespace i=app385_integration;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+ namespace {
+ struct transcript {char bytes[65536]{};size_t size{};};
++struct output_line {const char* bytes{};size_t size{};};
++bool separator(char value){return value==' '||value=='\t'||value=='\r';}
++const char* stop_name(rs_local_enrichment_stop stop){
++ switch(stop){
++  case rs_local_enrichment_stop::none:return "none";
++  case rs_local_enrichment_stop::complete:return "complete";
++  case rs_local_enrichment_stop::no_addition:return "no_addition";
++  case rs_local_enrichment_stop::round_limit:return "round_limit";
++  case rs_local_enrichment_stop::objective_limit:return "objective_limit";
++  case rs_local_enrichment_stop::work_limit:return "work_limit";
++  case rs_local_enrichment_stop::retention_limit:return "retention_limit";
++  case rs_local_enrichment_stop::incomplete:return "incomplete";
++  case rs_local_enrichment_stop::cancelled:return "cancelled";
++  case rs_local_enrichment_stop::invalid:return "invalid";
++ }A385(false);return "";
++}
++output_line unique_line(const transcript& response,const char* prefix){
++ const size_t length=::strlen(prefix);output_line result{};unsigned matches{};
++ for(size_t at=0;at<response.size;){size_t end=at;while(end<response.size&&response.bytes[end]!='\n')++end;
++  const size_t size=end-at;
++  if(size>=length&&!::memcmp(response.bytes+at,prefix,length)&&(size==length||separator(response.bytes[at+length]))){result={response.bytes+at,size};++matches;}
++  at=end<response.size?end+1:end;
++ }A385(matches==1);return result;
++}
++uint64_t field(output_line line,const char* label){
++ const size_t length=::strlen(label);uint64_t value{};unsigned matches{};
++ for(size_t at=0;at<line.size;){while(at<line.size&&separator(line.bytes[at]))++at;size_t end=at;while(end<line.size&&!separator(line.bytes[end]))++end;
++  if(end-at>=length+1&&!::memcmp(line.bytes+at,label,length)&&line.bytes[at+length]=='='){
++   A385(end-at>=length+2&&!matches);++matches;uint64_t parsed{};
++   for(size_t digit=at+length+1;digit<end;++digit){A385(line.bytes[digit]>='0'&&line.bytes[digit]<='9');uint64_t shifted{};A385(checked_mul(parsed,uint64_t{10},shifted)&&checked_add(shifted,uint64_t(line.bytes[digit]-'0'),parsed));}
++   value=parsed;
++  }at=end;
++ }A385(matches==1);return value;
++}
++output_line summary_line(const transcript& response,const char* operation,const rs_local_enrichment_summary& expected){
++ char prefix[160]{};const auto n=::snprintf(prefix,sizeof prefix,"%s owner385",operation);A385(n>0&&size_t(n)<sizeof prefix);
++ const auto line=unique_line(response,prefix);char exact[192]{};const auto count=::snprintf(exact,sizeof exact,"%s enrichment_stop=%s",prefix,stop_name(expected.stop));A385(count>0&&size_t(count)<sizeof exact);
++ A385(line.size>=size_t(count)&&!::memcmp(line.bytes,exact,size_t(count))&&(line.size==size_t(count)||separator(line.bytes[count])));
++ struct expected_field {const char* label;uint64_t value;};
++ const expected_field fields[]{
++  {"enrichment_bound",uint64_t(expected.bound)},{"enrichment_attempts",expected.attempts},
++  {"enrichment_finished",expected.finished},{"enrichment_failures",expected.failures},{"enrichment_work",expected.work},
++  {"ordinary_objectives",expected.ordinary_objectives},{"ordinary_cells",expected.ordinary_cells},
++  {"conditional_context_objectives",expected.context_objectives},{"captured",expected.captured},{"admitted",expected.admitted},
++  {"new_contexts",expected.new_contexts},{"last_port",expected.last_port},{"input_revision",expected.input_revision},{"result_revision",expected.result_revision},
++  {"max_rounds",expected.policy.max_rounds},{"max_objectives",expected.policy.max_objectives},
++  {"max_cells",expected.policy.max_cells},{"max_retained",expected.policy.max_retained}
++ };
++ for(const auto& item:fields)A385(field(line,item.label)==item.value);return line;
++}
++uint64_t provider_copies(const resident_rs_local_domain_report& before,const resident_rs_local_domain_report& after){
++ uint64_t copies{};for(unsigned p=0;p<8;++p){A385(after.budgets[p].tracked_copy_bytes>=before.budgets[p].tracked_copy_bytes);copies=t::add(copies,after.budgets[p].tracked_copy_bytes-before.budgets[p].tracked_copy_bytes);}return copies;
++}
++void call_output(const transcript& response,const rs_local_enrichment_summary& before,const rs_local_enrichment_summary& after,uint64_t copies){
++ summary_line(response,"rs_local_domain_enrich",after);const auto line=unique_line(response,"rs_local_domain_enrich_call owner385");
++ A385(field(line,"attempted")==1&&field(line,"finished")==1&&field(line,"published")==uint64_t(after.admitted>before.admitted));
++ A385(!field(line,"cancelled")&&!field(line,"stale")&&field(line,"work")==after.work-before.work&&field(line,"copy_bytes")==copies);
++ const auto baseline=field(line,"ordinary_baseline_objective"),trials=field(line,"ordinary_trial_objectives");
++ A385(baseline==1&&t::add(baseline,trials)==after.ordinary_objectives-before.ordinary_objectives);
++ const auto complete=field(line,"ordinary_complete"),incomplete=field(line,"ordinary_incomplete");A385(complete<=1&&incomplete<=1&&complete+incomplete==1);
++ A385(field(line,"call_context_objectives")==after.context_objectives-before.context_objectives);
++}
+ bool script(workspace& w,const char* text,bool expected,uint64_t commits,transcript* response=nullptr){memory_budget parse{16*t::mib};command_frontend frontend{parse};error e{};const byte_view source{reinterpret_cast<const uint8_t*>(text),::strlen(text),0};if(!frontend.begin(source,e)||frontend.refine(1,e)!=parse_status::ready){A385(!expected&&!commits);return false;}FILE* output=::tmpfile();A385(output);dispatch_result result{};const bool ok=frontend.dispatch(w,output,result,e);if(ok!=expected||result.committed_commands!=commits)::fprintf(stderr,"App385 authored ok=%u expected=%u commits=%llu expected_commits=%llu error=%u message=%s script=%s\n",unsigned(ok),unsigned(expected),(unsigned long long)result.committed_commands,(unsigned long long)commits,unsigned(e.code),e.message?e.message:"",text);A385(ok==expected&&result.committed_commands==commits);if(response){A385(!::fflush(output)&&!::fseeko(output,0,SEEK_END));const auto size=::ftello(output);A385(size>=0&&size_t(size)<sizeof response->bytes&&!::fseeko(output,0,SEEK_SET));response->size=size_t(size);A385(::fread(response->bytes,1,response->size,output)==response->size);response->bytes[response->size]=0;}if(ok){const auto before=::ftello(output);dispatch_result replay{};A385(frontend.dispatch(w,output,replay,e)&&!replay.committed_commands&&::ftello(output)==before);}A385(!::fclose(output));return ok;}
+ void command(char(&out)[4096],uint64_t revision,uint64_t port,const char* radius="100",const char* cap="1000",const char* neutral="8",const char* improving="8",const char* work="4000000000",const char* name="owner385",const char* ordinary="ordinary385"){const auto n=::snprintf(out,sizeof out,"rs_local_domain_enrich(%s,%s,%llu,%llu,%s,%s,%s,%s,%s);",name,ordinary,(unsigned long long)revision,(unsigned long long)port,radius,cap,neutral,improving,work);A385(n>0&&size_t(n)<sizeof out);}
+ uint64_t minimum(const i::choices& bank,const t::literal& literal){uint64_t out=t::none;for(size_t a=0;a<bank.count[0];++a)for(size_t b=0;b<bank.count[1];++b){const auto whole=i::assemble(literal,bank.key(0,a),bank.key(1,b));const auto truth=app385_oracle::whole(whole,literal.input);A385(truth.total!=t::none);if(truth.total<out)out=truth.total;}return out;}
+@@ -10,14 +72,15 @@
+  reject("0","1000","8","8","4000000000");reject("100","0","8","8","4000000000");reject("100","1000","0","0","4000000000");reject("100","1000","129","0","4000000000");reject("100","1000","64","65","4000000000");reject("100","1000","8","8","0");reject("100","1000","8","8","600000000001");reject("100","18446744073709551616","8","8","4000000000");reject("100","1000","8","8","4000000000",2);reject("100","1000","8","8","4000000000",0,0);reject("100","1000","8","8","4000000000",0,UINT64_MAX,"missing385");reject("100","1000","8","8","4000000000",0,UINT64_MAX,"owner385","missing385");
+  // Numeric expressions refine through authored semantics; resident object
+  // arguments bind literal names even when same-spelled constants exist.
+- for(unsigned call=0;call<4;++call){const unsigned selected=call%2;const auto state=i::inspect(w,owner);const auto history=i::summary(w,owner);const auto trials=i::trials(w,owner);i::choices prior{};i::capture(w,owner,source.source,prior);command(text,state.revision,prior.ordinal[selected],"100",call<2?"1":"cap385",call<2?"2":"16",call<2?"2":"16");char expression[8192]{};A385(::snprintf(expression,sizeof expression,"const owner385=17;const ordinary385=23;const cap385=500+500;%s",text)>0);transcript response{};A385(script(w,expression,true,1,&response)&&response.size);const auto after=i::inspect(w,owner);const auto now=i::summary(w,owner);A385(now.bound&&now.attempts==history.attempts+1&&now.finished==history.finished+1&&!now.failures&&now.policy.max_rounds==16&&now.policy.max_objectives==100000&&now.policy.max_cells==1000000000000ULL&&now.policy.max_retained==128);A385(now.work>history.work&&after.allowances.work_spent-state.allowances.work_spent==now.work-history.work&&after.score==state.score&&after.ua==state.ua);i::same(trials,i::trials(w,owner));i::choices next{};i::capture(w,owner,source.source,next);i::subset(prior,next);i::subset(old,next);A385(next.count[1-selected]==prior.count[1-selected]);if(call>=2)A385(next.count[selected]>1);transcript status{};A385(script(w,"rs_local_domain_enrich_status(owner385);",true,1,&status)&&status.size);i::same(now,i::summary(w,owner));}
++ transcript paid_status{};
++ for(unsigned call=0;call<4;++call){const unsigned selected=call%2;const auto state=i::inspect(w,owner);const auto history=i::summary(w,owner);const auto trials=i::trials(w,owner);i::choices prior{};i::capture(w,owner,source.source,prior);resident_rs_local_domain_report providers_before{},providers_after{};A385(w.inspect_rs_local_domain(owner,providers_before,e));command(text,state.revision,prior.ordinal[selected],"100",call<2?"1":"cap385",call<2?"2":"16",call<2?"2":"16");char expression[8192]{};A385(::snprintf(expression,sizeof expression,"const owner385=17;const ordinary385=23;const cap385=500+500;%s",text)>0);transcript response{};A385(script(w,expression,true,1,&response)&&response.size);const auto after=i::inspect(w,owner);const auto now=i::summary(w,owner);A385(now.bound&&now.attempts==history.attempts+1&&now.finished==history.finished+1&&!now.failures&&now.policy.max_rounds==16&&now.policy.max_objectives==100000&&now.policy.max_cells==1000000000000ULL&&now.policy.max_retained==128);A385(now.work>history.work&&after.allowances.work_spent-state.allowances.work_spent==now.work-history.work&&after.score==state.score&&after.ua==state.ua);A385(w.inspect_rs_local_domain(owner,providers_after,e));call_output(response,history,now,provider_copies(providers_before,providers_after));i::same(trials,i::trials(w,owner));i::choices next{};i::capture(w,owner,source.source,next);i::subset(prior,next);i::subset(old,next);A385(next.count[1-selected]==prior.count[1-selected]);if(call>=2)A385(next.count[selected]>1);A385(script(w,"rs_local_domain_enrich_status(owner385);",true,1,&paid_status)&&paid_status.size);summary_line(paid_status,"rs_local_domain_enrich_status",now);i::same(now,i::summary(w,owner));}
+  i::choices grown{};i::capture(w,owner,source.source,grown);A385(grown.count[0]>1&&grown.count[1]>1);const auto exact_minimum=minimum(grown,source.source);const auto history=i::summary(w,owner);const auto before=i::inspect(w,owner);const auto j=i::trials(w,owner);
+  // The status command's completed output survives a later native refusal in
+  // the same authored program. No successful prefix is replayed or refilled.
+- A385(::snprintf(text,sizeof text,"rs_local_domain_enrich_status(owner385);rs_local_domain_enrich(owner385,missing385,%llu,0,100,1000,8,8,4000000000);",(unsigned long long)before.revision)>0);transcript failure{};A385(!script(w,text,false,1,&failure)&&failure.size);i::same(history,i::summary(w,owner));i::same_domain(before,i::inspect(w,owner));i::same(j,i::trials(w,owner));
++ A385(::snprintf(text,sizeof text,"rs_local_domain_enrich_status(owner385);rs_local_domain_enrich(owner385,missing385,%llu,0,100,1000,8,8,4000000000);",(unsigned long long)before.revision)>0);transcript failure{};A385(!script(w,text,false,1,&failure)&&failure.size);const auto paid_line=summary_line(paid_status,"rs_local_domain_enrich_status",history),retained_line=summary_line(failure,"rs_local_domain_enrich_status",history);A385(paid_line.size==retained_line.size&&!::memcmp(paid_line.bytes,retained_line.bytes,paid_line.size));i::same(history,i::summary(w,owner));i::same_domain(before,i::inspect(w,owner));i::same(j,i::trials(w,owner));
+  resident_rs_local_query_report query{};A385(w.query_rs_local_domain(owner,before.revision,t::query_limits(),query,e)!=rs_scaffold_outcome::unavailable&&query.query.finished&&query.query.summary.last.verified);const auto adopted=i::inspect(w,owner);A385(adopted.score==exact_minimum);if(neutral)A385(!query.query.adopted&&adopted.score==before.score);else A385(query.query.adopted&&adopted.score<before.score);i::choices after{};i::capture(w,owner,source.source,after);i::subset(grown,after);i::subset(old,after);
+  if(!neutral){command(text,adopted.revision,after.ordinal[0]);A385(!script(w,text,false,0));i::same(history,i::summary(w,owner));i::choices unchanged{};i::capture(w,owner,source.source,unchanged);i::same(after,unchanged);}
+- rs_fold_handle output{};resident_rs_local_domain_report finished{};A385(w.finish_rs_local_domain("authored385",owner,output,finished,e));const auto whole=t::snapshot(i::view(w,output));const auto truth=app385_oracle::whole(whole,source.source.input);A385(truth.total==adopted.score&&truth.ua==adopted.ua);for(unsigned p=0;p<2;++p)t::find(whole,t::members(source.source.whole,source.source.part_roots[p]));A385(w.drop_rs_local_domain(owner,e)&&w.drop_rs_fold(output,e)&&w.drop_rs_fold(fold,e)&&w.drop_graph(ordinary,e));workspace_snapshot empty{};A385(w.list_objects(empty,e)&&!empty.has_local_domain&&!empty.graph_count&&!empty.fold_count&&!empty.private_owned_bytes&&!empty.private_reserved_bytes);
++ rs_fold_handle output{};resident_rs_local_domain_report finished{};A385(w.finish_rs_local_domain("authored385",owner,output,finished,e));const auto whole=t::snapshot(i::view(w,output));const auto truth=t::verify(i::view(w,output),source.source);A385(truth.total==adopted.score&&truth.ua==adopted.ua);for(unsigned p=0;p<2;++p)t::find(whole,t::members(source.source.whole,source.source.part_roots[p]));A385(w.drop_rs_local_domain(owner,e)&&w.drop_rs_fold(output,e)&&w.drop_rs_fold(fold,e)&&w.drop_graph(ordinary,e));workspace_snapshot empty{};A385(w.list_objects(empty,e)&&!empty.has_local_domain&&!empty.graph_count&&!empty.fold_count&&!empty.private_owned_bytes&&!empty.private_reserved_bytes);
+  }A385(!memory.current()&&::unlink(file)==0&&::unlink(bootstrap)==0);}
+ }
+ int main(int argc,char** argv){A385(argc==2);t::phase="authored-decoupled-syntax-semantics-native-useful";run(argv[1],false);t::phase="authored-neutral-structural-diversity-and-history";run(argv[1],true);::puts("App385 Original authored PASS actual_frontend_engine both_parts repeated_finite_calls literal_names checked_expressions status_paid_history later_failure_output canonical_choices strict_query_authority source_retirement");}
+--- original-App385-v1/fixture.hpp
++++ original-App385-v2/fixture.hpp
+@@ -68,7 +68,50 @@
+ inline unsigned smallest(const tree& t,int at){const auto& n=t.nodes[at];if(n.leaf>=0)return unsigned(n.leaf);const auto a=smallest(t,n.left),b=smallest(t,n.right);return a<b?a:b;}
+ inline key canonical(const tree& t,int at){key out{};const auto visit=[&](auto&& self,int n)->void{A385(out.count+2<=126);const auto& x=t.nodes[n];out.words[out.count++]=x.leaf>=0?0:1;out.words[out.count++]=x.leaf>=0?uint64_t(x.leaf):0;if(x.leaf<0){const bool swap=smallest(t,x.right)<smallest(t,x.left);self(self,swap?x.right:x.left);self(self,swap?x.left:x.right);}};visit(visit,at);return out;}
+ inline bool equal(const key& a,const key& b){return a.count==b.count&&!::memcmp(a.words,b.words,a.count*sizeof(uint64_t));}
+-inline objective verify(const rs_fold& f,const literal& original){error e{};A385(f.observations().leaf_count()==original.input.leaves&&f.observations().site_count()==sites(original.input));const auto id=f.observations().reference_identity();A385(id.size==sizeof(reference_identity)-1&&!::memcmp(id.data,reference_identity,id.size));for(unsigned l=0;l<original.input.leaves;++l){char n[48]{};name(l,n);const auto got=f.name(l);A385(got.size==::strlen(n)&&!::memcmp(got.data,n,got.size));for(uint64_t s=0;s<sites(original.input);++s){uint8_t mask{};A385(f.mask(l,s+1,mask,e)&&mask==original.input.masks[l][pattern(original.input,s)]);}}const auto t=snapshot(f);for(unsigned p=0;p<2;++p){find(t,members(original.whole,original.part_roots[p]));const auto at=find(t,members(original.whole,original.protected_roots[p]));A385(equal(canonical(t,at),canonical(original.whole,original.protected_roots[p])));}const auto outside=find(t,(uint64_t{1}<<0)|(uint64_t{1}<<11));A385(equal(canonical(t,outside),canonical(original.whole,find(original.whole,(uint64_t{1}<<0)|(uint64_t{1}<<11)))));return app385_oracle::whole(t,original.input);}
++inline bool same_pattern(const observations& input,unsigned a,unsigned b){
++ if(input.reference[a]!=input.reference[b])return false;
++ for(unsigned rank=0;rank<input.leaves;++rank)if(input.masks[rank][a]!=input.masks[rank][b])return false;
++ return true;
++}
++inline void verify_classes(const rs_tree& actual,const observations& input){
++ // Derive grouping/weights solely from the authored full named mask vectors
++ // and reference states, then bind every expanded site to those exact groups.
++ A385(input.patterns&&input.patterns<=app385_oracle::max_patterns);
++ uint64_t weights[app385_oracle::max_patterns]{},ids[app385_oracle::max_patterns]{};
++ unsigned leaders[app385_oracle::max_patterns]{},classes{};
++ for(unsigned p=0;p<input.patterns;++p){
++  A385(input.weights[p]);leaders[p]=p;ids[p]=none;
++  for(unsigned q=0;q<input.patterns;++q)if(same_pattern(input,p,q))weights[p]=add(weights[p],input.weights[q]);
++  for(unsigned q=0;q<p;++q)if(same_pattern(input,p,q)){leaders[p]=leaders[q];break;}
++  if(leaders[p]==p)++classes;
++ }
++ A385(actual.class_count()==classes);
++ for(uint64_t site=0;site<sites(input);++site){
++  const unsigned p=pattern(input,site),leader=leaders[p];
++  const auto id=actual.site_class(site+1);const auto* info=actual.class_info(id);
++  A385(id<actual.class_count()&&info&&info->reference==input.reference[p]&&info->weight==weights[p]);
++  A385(info->representative_site&&info->representative_site<=sites(input));
++  A385(same_pattern(input,p,pattern(input,info->representative_site-1))&&actual.site_class(info->representative_site)==id);
++  if(ids[leader]==none){
++   for(unsigned q=0;q<input.patterns;++q)if(leaders[q]==q&&ids[q]!=none)A385(ids[q]!=id);
++   ids[leader]=id;
++  }else A385(ids[leader]==id);
++ }
++ for(unsigned p=0;p<input.patterns;++p)A385(ids[leaders[p]]!=none);
++}
++inline objective verify(const rs_fold& f,const literal& original){
++ error e{};A385(f.observations().leaf_count()==original.input.leaves&&f.observations().site_count()==sites(original.input));
++ const auto id=f.observations().reference_identity();A385(id.size==sizeof(reference_identity)-1&&!::memcmp(id.data,reference_identity,id.size));
++ for(unsigned l=0;l<original.input.leaves;++l){
++  char n[48]{};name(l,n);const auto got=f.name(l);A385(got.size==::strlen(n)&&!::memcmp(got.data,n,got.size));
++  for(uint64_t s=0;s<sites(original.input);++s){uint8_t mask{};A385(f.mask(l,s+1,mask,e)&&mask==original.input.masks[l][pattern(original.input,s)]);}
++ }
++ verify_classes(f.observations(),original.input);
++ const auto t=snapshot(f);
++ for(unsigned p=0;p<2;++p){find(t,members(original.whole,original.part_roots[p]));const auto at=find(t,members(original.whole,original.protected_roots[p]));A385(equal(canonical(t,at),canonical(original.whole,original.protected_roots[p])));}
++ const auto outside=find(t,(uint64_t{1}<<0)|(uint64_t{1}<<11));A385(equal(canonical(t,outside),canonical(original.whole,find(original.whole,(uint64_t{1}<<0)|(uint64_t{1}<<11)))));
++ return app385_oracle::whole(t,original.input);
++}
+ struct roles {
+  memory_budget controller{64*mib},domain{64*mib},observations{64*mib},context{64*mib},local{64*mib},scratch{64*mib},primary{64*mib},alternate{64*mib};
+  rs_local_domain_budgets budgets(){return {&controller,&domain,&observations,&context,&local,&scratch,&primary,&alternate};}
+--- original-App385-v1/numerical.cpp
++++ original-App385-v2/numerical.cpp
+@@ -9,7 +9,7 @@
+ void verify_language(const t::values& language,const t::literal& f,const endpoints (&allowed)[2]){const auto baseline=o::whole(f.whole,f.input);for(size_t n=0;n<language.count;++n){const auto topology=decode(language.keys[n],f.input.leaves);const auto score=o::whole(topology,f.input);A385(score.total==language.scores[n].total&&score.ua==language.scores[n].ua);for(unsigned part=0;part<2;++part){const auto k=t::canonical(topology,t::find(topology,t::members(f.whole,f.part_roots[part])));unsigned matches{};for(size_t j=0;j<allowed[part].count;++j)if(t::equal(k,allowed[part].keys[j])){++matches;A385(allowed[part].scores[j].total<=baseline.total);}A385(matches==1);}}}
+ size_t part_count(const t::values& bank,const t::literal& f,unsigned part){t::key seen[128]{};size_t count{};for(size_t n=0;n<bank.count;++n){const auto topology=decode(bank.keys[n],f.input.leaves);const auto k=t::canonical(topology,t::find(topology,t::members(f.whole,f.part_roots[part])));bool duplicate=false;for(size_t j=0;j<count;++j)duplicate|=t::equal(k,seen[j]);if(!duplicate){A385(count<128);seen[count++]=k;}}return count;}
+ void accounting(const rs_local_enrichment_metrics& m,const rs_local_enrichment_summary& before){const auto& x=m.ordinary.index;const auto objectives=uint64_t(x.serial_baseline_objective)+x.sparse_trial_objectives;const auto cells=t::add(t::add(x.baseline_node_site_cells,x.baseline_edge_site_cells),t::add(x.node_site_cells,x.edge_site_cells));A385(m.summary.ordinary_objectives==before.ordinary_objectives+objectives&&m.summary.ordinary_cells==before.ordinary_cells+cells);A385(m.summary.context_objectives==before.context_objectives+m.context_objectives&&m.summary.captured==before.captured+m.captured&&m.summary.admitted==before.admitted+m.admitted);A385(m.summary.work==before.work+m.work&&m.work&&m.bridge_work&&m.control_work&&(!m.captured||m.context_work));A385(!m.ordinary.committed&&m.ordinary.live_nodes==m.ordinary.initial_nodes&&m.ordinary.live_edges==m.ordinary.initial_edges);}
+-void growth(bool neutral){t::fixture source{neutral};context_rows(source);const endpoints allowed[]{independent(source.source,0),independent(source.source,1)};if(!neutral){const auto baseline=o::whole(source.source.whole,source.source.input);A385(allowed[0].minimum<baseline.total&&allowed[1].minimum<baseline.total);}t::roles memory{};rs_local_domain owner{};error e{};rs_local_domain_metrics initial{};A385(t::admitted(t::initialize(owner,source,memory,initial,e),e,"owner"));const auto baseline=t::verify(source.carrier,source.source);A385(initial.score==baseline.total&&initial.ua==baseline.ua);rs_local_trial_accounting trials_before{};A385(owner.inspect_trials(trials_before,e));const auto old=t::language(owner,source.source);A385(old.count==1);memory_budget ordinary_memory{64*t::mib};{graph ordinary{};t::graph_for(ordinary,ordinary_memory,source.source);for(unsigned part=0;part<2;++part){auto previous=t::language(owner,source.source);const auto other=part_count(previous,source.source,1-part);for(unsigned call=0;call<2;++call){const auto before=t::summary(owner);const auto stale=t::basis(owner);const auto budgets=memory.budgets();memory_budget* providers[]{budgets.controller,budgets.domain,budgets.observations,budgets.context,budgets.local_owner,budgets.scratch,budgets.primary,budgets.alternate};uint64_t copy_before[8]{};for(unsigned n=0;n<8;++n)copy_before[n]=providers[n]->tracked_copy_bytes();rs_local_enrichment_metrics m{};auto limits=t::limits(call?1000:1,call?16:2,call?16:2);A385(t::admitted(owner.enrich_ordinary_part(t::basis(owner),ordinary,part,limits,m,e),e,"enrichment")&&m.attempted&&m.finished);accounting(m,before);uint64_t copies{};for(unsigned n=0;n<8;++n)copies=t::add(copies,providers[n]->tracked_copy_bytes()-copy_before[n]);A385(m.copy_bytes==copies);A385(m.summary.last_port==part&&m.summary.input_revision<=m.summary.result_revision&&!m.cancelled&&!m.stale);if(call==0)A385(m.summary.stop==rs_local_enrichment_stop::incomplete||m.summary.stop==rs_local_enrichment_stop::complete||m.summary.stop==rs_local_enrichment_stop::no_addition);if(m.published){A385(m.admitted&&m.new_contexts&&m.summary.result_revision>m.summary.input_revision);rs_local_enrichment_metrics failed{};const auto paid=t::summary(owner);A385(!owner.enrich_ordinary_part(stale,ordinary,part,limits,failed,e)&&failed.stale);A385(t::summary(owner).attempts==paid.attempts);}const auto next=t::language(owner,source.source);t::subset(previous,next);A385(part_count(next,source.source,1-part)==other);verify_language(next,source.source,allowed);previous=next;rs_local_trial_accounting after{};A385(owner.inspect_trials(after,e)&&after.joint_trials==trials_before.joint_trials&&after.acquisition_trials==trials_before.acquisition_trials&&after.refinement_candidates==trials_before.refinement_candidates&&after.refinement_seed_evaluations==trials_before.refinement_seed_evaluations);A385(!memory.context.current()&&!memory.local.current()&&!memory.scratch.current());}A385(part_count(previous,source.source,part)>1);}}
++void growth(bool neutral){t::fixture source{neutral};context_rows(source);const endpoints allowed[]{independent(source.source,0),independent(source.source,1)};if(!neutral){const auto baseline=o::whole(source.source.whole,source.source.input);A385(allowed[0].minimum<baseline.total&&allowed[1].minimum<baseline.total);}t::roles memory{};rs_local_domain owner{};error e{};rs_local_domain_metrics initial{};A385(t::admitted(t::initialize(owner,source,memory,initial,e),e,"owner"));const auto baseline=t::verify(source.carrier,source.source);A385(initial.score==baseline.total&&initial.ua==baseline.ua);rs_local_trial_accounting trials_before{};A385(owner.inspect_trials(trials_before,e));const auto old=t::language(owner,source.source);A385(old.count==1);memory_budget ordinary_memory{64*t::mib};{graph ordinary{};t::graph_for(ordinary,ordinary_memory,source.source);for(unsigned part=0;part<2;++part){auto previous=t::language(owner,source.source);const auto other=part_count(previous,source.source,1-part);for(unsigned call=0;call<2;++call){const auto before=t::summary(owner);const auto stale=t::basis(owner);const auto budgets=memory.budgets();memory_budget* providers[]{budgets.controller,budgets.domain,budgets.observations,budgets.context,budgets.local_owner,budgets.scratch,budgets.primary,budgets.alternate};uint64_t copy_before[8]{};for(unsigned n=0;n<8;++n)copy_before[n]=providers[n]->tracked_copy_bytes();rs_local_enrichment_metrics m{};auto limits=t::limits(call?1000:1,call?16:2,call?16:2);A385(t::admitted(owner.enrich_ordinary_part(t::basis(owner),ordinary,part,limits,m,e),e,"enrichment")&&m.attempted&&m.finished);accounting(m,before);uint64_t copies{};for(unsigned n=0;n<8;++n)copies=t::add(copies,providers[n]->tracked_copy_bytes()-copy_before[n]);A385(m.copy_bytes==copies);A385(m.summary.last_port==part&&m.summary.input_revision<=m.summary.result_revision&&!m.cancelled&&!m.stale);if(call==0){A385(limits.pair_cap==1&&allowed[part].count>=3);A385(m.summary.stop==rs_local_enrichment_stop::incomplete&&m.ordinary.incomplete&&!m.ordinary.complete&&m.ordinary.pairs==1);A385(m.ordinary.index.serial_baseline_objective&&m.summary.ordinary_objectives>before.ordinary_objectives&&m.summary.ordinary_cells>before.ordinary_cells);A385(m.summary.attempts==before.attempts+1&&m.summary.finished==before.finished+1&&m.summary.failures==before.failures&&m.published==(m.admitted!=0));}if(m.published){A385(m.admitted&&m.new_contexts&&m.summary.result_revision>m.summary.input_revision);rs_local_enrichment_metrics failed{};const auto paid=t::summary(owner);A385(!owner.enrich_ordinary_part(stale,ordinary,part,limits,failed,e)&&failed.stale);A385(t::summary(owner).attempts==paid.attempts);}const auto next=t::language(owner,source.source);t::subset(previous,next);A385(part_count(next,source.source,1-part)==other);verify_language(next,source.source,allowed);previous=next;rs_local_trial_accounting after{};A385(owner.inspect_trials(after,e)&&after.joint_trials==trials_before.joint_trials&&after.acquisition_trials==trials_before.acquisition_trials&&after.refinement_candidates==trials_before.refinement_candidates&&after.refinement_seed_evaluations==trials_before.refinement_seed_evaluations);A385(!memory.context.current()&&!memory.local.current()&&!memory.scratch.current());}A385(part_count(previous,source.source,part)>1);}}
+  A385(!ordinary_memory.current());const auto grown=t::language(owner,source.source);t::subset(old,grown);A385(part_count(grown,source.source,0)>1&&part_count(grown,source.source,1)>1);for(unsigned part=0;part<2;++part){bool suppressed{},above{};for(size_t n=0;n<grown.count;++n){const auto topology=decode(grown.keys[n],source.source.input.leaves);const auto k=t::canonical(topology,t::find(topology,t::members(source.source.whole,source.source.part_roots[part])));for(size_t j=0;j<allowed[part].count;++j)if(t::equal(k,allowed[part].keys[j])){suppressed|=allowed[part].suppressed_key[j];above|=allowed[part].above_key[j];}}A385(suppressed&&above);}if(neutral){const auto first=decode(grown.keys[0],source.source.input.leaves);for(size_t n=0;n<grown.count;++n){A385(grown.scores[n].total==baseline.total&&grown.scores[n].ua==baseline.ua);const auto next=decode(grown.keys[n],source.source.input.leaves);for(unsigned part=0;part<2;++part)for(unsigned p=0;p<source.source.input.patterns;++p){const auto a=o::inside(first,source.source.input,p,t::find(first,t::members(source.source.whole,source.source.part_roots[part])));const auto b=o::inside(next,source.source.input,p,t::find(next,t::members(source.source.whole,source.source.part_roots[part])));for(unsigned state=0;state<4;++state)A385(a.cost[state]==b.cost[state]);}}A385(grown.count>1);}owner.reset();A385(memory.empty());}
+ }
+ int main(int argc,char**){A385(argc==2);t::phase="four-state-whole-context-independent-protected-SPR-useful";growth(false);t::phase="topology-diversity-identical-four-state-rows";growth(true);::puts("App385 Original numerical PASS independent_Sankoff all_four_context_states weighted_offsets UA both_parts repeated_calls canonical_topology_union protected_seams ordinary_rollback ZERO_enrichment_J");}
+--- original-App385-v1/resources.cpp
++++ original-App385-v2/resources.cpp
+@@ -26,6 +26,9 @@
+  {memory_budget b{64*t::mib};{graph g{};t::graph_for(g,b,f.source.source);g.strings[g.samples[1].offset]^=1;mismatch(g);}A385(!b.current());}
+  {memory_budget b{64*t::mib};{graph g{};t::graph_for(g,b,f.source.source);g.nodes[2].compat_sample=g.samples[2];mismatch(g);}A385(!b.current());}
+  {memory_budget b{64*t::mib};{graph g{};t::graph_for(g,b,f.source.source);g.strings[g.reference_id.offset]^=1;mismatch(g);}A385(!b.current());}
++ // Keep full names, terminal observations, reference identity and topology,
++ // but finalize a concrete graph against a different per-site reference state.
++ {t::literal changed=f.source.source;changed.input.reference[0]=uint8_t((changed.input.reference[0]+1)%4);memory_budget b{64*t::mib};{graph g{};t::graph_for(g,b,changed);mismatch(g);}A385(!b.current());}
+ }
+ void finite(){error e{};{setup f{};auto p=t::limits(1000,2,0);p.cumulative.max_rounds=2;p.cumulative.max_objectives=1000;p.cumulative.max_retained=16;for(unsigned n=0;n<2;++n){rs_local_enrichment_metrics m{};A385(f.owner.enrich_ordinary_part(t::basis(f.owner),f.ordinary,n,p,m,e)&&m.finished);}const auto h=t::summary(f.owner);A385(h.attempts==2&&h.policy.max_rounds==2);auto wider=t::limits(1000,2,0);rs_local_enrichment_metrics stopped{};A385(!f.owner.enrich_ordinary_part(t::basis(f.owner),f.ordinary,0,wider,stopped,e)&&!stopped.published&&stopped.summary.stop==rs_local_enrichment_stop::round_limit);history_same(h,t::summary(f.owner));}
+  {setup f{};auto p=t::limits(1000,1,0);p.cumulative.max_objectives=2;for(unsigned call=0;t::summary(f.owner).ordinary_objectives<2;++call){A385(call<2);rs_local_enrichment_metrics m{};A385(f.owner.enrich_ordinary_part(t::basis(f.owner),f.ordinary,0,p,m,e)&&m.finished&&m.summary.ordinary_objectives<=2);A385(m.summary.stop==rs_local_enrichment_stop::objective_limit);}const auto h=t::summary(f.owner);A385(h.ordinary_objectives==2);rs_local_enrichment_metrics stopped{};A385(!f.owner.enrich_ordinary_part(t::basis(f.owner),f.ordinary,1,t::limits(),stopped,e)&&stopped.summary.stop==rs_local_enrichment_stop::objective_limit);history_same(h,t::summary(f.owner));}

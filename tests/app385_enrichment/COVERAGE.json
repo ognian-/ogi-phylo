@@ -1,0 +1,150 @@
+{
+  "campaign": "final App385",
+  "status": "authored_source_only_unexecuted",
+  "native_commands": 0,
+  "configure": 0,
+  "preprocess": 0,
+  "build": 0,
+  "test_or_probe_or_scoring": 0,
+  "application_cli": 0,
+  "commits": 0,
+  "source_off": true,
+  "real_inputs_opened": false,
+  "core_targets": [
+    "test_app385_numerical",
+    "test_app385_resources",
+    "test_app385_integration",
+    "test_app385_authored"
+  ],
+  "core_ctest": [
+    "app385_numerical",
+    "app385_resources",
+    "app385_integration",
+    "app385_authored"
+  ],
+  "core_recipe": "proposed-CMake.cmake",
+  "core_timeout_seconds": 900,
+  "serial": true,
+  "optional_continued": {
+    "target": "test_app385_integration",
+    "arguments": [
+      "--continued",
+      "DIR"
+    ],
+    "ctest": "app385_continued",
+    "recipe": "proposed-continued-CMake.cmake",
+    "separate_logical_parent": true,
+    "covered_by_default_small_runs": false,
+    "final_release_asan_ubsan_required_by_root": true,
+    "leaf_count": 404,
+    "parts": [
+      301,
+      101
+    ],
+    "classes": 3,
+    "expected_total": 15,
+    "expected_ua": 15,
+    "paid_joint_exhaustion_asserted": 1,
+    "old_ceiling_asserted": 1,
+    "explicit_continued_ceiling": 100,
+    "actual_v4_v6_paths_authored": true,
+    "runtime_observed": false
+  },
+  "fixture": {
+    "leaf_count": 12,
+    "parts": [
+      5,
+      5
+    ],
+    "genuine_protected_pairs": 2,
+    "patterns": 6,
+    "expanded_sites": 41,
+    "neutral_total": 41,
+    "neutral_ua": 41,
+    "all_neutral_sites_active": true,
+    "singleton_enrichment_observations": true,
+    "eight_distinct_domain_roles_plus_distinct_graph_role": true
+  },
+  "numerical": [
+    "independent_four_state_Sankoff_whole_and_context",
+    "all_four_conditional_rows",
+    "weights_class_coalescing_offsets_UA",
+    "both_parts_actual_growth_assertions",
+    "repeated_fresh_basis_calls",
+    "CAP_prefix_stop",
+    "canonical_topology_dedup",
+    "identical_full_rows_distinct_topologies",
+    "changed_root_suppression_graft_above_keys",
+    "whole_MAIN_nonworsening_SPR_key_membership",
+    "protections_other_part_outside_preservation",
+    "ordinary_rollback",
+    "all_eight_provider_copy_delta",
+    "ZERO_enrichment_joint_J",
+    "strict_CAP1_incomplete_no_complete_or_no_addition_alternative"
+  ],
+  "resources": [
+    "invalid_currentness_observation_name_compat_reference_topology",
+    "original_RS_ambiguity_refused",
+    "finalized_polytomy_refused",
+    "provider_alias_and_exclusive_empty_roles",
+    "finite_componentwise_narrowing",
+    "round_objective_cell_retention_stops",
+    "complete_no_addition_incomplete_cancel_invalid_diagnostics",
+    "every_malloc_boundary_of_bounded_successful_call",
+    "failed_language_atomicity",
+    "ordinary_baseline_trial_completed_diagnostics",
+    "paid_context_capture_compile_prefixes",
+    "cooperative_stop_at_library_allocation_no_sleep",
+    "actually_paid_failed_prefix_normal_restore",
+    "provider_drain",
+    "reference_state_mismatch_with_same_identity_names_masks_topology"
+  ],
+  "integration": [
+    "native_actual_owned_domain",
+    "protected_workspace_domain_restored_from_native",
+    "exact_inspector_structural_keys",
+    "every_Cartesian_display_independent_whole_oracle",
+    "actual_strict_query_adoption_useful_fixture",
+    "old_language_survives_adopt_rebase_refresh",
+    "stale_ordinary_graph_refused",
+    "explicit_fresh_matching_graph",
+    "normal_checkpoint_restore",
+    "exec_new_process_no_live_basis_or_cache",
+    "all19_summary_and_complete_query_history_W_P_J_RNG",
+    "restored_finite_round_nonrefill",
+    "v5_extension19",
+    "constructed_old_v1_v2_v3_reader_cases",
+    "hidden_unbound_history_profile_mix_impossible_history_refused",
+    "stable_failed_outputs",
+    "source_output_transient_drain",
+    "every_tiny_verify_per_site_reference_and_coalesced_class_binding"
+  ],
+  "authored": [
+    "actual_decoupled_frontend_semantics_native_handler",
+    "protected_normal_owned_workspace_bootstrap",
+    "both_parts_repeated_growth",
+    "literal_object_names_in_same_submission_as_constants",
+    "checked_expressions",
+    "invalid_controls_preserve_language_history",
+    "status_output_before_later_refusal",
+    "strict_query_authority",
+    "exact_public_status_prefix_stop_and_all_numeric_summary_values_before_later_failure"
+  ],
+  "limitations": [
+    "No runtime result is claimed; Root must compile and execute all required Release/ASan/UBSan scope.",
+    "Oldv1-3 compatibility fixtures are explicitly constructed downgrades, not historical producer artifacts.",
+    "Optional continued large branch is separately invoked after tiny qualification.",
+    "Fault runner allocation ceiling4096 and large-language capacity16 are explicit bounded fixture limits.",
+    "No real-data scientific or performance experiment was acquired or run."
+  ],
+  "legacy_maintenance": "../original-legacy-contract-maintenance-v1/ogi-phylo/tests/app382/{resources.cpp,authored.cpp}",
+  "canonical_repositories_modified": false,
+  "revision": "v2",
+  "frozen_predecessor": "../original-App385-v1",
+  "assertion_corrections": [
+    "every_tiny_verified_fold_per_site_reference_and_exact_coalesced_class_weights_partition_representatives",
+    "strict_CAP1_incomplete_with_paid_objective_cells_and_completed_history",
+    "exact_authored_status_prefix_domain_stop_all_stable_summary_values_including_before_later_refusal",
+    "finalized_reference_state_only_mismatch_refused_before_admission"
+  ]
+}
