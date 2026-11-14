@@ -1,0 +1,86 @@
+Science384 V2 CLEAN Original. Exact paths only; no evidence/repository scan.
+
+V2 additional reads only:
+E9/original-Science384/ own immutable V1 payloads/manifest (all18 verified),
+E9/Science384-Original-clean-review.md
+  SHA24e9096f993ae9ce1cd889afab01fd16bcaeaebf37cb1c93f55991b5e008aa9e,
+E9/Science384-Original-clean-review.json
+  SHAa21a12358b7c42c977eb0c4225edd4c61c631e17c368f40bbcd0bc45b7f4a4b9.
+These are Original-only reports, not Source findings. Exactly52 existing routed
+public/CLOSED/metadata pins were rehashed and matched. No gate/supplement, ELF,
+actual CP/PB/data/raw/result/Source-private/Source-peer body was accessed during
+this repair. The older V1 readlist below is provenance, not new body access.
+Only tuple unpacking in locate/minimum/lift changes executable text; all native,
+host/checker/schema/accounting/oracle/control payloads remain held as recorded.
+No project import/AST/build/native/CLI/test/scorer/control/run/install/commit or
+numeric grant. All V2 work is ordinary text/JSON/hash/literal-byte preparation.
+
+V1 FIRST BODY READ:
+/home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/public-Original-routing.md
+
+GATE HASH/STAT ONLY, never parsed/printed/followed:
+/home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/all-four-source-first.json
+8106bytes SHA cfd9b8307c5fa89500f78146f68c293925989f2e446f4db8dee7d901ceae989d
+Root-routed read-only-view Source-first supplement FACT ONLY:
+969dddf115ecee28881f8c068a1c280a94afe76b87cd8b388f650bc496481797
+No supplement body/path traversal. Public SDK acquired only after Root routed
+reviewed/Release/local commit69b689894cb0339f20054d07783887d447381517.
+
+EXACT PUBLIC METADATA BODIES:
+E9=/home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493
+E9/public-Science384-parent-handoff.json
+E9/public-CLOSED383-domain-metadata.json
+E9/public-Science384-historical-accounting.json
+Exact hashes/sizes in pins.json. Referenced actual CP/PB/qualification/financial/
+workflow/raw/data bodies remained OFF author; none were followed.
+Original1167 anchor metadata remains the already routed public pin from the
+own previous packet; no historical node is accepted as a current alias.
+
+OWN EXPLICIT FROZEN PRIOR PACKET:
+/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-Science383/
+adapter383.cpp,transport383.hpp,run_science383.py,check_science383.py,
+request-schema.json,pins.json,CONTROL-BYTE-IDENTITY.json,STOP-CONTROL-CASES.md,
+README.md,client-schema.md,SOURCE-MANIFEST.sha256 and own metadata as needed.
+No prior actual runtime result/raw/CP/data/ELF body read.
+
+ALREADY ROUTED CLOSED TEST-ONLY TEXT inspected for existing public helpers:
+/home/ogi-agent/github/ogi-phylo-app376/tests/science371/adapter371.cpp
+  patterns observer only (site/class metadata, not names)
+/home/ogi-agent/github/ogi-phylo-app376/tests/science368/run_science368.py
+  pb_tree name/rank parser only, not executed/imported
+Other original-mask/four-state/support paths/hashes are preserved metadata from
+the own frozen packet; no data or Sankoff ELF body was opened. pins.json lists
+the complete CLOSED runtime dependency binding for Root to verify later.
+
+CURRENT PUBLIC SDK/CONTRACT BODY OR SELECTIVE DECLARATION READS:
+/home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTRACTED-SCAFFOLD-SPR.md
+/home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-EXPERIMENT-HANDOFF.md
+/home/ogi-agent/github/ogi-phylo-app376/docs/RS-LOCAL-ARCHIVE-V3.md
+  annotation/reached-word semantic excerpt only; no codec offsets used
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold_spr.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold_domain.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp
+  public staged SPR and, after routed supplement, inspect-only language view
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_conditional_chart.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_fold.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_tree.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp
+Related already-routed public dependency hashes were refreshed; exact paths/
+hashes/sizes in pins.json.public_reads. Public header private declarations are
+not private producer implementation access; none were invoked or followed.
+Root clarified logical-name indices, same-context binary links and selected
+child-port ordinal semantics through public coordination only.
+
+OWN NEW PACKET read/edited/compared as text/JSON/bytes, never project code.
+Four reviewed controls compared literally to frozen Science383. Complete
+published-success optional-winner block and whole-identity/Fitch gates held.
+
+OFF/NOT READ: selected private producer src/grammar/design/selection/diffs,
+Source notes/reviews/completion/Source-peer records, gate/supplement bodies,
+current App/other Original packets, RootLATEST, actual runtime/raw/failure/
+qualifier/result/CP/PB/data/ELF/archive bodies, agent list/status/tree metadata.
+
+ZERO author project/helper import, AST, configure/build/preprocess/probe/native/
+CLI/test/scoring/control execution, installation, canonical edit or commit.
+Only ordinary host text/JSON/hash/literal-byte preparation. No peer spawned.

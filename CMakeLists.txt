@@ -2029,3 +2029,12 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(science383_adapter PRIVATE -nostdinc++)
   endif()
 endif()
+
+# Reviewed Science384 rooted-SPR client; Root grants every real-data invocation.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  add_executable(science384_adapter EXCLUDE_FROM_ALL tests/science384/adapter384.cpp)
+  target_link_libraries(science384_adapter PRIVATE ogi_larch3)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(science384_adapter PRIVATE -nostdinc++)
+  endif()
+endif()
