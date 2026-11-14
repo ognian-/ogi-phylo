@@ -1,5 +1,25 @@
 # ogi-phylo campaign results
 
+<!-- C354-App386-selected:begin -->
+## C354 / App386 selected — first of two new substantial campaigns
+
+The [shared scope](../ckit/CAMPAIGN-354.md) selects genuine stable declaration/NAME child
+refinement, an owned checked-C-to-MIR/native destination boundary, a shared
+Libogi binary fragment builder adopted by Core and C, and retained exact
+ordinary preparation with rich multi-part RS enrichment and whole-objective
+one-away sweeps/adoption. Implementation and independent checks are pending;
+this selection grants no completion credit. The new [actual ledger](../ogi-phylo-results/two354-state.json)
+starts at0/2; the completed preceding batch remains unchanged.
+
+Root coordinates max4 native jobs, serial profiles/CTest1 and drained science.
+Reviewed Release-compiled production is committed locally source-first before
+new independent Originals. Focused affected checks and the first accumulated
+ASan/nonrecovering UBSan checkpoint gate this delivery. Preserve all user bytes
+and paid UNKNOWN history; no push. Full C, full RS, performance parity and
+non-ML/NN parity remain open unless actually proved. The second campaign is
+selected only from the verified first result; no third campaign is authorized.
+<!-- C354-App386-selected:end -->
+
 <!-- C353-App385-verified:begin -->
 ## C353 / App385 — final verified frontier
 
