@@ -1,0 +1,99 @@
+{
+  "packet": "App384 independent rooted-SPR Original v2",
+  "state": "Inert; author native0",
+  "prior_own_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-App383-v4",
+  "prior_manifest_sha256": "54d6bdcef60f198a10d5cd5750e2c57f6334d8de7a181b254791963dcda3d07d",
+  "prior_FROZEN_sha256": "61e662606e60db1fc5875f095b5055e7bacafc37f43fbce8fe796d102c0608bc",
+  "reuse": [
+    "Public graph/mask/name/archive transport",
+    "Independent scalar4state DP, reference closure and exact expanded-key mechanics",
+    "Owned native/workspace/authored lifecycle and typed snapshot mechanics",
+    "Libc fault-wrapper mechanism"
+  ],
+  "new_math": [
+    "Independent rooted SPR suppression/regraft and exact protected-set filtering",
+    "Observer compact-basis preorder to BFS decoding and DFS cut/target lists",
+    "Every completed full observed pair including losers: coherent expansion, all4 costs, weighted TOTAL/UA",
+    "Accepted-basis/first-equal best and pair/identity/J accounting",
+    "Exact complete-cut-prefix/staged-bank comparisons"
+  ],
+  "fixture": {
+    "atom_counts": [
+      2,
+      3,
+      4,
+      6,
+      12,
+      16
+    ],
+    "max_atoms": 16,
+    "classes": 6,
+    "weights": [
+      3,
+      5,
+      2,
+      11,
+      7,
+      13
+    ],
+    "sites": 41,
+    "input_order": "Even original atoms then odd; global ranks interleaved",
+    "strict4_class2": "Alternating A/C inside, G outside, reference A; varying candidate UA",
+    "strict12": "Nested P/P0, two independently A-guarded binary-state motifs",
+    "owned_envelopes": [
+      12,
+      36,
+      1320
+    ],
+    "refresh_atoms": [
+      5,
+      13
+    ]
+  },
+  "observer": {
+    "consumer_records": 4096,
+    "consumer_basis_groups": 4,
+    "consumer_basis_words": 62,
+    "capture": "Bounded copies only; no scoring/reentry/control/pointer escape",
+    "comparison": "Post-return independent full-tree DP; saturation/disabled controls"
+  },
+  "resource_bounds": "D+2 allocator-failure probes at most, reverse D..1 until distinct prior-bank witness; K+1 complete-cut controls; D+K+37 SPR initialize calls across resource parent; D/K observed or independently enumerated, time unknown; CTest900",
+  "owned": {
+    "retain": 2,
+    "oracle_word_guard": 512,
+    "language_view": "Inspect-only callback into caller-preallocated values; post-return canonical whole-choice DP",
+    "unconstructible_internal_empty_language_refusal": "Not runtime claimed",
+    "ordinary_restore": true,
+    "warm_or_cursor_archive": false
+  },
+  "source_first_sha256": "cfd9b8307c5fa89500f78146f68c293925989f2e446f4db8dee7d901ceae989d",
+  "gate_access": "Hash/stat only; body unread",
+  "language_view_source_first_supplement_fact": "969dddf115ecee28881f8c068a1c280a94afe76b87cd8b388f650bc496481797",
+  "supplement_body_acquired": false,
+  "public_protocol_clarifications": [
+    "Neutral positive completed-pair prefixes have J=pairs+2",
+    "Per-cut publication/terminal refusal precedes entering next nonempty cut",
+    "Readonly view follows metrics availability; no invented staged refusal"
+  ],
+  "author_native_execution": 0,
+  "canonical_edits": 0,
+  "new_peers_or_agents_spawned": 0,
+  "Source_private_runtime_ELF_realdata_CP_access": false,
+  "campaign_state": "8 complete at acquisition; ninth pending; no tenth selected",
+  "scientific_grant": false,
+  "runtime_result": "No execution or pass claimed",
+  "narrow_revision": {
+    "base": "E9/original-App384",
+    "base_manifest_sha256": "77d43ace37521737a3ae5549b459f27e10a4a381e0de239526678abca2698c88",
+    "base_FROZEN_sha256": "799228b2cbaf49d2961a50bb4020c6e07dc0c4cebddec14bcaaa7b4adba0c483",
+    "routed_Original_review_sha256": "98689389a03b5c4f4d7ae7cea19c1a5cf3cd07fe5ea1723589ca4352ba6f38d6",
+    "source_changes": [
+      "spr_observation.hpp: exact independent source/accepted-best raw encoding before DFS/tie use",
+      "resources.cpp: cap1 exact independent initial source basis encoding",
+      "numerical.cpp: saturated2 delivered basis/group/scalar records equal validated full prefix"
+    ],
+    "held": "All9 other source/CMake members byte-identical to frozen v1; all inputs/DP/protection/J/fault/cancel/owned workflow assertions retained",
+    "base_18_members_unchanged": true,
+    "new_scope_or_native_actions": 0
+  }
+}

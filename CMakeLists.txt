@@ -2038,3 +2038,11 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(science384_adapter PRIVATE -nostdinc++)
   endif()
 endif()
+
+# Independently reviewed exact rooted-SPR numerical, ownership and language checks.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app384/proposed-CMake.cmake)
+  foreach(_app384_parent IN ITEMS numerical resources integration authored)
+    target_compile_options(test_app384_${_app384_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  endforeach()
+endif()

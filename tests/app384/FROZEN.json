@@ -1,0 +1,132 @@
+{
+  "packet": "App384 independent Original v2",
+  "directory": "/home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-v2",
+  "state": "FROZEN INERT v2; Root same-clean-peer refresh/install/native execution pending",
+  "frozen_at_utc": "2026-11-14 07:01:02 UTC",
+  "role": "Source-independent ninth App Original author",
+  "manifest": "MANIFEST.sha256",
+  "manifest_sha256": "5297a47a98c8147af51fb23f520b8b5907b7704b065140ba78c51123cf7e8165",
+  "manifest_members": 20,
+  "public_dependency_pin_file": "public-dependencies.sha256",
+  "selected_dependency_pins": 43,
+  "dependencies_text_hash_verified": true,
+  "prior_own_App383_v4_manifest_verified_members": 23,
+  "prior_own_App383_v4_unchanged": true,
+  "source_first": {
+    "sha256": "cfd9b8307c5fa89500f78146f68c293925989f2e446f4db8dee7d901ceae989d",
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/all-four-source-first.json",
+    "access": "Hash/stat only; private body never decoded/read",
+    "bytes": 8106,
+    "mtime": "2026-11-14 07:14:44.530194876 +0200"
+  },
+  "readonly_language_view_supplement": {
+    "sha256_fact": "969dddf115ecee28881f8c068a1c280a94afe76b87cd8b388f650bc496481797",
+    "reviewed_release_compiled_local_commit_fact": "69b689894cb0339f20054d07783887d447381517",
+    "private_body_acquired": false,
+    "updated_public_workspace_and_SPR_contract_read": true
+  },
+  "parents": [
+    "numerical",
+    "resources",
+    "integration",
+    "authored"
+  ],
+  "fixture": {
+    "core_atom_counts": [
+      2,
+      3,
+      4,
+      6,
+      12,
+      16
+    ],
+    "classes": 6,
+    "weights": [
+      3,
+      5,
+      2,
+      11,
+      7,
+      13
+    ],
+    "sites": 41,
+    "atom_order": "Even then odd biological atoms; input ordinals differ from biological global ranks",
+    "owned_envelopes": [
+      12,
+      36,
+      1320
+    ],
+    "observation_mode": "Frozen original mask/reference mode preserved through genuine refresh repartition",
+    "reference_identity": "App384/original/full-rooted-SPR/v1"
+  },
+  "oracles": [
+    "Every completed full observed cut/target including losers independently suppress/regraft/expand and scalar-score",
+    "Frozen raw4state row/brute-color checks, conditional4state composition, full original weighted reference TOTAL/UA",
+    "Exact member-set protection including nested groups and intact-subtree moves across two accepted steps",
+    "Deterministic encoded BFS/DFS order, first equal best, distinct retained keys and complete-cut trial admission",
+    "Exact current/previous complete retained-bank snapshots on noncancelled paid prefixes; cancellation withdraws endpoints",
+    "Real native/workspace/authored retained-language query, materialization, strict whole adoption, refresh and ordinary restore",
+    "Readonly actual owned-language callback once into preallocated consumer values; post-return exact choice expansion and scalar DP",
+    "Raw compact basis equals independently canonical source/accepted-best encoding; saturated delivered2 prefix equals fully validated independent full trace"
+  ],
+  "public_protocol_clarifications": [
+    "Neutral/noaccept first-neighborhood positive completed-pair prefix J equals pairs_completed plus2, including observer-W/cancel/resource prefixes",
+    "Completed pair J may exceed delivered observer records; diagnostics are not extra J",
+    "Per-cut numerical completion/descriptor selection/staged publication or terminal refusal precedes entering next nonempty cut",
+    "Readonly language-view availability equals metrics getter; no invented staged/prepared refusal"
+  ],
+  "bounds": {
+    "completed_pair_consumer_records": 4096,
+    "basis_groups": 4,
+    "basis_words_per_group": 62,
+    "core_max_atoms": 16,
+    "owned_retained": 2,
+    "owned_word_oracle_guard": 512,
+    "allocator_fault_probes": "At most D+2; reverse D..1 until distinct exact prior-bank witness",
+    "resource_initialize_bound": "D+K+37, where D is finite successful-control allocation count and K independent nonempty cuts",
+    "actual_D_and_runtime": "Unknown, never measured by author",
+    "CTest_RUN_SERIAL": true,
+    "CTest_timeout_seconds": 900
+  },
+  "observational_limits": [
+    "Provider allocation/copy/current and W/P/J/query invariance observed; no absolute host-malloc observation claim for getters",
+    "Unconstructible internal empty-language refusal is not runtime covered",
+    "Bounded observer-W control does not force a particular internal refusal phase",
+    "No warm numerical continuation or cursor archive claim",
+    "No real data, STARTMAT, scientific grant, performance win or global optimum claim"
+  ],
+  "existing_clean_author_child_used": true,
+  "new_agents_or_peers_spawned": 0,
+  "author_native_actions": 0,
+  "canonical_edits": 0,
+  "commits": 0,
+  "private_producer_Source_peer_gate_body_raw_ELF_realdata_CP_acquired": false,
+  "campaign_state": {
+    "complete_at_acquisition": 8,
+    "ninth_complete": false,
+    "tenth_selected": false
+  },
+  "runtime_result": "No execution or pass claimed",
+  "revision": {
+    "base_directory": "/home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384",
+    "base_manifest_sha256": "77d43ace37521737a3ae5549b459f27e10a4a381e0de239526678abca2698c88",
+    "base_FROZEN_sha256": "799228b2cbaf49d2961a50bb4020c6e07dc0c4cebddec14bcaaa7b4adba0c483",
+    "base_all18_members_verified_unchanged": true,
+    "routed_Original_clean_review_sha256": "98689389a03b5c4f4d7ae7cea19c1a5cf3cd07fe5ea1723589ca4352ba6f38d6",
+    "source_diff": "SOURCE-DIFF.patch",
+    "source_diff_sha256": "5ed59a8b11ca74cabb907b67221b9196aca9d9477da44b7300961634b60182ac",
+    "source_members_changed": [
+      "spr_observation.hpp",
+      "numerical.cpp",
+      "resources.cpp"
+    ],
+    "all9_other_source_CMake_members_byteheld": true,
+    "changes": [
+      "Exact independent canonical raw compact source/accepted-best basis anchors before DFS/tie use",
+      "Exact independent initial raw basis at resource cap1 source control",
+      "Saturated2 delivered record fields and group/basis equal validated full-trace prefix"
+    ],
+    "held": "All prior pair DP/protection/resource paid J/order/bank/owned/callback/fault/cancel checks and fixture inputs",
+    "new_framework_algorithm_scope": false
+  }
+}
