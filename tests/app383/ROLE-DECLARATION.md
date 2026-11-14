@@ -1,4 +1,4 @@
-# Clean Original author declaration v3
+# Clean Original author declaration v4
 
 Role: independent App383 consumer-test Original author, acquired after Root's
 all-four reviewed/Release-compiled/locally-committed Source-first fact SHA-256
@@ -7,7 +7,7 @@ The exact E8/all-four-source-first.json was SHA-256/stat only, never body;
 observed size15007B and mtime2026-11-14 03:29:41.829759658 +0200.
 Seven campaigns were complete; this eighth acquisition is not completion.
 
-Writes are confined to the new external E8/original-App383-v3 packet and use
+Writes are confined to the new external E8/original-App383-v4 packet and use
 apply_patch. No installed old test or production/canonical file was edited.
 No configure/build/preprocess/probe/project import/AST/CLI/test/helper/scorer
 execution, commit or push occurred. Host file/text/hash/stat/JSON preparation
@@ -47,3 +47,18 @@ those two unsupported counter premises while preserving exact old-bank, DP,
 key, protection, actualJ/debit and lifetime assertions. No raw/ELF/producer or
 private phase/order information was acquired. V1/v2 remain immutable; only
 v3 is written. No v3 runtime pass or eighth completion is claimed.
+
+V4 received only Root's opaque v3 numerical-pass/resource-no-witness fact after
+runtime preservation. No actual D/counter values, raw body or private allocation
+order was supplied/read. Only the own frozen v3 packet/public contract and clean
+Original peer messages inform this finite sampling correction. Passed numerical
+and other unrelated source/CMake bytes stay held. Author native work is0; no
+v4 pass or completion is claimed. Root owns any practical-time qualification.
+
+Before v4 freeze Root raised the public-order ambiguity of the last successful
+accepted-topology recheck versus bank publication. The resource helper now
+independently enumerates initial/second neighborhoods and checks complete one/
+full controls; its paid-J threshold excludes that final check. The failed-prefix
+count permits the threshold through successful full count, without assigning
+which private evaluation/publication step occurred. Final descriptor/duplicate
+matches are observations only. Exact bank/DP/J/debit/protection assertions remain.

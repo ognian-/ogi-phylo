@@ -85,3 +85,30 @@ usable endpoint keys must already be complete. Actual J remains the independent
 complete-objective count, separate from all descriptor/key diagnostics.
 The failure witness no longer requires any completed NEW key before failure;
 that premise cannot witness construction failure of a sole new selected key.
+
+V4 holds the exact old-bank and mathematical/resource assertions while
+correcting the v3 paid-J/final-diagnostic predicate's ordering assumptions.
+The fixed last96 fault window is replaced with a reverse finite search over
+successful-control allocation ordinals D..1, stopping after a witness. If none
+exists in that finite set the search exhausts it and fails the unchanged
+nonempty aggregate. Allocation ordinals select faults, not private phases.
+Public coverage funnels/control values/ranges and paid J/W/key diagnostics are
+printed and flushed before that aggregate; progress reports every128 positions.
+The fixture stays90 atoms/six classes/270 members. Resource-parent worst-case
+rs_scaffold_nni::initialize calls are at most D+31, not an observed count or timing promise.
+The unchanged CMake proposal's900-second timeout bounds practical execution;
+large D may expose fixture implementation friction rather than qualify a pass.
+
+The resource-only helper now validates the first bank against the independent
+initial table and derives oneJ=initial.count+2. It contracts the actual exact
+first best, enumerates the next eligible neighborhood independently and sets
+paid_J_floor=oneJ+second.count. The successful full control must equal that floor
+plus one accepted-topology recheck. The fixture gives175+173=348, full349; these
+are independent counts, not observed producer values. A failed prefix can have
+348 or349 complete objectives because the public contract does not order the
+final recheck relative to bank publication. Nor does it order final compact
+considerations/duplicates around that check. Their full-control matches are
+reported, not required as private-phase markers. A qualifying resource-limited
+two-neighborhood prefix still has J in that independently bounded interval,
+strictly fewer completed keys than full and at least one's completed keys,
+exactly the prior bank, full expanded DP/protection and all debit/drain guards.

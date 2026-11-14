@@ -1,4 +1,4 @@
-# App383 independent Original packet v3
+# App383 independent Original packet v4
 
 This is an inert Source-independent consumer packet for the eighth acquisition.
 Seven campaigns were complete at acquisition. This packet does not claim eighth
@@ -14,7 +14,16 @@ nonzero internal baseline and unequal four-state costs. Ambiguity, missing masks
 reference ties, exact names/reference identity and separate weighted TOTAL/UA
 remain observable.
 
-V1/v2 remain immutable. V3 changes only the numerical diagnostic relation and
+V1/v2/v3 remain immutable. V4 changes only resource fault selection, its independently derived paid-J
+threshold and public coverage diagnostics. The reverse search is bounded by the successful control's
+allocation count D and stops once the required witness is found; if none, every
+ordinal1..D is searched. See SAMPLING-CORRECTION.md and SAMPLING-DIFF.patch.
+Numerical/fixture/integration/authored/CMake bytes are held from v3. The prefix permits the independent second-neighborhood count through the
+successful full count, allowing the final accepted recheck on either side of
+publication. Descriptor final matches are diagnostics, not phase gates. The existing
+inert CMake proposal has TIMEOUT900; actual D/time is unknown to the author.
+
+The inherited V3 changes only the numerical diagnostic relation and
 the resource fault witness, with all exact DP/key/protection/J/debit/lifetime
 oracles held. See OBSERVATION-CORRECTION.md and METADATA-DIFF.patch. It makes no
 private allocation-phase claim or v3 runtime-pass claim. The eight other source/

@@ -46,3 +46,6 @@ dafbe98f3b3d6ff25e756e7bb619ef97d72d8be846a50f3ea521b175ec210369  /home/ogi-agen
 # V3 own immutable v2 seals; no runtime or Source artifact acquisition.
 fac8eeb3e676af8a87c2ff11f53ce38f701a63df1f4f08241fa85e669476d049  /home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-App383-v2/MANIFEST.sha256
 61427ee62182d9b70f88be64ed72db190ae7c6afad540e431daa492e7bd1cfdb  /home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-App383-v2/FROZEN.json
+# V4 own immutable v3 seals; no runtime/Source artifact acquisition.
+f39717e9deeb56f111d58eea2997e0597838976f3cb6584da946224b73e786bf  /home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-App383-v3/MANIFEST.sha256
+52ff5f4e56e51d49f36fc5bac50640cde069bd79612d92e1cd6d81419f25733c  /home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-App383-v3/FROZEN.json

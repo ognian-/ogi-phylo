@@ -1,5 +1,5 @@
 {
-  "packet": "App383 independent Original v3",
+  "packet": "App383 independent Original v4",
   "status": "Inert source packet; no author native execution",
   "prior_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v4",
   "prior_manifest_sha256": "9a60a06564e2a19c0670a9ae6f78d1e3d0efde87812fd54e84ecc2988488b25f",
@@ -74,5 +74,14 @@
   "v2_FROZEN_sha256": "61427ee62182d9b70f88be64ed72db190ae7c6afad540e431daa492e7bd1cfdb",
   "v3_scope": "Only numerical descriptor relation and observable incomplete-key fault witness; no private phase/order inference",
   "v3_other_source_CMake_members_byteheld": 8,
-  "v3_preserved": "All exact DP/key/protection/J/debit/lifetime and unchanged-prior-bank assertions"
+  "v3_preserved": "All exact DP/key/protection/J/debit/lifetime and unchanged-prior-bank assertions",
+  "v3_manifest_sha256": "f39717e9deeb56f111d58eea2997e0597838976f3cb6584da946224b73e786bf",
+  "v3_FROZEN_sha256": "52ff5f4e56e51d49f36fc5bac50640cde069bd79612d92e1cd6d81419f25733c",
+  "v4_scope": "Resource finite allocation witness search, independent paid-J threshold allowing final recheck/publication order, and public coverage diagnostics only",
+  "v4_other_source_CMake_members_byteheld": 9,
+  "v4_worst_case": "D+31 resource-parent rs_scaffold_nni::initialize calls; D unknown; existing CTest TIMEOUT900 unchanged",
+  "v4_exact_bank_DP_protection_J_debit_drain_cancel_oracles_held": true,
+  "v4_paid_J_formula": "oneJ=initial_manual.count+2; paid_J_floor=oneJ+second_manual.count; fullJ=paid_J_floor+1; failed-prefix J in [floor,full]",
+  "v4_descriptor_final_matches": "Diagnostics only; no private phase markers",
+  "v4_fixed_manual_enumerations": 2
 }

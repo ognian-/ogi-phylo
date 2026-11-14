@@ -1,4 +1,4 @@
-# App383 bounded acquisition readlist v3
+# App383 bounded acquisition readlist v4
 
 E8=/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk
 W=/home/ogi-agent/github/ogi-phylo-app376
@@ -76,3 +76,18 @@ Root requested the explicit resource_limit and cumulative >=one completed-key
 guard without a positive increment; these public guards are included.
 The bounded fault sample is prospective. Public relative observations identify
 an incomplete-key complete-objective prefix, not a private staging subphase.
+
+V4-only acquisition: Root's opaque no-witness/result/preservation facts, exact
+own frozen v3 members/seals, and clean Original peer messages on prospective
+finite sampling. The exact own CMake proposal was read as text (TIMEOUT900).
+No actual successful-control allocation count, runtime counter/log, failure
+artifact, Source/private body or probe was acquired. Only original-App383-v4
+is written. The finite worst-case sampling cost is stated symbolically in D;
+no empirical runtime is guessed. Source-first gate remains hash/stat-only.
+
+V4 also incorporates Root's public-counter ordering concern and clean Original
+peer discussion: the public contract counts accepted rechecks but does not order
+them relative to publication. Initial/second manual tables in resources derive
+oneJ175, neighbor-cardinality threshold348 and fullJ349 independently. No such
+runtime values or Source evaluation order was acquired. Descriptor final-match
+counts remain diagnostics, not private-phase predicates.

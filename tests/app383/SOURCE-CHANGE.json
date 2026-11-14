@@ -1,56 +1,28 @@
 {
-  "revision": "App383 v2 to v3 public-metadata/prefix correction",
-  "changed_sources": [
-    {
-      "path": "numerical.cpp",
-      "before_sha256": "9ae98d5d7445aa62c8708a42afc0efe79778c4b70562f143f39f3c4199452fcb",
-      "after_sha256": "33e489afc21b34528cd6a4fcc9f77115a50160c6202b25a7dcfb082cbfbe6a67",
-      "scope": "Replace unpromised descriptor_candidates>=retained with descriptor_duplicates<=descriptor_candidates"
-    },
-    {
-      "path": "resources.cpp",
-      "before_sha256": "310a14702f28f84d0fbc5d8f172e3b4d144adc42c0d0938a05709ca65d19c2e1",
-      "after_sha256": "5d4a1fcfae7f9b92aa80869b12ba19af3df6b213e9af774c315351b96d4c7695",
-      "scope": "Observable resource-limited complete-objective/incomplete-bank prefix; >=one and <full completed-key bounds; exact prior-bank assertions held; honest counter/diagnostic labels"
-    }
-  ],
-  "exact_source_diff": {
-    "path": "METADATA-DIFF.patch",
-    "sha256": "805316d555e80cd33e5f6593030e1a56037111ab9588cbcd3a45c0d4c9b3b95b"
+  "revision": "App383 v3 to v4 affected-resource correction",
+  "changed_source": "resources.cpp",
+  "before_sha256": "5d4a1fcfae7f9b92aa80869b12ba19af3df6b213e9af774c315351b96d4c7695",
+  "after_sha256": "de5f896714af7b79556cfbceeb55c7fa1cd54c9f86b2b3201d35b6cb290c9307",
+  "exact_diff": {
+    "path": "SAMPLING-DIFF.patch",
+    "sha256": "62f121ee67ce8b6335fca0be9e1a9b9f71715e59b447701d2dc5f1040b7b6d77"
   },
-  "byte_identical_to_v2": [
-    "fixture.hpp",
-    "integration_support.hpp",
-    "integration.cpp",
-    "authored.cpp",
-    "language_observation.hpp",
-    "malloc_fault.hpp",
-    "malloc_fault.cpp",
-    "proposed-CMake.cmake"
+  "changes": [
+    "Independent manual J floor permits final successful recheck on either side of publication; final descriptor matches are observations only",
+    "Finite successful-control allocation-ordinal search D..1 until witness; overflow-safe midpoint",
+    "Pre-aggregate public coverage/control/range/paid J/W diagnostics"
   ],
-  "preserved": "All exact DP/key/member/protection/J/debit/lifetime/provider/old-bank assertions; fixture and integration/authored inputs unchanged",
-  "witness_bounds": "resource_limit,2 neighborhoods,full-control candidates/descriptors/duplicates; one.expanded_keys<=observed.expanded_keys<full.expanded_keys",
-  "phase_scope": "Observed complete-objective/incomplete-bank paid prefix only; no private phase or malloc-order proof",
-  "fault_mechanism_and_sample_unchanged": true,
-  "nonempty_witness_still_required": true,
-  "affected_parents": [
-    "numerical",
-    "resources"
-  ],
-  "unchanged_parent_runtime_attribution": "Root-reported integration/authored v2 passes remain v2 evidence",
-  "production_change": false,
+  "all_exact_bank_DP_protection_J_debit_drain_cancel_assertions_preserved": true,
+  "other_nine_source_CMake_members_byte_identical_to_v3": true,
+  "affected_parent": "resources",
+  "worst_case": "D+2 failure probes; D+31 rs_scaffold_nni::initialize calls; D/time unknown; fixed fixture/oracle work additional",
+  "existing_CTest_TIMEOUT_seconds": 900,
+  "private_phase_or_allocation_order_claim": false,
+  "v3_numerical_runtime_attribution": "Root-reported pass remains v3; unchanged bytes",
+  "integration_authored_bytes_held": true,
   "author_native_execution": 0,
-  "Source_private_runtime_raw_ELF_access": false,
-  "public_basis": [
-    "docs/RS-SCALABLE-SCAFFOLD.md",
-    "include/ogi_phylo/rs_local_scaffold.hpp"
-  ],
-  "clean_Original_peer_static_confirmation": true,
-  "prior_geometry_diff_held": {
-    "path": "FIXTURE-DIFF.patch",
-    "sha256": "02e606d6bfeb4d81dc3db9644da55f2c9ec6f28477fd8f73730a07d862460225"
-  },
-  "runtime_result": "No v3 execution/pass or eighth completion; Root clean review and affected2 retry required",
-  "source_first_sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
-  "gate_access": "Hash/stat only; body unread"
+  "private_Source_raw_ELF_access": false,
+  "production_change": false,
+  "source_first_gate_sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
+  "runtime_result": "Prospective; no v4 pass or eighth completion"
 }
