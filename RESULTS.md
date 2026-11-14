@@ -1,27 +1,29 @@
 # ogi-phylo campaign results
 
-<!-- C353-App385-selected:begin -->
-## C353 / App385 — final campaign selected
+<!-- C353-App385-verified:begin -->
+## C353 / App385 — final verified frontier
 
-Nine actual deliveries are qualified. The final selected scope is authored
-FUNCTION identities and adjusted parameter plans with complete typed payload
-ownership consolidation; actual root/header direct calls in both native ABIs;
-and repeated whole-context sparse SPR enrichment of two proper conditional RS
-parts, preserving old alternatives. Mature shared kernels serve real consumers.
+The final substantial four-track implementation and checks are complete.
+[Shared account](../ckit/CAMPAIGN-353.md) and
+[current 133-parent ASan/UBSan checkpoint](../ogi-phylo-results/campaign353-larch385.r8qxk2i5/Whole133-final-current-checkpoint-complete.json)
+record authored canonical FUNCTION identities, local NAME/TYPE refinement and
+retired duplicate signature authority; complete typed payload ownership using
+mature Libogi facilities; both native ABIs through real hardware; and actual
+repeated two-part sparse RS enrichment preserving the old language.
 
-[Declared outcomes and checks](../ogi-phylo-results/campaign353-larch385.r8qxk2i5/public-outcome-policy.md)
-and [actual ledger](../ogi-phylo-results/ten344-state.json) distinguish selection,
-implementation and qualification. No tenth completion is granted here. Source
-must be independently reviewed, Release compiled and locally committed before
-new independent checks. Root alone executes native work, max4 globally, serial
-profiles/guarded CTest1 and drained science. Final whole current ASan and
-nonrecovering UBSan covers all 92 prepared parents plus final additions, including
-pre-midpoint and full DEFAULT C345 capacity. Preserve user bytes and paid/UNKNOWN
-history; local commits, no push. After tenth qualification and closing audit,
-complete the goal and stop; no C354/App386. Historical selection prose below
-describes its original point in time. Full C, full RS, matOptimize performance
-parity and non-ML/NN parity remain unfinished.
-<!-- C353-App385-selected:end -->
+Seedtree reached 7/7 retained alternatives at TOTAL1606/UA0. Startmat gained
+2 alternatives per part across all 14966 classes, holding TOTAL59863/UA2; no
+whole improvement or performance parity is claimed. Independent masks/four-state
+verification and normal fresh reloads passed. Full C, full RS, non-ML/NN parity
+and production/release qualification remain unfinished; the handwritten C
+binder/lowerer is still a bootstrap toward the decoupled grammar direction.
+
+The [actual ledger](../ogi-phylo-results/ten344-state.json) and closing audit
+own the tenth completion. Finish that closing record and STOP; no C354/App386,
+new experiment or extra campaign is selected. Root preserves user bytes and paid
+unknown history; commits remain local, with no push. Historical sections below
+describe their original points in time.
+<!-- C353-App385-verified:end -->
 
 
 <!-- C352-App384-verified:begin -->

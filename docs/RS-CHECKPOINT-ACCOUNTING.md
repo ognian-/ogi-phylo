@@ -1,8 +1,13 @@
 # Public cold checkpoint accounting repair — Source contract
 
-Source repair pending Root rebuild and runtime qualification; this note is not
-execution evidence. Root's preserved public observation identified a newly
-written cold moderate checkpoint that lost previously known trial accounting.
+The reviewed repair is compiled and locally committed. The five new App385
+Release parents and two affected legacy wire parents pass; all 43 accumulated
+Larch3 parents pass current ASan and nonrecovering UBSan. See the
+[ASan record](../../ogi-phylo-results/campaign353-larch385.r8qxk2i5/Whole133-App-AS-current-complete.json)
+and [UBSan record](../../ogi-phylo-results/campaign353-larch385.r8qxk2i5/Whole133-App-UB-current-complete.json).
+This contract does not grant completion of the coordinated campaign or batch.
+Root's preserved observation identified a newly written cold moderate checkpoint
+that lost previously known trial accounting.
 Source authors did not read the actual clients, raw results, checkpoints, ELFs,
 failure archives or independent reviews.
 
