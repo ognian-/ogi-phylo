@@ -1,0 +1,173 @@
+--- original-App385-v6/CHANGED-PINS.json
++++ original-App385-v7/CHANGED-PINS.json
+@@ -1,18 +1,23 @@
+ {
+-  "revision": "App385 Original v6",
+-  "status": "immutable_source_only_no_native_execution",
+-  "predecessor": "../original-App385-v5",
++  "revision": "App385 Original v7",
++  "status": "immutable_source_only_unexecuted",
++  "predecessor": "../original-App385-v6",
+   "predecessor_complete_hashes_verified_unchanged": true,
+   "changed_source_pins": [
+     {
+-      "file": "resources.cpp",
+-      "v5_sha256": "bbd7beca995e171940333293ca35d957e60bc50f9fc33cdc912068ef032b8a86",
+-      "v6_sha256": "22544ac3e3f49b04d748267543fbcf2a1e321049c4a8b117da11648c610a49b8"
++      "file": "authored.cpp",
++      "v6_sha256": "13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711",
++      "v7_sha256": "86d35d407694040d4b933b80f5dd6277694536f842bb15d97edf2af57c3a7617"
+     }
+   ],
+-  "exact_source_change": "workspace positive identifier within-saved385 -> within385",
++  "exact_source_change": "second dispatch committed count equals first cumulative result, instead of newly committed zero",
+   "all_other_source_pins_unchanged": true,
+-  "all_assertions_unchanged": true,
++  "no_new_output_no_effect_assertions_preserved": true,
++  "public_clarification": {
++    "file": "public-App385-dispatch-counter-clarification.md",
++    "sha256": "b5f3e074f861de251626bb892d96436098756d9d7c74fcf5ec20a0256031ffef"
++  },
++  "measurement_v2_untouched": true,
+   "native_execution": 0,
+-  "canonical_repositories_modified": false
++  "canonical_repository_edits": false
+ }
+--- original-App385-v6/CONTRACT.md
++++ original-App385-v7/CONTRACT.md
+@@ -1,4 +1,4 @@
+-# App385 independent Original packet v6
++# App385 independent Original packet v7
+ 
+ This packet is authored against the public SDK and prior Original fixtures. It
+ has not been compiled, configured, preprocessed, executed, probed, scored or
+@@ -137,3 +137,10 @@
+ control: its workspace name is within385. This changes one source literal
+ only; its positive restore/science/history/language/provider assertions and
+ every other source file remain unchanged from v5. No native retry was run.
++
++V7 changes one authored replay guard to the public cumulative dispatch
++semantics: the second dispatch of the consumed submission must report the
++first result's committed prefix count. It must still produce no new output or
++effects. Existing actual status/prefix, history, W/P/J, science, language and
++owned-output assertions remain unchanged. No new enrichment call is introduced.
++This is Source-OFF authoring; no native or failure material was read.
+--- original-App385-v6/CORE-MANIFEST.sha256
++++ original-App385-v7/CORE-MANIFEST.sha256
+@@ -6,7 +6,7 @@
+ 9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684  integration.cpp
+ 6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f  integration_support.hpp
+ 8d963509c1bd5bdc8800c16499bff90bd7874c28737be5a45c3c9f8505f2174d  wire.hpp
+-13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711  authored.cpp
++86d35d407694040d4b933b80f5dd6277694536f842bb15d97edf2af57c3a7617  authored.cpp
+ 1af513271ff21ab63260a107d9be8875717cf413d2c4f044c8a055800076f1b5  malloc_fault.hpp
+ a5f2dcabaaae1054e93e347f8b6e4d608cebf85437be2df60eaa5fb171b803d0  malloc_fault.cpp
+ 42d14985cb322785b17eb62da959b5beeff6ac671a9957e62cd9a30d19308c9b  proposed-CMake.cmake
+--- original-App385-v6/COVERAGE.json
++++ original-App385-v7/COVERAGE.json
+@@ -141,8 +141,8 @@
+   ],
+   "legacy_maintenance": "../original-legacy-contract-maintenance-v1/ogi-phylo/tests/app382/{resources.cpp,authored.cpp}",
+   "canonical_repositories_modified": false,
+-  "revision": "v6",
+-  "frozen_predecessor": "../original-App385-v5",
++  "revision": "v7",
++  "frozen_predecessor": "../original-App385-v6",
+   "assertion_corrections": [
+     "every_tiny_verified_fold_per_site_reference_and_exact_coalesced_class_weights_partition_representatives",
+     "strict_CAP1_incomplete_with_paid_objective_cells_and_completed_history",
+@@ -193,5 +193,13 @@
+     "current": "within385",
+     "basis": "same approved public workspace identifier rule",
+     "runtime_observed_by_Original": false
++  },
++  "dispatch_counter_correction": {
++    "public_semantics": "committed_commands is cumulative submission prefix",
++    "second_dispatch_expected": "same as first dispatch result",
++    "no_new_output_assertion_preserved": true,
++    "all_effect_accounting_assertions_preserved": true,
++    "source_lines_changed": 1,
++    "runtime_observed_by_Original": false
+   }
+ }
+--- original-App385-v6/COVERAGE.md
++++ original-App385-v7/COVERAGE.md
+@@ -1,4 +1,4 @@
+-# App385 v6 authored coverage
++# App385 v7 authored coverage
+ 
+ No native result is claimed. All compilation and Release/ASan/UBSan execution
+ remain Root-owned. The optional404-leaf continued invocation remains a separate
+@@ -32,3 +32,6 @@
+ 
+ V6 changes only the positive within-ceiling workspace name to valid within385.
+ All assertions and all other source files remain unchanged.
++
++V7 changes only the second-dispatch count comparison to the first cumulative
++committed count. No-output, paid-prefix/status and all state checks remain.
+--- original-App385-v6/READLIST.md
++++ original-App385-v7/READLIST.md
+@@ -71,3 +71,8 @@
+ 
+ V6 was a source-only check of own resources.cpp under the same already approved
+ public identifier rule; no new external material or native execution.
++
++V7 read only public-App385-dispatch-counter-clarification.md and own frozen
++v6/new v7 bodies/metadata. No Root diagnostic, failure archive, raw output,
++private source, ELF or native execution was read or run. Measurement packets
++remain untouched.
+--- original-App385-v6/README.md
++++ original-App385-v7/README.md
+@@ -1,5 +1,5 @@
+-Immutable v6 one-literal positive workspace-name correction; frozen v1/v2/v3/v4/v5 remain unchanged.
+-See V5-TO-V6.patch and CHANGED-PINS.json for this exact delta.
++Immutable v7 one-line cumulative dispatch-counter correction; frozen v1/v2/v3/v4/v5/v6 remain unchanged.
++See V6-TO-V7.patch and CHANGED-PINS.json for this exact delta.
+ RETAINED-COMPATIBILITY.md distinguishes real prepared3 positive coverage from its new empty-history negative.
+ Use a fresh owned output directory; no-replace files from earlier failed runs are not reused.
+ V1-TO-V2.patch preserves the earlier peer-assertion correction history.
+--- original-App385-v6/V6-MANIFEST.sha256
++++ /dev/null
+@@ -1,31 +0,0 @@
+-f8c88b44e7f943884b0e90e4e025854d03408f4aa584a1b549774755633a27f6  CHANGED-PINS.json
+-f268040f9edc424af2f5fc8a2d5ae7114049906b1edcbea7cd2302bcc4194d0b  CONTRACT.md
+-7110d72570f49fa19dd399e66c3e3b0180d03f0c705d63d7223bf25fe871f284  CORE-MANIFEST.sha256
+-500e5b149a68ebc7f7c315111e229ac60864dccb8768e7d1bb095507a5b99e9d  COVERAGE.json
+-6592fd929fa27871a10e762c205ce4dc9e5b78ea0df6deeaacf4c04d5b4cc040  COVERAGE.md
+-99129c4cb18990de208e2569237ef731529459dabaa101b72a68bab84c7c141f  EXTENSION-MANIFEST.sha256
+-d11cdb836b5fa2e126f85f8626908a50c05b95801cc7a660f54928ca418791ff  LEGACY-MANIFEST.sha256
+-73ed1105109e2e2dad9ed6653d437ba2e7f1ef432a24bf7519a4fc5412100987  MEASUREMENT-CLIENT-PROPOSAL.md
+-d8c59a8a83a7714763772149381415b735c34a0fb6943324d314b4b54be37ed9  READLIST.md
+-4203905d7ef3e5637ec27fc4adbe91a7d115bc911f56815cdcc58a730fd3c29c  README.md
+-be7dd58a35419f20dee421d025f5f6b25e9ae908694ec5073109fbe5e0c33246  RETAINED-COMPATIBILITY.md
+-2c2c001fbe8fe5c56f561f38f7b2e6d33a1dda6cec1db52626cadc180d15a247  V1-TO-V2.patch
+-e6853ad438cebddf01554e5b583f2ea768a33fa01259c4b831597795535fd3d1  V2-TO-V3.patch
+-83c59d24aa3e80e87931b3ee3b62ba9afe397622ebc5f6b9f4d1882ec6f1dd71  V3-TO-V4.patch
+-89472a367eb88f130a0ea475b520bdfb5d054b0a0569f0da40cc40071411d57a  V4-TO-V5.patch
+-c385dab9a55dc1a3669b712651d6c50177674e82bde99e3bb4d91b79ebc12622  V5-TO-V6.patch
+-13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711  authored.cpp
+-3a5ce6c8a413aeb90d989a1753a6993da16d41f476394b3131ea05cf5d3a54d3  continued_extension.hpp
+-2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d  fixture.hpp
+-9d553832290a3865a23b0bfd18dcdcc234f131c8adb9a95f2b01a10435746684  integration.cpp
+-6dec0cb3c03908cd10cd30a5df1ad8d41bb6899ddefe4ab2ffd251d84d0e469f  integration_support.hpp
+-a5f2dcabaaae1054e93e347f8b6e4d608cebf85437be2df60eaa5fb171b803d0  malloc_fault.cpp
+-1af513271ff21ab63260a107d9be8875717cf413d2c4f044c8a055800076f1b5  malloc_fault.hpp
+-00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e  numerical.cpp
+-e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842  original_oracle.hpp
+-1d8e60b5577447f72a116a0ca153ad8eac2aa424c29b0f1d1e2812a7e10f98ad  original_spr.hpp
+-42d14985cb322785b17eb62da959b5beeff6ac671a9957e62cd9a30d19308c9b  proposed-CMake.cmake
+-81952d1b0290fdf576489de4163fa19a7990f3fef0a2fadd2783457874f51622  proposed-continued-CMake.cmake
+-e0ec00fc8a38b594d30d67af54914d1f4736c1ad3f0cc2410b5f55a09fd2aee3  public-dependencies.sha256
+-22544ac3e3f49b04d748267543fbcf2a1e321049c4a8b117da11648c610a49b8  resources.cpp
+-8d963509c1bd5bdc8800c16499bff90bd7874c28737be5a45c3c9f8505f2174d  wire.hpp
+--- original-App385-v6/authored.cpp
++++ original-App385-v7/authored.cpp
+@@ -82,7 +82,7 @@
+  A385(ok==expected&&result.committed_commands==commits);
+  if(failure){failure->code=e.code;failure->offset=e.offset;const auto length=e.message?::strlen(e.message):0;A385(length<sizeof failure->message);if(length)::memcpy(failure->message,e.message,length);failure->message[length]=0;}
+  if(response){A385(!::fflush(output)&&!::fseeko(output,0,SEEK_END));const auto size=::ftello(output);A385(size>=0&&size_t(size)<sizeof response->bytes&&!::fseeko(output,0,SEEK_SET));response->size=size_t(size);A385(::fread(response->bytes,1,response->size,output)==response->size);response->bytes[response->size]=0;}
+- if(ok){const auto before=::ftello(output);dispatch_result replay{};A385(frontend.dispatch(w,output,replay,e)&&!replay.committed_commands&&::ftello(output)==before);}A385(!::fclose(output));return ok;
++ if(ok){const auto before=::ftello(output);dispatch_result replay{};A385(frontend.dispatch(w,output,replay,e)&&replay.committed_commands==result.committed_commands&&::ftello(output)==before);}A385(!::fclose(output));return ok;
+ }
+ void command(char(&out)[4096],uint64_t revision,uint64_t port,const char* radius="100",const char* cap="1000",const char* neutral="8",const char* improving="8",const char* work="4000000000",const char* name="owner385",const char* ordinary="ordinary385"){const auto n=::snprintf(out,sizeof out,"rs_local_domain_enrich(%s,%s,%llu,%llu,%s,%s,%s,%s,%s);",name,ordinary,(unsigned long long)revision,(unsigned long long)port,radius,cap,neutral,improving,work);A385(n>0&&size_t(n)<sizeof out);}
+ uint64_t minimum(const i::choices& bank,const t::literal& literal){uint64_t out=t::none;for(size_t a=0;a<bank.count[0];++a)for(size_t b=0;b<bank.count[1];++b){const auto whole=i::assemble(literal,bank.key(0,a),bank.key(1,b));const auto truth=app385_oracle::whole(whole,literal.input);A385(truth.total!=t::none);if(truth.total<out)out=truth.total;}return out;}

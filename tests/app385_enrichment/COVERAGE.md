@@ -1,4 +1,4 @@
-# App385 v6 authored coverage
+# App385 v7 authored coverage
 
 No native result is claimed. All compilation and Release/ASan/UBSan execution
 remain Root-owned. The optional404-leaf continued invocation remains a separate
@@ -32,3 +32,6 @@ assertions remain unchanged. No new runtime pass is claimed.
 
 V6 changes only the positive within-ceiling workspace name to valid within385.
 All assertions and all other source files remain unchanged.
+
+V7 changes only the second-dispatch count comparison to the first cumulative
+committed count. No-output, paid-prefix/status and all state checks remain.

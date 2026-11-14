@@ -71,3 +71,8 @@ Original qualification results. No numerical cost oracle was added.
 
 V6 was a source-only check of own resources.cpp under the same already approved
 public identifier rule; no new external material or native execution.
+
+V7 read only public-App385-dispatch-counter-clarification.md and own frozen
+v6/new v7 bodies/metadata. No Root diagnostic, failure archive, raw output,
+private source, ELF or native execution was read or run. Measurement packets
+remain untouched.

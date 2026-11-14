@@ -141,8 +141,8 @@
   ],
   "legacy_maintenance": "../original-legacy-contract-maintenance-v1/ogi-phylo/tests/app382/{resources.cpp,authored.cpp}",
   "canonical_repositories_modified": false,
-  "revision": "v6",
-  "frozen_predecessor": "../original-App385-v5",
+  "revision": "v7",
+  "frozen_predecessor": "../original-App385-v6",
   "assertion_corrections": [
     "every_tiny_verified_fold_per_site_reference_and_exact_coalesced_class_weights_partition_representatives",
     "strict_CAP1_incomplete_with_paid_objective_cells_and_completed_history",
@@ -192,6 +192,14 @@
     "previous": "within-saved385",
     "current": "within385",
     "basis": "same approved public workspace identifier rule",
+    "runtime_observed_by_Original": false
+  },
+  "dispatch_counter_correction": {
+    "public_semantics": "committed_commands is cumulative submission prefix",
+    "second_dispatch_expected": "same as first dispatch result",
+    "no_new_output_assertion_preserved": true,
+    "all_effect_accounting_assertions_preserved": true,
+    "source_lines_changed": 1,
     "runtime_observed_by_Original": false
   }
 }

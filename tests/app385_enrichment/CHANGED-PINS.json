@@ -1,18 +1,23 @@
 {
-  "revision": "App385 Original v6",
-  "status": "immutable_source_only_no_native_execution",
-  "predecessor": "../original-App385-v5",
+  "revision": "App385 Original v7",
+  "status": "immutable_source_only_unexecuted",
+  "predecessor": "../original-App385-v6",
   "predecessor_complete_hashes_verified_unchanged": true,
   "changed_source_pins": [
     {
-      "file": "resources.cpp",
-      "v5_sha256": "bbd7beca995e171940333293ca35d957e60bc50f9fc33cdc912068ef032b8a86",
-      "v6_sha256": "22544ac3e3f49b04d748267543fbcf2a1e321049c4a8b117da11648c610a49b8"
+      "file": "authored.cpp",
+      "v6_sha256": "13f9e07e84529ae272aece720e6e3caabdb58d6d549cb25781de3df75181b711",
+      "v7_sha256": "86d35d407694040d4b933b80f5dd6277694536f842bb15d97edf2af57c3a7617"
     }
   ],
-  "exact_source_change": "workspace positive identifier within-saved385 -> within385",
+  "exact_source_change": "second dispatch committed count equals first cumulative result, instead of newly committed zero",
   "all_other_source_pins_unchanged": true,
-  "all_assertions_unchanged": true,
+  "no_new_output_no_effect_assertions_preserved": true,
+  "public_clarification": {
+    "file": "public-App385-dispatch-counter-clarification.md",
+    "sha256": "b5f3e074f861de251626bb892d96436098756d9d7c74fcf5ec20a0256031ffef"
+  },
+  "measurement_v2_untouched": true,
   "native_execution": 0,
-  "canonical_repositories_modified": false
+  "canonical_repository_edits": false
 }

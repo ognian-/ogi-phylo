@@ -1,4 +1,4 @@
-# App385 independent Original packet v6
+# App385 independent Original packet v7
 
 This packet is authored against the public SDK and prior Original fixtures. It
 has not been compiled, configured, preprocessed, executed, probed, scored or
@@ -137,3 +137,10 @@ V6 applies the same public identifier rule to the within-ceiling positive
 control: its workspace name is within385. This changes one source literal
 only; its positive restore/science/history/language/provider assertions and
 every other source file remain unchanged from v5. No native retry was run.
+
+V7 changes one authored replay guard to the public cumulative dispatch
+semantics: the second dispatch of the consumed submission must report the
+first result's committed prefix count. It must still produce no new output or
+effects. Existing actual status/prefix, history, W/P/J, science, language and
+owned-output assertions remain unchanged. No new enrichment call is introduced.
+This is Source-OFF authoring; no native or failure material was read.

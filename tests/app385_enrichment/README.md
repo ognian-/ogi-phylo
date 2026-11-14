@@ -1,5 +1,5 @@
-Immutable v6 one-literal positive workspace-name correction; frozen v1/v2/v3/v4/v5 remain unchanged.
-See V5-TO-V6.patch and CHANGED-PINS.json for this exact delta.
+Immutable v7 one-line cumulative dispatch-counter correction; frozen v1/v2/v3/v4/v5/v6 remain unchanged.
+See V6-TO-V7.patch and CHANGED-PINS.json for this exact delta.
 RETAINED-COMPATIBILITY.md distinguishes real prepared3 positive coverage from its new empty-history negative.
 Use a fresh owned output directory; no-replace files from earlier failed runs are not reused.
 V1-TO-V2.patch preserves the earlier peer-assertion correction history.
