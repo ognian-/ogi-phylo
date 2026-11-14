@@ -1,5 +1,19 @@
 # ogi-phylo campaign results
 
+<!-- C352-App384-verified:begin -->
+## C352 / App384 verified frontier
+
+Current independent ordinary tests exercise512 tiny baselines,192 accepted promotion/rebuild/fresh/dense edits,323 allocation faults and paid cancellation. Real original STARTMAT independently qualifies59946→59944/UA2 from a60s incomplete prefix; total wall110.850s includes50.433s final assignment/verification. A1s normal stop returns138104832 paid capture cells and drains. The same4-CPU/radius2 matOptimize control independently qualifies59677/UA2 in1.803s, with different pruning/ancestor/commit policies; no fabricated speed ratio or performance attainment is claimed.
+
+Reviewed production and bounded checks are complete. Root's closing audit and
+[actual ledger](../ogi-phylo-results/ten344-state.json) grant campaign credit;
+this section grants none. C353/App385 remains unselected during closing. Final
+whole accumulated current ASan/nonrecovering UBSan, including pre-midpoint work
+and full default C345 capacity, is still required for batch completion.
+[Full four-track account](../ckit/CAMPAIGN-352.md). Setup/selection entries below are historical.
+<!-- C352-App384-verified:end -->
+
+
 ## Revised remaining two campaigns — C352–353 / App384–385
 
 The user replaced the paused goal at eight actual completions. Finish the

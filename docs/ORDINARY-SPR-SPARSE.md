@@ -98,7 +98,7 @@ cohorts consume the sparse default. Native controls may set
 `algorithm.trial_scoring=dense_control`. Native
 `spr_checkpoint_options::trial_scoring` captures the requested mode in
 `resident_spr_checkpoint_report::operation`; authored `spr_checkpoint`
-and `spr_checkpoints` keep their syntax and use sparse.
+and its grouped retained form keep their syntax and use sparse.
 
 `working_fitch_index_metrics` reports preparation topology/discovery time,
 summed DP-lane time, temporary `baseline_mask_bytes`, retained `mask_bytes`,
@@ -134,3 +134,21 @@ policy with a hard deadline. Use the existing invocation cancellation token
 for normal interruption; an externally killed process is not promised a
 returned diagnostic suffix. Actual output publication still requires the
 existing complete assignment/verification gate and source observations.
+
+## Existing retained WALK caller boundaries
+
+WALK.options.memory must equal its actual nonnull WALK.memory. The parallel
+packet.scan.options is a different initialization template and keeps its memory
+null for the private lane owners. Candidate P capacity stays independent of
+counted-neighborhood CAP in the existing packet specialization.
+
+Segmented calls preserve the continuation object, MAIN/source/id/seed and fixed
+trajectory policies. Rearm WALK.status, packet.scan.status AND each public lane
+status to pending, then refresh the logical TOTAL/UA from the known current
+endpoint. Joined cleanup reconstructs private WORK objects but does not rearm
+public descriptors; other metadata is overwritten after admission. Private
+caches rebuild across calls; actual RNG, spending and known scores continue.
+
+A zero private LANE SCORE limit is invalid_graph at entry. A positive admitted
+limit that cannot later satisfy allocation is resource_limit with paid progress.
+This is not a blanket error classification for every WALK or workspace budget.

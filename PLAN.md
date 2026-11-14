@@ -1,5 +1,19 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C352-App384-verified:begin -->
+## C352 / App384 verified frontier
+
+Exact ordinary indexed SPR now has sparse support/deltas, scalar-offset-preserving stops, owned promotion and cancellation-surviving progress. Next work must add actual enriched RS construction and address measured source reuse/bounds/acceptance gaps, not another unchanged closed-bank scan. Preserve prior RS59863/UA2 and all paid/UNKNOWN history; full RS/non-ML parity remains unfinished.
+
+Reviewed production and bounded checks are complete. Root's closing audit and
+[actual ledger](../ogi-phylo-results/ten344-state.json) grant campaign credit;
+this section grants none. C353/App385 remains unselected during closing. Final
+whole accumulated current ASan/nonrecovering UBSan, including pre-midpoint work
+and full default C345 capacity, is still required for batch completion.
+[Full four-track account](../ckit/CAMPAIGN-352.md). Setup/selection entries below are historical.
+<!-- C352-App384-verified:end -->
+
+
 ## Revised remaining two campaigns — C352–353 / App384–385
 
 The user replaced the paused goal at eight actual completions. Finish the
