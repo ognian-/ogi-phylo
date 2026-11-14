@@ -1,5 +1,16 @@
 # ogi-phylo campaign results
 
+
+<!-- C351-App383-progress:begin -->
+## C351 / App383 — bounded PP closure and scalable exact scaffold workflow
+
+Caller-bounded scaffold geometry replaces fixed64 authority, uses exact owned source indexing and compact distinct descriptors, and stages complete endpoint banks before publication. Exact weighted four-state fixtures exercise65/90/96 atoms, successive protected improvements and paid failure/cancellation prefixes; the larger all-pattern scientific workflow is qualified.
+
+All four Source outcomes are reviewed, Release-compiled and locally committed. Eleven new technical parents pass explicit Release/ASan/nonrecovering UBSan unions; retained passes and narrow retries are distinguished. The actual90-atom/2334-member/all14966-pattern NNI workflow qualifies178 objectives,4 retained alternatives and a scoped plateau with0 accepted changes. Its current five-word query and two chained fresh normal processes pass whole-data qualification. Final TOTAL59863/UA2 remains gap164 to59699; savedW1912006069494/P360678708125/J178/RNG383038301/currentquery1 retain history. C351/App383 is delivery eight; actual credit follows the closing audit and ledger, with no ninth selected. Final-ten accumulated current ASan/UBSan including pre-midpoint work remains required. Full C, RS/non-ML parity and release qualification remain unfinished.
+
+[Campaign record](../ckit/CAMPAIGN-351.md), [technical audit](../ogi-phylo-results/campaign351-larch383.jxl6kwhk/C351-final-technical-metadata-audit.md), [actual ledger](../ogi-phylo-results/ten344-state.json).
+<!-- C351-App383-progress:end -->
+
 <!-- C351-App383-selection -->
 C351/App383 is selected as campaign eight after seven actual completions; implementation and independent verification are pending. Larch3 scope: exact caller-bounded scaffold geometry beyond64 atoms, owned source binding and bounded descriptor-first retention; preserve shared O(A*C) responses, baselines and protected clades. Exercise a larger real >=2334-member/90-atom cover through owned retention/query/materialization/qualification/restore.
 
