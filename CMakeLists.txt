@@ -2047,3 +2047,11 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(test_app384_${_app384_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
   endforeach()
 endif()
+
+# Revised ordinary sparse-SPR Originals, independently reviewed before execution.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app384_sparse/proposed-CMake.cmake)
+  foreach(_app384_sparse_parent IN ITEMS numerical promotion guards integration)
+    target_compile_options(test_app384_sparse_${_app384_sparse_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  endforeach()
+endif()

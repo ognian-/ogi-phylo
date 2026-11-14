@@ -1,0 +1,12 @@
+# INERT: Root reviews/installs this external packet and owns native execution.
+foreach(parent numerical promotion guards integration)
+  add_executable(test_app384_sparse_${parent} tests/app384_sparse/${parent}.cpp)
+  target_include_directories(test_app384_sparse_${parent} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+  target_link_libraries(test_app384_sparse_${parent} PRIVATE ogi_larch3)
+  set(APP384_SPARSE_${parent}_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-app384-sparse-${parent}")
+  file(MAKE_DIRECTORY "${APP384_SPARSE_${parent}_DIR}")
+  add_test(NAME app384_sparse_${parent} COMMAND test_app384_sparse_${parent} "${APP384_SPARSE_${parent}_DIR}")
+  set_tests_properties(app384_sparse_${parent} PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+endforeach()
+target_sources(test_app384_sparse_guards PRIVATE tests/app384_sparse/fault.cpp)
+target_link_options(test_app384_sparse_guards PRIVATE "LINKER:--wrap=malloc")

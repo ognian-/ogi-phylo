@@ -1,0 +1,112 @@
+{
+  "packet": "Revised App384 sparse ordinary-SPR independent Original v2",
+  "state": "Inert prospective tests; no execution or campaign credit",
+  "Source_first_fact": "314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3",
+  "numerical": {
+    "concrete_three_leaf_baselines": 512,
+    "baseline_shapes": [
+      "binary",
+      "polytomy"
+    ],
+    "fixed_UA_states": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "sparse_and_explicit_dense": true,
+    "independent_all_emitted_pair_4state_TOTAL_UA": true,
+    "rank_policy": "nonworsening sorted(score,src,dst), K<=8",
+    "all_internal_masks": "1..15 from concrete leaf stars",
+    "hidden_support": "A,{A,C},{A,C}; zero local increment/default A output",
+    "offset_witness": "root mask unchanged A, scalar minimum changes on legal emitted move",
+    "boundary_only_coordinate": true,
+    "partial_rank_refusal": true,
+    "general_ancestor_root_pending": "FULL-only; no arbitrary prepared sparse API",
+    "general_ordered_attempts": 81
+  },
+  "promotion": {
+    "fixture_crossings": 12,
+    "accepted_edits_planned": 192,
+    "controls": [
+      "sparse incremental",
+      "sparse rebuild",
+      "four fresh one-step rebuild continuations",
+      "dense incremental"
+    ],
+    "every_accepted_literal_replay_DP": true,
+    "actual_LAST_packet_DP": true,
+    "fresh_whole_assignment_and_provider_retirement": true,
+    "entry_refusals": [
+      "role alias",
+      "invalid mode enum",
+      "logical score mismatch",
+      "zero score budget",
+      "pre-requested cancellation"
+    ],
+    "private_midpromotion_mismatch": "Not public; not injected",
+    "whole_source_output_UA_genomes_through_EOF": true,
+    "retained_sample_names_exact": true
+  },
+  "guards": {
+    "D": "Actual eventual successful tiny collect malloc count; unknown author-side",
+    "allocator_fault_probes": "All1..D, each fresh query",
+    "normal_cancellation_ordinals": "Original1,ceil(D/2),D, then remaining1..D only until paid cancelled prefix",
+    "all_completed_partial_scores_DP": true,
+    "preexisting_records_exact_rollback": true,
+    "failed_ranks_unavailable": true,
+    "unchanged_query_source_charges": true,
+    "paid_partial_metrics": true,
+    "provider_drain_and_fresh_retry": true,
+    "unsupported_leaf_code4": "Negative intake only, no ambiguous-leaf extension",
+    "forced_private_allocation_phase": false,
+    "required_nonzero_paid_normal_cancel_prefix": true,
+    "normal_cancellation_probes_max": "D+2",
+    "complete_source_records_and_every_genome_entry_exact": true,
+    "whole_expected_genomes_through_EOF": true
+  },
+  "integration": {
+    "source_live_nodes_max": 10,
+    "taxa": 5,
+    "original_coordinates": 12,
+    "checkpoint_attempts_max": 20,
+    "routes": [
+      "native default sparse",
+      "native explicit dense",
+      "authored flat",
+      "authored scan/retain"
+    ],
+    "whole_original_names_reference_concrete_leaf_and_ancestor_assignments": true,
+    "owned_output_after_source_retirement": true,
+    "ordinary_save_drop_reload_and_fresh_sparse_prepare": true,
+    "stale_collision_CAP_and_cancel_guards": true,
+    "PB_UA_scope": "Reference only; fixed nonreference UA covered separately in memory",
+    "real_input_adapter": false,
+    "whole_source_output_UA_genomes_through_EOF": true,
+    "complete_source_record_entry_ownership_snapshot": true,
+    "shared_MAIN_budget": "Exact graph/owner/addresses/store entries always; provider history may grow with admitted unrelated workspace descriptors, existing bounds/drain retained"
+  },
+  "bounds": {
+    "collect_calls_max": "2D+1069 including numerical+guards optional intake",
+    "retained_public_calls_max": 89,
+    "serial_CTest_timeout_seconds": 900,
+    "actual_time_D_and_allocation_fit": "Unknown; Root executes after independent review"
+  },
+  "refusals_and_limits": [
+    "No arbitrary ancestor-target sparse query coverage",
+    "No cache archive/warm resume",
+    "No private cache mutation/mode field inspection",
+    "No forced failure-stage order or speed/memory/copy win",
+    "No real data, scientific grant, ninth credit or tenth selection"
+  ],
+  "native_actions": 0,
+  "canonical_edits": 0,
+  "commits": 0,
+  "private_Source_raw_ELF_data_CP_access": false,
+  "revision": {
+    "base": "original-App384-sparse-v1",
+    "own_Original_review_sha256": "90a3efc9794094d4a688018261712edb5ef678e5904b8d29b474d888f92a2654",
+    "all_prior_assertions_fixtures_oracles_caps_controls_retained": true,
+    "v1_immutable": true
+  }
+}

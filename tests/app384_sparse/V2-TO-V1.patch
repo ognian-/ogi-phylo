@@ -1,0 +1,506 @@
+--- a/fixture.hpp
++++ b/fixture.hpp
+@@ -1,7 +1,6 @@
+ #pragma once
+ #include <ogi_phylo/radius_spr_collect.hpp>
+ #include <ogi_phylo/working_fitch.hpp>
+-#include "exact_source.hpp"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -35,13 +34,13 @@
+ inline bool build(graph& g,memory_budget& memory,genome_store& seed,genome_handle& boundary,const model& m,error& e){genome_entry entries[max_sites]{};size_t count{};for(unsigned p=0;p<m.sites;++p)if(m.nodes[0].state[p])entries[count++]={int32_t(p+1),int32_t(m.nodes[0].state[p])};if(!seed.from_entries(entries,count,boundary,e))return false;load_options options{.memory=&memory,.root_boundary={&seed,boundary}};unsigned leaves{},mutations{};for(unsigned n=1;n<m.count;++n){leaves+=m.nodes[n].leaf;for(unsigned p=0;p<m.sites;++p)mutations+=m.nodes[n].state[p]!=m.nodes[m.nodes[n].parent].state[p];}if(!g.initialize({.nodes=m.count,.edges=m.count-1,.mutations=mutations,.alleles=mutations,.strings=256,.samples=leaves},options,e))return false;for(unsigned p=0;p<m.sites;++p)g.strings[p]='A';::memcpy(&g.strings[32],"ordinary384-ref",15);g.reference_sequence={0,m.sites};g.reference_id={32,15};unsigned sample{};for(unsigned n=0;n<m.count;++n){g.nodes[n].source_id=int64_t(384000+n);if(m.nodes[n].leaf){const auto at=128+4*sample;g.strings[at]='L';g.strings[at+1]=uint8_t('0'+sample/10);g.strings[at+2]=uint8_t('0'+sample%10);g.samples[sample]={at,3};g.nodes[n].samples_begin=sample++;g.nodes[n].sample_count=1;}}
+  unsigned cursor{};for(unsigned p=0;p<m.count;++p)for(unsigned c=0;c<m.nodes[p].degree;++c){const auto n=unsigned(m.nodes[p].child[c]);auto& edge=g.edges[n-1];edge={.source_id=int64_t(384100+n),.parent=p,.child=n,.clade=c,.mutation_begin=cursor,.weight=n==1?-0.0f:float(n+1)};for(unsigned s=0;s<m.sites;++s)if(m.nodes[p].state[s]!=m.nodes[n].state[s]){g.mutations[cursor]={.position=int32_t(s+1),.parent=m.nodes[p].state[s],.reference=0,.has_reference=true,.alleles_begin=cursor,.allele_count=1};g.alleles[cursor++]=m.nodes[n].state[s];++edge.mutation_count;}}return cursor==mutations&&finalize_graph(g,options,e);
+ }
+-struct fixture{memory_budget source_memory{64*mib},seed_memory{4*mib};storage_pool pool{};genome_store seeds{};genome_handle boundary{};model literal{};graph source{};explicit fixture(const model& input):literal(input){error e{};O384(pool.initialize(seed_memory,storage_backend::chain,e)&&seeds.initialize(seed_memory,pool,genome_mode::shared,e)&&build(source,source_memory,seeds,boundary,literal,e));uint8_t reference[max_sites]{};for(unsigned n=0;n<literal.count;++n)O384(app384_exact::genome(source,n,literal.nodes[n].state,reference,literal.sites));}load_options work_options(memory_budget& memory)const{return {.memory=&memory,.root_boundary={&source.genome_storage,source.nodes[source.root].genome}};}};
++struct fixture{memory_budget source_memory{64*mib},seed_memory{4*mib};storage_pool pool{};genome_store seeds{};genome_handle boundary{};model literal{};graph source{};explicit fixture(const model& input):literal(input){error e{};O384(pool.initialize(seed_memory,storage_backend::chain,e)&&seeds.initialize(seed_memory,pool,genome_mode::shared,e)&&build(source,source_memory,seeds,boundary,literal,e));}load_options work_options(memory_budget& memory)const{return {.memory=&memory,.root_boundary={&source.genome_storage,source.nodes[source.root].genome}};}};
+ inline void start(working_tree& tree,fixture& f,memory_budget& memory,unsigned slots=pair_capacity+8){error e{};O384(tree.initialize(f.source,f.work_options(memory),e,{slots})&&tree.validate(e));}
+ struct pair{unsigned src{},dst{};uint64_t lca{};bool valid{};objective value{};};
+ struct enumeration{pair values[pair_capacity]{};unsigned count{};};
+ inline enumeration enumerate(const model& m,unsigned radius){enumeration out{};const auto descend=[&](auto&& self,unsigned src,unsigned dst,unsigned lca,unsigned remaining)->void{O384(out.count<pair_capacity);auto& value=out.values[out.count++];value.src=src;value.dst=dst;value.lca=lca;value.valid=m.legal(src,dst);if(value.valid){auto candidate=m;candidate.move(src,dst);value.value=score(candidate);}if(remaining)for(unsigned c=0;c<m.nodes[dst].degree;++c)self(self,src,unsigned(m.nodes[dst].child[c]),lca,remaining-1);};for(unsigned src=1;src<m.count;++src)if(m.nodes[src].active&&src!=unsigned(m.nodes[0].child[0])){unsigned prev=src,current=unsigned(m.nodes[src].parent);for(unsigned up=1;up<=radius;++up){for(unsigned c=0;c<m.nodes[current].degree;++c){const auto sibling=unsigned(m.nodes[current].child[c]);if(sibling!=prev)descend(descend,src,sibling,current,radius-up);}if(current==unsigned(m.nodes[0].child[0]))break;prev=current;current=unsigned(m.nodes[current].parent);}}return out;}
+ struct observed{radius_spr_collect_report report{};radius_spr_candidate pairs[pair_capacity]{};radius_spr_rank ranks[8]{};};
+-inline observed collect(fixture& f,fitch_trial_scoring mode,uint64_t cap=pair_capacity,memory_budget* supplied=nullptr,ogi::stop_token stop={}){memory_budget working{64*mib},score_memory{64*mib};observed out{};{working_tree t{};start(t,f,working);app384_exact::image frozen_source{f.source};O384(frozen_source.valid());radius_spr_collect_job job{};job.working=&t;job.memory=supplied?supplied:&score_memory;job.options=f.work_options(*job.memory);job.algorithm.tile_sites=3;job.algorithm.support_cache_rows=0;job.algorithm.trial_scoring=mode;job.operation={32,cap,cap<8?cap:8,radius_spr_collect_acceptance::nonworsening,radius_spr_collect_mode::ranked,working_fitch_scoring::affected_ancestors};job.candidates=out.pairs;job.candidate_capacity=pair_capacity;job.ranks=out.ranks;job.rank_capacity=8;error e{};const auto ok=run_radius_spr_collect(job,stop);out.report=job.report;if(!supplied&&!stop.stop_requested()&&cap==pair_capacity)O384(ok);O384(!t.trial_pending()&&t.validate(e));const auto expected=score(f.literal);memory_budget full{8*mib};working_fitch_metrics verified{};O384(score_working_tree(t,full,{},verified,e)&&verified.score==expected.total&&verified.ua_score==expected.ua);for(unsigned n=0;n<f.literal.count;++n){const auto& got=t.node_at(n);O384(got.active&&got.child_count==f.literal.nodes[n].degree);for(unsigned c=0;c<f.literal.nodes[n].degree;++c){auto edge=got.first_child;for(unsigned i=0;i<c;++i)edge=t.edge_at(edge).next;O384(t.edge_at(edge).child==unsigned(f.literal.nodes[n].child[c]));}}O384(frozen_source.same(f.source));}O384(!working.current()&&!score_memory.current());return out;}
++inline observed collect(fixture& f,fitch_trial_scoring mode,uint64_t cap=pair_capacity,memory_budget* supplied=nullptr,ogi::stop_token stop={}){memory_budget working{64*mib},score_memory{64*mib};observed out{};{working_tree t{};start(t,f,working);radius_spr_collect_job job{};job.working=&t;job.memory=supplied?supplied:&score_memory;job.options=f.work_options(*job.memory);job.algorithm.tile_sites=3;job.algorithm.support_cache_rows=0;job.algorithm.trial_scoring=mode;job.operation={32,cap,cap<8?cap:8,radius_spr_collect_acceptance::nonworsening,radius_spr_collect_mode::ranked,working_fitch_scoring::affected_ancestors};job.candidates=out.pairs;job.candidate_capacity=pair_capacity;job.ranks=out.ranks;job.rank_capacity=8;error e{};const auto ok=run_radius_spr_collect(job,stop);out.report=job.report;if(!supplied&&!stop.stop_requested()&&cap==pair_capacity)O384(ok);O384(!t.trial_pending()&&t.validate(e));const auto expected=score(f.literal);memory_budget full{8*mib};working_fitch_metrics verified{};O384(score_working_tree(t,full,{},verified,e)&&verified.score==expected.total&&verified.ua_score==expected.ua);for(unsigned n=0;n<f.literal.count;++n){const auto& got=t.node_at(n);O384(got.active&&got.child_count==f.literal.nodes[n].degree);for(unsigned c=0;c<f.literal.nodes[n].degree;++c){auto edge=got.first_child;for(unsigned i=0;i<c;++i)edge=t.edge_at(edge).next;O384(t.edge_at(edge).child==unsigned(f.literal.nodes[n].child[c]));}}}O384(!working.current()&&!score_memory.current());return out;}
+ inline void validate(const model& m,const observed& got,bool full=true){const auto expected=enumerate(m,32);const auto baseline=score(m);const auto& r=got.report;O384(r.baseline_scored&&r.baseline_score==baseline.total&&r.baseline_ua_score==baseline.ua&&r.pairs<=expected.count);uint64_t scored{},invalid{},ties{},better{},worse{};unsigned eligible[pair_capacity]{},count{};for(unsigned i=0;i<r.pairs;++i){const auto& x=expected.values[i];const auto& y=got.pairs[i];O384(y.src==x.src&&y.dst==x.dst&&y.lca==x.lca&&y.attempted&&y.valid==x.valid&&y.scored==x.valid);if(!x.valid){++invalid;continue;}O384(y.score==x.value.total&&y.ua_score==x.value.ua);++scored;if(x.value.total==baseline.total)++ties;else if(x.value.total<baseline.total)++better;else ++worse;if(x.value.total<=baseline.total)eligible[count++]=i;}
+  O384(r.scored_pairs==scored&&r.invalid_pairs==invalid&&r.ties==ties&&r.profitable_pairs==better&&r.worse==worse&&r.query_count==scored+1);if(full){O384(r.complete&&!r.incomplete&&!r.cancelled&&r.pairs==expected.count);for(unsigned i=1;i<count;++i){const auto v=eligible[i];unsigned j=i;while(j){const auto& a=expected.values[v];const auto& b=expected.values[eligible[j-1]];if(a.value.total>b.value.total||(a.value.total==b.value.total&&(a.src>b.src||(a.src==b.src&&a.dst>=b.dst))))break;eligible[j]=eligible[j-1];--j;}eligible[j]=v;}O384(r.ranked_moves==(count<8?count:8));for(unsigned i=0;i<r.ranked_moves;++i){const auto& x=expected.values[eligible[i]];const auto& y=got.ranks[i];O384(y.candidate_index==eligible[i]&&y.src==x.src&&y.dst==x.dst&&y.lca==x.lca&&y.score==x.value.total&&y.ua_score==x.value.ua);}}else O384(!r.complete&&r.incomplete&&!r.ranked_moves);}
+ inline void same(const observed& a,const observed& b){O384(a.report.pairs==b.report.pairs&&a.report.ranked_moves==b.report.ranked_moves);for(unsigned i=0;i<a.report.pairs;++i){const auto& x=a.pairs[i];const auto& y=b.pairs[i];O384(x.src==y.src&&x.dst==y.dst&&x.lca==y.lca&&x.valid==y.valid&&x.scored==y.scored&&(!x.scored||(x.score==y.score&&x.ua_score==y.ua_score)));}for(unsigned i=0;i<a.report.ranked_moves;++i){const auto& x=a.ranks[i];const auto& y=b.ranks[i];O384(x.candidate_index==y.candidate_index&&x.src==y.src&&x.dst==y.dst&&x.score==y.score&&x.ua_score==y.ua_score);}}
+--- a/guards.cpp
++++ b/guards.cpp
+@@ -3,14 +3,14 @@
+ namespace t=ordinary384;namespace fault=ordinary384_fault;using namespace ogi_phylo;
+ namespace {
+ struct result{t::observed value{};size_t allocations{};bool ok{},hit{};};
+-result probe(t::fixture& f,size_t ordinal=0,bool cancel=false,uint64_t limit=64*t::mib,unsigned variant=0){memory_budget working{64*t::mib},score{limit};result out{};{working_tree tree{};t::start(tree,f,working);const auto source_live=f.source_memory.current(),source_alloc=f.source_memory.allocation_count(),source_copy=f.source_memory.tracked_copy_bytes();app384_exact::image source_image{f.source};O384(source_image.valid());spr_node nodes[t::capacity]{};spr_edge edges[t::capacity]{};for(unsigned n=0;n<f.literal.count;++n)::memcpy(&nodes[n],&tree.node_at(n),sizeof(spr_node));for(unsigned e=0;e+1<f.literal.count;++e)::memcpy(&edges[e],&tree.edge_at(e),sizeof(spr_edge));radius_spr_collect_job job{};job.working=&tree;job.memory=&score;job.options=f.work_options(score);job.algorithm.tile_sites=3;job.operation={32,t::pair_capacity,8,radius_spr_collect_acceptance::nonworsening,radius_spr_collect_mode::ranked,working_fitch_scoring::affected_ancestors};job.candidates=out.value.pairs;job.candidate_capacity=t::pair_capacity;job.ranks=out.value.ranks;job.rank_capacity=8;ogi::stop_source stop{};if(variant==1)job.algorithm.trial_scoring=static_cast<fitch_trial_scoring>(255);if(variant==2)job.memory=&working;if(variant==3)job.memory=&f.source_memory;if(variant==4)job.algorithm.max_active_sites=0;if(variant==5)O384(stop.request_stop());
++result probe(t::fixture& f,size_t ordinal=0,bool cancel=false,uint64_t limit=64*t::mib,unsigned variant=0){memory_budget working{64*t::mib},score{limit};result out{};{working_tree tree{};t::start(tree,f,working);const auto source_live=f.source_memory.current(),source_alloc=f.source_memory.allocation_count(),source_copy=f.source_memory.tracked_copy_bytes();spr_node nodes[t::capacity]{};spr_edge edges[t::capacity]{};for(unsigned n=0;n<f.literal.count;++n)::memcpy(&nodes[n],&tree.node_at(n),sizeof(spr_node));for(unsigned e=0;e+1<f.literal.count;++e)::memcpy(&edges[e],&tree.edge_at(e),sizeof(spr_edge));radius_spr_collect_job job{};job.working=&tree;job.memory=&score;job.options=f.work_options(score);job.algorithm.tile_sites=3;job.operation={32,t::pair_capacity,8,radius_spr_collect_acceptance::nonworsening,radius_spr_collect_mode::ranked,working_fitch_scoring::affected_ancestors};job.candidates=out.value.pairs;job.candidate_capacity=t::pair_capacity;job.ranks=out.value.ranks;job.rank_capacity=8;ogi::stop_source stop{};if(variant==1)job.algorithm.trial_scoring=static_cast<fitch_trial_scoring>(255);if(variant==2)job.memory=&working;if(variant==3)job.memory=&f.source_memory;if(variant==4)job.algorithm.max_active_sites=0;if(variant==5)O384(stop.request_stop());
+  fault::begin(ordinal,cancel?&stop:nullptr);out.ok=run_radius_spr_collect(job,stop.get_token());out.allocations=fault::finish();out.hit=fault::hit();out.value.report=job.report;O384(!tree.trial_pending());error e{};O384(tree.validate(e));for(unsigned n=0;n<f.literal.count;++n)O384(!::memcmp(&nodes[n],&tree.node_at(n),sizeof(spr_node)));for(unsigned eidx=0;eidx+1<f.literal.count;++eidx)O384(!::memcmp(&edges[eidx],&tree.edge_at(eidx),sizeof(spr_edge)));memory_budget retry{8*t::mib};working_fitch_metrics actual{};const auto expected=t::score(f.literal);O384(score_working_tree(tree,retry,{},actual,e)&&actual.score==expected.total&&actual.ua_score==expected.ua&&!retry.current());
+- const auto reference=t::enumerate(f.literal,32);uint64_t scored{};for(unsigned i=0;i<t::pair_capacity;++i)if(out.value.pairs[i].scored){O384(i<reference.count);const auto& p=out.value.pairs[i];const auto& q=reference.values[i];O384(q.valid&&p.valid&&p.src==q.src&&p.dst==q.dst&&p.lca==q.lca&&p.score==q.value.total&&p.ua_score==q.value.ua);++scored;}O384(scored==job.report.scored_pairs&&job.report.index.query_attempts>=job.report.index.queries);if(out.ok)t::validate(f.literal,out.value);else O384(!job.report.ranked_moves);O384(source_image.same(f.source));O384(score.current()==0&&score.scratch_current()==0&&f.source_memory.current()==source_live&&f.source_memory.allocation_count()==source_alloc&&f.source_memory.tracked_copy_bytes()==source_copy);
++ const auto reference=t::enumerate(f.literal,32);uint64_t scored{};for(unsigned i=0;i<t::pair_capacity;++i)if(out.value.pairs[i].scored){O384(i<reference.count);const auto& p=out.value.pairs[i];const auto& q=reference.values[i];O384(q.valid&&p.valid&&p.src==q.src&&p.dst==q.dst&&p.lca==q.lca&&p.score==q.value.total&&p.ua_score==q.value.ua);++scored;}O384(scored==job.report.scored_pairs&&job.report.index.query_attempts>=job.report.index.queries);if(out.ok)t::validate(f.literal,out.value);else O384(!job.report.ranked_moves);O384(score.current()==0&&score.scratch_current()==0&&f.source_memory.current()==source_live&&f.source_memory.allocation_count()==source_alloc&&f.source_memory.tracked_copy_bytes()==source_copy);
+  }O384(!working.current()&&!score.current()&&working.peak()<=working.limit()&&score.peak()<=score.limit() );return out;}
+ void failures_and_cancel(){t::fixture f{t::hidden()};const auto full=probe(f);O384(full.ok&&full.allocations);const auto D=full.allocations;uint64_t failures{},paid{},scored{},cancelled{},cancel_paid{};
+  for(size_t ordinal=1;ordinal<=D;++ordinal){const auto failed=probe(f,ordinal);O384(failed.hit);if(!failed.ok){++failures;const auto& m=failed.value.report.index;paid+=uint64_t(m.sparse_capture_cells||m.baseline_node_site_cells||m.sparse_row_sites||m.queries);scored+=failed.value.report.scored_pairs;}else t::same(full.value,failed.value);}
+- O384(failures&&paid);const auto cancel_probe=[&](size_t ordinal){const auto stopped=probe(f,ordinal,true);O384(stopped.hit);if(stopped.value.report.cancelled){++cancelled;O384(!stopped.ok&&!stopped.value.report.complete&&!stopped.value.report.ranked_moves);const auto& m=stopped.value.report.index;cancel_paid+=m.baseline_node_site_cells+m.sparse_capture_cells+m.sparse_row_sites;}else O384(stopped.ok);};const auto middle=D/2+D%2;const size_t positions[]{1,middle,D};for(const auto ordinal:positions)cancel_probe(ordinal);for(size_t ordinal=1;ordinal<=D&&!cancel_paid;++ordinal)if(ordinal!=1&&ordinal!=middle&&ordinal!=D)cancel_probe(ordinal);
+- O384(cancelled&&cancel_paid);for(unsigned v=1;v<=5;++v){const auto refused=probe(f,0,false,64*t::mib,v);O384(!refused.ok&&!refused.value.report.ranked_moves);}const auto empty=probe(f,0,false,0);O384(!empty.ok);const auto retry=probe(f);O384(retry.ok);t::same(full.value,retry.value);::fprintf(stderr,"App384 bounded fault/cancel coverage D=%llu failed=%llu paid_partial=%llu completed_pairs_before_failure=%llu cancelled=%llu paid_cancel_cells=%llu; all failed endpoints rolled back, no ranks\n",(unsigned long long)D,(unsigned long long)failures,(unsigned long long)paid,(unsigned long long)scored,(unsigned long long)cancelled,(unsigned long long)cancel_paid);
++ O384(failures&&paid);const size_t positions[]{1,D/2+D%2,D};for(const auto ordinal:positions){const auto stopped=probe(f,ordinal,true);O384(stopped.hit);if(stopped.value.report.cancelled){++cancelled;O384(!stopped.ok&&!stopped.value.report.complete&&!stopped.value.report.ranked_moves);const auto& m=stopped.value.report.index;cancel_paid+=m.sparse_capture_cells+m.sparse_row_sites;}else O384(stopped.ok);}
++ O384(cancelled);for(unsigned v=1;v<=5;++v){const auto refused=probe(f,0,false,64*t::mib,v);O384(!refused.ok&&!refused.value.report.ranked_moves);}const auto empty=probe(f,0,false,0);O384(!empty.ok);const auto retry=probe(f);O384(retry.ok);t::same(full.value,retry.value);::fprintf(stderr,"App384 bounded fault/cancel coverage D=%llu failed=%llu paid_partial=%llu completed_pairs_before_failure=%llu cancelled=%llu paid_cancel_cells=%llu; all failed endpoints rolled back, no ranks\n",(unsigned long long)D,(unsigned long long)failures,(unsigned long long)paid,(unsigned long long)scored,(unsigned long long)cancelled,(unsigned long long)cancel_paid);
+ }
+ void intake(){for(unsigned mode=0;mode<2;++mode){auto m=t::three(false);m.nodes[2].state[0]=4;memory_budget source_memory{32*t::mib},seed_memory{4*t::mib},working_memory{32*t::mib},score_memory{8*t::mib};{storage_pool pool{};genome_store seeds{};genome_handle boundary{};graph source{};error e{};O384(pool.initialize(seed_memory,storage_backend::chain,e)&&seeds.initialize(seed_memory,pool,genome_mode::shared,e));const auto admitted=t::build(source,source_memory,seeds,boundary,m,e);if(admitted){working_tree tree{};load_options options{.memory=&working_memory,.root_boundary={&source.genome_storage,source.nodes[source.root].genome}};if(tree.initialize(source,options,e,{t::pair_capacity+1})){radius_spr_candidate pairs[t::pair_capacity]{};radius_spr_rank ranks[1]{};radius_spr_collect_job job{};job.working=&tree;job.memory=&score_memory;job.options.memory=&score_memory;job.algorithm.trial_scoring=mode?fitch_trial_scoring::dense_control:fitch_trial_scoring::sparse;job.operation={32,t::pair_capacity,1,radius_spr_collect_acceptance::strict_profitable,radius_spr_collect_mode::ranked,working_fitch_scoring::affected_ancestors};job.candidates=pairs;job.candidate_capacity=t::pair_capacity;job.ranks=ranks;job.rank_capacity=1;O384(!run_radius_spr_collect(job)&&!job.report.complete&&!job.report.ranked_moves&&!tree.trial_pending());}}}O384(!source_memory.current()&&!seed_memory.current()&&!working_memory.current()&&!score_memory.current());}}
+ }
+--- a/promotion.cpp
++++ b/promotion.cpp
+@@ -40,15 +40,12 @@
+   {
+     graph source{}; load_options source_load{.memory=&source_memory,.storage=pool,.genomes=mode};
+     CHECK(make_source(source,source_load,initial,err)); if(!source.finalized) return false;
+-    CHECK(exact_source_genomes(initial,source));
+     const auto pin=source_digest(source,err);
+     auto work_options=source_options(source,work_memory,pool,mode);
+     working_tree main{}; CHECK(main.initialize(source,work_options,err,{.additional_node_slots=steps+1}));
+     if(!main.usable()) return false;
+     const auto source_live=source_memory.current(),source_allocations=source_memory.allocation_count();
+     const auto source_copies=source_memory.tracked_copy_bytes();
+-    app384_exact::image immutable{source};
+-    CHECK(immutable.valid() && immutable.same(source) && exact_source_genomes(initial,source));
+     working_tree lane_work{};
+     radius_spr_parallel_lane lane{.working=&lane_work,.working_memory=&lane_work_memory,.memory=&lane_score_memory};
+     radius_spr_candidate candidates[packet_size]{}; radius_spr_rank rank[1]{};
+@@ -111,7 +108,6 @@
+       CHECK(!lane_score_memory.current() && !lane_score_memory.scratch_current());
+       CHECK(source_digest(source,err)==pin && source_memory.current()==source_live &&
+         source_memory.allocation_count()==source_allocations && source_memory.tracked_copy_bytes()==source_copies);
+-      CHECK(immutable.valid() && immutable.same(source) && exact_source_genomes(initial,source));
+       out.cache_builds+=metrics.cache_builds; out.cache_reuses+=metrics.cache_reuses;
+       out.cache_promotions+=metrics.cache_promotions;
+       out.sparse_rows_replaced+=metrics.cache_maintenance.sparse_rows_replaced;
+@@ -138,7 +134,6 @@
+       fitch.reassign(assigned_output,output_options,algorithm,metrics,err) &&
+       fitch.verify(assigned_output,output_options,algorithm,err));
+     CHECK(metrics.score==out.score && metrics.ua_score==out.ua && exact_assigned_output(expected,assigned_output,err));
+-    CHECK(immutable.valid() && immutable.same(source) && exact_source_genomes(initial,source));
+     executor.stop();
+   }
+   CHECK(!source_memory.current() && !work_memory.current() && !walk_memory.current() &&
+@@ -189,7 +184,6 @@
+   {
+     graph source{}; load_options source_load{.memory=&source_memory};
+     CHECK(make_source(source,source_load,literal,err)); if(!source.finalized) return;
+-    CHECK(exact_source_genomes(literal,source));
+     working_tree main{},lane_work{}; auto work_load=source_options(source,work_memory,storage_backend::chain,genome_mode::shared);
+     CHECK(main.initialize(source,work_load,err,{.additional_node_slots=steps+1})); if(!main.usable()) return;
+     radius_spr_parallel_lane lane{.working=&lane_work,.working_memory=&lane_work_memory,.memory=&lane_score_memory};
+@@ -214,19 +208,15 @@
+     sampling_executor executor{};
+     sampling_batch_options options{.memory=&controller,.workers=1,.aggregate_owned_bytes=512*mib,.cancellation=stop.get_token()};
+     CHECK(executor.initialize(1,options,err));
+-    const auto pin=source_digest(source,err);
+-    app384_exact::image immutable{source}; CHECK(immutable.valid() && immutable.same(source));
+-    radius_spr_walk_retained_packet_metrics metrics{};
++    const auto pin=source_digest(source,err); radius_spr_walk_retained_packet_metrics metrics{};
+     CHECK(!executor.run_radius_spr_walk_retained_uniform_packets(walk,packet,
+       radius_spr_walk_cache_policy::incremental,metrics,err));
+     CHECK(literal.matches(main) && !main.trial_pending() && !walk.report.accepted_steps && source_digest(source,err)==pin);
+-    CHECK(immutable.valid() && immutable.same(source) && exact_source_genomes(literal,source));
+     if(kind==3) CHECK(err.code==errc::resource_limit || walk.problem.code==errc::resource_limit || packet.scan.problem.code==errc::resource_limit);
+     CHECK(!lane_score_memory.current() && !lane_score_memory.scratch_current());
+     // A rejected call leaves the endpoint usable by a fresh public query.
+     working_fitch_metrics fresh{}; CHECK(score_working_tree(main,score_memory,{},fresh,err));
+     CHECK(fresh.score==total && fresh.ua_score==ua);
+-    CHECK(immutable.valid() && immutable.same(source) && exact_source_genomes(literal,source));
+     executor.stop();
+   }
+   CHECK(!source_memory.current() && !work_memory.current() && !score_memory.current() &&
+--- a/promotion_fixture.hpp
++++ b/promotion_fixture.hpp
+@@ -1,7 +1,6 @@
+ #pragma once
+ // Independent Original fixture. Public ordinary-SPR interfaces only.
+ #include <ogi_phylo/radius_spr_prefix.hpp>
+-#include "exact_source.hpp"
+ #include <stdio.h>
+ 
+ namespace promotion_original {
+@@ -197,58 +196,23 @@
+   result=uint8_t(state); return true;
+ }
+ 
+-inline bool exact_name(const graph& source,text_ref name,uint8_t expected) {
+-  return name.size==1 && name.offset<source.strings.size() && source.strings[name.offset]==expected;
+-}
+-
+-// Every original source node has a literal complete genome: the latched UA,
+-// each concrete leaf, and reference-only bootstrap ancestors. Exact sparse
+-// sequence comparison includes EOF, so entries outside the reference and
+-// redundant reference-identical entries are refused as well.
+-inline bool exact_source_genomes(const literal_tree& literal,const graph& source) {
+-  if(!source.finalized || source.nodes.size()!=literal.slots || source.root!=0 ||
+-     source.reference_sequence.size!=sites || source.samples.size()!=4 ||
+-     source.reference_sequence.offset>source.strings.size() ||
+-     sites>source.strings.size()-source.reference_sequence.offset) return false;
+-  uint8_t reference[sites]{};
+-  for(unsigned p=0;p<sites;++p) if(source.strings[source.reference_sequence.offset+p]!='A') return false;
+-  for(unsigned leaf=0;leaf<4;++leaf)
+-    if(!exact_name(source,source.samples[leaf],uint8_t('a'+leaf))) return false;
+-  for(unsigned id=0;id<literal.slots;++id) {
+-    uint8_t expected[sites]{}; const auto leaf=literal.nodes[id].leaf; const auto& node=source.nodes[id];
+-    for(unsigned p=0;p<sites;++p)
+-      expected[p]=!id ? literal.ua_base(p) : leaf>=0 ? literal.base(unsigned(leaf),p) : 0;
+-    if(!app384_exact::genome(source,id,expected,reference,sites)) return false;
+-    if(leaf>=0 && (node.sample_count!=1 || node.samples_begin>=source.samples.size() ||
+-       !node.compat_sample_present || !exact_name(source,node.compat_sample,uint8_t('a'+leaf)) ||
+-       !exact_name(source,source.samples[node.samples_begin],uint8_t('a'+leaf)))) return false;
+-  }
+-  return true;
+-}
+-
+ inline bool exact_assigned_output(const literal_tree& literal,const graph& output,error& err) {
+   if(!output.finalized || output.nodes.size()!=literal.live || output.edges.size()+1!=literal.live ||
+-     output.reference_sequence.size!=sites || output.samples.size()!=4 ||
+-     output.reference_sequence.offset>output.strings.size() ||
+-     sites>output.strings.size()-output.reference_sequence.offset) return false;
++     output.reference_sequence.size!=sites || output.samples.size()!=4) return false;
+   uint8_t assigned[bound][sites]{}; uint64_t total=0,ua=0;
+   if(!literal.score(total,ua,assigned) || output.mutations.size()!=total || output.alleles.size()!=total) return false;
+-  uint8_t reference[sites]{};
+   uint64_t remap[bound]{}; for(unsigned id=0;id<bound;++id) remap[id]=none;
+   for(uint64_t id=0;id<output.nodes.size();++id) {
+     const auto original=output.nodes[id].source_id;
+     if(original<0 || uint64_t(original)>=literal.slots || !literal.nodes[original].active || remap[original]!=none) return false;
+     remap[original]=id;
+-    if(!app384_exact::genome(output,id,assigned[original],reference,sites)) return false;
+     for(unsigned p=0;p<sites;++p) { uint8_t state=0;
+       if(!projected_base(output,id,p,state,err) || state!=assigned[original][p]) return false;
+     }
+     const auto leaf=literal.nodes[original].leaf; const auto& n=output.nodes[id];
+     if(leaf>=0) {
+       if(n.kind!=node_kind::leaf || n.sample_count!=1 || !n.compat_sample_present || n.compat_sample.size!=1 ||
+-         n.compat_sample.offset>=output.strings.size() || n.samples_begin>=output.samples.size() ||
+          output.strings[n.compat_sample.offset]!=uint8_t('a'+leaf)) return false;
+-      if(!exact_name(output,output.samples[n.samples_begin],uint8_t('a'+leaf))) return false;
+     } else if(n.kind==node_kind::leaf) return false;
+   }
+   if(output.root!=remap[0]) return false;
+@@ -261,8 +225,8 @@
+   return true;
+ }
+ 
+-// Additional diagnostic only. Exact source equality is app384_exact::image;
+-// complete scientific genomes are checked against independent literal states.
++// Exact source pin observation: source values are compared, never used as the
++// scientific oracle. FNV digest is only an additional immutability diagnostic.
+ inline uint64_t source_digest(const graph& source,error& err) {
+   uint64_t value=1469598103934665603ULL;
+   const auto mix=[&](uint64_t x) { value^=x; value*=1099511628211ULL; };
+--- a/integration.cpp
++++ b/integration.cpp
+@@ -2,10 +2,9 @@
+ namespace t=app384_sparse_integration;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+ namespace {
+ struct source_image {
+- app384_exact::image complete;
+  t::model topology{};uint8_t bases[t::capacity][t::sites]{};int64_t ids[t::capacity]{};uint64_t parents[t::capacity]{},children[t::capacity]{},clades[t::capacity]{};uint32_t weights[t::capacity]{};uint64_t edges{};
+- explicit source_image(const graph& g,bool neutral=false):complete{g,false},topology{t::inspect(g,neutral)},edges{g.edges.size()}{I384(complete.valid());for(unsigned n=0;n<topology.slots;++n){ids[n]=g.nodes[n].source_id;for(unsigned p=0;p<t::sites;++p)bases[n][p]=t::base(g,n,p);}for(size_t e=0;e<edges;++e){parents[e]=g.edges[e].parent;children[e]=g.edges[e].child;clades[e]=g.edges[e].clade;::memcpy(&weights[e],&g.edges[e].weight,sizeof(uint32_t));}}
+- void unchanged(const graph& g)const{I384(complete.same(g));const auto current=t::inspect(g,topology.neutral);I384(current.slots==topology.slots&&current.root==topology.root&&g.edges.size()==edges);for(unsigned n=0;n<topology.slots;++n){const auto& a=topology.nodes[n];const auto& b=current.nodes[n];I384(a.parent==b.parent&&a.degree==b.degree&&a.leaf==b.leaf&&ids[n]==g.nodes[n].source_id);for(unsigned c=0;c<a.degree;++c)I384(a.children[c]==b.children[c]);for(unsigned p=0;p<t::sites;++p)I384(t::base(g,n,p)==bases[n][p]);}for(size_t e=0;e<edges;++e){uint32_t weight{};::memcpy(&weight,&g.edges[e].weight,sizeof(uint32_t));I384(parents[e]==g.edges[e].parent&&children[e]==g.edges[e].child&&clades[e]==g.edges[e].clade&&weights[e]==weight);}}
++ explicit source_image(const graph& g,bool neutral=false):topology{t::inspect(g,neutral)},edges{g.edges.size()}{for(unsigned n=0;n<topology.slots;++n){ids[n]=g.nodes[n].source_id;for(unsigned p=0;p<t::sites;++p)bases[n][p]=t::base(g,n,p);}for(size_t e=0;e<edges;++e){parents[e]=g.edges[e].parent;children[e]=g.edges[e].child;clades[e]=g.edges[e].clade;::memcpy(&weights[e],&g.edges[e].weight,sizeof(uint32_t));}}
++ void unchanged(const graph& g)const{const auto current=t::inspect(g,topology.neutral);I384(current.slots==topology.slots&&current.root==topology.root&&g.edges.size()==edges);for(unsigned n=0;n<topology.slots;++n){const auto& a=topology.nodes[n];const auto& b=current.nodes[n];I384(a.parent==b.parent&&a.degree==b.degree&&a.leaf==b.leaf&&ids[n]==g.nodes[n].source_id);for(unsigned c=0;c<a.degree;++c)I384(a.children[c]==b.children[c]);for(unsigned p=0;p<t::sites;++p)I384(t::base(g,n,p)==bases[n][p]);}for(size_t e=0;e<edges;++e){uint32_t weight{};::memcpy(&weight,&g.edges[e].weight,sizeof(uint32_t));I384(parents[e]==g.edges[e].parent&&children[e]==g.edges[e].child&&clades[e]==g.edges[e].clade&&weights[e]==weight);}}
+ };
+ void provider(const resident_sample_budget& b){I384(b.current_bytes<=b.peak_bytes&&b.peak_bytes<=b.limit_bytes&&b.scratch_peak_bytes<=b.peak_bytes);}
+ void progress(const resident_spr_checkpoint_report& r,const char* label){const auto& m=r.scan.scan.index;::printf("App384 sparse %s attempted=%u scanned=%u published=%u cancelled=%u pairs=%llu scored=%llu prepare_cells=%llu sparse_capture=%llu seed_sites=%llu rows=%llu changed=%llu unchanged=%llu\n",label,unsigned(r.attempted),unsigned(r.scanned),unsigned(r.published),unsigned(r.cancelled),(unsigned long long)r.scan.scan.pairs,(unsigned long long)r.scan.scan.scored_pairs,(unsigned long long)m.baseline_node_site_cells,(unsigned long long)m.sparse_capture_cells,(unsigned long long)m.sparse_seed_sites,(unsigned long long)m.sparse_row_sites,(unsigned long long)m.sparse_changed_masks,(unsigned long long)m.sparse_unchanged_masks);provider(r.controller);provider(r.main_working);provider(r.output);for(unsigned n=0;n<4;++n){provider(r.lane_working[n]);provider(r.lane_scoring[n]);}}
+--- a/integration_fixture.hpp
++++ b/integration_fixture.hpp
+@@ -3,7 +3,6 @@
+ // supplies an expected score, assignment, accepted move or canonical topology.
+ #include <ogi_phylo/larch3_workspace.hpp>
+ #include <ogi_phylo/larch3_frontend.hpp>
+-#include "exact_source.hpp"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -81,13 +80,13 @@
+ inline uint8_t base(const graph& g,unsigned id,unsigned p){bool present{};int32_t state{};error e{};I384(g.genome_storage.lookup(g.nodes[id].genome,int32_t(p+1),present,state,e));const auto result=present?state:int32_t(reference(p));I384(result>=0&&result<=3);return uint8_t(result);}
+ inline model inspect(const graph& g,bool neutral=false,bool assigned=false){
+  I384(g.finalized&&g.nodes.size()<=capacity&&g.edges.size()+1==g.nodes.size()&&text(g,g.reference_sequence,reference_text)&&text(g,g.reference_id,reference_id));
+- model out{};out.slots=unsigned(g.nodes.size());out.root=unsigned(g.root);out.neutral=neutral;for(auto& n:out.nodes)n={};bool named[taxa]{};uint8_t references[sites]{};for(unsigned p=0;p<sites;++p)references[p]=reference(p);
++ model out{};out.slots=unsigned(g.nodes.size());out.root=unsigned(g.root);out.neutral=neutral;for(auto& n:out.nodes)n={};bool named[taxa]{};
+  for(unsigned id=0;id<out.slots;++id){auto& n=out.nodes[id];n.active=true;const auto& source=g.nodes[id];if(id!=out.root){I384(source.incoming_count==1);n.parent=g.edges[g.incoming[source.incoming_begin]].parent;}
+   for(uint64_t c=0;c<source.outgoing_count;++c){I384(n.degree<capacity);n.children[n.degree++]=unsigned(g.edges[g.outgoing[source.outgoing_begin+c]].child);}
+-  if(source.kind==node_kind::leaf){I384(source.sample_count==1);unsigned leaf=taxa;for(unsigned k=0;k<taxa;++k)if(text(g,g.samples[source.samples_begin],names[k])){I384(leaf==taxa&&!named[k]);leaf=k;named[k]=true;}I384(leaf<taxa);if(source.compat_sample_present)I384(text(g,source.compat_sample,names[leaf]));n.leaf=int(leaf);for(unsigned p=0;p<sites;++p)I384(base(g,id,p)==observation(leaf,p,neutral));uint8_t wanted[sites]{};for(unsigned p=0;p<sites;++p)wanted[p]=observation(leaf,p,neutral);I384(app384_exact::genome(g,id,wanted,references,sites));}
++  if(source.kind==node_kind::leaf){I384(source.sample_count==1);unsigned leaf=taxa;for(unsigned k=0;k<taxa;++k)if(text(g,g.samples[source.samples_begin],names[k])){I384(leaf==taxa&&!named[k]);leaf=k;named[k]=true;}I384(leaf<taxa);if(source.compat_sample_present)I384(text(g,source.compat_sample,names[leaf]));n.leaf=int(leaf);for(unsigned p=0;p<sites;++p)I384(base(g,id,p)==observation(leaf,p,neutral));}
+  }
+- I384(out.root<out.slots&&out.nodes[out.root].degree==1);for(bool found:named)I384(found);for(unsigned p=0;p<sites;++p)I384(base(g,out.root,p)==reference(p));I384(app384_exact::genome(g,out.root,references,references,sites));
+- uint8_t expected[capacity][sites]{};out.score(expected);if(assigned)for(unsigned n=0;n<out.slots;++n){for(unsigned p=0;p<sites;++p)I384(base(g,n,p)==expected[n][p]);I384(app384_exact::genome(g,n,expected[n],references,sites));}return out;
++ I384(out.root<out.slots&&out.nodes[out.root].degree==1);for(bool found:named)I384(found);for(unsigned p=0;p<sites;++p)I384(base(g,out.root,p)==reference(p));
++ uint8_t expected[capacity][sites]{};out.score(expected);if(assigned)for(unsigned n=0;n<out.slots;++n)for(unsigned p=0;p<sites;++p)I384(base(g,n,p)==expected[n][p]);return out;
+ }
+ inline void construct(graph& g,memory_budget& memory,bool binary,bool neutral=false){
+  const model original{binary,neutral};uint64_t strings=sites+sizeof(reference_id)-1;for(const auto name:names)strings+=::strlen(name);uint64_t mutations{};
+--- a/README.md
++++ b/README.md
+@@ -1,4 +1,4 @@
+-# Revised App384 sparse ordinary-SPR independent Original v2
++# Revised App384 sparse ordinary-SPR independent Original
+ 
+ This is an inert four-parent packet: numerical, promotion, guards and integration.
+ Root owns clean review, installation, all native execution and any qualification.
+@@ -50,7 +50,7 @@
+ PB has no nonreference-UA field: archival fixtures use reference UA. Explicit
+ nonreference-UA controls remain in memory and never claim that PB persisted it.
+ 
+-The numerical parent makes1057 indexed collect calls; guards adds at most2D+12
++The numerical parent makes1057 indexed collect calls; guards adds at most D+13
+ including optional bad-intake calls. Promotion makes89 retained calls at most;
+ general pending trials attempt81 ordered node pairs. Integration makes at most20
+ checkpoint attempts, with at most10 source nodes and12 checked coordinates.
+@@ -63,16 +63,3 @@
+ can remain expensive; all paid observations are actual public counters. No
+ ambiguous-leaf extension, weighted RS reinterpretation, numerical cache archive,
+ arbitrary sparse target facade, unrestricted optimum or real-data result is claimed.
+-
+-V2 strengthens the three static Original review gaps only. A nonzero paid
+-normal-cancellation prefix is now required; the original three hooks remain,
+-followed if needed by remaining finite control ordinals. Every expected
+-source/leaf/UA/assigned genome is compared as exact nonreference entries through
+-EOF, including post-retirement and reload. Promotion retained names are checked
+-beside compatibility names. Complete bounded source images compare every public
+-record table, text/reference, adjacency/topological entry, storage metadata and
+-genome entry stream, with source-owner and record-address identity. Dedicated
+-source budgets keep exact histories; shared workspace MAIN may legitimately
+-grow descriptor history, so its existing role bounds and final drain remain.
+-Fixtures, numerical expectations, old assertions and four-parent controls are
+-held. See V2-CORRECTION.md and exact forward/inverse packet deltas.
+--- a/ROLE-DECLARATION.md
++++ b/ROLE-DECLARATION.md
+@@ -1,4 +1,4 @@
+-# Revised App384 sparse Original v2 role
++# Revised App384 sparse Original role
+ 
+ Source-independent Original acquisition followed Root's opaque revised gate:
+ SHA256314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3,
+@@ -7,7 +7,7 @@
+ The prior frozen-atom packet is retained work; this revised packet earns no
+ campaign credit itself and selects no tenth campaign.
+ 
+-All writes are apply_patch-only under E9/original-App384-sparse-v2.
++All writes are apply_patch-only under E9/original-App384-sparse-v1.
+ No canonical/installed source, old frozen packet, goal, plan or user file is edited.
+ No native/configure/build/preprocess/probe/project CLI/import/AST/test/helper/
+ scorer/run/install/commit/push/ELF/archive action occurred. Ordinary host text,
+@@ -25,12 +25,3 @@
+ paths, routed public SDK/contracts and the same two allowed historical files.
+ Both performed zero native work and spawned no children. Parent performed no
+ actor metadata inspection. All tests remain prospective after text/hash checks.
+-
+-The immutable v1 seals remain2e081ac7ff93c1cacb7f0c3023a30d151c525671fb6e0853048956638e3b390e
+-andcdcfdf30881e0dcfb7785d418028febee79497a1ab4ee7db7d6b02df3fc6e3d3.
+-Root routed ONLY the own Original review90a3efc9794094d4a688018261712edb5ef678e5904b8d29b474d888f92a2654.
+-V2 source work is assertion/observation strengthening, with no producer/runtime
+-facts, new fixture/algorithm/selection, campaign credit or native action.
+-The integration helper held its separate optional probe while writing only its
+-two v2 files; promotion helper owned its two disjoint v2 files. Parent owned
+-the local exact observer, fixture/guard additions and all metadata/deltas.
+--- a/READLIST.md
++++ b/READLIST.md
+@@ -51,15 +51,3 @@
+ All source/metadata writes used apply_patch. Host commands read literal text
+ or calculate hashes/metadata only. No source/private/raw/runtime/data/CP/ELF/
+ archive, agent metadata, project import/AST or native work occurred.
+-
+-V2 Root-routed own Original review: exact E9/App384-sparse-Original-clean-review.md,
+-SHA90a3efc9794094d4a688018261712edb5ef678e5904b8d29b474d888f92a2654.
+-Copied only16 own frozen v1 members through apply_patch into fresh v2 and
+-verified their original manifest; v1 remains untouched. Parent additionally
+-read public genome.hpp cursor and graph.hpp record declarations, same-packet
+-v2 helper text and exact_source.hpp, and its own metadata for sealing. Both
+-helpers reread only public genome.hpp, the routed own review, and their own
+-v1/v2 files; integration also read the same-packet exact observer. No new
+-private/current Source or runtime acquisition occurred. The optional separate
+-probe was held during disjoint integration changes and is outside this packet.
+-New forward/inverse deltas are host text differences only, not executed code.
+--- a/ORACLE-RATIONALE.md
++++ b/ORACLE-RATIONALE.md
+@@ -49,28 +49,3 @@
+ records/capture/query/stop fields are observations, not endpoint/J counts and not
+ additional debits. Runtime, resource fit and the actual witnesses remain unproved
+ until Root executes the frozen reviewed packet.
+-
+-V2 genome exactness consumes the public allocation-free ordered cursor for the
+-independently expected original/assigned nonreference sequence, then requires
+-EOF and exact count. An extra position, including beyond the reference, or a
+-reference-identical entry cannot pass. Existing point comparisons and full
+-four-state arithmetic remain unchanged. Promotion also checks retained names.
+-
+-The exact source observer stores complete tiny public graph tables/text/index
+-records and every node's ordered genome entries, plus graph owner, source
+-provider pointer, record addresses and store metadata. All remain exactly equal
+-after query/refusal/promotion. No fingerprint determines equality. Dedicated
+-native source budgets preserve their strict observed histories. Workspace MAIN
+-also owns admitted unrelated descriptors/history; there only history equality
+-is disabled, while complete graph/entry/owner/address equality and existing
+-role bounds/currentness/drain remain. This avoids an unpromised shared-budget
+-equality without omitting any source record.
+-
+-Cancelled returns must now retain nonzero actual baseline/capture/query cells,
+-remain incomplete and rankless, and satisfy every previous rollback/DP/drain
+-check. The original hooks1,ceil(D/2),D remain; if necessary remaining1..D hooks
+-are tried, skipping those values, until a paid cancelled prefix is observed.
+-At most D+2 cancellation probes plus D allocation-failure probes run. This
+-requires a real public prefix and assumes neither a completed-pair count nor
+-the purpose/order of any private allocation. Numerical+guards now have bound
+-2D+1069 collect calls including optional bad-intake cases; runtime stays unknown.
+--- a/COVERAGE.json
++++ b/COVERAGE.json
+@@ -1,5 +1,5 @@
+ {
+-  "packet": "Revised App384 sparse ordinary-SPR independent Original v2",
++  "packet": "Revised App384 sparse ordinary-SPR independent Original",
+   "state": "Inert prospective tests; no execution or campaign credit",
+   "Source_first_fact": "314d296f14ad6b5841d524f41d711988958027c18b3b27ee7b3cd70d1d0e60d3",
+   "numerical": {
+@@ -44,14 +44,12 @@
+       "zero score budget",
+       "pre-requested cancellation"
+     ],
+-    "private_midpromotion_mismatch": "Not public; not injected",
+-    "whole_source_output_UA_genomes_through_EOF": true,
+-    "retained_sample_names_exact": true
++    "private_midpromotion_mismatch": "Not public; not injected"
+   },
+   "guards": {
+     "D": "Actual eventual successful tiny collect malloc count; unknown author-side",
+     "allocator_fault_probes": "All1..D, each fresh query",
+-    "normal_cancellation_ordinals": "Original1,ceil(D/2),D, then remaining1..D only until paid cancelled prefix",
++    "normal_cancellation_ordinals": "1,ceil(D/2),D plus pre-requested entry",
+     "all_completed_partial_scores_DP": true,
+     "preexisting_records_exact_rollback": true,
+     "failed_ranks_unavailable": true,
+@@ -59,11 +57,7 @@
+     "paid_partial_metrics": true,
+     "provider_drain_and_fresh_retry": true,
+     "unsupported_leaf_code4": "Negative intake only, no ambiguous-leaf extension",
+-    "forced_private_allocation_phase": false,
+-    "required_nonzero_paid_normal_cancel_prefix": true,
+-    "normal_cancellation_probes_max": "D+2",
+-    "complete_source_records_and_every_genome_entry_exact": true,
+-    "whole_expected_genomes_through_EOF": true
++    "forced_private_allocation_phase": false
+   },
+   "integration": {
+     "source_live_nodes_max": 10,
+@@ -81,13 +75,10 @@
+     "ordinary_save_drop_reload_and_fresh_sparse_prepare": true,
+     "stale_collision_CAP_and_cancel_guards": true,
+     "PB_UA_scope": "Reference only; fixed nonreference UA covered separately in memory",
+-    "real_input_adapter": false,
+-    "whole_source_output_UA_genomes_through_EOF": true,
+-    "complete_source_record_entry_ownership_snapshot": true,
+-    "shared_MAIN_budget": "Exact graph/owner/addresses/store entries always; provider history may grow with admitted unrelated workspace descriptors, existing bounds/drain retained"
++    "real_input_adapter": false
+   },
+   "bounds": {
+-    "collect_calls_max": "2D+1069 including numerical+guards optional intake",
++    "collect_calls_max": "D+1070 including numerical+guards optional intake",
+     "retained_public_calls_max": 89,
+     "serial_CTest_timeout_seconds": 900,
+     "actual_time_D_and_allocation_fit": "Unknown; Root executes after independent review"
+@@ -102,11 +93,5 @@
+   "native_actions": 0,
+   "canonical_edits": 0,
+   "commits": 0,
+-  "private_Source_raw_ELF_data_CP_access": false,
+-  "revision": {
+-    "base": "original-App384-sparse-v1",
+-    "own_Original_review_sha256": "90a3efc9794094d4a688018261712edb5ef678e5904b8d29b474d888f92a2654",
+-    "all_prior_assertions_fixtures_oracles_caps_controls_retained": true,
+-    "v1_immutable": true
+-  }
++  "private_Source_raw_ELF_data_CP_access": false
+ }
+--- a/public-dependencies.sha256
++++ b/public-dependencies.sha256
+@@ -27,7 +27,3 @@
+ e4d4f755d0219e355899b380dd4e2ac443837ea76d3ad31c2e7a115f9a91e0fc  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/save_native.hpp
+ d1993c952be29177d1e4ad94be65270493ec245a31354a9fecab0725fe4e9b7e  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/input.hpp
+ 664f0639ee9a9a03addc5d01b2c6cb552ff61d68bde770cef35e0f6242c8f498  /home/ogi-agent/github/libogi/common/include/ogi/coro/stop_token.hpp
+-# Immutable own v1 seals and explicitly routed own Original static review.
+-2e081ac7ff93c1cacb7f0c3023a30d151c525671fb6e0853048956638e3b390e  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v1/MANIFEST.sha256
+-cdcfdf30881e0dcfb7785d418028febee79497a1ab4ee7db7d6b02df3fc6e3d3  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/original-App384-sparse-v1/FROZEN.json
+-90a3efc9794094d4a688018261712edb5ef678e5904b8d29b474d888f92a2654  /home/ogi-agent/github/ogi-phylo-results/campaign352-larch384.qho72493/App384-sparse-Original-clean-review.md
+--- a/exact_source.hpp
++++ /dev/null
+@@ -1,45 +0,0 @@
+-#pragma once
+-// Exact bounded values/ownership observer for these tiny Original literals.
+-// It is not a producer cache, fingerprint authority or scientific scorer.
+-#include <ogi_phylo/graph.hpp>
+-#include <string.h>
+-namespace app384_exact {
+-using namespace ogi_phylo;
+-template<class T,size_t N> struct records {
+- T values[N]{};const T* addresses[N]{};size_t count{};
+- template<class Table> bool take(const Table& table){if(table.size()>N)return false;count=size_t(table.size());for(size_t i=0;i<count;++i){addresses[i]=&table[i];::memcpy(&values[i],&table[i],sizeof(T));}return true;}
+- template<class Table> bool same(const Table& table)const{if(table.size()!=count)return false;for(size_t i=0;i<count;++i)if(&table[i]!=addresses[i]||::memcmp(&values[i],&table[i],sizeof(T)))return false;return true;}
+-};
+-// Expected complete nonreference sequence. Positive reference coordinates are
+-// supplied independently; no point-only loop or handle equality can hide extras.
+-inline bool genome(const graph& g,uint64_t id,const uint8_t* expected,const uint8_t* reference,unsigned sites){if(id>=g.nodes.size()||!expected||!reference)return false;auto cursor=g.genome_storage.begin(g.nodes[id].genome);genome_entry entry{};uint64_t count{};for(unsigned p=0;p<sites;++p){if(expected[p]>3||reference[p]>3)return false;if(expected[p]==reference[p])continue;if(!g.genome_storage.next(cursor,entry)||entry.position!=int32_t(p+1)||entry.base!=expected[p])return false;++count;}return !g.genome_storage.next(cursor,entry)&&g.nodes[id].genome.count==count;}
+-class image {
+- static constexpr size_t nodes_cap=64,entries_cap=64;
+- const graph* owner_{};memory_budget* memory_{};bool ok_{},check_provider_history_{true};uint64_t root_{};source_format format_{};bool finalized_{};
+- text_ref reference_id_{},reference_sequence_{},newick_{};graph_plan plan_{};graph_metrics metrics_{};
+- records<node,nodes_cap> nodes_{};records<edge,256> edges_{};records<mutation,2048> mutations_{};
+- records<int32_t,2048> alleles_{};records<uint8_t,4096> strings_{};records<text_ref,64> samples_{},annotations_{};
+- records<uint64_t,256> outgoing_{},incoming_{};records<uint64_t,nodes_cap> topological_{};
+- genome_entry entries_[nodes_cap][entries_cap]{};size_t entry_counts_[nodes_cap]{};
+- genome_mode mode_{};genome_metrics genome_metrics_{};uint64_t stored_nodes_{},stored_entries_{},index_bytes_{},node_bytes_{},sharing_{};
+- uint64_t limit_{},current_{},peak_{},scratch_{},scratch_peak_{},allocations_{},copies_{};
+- public:
+- // A workspace MAIN budget also owns admitted descriptors/history unrelated
+- // to this immutable graph. That caller keeps role bounds/drain checks and
+- // passes false; record/storage/address/genome/owner checks always remain exact.
+- explicit image(const graph& g,bool check_provider_history=true):owner_(&g),memory_(g.memory),check_provider_history_(check_provider_history),root_(g.root),format_(g.format),finalized_(g.finalized),reference_id_(g.reference_id),reference_sequence_(g.reference_sequence),newick_(g.newick){
+-  if(!memory_||!nodes_.take(g.nodes)||!edges_.take(g.edges)||!mutations_.take(g.mutations)||!alleles_.take(g.alleles)||!strings_.take(g.strings)||!samples_.take(g.samples)||!annotations_.take(g.annotations)||!outgoing_.take(g.outgoing)||!incoming_.take(g.incoming)||!topological_.take(g.topological))return;
+-  ::memcpy(&plan_,&g.plan,sizeof plan_);::memcpy(&metrics_,&g.metrics,sizeof metrics_);::memcpy(&genome_metrics_,&g.genome_storage.metrics(),sizeof genome_metrics_);mode_=g.genome_storage.mode();stored_nodes_=g.genome_storage.stored_nodes();stored_entries_=g.genome_storage.stored_entries();index_bytes_=g.genome_storage.index_bytes();node_bytes_=g.genome_storage.stored_node_bytes();sharing_=g.genome_storage.sharing_hits();
+-  for(size_t n=0;n<nodes_.count;++n){auto cursor=g.genome_storage.begin(g.nodes[n].genome);genome_entry entry{};while(g.genome_storage.next(cursor,entry)){if(entry_counts_[n]==entries_cap)return;entries_[n][entry_counts_[n]++]=entry;}if(entry_counts_[n]!=g.nodes[n].genome.count)return;}
+-  limit_=memory_->limit();current_=memory_->current();peak_=memory_->peak();scratch_=memory_->scratch_current();scratch_peak_=memory_->scratch_peak();allocations_=memory_->allocation_count();copies_=memory_->tracked_copy_bytes();ok_=true;
+- }
+- bool valid()const{return ok_;}
+- bool same(const graph& g)const{
+-  if(!ok_||&g!=owner_||g.memory!=memory_||g.root!=root_||g.format!=format_||g.finalized!=finalized_||::memcmp(&g.reference_id,&reference_id_,sizeof reference_id_)||::memcmp(&g.reference_sequence,&reference_sequence_,sizeof reference_sequence_)||::memcmp(&g.newick,&newick_,sizeof newick_)||::memcmp(&g.plan,&plan_,sizeof plan_)||::memcmp(&g.metrics,&metrics_,sizeof metrics_))return false;
+-  if(!nodes_.same(g.nodes)||!edges_.same(g.edges)||!mutations_.same(g.mutations)||!alleles_.same(g.alleles)||!strings_.same(g.strings)||!samples_.same(g.samples)||!annotations_.same(g.annotations)||!outgoing_.same(g.outgoing)||!incoming_.same(g.incoming)||!topological_.same(g.topological))return false;
+-  if(g.genome_storage.mode()!=mode_||g.genome_storage.stored_nodes()!=stored_nodes_||g.genome_storage.stored_entries()!=stored_entries_||g.genome_storage.index_bytes()!=index_bytes_||g.genome_storage.stored_node_bytes()!=node_bytes_||g.genome_storage.sharing_hits()!=sharing_||::memcmp(&g.genome_storage.metrics(),&genome_metrics_,sizeof genome_metrics_))return false;
+-  for(size_t n=0;n<nodes_.count;++n){auto cursor=g.genome_storage.begin(g.nodes[n].genome);genome_entry entry{};for(size_t i=0;i<entry_counts_[n];++i)if(!g.genome_storage.next(cursor,entry)||entry.position!=entries_[n][i].position||entry.base!=entries_[n][i].base)return false;if(g.genome_storage.next(cursor,entry))return false;}
+-  return !check_provider_history_||(memory_->limit()==limit_&&memory_->current()==current_&&memory_->peak()==peak_&&memory_->scratch_current()==scratch_&&memory_->scratch_peak()==scratch_peak_&&memory_->allocation_count()==allocations_&&memory_->tracked_copy_bytes()==copies_);
+- }
+-};
+-} // namespace app384_exact
+--- a/V2-CORRECTION.md
++++ /dev/null
+@@ -1,30 +0,0 @@
+-# v2 static observation strengthening
+-
+-The routed own Original review held three observations; no runtime or producer
+-answer was acquired. All old fixtures/weights/coordinates/expected numbers,
+-source algorithms, programs/caps, dense/fresh/repeated promotion controls and
+-assertions remain. This revision adds only exact observations/assertions.
+-
+-1. Normal cancellation must return a nonzero actual preparation/query cell
+-prefix while incomplete/rankless. Original three hooks stay; finite remaining
+-control ordinals are tried only if needed. No completed pair/private phase is
+-forced; existing DP, rollback, source and provider checks apply to every probe.
+-2. Every independently expected source/leaf/UA/assigned genome is compared as
+-its exact sparse nonreference entries through EOF/count. Extras/out-of-reference
+-or reference-identical records fail. Post-retirement/reload paths reuse the
+-checks. Promotion now validates retained sample names as well as compatibility.
+-3. Complete actual source records, strings/reference spans, mutations/alleles,
+-samples/annotations, adjacency/topological tables and every genome entry are
+-copied/compared exactly, with owner/provider/record-address/store invariants.
+-The digest/old selected snapshots remain only extra diagnostics. Dedicated
+-native budgets stay strictly unchanged; workspace MAIN permits unrelated
+-admitted history and retains public role bounds/drain.
+-
+-Only fixture.hpp, guards.cpp, the two promotion files and the two integration
+-files change among v1 source members; numerical.cpp, fault.hpp/fault.cpp and
+-proposed-CMake.cmake remain byte-held. exact_source.hpp is a new bounded,
+-allocation-free test observer. Whole-packet forward/inverse deltas cover these
+-source changes and metadata, excluding self-referential seals/delta files.
+-Source-first fact and27 public/setup pins are unchanged; v1 seals/own review
+-add3 pins. All v1 members remain immutable. No native/AST/import/run/Source
+-private/raw/data/ELF action or campaign credit is claimed.
