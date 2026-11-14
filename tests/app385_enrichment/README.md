@@ -1,5 +1,6 @@
-Immutable v2 peer-assertion corrections; frozen v1 remains unchanged.
-See V1-TO-V2.patch and CHANGED-PINS.json for exact changes.
+Immutable v3 moderate-budget correction; frozen v1/v2 remain unchanged.
+See V2-TO-V3.patch and CHANGED-PINS.json for this exact delta.
+V1-TO-V2.patch preserves the earlier peer-assertion correction history.
 
 App385 Original source-only packet. No body has been compiled or executed by
 an Original actor. Root owns review, installation and all native qualification.

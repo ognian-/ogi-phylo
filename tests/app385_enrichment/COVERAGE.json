@@ -139,12 +139,25 @@
   ],
   "legacy_maintenance": "../original-legacy-contract-maintenance-v1/ogi-phylo/tests/app382/{resources.cpp,authored.cpp}",
   "canonical_repositories_modified": false,
-  "revision": "v2",
-  "frozen_predecessor": "../original-App385-v1",
+  "revision": "v3",
+  "frozen_predecessor": "../original-App385-v2",
   "assertion_corrections": [
     "every_tiny_verified_fold_per_site_reference_and_exact_coalesced_class_weights_partition_representatives",
     "strict_CAP1_incomplete_with_paid_objective_cells_and_completed_history",
     "exact_authored_status_prefix_domain_stop_all_stable_summary_values_including_before_later_refusal",
     "finalized_reference_state_only_mismatch_refused_before_admission"
-  ]
+  ],
+  "moderate_budget_correction": {
+    "work_limit": 600000000000,
+    "persistence_limit": 600000000000,
+    "initial_work_spent": 17,
+    "initial_persistence_spent": 23,
+    "continued_large_original_limits_unchanged": true,
+    "over_ceiling_controls": [
+      "work_limit600000000001",
+      "persistence_limit600000000001"
+    ],
+    "positive_baseline_preserved": true,
+    "runtime_observed_by_Original": false
+  }
 }

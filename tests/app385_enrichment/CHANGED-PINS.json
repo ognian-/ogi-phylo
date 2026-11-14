@@ -1,36 +1,28 @@
 {
-  "revision": "App385 Original v2",
+  "revision": "App385 Original v3",
   "status": "immutable_source_only_no_native_execution",
-  "predecessor": "../original-App385-v1",
-  "predecessor_core_and_extension_hashes_unchanged_and_verified": true,
+  "predecessor": "../original-App385-v2",
+  "predecessor_complete_hashes_unchanged_and_verified": true,
   "changed_source_pins": [
     {
       "file": "fixture.hpp",
-      "v1_sha256": "6d3341b48f3d6f6834a0f5332ec21bc55f8bbbe104e1edeca010f52b22be2d2a",
-      "v2_sha256": "93797ed8be7eac5537612924b696f84a9aff49d9bf043155eea43971404d6138"
-    },
-    {
-      "file": "numerical.cpp",
-      "v1_sha256": "befb1a46e189acb1247ee1feb5d0bc628ba4c7a1861f0f03b8b1d8454c369ab1",
-      "v2_sha256": "00c23b010a9408f974c71a4a9801f90d5094ce974e80ccbddd086e0faa29016e"
+      "v2_sha256": "93797ed8be7eac5537612924b696f84a9aff49d9bf043155eea43971404d6138",
+      "v3_sha256": "3596e40c2232749eaaff1be10d93660899e1aa918630ea85ab1347a990c4ef09"
     },
     {
       "file": "resources.cpp",
-      "v1_sha256": "83f876d3cc9b7665752dff184145e169a76d211f669fd7855dc5bef90e625de3",
-      "v2_sha256": "e9f3cbe2eaeba939fbf58d9fc872acfd0f8cb84d240880f4a690f24235bfe140"
-    },
-    {
-      "file": "authored.cpp",
-      "v1_sha256": "b5e82592a35696da3b280cff151244e06b2ca93edb2b013659127ac0e7f07fe3",
-      "v2_sha256": "a854d349cab2077623e0cec7cf85d2bbf47468b9495cdbc2428fdeaf49121237"
+      "v2_sha256": "e9f3cbe2eaeba939fbf58d9fc872acfd0f8cb84d240880f4a690f24235bfe140",
+      "v3_sha256": "4f8357237d2611ce6fa2324dd9bb602a9b8e9b3306a466597847ab1df52ec0a3"
     }
   ],
   "unchanged_core_pins": [
     "original_oracle.hpp",
     "original_spr.hpp",
+    "numerical.cpp",
     "integration.cpp",
     "integration_support.hpp",
     "wire.hpp",
+    "authored.cpp",
     "malloc_fault.hpp",
     "malloc_fault.cpp",
     "proposed-CMake.cmake"
@@ -40,17 +32,20 @@
     "proposed-continued-CMake.cmake",
     "integration.cpp"
   ],
-  "root_recipe": "include original-App385-v2/proposed-CMake.cmake; optional proposed-continued-CMake.cmake remains separate logical parent",
+  "public_clarification": "../public-App385-moderate-budget-clarification.md",
+  "public_clarification_sha256": "14939cec139d80327f3eb6849ee6520b4702b3e044d69c967f2c9f6193a10f1c",
+  "tiny_allowances": {
+    "work_limit": 600000000000,
+    "work_spent": 17,
+    "persistence_limit": 600000000000,
+    "persistence_spent": 23
+  },
+  "continued_allowances": {
+    "work_limit": 1200000000000,
+    "work_spent": 17,
+    "persistence_limit": 1200000000000,
+    "persistence_spent": 23
+  },
   "native_execution": 0,
-  "canonical_repositories_modified": false,
-  "public_behavior_clarifications": [
-    "CAP pairs means filtered emitted prefix count including native-invalid; CAP1 known-neighborhood yields pairs1 and incomplete. Completed trial objectives are asserted via actual diagnostics, not presumed equal to pairs.",
-    "Stable authored status/operation/call prefixes and field labels routed by Root without producer body."
-  ],
-  "corrections": [
-    "Per-site reference/class coalescing/weight/partition/representative assertions in tiny verify; authored final output now uses verify.",
-    "Strict known-neighborhood CAP1 incomplete, ordinary incomplete/noncomplete, actual paid baseline/objective/cell/history and publication consistency.",
-    "Exact authored operation/status/call record/domain/stop and stable numeric fields against typed owner state; previous paid status record retained before later refusal.",
-    "Finalized reference-state-only mismatch negative preserves full names, terminal masks, reference ID and topology."
-  ]
+  "canonical_repositories_modified": false
 }

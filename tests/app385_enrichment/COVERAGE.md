@@ -1,4 +1,4 @@
-# App385 v2 authored coverage
+# App385 v3 authored coverage
 
 No native result is claimed. All compilation and Release/ASan/UBSan execution
 remain Root-owned. The optional404-leaf continued invocation remains a separate
@@ -14,3 +14,7 @@ logical parent from the four tiny default invocations.
 All existing independent four-state, canonical topology, provider/fault,
 query/adoption/refresh, normal restore and optional actual-v4/v6 path assertions
 remain. See COVERAGE.json and CONTRACT.md for the complete authored scope.
+
+V3 adds admitted moderate W/P600B initialization and isolated W/P600B+1
+refusal controls preserving a live positive baseline; initial spent17/23 and
+the separate continued-large1.2T limits remain explicit. V2 assertions stay.

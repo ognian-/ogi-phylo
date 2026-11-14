@@ -50,3 +50,8 @@ including native-invalid pairs; completed trial-objective diagnostics may be
 fewer than the CAP. V2 preserves that distinction. The reused integration
 helper read only v2 authored.cpp/integration_support.hpp/fixture.hpp for its
 correction. No new actors or producer/private content were used.
+
+V3 read only the newly routed public-App385-moderate-budget-clarification.md
+and own frozen v2/new v3 bodies. No Root failure/ELF/raw/gate/private material
+was read. The public moderate ceiling is600000000000 for both W and P; the
+continued-large branch retains its existing separately declared finite limits.

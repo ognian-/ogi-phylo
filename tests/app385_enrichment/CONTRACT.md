@@ -1,4 +1,4 @@
-# App385 independent Original packet v2
+# App385 independent Original packet v3
 
 This packet is authored against the public SDK and prior Original fixtures. It
 has not been compiled, configured, preprocessed, executed, probed, scored or
@@ -100,3 +100,10 @@ CTest names `app385_numerical`, `app385_resources`, `app385_integration`,
 `app385_authored`. Each receives an isolated output directory, runs serially
 with timeout900 and resources links `--wrap=malloc`. Root owns the shared
 native job budget and required Release/sanitizer runs.
+
+V3 applies only the public moderate cumulative-budget clarification. Tiny
+initialization now explicitly uses W/P limits600000000000 with initial spent
+17/23. The separate continued-large helper retains its previous1.2T limits
+and all continued-extension source bytes. Two positive-baseline controls refuse
+moderate W or P limits600000000001 without changing that baseline. All v2
+reference/class, exact-status and strict-CAP assertions remain unchanged.
