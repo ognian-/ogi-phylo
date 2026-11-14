@@ -1,5 +1,22 @@
 # ogi-phylo / larch 3 development plan
 
+## Revised remaining two campaigns — C352–353 / App384–385
+
+The user replaced the paused goal at eight actual completions. Finish the
+unfinished ninth, then select the tenth from its verified result; no recount
+and no eleventh. C/frontend/MIR, native and Libogi direction remains unchanged.
+Larch3 now prioritizes practical exact sparse ordinary-SPR scoring/promotion,
+measured against the supplied matOptimize reference, then richer accumulated
+RS grammars, coherent pools and true whole-family seam/tuple/adoption work.
+Corrected row/domain/seam/stop semantics replace contradictory historical prose;
+score/performance outcomes remain measured scientific results.
+
+The [replacement contract](../ogi-phylo-results/ten344-revised-SPR-RS-goal.txt)
+and [revised ninth outcomes](../ogi-phylo-results/campaign352-larch384.qho72493/public-revised-App384-outcomes.md)
+preserve outstanding verification, user bytes, actual paid/UNKNOWN interrupted
+history and final whole accumulated ASan/nonrecovering UBSan obligations. This
+selection gives zero implementation, runtime or completion credit.
+
 
 <!-- C352-App384-selected:begin -->
 ## C352 / App384 selected — constructor plans and exact contracted SPR
