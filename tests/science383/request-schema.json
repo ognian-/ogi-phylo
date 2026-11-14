@@ -1,0 +1,943 @@
+{
+  "type": "object",
+  "properties": {
+    "authorized_by": {
+      "const": "Root"
+    },
+    "scope": {
+      "const": "SCIENCE383_CONTRACTED_SCAFFOLD"
+    },
+    "phase": {
+      "enum": [
+        "scaffold",
+        "query",
+        "normal_restore"
+      ]
+    },
+    "root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "exclusive_science_reservation": {
+      "const": true
+    },
+    "native_builds_drained": {
+      "const": true
+    },
+    "global_native_jobs_max": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "window_authorized_by": {
+      "const": "Root"
+    },
+    "window_decision": {
+      "const": "explicit_new_window"
+    },
+    "window_start_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "window_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 43200
+    },
+    "source_first": {
+      "const": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/all-four-source-first.json",
+        "sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80"
+      }
+    },
+    "original_manifest": {
+      "$ref": "#/$defs/pin"
+    },
+    "adapter": {
+      "$ref": "#/$defs/pin"
+    },
+    "compile_record": {
+      "$ref": "#/$defs/pin"
+    },
+    "link_record": {
+      "$ref": "#/$defs/pin"
+    },
+    "parent": {
+      "$ref": "#/$defs/pin"
+    },
+    "parent_payload": {
+      "$ref": "#/$defs/pin"
+    },
+    "qualified_predecessor": {
+      "const": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/qualification.json",
+        "bytes": 6549,
+        "sha256": "549ddde06a4385964f74ca5ca4edc3b19d93178d459f5f2c822456e51d4b258f"
+      }
+    },
+    "parent_handoff": {
+      "const": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-parent-handoff.json",
+        "bytes": 3191,
+        "sha256": "d005ff4c52ababa148471d716415755838851a29c16d3d6f9569cd651ecb0b08"
+      }
+    },
+    "parent_workflow": {
+      "const": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/science382-normal1/result.json",
+        "bytes": 1289920,
+        "sha256": "7ea585fed9dba9a0a294d6f74c2c413391b2de0b23a63c3199dbc2045e416da2"
+      }
+    },
+    "historical_accounting": {
+      "const": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-historical-accounting.json",
+        "bytes": 1748,
+        "sha256": "c82ec14547b992199d74d488f8c9ccd750a85acdda46ccd7fd2076c5af826a2a"
+      }
+    },
+    "current_input_domain_metadata": {
+      "const": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-CLOSED382-domain-metadata.json",
+        "bytes": 24958,
+        "sha256": "3ab3920b879ffd8ee1f2dbc42d41900fb01a50aa80e13b564620029cddaf564f"
+      }
+    },
+    "previous_stage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/pin"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "expected_saved": {
+      "$ref": "#/$defs/expected"
+    },
+    "expected_query_current": {
+      "type": "boolean"
+    },
+    "workspace": {
+      "$ref": "#/$defs/workspace"
+    },
+    "persistence": {
+      "$ref": "#/$defs/persistence"
+    },
+    "scaffold": {
+      "$ref": "#/$defs/scaffold"
+    },
+    "query": {
+      "$ref": "#/$defs/query"
+    },
+    "intent": {
+      "$ref": "#/$defs/intent"
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            0,
+            1,
+            2
+          ]
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "new_domain_authorized_by": {
+      "const": "Root"
+    },
+    "new_domain_decision": {
+      "const": "explicit_scaffold_profile4"
+    },
+    "carry_spent_binding": {
+      "const": "actual_source_after_preservation"
+    },
+    "expected_trial_ceiling": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 18446744073709551615
+    },
+    "scaffold_anchor_metadata": {
+      "const": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-CLOSED381-domain-metadata.json",
+        "sha256": "0ee5b461c461880bb6638c0bb57940c7c37268e5545ed8a2e6eda44eba85d639",
+        "bytes": 13242
+      }
+    }
+  },
+  "required": [
+    "authorized_by",
+    "scope",
+    "phase",
+    "root",
+    "exclusive_science_reservation",
+    "native_builds_drained",
+    "global_native_jobs_max",
+    "window_authorized_by",
+    "window_decision",
+    "window_start_utc",
+    "window_seconds",
+    "source_first",
+    "original_manifest",
+    "adapter",
+    "compile_record",
+    "link_record",
+    "parent",
+    "parent_payload",
+    "qualified_predecessor",
+    "parent_handoff",
+    "parent_workflow",
+    "historical_accounting",
+    "current_input_domain_metadata",
+    "previous_stage",
+    "expected_saved",
+    "expected_query_current",
+    "workspace",
+    "persistence",
+    "scaffold",
+    "query",
+    "intent",
+    "request",
+    "new_domain_authorized_by",
+    "new_domain_decision",
+    "carry_spent_binding",
+    "expected_trial_ceiling",
+    "scaffold_anchor_metadata"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "INERT Root finite Science383 caller-bounded scaffold/query/normal intent; no defaults or exact physical-total claim",
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "type": "object",
+      "properties": {
+        "W_limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "P_limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "W_spent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "P_spent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "TOTAL": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "UA": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "RNG": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "J": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "profile": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "query_ordinal": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "closed_words": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "W_limit",
+        "P_limit",
+        "W_spent",
+        "P_spent",
+        "TOTAL",
+        "UA",
+        "RNG",
+        "J",
+        "profile",
+        "revision",
+        "query_ordinal",
+        "closed_words"
+      ],
+      "additionalProperties": false
+    },
+    "workspace": {
+      "type": "object",
+      "properties": {
+        "main_cap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "aggregate": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 51539607552
+        },
+        "workers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "controller": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "working": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "merge": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "output": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "max_nodes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "max_edges": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "search_nodes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "search_leaves": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "node_work": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "active_sites": {
+          "type": "integer",
+          "minimum": 14966,
+          "maximum": 18446744073709551615
+        },
+        "tile_sites": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      },
+      "required": [
+        "main_cap",
+        "aggregate",
+        "workers",
+        "controller",
+        "seed",
+        "working",
+        "score",
+        "merge",
+        "output",
+        "max_nodes",
+        "max_edges",
+        "search_nodes",
+        "search_leaves",
+        "node_work",
+        "active_sites",
+        "tile_sites"
+      ],
+      "additionalProperties": false
+    },
+    "persistence": {
+      "type": "object",
+      "properties": {
+        "cp_work": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000000000
+        },
+        "cp_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824
+        },
+        "cp_record": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824
+        },
+        "export_work": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000000000
+        },
+        "export_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824
+        },
+        "export_record": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824
+        }
+      },
+      "required": [
+        "cp_work",
+        "cp_bytes",
+        "cp_record",
+        "export_work",
+        "export_bytes",
+        "export_record"
+      ],
+      "additionalProperties": false
+    },
+    "scaffold": {
+      "type": "object",
+      "properties": {
+        "pilot_work": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "discovery_work": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "discovery_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "minimum_envelope_members": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 33038
+        },
+        "target_atoms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "max_atoms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "max_neighborhoods": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "max_candidates": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "retain": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "new_seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "max_loci": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "new_J_cap": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "pilot_work",
+        "discovery_work",
+        "discovery_bytes",
+        "minimum_envelope_members",
+        "target_atoms",
+        "max_atoms",
+        "max_neighborhoods",
+        "max_candidates",
+        "retain",
+        "new_seed",
+        "max_loci",
+        "new_J_cap"
+      ],
+      "additionalProperties": false
+    },
+    "query": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "prefixes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "sources": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "options": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "derivations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "witnesses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "work",
+        "prefixes",
+        "sources",
+        "options",
+        "derivations",
+        "witnesses"
+      ],
+      "additionalProperties": false
+    },
+    "intent": {
+      "type": "object",
+      "properties": {
+        "old_members": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 33038
+          },
+          "minItems": 1167,
+          "maxItems": 1167,
+          "uniqueItems": true
+        },
+        "required_nodes": {
+          "const": []
+        },
+        "target_atoms": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 33038
+        },
+        "max_atoms": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "old_members",
+        "required_nodes",
+        "target_atoms",
+        "max_atoms"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$comment": "Root supplies every actual path/pin/domain/seed/W/P/J/provider/window. max_atoms is caller uint64>=2, never a hard64 or fixed90; actual exact target>=2 must fit cap and selected proper envelope. 64-class tiles/64 neighborhoods remain separate bounds. Inactive scaffold/query blocks are explicitly zero. Initial predecessor is CLOSED382 profile4, not an E6 pointer; current input-domain and original1167 carving-anchor metadata pins are separate. Historical receipt binds inherited base, complete predecessor campaign and returned failure floors once, preserving five UNKNOWN null suffixes; global physical fields are floors, not exact totals. Descriptor/source-binding/expanded-key diagnostics are metadata, never extra J.",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "phase": {
+            "const": "scaffold"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "request": {
+            "properties": {
+              "mode": {
+                "const": 0
+              }
+            }
+          },
+          "previous_stage": {
+            "type": "null"
+          },
+          "expected_saved": {
+            "properties": {
+              "profile": {
+                "const": 4
+              }
+            }
+          },
+          "query": {
+            "properties": {
+              "work": {
+                "const": 0
+              },
+              "prefixes": {
+                "const": 0
+              },
+              "sources": {
+                "const": 0
+              },
+              "options": {
+                "const": 0
+              },
+              "derivations": {
+                "const": 0
+              },
+              "witnesses": {
+                "const": 0
+              }
+            }
+          },
+          "scaffold": {
+            "properties": {
+              "pilot_work": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 600000000000
+              },
+              "discovery_work": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 600000000000
+              },
+              "discovery_bytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 18446744073709551615
+              },
+              "target_atoms": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 33038
+              },
+              "max_atoms": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 18446744073709551615
+              },
+              "max_neighborhoods": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "max_candidates": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "retain": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "max_loci": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16
+              },
+              "new_J_cap": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 18446744073709551615
+              },
+              "minimum_envelope_members": {
+                "type": "integer",
+                "minimum": 1168,
+                "maximum": 33038
+              }
+            }
+          },
+          "expected_query_current": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "phase": {
+            "const": "query"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "request": {
+            "properties": {
+              "mode": {
+                "const": 1
+              }
+            }
+          },
+          "scaffold": {
+            "properties": {
+              "pilot_work": {
+                "const": 0
+              },
+              "discovery_work": {
+                "const": 0
+              },
+              "discovery_bytes": {
+                "const": 0
+              },
+              "target_atoms": {
+                "const": 0
+              },
+              "max_atoms": {
+                "const": 0
+              },
+              "max_neighborhoods": {
+                "const": 0
+              },
+              "max_candidates": {
+                "const": 0
+              },
+              "retain": {
+                "const": 0
+              },
+              "new_seed": {
+                "const": 0
+              },
+              "max_loci": {
+                "const": 0
+              },
+              "new_J_cap": {
+                "const": 0
+              },
+              "minimum_envelope_members": {
+                "const": 0
+              }
+            }
+          },
+          "expected_query_current": {
+            "const": false
+          },
+          "query": {
+            "properties": {
+              "work": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 600000000000
+              },
+              "prefixes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "sources": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "options": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "derivations": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "witnesses": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              }
+            }
+          },
+          "expected_saved": {
+            "properties": {
+              "profile": {
+                "const": 4
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "phase": {
+            "const": "normal_restore"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "request": {
+            "properties": {
+              "mode": {
+                "const": 2
+              }
+            }
+          },
+          "scaffold": {
+            "properties": {
+              "pilot_work": {
+                "const": 0
+              },
+              "discovery_work": {
+                "const": 0
+              },
+              "discovery_bytes": {
+                "const": 0
+              },
+              "target_atoms": {
+                "const": 0
+              },
+              "max_atoms": {
+                "const": 0
+              },
+              "max_neighborhoods": {
+                "const": 0
+              },
+              "max_candidates": {
+                "const": 0
+              },
+              "retain": {
+                "const": 0
+              },
+              "new_seed": {
+                "const": 0
+              },
+              "max_loci": {
+                "const": 0
+              },
+              "new_J_cap": {
+                "const": 0
+              },
+              "minimum_envelope_members": {
+                "const": 0
+              }
+            }
+          },
+          "query": {
+            "properties": {
+              "work": {
+                "const": 0
+              },
+              "prefixes": {
+                "const": 0
+              },
+              "sources": {
+                "const": 0
+              },
+              "options": {
+                "const": 0
+              },
+              "derivations": {
+                "const": 0
+              },
+              "witnesses": {
+                "const": 0
+              }
+            }
+          },
+          "expected_query_current": {
+            "const": true
+          },
+          "expected_saved": {
+            "properties": {
+              "profile": {
+                "const": 4
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -2019,3 +2019,12 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(test_app383_${_app383_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
   endforeach()
 endif()
+
+# Reviewed Science383 Original; every data invocation remains Root-granted.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  add_executable(science383_adapter EXCLUDE_FROM_ALL tests/science383/adapter383.cpp)
+  target_link_libraries(science383_adapter PRIVATE ogi_larch3)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(science383_adapter PRIVATE -nostdinc++)
+  endif()
+endif()

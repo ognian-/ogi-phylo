@@ -1,0 +1,2375 @@
+Science383 fresh external packet exact text delta from frozen Science382 V6.
+No production/canonical/source-private/runtime/data files participate.
+Historical V1..V6 diff payloads stay immutable in the prior packet, not copied.
+No build, execution, grant or numerical evidence is supplied by this diff.
+
+--- Science382-v6/adapter382.cpp
++++ Science383/adapter383.cpp
+@@ -1,18 +1,20 @@
+-// CLEAN Science382 Original. Public APIs only; no private serialized offsets.
++// CLEAN Science383 Original. Public APIs only; no private serialized offsets.
+ // Root supplies every finite request and alone builds/runs/scores this client.
+-#include "transport382.hpp"
+-namespace science382 {
++#include "transport383.hpp"
++namespace science383 {
+ struct tree_node {uint64_t id{},leaf{none},left{none},right{none},parent{none},count{},inside{},seen{};};
+ struct selected_domain {
+- buffer<tree_node> nodes;buffer<uint64_t> stack,order;buffer<uint8_t> ranks;memory_budget* memory{};
+- uint64_t root{none},old_node{none},envelope{none},atoms[64]{},atom_count{},work{},copy_bytes{};
+- explicit selected_domain(memory_budget& b):nodes{b},stack{b},order{b},ranks{b},memory{&b}{}
+- ~selected_domain(){nodes=buffer<tree_node>{};stack=buffer<uint64_t>{};order=buffer<uint64_t>{};ranks=buffer<uint8_t>{};old375::provider("discovery_destroyed",*memory);}
++ buffer<tree_node> nodes;buffer<uint64_t> stack,order,atoms;buffer<uint8_t> ranks;memory_budget* memory{};
++ uint64_t root{none},old_node{none},envelope{none},atom_count{},work{},copy_bytes{};
++ explicit selected_domain(memory_budget& b):nodes{b},stack{b},order{b},atoms{b},ranks{b},memory{&b}{}
++ ~selected_domain(){nodes=buffer<tree_node>{};stack=buffer<uint64_t>{};order=buffer<uint64_t>{};atoms=buffer<uint64_t>{};ranks=buffer<uint8_t>{};old375::provider("discovery_destroyed",*memory);}
+ };
+ static bool tick(selected_domain& d,const request& r,uint64_t amount,error& e){if(amount>r.discovery_work-d.work)return fail(e,errc::resource_limit,0,"explicit discovery WORK exhausted");d.work+=amount;return true;}
+ static bool old_member(uint64_t rank,const request& r,selected_domain& d,bool& found,error& e){uint64_t lo{},hi=r.old_count;while(lo<hi){if(!tick(d,r,1,e))return false;const uint64_t mid=lo+(hi-lo)/2;if(r.old[mid]<rank)lo=mid+1;else hi=mid;}found=lo<r.old_count&&r.old[lo]==rank;return true;}
+-static bool split(selected_domain& d,uint64_t index,const request& r,error& e){if(d.atom_count>=r.max_atoms||d.atom_count>=64)return reject(e,"complete atom cover exceeds explicit maximum");const auto& a=d.nodes[d.atoms[index]];if(a.left==none||a.right==none)return reject(e,"cannot split a logical leaf atom");if(!tick(d,r,d.atom_count-index+2,e))return false;for(uint64_t i=d.atom_count;i>index+1;--i){d.atoms[i]=d.atoms[i-1];d.copy_bytes+=sizeof(uint64_t);}d.atoms[index]=a.left;d.atoms[index+1]=a.right;d.copy_bytes+=2*sizeof(uint64_t);++d.atom_count;return true;}
++static bool split(selected_domain& d,uint64_t index,const request& r,error& e){if(d.atom_count>=r.max_atoms)return reject(e,"complete atom cover exceeds explicit maximum");if(d.atom_count>=r.target_atoms||d.atom_count>=d.atoms.size())return reject(e,"target atom count is too small to remove the old boundary");const auto& a=d.nodes[d.atoms[index]];if(a.left==none||a.right==none)return reject(e,"cannot split a logical leaf atom");if(!tick(d,r,d.atom_count-index+2,e))return false;for(uint64_t i=d.atom_count;i>index+1;--i){d.atoms[i]=d.atoms[i-1];d.copy_bytes+=sizeof(uint64_t);}d.atoms[index]=a.left;d.atoms[index+1]=a.right;d.copy_bytes+=2*sizeof(uint64_t);++d.atom_count;return true;}
+ static bool select(const rs_fold& f,const request& r,selected_domain& d,error& e){
++ // SDK logical ranks use full unsigned-byte lexical names, shorter prefix
++ // first. Native form IDs, PB IDs and atom positions are distinct coordinates.
+  const uint64_t count=f.node_count();d.root=f.root();if(!f.usable()||count!=2*L-1||d.root>=count||f.observations().leaf_count()!=L||f.observations().site_count()!=S||f.observations().class_count()!=C)return reject(e,"source must be the complete fixed current carrier");
+  for(uint64_t i=0;i<L;++i){if(!tick(d,r,1,e)||!d.ranks.push(uint8_t{},e))return false;d.copy_bytes+=sizeof(uint8_t);}
+  for(uint64_t i=0;i<count;++i){if(!tick(d,r,1,e))return false;const auto* n=f.node(i);if(!n)return reject(e,"missing native source node");tree_node row{};row.id=i;row.leaf=n->logical_leaf;if(row.leaf!=none){if(row.leaf>=L||n->partition_count)return reject(e,"invalid source logical leaf");}
+@@ -28,7 +30,7 @@
+   if(row.id!=d.root&&row.inside==r.old_count&&row.count>=r.minimum_envelope_members&&(d.envelope==none||row.count<d.nodes[d.envelope].count||(row.count==d.nodes[d.envelope].count&&row.id<d.envelope)))d.envelope=row.id;
+  }
+  if(d.nodes[d.root].count!=L||d.nodes[d.root].inside!=r.old_count||d.old_node==none||d.envelope==none)return reject(e,"no proper current crossing envelope meets the explicit minimum member count");
+- const auto& envelope=d.nodes[d.envelope];if(envelope.left==none||envelope.right==none)return reject(e,"crossing envelope cannot be a leaf");d.atoms[0]=envelope.left;d.atoms[1]=envelope.right;d.atom_count=2;d.copy_bytes+=2*sizeof(uint64_t);
++ const auto& envelope=d.nodes[d.envelope];if(envelope.left==none||envelope.right==none)return reject(e,"crossing envelope cannot be a leaf");if(r.target_atoms>envelope.count||r.target_atoms>r.max_atoms)return reject(e,"requested actual atom count exceeds the exact proper envelope or explicit ceiling");uint64_t atom_bytes{};if(!checked_mul(r.target_atoms,sizeof(uint64_t),atom_bytes)||atom_bytes>__SIZE_MAX__)return fail(e,errc::overflow,0,"actual atom vector byte geometry overflow");if(r.target_atoms>r.discovery_work-d.work)return fail(e,errc::resource_limit,0,"explicit discovery WORK cannot initialize the actual atom vector");if(!d.atoms.resize(size_t(r.target_atoms),e))return false;if(!tick(d,r,r.target_atoms,e))return false;d.atoms[0]=envelope.left;d.atoms[1]=envelope.right;d.atom_count=2;d.copy_bytes+=2*sizeof(uint64_t);
+  for(;;){uint64_t which=none;for(uint64_t i=0;i<d.atom_count;++i){if(!tick(d,r,1,e))return false;const auto& a=d.nodes[d.atoms[i]];if((a.inside&&a.inside<a.count)||(a.inside==r.old_count&&a.count==r.old_count)){which=i;break;}}if(which==none)break;if(!split(d,which,r,e))return false;}
+  if(d.atom_count>r.target_atoms)return reject(e,"target atom count is too small to remove the old boundary");
+  while(d.atom_count<r.target_atoms){uint64_t which=none;for(uint64_t i=0;i<d.atom_count;++i){if(!tick(d,r,1,e))return false;const auto& a=d.nodes[d.atoms[i]];if(a.left!=none&&(which==none||a.count>d.nodes[d.atoms[which]].count||(a.count==d.nodes[d.atoms[which]].count&&a.id<d.atoms[which])))which=i;}if(which==none)return reject(e,"requested atom count exceeds splittable exact envelope");if(!split(d,which,r,e))return false;}
+@@ -40,31 +42,31 @@
+ static void scaffold_report(const resident_rs_local_scaffold_report& r,bool okay,const error& e,uint64_t initialW,uint64_t initialP,uint64_t discoveryW,uint64_t effective){const auto& c=r.common;const auto& m=r.scaffold;begin("handoff");n("okay",okay);n("error",uint64_t(e.code));text("error_message",e.message);n("new_initial_W",initialW);n("new_initial_P",initialP);n("discovery_work",discoveryW);n("effective_kernel_work",effective);n("source_preparation_work",c.source_preparation_work);n("reserved_bytes",c.reserved_bytes);n("total_ns",c.total_ns);n("experiment_persistence_work",c.experiment_persistence_work);n("experiment_plan_work",c.experiment_plan_work);n("experiment_copy_bytes",c.experiment_copy_bytes);n("experiment_source_backings",c.experiment_source_backings);n("experiment_source_providers",c.experiment_source_providers);n("experiment_input_opened",c.experiment_input_opened);n("experiment_loaded",c.experiment_loaded);n("experiment_finalized",c.experiment_finalized);n("experiment_from_fold",c.experiment_from_fold);n("experiment_replaced_owner",c.experiment_replaced_owner);n("attempted",c.attempted);n("published",c.published);n("cancelled",c.cancelled);n("returned_allowances_available",c.domain.allowances.work_limit!=0);end();state("fresh_attempt_returned",c.domain);for(uint64_t i=0;i<8;++i)budget("handoff_role",i,c.budgets[i]);for(uint64_t i=0;i<5;++i)budget("handoff_temporary",i,c.experiment_temporary[i]);
+  const auto& s=m.scaffold;begin("scaffold");
+ #define N(k) n(#k,uint64_t(s.k))
+- N(atoms);N(logical_leaves);N(classes);N(neighborhoods);N(candidates);N(accepted);N(retained);N(work);N(response_work);N(search_work);N(copy_bytes);N(response_bytes);N(score);N(ua);N(prepared);N(completed);N(plateau);N(cancelled);
++ N(atoms);N(logical_leaves);N(classes);N(neighborhoods);N(candidates);N(accepted);N(retained);N(work);N(response_work);N(search_work);N(copy_bytes);N(response_bytes);N(score);N(ua);N(source_bindings);N(descriptor_candidates);N(descriptor_duplicates);N(expanded_keys);N(prepared);N(completed);N(plateau);N(cancelled);
+ #undef N
+  n("error",uint64_t(s.stop_error.code));text("error_message",s.stop_error.message);n("domain_work",m.work);n("domain_copy_bytes",m.copy_bytes);n("workspace_work",c.domain.work);n("workspace_copy_bytes",c.experiment_copy_bytes);n("new_contexts",m.new_contexts);n("attempted",m.attempted);n("adopted",m.adopted);n("published",m.published);end();old371::score("scaffold_winner",m.winner);old371::score("scaffold_round",m.round);old371::score("scaffold_final",m.final);}
+ static int run(const char* input,const char* dir,const request& r){memory_budget main{r.main_cap};uint64_t externalP{},discoveryW{};int result{};{
+  workspace w{main,options(r)};error e{};rs_local_domain_handle current{},old{};resident_rs_local_persistence_report restored{};uint64_t extra{};
+  auto body=[&]()->int{
+-  const bool restored_ok=w.restore_rs_local_domain("owner382",input,cp_limits(r),extra,current,restored,e);persistence("restore","restored",restored,extra);if(!restored_ok)return bad("restore",e);old=current;resident_rs_local_domain_report before{};if(!snapshot(w,current,"restored",before,e)||!old371::patterns(w,current,e))return bad("restored_snapshot",e);
++  const bool restored_ok=w.restore_rs_local_domain("owner383",input,cp_limits(r),extra,current,restored,e);persistence("restore","restored",restored,extra);if(!restored_ok)return bad("restore",e);old=current;resident_rs_local_domain_report before{};if(!snapshot(w,current,"restored",before,e)||!old371::patterns(w,current,e))return bad("restored_snapshot",e);
+   rs_locus_trajectory_limits saved{};rs_local_experiment_geometry geometry{};rs_local_trial_accounting trials{};rs_local_query_summary q{};if(!w.inspect_rs_local_domain_policy(current,saved,geometry,e)||!w.inspect_rs_local_domain_trials(current,trials,e)||!w.inspect_rs_local_query(current,q,e))return bad("saved_public_inspection",e);
+   if(before.domain.allowances.work_limit!=r.W_limit||before.domain.allowances.persistence_limit!=r.P_limit||before.domain.allowances.work_spent!=r.W_spent||before.domain.allowances.persistence_spent!=r.P_spent+extra||before.domain.score!=r.total||before.domain.ua!=r.ua||before.domain.next_rng!=r.rng||before.domain.revision!=r.revision||uint64_t(saved.experiment)!=r.profile||trials.joint_trials!=r.joint||q.last.ordinal!=r.query_ordinal)return bad("saved_binding",(reject(e,"Root expected saved coordinates do not match actual public restore"),e));
+   rs_conditional_chart_metrics language{};if(!w.inspect_rs_local_domain_language(current,language,e)||!language.active_words_available||language.active_words!=r.closed_words)return bad("saved_language",(reject(e,"Root closed-language coordinate differs"),e));if(!old375::wait(dir,"restored",e))return bad("restored_gate",e);
+   if(r.mode==0){
+-   if(!pair(w,current,r,dir,"old-preserved",externalP,e))return bad("preserve_old_before_replacement",e);resident_rs_local_domain_report oldPaid{};if(!snapshot(w,current,"old_before",oldPaid,e))return bad("old_before_snapshot",e);rs_fold_handle source{};resident_rs_local_domain_report finished{};if(!w.finish_rs_local_domain("source382",current,source,finished,e))return bad("finish_named_source",e);const auto* f=w.rs_fold_view(source,e);if(!f)return bad("source_view",e);
++   if(!pair(w,current,r,dir,"old-preserved",externalP,e))return bad("preserve_old_before_replacement",e);resident_rs_local_domain_report oldPaid{};if(!snapshot(w,current,"old_before",oldPaid,e))return bad("old_before_snapshot",e);rs_fold_handle source{};resident_rs_local_domain_report finished{};if(!w.finish_rs_local_domain("source383",current,source,finished,e))return bad("finish_named_source",e);const auto* f=w.rs_fold_view(source,e);if(!f)return bad("source_view",e);
+    memory_budget discovery{r.discovery_bytes};selected_domain selected{discovery};const bool selected_ok=select(*f,r,selected,e);discoveryW=selected.work;discovery.note_copy(selected.copy_bytes);discovery_report(selected,r,selected_ok,e);if(!selected_ok){resident_rs_local_domain_report held{};const bool alive=w.inspect_rs_local_domain(old,held,e);begin("failed_handoff_old_owner");n("alive",alive);n("source_alive",w.rs_fold_view(source,e)!=nullptr);end();if(alive)state("old_after_failed_attempt",held.domain);return bad("domain_selection",e);}
+    if(discoveryW>=r.pilot_work||discoveryW>T-oldPaid.domain.allowances.work_spent)return bad("discovery_allowance",(reject(e,"discovery leaves no finite pilot/owner WORK"),e));const uint64_t initialW=oldPaid.domain.allowances.work_spent+discoveryW,initialP=oldPaid.domain.allowances.persistence_spent,effective=r.pilot_work-discoveryW;
+    rs_context_limits kernel{};kernel.work={effective};kernel.max_classes=C;kernel.tile_classes=64;rs_locus_trajectory_limits policy{};if(!rs_large_locus_policy(r.max_loci,kernel,policy,e))return bad("explicit_scaffold_policy",e);policy.experiment=rs_locus_experiment_kind::scaffold;policy.search.local.max_trials=r.new_J_cap;
+-   rs_scaffold_nni_spec spec{};spec.envelope=selected.envelope;spec.atoms=selected.atoms;spec.atom_count=size_t(selected.atom_count);spec.required=nullptr;spec.required_count=0;rs_scaffold_nni_limits limits{};limits.kernel=kernel;limits.max_atoms=r.max_atoms;limits.max_neighborhoods=r.max_neighborhoods;limits.max_candidates=r.max_candidates;limits.retain=r.retain;rs_conditional_port_spec plan[]{ {selected.envelope,rs_conditional_port_role::mandatory} };resident_rs_local_scaffold_report handoff{};rs_local_domain_handle fresh{};
+-   const bool ok=w.begin_rs_local_scaffold_experiment("fresh382",source,spec,plan,1,{2,L-1},selected.envelope,r.new_seed,policy,{r.W_limit,initialW,r.P_limit,initialP},limits,fresh,handoff,e);const error call=e;scaffold_report(handoff,ok,call,initialW,initialP,discoveryW,effective);inventory(w,"after_scaffold_attempt");
++   rs_scaffold_nni_spec spec{};spec.envelope=selected.envelope;spec.atoms=selected.atoms.data();spec.atom_count=size_t(selected.atom_count);spec.required=nullptr;spec.required_count=0;rs_scaffold_nni_limits limits{};limits.kernel=kernel;limits.max_atoms=r.max_atoms;limits.max_neighborhoods=r.max_neighborhoods;limits.max_candidates=r.max_candidates;limits.retain=r.retain;rs_conditional_port_spec plan[]{ {selected.envelope,rs_conditional_port_role::mandatory} };resident_rs_local_scaffold_report handoff{};rs_local_domain_handle fresh{};
++   const bool ok=w.begin_rs_local_scaffold_experiment("fresh383",source,spec,plan,1,{2,L-1},selected.envelope,r.new_seed,policy,{r.W_limit,initialW,r.P_limit,initialP},limits,fresh,handoff,e);const error call=e;scaffold_report(handoff,ok,call,initialW,initialP,discoveryW,effective);inventory(w,"after_scaffold_attempt");
+    if(!ok){resident_rs_local_domain_report held{};error inspect{};const bool alive=w.inspect_rs_local_domain(old,held,inspect);begin("failed_handoff_old_owner");n("alive",alive);n("source_alive",w.rs_fold_view(source,inspect)!=nullptr);end();if(alive&&!snapshot(w,old,"old_after_failed_attempt",held,inspect))return bad("failed_attempt_old_snapshot",inspect);if(!old375::wait(dir,"failed-attempt",inspect))return bad("failed_attempt_preservation_gate",inspect);return bad("paid_scaffold_attempt",call);}
+    resident_rs_local_domain_report stale{};error expected{};const bool old_live=w.inspect_rs_local_domain(old,stale,expected);begin("replacement");n("old_handle_invalid",!old_live);n("source_alive",w.rs_fold_view(source,e)!=nullptr);end();if(old_live)return bad("old_generation",(reject(e,"old handle survived replacement"),e));current=fresh;if(!w.drop_rs_fold(source,e))return bad("drop_source_after_pin",e);inventory(w,"source_name_dropped");resident_rs_local_domain_report after{};if(!snapshot(w,current,"after_scaffold",after,e))return bad("scaffold_snapshot",e);old375::provider("discovery",discovery);
+   }else if(r.mode==1){
+    if(q.attempts&&q.last.result_revision==before.domain.revision)return bad("unchanged_closed_query",(reject(e,"no repeat DFS of unchanged current language"),e));uint64_t effective=r.query_work;const uint64_t remaining=r.W_limit-before.domain.allowances.work_spent;if(effective>remaining)effective=remaining;if(effective>saved.search.local.kernel.work.max_work)effective=saved.search.local.kernel.work.max_work;if(!effective)return bad("query_work",(fail(e,errc::resource_limit,0,"no current WORK remains"),e));rs_chart_session_limits limits{};limits.family.kernel=saved.search.local.kernel;limits.family.kernel.work={effective};limits.family.kernel.max_classes=C;limits.family.kernel.tile_classes=64;limits.family.max_sources=r.query_sources;limits.family.max_options=r.query_options;limits.family.max_derivations=r.query_derivations;limits.max_prefixes=r.prefixes;limits.max_extra_witnesses=r.query_witnesses;resident_rs_local_query_report report{};const auto outcome=w.query_rs_local_domain(current,before.domain.revision,limits,report,e);const error call=e;old371::query_report(outcome,report,call);begin("query_request");n("work",r.query_work);n("effective_work",effective);n("prefixes",r.prefixes);n("expected_revision",before.domain.revision);end();if(!report.query.attempted||!report.query.retained||report.query.cancelled||report.query.stale||(call.code!=errc::none&&call.code!=errc::resource_limit))return bad("paid_query_prefix",call);resident_rs_local_domain_report after{};if(!snapshot(w,current,"after_query",after,e))return bad("query_snapshot",e);
+   }
+-  if(!pair(w,current,r,dir,"final",externalP,e))return bad("final_checkpoint_export_gate",e);rs_fold_handle owned{};resident_rs_local_domain_report finished{};if(!w.finish_rs_local_domain("owned382",current,owned,finished,e)||!w.drop_rs_local_domain(current,e))return bad("owned_finish_and_retire",e);const auto* f=w.rs_fold_view(owned,e);begin("retirement");n("owner_reset",1);n("owned_usable",f&&f->usable());n("owned_leaves",f?f->observations().leaf_count():0);n("owned_sites",f?f->observations().site_count():0);n("owned_classes",f?f->observations().class_count():0);end();if(!f||!f->usable()||!w.drop_rs_fold(owned,e))return bad("owned_lifetime",e);begin("phase_complete");n("campaign",382);n("mode",r.mode);n("external_P",externalP);n("client_discovery_W",discoveryW);n("boundary_gate_complete",1);end();return 0;
++  if(!pair(w,current,r,dir,"final",externalP,e))return bad("final_checkpoint_export_gate",e);rs_fold_handle owned{};resident_rs_local_domain_report finished{};if(!w.finish_rs_local_domain("owned383",current,owned,finished,e)||!w.drop_rs_local_domain(current,e))return bad("owned_finish_and_retire",e);const auto* f=w.rs_fold_view(owned,e);begin("retirement");n("owner_reset",1);n("owned_usable",f&&f->usable());n("owned_leaves",f?f->observations().leaf_count():0);n("owned_sites",f?f->observations().site_count():0);n("owned_classes",f?f->observations().class_count():0);end();if(!f||!f->usable()||!w.drop_rs_fold(owned,e))return bad("owned_lifetime",e);begin("phase_complete");n("campaign",383);n("mode",r.mode);n("external_P",externalP);n("client_discovery_W",discoveryW);n("boundary_gate_complete",1);end();return 0;
+  };result=body();w.clear();inventory(w,"cleanup");}
+  old375::provider("workspace_main_destroyed",main);begin("destroyed");n("result",result);n("providers_zero",!main.current());n("external_P",externalP);n("client_discovery_W",discoveryW);end();return result||main.current()?1:0;
+ }
+-} // namespace science382
+-int main(int argc,char** argv){setvbuf(stdout,nullptr,_IONBF,0);if(argc!=4)return 2;auto* r=static_cast<science382::request*>(calloc(1,sizeof(science382::request)));if(!r)return 2;int result=2;if(science382::read_request(argv[3],*r)){science382::begin("request");science382::n("campaign",382);science382::n("mode",r->mode);science382::end();result=science382::run(argv[1],argv[2],*r);}free(r);return result;}
++} // namespace science383
++int main(int argc,char** argv){setvbuf(stdout,nullptr,_IONBF,0);if(argc!=4)return 2;auto* r=static_cast<science383::request*>(calloc(1,sizeof(science383::request)));if(!r)return 2;int result=2;if(science383::read_request(argv[3],*r)){science383::begin("request");science383::n("campaign",383);science383::n("mode",r->mode);science383::end();result=science383::run(argv[1],argv[2],*r);}free(r);return result;}
+--- Science382-v6/transport382.hpp
++++ Science383/transport383.hpp
+@@ -1,10 +1,10 @@
+-// CLEAN Science382 public transport. Root alone builds/runs/scores.
++// CLEAN Science383 public transport. Root alone builds/runs/scores.
+ #pragma once
+ #include <ogi_phylo/larch3_rs_refinement.hpp>
+ #include "/home/ogi-agent/github/ogi-phylo-app376/tests/science381/transport381.hpp"
+ #include <ogi_phylo/rs_local_scaffold_domain.hpp>
+ #include <stdint.h>
+-namespace science382 {
++namespace science383 {
+ using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+ using old371::begin;using old371::n;using old371::end;using old371::path;
+ using old371::bad;using old371::reject;using old375::text;
+@@ -17,19 +17,19 @@
+  uint64_t query_work{},prefixes{},query_sources{},query_options{},query_derivations{},query_witnesses{};
+  uint64_t old_count{},old[1167]{};
+ };
+-// Decimal order:382,mode;saved12;workspace16;persistence6;scaffold12;query6;
++// Decimal order:383,mode;saved12;workspace16;persistence6;scaffold12;query6;
+ // old_count and complete sorted old logical ranks. Every field is Root explicit.
+ static bool get(FILE* f,uint64_t& out){char word[32]{};if(fscanf(f,"%31s",word)!=1||word[0]<'0'||word[0]>'9')return false;char* tail{};errno=0;const auto v=strtoull(word,&tail,10);if(errno||!tail||*tail)return false;out=v;return true;}
+-static bool read_request(const char* path,request& r){FILE* f=fopen(path,"r");if(!f)return false;uint64_t tag{};bool ok=get(f,tag)&&tag==382;
++static bool read_request(const char* path,request& r){FILE* f=fopen(path,"r");if(!f)return false;uint64_t tag{};bool ok=get(f,tag)&&tag==383;
+  uint64_t* fields[]{&r.mode,&r.W_limit,&r.P_limit,&r.W_spent,&r.P_spent,&r.total,&r.ua,&r.rng,&r.joint,&r.profile,&r.revision,&r.query_ordinal,&r.closed_words,
+  &r.main_cap,&r.aggregate,&r.workers,&r.controller,&r.seed,&r.working,&r.score,&r.merge,&r.output,&r.max_nodes,&r.max_edges,&r.search_nodes,&r.search_leaves,&r.node_work,&r.active_sites,&r.tile_sites,
+  &r.cp_work,&r.cp_bytes,&r.cp_record,&r.export_work,&r.export_bytes,&r.export_record,
+  &r.pilot_work,&r.discovery_work,&r.discovery_bytes,&r.minimum_envelope_members,&r.target_atoms,&r.max_atoms,&r.max_neighborhoods,&r.max_candidates,&r.retain,&r.new_seed,&r.max_loci,&r.new_J_cap,
+  &r.query_work,&r.prefixes,&r.query_sources,&r.query_options,&r.query_derivations,&r.query_witnesses,&r.old_count};for(auto* v:fields)if(ok)ok=get(f,*v);
+- ok=ok&&r.mode<=2&&r.W_limit==T&&r.P_limit==T&&r.W_spent<=T&&r.P_spent<T&&r.ua<=r.total&&r.revision&&r.profile<=4&&r.old_count==1167;
++ ok=ok&&r.mode<=2&&r.W_limit==T&&r.P_limit==T&&r.W_spent<=T&&r.P_spent<T&&r.ua<=r.total&&r.revision&&r.profile==4&&r.old_count==1167;
+  ok=ok&&r.main_cap&&r.aggregate&&r.aggregate<=48*science379::GiB&&r.workers>=1&&r.workers<=4&&r.controller&&r.seed&&r.working&&r.score&&r.merge&&r.output&&r.max_nodes>=2*L-1&&r.max_edges>=2*L-2&&r.search_nodes>=2*L-1&&r.search_leaves>=L&&r.node_work&&r.active_sites>=C&&r.tile_sites&&r.tile_sites<=64;
+  ok=ok&&r.cp_work&&r.cp_work<=OP&&r.cp_record&&r.cp_record<=r.cp_bytes&&r.cp_bytes<=(uint64_t{1}<<30)&&r.export_work&&r.export_work<=OP&&r.export_record&&r.export_record<=r.export_bytes&&r.export_bytes<=(uint64_t{1}<<30);
+- if(r.mode==0)ok=ok&&r.pilot_work&&r.pilot_work<=OP&&r.discovery_work&&r.discovery_work<=r.pilot_work&&r.discovery_bytes&&r.minimum_envelope_members>r.old_count&&r.minimum_envelope_members<L&&r.target_atoms>=2&&r.target_atoms<=64&&r.max_atoms>=r.target_atoms&&r.max_atoms<=64&&r.max_neighborhoods&&r.max_neighborhoods<=64&&r.max_candidates&&r.max_candidates<=1000000&&r.retain&&r.retain<=8&&r.max_loci&&r.max_loci<=16&&r.new_J_cap>=r.max_candidates;
++ if(r.mode==0)ok=ok&&r.pilot_work&&r.pilot_work<=OP&&r.discovery_work&&r.discovery_work<=r.pilot_work&&r.discovery_bytes&&r.minimum_envelope_members>r.old_count&&r.minimum_envelope_members<L&&r.target_atoms>=2&&r.max_atoms>=r.target_atoms&&r.max_neighborhoods&&r.max_neighborhoods<=64&&r.max_candidates&&r.max_candidates<=1000000&&r.retain&&r.retain<=8&&r.max_loci&&r.max_loci<=16&&r.new_J_cap>=r.max_candidates;
+  else ok=ok&&!r.pilot_work&&!r.discovery_work&&!r.discovery_bytes&&!r.minimum_envelope_members&&!r.target_atoms&&!r.max_atoms&&!r.max_neighborhoods&&!r.max_candidates&&!r.retain&&!r.new_seed&&!r.max_loci&&!r.new_J_cap;
+  if(r.mode==1)ok=ok&&r.query_work&&r.query_work<=OP&&r.prefixes&&r.prefixes<=100000&&r.query_sources&&r.query_sources<=64&&r.query_options&&r.query_options<=64&&r.query_derivations&&r.query_derivations<=100000&&r.query_witnesses&&r.query_witnesses<=64;
+  else ok=ok&&!r.query_work&&!r.prefixes&&!r.query_sources&&!r.query_options&&!r.query_derivations&&!r.query_witnesses;
+@@ -56,7 +56,7 @@
+ #undef P
+  end();rs_conditional_chart_metrics l{};if(!w.inspect_rs_local_domain_language(h,l,e))return false;begin("language");text("label",label);n("active_words",l.active_words);n("active_words_available",l.active_words_available);n("mandatory_ports",l.mandatory_ports);n("optional_ports",l.optional_ports);end();
+  char alias[128]{};snprintf(alias,sizeof alias,"observe_%s",alias_label(label));rs_fold_handle current{};resident_rs_local_domain_report viewed{};if(!w.finish_rs_local_domain(alias,h,current,viewed,e))return false;const auto* f=w.rs_fold_view(current,e);if(!f)return false;
+- for(uint64_t i=0;i<r.domain.ports;++i){rs_conditional_port_metrics a{};if(!w.inspect_rs_local_domain_language_port(h,i,a,e))return false;if(!f->node(a.carrier_cut))return reject(e,"public port is not bound to a current fixed node");auto cursor=f->begin_clade(a.carrier_cut);uint64_t rank{},count{};begin("actual_plan");text("label",label);n("part",i);n("node",a.carrier_cut);n("carrier_preorder",a.carrier_preorder);n("role",uint64_t(a.role));n("leaves",a.leaves);n("parent",a.parent);n("depth",a.depth);n("contexts",a.local_selectors);n("partitions",a.partitions);printf(",\"members\":[");while(f->next_clade(cursor,rank)){if(count)putchar(',');printf("%llu",old371::U(rank));++count;}puts("]}");if(count!=a.leaves)return reject(e,"public current port member extent differs from current fold");}
++ for(uint64_t i=0;i<r.domain.ports;++i){rs_conditional_port_metrics a{};if(!w.inspect_rs_local_domain_language_port(h,i,a,e))return false;if(!f->node(a.carrier_cut))return reject(e,"public port is not bound to a current fixed node");auto cursor=f->begin_clade(a.carrier_cut);uint64_t rank{},count{};begin("actual_plan");text("label",label);n("part",i);n("node",a.carrier_cut);n("carrier_preorder",a.carrier_preorder);n("role",uint64_t(a.role));n("leaves",a.leaves);n("parent",a.parent);n("depth",a.depth);n("contexts",a.local_selectors);n("partitions",a.partitions);n("active_words",a.active_words);n("active_words_available",a.active_words_available);n("family_revision",a.family_revision);n("compiled_revision",a.compiled_revision);printf(",\"members\":[");while(f->next_clade(cursor,rank)){if(count)putchar(',');printf("%llu",old371::U(rank));++count;}puts("]}");if(count!=a.leaves)return reject(e,"public current port member extent differs from current fold");}
+  if(!w.drop_rs_fold(current,e))return false;return p.search.local.kernel.max_classes>=C&&p.search.local.kernel.tile_classes==64;}
+ static void persistence(const char* phase,const char* label,const resident_rs_local_persistence_report& p,uint64_t extra){old371::persistent(phase,p,extra);begin("persistence_label");text("operation",phase);text("label",label);n("work",p.persistence.work);n("W",p.persistence.domain.allowances.work_spent);n("P",p.persistence.domain.allowances.persistence_spent);end();for(uint64_t i=0;i<5;++i)budget("persistence_temporary",i,p.temporary[i]);}
+ static bool pair(workspace& w,rs_local_domain_handle h,const request& r,const char* dir,const char* label,uint64_t& external_P,error& e){char local[128]{},pb[128]{},alias[128]{},lp[4096]{},pp[4096]{};snprintf(local,sizeof local,"%s.local",label);snprintf(pb,sizeof pb,"%s.pb",label);snprintf(alias,sizeof alias,"export_%s",alias_label(label));if(!path(lp,dir,local,e)||!path(pp,dir,pb,e))return false;
+@@ -64,4 +64,4 @@
+  rs_fold_handle fold{};resident_rs_local_domain_report finished{};if(!w.finish_rs_local_domain(alias,h,fold,finished,e))return false;const auto* f=w.rs_fold_view(fold,e);if(!f||!f->usable())return reject(e,"public export fold unavailable");resident_rs_checkpoint_report out{};const bool exported=w.rs_checkpoint(fold,pp,pb_limits(r),out,e);const auto& x=out.checkpoint;
+  begin("pb_export");text("label",label);text("file",pb);n("okay",exported);n("work",x.work);n("external_physical_P",x.work);n("completed",x.completed);n("verified",x.verified);n("published",x.published);n("cancelled",x.cancelled);n("source_fresh",x.source_score.completed&&!x.source_score_reused);n("source_work",x.source_score.work);n("source_TOTAL",x.source_score.score);n("source_UA",x.source_score.ua_score);n("reload_fresh",x.reload_score.completed);n("reload_work",x.reload_score.work);n("reload_TOTAL",x.reload_score.score);n("reload_UA",x.reload_score.ua_score);n("leaves",x.logical_leaves);n("sites",x.sites);n("classes",x.classes);n("owner_P",c.domain.allowances.persistence_spent);end();budget("export_provider",0,out.writer);budget("export_provider",1,out.reload_graph);budget("export_provider",2,out.reload_fold);budget("export_provider",3,out.query);
+  if(external_P>none-x.work)return reject(e,"external export P overflow");external_P+=x.work;const bool good=exported&&x.completed&&x.verified&&x.published&&!x.cancelled&&!x.source_score_reused&&x.source_score.completed&&x.reload_score.completed&&x.work<=r.export_work&&x.source_score.score==c.domain.score&&x.reload_score.score==c.domain.score&&x.source_score.ua_score==c.domain.ua&&x.reload_score.ua_score==c.domain.ua;if(!w.drop_rs_fold(fold,e))return false;if(!good)return reject(e,"public PB export lacks fresh complete source/reload identity");resident_rs_local_domain_report public_state{};if(!snapshot(w,h,!strcmp(label,"old-preserved")?"old_preserved":label,public_state,e))return false;begin("snapshot");text("label",label);text("file",local);text("pbfile",pb);n("okay",1);n("external_export_P",x.work);end();return old375::wait(dir,label,e);}
+-} // namespace science382
++} // namespace science383
+--- Science382-v6/run_science382.py
++++ Science383/run_science383.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""INERT Root-only Science382 public scaffold transport and qualifier host.
++"""INERT Root-only Science383 public scaffold transport and qualifier host.
+ 
+ The author neither grants nor runs this file. It never decodes private local
+ archive offsets. Root alone supplies every actual domain/seed/work/cap/window,
+@@ -20,14 +20,14 @@
+ import traceback
+ sys.dont_write_bytecode=True
+ HERE=Path(__file__).resolve().parent
+-PRIOR_W,PRIOR_P=5293614126106,1444869203233
++PRIOR_FLOOR_W,PRIOR_FLOOR_P=5339571754601,1607850329070
+ U64=(1<<64)-1
+ EXPECTED=('W_limit','P_limit','W_spent','P_spent','TOTAL','UA','RNG','J','profile','revision','query_ordinal','closed_words')
+ WS=('main_cap','aggregate','workers','controller','seed','working','score','merge','output','max_nodes','max_edges','search_nodes','search_leaves','node_work','active_sites','tile_sites')
+ PERSIST=('cp_work','cp_bytes','cp_record','export_work','export_bytes','export_record')
+ SCAFFOLD=('pilot_work','discovery_work','discovery_bytes','minimum_envelope_members','target_atoms','max_atoms','max_neighborhoods','max_candidates','retain','new_seed','max_loci','new_J_cap')
+ QUERY=('work','prefixes','sources','options','derivations','witnesses')
+-CORE_FILES=('adapter382.cpp','transport382.hpp','run_science382.py','check_science382.py','pins.json','request-schema.json')
++CORE_FILES=('adapter383.cpp','transport383.hpp','run_science383.py','check_science383.py','pins.json','request-schema.json')
+ 
+ def read(p):return json.loads(Path(p).read_text())
+ def write(p,value):
+@@ -61,7 +61,7 @@
+     assert g['phase']==('scaffold','query','normal_restore')[mode]
+     assert type(g['expected_query_current']) is bool
+     for key in EXPECTED:integer(g['expected_saved'][key])
+-    x=g['expected_saved'];assert x['profile'] in (3,4)
++    x=g['expected_saved'];assert x['profile']==4
+     assert 0<x['W_limit']<=2000000000000 and 0<x['P_limit']<=2000000000000
+     assert x['W_spent']<=x['W_limit'] and x['P_spent']<x['P_limit'] and x['UA']<=x['TOTAL']
+     for key in WS:integer(g['workspace'][key],1)
+@@ -76,14 +76,14 @@
+     assert g['intent']['required_nodes']==[], 'real protections require a separately reviewed explicit coordinate strategy'
+     if mode==0:
+         s=g['scaffold']
+-        assert x['profile']==3 and g['previous_stage'] is None
++        assert x['profile']==4 and g['previous_stage'] is None
+         assert all(g['query'][key]==0 for key in QUERY)
+         assert g['new_domain_authorized_by']=='Root' and g['new_domain_decision']=='explicit_scaffold_profile4'
+         assert g['carry_spent_binding']=='actual_source_after_preservation'
+         integer(s['pilot_work'],1,min(600000000000,x['W_limit']-x['W_spent']))
+         integer(s['discovery_work'],1,s['pilot_work']);integer(s['discovery_bytes'],1)
+         integer(s['minimum_envelope_members'],len(g['intent']['old_members'])+1,33038)
+-        integer(s['target_atoms'],2,64);integer(s['max_atoms'],s['target_atoms'],64)
++        integer(s['target_atoms'],2,33038);integer(s['max_atoms'],s['target_atoms'])
+         integer(s['max_neighborhoods'],1,64);integer(s['max_candidates'],1,1000000);integer(s['retain'],1,8)
+         integer(s['max_loci'],1,16);integer(s['new_J_cap'],1)
+         assert g['intent']['target_atoms']==s['target_atoms'] and g['intent']['max_atoms']==s['max_atoms']
+@@ -103,7 +103,7 @@
+ def tokens(g,source,r,path):
+     # source is public expected metadata, never a private archive decoder.
+     assert source==g['expected_saved']
+-    cells=[382,r['mode']]+[source[key] for key in EXPECTED]+[g['workspace'][key] for key in WS]
++    cells=[383,r['mode']]+[source[key] for key in EXPECTED]+[g['workspace'][key] for key in WS]
+     cells += [g['persistence'][key] for key in PERSIST]+[g['scaffold'][key] for key in SCAFFOLD]+[g['query'][key] for key in QUERY]
+     key=g['intent']['old_members'];cells += [len(key),*key]
+     with path.open('x') as stream:stream.write('\n'.join(map(str,cells))+'\n')
+@@ -249,8 +249,9 @@
+                     assert actual['expected']==expected and actual['query_current']==g['expected_query_current']
+                     assert actual['logical']['trials']['joint_ceiling']==g['expected_trial_ceiling']
+                     if g.get('_parent_public') is not None:
+-                        assert json.dumps(actual['logical'],sort_keys=True)==json.dumps(g['_parent_public']['logical'],sort_keys=True)
+-                        assert actual['query_current']==g['_parent_public']['query_current']
++                        assert_parent_logical(actual,g['_parent_public'])
++                    if g.get('_initial_input_members') is not None:
++                        assert any(row[1]==0 and row[2]==tuple(g['_initial_input_members']) for row in actual['logical']['plan'])
+                     restored_gate=True;write(directory/'restored-check.json',dict(status='ACTUAL_PUBLIC_NATIVE_RESTORE',native=native,actual=actual))
+                 elif label=='failed-attempt':
+                     before=public_snapshot(ev,'old_before',c);after=public_snapshot(ev,'old_after_failed_attempt',c)
+@@ -297,7 +298,22 @@
+         if r['mode']==0:
+             cover=c.verify_cover(ev,dict(g['intent'],target_atoms=g['scaffold']['target_atoms'],max_atoms=g['scaffold']['max_atoms'],minimum_envelope_members=g['scaffold']['minimum_envelope_members']))
+             detail=c.scaffold_diagnostics(ev,dict(g['scaffold'],work=g['scaffold']['pilot_work']),source['TOTAL'],source['UA'],dict(TOTAL=final['expected']['TOTAL'],UA=final['expected']['UA']))
++            current_input=c.exact_key(g['_initial_input_members'],2210,2210)
++            envelope_set=set(cover['envelope_members']);current_set=set(current_input)
++            cover['newly_searched_members_relative_to_anchor1167']=cover['newly_searched_members']
++            cover['current_input_domain_members']=current_input
++            cover['newly_searched_members']=tuple(sorted(envelope_set-current_set))
++            cover['newly_eligible_members_vs_current_input']=cover['newly_searched_members']
++            cover['newly_searched_members_scope']='actual envelope minus restored current2210 input domain; anchor-relative members retained separately'
++            cover['admitted_members_vs_current_input']=cover['newly_searched_members']
++            cover['dropped_members_vs_current_input']=tuple(sorted(current_set-envelope_set))
++            cover['current_input_domain_changed']=envelope_set!=current_set
++            cover['current_input_domain_enlarged']=current_set<envelope_set
++            cover['global_whole_choice_novelty']='UNKNOWN'
++            cover['global_whole_choice_novelty_observed']=False
++            cover['membership_change_is_not_whole_choice_novelty']=True
+             detail['cover']=cover
++            assert detail['native']['numeric_atoms']==cover['actual_atoms']==g['scaffold']['target_atoms']
+             require_new_domain(ev,g,source,final,snapshots,detail,c)
+             if not detail['native']['adopted']:
+                 assert c.whole_identity(snapshots[-1]['payload']['path'],old,held)[0]==input_identity
+@@ -314,6 +330,8 @@
+                 refresh_observed=bool(call['rebase_work']>0 and call['compile_work']>0),
+                 query_search=search,materialized_verified_witness_observed=bool((search['emissions_completed']+search['seed_emissions_completed'])>0 and
+                     (search['whole_scores_completed']+search['seed_scores_completed'])>0 and search['witness_verified']),
++                query_scope='expanded-domain current qualification only; no new global whole-choice exploration credit',
++                global_whole_choice_novelty='UNKNOWN',global_whole_choice_novelty_observed=False,
+                 refresh_repartition_returned={key:call[key] for key in ('rebase_work','compile_work','retired_ports','retired_contexts')},separate_fresh_qualifiers=True)
+             if call['adopted']:assert detail['refresh_observed']
+         else:
+@@ -376,7 +394,7 @@
+     counters=[x for x in parsed if 'W' in x and 'P' in x]
+     numeric=bool(counters and all(type(x[k]) is int and x[k]>=0 for x in counters for k in ('W','P')))
+     terminal=bool(len(destroyed)==1 and parsed and parsed[-1] is destroyed[0] and destroyed[0].get('result')==0 and destroyed[0].get('providers_zero') and
+-        len(phase)==1 and phase[0].get('campaign')==382 and phase[0].get('boundary_gate_complete') and len(final)==1 and final[0].get('okay'))
++        len(phase)==1 and phase[0].get('campaign')==383 and phase[0].get('boundary_gate_complete') and len(final)==1 and final[0].get('okay'))
+     cp=checkpoints[-1] if checkpoints else {}
+     cp_returned=bool(cp.get('completed') and cp.get('published') and not cp.get('cancelled') and cp.get('source_fresh') and cp.get('reload_fresh'))
+     maximal=bool(numeric and cp.get('W')==max(x['W'] for x in counters) and cp.get('P')==max(x['P'] for x in counters))
+@@ -411,9 +429,20 @@
+     plan=[x for x in c.rows(events,'actual_plan') if x['label']==label]
+     assert len(plan)==state['ports'] and len({x['part'] for x in plan})==len(plan)
+     plan_keys=[]
++    port_metrics=[]
++    port_revision_observations=[]
+     for row in plan:
+         key=c.exact_key(row['members'],2,33038);assert row['leaves']==len(key) and row['role'] in (0,1)
+         plan_keys.append((row['part'],row['role'],key,row['contexts'],row['partitions']))
++        assert row['parent']==U64 or row['parent'] in {item['part'] for item in plan}
++        assert row['depth']>=1 and (row['parent']!=U64 or row['depth']==1)
++        assert row['active_words_available'] in (0,1) and row['active_words']>=0
++        if not row['active_words_available']:assert row['active_words']==0
++        port_metrics.append(tuple(row[key] for key in ('part','parent','depth','active_words','active_words_available')))
++        port_revision_observations.append(tuple(integer(row[key]) for key in ('part','family_revision','compiled_revision')))
++    if len(plan)==1 and plan[0]['role']==0:
++        assert plan[0]['parent']==U64 and plan[0]['depth']==1
++        assert (plan[0]['active_words'],plan[0]['active_words_available'])==(language['active_words'],language['active_words_available'])
+     history={}
+     for phase in ('refinement_summary','refinement_last','prepared_summary','prepared_last','terminal_bank','continuation'):
+         row=labeled(events,phase,label,c)
+@@ -427,14 +456,25 @@
+     assert all(type(value) is int and 0<=value<=U64 for value in x.values())
+     assert x['UA']<=x['TOTAL'] and x['W_spent']<=x['W_limit'] and x['P_spent']<=x['P_limit']
+     logical=dict(TOTAL=x['TOTAL'],UA=x['UA'],RNG=x['RNG'],J=x['J'],profile=x['profile'],revision=x['revision'],query=tuple(cells),
+-        closed_words=x['closed_words'],trials={k:trials[k] for k in names},plan=tuple(plan_keys),histories=history,
++        closed_words=x['closed_words'],trials={k:trials[k] for k in names},plan=tuple(plan_keys),port_metrics=tuple(port_metrics),histories=history,
+         acquisition={key:state[key] for key in ('loci','moves','starts','adoptions')},
+         language_counts={key:language[key] for key in ('active_words','active_words_available','mandatory_ports','optional_ports')},
+         policy={k:v for k,v in policy.items() if k not in ('phase','label','origin')})
+-    return dict(expected=x,logical=logical,query_current=bool(cells[21] and cells[7]==x['revision'] and not cells[26]))
++    return dict(expected=x,logical=logical,query_current=bool(cells[21] and cells[7]==x['revision'] and not cells[26]),
++        port_revision_observations=tuple(port_revision_observations),port_revision_scope='actual public getter values; no cross-process revision-number equality inferred')
+ 
+ def assert_same_logical(before,after):
+     assert before['logical']==after['logical'] and before['query_current']==after['query_current']
++
++def assert_parent_logical(actual,parent):
++    # CLOSED382 predates only the additive public port diagnostics below.
++    # Every older logical/history/PLAN/currentness predicate remains exact.
++    observed=actual['logical'];expected=parent['logical']
++    if 'port_metrics' not in expected:
++        assert set(observed)==set(expected)|{'port_metrics'}
++        observed={key:value for key,value in observed.items() if key!='port_metrics'}
++    assert json.dumps(observed,sort_keys=True)==json.dumps(expected,sort_keys=True)
++    assert actual['query_current']==parent['query_current']
+ 
+ def verify_export(row,state,persistence):
+     assert row['completed'] and row['published'] and row['source_fresh'] and row['reload_fresh']
+@@ -478,31 +518,64 @@
+     assert c.one(events,'replacement')['old_handle_invalid']
+     detail['old_history_and_CP_retained_separately']=True
+     detail['new_J_is_actual_scaffold_candidates_not_inherited_old_J']=True
++def inherited_accounting(g,p):
++    """One Root receipt binds complete returns, paid failure floors and UNKNOWN."""
++    receipt_pin=verify(g['historical_accounting']);receipt=read(receipt_pin['path'])
++    assert receipt['status']=='ROOT_PUBLIC_HISTORICAL_ACCOUNTING_FLOORS_WITH_FIVE_UNKNOWN_SUFFIXES'
++    assert receipt['qualified_CLOSED382_predecessor']==g['qualified_predecessor']
++    ledger_pin=verify(receipt['financial_receipt_pin_BODY_OFF_AUTHOR']) # hash only; no financial source traversal/body import
++    assert receipt['inherited_physical_floors']==p['inherited_physical_floors']==dict(W=PRIOR_FLOOR_W,P=PRIOR_FLOOR_P)
++    assert receipt['unknown_suffixes_present'] is True and type(receipt['unknown_suffix_count']) is int and receipt['unknown_suffix_count']==5
++    assert receipt['unknown_suffix_magnitude'] is None and receipt['prefixes_counted_once'] is True and receipt['exact_global_totals_available'] is False
++    assert receipt['C350_failed_prefix_count']==5 and receipt['inherited_before_C350_includes_OLD_historical_P922_once'] is True
++    assert receipt['same_paid_scaffold6_reclassified_once_through_complete_workflow'] is True and receipt['no_native_replay_for_observer_repair'] is True
++    for kind in ('inherited_before_C350','complete_C350_host_workflow_subtotals','returned_C350_failure_prefix_subtotals'):
++        assert set(receipt[kind])=={'W','P'}
++        for value in receipt[kind].values():integer(value)
++    assert all(sum(receipt[kind][key] for kind in ('inherited_before_C350','complete_C350_host_workflow_subtotals','returned_C350_failure_prefix_subtotals'))==receipt['inherited_physical_floors'][key] for key in ('W','P'))
++    return dict(receipt=receipt_pin,qualified_predecessor=g['qualified_predecessor'],financial_receipt_pin=ledger_pin,
++        inherited_base_physical=receipt['inherited_before_C350'],complete_predecessor_campaign=receipt['complete_C350_host_workflow_subtotals'],
++        returned_failure_prefix_subtotals=receipt['returned_C350_failure_prefix_subtotals'],
++        inherited_physical_floors=receipt['inherited_physical_floors'],unknown_suffixes_present=True,unknown_suffix_count=5,
++        unknown_suffix_magnitude=None,failure_prefixes_counted_once=True,physical_totals_exact=False)
++
+ def phase_result(g,r,results,previous,host_peak_rss):
+     new_W=sum(x['paid']['new_W'] for x in results);new_P=sum(x['paid']['new_P'] for x in results)
+     campaign_W=(previous['campaign_new_physical_W'] if previous else 0)+new_W
+     campaign_P=(previous['campaign_new_physical_P'] if previous else 0)+new_P
+     history=(previous['workflow_history'] if previous else [])+[dict(phase=g['phase'],request=r,results=results)]
+-    scaffold=any(x['phase']=='scaffold' and any(y['details']['actual_full14966_scaffold_search'] and y['details']['cover']['exact_current_cover'] for y in x['results']) for x in history)
++    scaffold=any(x['phase']=='scaffold' and any(y['details']['actual_full14966_scalable_scaffold_search'] and y['details']['cover']['exact_current_cover'] for y in x['results']) for x in history)
++    larger=any(x['phase']=='scaffold' and any(y['details']['larger_cover_exercised'] for y in x['results']) for x in history)
++    enlarged=any(x['phase']=='scaffold' and any(y['details']['cover']['current_input_domain_enlarged'] for y in x['results']) for x in history)
+     retained=any(x['phase']=='scaffold' and any(y['details']['actual_useful_retained_alternatives']>=2 for y in x['results']) for x in history)
+     coherent=any(x['phase']=='query' and any(y['details']['query']['attempted'] and y['details']['materialized_verified_witness_observed'] and y['current_query_verified'] for y in x['results']) for x in history)
+     normal=g['phase']=='normal_restore' and len(results)==2
+-    return dict(status='SCIENCE382_PHASE_QUALIFIED',campaign=382,original_revision=1,phase=g['phase'],request=r,results=results,
++    historical=g['_inherited_accounting']
++    complete=dict(W=campaign_W,P=campaign_P)
++    floors=dict(W=PRIOR_FLOOR_W+campaign_W,P=PRIOR_FLOOR_P+campaign_P)
++    return dict(status='SCIENCE383_PHASE_QUALIFIED',campaign=383,original_revision=1,phase=g['phase'],request=r,results=results,
+         final_archive=results[-1]['final_archive'],final_payload=results[-1]['final_payload'],public=results[-1]['public'],
+         TOTAL=results[-1]['TOTAL'],UA=results[-1]['UA'],target_TOTAL=59699,target_met=results[-1]['TOTAL']<=59699,remaining_gap=max(0,results[-1]['TOTAL']-59699),
+-        prior_physical_once=g['prior_physical_once'],campaign_new_physical_W=campaign_W,campaign_new_physical_P=campaign_P,
+-        all_native_physical_W=PRIOR_W+campaign_W,all_native_physical_P=PRIOR_P+campaign_P,
+-        source_first=g['source_first'],qualified_inherited_result=g['qualified_inherited_result'],domain_metadata=g['domain_metadata'],
++        historical_accounting=g['historical_accounting'],qualified_predecessor=g['qualified_predecessor'],inherited_accounting=historical,
++        inherited_physical_floors=historical['inherited_physical_floors'],campaign_new_physical_W=campaign_W,campaign_new_physical_P=campaign_P,
++        campaign_new_costs_scope='fully returned qualified native phases only; separate failed prefixes are not silently added or omitted',
++        inherited_base_physical=historical['inherited_base_physical'],complete_predecessor_campaign=historical['complete_predecessor_campaign'],
++        complete_current_campaign=complete,returned_failure_prefix_subtotals=historical['returned_failure_prefix_subtotals'],
++        all_native_physical_W_floor=floors['W'],all_native_physical_P_floor=floors['P'],all_native_physical_totals_exact=False,
++        unknown_suffixes_present=True,inherited_unknown_suffix_count=5,unknown_suffix_magnitude=None,new_unreturned_costs_unknown=False,
++        source_first=g['source_first'],parent_handoff=g['parent_handoff'],parent_workflow=g['parent_workflow'],
++        current_input_domain_metadata=g['current_input_domain_metadata'],scaffold_anchor_metadata=g['scaffold_anchor_metadata'],
+         host_process_peak_rss_kib=host_peak_rss,window_start_utc=g['window_start_utc'],window_seconds=g['window_seconds'],workflow_history=history,
+-        normal_final_restore_completed=normal,actual_full14966_crossing_scaffold_search=scaffold,actual_distinct_retained_language=retained,
+-        coherent_current_query_observed=coherent,engineering_complete=bool(normal and scaffold and retained and coherent and results[-1]['current_query_verified'] and all(y['boundary_gate_complete'] for x in history for y in x['results'])),
+-        campaign_credit=False,claim='Bounded declared frozen-atom scaffold NNI only; no unrestricted SPR/global plateau, forced gain/growth/timing or target-score claim. All old physical history including922P joins once.')
++        normal_final_restore_completed=normal,actual_full14966_crossing_scaffold_search=scaffold,larger_cover_exercised=larger,actual_distinct_retained_language=retained,
++        actual_current_input_domain_enlarged=enlarged,coherent_current_query_observed=coherent,engineering_complete=bool(normal and scaffold and larger and enlarged and retained and coherent and results[-1]['current_query_verified'] and all(y['boundary_gate_complete'] for x in history for y in x['results'])),
++        global_whole_choice_novelty='UNKNOWN',global_whole_choice_novelty_observed=False,query_credit_scope='expanded-domain current qualification only; no inferred new global whole-choice exploration',
++        campaign_credit=False,claim='Caller-bounded declared frozen-atom scaffold NNI only; no unrestricted SPR/global plateau, forced gain/growth/timing or target-score claim. Historical physical numbers remain floors including five UNKNOWN suffixes once, never exact totals.')
+ 
+ def run(a):
+     assert not sys.flags.optimize
+-    original=manifest();p=read(HERE/'pins.json');c=module('science382_public_checker',HERE/'check_science382.py')
+-    verified=[verify(x) for x in p['public_reads']+p['closed_text_dependencies']+p['closed381_transport']+[p['closed381_original_manifest'],p['domain_metadata'],p['v1_original_manifest']]]
+-    g=read(a.grant);assert g['authorized_by']=='Root' and g['scope']=='SCIENCE382_CONTRACTED_SCAFFOLD'
++    original=manifest();p=read(HERE/'pins.json');c=module('science383_public_checker',HERE/'check_science383.py')
++    verified=[verify(x) for x in p['public_reads']+p['closed_text_dependencies']+p['closed_transport_dependencies']+[p['closed382_original_manifest'],p['parent_handoff'],p['historical_accounting'],p['current_input_domain_metadata'],p['scaffold_anchor_metadata']]]
++    g=read(a.grant);assert g['authorized_by']=='Root' and g['scope']=='SCIENCE383_CONTRACTED_SCAFFOLD'
+     assert g['phase'] in ('scaffold','query','normal_restore') and g['root']==str(a.root.resolve())
+     assert g['exclusive_science_reservation'] and g['native_builds_drained'] and 1<=g['global_native_jobs_max']<=4
+     assert g['window_authorized_by']=='Root' and g['window_decision']=='explicit_new_window'
+@@ -510,35 +583,58 @@
+     def remaining():
+         now=datetime.now(timezone.utc).timestamp();assert start<=now<deadline,'explicit Root window is not currently open';return deadline-now
+     assert g['source_first']==p['source_first'];verified.append(verify(g['source_first'])) # hash only; gate body stays opaque
+-    assert g['source_first_supplement']==p['source_first_supplement'];verified.append(verify(g['source_first_supplement'])) # hash only; no Source body inspection
+     assert g['original_manifest']['path']==str(HERE/'SOURCE-MANIFEST.sha256');verified.append(verify(g['original_manifest']))
+     assert str(a.adapter.resolve())==g['adapter']['path'];verified.append(verify(g['adapter']))
+-    verified += [verify(g[key]) for key in ('compile_record','link_record','qualified_inherited_result','parent','parent_payload','domain_metadata')]
+-    assert g['domain_metadata']==p['domain_metadata'];metadata=read(g['domain_metadata']['path'])
+-    assert g['intent']['old_members']==metadata['primary_members'] and metadata['genuine_protected_members']==[]
+-    for key in ('path','sha256'):assert g['qualified_inherited_result'][key]==metadata['source'][key]
+-    assert g['prior_physical_once']==p['prior_physical_once']==dict(W=PRIOR_W,P=PRIOR_P)
++    verified += [verify(g[key]) for key in ('compile_record','link_record','qualified_predecessor','parent_workflow','parent','parent_payload','parent_handoff','current_input_domain_metadata','scaffold_anchor_metadata')]
++    for key in ('parent_handoff','historical_accounting','current_input_domain_metadata','scaffold_anchor_metadata'):assert g[key]==p[key]
++    handoff=read(g['parent_handoff']['path']);current_metadata=read(g['current_input_domain_metadata']['path']);anchor_metadata=read(g['scaffold_anchor_metadata']['path'])
++    assert handoff['status']=='ROOT_ROUTED_PUBLIC_SCIENCE383_PARENT_METADATA_NO_GRANT' and handoff['no_search_budget_seed_domain_or_window_granted'] is True
++    assert g['qualified_predecessor']==handoff['qualified_predecessor'] and g['parent_workflow']==handoff['parent_full_workflow_pin_BODY_OFF_AUTHOR']
++    verified.append(verify(handoff['parent_whole_qualification'])) # existing pinned whole qualification is opaque; new outputs still run both actual methods
++    assert g['current_input_domain_metadata']==handoff['current_input_domain_metadata'] and g['scaffold_anchor_metadata']==handoff['scaffold_anchor_metadata']
++    assert g['historical_accounting']==handoff['historical_accounting']
++    assert g['intent']['old_members']==anchor_metadata['primary_members'] and len(g['intent']['old_members'])==1167
++    assert len(current_metadata['primary_members'])==handoff['current_domain_members']==2210
++    current_key=c.exact_key(current_metadata['primary_members'],2210,2210)
++    assert set(g['intent']['old_members'])<set(current_key)
++    assert current_metadata['genuine_protected_members']==anchor_metadata['genuine_protected_members']==[]
++    historical=inherited_accounting(g,p);g=dict(g,_inherited_accounting=historical)
++    predecessor=read(g['parent_workflow']['path']) # only Root runtime opens this exact pinned CLOSED workflow; its pointers are not followed
++    assert predecessor['status']=='SCIENCE382_PHASE_QUALIFIED' and predecessor['campaign']==382 and predecessor['original_revision']==1
++    assert historical['complete_predecessor_campaign']==dict(W=predecessor['campaign_new_physical_W'],P=predecessor['campaign_new_physical_P'])
+     previous=None
+     if g['previous_stage'] is None:
+         assert g['phase']=='scaffold'
+-        assert g['parent']==p['qualified_parent']
+-        assert g['parent_payload']['sha256']==p['qualified_payload']['sha256'] and g['parent_payload']['bytes']==p['qualified_payload']['bytes']
++        assert g['parent']==predecessor['final_archive'] and g['parent_payload']==predecessor['final_payload']
++        assert g['parent']==handoff['parent_checkpoint'] and g['parent_payload']==handoff['parent_payload']
++        assert g['expected_saved']=={key:handoff['saved_owner'][key] for key in EXPECTED}
++        assert g['expected_query_current']==handoff['saved_owner']['query_current'] and g['expected_trial_ceiling']==handoff['saved_owner']['J_cap']
++        assert g['expected_saved']==predecessor['public']['expected'] and g['expected_query_current']==predecessor['public']['query_current']
++        assert g['expected_trial_ceiling']==predecessor['public']['logical']['trials']['joint_ceiling']
+     else:
+         verified.append(verify(g['previous_stage']));previous=read(g['previous_stage']['path'])
+-        assert previous['status']=='SCIENCE382_PHASE_QUALIFIED' and previous['campaign']==382 and previous['original_revision']==1
+-        assert previous['source_first']==g['source_first'] and previous['prior_physical_once']==g['prior_physical_once']
+-        assert previous['qualified_inherited_result']==g['qualified_inherited_result'] and previous['domain_metadata']==g['domain_metadata']
+-        assert previous['all_native_physical_W']==PRIOR_W+previous['campaign_new_physical_W'] and previous['all_native_physical_P']==PRIOR_P+previous['campaign_new_physical_P']
++        assert previous['status']=='SCIENCE383_PHASE_QUALIFIED' and previous['campaign']==383 and previous['original_revision']==1
++        assert previous['source_first']==g['source_first'] and previous['historical_accounting']==g['historical_accounting']
++        assert previous['qualified_predecessor']==g['qualified_predecessor'] and previous['inherited_accounting']==historical
++        assert all(previous[key]==g[key] for key in ('parent_handoff','parent_workflow','current_input_domain_metadata','scaffold_anchor_metadata'))
++        assert previous['all_native_physical_totals_exact'] is False and previous['unknown_suffixes_present'] is True
++        assert previous['all_native_physical_W_floor']==PRIOR_FLOOR_W+previous['campaign_new_physical_W'] and previous['all_native_physical_P_floor']==PRIOR_FLOOR_P+previous['campaign_new_physical_P']
++        assert previous['inherited_base_physical']==historical['inherited_base_physical'] and previous['complete_predecessor_campaign']==historical['complete_predecessor_campaign']
++        assert previous['complete_current_campaign']==dict(W=previous['campaign_new_physical_W'],P=previous['campaign_new_physical_P'])
++        assert previous['returned_failure_prefix_subtotals']==historical['returned_failure_prefix_subtotals']
+         assert g['parent']==previous['final_archive'] and g['parent_payload']==previous['final_payload'] and g['expected_saved']==previous['public']['expected']
++        assert g['expected_trial_ceiling']==previous['public']['logical']['trials']['joint_ceiling']
+         assert g['expected_query_current']==previous['public']['query_current'] and g['phase']!='scaffold', 'no automatic refork/refill/retry of a new scaffold domain'
++        if g['phase']=='query':assert previous['actual_current_input_domain_enlarged'], 'query is only expanded-domain current qualification, never replay credit for the old closed language'
+     r=normalize(g,c);integer(g['expected_trial_ceiling'],1)
+     assert sha(a.closed369)==p['closed369_sha256']
+-    base=module('science382_closed371',p['base371']['path']);closed,old,held=base.helpers(a.closed369)
++    base=module('science383_closed371',p['base371']['path']);closed,old,held=base.helpers(a.closed369)
+     assert str(held.MAT)==p['original_MAT']['path'] and str(held.REF)==p['reference']['path']
+     root=a.root.resolve();remaining();root.mkdir(parents=True,exist_ok=False)
+-    write(root/'admission.json',dict(grant=pin(a.grant),original=original,pins=verified,prior_physical_once=g['prior_physical_once'],no_runtime_defaults=True,
++    write(root/'admission.json',dict(grant=pin(a.grant),original=original,pins=verified,inherited_accounting=historical,no_runtime_defaults=True,
+         private_archive_offsets_used=False,actual_public_trial_accounting_required=True))
+-    results=[];parent=g['parent'];source=g['expected_saved'];current_g=dict(g,_parent_public=previous['public'] if previous else None)
++    results=[];parent=g['parent'];source=g['expected_saved'];current_g=dict(g,_parent_public=previous['public'] if previous else predecessor['public'],
++        _initial_input_members=current_metadata['primary_members'] if previous is None else None)
+     try:
+         for i in range(2 if r['mode']==2 else 1):
+             item=native_call(current_g,source,r,parent,root/('restore%d'%(i+1) if r['mode']==2 else 'stage'),a.adapter,c,base,old,held,None,remaining)
+@@ -553,7 +649,12 @@
+             archives=[pin(x) for x in sorted(d.glob('*.local'))],measurement=native_accounting_return(d,failure_events(d/'native.stdout'),read(d/'input-state.json'))['measurement'])
+             for d in root.iterdir() if d.is_dir()}
+         write(root/'failure.json',dict(status='STOP_PRESERVE_ALL_ACTUAL_NO_RETRY',error=repr(exc),traceback=traceback.format_exc(),grant=pin(a.grant),
+-            completed_native_results=results,actual=actual,prior_physical_once=g['prior_physical_once'],failed_prefix_is_paid=True,
++            completed_native_results=results,actual=actual,historical_accounting=g['historical_accounting'],inherited_accounting=historical,failed_prefix_is_paid=True,
++            inherited_physical_floors=historical['inherited_physical_floors'],inherited_unknown_suffixes_present=True,inherited_unknown_suffix_count=5,
++            physical_totals_exact=False,current_failed_prefixes_returned_separately=True,
++            complete_current_invocations_subtotal=dict(W=sum(item['paid']['new_W'] for item in results),P=sum(item['paid']['new_P'] for item in results)),
++            returned_current_failure_prefix_floors={path:item['paid_prefix'] for path,item in actual.items() if path not in {result['directory'] for result in results}},
++            new_unknown_suffixes_present=any(item['paid_prefix'].get('interrupted_unreturned_costs_unknown',True) for item in actual.values()),
+             interrupted_unreturned_costs_are_unknown=any(x['paid_prefix'].get('interrupted_unreturned_costs_unknown',True) for x in actual.values()),
+             unknown_suffix_magnitude=None,failed_new_domain_does_not_refill_old_owner=True,private_archive_offsets_used=False))
+         raise
+--- Science382-v6/check_science382.py
++++ Science383/check_science383.py
+@@ -111,7 +111,7 @@
+ 
+ def deterministic_atoms(tree,envelope,old_node,target,cap):
+     """Open the former boundary, then deterministic largest-first refinement."""
+-    target=integer(target,2,64);cap=integer(cap,2,64);assert target<=cap
++    target=integer(target,2,tree['count'][envelope]);cap=integer(cap,2);assert target<=cap
+     leaf,left,right=tree['nodes'][envelope];assert leaf==U64
+     atoms=[left,right]
+     while True:
+@@ -135,7 +135,7 @@
+     """Actual current IDs, exact crossing cover and no inherited protection."""
+     old=exact_key(intent['old_members'],1167,1167)
+     minimum=integer(intent['minimum_envelope_members'],len(old)+1,LEAVES-1)
+-    target=integer(intent['target_atoms'],2,64);cap=integer(intent['max_atoms'],2,64);assert target<=cap
++    target=integer(intent['target_atoms'],2,LEAVES-1);cap=integer(intent['max_atoms'],2);assert target<=cap
+     selected=one(events,'domain_selected')
+     assert exact_key(selected['old_members'],1167,1167)==old and selected['target_atoms']==target
+     assert selected['minimum_envelope_members']==minimum
+@@ -147,6 +147,7 @@
+     assert candidates,'no proper current crossing envelope meets the explicit minimum member count'
+     envelope=min(candidates,key=lambda x:(tree['count'][x],x))
+     assert selected['envelope']==envelope and selected['primary']==envelope and descendant(tree,old_node,envelope)
++    assert target<=tree['count'][envelope], 'explicit target exceeds the complete proper envelope'
+     actual=selected['atoms'];assert isinstance(actual,list) and 2<=len(actual)<=cap and len(set(actual))==len(actual)
+     assert all(type(node) is int and node in tree['nodes'] for node in actual)
+     assert tuple(actual)==deterministic_atoms(tree,envelope,old_node,target,cap) and old_node not in actual
+@@ -195,13 +196,15 @@
+     """One integrated public operation, never a replayed primitive search."""
+     reported=one(events,'scaffold');row=dict(reported)
+     if 'numeric_atoms' not in row:
+-        for key in ('atoms','logical_leaves','classes','neighborhoods','candidates','accepted','retained','work','response_work','search_work','copy_bytes','response_bytes','score','ua','prepared','completed','plateau','cancelled'):
++        for key in ('atoms','logical_leaves','classes','neighborhoods','candidates','accepted','retained','work','response_work','search_work','copy_bytes','response_bytes','score','ua','source_bindings','descriptor_candidates','descriptor_duplicates','expanded_keys','prepared','completed','plateau','cancelled'):
+             row['numeric_'+key]=reported[key]
+         row['work']=reported['workspace_work'];row['copy_bytes']=reported['workspace_copy_bytes']
+     for key in ('numeric_atoms','numeric_logical_leaves','numeric_classes','numeric_neighborhoods','numeric_candidates','numeric_accepted','numeric_retained',
+-                'numeric_work','numeric_response_work','numeric_search_work','numeric_copy_bytes','numeric_response_bytes','work','copy_bytes','new_contexts'):
++                'numeric_work','numeric_response_work','numeric_search_work','numeric_copy_bytes','numeric_response_bytes','numeric_source_bindings',
++                'numeric_descriptor_candidates','numeric_descriptor_duplicates','numeric_expanded_keys','work','copy_bytes','new_contexts'):
+         integer(row[key])
+-    assert 2<=row['numeric_atoms']<=integer(limits['max_atoms'],2,64)
++    assert 2<=row['numeric_atoms']<=integer(limits['max_atoms'],2)
++    assert row['numeric_atoms']<=row['numeric_logical_leaves']
+     assert 2<=row['numeric_logical_leaves']<LEAVES and row['numeric_classes']==CLASSES
+     assert row['numeric_neighborhoods']<=integer(limits['max_neighborhoods'],1,64)
+     assert row['numeric_candidates']<=integer(limits['max_candidates'],1,1000000)
+@@ -229,11 +232,15 @@
+     nni_lower=max(0,row['numeric_candidates']-1-row['numeric_neighborhoods']-row['numeric_accepted'])
+     useful=bool(published and row['numeric_prepared'] and row['numeric_classes']==CLASSES and row['numeric_neighborhoods']>0 and
+         nni_lower>0 and row['numeric_response_work']>0 and row['numeric_search_work']>0 and row['numeric_retained']>=2)
++    assert row['numeric_descriptor_duplicates']<=row['numeric_descriptor_candidates']
+     return dict(native=row,scores=scores,published=published,positive_complete_candidates=row['numeric_candidates'],
+         actual_useful_retained_alternatives=row['numeric_retained'],retention_cap=limits['retain'],actual_full14966_scaffold_search=useful,
++        larger_cover_exercised=row['numeric_atoms']>64,actual_full14966_scalable_scaffold_search=bool(useful and row['numeric_atoms']>64),
+         plateau_scope='declared fixed atom-cover eligible NNI neighborhood only' if row['numeric_plateau'] else None,
+         partial_or_budget=not bool(row['numeric_completed']),no_forced_gain_or_growth=True,
+         complete_NNI_candidate_lower_bound=nni_lower,identity_objective_upper_bound=1+row['numeric_neighborhoods']+row['numeric_accepted'],
+         candidate_counter_includes_identity_objectives=True,all_actual_candidates_remain_charged_to_J=True,
++        retention_diagnostics={key:row['numeric_'+key] for key in ('source_bindings','descriptor_candidates','descriptor_duplicates','expanded_keys')},
++        retention_diagnostics_are_metadata_not_extra_objective_J=True,
+         copy_scope='numeric_copy_bytes and workspace tracked copy_bytes are retained separately; no additive debit or scope equivalence inferred',
+         scaffold_diagnostics_are_subsets_not_extra_W_or_J=True)
+--- Science382-v6/request-schema.json
++++ Science383/request-schema.json
+@@ -5,7 +5,7 @@
+       "const": "Root"
+     },
+     "scope": {
+-      "const": "SCIENCE382_CONTRACTED_SCAFFOLD"
++      "const": "SCIENCE383_CONTRACTED_SCAFFOLD"
+     },
+     "phase": {
+       "enum": [
+@@ -46,14 +46,8 @@
+     },
+     "source_first": {
+       "const": {
+-        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/all-four-source-first.json",
+-        "sha256": "ec49ac60e56a33a16070f67572ca5298068dbbe02b6e718f71e26f999eef287b"
+-      }
+-    },
+-    "source_first_supplement": {
+-      "const": {
+-        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/source-first-trial-observation-supplement.json",
+-        "sha256": "d35258bcf42c0007591070f1187fdd9761fafc231cf286c32f5c29a4ce6e711e"
++        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/all-four-source-first.json",
++        "sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80"
+       }
+     },
+     "original_manifest": {
+@@ -74,8 +68,40 @@
+     "parent_payload": {
+       "$ref": "#/$defs/pin"
+     },
+-    "qualified_inherited_result": {
+-      "$ref": "#/$defs/pin"
++    "qualified_predecessor": {
++      "const": {
++        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/qualification.json",
++        "bytes": 6549,
++        "sha256": "549ddde06a4385964f74ca5ca4edc3b19d93178d459f5f2c822456e51d4b258f"
++      }
++    },
++    "parent_handoff": {
++      "const": {
++        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-parent-handoff.json",
++        "bytes": 3191,
++        "sha256": "d005ff4c52ababa148471d716415755838851a29c16d3d6f9569cd651ecb0b08"
++      }
++    },
++    "parent_workflow": {
++      "const": {
++        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/science382-normal1/result.json",
++        "bytes": 1289920,
++        "sha256": "7ea585fed9dba9a0a294d6f74c2c413391b2de0b23a63c3199dbc2045e416da2"
++      }
++    },
++    "historical_accounting": {
++      "const": {
++        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-historical-accounting.json",
++        "bytes": 1748,
++        "sha256": "c82ec14547b992199d74d488f8c9ccd750a85acdda46ccd7fd2076c5af826a2a"
++      }
++    },
++    "current_input_domain_metadata": {
++      "const": {
++        "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-CLOSED382-domain-metadata.json",
++        "bytes": 24958,
++        "sha256": "3ab3920b879ffd8ee1f2dbc42d41900fb01a50aa80e13b564620029cddaf564f"
++      }
+     },
+     "previous_stage": {
+       "anyOf": [
+@@ -86,12 +112,6 @@
+           "type": "null"
+         }
+       ]
+-    },
+-    "prior_physical_once": {
+-      "const": {
+-        "W": 5293614126106,
+-        "P": 1444869203233
+-      }
+     },
+     "expected_saved": {
+       "$ref": "#/$defs/expected"
+@@ -144,7 +164,7 @@
+       "minimum": 1,
+       "maximum": 18446744073709551615
+     },
+-    "domain_metadata": {
++    "scaffold_anchor_metadata": {
+       "const": {
+         "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-CLOSED381-domain-metadata.json",
+         "sha256": "0ee5b461c461880bb6638c0bb57940c7c37268e5545ed8a2e6eda44eba85d639",
+@@ -165,16 +185,18 @@
+     "window_start_utc",
+     "window_seconds",
+     "source_first",
+-    "source_first_supplement",
+     "original_manifest",
+     "adapter",
+     "compile_record",
+     "link_record",
+     "parent",
+     "parent_payload",
+-    "qualified_inherited_result",
++    "qualified_predecessor",
++    "parent_handoff",
++    "parent_workflow",
++    "historical_accounting",
++    "current_input_domain_metadata",
+     "previous_stage",
+-    "prior_physical_once",
+     "expected_saved",
+     "expected_query_current",
+     "workspace",
+@@ -187,11 +209,11 @@
+     "new_domain_decision",
+     "carry_spent_binding",
+     "expected_trial_ceiling",
+-    "domain_metadata"
++    "scaffold_anchor_metadata"
+   ],
+   "additionalProperties": false,
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+-  "title": "INERT Root finite Science382 V2 explicitly sized scaffold/query/normal intent; no defaults",
++  "title": "INERT Root finite Science383 caller-bounded scaffold/query/normal intent; no defaults or exact physical-total claim",
+   "$defs": {
+     "pin": {
+       "type": "object",
+@@ -588,12 +610,12 @@
+         "target_atoms": {
+           "type": "integer",
+           "minimum": 2,
+-          "maximum": 64
++          "maximum": 33038
+         },
+         "max_atoms": {
+           "type": "integer",
+           "minimum": 2,
+-          "maximum": 64
++          "maximum": 18446744073709551615
+         }
+       },
+       "required": [
+@@ -605,7 +627,7 @@
+       "additionalProperties": false
+     }
+   },
+-  "$comment": "All actual work/caps/seeds/J/window/paths are Root explicit. Inactive scaffold/query vectors must be all zero; no default grants. New domain carries actual W/P after old CP, old J/RNG/history separately; no private wire offsets. JSON integers including RNG exceed2^53: preserve decimal integers, do not round through JavaScript Number. V2 requires Root minimum_envelope_members1168..33038 in active scaffold, zero in inactive phases. Select the smallest proper crossing ancestor meeting it; no fallback, cap widening or feasibility promise. 2334/32 are considerations only, not grants or defaults.",
++  "$comment": "Root supplies every actual path/pin/domain/seed/W/P/J/provider/window. max_atoms is caller uint64>=2, never a hard64 or fixed90; actual exact target>=2 must fit cap and selected proper envelope. 64-class tiles/64 neighborhoods remain separate bounds. Inactive scaffold/query blocks are explicitly zero. Initial predecessor is CLOSED382 profile4, not an E6 pointer; current input-domain and original1167 carving-anchor metadata pins are separate. Historical receipt binds inherited base, complete predecessor campaign and returned failure floors once, preserving five UNKNOWN null suffixes; global physical fields are floors, not exact totals. Descriptor/source-binding/expanded-key diagnostics are metadata, never extra J.",
+   "allOf": [
+     {
+       "if": {
+@@ -630,7 +652,7 @@
+           "expected_saved": {
+             "properties": {
+               "profile": {
+-                "const": 3
++                "const": 4
+               }
+             }
+           },
+@@ -676,12 +698,12 @@
+               "target_atoms": {
+                 "type": "integer",
+                 "minimum": 2,
+-                "maximum": 64
++                "maximum": 33038
+               },
+               "max_atoms": {
+                 "type": "integer",
+                 "minimum": 2,
+-                "maximum": 64
++                "maximum": 18446744073709551615
+               },
+               "max_neighborhoods": {
+                 "type": "integer",
+--- Science382-v6/client-schema.md
++++ Science383/client-schema.md
+@@ -1,176 +1,269 @@
+-V6 leaves request/token/host/native/schema/limits/accounting/control/oracle
+-contracts BYTEHELD. Only the published-success scaffold winner condition changes:
+-round/final fresh always; adopted winner fresh/strict-gain and matching both;
+-noadopt winner unavailable/work0 and round/final unchanged source. Failed-prefix
+-winner diagnostics do not imply adoption/publication. Root owns offline same-
+-paid-attempt revalidation with existing immutable actual qualifiers; no new
+-native/scoring run, helper, grant/refill/retry/reset is authorized by this packet.
+-
+-V5 changes only fixed derived workspace aliases: old-preserved maps to
+-old_preserved in observe/export names. Scientific file/protocol labels and
+-request/host/checker/schema/math/limits/accounting/controls remain held. Use v5
+-manifest/build pins. No new fields/grants or fixture execution/replay is supplied;
+-Root alone reviews/builds/runs the bounded fixture and later science.
+-
+-V4 has NO schema/request/token/host/checker change from V3. It substitutes
+-only the three proper public current-owned-language getters in native observers.
+-Their metric fields, actual member/currentness checks and all mathematical,
+-limits/accounting/qualifier/control gates remain. report.builder is provenance,
+-not a resident language alias. Public SDK/routing/addendum pins change; initial
+-Source-first/J fields remain held. New Source-first fact is metadata/hash/stat
+-only and adds no grant fields. Root alone reviews/builds/grants/runs; no author
+-execution, new window/seed/budget or preserved-attempt replay is authorized.
+-
+-V3 has no request/token/result change from V2. It adds only the proper public
+-resident-report definitions include to native transport at global scope before
+-the CLOSED transport include. Use the newly pinned v3 adapter/manifest/external
+-build recipe together; all minimum/seed/J/work/cap/window fields and actual
+-qualification/accounting gates remain. No author build/run/import/AST/probe or
+-failed-build raw inspection occurred.
+-
+-V2 delta: `scaffold.minimum_envelope_members` is REQUIRED, not defaulted.
+-Active scaffold validates old_count<minimum<full logical count (here1168..33038),
+-selecting the smallest proper crossing ancestor satisfying it, tie native ID.
+-No feasible ancestor means paid honest refusal with no smaller fallback or cap/
+-work widening. The value is explicitly0 in query/normal blocks. It follows
+-`discovery_bytes` in the12-field scaffold token block and is passed independently
+-to the checker; discovery/domain_selected echo it and the verified cover retains
+-actual selected membership and the minimum. Root2334/32 is consideration only.
+-V2 host/native/schema/manifest must be used together. Scientific result protocol
+-revision1 and all score/accounting/ownership/currentness/control gates stay held.
+-
+-# Finite Root intent and output contract
+-
+-The machine shape is request-schema.json. All fields are Root-authored actual
+-choices; no seed, domain, allowance, schedule, continuation, retry or window is
+-defaulted. Python assertions are required, so never optimize the host. Preserve
+-large decimal integers exactly (RNG5418093667408867956 exceeds2^53); do not round
+-through JavaScript Number or a floating JSON editor.
+-
+-Required top-level fields: authorized_by,scope,phase,root,
+-exclusive_science_reservation,native_builds_drained,global_native_jobs_max,
+-window_authorized_by,window_decision,window_start_utc,window_seconds,source_first,
+-source_first_supplement,original_manifest,adapter,compile_record,link_record,
+-parent,parent_payload,qualified_inherited_result,previous_stage,domain_metadata,
+-prior_physical_once,expected_saved,expected_trial_ceiling,expected_query_current,
++# Science383 finite Root intent and public observation contract
++
++This is an inert caller-bounded scaffold client, cloned from the reviewed
++CLOSED Science382 v6 host/checker/schema. Root alone supplies concrete grants,
++builds, imports, runs and scores. No native/scoring/helper execution, import,
++AST, build, probe or commit was performed by the author. Source-first is the
++C351 all-four fact: its body remains private and is never imported. The four
++reviewed process-control regions remain byte-identical to CLOSED382 v6.
++
++Every meaningful exact-cover, history/currentness, conditional-winner, strict
++adoption, ownership/provider retirement, independent whole qualification and
++two-fresh-normal-process gate is retained. This revision widens the explicit
++atom ceiling and adds public descriptor diagnostics; it grants no provider,
++WORK/P/J, seed, window, refill, retry or fallback. A valid small cover can qualify
++as partial progress, but Science383 engineering completion additionally requires
++an actual cover above64 atoms, an exact envelope enlarging the current2210
++input domain, full14966-pattern useful NNI and retained output.
++No fixed90 target, minimum2334, gain, elapsed time or global optimum is forced.
++
++## Required grant shape and exact pins
++
++request-schema.json is the complete machine shape. Required top-level fields:
++
++authorized_by,scope,phase,root,exclusive_science_reservation,native_builds_drained,
++global_native_jobs_max,window_authorized_by,window_decision,window_start_utc,
++window_seconds,source_first,original_manifest,adapter,compile_record,link_record,
++parent,parent_payload,qualified_predecessor,parent_handoff,parent_workflow,
++historical_accounting,current_input_domain_metadata,scaffold_anchor_metadata,
++previous_stage,expected_saved,expected_trial_ceiling,expected_query_current,
+ workspace,persistence,scaffold,query,intent,request,new_domain_authorized_by,
+ new_domain_decision,carry_spent_binding.
+ 
+-authorized_by/window_authorized_by/new_domain_authorized_by are Root;
+-scope is SCIENCE382_CONTRACTED_SCAFFOLD. phase is scaffold/query/normal_restore;
+-request.mode respectively0/1/2. Root selects a unique new output directory and
+-actual explicit open window, at most43200s, exclusive drained science reservation
+-and global native maximum1..4. No expired window is implicitly renewed.
+-new_domain_decision is explicit_scaffold_profile4 and carry_spent_binding is
+-actual_source_after_preservation; these declarations remain recorded as lineage
+-when inactive numerical fields are0 for a later query/restore.
+-
+-Pins have path/sha256 and optional positive bytes. source_first and
+-source_first_supplement are the EXACT pins.json metadata objects, verified by
+-hash only; their private bodies are not imported. original_manifest identifies
+-this packet's SOURCE-MANIFEST.sha256. Adapter/compile/link identify Root's actual
+-reviewed Release build in the existing build tree. SDK dependencies bind public
+-routing v2. No actual native binary or CP body is opened by authoring.
+-
+-Initial parent is the exact qualified CLOSED381 final.local pin in pins.json:
+-eabc5a69da95ab739ce0131507374663adafd7c89231eeb9fe9cd7eb85659dbc,
+-20260932B. Its PB identity is1716a1a4d960885edfead35fed3289eff3458046844b18ba710dc611574856bd,
+-6658149B; Root supplies the actual full parent_payload path/pin. The inherited
+-qualified result identity is in the small public domain metadata (source SHA
+-8d9a22c4e4e2e144c35b1c433ec8c2eab7f8c99ec7ab51946123c9adb5f3374f).
+-domain_metadata is the EXACT13242B pins.json Root-routed domain-only file pin.
+-The author never follows that result body's pointers. Initially previous_stage
+-is null. Later stages pin the actual qualified Science382 result and its exact
+-final CP/PB. No new phase is started by elapsed time or a preceding result alone.
+-
+-prior_physical_once is exactly W5293614126106/P1444869203233, already including
+-historical922P and prior same-paid-attempt reclassification. It joins once.
+-New campaign costs begin0 and add only actual new marginal owner W/P plus the
+-separate public PB-export P. Global spend never becomes saved owner W/P.
+-
+-expected_saved has twelve exact decimal fields:
++Root authorization and explicit-new-window decisions are mandatory. Scope is
++SCIENCE383_CONTRACTED_SCAFFOLD; phase scaffold/query/normal_restore corresponds
++to request.mode0/1/2. The output directory is new and unique. The maximum window
++is43200 seconds, with exclusive science reservation, drained competing builds
++and global native maximum1..4. There is no implicit renewal or numerical request.
++
++Pins have path/sha256 and optional positive bytes, except the schema fixes the
++Root-routed metadata objects and qualified-predecessor/workflow identities
++exactly, including their bytes. Source-first is the exact TWO-field metadata
++object for E8/all-four-source-first.json, SHA
++c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80.
++Only its hash is checked. There is no old Source382 supplement grant field or
++dependency for current authority. Original_manifest identifies this packet's
++SOURCE-MANIFEST.sha256; adapter/compile/link identify Root's actual reviewed
++native build. Python assertions must remain enabled. Decimal u64 values must
++remain Python/JSON integers, never rounded through JavaScript Number.
++
++parent_handoff is the exact public3191-byte Root metadata receipt, SHA
++d005ff4c52ababa148471d716415755838851a29c16d3d6f9569cd651ecb0b08.
++It pins the Root campaign qualification, full CLOSED382 workflow, actual final
++CP/PB, prior whole qualification and the two separate public domain metadata
++objects. The qualification's internal format is not guessed: qualified_predecessor
++is hash-bound to the handoff and historical receipt. Parent_workflow is the
++separate exact1289920-byte scientific result pin, SHA
++7ea585fed9dba9a0a294d6f74c2c413391b2de0b23a63c3199dbc2045e416da2.
++Only Root runtime opens that scientific result to bind its existing public
++expected/logical/history and complete campaign cost fields. Old nested E6 data
++or artifact pointers are not traversed.
++
++The initial parent CP identity is SHA
++60e143c32bad3802e8e5ffea554a16a20c6a2b8f373a3697c5309c8a35283742,
++20403996 bytes; PB identity is
++1716a1a4d960885edfead35fed3289eff3458046844b18ba710dc611574856bd,
++6658149 bytes. Root supplies the exact full parent/PB pins from the handoff.
++Initially previous_stage is null and the pinned CLOSED382 workflow is the
++predecessor. Later phases pin the actual qualified Science383 result and its
++exact final CP/PB. A later stage must retain identical initial qualification,
++workflow, handoff, historical-accounting and domain-metadata pin bindings.
++No additional scaffold/refork/retry follows an old result automatically.
++
++## Current input domain and original carving anchor are different
++
++current_input_domain_metadata is the public24958-byte current2210-member domain
++receipt, SHA3ab3920b879ffd8ee1f2dbc42d41900fb01a50aa80e13b564620029cddaf564f.
++scaffold_anchor_metadata is the separate13242-byte original1167-member metadata,
++SHA0ee5b461c461880bb6638c0bb57940c7c37268e5545ed8a2e6eda44eba85d639.
++The host binds restored mandatory current2210 membership to the former, and
++intent.old_members exactly to the latter. Neither historical node coordinate is
++treated as a current fold, PB, port or atom alias. The native client rediscovers
++the complete1167 key in the actual current named fold before selecting a larger
++proper envelope. Both public metadata objects declare no genuine extra protected
++clades; the old1167 and prior2210 convenience primary are not silently inherited
++as new required clades.
++
++Returned cover metadata keeps anchor-relative envelope-minus1167 members
++separate from actual envelope-minus-current2210 newly eligible members.
++Admitted/dropped members and current-input changed/enlarged flags are exact
++member-set observations. A changed envelope or unchanged five-word count does
++not prove new global whole choices. The available source/descriptor/expanded
++diagnostics are counters, so global_whole_choice_novelty remains UNKNOWN and
++global_whole_choice_novelty_observed false. No new observation framework or
++primitive replay is introduced to manufacture this claim.
++
++expected_saved has twelve exact fields in token order:
+ W_limit,P_limit,W_spent,P_spent,TOTAL,UA,RNG,J,profile,revision,query_ordinal,
+-closed_words. Root additionally supplies expected_trial_ceiling and
+-expected_query_current. Public native restore/policy/trials/query/language
+-inspection must match before the host allows numerical work. No private wire
+-offsets or domain.moves-as-J. Planning source is59863/2, owner
+-W1819814473885/P214370112777,2T limits,J48145248/cap50689280,
+-RNG5418093667408867956, profile3 and current7-word closed language. These are
+-metadata, not a numerical grant. Root supplies all actual later expected states.
+-
+-workspace has sixteen explicit positive fields in token order:
++closed_words. expected_trial_ceiling and expected_query_current are separate
++public-observation guards. Initial opaque planning facts are profile4,
++W1865771397385/P287522749075,2T limits,J126/cap8192,RNG380038201,
++model5/currentquery1/closed5 words,TOTAL59863/UA2. These facts are not a grant.
++The Root request must match both the pinned handoff and actual restored public
++state/policy/trials/query/language/PLAN/history before numerical work is allowed.
++
++Root chooses a new explicit profile4 domain/seed/J cap/window only for mode0.
++Fresh W_spent carries actual old owner W plus metered discovery; fresh P_spent
++carries actual old P after restore and the preserved old CP. Old owner limits
++remain unchanged. The old CP, J, RNG, query/refinement/prepared/continuation and
++retained-language history stay separately preserved. New cold history does not
++claim old coverage and grants no refill. Deterministic NNI needs no random draw.
++
++## Historical physical FLOORS and returned subtotals
++
++historical_accounting is the exact public1748-byte Root receipt, SHA
++c82ec14547b992199d74d488f8c9ccd750a85acdda46ccd7fd2076c5af826a2a.
++Its status is ROOT_PUBLIC_HISTORICAL_ACCOUNTING_FLOORS_WITH_FIVE_UNKNOWN_SUFFIXES.
++qualified_CLOSED382_predecessor equals the qualification pin above. Its
++financial_receipt_pin_BODY_OFF_AUTHOR is hash-bound at runtime only; the host
++does not traverse/import that financial source's body or invent ledger entries.
++
++The receipt keeps THREE independent returned components:
++
++| Root receipt field | W | P |
++| --- | ---: | ---: |
++| inherited_before_C350 | 5293614126106 | 1444869203233 |
++| complete_C350_host_workflow_subtotals | 45956923500 | 117758073008 |
++| returned_C350_failure_prefix_subtotals | 704995 | 45223052829 |
++
++Their sum is inherited_physical_floors W5339571754601/P1607850329070.
++The base is inherited history, not asserted to be entirely complete-host work.
++OLD historicalP922 is already included once; it is never added again. The same
++paid scaffold6 attempt was reclassified through the complete workflow once.
++The receipt declares five failed prefixes, five UNKNOWN suffixes with magnitude
++null, prefixes_counted_once true, no native replay for observer repair and
++exact_global_totals_available false. The complete predecessor component must
++match the pinned scientific workflow's campaign_new_physical_W/P.
++
++New qualified results retain inherited_base_physical,
++complete_predecessor_campaign, returned_failure_prefix_subtotals and
++complete_current_campaign separately. campaign_new_physical_W/P contain only
++fully returned new qualified native invocations. Global numbers are named
++all_native_physical_W_floor/P_floor and all_native_physical_totals_exact isfalse.
++unknown_suffixes_present remainstrue with inherited count5/magnitudeNone. These
++floors never become installed owner W/P or an exact financial total.
++
++Each failure preserves actual returned owner maxima, restore.extra_P floor,
++discovery/workspace/query returned W floors and actual external PB-export P
++once. Complete returned invocations and current unqualified prefix floors are
++reported separately; completed invocations are excluded from the unqualified
++prefix map so a consolidator cannot add them twice. New unknown-cost flags are
++reported separately from the inherited five. Missing/killed/crashed/deadline/
++cleanup-generated/unreturned costs stay UNKNOWN, never zero or an estimate.
++A fully returned native0 followed by an observer refusal can remain locally
++known, but it cannot erase inherited unknown suffixes. Root consolidates any
++new failure externally once; the host adds no replay/refill/ledger framework.
++
++## Explicit finite geometry and token protocol
++
++workspace has sixteen explicit positive fields:
+ main_cap,aggregate,workers,controller,seed,working,score,merge,output,max_nodes,
+ max_edges,search_nodes,search_leaves,node_work,active_sites,tile_sites.
+-workers1..4, aggregate<=48GiB, full fixed-node/edge/name extents and all14966
+-classes are retained. tile_sites1..64; no arbitrary pattern subset. Each staged
+-role/provider/old-new overlap must fit the actual Root caps; this is no fit claim.
+-
+-persistence has six positive explicit fields:
++Workers1..4, aggregate<=48GiB, full33039-name fixed-tree extents and14966 classes
++remain. Tile width1..64 is a pattern bound independent of atom count. Every
++old/new overlap and staged provider must fit actual Root caps; no fit is promised.
++
++persistence has six positive fields:
+ cp_work,cp_bytes,cp_record,export_work,export_bytes,export_record.
+-Each work<=600000000000, each record<=total bytes<=1GiB. Public local CP pays
+-fresh source/reload under owner P. Public owned-fold PB export then pays another
+-fresh source/reload; its actual work is external physical P, separately charged.
+-Neither export nor external audit/Sankoff is silently included as another owner
+-W/J debit. Root reserves these costs and actual provider overlap. Archives remain
+-ordinary public checkpoint/restore artifacts, not resumable numerical planes.
++Each work<=600000000000, record<=bytes<=1GiB. Ordinary local CP pays fresh native
++source/reload under owner P. Same-owned-fold public PB export then pays another
++fresh source/reload as external physical P. Every returned export prefix is
++charged even if later publication/qualification fails. Independent audit/Sankoff
++process measurements remain separate from owner W/J, never silently free.
+ 
+ scaffold has twelve explicit fields:
+-pilot_work,discovery_work,discovery_bytes,minimum_envelope_members,target_atoms,max_atoms,max_neighborhoods,
+-max_candidates,retain,new_seed,max_loci,new_J_cap. For mode0, pilot is positive,
+-<=600000000000 and within actual remaining owner W. discovery_work is its finite
+-subceiling, discovery_bytes a positive provider cap. Actual discovery W is carried
+-into fresh W_spent and subtracted from the native operation ceiling. It cannot
+-obtain a second pilot allowance. target_atoms2..64<=max_atoms64;
+-neighborhoods1..64,candidates1..1000000,retain1..8,max_loci1..16. Root explicitly
+-declares new acquisition seed and J cap>=candidate ceiling; deterministic NNI
+-does not draw RNG. The fresh profile/J/history is new and never old coverage.
+-All scaffold fields are explicitly0 in query/normal modes; no new experiment.
+-
+-intent contains the complete sorted unique1167 old_members, required_nodes:[],
+-target_atoms,max_atoms matching the numerical scaffold fields when active.
+-The key is copied from the exact routed domain-only metadata, not an assumed
+-node ID. The native actual current fold must contain it uniquely. The selected
+-smallest proper crossing ancestor meeting minimum_envelope_members, deterministic split cutset, exact complete
+-atom members, outside members, envelope PRIMARY/mandatory PLAN and absence of
+-old1167 as intact atom/required/PLAN are independently rechecked. No crossing
+-cover means refusal; an atom-cap shortfall is not silently repaired by a new cap.
+-
+-query has work,prefixes,sources,options,derivations,witnesses, positive under the
+-existing public ceilings only in mode1; all are explicitly0 otherwise. Query
+-requires the actual current model to lack a current closed result and a finite
+-separate Root request. The inherited current7-word DFS is never repeated.
+-Query actual materialization/rebase/compile/verification/retirement are observed,
+-and only strict fresh whole TOTAL gain may adopt. No score gain is required.
+-
+-Native decimal token order is382,mode; twelve expected fields above; sixteen
+-workspace fields; six persistence fields; twelve scaffold fields; six query
+-fields; old-member count1167 and all sorted logical ranks. Every integer and
+-trailing-token refusal is explicit. There is no executable token sample or seed.
+-
+-Every checkpoint boundary is gated on actual public local-CP and exported-PB
+-fresh native Fitch receipts, original MAT/ref/full-name/all-mask equality AND
+-SEPARATELY EXECUTED complete four-state Sankoff. Full29903-site vectors and
+-actual14966 weighted mapping are retained. Native Fitch stays Fitch; neither it
+-nor a parser substitutes for four-state execution. Final output/provider/process
+-drain and actual two-process fresh normal restores remain required, with real
+-restore2-from-restore1 archive/P chaining. Owned/source retirement follows public
+-provider leases; failures preserve old state and all actual returned costs.
+-
+-Qualified phase status records honest partial/resource/no-winner results. The
+-engineering outcome additionally needs actual full-pattern positive scaffold
+-NNI candidates, usable distinct retained alternatives, coherent current query,
+-owned output/retirement/refresh and two actual qualified normal restores. It
+-forces no retain count4, gain, timing, global plateau or59699. Only the declared
+-fixed scaffold neighborhood can claim plateau.
+-The conservative complete NNI candidate lower bound is
+-max(0,candidates-1-neighborhoods-accepted); it never subtracts from actual charged
+-J. A particular retained topology crossing old1167 is not inferred from counts.
+-Coherent materialization evidence uses actual complete emissions/scores and
+-witness verification. Refresh is reported from actual rebase/compile work and
+-required when adoption occurs, without forcing gain to manufacture refresh.
+-
+-Failure W/P maxima and returned restore.extra_P are paid lower bounds once.
+-Ordinary native0 plus complete terminal accounting may be known after a later
+-observer failure; killed/crashed/deadline/unreturned/cleanup-generated prefixes
+-remain UNKNOWN independently of signal presence. Unknown suffix magnitude is
+-absent/None, never0/estimated/new allowance. No automatic refill/refork/retry.
++pilot_work,discovery_work,discovery_bytes,minimum_envelope_members,target_atoms,
++max_atoms,max_neighborhoods,max_candidates,retain,new_seed,max_loci,new_J_cap.
++In mode0, pilot is positive, at most600000000000 and within actual remaining
++owner W; discovery_work is a positive subceiling and discovery_bytes a positive
++provider cap. Metered discovery debits fresh carried W and reduces the same
++pilot ceiling; it gets no second operation allowance. min envelope is
++1168..33038, chosen explicitly. Native discovery selects the smallest proper
++crossing ancestor meeting it, tie native ID, then removes the old1167 atom/
++mixed-boundary path and refines largest-first with stable native-ID ties.
++
++target_atoms is an explicit finite exact value>=2. It must fit the actual
++selected complete envelope and the explicit caller max_atoms. max_atoms is a
++u64 ceiling>=2;64 is only the public API default, never a representation limit.
++There is no replacement fixed90 limit or automatic target/cap fallback.
++Actual target<=33038 follows this dataset's proper envelope, not a general
++scaffold representation ceiling. Checked2*A-1/A*C/provider/WORK/J extents still
++apply. A target too small to expose the old boundary or too large for its exact
++envelope refuses honestly, without silently carving a smaller domain or cap.
++
++The separate limits remain neighborhoods1..64, complete objectives1..1000000,
++retain1..8 and max_loci1..16. New seed/J cap are explicit; J cap bounds the actual
++requested complete objectives, not descriptor or expanded-key metadata.
++All twelve scaffold fields are explicitly0 for query/normal modes. Intent has
++the complete sorted original1167 old_members, required_nodes:[], and explicit
++target_atoms/max_atoms matching the active numerical request. No defaults run.
++
++Query has work,prefixes,sources,options,derivations,witnesses, positive only in
++mode1 under the held public limits; all six are explicitly0 otherwise. The
++current inherited five-word closed DFS is not repeated. New model/bank language
++may receive one separate bounded Root query only after the actual enlarged
++domain is observed and native query state is noncurrent. This is expanded-domain
++current qualification; it receives no inferred new global whole-choice
++exploration credit. Actual complete emission/whole or
++seed score/witness verification establish materialization. Rebase/compile and
++retired ports/contexts are reported literally; refresh is required only when
++actual strict adoption occurs, never manufactured by forcing gain.
++
++The decimal token order is383,mode; expected12; workspace16; persistence6;
++scaffold12; query6; old-member count1167 and its sorted real global ranks.
++Every field, integer bound and trailing-token refusal is explicit. There is no
++executable sample request, hidden seed, time, budget or schedule.
++
++## Numerical, retention and independent qualification gates
++
++The checker independently reconstructs actual source-tree membership and exact
++disjoint atoms covering the proper envelope. At least two atoms remain inside
++the original1167 and at least one outside; old1167 is neither intact atom nor
++required/mandatory PLAN. Every global rank remains biological identity.
++All14966 weighted patterns and all frozen-subtree conditional states/internal
++baselines remain in scope. Names use zero-based unsigned-byte lexical order,
++shorter prefix first; local atom IDs never impersonate biological ranks.
++
++New public source_bindings,descriptor_candidates,descriptor_duplicates and
++expanded_keys are retained as nonnegative metadata. Exact descriptor duplicates
++cannot exceed descriptor candidates. No additional relationship for source
++bindings/expanded keys is invented: expanded keys may include completed staging
++that was not published, and retained counts usable exposed structures. These
++metadata are NEVER added to candidates or J, or used alone as completion proof.
++All actual complete numerical objectives, including identity/rechecks, debit J
++once. The conservative NNI lower bound remains
++max(0,candidates-1-neighborhoods-accepted), solely as evidence that useful complete
++NNI occurred; it never subtracts from charged J.
++
++Round/final are fresh positive-work whole receipts on successful publication.
++The optional winner rule from v6 remains: adopted winner is fresh/strict-gain
++and agrees with round/final; noadopt winner is unavailable/work0 and round/final
++match unchanged source. Failed-prefix winner diagnostics do not imply adoption.
++No forced gain, bank expansion, timing or global/unrestricted SPR plateau exists.
++
++Every gain/final CP is gated by fresh native Fitch plus actual original-MAT/
++reference/full-name/all-mask audit AND a SEPARATELY EXECUTED complete four-state
++Sankoff verifier. Full29903-site inside4/reference vectors and actual14966-class
++mapping/weights remain retained. Native Fitch stays Fitch; a parser or native
++score is never substituted for the separate four-state execution. Actual PB
++structure is canonicalized independently for nonadoption, without assuming PB
++node IDs or serialization hashes are current native coordinates.
++
++Two actual fresh final normal processes remain required, process2 reading
++process1's actual new CP/P. Public expected state, original observations,
++acquisition/refinement/prepared/terminal/continuation histories, J/RNG, retained
++PLAN/member/context/partition/language counts and query currentness remain
++literal. New additive public port active-word/nesting semantics remain exact
++across Science383 normals. Family/compiled revision getter values are emitted
++as actual observations; their numbers are not assumed equal across processes
++or equated with the global model revision. The CLOSED382 migration compares every
++held old logical field exactly and permits only those additive diagnostic fields;
++it does not weaken earlier semantic or currentness assertions. No numerical
++descriptor/response/atom cursor persists as checkpoint authority.
++
++Failure/control/drain behavior is held: bounded Linux subreaper/TERM-HUP-INT,
++fork, cleanup and main regions are byte-identical. First signals during cleanup
++are recorded and propagated after bounded reaping and preservation. No source/
++provider lifetime or process authority framework is added. Only closed owned
++carrier/language/history persists. Root alone chooses qualification, new windows
++and later campaign credit.
+--- Science382-v6/authored-command-recipe.md
++++ Science383/authored-command-recipe.md
+@@ -1,41 +1,39 @@
+-V2 transport strategy additionally requires Root's explicit minimum envelope
+-member count before rendering this public command. Select the smallest proper
+-current crossing ancestor meeting that bound; no smaller fallback or root is
+-admitted. The public command SPEC itself is unchanged: use the actual validated
+-envelope node.2334/32 remain considerations, not executable defaults or grants.
+-
+ # Public authored scaffold recipe — inert
+ 
+-Root restores the actual qualified owner, preserves old CP/history and finishes
+-a named owning carrier. Validate new native coordinates from the complete old
+-member key; historical53627 and PB/preorder aliases have no authority. Root
+-declares the crossing envelope/cover/compatible PRIMARY/genuine protections,
+-fresh seed/J and2T ceilings with carried actual W/P spent. This is no grant.
++Root restores its exact qualified owner, preserves an old checkpoint and history,
++then finishes a named owning current carrier. Discover the complete old1167 key
++and the smallest proper crossing ancestor meeting Root's explicit minimum.
++Resolve every atom and envelope to the actual current source-fold node IDs.
++PB IDs, preorders, atom indexes and biological ranks are not source aliases.
+ 
+ ```text
+ rs_local_domain_scaffold(NAME,SOURCE,"ROOT_SPEC",PRIMARY,ROOT_SEED,ROOT_LOCI,
+                          W_LIMIT,P_LIMIT,ACTUAL_CARRIED_W,ACTUAL_CARRIED_P)
+ ```
+ 
+-ROOT_SPEC has exactly nine semicolon-separated ASCII fields, once each, with
+-explicit unsigned decimal Root limits and actual current native node IDs:
++ROOT_SPEC has exactly nine semicolon-separated ASCII fields, each once, with
++explicit unsigned decimal limits and actual current native source coordinates:
+ 
+ ```text
+ envelope=NODE;atoms=NODE,NODE;required=;plan=M:NODE;atomcap=ROOT_CAP;neighborhoods=ROOT_N;candidates=ROOT_C;retain=ROOT_RETAIN;work=ROOT_WORK
+ ```
+ 
+-Atoms2..64 exactly cover the proper envelope as complete disjoint source clades.
+-The envelope is mandatory PLAN and compatible explicit PRIMARY. Old1167 is
+-multiple atoms, never intact atom/required clade. Genuine required is explicitly
+-empty in this strategy. No inherited convenience constraint or pruning is added.
+-Deterministic NNI makes no seed draw; fresh seed still belongs to Root's declared
+-new acquisition history. Numeric defaults shown by SDK types are overwritten.
++The exact atom list has at least two entries, fits Root's explicit uint64 atomcap,
++and exactly covers the proper envelope with disjoint complete clades. There is
++no hard64 geometry ceiling or fallback to a smaller cover. Tile64 and maximum64
++neighborhoods remain separate limits. Root's2334/90 planning case grants
++nothing. The old1167 key is split into multiple atoms and is neither an intact
++atom nor required clade. Mandatory envelope PLAN and compatible PRIMARY bind
++the same actual source; genuine required is explicitly empty in this strategy.
+ 
+-No concrete values, executable intent, automatic follow-on query or retry exists
+-here. Keep old CP, provider leases, responses and every actual W/P/J/copy/failed
+-prefix. Only successful replacement expires old owner. Query the changed language
+-only under a separate finite Root request; never repeat a current closed query.
+-Owned materialization/refresh/output/retirement, CP/reload, fresh original mask/
+-name/reference audit, separately EXECUTED four-state and two actual fresh normal
+-restores remain required. Unexecuted surfaces stay unclaimed. No forced gain,
+-retained-count/timing target, optimum or59699.
++Root declares every fresh-domain seed/J/window/provider/operation bound and
++carries actual old W/P spent without refilling either2T ceiling. Deterministic
++NNI makes no seed draw, but a new acquisition seed still requires declaration.
++Actual complete objectives debit J once; source_bindings, descriptor_candidates,
++descriptor_duplicates and expanded_keys remain metadata, not extra trials.
++
++No concrete grant, executable request, automatic query, retry or run is present.
++Retain old CP, source/provider leases, every paid returned cost and UNKNOWN
++suffix. Query only a changed noncurrent language under a separate finite grant.
++Retain whole CP/Fitch, original masks/names/reference, separately EXECUTED four
++state and two actual fresh normal-restore qualification. Root alone executes.
+--- Science382-v6/proposed-CMake.cmake
++++ Science383/proposed-CMake.cmake
+@@ -1,10 +1,10 @@
+ # INERT proposal. Root alone uses the existing build tree/global<=4 budget.
+ # No canonical file or new build tree is created by this packet.
+-if(NOT TARGET science382_adapter)
+-  add_executable(science382_adapter EXCLUDE_FROM_ALL
+-    /home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/adapter382.cpp)
+-  target_link_libraries(science382_adapter PRIVATE ogi_larch3)
++if(NOT TARGET science383_adapter)
++  add_executable(science383_adapter EXCLUDE_FROM_ALL
++    /home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-Science383/adapter383.cpp)
++  target_link_libraries(science383_adapter PRIVATE ogi_larch3)
+   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+-    target_compile_options(science382_adapter PRIVATE -nostdinc++)
++    target_compile_options(science383_adapter PRIVATE -nostdinc++)
+   endif()
+ endif()
+--- Science382-v6/README.md
++++ Science383/README.md
+@@ -1,183 +1,123 @@
+-V6 checker-only public scaffold-receipt correction; V5 stays immutable under
+-manifest1da51e738ba22ea7b4e70c4430ecdd1fcf7fef4424f0762206dff74d748afaa0.
+-Inside successful publication only, round/final remain fresh positive-work
+-whole receipts. Adoption additionally requires a fresh positive-work winner,
+-strict whole-TOTAL gain, and round/final TOTAL/UA matching that winner.
+-Without adoption, winner is its default unavailable report (completedfalse,
+-work0), and round/final equal the unchanged source. Failed prefixes may retain
+-a diagnostic winner after withdrawn adoption; no equivalence is imposed there.
+-The public RS-SCAFFOLD-REPORTS.md contract is pinned. Native adapter/transport,
+-host/schema/caps/accounting/controls/CP-Fitch/original-mask+executed-four-state
+-closure are BYTEHELD. Existing emitted winner row remains diagnostic when
+-unavailable; it is not forced into fresh winner authority. No native/scoring
+-rerun, grant, retry/refill/new winner or failure-cost reset is supplied.
+-Root alone may offline-revalidate its SAME already-complete paid attempt using
+-this checker and immutable existing qualifiers. No offline helper was authored
+-or run; no current raw/failure/data/CP/ELF/Source-private/peer body was read.
+-V5-TO-V6.diff is exact; earlier notes below remain provenance.
++# Science383 Original — inert caller-bounded scaffold client
+ 
+-V5 local workspace-alias repair; V4 is immutable under manifest
+-afd9c142fd402236562a05258047e421996220074dd589cdfd4c37952663b9cd.
+-A fixed-label mapping changes only derived workspace suffix old-preserved to
+-old_preserved for observe/export aliases. Files old-preserved.local/.pb, all
+-scientific event/ready/allow labels and existing public-state label conversion
+-are unchanged. Other fixed identifiers are valid and below63bytes. This is a
+-local mapping, not a naming framework. Adapter/host/checker/schema/controls/
+-math/limits/accounting/qualifier/oracles are byteheld. No failure/raw/data/CP/ELF/
+-Source-private/peer body was read; no author build/import/AST/probe/test/run/
+-score/commit/canonical edit or new grant occurred. Root owns clean review,
+-compilation, bounded fixture and any later science grant. V4-TO-V5.diff is exact.
+-Earlier notes below are inherited provenance.
++This external packet supplies no execution, budget, seed, trial ceiling,
++provider allowance, window, retry or refill. Root alone reviews, installs,
++builds, imports, executes, qualifies and commits. Seven campaigns are complete;
++this is the eighth independent acquisition. Source8 private exposure is NONE.
++The all-four Source-first gate was hashed only; its body was not inspected.
+ 
+-V4 narrow owned-domain language observer repair. V3 remains immutable under
+-manifest4192767820f941108320bbd88f83bda349eb0ae62a7515c40a1f7ac072cbc1f0.
+-Exactly THREE existing calls now use the current local-domain handle through
+-public `inspect_rs_local_domain_language` (two aggregate observations) and
+-`inspect_rs_local_domain_language_port` (one current-port observation).
+-`report.builder` is source provenance, not a resident alias for owned language.
+-The public addendum defines these const value getters: no allocation, debit,
+-state/RNG/archive change; failures preserve output and validate handle/currentness.
+-Existing observed metrics, emitted fields, exact members and gates remain held.
++The client extends the frozen Science382 V6 operational route. The Root request
++selects an explicit minimum proper-envelope size, exact target atom count and
++caller atom ceiling. The ceiling is uint64 and at least two; 64 is the SDK
++default, not a geometry limit. Actual cover storage is checked and budgeted for
++the requested target, never a guessed fixed90 limit or an allocation sized by
++an arbitrary huge ceiling. Class tiles and neighborhood counts still have their
++separate64 limits. No unsuitable domain falls back to a smaller envelope,
++smaller cover, root envelope, new seed or expanded allowance.
+ 
+-Schema, host, checker, search/limits/accounting/qualifier/oracle/control bytes
+-are identical to V3. Public workspace SDK/routing v3 and the addendum are pinned.
+-Initial Source-first and J supplement fields remain unchanged; the new owned-
+-language supplement is fact/hash/stat only, never body, with no new grant field
+-or evidence framework. V3-TO-V4.diff is the exact inherited delta. Root reports
+-prior attempts preserved; this revision reclassifies or resets none of them and
+-supplies no execution authority. No failure/raw/data/CP/ELF/Source-private/peer
+-body was read; no author build/run/import/AST/probe/test/score/commit or canonical
+-edit occurred. Root must clean-review and choose any later finite grant.
+-The following earlier strategy/include notes are inherited provenance.
++Root's2334-member/90-atom planning case is not a default or a feasibility claim.
++The native client discovers the complete old1167 member key in the actual
++current named source fold, chooses the smallest proper crossing ancestor that
++meets the explicit minimum, and refines its children deterministically. It
++splits every mixed old/outside or intact-old atom first, then the largest
++splittable atom with native-ID tie breaking until the exact target is reached.
++Every atom is a disjoint complete subtree and their exact members cover the
++entire envelope. The old1167 key is neither an intact atom nor a required clade.
++The envelope is mandatory PLAN and compatible PRIMARY; genuine protection is
++explicitly empty in this strategy. The checker reconstructs these facts from
++the actual source tree independently. Missing cover, cap or discovery WORK is
++a paid refusal, not a smaller experiment.
+ 
+-V3 narrow public include repair. V2 remains immutable under manifest
+-037c110cb31f926de2dfca7f662d04df758531f89487995a27f09d5e529a5b7c.
+-The sole executable delta is `#include <ogi_phylo/larch3_rs_refinement.hpp>`
+-at global scope before the CLOSED transport include in transport382.hpp.
+-That public SDK header defines the resident prepared and continuation report
+-types instantiated by the existing snapshot observer. Root's public Release
+-compiler diagnostic identified incomplete forward declarations; the preserved
+-failed-build/raw/Source directory was not opened. Root reported failure before
+-ELF/runtime and no native science attempt. This text confirms the reported
+-include cause, not successful compilation or any scientific execution.
++All node coordinates come from the current public fixed source fold. PB IDs,
++preorders, port ordinals and local atom indexes are not native-node aliases or
++biological identity. Biological ranks use complete names in zero-based
++unsigned-byte lexical order, shorter prefix first. Public current language and
++port observations are rebound after installation, adoption, query and restore.
++The exact old key and all actual CP/payload/qualification pins remain explicit
++Root runtime bindings; opaque planning facts do not authorize data inspection.
++The restored CLOSED382 current primary has2210 members. Its current input
++metadata and the ORIGINAL1167 carving-anchor metadata are separate pinned
++objects. The2210 key never replaces the1167 anchor or becomes a new genuine
++protection. Both historical node coordinates are rediscovered from exact
++members in the actual current fold.
++The report separates envelope-minus-original1167 members from newly eligible
++members outside the restored2210 domain, and records exact admitted/dropped
++members. Neither changed membership nor the same five-word count proves new
++global whole choices. Whole-choice novelty stays UNKNOWN: the available
++descriptor diagnostics are counters, not complete prior/new global word keys.
+ 
+-Adapter, host, checker and request schema are byte-identical to V2. All four
+-reviewed controls, minimum envelope strategy, search, qualifier/oracle,
+-accounting and finite Root intent stay held. V2-TO-V3.diff records the exact
+-inherited delta. No production/canonical edit, import/AST/configure/preprocess,
+-probe/build/test/native/score/control/helper execution or commit was performed
+-by the author. No grant, reset/refill, cap, seed or window is supplied.
+-The following V2 strategy notes remain authoritative.
++One synchronous public scaffold operation builds frozen-subtree response vectors
++with all four costs and internal baselines for all14966 weighted patterns. NNI
++evaluates one coherent skeleton. Exact compact descriptors establish distinct
++retention before selected keys are expanded into complete biological keys.
++The new source_bindings, descriptor_candidates, descriptor_duplicates and
++expanded_keys fields are actual metadata observations. They are not extra
++complete objectives or J debits. Expanded keys can include completed staging
++work not published in the usable retained bank. Full actual WORK, copies,
++response payload, provider overlap/peaks and failed prefixes remain authoritative.
+ 
+-V2 narrow transport/strategy revision; V1 remains immutable under manifest
+-387f66f7485c4ce9e3f08a5759bb57ac6389ed230f9d5f4600266342a70b12e4.
+-Root must explicitly choose `scaffold.minimum_envelope_members`1168..33038.
+-The smallest proper current crossing ancestor satisfying that actual member
+-count is selected, ties native ID. No ancestor meeting it means paid refusal;
+-there is no fallback to a smaller envelope, the full root, widened atom/discovery
+-cap or another budget. Root's consideration2334 with32atoms is no default, grant
+-or feasibility promise. The bound is0 in inactive query/normal token blocks.
+-It is emitted in discovery/selection and independently checked from actual tree
+-members. Existing target-atom failure is mirrored by the checker when forced
+-boundary splits exceed the target or the exact target is unavailable.
++The conservative completed nonidentity lower bound remains
++max(0,candidates-1-neighborhoods-accepted); it is not a count of particular
++crossing retained trees. All actual objective candidates, including identities
++and rechecks, still charge J once. The numerical result states actual attempted
++and completed scope. Plateau applies only to the declared frozen-scaffold NNI
++neighborhood. No gain, accepted count, retained-count target, time fit, global
++optimum or59699 is forced.
+ 
+-Native/host token scaffold block now has12 fields with the new minimum after
+-discovery_bytes. Root must bind the v2 adapter/host/manifest together. Scientific
+-result protocol revision1 remains held. All old key/cover/protection/search/query/
+-qualifier/accounting gates remain; the four reviewed controls are byte-identical.
+-V1-TO-V2.diff records the exact inherited delta. Author used only own frozen v1
+-and ordinary text/JSON/hash/byte work; no project/native execution or new grant.
++The old checkpoint and owning source remain intact before staged replacement.
++Old and fresh backing/provider leases overlap explicitly; only successful
++installation expires the old owner. The fresh new domain carries actual saved
++W/P spent under unchanged2T ceilings. Prior J, RNG, policy, query, pruning and
++history remain separately pinned old history, never new search authority.
++Root explicitly supplies any fresh seed/J cap and every finite operation and
++provider bound. No from-fold/refork/refill or automatic continuation occurs.
+ 
+-# Science382 Original — inert contracted-scaffold client
++A changed coherent language may be queried only under a separate finite Root
++request. A current already-closed language is not searched again.
++The query follows actual current-input domain enlargement and is labeled
++expanded-domain current qualification, with no inferred new whole-choice
++exploration credit. Materialization,
++strict whole-TOTAL adoption and actual refresh/repartition retain the existing
++gates and costs. The Science382 V6 winner rule remains: published round/final
++whole receipts are fresh and positive-work; winner is required only for strict
++adoption. Without adoption, winner is unavailable and round/final match source.
++Diagnostic winners on failed prefixes do not establish adopted publication.
+ 
+-This packet grants no execution, budget, seed, J ceiling, window, retry or
+-refill. Root alone reviews, builds, imports, runs, scores and commits. Source7
+-private exposure is NONE. The Source-first gate was hash/stat only, never body.
+-No production/canonical file or existing checkpoint is edited.
++Each old-preserved/gain/final local CP and public owned-fold PB export requires
++fresh native source/reload Fitch, original MAT/reference/name/all987965217-mask
++identity, and a SEPARATELY EXECUTED complete four-state verifier. All29903-site
++inside4/reference vectors and actual14966-class mappings/weights remain. Fitch
++does not stand in for the separate method. Two real fresh normal processes
++chain actual CP/P and repeat complete qualification while preserving carrier,
++language, domain, J/RNG/history and current query state. Export verification
++WORK is separately paid physical P. Every source/output/owner and provider is
++retired and every native/checker descendant drained.
+ 
+-Root's finite intent selects an explicit new scaffold profile4. The previous CP,
+-J/RNG/query/history and physical spend remain separately pinned. Old pruning,
+-exclusions, search coverage and closed query are never new search authority.
+-Actual old W/P already spent carry into the new allowances with2T ceilings held;
+-the180185526115W remainder and possible100B pilot are planning facts, not grants.
+-The deterministic numerical NNI needs no draw; any fresh acquisition seed/J cap
+-is still explicitly Root-declared.
++Root-routed inherited W5339571754601/P1607850329070 are physical floors, not
++exact totals. They include returned failed prefixes and five UNKNOWN suffixes
++externally once. A pinned Root historical receipt binds the qualified predecessor,
++inherited-before-C350 base, complete-C350 host-workflow subtotals and returned
++C350 failure-prefix floors separately, with the existing financial receipt pin.
++The inherited base already includes OLD922P once; it is not asserted to be
++entirely complete-host history. New campaign marginal returned costs remain
++separate. Unknown suffix magnitude
++stays null/UNKNOWN: no estimate, free zero, reset or automatic retry. A completed
++native0 followed by an observer failure can have known returned costs only
++under the retained terminal-accounting proof; killed/crashed/deadline/partial
++unreturned work stays UNKNOWN even without a host signal.
+ 
+-Native code restores the exact qualified CP, preserves an old CP before owner
+-replacement and finishes its carrier into a named owning fold. Coordinates come
+-from this actual current fixed fold. The complete1167 member key is found
+-uniquely; historical node53627, PB/preorder/port/atom indexes are not aliases.
+-It selects the smallest proper ancestor with old1167 plus outside members and
+-actual member count at least the explicit Root minimum, ties by native ID. Its children are refined first across every mixed atom or intact
+-old1167 atom, then largest splittable atom/tie ID toward Root's target (suggested
+-32; supported2..64). Missing proper cover or exhausted atom/discovery cap is an
+-honest refusal. Atoms exactly cover the envelope as disjoint complete clades.
+-Old1167 is split into multiple atoms, neither intact atom nor required clade.
+-Envelope is mandatory PLAN and compatible PRIMARY. Genuine protections are
+-explicitly empty in this strategy; any actual constraints need a reviewed intent.
+-The checker independently reconstructs actual clades, cover and boundary change.
++Four reviewed host-control regions remain literal bytes from Science382 V6:
++signal/drain/preservation helpers, native fork admission, native cleanup, and
++main. Bounded TERM/HUP/INT propagation, subreaper/separate-session descendant
++cleanup and preservation precede propagation. No scheduler or new authority
++framework was introduced. Root chooses bounded independent controls and all
++global<=4-job/drained scientific reservations.
+ 
+-One integrated public workspace operation prepares exact frozen-subtree
+-responses including internal baselines, all14966 weighted patterns and one
+-reference-UA closure. Every NNI candidate is one coherent skeleton. Atom indexes
+-never replace biological ranks. No duplicate primitive search collects evidence.
+-Retained topology-distinct expanded alternatives include neutral structures and
+-strict best under Root's cap (about4 is intent, not forced result). Complete
+-objective counters include identity/rechecks; positive numerical search and
+-usable distinct alternatives support the engineering claim, not status/identity.
+-The conservative nonidentity completion lower bound is
+-max(0,candidates-1-attempted_neighborhoods-accepted_steps). It is labeled as a
+-lower bound; all actual candidates still charge J once. No particular retained
+-tree is claimed to cross old1167 merely from retained counts.
+-
+-Metered discovery shares the finite pilot: actual discovery W enters carried
+-initial spent W and narrows the native operation cap. Aggregate workspace debit
+-includes source inventory, PLAN/publication and native work once; diagnostic
+-subsets are not added again. Provider leases, old/new overlap, peaks, copies and
+-failed prefixes remain visible. Only successful staged installation expires the
+-old handle. Failure preserves old owner while fresh attempted costs remain paid.
+-Whole winner/round/final verification and strict TOTAL gain alone permit carrier
+-adoption; UA stays separate. No biological gain, retained-count target, timing,
+-global optimum or59699 is forced. Plateau is only the declared frozen scaffold
+-NNI neighborhood; resource/partial stops never imply full completion.
+-
+-Root may separately grant a coherent query on the new changed language. Actual
+-materialization/transfer/identity/rebase/compile/inventory/verification/retirement
+-costs remain. The old current7-word closed query is never repeated. A query that
+-becomes current cannot be automatically repeated. Owned retention/output,
+-refresh/repartition, source retirement and ordinary CP/reload use public APIs.
+-
+-Profile4/J/history are observed via public checkpoint/restore and typed
+-policy/domain/trial/query/refinement inspections. No private wire offset is used.
+-`inspect_trials` returns acquisition/refinement components, checked J and ceiling
+-without allocation/debit/new archive state. Scaffold/prepared candidates are
+-already in acquisition_trials and are not added twice; domain.moves is not J.
+-Root routed reviewed/Release/local Source-first supplement by hash/stat only;
+-its private body remained closed. Public SDK dependencies bind routing v2.
+-
+-Every old-preserved/gain/final CP needs fresh native Fitch source/reload plus
+-original MAT/reference/name/all-mask audit AND SEPARATELY EXECUTED complete
+-four-state Sankoff. CLOSED qualification keeps all29903 inside4/reference site
+-vectors and actual14966 class weights/mapping. No parser/Fitch substitutes for
+-four-state execution. Public owned-fold PB export avoids private CP parsing;
+-its actual fresh native work is additional external physical P, not free proof.
+-Root supplies finite export WORK/caps and reserves that tax. Two actual fresh
+-normal restores chain real CP/P and repeat native/external qualification, keeping
+-carrier/domain/J/RNG/language/history/currentness. No live numeric cursor persists.
+-
+-HistoricalW5293614126106/P1444869203233 joins once, including old922P and the
+-previous same-paid-attempt reclassification. New costs are actual marginal carried
+-owner W/P plus separately reported PB-export P. Returned restore.extra_P remains
+-paid without an installed owner; missing suffix costs stay UNKNOWN without
+-estimated debit/free zero/reset/retry. CLOSED381v2 H1 accounting is retained.
+-
+-The four reviewed host signal/drain/preservation, fork, cleanup and main regions
+-remain literal where recorded by CONTROL-BYTE-IDENTITY.json. Bounded signal,
+-subreaper and separate-session descendant cleanup remain; no new authority
+-framework or redundant control rerun. Root owns global<=4 jobs and drained science.
+-
+-The schema/client notes define finite Root intent. Authored recipe supplies no
+-executable grant. Proposed CMake is external/inert; Root alone uses existing
+-build trees after clean review. Author verification was text/JSON/hash/bytes only:
+-no import/AST/preprocess/configure/probe/build/native/test/scoring/control/helper
+-execution or commit. READLIST/ROLE disclose exact access and limitations.
++SOURCE-MANIFEST.sha256 freezes all payloads; V382-V6-TO-V383.diff records the
++exact source/schema/recipe delta. CONTROL-BYTE-IDENTITY.json records literal
++held regions. READLIST.txt, ROLE-DECLARATION.json and oracle-rationale.md state
++the role fence and qualification limits. CMake and the authored-command recipe
++are inert proposals. Author verification used text/JSON/hash/byte work only:
++no project import/AST, configure, preprocess, probe, build, native run, test,
++score, control execution, install or commit. Root must clean-review and compile
++the frozen packet before choosing an actual finite grant.
+--- Science382-v6/pins.json
++++ Science383/pins.json
+@@ -74,138 +74,6 @@
+     "path": "/home/ogi-agent/github/ogi-phylo-results/startmat-rs-drewqsup/verify_observations.py",
+     "sha256": "1a25bb62a98dc600443be2c185c3b3c015fb0e1651485f38d38b6dd357f57517"
+   },
+-  "source_first": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/all-four-source-first.json",
+-    "sha256": "ec49ac60e56a33a16070f67572ca5298068dbbe02b6e718f71e26f999eef287b"
+-  },
+-  "source_first_time_only": "2026-11-13T21:02:53.517445+00:00",
+-  "public_reads": [
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTRACTED-SCAFFOLD.md",
+-      "sha256": "da3ac0821b651ff229c0b9e2d71544f28603d740f3bcbcfe91dca445d776aa8a",
+-      "bytes": 8819
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-EXPERIMENT-HANDOFF.md",
+-      "sha256": "686bbb1273e5e463396197906794fd020bdcde1ad7b3d8f8863d6c0bcf222d10",
+-      "bytes": 6190
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold.hpp",
+-      "sha256": "a3720530c0a471eede6ab36a81f26f89bdb93839ec2c91d7088aeeeed85ca7bf",
+-      "bytes": 3604
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold_domain.hpp",
+-      "sha256": "a10c0c046dc39d9930f07b83ff4f3f4f3e117b7462e6955c45af13ec89f0a957",
+-      "bytes": 567
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp",
+-      "sha256": "bb422507e2586815fee544b34b1717c3cbc44ebe0c0fb527aa661ba7321d3fde",
+-      "bytes": 14967
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_locus_trajectory.hpp",
+-      "sha256": "23e4dd826866aa45a755376d14df4554307f5e9dd6cc7c2770a7eea71612b4a7",
+-      "bytes": 2293
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp",
+-      "sha256": "ec11c1cd76bf1b9e33f509bc0e67afaa0f35fd895e7c22133b7e7b045d0edc38",
+-      "bytes": 297027
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_fold.hpp",
+-      "sha256": "a84b4c23e483003a6abfcfd8b97d15763a609e28abda2253cb63b41eec2bf763",
+-      "bytes": 27929
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_refinement.hpp",
+-      "sha256": "49bff8a16d38ecb58e98f0b70d703206389a7255c51fc9d0f73b66bb3c692b33",
+-      "bytes": 3958
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp",
+-      "sha256": "0b0fa78c4863e4e5b9cd89ad19f899a3b180af34b4b2518f6c205fbc950566a1",
+-      "bytes": 5008
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-contracts-for-Originals.json",
+-      "sha256": "91b732ceb067a801b16b51f5fd75c2f881f653fc6efae6d9384b7765aa6f9ec4",
+-      "bytes": 4964
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-outcome-policy.md",
+-      "sha256": "0c87be878736bd088727820b54e3bed82a5a0ca6f6da730e39fb84c85062af40",
+-      "bytes": 8243
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-scaffold-policy-clarification.md",
+-      "sha256": "f7582721f28144ecc59df5691cddad0ddf93483d8f93fefc7a05facb060922f2",
+-      "bytes": 1753
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-CLOSED381-domain-metadata.json",
+-      "sha256": "0ee5b461c461880bb6638c0bb57940c7c37268e5545ed8a2e6eda44eba85d639",
+-      "bytes": 13242
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_checkpoint.hpp",
+-      "sha256": "5c0acd8c55ef11d059802f8a6c636cfcf6cb700ae3818b50bce896791bc4c12a",
+-      "bytes": 2541
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_conditional_chart.hpp",
+-      "sha256": "261e3242f690731b242b91ea014a6423cfe21a6766348de452a0ca1bfbbbe210",
+-      "bytes": 12224
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_chart_builder.hpp",
+-      "sha256": "c37556a2bd938e7643b7a7a49f9dc553c727d979039bbdfd3f837a430567d699",
+-      "bytes": 3432
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/save_native.hpp",
+-      "sha256": "e4d4f755d0219e355899b380dd4e2ac443837ea76d3ad31c2e7a115f9a91e0fc",
+-      "bytes": 3971
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_tree.hpp",
+-      "sha256": "fe6669610d2963bcbb9bbf5349c893da16b6f24fb2859dd1ab2ccfdcc584f1c5",
+-      "bytes": 7210
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-contracts-for-Originals-v2.json",
+-      "sha256": "f991b09f3a2fedc9b3f8b3739479a738c8e0a755209287e0a8888fd0a5cff421",
+-      "bytes": 6054
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp",
+-      "sha256": "4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79",
+-      "bytes": 7750
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_rs_refinement.hpp",
+-      "sha256": "483f6af51c8f9b2a435290a673af623779efe44f113eb82c1e67a72027e6c3a7",
+-      "bytes": 736
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-contracts-for-Originals-v3.json",
+-      "sha256": "ec186de8e4d0d1d99f3d74a6af2674e148c5416e987718d612956ff93c1501f6",
+-      "bytes": 6847
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-DOMAIN-LANGUAGE-INSPECTION.md",
+-      "sha256": "a3c3a9c555047daf004bceaa2d20f6e6a898399e9d4af2bf13fe1d7e69474cb8",
+-      "bytes": 2016
+-    },
+-    {
+-      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-SCAFFOLD-REPORTS.md",
+-      "sha256": "f913c4dff4271cf185a468983a25e871cf78b0db49d9cd45c748d752dd264743",
+-      "bytes": 1030
+-    }
+-  ],
+   "closed381_original_manifest": {
+     "path": "/home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-Science381-v2/SOURCE-MANIFEST.sha256",
+     "sha256": "2b9b886d030fccacd7acefef41459e788eda97058c54488c24ea02cea76151cd"
+@@ -227,24 +95,128 @@
+       "bytes": 1349
+     }
+   ],
+-  "domain_metadata": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-CLOSED381-domain-metadata.json",
+-    "sha256": "0ee5b461c461880bb6638c0bb57940c7c37268e5545ed8a2e6eda44eba85d639",
+-    "bytes": 13242
+-  },
+-  "qualified_parent": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/science381-normal-restore1/restore2/final.local",
+-    "sha256": "eabc5a69da95ab739ce0131507374663adafd7c89231eeb9fe9cd7eb85659dbc",
+-    "bytes": 20260932
+-  },
+-  "qualified_payload": {
+-    "sha256": "1716a1a4d960885edfead35fed3289eff3458046844b18ba710dc611574856bd",
+-    "bytes": 6658149
+-  },
+-  "prior_physical_once": {
+-    "W": 5293614126106,
+-    "P": 1444869203233
+-  },
++  "source_first": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/all-four-source-first.json",
++    "sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80"
++  },
++  "source_first_body_access": false,
++  "public_routing": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Original-routing.md",
++    "sha256": "2378d60292a6b4bdfedfd5ce1c5d6d7dbe016688230fc2c948c30fd5b399684a",
++    "bytes": 6494
++  },
++  "previous_original": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/SOURCE-MANIFEST.sha256",
++    "sha256": "fce4b952c78dace3b6c7d59c70b1513d3872cf73105a2c45e2a269ac88626c1a",
++    "bytes": 1583
++  },
++  "public_reads": [
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTRACTED-SCAFFOLD.md",
++      "sha256": "f547a7b9dc8728e3b4af6565f00228270131a655ccf2ff6c51c0a4c42c54e510",
++      "bytes": 9511
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-SCALABLE-SCAFFOLD.md",
++      "sha256": "5ab40e8005c09f7d705d282c58e3e24d2c2abbbb63197673251f8f69d66735c1",
++      "bytes": 8219
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-PORT-METRICS.md",
++      "sha256": "de62b62bbc6af55982973d090c1c1720ecb601ddf6172de23c466748dd88d635",
++      "bytes": 1184
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-SCAFFOLD-REPORTS.md",
++      "sha256": "f913c4dff4271cf185a468983a25e871cf78b0db49d9cd45c748d752dd264743",
++      "bytes": 1030
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-DOMAIN-LANGUAGE-INSPECTION.md",
++      "sha256": "a3c3a9c555047daf004bceaa2d20f6e6a898399e9d4af2bf13fe1d7e69474cb8",
++      "bytes": 2016
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-EXPERIMENT-HANDOFF.md",
++      "sha256": "686bbb1273e5e463396197906794fd020bdcde1ad7b3d8f8863d6c0bcf222d10",
++      "bytes": 6190
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold.hpp",
++      "sha256": "768a3d2441d770656a3e157b92190b403ba274ef422bf4d471abbc950d79a9c5",
++      "bytes": 4366
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold_domain.hpp",
++      "sha256": "a10c0c046dc39d9930f07b83ff4f3f4f3e117b7462e6955c45af13ec89f0a957",
++      "bytes": 567
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp",
++      "sha256": "bb422507e2586815fee544b34b1717c3cbc44ebe0c0fb527aa661ba7321d3fde",
++      "bytes": 14967
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_locus_trajectory.hpp",
++      "sha256": "23e4dd826866aa45a755376d14df4554307f5e9dd6cc7c2770a7eea71612b4a7",
++      "bytes": 2293
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp",
++      "sha256": "ec11c1cd76bf1b9e33f509bc0e67afaa0f35fd895e7c22133b7e7b045d0edc38",
++      "bytes": 297027
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_fold.hpp",
++      "sha256": "a84b4c23e483003a6abfcfd8b97d15763a609e28abda2253cb63b41eec2bf763",
++      "bytes": 27929
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_refinement.hpp",
++      "sha256": "49bff8a16d38ecb58e98f0b70d703206389a7255c51fc9d0f73b66bb3c692b33",
++      "bytes": 3958
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp",
++      "sha256": "0b0fa78c4863e4e5b9cd89ad19f899a3b180af34b4b2518f6c205fbc950566a1",
++      "bytes": 5008
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_checkpoint.hpp",
++      "sha256": "5c0acd8c55ef11d059802f8a6c636cfcf6cb700ae3818b50bce896791bc4c12a",
++      "bytes": 2541
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_conditional_chart.hpp",
++      "sha256": "261e3242f690731b242b91ea014a6423cfe21a6766348de452a0ca1bfbbbe210",
++      "bytes": 12224
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_chart_builder.hpp",
++      "sha256": "c37556a2bd938e7643b7a7a49f9dc553c727d979039bbdfd3f837a430567d699",
++      "bytes": 3432
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/save_native.hpp",
++      "sha256": "e4d4f755d0219e355899b380dd4e2ac443837ea76d3ad31c2e7a115f9a91e0fc",
++      "bytes": 3971
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_tree.hpp",
++      "sha256": "fe6669610d2963bcbb9bbf5349c893da16b6f24fb2859dd1ab2ccfdcc584f1c5",
++      "bytes": 7210
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp",
++      "sha256": "4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79",
++      "bytes": 7750
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_rs_refinement.hpp",
++      "sha256": "483f6af51c8f9b2a435290a673af623779efe44f113eb82c1e67a72027e6c3a7",
++      "bytes": 736
++    }
++  ],
+   "inherited_opaque": {
+     "TOTAL": 59863,
+     "UA": 2,
+@@ -252,60 +224,133 @@
+     "sites": 29903,
+     "classes": 14966,
+     "allowed_masks": 987965217,
++    "reference_UA_once": true,
+     "W_limit": 2000000000000,
+     "P_limit": 2000000000000,
+-    "W": 1819814473885,
+-    "P": 214370112777,
+-    "J": 48145248,
+-    "joint_ceiling": 50689280,
+-    "RNG": 5418093667408867956,
+-    "closed_words": 7
+-  },
+-  "notice": "Author read no old CP/PB/raw/result/ELF/data body. Actual nodes revalidated from public fixed fold. Root supplies actual finite new experiment/seed/J/window/caps. Prior physical includes historical922P and prior same-attempt reclassification once. New domain carries actual W/P spent, not old J/RNG/pruning/history as new search. Public inspect_trials supplement Source-first fact routed/hash-only and v2 public SDK pinned; no private wire offsets/moves-as-J.",
+-  "source_first_supplement": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/source-first-trial-observation-supplement.json",
+-    "sha256": "d35258bcf42c0007591070f1187fdd9761fafc231cf286c32f5c29a4ce6e711e"
+-  },
+-  "source_first_supplement_time_only": "2026-11-13T21:20:57.151441+00:00",
+-  "public_routing_v2": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-contracts-for-Originals-v2.json",
+-    "sha256": "f991b09f3a2fedc9b3f8b3739479a738c8e0a755209287e0a8888fd0a5cff421"
+-  },
+-  "v1_original_manifest": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v1/SOURCE-MANIFEST.sha256",
+-    "sha256": "387f66f7485c4ce9e3f08a5759bb57ac6389ed230f9d5f4600266342a70b12e4",
+-    "bytes": 1183
+-  },
+-  "packet_revision": "V6 checker-only public successful-scaffold receipt contract: fresh round/final always, fresh strict-gain winner only when adopted; noadopt default unavailable winner and unchanged source. Failed-prefix diagnostic equivalence not imposed. Native/host/schema/caps/control/oracles held; no rerun/helper/grant/reset.",
+-  "v2_original_manifest": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v2/SOURCE-MANIFEST.sha256",
+-    "sha256": "037c110cb31f926de2dfca7f662d04df758531f89487995a27f09d5e529a5b7c",
+-    "bytes": 1263
+-  },
+-  "v3_original_manifest": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v3/SOURCE-MANIFEST.sha256",
+-    "sha256": "4192767820f941108320bbd88f83bda349eb0ae62a7515c40a1f7ac072cbc1f0",
+-    "bytes": 1343
+-  },
+-  "owned_language_Source_first_fact_only": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/source-first-owned-language-inspection-supplement.json",
+-    "sha256": "2a2c312f8a66218a4609afd6db0622572b5a1b7df637e1a564f94912c8df40cf",
+-    "bytes": 2273,
+-    "utc": "2026-11-13T23:01:35.473261+00:00",
+-    "body_access": false
+-  },
+-  "public_routing_v3": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-contracts-for-Originals-v3.json",
+-    "sha256": "ec186de8e4d0d1d99f3d74a6af2674e148c5416e987718d612956ff93c1501f6"
+-  },
+-  "v4_original_manifest": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v4/SOURCE-MANIFEST.sha256",
+-    "sha256": "afd9c142fd402236562a05258047e421996220074dd589cdfd4c37952663b9cd",
+-    "bytes": 1423
+-  },
+-  "v5_original_manifest": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v5/SOURCE-MANIFEST.sha256",
+-    "sha256": "1da51e738ba22ea7b4e70c4430ecdd1fcf7fef4424f0762206dff74d748afaa0",
+-    "bytes": 1503
+-  }
++    "W": 1865771397385,
++    "P": 287522749075,
++    "J": 126,
++    "joint_ceiling": 8192,
++    "RNG": 380038201,
++    "profile": 4,
++    "model_revision": 5,
++    "query_ordinal": 1,
++    "closed_words": 5,
++    "parent_checkpoint_sha256_prefix": "60e143c3",
++    "parent_payload_sha256": "1716a1a4d960885edfead35fed3289eff3458046844b18ba710dc611574856bd",
++    "planning_only_not_author_data_read_or_grant": true,
++    "current_input_primary_members_count": 2210,
++    "new_scaffold_anchor_members_count": 1167
++  },
++  "inherited_physical_floors": {
++    "W": 5339571754601,
++    "P": 1607850329070
++  },
++  "runtime_bindings": "Root supplies an explicit grant binding the frozen public parent_handoff/current_input2210/scaffold_anchor1167/historical_accounting receipts and their exact full CP/payload/qualification/workflow pins. Author follows no referenced bodies; all actual native coordinates are rediscovered from complete current membership. Historical base, complete C350 and returned failed-prefix floors stay separate and join once; five inherited UNKNOWN suffixes stay UNKNOWN. Every actual new domain/seed/J/W/P/window/provider bound is Root explicit, not a default.",
++  "packet_revision": "Science383 Original v1, caller-bounded exact covers beyond64 with actual source/descriptor/expanded diagnostics. Existing scientific qualification, optional-winner and complete-versus-UNKNOWN costs retained; no fixed90 fallback, grant or run.",
++  "closed382_original_manifest": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/SOURCE-MANIFEST.sha256",
++    "sha256": "fce4b952c78dace3b6c7d59c70b1513d3872cf73105a2c45e2a269ac88626c1a",
++    "bytes": 1583
++  },
++  "closed_transport_dependencies": [
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science381/adapter381.cpp",
++      "sha256": "0fbf7fe2fcf34440b772b8a058defc88b4002ce7dee019d8ed961df79bba3ae9",
++      "bytes": 12419
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science381/transport381.hpp",
++      "sha256": "4aa36666b85617fba7a7bb808df0feea6406fa312cfb48c29e2cf493a709ca2b",
++      "bytes": 24092
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-app376/tests/science381/SOURCE-MANIFEST.sha256",
++      "sha256": "2b9b886d030fccacd7acefef41459e788eda97058c54488c24ea02cea76151cd",
++      "bytes": 1349
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/adapter382.cpp",
++      "sha256": "93aacd4ea6c793ca1d1a432e33ad8b2a8c827dc4f5f283e2da6dc82ba7f44b9d",
++      "bytes": 18521
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/transport382.hpp",
++      "sha256": "151ae1cf3e71192c92c6682f92e4e8c5cac766d33d05e7f3786617ea7471133c",
++      "bytes": 14814
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/run_science382.py",
++      "sha256": "90658f2cc93195f8d9f60fd4f657e9d128957f6818f20d29b9e3bdb940601a90",
++      "bytes": 43943
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/check_science382.py",
++      "sha256": "e81b02ea2b09571ab54b2a849d3b43032fe620cdafb2bb878cc3e6d767a3d194",
++      "bytes": 15074
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/request-schema.json",
++      "sha256": "0fef591e21abf0d6ea7194cf5bcadbd54ceabbc6a92c8b658445ca440b1ae73f",
++      "bytes": 22187
++    },
++    {
++      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/SOURCE-MANIFEST.sha256",
++      "sha256": "fce4b952c78dace3b6c7d59c70b1513d3872cf73105a2c45e2a269ac88626c1a",
++      "bytes": 1583
++    }
++  ],
++  "scaffold_anchor_metadata": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-CLOSED381-domain-metadata.json",
++    "sha256": "0ee5b461c461880bb6638c0bb57940c7c37268e5545ed8a2e6eda44eba85d639",
++    "bytes": 13242
++  },
++  "parent_handoff": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-parent-handoff.json",
++    "sha256": "d005ff4c52ababa148471d716415755838851a29c16d3d6f9569cd651ecb0b08",
++    "bytes": 3191
++  },
++  "current_input_domain_metadata": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-CLOSED382-domain-metadata.json",
++    "sha256": "3ab3920b879ffd8ee1f2dbc42d41900fb01a50aa80e13b564620029cddaf564f",
++    "bytes": 24958
++  },
++  "historical_accounting": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-historical-accounting.json",
++    "sha256": "c82ec14547b992199d74d488f8c9ccd750a85acdda46ccd7fd2076c5af826a2a",
++    "bytes": 1748
++  },
++  "qualified_predecessor": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/qualification.json",
++    "bytes": 6549,
++    "sha256": "549ddde06a4385964f74ca5ca4edc3b19d93178d459f5f2c822456e51d4b258f"
++  },
++  "qualified_parent": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/science382-normal1/restore2/final.local",
++    "sha256": "60e143c32bad3802e8e5ffea554a16a20c6a2b8f373a3697c5309c8a35283742",
++    "bytes": 20403996
++  },
++  "qualified_payload": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/science382-normal1/restore2/final.pb",
++    "sha256": "1716a1a4d960885edfead35fed3289eff3458046844b18ba710dc611574856bd",
++    "bytes": 6658149
++  },
++  "parent_whole_qualification": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/science382-normal1/restore2/final-qualification.json",
++    "bytes": 5411,
++    "sha256": "2ff14da4e6fa72a474db89cd5432a71ba39ce612490bda57282f073f95c688ca"
++  },
++  "parent_workflow": {
++    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/science382-normal1/result.json",
++    "bytes": 1289920,
++    "sha256": "7ea585fed9dba9a0a294d6f74c2c413391b2de0b23a63c3199dbc2045e416da2"
++  },
++  "parent_referenced_bodies_author_access": false,
++  "inherited_unknown_suffixes": {
++    "unknown_suffix_count": 5,
++    "unknown_suffix_magnitude": null,
++    "exact_totals_known": false,
++    "historical_failed_prefixes_joined_once_externally": true
++  },
++  "source_first_stat_bytes": 15007
+ }
+--- Science382-v6/READLIST.txt
++++ Science383/READLIST.txt
+@@ -1,31 +1,68 @@
+-SCIENCE382 V6 additional reads: own immutable original-Science382-v5 packet and exact routed PUBLIC /home/ogi-agent/github/ogi-phylo-app376/docs/RS-SCAFFOLD-REPORTS.md (1030B,SHAf913c4dff4271cf185a468983a25e871cf78b0db49d9cd45c748d752dd264743). No current failure/raw/CP/ELF/Source-private/Sourcepeer/data/other Original/agent metadata bodies read. Sourcefirst2a2 fact remains valid/bodyOFF and source code is unchanged per Root. Text/JSON/hash/byte edits only; no project/helper import, AST/preprocess/configure/probe/build/native/test/scoring/control execution, offline helper authoring/revalidation, commit or canonical edit. Root's preserved paid attempt/immutable qualifiers remain untouched; no new grant, retry/refill/winner/cost reset. Prior lists below are inherited provenance, not new v6 access.
++Science383 CLEAN Original readlist. Exact paths only; no evidence-tree scan.
+ 
+-SCIENCE382 V5 additional reads: ONLY own immutable original-Science382-v4 packet and own separate v5 text. Root-provided PUBLIC identifier/max63byte error guided local alias repair. No failure/raw/data/CP/ELF/Source-private/peer/other Original/agent metadata read. Owned-language Sourcefirst2a2c312f8a66218a4609afd6db0622572b5a1b7df637e1a564f94912c8df40cf remains fact-only/bodyOFF; no new Source access. Static names only, no imports/AST/preprocess/configure/probe/build/native/test/scoring/control/helper/fixture execution or commit/canonical edit/new grant. Prior lists are inherited provenance, not new v5 access.
++FIRST BODY READ:
++/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Original-routing.md
+ 
+-SCIENCE382 V4 additional reads: own immutable original-Science382-v3 source/schema/pins/docs/control/manifest and exact Root-routed PUBLIC E7/public-contracts-for-Originals-v3.json (SHAec186de8e4d0d1d99f3d74a6af2674e148c5416e987718d612956ff93c1501f6), W/docs/RS-OWNED-DOMAIN-LANGUAGE-INSPECTION.md (SHAa3c3a9c555047daf004bceaa2d20f6e6a898399e9d4af2bf13fe1d7e69474cb8), and W/include/ogi_phylo/larch3_workspace.hpp related public declarations (SHAec11c1cd76bf1b9e33f509bc0e67afaa0f35fd895e7c22133b7e7b045d0edc38). New PRIVATE Source supplement E7/source-first-owned-language-inspection-supplement.json STAT/HASH ONLY2273B,SHA2a2c312f8a66218a4609afd6db0622572b5a1b7df637e1a564f94912c8df40cf,mtime2026-11-13T23:01:35.474136231UTC,Rootfact2026-11-13T23:01:35.473261+00:00; BODY NEVER READ/FOLLOWED. Initial Source-first/J metadata unchanged. No failures/raw/data/CP/ELF/Source-private/peer/other Original/agent metadata read. No imports/AST/preprocess/configure/probe/build/native/test/scoring/control/helper execution/commit or canonical edit. Prior readlist below is historical provenance, not new v4 access.
++GATE HASH/STAT ONLY; body never parsed, printed or followed:
++/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/all-four-source-first.json
++SHA256 c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80;15007bytes
+ 
+-SCIENCE382 V3 additional allowed reads: own immutable original-Science382-v2 source/schema/pins/docs/control/manifest plus exact Root-routed PUBLIC /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_rs_refinement.hpp defining the resident report DTOs. Root's diagnostic text supplied the compile failure; E7/Root-build-failure-Science382-v2/ was NOT opened, nor any Source/raw/ELF/archive/data/CP/other Original/metadata. V2 remains immutable. No imports/AST/preprocess/configure/probe/build/native/test/scoring/control/helper execution or commit; only separate v3 text/copy/apply_patch/hash work. Previous readlist text below is inherited provenance, not new v3 access.
++OWN EXPLICIT CLOSED ORIGINAL REFERENCE, bodies/text/hash permitted:
++/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/
++  adapter382.cpp,transport382.hpp,run_science382.py,check_science382.py,
++  request-schema.json,client-schema.md,pins.json,README.md,
++  authored-command-recipe.md,proposed-CMake.cmake,ROLE-DECLARATION.json,
++  READLIST.txt,CONTROL-BYTE-IDENTITY.json,STOP-CONTROL-CASES.md,
++  SOURCE-MANIFEST.sha256
++Historical prior diff payloads are not needed or copied into the fresh packet.
++EXPLICIT Root-routed old1167 anchor metadata body, rank/metadata only:
++/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-CLOSED381-domain-metadata.json
++SHA256 0ee5b461c461880bb6638c0bb57940c7c37268e5545ed8a2e6eda44eba85d639;13242bytes
++Its source/result pointer was NOT followed. All node IDs are historical only.
++This carving anchor is separate from the restored CLOSED382 current2210 domain.
++EXPLICIT Root-routed PUBLIC metadata bodies only:
++/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-parent-handoff.json
++SHA256 d005ff4c52ababa148471d716415755838851a29c16d3d6f9569cd651ecb0b08;3191bytes
++/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-CLOSED382-domain-metadata.json
++SHA256 3ab3920b879ffd8ee1f2dbc42d41900fb01a50aa80e13b564620029cddaf564f;24958bytes
++/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-historical-accounting.json
++SHA256 c82ec14547b992199d74d488f8c9ccd750a85acdda46ccd7fd2076c5af826a2a;1748bytes
++Their referenced CP/PB/qualification/result/financial/raw bodies were NOT opened.
++Already routed CLOSED transitive helpers/transport/control/oracle pins are
++retained from the own frozen packet; no new actual evidence body is followed.
++Exact helper/transport dependency paths and hashes are listed in pins.json.
++Original MAT/reference/Sankoff ELF pins are METADATA ONLY; no author body read.
+ 
+-SCIENCE382 V2 additional allowed reads: own immutable original-Science382-v1 source/host/checker/schema/pins/docs/control/manifest only, plus own separate v2 authoring text. Root requests a finite minimum envelope bound;2334/32 remain considerations, not grants/defaults. No new public/Source/private/output/raw/data/CP/PB/ELF/archive/other Original or agent metadata read. No imports/AST/preprocess/configure/probe/build/native/test/scoring/control/helper execution or commit. V1 remains immutable. Existing readlist below is inherited v1 provenance, not new v2 access. All writes confined to separate external v2 via text/copy/apply_patch; no production/canonical changes.
++CURRENT PUBLIC SDK/CONTRACT BODY OR SELECTIVE DECLARATION READS:
++/home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTRACTED-SCAFFOLD.md
++/home/ogi-agent/github/ogi-phylo-app376/docs/RS-SCALABLE-SCAFFOLD.md
++/home/ogi-agent/github/ogi-phylo-app376/docs/RS-PORT-METRICS.md
++/home/ogi-agent/github/ogi-phylo-app376/docs/RS-SCAFFOLD-REPORTS.md
++/home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-DOMAIN-LANGUAGE-INSPECTION.md
++/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold.hpp
++/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold_domain.hpp
++/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp
++/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp
++/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_conditional_chart.hpp
++/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_tree.hpp
++/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_fold.hpp
++/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp
++Additional already-routed public include/owned-domain dependency pins were
++refreshed by hash only; every exact path/hash/size is in pins.json.public_reads.
++No public-routing link was used to enter a private implementation.
+ 
+-SCIENCE382 clean Original acquisition AFTER Source-first.
+-E7=/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u.
+-Gate all-four-source-first.json: STAT/HASH ONLY14971B,mtime2026-11-13T21:02:53.518260009UTC,SHAec49ac60e56a33a16070f67572ca5298068dbbe02b6e718f71e26f999eef287b. Root fact2026-11-13T21:02:53.517445+00:00. Body NEVER opened/followed.
+-Routed public metadata bodies:
+-  E7/public-contracts-for-Originals.json
+-  E7/public-outcome-policy.md
+-  E7/public-scaffold-policy-clarification.md
+-  E7/public-CLOSED381-domain-metadata.json (small13242B domain-only metadata, not large result body).
+-Current W=/home/ogi-agent/github/ogi-phylo-app376 PUBLIC SDK/docs:
+-  docs/RS-CONTRACTED-SCAFFOLD.md,RS-OWNED-EXPERIMENT-HANDOFF.md
+-  include/ogi_phylo/rs_local_scaffold.hpp,rs_local_scaffold_domain.hpp,rs_local_contributors.hpp,rs_locus_trajectory.hpp,larch3_workspace.hpp,rs_fold.hpp
+-  include/ogi_phylo/rs_checkpoint.hpp,save_native.hpp,rs_conditional_chart.hpp,rs_chart_builder.hpp,rs_tree.hpp,rs_local_refinement.hpp,rs_local_prepared_refinement.hpp,base.hpp (ordinary consumer/public inspections/buffer/memory budget only).
+-  Public include filename/tracked API searches only, never src/private.
+-Root-routed public inspect_trials supplement drafted only after Root acknowledgement, then public contributors/workspace/docs bodies read. Refreshed E7/public-contracts-for-Originals-v2.json body read, SHAf991b09f3a2fedc9b3f8b3739479a738c8e0a755209287e0a8888fd0a5cff421. Read-only Source-first supplement E7/source-first-trial-observation-supplement.json STAT/HASH ONLY2802B,mtime2026-11-13T21:20:57.152290438UTC,SHAd35258bcf42c0007591070f1187fdd9761fafc231cf286c32f5c29a4ce6e711e,Rootfact2026-11-13T21:20:57.151441+00:00. Supplement body NEVER read/followed. SDK dependencies frozen against public v2.
+-Explicit CLOSED reuse:
+-  W/tests/science381/adapter381.cpp,transport381.hpp,SOURCE-MANIFEST.sha256
+-  /home/ogi-agent/github/ogi-phylo-results/campaign349-larch381.myksir2f/original-Science381-v2 own host/checker/pins/schema/control/manifest text.
+-  Already routed CLOSED368/369/371/377 qualifier closure and CLOSED375/376 transport include identities. CLOSED371 score rendering consulted as text by checker author. No helper imported/executed.
+-Only same OUR packet shared among its subauthors, no other new Original or tiny-unit peer packet. No agent tree/status metadata.
+-Current Source7 private exposure: NONE. No producer src/grammar/diffs, Source notes/reviews/manifests/gate body, RootLATEST, runtime raw/ELF/archive, actual CP/PB/MAT/reference/large result bodies read. No evidence-directory discovery. Counters/coordinates supplied by Root are metadata, not execution or scientific authority.
+-Host text/JSON/hash/byte authoring and apply_patch only. No project-runtime/helper import, AST, preprocess/configure/probe/build/native/test/scoring/control run, canonical/plan/production mutation or commit. Root supplies actual domain/window/seed/J/work/caps and owns installation/runtime/review.
++OWN NEW PACKET:
++All files below original-Science383 were read/edited/compared as ordinary text
++or JSON, never imported, parsed as AST, compiled or executed as project code.
++Four held host-control byte spans were compared literally against frozen V6.
++
++OFF/NOT READ:
++Current Source8 private src/grammar/design/selection/diffs/notes/reviews/completion;
++gate body; current Source-peer/App Original/tiny-unit peer packets; RootLATEST;
++actual old/new runtime raw/failure/qualifier outputs; CP/PB/data/ELF/archive bodies;
++large result bodies; any agent list/status/tree metadata.
++
++NO AUTHOR EXECUTION:
++No configure/build/preprocess/probe/CLI/project/helper import/AST/native/test/
++scorer/control process/installation/commit/canonical edit. Only ordinary host
++file/text/JSON/hash/byte work; no science grant/default/implicit retry supplied.
+--- Science382-v6/ROLE-DECLARATION.json
++++ Science383/ROLE-DECLARATION.json
+@@ -1,51 +1,24 @@
+ {
+   "role": "CLEAN_INDEPENDENT_SCIENTIFIC_ORIGINAL_CLIENT_AUTHOR",
+-  "campaign": "C350 / App382, seventh selected scope; actual completion6/10",
+-  "authorization": "External INERT text-only public client/host/checker/finite intent; Root alone builds, grants, imports, executes, scores and commits",
+-  "source_first_sha256_fact_only": "ec49ac60e56a33a16070f67572ca5298068dbbe02b6e718f71e26f999eef287b",
+-  "source_first_utc": "2026-11-13T21:02:53.517445+00:00",
+-  "source_first_gate_body_read": false,
+-  "trial_observation_Source_first_supplement_sha256_fact_only": "d35258bcf42c0007591070f1187fdd9761fafc231cf286c32f5c29a4ce6e711e",
+-  "trial_observation_Source_first_supplement_body_read": false,
+-  "public_routing_v2_sha256": "f991b09f3a2fedc9b3f8b3739479a738c8e0a755209287e0a8888fd0a5cff421",
+-  "current_Source7_private_exposure": "NONE",
+-  "Source_notes_reviews_manifests_grammar_diffs_read": false,
+-  "runtime_raw_ELF_archive_data_CP_PB_large_result_bodies_read": false,
++  "campaign": "C351 / App383; eighth independent acquisition, seven completed; no ninth scope",
++  "authorization": "External INERT public client/transport/host/checker/schema/recipe only. Root alone installs, builds, grants, imports, executes, scores and commits.",
++  "source_first_sha256_fact_only": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
++  "source_first_gate_bytes": 15007,
++  "source_first_gate_body_parsed_or_printed": false,
++  "first_public_read": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Original-routing.md",
++  "current_Source8_private_exposure": "NONE",
++  "current_selected_private_Source_design_diffs_reviews_completion_gate_body_read": false,
++  "current_runtime_raw_failures_ELF_archives_dataset_checkpoint_PB_bodies_read": false,
+   "other_new_Original_or_tiny_unit_peer_packet_read": false,
+-  "agent_tree_or_status_metadata_read": false,
+-  "allowed_reads": "Exact Root-routed public policy/clarification/routing and small CLOSED381 domain metadata; current public SDK/docs; explicit CLOSED381 adapter/transport; own CLOSED381v2 host/checker/control/test-only closure. Same OUR packet shared among subauthors.",
+-  "host_project_runtime_helper_import_or_AST": false,
+-  "configure_preprocess_probe_build_native_test_score_control_execution": false,
+-  "canonical_production_plan_edit": false,
+-  "commit_created": false,
+-  "new_seed_J_window_caps_budget_or_run_granted": false,
+-  "verification": "Text/JSON/hash/literal byte comparisons only; all edits external via apply_patch. Complete per-output executed original-mask and independent four-state qualifiers remain Root-runtime obligations. Public checkpoint/restore and typed trials inspection replace private profile4 wire assumptions. No current Source helper or private offsets.",
+-  "limitations": "Inert source; no compile/run/fit/performance/biological/59699 qualification claim. Root-routed public trial SDK v2 is pinned and Source-first supplement is hash/stat-only; Root must independently rebind the frozen packet and choose finite actual grant before installation/runtime. Missing cover or returned state remains honest refusal/partial/UNKNOWN.",
+-  "packet_revision": "Science382 V6 checker-only published-success optional-winner receipt correction; native/host/schema/controls/caps/math/qualification closure byteheld",
+-  "v1_original_manifest_sha256": "387f66f7485c4ce9e3f08a5759bb57ac6389ed230f9d5f4600266342a70b12e4",
+-  "v2_additional_reads": "Own immutable Science382 v1 source/schema/manifest/control/docs only; no new Source/private/data/CP/raw/ELF/other Original/metadata read.",
+-  "v2_minimum_policy": "Root explicit1168..33038, no fallback to smaller/root, no default2334 or32, unchanged finite discovery/pilot/atom limits and paid honest refusal.",
+-  "v2_original_manifest_sha256": "037c110cb31f926de2dfca7f662d04df758531f89487995a27f09d5e529a5b7c",
+-  "v3_additional_reads": "Own immutable v2 packet plus exact routed public larch3_rs_refinement.hpp definition header. Root-provided compiler diagnostic only; preserved failure raw/Source directory unopened.",
+-  "v3_native_attempt": "Root reports Release compile failed before ELF/runtime; no science/native execution occurred. Author did not build or rerun.",
+-  "v3_only_executable_delta": "One proper public definitions include in transport382.hpp; adapter/host/checker/schema/control/search/accounting/qualifier/oracles byte-identical to v2.",
+-  "v3_original_manifest_sha256": "4192767820f941108320bbd88f83bda349eb0ae62a7515c40a1f7ac072cbc1f0",
+-  "owned_language_Source_first_fact_only": {
+-    "sha256": "2a2c312f8a66218a4609afd6db0622572b5a1b7df637e1a564f94912c8df40cf",
+-    "utc": "2026-11-13T23:01:35.473261+00:00",
+-    "bytes": 2273,
+-    "body_read": false
+-  },
+-  "public_routing_v3_sha256": "ec186de8e4d0d1d99f3d74a6af2674e148c5416e987718d612956ff93c1501f6",
+-  "v4_additional_reads": "Own frozen v3 plus exact routed public SDK/routing/addendum; new private Source supplement STAT/HASH ONLY. Root public interface cause only, current failures/raw/data/CP/ELF/Source/peer bodies unopened.",
+-  "v4_no_new_grant_fields_framework_execution_or_reset": true,
+-  "v4_original_manifest_sha256": "afd9c142fd402236562a05258047e421996220074dd589cdfd4c37952663b9cd",
+-  "v5_additional_reads": "Own immutable v4 packet only, guided by Root-provided public identifier name-validation cause. Current failure/raw/data/CP/ELF/Source-private/peer bodies unopened.",
+-  "v5_name_repair": "Local old-preserved to old_preserved workspace suffix mapping at observe/export alias constructors; protocol/file labels and fixed valid identifiers unchanged.",
+-  "v5_static_only_fixture_not_executed": true,
+-  "v5_original_manifest_sha256": "1da51e738ba22ea7b4e70c4430ecdd1fcf7fef4424f0762206dff74d748afaa0",
+-  "v6_additional_reads": "Own frozen v5 and exact public W/docs/RS-SCAFFOLD-REPORTS.md only. No current failure/raw/CP/ELF/Source-private/Sourcepeer/data bodies read.",
+-  "v6_only_observer_condition": "Successful publication: round/final fresh positive; adopted requires strict-gain fresh winner matching round/final; noadopt default unavailable winner and round/final unchanged source. No equivalence imposed on failed prefixes.",
+-  "v6_offline_helper_authored_or_revalidation_executed": false,
+-  "v6_no_new_native_scoring_grant_or_cost_reset": true
++  "agent_tree_list_status_metadata_read": false,
++  "allowed_reads": "Exact public routing; routed public SDK/scaffold/port/owned-domain contracts; explicitly routed public parent handoff/current2210/old1167/historical floor metadata; own frozen Science382 V6 packet and its already routed CLOSED transport/control/test-only dependencies. Referenced metadata-source/qualification/financial/result/data/CP/PB bodies remain OFF. Same owned packet code was delegated with disjoint file ownership.",
++  "project_helper_import_or_AST": false,
++  "configure_preprocess_probe_build_native_CLI_test_score_control_execution": false,
++  "canonical_production_plan_CMake_edit": false,
++  "commit_or_install_created": false,
++  "new_seed_J_window_caps_budget_domain_or_run_granted": false,
++  "verification": "Ordinary host text/JSON/hash/literal byte comparison only; external changes applied with apply_patch. Four reviewed host-control regions remain byte-identical. Every real output still needs Root-runtime fresh native Fitch, original names/masks/reference and separately executed complete four-state qualification plus two fresh normal restores.",
++  "meaningful_delta": "Dynamic checked actual-target cover storage and caller uint64 atom ceiling; new actual source-binding/compact-descriptor/expanded-key observations as metadata, not J; runtime-pinned CLOSED382 parent/old key and historical physical floors with five UNKNOWN suffixes. Existing exact cover, strict adoption, optional winner, full patterns, J/currentness, retirement and accounting gates remain.",
++  "planning_is_not_grant": "Opaque owner W1865771397385/P287522749075/J126 cap8192/RNG380038201/profile4/model5/currentquery1/five words, current2210 versus ORIGINAL1167 anchor,2334/90 planning and physical floors authorize neither run nor data read. Root supplies every actual finite choice; no fallback/refill/refork/retry/default90.",
++  "limitations": "Uncompiled/unexecuted inert packet. No fit, timing, biological gain, retained-count, global optimum or59699 claim. Five inherited UNKNOWN tails remain unknown, physical totals are floors, complete and returned-failure subtotals join once. No current raw/data/CP/Source/ELF body informed these sources. Clean peer rebind and Root build/control/grant remain future obligations."
+ }
+--- Science382-v6/CONTROL-BYTE-IDENTITY.json
++++ Science383/CONTROL-BYTE-IDENTITY.json
+@@ -1,89 +1,85 @@
+ {
+-  "comparison": "Literal bytes/text/hash metadata only; no project/helper import, AST, probe, build, test, scoring or execution",
+-  "frozen_Science382_v5_manifest_sha256": "1da51e738ba22ea7b4e70c4430ecdd1fcf7fef4424f0762206dff74d748afaa0",
+-  "only_executable_delta": "Checker successful-publication receipt block: unconditional fresh round/final; conditional fresh strict-gain winner for adoption; default unavailable winner for noadopt",
+-  "checker_exact_public_receipt_block_substitution": true,
+-  "failed_prefix_winner_diagnostic_equivalence_not_added": true,
++  "comparison": "Literal source bytes/hash metadata only; no project/helper import, AST, probe, build, native/control/test/scoring execution",
++  "frozen_Science382_v6_manifest_sha256": "fce4b952c78dace3b6c7d59c70b1513d3872cf73105a2c45e2a269ac88626c1a",
+   "areas": [
+     {
+       "scope": "signal_drain_preservation_helpers",
+       "bytes": 4715,
+       "sha256": "1a4dcb7ded3be8c5d3129efc00df175cf750063995bbcf4eb975aeb8517cb696",
+-      "byte_identical_v5_v6": true
++      "byte_identical_Science382_v6": true
+     },
+     {
+       "scope": "native_fork_control",
+       "bytes": 792,
+       "sha256": "f897b3662710a76ecf91998680537564da0b99ecc1b521b714122e9229a980c5",
+-      "byte_identical_v5_v6": true
++      "byte_identical_Science382_v6": true
+     },
+     {
+       "scope": "native_cleanup_control",
+       "bytes": 751,
+       "sha256": "c1c0b239fe768b5f9d45020e23a839bc40de49dd078cdb3225e883b1211c76e2",
+-      "byte_identical_v5_v6": true
++      "byte_identical_Science382_v6": true
+     },
+     {
+       "scope": "main",
+       "bytes": 701,
+       "sha256": "84f4b9775be38f356d2e68ad5bbf4c132a75ee7ffb61eecb53513c2bee8e0962",
+-      "byte_identical_v5_v6": true
++      "byte_identical_Science382_v6": true
+     }
+   ],
+-  "held_payloads": [
++  "held_oracle_regions": [
+     {
+-      "name": "adapter382.cpp",
+-      "sha256": "93aacd4ea6c793ca1d1a432e33ad8b2a8c827dc4f5f283e2da6dc82ba7f44b9d",
+-      "byte_identical_v5": true
++      "scope": "failed_paid",
++      "bytes": 1745,
++      "sha256": "10314d109a10bad299a32ce26f7acdea18afd486a4474408bd7ed953cb041f6a",
++      "byte_identical_Science382_v6": true
+     },
+     {
+-      "name": "transport382.hpp",
+-      "sha256": "151ae1cf3e71192c92c6682f92e4e8c5cac766d33d05e7f3786617ea7471133c",
+-      "byte_identical_v5": true
++      "scope": "verify_export",
++      "bytes": 554,
++      "sha256": "29da0197ea643ae75a6a4ff4c4f89b1996c5a36fe2de69a7102bf3e0bbc30ed2",
++      "byte_identical_Science382_v6": true
+     },
+     {
+-      "name": "run_science382.py",
+-      "sha256": "90658f2cc93195f8d9f60fd4f657e9d128957f6818f20d29b9e3bdb940601a90",
+-      "byte_identical_v5": true
++      "scope": "paid_accounting",
++      "bytes": 933,
++      "sha256": "f5b22f2c31df87c8d35df5cfa772428d48f82c82395767d870bbbc685ac9e7c0",
++      "byte_identical_Science382_v6": true
+     },
+     {
+-      "name": "request-schema.json",
+-      "sha256": "0fef591e21abf0d6ea7194cf5bcadbd54ceabbc6a92c8b658445ca440b1ae73f",
+-      "byte_identical_v5": true
++      "scope": "require_new_domain",
++      "bytes": 2351,
++      "sha256": "1824fbd45a4512b18c81e9ab9c2d9b0034cd595f5534744fb62e1e5d5717c66e",
++      "byte_identical_Science382_v6": true
+     },
+     {
+-      "name": "authored-command-recipe.md",
+-      "sha256": "99264373dddb5ce2e3fb00daa941f1494bfcb286159042ec6c1abc285744b8b6",
+-      "byte_identical_v5": true
++      "scope": "whole_identity",
++      "bytes": 1361,
++      "sha256": "715104abe61b74ad6fa0457fe0aeffca3622a56b9e4fe4480bdaf6249cdac5f3",
++      "byte_identical_Science382_v6": true
+     },
+     {
+-      "name": "STOP-CONTROL-CASES.md",
+-      "sha256": "2b0c562a47b94e84035e5c703c92429e2d7787920ca058516965b6cfb88c79ab",
+-      "byte_identical_v5": true
+-    },
+-    {
+-      "name": "V1-TO-V2.diff",
+-      "sha256": "a2cf70770574cffe1b7bfdb49dac31c7d3061ae3ca9d000f5ef5702d17bd1113",
+-      "byte_identical_v5": true
+-    },
+-    {
+-      "name": "V2-TO-V3.diff",
+-      "sha256": "a17b2f22c0e0275587f89e4714444df320aba9e8550875190758ef82740da3df",
+-      "byte_identical_v5": true
+-    },
+-    {
+-      "name": "V3-TO-V4.diff",
+-      "sha256": "0f03a3187db2e994341d40f00d4000512fdd411280fd6af8b94035b40b26e26e",
+-      "byte_identical_v5": true
+-    },
+-    {
+-      "name": "V4-TO-V5.diff",
+-      "sha256": "a980c8fdc85090cff89cacf0e970b10edae69ec0f165fdf09a399d8a6f4741cd",
+-      "byte_identical_v5": true
++      "scope": "native_checkpoint",
++      "bytes": 729,
++      "sha256": "c9595cadcbbb9ad1006b17bda4c015a1565311823618c2ddc713af6bd11c2c15",
++      "byte_identical_Science382_v6": true
+     }
+   ],
+-  "all_existing_Source_J_qualifier_oracle_pins_unchanged": true,
+-  "Root_offline_revalidation_not_authored_or_executed": true,
+-  "no_new_native_scoring_grant_retry_refill_winner_or_cost_reset": true,
+-  "no_current_failure_raw_data_CP_ELF_Source_private_Sourcepeer_access": true
++  "known_complete_vs_UNKNOWN_accounting": {
++    "all_terminal_completion_returned_counter_cleanup_guards_held": true,
++    "only_delta": "required actual terminal campaign tag382->383",
++    "sha256": "bf581679c8a0000337d7cec68fe8cddcd5ce9717751de0b85a07d4f41a937f91",
++    "bytes": 3881
++  },
++  "optional_winner_published_success_block": {
++    "byte_identical_Science382_v6": true,
++    "bytes": 976,
++    "sha256": "8de3af692bf4e470bb36179e2bd26f4f5c3a93f056bc5ec4d348dd42282df5cb",
++    "failed_prefix_equivalences_not_added": true
++  },
++  "process_control_outline_byte_identical_Science382_v6": true,
++  "old_logical_PLAN_history_query_currentness_fields_retained_exact": true,
++  "CLOSED382_migration": "Every prior logical field compared exactly; only additive semantic port metrics newly observed. Family/compiled revision values are metadata without guessed cross-process equality.",
++  "all_original_audit_separate_executed_four_state_full_vectors_weights_pins_retained": true,
++  "no_author_native_build_import_AST_test_score_control_or_private_body_access": true
+ }
+--- /dev/null
++++ Science383/oracle-rationale.md
+@@ -0,0 +1,56 @@
++# Independent scientific observations
++
++The client/checker derives exact crossing-envelope and cover facts from the
++complete actual current source tree and Root's full old member key. It does not
++use historical PB/source-node aliases, producer helpers, Source-peer outcomes,
++retained-count guesses or a fixed64 mask. Exact member identity is independent
++of the optional adopted biological outcome. Full-name rank convention is
++zero-based unsigned-byte lexical order, shorter prefix first.
++
++The numerical API's actual complete all-pattern objectives, response/search
++WORK and typed public J observation establish paid numerical work. The four
++new descriptor/source/expanded-key counters describe implementation work; none
++is an additional objective or a substitute for complete J. Retained alternatives
++are complete expanded biological keys, but counts alone do not prove a specific
++tree crosses the old1167 boundary. Actual attempted/completed scope and stop
++errors remain literal. No accepted move, gain, timing or global plateau is an
++oracle requirement.
++
++Actual newly eligible members are envelope-minus-restored2210, with
++envelope-minus-anchor1167 retained separately. Member changes and the same
++five-word count do not establish global whole-choice novelty. The public
++diagnostics here expose counters rather than complete old/new global words;
++that novelty remains UNKNOWN. A separately bounded query qualifies currentness
++of the actual enlarged domain and receives no inferred new whole-choice
++exploration credit.
++
++The existing native fresh whole source/reload Fitch receipts establish the
++native method and CP binding. Runtime original-MAT/reference/name/all-mask audit
++establishes the unchanged biological objective, actual class/site mapping and
++weights. The separately EXECUTED complete four-state verifier is a second
++method, with full per-site inside4/reference vectors and UA once. A parser,
++identity roundtrip or Fitch result cannot substitute for its execution. Every
++gain/final CP and both fresh normal restores require this same closure.
++
++Published scaffold round/final whole receipts remain fresh positive-work. Only
++strict whole-TOTAL adoption requires a matching fresh winner receipt. A noadopt
++publication requires the default unavailable winner and unchanged source whole;
++failed-prefix diagnostic winners receive no publication equivalence. Query,
++materialization, actual refresh and unchanged-currentness gates are preserved.
++
++Historical physical figures are lower bounds with five inherited unknown tails.
++The Root receipt joins inherited-before-C350 base, complete-C350 workflow and
++returned-C350 failed prefixes once, while new
++actual marginal returns and any new unknown suffix stay separate. Public native
++terminal/accounting observations can establish a known complete native0 even
++when a later observer fails. Interruption without full terminal return remains
++unknown; neither a signal flag nor an exit-status guess proves free work.
++
++Restored current2210 domain metadata and the ORIGINAL1167 carving anchor are
++separate Root public receipts. Current input/history validation uses the former;
++new proper-envelope/atom-cover construction uses the latter. Historical node
++coordinates in either metadata file carry no current native alias authority.
++
++This is an inert authored oracle rationale, not a successful execution report.
++No actual data/checkpoint/ELF/raw/Source-private/Source-peer body was inspected
++and no qualifier or numerical process was executed by an Original author.

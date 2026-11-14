@@ -1,0 +1,68 @@
+Science383 CLEAN Original readlist. Exact paths only; no evidence-tree scan.
+
+FIRST BODY READ:
+/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Original-routing.md
+
+GATE HASH/STAT ONLY; body never parsed, printed or followed:
+/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/all-four-source-first.json
+SHA256 c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80;15007bytes
+
+OWN EXPLICIT CLOSED ORIGINAL REFERENCE, bodies/text/hash permitted:
+/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-Science382-v6/
+  adapter382.cpp,transport382.hpp,run_science382.py,check_science382.py,
+  request-schema.json,client-schema.md,pins.json,README.md,
+  authored-command-recipe.md,proposed-CMake.cmake,ROLE-DECLARATION.json,
+  READLIST.txt,CONTROL-BYTE-IDENTITY.json,STOP-CONTROL-CASES.md,
+  SOURCE-MANIFEST.sha256
+Historical prior diff payloads are not needed or copied into the fresh packet.
+EXPLICIT Root-routed old1167 anchor metadata body, rank/metadata only:
+/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/public-CLOSED381-domain-metadata.json
+SHA256 0ee5b461c461880bb6638c0bb57940c7c37268e5545ed8a2e6eda44eba85d639;13242bytes
+Its source/result pointer was NOT followed. All node IDs are historical only.
+This carving anchor is separate from the restored CLOSED382 current2210 domain.
+EXPLICIT Root-routed PUBLIC metadata bodies only:
+/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-parent-handoff.json
+SHA256 d005ff4c52ababa148471d716415755838851a29c16d3d6f9569cd651ecb0b08;3191bytes
+/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-CLOSED382-domain-metadata.json
+SHA256 3ab3920b879ffd8ee1f2dbc42d41900fb01a50aa80e13b564620029cddaf564f;24958bytes
+/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-Science383-historical-accounting.json
+SHA256 c82ec14547b992199d74d488f8c9ccd750a85acdda46ccd7fd2076c5af826a2a;1748bytes
+Their referenced CP/PB/qualification/result/financial/raw bodies were NOT opened.
+Already routed CLOSED transitive helpers/transport/control/oracle pins are
+retained from the own frozen packet; no new actual evidence body is followed.
+Exact helper/transport dependency paths and hashes are listed in pins.json.
+Original MAT/reference/Sankoff ELF pins are METADATA ONLY; no author body read.
+
+CURRENT PUBLIC SDK/CONTRACT BODY OR SELECTIVE DECLARATION READS:
+/home/ogi-agent/github/ogi-phylo-app376/docs/RS-CONTRACTED-SCAFFOLD.md
+/home/ogi-agent/github/ogi-phylo-app376/docs/RS-SCALABLE-SCAFFOLD.md
+/home/ogi-agent/github/ogi-phylo-app376/docs/RS-PORT-METRICS.md
+/home/ogi-agent/github/ogi-phylo-app376/docs/RS-SCAFFOLD-REPORTS.md
+/home/ogi-agent/github/ogi-phylo-app376/docs/RS-OWNED-DOMAIN-LANGUAGE-INSPECTION.md
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_scaffold_domain.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_conditional_chart.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_tree.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_fold.hpp
+/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp
+Additional already-routed public include/owned-domain dependency pins were
+refreshed by hash only; every exact path/hash/size is in pins.json.public_reads.
+No public-routing link was used to enter a private implementation.
+
+OWN NEW PACKET:
+All files below original-Science383 were read/edited/compared as ordinary text
+or JSON, never imported, parsed as AST, compiled or executed as project code.
+Four held host-control byte spans were compared literally against frozen V6.
+
+OFF/NOT READ:
+Current Source8 private src/grammar/design/selection/diffs/notes/reviews/completion;
+gate body; current Source-peer/App Original/tiny-unit peer packets; RootLATEST;
+actual old/new runtime raw/failure/qualifier outputs; CP/PB/data/ELF/archive bodies;
+large result bodies; any agent list/status/tree metadata.
+
+NO AUTHOR EXECUTION:
+No configure/build/preprocess/probe/CLI/project/helper import/AST/native/test/
+scorer/control process/installation/commit/canonical edit. Only ordinary host
+file/text/JSON/hash/byte work; no science grant/default/implicit retry supplied.

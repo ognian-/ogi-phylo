@@ -1,0 +1,85 @@
+{
+  "comparison": "Literal source bytes/hash metadata only; no project/helper import, AST, probe, build, native/control/test/scoring execution",
+  "frozen_Science382_v6_manifest_sha256": "fce4b952c78dace3b6c7d59c70b1513d3872cf73105a2c45e2a269ac88626c1a",
+  "areas": [
+    {
+      "scope": "signal_drain_preservation_helpers",
+      "bytes": 4715,
+      "sha256": "1a4dcb7ded3be8c5d3129efc00df175cf750063995bbcf4eb975aeb8517cb696",
+      "byte_identical_Science382_v6": true
+    },
+    {
+      "scope": "native_fork_control",
+      "bytes": 792,
+      "sha256": "f897b3662710a76ecf91998680537564da0b99ecc1b521b714122e9229a980c5",
+      "byte_identical_Science382_v6": true
+    },
+    {
+      "scope": "native_cleanup_control",
+      "bytes": 751,
+      "sha256": "c1c0b239fe768b5f9d45020e23a839bc40de49dd078cdb3225e883b1211c76e2",
+      "byte_identical_Science382_v6": true
+    },
+    {
+      "scope": "main",
+      "bytes": 701,
+      "sha256": "84f4b9775be38f356d2e68ad5bbf4c132a75ee7ffb61eecb53513c2bee8e0962",
+      "byte_identical_Science382_v6": true
+    }
+  ],
+  "held_oracle_regions": [
+    {
+      "scope": "failed_paid",
+      "bytes": 1745,
+      "sha256": "10314d109a10bad299a32ce26f7acdea18afd486a4474408bd7ed953cb041f6a",
+      "byte_identical_Science382_v6": true
+    },
+    {
+      "scope": "verify_export",
+      "bytes": 554,
+      "sha256": "29da0197ea643ae75a6a4ff4c4f89b1996c5a36fe2de69a7102bf3e0bbc30ed2",
+      "byte_identical_Science382_v6": true
+    },
+    {
+      "scope": "paid_accounting",
+      "bytes": 933,
+      "sha256": "f5b22f2c31df87c8d35df5cfa772428d48f82c82395767d870bbbc685ac9e7c0",
+      "byte_identical_Science382_v6": true
+    },
+    {
+      "scope": "require_new_domain",
+      "bytes": 2351,
+      "sha256": "1824fbd45a4512b18c81e9ab9c2d9b0034cd595f5534744fb62e1e5d5717c66e",
+      "byte_identical_Science382_v6": true
+    },
+    {
+      "scope": "whole_identity",
+      "bytes": 1361,
+      "sha256": "715104abe61b74ad6fa0457fe0aeffca3622a56b9e4fe4480bdaf6249cdac5f3",
+      "byte_identical_Science382_v6": true
+    },
+    {
+      "scope": "native_checkpoint",
+      "bytes": 729,
+      "sha256": "c9595cadcbbb9ad1006b17bda4c015a1565311823618c2ddc713af6bd11c2c15",
+      "byte_identical_Science382_v6": true
+    }
+  ],
+  "known_complete_vs_UNKNOWN_accounting": {
+    "all_terminal_completion_returned_counter_cleanup_guards_held": true,
+    "only_delta": "required actual terminal campaign tag382->383",
+    "sha256": "bf581679c8a0000337d7cec68fe8cddcd5ce9717751de0b85a07d4f41a937f91",
+    "bytes": 3881
+  },
+  "optional_winner_published_success_block": {
+    "byte_identical_Science382_v6": true,
+    "bytes": 976,
+    "sha256": "8de3af692bf4e470bb36179e2bd26f4f5c3a93f056bc5ec4d348dd42282df5cb",
+    "failed_prefix_equivalences_not_added": true
+  },
+  "process_control_outline_byte_identical_Science382_v6": true,
+  "old_logical_PLAN_history_query_currentness_fields_retained_exact": true,
+  "CLOSED382_migration": "Every prior logical field compared exactly; only additive semantic port metrics newly observed. Family/compiled revision values are metadata without guessed cross-process equality.",
+  "all_original_audit_separate_executed_four_state_full_vectors_weights_pins_retained": true,
+  "no_author_native_build_import_AST_test_score_control_or_private_body_access": true
+}
