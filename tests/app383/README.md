@@ -1,4 +1,4 @@
-# App383 independent Original packet
+# App383 independent Original packet v2
 
 This is an inert Source-independent consumer packet for the eighth acquisition.
 Seven campaigns were complete at acquisition. This packet does not claim eighth
@@ -14,7 +14,12 @@ nonzero internal baseline and unequal four-state costs. Ambiguity, missing masks
 reference ties, exact names/reference identity and separate weighted TOTAL/UA
 remain observable.
 
-The strict90 construction has two separate A/A/C/C comb motifs and an82-atom
+V1 remains immutable. This narrow v2 repairs only strict90 geometry and the
+independent target's node navigation; every assertion and all observations,
+weights, protected clades, resources/integration/authored helpers and CMake are
+held. See FIXTURE-DIFF.patch and FIXTURE-CORRECTION.md. No retry pass is claimed.
+
+The strict90 construction has independently A-guarded A/A/C/C and A/C/C motifs and an82-atom
 subtree containing genuine nested protected clades. An independent explicit NNI
 enumerator expands each skeleton to full biological trees, checks all four
 conditional states and applies a separate scalar DP. It filters exact required

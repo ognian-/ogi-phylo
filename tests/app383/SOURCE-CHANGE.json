@@ -1,0 +1,77 @@
+{
+  "revision": "App383 v1 to v2 strict90 independent fixture repair",
+  "cause": "Shared C ancestor made original first fixes neutral; separate A guards restore independently proved strict2 path",
+  "changed_sources": [
+    {
+      "path": "fixture.hpp",
+      "before_sha256": "6640b241e58dd4c4df3a806550f9bf8eb099c9e2d7ed2fe0d4708a16a66ebe44",
+      "after_sha256": "eae8df4d6142431a6c1c472d7737dc8306347a1fd3a04de97e0c740d979cbabe",
+      "scope": "Constructor skeleton geometry only; all observations and protected P/P0 held"
+    },
+    {
+      "path": "numerical.cpp",
+      "before_sha256": "335b78cc947ea537ee1486718ce35089843e2db05118cc111ee444d9f0e22abc",
+      "after_sha256": "9ae98d5d7445aa62c8708a42afc0efe79778c4b70562f143f39f3c4199452fcb",
+      "scope": "Independent target-node navigation through G1/G2"
+    }
+  ],
+  "exact_source_diff": {
+    "path": "FIXTURE-DIFF.patch",
+    "sha256": "02e606d6bfeb4d81dc3db9644da55f2c9ec6f28477fd8f73730a07d862460225"
+  },
+  "all_assertion_expressions_and_independent_DP_equations_preserved": true,
+  "other_eight_source_CMake_members_byte_identical_to_v1": [
+    "resources.cpp",
+    "integration_support.hpp",
+    "integration.cpp",
+    "authored.cpp",
+    "language_observation.hpp",
+    "malloc_fault.hpp",
+    "malloc_fault.cpp",
+    "proposed-CMake.cmake"
+  ],
+  "source_whole_rows_normalized": [
+    [
+      4,
+      5,
+      6,
+      6
+    ],
+    [
+      3,
+      5,
+      5,
+      5
+    ],
+    [
+      2,
+      4,
+      4,
+      4
+    ]
+  ],
+  "manual_TOTALs": [
+    1699,
+    1681,
+    1663
+  ],
+  "manual_UA": 7,
+  "manual_neighborhood_entries": 173,
+  "one_neighborhood_completed_objectives": 175,
+  "two_neighborhood_completed_objectives": 349,
+  "weights_masks_names_reference_atom_interiors_protected_members_limits_J_resource_oracles_held": true,
+  "affected_parents": [
+    "numerical",
+    "resources",
+    "integration",
+    "authored"
+  ],
+  "prior_pass_attribution": "Root-reported integration/authored passes belong to immutable v1 only",
+  "production_change": false,
+  "author_native_execution": 0,
+  "private_Source_runtime_raw_ELF_access": false,
+  "source_first_gate_sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
+  "gate_access": "Hash/stat only, private body unread",
+  "clean_Original_peer_static_algebra_confirmed": true,
+  "runtime_result": "No v2 runtime or sanitizer pass claimed; Root clean review/rerun all4 required"
+}

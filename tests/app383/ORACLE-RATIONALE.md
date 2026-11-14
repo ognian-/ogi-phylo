@@ -25,7 +25,7 @@ TOTAL/UA; four separate90-atom input topologies also check one-objective actual
 identity scores. Deterministic controls compare exact ordered distinct keys.
 
 The strict90 skeleton contains an82-atom all-A subtree P with nested P0, plus
-two separate(((A,A),C),C) motifs. Each of two specified disjoint swaps groups
+separate A guards around bad motifs(((P,A),C),C) and((A,C),C). Each of two specified disjoint swaps groups
 one C pair while moving its incident A subtree intact. The independently
 expanded two-swap topology supplies a reachable target score. Two actual
 neighborhoods must perform two strict steps to that target, preserving P/P0
@@ -67,3 +67,11 @@ one initial identity objective and an optional scan-identity check (one or two
 complete objectives); authoritative old-owner J must match that actual complete
 count once. This does not weaken the separate exact independent cardinality/J
 equations for the new eligible90-atom and refreshed91-atom searches.
+
+V2 corrects the original unguarded geometry: two bad motifs sharing a C ancestor
+can have variable source cost3, and fixing either alone remains cost3. With an
+independent A guard on each motif, each bad guarded response has normalized
+raw(A,C,G,T)=(2,2,3,3); a corrected one has(1,2,3,3). The whole carrier variable
+costs become4,3,2 across the two independent fixes. All frozen atom baselines,
+full conditional rows, original masks/weights/reference/name identity and old
+assertions are unchanged. FIXTURE-CORRECTION.md gives the static derivation.

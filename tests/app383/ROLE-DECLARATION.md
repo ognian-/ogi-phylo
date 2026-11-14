@@ -1,4 +1,4 @@
-# Clean Original author declaration
+# Clean Original author declaration v2
 
 Role: independent App383 consumer-test Original author, acquired after Root's
 all-four reviewed/Release-compiled/locally-committed Source-first fact SHA-256
@@ -7,7 +7,7 @@ The exact E8/all-four-source-first.json was SHA-256/stat only, never body;
 observed size15007B and mtime2026-11-14 03:29:41.829759658 +0200.
 Seven campaigns were complete; this eighth acquisition is not completion.
 
-Writes are confined to the new external E8/original-App383 packet and use
+Writes are confined to the new external E8/original-App383-v2 packet and use
 apply_patch. No installed old test or production/canonical file was edited.
 No configure/build/preprocess/probe/project import/AST/CLI/test/helper/scorer
 execution, commit or push occurred. Host file/text/hash/stat/JSON preparation
@@ -29,3 +29,12 @@ same public contracts and this packet's own fixture. Neither author runs code.
 No real-data domain, seed/window, work/trial/provider allowance, STARTMAT input
 or scientific grant is created. Source first is a temporal acquisition fact,
 not runtime evidence. The packet is frozen inert for Root's clean review.
+
+V2 received only Root's opaque assertion-location/conjunction facts after
+preservation; no raw log/ELF/producer/runtime body was read. Static rederivation
+from this author's frozen v1 identified shared-C ancestry making both intended
+first fixes neutral. The public/own-fixture-only repair gives each motif a
+separate A guard, preserving all data and assertions. The exact two-source-file
+diff is recorded separately; all eight other source/CMake files are byte-held.
+The clean Original peer independently reviews the same own/public algebra.
+No native work, Source exposure, canonical edit or completion is claimed.

@@ -1,66 +1,75 @@
 {
-  "packet": "App383 independent Original",
+  "packet": "App383 Original v2 narrow strict90 fixture correction",
   "role": "CLEAN SOURCE-INDEPENDENT ORIGINAL AUTHOR",
-  "frozen_at_utc": "2026-11-14 01:49:01 UTC",
-  "root": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-App383",
+  "frozen_at_utc": "2026-11-14 02:15:04 UTC",
+  "root": "/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk/original-App383-v2",
   "manifest": "MANIFEST.sha256",
-  "manifest_sha256": "c92845ccef62e03cca851c8472280c6d7da2855cba19901b2103cc433eaecb84",
-  "manifest_members": 16,
-  "selected_public_and_own_dependency_pins": 40,
-  "source_first_gate_sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
-  "gate_acquisition": "Hash/stat only; private body never read",
-  "gate_size_bytes": 15007,
-  "gate_observed_mtime": "2026-11-14 03:29:41.829759658 +0200",
-  "public_routing_sha256": "2378d60292a6b4bdfedfd5ce1c5d6d7dbe016688230fc2c948c30fd5b399684a",
-  "campaign_state_at_acquisition": "7 complete; eighth independent acquisition; eighth not complete and no ninth scope",
-  "parents": [
+  "manifest_sha256": "fac8eeb3e676af8a87c2ff11f53ce38f701a63df1f4f08241fa85e669476d049",
+  "manifest_members": 19,
+  "selected_public_and_own_dependency_pins": 42,
+  "preserved_v1_manifest_sha256": "c92845ccef62e03cca851c8472280c6d7da2855cba19901b2103cc433eaecb84",
+  "preserved_v1_FROZEN_sha256": "dafbe98f3b3d6ff25e756e7bb619ef97d72d8be846a50f3ea521b175ec210369",
+  "v1_all_members_verified_unchanged": true,
+  "source_changes": [
+    "fixture.hpp constructor skeleton geometry only",
+    "numerical.cpp independent target-node navigation through G1/G2 only"
+  ],
+  "exact_diff": "FIXTURE-DIFF.patch",
+  "exact_diff_sha256": "02e606d6bfeb4d81dc3db9644da55f2c9ec6f28477fd8f73730a07d862460225",
+  "change_index": "SOURCE-CHANGE.json",
+  "static_derivation": "FIXTURE-CORRECTION.md",
+  "other_eight_source_CMake_members_byte_identical_to_v1": true,
+  "reverse_replacements_exactly_recover_both_v1_changed_sources": true,
+  "all_assertions_original_observations_weights_reference_names_atom_interiors_protected_members_DP_resource_J_oracles_preserved": true,
+  "fixture_cause": "Shared C ancestor made original motif fixes neutral; separate existing A guards restore strict4to3to2 path",
+  "static_normalized_carrier_rows": [
+    [
+      4,
+      5,
+      6,
+      6
+    ],
+    [
+      3,
+      5,
+      5,
+      5
+    ],
+    [
+      2,
+      4,
+      4,
+      4
+    ]
+  ],
+  "independent_manual_TOTALs": [
+    1699,
+    1681,
+    1663
+  ],
+  "independent_manual_UA": 7,
+  "eligible_neighborhood_entries": 173,
+  "one_neighborhood_completed_objectives": 175,
+  "two_neighborhood_completed_objectives": 349,
+  "clean_Original_peer_independent_static_algebra_confirmed": true,
+  "affected_parents": [
     "numerical",
     "resources",
     "integration",
     "authored"
   ],
-  "explicit_atom_counts": [
-    65,
-    90,
-    91,
-    96
-  ],
-  "max_fixture_atoms": 96,
-  "logical_envelopes": [
-    195,
-    270,
-    288,
-    1320
-  ],
-  "classes": 6,
-  "weights": [
-    7,
-    2,
-    5,
-    3,
-    13,
-    11
-  ],
-  "sites": 41,
-  "math_oracle": "Independent expanded whole-tree scalar4state DP, one fixed-reference closure, frozen atom baseline/all4 costs, explicit rooted NNI swaps, canonical exact global-member keys",
-  "protection": "Nested P/P0 and frozen-atom clade through2 successive accepted NNIs; exact protected subtree changes carrier depth intact",
-  "objective_accounting": "Independent exact eligible complete-objective counts versus actual authoritative owner J; diagnostics separate; actual failed prefixes counted once",
-  "zero_eligible_old_control": "1..2 complete identity objectives; actual owner J matches actual complete count once",
-  "resources": "Explicit providers/WORK, invalid cover/ceiling/alias, allocation/cancel prefixes, prior complete bank preserved on failed second staging, borrowed coordinates/source-wrapper retirement and final provider drain",
-  "owned": "Explicit90-atom/1320-member native/workspace/authored requests; retained language full independent materialization/DP, strict and neutral whole receipts, query, refresh91, old failure/currentness/history, checkpoint/restore and owning outputs",
-  "numerical_retention": 8,
-  "owned_retention": 2,
-  "owned_language_oracle_word_guard": 512,
-  "independent_child_text_review": true,
-  "prior_App382_external_packet_immutable": true,
-  "dependency_hashes_verified": true,
+  "prior_runtime_attribution": "Root-reported integration/authored passes remain v1 evidence only",
+  "production_change": false,
+  "source_first_gate_sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
+  "gate_acquisition": "Hash/stat only; private body unread",
   "author_native_build_configure_preprocess_probe_import_AST_CLI_test_run_score_commit": 0,
   "author_canonical_edits": 0,
-  "private_Source_design_diff_review_completion_gate_body_access": false,
-  "runtime_raw_ELF_archive_currentScience_realdata_CP_access": false,
+  "private_Source_runtime_raw_ELF_archive_Science_data_access": false,
   "agent_metadata_queries": 0,
-  "state": "Inert frozen source packet; Root clean review/integration/commit/build/run only",
-  "runtime_result": "No author execution, pass, eighth completion or sanitizer credit claimed",
+  "dependency_hashes_verified": true,
+  "state": "Inert frozen repair; Root clean peer review followed by all4 affected App parents",
+  "runtime_result": "No v2 runtime/SAN pass or eighth completion claimed",
+  "campaign_state": "7 complete; no ninth scope",
   "scientific_grant": false,
   "execution_grant": false
 }

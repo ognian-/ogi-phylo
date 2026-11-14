@@ -1,4 +1,4 @@
-# App383 bounded acquisition readlist
+# App383 bounded acquisition readlist v2
 
 E8=/home/ogi-agent/github/ogi-phylo-results/campaign351-larch383.jxl6kwhk
 W=/home/ogi-agent/github/ogi-phylo-app376
@@ -56,3 +56,12 @@ configure/build/preprocess/probe/import/AST/CLI/test/scorer/run/commit, private
 Source/diff/design/peer/completion, gate body, current Science/data/CP/raw/ELF/
 archive access or agent metadata query occurs. Root supplies any later opaque
 failure facts after preserving runtime artifacts; none were acquired here.
+
+V2-only acquisition: Root's opaque fixture assertion facts and preservation
+statement, this author's exact frozen original-App383 members/seals, and clean
+Original peer messages containing independent public/own-fixture algebra. No
+failure directory/body/raw/ELF/production archive or Source information was
+read. The unchanged public contract/pins continue to apply. Only the new
+original-App383-v2 path is written; v1 remains immutable. The repair changes
+fixture geometry and independent target navigation only, retaining every
+mathematical/resource/lifecycle assertion and all observation values.

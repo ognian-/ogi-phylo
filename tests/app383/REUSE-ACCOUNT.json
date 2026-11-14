@@ -1,5 +1,5 @@
 {
-  "packet": "App383 independent Original",
+  "packet": "App383 independent Original v2",
   "status": "Inert source packet; no author native execution",
   "prior_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v4",
   "prior_manifest_sha256": "9a60a06564e2a19c0670a9ae6f78d1e3d0efde87812fd54e84ecc2988488b25f",
@@ -65,5 +65,9 @@
   "canonical_edits": 0,
   "private_Source_runtime_Science_data_access": false,
   "campaign_state_at_acquisition": "7 complete; eighth newly acquired, not complete; no ninth scope",
-  "scientific_grant": false
+  "scientific_grant": false,
+  "v1_manifest_sha256": "c92845ccef62e03cca851c8472280c6d7da2855cba19901b2103cc433eaecb84",
+  "v1_FROZEN_sha256": "dafbe98f3b3d6ff25e756e7bb619ef97d72d8be846a50f3ea521b175ec210369",
+  "v2_scope": "Independent A guards repair strict90 geometry; independent2-exchange target navigation follows those guards; all assertions/data held",
+  "v2_other_source_CMake_members_byteheld": 8
 }
