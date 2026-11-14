@@ -3,6 +3,7 @@
 #include "rs_local_scaffold_materialize.hpp"
 #include "rs_local_experiment_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
+#include "rs_local_endpoint_stage_internal.hpp"
 
 namespace ogi_phylo {
 namespace {namespace local=rs_local_contributor_detail;
@@ -63,6 +64,18 @@ bool rs_local_domain::initialize_scaffold_selected(const rs_fold& source,rs_scaf
       return fail(err,errc::overflow,amount,"scaffold phase exceeded WORK");
     allowances.work_spent+=amount;if(data_)data_->cursor.acquisition.spent=allowances.work_spent;
     report.domain.allowances=allowances;return true;};
+  struct endpoint_control_context {
+    const decltype(remaining)& get_limits;
+    const decltype(consume)& charge;
+    bool& cancelled;
+  } endpoint_context{remaining,consume,report.cancelled};
+  const local::endpoint_stage_control endpoint_control{&endpoint_context,
+    [](void* context) noexcept {
+      return static_cast<endpoint_control_context*>(context)->get_limits();
+    },[](void* context,uint64_t work,bool cancelled) noexcept {
+      auto& binding=*static_cast<endpoint_control_context*>(context);binding.cancelled|=cancelled;
+      return binding.charge(work);
+    },nullptr};
   memory_budget* roles[]{budgets.controller,budgets.domain,budgets.observations,budgets.context,
     budgets.local_owner,budgets.scratch,budgets.primary,budgets.alternate};
   uint64_t before[8]{};for(unsigned i=0;i<8;++i)before[i]=roles[i]->tracked_copy_bytes();
@@ -119,15 +132,10 @@ bool rs_local_domain::initialize_scaffold_selected(const rs_fold& source,rs_scaf
       const bool assigned=endpoint.assign({view.words,view.word_count},{view.members,view.member_count},view.total,view.ua,
         remaining(),cost,cancelled,err);
       report.cancelled|=cancelled;if(!consume(cost)||!assigned)return false;
-      local::splice replacement{*budgets.scratch};cost=0;
-      const bool bound=replacement.initialize(source,spec.envelope,endpoint,remaining(),cost,cancelled,err);
-      report.cancelled|=cancelled;if(!consume(cost)||!bound)return false;
-      local::values projected{*budgets.domain},merged{*budgets.domain};local::metrics measured{};
-      const bool normalized=local::project(s.model,replacement,projected,*budgets.scratch,remaining(),measured,err);
-      report.cancelled|=measured.cancelled;if(!consume(measured.work)||!normalized)return false;
-      buffer<uint64_t> changed{*budgets.scratch,true};bool outside{};measured={};
-      const bool added=local::merge(s.model,projected,merged,*budgets.scratch,remaining(),measured,changed,outside,err);
-      report.cancelled|=measured.cancelled;if(!consume(measured.work)||!added)return false;
+      local::values merged{*budgets.domain};buffer<uint64_t> changed{*budgets.scratch,true};bool outside{};
+      local::endpoint_stage_metrics staged{};
+      if(!local::stage_endpoint(s.model,source,spec.envelope,endpoint,merged,*budgets.scratch,changed,outside,
+          endpoint_control,staged,err))return false;
       if(outside)return fail(err,errc::invalid_graph,spec.envelope,"scaffold result escapes retained envelope");
       if(!changed.empty()){
         if(merged.contexts.size()>s.model.contexts.size()&&

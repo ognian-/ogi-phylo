@@ -48,6 +48,13 @@ struct working_fitch_index_metrics {
   uint64_t sparse_records{},sparse_bytes{},sparse_capture_cells{},sparse_capture_ns{};
   uint64_t sparse_seed_sites{},sparse_row_sites{},sparse_changed_masks{},sparse_unchanged_masks{};
   uint64_t sparse_support_lookups{},sparse_default_lookups{},sparse_edge_deltas{},sparse_queue_pops{};
+  // Serial full-baseline reduction completed, even if later sparse capture or
+  // index publication fails. This does not imply a ready cache/score receipt;
+  // parallel range preparation leaves it false. Diagnostic only, not saved.
+  bool serial_baseline_objective{};
+  // Complete sparse trial reductions, before a later cancellation/output gate;
+  // excludes promotion/replay validation. Queries counts successful returns.
+  uint64_t sparse_trial_objectives{};
 };
 // Coordinator-only maintenance, separate from candidate queries. Mask bytes
 // count only dirty writes; parent_writes counts changed values, not all rows.

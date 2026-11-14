@@ -1,5 +1,6 @@
 #include "rs_local_contributor_stage.hpp"
 #include "rs_local_contributor_ownership.hpp"
+#include "rs_local_endpoint_stage_internal.hpp"
 namespace ogi_phylo {
 namespace {namespace local=rs_local_contributor_detail;
 using control=rs_conditional_chart_detail::configuration_access;
@@ -44,6 +45,34 @@ bool rs_local_domain_access::prepare_contributions(rs_local_domain::state& s,rs_
   };
   uint64_t round_reserve{};
   if(!checked_mul(final_reserve,3,round_reserve))return fail(err,errc::overflow,0,"local stage gate reserve overflows");
+  struct endpoint_control_context {
+    const decltype(limits_for)& get_limits;
+    const decltype(absorb)& charge;
+    const decltype(at)& begin_phase;
+    const decltype(completed)& finish_phase;
+    bool& cancelled;uint64_t reserve;
+  } endpoint_context{limits_for,absorb,at,completed,s.progress.cancelled,round_reserve};
+  const local::endpoint_stage_control endpoint_control{&endpoint_context,
+    [](void* context) noexcept {
+      const auto& binding=*static_cast<endpoint_control_context*>(context);
+      return binding.get_limits(binding.reserve);
+    },[](void* context,uint64_t work,bool cancelled) noexcept {
+      auto& binding=*static_cast<endpoint_control_context*>(context);binding.cancelled|=cancelled;
+      return binding.charge(work);
+    },[](void* context,local::endpoint_stage_phase current,bool done) noexcept {
+      auto& binding=*static_cast<endpoint_control_context*>(context);
+      if(done){
+        // This caller's merge phase also includes its changed-part coverage
+        // bookkeeping below; retain the old completion boundary on failure.
+        if(current!=local::endpoint_stage_phase::merge)binding.finish_phase();
+        return;
+      }
+      switch(current){
+        case local::endpoint_stage_phase::endpoint_binding:binding.begin_phase(phase::endpoint_binding);break;
+        case local::endpoint_stage_phase::projection:binding.begin_phase(phase::projection);break;
+        case local::endpoint_stage_phase::merge:binding.begin_phase(phase::merge);break;
+      }
+    }};
       completed();at(phase::model_copy);
       auto& staged_model=stage.model;local::metrics copied{};
       const bool cloned=local::copy(staged_model,s.model,limits_for(round_reserve),copied,err);
@@ -54,20 +83,11 @@ bool rs_local_domain_access::prepare_contributions(rs_local_domain::state& s,rs_
       for(uint64_t n=0;n<endpoints.count();++n){
         at(phase::endpoint_binding);
         const auto* endpoint=endpoints.at(n,err);if(!endpoint)return false;
-        local::splice replacement{*s.budgets.scratch};uint64_t setup{};bool stopped{};
-        const bool spliced=replacement.initialize(s.carrier(),cut,*endpoint,limits_for(round_reserve),setup,stopped,err);
-        s.progress.cancelled|=stopped;if(!absorb(setup)||!spliced)return false;
-        completed();at(phase::projection);
-        local::values proposal{*s.budgets.domain};local::metrics projected{};
-        const bool normalized=local::project(staged_model,replacement,proposal,*s.budgets.scratch,
-          limits_for(round_reserve),projected,err);
-        if(!absorb_values(projected)||!normalized)return false;
-        completed();at(phase::merge);
-        local::values updated{*s.budgets.domain};local::metrics merged{};buffer<uint64_t> changed{*s.budgets.scratch,true};bool outside{};
-        const bool added=stage.capture_root==local::none?
-          local::merge(staged_model,proposal,updated,*s.budgets.scratch,limits_for(round_reserve),merged,changed,outside,err):
-          local::merge_with_selection(staged_model,proposal,updated,*s.budgets.scratch,limits_for(round_reserve),merged,changed,outside,stage.capture_root,stage.words[n],*s.budgets.controller,err);
-        if(!absorb_values(merged)||!added)return false;
+        local::values updated{*s.budgets.domain};buffer<uint64_t> changed{*s.budgets.scratch,true};bool outside{};
+        local::endpoint_stage_metrics staged{};
+        const local::endpoint_stage_selection selection{stage.capture_root,&stage.words[n],s.budgets.controller};
+        if(!local::stage_endpoint(staged_model,s.carrier(),cut,*endpoint,updated,*s.budgets.scratch,
+            changed,outside,endpoint_control,staged,err,selection))return false;
         outside_changed|=outside;
         if(!changed.empty()){
           if(updated.contexts.size()<staged_model.contexts.size())return fail(err,errc::invalid_graph,0,"local merge unexpectedly removed contexts");

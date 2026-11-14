@@ -34,7 +34,16 @@ class lateral_cursor {
   bool next(lateral_pair&) noexcept;
 };
 // Private compiled seam: same complete scan as radius-best, no winner replay.
-bool run_scan(radius_spr_job&, ogi::stop_token) noexcept;
+// Optional invocation-local part filter and compact capture. CAPTURE observes
+// a complete exact score while the trial is still pending, before rollback.
+// No callback or pending topology view is retained by the scanner. False is
+// terminal and still rolls back; completed numerical work remains reported.
+struct part_capture {
+  void* context{};
+  bool (*eligible)(void*,const lateral_pair&) noexcept{};
+  bool (*capture)(void*,const working_tree&,const spr_result&,const radius_spr_candidate&,const radius_spr_report&,error&) noexcept{};
+};
+bool run_scan(radius_spr_job&, ogi::stop_token,const part_capture* = nullptr) noexcept;
 // Validated coordinator/range calls only. Enumeration uses the restored
 // baseline and writes only pair identity. Range scoring shares the serial
 // pair evaluator, takes one known baseline and never commits a trial.

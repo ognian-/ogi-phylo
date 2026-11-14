@@ -3,6 +3,9 @@
 namespace ogi_phylo::working_fitch_detail {
 bool accumulate_sparse_metrics(working_fitch_index_metrics& out,const working_fitch_index_metrics& part,error& err) noexcept {
   out.sparse_prepared|=part.sparse_prepared;out.query_cancelled|=part.query_cancelled;
+  out.serial_baseline_objective|=part.serial_baseline_objective;
+  if(!checked_add(out.sparse_trial_objectives,part.sparse_trial_objectives,out.sparse_trial_objectives))
+    return fail(err,errc::overflow,0,"sparse Fitch completed objective sum overflows");
   if(part.baseline_mask_bytes>out.baseline_mask_bytes)out.baseline_mask_bytes=part.baseline_mask_bytes;
   if(part.sparse_records>out.sparse_records)out.sparse_records=part.sparse_records;
   if(part.sparse_bytes>out.sparse_bytes)out.sparse_bytes=part.sparse_bytes;
@@ -219,6 +222,7 @@ bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move
     if(!replace_cost(score,old_sum,new_sum,err))return false;
     reset_site();
   }
+  if(!promotion&&!add(observed.sparse_trial_objectives,1,err))return false;
   if(stopped())return false;
   if(promotion){
     if(!promoted||promotion!=this||&scratch!=&memory_||score!=expected_score||ua!=expected_ua)

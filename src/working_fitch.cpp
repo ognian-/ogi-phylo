@@ -294,6 +294,7 @@ struct workspace {
     const auto& dense=borrowed_dense?*borrowed_dense:this->dense;
     const auto& sites=borrowed_sites?*borrowed_sites:this->sites;
     if(end>metrics.active_sites)end=metrics.active_sites;
+    [[maybe_unused]] const bool complete_indexed_range=!borrowed_order&&begin==0&&end==metrics.active_sites;
     ++metrics.dp_passes;
     for (; begin < end;) {
       if(cancellation.stop_requested())return fail(err,errc::unsupported,begin,"working Fitch preparation cancelled at a site boundary");
@@ -348,6 +349,10 @@ struct workspace {
             const auto cell=combine_children(counts,node.child_count,base);
             masks[size_t(site)]=cell.mask;
             if (!increase(metrics.score,cell.cost,err) || !increase(metrics.ua_score,cell.cost,err)) return false;
+            // The numerical objective is complete before any final capture
+            // allocation/store. Preserve that fact on a later failure.
+            if constexpr(indexed) if(cache_metrics&&complete_indexed_range&&dense_id==0&&begin+site+1==end)
+              cache_metrics->serial_baseline_objective=true;
             if constexpr (indexed) if (!increase((*costs)[dense_id],cell.cost,err)) return false;
             if(sparse_capture&&(!working_fitch_detail::capture_sparse(*sparse_capture,dense_id,begin+site,counts,
                 node.child_count,cell.mask,cell.cost,uint8_t(1U<<references[size_t(site)]),false,memory,err)||
@@ -368,6 +373,7 @@ struct workspace {
       }
       begin += tile;
     }
+    if constexpr(indexed) if(cache_metrics&&complete_indexed_range)cache_metrics->serial_baseline_objective=true;
     return true;
   }
 };

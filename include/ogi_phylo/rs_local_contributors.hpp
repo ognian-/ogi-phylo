@@ -77,6 +77,7 @@ struct rs_local_prepared_start;struct rs_local_prepared_limits;struct rs_local_p
 struct rs_local_prepared_quantum;
 struct rs_scaffold_nni_spec;struct rs_scaffold_nni_limits;struct rs_local_scaffold_metrics;
 struct rs_scaffold_spr_limits;
+struct rs_local_enrichment_limits;struct rs_local_enrichment_metrics;struct rs_local_enrichment_summary;
 enum class rs_local_refinement_outcome : uint8_t;
 // Process-local guard, valid only within this native owner's C++ lifetime.
 // It is neither a version pin nor saved query authority.
@@ -166,6 +167,13 @@ class rs_local_domain {
   // archives without actual trial history return unsupported. The ceiling is
   // the saved held acquisition/prepared ceiling, including continuation.
   bool inspect_trials(rs_local_trial_accounting&,error&) const noexcept;
+  // Explicit matching whole ordinary carrier; exactly two disjoint proper
+  // mandatory PLAN ports are required. Enrich one current port, preserving the
+  // other port and all old alternatives. No implicit carrier conversion or
+  // adoption. A successful publication invalidates the old query basis.
+  bool enrich_ordinary_part(rs_local_query_basis,const graph&,uint64_t port,
+      rs_local_enrichment_limits,rs_local_enrichment_metrics&,error&,ogi::stop_token={}) noexcept;
+  bool inspect_enrichment(rs_local_enrichment_summary&,error&) const noexcept;
   // Explicit changed-domain scaffold acquisition. The PLAN must contain the
   // complete envelope; PRIMARY and requested genuine clades remain protected.
   // New scalar profile/tag is distinct from the older bounded PLAN profiles.

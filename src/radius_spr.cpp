@@ -265,7 +265,8 @@ namespace {
 bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t index,
                 ogi::stop_token stop, working_fitch_detail::scan_index* baseline = nullptr,
                 const working_fitch_detail::scan_index::query_lane* lane = nullptr,
-                const graph* logical_coordinates = nullptr,bool reuse_scratch=false) noexcept {
+                const graph* logical_coordinates = nullptr,bool reuse_scratch=false,
+                const radius_spr_detail::part_capture* capture=nullptr) noexcept {
   auto& report = job.report; auto& working = *job.working;
   const auto stopped = [&]() noexcept {
     if (!stop.stop_requested()) return false;
@@ -329,11 +330,18 @@ bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t inde
   }
   if(!scored&&stop.stop_requested())(void)stopped();
   record.scored = scored;
+  // A completed objective is paid even if compact endpoint ownership fails.
+  // Keep the legacy path literal when no enrichment capture was requested.
+  bool captured=true;
+  if(scored&&capture){
+    ++report.scored_pairs;
+    captured=capture->capture(capture->context,working,move,record,report,job.problem);
+  }
   const bool resolved = rollback(token, &record);
-  if (!scored || !resolved) {
+  if (!scored || !resolved || !captured) {
     record.problem = job.problem.code; record.problem_offset = job.problem.offset; return false;
   }
-  ++report.scored_pairs;
+  if(!capture)++report.scored_pairs;
   if (record.score < report.baseline_score) ++report.improving;
   else if (record.score == report.baseline_score) ++report.ties;
   else ++report.worse;
@@ -348,7 +356,7 @@ bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t inde
 } // namespace
 
 static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
-                               bool commit_best) noexcept {
+                               bool commit_best,const radius_spr_detail::part_capture* capture=nullptr) noexcept {
   const auto started = clock_ns();
   error problem{};
   if (!preflight(job, problem)) {
@@ -396,6 +404,7 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
       for (;;) {
         if (stopped()) return false;
         if (!cursor.next(pair)) break;
+        if(capture&&!capture->eligible(capture->context,pair))continue;
         if (report.pairs == job.operation.pair_cap) {
           report.incomplete = true;
           return fail(job.problem, errc::resource_limit, report.pairs,
@@ -404,7 +413,7 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
         const auto index = report.pairs++;
         auto& record = job.candidates[index];
         record.src = pair.src; record.dst = pair.dst; record.lca = pair.lca; record.attempted = true;
-        if (!score_pair(job, record, index, stop, baseline)) return false;
+        if (!score_pair(job, record, index, stop, baseline,nullptr,nullptr,false,capture)) return false;
       }
     }
     // Every trial has rolled back. No cached baseline state survives an
@@ -434,8 +443,8 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
 bool run_radius_spr(radius_spr_job& job, ogi::stop_token stop) noexcept {
   return run_radius_spr_impl(job, stop, true);
 }
-bool radius_spr_detail::run_scan(radius_spr_job& job, ogi::stop_token stop) noexcept {
-  return run_radius_spr_impl(job, stop, false);
+bool radius_spr_detail::run_scan(radius_spr_job& job, ogi::stop_token stop,const part_capture* capture) noexcept {
+  return run_radius_spr_impl(job, stop, false,capture);
 }
 
 bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop,

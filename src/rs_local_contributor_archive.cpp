@@ -312,7 +312,7 @@ template<class State> header describe(const State& value,const rs_checkpoint_met
   const auto& r=value.refinement;
   // The new profile always carries explicit trial knowledge, including an
   // empty cold journal; old outer v1/v2 migration intentionally lacks it.
-  if(h.policy>=2||r.fork_present||r.bound||r.summary.attempts||r.prepared.attempts||(r.trials_known&&r.acquisition_trials!=value.cursor.moves)){
+  if(h.policy>=2||r.fork_present||r.bound||r.summary.attempts||r.prepared.attempts||r.enrichment.bound||(r.trials_known&&r.acquisition_trials!=value.cursor.moves)){
     h.version=refinement_version;h.sections=section_count;}
   const auto& observed=value.carrier().observations();h.leaves=observed.leaf_count();h.sites=observed.site_count();h.classes=observed.class_count();
   h.score=native.source_score.score;h.ua=native.source_score.ua_score;

@@ -703,6 +703,31 @@ rs_scaffold_outcome workspace::query_rs_local_domain(rs_local_domain_handle hand
 bool workspace::inspect_rs_local_query(rs_local_domain_handle handle,rs_local_query_summary& report,error& err) const noexcept {
   report={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_query(report,err);
 }
+bool workspace::enrich_rs_local_domain(rs_local_domain_handle handle,object_handle source,uint64_t revision,uint64_t port,
+    rs_local_enrichment_limits limits,resident_rs_local_enrichment_report& report,error& err,ogi::stop_token caller) noexcept {
+  report={};err={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  rs_local_query_basis basis{};if(!local_domain_->value.query_basis(basis,err))return false;
+  if(basis.revision!=revision){report.enrichment.stale=true;
+    return fail(err,errc::invalid_graph,revision,"workspace enrichment expected revision is stale");}
+  const auto* graph=graph_view(source,err);if(!graph||!admission(0,false,err))return false;
+  report.common.reserved_bytes=reserved_bytes();clamp_kernel(limits.kernel,options_);
+  limits.ordinary.tile_sites=minimum(limits.ordinary.tile_sites,options_.tile_sites);
+  limits.ordinary.max_active_sites=minimum(limits.ordinary.max_active_sites,options_.max_active_sites);
+  limits.ordinary.max_node_site_work=minimum(limits.ordinary.max_node_site_work,options_.max_node_site_work);
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.kernel.cancellation=cancellation.get_token();
+  const bool result=local_domain_->value.enrich_ordinary_part(basis,*graph,port,limits,report.enrichment,err,cancellation.get_token());
+  error observed{};const bool inspected=local_domain_->value.inspect(report.common.domain,observed);
+  if(!inspected&&err.code==errc::none)err=observed;
+  report.enrichment.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.attempted=report.enrichment.attempted;report.common.published=report.enrichment.published;
+  report.common.cancelled=report.enrichment.cancelled;return result&&inspected;
+}
+bool workspace::inspect_rs_local_enrichment(rs_local_domain_handle handle,rs_local_enrichment_summary& report,error& err) const noexcept {
+  return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_enrichment(report,err);
+}
 bool workspace::continue_rs_local_domain(rs_local_domain_handle handle,uint64_t revision,uint64_t expected_query,
     uint64_t expected_joint,uint64_t expected_old_ceiling,uint64_t new_joint_ceiling,uint64_t operation_work,
     resident_rs_local_continuation_report& report,error& err) noexcept {

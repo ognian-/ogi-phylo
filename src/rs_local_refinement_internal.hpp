@@ -1,6 +1,7 @@
 #pragma once
 #include <ogi_phylo/rs_local_refinement.hpp>
 #include <ogi_phylo/rs_local_prepared_refinement.hpp>
+#include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
 #include "rs_local_contributor_epoch.hpp"
 #include "rs_local_contributor_search.hpp"
 
@@ -16,6 +17,7 @@ struct refinement_state {
   rs_local_refinement_summary summary{};
   rs_local_prepared_summary prepared{};
   rs_local_continuation_record continuation{};
+  rs_local_enrichment_summary enrichment{};
   terminal_bank terminals{};
   buffer<uint64_t> members,seed_key,endpoint_key;
   buffer<rs_conditional_chart_choice> seed_word,endpoint_word;
