@@ -1,0 +1,55 @@
+# App383 independent Original packet
+
+This is an inert Source-independent consumer packet for the eighth acquisition.
+Seven campaigns were complete at acquisition. This packet does not claim eighth
+completion, ninth scope, runtime qualification or new scientific permission.
+Root alone reviews, installs, commits, builds and runs it.
+
+Four parents cover numerical behavior, resources, integration and authored
+language. The numerical fixtures have65,90 and96 exact frozen atoms, six full
+weighted classes and41 original sites. A90-atom proper envelope also has1320
+members. Atom indexes are deliberately distinct from interleaved global leaf
+ranks; request roots are reversed. Every normally three-member atom has a
+nonzero internal baseline and unequal four-state costs. Ambiguity, missing masks,
+reference ties, exact names/reference identity and separate weighted TOTAL/UA
+remain observable.
+
+The strict90 construction has two separate A/A/C/C comb motifs and an82-atom
+subtree containing genuine nested protected clades. An independent explicit NNI
+enumerator expands each skeleton to full biological trees, checks all four
+conditional states and applies a separate scalar DP. It filters exact required
+member sets. One-step results and deterministic distinct keys match that set;
+two successive strict NNIs preserve nested protected clades while moving the
+large incident subtree intact. A separately constructed two-exchange topology
+supplies the reachable two-step score; it is no global-optimality assertion.
+Neutral65/90/96 scans prove only the complete declared neighborhood. Positive
+objective caps are complete prefixes and cannot claim plateau.
+
+Resources cover omission, duplicate/overlap/outside roots, explicit atom ceilings,
+SIZE_MAX metadata, provider alias/budget/work refusals, borrowed request overwrite,
+source-wrapper retirement, positive paid allocator/cancellation prefixes and
+provider drain. A late fault with completed second-neighborhood objectives and
+descriptors but partial next-bank expansion must expose exactly the prior
+complete endpoint bank. Cancellation exposes no endpoints. Actual completed
+objectives join external attempted J once; descriptor/expansion observations
+are reported separately. Physical work/copy/provider charges are measured and
+bounded, without requiring equality between independent physical controls.
+
+Native, workspace and authored routes use larger explicit lists and the named
+fresh scaffold profile. They exercise real retained owned language, coherent
+query, materialization, fresh whole verification/adoption when the independent
+fixture permits, context refresh, ordinary restore and retirement/currentness.
+Successful round/final receipts must be completed with positive work; a winner
+receipt is required only for strict adoption. Failed workspace installation
+preserves the old owner/history/query/currentness while the attempted new
+prefix remains separately charged. Authoritative owner J must match independent
+complete-objective counts; metadata diagnostics cannot be added to J.
+
+proposed-CMake.cmake is an inert four-parent recipe. Root owns the global four
+native-job budget and serial profiles/CTest1. Affected Release and the smallest
+relevant ASan/nonrecovering UBSan checks are appropriate for storage, bounds,
+arithmetic and ownership changes. Use fresh empty owned-artifact directories
+for runs; existing files are deliberately not overwritten. This packet contains
+no real data, STARTMAT input, scorer execution, checkpoint body, allowance/seed
+grant or forced biological/performance/global optimum claim. No author native
+work was performed.

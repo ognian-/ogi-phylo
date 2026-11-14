@@ -2011,3 +2011,11 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(science382_adapter PRIVATE -nostdinc++)
   endif()
 endif()
+
+# App383 independently reviewed scalable scaffold and owned-route Originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app383/proposed-CMake.cmake)
+  foreach(_app383_parent IN ITEMS numerical resources integration authored)
+    target_compile_options(test_app383_${_app383_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  endforeach()
+endif()

@@ -1,0 +1,69 @@
+{
+  "packet": "App383 independent Original",
+  "status": "Inert source packet; no author native execution",
+  "prior_packet": "/home/ogi-agent/github/ogi-phylo-results/campaign350-larch382.mw5o3x5u/original-App382-v4",
+  "prior_manifest_sha256": "9a60a06564e2a19c0670a9ae6f78d1e3d0efde87812fd54e84ecc2988488b25f",
+  "prior_FROZEN_sha256": "6cf63d6e2da2bf03d79726e2d3c51f2961e4ce3dc09b462e302a2c40aa574bf1",
+  "reuse_scope": [
+    "public graph/native/archive transport",
+    "independent scalar DP/reference closure",
+    "canonical expanded-key mechanics",
+    "libc fault-wrapper mechanism",
+    "owned native/workspace/script lifecycle mechanics",
+    "typed const-getter preservation"
+  ],
+  "new_independent_geometry": {
+    "atom_counts": [
+      65,
+      90,
+      96
+    ],
+    "refreshed_atom_count": 91,
+    "logical_envelopes": [
+      195,
+      270,
+      288,
+      1320
+    ],
+    "max_test_atoms": 96,
+    "classes": 6,
+    "weights": [
+      7,
+      2,
+      5,
+      3,
+      13,
+      11
+    ],
+    "sites": 41,
+    "observations": "New App383 names/reference/masks; interleaved global ranks and reverse atom requests; immutable original observation mode across repartition"
+  },
+  "new_oracles": [
+    "all skeleton NNIs independently enumerated and expanded",
+    "all4 conditional costs and nonzero internal baseline checked",
+    "nested genuine protected P/P0/frozen clade across2 accepted NNIs",
+    "reachable2-exchange full-tree target scored independently",
+    "deterministic distinct equal-score retention and finite-prefix no plateau",
+    "partial second endpoint-bank staging failure preserves exact previous bank",
+    "complete objective J separate from additive metadata diagnostics",
+    "independent complete owned-word materialization/whole DP/query minimum"
+  ],
+  "new_parents": [
+    "numerical",
+    "resources",
+    "integration",
+    "authored"
+  ],
+  "owned_retention": 2,
+  "numerical_retention": 8,
+  "owned_oracle_word_guard": 512,
+  "old_no_eligible_edge_control": "One initial identity plus optional scan identity:1..2 complete objectives; actual owner J matches once",
+  "new_eligible_owner_J": "Exact independent eligible neighborhood count plus initial/scan identities and accepted recheck",
+  "source_first_sha256": "c4804f8577961ed20a6bda72dbcc685aa4b61685afb385068513c964433d9c80",
+  "gate_access": "Hash/stat only; private body unread",
+  "author_native_execution": 0,
+  "canonical_edits": 0,
+  "private_Source_runtime_Science_data_access": false,
+  "campaign_state_at_acquisition": "7 complete; eighth newly acquired, not complete; no ninth scope",
+  "scientific_grant": false
+}
