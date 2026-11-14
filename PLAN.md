@@ -1,5 +1,11 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C351-App383-selection -->
+C351/App383 is selected as campaign eight after seven actual completions; implementation and independent verification are pending. Larch3 scope: exact caller-bounded scaffold geometry beyond64 atoms, owned source binding and bounded descriptor-first retention; preserve shared O(A*C) responses, baselines and protected clades. Exercise a larger real >=2334-member/90-atom cover through owned retention/query/materialization/qualification/restore.
+
+Four substantial outcomes and independent check designs are declared in the [selection policy](../ogi-phylo-results/campaign351-larch383.jxl6kwhk/public-outcome-policy.md). Root alone coordinates max4 native jobs, serial profiles/guarded CTest1 and drained science; authors native0. Affected Release and smallest risk-triggered ASan/nonrecovering UBSan are required; final-ten accumulated current coverage remains pending. All user edits are preserved; local commits/no push. TOTAL59863/UA2 remains gap164 to59699, separately from engineering completion. No ninth scope is selected.
+<!-- /C351-App383-selection -->
+
 <!-- C350-App382-progress:begin -->
 ## C350 / App382 — current implementation and verification
 
