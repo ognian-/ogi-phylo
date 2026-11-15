@@ -5,6 +5,7 @@
 namespace ogi_phylo {
 namespace rs_local_spr_session_detail {struct access;}
 namespace rs_local_endpoint_detail {class context_profile;}
+namespace rs_context_detail {struct selected_context_view;}
 struct rs_context_limits {
   // Work counts compiled traversal, logical mask lookup and state operations;
   // allocation/zero-fill and mask lookup's sparse probes follow rs_limits.
@@ -133,6 +134,9 @@ class rs_context {
       rs_local_endpoint_detail::context_profile* =nullptr,
       rs_local_endpoint_detail::context_profile* =nullptr) noexcept;
   bool adopt_pair_context(rs_context&,const rs_fold&,uint64_t,memory_budget&,error&) noexcept;
+  bool initialize_cached(const rs_fold&,uint64_t,const rs_context_detail::selected_context_view&,
+      memory_budget&,memory_budget&,rs_context_limits,rs_context_metrics&,error&,
+      rs_local_endpoint_detail::context_profile&) noexcept;
  public:
   rs_context() noexcept=default;
   ~rs_context();

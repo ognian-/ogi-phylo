@@ -1,5 +1,6 @@
 #pragma once
 #include "rs_context_internal.hpp"
+#include "rs_local_selected_context_internal.hpp"
 
 namespace ogi_phylo::rs_local_endpoint_detail {
 // Optional immutable free-reference boundary rows. F remains in the pinned
@@ -27,6 +28,9 @@ class context_profile {
   // OUTPUT itself; QUERY is the existing separate bounded inside-tile scratch.
   bool initialize(rs_context&,const rs_fold&,uint64_t cut,memory_budget& output,
       memory_budget& query,rs_context_limits,rs_context_metrics&,error&) noexcept;
+  bool initialize_cached(rs_context&,const rs_fold&,uint64_t,
+      const rs_context_detail::selected_context_view&,memory_budget&,memory_budget&,
+      rs_context_limits,rs_context_metrics&,error&) noexcept;
   // Both cuts keep the existing proper/disjoint paired-context guards. Null
   // profile pointers leave that side on its original construction path.
   static bool initialize_pair(rs_context&,rs_context&,const rs_fold&,uint64_t,uint64_t,

@@ -66,6 +66,121 @@ bool retained_budget_stop(const rs_conditional_chart_session_metrics& p,const er
     r.upper_bound==r.verification.score&&r.verification.ua_score<=r.upper_bound&&
     r.lower_bound_available&&r.lower_bound<=r.upper_bound;
 }
+// Prove the complete current identity structurally, under the enclosing frozen
+// model/carrier pins. Zero coordinates alone do not authorize the shortcut:
+// expand outside/root references and compare every binary/leaf record with the
+// actual fixed carrier. Scores, hashes and caller assertions are not inputs.
+bool current_identity_word(const local::values& model,const rs_fold& carrier,
+    const rs_conditional_chart_choice* selected,size_t count,memory_budget& scratch,
+    rs_context_limits limits,local::metrics& report,bool& same,error& err) noexcept {
+  report={};same=false;local::meter work{limits,report.work,report.cancelled,err};
+  const auto different=[&]() noexcept {if(!work.take(0))return false;report.completed=true;return true;};
+  for(size_t i=0;i<count;++i){
+    if(!work.take())return false;
+    const auto& choice=selected[i];
+    if(choice.port>=model.ports.size()||(i&&selected[i-1].port>=choice.port)||
+       choice.partition||choice.left||choice.right)return different();
+  }
+  if(!carrier.usable()||!model.outside.size()||carrier.node_count()>__SIZE_MAX__)
+    return different();
+  struct frame {
+    const rs_conditional_annotation* nodes{};uint64_t count{},node{},fixed{},port{local::none};
+  };
+  buffer<frame> pending{scratch,true};
+  buffer<uint8_t> ports{scratch,true},fixed{scratch,true};
+  if(!ports.resize(model.ports.size(),err)||!fixed.resize(size_t(carrier.node_count()),err))return false;
+  for(auto& value:ports){if(!work.take())return false;value=0;scratch.note_copy(1);}
+  for(auto& value:fixed){if(!work.take())return false;value=0;scratch.note_copy(1);}
+  const auto push=[&](frame next) noexcept {
+    if(!work.take()||!pending.push(next,err))return false;
+    scratch.note_copy(sizeof(next));return true;
+  };
+  const auto context=[&](local::range nodes,uint64_t id) noexcept {
+    if(!local::valid_range(nodes,model.nodes.size())||!nodes.count)
+      return fail(err,errc::invalid_graph,id,"identity completion context extent is invalid");
+    return push({model.nodes.data()+size_t(nodes.first),nodes.count,nodes.count-1,id});
+  };
+  uint64_t reached{},visited{};
+  const auto children=[&](uint64_t id,uint64_t (&out)[2],bool& matches) noexcept {
+    matches=false;
+    if(!work.take(6))return false;
+    const auto* node=carrier.node(id);
+    if(!node||node->logical_leaf!=local::none||node->partition_count!=1)return true;
+    const auto* partition=carrier.partition(node->partitions_begin);
+    if(!partition||partition->slot_count!=2||partition->slots_begin>carrier.slot_count()||
+       carrier.slot_count()-partition->slots_begin<2)return true;
+    for(unsigned side=0;side<2;++side){
+      const auto* slot=carrier.slot(partition->slots_begin+side);
+      if(!slot||slot->alternative_count!=1)return true;
+      out[side]=carrier.alternative(slot->alternatives_begin);
+      if(out[side]>=id)return true;
+    }
+    matches=true;return true;
+  };
+  const auto mark=[&](uint64_t id,bool& matches) noexcept {
+    matches=id<fixed.size()&&!fixed[size_t(id)];
+    if(!work.take())return false;
+    if(matches){fixed[size_t(id)]=1;++visited;scratch.note_copy(1);}
+    return true;
+  };
+  if(!push({model.outside.data(),model.outside.size(),model.outside.size()-1,carrier.root()}))return false;
+  while(!pending.empty()){
+    if(!work.take())return false;
+    const auto next=pending[pending.size()-1];pending.pop();
+    if(next.port!=local::none){
+      const auto p=next.port;
+      if(p>=model.ports.size()||ports[size_t(p)])return different();
+      size_t first{},end=count;
+      while(first<end){if(!work.take())return false;const auto middle=first+(end-first)/2;
+        if(selected[middle].port<p)first=middle+1;else end=middle;}
+      if(first==count||selected[first].port!=p)return different();
+      ports[size_t(p)]=1;++reached;scratch.note_copy(1);
+      const auto& port=model.ports[size_t(p)];
+      if(!local::valid_range(port.partitions,model.partitions.size())||!port.partitions.count)
+        return fail(err,errc::invalid_graph,p,"identity completion port partition is invalid");
+      const auto& part=model.partitions[size_t(port.partitions.first)];
+      uint64_t child[2]{};bool matches{};
+      if(!children(next.fixed,child,matches))return false;
+      if(!matches)return different();
+      if(!mark(next.fixed,matches))return false;
+      if(!matches)return different();
+      for(unsigned side=2;side-- >0;){
+        if(!local::valid_range(part.contexts[side],model.contexts.size())||!part.contexts[side].count)
+          return fail(err,errc::invalid_graph,p,"identity completion port context is invalid");
+        if(!context(model.contexts[size_t(part.contexts[side].first)].nodes,child[side]))return false;
+      }
+      continue;
+    }
+    if(!next.nodes||next.node>=next.count)
+      return fail(err,errc::invalid_graph,next.node,"identity completion annotation is invalid");
+    const auto& node=next.nodes[size_t(next.node)];
+    if(node.kind==rs_conditional_annotation_kind::selected_reference){
+      if(!push({nullptr,0,0,next.fixed,node.value}))return false;
+    }else if(node.kind==rs_conditional_annotation_kind::logical_leaf){
+      const auto* actual=carrier.node(next.fixed);bool matches{};
+      if(!actual||actual->logical_leaf!=node.value||node.value>=model.leaves)return different();
+      if(!mark(next.fixed,matches))return false;
+      if(!matches)return different();
+    }else if(node.kind==rs_conditional_annotation_kind::binary){
+      if(node.left>=next.node||node.right>=next.node||node.left==node.right)
+        return fail(err,errc::invalid_graph,next.node,"identity completion annotation dependency is invalid");
+      uint64_t child[2]{};bool matches{};
+      if(!children(next.fixed,child,matches))return false;
+      if(!matches)return different();
+      if(!mark(next.fixed,matches))return false;
+      if(!matches)return different();
+      if(!push({next.nodes,next.count,node.right,child[1]})||
+         !push({next.nodes,next.count,node.left,child[0]}))return false;
+    }else return fail(err,errc::invalid_graph,next.node,"identity completion annotation kind is invalid");
+  }
+  if(reached!=count||visited!=carrier.node_count())return different();
+  for(size_t p=0;p<model.ports.size();++p){
+    if(!work.take())return false;
+    if(model.ports[p].role==rs_conditional_port_role::mandatory&&!ports[p])return different();
+  }
+  if(!work.take(0))return false;
+  report.completed=same=true;return true;
+}
 }
 
 bool rs_local_domain::query_basis(rs_local_query_basis& out,error& err) const noexcept {
@@ -172,7 +287,7 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
   rs_fold carrier_pin;
   local::values identity{*s.budgets.domain},rebased{*s.budgets.domain};
   buffer<rs_conditional_chart_choice> word{*s.budgets.controller,true};
-  bool adopt{};uint64_t backings=s.progress.whole_backings;
+  bool adopt{},identity_current{};uint64_t backings=s.progress.whole_backings;
   uint64_t after_retired_ports=s.progress.retired_ports,after_retired_contexts=s.progress.retired_contexts;
   const auto current=[&]() noexcept {
     rs_conditional_chart_detail::builder_view now{};
@@ -191,9 +306,17 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
     model_policy=s.model.limits;acquisition_kernel=s.cursor.policy.search.local.kernel;query_policy=s.queries.policy;
     locus_count=s.cursor.rows.size();next_rng=s.cursor.next_rng;
     s.budgets.controller->note_copy(sizeof(model_policy)+sizeof(acquisition_kernel)+sizeof(query_policy)+2*sizeof(uint64_t));
+    if(supplied){
+      local::metrics proof{};bool same{};
+      const bool checked=current_identity_word(s.model,carrier_pin,selected_word,selected_count,
+        *s.budgets.scratch,remaining(terminal),proof,same,err);
+      if(!nested(proof,report.identity_work)||!checked)return false;
+      identity_current=same;
+    }
     uint64_t two_scores{},three_scores{},reserve{},incumbent_reserve{};
     if(!s.verification.work||!checked_mul(s.verification.work,2,two_scores)||
-       !checked_mul(s.verification.work,3,three_scores)||!checked_add(three_scores,terminal,reserve)||
+       !checked_mul(s.verification.work,3,three_scores)||
+       !checked_add(identity_current?s.verification.work:three_scores,terminal,reserve)||
        !checked_add(reserve,s.model.ports.size(),reserve))
       return fail(err,errc::overflow,0,"local query whole-score reservation overflows");
     if(!score(carrier_pin,report.source,reserve))return false;
@@ -205,10 +328,20 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
         return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"selected coherent word worsens the carrier");
       for(size_t i=0;i<selected_count;++i){if(!take(1,reserve))return false;
         word[i]=selected_word[i];s.budgets.controller->note_copy(sizeof(word[i]));}
-      // A supplied sweep word is not an exact-chart proof. Re-display and
-      // independently whole-score it before using the shared adoption tail.
-      memory_budget secondary{minimum(s.budgets.context->limit(),minimum(s.budgets.primary->limit(),s.budgets.alternate->limit()))};
-      {
+      if(identity_current){
+        if(selected_total!=report.source.score||selected_ua!=report.source.ua_score)
+          return fail(err,errc::invalid_graph,0,"structural current identity has inconsistent TOTAL/UA");
+        auto& result=report.search.search;
+        result.upper_bound=report.source.score;result.witness_verified=true;result.returned_identity=true;
+        result.verification=report.source;
+        result.status=rs_status::incomplete;result.outcome=rs_scaffold_outcome::retained_incomplete;
+        result.stop=rs_chart_optimize_stop::prefix_limit;
+        report.search.phase=rs_chart_session_phase::stopped;report.search.version=expected.revision;
+      }else{
+        // Nonidentity words retain independent whole materialization before
+        // the unchanged strict-adoption tail. A tied score is not identity.
+        memory_budget secondary{minimum(s.budgets.context->limit(),minimum(s.budgets.primary->limit(),s.budgets.alternate->limit()))};
+        {
         rs_fold temporary;auto output=s.output;output.memory=&secondary;
         rs_conditional_chart_query_metrics displayed{};
         const bool shown=frozen.display(word.data(),word.size(),temporary,output,*s.budgets.scratch,
@@ -232,10 +365,12 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
         result.stop=rs_chart_optimize_stop::prefix_limit;
         report.search.phase=rs_chart_session_phase::stopped;report.search.version=expected.revision;
         report.search.work=displayed.work;
+        }
+        report.secondary=observe(secondary);
+        if(secondary.current())return fail(err,errc::invalid_graph,0,"selected-word temporary provider did not drain");
       }
-      report.secondary=observe(secondary);
-      if(secondary.current())return fail(err,errc::invalid_graph,0,"selected-word temporary provider did not drain");
-      const auto gates=selected_total<report.source.score?three_scores:two_scores;
+      const auto gates=identity_current?s.verification.work:
+        selected_total<report.source.score?three_scores:two_scores;
       if(!checked_add(gates,terminal,incumbent_reserve))return fail(err,errc::overflow,0,"selected-word adoption reserve overflows");
       searched=true;
     }else{
@@ -393,7 +528,10 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
     const auto& selected=adopt?s.carriers[target]:s.carrier();
     const auto expected_total=adopt?search.upper_bound:report.source.score;
     const auto expected_ua=adopt?search.verification.ua_score:report.source.ua_score;
-    if(!score(selected,report.round,s.verification.work+terminal)||report.round.score!=expected_total||report.round.ua_score!=expected_ua)
+    // The exact current-identity branch already has a fresh source check and
+    // still requires the fresh final check below. No round check is invented.
+    if(!identity_current&&(!score(selected,report.round,s.verification.work+terminal)||
+       report.round.score!=expected_total||report.round.ua_score!=expected_ua))
       return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local query round fresh whole check differs");
     const rs_fold* roots[]{&selected};buffer<local::backing_record> owners{*s.budgets.scratch,true};
     uint64_t observed{};bool stopped{};
@@ -458,6 +596,7 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
   // actual final counters after every transient owner has drained.
   (void)copies.total(report.secondary.copy_bytes,total_copies,err);
   report.work=this_work;report.copy_bytes=total_copies;report.finished=done;report.adopted=report.published=done&&adopt;
+  report.identity_completion=done&&identity_current;
   expose();report.domain.published=report.published;
   return done?outcome:rs_scaffold_outcome::unavailable;
 }

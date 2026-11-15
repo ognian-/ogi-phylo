@@ -35,6 +35,7 @@ struct state {
   rs_local_query_basis basis{};
   uint64_t root{},cut{},entry_work{},whole_work{},publication_reserve{};
   uint64_t copies[8]{};
+  bool preserve_language{};
   rs_local_prepared_limits policy{};
   rs_local_prepared_record record{};
   rs_local_prepared_metrics progress{};
@@ -147,6 +148,12 @@ bool rs_local_domain::inspect_prepared_refinement(rs_local_prepared_metrics& out
 bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,uint64_t root,
     const rs_local_prepared_start* starts,size_t count,rs_local_prepared_limits requested,
     rs_local_prepared_metrics& report,error& err,ogi::stop_token cancellation) noexcept {
+  return begin_prepared_refinement_selected(expected,root,starts,count,requested,report,err,cancellation,nullptr);
+}
+bool rs_local_domain::begin_prepared_refinement_selected(rs_local_query_basis expected,uint64_t root,
+    const rs_local_prepared_start* starts,size_t count,rs_local_prepared_limits requested,
+    rs_local_prepared_metrics& report,error& err,ogi::stop_token cancellation,
+    const rs_context_detail::selected_context_view* selected) noexcept {
   report={};err={};if(!data_||!generation_)return fail(err,errc::invalid_graph,0,"prepared refinement needs a current owner");
   auto& s=*data_;expose(s,report);
   if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision){report.stale=true;return fail(err,errc::invalid_graph,0,"prepared basis is foreign or stale");}
@@ -191,6 +198,7 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
   auto* allocation=s.budgets.controller->allocate(sizeof(prepared::state),err);if(!allocation)return false;
   s.prepared=::new(allocation) prepared::state{s.budgets};auto& p=*s.prepared;
   p.basis=expected;p.root=root;p.policy=requested;p.policy.kernel.cancellation={};p.entry_work=s.cursor.acquisition.spent;
+  p.preserve_language=selected!=nullptr;
   memory_budget* roles[]{s.budgets.controller,s.budgets.domain,s.budgets.observations,s.budgets.context,s.budgets.local_owner,s.budgets.scratch,s.budgets.primary,s.budgets.alternate};
   for(unsigned i=0;i<8;++i)p.copies[i]=roles[i]->tracked_copy_bytes();
   p.record={};p.record.ordinal=s.refinement.prepared.attempts+1;p.record.part=local::none;
@@ -272,9 +280,13 @@ bool rs_local_domain::begin_prepared_refinement(rs_local_query_basis expected,ui
       return err.code!=errc::none?false:fail(err,errc::overflow,0,"prepared publication reserve overflows");
     if(!limits(p.publication_reserve).work.max_work)
       return fail(err,errc::resource_limit,p.publication_reserve,"prepared begin cannot reserve finite postsearch publication");
-    const bool contextual=p.profile.initialize(p.context,s.carrier(),p.cut,*s.budgets.context,*s.budgets.scratch,limits(gates),p.progress.context,err);
+    const bool contextual=selected?
+      p.profile.initialize_cached(p.context,s.carrier(),p.cut,*selected,*s.budgets.context,*s.budgets.scratch,limits(gates),p.progress.context,err):
+      p.profile.initialize(p.context,s.carrier(),p.cut,*s.budgets.context,*s.budgets.scratch,limits(gates),p.progress.context,err);
     p.progress.cancelled|=p.progress.context.cancelled;
     if(!absorb(s,p.progress.context.work,p.progress.preparation_work,err)||!contextual)return false;
+    if(p.progress.context.baseline_total!=p.progress.source.score||p.progress.context.baseline_ua!=p.progress.source.ua_score)
+      return fail(err,errc::invalid_graph,p.cut,"prepared context and fresh whole baseline differ");
     auto local_policy=s.cursor.policy.search.local;local_policy.kernel=limits(gates);local_policy.workers=1;
     const bool built=numerical::access::initialize(p.problem,p.context,protection.data(),protection.size(),seed,*s.budgets.local_owner,*s.budgets.scratch,
       local_policy,p.progress.preparation,err);
@@ -388,6 +400,12 @@ rs_local_refinement_outcome rs_local_domain::publish_prepared_refinement(rs_loca
     const auto before_final=s.cursor.acquisition.spent;
     const bool verified=rs_local_domain_access::verify_boundary(s,p.whole_work,terminal,&call,stage,err,linked.get_token());
     p.progress.verification_work+=s.cursor.acquisition.spent-before_final;if(!verified)return false;
+    // The rich round is additive. A local strict winner whose rebase would
+    // retire an old optional definition/context is a paid Unsupported result,
+    // before either carrier/language commit. Legacy prepared callers retain
+    // their original policy; the private selected route opts into preservation.
+    if(p.preserve_language&&(stage.retired_ports||stage.retired_contexts))
+      return fail(err,errc::unsupported,p.root,"part round adoption would retire retained optional language");
     if(linked.stop_requested())return fail(err,errc::resource_limit,0,"prepared publication cancelled before commit");
     const auto used=s.cursor.acquisition.spent-entry;
     const auto install_work=continued?22+s.refinement.terminals.count+terminals.count:0;

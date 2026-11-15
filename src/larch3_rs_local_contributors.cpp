@@ -807,6 +807,55 @@ rs_scaffold_outcome workspace::sweep_rs_local_domain(rs_local_domain_handle hand
   report.common.attempted=report.sweep.attempted;report.common.published=report.sweep.adopted;
   report.common.cancelled=report.sweep.cancelled;return outcome;
 }
+rs_scaffold_outcome workspace::optimize_rs_local_domain_parts(rs_local_domain_handle handle,uint64_t revision,
+    rs_local_part_round_limits limits,resident_rs_local_part_round_report& report,error& err,ogi::stop_token caller) noexcept {
+  report={};err={};timer elapsed{report.common.total_ns};
+  report.max_parts=limits.max_parts;report.starts=limits.starts;report.perturbation_depth=limits.perturbation_depth;
+  report.max_quanta=limits.max_quanta;report.spr_cuts=limits.spr_cuts;report.pool_per_port=limits.pool_per_port;
+  report.max_neighborhoods=limits.part.max_neighborhoods;report.max_spr_escapes=limits.part.max_spr_escapes;
+  report.retain=limits.part.retain;report.closure_sweeps=limits.sweep.max_sweeps;report.closure_candidates=limits.sweep.max_candidates;
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return rs_scaffold_outcome::unavailable;
+  rs_local_query_basis basis{};if(!local_domain_->value.query_basis(basis,err))return rs_scaffold_outcome::unavailable;
+  if(basis.revision!=revision){report.round.stale=true;
+    fail(err,errc::invalid_graph,revision,"workspace part optimization expected revision is stale");return rs_scaffold_outcome::unavailable;}
+  if(!admission(0,false,err))return rs_scaffold_outcome::unavailable;
+  report.common.reserved_bytes=reserved_bytes();clamp_kernel(limits.kernel,options_);
+  report.max_work=limits.kernel.work.max_work;report.max_classes=limits.kernel.max_classes;report.tile_classes=limits.kernel.tile_classes;
+  error observed{};report.before_trials_available=local_domain_->value.inspect_trials(report.before_trials,observed);
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.kernel.cancellation=cancellation.get_token();
+  auto outcome=local_domain_->value.optimize_parts(basis,limits,report.round,err,cancellation.get_token());
+  observed={};report.after_trials_available=local_domain_->value.inspect_trials(report.after_trials,observed);
+  observed={};const bool inspected=local_domain_->value.inspect(report.common.domain,observed);
+  if(!inspected){if(err.code==errc::none)err=observed;outcome=rs_scaffold_outcome::unavailable;}
+  report.round.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.attempted=report.round.attempted;
+  report.common.published=report.round.parts_published!=0||report.round.closure.adopted;
+  report.common.cancelled=report.round.cancelled;return outcome;
+}
+bool workspace::diagnose_rs_local_domain_parts(rs_local_domain_handle handle,uint64_t revision,
+    rs_context_limits limits,resident_rs_local_split_report& report,error& err,ogi::stop_token caller) noexcept {
+  report={};err={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  rs_local_query_basis basis{};if(!local_domain_->value.query_basis(basis,err))return false;
+  if(basis.revision!=revision){report.split.stale=true;
+    return fail(err,errc::invalid_graph,revision,"workspace part diagnostic expected revision is stale");}
+  if(!admission(0,false,err))return false;
+  report.common.reserved_bytes=reserved_bytes();clamp_kernel(limits,options_);
+  report.max_work=limits.work.max_work;report.max_classes=limits.max_classes;report.tile_classes=limits.tile_classes;
+  error observed{};report.before_trials_available=local_domain_->value.inspect_trials(report.before_trials,observed);
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.cancellation=cancellation.get_token();
+  const bool result=local_domain_->value.diagnose_parts(basis,limits,report.split,err,cancellation.get_token());
+  observed={};report.after_trials_available=local_domain_->value.inspect_trials(report.after_trials,observed);
+  observed={};const bool inspected=local_domain_->value.inspect(report.common.domain,observed);
+  if(!inspected&&err.code==errc::none)err=observed;
+  report.split.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.attempted=report.split.attempted;report.common.published=false;
+  report.common.cancelled=report.split.cancelled;return result&&inspected;
+}
 bool workspace::continue_rs_local_domain(rs_local_domain_handle handle,uint64_t revision,uint64_t expected_query,
     uint64_t expected_joint,uint64_t expected_old_ceiling,uint64_t new_joint_ceiling,uint64_t operation_work,
     resident_rs_local_continuation_report& report,error& err) noexcept {

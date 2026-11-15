@@ -14,6 +14,7 @@
 #include <ogi_phylo/rs_local_spr_session.hpp>
 #include <ogi_phylo/rs_local_contributors.hpp>
 #include <ogi_phylo/rs_local_rich_sweep.hpp>
+#include <ogi_phylo/rs_local_part_round.hpp>
 #include <ogi_phylo/rs_local_scaffold_domain.hpp>
 #include <ogi_phylo/rs_locus_trajectory.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
@@ -287,6 +288,20 @@ struct resident_rs_local_query_report {
 struct resident_rs_local_rich_sweep_report {
   resident_rs_local_domain_report common{};rs_local_rich_sweep_metrics sweep{};
   uint64_t pool_per_port{},max_sweeps{},max_candidates{},max_work{},max_classes{},tile_classes{};
+};
+struct resident_rs_local_part_round_report {
+  resident_rs_local_domain_report common{};rs_local_part_round_metrics round{};
+  rs_local_trial_accounting before_trials{},after_trials{};
+  uint64_t max_parts{},starts{},perturbation_depth{},max_quanta{},spr_cuts{},pool_per_port{};
+  uint64_t max_neighborhoods{},max_spr_escapes{},retain{},closure_sweeps{},closure_candidates{};
+  uint64_t max_work{},max_classes{},tile_classes{};
+  bool before_trials_available{},after_trials_available{};
+};
+struct resident_rs_local_split_report {
+  resident_rs_local_domain_report common{};rs_local_split_metrics split{};
+  rs_local_trial_accounting before_trials{},after_trials{};
+  uint64_t max_work{},max_classes{},tile_classes{};
+  bool before_trials_available{},after_trials_available{};
 };
 struct resident_rs_local_scaffold_report {
   resident_rs_local_domain_report common{};rs_local_scaffold_metrics scaffold{};
@@ -3701,6 +3716,10 @@ class workspace {
   bool inspect_rs_local_enrichment(rs_local_domain_handle,rs_local_enrichment_summary&,error&) const noexcept;
   rs_scaffold_outcome sweep_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
       rs_local_rich_sweep_limits,resident_rs_local_rich_sweep_report&,error&,ogi::stop_token={}) noexcept;
+  rs_scaffold_outcome optimize_rs_local_domain_parts(rs_local_domain_handle,uint64_t expected_revision,
+      rs_local_part_round_limits,resident_rs_local_part_round_report&,error&,ogi::stop_token={}) noexcept;
+  bool diagnose_rs_local_domain_parts(rs_local_domain_handle,uint64_t expected_revision,
+      rs_context_limits,resident_rs_local_split_report&,error&,ogi::stop_token={}) noexcept;
   bool continue_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t expected_query,
       uint64_t expected_joint,uint64_t expected_old_ceiling,uint64_t new_joint_ceiling,uint64_t operation_work,
       resident_rs_local_continuation_report&,error&) noexcept;

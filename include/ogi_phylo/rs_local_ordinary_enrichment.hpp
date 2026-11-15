@@ -51,6 +51,9 @@ struct rs_local_enrichment_metrics {
   spr_metrics topology{};
   uint64_t work{},bridge_work{},capture_work{},context_work{},staging_work{},compile_work{},control_work{},copy_bytes{};
   uint64_t captured{},duplicates{},admitted{},new_contexts{},context_objectives{};
+  // Exact structural membership before numeric evaluation; work is a subset
+  // of staging_work, never an additional owner debit.
+  uint64_t membership_checks{},membership_hits{},membership_work{};
   uint64_t preparation_work{},observation_work{},context_prepare_work{},preparation_copy_bytes{};
   // Current persistent support charge across its actual providers; peak is
   // the observed public-boundary high-water, not a sum of provider maxima.

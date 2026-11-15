@@ -495,11 +495,16 @@ constexpr predicate local_enrichment_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_enrich_end)},
     {0,local_domain_count_word,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_sweep)},
-    {0,local_domain_count_word,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}}};
+    {0,local_domain_count_word,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_optimize)},
+    {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_split)},
+    {0,local_domain_count_word,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}}};
 constexpr clause local_enrichment_clauses[]{
   {local_enrichment_matches[0],4,0,0,{},false,true,0},{local_enrichment_matches[1],4,1,0,{},false,true,0},
-  {local_enrichment_matches[2],4,2,0,{},false,true,0},{local_enrichment_matches[3],4,3,0,{},false,true,0}};
-constexpr semantic_description local_enrichment_meaning{inputs,2,local_enrichment_clauses,4,command_key,ckit::fact_domain::semantic};
+  {local_enrichment_matches[2],4,2,0,{},false,true,0},{local_enrichment_matches[3],4,3,0,{},false,true,0},
+  {local_enrichment_matches[4],4,4,0,{},false,true,0},{local_enrichment_matches[5],4,5,0,{},false,true,0}};
+constexpr semantic_description local_enrichment_meaning{inputs,2,local_enrichment_clauses,6,command_key,ckit::fact_domain::semantic};
 constexpr predicate local_experiment_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},
   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_experiment)},
@@ -1692,6 +1697,17 @@ const char* local_domain_number_error(object_query query,size_t source_order,uin
     if(source_order==1&&!value)return "RS one-away sweep POOL must be positive";
     if(source_order==2&&!value)return "RS one-away sweep SWEEPS must be positive";
     if(source_order==3&&(!value||value>maximum_work))return "RS one-away sweep WORK must be1..600000000000";
+  }else if(query==object_query::rs_local_domain_optimize){
+    if(source_order==0&&!value)return "RS part optimization REV must be positive";
+    if(source_order==1&&(!value||value>8))return "RS part optimization STARTS must be1..8";
+    if(source_order==2&&value>64)return "RS part optimization DEPTH must be0..64";
+    if(source_order==3&&(!value||value>4096))return "RS part optimization QUANTA must be1..4096";
+    if(source_order==4&&(!value||value>100000))return "RS part optimization CUTS must be1..100000";
+    if(source_order==5&&!value)return "RS part optimization POOL must be positive";
+    if(source_order==6&&(!value||value>maximum_work))return "RS part optimization WORK must be1..600000000000";
+  }else if(query==object_query::rs_local_domain_split){
+    if(source_order==0&&!value)return "RS part diagnostic REV must be positive";
+    if(source_order==1&&(!value||value>maximum_work))return "RS part diagnostic WORK must be1..600000000000";
   }else if(query==object_query::rs_local_domain_refine){
     if(source_order==0&&!value)return "RS local refinement EXPECTED_REVISION must be positive";
     if(source_order==2&&(!value||value>64))return "RS local refinement NEIGHBORHOODS must be1..64";
@@ -1742,6 +1758,10 @@ const char* local_domain_numbers_error(object_query query,const uint64_t* number
     return "RS enrichment needs a positive NEUTRAL or IMPROVING quota";
   if((query==object_query::rs_local_domain_enrich||query==object_query::rs_local_domain_enrich_part)&&numbers[4]+numbers[5]>128)
     return "RS enrichment combined quotas exceed the authored cumulative retention128";
+  if(query==object_query::rs_local_domain_optimize&&numbers[1]>1&&!numbers[2])
+    return "RS part optimization multiple STARTS require DEPTH1..64";
+  if(query==object_query::rs_local_domain_optimize&&numbers[1]==1&&numbers[2]!=0)
+    return "RS part optimization STARTS1 requires DEPTH0";
   if(query==object_query::rs_local_domain_begin||local_experiment_query(query)){
     if(numbers[5]>numbers[3])return "RS local domain W_SPENT exceeds W_LIMIT";
     if(numbers[6]>numbers[4])return "RS local domain P_SPENT exceeds P_LIMIT";

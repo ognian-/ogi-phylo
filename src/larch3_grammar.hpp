@@ -121,7 +121,8 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_large_experiment,rs_local_domain_continue,rs_local_prepare_first,
   rs_local_domain_large_experiment_from_fold,rs_local_refine_next_cuts,rs_local_domain_scaffold,rs_local_domain_scaffold_spr,
   rs_local_domain_enrich,rs_local_domain_enrich_status,
-  rs_local_domain_enrich_begin,rs_local_domain_enrich_part,rs_local_domain_enrich_end,rs_local_domain_sweep };
+  rs_local_domain_enrich_begin,rs_local_domain_enrich_part,rs_local_domain_enrich_end,rs_local_domain_sweep,
+  rs_local_domain_optimize,rs_local_domain_split };
 inline constexpr bool local_scaffold_query(object_query q) noexcept {
   return q==object_query::rs_local_domain_scaffold||q==object_query::rs_local_domain_scaffold_spr;
 }
@@ -134,7 +135,7 @@ inline constexpr bool local_continued_query(object_query q) noexcept {
     q==object_query::rs_local_refine_next_cuts||q==object_query::rs_local_domain_enrich||q==object_query::rs_local_domain_enrich_status;
 }
 inline constexpr bool local_enrichment_query(object_query q) noexcept {
-  return q>=object_query::rs_local_domain_enrich_begin&&q<=object_query::rs_local_domain_sweep;
+  return q>=object_query::rs_local_domain_enrich_begin&&q<=object_query::rs_local_domain_split;
 }
 inline constexpr bool local_preparation_query(object_query q) noexcept {
   return q==object_query::rs_local_prepare||q==object_query::rs_local_prepare_first;

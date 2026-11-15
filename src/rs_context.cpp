@@ -72,6 +72,11 @@ bool context_profile::initialize(rs_context& context,const rs_fold& carrier,uint
   return context.initialize_selected(carrier,cut,output,query,limits,report,err,nullptr,nullptr,
     nullptr,nullptr,nullptr,rs_context::profile_role::none,this);
 }
+bool context_profile::initialize_cached(rs_context& context,const rs_fold& carrier,uint64_t cut,
+    const selected_context_view& selected,memory_budget& output,memory_budget& query,
+    rs_context_limits limits,rs_context_metrics& report,error& err) noexcept {
+  return context.initialize_cached(carrier,cut,selected,output,query,limits,report,err,*this);
+}
 bool context_profile::initialize_pair(rs_context& first,rs_context& second,const rs_fold& carrier,
     uint64_t first_cut,uint64_t second_cut,memory_budget& output,memory_budget& query,
     rs_context_limits limits,rs_context_metrics& first_report,rs_context_metrics& second_report,error& err,
@@ -152,6 +157,97 @@ bool rs_context::inspect(rs_context_metrics& report,error& err) const noexcept {
 bool rs_context::initialize(const rs_fold& carrier,uint64_t cut,memory_budget& output,memory_budget& query,
     rs_context_limits limits,rs_context_metrics& report,error& err) noexcept {
   return initialize_selected(carrier,cut,output,query,limits,report,err,nullptr,nullptr);
+}
+bool rs_context::initialize_cached(const rs_fold& carrier,uint64_t cut,const selected_context_view& selected,
+    memory_budget& output,memory_budget& query,rs_context_limits limits,rs_context_metrics& report,
+    error& err,rs_local_endpoint_detail::context_profile& capture) noexcept {
+  report={};report.cut=cut;
+  if(attempted_||capture.attempted_||capture.memory_!=&output){report.status=rs_status::invalid;
+    return fail(err,errc::invalid_graph,cut,"RS selected context needs fresh output owners");}
+  attempted_=capture.attempted_=true;
+  if(!carrier.usable()||!carrier.fixed_storage()||!selected.carrier||
+      !selected.carrier->shares_backing(carrier)||!selected.cuts||!selected.rows||!selected.free_parent||
+      selected.classes!=carrier.observations().class_count()){
+    report.status=rs_status::invalid;return fail(err,errc::invalid_graph,cut,"RS selected context immutable support differs");}
+  if(&output==&query||&output==carrier.storage_->memory_||&query==carrier.storage_->memory_||
+     &output==carrier.storage_->observation_owner_->memory_||&query==carrier.storage_->observation_owner_->memory_){
+    report.status=rs_status::invalid;return fail(err,errc::invalid_graph,cut,"RS selected context aliases its source provider");}
+  const auto& observed=carrier.observations();report.classes=selected.classes;report.sites=observed.site_count();
+  report.logical_leaves=observed.leaf_count();meter work{limits,report.work,report.cancelled,err};
+  const auto completed=[&]() noexcept {
+    if(!work.take()||!limits.tile_classes||limits.tile_classes>64||report.classes>limits.max_classes)
+      return err.code!=errc::none?false:fail(err,errc::resource_limit,report.classes,"RS selected context limits are incomplete");
+    if(cut>=carrier.node_count()||cut==carrier.root())return fail(err,errc::invalid_graph,cut,"RS selected context needs a proper cut");
+    size_t ordinal=selected.count;
+    for(size_t i=0;i<selected.count;++i){if(!work.take())return false;if(selected.cuts[i]==cut){
+      if(ordinal!=selected.count)return fail(err,errc::invalid_graph,cut,"RS selected context cut is duplicated");
+      ordinal=i;}}
+    if(ordinal==selected.count)return fail(err,errc::invalid_graph,cut,"RS selected context cut is absent");
+    uint64_t first{};if(!checked_mul(ordinal,report.classes,first)||first>__SIZE_MAX__||report.classes>__SIZE_MAX__-first)
+      return fail(err,errc::overflow,cut,"RS selected context row span overflows");
+    auto* allocation=output.allocate(sizeof(state),err);if(!allocation)return false;
+    data_.reset_adopt(::new(allocation) state{output});
+    report.part_leaves=carrier.node(cut)->clade.count;
+    // Recheck the literal fixed parent and members under the exact pinned
+    // backing. Fixed-parent binding is O(N), copies are O(part+C), and no
+    // whole-tree/class traversal is repeated.
+    for(uint64_t id=0;id<carrier.node_count();++id){if(!work.take())return false;
+      const auto* node=carrier.node(id);if(!node)return fail(err,errc::invalid_graph,id,"RS selected context node is absent");
+      ++report.carrier_forms;
+      for(uint64_t p=0;p<node->partition_count;++p){if(!work.take())return false;
+        const auto* partition=carrier.partition(node->partitions_begin+p);if(!partition)return fail(err,errc::invalid_graph,id,"RS selected partition is absent");
+        for(uint64_t s=0;s<partition->slot_count;++s){if(!work.take())return false;
+          const auto* slot=carrier.slot(partition->slots_begin+s);if(!slot)return fail(err,errc::invalid_graph,id,"RS selected slot is absent");
+          for(uint64_t a=0;a<slot->alternative_count;++a){if(!work.take())return false;
+            if(carrier.alternative(slot->alternatives_begin+a)==cut){
+              if(report.parent!=none)return fail(err,errc::invalid_graph,cut,"RS selected cut has repeated parents");
+              report.parent=id;}}}}
+    }
+    if(report.parent==none)return fail(err,errc::invalid_graph,cut,"RS selected cut has no parent");
+    if(!data_->members.resize(size_t(report.part_leaves),err)||!data_->rows.resize(size_t(report.classes),err)||
+       !capture.rows_.resize(size_t(report.classes),err))return false;
+    auto clade=carrier.begin_clade(cut);uint64_t rank{};
+    for(size_t i=0;i<data_->members.size();++i){
+      if(!work.take()||!carrier.next_clade(clade,rank)){
+        return err.code!=errc::none?false:fail(err,errc::invalid_graph,cut,"RS selected member stream is incomplete");
+      }
+      data_->members[i]=rank;output.note_copy(sizeof(uint64_t));}
+    if(carrier.next_clade(clade,rank))return fail(err,errc::invalid_graph,cut,"RS selected member stream is excessive");
+    uint64_t baseline{},free_total{};
+    for(uint64_t c=0;c<report.classes;++c){if(!work.take())return false;
+      const auto& row=selected.rows[size_t(first+c)];const auto& free=selected.free_parent[size_t(first+c)];
+      const auto* cls=observed.class_info(c);
+      if(!cls||row.class_id!=c||row.representative_site!=cls->representative_site||row.weight!=cls->weight||
+         row.reference!=cls->reference||row.reference>3)return fail(err,errc::invalid_graph,c,"RS selected global class binding differs");
+      uint64_t total=infinity,free_score=infinity;
+      for(unsigned a=0;a<4;++a){uint64_t incoming=infinity,free_incoming=infinity;
+        for(unsigned t=0;t<4;++t){if(!work.take())return false;uint64_t value{},free_value{};
+          if(!sum_cost(row.outside[t],uint64_t(a!=t),value,err)||!sum_cost(free.cost[t],uint64_t(a!=t),free_value,err))return false;
+          if(value<incoming)incoming=value;
+          if(free_value<free_incoming)free_incoming=free_value;}
+        if(incoming!=row.incoming[a])return fail(err,errc::invalid_graph,c,"RS selected incoming transform differs");
+        uint64_t value{},free_value{};if(!sum_cost(row.identity_inside[a],incoming,value,err)||
+          !sum_cost(row.identity_inside[a],free_incoming,free_value,err))return false;
+        if(value<total)total=value;
+        if(free_value<free_score)free_score=free_value;
+      }
+      uint64_t weighted{},free_weighted{};
+      if(total==infinity||free_score==infinity||free_score>total||total-free_score>1||
+         !checked_mul(total,row.weight,weighted)||!checked_mul(free_score,row.weight,free_weighted)||
+         !checked_add(baseline,weighted,baseline)||!checked_add(free_total,free_weighted,free_total))
+        return fail(err,errc::overflow,c,"RS selected contextual total overflows or is infeasible");
+      data_->rows[size_t(c)]=row;capture.rows_[size_t(c)]=free;
+      output.note_copy(sizeof(row)+sizeof(free));++report.classes_completed;
+    }
+    if(!work.take()||!data_->carrier.share_from(carrier,err)||!capture.context_.data_.try_share_from(data_))
+      return err.code!=errc::none?false:fail(err,errc::resource_limit,cut,"RS selected context reference exhausted");
+    capture.context_.attempted_=true;report.baseline_total=report.identity_total=baseline;report.baseline_ua=baseline-free_total;
+    report.status=rs_status::ready;report.prepared=true;data_->ready=true;data_->metrics=report;
+    capture.work_=report.work;capture.copy_bytes_=report.part_leaves*sizeof(uint64_t)+report.classes*(sizeof(rs_context_row)+sizeof(cost_row));
+    capture.ready_=true;return true;
+  }();
+  if(!completed){report.status=failure_status(err);report.baseline_total=report.identity_total=report.baseline_ua=0;}
+  return completed;
 }
 bool rs_context::initialize_selected(const rs_fold& carrier,uint64_t cut,memory_budget& output,memory_budget& query,
     rs_context_limits limits,rs_context_metrics& report,error& err,const rs_context* inside,

@@ -5,6 +5,7 @@
 #include <ogi_phylo/rs_checkpoint.hpp>
 
 namespace ogi_phylo {
+namespace rs_context_detail {struct selected_context_view;}
 // Every role is distinct and survives the owner. Existing caller/workspace
 // limits apply; this interface creates no larger default memory allowance.
 struct rs_local_domain_budgets {
@@ -78,6 +79,7 @@ struct rs_local_prepared_quantum;
 struct rs_scaffold_nni_spec;struct rs_scaffold_nni_limits;struct rs_local_scaffold_metrics;
 struct rs_scaffold_spr_limits;
 struct rs_local_rich_sweep_limits;struct rs_local_rich_sweep_metrics;
+struct rs_local_part_round_limits;struct rs_local_part_round_metrics;struct rs_local_split_metrics;
 struct rs_local_enrichment_limits;struct rs_local_enrichment_metrics;struct rs_local_enrichment_summary;
 enum class rs_local_refinement_outcome : uint8_t;
 // Process-local guard, valid only within this native owner's C++ lifetime.
@@ -107,7 +109,7 @@ struct rs_local_query_metrics {
   rs_local_query_budget_metrics secondary{};
   uint64_t work{},copy_bytes{},search_work{},transfer_work{},identity_work{},rebase_work{},compile_work{},inventory_work{},verification_work{},control_work{};
   uint64_t retired_ports{},retired_contexts{};
-  bool attempted{},finished{},adopted{},retained{},published{},cancelled{},stale{};
+  bool attempted{},finished{},adopted{},retained{},published{},cancelled{},stale{},identity_completion{};
 };
 // Exactly one explicit finite large -> continued-large policy transition.
 // W/P limits and every paid/history prefix survive unchanged except its W.
@@ -149,6 +151,9 @@ class rs_local_domain {
       memory_budget&,rs_chart_persistence_limits,uint64_t&,rs_local_domain_persistence_metrics&,error&,uint64_t) noexcept;
   rs_scaffold_outcome query_selected_word(rs_local_query_basis,rs_chart_session_limits,
       const rs_conditional_chart_choice*,size_t,uint64_t,uint64_t,rs_local_query_metrics&,error&,ogi::stop_token) noexcept;
+  bool begin_prepared_refinement_selected(rs_local_query_basis,uint64_t,const rs_local_prepared_start*,size_t,
+      rs_local_prepared_limits,rs_local_prepared_metrics&,error&,ogi::stop_token,
+      const rs_context_detail::selected_context_view*) noexcept;
  public:
   rs_local_domain() noexcept=default;
   ~rs_local_domain();
@@ -225,6 +230,14 @@ class rs_local_domain {
       rs_local_query_metrics&,error&,ogi::stop_token={}) noexcept;
   rs_scaffold_outcome sweep_one_away(rs_local_query_basis,rs_local_rich_sweep_limits,
       rs_local_rich_sweep_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Fixed PLAN-order contextual descent/union, then coherent one-away closure.
+  // Every native phase shares existing cumulative W/J; normal resume is cold.
+  rs_scaffold_outcome optimize_parts(rs_local_query_basis,rs_local_part_round_limits,
+      rs_local_part_round_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Inside-only residual minus the actual mask hitting-set floor. Diagnostic,
+  // never a pruning rule or a heuristic part-selection authority.
+  bool diagnose_parts(rs_local_query_basis,rs_context_limits,rs_local_split_metrics&,
+      error&,ogi::stop_token={}) noexcept;
   rs_local_refinement_outcome refine_part(rs_local_query_basis,uint64_t,
       rs_local_refinement_seed,rs_local_refinement_limits,rs_local_refinement_metrics&,error&,ogi::stop_token={}) noexcept;
   bool inspect_refinement(rs_local_refinement_summary&,error&) const noexcept;

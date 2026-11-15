@@ -490,22 +490,21 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
     report.staging_ns+=clock_ns()-copy_start;
     if(!budget.absorb(copied.work,report.staging_work,copied.cancelled)||!copied_ok)return false;
     for(size_t i=0;i<bank.endpoints.size();++i){
-      auto& endpoint=bank.endpoints[i];local::ordinary_bridge_metrics scored{};
-      const auto context_start=clock_ns();const bool score_ok=bridge.score(endpoint,budget.remaining(),scored,err);
-      report.context_ns+=clock_ns()-context_start;
-      if(!add(report.context_objectives,scored.conditional_objectives,err)||
-         !budget.absorb(scored.work,report.context_work,scored.cancelled)||!score_ok)return false;
-      if(endpoint.contextual_total!=bank.ranks[i].score||endpoint.contextual_total>scan.report.baseline_score)
-        return fail(err,errc::invalid_graph,i,"ordinary nonworsening endpoint disagrees with its exact RS context");
+      auto& endpoint=bank.endpoints[i];
       local::values merged{*s.budgets.domain};buffer<uint64_t> changed{*s.budgets.scratch,true};bool outside{};
       struct phase_binding {budget_binding& budget;rs_local_enrichment_metrics& report;} phase{budget,report};
       const local::endpoint_stage_control stage_control{&phase,
         [](void* p) noexcept {return static_cast<phase_binding*>(p)->budget.remaining();},
         [](void* p,uint64_t n,bool c) noexcept {auto& v=*static_cast<phase_binding*>(p);return v.budget.absorb(n,v.report.staging_work,c);},nullptr};
       local::endpoint_stage_metrics measured{};
+      if(!add(report.membership_checks,1,err))return false;
       const auto stage_start=clock_ns();
       const bool staged_ok=local::stage_endpoint(staged,s.carrier(),bridge.cut(),endpoint,merged,*s.budgets.scratch,changed,outside,stage_control,measured,err);
-      report.staging_ns+=clock_ns()-stage_start;if(!staged_ok)return false;
+      report.staging_ns+=clock_ns()-stage_start;
+      // This is the exact splice/projection/full-language merge, not a hash,
+      // scalar score or endpoint-only equality check. Its actual work is
+      // already charged by STAGE_CONTROL and is reported here as a subset.
+      if(!add(report.membership_work,measured.work,err)||!staged_ok)return false;
       if(outside)return fail(err,errc::invalid_graph,port,"ordinary enrichment endpoint changes the outside seam");
       for(auto changed_port:changed){
         auto ancestor=changed_port;
@@ -516,11 +515,22 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
         }
         if(ancestor!=port)return fail(err,errc::invalid_graph,changed_port,"ordinary enrichment changes a port outside its selected envelope");
       }
-      if(!changed.empty()){
-        if(merged.contexts.size()<staged.contexts.size()||
-           !add(report.new_contexts,merged.contexts.size()-staged.contexts.size(),err))return false;
-        rs_local_domain_access::exchange_values(staged,merged);++report.admitted;
-      }else ++report.duplicates;
+      if(changed.empty()){
+        if(!add(report.membership_hits,1,err)||!add(report.duplicates,1,err))return false;
+        continue;
+      }
+      // Only a genuinely new structural contribution needs a fresh context
+      // objective. The already represented member creates no J or objective.
+      local::ordinary_bridge_metrics scored{};
+      const auto context_start=clock_ns();const bool score_ok=bridge.score(endpoint,budget.remaining(),scored,err);
+      report.context_ns+=clock_ns()-context_start;
+      if(!add(report.context_objectives,scored.conditional_objectives,err)||
+         !budget.absorb(scored.work,report.context_work,scored.cancelled)||!score_ok)return false;
+      if(endpoint.contextual_total!=bank.ranks[i].score||endpoint.contextual_total>scan.report.baseline_score)
+        return fail(err,errc::invalid_graph,i,"ordinary nonworsening endpoint disagrees with its exact RS context");
+      if(merged.contexts.size()<staged.contexts.size()||
+         !add(report.new_contexts,merged.contexts.size()-staged.contexts.size(),err))return false;
+      rs_local_domain_access::exchange_values(staged,merged);++report.admitted;
     }
     if(report.admitted){rs_conditional_chart_update_metrics measured{};
       const auto compile_start=clock_ns();
