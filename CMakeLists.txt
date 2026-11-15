@@ -291,7 +291,9 @@ if(BUILD_TESTING)
     get_filename_component(name "${source}" NAME_WE)
     # These argument-bearing Originals have explicit fixture-aware registration.
     if(name STREQUAL "test_rs_local_retained_multi_original" OR
-       name STREQUAL "test_larch3_rs_local_retained_multi_original")
+       name STREQUAL "test_larch3_rs_local_retained_multi_original" OR
+       name STREQUAL "test_rs_local_parts_original" OR
+       name STREQUAL "test_larch3_rs_local_parts_original")
       continue()
     endif()
     if((name MATCHES "^test_larch3($|_)" OR name STREQUAL "test_fanout_response_io") AND NOT OGI_PHYLO_BUILD_LARCH3)
@@ -2100,4 +2102,6 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independent App387 Original qualification.
-include(tests/app387_original/registration.cmake)
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app387_original/registration.cmake)
+endif()
