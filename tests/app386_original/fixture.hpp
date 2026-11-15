@@ -83,7 +83,12 @@ struct fixture {
 inline void plan(const rs_fold& carrier,const literal& source,rs_conditional_port_spec(&spec)[4],uint64_t(&protected_cuts)[3]){for(unsigned p=0;p<3;++p){spec[p]={cut(carrier,members(source.whole,source.part_roots[p])),rs_conditional_port_role::mandatory};protected_cuts[p]=cut(carrier,members(source.whole,source.protected_roots[p]));}spec[3]={cut(carrier,members(source.whole,source.optional_root)),rs_conditional_port_role::optional};}
 inline bool initialize(rs_local_domain& owner,const fixture& source,roles& memory,rs_local_domain_metrics& out,error& e,bool rich=false){rs_conditional_port_spec spec[4]{};uint64_t protected_cuts[3]{};plan(source.carrier,source.source,spec,protected_cuts);const auto primary=cut(source.carrier,members(source.source.whole,source.source.primary_root));
  if(!rich)return owner.initialize_experiment(source.carrier,spec,4,{2,100},primary,protected_cuts,3,386,policy(),allowances(),memory.budgets(),memory.output(),out,e);
- memory_budget catalog_memory{64*mib},scratch{64*mib};rs_conditional_chart_builder language{};const rs_fold* donors[]{&source.donors[0].value,&source.donors[1].value,&source.donors[2].value};rs_conditional_chart_update_metrics prepared{};rs_part_family_limits limits{};limits.kernel=calls();if(!language.initialize(source.carrier,donors,3,spec,4,{2,100},catalog_memory,scratch,limits,prepared,e))return false;return owner.initialize(language,source.carrier,primary,protected_cuts,3,386,policy(),allowances(),memory.budgets(),memory.output(),out,e);
+ memory_budget catalog_memory{64*mib},scratch{64*mib};rs_conditional_chart_builder language{};const rs_fold* donors[]{&source.donors[0].value,&source.donors[1].value,&source.donors[2].value};rs_conditional_chart_update_metrics prepared{};rs_part_family_limits limits{};limits.kernel=calls();if(!language.initialize(source.carrier,donors,3,spec,4,{2,100},catalog_memory,scratch,limits,prepared,e))return false;
+ // The rich language overload is the explicit legacy/custom initializer.
+ // Its public default child-slot/eager route is distinct from the named
+ // moderate experiment; retain that preset's finite search caps/max_loci.
+ const auto bounded=policy();rs_locus_trajectory_limits custom{};custom.search=bounded.search;custom.max_loci=bounded.max_loci;
+ return owner.initialize(language,source.carrier,primary,protected_cuts,3,386,custom,allowances(),memory.budgets(),memory.output(),out,e);
 }
 inline rs_local_domain_metrics inspect(const rs_local_domain& x){rs_local_domain_metrics m{};error e{};A386(x.inspect(m,e));return m;}
 inline rs_local_query_basis basis(const rs_local_domain& x){rs_local_query_basis b{};error e{};A386(x.query_basis(b,e));return b;}

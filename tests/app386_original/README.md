@@ -33,6 +33,16 @@ disjoint roots. A fourth optional descendant is either a protected cherry or
 the old three-leaf clade that disappears under a P0 alternative. Outside
 leaves 0 and 13 retain their scaffold cherry. Native IDs are found by exact
 logical member sets, never inferred from authored or wire node numbering.
+The protected move is independently proved legal by its clade-preserving
+prune/suppress/graft tree, then passed directly to `score_pair`; no blanket
+unfiltered `pair_at` ordinal contract under protection is assumed.
+
+Carrier-only owners use the named moderate `initialize_experiment` route.
+The already rich eight-tree builder uses the public explicit legacy/custom
+language initializer with default child-slot/eager storage and the same finite
+search caps/max_loci copied from the preset. Its W/P ceilings and paid floors
+are unchanged. This synthetic rich owner is not a named moderate experiment;
+none of its donor structures are discarded to fit a carrier-only initializer.
 
 Six independently authored patterns have weights `[3,5,7,1,2,4]` and reference
 states `[A,A,A,A,T,C]`. All four states occur. Baseline is TOTAL37/UA6; the
