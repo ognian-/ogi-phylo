@@ -1,5 +1,15 @@
 # ogi-phylo campaign results
 
+<!-- C357-App389-verified:begin -->
+## C357 / App389 — verified scoped delivery
+
+Exact numerical removal forests reuse source responses across destinations, with cumulative finite bounds and current-epoch readiness. The matched startmat prefix falls72.047→49.023s with identical59944/UA2 checkpoint; destination reductions fall1.074b→447.565m plus separately paid construction. Seedtree consumes two promotions across three private moves to1627/UA1. All owned wholes pass full independent observation/score/reload checks. Bounds, filtering, productive recycling/batches, fullRS/parity and matOptimize performance match remain unfinished.
+
+Current Release, the final accumulated ASan/nonrecovering-UBSan checkpoint, focused TSan and all four real-data controls pass. This is the second and final scoped delivery; the actual ledger owns completion credit after the closing audit. No third campaign is selected.
+
+See [detailed results](../ogi-phylo-results/campaign357-larch389.juyh99cf/RESULTS.md), [scientific qualification](../ogi-phylo-results/campaign357-larch389.juyh99cf/App389-ordinary-science-qualification.json), [shared scope](../ckit/CAMPAIGN-357.md) and [actual ledger](../ogi-phylo-results/two356-state.json). Full C/RS/performance/non-ML/NN parity remain unfinished; local commits only, no push.
+<!-- C357-App389-verified:end -->
+
 <!-- C356-App388-verified:begin -->
 ## C356 / App388 — verified scoped delivery
 
