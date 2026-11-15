@@ -1,5 +1,17 @@
 # App388 weighted consumer Original
 
+Version2 is a narrow descriptor correction against the preserved version1
+freeze `e043176dbfd82c1c3f4b750f3cd189aef4da9fe1501b37e9c025aa0bec41de0a`.
+The newly supplied public native-admission SDK requires an ordinary serial
+COLLECT descriptor's `job.options.memory` to equal its SCORE `job.memory`,
+while the WORK initializer retains WORK memory. After copying WORK options,
+version2 rebinds that one descriptor field to `score_budget`. A text audit found
+one ordinary serial/native collection descriptor in this body and no other
+plain-radius or collection descriptors. All oracles, actual weighted API calls,
+costs, sorting, fixtures, bounds, lifetimes and refusal checks are unchanged.
+Version1 remains byte-identical beside this immutable successor. Root retains
+its earlier attempt separately; its private artifacts were not acquired.
+
 This is a disjoint independent Original for the actual second C356 production
 adopter, called through `workspace::collect_merger_auto_best`. The author has
 performed zero native configure/build/preprocess/probe/test/scorer/data commands,

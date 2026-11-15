@@ -50,5 +50,13 @@
   "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp:58..71": {
     "sha256": "1b44ed07d16f4011e85f1372d47e85c5d59d6aafde5f292c206b9ccbf0367e97",
     "bytes": 994
+  },
+  "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/public-App388-native-admission-sdk.md": {
+    "sha256": "6a1e2d3f9c36e57c9853e3b27e8b08f9e34144af27f7de11e2341602d1a66705",
+    "bytes": 6234
+  },
+  "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/public-App388-submission-accounting-sdk.md": {
+    "sha256": "1e005cee1e5eedf44d643fe51303ecb1bf0c087c845815f4983cc39870e55891",
+    "bytes": 5406
   }
 }

@@ -1,8 +1,9 @@
 # SHA256, absolute public/support path; obtained without displaying full-header bodies.
+6a1e2d3f9c36e57c9853e3b27e8b08f9e34144af27f7de11e2341602d1a66705  /home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/public-App388-native-admission-sdk.md
 8a49453c7d283dbfb543d5b479f528bccdd55055e8b80c1e33f490fc4c995d01  /home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/utility-production-source-v1/PUBLIC-CONTRACT.md
-609121c1e70c40f248979f57d5472d197098ffb6b7c5066d61d0fbcd22611c30  /home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/independent356/app/NATIVE-FREEZE.json
+609121c1e70c40f248979f57d5472d197098ffb6b7c5066d61d0fbcd22611c30  /home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/App388-Original-native-static-HOLD1/NATIVE-FREEZE.json
 d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4  /home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/independent356/app/fixture.hpp
-c2733835432fd797770b24c97f63fca54a2d8e41c7798a2dbdd2777fc171976e  /home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/independent356/app/NATIVE-ACCEPTANCE.md
+c2733835432fd797770b24c97f63fca54a2d8e41c7798a2dbdd2777fc171976e  /home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/App388-Original-native-static-HOLD1/NATIVE-ACCEPTANCE.md
 1e41019b93dbf6c00a526f880b1cd2cdc8e94087bab22b4b4e66d17b2ea1b4aa  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp
 6a71b13d31d4bad9146c0fdc5c73592bb6c03386a00ba9313f54002a90d4aee7  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/radius_spr.hpp
 c9604af386db74b68d4ae8a2ff8f92e49f60016d377651c8dc68824dbea77ee8  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/radius_spr_collect.hpp

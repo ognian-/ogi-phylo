@@ -1,44 +1,55 @@
 {
-  "component": "App388 independent weighted consumer Original",
+  "component": "App388 independent weighted consumer Original version3; metadata-only immutable support paths",
+  "predecessor": {
+    "freeze": "../v2/FREEZE.json",
+    "freeze_sha256": "caa33eb3c22d96abc3b6e656a75cbcde89c4f19b58590ab761a439411fae3c21",
+    "cpp_sha256": "ef7149336fd6a7a65145aafc7b4c720250186a397ed078e563dc5bee8b219d70",
+    "predecessor_unchanged": true
+  },
+  "sole_pin_change": "Replace only NATIVE-FREEZE.json and NATIVE-ACCEPTANCE.md historical moving paths with Root-preserved App388-Original-native-static-HOLD1 paths; expected hashes remain unchanged.",
+  "preserved_support_hash_only_verification": {
+    "NATIVE-FREEZE.json": "609121c1e70c40f248979f57d5472d197098ffb6b7c5066d61d0fbcd22611c30",
+    "NATIVE-ACCEPTANCE.md": "c2733835432fd797770b24c97f63fca54a2d8e41c7798a2dbdd2777fc171976e",
+    "new_native_bodies_read": false
+  },
   "files": {
     "test_weighted_original.cpp": {
-      "sha256": "a3f14717a96443b6d9ced47c179c09ca8804c6abd033b9cfda8878842b73ba93",
-      "bytes": 17093
+      "sha256": "ef7149336fd6a7a65145aafc7b4c720250186a397ed078e563dc5bee8b219d70",
+      "bytes": 17126,
+      "identical_to_v2": true
     },
     "SPEC.md": {
-      "sha256": "17f4d9b034b0eabe046c25a7896671a9d2b213aa16350e3fa41fa9937c0c15ed",
-      "bytes": 4598
+      "sha256": "ca6cba190c96faad733ca381506ad3f234699edb35bc3543177a28ecdae9e50b",
+      "bytes": 5439,
+      "identical_to_v2": true
     },
     "PUBLIC-ALLOWLIST.md": {
-      "sha256": "1a183d8c6fbaac889d3f2cb854a444f68eec65e067ced3fa70e9db7b0899b722",
-      "bytes": 2526
+      "sha256": "07866d8f2feb70e01d723b029718fcbbcb7dc0f1bc28f1e11349ac38d9aa75c4",
+      "bytes": 2873,
+      "identical_to_v2": true
     },
     "PUBLIC-PINS.txt": {
-      "sha256": "cacb37497e1a4896ceb6d528a385b9a5f26129581a4ac293b717647b2670081b",
-      "bytes": 2169
+      "sha256": "71a7bc261665e9e6cbb5b696339f213c9f3ea02dd39609aea2ce0925b57ee71d",
+      "bytes": 2378
     },
     "registration.cmake": {
       "sha256": "78175ef16996e915889dc6d7ddf645593edaca62a31d2e61242d9b8f63958b22",
-      "bytes": 505
+      "bytes": 505,
+      "identical_to_v2": true
     }
   },
-  "required_frozen_support": {
-    "fixture_path": "../app/fixture.hpp",
-    "fixture_sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
-    "support_freeze_sha256": "609121c1e70c40f248979f57d5472d197098ffb6b7c5066d61d0fbcd22611c30"
-  },
-  "install": {
-    "test_weighted_original.cpp": "tests/app388_weighted_original/test_weighted_original.cpp",
-    "required_support_fixture": "tests/app388_original/fixture.hpp"
-  },
+  "required_frozen_fixture_sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+  "install_cpp": "tests/app388_weighted_original/test_weighted_original.cpp",
+  "install_support": "tests/app388_original/fixture.hpp",
   "target": "app388_weighted_original",
   "ctest": "App388Original_weighted",
   "author_native_commands": 0,
   "author_host_python_execution": 0,
   "author_children": 0,
   "selected_producer_body_private_index_raw_or_elf_acquisition": false,
+  "additional_cpp_or_fixture_edits": false,
   "external_cmake_only": true,
   "runtime_qualification_claim": false,
   "root_clean_peer_before_install_commit_runtime": true,
-  "preservation": "Frozen coherent Original. Preserve these bodies unchanged; any reviewed successor must retain this exact version."
+  "preservation": "Immutable metadata-only version3; versions1/2 remain byte-identical."
 }

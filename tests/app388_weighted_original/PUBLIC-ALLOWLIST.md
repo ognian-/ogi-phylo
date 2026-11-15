@@ -1,5 +1,11 @@
 # Public premises and immutable support
 
+Version2 additionally permits only the supplied
+`public-App388-native-admission-sdk.md` public descriptor contract, SHA256
+`6a1e2d3f9c36e57c9853e3b27e8b08f9e34144af27f7de11e2341602d1a66705`.
+Its serial-COLLECT SCORE-pointer identity rule supports the one descriptor
+correction; it supplies no scientific expected results or private runtime data.
+
 The public contract is `utility-production-source-v1/PUBLIC-CONTRACT.md`, pinned
 as supplied by Root. The only reused Original support is
 `independent356/app/NATIVE-FREEZE.json`, its named frozen `fixture.hpp`, and

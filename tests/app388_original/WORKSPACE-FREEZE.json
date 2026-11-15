@@ -2,12 +2,12 @@
   "component": "App388 independent workspace/publication/authored/fresh consumer Original; HOST proposals not executed",
   "files": {
     "test_publication_original.cpp": {
-      "sha256": "e3a8b3dd5ef8a4eba61386a4810b8768a1bfabbed1d9dcecc1a0a57d9aba9aa2",
+      "sha256": "35776c754e5ed970cdeb31f8924aee1908a7f9a81e425ffe75da425f63090b75",
       "bytes": 16247
     },
     "WORKSPACE-ACCEPTANCE.md": {
-      "sha256": "05f8ad2a1b412f327739eb0f84019d8378072845da721e35d18d40233db32866",
-      "bytes": 3765
+      "sha256": "5a244fb0d1dc286d34991d9695f6008b91933ad2c8675ed7de2775bbb8b918d3",
+      "bytes": 3769
     },
     "HOST-CONTROLS.md": {
       "sha256": "65433080be70ddf9b1962b5ec854c69c52eef2ed2c2a134f8af9dc9d69cb346d",
@@ -18,8 +18,8 @@
       "bytes": 980
     },
     "workspace-public-pins.json": {
-      "sha256": "412ec8e440a6bc9dd2d52fc83866a2a5623b9ab3aa244c9478c20fa26f705ddf",
-      "bytes": 2700
+      "sha256": "15e36bb308c601b86111177de59ef0131c8391f6a9e7a891a810c8e1f4cffc73",
+      "bytes": 3147
     }
   },
   "shared_frozen_fixture": {
@@ -42,5 +42,15 @@
   "author_native_commands": 0,
   "producer_source_private_raw_or_elf_acquisition": false,
   "runtime_qualification_claim": false,
-  "remaining_weighted_component": "Root-delegated disjoint author, not included or credited here"
+  "remaining_weighted_component": "Root-delegated disjoint author, not included or credited here",
+  "successor": {
+    "prior_freeze_sha256": "57cdf77552bcb2b2ff09cd8ecb499e0dcec42d9ff01ac60ec1b264a416cbe82e",
+    "prior_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/independent356/before-native-v3-workspace-v2-descriptor-repair/WORKSPACE-FREEZE",
+    "root_authorized_descriptor_only": "Workspace workers4, retain G2/V2 journal and all four controls",
+    "mathematical_oracles_limits_journals_pressure_steps_and_ownership_predicates_held": true,
+    "shared_fixture_held_sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+    "Root_actual_failure_preserved_before_triage": "Root-reported App388-AS-newOriginal-failure1; private capsule not read",
+    "author_native_commands": 0,
+    "new_producer_source_private_raw_or_elf_reads": 0
+  }
 }

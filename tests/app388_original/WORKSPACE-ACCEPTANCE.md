@@ -10,7 +10,7 @@ that companion's qualification or scientific data acceptance.
 The C++ executable drives the actual public workspace and authored frontend,
 not a process wrapper. Four typed checkpoints use direct/reuse, direct/uncached,
 dense-build/sparse, and dense-query controls. The dense query explicitly disables
-unused performance controls. A serial route and a real G2/V2 joined journal
+unused performance controls. A serial route and a workers4/G2/V2 joined journal
 assignment route both reach the actual owned publication observer. Three
 private-commit slots are declared; only actual report.committed_moves describe
 their use. The callback's count is exactly0/1 according to OWNED publication,

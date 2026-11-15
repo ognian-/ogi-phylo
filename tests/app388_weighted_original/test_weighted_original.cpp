@@ -53,7 +53,7 @@ inline reference full_reference(const graph& source,const model& data,bool with_
  memory_budget work_budget{16*mib},score_budget{32*mib};working_tree work{};error e{};
  auto options=work_options(work_budget,source);A388(work.initialize(source,options,e,{pair_cap+weighted_move_capacity}));
  radius_spr_candidate candidates[pair_cap]{};radius_spr_rank unused_ranks[weighted_move_capacity]{};
- radius_spr_collect_job job{};job.id=388;job.working=&work;job.memory=&score_budget;job.options=options;job.algorithm=algorithm(0);
+ radius_spr_collect_job job{};job.id=388;job.working=&work;job.memory=&score_budget;job.options=options;job.options.memory=&score_budget;job.algorithm=algorithm(0);
  job.operation={.radius=4,.pair_cap=pair_cap,.max_moves=weighted_move_capacity,.acceptance=radius_spr_collect_acceptance::nonworsening,.scoring=working_fitch_scoring::affected_ancestors};
  job.candidates=candidates;job.candidate_capacity=pair_cap;job.ranks=unused_ranks;job.rank_capacity=weighted_move_capacity;
  A388(run_radius_spr_collect(job));A388(job.report.complete&&!job.report.incomplete&&job.report.pairs<pair_cap);

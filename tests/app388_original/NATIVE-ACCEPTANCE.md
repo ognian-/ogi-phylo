@@ -67,6 +67,8 @@ baseline and chosen TOTAL/UA. Exact three-step selected tuples and final rooted
 topology must agree across controls. Only MAIN's public spr_result names its
 graft; no private scoring-lane physical graft ID is promised. WALK's options
 memory is bound to its SCORE budget, while SCAN's template memory stays null.
+Serial COLLECT and plain BEST likewise bind their options.memory to their own
+non-null SCORE pointer, as the current public native-admission SDK requires.
 Epochs
 remain opaque observations; no nonzero generation or private mutation is guessed.
 Pre-cancellation/resource stops publish no ordinary ranks; native best adopts a

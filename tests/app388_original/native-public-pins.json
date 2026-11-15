@@ -114,5 +114,9 @@
   "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/public-App388-spr-checkpoint-authored-sdk.md": {
     "sha256": "b15f919262edf541465a1c597a3f18fcc6a00c95b9c17d4d12a7840cfca886ca",
     "bytes": 9223
+  },
+  "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/public-App388-native-admission-sdk.md": {
+    "sha256": "6a1e2d3f9c36e57c9853e3b27e8b08f9e34144af27f7de11e2341602d1a66705",
+    "bytes": 6234
   }
 }
