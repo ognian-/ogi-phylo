@@ -35,9 +35,12 @@ Native current/rich rounds use starts2/depth1 and tile1/4/64, actual paid
 NNI/complete-cut SPR prefixes, original member keys and actual per-start generator
 provenance. A neutral round checks language-only numeric reuse without adoption.
 The seed and final whole verification paths retain their actual costs. A finite
-12-oriented-context P0 bank distinguishes structural membership from a neutral
-TOTAL tie: represented contexts omit only extra RS contextual rescoring, while
-the ordinary scan remains paid; a carrier-only bank must evaluate new contexts.
+12-oriented-context P0 bank, with protected-X child order fixed, distinguishes
+structural membership from a neutral TOTAL tie for the actual captured prefix.
+It is not the full24-oriented protected-clade space. Represented candidates omit
+only extra RS contextual rescoring, while cold current-identity preparation still
+counts one contextual reduction and the ordinary scan remains paid; a
+carrier-only bank must evaluate new contexts.
 All old language alternatives are checked as a semantic subset after union.
 Every ready perturbed record retains its declared kind/depth/seed consistency;
 the positive tiny control requires at least one nonduplicate ready perturbation
@@ -45,6 +48,20 @@ with positive actual draws/edits. Other honest zero-edit or duplicate outcomes
 are allowed. The supplied native basis is the authority for top input identity;
 the nested closure generation remains an opaque recorded value, not a nonzero
 numeric assertion.
+
+A separate carrier-only owner explicitly BEGINs retained ordinary preparation.
+The external graph and its provider retire before the first selected warm call.
+That call builds the identity context, scores/publishes new neutral contexts,
+and retains preparation. Independent emission from the actual public catalog
+must expose at least one new oriented whole-tree word versus the initial catalog;
+publication counters and subset retention alone cannot establish that growth.
+A fresh-basis repeat on the same owner/part must report
+preparation/context reuse, positive structural all-hit checks and zero contextual
+objectives, with positive paid work and no structural publication. W/P/J, sampler,
+whole masks/objective and language remain checked; explicit close retires support
+and drains its private roles. The public counter contract distinguishes successful
+finished/no-addition reuse from admitted-failure cleanup. No zero-cold-objective
+or automatic twelve/24 completeness inference remains.
 
 The public closure report is checked only for its recorded frozen input revision
 and original selector-prefix cap2. The helper independently emits/rescores the

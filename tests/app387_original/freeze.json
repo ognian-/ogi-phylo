@@ -11,8 +11,8 @@
       "bytes": 11824
     },
     "test_rs_local_parts_original.cpp": {
-      "sha256": "2401621775d311342b3e77f285bbbc5a522bfb73352df237feaa02b6ae6d2f98",
-      "bytes": 30857
+      "sha256": "c2909fc7a35d3fcb53bdefc1cef49646fbf4605055ca533d353d88f4531796ab",
+      "bytes": 35947
     },
     "test_larch3_rs_local_parts_original.cpp": {
       "sha256": "bc2461c80bb4b071418b779ff6da41b3aa8ecca5982dd467720268c7eeac5300",
@@ -23,12 +23,12 @@
       "bytes": 2077
     },
     "README.md": {
-      "sha256": "d7d1f29d14e30871fa8b0897c4bea54952861045908eea9a53895a2f145dd910",
-      "bytes": 7182
+      "sha256": "70b6663bd5fa46330a2b0ec62c98ee80c8aa467a4bb1b73a9dc2657eb71d0244",
+      "bytes": 8378
     },
     "public-sdk-pins.json": {
-      "sha256": "04543d25e91415191fd0d50ba68e22bcdb1516b3ae377899502c86d3f8509a47",
-      "bytes": 2743
+      "sha256": "79cae14335af05dabe8222e236499d38866f3a5b16cdef1b0b33a26a582b417a",
+      "bytes": 3042
     },
     "closed-dependency-pins.json": {
       "sha256": "a2547df9f35a4a42f38558b22c81ad959390545144b34c263de1bed42dcf1a85",
@@ -83,20 +83,18 @@
     "Fresh processes retain paid durable history, not process-local numeric cursors"
   ],
   "successor": {
-    "previous_freeze_sha256": "a9575f38857a5ff6a61ff4e29ca4fba7cd8b3dbb2468279ec8cf28b5171ef2b6",
-    "previous_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/original-App387-a957-before-membership-diagnostic",
-    "root_authorization": "DIAGNOSTIC ONLY: public membership metrics, actual catalog member/role/parent, missing contexts, actual carrier/protected-X oriented keys and independent language-word keys immediately before unchanged rich assertion",
+    "previous_freeze_sha256": "a7a5a007dd080ef047e50b5ed9b072e5719c375b22a347ae5b30857f817fad53",
+    "previous_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/original-App387-a7a5-before-visible-warm-growth",
+    "root_authorization": "Only independent actual language-growth witness added: emit public-catalog complete words, compare exact oriented whole-tree keys, require new key versus initial; counters alone insufficient",
     "changed_body": "test_rs_local_parts_original.cpp",
-    "held_bodies": [
+    "held_files": [
       "app387_original/fixture.hpp",
       "test_larch3_rs_local_parts_original.cpp",
       "registration.cmake",
-      "README.md",
       "public-sdk-pins.json",
       "closed-dependency-pins.json"
     ],
-    "acceptance_predicates_corpus_limits_unchanged": true,
-    "membership_bank_completeness_premise": "OPEN pending actual public observations; no automatic twelve/24 adjustment",
+    "all_prior_warm_reuse_paid_retirement_close_cold_and_corpus_predicates_held": true,
     "native_author_commands": 0
   }
 }
