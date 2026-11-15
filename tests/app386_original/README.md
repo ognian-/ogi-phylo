@@ -20,7 +20,11 @@ graph transport, named observations, budgets/persistence helpers and an
 explicit four-state unit-edge Sankoff oracle. Their old qualification is not
 counted as new qualification. New data, PLAN, semantic language decoder,
 coherent word enumeration, substitution, scope checks and whole-child move
-are authored here. Test-only host containers do not enter shipped code.
+are authored here. Test-only runtime value sequences use public
+`ogi::owned_object_array` with stateless libc allocation callbacks. They provide
+only count construction, deep copy, move, iteration and ordered value push
+within the oracle's existing 4,096-item bound. No hosted runtime-container flag
+or producer code changes are required; this wrapper does not enter shipped code.
 
 The new carrier has 14 named leaves and 27 binary nodes. Its three four-leaf
 blocks are `P0`, `P1`, `P2`; each protects a two-leaf cherry. Mandatory parts
@@ -88,7 +92,7 @@ Read grants used only public headers under
 `/home/ogi-agent/github/ckit-c/include/ckit_c/**` and public backend/MIR/Driver
 include roots as needed. Initially read canonical App headers were old closed
 SDK material; the corrected current App SDK and all new files use app376.
-The 91 resolved direct/transitive SDK and closed-helper paths acquired for
+The 95 resolved direct/transitive SDK and closed-helper paths acquired for
 this App packet are listed in `public-sdk-pins.sha256`. Conditional include
 spellings not resolved within the granted roots were not acquired:
 `ogi/experimental/cdra.hpp`, `ogi/magic/{abi_exception,atomic,bit,cstddef,cstdint,runtime_mode,type_traits}.hpp`

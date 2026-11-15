@@ -1,5 +1,6 @@
 32a6de8c0d651c54e7c29c2b46391372f450bb408924f27c4ebdaf8dceebe73a  /home/ogi-agent/github/libogi/common/include/ogi/array.hpp
 2350045ce29f5574288ad974ecb39485b3fb457ff8bf350cde84f103c0de4af7  /home/ogi-agent/github/libogi/common/include/ogi/atomic.hpp
+1e823e000470baf4600b4f662774e39240b473406c0ea8a3c05b4007a9bfd5e2  /home/ogi-agent/github/libogi/common/include/ogi/byte_callback_allocator.hpp
 83100f343de1448493d120c4c518a408c478966ec174fe69435f6b3131fc5ff8  /home/ogi-agent/github/libogi/common/include/ogi/capi/detail/call_site.hpp
 574610947b0986a8db7bea41762993aaf9eb580b91995f111ef9e0bbff2aa5ae  /home/ogi-agent/github/libogi/common/include/ogi/capi/detail/pp_helpers.hpp
 3c1b121b696a5f9aac340839ed5afbca00ff03f1eb38f6ae0686f2346086838c  /home/ogi-agent/github/libogi/common/include/ogi/capi/enum.hpp
@@ -22,10 +23,13 @@ c29dc9796c2642e8e3e94217e4ff092b7996e2703e29d8e5e3dad9199733f7d7  /home/ogi-agen
 51b6a4ca3c6984e4eb36d8385648e506ba26437e9bbdd3e4c32fe396c3bfcb4a  /home/ogi-agent/github/libogi/common/include/ogi/new.hpp
 074b00490347146c348388cfd2f851eae9750987fe74ca35077d09a500f0a161  /home/ogi-agent/github/libogi/common/include/ogi/optional.hpp
 2f3e73891f9aaa6ef6ade03f0394396692531bf411fd2773319cb57fdab7683d  /home/ogi-agent/github/libogi/common/include/ogi/owned_byte_storage.hpp
+06681a6a8c09f381649f35cbffcbc436e028bd4b9c7024bcc1d377de6eb14806  /home/ogi-agent/github/libogi/common/include/ogi/owned_object_array.hpp
 cf7290febe06cb849d47eb1cbeaed9b875acc60f49b50f8b9d7ce0b9f88c2419  /home/ogi-agent/github/libogi/common/include/ogi/ranges.hpp
 21bd6e5717c36c5b61b52454571f425c37947c8bbf9317567d44e80ed7eb6817  /home/ogi-agent/github/libogi/common/include/ogi/resource.hpp
 11d73d814dc4e479e0a8a483197ada64a0bfbc6b1f8ec25b3978210f77a232c8  /home/ogi-agent/github/libogi/common/include/ogi/sanitizer.hpp
+9246e53e5d8bd76fd89b0f2a2ed504bbe392869d3257bcbde4e9d3f7de33461f  /home/ogi-agent/github/libogi/common/include/ogi/small_vector.hpp
 8901fa2b9990dce159d171e1ff8fcfaa09592ee39883d9589ec481170ad73251  /home/ogi-agent/github/libogi/common/include/ogi/spinlock.hpp
+4dcdcc4651b597b49456c374e4d84cfac8d25c36a3549068594060d553de405d  /home/ogi-agent/github/libogi/common/include/ogi/storage_geometry.hpp
 513d77b434b493177c37fcbad6c8408b47ca2093a866eeb120844bb51e296178  /home/ogi-agent/github/libogi/common/include/ogi/type_traits.hpp
 324b2b6c5a0513b32e527f70dc9c6e20acef2753391395565521f35edc15f054  /home/ogi-agent/github/libogi/common/include/ogi/utility.hpp
 aa0b2c2e0bde2af6f14a7396a0e0b312cec7b3f9388b74ab866d032c29c69b30  /home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/anchored.hpp
