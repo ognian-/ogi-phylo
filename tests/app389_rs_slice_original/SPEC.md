@@ -1,5 +1,11 @@
 # App389 actual RS typed-slice adopter Original
 
+Version3 corrects only the explicitly selected raw initializer normalization:
+its supported second arm is input_order_left_comb. The default initializer arm
+is unchanged. The input_order flag also selects this supported arm for session
+carriers; no checkpoint loader or serialized fixture is introduced. Version2
+and its entire freeze were preserved before this successor was drafted.
+
 Version2 changes only the first-sweep comparison's carrier ownership domain:
 each normalization initializes one public fixed-fold carrier, then both scalar
 and reuse sweeps borrow that same carrier. Their selected_cut/selected_target
@@ -46,7 +52,7 @@ candidate journal, the numerical minimum is independently checked while tied
 reuse controls. UA must belong to an independently scored minimum candidate;
 the root convention is subtree-optimum-mask membership with fixed reference UA.
 
-Both default initialization and explicit_binary initialization are exercised.
+Both default initialization and input_order_left_comb initialization are exercised.
 For each, direct/scalar and reuse-enabled one-shot sweeps must independently
 match seed/minimum totals, candidate counts, completion/verification and UA
 values. The reuse runs require actual inside ready/hits/init/encode work and

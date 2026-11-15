@@ -1,67 +1,71 @@
 {
-  "component": "C357/App389 independent actual RS typed-slice adopter Original version2; same-carrier first-sweep controls",
+  "component": "C357/App389 independent actual RS typed-slice adopter Original version3; raw initializer admission correction",
   "predecessor": {
-    "freeze_sha256": "586e92abd98c90ecae7bcbcad7919f5f4b2cb55d5895c6bb048af03809796b0f",
-    "cpp_sha256": "8cf93996c964b2d4521e46705457c5a777544edaf209d65d0b64dbbf9fd00b73",
-    "entire_original_package_held_at": "../v1-HOLD",
-    "all_seven_frozen_files_preserved_before_successor_draft": true,
-    "original_root_package_also_unchanged": true
+    "freeze_sha256": "b80238c9cd7b9959ed4116f5306b394ea359656047317e0ae56f857882664ef4",
+    "cpp_sha256": "c1e2fb8b2e0f313c35b8eb5eedc0378caf57d9dcf08f66014ad880fb5582f73f",
+    "entire_package_preserved_at": "../v2-HOLD",
+    "all_seven_files_preserved_before_successor_draft": true,
+    "original_v2_package_also_unchanged": true,
+    "v1_and_v1_HOLD_unchanged": true
   },
-  "sealed_v1_static_HOLD": {
-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/App389-RS-slice-Original-clean-review-v1.json",
-    "sha256": "22ad232af56afa579541290f246fece9d0b73ccc6bf2dcc711cd0e295d41fdfd",
-    "receipt_verified_before_successor_freeze": true,
+  "Root_narrow_classification": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/Root-App389-AS-RS-failure-classification1.json",
+    "sha256": "43cbd8d0e5f57bebfff3e126bb42f7cebd941e41bc40259d3fb5134e711eceb3",
     "author_hash_only_acquisition": true,
-    "root_reported_sole_issue": "First-sweep selected-ID equality compared independently initialized input carriers"
+    "Root_communicated_closed_claim": "The explicit_binary arm violates raw initialize admission; this is an Original API descriptor error. The default arm is not implicated. Root preserved the actual failed AS attempt, all Source/Original bytes, matching ELF and raw before triage.",
+    "author_actual_failure_raw_GDB_ELF_or_archive_acquisition": false
   },
-  "sole_CPP_delta": "Initialize one public fixed-fold carrier per normalization in main; pass that exact const carrier to scalar and reuse first sweeps instead of constructing a fresh carrier inside each sweep. Keep the selected_cut/selected_target equality assertion in that one owner-local ID domain.",
-  "held_CPP_behavior": "All independent full-site math and exhaustive candidate ranking, strict-improvement/UA checks, cache-use premises, later same-adopted-carrier ID checks, session/currentness/retirement/refusal/stop behavior and caps remain unchanged.",
+  "normative_public_FAQ": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-RS-initialization-admission-sdk.md",
+    "sha256": "4a921243272b17750b7dd0ac9530b0dbf8e0258e33a11911f8c42d7afbe38766",
+    "premise": "Raw initialize supports lexical_left_comb and input_order_left_comb; explicit_binary is saved checkpoint construction provenance, not a raw selector."
+  },
+  "sole_CPP_delta": "Replace explicit_binary raw selector with input_order_left_comb and rename the bool flag to input_order in carrier_alias/main. Session and admission cases using true now select that supported raw arm. No checkpoint call or serialized fixture is introduced.",
+  "held_behavior": "Default initializer arm, literal raw binary input, exact fixture helper, independent exhaustive four-state/UA/ranking math, strict-improvement assertion, actual cache premises, same-carrier ID equalities, later same-adopted-carrier checks, QUERY/output/provider lifetimes, session/currentness/refusal/stop checks and all caps are unchanged.",
   "files": {
     "fixture.hpp": {
       "sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
       "bytes": 14624,
-      "identical_to_v1": true
+      "identical_to_v2": true
     },
     "test_rs_slice_original.cpp": {
-      "sha256": "c1e2fb8b2e0f313c35b8eb5eedc0378caf57d9dcf08f66014ad880fb5582f73f",
-      "bytes": 11615
+      "sha256": "1a009c8fb430f4ed136cf3c6736619b4e11f64af747e8ea407e6a719003f4277",
+      "bytes": 11605
     },
     "SPEC.md": {
-      "sha256": "085749bef3bcc8ca5df64d1033fa4407a2d72d74ad9485040fd1903a7b4d8c88",
-      "bytes": 6019
+      "sha256": "dfa0a3b97adc2886ebef5a35a8d8c4d8c65421cf88fc76ea994823c4285c4c07",
+      "bytes": 6411
     },
     "PUBLIC-ALLOWLIST.md": {
-      "sha256": "c79bad8953eb9ebb3882ab391ee4e4ee71cdb7a6c5757b6ddf9f91bec8874b45",
-      "bytes": 2508
+      "sha256": "6874a1ff6fb742652bab6e81032d93e43c00bd41db13655bc16574918c067746",
+      "bytes": 3148
     },
     "PUBLIC-PINS.txt": {
-      "sha256": "d46ce34f5abb786a45fb7426cf3bd90162edb3c7435f7433c5ad1cb1d75a8c3a",
-      "bytes": 1706
+      "sha256": "3d1f89fa9fb793998392608b4339215ea1bc5a0da9b9ce0f44a9473dad29b731",
+      "bytes": 2076
     },
     "registration.cmake": {
       "sha256": "bf647a1f02bd8f4a5b968d87fdbaa0e1cfd5f140d372811159c4148a423e30bf",
       "bytes": 432,
-      "identical_to_v1": true
+      "identical_to_v2": true
     }
   },
-  "additional_public_ID_contract_sha256": "4109fa877bd66f6bde1b8c568a4d9281a8bb295974b00085de9f9a0578fcc4a9",
-  "new_public_header_accessor_or_linked_supplement_body_acquisition": false,
-  "independent_fold_ID_remapping_or_tie_winner_claim": false,
-  "outside_width8_or_inside_word_width_claim": false,
-  "unrelated_Native_Original_review": "After RS v1 freeze, Root separately authorized clean review of the Native Original packet; it supplied no RS oracle, fixture, SDK or successor implementation premise.",
   "install": {
     "fixture.hpp": "tests/app389_rs_slice_original/fixture.hpp",
     "test_rs_slice_original.cpp": "tests/app389_rs_slice_original/test_rs_slice_original.cpp"
   },
   "target": "app389_rs_slice_original",
   "ctest": "App389Original_rs_slice",
+  "unsupported_width_or_private_ID_remapping_claim": false,
+  "new_production_change_or_fixture_route": false,
   "author_native_commands": 0,
   "author_host_Python_execution": 0,
   "author_children": 0,
-  "selected_producer_body_private_header_source_review_raw_or_ELF_acquisition": false,
+  "selected_producer_body_private_header_Source_review_raw_GDB_or_ELF_acquisition": false,
   "canonical_edits_or_commits": false,
   "external_cmake_only": true,
   "runtime_qualification_claim": false,
+  "complete_qualification_requires_Root_full_affected_retry": true,
   "root_clean_delta_peer_before_install_commit_runtime": true,
-  "preservation": "Immutable coherent version2; preserve all v1 and v2 files before any separately authorized successor."
+  "preservation": "Immutable coherent version3. Preserve all v1/v2/v3 bytes and Root's matching prior failed attempt before any separately authorized successor."
 }

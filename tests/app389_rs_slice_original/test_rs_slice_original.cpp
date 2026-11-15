@@ -29,9 +29,9 @@ inline answer exhaustive(const model& source){
 inline bool winning_ua(const answer& expected,uint64_t ua){if(expected.seed.total==expected.best&&expected.seed.ua==ua)return true;for(unsigned n=0;n<expected.count;++n)if(expected.rows[n].score==expected.best&&expected.rows[n].ua==ua)return true;return false;}
 inline rs_spr_limits limits(bool reuse,uint64_t batch=1){rs_spr_limits out{};out.work.max_work=allowance;out.max_classes=64;out.tile_classes=1;out.max_cuts=64;out.max_moves=cap;out.reuse_inside=reuse;out.cut_batch=batch;return out;}
 inline load_options output_options(memory_budget& memory){return {.memory=&memory};}
-inline void carrier_alias(rs_fold& alias,memory_budget& backing,const model& input,bool explicit_binary){
+inline void carrier_alias(rs_fold& alias,memory_budget& backing,const model& input,bool input_order){
  phase="RS raw graph and original wrapper retirement";memory_budget original_graph{8*mib};graph raw{};build_graph(raw,original_graph,input);for(uint64_t n=0;n<raw.plan.edges;++n)raw.edges[n].weight=1.0F;rs_fold original{};rs_fold_metrics report{};error e{};const auto options=output_options(backing);
- const bool ok=explicit_binary?original.initialize(raw,options,rs_normalization::explicit_binary,{allowance},report,e):original.initialize(raw,options,{allowance},report,e);
+ const bool ok=input_order?original.initialize(raw,options,rs_normalization::input_order_left_comb,{allowance},report,e):original.initialize(raw,options,{allowance},report,e);
  A388(ok&&original.usable()&&report.prepared&&report.logical_leaves==input.leaves&&report.condensed_stars==0&&!report.root_union);
  A388(alias.share_from(original,e));
  // Both raw graph and named original wrapper retire here; backing remains.
@@ -89,5 +89,5 @@ inline void invalid_begin(const model& input,const answer& expected){
 }
 } // namespace app389_rs
 
-int main(){using namespace app389_rs;const auto input=data();phase="RS independent exhaustive four-state neighborhood";const auto expected=exhaustive(input);A388(expected.seed.ua>0&&expected.best<expected.seed.total);const bool normalizations[]{false,true};for(bool explicit_binary:normalizations){memory_budget backing{16*mib};rs_fold carrier{};carrier_alias(carrier,backing,input,explicit_binary);const auto scalar=sweep(carrier,expected,false),reused=sweep(carrier,expected,true);same(scalar.value,reused.value);A388(scalar.report.selected_cut==reused.report.selected_cut&&scalar.report.selected_target==reused.report.selected_target&&scalar.report.moves_scored==reused.report.moves_scored);}
+int main(){using namespace app389_rs;const auto input=data();phase="RS independent exhaustive four-state neighborhood";const auto expected=exhaustive(input);A388(expected.seed.ua>0&&expected.best<expected.seed.total);const bool normalizations[]{false,true};for(bool input_order:normalizations){memory_budget backing{16*mib};rs_fold carrier{};carrier_alias(carrier,backing,input,input_order);const auto scalar=sweep(carrier,expected,false),reused=sweep(carrier,expected,true);same(scalar.value,reused.value);A388(scalar.report.selected_cut==reused.report.selected_cut&&scalar.report.selected_target==reused.report.selected_target&&scalar.report.moves_scored==reused.report.moves_scored);}
  session_case(input,expected,false);session_case(input,expected,true);invalid_begin(input,expected);::puts("App389 RS Original: exhaustive scalar/reuse, actual narrow cache, currentness, stop and retirement checks passed");return 0;}

@@ -20,6 +20,16 @@ The sealed version1 Original clean HOLD is hash-pinned, not acquired as a
 producer/Source review: SHA256
 22ad232af56afa579541290f246fece9d0b73ccc6bf2dcc711cd0e295d41fdfd.
 
+Version3 additionally reads the normative English raw/checkpoint initializer
+FAQ E2/public-App389-RS-initialization-admission-sdk.md, SHA256
+4a921243272b17750b7dd0ac9530b0dbf8e0258e33a11911f8c42d7afbe38766.
+It supplies the raw selector admission rule only; no listed header body or
+checkpoint/serialized fixture was acquired. Root's closed classification receipt
+E2/Root-App389-AS-RS-failure-classification1.json, SHA256
+43cbd8d0e5f57bebfff3e126bb42f7cebd941e41bc40259d3fb5134e711eceb3,
+was hash-verified only. Root communicated the unsupported raw-selector
+classification; no receipt contents, raw/GDB link, failure data or ELF was read.
+
 Only the SDK's approved declaration/comments/data ranges were displayed from
 ogi-phylo-app376/include/ogi_phylo:
 
