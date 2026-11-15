@@ -1,0 +1,67 @@
+{
+  "component": "C357/App389 independent actual RS typed-slice adopter Original version2; same-carrier first-sweep controls",
+  "predecessor": {
+    "freeze_sha256": "586e92abd98c90ecae7bcbcad7919f5f4b2cb55d5895c6bb048af03809796b0f",
+    "cpp_sha256": "8cf93996c964b2d4521e46705457c5a777544edaf209d65d0b64dbbf9fd00b73",
+    "entire_original_package_held_at": "../v1-HOLD",
+    "all_seven_frozen_files_preserved_before_successor_draft": true,
+    "original_root_package_also_unchanged": true
+  },
+  "sealed_v1_static_HOLD": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/App389-RS-slice-Original-clean-review-v1.json",
+    "sha256": "22ad232af56afa579541290f246fece9d0b73ccc6bf2dcc711cd0e295d41fdfd",
+    "receipt_verified_before_successor_freeze": true,
+    "author_hash_only_acquisition": true,
+    "root_reported_sole_issue": "First-sweep selected-ID equality compared independently initialized input carriers"
+  },
+  "sole_CPP_delta": "Initialize one public fixed-fold carrier per normalization in main; pass that exact const carrier to scalar and reuse first sweeps instead of constructing a fresh carrier inside each sweep. Keep the selected_cut/selected_target equality assertion in that one owner-local ID domain.",
+  "held_CPP_behavior": "All independent full-site math and exhaustive candidate ranking, strict-improvement/UA checks, cache-use premises, later same-adopted-carrier ID checks, session/currentness/retirement/refusal/stop behavior and caps remain unchanged.",
+  "files": {
+    "fixture.hpp": {
+      "sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+      "bytes": 14624,
+      "identical_to_v1": true
+    },
+    "test_rs_slice_original.cpp": {
+      "sha256": "c1e2fb8b2e0f313c35b8eb5eedc0378caf57d9dcf08f66014ad880fb5582f73f",
+      "bytes": 11615
+    },
+    "SPEC.md": {
+      "sha256": "085749bef3bcc8ca5df64d1033fa4407a2d72d74ad9485040fd1903a7b4d8c88",
+      "bytes": 6019
+    },
+    "PUBLIC-ALLOWLIST.md": {
+      "sha256": "c79bad8953eb9ebb3882ab391ee4e4ee71cdb7a6c5757b6ddf9f91bec8874b45",
+      "bytes": 2508
+    },
+    "PUBLIC-PINS.txt": {
+      "sha256": "d46ce34f5abb786a45fb7426cf3bd90162edb3c7435f7433c5ad1cb1d75a8c3a",
+      "bytes": 1706
+    },
+    "registration.cmake": {
+      "sha256": "bf647a1f02bd8f4a5b968d87fdbaa0e1cfd5f140d372811159c4148a423e30bf",
+      "bytes": 432,
+      "identical_to_v1": true
+    }
+  },
+  "additional_public_ID_contract_sha256": "4109fa877bd66f6bde1b8c568a4d9281a8bb295974b00085de9f9a0578fcc4a9",
+  "new_public_header_accessor_or_linked_supplement_body_acquisition": false,
+  "independent_fold_ID_remapping_or_tie_winner_claim": false,
+  "outside_width8_or_inside_word_width_claim": false,
+  "unrelated_Native_Original_review": "After RS v1 freeze, Root separately authorized clean review of the Native Original packet; it supplied no RS oracle, fixture, SDK or successor implementation premise.",
+  "install": {
+    "fixture.hpp": "tests/app389_rs_slice_original/fixture.hpp",
+    "test_rs_slice_original.cpp": "tests/app389_rs_slice_original/test_rs_slice_original.cpp"
+  },
+  "target": "app389_rs_slice_original",
+  "ctest": "App389Original_rs_slice",
+  "author_native_commands": 0,
+  "author_host_Python_execution": 0,
+  "author_children": 0,
+  "selected_producer_body_private_header_source_review_raw_or_ELF_acquisition": false,
+  "canonical_edits_or_commits": false,
+  "external_cmake_only": true,
+  "runtime_qualification_claim": false,
+  "root_clean_delta_peer_before_install_commit_runtime": true,
+  "preservation": "Immutable coherent version2; preserve all v1 and v2 files before any separately authorized successor."
+}

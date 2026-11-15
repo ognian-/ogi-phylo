@@ -2120,3 +2120,11 @@ endif()
 if(BUILD_TESTING)
   include(tests/app389_original/native-registration.cmake)
 endif()
+
+# Independent App389 actual frozen RS tile-view consumer.
+if(BUILD_TESTING)
+  include(tests/app389_rs_slice_original/registration.cmake)
+  foreach(_app389_original IN ITEMS app389_numeric_original app389_rs_slice_original)
+    target_compile_options(${_app389_original} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  endforeach()
+endif()
