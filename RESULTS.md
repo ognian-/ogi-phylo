@@ -35,9 +35,42 @@ known W 6,518,515/P 0/J 0 is carried into explicit reconstruction, which pays
 initialization again under the same held ceilings. Historical UNKNOWN work
 and paid history remain unchanged.
 
-Startmat has 33039 names, 29903 sites and 14966 classes, with independently checked proper PLAN
-metadata E 1299/A 660/B 206/C 159. Its fresh run is RUNNING and UNQUALIFIED; no
-Startmat scientific result is claimed here. The [actual ledger](../ogi-phylo-results/two354-state.json)
+The [qualified Startmat slice](../ogi-phylo-results/campaign354-larch386.z43pi1fl/science386-startmat-Npart1/qualification.json)
+preserves 33039 names, 29903 sites, 14966 classes and proper mandatory
+E 1299/A 660/B 206/C 159. Eight radius scans remain CAP32/64-incomplete,
+while their retained language grows to 21 contexts/25 symbolic records.
+Frozen revision14, pool8, 17 choices and zero truncated ports give one complete
+one-away pass/14 coherent objectives, no strict candidate/adoption and
+independently verified TOTAL59863/UA2. This closes only that one-away scope,
+not collective grammar optimization or a global/SPR plateau. All987965217
+original masks, names/reference and four mandatory clades pass separate checks.
+Normal fresh read-only reload passes in57.411s with no warm/sweep/refill calls
+and only actual P5030693506 added. The59699 target is still unmet by164.
+
+Startmat producer wall603.505s/peak1294392KiB includes249.614s sweep,
+154.012s warm calls and115.638s checkpoint. Within sweep, all14 scores take
+0.104s, while preparation43.807s, seed verification30.360s and the existing
+whole completion/adoption bucket175.341s dominate. These are distinct enclosing
+and nested phase scopes, not additive timing or performance-parity ratios.
+The [qualified ordinary control](../ogi-phylo-results/campaign354-larch386.z43pi1fl/ordinary386-control1/qualification.json)
+starts both arms at59946/UA2 under exact common names/reference/masks/rooted
+hard topology. Larch independently qualifies59944/UA2 and the static matOptimize
+reference59678/UA2; both preserve all987965217 masks and pass normal fresh reload,
+with reference MAT/native conversion identity checked separately.
+
+| Ordinary arm | Native wall s | Peak RSS KiB | Resource/stop policy |
+| --- | ---: | ---: | --- |
+| Larch |73.508517|796804|4 requested workers; CPU0,2,4,6;48GiB VA;60s soft scan checked at boundaries,max4commits; actual1commit/740947scored pairs/2901packets, prefix incomplete |
+| matOptimize reference |1.803364|86728|4 requested threads; CPU0,2,4,6;48GiB VA;one outer call,radius2,drift0,`-c -n -m1e-9`,seed386038601; normal exit0/no stop request |
+
+Larch's Root outer wall is73.605830s; these clocks are not additive. Reference
+147 initial-applied/107 recycled counters are not summed as unique commits.
+Eligible pairs, pruning, batches, ties, revisits and stop policies differ: no
+automatic ratio, equal-time throughput or time-to-common-score follows, and
+performance matching remains unmet. Rich59863 and seed1606 use different inputs;
+the reference control is no native Larch score-target achievement.
+
+The [actual ledger](../ogi-phylo-results/two354-state.json)
 remains 0/2, and C355 is unselected. Full RS diagnostic Split, per-part loops,
 diversity, full C and non-ML/NN parity, performance parity and production/release
 qualification remain unfinished. Root coordinates max 4 native jobs, serial
