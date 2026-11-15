@@ -1,5 +1,13 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- C356-App388-verified:begin -->
+## C356 / App388 — verified scoped delivery
+
+Ordinary SPR reuses source-removal structure/seed unions on exact epochs and builds sparse support from bounded tiles. Same-prefix startmat outputs match at59944/UA2:740947 scores,728685 cohort hits,1.07b numerical row/site reductions still required. Direct construction removes the646.5MiB dense plane and cuts peakRSS772.3->137.4MiB; process time remains about69s. Fresh matOptimize reaches59681/UA2 in1.703s under different pruning/batch/stop policy; performance match remains unmet. Full-observation seedtree accepts3 moves1642->1627/UA1 with2 consumed promotions, identical controls and per-whole independent checks/fresh reload. Earlier1606/UA0 and59858/UA2 witnesses remain separate.
+
+First of exactly two new all-four-line campaigns. The [actual ledger](../ogi-phylo-results/two356-state.json) owns completion credit after the closing audit; C357 is unselected. See [detailed results](../ogi-phylo-results/campaign356-larch388.sm6e_p4u/RESULTS.md), [qualification](../ogi-phylo-results/campaign356-larch388.sm6e_p4u/qualification.json) and the [shared scope](../ckit/CAMPAIGN-356.md). Current Release, accumulated ASan/nonrecovering-UBSan and focused TSan checks pass; numerical Source/Original separation and actual failures are preserved. Full C, full RS, matched ordinary performance and non-ML/NN parity remain unfinished. Local commits only; no push or third campaign.
+<!-- C356-App388-verified:end -->
+
 <!-- C355-App387-verified:begin -->
 ## C355 / App387 — verified scoped delivery
 
