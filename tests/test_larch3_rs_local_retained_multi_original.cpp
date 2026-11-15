@@ -310,6 +310,33 @@ void run(const char* directory) {
           "const work386=2000000000+2000000000;rs_local_domain_enrich_part(owner386,%llu,%llu,50+50,500+500,1+1,0,work386);",
           (unsigned long long)before.revision, (unsigned long long)selected.mandatory[p]) > 0);
       const auto part = script(w, command);
+      if (!(part.ready && part.accepted && part.commits == 1)) {
+        resident_rs_local_domain_report observed{};
+        error observation_error{};
+        const bool observed_ok = w.inspect_rs_local_domain(owner, observed, observation_error);
+        rs_local_enrichment_summary counters{};
+        error counters_error{};
+        const bool counters_ok = w.inspect_rs_local_enrichment(owner, counters, counters_error);
+        ::fprintf(stderr,
+            "App386 OWN diagnostic authoredpart port_iteration=%llu ready=%u accepted=%u commits=%llu diagnostic=%u output_bytes=%llu observed=%u observation_error=%u counters=%u counters_error=%u before_revision=%llu after_revision=%llu before_W=%llu after_W=%llu before_P=%llu after_P=%llu attempts=%llu finished=%llu failures=%llu W=%llu ordinary_objectives=%llu ordinary_cells=%llu context_objectives=%llu captured=%llu admitted=%llu new_contexts=%llu last_port=%llu input_revision=%llu result_revision=%llu stop=%u\n",
+            (unsigned long long)p, unsigned(part.ready), unsigned(part.accepted),
+            (unsigned long long)part.commits, unsigned(part.code),
+            (unsigned long long)part.output.size, unsigned(observed_ok),
+            unsigned(observation_error.code), unsigned(counters_ok), unsigned(counters_error.code),
+            (unsigned long long)before.revision, (unsigned long long)observed.domain.revision,
+            (unsigned long long)before.allowances.work_spent, (unsigned long long)observed.domain.allowances.work_spent,
+            (unsigned long long)before.allowances.persistence_spent, (unsigned long long)observed.domain.allowances.persistence_spent,
+            (unsigned long long)counters.attempts, (unsigned long long)counters.finished,
+            (unsigned long long)counters.failures, (unsigned long long)counters.work,
+            (unsigned long long)counters.ordinary_objectives, (unsigned long long)counters.ordinary_cells,
+            (unsigned long long)counters.context_objectives, (unsigned long long)counters.captured,
+            (unsigned long long)counters.admitted, (unsigned long long)counters.new_contexts,
+            (unsigned long long)counters.last_port, (unsigned long long)counters.input_revision,
+            (unsigned long long)counters.result_revision, unsigned(counters.stop));
+        ::fprintf(stderr, "App386 OWN submitted command: %s\n", command);
+        (void)::fwrite(part.output.bytes, 1, part.output.size, stderr);
+        (void)::fflush(stderr);
+      }
       A386(part.ready && part.accepted && part.commits == 1);
       t::subset(prior, t::capture(w, owner));
       t::subset(old, t::capture(w, owner));
