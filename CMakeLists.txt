@@ -2082,3 +2082,14 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   set_target_properties(app385_measurement_client PROPERTIES EXCLUDE_FROM_ALL TRUE)
   target_compile_options(app385_measurement_client PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
 endif()
+
+# App386 current independently reviewed retained multi-part Originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app386_original/registration.cmake)
+  foreach(_app386_parent IN ITEMS test_rs_local_retained_multi_original test_larch3_rs_local_retained_multi_original)
+    target_compile_options(${_app386_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  endforeach()
+  set_tests_properties(test_rs_local_retained_multi_original
+    test_rs_local_retained_multi_original_fresh test_larch3_rs_local_retained_multi_original
+    PROPERTIES RUN_SERIAL TRUE)
+endif()
