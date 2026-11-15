@@ -1,7 +1,7 @@
 # ogi-phylo campaign results
 
-<!-- C354-App386-selected:begin -->
-## C354 / App386 progress — first of two selected substantial campaigns
+<!-- C354-App386-verified:begin -->
+## C354 / App386 verified — first of two substantial campaigns
 
 The [shared scope](../ckit/CAMPAIGN-354.md) includes retained exact ordinary
 preparation and rich multi-part RS enrichment with whole-objective one-away
@@ -10,7 +10,7 @@ manifest `d7528417`; the Source-authored external observer is `4bbbd0f9`.
 The three focused independent test parents pass Release, AddressSanitizer
 (leak detection disabled) and nonrecovering UBSan, with
 [actual instrumentation flags recorded](../ogi-phylo-results/campaign354-larch386.z43pi1fl/App386-newOriginal-current-AS-UB-instrumentation.json).
-These checks grant no whole-campaign completion credit.
+These App checks support the Root closing record; alone they grant no whole-campaign completion credit.
 
 The [qualified seedtree slice](../ogi-phylo-results/campaign354-larch386.z43pi1fl/science386-seedtree-Npart1/qualification.json)
 uses four proper mandatory PLAN clades: E 532, A 361, B 101 and C 44. Eight ordered
@@ -70,14 +70,18 @@ automatic ratio, equal-time throughput or time-to-common-score follows, and
 performance matching remains unmet. Rich59863 and seed1606 use different inputs;
 the reference control is no native Larch score-target achievement.
 
-The [actual ledger](../ogi-phylo-results/two354-state.json)
-remains 0/2, and C355 is unselected. Full RS diagnostic Split, per-part loops,
+At Root's full first-campaign closure, the
+[Root closing qualification](../ogi-phylo-results/campaign354-larch386.z43pi1fl/qualification.json)
+records the all-track checks/checkpoints/audit, and the
+[actual ledger](../ogi-phylo-results/two354-state.json) records **1/2 at that
+closure**. C355 is unselected at that closure; Root selects it afterward from
+the verified first result. Full RS diagnostic Split, per-part loops,
 diversity, full C and non-ML/NN parity, performance parity and production/release
 qualification remain unfinished. Root coordinates max 4 native jobs, serial
 profiles/CTest1 and drained science; preserve all user bytes and paid history,
 keep commits local with no push, and select the second campaign only from the
 verified first result. No third campaign is authorized.
-<!-- C354-App386-selected:end -->
+<!-- C354-App386-verified:end -->
 
 <!-- C353-App385-verified:begin -->
 ## C353 / App385 — final verified frontier

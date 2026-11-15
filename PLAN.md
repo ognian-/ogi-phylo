@@ -1,13 +1,16 @@
 # ogi-phylo / larch 3 development plan
 
-<!-- C354-App386-selected:begin -->
-## C354 / App386 selected — first of two new substantial campaigns
+<!-- C354-App386-verified:begin -->
+## C354 / App386 verified — first of two substantial campaigns
 
-The [shared scope](../ckit/CAMPAIGN-354.md) remains the first of two selected
-substantial campaigns. Its App leg now has reviewed production, focused native
-qualification and a qualified proper N-part seedtree slice; this does not close
-the other tracks or award campaign credit. The [actual ledger](../ogi-phylo-results/two354-state.json)
-remains **0/2**, C355 is unselected, and no third campaign is authorized.
+At Root's full first-campaign closure, the [shared scope](../ckit/CAMPAIGN-354.md)
+records C354/App386 as the first of exactly two substantial campaigns. This App
+record supplies reviewed Source, focused native qualification, proper N-part
+seedtree/Startmat qualification and ordinary-control endpoints. The
+[Root closing qualification](../ogi-phylo-results/campaign354-larch386.z43pi1fl/qualification.json)
+records all other tracks, required checkpoints and the closing audit. The
+[actual ledger](../ogi-phylo-results/two354-state.json) records **1/2 at that full
+Root closure**, with C355 unselected at that closure. No third campaign is authorized.
 
 Production commit `7c5a2dd` and the [29-file Source freeze](../ogi-phylo-results/campaign354-larch386.z43pi1fl/app-pre-build-work-stop-repair1.json)
 bind retained exact ordinary preparation and genuine laminar multi-part rich
@@ -109,7 +112,7 @@ No rich-input ratio to matOptimize, global optimum or full RS closure follows.
 Root owns exclusive drained science, subsequent checkpoints/audits and all
 native admission. Preserve user bytes, paid history and canonical corrected
 RS direction; no push. Select C355 only from the verified first result.
-<!-- C354-App386-selected:end -->
+<!-- C354-App386-verified:end -->
 
 <!-- C353-App385-verified:begin -->
 ## C353 / App385 — final verified frontier
