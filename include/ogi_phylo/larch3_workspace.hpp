@@ -1267,6 +1267,20 @@ struct resident_record_histogram_report {
   record_histogram_report analysis{};
   resident_sample_budget controller{},score{};
 };
+struct spr_whole_publication {
+  const graph* whole{};
+  object_handle source{},result{};
+  uint64_t score{},ua_score{};
+};
+// Optional synchronous observation AFTER owned checkpoint publication and
+// private scan/assignment retirement. The callback borrows a const whole and
+// uses independent caller resources. It supplies no score/stop/acceptance
+// feedback; a HOST capture refusal must stop that HOST before another call.
+// USER and its resources outlive every call using the workspace options.
+struct spr_whole_consumer {
+  void (*published)(void*,const spr_whole_publication&) noexcept{};
+  void* user{};
+};
 struct spr_checkpoint_options {
   uint64_t radius{},pair_cap{},packet_pairs{},max_completed_packets{};
   uint64_t support_cache_rows{}; // 0..16; positive requires affected_ancestors.
@@ -1277,6 +1291,7 @@ struct spr_checkpoint_options {
   // Process-local indexed query policy, captured in the returned operation.
   // Authored commands use sparse; dense_control is a native qualification lane.
   fitch_trial_scoring trial_scoring{fitch_trial_scoring::sparse};
+  bool source_removal_reuse{true},direct_sparse_build{true};
 };
 struct resident_spr_checkpoint_report {
   object_handle source{},result{};
@@ -3023,6 +3038,9 @@ struct workspace_options {
   // Ordinary complete radius best/collect/CURRENT scans and inner walks.
   // Native fanout keeps explicit operation.scoring; descent/random stay full.
   working_fitch_scoring radius_scoring{working_fitch_scoring::full_tree};
+  // Process-local spr_checkpoint controls; other native jobs take fitch_options.
+  bool spr_source_removal_reuse{true},spr_direct_sparse_build{true};
+  spr_whole_consumer spr_publications{};
 };
 // Copied observations of a synchronous named import. input_count is the
 // requested owner count; each input preserves reached open/decode metrics.

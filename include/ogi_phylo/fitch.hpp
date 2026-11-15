@@ -56,6 +56,14 @@ struct fitch_options {
   // support planes above apply only to dense_control. A prepared cohort keeps
   // this mode across queries and promotions.
   fitch_trial_scoring trial_scoring{fitch_trial_scoring::sparse};
+  // Ordinary sparse scans only. Reuse one exact source-removal preparation
+  // across consecutive destinations; destination changes stay private.
+  // False retains the uncached ancestor/adjacency qualification control.
+  bool source_removal_reuse{true};
+  // Build sparse support from bounded DP tiles without a full node/site mask
+  // plane. False retains the dense-build/sparse-query qualification control.
+  // Dense trial scoring always keeps its own complete mask plane.
+  bool direct_sparse_build{true};
 };
 struct fitch_projection_metrics {
   // Logical projected cells in every policy; actual point calls exclude UA

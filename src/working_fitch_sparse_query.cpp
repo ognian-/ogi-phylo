@@ -4,6 +4,9 @@ namespace ogi_phylo::working_fitch_detail {
 bool accumulate_sparse_metrics(working_fitch_index_metrics& out,const working_fitch_index_metrics& part,error& err) noexcept {
   out.sparse_prepared|=part.sparse_prepared;out.query_cancelled|=part.query_cancelled;
   out.serial_baseline_objective|=part.serial_baseline_objective;
+  out.direct_sparse_build|=part.direct_sparse_build;
+  if(part.source_workspace_bytes>out.source_workspace_bytes)out.source_workspace_bytes=part.source_workspace_bytes;
+  if(part.source_epoch>out.source_epoch)out.source_epoch=part.source_epoch;
   if(!checked_add(out.sparse_trial_objectives,part.sparse_trial_objectives,out.sparse_trial_objectives))
     return fail(err,errc::overflow,0,"sparse Fitch completed objective sum overflows");
   if(part.baseline_mask_bytes>out.baseline_mask_bytes)out.baseline_mask_bytes=part.baseline_mask_bytes;
@@ -11,10 +14,16 @@ bool accumulate_sparse_metrics(working_fitch_index_metrics& out,const working_fi
   if(part.sparse_bytes>out.sparse_bytes)out.sparse_bytes=part.sparse_bytes;
   uint64_t* targets[]{&out.sparse_seed_sites,&out.sparse_row_sites,
     &out.sparse_changed_masks,&out.sparse_unchanged_masks,&out.sparse_support_lookups,&out.sparse_default_lookups,
-    &out.sparse_edge_deltas,&out.sparse_queue_pops,&out.ancestor_visits,&out.topology_edge_visits};
+    &out.sparse_edge_deltas,&out.sparse_queue_pops,&out.ancestor_visits,&out.topology_edge_visits,
+    &out.source_cohort_builds,&out.source_cohort_hits,&out.source_cohort_rebinds,&out.source_ancestor_visits,&out.source_edge_visits,
+    &out.source_seed_rows,&out.source_seed_entries,&out.source_seed_sites,&out.source_copy_bytes,
+    &out.source_prepare_ns,&out.parent_dependency_visits};
   const uint64_t values[]{part.sparse_seed_sites,part.sparse_row_sites,
     part.sparse_changed_masks,part.sparse_unchanged_masks,part.sparse_support_lookups,part.sparse_default_lookups,
-    part.sparse_edge_deltas,part.sparse_queue_pops,part.ancestor_visits,part.topology_edge_visits};
+    part.sparse_edge_deltas,part.sparse_queue_pops,part.ancestor_visits,part.topology_edge_visits,
+    part.source_cohort_builds,part.source_cohort_hits,part.source_cohort_rebinds,part.source_ancestor_visits,part.source_edge_visits,
+    part.source_seed_rows,part.source_seed_entries,part.source_seed_sites,part.source_copy_bytes,
+    part.source_prepare_ns,part.parent_dependency_visits};
   for(unsigned i=0;i<sizeof(values)/sizeof(*values);++i)
     if(!checked_add(*targets[i],values[i],*targets[i]))return fail(err,errc::overflow,i,"sparse Fitch metric sum overflows");
   return true;
@@ -50,7 +59,7 @@ struct replacements {
 bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move,memory_budget& scratch,
     working_fitch_index_metrics& observed,uint64_t& out_score,uint64_t& out_ua,error& err,
     scan_index* promotion,working_fitch_index_promotion_metrics* promoted,query_scratch& s,
-    uint64_t expected_score,uint64_t expected_ua,ogi::stop_token cancellation) const noexcept {
+    uint64_t expected_score,uint64_t expected_ua,ogi::stop_token cancellation,const source_cohort* cohort) const noexcept {
   const auto nodes=order_.size(),limit=nodes+1;
   if(!sparse_.initialized()||sparse_.site_count()!=sites_.size()||sparse_.row_capacity()<limit||
      move.removed_count>4||move.new_count>4)
@@ -87,6 +96,7 @@ bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move
   const auto seed=[&](uint64_t id) noexcept {
     uint64_t row{};if(!key(id,row))return false;
     if(row==nodes)return true;
+    if(cohort)for(size_t i=0;i<cohort->seed_count;++i)if(cohort->seed_rows[i]==row)return true;
     for(size_t i=0;i<seed_count;++i)if(seeds[i]==row)return true;
     if(seed_count==16)return fail(err,errc::invalid_graph,id,"sparse Fitch edit has too many seed rows");
     seeds[seed_count++]=row;return true;
@@ -150,16 +160,17 @@ bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move
     }
     return value;
   };
-  size_t cursors[16]{};uint64_t score=score_,ua=ua_score_;
+  size_t cursors[16]{},source_cursor{};uint64_t score=score_,ua=ua_score_;
   for(;;){
     if(stopped())return false;
-    uint64_t site=spr_no_id;
+    uint64_t site=cohort&&source_cursor<cohort->sites.size()?cohort->sites[source_cursor]:spr_no_id;
     // At most16 sorted sparse lists, without scanning the global coordinate
     // domain or building a per-query bitmap. Supports of changed parents are
     // included even when their own mask/cost is default.
     for(size_t i=0;i<seed_count;++i){const auto& cells=sparse_.row_at(size_t(seeds[i]))->cells;
       if(cursors[i]<cells.size()&&cells[cursors[i]].site<site)site=cells[cursors[i]].site;}
     if(site==spr_no_id)break;
+    if(cohort&&source_cursor<cohort->sites.size()&&cohort->sites[source_cursor]==site)++source_cursor;
     for(size_t i=0;i<seed_count;++i){const auto& cells=sparse_.row_at(size_t(seeds[i]))->cells;
       if(cursors[i]<cells.size()&&cells[cursors[i]].site==site)++cursors[i];}
     if(!add(observed.sparse_seed_sites,1,err))return false;

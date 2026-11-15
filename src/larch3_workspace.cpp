@@ -3,6 +3,7 @@
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/anchored_retained_session.hpp>
 #include <ogi/owned_object_array.hpp>
+#include <ogi/sort.hpp>
 #include "larch3_workspace_detail.hpp"
 
 namespace ogi_phylo::larch3 {
@@ -52,6 +53,15 @@ bool weighted_admitted(int64_t cost,const weighted_collect_options& options) noe
 bool weighted_less(const resident_weighted_recipe& a,const resident_weighted_recipe& b) noexcept {
   return a.cost != b.cost ? a.cost < b.cost : a.move.src != b.move.src ? a.move.src < b.move.src
     : a.move.dst != b.move.dst ? a.move.dst < b.move.dst : a.move.candidate_index < b.move.candidate_index;
+}
+bool retain_weighted_recipe(resident_weighted_recipe* rows,uint64_t capacity,uint64_t& count,
+    const resident_weighted_recipe& recipe,uint64_t row,error& err) noexcept {
+  if(capacity>__SIZE_MAX__||count>__SIZE_MAX__)
+    return fail(err,errc::overflow,row,"weighted recipe selection extent overflows");
+  const auto inserted=ogi::try_insert_bounded_sorted(rows,size_t(capacity),size_t(count),recipe,weighted_less);
+  if(!inserted)return fail(err,inserted.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::invalid_graph,
+    row,"weighted recipe selection storage is invalid");
+  count=inserted->count;return true;
 }
 bool raw_score_less(const radius_spr_rank& a,const radius_spr_rank& b) noexcept {
   return a.score != b.score ? a.score < b.score : a.src != b.src ? a.src < b.src
@@ -3907,12 +3917,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             if (term.negative) ++weighted->negative[row];
             if (!weighted_admitted(term.cost,weighted->operation)) continue;
             const resident_weighted_recipe recipe{recipes[i].move,term.parsimony_delta,term.cost,term.query.novel_partitions};
-            auto& selected=weighted->selected_count[row]; const auto capacity=weighted->operation.max_moves;
-            size_t at{}; while (at<selected && !weighted_less(recipe,weighted->selected[row][at])) ++at;
-            if (at==capacity) continue;
-            if (selected<capacity) ++selected;
-            for (size_t k=size_t(selected)-1;k>at;--k) weighted->selected[row][k]=weighted->selected[row][k-1];
-            weighted->selected[row][at]=recipe;
+            if(!retain_weighted_recipe(weighted->selected[row],weighted->operation.max_moves,
+                 weighted->selected_count[row],recipe,row,err))return failed();
           }
           ++weighted->evaluation_batches_completed; ++waves.completed;
         }
@@ -3955,12 +3961,11 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             if (term.negative) ++weighted->negative[row];
             if (!weighted_admitted(term.cost,weighted->operation)) continue;
             const resident_weighted_recipe selected{recipe,term.parsimony_delta,term.cost,0};
-            auto& length=weighted->selected_count[row]; const auto capacity=weighted->operation.max_moves;
-            size_t at{}; while (at<length && !weighted_less(selected,weighted->selected[row][at])) ++at;
-            if (at==capacity) continue;
-            if (length<capacity) ++length;
-            for (size_t k=size_t(length)-1;k>at;--k) weighted->selected[row][k]=weighted->selected[row][k-1];
-            weighted->selected[row][at]=selected;
+            if(!retain_weighted_recipe(weighted->selected[row],weighted->operation.max_moves,
+                 weighted->selected_count[row],selected,row,err)) {
+              last.problem=err.code;last.problem_offset=err.offset;
+              report.jobs[row].problem=err.code;report.jobs[row].problem_offset=err.offset;return false;
+            }
           }
         }
         return !cancelled();
@@ -4090,12 +4095,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
                 if (term.negative) ++weighted->negative[i];
                 if (!weighted_admitted(term.cost,weighted->operation)) continue;
                 const resident_weighted_recipe recipe{observed.selected,term.parsimony_delta,term.cost,term.query.novel_partitions};
-                auto& selected = weighted->selected_count[i]; const auto capacity = weighted->operation.max_moves;
-                size_t at{}; while (at < selected && !weighted_less(recipe,weighted->selected[i][at])) ++at;
-                if (at == capacity) continue;
-                if (selected < capacity) ++selected;
-                for (size_t k = size_t(selected)-1; k > at; --k) weighted->selected[i][k] = weighted->selected[i][k-1];
-                weighted->selected[i][at] = recipe;
+                if(!retain_weighted_recipe(weighted->selected[i],weighted->operation.max_moves,
+                     weighted->selected_count[i],recipe,i,err)) {failed();break;}
               }
             }
             if (replayed && feedback->novelty) {

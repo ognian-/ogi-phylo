@@ -1,6 +1,7 @@
 #include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/sampling_spr.hpp>
 #include <ogi/ranges.hpp>
+#include <ogi/sort.hpp>
 #include "radius_spr_internal.hpp"
 
 namespace ogi_phylo {
@@ -266,11 +267,14 @@ bool run_radius_spr_collect(radius_spr_collect_job& job, ogi::stop_token stop) n
           : candidate.score > job.report.baseline_score)) continue;
     const radius_spr_rank move{i, candidate.src, candidate.dst, candidate.lca,
                                candidate.score, candidate.ua_score};
-    uint64_t at{}; while (at < selected && !less(move, chosen[at])) ++at;
-    if (at == job.operation.max_moves) continue;
-    if (selected < job.operation.max_moves) ++selected;
-    for (auto j = selected - 1; j > at; --j) chosen[j] = chosen[j - 1];
-    chosen[at] = move;
+    const auto inserted=ogi::try_insert_bounded_sorted(chosen,size_t(job.operation.max_moves),
+      size_t(selected),move,less);
+    if(!inserted) {
+      job.report.rank_ns=clock_ns()-ranking;job.status=sampling_job_status::failed;
+      return fail(job.problem,inserted.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::invalid_graph,
+        job.id,"radius rank selection storage is invalid");
+    }
+    selected=inserted->count;
   }
   job.report.rank_ns = clock_ns() - ranking;
   if (stop.stop_requested()) { (void)stopped(); return false; }
@@ -709,15 +713,16 @@ bool radius_spr_collect_detail::accumulate_parallel(radius_spr_parallel_job& job
   }
   return true;
 }
-void radius_spr_collect_detail::rank_candidate(const radius_spr_candidate& candidate,uint64_t ordinal,
-    uint64_t baseline,uint64_t limit,radius_spr_rank* chosen,uint64_t& selected) noexcept {
-  if(!candidate.scored||candidate.score>=baseline)return;
+bool radius_spr_collect_detail::rank_candidate(const radius_spr_candidate& candidate,uint64_t ordinal,
+    uint64_t baseline,uint64_t limit,radius_spr_rank* chosen,uint64_t& selected,error& err) noexcept {
+  if(!candidate.scored||candidate.score>=baseline)return true;
   const radius_spr_rank move{ordinal,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
-  uint64_t at{};while(at<selected&&!less(move,chosen[at]))++at;
-  if(at==limit)return;
-  if(selected<limit)++selected;
-  for(auto j=selected-1;j>at;--j)chosen[j]=chosen[j-1];
-  chosen[at]=move;
+  if(limit>__SIZE_MAX__||selected>__SIZE_MAX__)
+    return fail(err,errc::overflow,ordinal,"radius rank selection extent overflows");
+  const auto inserted=ogi::try_insert_bounded_sorted(chosen,size_t(limit),size_t(selected),move,less);
+  if(!inserted)return fail(err,inserted.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::invalid_graph,
+    ordinal,"radius rank selection storage is invalid");
+  selected=inserted->count;return true;
 }
 bool radius_spr_collect_detail::uniform_eligible(const radius_spr_candidate& candidate,
     uint64_t baseline,uint64_t threshold) noexcept {
@@ -749,7 +754,9 @@ bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bo
       out.cancelled = true; out.rank_ns = clock_ns()-began;
       return fail(err,errc::unsupported,job.id,"parallel radius SPR cancelled before rank publication");
     }
-    rank_candidate(job.candidates[i],i,out.baseline_score,job.max_moves,chosen,selected);
+    if(!rank_candidate(job.candidates[i],i,out.baseline_score,job.max_moves,chosen,selected,err)) {
+      out.rank_ns=clock_ns()-began;return false;
+    }
   }
   out.rank_ns = clock_ns()-began;
   if (stop.stop_requested()) {

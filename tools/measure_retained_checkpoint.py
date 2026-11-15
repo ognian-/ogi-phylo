@@ -67,6 +67,50 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def publication_record(line):
+    require(line.isascii(), "publication metadata must be ASCII")
+    head, separator, tail = line.partition(" path=")
+    require(separator and head.startswith("spr_publication "), "invalid publication record")
+    path, end = json.JSONDecoder().raw_decode(tail)
+    require(isinstance(path, str) and tail[end:] == " scope=owned_checkpoint_not_private_move",
+            "invalid publication path/scope")
+    row = {}
+    for token in head.split()[1:]:
+        require("=" in token, "invalid publication field")
+        key, value = token.split("=", 1)
+        require(key not in row, "duplicate publication field: " + key)
+        row[key] = int(value) if value.isdecimal() else value
+    numbers = ("ordinal", "score", "ua_score", "okay", "bytes", "writer_peak_bytes",
+               "writer_allocations", "writer_copy_bytes", "capture_ns")
+    require(set(row) == set(numbers) | {"source", "result"}, "unexpected publication fields")
+    for key in numbers:
+        require(isinstance(row[key], int) and 0 <= row[key] <= U64, "invalid publication " + key)
+    for key in ("source", "result"):
+        parts = str(row[key]).split(":")
+        require(len(parts) == 2 and all(part.isdecimal() and int(part) <= U64 for part in parts),
+                "invalid publication handle " + key)
+    require(row["okay"] in (0, 1) and row["ua_score"] <= row["score"], "invalid publication flags/score")
+    # The native path quotes bytes >=127 as \u00xx, rather than decoding UTF-8.
+    # Keep those actual bytes for the generated-path comparison below.
+    path_bytes = path.encode("latin-1")
+    row["path"] = os.fsdecode(path_bytes)
+    row["path_bytes_hex"] = path_bytes.hex()
+    row["scope"] = "owned_checkpoint_not_private_move"
+    return row
+
+
+def pin_publication(path, expected_bytes):
+    require(path.is_file() and not path.is_symlink(), "publication PB missing or not a regular owned file")
+    before = path.stat()
+    require(before.st_size == expected_bytes and expected_bytes > 0, "publication byte count disagrees")
+    checksum = digest(path)
+    after = path.stat()
+    identity = lambda value: (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns)
+    require(identity(before) == identity(after), "publication PB changed while hashing")
+    return {"path": str(path), "bytes": after.st_size, "sha256": checksum,
+            "device": after.st_dev, "inode": after.st_ino, "mtime_ns": after.st_mtime_ns}
+
+
 def validate_report(row, args):
     for key in ("published", "score_known", "verified", "improved", "budget_exhausted"):
         require(row.get(key) in (0, 1), "missing/invalid flag " + key)
@@ -108,6 +152,11 @@ def arguments(argv=None):
     parser.add_argument("--rows", type=unsigned, default=16)
     parser.add_argument("--radius", type=positive, default=2)
     parser.add_argument("--pair-cap", type=positive, default=20191614)
+    parser.add_argument("--spr-source-removal", choices=("on", "off"), default=None)
+    parser.add_argument("--spr-sparse-build", choices=("direct", "dense"), default=None)
+    parser.add_argument("--spr-publication-bytes", type=positive, default=None,
+                        help="with --spr-publication-count, capture under the new results directory")
+    parser.add_argument("--spr-publication-count", type=positive, default=None)
     parser.add_argument("--timeout-seconds", type=float)
     parser.add_argument("--cpus", default="0,2,4,6", help="CPU list, or inherit")
     defaults = {"address-space-bytes": 48 * GIB, "aggregate-bytes": 48 * GIB,
@@ -122,6 +171,10 @@ def arguments(argv=None):
         parser.error("ROWS must be 0..16; MS/COMMITS must fit checked native plans")
     if not args.packets_per_scan and not args.budget_ms:
         parser.error("a packet limit or positive scan budget is required")
+    if (args.spr_publication_bytes is None) != (args.spr_publication_count is None):
+        parser.error("publication bytes and count must be supplied together")
+    if args.spr_publication_bytes == U64 or args.spr_publication_count == U64:
+        parser.error("publication bytes/count must be finite native values below UINT64_MAX")
     if args.timeout_seconds is None:
         args.timeout_seconds = args.budget_ms / 1000 + 600
     if not math.isfinite(args.timeout_seconds) or args.timeout_seconds <= 0:
@@ -131,6 +184,10 @@ def arguments(argv=None):
     args.binary, args.input, args.results_dir = (path.resolve() for path in (args.binary, args.input, args.results_dir))
     if os.path.lexists(args.results_dir):
         parser.error("results directory must be new")
+    if args.spr_publication_bytes is not None:
+        prefix = args.results_dir / "publications" / "checkpoint"
+        if len(os.fsencode(prefix)) + max(6, len(str(args.spr_publication_count))) + 4 >= 4096:
+            parser.error("generated publication path exceeds the native path bound")
     repository = Path(__file__).resolve().parent.parent
     if (repository / ".git").exists() and args.results_dir.is_relative_to(repository):
         parser.error("results directory must be outside the repository")
@@ -169,6 +226,11 @@ def measure(args, defaults):
     owned_text = quoted(owned)
     binary_hash, input_hash = digest(args.binary), digest(args.input)
     root.mkdir(parents=True, exist_ok=False)
+    publication_prefix = None
+    if args.spr_publication_bytes is not None:
+        publication_directory = root / "publications"
+        publication_directory.mkdir(exist_ok=False)
+        publication_prefix = publication_directory / "checkpoint"
     setup = (f"load(source,{source_text});\n"
              f"spr_checkpoint(checkpoint,source,scan({args.radius},{args.pair_cap},"
              f"{args.packet_pairs},{args.packets_per_scan}),retain({args.commits},{args.rows},{args.budget_ms}));\n")
@@ -180,6 +242,14 @@ def measure(args, defaults):
     for flag, value in plan.items():
         if flag != "address-space-bytes":
             argv.extend(("--" + flag, str(value)))
+    for flag in ("spr-source-removal", "spr-sparse-build"):
+        value = getattr(args, flag.replace("-", "_"))
+        if value is not None:
+            argv.extend(("--" + flag, value))
+    if publication_prefix is not None:
+        argv.extend(("--spr-publication-prefix", str(publication_prefix),
+                     "--spr-publication-bytes", str(args.spr_publication_bytes),
+                     "--spr-publication-count", str(args.spr_publication_count)))
     (root / "argv.json").write_text(json.dumps(argv, indent=2) + "\n")
     result = {"schema_version": 1, "pass": False, "native_processes": 0,
               "started_utc": datetime.now(timezone.utc).isoformat(),
@@ -189,9 +259,15 @@ def measure(args, defaults):
                   "packet_pairs": args.packet_pairs, "packets_per_scan": args.packets_per_scan,
                   "commits": args.commits, "rows": args.rows, "radius": args.radius,
                   "pair_cap": args.pair_cap, "timeout_seconds": args.timeout_seconds,
+                  "spr_source_removal": args.spr_source_removal, "spr_sparse_build": args.spr_sparse_build,
                   "cpus": sorted(args.cpu_set if args.cpu_set is not None else os.sched_getaffinity(0)),
                   "resource_plan": plan},
               "report": None, "published": False, "stats": {}, "artifact": None,
+              "publication_capture": {"prefix": str(publication_prefix) if publication_prefix is not None else None,
+                  "writer_bytes_limit": args.spr_publication_bytes, "count_limit": args.spr_publication_count,
+                  "scope": "owned_checkpoint_not_private_move",
+                  "counter_scope": "bytes/capture_ns per file; writer peak/allocations/copies cumulative, not extra debits"},
+              "publications": [],
               "source_dropped_before_save": False, "errors": []}
 
     def child_setup():
@@ -204,13 +280,40 @@ def measure(args, defaults):
     deadline = started + args.timeout_seconds
 
     def receive(line):
-        if line.startswith("spr_checkpoint checkpoint "):
+        if line.startswith("spr_publication "):
+            observed = {"raw": line, "record": None, "artifact": None}
+            result["publications"].append(observed)
+            row = publication_record(line)
+            observed["record"] = row
+            require(publication_prefix is not None, "unexpected publication without capture opt-in")
+            require(result["report"] is None, "publication appeared after checkpoint response")
+            require(row["okay"] == 1, "native publication capture refused")
+            ordinal = len(result["publications"])
+            require(row["ordinal"] == ordinal and ordinal <= args.spr_publication_count,
+                    "publication ordinal/count disagrees")
+            require(row["writer_peak_bytes"] <= args.spr_publication_bytes, "publication writer exceeds its limit")
+            expected = Path(str(publication_prefix) + f".{ordinal:06d}.pb")
+            require(bytes.fromhex(row["path_bytes_hex"]) == os.fsencode(expected), "publication path differs from owned prefix")
+            began = time.monotonic()
+            observed["artifact"] = pin_publication(expected, row["bytes"])
+            observed["pin_seconds"] = time.monotonic() - began
+        elif line.startswith("spr_checkpoint checkpoint "):
             require(result["report"] is None, "duplicate checkpoint report")
             row = record(line)
             validate_report(row, args)
             result["report"] = row
             result["published"] = bool(row["published"])
             result["report_wall_seconds"] = time.monotonic() - started
+            if publication_prefix is not None:
+                # One command publishes at most one owned checkpoint. Private
+                # retained committed_moves do not count as whole publications.
+                require(len(result["publications"]) == int(result["published"]), "owned publication count disagrees")
+                if result["published"]:
+                    published = result["publications"][0]["record"]
+                    require(published["score"] == row["score"] and published["ua_score"] == row["ua_score"],
+                            "owned publication disagrees with final checkpoint score")
+                else:
+                    require(not any(publication_prefix.parent.iterdir()), "no-owner run created publication files")
             if result["published"]:
                 suffix = (f"drop(source);\nsave(checkpoint,{owned_text});\nstats(checkpoint);\n"
                           f"load(reloaded,{owned_text});\nstats(reloaded);\nquit;\n")
@@ -307,6 +410,18 @@ def measure(args, defaults):
         except (OSError, ValueError) as failure:
             result["pass"] = False
             result["errors"].append(str(failure))
+        for observed in result["publications"]:
+            if observed["artifact"] is None:
+                continue
+            try:
+                began = time.monotonic()
+                after = pin_publication(Path(observed["artifact"]["path"]), observed["record"]["bytes"])
+                observed["artifact_after_drain"] = after
+                observed["drain_recheck_seconds"] = time.monotonic() - began
+                require(after == observed["artifact"], "publication PB changed before child drain")
+            except (OSError, ValueError) as failure:
+                result["pass"] = False
+                result["errors"].append(str(failure))
         (root / "measurement.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 

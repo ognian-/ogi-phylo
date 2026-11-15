@@ -1,11 +1,60 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi/parse_decimal_u64.hpp>
+#include <ogi_phylo/save_native.hpp>
 #include <stdio.h>
 #include <unistd.h>
+#include <stdlib.h>
 
 using namespace ogi_phylo;
 namespace {
 enum class script_mode { lines, submission };
+struct publication_sink {
+  const char* prefix{};uint64_t limit{},ordinal{};
+  memory_budget writer;
+  publication_sink(const char* path,uint64_t bytes,uint64_t count) noexcept:prefix{path},limit{count},writer{bytes} {}
+  static void receive(void* context,const larch3::spr_whole_publication& event) noexcept {
+    auto& self=*static_cast<publication_sink*>(context);error err{};native_save_metrics written{};
+    const auto* whole=event.whole;bool okay=whole&&whole->memory&&self.ordinal<self.limit&&self.ordinal!=__UINT64_MAX__;
+    if(!okay)fail(err,errc::resource_limit,self.ordinal,"SPR publication capture count/whole is unavailable");
+    uint64_t before[7]{},after[7]{};
+    const auto observe=[](const memory_budget& memory,uint64_t (&out)[7]) noexcept {
+      const uint64_t values[]{memory.limit(),memory.current(),memory.peak(),memory.allocation_count(),
+        memory.tracked_copy_bytes(),memory.scratch_current(),memory.scratch_peak()};
+      for(unsigned i=0;i<7;++i)out[i]=values[i];
+    };
+    char path[4096]{};
+    if(okay){
+      ++self.ordinal;const auto length=snprintf(path,sizeof path,"%s.%06llu.pb",self.prefix,(unsigned long long)self.ordinal);
+      okay=length>0&&size_t(length)<sizeof path;
+      if(!okay)fail(err,errc::resource_limit,self.ordinal,"SPR publication capture path exceeds4095 bytes");
+      observe(*whole->memory,before);
+      if(okay)okay=save_native(*whole,path,self.writer,err,written);
+      observe(*whole->memory,after);
+      for(unsigned i=0;i<7;++i)if(before[i]!=after[i]){
+        okay=false;fail(err,errc::invalid_graph,i,"SPR publication capture changed owned graph provider");break;
+      }
+      if(self.writer.current()||self.writer.scratch_current()){
+        okay=false;fail(err,errc::invalid_graph,self.ordinal,"SPR publication writer did not drain");
+      }
+    }
+    fprintf(stdout,"spr_publication ordinal=%llu source=%u:%llu result=%u:%llu score=%llu ua_score=%llu okay=%u bytes=%llu writer_peak_bytes=%llu writer_allocations=%llu writer_copy_bytes=%llu capture_ns=%llu path=",
+      (unsigned long long)self.ordinal,event.source.slot,(unsigned long long)event.source.generation,
+      event.result.slot,(unsigned long long)event.result.generation,(unsigned long long)event.score,
+      (unsigned long long)event.ua_score,unsigned(okay),(unsigned long long)written.bytes_written,
+      (unsigned long long)self.writer.peak(),(unsigned long long)self.writer.allocation_count(),
+      (unsigned long long)self.writer.tracked_copy_bytes(),(unsigned long long)written.total_ns);
+    fputc('"',stdout);for(const unsigned char* p=reinterpret_cast<const unsigned char*>(path);*p;++p){
+      if(*p=='"'||*p=='\\')fprintf(stdout,"\\%c",*p);
+      else if(*p<32||*p>=127)fprintf(stdout,"\\u%04x",unsigned(*p));else fputc(*p,stdout);
+    }fputs("\" scope=owned_checkpoint_not_private_move\n",stdout);
+    if(ferror(stdout)&&okay){okay=false;fail(err,errc::io,self.ordinal,"SPR publication metadata output failed");}
+    if(!okay){
+      fprintf(stderr,"larch3: HOST publication capture failed after owned publication: %s (code%u offset%llu); no further command\n",
+        err.message,unsigned(err.code),(unsigned long long)err.offset);
+      fflush(stdout);fflush(stderr);::exit(4);
+    }
+  }
+};
 bool number(const char* input, uint64_t& value) {
   if (!input || !*input) return false;
   return ogi::parse_decimal_u64(ogi::string_view{input}, value);
@@ -43,6 +92,10 @@ void usage(FILE* out) {
     "  --fitch-generate-lanes N  CURRENT/refresh journal generation lanes, 1..64 (default 1)\n"
     "  Saved drift fanout(K,B,WORK,OUTPUT[,scan(P,all_nodes|identical_sibling_leaves)]): P0 full journal, positive P bounded uniform WALK/strict endpoint; opt-ins require B2..4.\n"
     "  --spr-scoring MODE   ordinary radius scans and inner walks: full|index (default full)\n"
+    "  --spr-source-removal on|off   checkpoint sparse source preparation (default on)\n"
+    "  --spr-sparse-build direct|dense   checkpoint sparse construction control (default direct)\n"
+    "  --spr-publication-prefix PATH --spr-publication-bytes N --spr-publication-count N\n"
+    "    optional caller-owned exclusive PB capture of each published checkpoint; capture refusal exits HOST4.\n"
     "                       index uses SCORE; native fanout is independent; descent stays full\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); rs_score(TREE_OR_FOLD); sample(TREE,DAG,SEED,ID);\n"
     "  rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
@@ -354,6 +407,7 @@ int main(int argc, char** argv) {
   uint64_t memory_bytes = uint64_t{512} << 20;
   larch3::workspace_options options{}; larch3::frontend_options parser{};
   const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{}, stay{};
+  const char* publication_prefix{};uint64_t publication_bytes{},publication_count{};
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--help")) { usage(stdout); return 0; }
     if (!strcmp(argv[i], "--check")) {
@@ -381,6 +435,16 @@ int main(int argc, char** argv) {
       if (!strcmp(value, "full")) options.radius_scoring = working_fitch_scoring::full_tree;
       else if (!strcmp(value, "index")) options.radius_scoring = working_fitch_scoring::affected_ancestors;
       else { usage(stderr); return 2; }
+    } else if (!strcmp(key,"--spr-source-removal")) {
+      if(!strcmp(value,"on"))options.spr_source_removal_reuse=true;
+      else if(!strcmp(value,"off"))options.spr_source_removal_reuse=false;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--spr-sparse-build")) {
+      if(!strcmp(value,"direct"))options.spr_direct_sparse_build=true;
+      else if(!strcmp(value,"dense"))options.spr_direct_sparse_build=false;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--spr-publication-prefix")) {
+      if(publication_prefix||!*value){usage(stderr);return 2;}publication_prefix=value;
     } else if (!strcmp(key, "--fitch-genome-access")) {
       if (!strcmp(value, "point")) options.genome_access = fitch_genome_access::point;
       else if (!strcmp(value, "stream")) options.genome_access = fitch_genome_access::stream;
@@ -401,6 +465,8 @@ int main(int argc, char** argv) {
     } else {
       if (!number(value, numeric) || !numeric) { usage(stderr); return 2; }
       if (!strcmp(key, "--memory-bytes")) memory_bytes = numeric;
+      else if (!strcmp(key,"--spr-publication-bytes")&&numeric!=__UINT64_MAX__&&!publication_bytes) publication_bytes=numeric;
+      else if (!strcmp(key,"--spr-publication-count")&&numeric!=__UINT64_MAX__&&!publication_count) publication_count=numeric;
       else if (!strcmp(key, "--parser-bytes")) parser.memory_bytes = numeric;
       else if (!strcmp(key, "--max-source-bytes")) parser.max_source_bytes = numeric;
       else if (!strcmp(key, "--max-input-bytes")) options.input.max_input_bytes = options.input.max_spool_bytes = numeric;
@@ -424,6 +490,9 @@ int main(int argc, char** argv) {
       else { usage(stderr); return 2; }
     }
   }
+  if(bool(publication_prefix)!=bool(publication_bytes)||bool(publication_prefix)!=bool(publication_count)){
+    usage(stderr);return 2;
+  }
   if (((check_only || stay) && (!mode_seen || mode != script_mode::submission)) ||
       (check_only && stay) ||
       (mode == script_mode::submission && (!script || !*script || !strcmp(script, "-")))) {
@@ -435,6 +504,8 @@ int main(int argc, char** argv) {
     if (!input) { fprintf(stderr, "larch3: cannot open script: %s\n", script); return 1; }
   }
   memory_budget memory{memory_bytes}; error err{};
+  publication_sink publications{publication_prefix,publication_bytes,publication_count};
+  if(publication_prefix)options.spr_publications={publication_sink::receive,&publications};
   bool okay{}; char message[256]{};
   {
     larch3::workspace workspace{memory, options}; larch3::command_frontend frontend{memory, parser};

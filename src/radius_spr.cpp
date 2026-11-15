@@ -369,6 +369,7 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
   observation observed{job, job.memory->allocation_count() + job.working->memory()->allocation_count(),
                         job.memory->tracked_copy_bytes() + job.working->memory()->tracked_copy_bytes(), started};
   working_fitch_detail::scan_index scoring_index{*job.memory};
+  working_fitch_detail::scan_index::query_lane serial_lane{};
   auto* baseline = job.operation.scoring == working_fitch_scoring::affected_ancestors ? (retained?retained:&scoring_index) : nullptr;
   auto& report = job.report; auto& working = *job.working;
   report.attempted = true;
@@ -395,6 +396,8 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
         }
         report.baseline_score = baseline->baseline_score();
         report.baseline_ua_score = baseline->baseline_ua_score();
+        if(job.algorithm.trial_scoring==fitch_trial_scoring::sparse&&job.algorithm.source_removal_reuse&&
+           !baseline->bind_lane(working,*job.memory,serial_lane,job.problem))return false;
       } else if (!query(job, report.baseline_score, report.baseline_ua_score)) return false;
     }
     report.baseline_scored = true;
@@ -416,11 +419,14 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
         const auto index = report.pairs++;
         auto& record = job.candidates[index];
         record.src = pair.src; record.dst = pair.dst; record.lca = pair.lca; record.attempted = true;
-        if (!score_pair(job, record, index, stop, baseline,nullptr,nullptr,retained!=nullptr,capture)) return false;
+        const auto* lane=job.algorithm.trial_scoring==fitch_trial_scoring::sparse&&job.algorithm.source_removal_reuse&&baseline?
+          &serial_lane:nullptr;
+        if (!score_pair(job, record, index, stop, baseline,lane,nullptr,retained!=nullptr,capture)) return false;
       }
     }
     // Every trial has rolled back. No cached baseline state survives an
     // accepted replay, and release itself has no failure/stop boundary.
+    serial_lane.retire_binding();
     if (baseline&&!retained) scoring_index.release();
     report.complete = true;
     if (stopped()) return false;

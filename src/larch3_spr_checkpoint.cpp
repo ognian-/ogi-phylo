@@ -63,7 +63,9 @@ void observe_output(void* context,detail::staged_graph_observation phase,const m
 bool workspace::spr_checkpoint(const char* destination,object_handle source_handle,
     const spr_checkpoint_options& requested,object_handle& result,
     resident_spr_checkpoint_report& report,error& err) noexcept {
-  const auto operation=requested;
+  auto operation=requested;
+  operation.source_removal_reuse&=options_.spr_source_removal_reuse;
+  operation.direct_sparse_build&=options_.spr_direct_sparse_build;
   report={};timer elapsed{report.total_ns};report.source=source_handle;report.operation=operation;
   uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
   char name[64]{};memcpy(name,destination,strlen(destination)+1);
@@ -148,7 +150,9 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     job.algorithm={.tile_sites=options_.tile_sites,.max_active_sites=options_.max_active_sites,
       .max_node_site_work=options_.max_node_site_work,.genome_access=options_.genome_access,
       .emission=options_.emission,.max_journal_entries=options_.max_journal_entries,
-      .support_cache_rows=operation.support_cache_rows,.trial_scoring=operation.trial_scoring};
+      .support_cache_rows=operation.support_cache_rows,.trial_scoring=operation.trial_scoring,
+      .source_removal_reuse=operation.source_removal_reuse&&options_.spr_source_removal_reuse,
+      .direct_sparse_build=operation.direct_sparse_build&&options_.spr_direct_sparse_build};
     job.operation={operation.radius,operation.pair_cap,options_.radius_scoring};job.max_moves=1;
     job.lanes=lanes;job.lane_count=options_.workers;job.candidates=candidates.data();
     job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;
@@ -225,6 +229,10 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
   }();
   staged.clear();report.controller=metrics(controller);report.main_working=metrics(main_memory);
   for(uint32_t i=0;i<options_.workers;++i){report.lane_working[i]=metrics(memories[i].work);report.lane_scoring[i]=metrics(memories[i].score);}
+  if(completed&&report.published&&options_.spr_publications.published){
+    const spr_whole_publication publication{objects_[report.result.slot].value,report.source,report.result,report.score,report.ua_score};
+    options_.spr_publications.published(options_.spr_publications.user,publication);
+  }
   return completed;
 }
 } // namespace ogi_phylo::larch3

@@ -27,14 +27,29 @@ class scan_index {
   working_fitch_leaf_access preparation_access_{};
   working_fitch_metrics preparation_work_{};
   uint64_t preparation_started_{};
+  uint64_t epoch_{1}; // zero is exhausted; a released/promoted basis never reuses an epoch
   const uint64_t growth_rows_{};
   void observe_preparation(working_fitch_index_metrics&) const noexcept;
-  bool initialize_sparse(working_fitch_index_metrics&,error&) noexcept;
+  bool initialize_sparse(working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   void refresh_sparse_metrics() noexcept;
   bool prepare_common(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                       working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token) noexcept;
   struct support_patch {uint64_t child{};uint8_t mode{};}; // remove/add/change
   struct sparse_delta {uint64_t next{spr_no_id};uint8_t old_mask{},new_mask{};};
+  struct source_cohort {
+    const scan_index* index{};
+    const working_tree* tree{};
+    const graph* source{};
+    uint64_t epoch{},src{spr_no_id},parent{spr_no_id},cut_edge{spr_no_id},bridge{spr_no_id};
+    uint64_t seed_rows[4]{};size_t seed_count{};
+    bool suppressed{},ready{};
+    buffer<uint64_t> ancestors,parent_rows,sites;
+    source_cohort() noexcept=default;
+    explicit source_cohort(memory_budget& memory) noexcept
+      :ancestors{memory,true},parent_rows{memory,true},sites{memory,true} {}
+    void retire() noexcept {ready=false;index=nullptr;tree=nullptr;source=nullptr;ancestors.clear();parent_rows.clear();sites.clear();seed_count=0;}
+    uint64_t payload_bytes() const noexcept;
+  };
   struct query_scratch {
     buffer<uint8_t> marked,cells,old_patch_masks;
     buffer<uint64_t> pending,touched,queue,support,row_costs;
@@ -44,21 +59,24 @@ class scan_index {
     buffer<sparse_cell> sparse_values;
     buffer<sparse_delta> sparse_deltas;
     buffer<sparse_entry> sparse_updates;
+    source_cohort cohort;
     query_scratch() noexcept=default;
     explicit query_scratch(memory_budget& memory) noexcept : marked{memory,true},cells{memory,true},old_patch_masks{memory,true},
       pending{memory,true},touched{memory,true},queue{memory,true},support{memory,true},row_costs{memory,true},patches{memory,true},
       sparse_state{memory,true},sparse_heap{memory,true},sparse_visited{memory,true},sparse_heads{memory,true},
-      sparse_values{memory,true},sparse_deltas{memory,true},sparse_updates{memory,true} {}
+      sparse_values{memory,true},sparse_deltas{memory,true},sparse_updates{memory,true},cohort{memory} {}
     uint64_t payload_bytes() const noexcept;
   };
   bool evaluate(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
                 bool include_cache,working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,
                 scan_index* promotion=nullptr,working_fitch_index_promotion_metrics* = nullptr,
                 query_scratch* = nullptr,uint64_t expected_score=spr_no_id,uint64_t expected_ua=spr_no_id,
-                ogi::stop_token={}) const noexcept;
+                ogi::stop_token={},const source_cohort* =nullptr) const noexcept;
   bool evaluate_sparse(const working_tree&,const spr_result&,memory_budget&,working_fitch_index_metrics&,
       uint64_t&,uint64_t&,error&,scan_index*,working_fitch_index_promotion_metrics*,query_scratch&,
-      uint64_t expected_score,uint64_t expected_ua,ogi::stop_token) const noexcept;
+      uint64_t expected_score,uint64_t expected_ua,ogi::stop_token,const source_cohort*) const noexcept;
+  bool prepare_source(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
+      source_cohort&,working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
  public:
   // Coordinator constructs one layout; joined workers write disjoint global
   // site ranges. Each lane exclusively owns its SCORE scratch and cost sums.
@@ -81,11 +99,12 @@ class scan_index {
     const scan_index* index_{};
     const working_tree* tree_{};
     memory_budget* memory_{};
+    uint64_t epoch_{};
     // One worker exclusively uses this binding until its task joins. Only
     // these private buffers mutate; shared index arrays remain immutable.
     mutable query_scratch scratch_{};
     query_lane(const scan_index& index,const working_tree& tree,memory_budget& memory) noexcept
-      :index_{&index},tree_{&tree},memory_{&memory},scratch_{memory} {}
+      :index_{&index},tree_{&tree},memory_{&memory},epoch_{index.epoch_},scratch_{memory} {}
    public:
     query_lane() noexcept=default;
     query_lane(query_lane&&) noexcept=default;
@@ -94,7 +113,15 @@ class scan_index {
     query_lane& operator=(const query_lane&)=delete;
     // Joined queries have ended. Keep only SCORE-owned capacity, with no
     // WORK/index borrow across coordinator promotion or exact rebinding.
-    void retire_binding() noexcept { index_=nullptr;tree_=nullptr; }
+    void retire_binding() noexcept { scratch_.cohort.retire();index_=nullptr;tree_=nullptr;epoch_=0; }
+    // Lazy first-valid-trial preparation preserves invalid-pair behavior.
+    // The pending move supplies exact cut/suppression identity; the retained
+    // baseline arrays, not recycled graft IDs, supply removal preparation.
+    bool begin_source(const working_tree&,const spr_result&,const fitch_options&,
+                     working_fitch_index_metrics&,error&,ogi::stop_token={}) const noexcept;
+    void end_source() const noexcept { scratch_.cohort.retire(); }
+    bool score_destination(const working_tree&,const spr_result&,const fitch_options&,
+                     working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,ogi::stop_token={}) const noexcept;
     bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,ogi::stop_token={}) const noexcept;
   };

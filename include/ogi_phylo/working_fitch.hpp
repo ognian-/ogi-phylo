@@ -55,6 +55,17 @@ struct working_fitch_index_metrics {
   // Complete sparse trial reductions, before a later cancellation/output gate;
   // excludes promotion/replay validation. Queries counts successful returns.
   uint64_t sparse_trial_objectives{};
+  // Exact source-removal cohorts are lane-private and baseline-epoch bound.
+  // Counts include paid prefixes on failure; workspace is a payload maximum.
+  uint64_t source_cohort_builds{},source_cohort_hits{},source_cohort_rebinds{};
+  uint64_t source_ancestor_visits{},source_edge_visits{},source_seed_rows{},source_seed_entries{},source_seed_sites{};
+  // Explicit completed cohort/member-buffer writes; provider copy counters
+  // additionally include allocation-growth copies. Epoch is last observed.
+  uint64_t source_copy_bytes{},source_workspace_bytes{},source_prepare_ns{},source_epoch{};
+  // Parent/dependency visits replace whole child-adjacency scans in the
+  // prepared sparse route. They are actual visits, not saved-work estimates.
+  uint64_t parent_dependency_visits{};
+  bool direct_sparse_build{};
 };
 // Coordinator-only maintenance, separate from candidate queries. Mask bytes
 // count only dirty writes; parent_writes counts changed values, not all rows.

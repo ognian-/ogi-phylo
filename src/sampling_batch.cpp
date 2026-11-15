@@ -2723,12 +2723,16 @@ class packet_execution {
       for(uint64_t i=0;i<size;++i){
         if(stopped()){scan.rank_ns=add(scan.rank_ns,clock_ns()-ranking);return false;}
         const auto& candidate=job.candidates[size_t(i)];
-        if(mode==packet_reduction::ranked)
-          radius_spr_collect_detail::rank_candidate(candidate,begin+i,scan.baseline_score,job.max_moves,chosen,selected);
-        else if(radius_spr_collect_detail::uniform_eligible(candidate,scan.baseline_score,threshold)){
+        if(mode==packet_reduction::ranked) {
+          if(!radius_spr_collect_detail::rank_candidate(candidate,begin+i,scan.baseline_score,job.max_moves,chosen,selected,err)) {
+            scan.rank_ns=add(scan.rank_ns,clock_ns()-ranking);return false;
+          }
+        } else if(radius_spr_collect_detail::uniform_eligible(candidate,scan.baseline_score,threshold)){
           if(mode==packet_reduction::count_eligible){
             ++eligible;
-            radius_spr_collect_detail::rank_candidate(candidate,begin+i,scan.baseline_score,1,chosen,selected);
+            if(!radius_spr_collect_detail::rank_candidate(candidate,begin+i,scan.baseline_score,1,chosen,selected,err)) {
+              scan.rank_ns=add(scan.rank_ns,clock_ns()-ranking);return false;
+            }
           }else if(eligible++==target){witness=candidate;witness_index=begin+i;found=true;}
         }
       }

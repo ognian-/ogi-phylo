@@ -117,7 +117,7 @@ bool score_parallel_lane(radius_spr_parallel_job&, size_t, ogi::stop_token,
                          uint64_t candidate_base=0,bool retained=false) noexcept;
 bool finish_parallel(radius_spr_parallel_job&, bool succeeded, ogi::stop_token, error&) noexcept;
 bool accumulate_parallel(radius_spr_parallel_job&,error&) noexcept;
-void rank_candidate(const radius_spr_candidate&,uint64_t ordinal,uint64_t baseline,
-                    uint64_t limit,radius_spr_rank* chosen,uint64_t& selected) noexcept;
+bool rank_candidate(const radius_spr_candidate&,uint64_t ordinal,uint64_t baseline,
+                    uint64_t limit,radius_spr_rank* chosen,uint64_t& selected,error&) noexcept;
 bool uniform_eligible(const radius_spr_candidate&,uint64_t baseline,uint64_t threshold) noexcept;
 }
