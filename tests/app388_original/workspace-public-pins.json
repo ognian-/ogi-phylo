@@ -1,0 +1,54 @@
+{
+  "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/App388-public-Source-contract.md": {
+    "sha256": "0ec073693c837b64b51268a9ca51b80a780ba41e6bd5b9780331faac8085312d",
+    "bytes": 7580
+  },
+  "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/public-App388-spr-checkpoint-authored-sdk.md": {
+    "sha256": "b15f919262edf541465a1c597a3f18fcc6a00c95b9c17d4d12a7840cfca886ca",
+    "bytes": 9223
+  },
+  "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/retained-checkpoint-supervisor-source-v1/PUBLIC-CONTRACT.md": {
+    "sha256": "913ddc2a42bccec1589d2b8bd52918b56c33252e1449edb4bcc4f5398d1bc139",
+    "bytes": 3647
+  },
+  "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/App388-HOST-supervisor-help1.log": {
+    "sha256": "3b50eea54504c667fa488897672a8c9b26d78d3746dbdaf05c9835c52640bf00",
+    "bytes": 3276
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:45..70": {
+    "sha256": "0c075af950d1314dcde9a63d21e5faf384c1656dd8f8944b3a460e8dbcd188d8",
+    "bytes": 1688
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:204..237": {
+    "sha256": "0bf2eaca11f9d6c4bc05dcc4e0a90d49edd7ebb5826ffa3c907f0a169589c8b9",
+    "bytes": 1399
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:1260..1335": {
+    "sha256": "1dc6657e9400ae28c4fa2790f00a5a4c5e67e4cd03e3f614e6f6db36df9665fe",
+    "bytes": 3497
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:3000..3048": {
+    "sha256": "9311e0863dfe6108714c61960e789deac9221ca7c2c324ae5c6ba95d290638e5",
+    "bytes": 3054
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:3378..3415": {
+    "sha256": "5733dd6d6721450732d718b22d2bdb7cf63e088ee7b61fb9442657cdf2680efd",
+    "bytes": 2785
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:3460..3512": {
+    "sha256": "ad180e4c6eaffa084f09face7b1408745ddd3fffda3d418b4977ca7bee80cf67",
+    "bytes": 4117
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:4088..4128": {
+    "sha256": "419b964a309022fd1285f3a75a6080fe59cf6653ce04249b69ae595b8ee51070",
+    "bytes": 3233
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:4720..4728": {
+    "sha256": "17e2c08859cf420f9b7eb2d296d38a46915586fcca03011d85a02e9d20474f1c",
+    "bytes": 680
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp:58..71": {
+    "sha256": "1b44ed07d16f4011e85f1372d47e85c5d59d6aafde5f292c206b9ccbf0367e97",
+    "bytes": 994
+  }
+}

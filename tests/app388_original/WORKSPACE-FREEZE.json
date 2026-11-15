@@ -1,0 +1,46 @@
+{
+  "component": "App388 independent workspace/publication/authored/fresh consumer Original; HOST proposals not executed",
+  "files": {
+    "test_publication_original.cpp": {
+      "sha256": "e3a8b3dd5ef8a4eba61386a4810b8768a1bfabbed1d9dcecc1a0a57d9aba9aa2",
+      "bytes": 16247
+    },
+    "WORKSPACE-ACCEPTANCE.md": {
+      "sha256": "05f8ad2a1b412f327739eb0f84019d8378072845da721e35d18d40233db32866",
+      "bytes": 3765
+    },
+    "HOST-CONTROLS.md": {
+      "sha256": "65433080be70ddf9b1962b5ec854c69c52eef2ed2c2a134f8af9dc9d69cb346d",
+      "bytes": 4523
+    },
+    "workspace-registration.cmake": {
+      "sha256": "2db76c83856d7fee5df41048b2beb89f9b8327a1ac3374c4147186827682074c",
+      "bytes": 980
+    },
+    "workspace-public-pins.json": {
+      "sha256": "412ec8e440a6bc9dd2d52fc83866a2a5623b9ab3aa244c9478c20fa26f705ddf",
+      "bytes": 2700
+    }
+  },
+  "shared_frozen_fixture": {
+    "sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+    "bytes": 14624
+  },
+  "install": {
+    "test_publication_original.cpp": "tests/app388_original/test_publication_original.cpp",
+    "fixture.hpp": "tests/app388_original/fixture.hpp"
+  },
+  "build_targets": [
+    "app388_publication_original"
+  ],
+  "ctests": [
+    "App388Original_publication",
+    "App388Original_publication_fresh"
+  ],
+  "manual_external_synthetic_capture_verifier": "app388_publication_original verify FILE TOTAL UA",
+  "callbacks": "Borrow constwhole only, independent writer, seven published-owner budget observations; no workspace reentry",
+  "author_native_commands": 0,
+  "producer_source_private_raw_or_elf_acquisition": false,
+  "runtime_qualification_claim": false,
+  "remaining_weighted_component": "Root-delegated disjoint author, not included or credited here"
+}
