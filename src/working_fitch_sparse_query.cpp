@@ -7,6 +7,9 @@ bool accumulate_sparse_metrics(working_fitch_index_metrics& out,const working_fi
   out.direct_sparse_build|=part.direct_sparse_build;
   if(part.source_workspace_bytes>out.source_workspace_bytes)out.source_workspace_bytes=part.source_workspace_bytes;
   if(part.source_epoch>out.source_epoch)out.source_epoch=part.source_epoch;
+  if(part.numeric_source_peak_records>out.numeric_source_peak_records)out.numeric_source_peak_records=part.numeric_source_peak_records;
+  if(part.numeric_source_payload_bytes>out.numeric_source_payload_bytes)out.numeric_source_payload_bytes=part.numeric_source_payload_bytes;
+  if(part.numeric_source_workspace_bytes>out.numeric_source_workspace_bytes)out.numeric_source_workspace_bytes=part.numeric_source_workspace_bytes;
   if(!checked_add(out.sparse_trial_objectives,part.sparse_trial_objectives,out.sparse_trial_objectives))
     return fail(err,errc::overflow,0,"sparse Fitch completed objective sum overflows");
   if(part.baseline_mask_bytes>out.baseline_mask_bytes)out.baseline_mask_bytes=part.baseline_mask_bytes;
@@ -17,13 +20,15 @@ bool accumulate_sparse_metrics(working_fitch_index_metrics& out,const working_fi
     &out.sparse_edge_deltas,&out.sparse_queue_pops,&out.ancestor_visits,&out.topology_edge_visits,
     &out.source_cohort_builds,&out.source_cohort_hits,&out.source_cohort_rebinds,&out.source_ancestor_visits,&out.source_edge_visits,
     &out.source_seed_rows,&out.source_seed_entries,&out.source_seed_sites,&out.source_copy_bytes,
-    &out.source_prepare_ns,&out.parent_dependency_visits};
+    &out.source_prepare_ns,&out.parent_dependency_visits,
+    &out.numeric_source_builds,&out.numeric_source_completed,&out.numeric_source_hits,&out.numeric_source_work,&out.numeric_source_node_site_cells,&out.numeric_source_edge_site_cells,&out.numeric_source_lookups,&out.numeric_source_rows,&out.numeric_source_record_writes,&out.numeric_source_map_initializations,&out.numeric_source_copy_bytes,&out.numeric_source_prepare_ns};
   const uint64_t values[]{part.sparse_seed_sites,part.sparse_row_sites,
     part.sparse_changed_masks,part.sparse_unchanged_masks,part.sparse_support_lookups,part.sparse_default_lookups,
     part.sparse_edge_deltas,part.sparse_queue_pops,part.ancestor_visits,part.topology_edge_visits,
     part.source_cohort_builds,part.source_cohort_hits,part.source_cohort_rebinds,part.source_ancestor_visits,part.source_edge_visits,
     part.source_seed_rows,part.source_seed_entries,part.source_seed_sites,part.source_copy_bytes,
-    part.source_prepare_ns,part.parent_dependency_visits};
+    part.source_prepare_ns,part.parent_dependency_visits,
+    part.numeric_source_builds,part.numeric_source_completed,part.numeric_source_hits,part.numeric_source_work,part.numeric_source_node_site_cells,part.numeric_source_edge_site_cells,part.numeric_source_lookups,part.numeric_source_rows,part.numeric_source_record_writes,part.numeric_source_map_initializations,part.numeric_source_copy_bytes,part.numeric_source_prepare_ns};
   for(unsigned i=0;i<sizeof(values)/sizeof(*values);++i)
     if(!checked_add(*targets[i],values[i],*targets[i]))return fail(err,errc::overflow,i,"sparse Fitch metric sum overflows");
   return true;
@@ -59,11 +64,13 @@ struct replacements {
 bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move,memory_budget& scratch,
     working_fitch_index_metrics& observed,uint64_t& out_score,uint64_t& out_ua,error& err,
     scan_index* promotion,working_fitch_index_promotion_metrics* promoted,query_scratch& s,
-    uint64_t expected_score,uint64_t expected_ua,ogi::stop_token cancellation,const source_cohort* cohort) const noexcept {
+    uint64_t expected_score,uint64_t expected_ua,ogi::stop_token cancellation,const source_cohort* cohort,bool use_numeric) const noexcept {
   const auto nodes=order_.size(),limit=nodes+1;
   if(!sparse_.initialized()||sparse_.site_count()!=sites_.size()||sparse_.row_capacity()<limit||
      move.removed_count>4||move.new_count>4)
     return fail(err,errc::invalid_graph,0,"sparse Fitch support owner or edit differs");
+  if(use_numeric&&!promotion&&(!cohort||!cohort->numeric_ready))
+    return fail(err,errc::invalid_graph,move.src,"numeric query has no ready exact forest");
   observed.sparse_prepared=true;observed.sparse_bytes=sparse_payload_;observed.sparse_records=sparse_records_;
   const auto grow=[&](auto& values) noexcept {
     const auto before=values.size();if(!values.resize(limit,err))return false;
@@ -92,11 +99,17 @@ bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move
     row=dense_[size_t(id)]-1;return true;
   };
   const auto current_id=[&](uint64_t row) noexcept {return row==nodes?move.new_parent:order_[size_t(row)];};
-  uint64_t seeds[16]{},direct[8]{};size_t seed_count{},direct_count{};
+  const bool numeric=use_numeric&&cohort&&cohort->numeric_ready&&!promotion;
+  uint64_t seeds[16]{},direct[8]{},removed_parents[4]{},removed_children[4]{},added_parents[4]{},added_children[4]{};
+  size_t seed_count{},direct_count{},removed_count{},added_count{};
+  const auto base_value=[&](uint64_t row,uint64_t site,sparse_cell& cell) noexcept {
+    if(numeric)return numeric_value(*cohort,row,site,cell,err);
+    cell=sparse_.value(size_t(row),site);return true;
+  };
   const auto seed=[&](uint64_t id) noexcept {
     uint64_t row{};if(!key(id,row))return false;
     if(row==nodes)return true;
-    if(cohort)for(size_t i=0;i<cohort->seed_count;++i)if(cohort->seed_rows[i]==row)return true;
+    if(cohort&&!numeric)for(size_t i=0;i<cohort->seed_count;++i)if(cohort->seed_rows[i]==row)return true;
     for(size_t i=0;i<seed_count;++i)if(seeds[i]==row)return true;
     if(seed_count==16)return fail(err,errc::invalid_graph,id,"sparse Fitch edit has too many seed rows");
     seeds[seed_count++]=row;return true;
@@ -113,17 +126,40 @@ bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move
     if(edge>=tree.edge_slots()||tree.edge_at(edge).active)return fail(err,errc::invalid_graph,edge,"sparse Fitch removed edge is not inactive");
     for(uint32_t j=0;j<i;++j)if(move.removed_edges[j]==edge)return fail(err,errc::invalid_graph,edge,"sparse Fitch removed edge repeats");
     const auto& value=tree.edge_at(edge);
-    if(!seed(value.parent)||!seed(value.child)||!structural(value.parent))return false;
+    if(!numeric){
+      if(!seed(value.parent)||!seed(value.child)||!structural(value.parent)||
+         !key(value.parent,removed_parents[removed_count])||!key(value.child,removed_children[removed_count]))return false;
+      ++removed_count;
+    }
   }
   for(uint32_t i=0;i<move.new_count;++i){
     const auto edge=move.new_edges[i];
     if(edge>=tree.edge_slots()||!tree.edge_at(edge).active)return fail(err,errc::invalid_graph,edge,"sparse Fitch new edge is not active");
     for(uint32_t j=0;j<i;++j)if(move.new_edges[j]==edge)return fail(err,errc::invalid_graph,edge,"sparse Fitch new edge repeats");
     const auto& value=tree.edge_at(edge);
-    if(!seed(value.parent)||!seed(value.child)||!structural(value.parent))return false;
+    if(!numeric){
+      if(!seed(value.parent)||!seed(value.child)||!structural(value.parent)||
+         !key(value.parent,added_parents[added_count])||!key(value.child,added_children[added_count]))return false;
+      ++added_count;
+    }
   }
   uint64_t removed=spr_no_id;
-  if(move.suppressed&&!key(move.old_parent,removed))return false;
+  if(!numeric&&move.suppressed&&!key(move.old_parent,removed))return false;
+  if(numeric){
+    uint64_t dst{},source{};if(!key(move.dst,dst)||!key(move.src,source)||dst>=nodes||source>=nodes)return false;
+    auto parent_id=parents_[size_t(dst)];
+    if(cohort->suppressed&&parent_id==cohort->parent){
+      const auto old=dense_[size_t(cohort->parent)]-1;parent_id=parents_[size_t(old)];
+    }
+    uint64_t parent{};
+    if(parent_id==spr_no_id||!key(parent_id,parent)||parent>=nodes||parent==cohort->numeric_absent)
+      return fail(err,errc::invalid_graph,move.dst,"numeric graft has no residual forest parent");
+    if(!seed(parent_id)||!seed(move.dst)||!seed(move.src)||!structural(parent_id)||!structural(move.new_parent))return false;
+    removed_parents[0]=parent;removed_children[0]=dst;removed_count=1;
+    added_parents[0]=parent;added_children[0]=nodes;
+    added_parents[1]=nodes;added_children[1]=dst;
+    added_parents[2]=nodes;added_children[2]=source;added_count=3;
+  }
   if(promotion){
     for(const auto row:s.queue)s.row_costs[size_t(row)]=row==nodes?0:costs_[size_t(row)];
     scratch.note_copy(s.queue.size()*sizeof(uint64_t));
@@ -160,19 +196,25 @@ bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move
     }
     return value;
   };
-  size_t cursors[16]{},source_cursor{};uint64_t score=score_,ua=ua_score_;
+  size_t cursors[16]{},patch_cursors[16]{},source_cursor{};
+  uint64_t score=numeric?cohort->numeric_total:score_,ua=numeric?cohort->numeric_ua:ua_score_;
   for(;;){
     if(stopped())return false;
-    uint64_t site=cohort&&source_cursor<cohort->sites.size()?cohort->sites[source_cursor]:spr_no_id;
+    uint64_t site=cohort&&!numeric&&source_cursor<cohort->sites.size()?cohort->sites[source_cursor]:spr_no_id;
     // At most16 sorted sparse lists, without scanning the global coordinate
     // domain or building a per-query bitmap. Supports of changed parents are
     // included even when their own mask/cost is default.
     for(size_t i=0;i<seed_count;++i){const auto& cells=sparse_.row_at(size_t(seeds[i]))->cells;
-      if(cursors[i]<cells.size()&&cells[cursors[i]].site<site)site=cells[cursors[i]].site;}
+      if(cursors[i]<cells.size()&&cells[cursors[i]].site<site)site=cells[cursors[i]].site;
+      if(numeric)if(const auto* patch=numeric_row_at(*cohort,seeds[i]))
+        if(patch_cursors[i]<patch->count){const auto candidate=cohort->numeric_cells[size_t(patch->begin)+patch_cursors[i]].site;
+          if(candidate<site)site=candidate;}}
     if(site==spr_no_id)break;
-    if(cohort&&source_cursor<cohort->sites.size()&&cohort->sites[source_cursor]==site)++source_cursor;
+    if(cohort&&!numeric&&source_cursor<cohort->sites.size()&&cohort->sites[source_cursor]==site)++source_cursor;
     for(size_t i=0;i<seed_count;++i){const auto& cells=sparse_.row_at(size_t(seeds[i]))->cells;
-      if(cursors[i]<cells.size()&&cells[cursors[i]].site==site)++cursors[i];}
+      if(cursors[i]<cells.size()&&cells[cursors[i]].site==site)++cursors[i];
+      if(numeric)if(const auto* patch=numeric_row_at(*cohort,seeds[i]))
+        if(patch_cursors[i]<patch->count&&cohort->numeric_cells[size_t(patch->begin)+patch_cursors[i]].site==site)++patch_cursors[i];}
     if(!add(observed.sparse_seed_sites,1,err))return false;
     uint64_t old_sum{},new_sum{};
     if(removed!=spr_no_id)old_sum=sparse_.value(size_t(removed),site).cost;
@@ -180,27 +222,27 @@ bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move
     while(!s.sparse_heap.empty()){
       if(stopped())return false;
       const auto row=pop(),id=current_id(row);const auto& node=tree.node_at(id);
-      const auto old=row==nodes?sparse_cell{site,{},0,0}:sparse_.value(size_t(row),site);
+      sparse_cell old{site,{},0,0};if(row!=nodes&&!base_value(row,site,old))return false;
       auto cell=old;cell.site=site;
       if(!add(observed.sparse_queue_pops,1,err)||!add(observed.sparse_row_sites,1,err)||
          !add(observed.node_site_cells,1,err)||!add(observed.sparse_support_lookups,1,err))return false;
       if(row==nodes){for(auto& count:cell.counts)count=0;cell.cost=0;cell.mask=0;}
       else{const auto* owner=sparse_.row_at(size_t(row));bool implicit=old.mask==sparse_.reference(size_t(site))&&!old.cost;
-        for(unsigned base=0;base<4;++base)implicit&=old.counts[base]==((old.mask&(1U<<base))?owner->degree:uint64_t{});
+        for(unsigned base=0;base<4;++base)implicit&=old.counts[base]==((old.mask&(1U<<base))?
+          (numeric&&numeric_row_at(*cohort,row)?numeric_row_at(*cohort,row)->degree:owner->degree):uint64_t{});
         if(implicit&&!add(observed.sparse_default_lookups,1,err))return false;}
-      for(uint32_t i=0;i<move.removed_count;++i){const auto& edge=tree.edge_at(move.removed_edges[i]);
-        if(edge.parent!=id)continue;
-        uint64_t child{};if(!key(edge.child,child)||child==nodes)return false;
-        if(!sparse_replace(cell.counts,sparse_.value(size_t(child),site).mask,0,err)||
+      for(size_t i=0;i<removed_count;++i){
+        if(removed_parents[i]!=row)continue;
+        sparse_cell child{};if(!base_value(removed_children[i],site,child)||
+           !sparse_replace(cell.counts,child.mask,0,err)||
            !add(observed.sparse_edge_deltas,1,err)||!add(observed.edge_site_cells,1,err))return false;
       }
-      for(uint32_t i=0;i<move.new_count;++i){const auto& edge=tree.edge_at(move.new_edges[i]);
-        if(edge.parent!=id)continue;
-        uint64_t child{};if(!key(edge.child,child))return false;
-        uint8_t mask{};
+      for(size_t i=0;i<added_count;++i){
+        if(added_parents[i]!=row)continue;
+        const auto child=added_children[i];uint8_t mask{};
         if(s.sparse_state[size_t(child)]==2)mask=s.sparse_values[size_t(child)].mask;
         else if(s.sparse_state[size_t(child)]==1)return fail(err,errc::invalid_graph,child,"sparse Fitch child dependency is pending");
-        else if(child<nodes)mask=sparse_.value(size_t(child),site).mask;
+        else if(child<nodes){sparse_cell value{};if(!base_value(child,site,value))return false;mask=value.mask;}
         else return fail(err,errc::invalid_graph,child,"sparse Fitch graft child is not ready");
         if(!sparse_replace(cell.counts,0,mask,err)||!add(observed.sparse_edge_deltas,1,err)||
            !add(observed.edge_site_cells,1,err))return false;
@@ -223,9 +265,10 @@ bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move
       if(cell.mask==old.mask){if(!add(observed.sparse_unchanged_masks,1,err))return false;continue;}
       if(!add(observed.sparse_changed_masks,1,err))return false;
       const auto parent_edge=node.parent_edge;if(parent_edge==spr_no_id)continue;
-      bool added{};for(uint32_t i=0;i<move.new_count;++i)added|=move.new_edges[i]==parent_edge;
+      uint64_t parent{};if(!key(tree.edge_at(parent_edge).parent,parent))return false;
+      bool added{};for(size_t i=0;i<added_count;++i)added|=added_parents[i]==parent&&added_children[i]==row;
       if(added)continue; // Final new-edge contribution is added exactly once.
-      uint64_t parent{};if(!key(tree.edge_at(parent_edge).parent,parent)||!enqueue(parent))return false;
+      if(!enqueue(parent))return false;
       const auto next=s.sparse_heads[size_t(parent)];
       if(!put(s.sparse_deltas,sparse_delta{next,old.mask,cell.mask},scratch,err))return false;
       s.sparse_heads[size_t(parent)]=s.sparse_deltas.size()-1;scratch.note_copy(sizeof(uint64_t));

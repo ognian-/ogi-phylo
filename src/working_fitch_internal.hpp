@@ -36,6 +36,14 @@ class scan_index {
                       working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token) noexcept;
   struct support_patch {uint64_t child{};uint8_t mode{};}; // remove/add/change
   struct sparse_delta {uint64_t next{spr_no_id};uint8_t old_mask{},new_mask{};};
+  struct numeric_row {uint64_t row{},begin{},count{},degree{};};
+  struct numeric_slot {uint64_t generation{},ordinal{};};
+  // Kept OUTSIDE source_cohort/reset. First opt-in binds finite ceilings;
+  // later requests can only narrow, and spent work survives rebind/promotion.
+  struct numeric_allowance {
+    bool bound{};
+    uint64_t records{},bytes{},work{},spent{},generation{};
+  };
   struct source_cohort {
     const scan_index* index{};
     const working_tree* tree{};
@@ -44,11 +52,20 @@ class scan_index {
     uint64_t seed_rows[4]{};size_t seed_count{};
     bool suppressed{},ready{};
     buffer<uint64_t> ancestors,parent_rows,sites;
+    buffer<numeric_row> numeric_rows;
+    buffer<numeric_slot> numeric_map;
+    buffer<sparse_cell> numeric_cells;
+    uint64_t numeric_generation{},numeric_absent{spr_no_id},numeric_total{},numeric_ua{};
+    bool numeric_ready{};
     source_cohort() noexcept=default;
     explicit source_cohort(memory_budget& memory) noexcept
-      :ancestors{memory,true},parent_rows{memory,true},sites{memory,true} {}
-    void retire() noexcept {ready=false;index=nullptr;tree=nullptr;source=nullptr;ancestors.clear();parent_rows.clear();sites.clear();seed_count=0;}
+      :ancestors{memory,true},parent_rows{memory,true},sites{memory,true},
+       numeric_rows{memory,true},numeric_map{memory,true},numeric_cells{memory,true} {}
+    void retire() noexcept {ready=numeric_ready=false;index=nullptr;tree=nullptr;source=nullptr;
+      ancestors.clear();parent_rows.clear();sites.clear();seed_count=0;
+      numeric_rows.clear();numeric_cells.clear();numeric_absent=spr_no_id;numeric_total=numeric_ua=0;}
     uint64_t payload_bytes() const noexcept;
+    uint64_t numeric_payload_bytes() const noexcept;
   };
   struct query_scratch {
     buffer<uint8_t> marked,cells,old_patch_masks;
@@ -59,6 +76,7 @@ class scan_index {
     buffer<sparse_cell> sparse_values;
     buffer<sparse_delta> sparse_deltas;
     buffer<sparse_entry> sparse_updates;
+    numeric_allowance numeric_budget;
     source_cohort cohort;
     query_scratch() noexcept=default;
     explicit query_scratch(memory_budget& memory) noexcept : marked{memory,true},cells{memory,true},old_patch_masks{memory,true},
@@ -74,9 +92,13 @@ class scan_index {
                 ogi::stop_token={},const source_cohort* =nullptr) const noexcept;
   bool evaluate_sparse(const working_tree&,const spr_result&,memory_budget&,working_fitch_index_metrics&,
       uint64_t&,uint64_t&,error&,scan_index*,working_fitch_index_promotion_metrics*,query_scratch&,
-      uint64_t expected_score,uint64_t expected_ua,ogi::stop_token,const source_cohort*) const noexcept;
+      uint64_t expected_score,uint64_t expected_ua,ogi::stop_token,const source_cohort*,bool) const noexcept;
   bool prepare_source(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
       source_cohort&,working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
+  bool prepare_numeric_source(const fitch_options&,memory_budget&,source_cohort&,numeric_allowance&,
+      working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
+  const numeric_row* numeric_row_at(const source_cohort&,uint64_t) const noexcept;
+  bool numeric_value(const source_cohort&,uint64_t,uint64_t,sparse_cell&,error&) const noexcept;
  public:
   // Coordinator constructs one layout; joined workers write disjoint global
   // site ranges. Each lane exclusively owns its SCORE scratch and cost sums.

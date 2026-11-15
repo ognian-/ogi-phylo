@@ -66,6 +66,14 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
   auto operation=requested;
   operation.source_removal_reuse&=options_.spr_source_removal_reuse;
   operation.direct_sparse_build&=options_.spr_direct_sparse_build;
+  if(options_.spr_numeric_source_removal){
+    if(!operation.numeric_source_removal){operation.numeric_source_records=options_.spr_numeric_source_records;
+      operation.numeric_source_bytes=options_.spr_numeric_source_bytes;operation.numeric_source_work=options_.spr_numeric_source_work;}
+    else{if(options_.spr_numeric_source_records<operation.numeric_source_records)operation.numeric_source_records=options_.spr_numeric_source_records;
+      if(options_.spr_numeric_source_bytes<operation.numeric_source_bytes)operation.numeric_source_bytes=options_.spr_numeric_source_bytes;
+      if(options_.spr_numeric_source_work<operation.numeric_source_work)operation.numeric_source_work=options_.spr_numeric_source_work;}
+    operation.numeric_source_removal=true;
+  }
   report={};timer elapsed{report.total_ns};report.source=source_handle;report.operation=operation;
   uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
   char name[64]{};memcpy(name,destination,strlen(destination)+1);
@@ -91,6 +99,10 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::invalid_graph,0,"SPR checkpoint ROWS must be 0..16");
   if(operation.trial_scoring!=fitch_trial_scoring::sparse&&operation.trial_scoring!=fitch_trial_scoring::dense_control)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint trial scoring mode is invalid");
+  if(!radius_spr_detail::numeric_policy({.trial_scoring=operation.trial_scoring,
+      .source_removal_reuse=operation.source_removal_reuse,.numeric_source_removal=operation.numeric_source_removal,
+      .numeric_source_records=operation.numeric_source_records,.numeric_source_bytes=operation.numeric_source_bytes,
+      .numeric_source_work=operation.numeric_source_work},options_.radius_scoring,err,0))return false;
   if(operation.support_cache_rows&&options_.radius_scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint positive ROWS requires index scoring");
   if((options_.workers!=1&&options_.workers!=4)||!options_.controller_bytes||
@@ -152,7 +164,9 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       .emission=options_.emission,.max_journal_entries=options_.max_journal_entries,
       .support_cache_rows=operation.support_cache_rows,.trial_scoring=operation.trial_scoring,
       .source_removal_reuse=operation.source_removal_reuse&&options_.spr_source_removal_reuse,
-      .direct_sparse_build=operation.direct_sparse_build&&options_.spr_direct_sparse_build};
+      .direct_sparse_build=operation.direct_sparse_build&&options_.spr_direct_sparse_build,
+      .numeric_source_removal=operation.numeric_source_removal,.numeric_source_records=operation.numeric_source_records,
+      .numeric_source_bytes=operation.numeric_source_bytes,.numeric_source_work=operation.numeric_source_work};
     job.operation={operation.radius,operation.pair_cap,options_.radius_scoring};job.max_moves=1;
     job.lanes=lanes;job.lane_count=options_.workers;job.candidates=candidates.data();
     job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;

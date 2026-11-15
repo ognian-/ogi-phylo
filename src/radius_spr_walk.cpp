@@ -34,6 +34,7 @@ bool spans(const radius_spr_walk_job& job, uint64_t& candidates,
     fail(err, errc::overflow, job.id, "radius walk journal/report span overflow");
 }
 bool records(const radius_spr_walk_job& job, bool batch, bool coordinator, bool packets,error& err) noexcept {
+  if(!radius_spr_detail::numeric_policy(job.algorithm,job.scoring,err,job.id))return false;
   if ((job.main_history!=radius_spr_walk_main_history::all_trials &&
        job.main_history!=radius_spr_walk_main_history::commits_only) ||
       (!coordinator && job.main_history!=radius_spr_walk_main_history::all_trials))

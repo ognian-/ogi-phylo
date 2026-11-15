@@ -93,6 +93,10 @@ void usage(FILE* out) {
     "  Saved drift fanout(K,B,WORK,OUTPUT[,scan(P,all_nodes|identical_sibling_leaves)]): P0 full journal, positive P bounded uniform WALK/strict endpoint; opt-ins require B2..4.\n"
     "  --spr-scoring MODE   ordinary radius scans and inner walks: full|index (default full)\n"
     "  --spr-source-removal on|off   checkpoint sparse source preparation (default on)\n"
+    "  --spr-numeric-source on|off  exact numeric removal forest (default off; requires index+sparse+source on)\n"
+    "  --spr-numeric-records N     cached row/site limit (default 1000000; positive finite)\n"
+    "  --spr-numeric-bytes N       forest/temp/growth payload (default 67108864; positive finite)\n"
+    "  --spr-numeric-work N        cumulative construction units per lane (default 1000000000)\n"
     "  --spr-sparse-build direct|dense   checkpoint sparse construction control (default direct)\n"
     "  --spr-publication-prefix PATH --spr-publication-bytes N --spr-publication-count N\n"
     "    optional caller-owned exclusive PB capture of each published checkpoint; capture refusal exits HOST4.\n"
@@ -439,6 +443,10 @@ int main(int argc, char** argv) {
       if(!strcmp(value,"on"))options.spr_source_removal_reuse=true;
       else if(!strcmp(value,"off"))options.spr_source_removal_reuse=false;
       else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--spr-numeric-source")) {
+      if(!strcmp(value,"on"))options.spr_numeric_source_removal=true;
+      else if(!strcmp(value,"off"))options.spr_numeric_source_removal=false;
+      else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-sparse-build")) {
       if(!strcmp(value,"direct"))options.spr_direct_sparse_build=true;
       else if(!strcmp(value,"dense"))options.spr_direct_sparse_build=false;
@@ -467,6 +475,9 @@ int main(int argc, char** argv) {
       if (!strcmp(key, "--memory-bytes")) memory_bytes = numeric;
       else if (!strcmp(key,"--spr-publication-bytes")&&numeric!=__UINT64_MAX__&&!publication_bytes) publication_bytes=numeric;
       else if (!strcmp(key,"--spr-publication-count")&&numeric!=__UINT64_MAX__&&!publication_count) publication_count=numeric;
+      else if (!strcmp(key,"--spr-numeric-records")&&numeric!=__UINT64_MAX__) options.spr_numeric_source_records=numeric;
+      else if (!strcmp(key,"--spr-numeric-bytes")&&numeric!=__UINT64_MAX__) options.spr_numeric_source_bytes=numeric;
+      else if (!strcmp(key,"--spr-numeric-work")&&numeric!=__UINT64_MAX__) options.spr_numeric_source_work=numeric;
       else if (!strcmp(key, "--parser-bytes")) parser.memory_bytes = numeric;
       else if (!strcmp(key, "--max-source-bytes")) parser.max_source_bytes = numeric;
       else if (!strcmp(key, "--max-input-bytes")) options.input.max_input_bytes = options.input.max_spool_bytes = numeric;

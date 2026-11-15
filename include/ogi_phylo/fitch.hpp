@@ -64,6 +64,15 @@ struct fitch_options {
   // plane. False retains the dense-build/sparse-query qualification control.
   // Dense trial scoring always keeps its own complete mask plane.
   bool direct_sparse_build{true};
+  // Opt-in exact numerical removal forest, ordinary indexed sparse SPR only.
+  // No fallback on requested preparation refusal. Record/byte limits bound
+  // one private forest (bytes include temporary/growth payload); SCORE also
+  // charges allocation headers. Construction work is cumulative per lane,
+  // including source changes and promotion/rebinding, never per-source refill.
+  bool numeric_source_removal{};
+  uint64_t numeric_source_records{1000000};
+  uint64_t numeric_source_bytes{uint64_t{64}<<20};
+  uint64_t numeric_source_work{1000000000};
 };
 struct fitch_projection_metrics {
   // Logical projected cells in every policy; actual point calls exclude UA

@@ -2925,7 +2925,13 @@ bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& para
      parallel.algorithm.tile_sites!=walk.algorithm.tile_sites||parallel.algorithm.max_active_sites!=walk.algorithm.max_active_sites||
      parallel.algorithm.max_node_site_work!=walk.algorithm.max_node_site_work||parallel.algorithm.genome_access!=walk.algorithm.genome_access||
      parallel.algorithm.emission!=walk.algorithm.emission||parallel.algorithm.max_journal_entries!=walk.algorithm.max_journal_entries||
-     parallel.algorithm.trial_scoring!=walk.algorithm.trial_scoring)
+     parallel.algorithm.trial_scoring!=walk.algorithm.trial_scoring||
+     parallel.algorithm.numeric_source_removal!=walk.algorithm.numeric_source_removal||
+     (walk.algorithm.numeric_source_removal&&
+       (parallel.algorithm.source_removal_reuse!=walk.algorithm.source_removal_reuse||
+        parallel.algorithm.numeric_source_records!=walk.algorithm.numeric_source_records||
+        parallel.algorithm.numeric_source_bytes!=walk.algorithm.numeric_source_bytes||
+        parallel.algorithm.numeric_source_work!=walk.algorithm.numeric_source_work)))
     return fail(err,errc::invalid_graph,walk.id,current?
       "parallel WALK needs matching complete CURRENT scans":"parallel WALK needs one matching complete CURRENT scan");
   if(retained){uint64_t slots{},nodes{},edges{},tail{};

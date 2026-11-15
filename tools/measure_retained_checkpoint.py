@@ -154,6 +154,9 @@ def arguments(argv=None):
     parser.add_argument("--pair-cap", type=positive, default=20191614)
     parser.add_argument("--spr-source-removal", choices=("on", "off"), default=None)
     parser.add_argument("--spr-sparse-build", choices=("direct", "dense"), default=None)
+    parser.add_argument("--spr-numeric-source", choices=("on", "off"), default=None)
+    for flag in ("spr-numeric-records", "spr-numeric-bytes", "spr-numeric-work"):
+        parser.add_argument("--" + flag, type=positive, default=None)
     parser.add_argument("--spr-publication-bytes", type=positive, default=None,
                         help="with --spr-publication-count, capture under the new results directory")
     parser.add_argument("--spr-publication-count", type=positive, default=None)
@@ -175,6 +178,11 @@ def arguments(argv=None):
         parser.error("publication bytes and count must be supplied together")
     if args.spr_publication_bytes == U64 or args.spr_publication_count == U64:
         parser.error("publication bytes/count must be finite native values below UINT64_MAX")
+    for flag in ("spr_numeric_records", "spr_numeric_bytes", "spr_numeric_work"):
+        if getattr(args, flag) == U64:
+            parser.error("numeric source limits must be finite values below UINT64_MAX")
+    if args.spr_numeric_source == "on" and args.spr_source_removal == "off":
+        parser.error("numeric source reuse requires structural source removal")
     if args.timeout_seconds is None:
         args.timeout_seconds = args.budget_ms / 1000 + 600
     if not math.isfinite(args.timeout_seconds) or args.timeout_seconds <= 0:
@@ -242,10 +250,11 @@ def measure(args, defaults):
     for flag, value in plan.items():
         if flag != "address-space-bytes":
             argv.extend(("--" + flag, str(value)))
-    for flag in ("spr-source-removal", "spr-sparse-build"):
+    for flag in ("spr-source-removal", "spr-sparse-build", "spr-numeric-source",
+                 "spr-numeric-records", "spr-numeric-bytes", "spr-numeric-work"):
         value = getattr(args, flag.replace("-", "_"))
         if value is not None:
-            argv.extend(("--" + flag, value))
+            argv.extend(("--" + flag, str(value)))
     if publication_prefix is not None:
         argv.extend(("--spr-publication-prefix", str(publication_prefix),
                      "--spr-publication-bytes", str(args.spr_publication_bytes),
@@ -260,6 +269,8 @@ def measure(args, defaults):
                   "commits": args.commits, "rows": args.rows, "radius": args.radius,
                   "pair_cap": args.pair_cap, "timeout_seconds": args.timeout_seconds,
                   "spr_source_removal": args.spr_source_removal, "spr_sparse_build": args.spr_sparse_build,
+                  "spr_numeric_source": args.spr_numeric_source, "spr_numeric_records": args.spr_numeric_records,
+                  "spr_numeric_bytes": args.spr_numeric_bytes, "spr_numeric_work": args.spr_numeric_work,
                   "cpus": sorted(args.cpu_set if args.cpu_set is not None else os.sched_getaffinity(0)),
                   "resource_plan": plan},
               "report": None, "published": False, "stats": {}, "artifact": None,

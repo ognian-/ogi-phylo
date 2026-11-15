@@ -17,6 +17,7 @@ bool record_span(const radius_spr_job& job, uint64_t& bytes, error& err) noexcep
     fail(err, errc::overflow, job.id, "radius SPR candidate span overflow");
 }
 bool record_preflight(const radius_spr_job& job, error& err) noexcept {
+  if(!radius_spr_detail::numeric_policy(job.algorithm,job.operation.scoring,err,job.id))return false;
   if (job.operation.scoring != working_fitch_scoring::full_tree &&
       job.operation.scoring != working_fitch_scoring::affected_ancestors)
     return fail(err, errc::invalid_graph, job.id, "invalid radius SPR scoring policy");

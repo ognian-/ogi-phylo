@@ -6,6 +6,15 @@
 namespace ogi_phylo { struct radius_spr_walk_job; struct radius_spr_walk_step; }
 
 namespace ogi_phylo::radius_spr_detail {
+inline bool numeric_policy(const fitch_options& options,working_fitch_scoring scoring,error& err,uint64_t id) noexcept {
+  if(!options.numeric_source_removal)return true;
+  if(scoring!=working_fitch_scoring::affected_ancestors||options.trial_scoring!=fitch_trial_scoring::sparse||
+     !options.source_removal_reuse||!options.numeric_source_records||options.numeric_source_records==__UINT64_MAX__||
+     !options.numeric_source_bytes||options.numeric_source_bytes==__UINT64_MAX__||
+     !options.numeric_source_work||options.numeric_source_work==__UINT64_MAX__)
+    return fail(err,errc::invalid_graph,id,"numeric source reuse requires indexed sparse cohorts and positive finite limits");
+  return true;
+}
 struct lateral_pair { uint64_t src{}, dst{}, lca{}; };
 // One compact SOURCE epoch. Sorting groups exact sibling-leaf genomes, then
 // restores logical-ID order for cursor lookup. No worker borrows these records.

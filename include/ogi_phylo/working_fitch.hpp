@@ -66,6 +66,15 @@ struct working_fitch_index_metrics {
   // prepared sparse route. They are actual visits, not saved-work estimates.
   uint64_t parent_dependency_visits{};
   bool direct_sparse_build{};
+  // Actual numerical forest construction, separate from destination query
+  // reductions and promotion. Counts retain completed failed prefixes; bytes
+  // and live record counts are maxima; copy bytes are the provider-reported
+  // construction transfer delta, including explicit writes and growth copies.
+  uint64_t numeric_source_builds{},numeric_source_completed{},numeric_source_hits{},numeric_source_work{};
+  uint64_t numeric_source_node_site_cells{},numeric_source_edge_site_cells{},numeric_source_lookups{};
+  uint64_t numeric_source_rows{},numeric_source_record_writes{},numeric_source_peak_records{};
+  uint64_t numeric_source_map_initializations{},numeric_source_copy_bytes{};
+  uint64_t numeric_source_payload_bytes{},numeric_source_workspace_bytes{},numeric_source_prepare_ns{};
 };
 // Coordinator-only maintenance, separate from candidate queries. Mask bytes
 // count only dirty writes; parent_writes counts changed values, not all rows.

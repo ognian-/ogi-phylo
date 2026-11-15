@@ -482,8 +482,9 @@ bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query
         a.next!=b.next || memcmp(&a.weight,&b.weight,sizeof(a.weight)))
       return fail(err,errc::invalid_graph,id,"scan Fitch lane edge differs from prepared baseline");
   }
-  if(!out.index_&&!out.tree_&&out.memory_==&scratch){out.index_=this;out.tree_=&tree;out.epoch_=epoch_;}
-  else{query_lane result{*this,tree,scratch};out=ogi::move(result);}
+  if(out.memory_==&scratch){out.scratch_.cohort.retire();out.index_=this;out.tree_=&tree;out.epoch_=epoch_;}
+  else{const auto paid=out.scratch_.numeric_budget;query_lane result{*this,tree,scratch};
+    result.scratch_.numeric_budget=paid;out=ogi::move(result);}
   err={}; return true;
 }
 void scan_index::observe_preparation(working_fitch_index_metrics& out) const noexcept {
@@ -893,6 +894,7 @@ bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,c
 bool scan_index::score_trial(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
     working_fitch_index_metrics& observed,uint64_t& score,uint64_t& ua,error& err,ogi::stop_token cancellation) const noexcept {
   if (tree_!=&tree) return fail(err,errc::invalid_graph,0,"scan Fitch query owner differs from baseline");
+  if(algorithm.numeric_source_removal)return fail(err,errc::invalid_graph,0,"numeric source query requires a bound cohort lane");
   return evaluate(tree,move,algorithm,memory_,true,observed,score,ua,err,nullptr,nullptr,nullptr,spr_no_id,spr_no_id,cancellation);
 }
 bool scan_index::query_lane::score_trial(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
@@ -900,11 +902,12 @@ bool scan_index::query_lane::score_trial(const working_tree& tree,const spr_resu
   if (!index_ || !memory_ || tree_!=&tree || epoch_!=index_->epoch_)
     return fail(err,errc::invalid_graph,0,"scan Fitch lane query owner differs from binding");
   if(!algorithm.source_removal_reuse||algorithm.trial_scoring!=fitch_trial_scoring::sparse){
+    if(algorithm.numeric_source_removal)return fail(err,errc::invalid_graph,0,"numeric source reuse requires sparse structural cohorts");
     end_source();return score_destination(tree,move,algorithm,observed,score,ua,err,cancellation);
   }
-  const auto before=observed.source_prepare_ns;
+  const auto before=observed.source_prepare_ns,numeric_before=observed.numeric_source_prepare_ns;
   const bool prepared=begin_source(tree,move,algorithm,observed,err,cancellation);
-  const auto preparation=observed.source_prepare_ns-before;
+  const auto preparation=payload_bound(observed.source_prepare_ns-before,observed.numeric_source_prepare_ns-numeric_before,1);
   observed.query_ns=payload_bound(observed.query_ns,preparation,1);
   if(!prepared){(void)increase(observed.query_attempts,1,err);return false;}
   return score_destination(tree,move,algorithm,observed,score,ua,err,cancellation);
@@ -1150,7 +1153,7 @@ bool scan_index::evaluate(const working_tree& tree,const spr_result& move,const 
   if (!increase(observed.affected_nodes,dirty,err)) return false;
   if(algorithm.trial_scoring==fitch_trial_scoring::sparse)
     return evaluate_sparse(tree,move,scratch,observed,out_score,out_ua,err,promotion,promotion_metrics,storage,
-      expected_score,expected_ua,cancellation,prepared_sparse?cohort:nullptr);
+      expected_score,expected_ua,cancellation,prepared_sparse?cohort:nullptr,algorithm.numeric_source_removal);
   const uint64_t width=algorithm.tile_sites<sites?algorithm.tile_sites:sites; uint64_t cell_count{},support_count{};
   if (!checked_mul(dirty,width,cell_count) || cell_count>__SIZE_MAX__ ||
       !checked_mul(width,4,support_count) || support_count>__SIZE_MAX__)

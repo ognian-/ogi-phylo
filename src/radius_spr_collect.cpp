@@ -24,6 +24,7 @@ bool spans(const radius_spr_collect_job& job, uint64_t& candidates,
     fail(err, errc::overflow, job.id, "radius collect candidate/rank spans overflow");
 }
 bool records(const radius_spr_collect_job& job, bool batch, error& err) noexcept {
+  if(!radius_spr_detail::numeric_policy(job.algorithm,job.operation.scoring,err,job.id))return false;
   if (job.operation.scoring != working_fitch_scoring::full_tree &&
       job.operation.scoring != working_fitch_scoring::affected_ancestors)
     return fail(err, errc::invalid_graph, job.id, "invalid radius collect scoring policy");
@@ -527,6 +528,7 @@ bool check_parallel(const radius_spr_parallel_job& job,const void* record,uint64
   if (job.operation.scoring != working_fitch_scoring::full_tree &&
       job.operation.scoring != working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,job.id,"invalid parallel radius SPR scoring policy");
+  if(!radius_spr_detail::numeric_policy(job.algorithm,job.operation.scoring,err,job.id))return false;
   if(job.trial_history!=spr_trial_history::retain_history && job.trial_history!=spr_trial_history::reuse_scratch)
     return fail(err,errc::invalid_graph,job.id,"invalid parallel radius SPR trial history policy");
   if(job.source_policy!=radius_spr_source_policy::all_nodes &&

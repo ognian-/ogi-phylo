@@ -1292,6 +1292,8 @@ struct spr_checkpoint_options {
   // Authored commands use sparse; dense_control is a native qualification lane.
   fitch_trial_scoring trial_scoring{fitch_trial_scoring::sparse};
   bool source_removal_reuse{true},direct_sparse_build{true};
+  bool numeric_source_removal{};
+  uint64_t numeric_source_records{1000000},numeric_source_bytes{uint64_t{64}<<20},numeric_source_work{1000000000};
 };
 struct resident_spr_checkpoint_report {
   object_handle source{},result{};
@@ -3040,6 +3042,8 @@ struct workspace_options {
   working_fitch_scoring radius_scoring{working_fitch_scoring::full_tree};
   // Process-local spr_checkpoint controls; other native jobs take fitch_options.
   bool spr_source_removal_reuse{true},spr_direct_sparse_build{true};
+  bool spr_numeric_source_removal{};
+  uint64_t spr_numeric_source_records{1000000},spr_numeric_source_bytes{uint64_t{64}<<20},spr_numeric_source_work{1000000000};
   spr_whole_consumer spr_publications{};
 };
 // Copied observations of a synchronous named import. input_count is the

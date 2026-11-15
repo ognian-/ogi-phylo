@@ -4,6 +4,7 @@
 #include "rs_weighted_product.hpp"
 #include <ogi_phylo/sampling.hpp>
 #include <ogi/atomic.hpp>
+#include <ogi/checked_span.hpp>
 
 namespace ogi_phylo::rs_spr_detail {
 ogi::uint64_t weight_limit(ogi::uint64_t weight) noexcept {
@@ -29,6 +30,13 @@ bool count(uint64_t& value,uint64_t n,error& err) noexcept {
 bool copied(uint64_t bytes,memory_budget& memory,rs_spr_metrics& report,error& err) noexcept {
   if(!count(report.reuse_copy_bytes,bytes,err))return false;
   memory.note_copy(bytes);return true;
+}
+template<class T> bool slice_cache_tile(buffer<T>& bank,uint64_t offset,uint64_t cells,
+    ogi::span<T>& out) noexcept {
+  if(offset>__SIZE_MAX__||cells>__SIZE_MAX__)return false;
+  const auto slice=ogi::try_slice(ogi::span<T>{bank.data(),bank.size()},size_t(offset),size_t(cells));
+  if(!slice)return false;
+  out=*slice;return true;
 }
 // Callers supply hot unit-tree responses: nonempty masks, minima<=N and
 // N<=MAX>>4. Every raw state sum is <=2N+2<MAX, including losing states.
@@ -698,13 +706,11 @@ bool reuse_advance(reuse_state& state,const rs_fold& source,const fixed_tree& wh
         ogi::span<const uint64_t> active_frozen_words{};
         ogi::span<const ogi::uint16_t> active_frozen_small{};
         if(!frozen_small_cache.empty()||!frozen_cache.empty()){
-          const auto cache_size=frozen_small_cache.empty()?frozen_cache.size():frozen_small_cache.size();
           uint64_t offset{};
-          if(!checked_mul(first/width,cells,offset)||offset>cache_size||cells>cache_size-offset)
+          if(!checked_mul(first/width,cells,offset)||
+               !(frozen_small_cache.empty()?slice_cache_tile(frozen_cache,offset,cells,cached_tile):
+                 slice_cache_tile(frozen_small_cache,offset,cells,cached_small_tile)))
             return fail(work.err,errc::invalid_graph,first,"RS SPR frozen cache tile span is invalid");
-          if(!frozen_small_cache.empty())
-            cached_small_tile={frozen_small_cache.data()+size_t(offset),size_t(cells)};
-          else cached_tile={frozen_cache.data()+size_t(offset),size_t(cells)};
         }
         if(report.frozen_cache_ready){
           if(!count(report.frozen_cache_hits,1,work.err))return false;
@@ -737,14 +743,12 @@ bool reuse_advance(reuse_state& state,const rs_fold& source,const fixed_tree& wh
         }
         outside_tile_view frozen_outside_tile{};
         if(!frozen_outside_small.empty()||!frozen_outside_cache.empty()){
-          const auto outside_size=frozen_outside_small.empty()?frozen_outside_cache.size():frozen_outside_small.size();
-          uint64_t offset{};
-          if(!checked_mul(first/width,cells,offset)||offset>outside_size||cells>outside_size-offset)
-            return fail(work.err,errc::invalid_graph,first,"RS SPR frozen outside cache tile span is invalid");
           ogi::span<ogi::uint16_t> outside_small_tile{};ogi::span<uint64_t> outside_tile{};
-          if(!frozen_outside_small.empty())
-            outside_small_tile={frozen_outside_small.data()+size_t(offset),size_t(cells)};
-          else outside_tile={frozen_outside_cache.data()+size_t(offset),size_t(cells)};
+          uint64_t offset{};
+          if(!checked_mul(first/width,cells,offset)||
+               !(frozen_outside_small.empty()?slice_cache_tile(frozen_outside_cache,offset,cells,outside_tile):
+                 slice_cache_tile(frozen_outside_small,offset,cells,outside_small_tile)))
+            return fail(work.err,errc::invalid_graph,first,"RS SPR frozen outside cache tile span is invalid");
           if(!report.frozen_outside_cache_ready){
             // Patch indices can describe the previous cut. This reader is
             // frozen-only, and receives no baseline from which to reuse.

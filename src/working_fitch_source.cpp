@@ -15,7 +15,8 @@ uint64_t payload(uint64_t a,uint64_t count) noexcept {
 }
 }
 uint64_t scan_index::source_cohort::payload_bytes() const noexcept {
-  return payload(payload(payload(0,ancestors.capacity()),parent_rows.capacity()),sites.capacity());
+  const auto old=payload(payload(payload(0,ancestors.capacity()),parent_rows.capacity()),sites.capacity());
+  const auto numeric=numeric_payload_bytes();return old>__UINT64_MAX__-numeric?__UINT64_MAX__:old+numeric;
 }
 bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
     memory_budget& memory,source_cohort& out,working_fitch_index_metrics& observed,error& err,
@@ -125,9 +126,19 @@ bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,
 bool scan_index::query_lane::begin_source(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
     working_fitch_index_metrics& observed,error& err,ogi::stop_token stop) const noexcept {
   if(!index_||tree_!=&tree||!memory_||epoch_!=index_->epoch_)return fail(err,errc::invalid_graph,0,"source cohort lane binding is unavailable or stale");
+  if(algorithm.numeric_source_removal&&(!algorithm.source_removal_reuse||algorithm.trial_scoring!=fitch_trial_scoring::sparse))
+    return fail(err,errc::invalid_graph,0,"numeric source reuse requires sparse structural cohorts");
   const auto all=scratch_.payload_bytes(),part=scratch_.cohort.payload_bytes();
   const auto other=all==__UINT64_MAX__||all<part?__UINT64_MAX__:all-part;
-  const bool okay=index_->prepare_source(tree,move,algorithm,*memory_,scratch_.cohort,observed,err,stop);
+  bool okay=index_->prepare_source(tree,move,algorithm,*memory_,scratch_.cohort,observed,err,stop);
+  if(okay&&algorithm.numeric_source_removal)okay=index_->prepare_numeric_source(algorithm,*memory_,scratch_.cohort,
+    scratch_.numeric_budget,observed,err,stop);
+  if(!okay)scratch_.cohort.ready=scratch_.cohort.numeric_ready=false;
+  const auto held=scratch_.cohort.payload_bytes(),numeric=scratch_.cohort.numeric_payload_bytes();
+  const auto structural=held==__UINT64_MAX__||held<numeric?__UINT64_MAX__:held-numeric;
+  const auto numeric_peak=structural>__UINT64_MAX__-observed.numeric_source_workspace_bytes?__UINT64_MAX__:
+    structural+observed.numeric_source_workspace_bytes;
+  if(numeric_peak>observed.source_workspace_bytes)observed.source_workspace_bytes=numeric_peak;
   const auto peak=other>__UINT64_MAX__-observed.source_workspace_bytes?__UINT64_MAX__:other+observed.source_workspace_bytes;
   if(peak>observed.query_workspace_bytes)observed.query_workspace_bytes=peak;
   return okay;
@@ -138,6 +149,8 @@ bool scan_index::query_lane::score_destination(const working_tree& tree,const sp
   const auto* cohort=algorithm.source_removal_reuse&&algorithm.trial_scoring==fitch_trial_scoring::sparse?&scratch_.cohort:nullptr;
   if(cohort&&(!cohort->ready||cohort->index!=index_||cohort->tree!=&tree||cohort->epoch!=index_->epoch_||cohort->src!=move.src))
     return fail(err,errc::invalid_graph,move.src,"source destination has no current exact removal cohort");
+  if(algorithm.numeric_source_removal&&(!cohort||!cohort->numeric_ready))
+    return fail(err,errc::invalid_graph,move.src,"source destination has no current numerical removal forest");
   return index_->evaluate(tree,move,algorithm,*memory_,memory_==&index_->memory_,observed,score,ua,err,
     nullptr,nullptr,&scratch_,spr_no_id,spr_no_id,stop,cohort);
 }
