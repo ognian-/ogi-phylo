@@ -2115,3 +2115,8 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_compile_options(${_app388_original} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
   endforeach()
 endif()
+
+# App389 independently authored numerical source-removal journals.
+if(BUILD_TESTING)
+  include(tests/app389_original/native-registration.cmake)
+endif()

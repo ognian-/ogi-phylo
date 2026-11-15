@@ -1,0 +1,68 @@
+{
+  "prior_freeze": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/independent357/app/before-native-v2-radius-domain/NATIVE-FREEZE.json",
+    "sha256": "803180aa23e890cc034221d0999a19227df04b8ab03e3b7bfa74a57c83f9e8eb",
+    "bytes": 1551
+  },
+  "prior_review": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/App389-Native-Original-clean-review-v1.json",
+    "sha256": "c68bf2e8d132d5beb277c5b3600ad7defa70e7fc0eb12e75aadb1e74125d9ac1",
+    "bytes": 12900
+  },
+  "authorized_cpp_changes": [
+    "Remove only unreachable covered.ancestor mandatory term",
+    "Require score_known after accepted steps; compare WALK report totals only when known; actual MAIN/topology/fresh DP checks held"
+  ],
+  "cpp_inverse_exact": true,
+  "before_files": {
+    "test_numeric_forests_original.cpp": {
+      "sha256": "7e25663d2b69d4b215d56c94a3518e444c458cdc3e46226d3479badf3e1ae0e5",
+      "bytes": 31380
+    },
+    "NATIVE-ACCEPTANCE.md": {
+      "sha256": "d0ca61aa4f6f55883ea19cdafb128ac72c48e6d10403cc0201ebb10485436ce1",
+      "bytes": 5088
+    },
+    "native-public-pins.json": {
+      "sha256": "72698d9fdc7570ea4b5f38bbc9e2453e0063a1fb98131dad983f42b0de28ca52",
+      "bytes": 2449
+    }
+  },
+  "after_files": {
+    "test_numeric_forests_original.cpp": {
+      "sha256": "13f5d9a8c29de559d4a5eb958d378c0636c322e9f34a74f3dcd7419b47f62a08",
+      "bytes": 31452
+    },
+    "NATIVE-ACCEPTANCE.md": {
+      "sha256": "0ec89c5fcecea782441b8b4a1deedd3e1277a49dec41f4a8951a09ab119f97f8",
+      "bytes": 5944
+    },
+    "native-public-pins.json": {
+      "sha256": "96cba5e1bef2665ce893e7542172fece6b326c981d5d01e3136496fa6f679712",
+      "bytes": 3317
+    }
+  },
+  "held_files": {
+    "fixture.hpp": {
+      "sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+      "bytes": 14624
+    },
+    "native-registration.cmake": {
+      "sha256": "f8c20ab61d9b841541a308688c9a44312a7330b5845e19edac97a182c0c68311",
+      "bytes": 426
+    }
+  },
+  "patches": {
+    "native-v2-forward.patch": {
+      "sha256": "c1aaa383c5fce63bac96c78aaa6b9645156760f3d212ea83728fbfb07875bf41",
+      "bytes": 5831
+    },
+    "native-v2-inverse.patch": {
+      "sha256": "bdd19622f351f6a5b8c202cec306a0978a791dca74a36120b0ff4e7271f5a0cf",
+      "bytes": 5831
+    }
+  },
+  "workspace_v1_held": true,
+  "author_native_commands": 0,
+  "new_source_private_raw_or_elf_reads": 0
+}

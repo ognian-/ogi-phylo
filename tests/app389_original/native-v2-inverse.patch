@@ -1,0 +1,88 @@
+--- a/test_numeric_forests_original.cpp
++++ b/test_numeric_forests_original.cpp
+@@ -102,7 +102,7 @@
+    ::printf("App389 numeric differential fixture=%u pairs=%llu valid=%llu builds=%llu ready=%llu hits=%llu work=%llu rows=%llu cells=%llu peak_records=%llu payload=%llu envelope=%llu score_peak=%llu dense_baseline_peak=%llu\n",kind,(unsigned long long)result[0].report.pairs,(unsigned long long)result[0].report.scored_pairs,(unsigned long long)m.numeric_source_builds,(unsigned long long)m.numeric_source_completed,(unsigned long long)m.numeric_source_hits,(unsigned long long)m.numeric_source_work,(unsigned long long)m.numeric_source_rows,(unsigned long long)m.numeric_source_node_site_cells,(unsigned long long)m.numeric_source_peak_records,(unsigned long long)m.numeric_source_payload_bytes,(unsigned long long)m.numeric_source_workspace_bytes,(unsigned long long)result[0].peak,(unsigned long long)result[4].peak);
+   }A388(!source.current());
+  }
+- A388(covered.scalar&&covered.suppression&&covered.root_suppression&&covered.bridge&&covered.detached_inside);
++ A388(covered.scalar&&covered.suppression&&covered.root_suppression&&covered.bridge&&covered.ancestor&&covered.detached_inside);
+ }
+ void limits_and_cumulative_sources(){
+  const auto data=t::small(2);memory_budget source{64*t::mib};
+@@ -185,8 +185,7 @@
+    out.tuples[n]={{step.src,step.dst,step.lca,step.chosen_ordinal,step.chosen_index,before.total,before.ua,chosen.total,chosen.ua}};current=next;
+   }
+   out.endpoint=t::from_work(main,data);t::same_topology(current,out.endpoint);out.objective=t::score(out.endpoint);
+-  if(walk.report.accepted_steps)A388(walk.report.score_known);
+-  if(walk.report.score_known)A388(out.objective.total==walk.report.score&&out.objective.ua==walk.report.ua_score);
++  A388(out.objective.total==walk.report.score&&out.objective.ua==walk.report.ua_score);
+   working_fitch_metrics fresh{};A388(score_working_tree(main,main_score,t::algorithm(3),fresh,e));
+   A388(fresh.score==out.objective.total&&fresh.ua_score==out.objective.ua&&!main_score.current());
+   A388(!q0.current()&&!q1.current());executor.stop();
+--- a/NATIVE-ACCEPTANCE.md
++++ b/NATIVE-ACCEPTANCE.md
+@@ -22,7 +22,7 @@
+ K1/K2 and strict/nonworsening journals are independently sorted against K50.
+ 
+ Four literal shapes plus a default-heavy variant cover binary suppression,
+-real-root suppression, bridge descendants, current LCA overlap, polytomy,
++real-root suppression, bridge descendants, ancestor/LCA overlap, polytomy,
+ positive detached internal increments and mask-stable changed local costs.
+ The twelve-leaf star independently exhibits all fifteen nonempty internal masks.
+ The extra reference-heavy variant has one nonreference terminal per column and
+@@ -51,12 +51,6 @@
+ reconstructed and freshly scored. This is an adaptive public work-ceiling
+ experiment, not a guessed byte threshold or timing assertion.
+ 
+-On failed cap-search calls, report TOTAL/UA are compared only when the public
+-score_known authority is set; every accepted prefix must have that authority.
+-Actual MAIN reconstruction, topology and fresh dense four-state scoring remain
+-mandatory even when a refusal precedes a known report baseline. A fresh report's
+-unknown zero fields are not interpreted as a scientific zero.
+-
+ All budgets drain after their borrowers. Input observations remain unchanged.
+ Serial COLLECT/BEST descriptors bind options.memory to their exact SCORE;
+ parallel SCAN leaves it null, and WALK binds its nonnull SCORE exactly. No timing,
+@@ -69,13 +63,6 @@
+ the latter includes private class declarations, not algorithm bodies. Those
+ declarations are not oracle premises. No private storage/scoring kernel was read.
+ 
+-The public radius iterator emits lateral sibling-subtree descendants; it does
+-not emit the source parent or its strict ancestors as destinations. Consequently
+-the radius journals do not require an ancestor destination to appear. The broader
+-working_tree::begin_trial domain does not provide a public indexed-query seam
+-for a direct ancestor numerical trial. Existing bridge/LCA tests remain; direct
+-ancestor numerical coverage is UNPROVEN and is not inferred from those tests.
+-
+ Limits: no public seam exposes a different-SCORE native index rebind, so it is not
+ fabricated here. The public native retained metrics lack sparse_queries; this
+ packet does not invent that member or claim a native aggregate numeric-work
+--- a/native-public-pins.json
++++ b/native-public-pins.json
+@@ -15,14 +15,6 @@
+     "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/public-App388-spr-checkpoint-authored-sdk.md": {
+       "sha256": "b15f919262edf541465a1c597a3f18fcc6a00c95b9c17d4d12a7840cfca886ca",
+       "bytes": 9223
+-    },
+-    "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-destination-domain-and-fold-ids-sdk.md": {
+-      "sha256": "b9e9ad5e55f8d573f62f17fd0b775176a9d1d75cd18ee340462da7c05d9af687",
+-      "bytes": 7061
+-    },
+-    "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-WALK-failure-score-authority-sdk.md": {
+-      "sha256": "51ee37de8ec2e3ed43ba2b19d72538f64d18f133165bf3701ce07a7ce9d09b9b",
+-      "bytes": 5538
+     }
+   },
+   "closed_original_dependencies": {
+@@ -51,11 +43,5 @@
+       "bytes": 5350,
+       "purpose": "Public POD/entry usage only; incidental unused private declarations disclosed in acceptance"
+     }
+-  },
+-  "prior_original_static_review": {
+-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/App389-Native-Original-clean-review-v1.json",
+-    "sha256": "c68bf2e8d132d5beb277c5b3600ad7defa70e7fc0eb12e75aadb1e74125d9ac1",
+-    "bytes": 12900,
+-    "outcome": "HOLD on original radius-domain premise and pending failed-score authority; no runtime credit"
+   }
+ }

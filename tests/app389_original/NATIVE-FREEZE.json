@@ -1,0 +1,74 @@
+{
+  "component": "App389 independent numeric-removal native Original v2: radius-domain and failed-score-authority correction only",
+  "files": {
+    "fixture.hpp": {
+      "sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+      "bytes": 14624
+    },
+    "test_numeric_forests_original.cpp": {
+      "sha256": "13f5d9a8c29de559d4a5eb958d378c0636c322e9f34a74f3dcd7419b47f62a08",
+      "bytes": 31452
+    },
+    "NATIVE-ACCEPTANCE.md": {
+      "sha256": "0ec89c5fcecea782441b8b4a1deedd3e1277a49dec41f4a8951a09ab119f97f8",
+      "bytes": 5944
+    },
+    "native-registration.cmake": {
+      "sha256": "f8c20ab61d9b841541a308688c9a44312a7330b5845e19edac97a182c0c68311",
+      "bytes": 426
+    },
+    "native-public-pins.json": {
+      "sha256": "96cba5e1bef2665ce893e7542172fece6b326c981d5d01e3136496fa6f679712",
+      "bytes": 3317
+    }
+  },
+  "install": {
+    "fixture.hpp": "tests/app389_original/fixture.hpp",
+    "test_numeric_forests_original.cpp": "tests/app389_original/test_numeric_forests_original.cpp"
+  },
+  "build_targets": [
+    "app389_numeric_original"
+  ],
+  "ctests": [
+    "App389Original_numeric"
+  ],
+  "author_native_commands": 0,
+  "author_children": 0,
+  "producer_source_private_snapshots_raw_or_elf_acquisition": false,
+  "current_public_declaration_exposure_disclosed": true,
+  "runtime_qualification_claim": false,
+  "other_components": "Workspace/owned callback/fresh process pending; RS consumer disjoint Root author",
+  "freeze_rule": "Root/clean peer reviews exact packet before installation/commit/runtime; preserve this epoch before any successor.",
+  "successor": {
+    "prior_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/independent357/app/before-native-v2-radius-domain",
+    "prior_freeze_sha256": "803180aa23e890cc034221d0999a19227df04b8ab03e3b7bfa74a57c83f9e8eb",
+    "prior_static_HOLD_sha256": "c68bf2e8d132d5beb277c5b3600ad7defa70e7fc0eb12e75aadb1e74125d9ac1",
+    "delta": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/independent357/app/native-v2/native-v2-delta.json",
+      "sha256": "97c901aabd7c761a7b56596ca712bb1c7e8c325c9434ca32d7df8cfd1ceb71b7",
+      "bytes": 2438
+    },
+    "public_contracts": {
+      "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-destination-domain-and-fold-ids-sdk.md": {
+        "sha256": "b9e9ad5e55f8d573f62f17fd0b775176a9d1d75cd18ee340462da7c05d9af687",
+        "bytes": 7061
+      },
+      "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-WALK-failure-score-authority-sdk.md": {
+        "sha256": "51ee37de8ec2e3ed43ba2b19d72538f64d18f133165bf3701ce07a7ce9d09b9b",
+        "bytes": 5538
+      }
+    },
+    "patches": {
+      "native-v2-forward.patch": {
+        "sha256": "c1aaa383c5fce63bac96c78aaa6b9645156760f3d212ea83728fbfb07875bf41",
+        "bytes": 5831
+      },
+      "native-v2-inverse.patch": {
+        "sha256": "bdd19622f351f6a5b8c202cec306a0978a791dca74a36120b0ff4e7271f5a0cf",
+        "bytes": 5831
+      }
+    },
+    "workspace_v1_held": true,
+    "no_native_or_producer_change": true
+  }
+}

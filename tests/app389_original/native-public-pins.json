@@ -1,0 +1,61 @@
+{
+  "public_documents": {
+    "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-numeric-source-sdk.md": {
+      "sha256": "ecdc4fc92ae10b39e429c4a5f4d40178c7c407ac6ff6f06afdf9fb6340eb2592",
+      "bytes": 5235
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-numeric-declarations-sdk.md": {
+      "sha256": "53641c03b1ef55be553f07fefc87f91e7e9fd4698379b6b329b7f95c0299872e",
+      "bytes": 11763
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/public-App388-native-admission-sdk.md": {
+      "sha256": "6a1e2d3f9c36e57c9853e3b27e8b08f9e34144af27f7de11e2341602d1a66705",
+      "bytes": 6234
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/public-App388-spr-checkpoint-authored-sdk.md": {
+      "sha256": "b15f919262edf541465a1c597a3f18fcc6a00c95b9c17d4d12a7840cfca886ca",
+      "bytes": 9223
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-destination-domain-and-fold-ids-sdk.md": {
+      "sha256": "b9e9ad5e55f8d573f62f17fd0b775176a9d1d75cd18ee340462da7c05d9af687",
+      "bytes": 7061
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-WALK-failure-score-authority-sdk.md": {
+      "sha256": "51ee37de8ec2e3ed43ba2b19d72538f64d18f133165bf3701ce07a7ce9d09b9b",
+      "bytes": 5538
+    }
+  },
+  "closed_original_dependencies": {
+    "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/independent356/app/fixture.hpp": {
+      "sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+      "bytes": 14624
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/campaign356-larch388.sm6e_p4u/independent356/app/test_source_cohorts_original.cpp": {
+      "sha256": "e76ccbbd8264ae4115617104ca4d335ee9a972c025493f6f3e3f121bd7587495",
+      "bytes": 23805
+    }
+  },
+  "current_public_declaration_ranges": {
+    "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/radius_spr.hpp:1..85": {
+      "sha256": "6a71b13d31d4bad9146c0fdc5c73592bb6c03386a00ba9313f54002a90d4aee7",
+      "bytes": 4213,
+      "purpose": "Public POD/entry usage only; incidental unused private declarations disclosed in acceptance"
+    },
+    "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/radius_spr_walk.hpp:1..125": {
+      "sha256": "2e27d168f2bce85da900755847fe1700ddc9fa1740e97c9a83dc77e90a847ef4",
+      "bytes": 7630,
+      "purpose": "Public POD/entry usage only; incidental unused private declarations disclosed in acceptance"
+    },
+    "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/sampling.hpp:600..690": {
+      "sha256": "2c89aabe9a7ea44a7eef66a35d686a881b5f1b1189d60b99614187c2183aa9a7",
+      "bytes": 5350,
+      "purpose": "Public POD/entry usage only; incidental unused private declarations disclosed in acceptance"
+    }
+  },
+  "prior_original_static_review": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/App389-Native-Original-clean-review-v1.json",
+    "sha256": "c68bf2e8d132d5beb277c5b3600ad7defa70e7fc0eb12e75aadb1e74125d9ac1",
+    "bytes": 12900,
+    "outcome": "HOLD on original radius-domain premise and pending failed-score authority; no runtime credit"
+  }
+}
