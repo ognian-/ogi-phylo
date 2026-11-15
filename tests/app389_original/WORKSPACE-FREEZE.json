@@ -1,0 +1,86 @@
+{
+  "component": "App389 independent workspace Original v4: sole selected-logical-alias to literal leaf-genome binding",
+  "files": {
+    "test_numeric_checkpoint_original.cpp": {
+      "sha256": "c1fff7fbd30250834bf1f3e0120a0eaf631d02f71245c960c642097ef968859c",
+      "bytes": 25614
+    },
+    "WORKSPACE-ACCEPTANCE.md": {
+      "sha256": "421f45db7be495a5bd53eedbe96b2b2b172338e8b3905e4880159135d60fad07",
+      "bytes": 4519
+    },
+    "workspace-registration.cmake": {
+      "sha256": "23b2def980ec4f3554d34608da57776ddadd8bd1886aa5221ec5406a761b045f",
+      "bytes": 1013
+    },
+    "workspace-public-pins.json": {
+      "sha256": "85c204253a8426263c41705134d3cdb099199138373c0efcb4bc9decaf5e7394",
+      "bytes": 2679
+    },
+    "HOST-CONTROLS.md": {
+      "sha256": "ab6fbf2a0f6ca4ef4e0e31843feb7d1d64c7215e8a0b8b682c20b7f1bcd93288",
+      "bytes": 2908
+    },
+    "WORKSPACE-V3-SPEC.md": {
+      "sha256": "eb383e33e58ac812bb33703204fa4dc2552cd276e0ccfa7a40252e9475e83eba",
+      "bytes": 1157
+    },
+    "WORKSPACE-V4-SPEC.md": {
+      "sha256": "36b90eb8d4e5c5e5e63a622fd3f736dc907e8b82d044497bcef532d71e7e1a9b",
+      "bytes": 1128
+    }
+  },
+  "shared_frozen_fixture": {
+    "sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+    "bytes": 14624
+  },
+  "install": {
+    "fixture.hpp": "tests/app389_original/fixture.hpp",
+    "test_numeric_checkpoint_original.cpp": "tests/app389_original/test_numeric_checkpoint_original.cpp"
+  },
+  "build_targets": [
+    "app389_numeric_checkpoint_original"
+  ],
+  "ctests": [
+    "App389Original_checkpoint",
+    "App389Original_checkpoint_fresh"
+  ],
+  "manual_external_synthetic_verifier": "app389_numeric_checkpoint_original verify FILE TOTAL UA",
+  "callbacks": "borrow const whole; independent writer; seven public budget observations; no workspace reentry",
+  "author_native_commands": 0,
+  "author_children": 0,
+  "producer_source_private_raw_or_elf_acquisition": false,
+  "runtime_qualification_claim": false,
+  "RS_component": "Separate Root author and directory, not included or credited",
+  "freeze_rule": "Root and clean peer review exact bodies before installation/commit/runtime; preserve this epoch before any successor",
+  "successor": {
+    "prior_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/independent357/app/before-workspace-v4-alias-payload-binding",
+    "prior_freeze_sha256": "b1ddfb79c1dad9c42536c760280ac4b4a9597359953d7d761fd121592ed6673e",
+    "prior_static_HOLD_sha256": "7ba8da661b12e97ebe59b625cc918b1e1db3715f6898caecab3a86b5e9a7325b",
+    "public_contract": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-alias-and-genome-representation-sdk.md",
+      "sha256": "ead78828aba901eb1a7a1c573d8a41642b9612efbd58e411f32b3c203aa25f11",
+      "bytes": 8877
+    },
+    "delta": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/independent357/app/workspace-v4/workspace-v4-delta.json",
+      "sha256": "4e3402e3eb7b7aa1acdef7fd0cec76437af54ae19d32b8ac7807dbd88aa89781",
+      "bytes": 2691
+    },
+    "patches": {
+      "workspace-v4-forward.patch": {
+        "sha256": "e793bf8b3f3364e2f8810ac37450371650bc8ef33be024f35fe4b7b55944cd00",
+        "bytes": 756
+      },
+      "workspace-v4-inverse.patch": {
+        "sha256": "5c29e027974ac474e0d42557dcf6bc7d62fd0a6c007b7e7896bb2eea0d3379b1",
+        "bytes": 756
+      }
+    },
+    "only_added_CPP_semantic_check": "selected alias rank binds same node genome to independent literal row at all15coordinates",
+    "all_other_prior_packet_files_and_CPP_held": true,
+    "shared_fixture_and_native_v2_held": true,
+    "author_native_commands": 0,
+    "no_source_production_change": true
+  }
+}

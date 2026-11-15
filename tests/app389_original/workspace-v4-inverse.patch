@@ -1,0 +1,13 @@
+--- a/test_numeric_checkpoint_original.cpp
++++ b/test_numeric_checkpoint_original.cpp
+@@ -19,9 +19,7 @@
+   if(node.sample_count)A388(node.samples_begin<=g.plan.samples&&node.sample_count<=g.plan.samples-node.samples_begin);
+   for(uint64_t a=0;a<count;++a){const auto name=node.sample_count?g.samples[node.samples_begin+a]:node.compat_sample;
+    unsigned rank{};while(rank<data.leaves&&!exact_name(g,name,rank))++rank;
+-   A388(rank<data.leaves&&!ranks[rank]);
+-   for(unsigned p=0;p<data.sites;++p)A388(t::base_at(g,node.genome,p,data.reference[p])==data.leaf(rank,p));
+-   ranks[rank]=true;++names;
++   A388(rank<data.leaves&&!ranks[rank]);ranks[rank]=true;++names;
+   }
+  }
+  A388(names==data.leaves);for(unsigned n=0;n<data.leaves;++n)A388(ranks[n]);

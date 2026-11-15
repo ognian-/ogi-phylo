@@ -77,8 +77,17 @@ inline void session_case(const model& input,const answer& expected,bool stop_ear
  // already usable prior output, exact caller report bytes and session cursor.
  unsigned char report_bytes[sizeof report]{};::memcpy(report_bytes,&report,sizeof report);A388(!session.finish(prior,output_options(query),report,e));A388(::memcmp(report_bytes,&report,sizeof report)==0);same(current(prior),prior_value);A388(session.inspect(observed,e));unchanged_session(passive,observed);
  if(stop_early){ogi::stop_source stop{};A388(stop.request_stop());A388(session.advance(1,report,e,stop.get_token()));A388(report.phase==rs_spr_session_phase::stopped&&report.stop==rs_spr_session_stop::cancelled&&!report.neighborhood_complete);}
- else {for(unsigned n=0;n<=expected.cuts+1&&observed.phase==rs_spr_session_phase::paused;++n){A388(session.advance(1,report,e));A388(session.inspect(observed,e));}A388(observed.phase==rs_spr_session_phase::scanned&&observed.neighborhood_complete);science(observed.sweep,expected);cache_exercised(observed.sweep);}
- A388(session.finish(result,output_options(output),report,e)&&report.retained);if(stop_early){A388(report.retained_is_seed&&!report.neighborhood_complete);same(current(result),expected.seed);}else {A388(report.neighborhood_complete);same(current(result),{report.sweep.score,report.sweep.ua_score});}
+ else {for(unsigned n=0;n<=expected.cuts+1&&observed.phase==rs_spr_session_phase::paused;++n){A388(session.advance(1,report,e));A388(session.inspect(observed,e));}A388(observed.phase==rs_spr_session_phase::scanned&&observed.neighborhood_complete);
+  A388(observed.sweep.prepared&&observed.sweep.seed_verified&&observed.sweep.status==rs_status::incomplete&&!observed.retained&&!observed.sweep.completed&&!observed.sweep.verified&&!observed.sweep.verification.completed);
+  A388(observed.sweep.seed_score==expected.seed.total&&observed.sweep.seed_ua_score==expected.seed.ua&&observed.sweep.moves==expected.count&&observed.sweep.moves_scored==expected.count&&observed.sweep.cuts==expected.cuts&&observed.sweep.cuts_completed==expected.cuts);
+  A388(observed.sweep.work<=allowance&&observed.sweep.classes<=64&&observed.sweep.cuts<=64&&observed.sweep.moves<=cap);cache_exercised(observed.sweep);same(current(prior),prior_value);
+ }
+ A388(session.finish(result,output_options(output),report,e)&&report.phase==rs_spr_session_phase::finished&&report.retained);
+ if(stop_early){A388(report.retained_is_seed&&!report.neighborhood_complete&&report.sweep.seed_verified&&report.sweep.status==rs_status::incomplete&&!report.sweep.completed&&!report.sweep.verified&&!report.sweep.verification.completed);A388(report.retained_score==expected.seed.total&&report.retained_ua_score==expected.seed.ua);same(current(result),expected.seed);}
+ else {A388(report.neighborhood_complete&&report.sweep.prepared&&report.sweep.seed_verified&&report.sweep.status==rs_status::complete&&report.sweep.completed&&report.sweep.verified&&!report.sweep.cancelled&&report.sweep.verification.completed&&report.sweep.verification.status==rs_status::complete);
+  A388(report.sweep.seed_score==expected.seed.total&&report.sweep.seed_ua_score==expected.seed.ua&&report.sweep.score==expected.best&&winning_ua(expected,report.sweep.ua_score)&&report.sweep.improved==(expected.best<expected.seed.total));
+  A388(report.sweep.verification.score==report.sweep.score&&report.sweep.verification.ua_score==report.sweep.ua_score&&report.retained_score==report.sweep.score&&report.retained_ua_score==report.sweep.ua_score);same(current(result),{report.retained_score,report.retained_ua_score});
+ }
  const auto kept=current(result);session.reset();same(current(result),kept);same(current(prior),prior_value);
 }
 inline void invalid_begin(const model& input,const answer& expected){

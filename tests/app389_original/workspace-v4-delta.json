@@ -1,0 +1,69 @@
+{
+  "prior_freeze": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/independent357/app/before-workspace-v4-alias-payload-binding/WORKSPACE-FREEZE.json",
+    "sha256": "b1ddfb79c1dad9c42536c760280ac4b4a9597359953d7d761fd121592ed6673e",
+    "bytes": 3526
+  },
+  "prior_clean_HOLD": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/App389-Workspace-Original-clean-review-v3.json",
+    "sha256": "7ba8da661b12e97ebe59b625cc918b1e1db3715f6898caecab3a86b5e9a7325b",
+    "bytes": 12152
+  },
+  "normative_public_SDK": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-alias-and-genome-representation-sdk.md",
+    "sha256": "ead78828aba901eb1a7a1c573d8a41642b9612efbd58e411f32b3c203aa25f11",
+    "bytes": 8877
+  },
+  "only_CPP_change": "One per-site same-leaf-genome comparison for each selected logical alias inside exact_samples; surrounding combined line split only",
+  "cpp_before": {
+    "sha256": "972b1b0096c4e7ba5a48ecedbf900708e885bb74f46c212e8606fdb592f1294d",
+    "bytes": 25501
+  },
+  "cpp_after": {
+    "sha256": "c1fff7fbd30250834bf1f3e0120a0eaf631d02f71245c960c642097ef968859c",
+    "bytes": 25614
+  },
+  "exact_inverse_by_one_insert_removal": true,
+  "all_other_existing_packet_files_held": {
+    "WORKSPACE-ACCEPTANCE.md": {
+      "sha256": "421f45db7be495a5bd53eedbe96b2b2b172338e8b3905e4880159135d60fad07",
+      "bytes": 4519
+    },
+    "workspace-registration.cmake": {
+      "sha256": "23b2def980ec4f3554d34608da57776ddadd8bd1886aa5221ec5406a761b045f",
+      "bytes": 1013
+    },
+    "workspace-public-pins.json": {
+      "sha256": "85c204253a8426263c41705134d3cdb099199138373c0efcb4bc9decaf5e7394",
+      "bytes": 2679
+    },
+    "HOST-CONTROLS.md": {
+      "sha256": "ab6fbf2a0f6ca4ef4e0e31843feb7d1d64c7215e8a0b8b682c20b7f1bcd93288",
+      "bytes": 2908
+    },
+    "WORKSPACE-V3-SPEC.md": {
+      "sha256": "eb383e33e58ac812bb33703204fa4dc2552cd276e0ccfa7a40252e9475e83eba",
+      "bytes": 1157
+    }
+  },
+  "shared_fixture_held": {
+    "sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+    "bytes": 14624
+  },
+  "native_v2_held": {
+    "sha256": "f502e6302c56f4d0798779796c87204923904ab909cc24edca964631aeddecbd",
+    "bytes": 3169
+  },
+  "patches": {
+    "workspace-v4-forward.patch": {
+      "sha256": "e793bf8b3f3364e2f8810ac37450371650bc8ef33be024f35fe4b7b55944cd00",
+      "bytes": 756
+    },
+    "workspace-v4-inverse.patch": {
+      "sha256": "5c29e027974ac474e0d42557dcf6bc7d62fd0a6c007b7e7896bb2eea0d3379b1",
+      "bytes": 756
+    }
+  },
+  "author_native_commands": 0,
+  "source_private_raw_or_ELF_access": 0
+}

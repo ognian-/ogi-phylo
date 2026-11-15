@@ -30,6 +30,17 @@ E2/Root-App389-AS-RS-failure-classification1.json, SHA256
 was hash-verified only. Root communicated the unsupported raw-selector
 classification; no receipt contents, raw/GDB link, failure data or ELF was read.
 
+Version4 additionally reads the English session-stage authority FAQ
+E2/public-App389-RS-session-stage-flags-sdk.md, SHA256
+c65130497df59e4e7c0969a59ef7259c7665f1697bbff892b1615276c1c5da37.
+Its Scanned/finished flags and retained-total contracts determine assertion
+placement only; no newly listed header or producer body was read. The Root
+actual-v3-failure preservation receipt at
+E2/App389-R-RS-v3-actual-failure1/PRESERVED.json, SHA256
+520f13167e39f068dfd6d108d01427b835c34546cdfdd5a7f5436cb409ca1ab4,
+was hash-verified only. Root communicated the Original phase-authority
+classification; no receipt contents, raw, debugger output or ELF was acquired.
+
 Only the SDK's approved declaration/comments/data ranges were displayed from
 ogi-phylo-app376/include/ogi_phylo:
 

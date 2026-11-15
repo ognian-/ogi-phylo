@@ -1,4 +1,6 @@
 # SHA256 public contracts/context and exact immutable independent support.
+c65130497df59e4e7c0969a59ef7259c7665f1697bbff892b1615276c1c5da37  /home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-RS-session-stage-flags-sdk.md
+520f13167e39f068dfd6d108d01427b835c34546cdfdd5a7f5436cb409ca1ab4  /home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/App389-R-RS-v3-actual-failure1/PRESERVED.json
 4a921243272b17750b7dd0ac9530b0dbf8e0258e33a11911f8c42d7afbe38766  /home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-RS-initialization-admission-sdk.md
 43cbd8d0e5f57bebfff3e126bb42f7cebd941e41bc40259d3fb5134e711eceb3  /home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/Root-App389-AS-RS-failure-classification1.json
 4109fa877bd66f6bde1b8c568a4d9281a8bb295974b00085de9f9a0578fcc4a9  /home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-Utility357-RS-ID-clarification.md

@@ -1,5 +1,13 @@
 # App389 actual RS typed-slice adopter Original
 
+Version4 separates session Scanned enumeration from successful finish. Scanned
+checks only admitted/verified seed, complete enumeration census, declared caps,
+actual cache activity and current source values; completed/verified whole-result
+flags must still be false there. Minimum/UA and whole-verification assertions
+belong after successful complete finish. One-shot science assertions and the
+separate stopped-to-seed path are unchanged. Entire version3 was held before
+this successor draft; no private failure artifact is an authoring input.
+
 Version3 corrects only the explicitly selected raw initializer normalization:
 its supported second arm is input_order_left_comb. The default initializer arm
 is unchanged. The input_order flag also selects this supported arm for session
@@ -70,8 +78,9 @@ API or invented promotion hook.
 A session outlives its named carrier wrapper and verifies passive inspect and
 zero-advance observations. A documented QUERY/output alias refusal must leave
 an already usable prior output, every caller-report byte and the session cursor
-unchanged. A complete serial continuation must reach the same independent whole
-minimum, exercise real caches, finish into an owned output, and remain valid
+unchanged. A complete serial continuation must reach the full candidate census
+and exercise real caches; only successful complete finish must publish the same independent whole
+minimum with complete whole-verification and matching retained totals, and remain valid
 after session reset. A separate pre-stopped advance must enter stopped/cancelled
 state and finish with the independently verified seed, honestly incomplete.
 Non-reuse begin and cut_batch0/65 refusal preserve the source and leave a valid

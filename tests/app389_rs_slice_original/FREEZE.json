@@ -1,53 +1,53 @@
 {
-  "component": "C357/App389 independent actual RS typed-slice adopter Original version3; raw initializer admission correction",
+  "component": "C357/App389 independent actual RS typed-slice adopter Original version4; session stage authority correction",
   "predecessor": {
-    "freeze_sha256": "b80238c9cd7b9959ed4116f5306b394ea359656047317e0ae56f857882664ef4",
-    "cpp_sha256": "c1e2fb8b2e0f313c35b8eb5eedc0378caf57d9dcf08f66014ad880fb5582f73f",
-    "entire_package_preserved_at": "../v2-HOLD",
+    "freeze_sha256": "956f817178532070abf9d6440bcc799295dc483bfcf7cd4468f5662ecf778f77",
+    "cpp_sha256": "1a009c8fb430f4ed136cf3c6736619b4e11f64af747e8ea407e6a719003f4277",
+    "entire_package_preserved_at": "../v3-HOLD",
     "all_seven_files_preserved_before_successor_draft": true,
-    "original_v2_package_also_unchanged": true,
-    "v1_and_v1_HOLD_unchanged": true
+    "original_v3_package_also_unchanged": true,
+    "earlier_versions_and_HOLDs_unchanged": true
   },
-  "Root_narrow_classification": {
-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/Root-App389-AS-RS-failure-classification1.json",
-    "sha256": "43cbd8d0e5f57bebfff3e126bb42f7cebd941e41bc40259d3fb5134e711eceb3",
+  "Root_actual_prior_attempt_preservation": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/App389-R-RS-v3-actual-failure1/PRESERVED.json",
+    "sha256": "520f13167e39f068dfd6d108d01427b835c34546cdfdd5a7f5436cb409ca1ab4",
     "author_hash_only_acquisition": true,
-    "Root_communicated_closed_claim": "The explicit_binary arm violates raw initialize admission; this is an Original API descriptor error. The default arm is not implicated. Root preserved the actual failed AS attempt, all Source/Original bytes, matching ELF and raw before triage.",
-    "author_actual_failure_raw_GDB_ELF_or_archive_acquisition": false
+    "Root_communicated_closed_classification": "Original phase-authority error: Scanned completes candidate enumeration, while returned whole score/UA and verification require successful complete finish. No producer change.",
+    "Root_attested_Source_Original_matching_ELF_raw_held_before_triage": true,
+    "author_preservation_contents_raw_debugger_or_ELF_acquisition": false
   },
-  "normative_public_FAQ": {
-    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-RS-initialization-admission-sdk.md",
-    "sha256": "4a921243272b17750b7dd0ac9530b0dbf8e0258e33a11911f8c42d7afbe38766",
-    "premise": "Raw initialize supports lexical_left_comb and input_order_left_comb; explicit_binary is saved checkpoint construction provenance, not a raw selector."
+  "normative_public_stage_FAQ": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/campaign357-larch389.juyh99cf/public-App389-RS-session-stage-flags-sdk.md",
+    "sha256": "c65130497df59e4e7c0969a59ef7259c7665f1697bbff892b1615276c1c5da37"
   },
-  "sole_CPP_delta": "Replace explicit_binary raw selector with input_order_left_comb and rename the bool flag to input_order in carrier_alias/main. Session and admission cases using true now select that supported raw arm. No checkpoint call or serialized fixture is introduced.",
-  "held_behavior": "Default initializer arm, literal raw binary input, exact fixture helper, independent exhaustive four-state/UA/ranking math, strict-improvement assertion, actual cache premises, same-carrier ID equalities, later same-adopted-carrier checks, QUERY/output/provider lifetimes, session/currentness/refusal/stop checks and all caps are unchanged.",
+  "sole_CPP_scope": "session_case assertions only. At Scanned check prepared/verified seed, full independent candidate census, actual cache use, caps and current source; require incomplete/unpublished whole flags. After successful complete finish check independent minimum/UA, complete whole verification and agreement with retained totals/current owned result. Stop-to-seed remains incomplete and checks retained seed totals. No one-shot finish work/materialization-counter equalities are imported.",
+  "held_behavior": "All literal fixture/data, four-state math/UA/full-sort oracle, strict-improvement premise, one-shot calls/helpers/assertions, supported raw normalization, same-carrier ID equalities, later same-adopted-carrier controls, operation limits/budgets, lifetime/retirement, passive/refusal checks and stop operation/expected seed are unchanged.",
   "files": {
     "fixture.hpp": {
       "sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
       "bytes": 14624,
-      "identical_to_v2": true
+      "identical_to_v3": true
     },
     "test_rs_slice_original.cpp": {
-      "sha256": "1a009c8fb430f4ed136cf3c6736619b4e11f64af747e8ea407e6a719003f4277",
-      "bytes": 11605
+      "sha256": "2fcfb7273772f10a43621109a7b94a78da8bb9188652e1cd7cf6da8a0abdc1d6",
+      "bytes": 13236
     },
     "SPEC.md": {
-      "sha256": "dfa0a3b97adc2886ebef5a35a8d8c4d8c65421cf88fc76ea994823c4285c4c07",
-      "bytes": 6411
+      "sha256": "a118b5db27717785765ab8e5e8846b36fe48fb45b02e2c18b979466efaddff17",
+      "bytes": 7065
     },
     "PUBLIC-ALLOWLIST.md": {
-      "sha256": "6874a1ff6fb742652bab6e81032d93e43c00bd41db13655bc16574918c067746",
-      "bytes": 3148
+      "sha256": "13fe35365125448581d07149dc310dd9bc4a4e9523e4e1b814cec44c1416c3ba",
+      "bytes": 3804
     },
     "PUBLIC-PINS.txt": {
-      "sha256": "3d1f89fa9fb793998392608b4339215ea1bc5a0da9b9ce0f44a9473dad29b731",
-      "bytes": 2076
+      "sha256": "08a01f659db4bdaea090d33e4e1f0bead9e8c29ff3168cd4f092b732334aafc6",
+      "bytes": 2440
     },
     "registration.cmake": {
       "sha256": "bf647a1f02bd8f4a5b968d87fdbaa0e1cfd5f140d372811159c4148a423e30bf",
       "bytes": 432,
-      "identical_to_v2": true
+      "identical_to_v3": true
     }
   },
   "install": {
@@ -56,16 +56,17 @@
   },
   "target": "app389_rs_slice_original",
   "ctest": "App389Original_rs_slice",
-  "unsupported_width_or_private_ID_remapping_claim": false,
+  "inside_word_width_or_outside_width8_claim": false,
+  "private_ID_remapping_or_new_numerical_premise": false,
   "new_production_change_or_fixture_route": false,
   "author_native_commands": 0,
   "author_host_Python_execution": 0,
   "author_children": 0,
-  "selected_producer_body_private_header_Source_review_raw_GDB_or_ELF_acquisition": false,
+  "selected_producer_body_private_header_Source_review_raw_debugger_or_ELF_acquisition": false,
   "canonical_edits_or_commits": false,
   "external_cmake_only": true,
   "runtime_qualification_claim": false,
   "complete_qualification_requires_Root_full_affected_retry": true,
   "root_clean_delta_peer_before_install_commit_runtime": true,
-  "preservation": "Immutable coherent version3. Preserve all v1/v2/v3 bytes and Root's matching prior failed attempt before any separately authorized successor."
+  "preservation": "Immutable coherent version4. Preserve all earlier Original versions and Root's matching failed attempt before any separately authorized successor."
 }

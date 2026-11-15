@@ -2128,3 +2128,9 @@ if(BUILD_TESTING)
     target_compile_options(${_app389_original} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
   endforeach()
 endif()
+
+# Independent numerical retained ownership and normal fresh-process reload.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app389_original/workspace-registration.cmake)
+  target_compile_options(app389_numeric_checkpoint_original PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+endif()
