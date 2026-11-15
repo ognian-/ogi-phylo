@@ -1,23 +1,49 @@
 # ogi-phylo campaign results
 
 <!-- C354-App386-selected:begin -->
-## C354 / App386 selected — first of two new substantial campaigns
+## C354 / App386 progress — first of two selected substantial campaigns
 
-The [shared scope](../ckit/CAMPAIGN-354.md) selects genuine stable declaration/NAME child
-refinement, an owned checked-C-to-MIR/native destination boundary, a shared
-Libogi binary fragment builder adopted by Core and C, and retained exact
-ordinary preparation with rich multi-part RS enrichment and whole-objective
-one-away sweeps/adoption. Implementation and independent checks are pending;
-this selection grants no completion credit. The new [actual ledger](../ogi-phylo-results/two354-state.json)
-starts at0/2; the completed preceding batch remains unchanged.
+The [shared scope](../ckit/CAMPAIGN-354.md) includes retained exact ordinary
+preparation and rich multi-part RS enrichment with whole-objective one-away
+sweeps/adoption. Production is committed at `7c5a2dd`, with cumulative Source
+manifest `d7528417`; the Source-authored external observer is `4bbbd0f9`.
+The three focused independent test parents pass Release, AddressSanitizer
+(leak detection disabled) and nonrecovering UBSan, with
+[actual instrumentation flags recorded](../ogi-phylo-results/campaign354-larch386.z43pi1fl/App386-newOriginal-current-AS-UB-instrumentation.json).
+These checks grant no whole-campaign completion credit.
 
-Root coordinates max4 native jobs, serial profiles/CTest1 and drained science.
-Reviewed Release-compiled production is committed locally source-first before
-new independent Originals. Focused affected checks and the first accumulated
-ASan/nonrecovering UBSan checkpoint gate this delivery. Preserve all user bytes
-and paid UNKNOWN history; no push. Full C, full RS, performance parity and
-non-ML/NN parity remain open unless actually proved. The second campaign is
-selected only from the verified first result; no third campaign is authorized.
+The [qualified seedtree slice](../ogi-phylo-results/campaign354-larch386.z43pi1fl/science386-seedtree-Npart1/qualification.json)
+uses four proper mandatory PLAN clades: E 532, A 361, B 101 and C 44. Eight ordered
+warm part calls reuse retained exact preparation after the caller ordinary
+graph retires and its ordinary/input providers drain. The initial fold wrapper
+also retires; its backing provider remains alive while the native owner pins
+that backing, as the public sharing contract requires.
+
+At frozen input revision 12, pool cap 8 supplies 22 choices across four ports, with
+two pools truncated. One complete one-away pass scores 19 coherent whole
+candidates over all 1110 classes/29903 original sites, holds TOTAL1606/UA0 and
+adopts nothing. This certificate covers only those original-selector-prefix
+pools, not the rebased current pools or the full grammar. The sweep pays
+97,721,908 WORK and reports 105,555,479 `copy_bytes`; these counters establish
+no performance-parity or matOptimize ratio claim.
+
+Separate independent checks pass all 17,852,091 leaf/site masks, all full names
+and reference, all four exact mandatory clades, and full four-state TOTAL/UA.
+Normal checkpoint and fresh-process reload pass with zero warm calls, sweep
+calls or budget refill; reload pays 9,221,202 actual P. The first adapter stop's
+known W 6,518,515/P 0/J 0 is carried into explicit reconstruction, which pays
+initialization again under the same held ceilings. Historical UNKNOWN work
+and paid history remain unchanged.
+
+Startmat has 33039 names, 29903 sites and 14966 classes, with independently checked proper PLAN
+metadata E 1299/A 660/B 206/C 159. Its fresh run is RUNNING and UNQUALIFIED; no
+Startmat scientific result is claimed here. The [actual ledger](../ogi-phylo-results/two354-state.json)
+remains 0/2, and C355 is unselected. Full RS diagnostic Split, per-part loops,
+diversity, full C and non-ML/NN parity, performance parity and production/release
+qualification remain unfinished. Root coordinates max 4 native jobs, serial
+profiles/CTest1 and drained science; preserve all user bytes and paid history,
+keep commits local with no push, and select the second campaign only from the
+verified first result. No third campaign is authorized.
 <!-- C354-App386-selected:end -->
 
 <!-- C353-App385-verified:begin -->

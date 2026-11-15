@@ -3,21 +3,80 @@
 <!-- C354-App386-selected:begin -->
 ## C354 / App386 selected — first of two new substantial campaigns
 
-The [shared scope](../ckit/CAMPAIGN-354.md) selects genuine stable declaration/NAME child
-refinement, an owned checked-C-to-MIR/native destination boundary, a shared
-Libogi binary fragment builder adopted by Core and C, and retained exact
-ordinary preparation with rich multi-part RS enrichment and whole-objective
-one-away sweeps/adoption. Implementation and independent checks are pending;
-this selection grants no completion credit. The new [actual ledger](../ogi-phylo-results/two354-state.json)
-starts at0/2; the completed preceding batch remains unchanged.
+The [shared scope](../ckit/CAMPAIGN-354.md) remains the first of two selected
+substantial campaigns. Its App leg now has reviewed production, focused native
+qualification and a qualified proper N-part seedtree slice; this does not close
+the other tracks or award campaign credit. The [actual ledger](../ogi-phylo-results/two354-state.json)
+remains **0/2**, C355 is unselected, and no third campaign is authorized.
 
-Root coordinates max4 native jobs, serial profiles/CTest1 and drained science.
-Reviewed Release-compiled production is committed locally source-first before
-new independent Originals. Focused affected checks and the first accumulated
-ASan/nonrecovering UBSan checkpoint gate this delivery. Preserve all user bytes
-and paid UNKNOWN history; no push. Full C, full RS, performance parity and
-non-ML/NN parity remain open unless actually proved. The second campaign is
-selected only from the verified first result; no third campaign is authorized.
+Production commit `7c5a2dd` and the [29-file Source freeze](../ogi-phylo-results/campaign354-larch386.z43pi1fl/app-pre-build-work-stop-repair1.json)
+bind retained exact ordinary preparation and genuine laminar multi-part rich
+languages. [Bridge ownership](src/rs_local_ordinary_bridge.cpp) and
+[warm enrichment](src/rs_local_ordinary_enrichment.cpp) own validated SOURCE,
+WORK and sparse index, bind complete names/reference/original masks and retain
+lazy per-cut F/G only while carrier, class/member/protection support is exact.
+Language-only unions can reuse that support; adoption/rebase, a changed domain
+or explicit close retires it, and normal reload is cold. The binary/singleton
+ordinary-intake guard remains explicit; ambiguity is never normalized away.
+
+A proper mandatory envelope can acquire actual descendant-port placement
+changes while preserving every mandatory/explicit seam and old alternative.
+[Whole-objective one-away sweeps](src/rs_local_rich_sweep.cpp) visit reached
+coherent words in bounded original-selector-prefix pools. Every completed
+all-pattern joined assignment charges existing W/J; ordinary/context F/G
+objectives remain separate. Strict TOTAL gains require fresh whole-output
+TOTAL/UA verification and the existing transactional adoption/rebase; ties keep
+the earlier choice. Optional-disappearing rebase is explicitly unsupported and
+keeps the old family, with no terminal/no-improvement claim.
+
+The same public domain operation reaches the workspace and authored interpreter
+through `rs_local_domain_enrich_begin`, `rs_local_domain_enrich_part`,
+`rs_local_domain_enrich_end` and `rs_local_domain_sweep`;
+[syntax](src/larch3_syntax_grammar.cpp), [semantics](src/larch3_semantic_grammar.cpp)
+and the compiled [native binding](src/larch3.cpp) retain the decoupled grammar
+path. The new seven-number warm-part binding and early work/candidate stop
+classification are included in the frozen production. All three current
+independent parents pass Release, ASan and nonrecovering UBSan; the
+[actual instrumentation record](../ogi-phylo-results/campaign354-larch386.z43pi1fl/App386-newOriginal-current-AS-UB-instrumentation.json)
+binds C++26/reflection, `-nostdinc++`, ASan `-fsanitize=address` and UBSan
+`-fsanitize=undefined -fno-sanitize-recover=undefined`, both with frame pointers.
+ASan leak detection was disabled; this is no LSan/TSan or whole-batch claim.
+
+The [qualified seedtree slice](../ogi-phylo-results/campaign354-larch386.z43pi1fl/science386-seedtree-Npart1/qualification.json)
+uses all597 names,29903 sites and1110 weighted classes, with mandatory
+E532/A361/B101/C44. Eight A/B/C/E warm calls across two passes grow contexts8→25
+and symbolic records to29. All eight reuse preparation with zero new bridge
+preparation/observation work; the second pass reuses all four contexts with
+context-prepare work0. The public-boundary preparation charge reaches7554844B,
+then retires before sweep; this is not a transient-provider peak or matched
+speedup. Retiring the initial fold wrapper legally leaves1279135B in its shared
+backing provider until every alias retires. The separate caller ordinary/input
+providers are0 after BEGIN, and all providers are0 after full cleanup.
+
+At frozen input revision12, pool8 gives22 choices over four ports, with two
+truncated pools and19 scored whole assignments. One complete no-change pass
+retains TOTAL1606/UA0 with no adoption or gain; its certificate concerns only
+those input original-prefix pools. Separate independent checks cover all17852091
+original leaf/site masks, exact names/reference, all29903-site four-state
+TOTAL/UA and the four mandatory clades. Normal new-process reload makes zero
+warm/sweep/refill calls and adds only actual restore P9221202. The initial
+adapter lifetime refusal's known W6518515/P0/J0 is carried under the same
+ceilings and initialization is paid again; no old UNKNOWN query is retried.
+
+The one-away pipeline uses97721908 WORK and105555479 copied bytes: preparation
+36333058, numerical scoring1777702, verification5956260 and the existing
+adoption/final-gate bucket53630098 even without adoption. These identify remaining
+whole preparation/materialization/gate costs, not a timing or allocator win.
+Full33039-name startmat has14966 patterns and independently checked score-free
+metadata E1299/A660/B206/C159; its fresh run is **RUNNING / UNQUALIFIED** at this
+progress checkpoint. No startmat completion or gain is claimed.
+
+Full RS diagnostic split and per-part optimization loops, broader reached
+families/diversity, full non-ML/NN parity and performance matching remain open.
+No rich-input ratio to matOptimize, global optimum or full RS closure follows.
+Root owns exclusive drained science, subsequent checkpoints/audits and all
+native admission. Preserve user bytes, paid history and canonical corrected
+RS direction; no push. Select C355 only from the verified first result.
 <!-- C354-App386-selected:end -->
 
 <!-- C353-App385-verified:begin -->
