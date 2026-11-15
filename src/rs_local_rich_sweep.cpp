@@ -56,7 +56,8 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
   // One noncancellable store journals completed objectives, including a last
   // full reduction followed by cancellation. It is reserved, not prepaid.
   constexpr uint64_t terminal=1;
-  if(operation<=terminal||!candidate_limit){report.stop=rs_local_rich_sweep_stop::candidate_limit;
+  if(operation<=terminal||!candidate_limit){report.stop=candidate_limit?
+    rs_local_rich_sweep_stop::work_limit:rs_local_rich_sweep_stop::candidate_limit;
     fail(err,errc::resource_limit,0,"rich sweep lacks objective/control allowance");return rs_scaffold_outcome::retained_incomplete;}
   ogi::stop_source linked;const auto stop=[&]() noexcept{(void)linked.request_stop();};
   ogi::stop_callback explicit_stop{caller,stop},policy_stop{requested.kernel.cancellation,stop};kernel.cancellation=linked.get_token();
