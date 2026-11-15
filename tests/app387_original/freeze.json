@@ -11,8 +11,8 @@
       "bytes": 11824
     },
     "test_rs_local_parts_original.cpp": {
-      "sha256": "78f8c5a382e34b84785816cc297dd08eda076a4bbe13101ff0bed0c872f3a008",
-      "bytes": 26428
+      "sha256": "befbacf9b500eee4cdd12e4d173da13d6a96cfca417ee0e546bfbe102c1bace4",
+      "bytes": 26645
     },
     "test_larch3_rs_local_parts_original.cpp": {
       "sha256": "bc2461c80bb4b071418b779ff6da41b3aa8ecca5982dd467720268c7eeac5300",
@@ -83,9 +83,9 @@
     "Fresh processes retain paid durable history, not process-local numeric cursors"
   ],
   "successor": {
-    "previous_freeze_sha256": "9794a54cd909dfe18f56f43cc94085492b485a7409d3f3def19dd9fb28dc3fa6",
-    "previous_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/original-App387-9794-before-cancel-enum-repair",
-    "root_authorization": "Two declaration-only cancellation checks: nonexistent errc::cancelled alternative removed, strict public metrics.cancelled retained; Root first compile failure preserved before triage",
+    "previous_freeze_sha256": "fcb59eeb433e67be6013d5e6b00b631c52aa789b857a7a62f31f7d28e92e7975",
+    "previous_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/original-App387-fcb59-before-cut-prefix-repair",
+    "root_authorization": "Only cut-prefix last.spr inference replaced by reached paid per-part cuts/quanta and exact checked aggregate sums; last remains observational. All original work/trial/language/whole controls held. Root actual runtime failure preserved before triage.",
     "changed_body": "test_rs_local_parts_original.cpp",
     "held_bodies": [
       "app387_original/fixture.hpp",
