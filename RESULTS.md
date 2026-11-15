@@ -1,18 +1,22 @@
 # ogi-phylo campaign results
 
-<!-- C355-App387-selected:begin -->
-## C355 / App387 selected — second and final substantial campaign
+<!-- C355-App387-verified:begin -->
+## C355 / App387 — verified scoped delivery
 
-The [shared scope](../ckit/CAMPAIGN-355.md) selects actual authored scalar-statement syntax and
-semantic grammarlets with checked MIR/native composition, shared checked binary
-splice planning in two production consumers, and contextual RS part optimization,
-diagnostic Split and measured enabling-cost repairs. This selection follows the
-[qualified first result](../ogi-phylo-results/campaign354-larch386.z43pi1fl/qualification.json);
-the [actual ledger](../ogi-phylo-results/two354-state.json) is1/2. Implementation,
-independent acquisition and the final accumulated affected checkpoint are pending.
-Full C/RS/parity/performance matching remain honest separate targets. No third
-campaign or push is authorized; Root coordinates all native admission.
-<!-- C355-App387-selected:end -->
+The native, workspace and authored interfaces now provide contextual part optimization/accumulation over the rich PLAN: current and recorded perturbed starts, complete-cut quanta, retained alternatives, exact adoption/rebinding and joined one-away closure. Split diagnostics use full-pattern inside responses and the four-state mask hitting-set floor, excluding attachment/UA edges. They do not prune or choose parts.
+
+Selected cuts share one tiled O(N*C) pass with O(K*C) retained output. Exact represented-endpoint membership precedes additional contextual scoring; cold identity construction remains paid, and independent warm-cache tests require zero additional contextual objectives. Cached per-part loading still costs O(N+part+C), and fresh whole-score gates remain real costs.
+
+Seedtree used a distinct large-three PLAN (E532/A361/B101) over all 1,110 patterns and 29,903 sites. It retained 18 new contexts, with eight accepted local NNI steps on current/perturbed trajectories and no whole-tree adoption: independent score remained 1606/UA0. J9946/10000 censored the schedule; no SPR cut completed. The owned checkpoint, every named leaf/reference mask and exact mandatory clades passed independent checks and fresh read-only reload.
+
+Startmat restored the prior four-part owner and all 25 old symbolic records, with its saved W/P/J limits unchanged. The bounded current-start schedule produced four whole-tree adoptions and five NNI gains: independent full-site scoring verified 59863→59858, UA2 unchanged, all 33,039 names and 987,965,217 masks preserved. All four parts stopped at the two-neighborhood limit before any SPR cut completed. The run took 1931.95s and 480472KiB peak; it is not a matched-policy matOptimize benchmark. Fresh read-only reload passed. A first restore correctly refused excessive requested memory ceilings; its 461 paid P was carried into the corrected request, with no source/policy/budget reset.
+
+Completion flags describe declared prefixes/input-scoped pools, not global or final-carrier plateaus. Full RS, optional-domain retirement, budget allocation across starts/parts, broader coherent recombination, matOptimize performance matching and full non-ML/NN larch2 parity remain unfinished. No ratio follows from differing search policies, and no timing or biological win was required.
+
+Meaningful affected Release checks passed, followed by the final accumulated ASan/nonrecovering-UBSan checkpoint (C21, Core5, App4 and both native workflows) and focused concurrency TSan. Actual failures and narrow source/oracle/host-configuration corrections remain in the external evidence. ASan leak detection was disabled; emitted assembly has separate hardware/ABI/fault checks and is not itself sanitizer-instrumented. Full conformance and release qualification remain deferred.
+
+The [shared scope](../ckit/CAMPAIGN-355.md), [qualification](../ogi-phylo-results/campaign355-larch387.6x4zqpf9/qualification.json) and [actual completion ledger](../ogi-phylo-results/two354-state.json) retain the exact evidence and limits. This is the second and final campaign of the two-campaign batch; no successor or push is authorized.
+<!-- C355-App387-verified:end -->
 
 <!-- C354-App386-verified:begin -->
 ## C354 / App386 verified — first of two substantial campaigns
