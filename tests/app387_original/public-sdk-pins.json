@@ -1,0 +1,56 @@
+{
+  "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/App387-public-SDK.md": {
+    "sha256": "3f8efecada5518523bb8e4c6482b48fac94b6e830d968697b1b754b7d7ac5201",
+    "bytes": 10269
+  },
+  "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/public-App387-workspace-SDK-declarations.md": {
+    "sha256": "de6390899eb574b417600cdd82adefe243e8b1060dc878347acfdfdfca3871e5",
+    "bytes": 1912
+  },
+  "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/App387-public-prepared-session-lifetime.md": {
+    "sha256": "04a15b66aac05a87a6f5fb9a8be85db72e25722cad188946af2b0848ba5e11ad",
+    "bytes": 5547
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_part_round.hpp": {
+    "sha256": "8f96053b808e33764222f8112bcd020729aa8e6e1e21c954823e8ba0e8ebc93f",
+    "bytes": 3740
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_prepared_refinement.hpp": {
+    "sha256": "0b0fa78c4863e4e5b9cd89ad19f899a3b180af34b4b2518f6c205fbc950566a1",
+    "bytes": 5008
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_refinement.hpp": {
+    "sha256": "49bff8a16d38ecb58e98f0b70d703206389a7255c51fc9d0f73b66bb3c692b33",
+    "bytes": 3958
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_ordinary_enrichment.hpp": {
+    "sha256": "c91e38a34cfef34db250bd43083de196206ed313a14929f8d021e77a3c286685",
+    "bytes": 3902
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_rich_sweep.hpp": {
+    "sha256": "9bb3f29da3747f06b57af1d9ed76e05967f908766dccc18a601d587c9a7ce7bb",
+    "bytes": 2426
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/rs_local_contributors.hpp:160..305": {
+    "sha256": "0eebd5717adc092c7de922bcfba0edc06074f5ddb9c66e5802ba86e06bbf25ad",
+    "bytes": 8762,
+    "only_public_declaration_range": true
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:292..305": {
+    "sha256": "fd5404b42dff4252a375b29de10485556f78b16db60a717afcee2176d8c28425",
+    "bytes": 779,
+    "only_public_declaration_range": true
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_workspace.hpp:3719..3722": {
+    "sha256": "7fbb1d4a390e8636630839d53874db6836132d33ae581b7ffabe2e262be740c3",
+    "bytes": 393,
+    "only_public_declaration_range": true
+  },
+  "_exposure_note": {
+    "incidental_display": "rs_local_contributors.hpp1..160, including private-class DECLARATIONS129..160",
+    "implementation_bodies_read": false,
+    "private_generation_initializer_is_oracle_premise": false,
+    "further_private_class_reads": false,
+    "root_authorized_successor": "H1-H3, prior entire b9fbd58 packet preserved"
+  }
+}

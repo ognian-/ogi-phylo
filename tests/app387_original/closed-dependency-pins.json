@@ -1,0 +1,27 @@
+{
+  "/home/ogi-agent/github/ogi-phylo-app376/tests/app386_original/fixture.hpp": {
+    "sha256": "850d14520d3b778c4dea7751bb83e84aa57b88e3e8c7e9529c147fc8fb8d1517",
+    "bytes": 28161
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/tests/app385_enrichment/fixture.hpp": {
+    "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+    "bytes": 17542
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/tests/app385_enrichment/original_oracle.hpp": {
+    "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+    "bytes": 7987
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/tests/app385_enrichment/malloc_fault.hpp": {
+    "sha256": "1af513271ff21ab63260a107d9be8875717cf413d2c4f044c8a055800076f1b5",
+    "bytes": 164
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/tests/app385_enrichment/malloc_fault.cpp": {
+    "sha256": "a5f2dcabaaae1054e93e347f8b6e4d608cebf85437be2df60eaa5fb171b803d0",
+    "bytes": 599
+  },
+  "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp": {
+    "sha256": "4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79",
+    "viewed_range": "49..87",
+    "closed_same_public_sdk_pin": true
+  }
+}

@@ -2098,3 +2098,6 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     test_rs_local_retained_multi_original_fresh test_larch3_rs_local_retained_multi_original
     PROPERTIES RUN_SERIAL TRUE)
 endif()
+
+# Independent App387 Original qualification.
+include(tests/app387_original/registration.cmake)

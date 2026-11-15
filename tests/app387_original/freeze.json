@@ -1,0 +1,97 @@
+{
+  "role": "Independent NEW Original App387; producer CPP/diffs/private headers/current oracle/raw OFF; incidental private-class declarations documented",
+  "source_first_gate": "Root all-four source-first declaration received; Source-first manifest not inspected",
+  "author_native_commands": 0,
+  "author_configures": 0,
+  "author_test_body_imports": 0,
+  "packet": "outside Git; Root installs and commits Original before any build/runtime",
+  "files": {
+    "app387_original/fixture.hpp": {
+      "sha256": "ca2fcfe703f41e6eb0125981a76350e2f6d06d80fa8d943b0e079b0504a82ece",
+      "bytes": 11824
+    },
+    "test_rs_local_parts_original.cpp": {
+      "sha256": "14b01ebe11b59bcbb17dee08e70d3c4fa7967bb8cebd0abc4d4e6afb568e0d48",
+      "bytes": 26478
+    },
+    "test_larch3_rs_local_parts_original.cpp": {
+      "sha256": "bc2461c80bb4b071418b779ff6da41b3aa8ecca5982dd467720268c7eeac5300",
+      "bytes": 28476
+    },
+    "registration.cmake": {
+      "sha256": "8013c12ca91908662ef222ad89abdd0f8fa8328be09d7723559af344cf280bbe",
+      "bytes": 2077
+    },
+    "README.md": {
+      "sha256": "d7d1f29d14e30871fa8b0897c4bea54952861045908eea9a53895a2f145dd910",
+      "bytes": 7182
+    },
+    "public-sdk-pins.json": {
+      "sha256": "04543d25e91415191fd0d50ba68e22bcdb1516b3ae377899502c86d3f8509a47",
+      "bytes": 2743
+    },
+    "closed-dependency-pins.json": {
+      "sha256": "a2547df9f35a4a42f38558b22c81ad959390545144b34c263de1bed42dcf1a85",
+      "bytes": 1189
+    }
+  },
+  "install": {
+    "app387_original/fixture.hpp": "tests/app387_original/fixture.hpp",
+    "test_rs_local_parts_original.cpp": "tests/test_rs_local_parts_original.cpp",
+    "test_larch3_rs_local_parts_original.cpp": "tests/test_larch3_rs_local_parts_original.cpp"
+  },
+  "build_targets": [
+    "app387_native_original",
+    "app387_workspace_original"
+  ],
+  "ctests": [
+    "App387Original_native",
+    "App387Original_native_fresh",
+    "App387Original_workspace",
+    "App387Original_workspace_fresh"
+  ],
+  "ctest_regex": "^App387Original_(native|native_fresh|workspace|workspace_fresh)$",
+  "ctest_count": 4,
+  "child_ownership": {
+    "/root/app241_tests/foundation_original": [
+      "test_larch3_rs_local_parts_original.cpp"
+    ]
+  },
+  "parent_ownership": [
+    "app387_original/fixture.hpp",
+    "test_rs_local_parts_original.cpp",
+    "registration.cmake",
+    "README.md",
+    "public-sdk-pins.json",
+    "closed-dependency-pins.json"
+  ],
+  "independent_math": {
+    "protected_whole_trees": 135,
+    "starting_total": 37,
+    "starting_ua": 6,
+    "finite_minimum_expected_total": 23,
+    "mask_hitting_set_candidates": 15,
+    "normal_reload_is_cold": true,
+    "measurement_claim": false
+  },
+  "closed_body_preservation": "All closed production and fixtures unchanged. Child pre-combined-J guard snapshot preserved outside this packet.",
+  "exposure": "Root public docs and approved SDK POD/declarations; contributors1..160 incidental private-class declarations129..160 displayed once, no bodies/CPP/raw and not used as oracle premise; no further private-class reads. Current workspace inline bodies OFF.",
+  "limitations": [
+    "Finite tiny declared pool, not full RS/global optimum/final-carrier plateau",
+    "Eight deterministic malloc-hook allocation positions sampled, not all failure positions",
+    "No undocumented exact outcome/error pair assumed",
+    "Fresh processes retain paid durable history, not process-local numeric cursors"
+  ],
+  "successor": {
+    "previous_freeze_sha256": "b9fbd58ae645595d3bd37563dd98d1fefa375b8cb2a415e84691106b89c00fed",
+    "previous_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/original-App387-b9fbd58-before-H123",
+    "root_authorization": "Narrow H1 optional paid/reached strict-witness, H2 meaningful existential perturbation, H3 supplied native basis/opaque closure generation; all other tests held",
+    "changed_body": "test_rs_local_parts_original.cpp",
+    "held_bodies": [
+      "app387_original/fixture.hpp",
+      "test_larch3_rs_local_parts_original.cpp",
+      "registration.cmake",
+      "closed-dependency-pins.json"
+    ]
+  }
+}
