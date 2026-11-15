@@ -289,6 +289,11 @@ if(BUILD_TESTING)
   file(GLOB campaign_tests CONFIGURE_DEPENDS "test/test_*.cpp" "tests/test_*.cpp")
   foreach(source IN LISTS campaign_tests)
     get_filename_component(name "${source}" NAME_WE)
+    # These argument-bearing Originals have explicit fixture-aware registration.
+    if(name STREQUAL "test_rs_local_retained_multi_original" OR
+       name STREQUAL "test_larch3_rs_local_retained_multi_original")
+      continue()
+    endif()
     if((name MATCHES "^test_larch3($|_)" OR name STREQUAL "test_fanout_response_io") AND NOT OGI_PHYLO_BUILD_LARCH3)
       continue()
     endif()
