@@ -1,5 +1,19 @@
 # ogi-phylo campaign results
 
+<!-- C355-App387-selected:begin -->
+## C355 / App387 selected — second and final substantial campaign
+
+The [shared scope](../ckit/CAMPAIGN-355.md) selects actual authored scalar-statement syntax and
+semantic grammarlets with checked MIR/native composition, shared checked binary
+splice planning in two production consumers, and contextual RS part optimization,
+diagnostic Split and measured enabling-cost repairs. This selection follows the
+[qualified first result](../ogi-phylo-results/campaign354-larch386.z43pi1fl/qualification.json);
+the [actual ledger](../ogi-phylo-results/two354-state.json) is1/2. Implementation,
+independent acquisition and the final accumulated affected checkpoint are pending.
+Full C/RS/parity/performance matching remain honest separate targets. No third
+campaign or push is authorized; Root coordinates all native admission.
+<!-- C355-App387-selected:end -->
+
 <!-- C354-App386-verified:begin -->
 ## C354 / App386 verified — first of two substantial campaigns
 
