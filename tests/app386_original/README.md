@@ -39,10 +39,17 @@ unfiltered `pair_at` ordinal contract under protection is assumed.
 
 Carrier-only owners use the named moderate `initialize_experiment` route.
 The already rich eight-tree builder uses the public explicit legacy/custom
-language initializer with default child-slot/eager storage and the same finite
-search caps/max_loci copied from the preset. Its W/P ceilings and paid floors
+language initializer with whole-locus/owned-local storage and its documented
+bounded legacy profile: acquisition3..100/retain2; loci1; starts10/sweeps3/
+perturbations0/keys128/donors16; nodes100000/moves39601/trials1000000;
+workers1/batch1; kernel WORK4e9/classes64/tile2. Modern preset search fields
+are not copied into this route. Its J ceiling remains1000000 since
+`min(199*199*10*3,1000000)=1000000`. W/P ceilings600e9 and paid floors17/23
 are unchanged. This synthetic rich owner is not a named moderate experiment;
 none of its donor structures are discarded to fit a carrier-only initializer.
+These caller rules are pinned by the public clarification
+`public-App386-legacy-custom-policy.md`, SHA256
+`77714af1dfe1be81eb8fefeb718519579ba134264c69ccffe1c219f0e465f0f4`.
 
 Six independently authored patterns have weights `[3,5,7,1,2,4]` and reference
 states `[A,A,A,A,T,C]`. All four states occur. Baseline is TOTAL37/UA6; the
