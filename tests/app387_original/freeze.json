@@ -11,8 +11,8 @@
       "bytes": 11824
     },
     "test_rs_local_parts_original.cpp": {
-      "sha256": "befbacf9b500eee4cdd12e4d173da13d6a96cfca417ee0e546bfbe102c1bace4",
-      "bytes": 26645
+      "sha256": "2401621775d311342b3e77f285bbbc5a522bfb73352df237feaa02b6ae6d2f98",
+      "bytes": 30857
     },
     "test_larch3_rs_local_parts_original.cpp": {
       "sha256": "bc2461c80bb4b071418b779ff6da41b3aa8ecca5982dd467720268c7eeac5300",
@@ -83,9 +83,9 @@
     "Fresh processes retain paid durable history, not process-local numeric cursors"
   ],
   "successor": {
-    "previous_freeze_sha256": "fcb59eeb433e67be6013d5e6b00b631c52aa789b857a7a62f31f7d28e92e7975",
-    "previous_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/original-App387-fcb59-before-cut-prefix-repair",
-    "root_authorization": "Only cut-prefix last.spr inference replaced by reached paid per-part cuts/quanta and exact checked aggregate sums; last remains observational. All original work/trial/language/whole controls held. Root actual runtime failure preserved before triage.",
+    "previous_freeze_sha256": "a9575f38857a5ff6a61ff4e29ca4fba7cd8b3dbb2468279ec8cf28b5171ef2b6",
+    "previous_preserved": "/home/ogi-agent/github/ogi-phylo-results/campaign355-larch387.6x4zqpf9/original-App387-a957-before-membership-diagnostic",
+    "root_authorization": "DIAGNOSTIC ONLY: public membership metrics, actual catalog member/role/parent, missing contexts, actual carrier/protected-X oriented keys and independent language-word keys immediately before unchanged rich assertion",
     "changed_body": "test_rs_local_parts_original.cpp",
     "held_bodies": [
       "app387_original/fixture.hpp",
@@ -95,6 +95,8 @@
       "public-sdk-pins.json",
       "closed-dependency-pins.json"
     ],
+    "acceptance_predicates_corpus_limits_unchanged": true,
+    "membership_bank_completeness_premise": "OPEN pending actual public observations; no automatic twelve/24 adjustment",
     "native_author_commands": 0
   }
 }
