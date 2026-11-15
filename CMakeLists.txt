@@ -2105,3 +2105,12 @@ endif()
 if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   include(tests/app387_original/registration.cmake)
 endif()
+
+# Independent App388 ordinary scoring and weighted selection Originals.
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/app388_original/native-registration.cmake)
+  include(tests/app388_weighted_original/registration.cmake)
+  foreach(_app388_original IN ITEMS app388_cohort_original app388_weighted_original)
+    target_compile_options(${_app388_original} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+  endforeach()
+endif()

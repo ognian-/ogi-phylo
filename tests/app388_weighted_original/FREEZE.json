@@ -1,0 +1,44 @@
+{
+  "component": "App388 independent weighted consumer Original",
+  "files": {
+    "test_weighted_original.cpp": {
+      "sha256": "a3f14717a96443b6d9ced47c179c09ca8804c6abd033b9cfda8878842b73ba93",
+      "bytes": 17093
+    },
+    "SPEC.md": {
+      "sha256": "17f4d9b034b0eabe046c25a7896671a9d2b213aa16350e3fa41fa9937c0c15ed",
+      "bytes": 4598
+    },
+    "PUBLIC-ALLOWLIST.md": {
+      "sha256": "1a183d8c6fbaac889d3f2cb854a444f68eec65e067ced3fa70e9db7b0899b722",
+      "bytes": 2526
+    },
+    "PUBLIC-PINS.txt": {
+      "sha256": "cacb37497e1a4896ceb6d528a385b9a5f26129581a4ac293b717647b2670081b",
+      "bytes": 2169
+    },
+    "registration.cmake": {
+      "sha256": "78175ef16996e915889dc6d7ddf645593edaca62a31d2e61242d9b8f63958b22",
+      "bytes": 505
+    }
+  },
+  "required_frozen_support": {
+    "fixture_path": "../app/fixture.hpp",
+    "fixture_sha256": "d93d20021e634a2fd0be4e1d38f8632efcf81619e2a6d3695bc2a555ae2315e4",
+    "support_freeze_sha256": "609121c1e70c40f248979f57d5472d197098ffb6b7c5066d61d0fbcd22611c30"
+  },
+  "install": {
+    "test_weighted_original.cpp": "tests/app388_weighted_original/test_weighted_original.cpp",
+    "required_support_fixture": "tests/app388_original/fixture.hpp"
+  },
+  "target": "app388_weighted_original",
+  "ctest": "App388Original_weighted",
+  "author_native_commands": 0,
+  "author_host_python_execution": 0,
+  "author_children": 0,
+  "selected_producer_body_private_index_raw_or_elf_acquisition": false,
+  "external_cmake_only": true,
+  "runtime_qualification_claim": false,
+  "root_clean_peer_before_install_commit_runtime": true,
+  "preservation": "Frozen coherent Original. Preserve these bodies unchanged; any reviewed successor must retain this exact version."
+}
