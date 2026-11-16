@@ -2,7 +2,8 @@
 """Measure one resident checkpoint; export/reload only a published owner.
 
 Host Python only. Process wall/CPU/RSS includes loading, MAIN initialization,
-final Fitch verification, export and reload, outside the soft native scan clock.
+verification and export. Reload is inline by default; --reload-mode separate
+runs a fresh read-only reload outside the primary child timing window.
 Every run requires a new results directory and preserves raw failure evidence.
 """
 import argparse
@@ -123,6 +124,22 @@ def validate_report(row, args):
         require(isinstance(row.get(key), int) and 0 <= row[key] <= U64, "invalid score/count " + key)
     require(row["ua_score"] <= row["score"] and row["baseline_ua_score"] <= row["baseline_score"], "UA exceeds total")
     require(not row.get("cancelled"), "native checkpoint cancelled")
+    if args.spr_optimizer == "productive":
+        require(row.get("productive") == 1 and row.get("optimizer_stop") in range(1, 7),
+                "productive optimizer lacks a normal bounded stop")
+        plateau = row["optimizer_stop"] == 1
+        require(row.get("optimizer_completed") == int(plateau) and row.get("converged") == int(plateau),
+                "productive completion is not a full no-gain pass")
+        require(row["published"] and row["score_known"] and row["verified"], "productive owner lacks verification")
+        require(row["score"] <= row["baseline_score"], "productive owner worsened TOTAL")
+        gained = row["score"] < row["baseline_score"]
+        require(bool(row["improved"]) == gained and bool(row["committed_moves"]) == gained,
+                "productive acceptance/score disagreement")
+        for key, expected in (("assigned_score", row["score"]), ("verified_score", row["score"]),
+                              ("assigned_ua_score", row["ua_score"]), ("verified_ua_score", row["ua_score"])):
+            require(row.get(key) == expected, "productive score disagreement: " + key)
+        require(isinstance(row.get("output_mutation_records"), int), "productive output record count missing")
+        return
     require(not (row.get("converged") and (row.get("prefix_no_improvement") or row["budget_exhausted"])), "inconsistent stop reasons")
     require(any(row.get(key) for key in ("converged", "prefix_no_improvement", "commit_limit_reached", "budget_exhausted")), "missing stop reason")
     if row["published"]:
@@ -152,6 +169,12 @@ def arguments(argv=None):
     parser.add_argument("--rows", type=unsigned, default=16)
     parser.add_argument("--radius", type=positive, default=2)
     parser.add_argument("--pair-cap", type=positive, default=20191614)
+    parser.add_argument("--reload-mode", choices=("inline", "separate"), default="inline")
+    parser.add_argument("--spr-optimizer", choices=("prefix", "productive"), default=None)
+    parser.add_argument("--spr-optimizer-baseline", choices=("events", "tiled"), default=None)
+    parser.add_argument("--spr-optimizer-neighborhood", choices=("changed", "full"), default=None)
+    for flag in ("spr-optimizer-passes", "spr-source-batch", "spr-source-visits", "spr-pairs", "spr-publication-work"):
+        parser.add_argument("--" + flag, type=positive, default=None)
     parser.add_argument("--spr-source-removal", choices=("on", "off"), default=None)
     parser.add_argument("--spr-sparse-build", choices=("direct", "dense"), default=None)
     parser.add_argument("--spr-numeric-source", choices=("on", "off"), default=None)
@@ -178,11 +201,16 @@ def arguments(argv=None):
         parser.error("publication bytes and count must be supplied together")
     if args.spr_publication_bytes == U64 or args.spr_publication_count == U64:
         parser.error("publication bytes/count must be finite native values below UINT64_MAX")
-    for flag in ("spr_numeric_records", "spr_numeric_bytes", "spr_numeric_work"):
+    for flag in ("spr_numeric_records", "spr_numeric_bytes", "spr_numeric_work", "spr_optimizer_passes",
+                 "spr_source_batch", "spr_source_visits", "spr_pairs", "spr_publication_work"):
         if getattr(args, flag) == U64:
             parser.error("numeric source limits must be finite values below UINT64_MAX")
     if args.spr_numeric_source == "on" and args.spr_source_removal == "off":
         parser.error("numeric source reuse requires structural source removal")
+    if args.spr_optimizer == "productive" and (args.spr_numeric_source != "on" or
+            args.spr_source_removal == "off" or
+            (args.spr_sparse_build == "dense" and args.spr_optimizer_baseline != "tiled")):
+        parser.error("productive optimization needs numeric-source on and compatible source/baseline controls")
     if args.timeout_seconds is None:
         args.timeout_seconds = args.budget_ms / 1000 + 600
     if not math.isfinite(args.timeout_seconds) or args.timeout_seconds <= 0:
@@ -251,7 +279,9 @@ def measure(args, defaults):
         if flag != "address-space-bytes":
             argv.extend(("--" + flag, str(value)))
     for flag in ("spr-source-removal", "spr-sparse-build", "spr-numeric-source",
-                 "spr-numeric-records", "spr-numeric-bytes", "spr-numeric-work"):
+                 "spr-numeric-records", "spr-numeric-bytes", "spr-numeric-work", "spr-optimizer",
+                 "spr-optimizer-baseline", "spr-optimizer-neighborhood", "spr-optimizer-passes",
+                 "spr-source-batch", "spr-source-visits", "spr-pairs", "spr-publication-work"):
         value = getattr(args, flag.replace("-", "_"))
         if value is not None:
             argv.extend(("--" + flag, str(value)))
@@ -271,9 +301,15 @@ def measure(args, defaults):
                   "spr_source_removal": args.spr_source_removal, "spr_sparse_build": args.spr_sparse_build,
                   "spr_numeric_source": args.spr_numeric_source, "spr_numeric_records": args.spr_numeric_records,
                   "spr_numeric_bytes": args.spr_numeric_bytes, "spr_numeric_work": args.spr_numeric_work,
+                  "spr_optimizer": args.spr_optimizer, "spr_optimizer_baseline": args.spr_optimizer_baseline,
+                  "spr_optimizer_neighborhood": args.spr_optimizer_neighborhood,
+                  "spr_optimizer_passes": args.spr_optimizer_passes, "spr_source_batch": args.spr_source_batch,
+                  "spr_source_visits": args.spr_source_visits, "spr_pairs": args.spr_pairs,
+                  "spr_publication_work": args.spr_publication_work, "reload_mode": args.reload_mode,
                   "cpus": sorted(args.cpu_set if args.cpu_set is not None else os.sched_getaffinity(0)),
                   "resource_plan": plan},
-              "report": None, "published": False, "stats": {}, "artifact": None,
+              "report": None, "published": False, "stats": {}, "artifact": None, "reload": None,
+              "primary_timing_scope": "load-optimize-save-exit" if args.reload_mode == "separate" else "load-optimize-save-reload-exit",
               "publication_capture": {"prefix": str(publication_prefix) if publication_prefix is not None else None,
                   "writer_bytes_limit": args.spr_publication_bytes, "count_limit": args.spr_publication_count,
                   "scope": "owned_checkpoint_not_private_move",
@@ -285,6 +321,51 @@ def measure(args, defaults):
         resource.setrlimit(resource.RLIMIT_AS, (args.address_space_bytes, args.address_space_bytes))
         if args.cpu_set is not None:
             os.sched_setaffinity(0, args.cpu_set)
+
+    def fresh_reload():
+        script = root / "reload.l3"
+        script.write_text(f"load(reloaded,{owned_text});\nstats(reloaded);\nquit;\n", encoding="utf-8")
+        reload_argv = list(argv)
+        reload_argv[reload_argv.index("--script") + 1] = str(script)
+        reload_argv.remove("--stay")
+        info = {"argv": reload_argv, "scope": "fresh-read-only-outside-primary-timer", "stats": None}
+        result["reload"] = info
+        (root / "reload-argv.json").write_text(json.dumps(reload_argv, indent=2) + "\n")
+        reloaded, reload_usage, ended = None, None, None
+        began = time.monotonic()
+        try:
+            with (root / "reload-stdout.log").open("xb") as out, (root / "reload-stderr.log").open("xb") as err:
+                reloaded = subprocess.Popen(reload_argv, stdin=subprocess.DEVNULL, stdout=out,
+                                            stderr=err, preexec_fn=child_setup)
+                result["native_processes"] += 1
+                reload_usage = wait_child(reloaded, began + args.timeout_seconds)
+                ended = time.monotonic()
+        finally:
+            if reloaded is not None and reloaded.returncode is None:
+                try:
+                    reloaded.kill()
+                except ProcessLookupError:
+                    pass
+                _, status, reload_usage = os.wait4(reloaded.pid, 0)
+                reloaded.returncode = os.waitstatus_to_exitcode(status)
+                ended = time.monotonic()
+            info["wall_seconds"] = (ended if ended is not None else time.monotonic()) - began
+            info["exit_code"] = reloaded.returncode if reloaded is not None else None
+            info["user_seconds"] = reload_usage.ru_utime if reload_usage is not None else None
+            info["system_seconds"] = reload_usage.ru_stime if reload_usage is not None else None
+            info["peak_rss_kib"] = ((int(reload_usage.ru_maxrss / 1024) if sys.platform == "darwin" else reload_usage.ru_maxrss)
+                                    if reload_usage is not None else None)
+        require(info["exit_code"] == 0, "fresh reload exit code " + str(info["exit_code"]))
+        require((root / "reload-stdout.log").stat().st_size <= MIB, "fresh reload output exceeds 1 MiB")
+        diagnostics = (root / "reload-stderr.log").read_text(encoding="utf-8", errors="replace")
+        require(not diagnostics, "fresh reload diagnostics: " + diagnostics[:4096])
+        for line in (root / "reload-stdout.log").read_text(encoding="utf-8").splitlines():
+            if line.startswith("stats reloaded "):
+                require(info["stats"] is None, "duplicate fresh reload stats")
+                info["stats"] = record(line)
+        require(info["stats"] is not None, "fresh reload stats missing")
+        require("reloaded" not in result["stats"], "unexpected inline reload stats")
+        result["stats"]["reloaded"] = info["stats"]
 
     process, usage, process_finished = None, None, None
     started = time.monotonic()
@@ -326,8 +407,10 @@ def measure(args, defaults):
                 else:
                     require(not any(publication_prefix.parent.iterdir()), "no-owner run created publication files")
             if result["published"]:
-                suffix = (f"drop(source);\nsave(checkpoint,{owned_text});\nstats(checkpoint);\n"
-                          f"load(reloaded,{owned_text});\nstats(reloaded);\nquit;\n")
+                suffix = f"drop(source);\nsave(checkpoint,{owned_text});\nstats(checkpoint);\n"
+                if args.reload_mode == "inline":
+                    suffix += f"load(reloaded,{owned_text});\nstats(reloaded);\n"
+                suffix += "quit;\n"
             else:
                 suffix = "quit;\n"
             (root / "continuation.l3").write_text(suffix, encoding="utf-8")
@@ -376,15 +459,21 @@ def measure(args, defaults):
         require(result["report"] is not None, "checkpoint report missing")
         if result["published"]:
             require(result["source_dropped_before_save"], "SOURCE was not retired before export")
+            require(owned.is_file() and owned.stat().st_size > 0, "owned PB missing or empty")
+            result["artifact"] = {"path": str(owned), "bytes": owned.stat().st_size, "sha256": digest(owned)}
+            if args.reload_mode == "separate":
+                require(set(result["stats"]) == {"checkpoint"}, "primary child unexpectedly reloaded output")
+                fresh_reload()
+                require(digest(owned) == result["artifact"]["sha256"], "owned PB changed during fresh reload")
             require(set(result["stats"]) == {"checkpoint", "reloaded"}, "owned/reloaded stats missing")
             first, second = result["stats"]["checkpoint"], result["stats"]["reloaded"]
             for key in ("nodes", "edges", "mutations"):
                 require(first.get(key) == second.get(key), "reload stats disagree: " + key)
             require(first.get("kind") == 3 and second.get("kind") == 0, "unexpected graph owner role")
-            require(first.get("mutations") == result["report"]["score"], "PB record count disagrees with verified score")
+            expected_records = (result["report"]["output_mutation_records"] if args.spr_optimizer == "productive"
+                                else result["report"]["score"])
+            require(first.get("mutations") == expected_records, "PB record count disagrees with assigned records")
             require(isinstance(first.get("nodes"), int) and first.get("edges", -2) + 1 == first["nodes"], "export is not TREE-shaped")
-            require(owned.is_file() and owned.stat().st_size > 0, "owned PB missing or empty")
-            result["artifact"] = {"path": str(owned), "bytes": owned.stat().st_size, "sha256": digest(owned)}
         else:
             require(not owned.exists() and not result["stats"] and not result["source_dropped_before_save"], "no-owner run created an artifact")
         result["pass"] = True
