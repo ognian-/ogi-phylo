@@ -160,10 +160,13 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   for(size_t i=0;i<job.lane_count;++i)if(!index.bind_lane(main,*job.lanes[i].memory,queries[i],err))return failure();
   if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return failure();
   buffer<uint64_t> sources{controller,true},changed_path{controller,true},tail_sources{controller,true};
-  buffer<uint64_t> zero_children{controller,true};
+  buffer<uint64_t> zero_children{controller,true},interleaved_sources{controller,true};
   buffer<candidate> candidates{controller,true};buffer<uint8_t> active{controller,true},next{controller,true};
   buffer<ancestor_mark> ancestors{controller,true};buffer<uint64_t> visited{controller,true};buffer<visit> queue{controller,true};
   uint64_t generation{},visit_generation{};bool full=true,finished{};
+  // Only committed SPR edits change MAIN outside normalize(). Its finite
+  // accepted-move ordinal is an exact version token, independent of scores/IDs.
+  uint64_t normalized_version{spr_no_id};
   const auto boundary=[&](bool traversal=true) noexcept {
     if(stop.stop_requested()){fail(err,errc::unsupported,report.accepted_moves,"productive SPR cancelled at a joined boundary");return true;}
     if(report.accepted_moves==options.max_commits){report.stop=radius_spr_optimizer_stop::commit_limit;return true;}
@@ -266,6 +269,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     changed=false;
     if(!options.normalize_zero_edges)return true;
     if(boundary()){if(stop.stop_requested())return false;finished=true;return true;}
+    if(normalized_version==report.accepted_moves)return true;
     normalization_observation paid{report,controller,*job.lanes[0].memory};
     ++report.normalization_attempts;
     const auto preserved_score=report.score,preserved_ua=report.ua_score;
@@ -294,7 +298,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     if(!add(report.normalization_planned_edges,zero_children.size(),err))return false;
     if(zero_children.empty()){
       report.normalization_after_score=preserved_score;report.normalization_after_ua=preserved_ua;
-      ++report.normalization_completed;return true;
+      ++report.normalization_completed;normalized_version=report.accepted_moves;return true;
     }
     for(size_t i=0;i<job.lane_count;++i)queries[i].retire_binding();
     coordinator.retire_binding();index.release();report.score_known=false;
@@ -326,7 +330,8 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     for(size_t i=0;i<job.lane_count;++i)if(!index.bind_lane(main,*job.lanes[i].memory,queries[i],err))return false;
     if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return false;
     report.score_known=true;report.normalization_after_score=preserved_score;report.normalization_after_ua=preserved_ua;
-    ++report.normalization_reprepares;++report.normalization_completed;changed=true;return true;
+    ++report.normalization_reprepares;++report.normalization_completed;
+    normalized_version=report.accepted_moves;changed=true;return true;
   };
   bool initially_normalized{};
   if(!normalize(0,initially_normalized))return failure();
@@ -356,6 +361,26 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         if(!used){begin=end;continue;}
         const auto count=used<job.lane_count?size_t(used):job.lane_count;
         source_job jobs[64]{};uint64_t offset{},remaining_pairs=options.max_pairs-report.pairs_considered;
+        // Transpose only a fully admitted cohort. Each source visits disjoint
+        // lateral subtrees plus distinct ancestors, hence at most liveNodes
+        // destinations. Also prove each unchanged lane quota covers its width:
+        // the whole-cohort bound alone is insufficient for a remainder lane.
+        uint64_t cohort_pairs{};const auto live_nodes=main.live_node_count();
+        bool interleave=count>1&&checked_mul(used,live_nodes,cohort_pairs)&&cohort_pairs<=remaining_pairs;
+        for(size_t i=0;i<count&&interleave;++i){
+          const auto width=used/count+uint64_t(i<used%count);
+          const auto quota=remaining_pairs/count+uint64_t(i<remaining_pairs%count);uint64_t lane_pairs{};
+          interleave=checked_mul(width,live_nodes,lane_pairs)&&lane_pairs<=quota;
+        }
+        if(interleave){
+          uint64_t copied{};if(!checked_mul(used,sizeof(uint64_t),copied))
+            return fail(err,errc::overflow,used,"productive SPR source transpose bytes overflow");
+          interleaved_sources.clear();if(!interleaved_sources.reserve(size_t(used),err))return false;
+          for(size_t lane=0;lane<count;++lane)for(uint64_t at=lane;at<used;at+=count)
+            if(!put(interleaved_sources,pass_sources[size_t(begin+at)],controller,err))return false;
+          for(uint64_t at=0;at<used;++at)pass_sources[size_t(begin+at)]=interleaved_sources[size_t(at)];
+          controller.note_copy(copied);
+        }
         for(size_t i=0;i<count;++i){auto& task=jobs[i];const auto width=used/count+uint64_t(i<used%count);
           task.working=&main;task.index=&index;task.query=&queries[i];task.sources=pass_sources.data();task.candidates=candidates.data();
           task.begin=begin+offset;task.end=task.begin+width;offset+=width;task.radius=options.radius;
