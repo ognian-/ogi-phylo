@@ -986,6 +986,9 @@ bool scan_index::evaluate(const working_tree& tree,const spr_result& move,const 
   } accounting{*this,observed,include_cache,storage,scratch,scratch.allocation_count(),peak_payload};
   if (nodes==__SIZE_MAX__) return fail(err,errc::overflow,0,"scan Fitch dirty node range overflows");
   const auto limit=nodes+1;
+  // Row-keyed scratch follows the index's already admitted fixed growth plan,
+  // plus the existing virtual graft row. Stable node IDs use dense_ instead.
+  const auto planned_rows=costs_.capacity()>limit?costs_.capacity():limit;
   const auto growth=[&](auto& entries,size_t count,bool resizing) noexcept {
     const auto previous=entries.capacity();
     const bool okay=resizing?entries.resize(count,err):entries.reserve(count,err);
@@ -996,7 +999,8 @@ bool scan_index::evaluate(const working_tree& tree,const spr_result& move,const 
     return okay;
   };
   const auto initialize=[&](auto& entries) noexcept {
-    const auto before=entries.size();if(!growth(entries,limit,true))return false;
+    const auto before=entries.size();
+    if(!growth(entries,planned_rows,false)||!growth(entries,limit,true))return false;
     if(entries.size()>before)observed.scratch_initialized_entries=payload_bound(observed.scratch_initialized_entries,entries.size()-before,1);
     return true;
   };
@@ -1169,9 +1173,15 @@ bool scan_index::evaluate(const working_tree& tree,const spr_result& move,const 
   if (queue.size()!=dirty || tree.root()!=order_[0] || !marked[0] || old_cost>score_)
     return fail(err,errc::invalid_graph,0,"scan Fitch dirty topology or baseline costs disagree");
   if (!increase(observed.affected_nodes,dirty,err)) return false;
-  if(algorithm.trial_scoring==fitch_trial_scoring::sparse)
+  if(algorithm.trial_scoring==fitch_trial_scoring::sparse){
+    // Keep these lazy: source-search lanes never need pending-trial DP maps.
+    // Account old/new allocation overlap here, before evaluate_sparse resizes
+    // only the logical live prefix through the virtual graft row.
+    if(!growth(storage.sparse_state,planned_rows,false)||!growth(storage.sparse_heads,planned_rows,false)||
+       !growth(storage.sparse_values,planned_rows,false)||(promotion&&!growth(row_costs,planned_rows,false)))return false;
     return evaluate_sparse(tree,move,scratch,observed,out_score,out_ua,err,promotion,promotion_metrics,storage,
       expected_score,expected_ua,cancellation,prepared_sparse?cohort:nullptr,algorithm.numeric_source_removal);
+  }
   const uint64_t width=algorithm.tile_sites<sites?algorithm.tile_sites:sites; uint64_t cell_count{},support_count{};
   if (!checked_mul(dirty,width,cell_count) || cell_count>__SIZE_MAX__ ||
       !checked_mul(width,4,support_count) || support_count>__SIZE_MAX__)

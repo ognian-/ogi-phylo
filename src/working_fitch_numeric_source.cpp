@@ -117,8 +117,12 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
   if(!take()||!add(observed.numeric_source_builds,1,err))return false;
   if(allowance.generation==__UINT64_MAX__)return fail(err,errc::overflow,0,"numeric source generation exhausted");
   out.numeric_generation=++allowance.generation;
+  // The index admitted this fixed row-growth plan at preparation. Reserve it
+  // once per lane; initialize only rows that have actually become live.
+  const auto planned_rows=costs_.capacity();
+  if(planned_rows<order_.size())return fail(err,errc::invalid_graph,0,"numeric source row plan is smaller than its baseline");
   const auto before=out.numeric_map.size();
-  if(before<order_.size()&&(!reserve(out.numeric_map,order_.size())||!take(order_.size()-before)||
+  if(before<order_.size()&&(!reserve(out.numeric_map,planned_rows)||!take(order_.size()-before)||
      !out.numeric_map.resize(order_.size(),err)||!add(observed.numeric_source_map_initializations,order_.size()-before,err)))return false;
   uint64_t source_row{},bridge_row{};
   if(out.src>=dense_.size()||!dense_[size_t(out.src)]||out.ancestors.empty())
