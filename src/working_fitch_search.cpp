@@ -273,28 +273,45 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   // parent retirement and the residual fixed-UA closure. Every graft adds0/1
   // per coordinate; an equal lower bound cannot strictly improve TOTAL.
   if(cohort.numeric_total>=limits.strict_upper){out.source_pruned=out.completed=true;return true;}
-  if(index_->leaf_allele_counts_ready_&&tree.node_at(src).kind==node_kind::leaf){
+  if(index_->leaf_allele_counts_ready_){
     uint64_t extent{};
     if(!cohort.numeric_priority_ready||!checked_mul(index_->sites_.size(),4,extent)||
-        extent!=index_->leaf_allele_counts_.size())
-      return fail(err,errc::invalid_graph,src,"private-leaf source bound has no complete current counts");
+        extent!=index_->leaf_allele_counts_.size()||extent!=index_->allele_hulls_.size()||
+        index_->leaf_cores_.size()!=index_->dense_.size())
+      return fail(err,errc::invalid_graph,src,"private-clade source bound has no complete current metadata");
+    const auto core=index_->leaf_cores_[size_t(src)];
+    const bool has_core=core.first<core.last&&core.last<=index_->physical_leaves_;
+    const bool leaf=tree.node_at(src).kind==node_kind::leaf;
     const auto row=index_->dense_[size_t(src)]-1;auto lower=cohort.numeric_total;
-    for(const auto site:cohort.numeric_savings){
+    if(leaf||has_core)for(const auto site:cohort.numeric_savings){
       if(stopped())return false;
       if(site>=index_->sites_.size())return fail(err,errc::invalid_graph,site,"private-leaf priority coordinate is absent");
       if(!add(observed.sparse_support_lookups,1,err))return false;
       const auto source_mask=index_->sparse_.value(size_t(row),site).mask;
+      if(!source_mask||source_mask>15)continue;
       unsigned allele{};while(allele<4&&source_mask!=uint8_t(1U<<allele))++allele;
-      if(allele==4)continue;
-      const auto count=index_->leaf_allele_counts_[size_t(site)*4+allele];
-      if(!count)return fail(err,errc::invalid_graph,site,"private-leaf counts omit the actual source allele");
-      if(count!=1)continue;
+      bool confined{};
+      if(leaf&&allele<4){
+        const auto count=index_->leaf_allele_counts_[size_t(site)*4+allele];
+        if(!count)return fail(err,errc::invalid_graph,site,"private-leaf counts omit the actual source allele");
+        confined=count==1; // Keep the previous exact leaf/reference shortcut.
+      }
+      if(!confined&&!leaf&&has_core){
+        confined=true;
+        for(unsigned state=0;state<4;++state)if(source_mask&(1U<<state)){
+          const auto at=size_t(site)*4+state;const auto hull=index_->allele_hulls_[at];
+          if(!index_->leaf_allele_counts_[at]||hull.first>=hull.last||
+              hull.first<core.first||hull.last>core.last){confined=false;break;}
+        }
+      }
+      if(!confined)continue;
       if(!add(observed.sparse_support_lookups,1,err))return false;
       const auto fixed_ua=index_->sparse_.value(0,site).mask;
       if(!fixed_ua||fixed_ua>15)return fail(err,errc::invalid_graph,site,"private-leaf source bound has no actual UA mask");
       if(fixed_ua&source_mask)continue;
-      // This state occurs in no residual observation or fixed UA. Reattaching
-      // it anywhere costs one, independently at each distinct saving site.
+      // Every source-optimum state occurs only inside this guaranteed leaf
+      // subset of src (or the exact single leaf), and is absent from fixed UA.
+      // Every reattachment must restore one change at this distinct site.
       if(!add(lower,1,err))return false;
       if(lower>=limits.strict_upper){
         if(stopped())return false;

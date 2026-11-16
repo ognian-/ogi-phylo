@@ -447,6 +447,7 @@ void scan_index::release() noexcept {
   sites_=buffer<int32_t>{memory_,true}; masks_=buffer<uint8_t>{memory_,true};
   support_rows_=buffer<uint64_t>{memory_,true};support_cache_=buffer<uint64_t>{memory_,true};
   leaf_allele_counts_=buffer<uint64_t>{memory_,true};leaf_allele_counts_ready_=false;
+  leaf_cores_=buffer<leaf_interval>{memory_,true};allele_hulls_=buffer<leaf_interval>{memory_,true};physical_leaves_=0;
   sparse_.reset();
   sparse_payload_=sparse_records_=0;
 }
@@ -461,6 +462,8 @@ uint64_t scan_index::retained_payload_bytes() const noexcept {
   const uint64_t counts[]{dense_.capacity(),order_.capacity(),parents_.capacity(),costs_.capacity(),
     support_rows_.capacity(),support_cache_.capacity(),leaf_allele_counts_.capacity()};
   for (const auto count:counts) bytes=payload_bound(bytes,count,sizeof(uint64_t));
+  bytes=payload_bound(bytes,leaf_cores_.capacity(),sizeof(leaf_interval));
+  bytes=payload_bound(bytes,allele_hulls_.capacity(),sizeof(leaf_interval));
   bytes=payload_bound(bytes,sparse_payload_,1);
   return bytes;
 }
@@ -519,6 +522,8 @@ void scan_index::observe_preparation(working_fitch_index_metrics& out) const noe
     out.sparse_records=payload_bound(out.sparse_records,sparse_.row_at(row)->cells.size(),1);
   out.workspace_bytes=payload_bound(out.workspace_bytes,out.sparse_bytes,1);
   out.workspace_bytes=payload_bound(out.workspace_bytes,leaf_allele_counts_.capacity(),sizeof(uint64_t));
+  out.workspace_bytes=payload_bound(out.workspace_bytes,leaf_cores_.capacity(),sizeof(leaf_interval));
+  out.workspace_bytes=payload_bound(out.workspace_bytes,allele_hulls_.capacity(),sizeof(leaf_interval));
   if(previous_workspace>out.workspace_bytes)out.workspace_bytes=previous_workspace;
 }
 void scan_index::refresh_sparse_metrics() noexcept {
@@ -529,7 +534,7 @@ void scan_index::refresh_sparse_metrics() noexcept {
 bool scan_index::initialize_leaf_allele_counts(const working_tree& tree,error& err,ogi::stop_token stop) noexcept {
   leaf_allele_counts_ready_=false;
   if(!sparse_.initialized()||sparse_.site_count()!=sites_.size()||order_.size()>sparse_.row_capacity()||
-      !leaf_allele_counts_.empty())
+      tree.node_slots()!=dense_.size()||!leaf_allele_counts_.empty()||!leaf_cores_.empty()||!allele_hulls_.empty())
     return fail(err,errc::invalid_graph,0,"private-leaf counts need the completed fresh sparse baseline");
   const auto stopped=[&](uint64_t at) noexcept {
     return !stop.stop_requested()||fail(err,errc::unsupported,at,"private-leaf count preparation cancelled");
@@ -538,28 +543,37 @@ bool scan_index::initialize_leaf_allele_counts(const working_tree& tree,error& e
     unsigned result{};while(result<4&&mask!=uint8_t(1U<<result))++result;return result;
   };
   uint64_t leaves{},extent{};
+  if(dense_.capacity()>__SIZE_MAX__/sizeof(leaf_interval))
+    return fail(err,errc::overflow,0,"private-clade core plan overflows");
+  if(!leaf_cores_.reserve(dense_.capacity(),err)||!leaf_cores_.resize(dense_.size(),err))return false;
   for(size_t row=0;row<order_.size();++row){
     if(!stopped(row))return false;
+    const auto id=order_[row];
+    if(id>=leaf_cores_.size()||dense_[size_t(id)]!=row+1)
+      return fail(err,errc::invalid_graph,id,"private-clade core row identity differs");
     const auto* value=sparse_.row_at(row);const auto& node=tree.node_at(order_[row]);
     if(!value||value->leaf!=(node.kind==node_kind::leaf)||(value->leaf&&value->degree))
       return fail(err,errc::invalid_graph,row,"private-leaf row kind or degree differs");
+    leaf_cores_[size_t(id)]={spr_no_id,spr_no_id};memory_.note_copy(sizeof(leaf_interval));
     if(value->leaf&&!checked_add(leaves,1,leaves))return fail(err,errc::overflow,row,"private-leaf count overflows");
   }
-  if(!checked_mul(sites_.size(),4,extent)||extent>__SIZE_MAX__/sizeof(uint64_t))
+  if(!checked_mul(sites_.size(),4,extent)||extent>__SIZE_MAX__/sizeof(uint64_t)||
+      extent>__SIZE_MAX__/sizeof(leaf_interval))
     return fail(err,errc::overflow,0,"private-leaf count extent overflows");
-  if(!leaf_allele_counts_.resize(size_t(extent),err))return false;
+  if(!leaf_allele_counts_.resize(size_t(extent),err)||!allele_hulls_.resize(size_t(extent),err))return false;
   for(size_t site=0;site<sites_.size();++site){
     if(!stopped(site))return false;
     const auto reference=base(sparse_.reference(site));
     if(reference==4)return fail(err,errc::invalid_graph,site,"private-leaf reference is not concrete");
     leaf_allele_counts_[site*4+reference]=leaves;memory_.note_copy(sizeof(uint64_t));
+    // A deliberately broad reference hull avoids complement/posting storage.
+    allele_hulls_[site*4+reference]={0,leaves};memory_.note_copy(sizeof(leaf_interval));
   }
   // The event baseline already consumed each actual leaf genome through its
   // checked EOF/count gate. Its sparse leaf cells are the complete nondefault
   // stream, so reference complements require no dense leaf-by-site scan.
-  for(size_t row=0;row<order_.size();++row){
-    if(!stopped(row))return false;
-    const auto* value=sparse_.row_at(row);if(!value->leaf)continue;
+  const auto capture_leaf=[&](size_t row,uint64_t rank) noexcept {
+    const auto* value=sparse_.row_at(row);
     if(value->cells.size()>tree.node_at(order_[row]).genome.count)
       return fail(err,errc::invalid_graph,row,"private-leaf sparse events exceed their checked genome stream");
     uint64_t previous=spr_no_id;
@@ -576,9 +590,59 @@ bool scan_index::initialize_leaf_allele_counts(const working_tree& tree,error& e
       auto& next=leaf_allele_counts_[size_t(cell.site)*4+allele];
       if(!old)return fail(err,errc::invalid_graph,cell.site,"private-leaf reference complement underflows");
       uint64_t added{};if(!checked_add(next,1,added))return fail(err,errc::overflow,cell.site,"private-leaf allele count overflows");
+      auto& hull=allele_hulls_[size_t(cell.site)*4+allele];
+      if(!next){hull={rank,rank+1};memory_.note_copy(sizeof(leaf_interval));}
+      else{hull.last=rank+1;memory_.note_copy(sizeof(uint64_t));}
       --old;next=added;memory_.note_copy(2*sizeof(uint64_t));
     }
+    return true;
+  };
+  // ORDER is only parent-before-child and need not be DFS. Walk actual current
+  // adjacency to assign immutable leaf ranks and exact subtree intervals.
+  const auto child=[&](uint64_t edge,uint64_t parent,uint64_t& id) noexcept {
+    if(edge>=tree.edge_slots())return fail(err,errc::invalid_graph,edge,"private-clade DFS edge is absent");
+    const auto& link=tree.edge_at(edge);
+    if(!link.active||link.parent!=parent||link.child>=dense_.size()||!dense_[size_t(link.child)])
+      return fail(err,errc::invalid_graph,edge,"private-clade DFS edge identity differs");
+    if(!tree.node_at(link.child).active||tree.node_at(link.child).parent_edge!=edge)
+      return fail(err,errc::invalid_graph,edge,"private-clade DFS child association differs");
+    id=link.child;return true;
+  };
+  auto current=tree.root();uint64_t rank{},entered{},finished{};bool entering=true;
+  for(;;){
+    if(!stopped(current))return false;
+    if(current>=dense_.size()||!dense_[size_t(current)])
+      return fail(err,errc::invalid_graph,current,"private-clade DFS node is absent");
+    auto& core=leaf_cores_[size_t(current)];const auto& node=tree.node_at(current);
+    if(entering){
+      if(!node.active||core.first!=spr_no_id||entered>=order_.size())
+        return fail(err,errc::invalid_graph,current,"private-clade DFS revisits a node");
+      ++entered;core={rank,spr_no_id};memory_.note_copy(sizeof(leaf_interval));
+      if(node.kind==node_kind::leaf){
+        if(rank>=leaves)return fail(err,errc::invalid_graph,current,"private-clade DFS has excess leaves");
+        if(!capture_leaf(size_t(dense_[size_t(current)]-1),rank))return false;
+        ++rank;
+      }else if(node.first_child!=spr_no_id){
+        if(!child(node.first_child,current,current))return false;
+        entering=true;continue;
+      }
+    }
+    if(core.last!=spr_no_id||finished>=order_.size())
+      return fail(err,errc::invalid_graph,current,"private-clade DFS completion repeats");
+    ++finished;core.last=rank;memory_.note_copy(sizeof(uint64_t));
+    if(current==tree.root())break;
+    const auto incoming=node.parent_edge;
+    if(incoming>=tree.edge_slots())return fail(err,errc::invalid_graph,current,"private-clade DFS parent edge is absent");
+    const auto& link=tree.edge_at(incoming);
+    if(!link.active||link.child!=current||link.parent>=dense_.size()||!dense_[size_t(link.parent)])
+      return fail(err,errc::invalid_graph,current,"private-clade DFS parent identity differs");
+    if(link.next!=spr_no_id){
+      if(!child(link.next,link.parent,current))return false;
+      entering=true;
+    }else{current=link.parent;entering=false;}
   }
+  if(rank!=leaves||entered!=order_.size()||finished!=order_.size())
+    return fail(err,errc::invalid_graph,rank,"private-clade DFS does not cover the physical leaves/tree");
   for(size_t site=0;site<sites_.size();++site){
     if(!stopped(site))return false;
     uint64_t sum{};for(unsigned allele=0;allele<4;++allele)
@@ -587,7 +651,56 @@ bool scan_index::initialize_leaf_allele_counts(const working_tree& tree,error& e
     if(sum!=leaves)return fail(err,errc::invalid_graph,site,"private-leaf allele counts do not cover every physical leaf");
   }
   if(!stopped(order_.size()))return false;
-  leaf_allele_counts_ready_=true;return true;
+  physical_leaves_=leaves;leaf_allele_counts_ready_=true;return true;
+}
+bool scan_index::invalidate_leaf_cores(const working_tree& tree,const spr_result& move,error& err,ogi::stop_token stop) noexcept {
+  if(!leaf_allele_counts_ready_)return true;
+  const auto stopped=[&](uint64_t at) noexcept {
+    if(!stop.stop_requested())return false;
+    fail(err,errc::unsupported,at,"private-clade core invalidation cancelled");return true;
+  };
+  if(stopped(move.new_parent))return false;
+  if(leaf_cores_.size()!=dense_.size()||tree.node_slots()<leaf_cores_.size())
+    return fail(err,errc::invalid_graph,0,"private-clade core basis differs before promotion");
+  if(tree.node_slots()>leaf_cores_.capacity())
+    return fail(err,errc::resource_limit,move.new_parent,"private-clade cores exceed the admitted slot plan");
+  if(!leaf_cores_.resize(size_t(tree.node_slots()),err))return false; // Planned new slots only.
+  const auto clear=[&](uint64_t id) noexcept {
+    if(id>=leaf_cores_.size()||tree.node_at(id).kind==node_kind::leaf)
+      return fail(err,errc::invalid_graph,id,"private-clade invalidation reached a leaf/absent slot");
+    auto& core=leaf_cores_[size_t(id)];
+    if(core.first!=core.last){core={};memory_.note_copy(sizeof(leaf_interval));}
+    return true;
+  };
+  const auto old_path=[&](uint64_t id) noexcept {
+    uint64_t visits{};
+    while(id!=spr_no_id){
+      if(stopped(id))return false;
+      if(++visits>order_.size()||id>=dense_.size()||!dense_[size_t(id)])
+        return fail(err,errc::invalid_graph,id,"private-clade old ancestor path is invalid");
+      const auto row=dense_[size_t(id)]-1;
+      if(row>=parents_.size())return fail(err,errc::invalid_graph,id,"private-clade old parent row is absent");
+      if(!clear(id))return false;
+      id=parents_[size_t(row)];
+    }
+    return true;
+  };
+  // Read the COMPLETE old topology before evaluate_sparse can publish any
+  // changed parent rows. Numerical mask propagation may stop much earlier.
+  if(!old_path(move.old_parent)||!old_path(move.old_destination_parent))return false;
+  auto id=move.new_parent;uint64_t visits{};
+  while(id!=spr_no_id){
+    if(stopped(id))return false;
+    if(++visits>tree.live_node_count()||id>=tree.node_slots()||!tree.node_at(id).active)
+      return fail(err,errc::invalid_graph,id,"private-clade new ancestor path is invalid");
+    if(!clear(id))return false;
+    const auto edge=tree.node_at(id).parent_edge;
+    if(edge==spr_no_id)break;
+    if(edge>=tree.edge_slots()||!tree.edge_at(edge).active||tree.edge_at(edge).child!=id)
+      return fail(err,errc::invalid_graph,id,"private-clade new parent edge is invalid");
+    id=tree.edge_at(edge).parent;
+  }
+  return !stopped(move.new_parent);
 }
 bool scan_index::initialize_sparse(working_fitch_index_metrics& observed,error& err,ogi::stop_token stop) noexcept {
   if(preparation_algorithm_.trial_scoring!=fitch_trial_scoring::sparse)return true;
@@ -882,6 +995,7 @@ bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,c
       return fail(err,errc::invalid_graph,move.old_parent,"scan Fitch promotion lost its suppressed row");
     if((algorithm.trial_scoring==fitch_trial_scoring::dense_control&&!masks_.resize(size_t(cells),err))||
        !costs_.resize(size_t(rows),err)||!parents_.resize(size_t(rows),err))return false;
+    if(!invalidate_leaf_cores(tree,move,err,cancellation))return false;
     auto& work=observed.work;
     if(tree.live_node_count()>work.active_nodes)work.active_nodes=tree.live_node_count();
     if(sites_.size()>work.active_sites)work.active_sites=sites_.size();
