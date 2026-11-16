@@ -28,6 +28,10 @@ struct spr_result {
 // Plans appended stable IDs, not net live-node growth: suppression still
 // appends a graft, and failed staged edits can retain unpublished slots.
 struct spr_capacity_plan { uint64_t additional_node_slots{}; };
+struct spr_contraction_metrics {
+  uint64_t work{},contracted{},child_edges_reparented{},total_ns{};
+  bool completed{};
+};
 struct spr_metrics {
   uint64_t attempted{}, accepted{}, rejected{}, budget_failures{}, exhausted{};
   uint64_t local_checks{}, ancestor_steps{};
@@ -178,6 +182,12 @@ class working_tree {
   // including trials later rolled back, not only committed search steps.
   bool begin_trial(uint64_t src, uint64_t destination_child, spr_result& out,
                    spr_trial_token&, error&) noexcept;
+  // Topology-only contraction; caller owns any scientific zero-edge proof.
+  // Observed/root/leaf nodes are excluded. Checks/work admission precede
+  // allocation-free atomic splicing; children append in existing order and
+  // stable slots never recycle. Retire scoring borrows before calling.
+  bool contract_internal(uint64_t child,uint64_t max_work,spr_contraction_metrics&,
+                         error&,ogi::stop_token = {}) noexcept;
   bool trial_pending() const noexcept;
   // Default, foreign, stale and already-resolved tokens fail without changing
   // records, metrics or the current pending trial. A copied live token works.

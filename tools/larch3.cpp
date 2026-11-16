@@ -97,6 +97,7 @@ void usage(FILE* out) {
     "  --spr-optimizer-baseline events|tiled --spr-optimizer-neighborhood changed|full\n"
     "  --spr-new-graft-tail on|off   one frozen new-graft generation after each pass (default off)\n"
     "  --spr-ancestor-targets on|off   canonical ancestor child edges at distance<=radius (default off)\n"
+    "  --spr-normalize-zero on|off   witnessed internal cleanup at initial/pass boundaries (default off)\n"
     "  --spr-publication-work N   finite direct owned-publication work cap\n"
     "  --spr-source-removal on|off   checkpoint sparse source preparation (default on)\n"
     "  --spr-numeric-source on|off  exact numeric removal forest (default off; requires index+sparse+source on)\n"
@@ -465,6 +466,10 @@ int main(int argc, char** argv) {
     } else if (!strcmp(key,"--spr-ancestor-targets")) {
       if(!strcmp(value,"on"))options.spr_optimizer.include_ancestors=true;
       else if(!strcmp(value,"off"))options.spr_optimizer.include_ancestors=false;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--spr-normalize-zero")) {
+      if(!strcmp(value,"on"))options.spr_optimizer.normalize_zero_edges=true;
+      else if(!strcmp(value,"off"))options.spr_optimizer.normalize_zero_edges=false;
       else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-source-removal")) {
       if(!strcmp(value,"on"))options.spr_source_removal_reuse=true;

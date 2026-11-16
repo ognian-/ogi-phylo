@@ -1,6 +1,7 @@
 #include "radius_spr_optimizer_internal.hpp"
 #include "working_fitch_search_internal.hpp"
 #include "spr_publication.hpp"
+#include "ordinary_zero_traceback_internal.hpp"
 #include "radius_spr_internal.hpp"
 #include <ogi_phylo/sampling_spr.hpp>
 #include <ogi/sort.hpp>
@@ -37,6 +38,32 @@ bool merge(working_fitch_index_promotion_metrics& out,const working_fitch_index_
   for(size_t i=0;i<sizeof(values)/sizeof(*values);++i)if(!add(*targets[i],values[i],err))return false;
   return true;
 }
+bool merge_preparation(working_fitch_index_metrics& out,const working_fitch_index_metrics& in,error& err) noexcept {
+  if(!merge(out,in,err))return false;
+  uint64_t* targets[]{&out.baseline_node_site_cells,&out.baseline_edge_site_cells,&out.prepare_ns,
+    &out.baseline_topology_ns,&out.baseline_discovery_ns,&out.baseline_dp_lane_ns,
+    &out.support_cache_build_cells,&out.sparse_capture_cells,&out.sparse_capture_ns};
+  const uint64_t values[]{in.baseline_node_site_cells,in.baseline_edge_site_cells,in.prepare_ns,
+    in.baseline_topology_ns,in.baseline_discovery_ns,in.baseline_dp_lane_ns,
+    in.support_cache_build_cells,in.sparse_capture_cells,in.sparse_capture_ns};
+  for(size_t i=0;i<sizeof(values)/sizeof(*values);++i)if(!add(*targets[i],values[i],err))return false;
+  uint64_t* maxima[]{&out.active_nodes,&out.active_sites,&out.mask_cells,&out.mask_bytes,&out.support_cache_rows,&out.support_cache_bytes};
+  const uint64_t dimensions[]{in.active_nodes,in.active_sites,in.mask_cells,in.mask_bytes,in.support_cache_rows,in.support_cache_bytes};
+  for(size_t i=0;i<sizeof(dimensions)/sizeof(*dimensions);++i)if(dimensions[i]>*maxima[i])*maxima[i]=dimensions[i];
+  out.prepared|=in.prepared;return true;
+}
+struct normalization_observation {
+  radius_spr_optimizer_report& out;memory_budget& controller;memory_budget& score;
+  uint64_t began{clock_ns()},controller_copies{controller.tracked_copy_bytes()},score_copies{score.tracked_copy_bytes()};
+  ~normalization_observation(){
+    uint64_t copies{},total{};
+    if(!checked_add(controller.tracked_copy_bytes()-controller_copies,score.tracked_copy_bytes()-score_copies,copies)||
+       !checked_add(out.normalization_copy_bytes,copies,total))out.normalization_copy_bytes=__UINT64_MAX__;
+    else out.normalization_copy_bytes=total;
+    if(!checked_add(out.normalization_ns,clock_ns()-began,total))out.normalization_ns=__UINT64_MAX__;
+    else out.normalization_ns=total;
+  }
+};
 bool overlap(const void* a,uint64_t n,const void* b,uint64_t m) noexcept {
   if(!n||!m)return false;
   const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
@@ -67,6 +94,8 @@ bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t 
   if(!job.working->usable()||job.working->trial_pending()||!job.working->source()||
      !job.working->source()->finalized||!job.working->source()->memory||!job.working->memory())
     return fail(err,errc::invalid_graph,0,"productive SPR needs a restored private MAIN");
+  if(options.normalize_zero_edges&&job.working->anchor_provenance())
+    return fail(err,errc::unsupported,0,"zero normalization is an unconstrained ordinary-tree policy");
   const auto* source=job.working->source();auto* main=job.working->memory();auto* output=job.output_options.memory;
   if(main==source->memory||main==&controller||output==main||output==source->memory||output==&controller||
      job.output==source||job.output->memory||job.output->finalized||job.output->nodes.size()||job.output->edges.size())
@@ -131,6 +160,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   for(size_t i=0;i<job.lane_count;++i)if(!index.bind_lane(main,*job.lanes[i].memory,queries[i],err))return failure();
   if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return failure();
   buffer<uint64_t> sources{controller,true},changed_path{controller,true},tail_sources{controller,true};
+  buffer<uint64_t> zero_children{controller,true};
   buffer<candidate> candidates{controller,true};buffer<uint8_t> active{controller,true},next{controller,true};
   buffer<ancestor_mark> ancestors{controller,true};buffer<uint64_t> visited{controller,true};buffer<visit> queue{controller,true};
   uint64_t generation{},visit_generation{};bool full=true,finished{};
@@ -232,6 +262,74 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err)||!mark_changed(move))return -1;
     return 1;
   };
+  const auto normalize=[&](uint64_t boundary_id,bool& changed) noexcept {
+    changed=false;
+    if(!options.normalize_zero_edges)return true;
+    if(boundary()){if(stop.stop_requested())return false;finished=true;return true;}
+    normalization_observation paid{report,controller,*job.lanes[0].memory};
+    ++report.normalization_attempts;
+    const auto preserved_score=report.score,preserved_ua=report.ua_score;
+    report.normalization_before_score=preserved_score;report.normalization_before_ua=preserved_ua;
+    report.normalization_after_score=report.normalization_after_ua=0;
+    if(report.materialization_work>options.max_publication_work)
+      return fail(err,errc::overflow,0,"normalization materialization allowance is invalid");
+    ordinary_zero_traceback_detail::trace_metrics traced{};
+    bool traced_okay{};
+    {
+      working_fitch_detail::sparse_publication_view view{};
+      if(!index.publication_view(main,view,err))return false;
+      traced_okay=ordinary_zero_traceback_detail::collect_zero_internal_children(main,view,controller,
+        options.max_publication_work-report.materialization_work,zero_children,traced,err,stop);
+    }
+    if(!add(report.materialization_work,traced.work,err)||!add(report.normalization_work,traced.work,err)||
+       !add(report.normalization_trace_copy_bytes,traced.copy_bytes,err)||
+       !add(report.normalization_genome.branch_visits,traced.genome.branch_visits,err)||
+       !add(report.normalization_genome.leaf_visits,traced.genome.leaf_visits,err)||
+       !add(report.normalization_genome.shared_subtrees_skipped,traced.genome.shared_subtrees_skipped,err)||
+       !add(report.normalization_genome.shared_entries_skipped,traced.genome.shared_entries_skipped,err))return false;
+    if(!traced_okay)return false;
+    if(!traced.completed)return fail(err,errc::invalid_graph,boundary_id,"zero traceback returned without a complete witness");
+    if(traced.total!=preserved_score||traced.ua_score!=preserved_ua)
+      return fail(err,errc::invalid_graph,boundary_id,"zero traceback disagrees with current TOTAL/UA");
+    if(!add(report.normalization_planned_edges,zero_children.size(),err))return false;
+    if(zero_children.empty()){
+      report.normalization_after_score=preserved_score;report.normalization_after_ua=preserved_ua;
+      ++report.normalization_completed;return true;
+    }
+    for(size_t i=0;i<job.lane_count;++i)queries[i].retire_binding();
+    coordinator.retire_binding();index.release();report.score_known=false;
+    for(const auto child:zero_children){
+      spr_contraction_metrics contraction{};
+      const bool contracted=main.contract_internal(child,options.max_publication_work-report.materialization_work,contraction,err,stop);
+      if(contraction.completed){
+        ++report.normalization_contractions;if(!boundary_id)++report.normalization_initial_contractions;
+        if(job.normalized)job.normalized(job.accepted_context,{child,report.normalization_contractions,boundary_id,
+          preserved_score,preserved_ua,preserved_score,preserved_ua});
+      }
+      if(!add(report.materialization_work,contraction.work,err)||!add(report.normalization_work,contraction.work,err)||
+         !add(report.normalization_reparented_edges,contraction.child_edges_reparented,err)||
+         !add(report.normalization_splice_ns,contraction.total_ns,err))return false;
+      if(!contracted)return false;
+    }
+    if(report.accepted_moves>options.max_commits)
+      return fail(err,errc::overflow,boundary_id,"normalization accepted-move count exceeds its growth plan");
+    if(!index.narrow_growth_plan(options.max_commits-report.accepted_moves,err))return false;
+    working_fitch_index_metrics rebuilt{};++report.normalization_reprepare_attempts;const auto began=clock_ns();
+    const bool prepared_again=options.event_baseline?
+      index.prepare_sparse_events(main,job.algorithm,working_fitch_leaf_access::stream,rebuilt,err,stop):
+      index.prepare(main,job.algorithm,working_fitch_leaf_access::stream,rebuilt,err,nullptr,stop);
+    if(!add(report.normalization_reprepare_ns,clock_ns()-began,err)||
+       !merge_preparation(report.normalization_preparation,rebuilt,err))return false;
+    if(!prepared_again)return false;
+    if(index.baseline_score()!=preserved_score||index.baseline_ua_score()!=preserved_ua)
+      return fail(err,errc::invalid_graph,boundary_id,"zero contraction rebase changed TOTAL/UA");
+    for(size_t i=0;i<job.lane_count;++i)if(!index.bind_lane(main,*job.lanes[i].memory,queries[i],err))return false;
+    if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return false;
+    report.score_known=true;report.normalization_after_score=preserved_score;report.normalization_after_ua=preserved_ua;
+    ++report.normalization_reprepares;++report.normalization_completed;changed=true;return true;
+  };
+  bool initially_normalized{};
+  if(!normalize(0,initially_normalized))return failure();
   for(uint64_t pass=0;pass<options.max_passes&&!finished;++pass){
     if(boundary()){if(stop.stop_requested())return failure();break;}
     ++report.passes_started;if(full)++report.full_passes;else ++report.filtered_passes;
@@ -327,8 +425,12 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(!tail_okay)return failure();
       if(pass_complete&&!add(report.graft_tail_completed,1,err))return failure();
     }
+    bool normalized{};
+    if(pass_complete&&!normalize(pass+1,normalized))return failure();
+    if(finished)pass_complete=false;
     if(pass_complete)++report.passes_completed;
     if(!pass_complete)break;
+    if(normalized){full=true;active.clear();continue;}
     if(report.accepted_moves==accepts_before){
       if(full){report.completed=report.converged=true;report.stop=radius_spr_optimizer_stop::full_plateau;finished=true;}
       else full=true;
@@ -340,10 +442,14 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   coordinator.retire_binding();
   working_fitch_detail::sparse_publication_view view{};
   if(!index.publication_view(main,view,err))return failure();
+  if(report.materialization_work>options.max_publication_work){
+    fail(err,errc::overflow,0,"final materialization allowance is invalid");return failure();
+  }
   spr_publication_detail::metrics publication{};before=clock_ns();
   const bool published=spr_publication_detail::publish(main,view,*job.output,job.output_options,controller,
-    options.max_publication_work,publication,err,stop);
+    options.max_publication_work-report.materialization_work,publication,err,stop);
   report.publication_ns=clock_ns()-before;report.assignment=publication.assignment;report.verification=publication.verification;
+  if(!add(report.materialization_work,publication.work,err))return failure();
   if(!published)return failure();
   report.published=true;report.improved=report.score<report.initial_score;job.status=sampling_job_status::succeeded;err={};return true;
 }

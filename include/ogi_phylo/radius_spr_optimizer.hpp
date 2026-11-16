@@ -25,6 +25,9 @@ struct radius_spr_optimizer_options {
   // Canonical ancestor child B is at source distance1..radius; names L=parent(B).
   // UA/whole-root and removed binary-parent destinations remain excluded.
   bool include_ancestors{};
+  // Ordinary unconstrained profile only: initial boundary0 and pass boundaries.
+  // Trace/splice and final publication share max_publication_work cumulatively.
+  bool normalize_zero_edges{};
 };
 struct radius_spr_optimizer_lane {
   // Read-only source searches share the immutable current index/topology.
@@ -44,6 +47,13 @@ struct radius_spr_optimizer_report {
   uint64_t accepted_moves{},promotions{},changed_nodes{},changed_sources{};
   uint64_t neighborhood_visits{};
   uint64_t ancestor_revalidated{},ancestor_accepted_moves{};
+  uint64_t normalization_attempts{},normalization_completed{},normalization_planned_edges{};
+  uint64_t normalization_contractions{},normalization_initial_contractions{},normalization_reparented_edges{};
+  uint64_t normalization_work{},materialization_work{},normalization_trace_copy_bytes{},normalization_copy_bytes{};
+  uint64_t normalization_ns{},normalization_splice_ns{},normalization_reprepare_attempts{},normalization_reprepares{},normalization_reprepare_ns{};
+  uint64_t normalization_before_score{},normalization_before_ua{},normalization_after_score{},normalization_after_ua{};
+  working_fitch_index_metrics normalization_preparation{};
+  genome_work normalization_genome{};
   // Subsets of the inclusive source/pair/accept counts. Empty snapshots complete.
   uint64_t graft_tail_snapshots{},graft_tail_sources{},graft_tail_sources_visited{};
   uint64_t graft_tail_pairs{},graft_tail_accepted_moves{},graft_tail_completed{};
@@ -63,6 +73,11 @@ struct radius_spr_optimizer_accepted_event {
 };
 using radius_spr_optimizer_accepted_observer =
   void (*)(void*,const radius_spr_optimizer_accepted_event&) noexcept;
+struct radius_spr_optimizer_normalization_event {
+  uint64_t retired_child{},ordinal{},boundary{},before_score{},before_ua_score{},score{},ua_score{};
+};
+using radius_spr_optimizer_normalization_observer =
+  void (*)(void*,const radius_spr_optimizer_normalization_event&) noexcept;
 struct radius_spr_optimizer_job {
   // MAIN is a usable nonpending private working topology over an immutable
   // original SOURCE. All owners/budgets survive this synchronous call.
@@ -78,6 +93,11 @@ struct radius_spr_optimizer_job {
   // The callback cannot mutate/reenter the optimizer or influence its decisions;
   // it has no graph publication, ownership or output-verification authority.
   radius_spr_optimizer_accepted_observer accepted{};void* accepted_context{};
+  // Same caller context. Observe each actual atomic contraction BEFORE later
+  // reprepare failure; scalar fields are preserved by the completed zero
+  // witness, not a substitute for the mandatory later fresh rebase gate.
+  // boundary0 is initial, pass boundaries are1-based. No mutation/feedback/reentry.
+  radius_spr_optimizer_normalization_observer normalized{};
   sampling_job_status status{sampling_job_status::pending};
   error problem{};
   radius_spr_optimizer_report report{};

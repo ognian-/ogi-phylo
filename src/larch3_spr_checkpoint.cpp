@@ -87,6 +87,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       operation.optimizer.event_baseline&=options_.spr_optimizer.event_baseline;
       operation.optimizer.new_graft_tail&=options_.spr_optimizer.new_graft_tail;
       operation.optimizer.include_ancestors&=options_.spr_optimizer.include_ancestors;
+      operation.optimizer.normalize_zero_edges&=options_.spr_optimizer.normalize_zero_edges;
     }
     operation.productive=true;
   }

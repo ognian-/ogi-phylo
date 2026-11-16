@@ -24,12 +24,14 @@ class scan_index {
   uint64_t score_{}, ua_score_{};
   bool ready_{};
   bool preparing_{};
+  bool released_{true};
   fitch_options preparation_algorithm_{};
   working_fitch_leaf_access preparation_access_{};
   working_fitch_metrics preparation_work_{};
   uint64_t preparation_started_{};
   uint64_t epoch_{1}; // zero is exhausted; a released/promoted basis never reuses an epoch
   const uint64_t growth_rows_{};
+  uint64_t growth_remaining_{};
   void observe_preparation(working_fitch_index_metrics&) const noexcept;
   bool initialize_sparse(working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   void refresh_sparse_metrics() noexcept;
@@ -177,9 +179,13 @@ class scan_index {
   };
   explicit scan_index(memory_budget& memory,uint64_t growth_rows=0) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
-    sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},sparse_{memory},growth_rows_{growth_rows} {}
+    sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},sparse_{memory},
+    growth_rows_{growth_rows},growth_remaining_{growth_rows} {}
   scan_index(const scan_index&)=delete;
   scan_index& operator=(const scan_index&)=delete;
+  // Storage hint only, on a released index. The coordinator supplies the
+  // cumulative commit allowance still unspent; a later hint cannot refill it.
+  bool narrow_growth_plan(uint64_t remaining,error&) noexcept;
   bool prepare(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                working_fitch_index_metrics&,error&,const support_row_plan* =nullptr,ogi::stop_token={}) noexcept;
   // Dedicated optimizer baseline: sparse genome/output events only, no full

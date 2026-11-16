@@ -1,4 +1,5 @@
 #include <ogi_phylo/spr.hpp>
+#include "ordinary_zero_traceback_internal.hpp"
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/anchored.hpp>
 #include <ogi/external_id_index.hpp>
@@ -707,6 +708,58 @@ bool working_tree::begin_trial(uint64_t src, uint64_t dst, spr_result& out,
   if (trial_pending()) return fail(err,errc::invalid_graph,0,"SPR owner has an outstanding trial");
   snapshot_timer elapsed{metrics.trial_begin_ns};
   return apply_impl(src,dst,out,&token,false,err);
+}
+
+bool working_tree::contract_internal(uint64_t child,uint64_t max_work,spr_contraction_metrics& out,
+    error& err,ogi::stop_token stop) noexcept {
+  out={};err={};const auto started=clock_ns();
+  struct clocked {spr_contraction_metrics& out;uint64_t started;~clocked(){out.total_ns=clock_ns()-started;}} elapsed{out,started};
+  const auto take=[&](uint64_t n=1) noexcept {
+    if(stop.stop_requested())return fail(err,errc::unsupported,child,"SPR internal contraction cancelled before mutation");
+    if(out.work>max_work||n>max_work-out.work)
+      return fail(err,errc::resource_limit,out.work,"SPR internal contraction work limit reached");
+    out.work+=n;return true;
+  };
+  if(!take())return false;
+  if(!usable()||impl_->trial_pending||!ordinary_zero_traceback_detail::eligible_zero_internal_child(*this,child))
+    return fail(err,errc::invalid_graph,child,"SPR contraction excludes roots/leaves/observed or inactive nodes");
+  auto& m=*impl_;auto& node=m.nodes[child];
+  if(node.child_count<2)return fail(err,errc::invalid_graph,child,"SPR contraction requires a proper internal node");
+  const auto incoming=node.parent_edge;
+  if(incoming>=m.edges.size()||!m.edges[incoming].active||m.edges[incoming].child!=child)
+    return fail(err,errc::invalid_graph,child,"SPR contraction incoming edge is invalid");
+  const auto parent=m.edges[incoming].parent;
+  if(parent>=m.nodes.size()||parent==m.root||parent==child||!m.nodes[parent].active||
+     !m.nodes[parent].child_count||m.nodes[parent].child_count>__UINT64_MAX__-(node.child_count-1))
+    return fail(err,errc::invalid_graph,parent,"SPR contraction parent is invalid");
+  if(child>=m.active_positions.size()||m.active_positions[size_t(child)]>=m.active_ids.size()||
+     m.active_ids[size_t(m.active_positions[size_t(child)])]!=child)
+    return fail(err,errc::invalid_graph,child,"SPR contraction active position is invalid");
+  uint64_t count{},previous=none;
+  for(auto edge=node.first_child;edge!=none;edge=m.edges[edge].next){
+    if(!take())return false;
+    if(edge>=m.edges.size()||count++>=node.child_count)return fail(err,errc::invalid_graph,child,"SPR contraction child chain is invalid");
+    const auto& link=m.edges[edge];
+    if(!link.active||link.parent!=child||link.previous!=previous||link.child>=m.nodes.size()||
+       !m.nodes[link.child].active||m.nodes[link.child].parent_edge!=edge)
+      return fail(err,errc::invalid_graph,edge,"SPR contraction child edge is invalid");
+    previous=edge;
+  }
+  if(count!=node.child_count||previous!=node.last_child)
+    return fail(err,errc::invalid_graph,child,"SPR contraction child coverage is invalid");
+  uint64_t mutation_work{};
+  if(!checked_mul(count,3,mutation_work)||!checked_add(mutation_work,3,mutation_work))
+    return fail(err,errc::overflow,child,"SPR contraction work bound overflows");
+  if(!take(mutation_work))return false;
+  // No fallible operation/stop fence follows this admitted mutation.
+  m.unlink(incoming);
+  while(node.first_child!=none){const auto edge=node.first_child;
+    m.unlink(edge);m.edges[edge].parent=parent;m.link(edge);++out.child_edges_reparented;
+  }
+  const auto position=m.active_positions[size_t(child)],last=m.active_ids[m.active_ids.size()-1];
+  m.active_ids[size_t(position)]=last;m.active_positions[size_t(last)]=position;
+  (void)m.active_ids.pop();m.active_positions[size_t(child)]=none;
+  node.active=false;--m.live_nodes;m.refresh(metrics);out.contracted=1;out.completed=true;return true;
 }
 
 bool working_tree::trial_pending() const noexcept { return usable() && impl_->trial_pending; }

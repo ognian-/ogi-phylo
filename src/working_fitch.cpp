@@ -440,7 +440,7 @@ bool score_working_tree(const working_tree& tree, memory_budget& memory,
 namespace working_fitch_detail {
 void scan_index::release() noexcept {
   if(epoch_)++epoch_; // unsigned wrap to zero permanently exhausts this owner
-  ready_=preparing_=false; tree_=nullptr; source_=nullptr; score_=ua_score_=0;
+  ready_=preparing_=false;released_=true; tree_=nullptr; source_=nullptr; score_=ua_score_=0;
   preparation_work_={};preparation_algorithm_={};preparation_started_=0;
   dense_=buffer<uint64_t>{memory_,true}; order_=buffer<uint64_t>{memory_,true};
   parents_=buffer<uint64_t>{memory_,true}; costs_=buffer<uint64_t>{memory_,true};
@@ -448,6 +448,12 @@ void scan_index::release() noexcept {
   support_rows_=buffer<uint64_t>{memory_,true};support_cache_=buffer<uint64_t>{memory_,true};
   sparse_.reset();
   sparse_payload_=sparse_records_=0;
+}
+bool scan_index::narrow_growth_plan(uint64_t remaining,error& err) noexcept {
+  if(!released_||ready_||preparing_||tree_||source_||
+      remaining>growth_remaining_||remaining>growth_rows_)
+    return fail(err,errc::invalid_graph,remaining,"scan Fitch growth hint needs a released index and cannot increase");
+  growth_remaining_=remaining;err={};return true;
 }
 uint64_t scan_index::retained_payload_bytes() const noexcept {
   auto bytes=payload_bound(masks_.capacity(),sites_.capacity(),sizeof(int32_t));
@@ -531,7 +537,7 @@ bool scan_index::initialize_sparse(working_fitch_index_metrics& observed,error& 
 bool scan_index::prepare_common(const working_tree& tree,const fitch_options& algorithm,
     working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err,
     const support_row_plan* requested_rows,bool parallel,ogi::stop_token cancellation,bool event_sparse) noexcept {
-  release(); observed={};timer elapsed{observed.prepare_ns};preparation_started_=clock_ns();
+  release();released_=false; observed={};timer elapsed{observed.prepare_ns};preparation_started_=clock_ns();
   if(!epoch_)return fail(err,errc::overflow,0,"scan Fitch baseline epoch is exhausted");
   auto& build=preparation_work_;
   struct account {
@@ -560,9 +566,9 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
     return fail(err,errc::invalid_graph,0,"scan Fitch frozen reference or UA bounds changed");
   workspace scratch{memory_,build,access};
   uint64_t planned_slots{},planned_rows{},planned_cells{};
-  if(growth_rows_){
-    if(!checked_add(tree.node_slots(),growth_rows_,planned_slots)||
-       !checked_add(tree.live_node_count(),growth_rows_,planned_rows)||
+  if(growth_remaining_){
+    if(!checked_add(tree.node_slots(),growth_remaining_,planned_slots)||
+       !checked_add(tree.live_node_count(),growth_remaining_,planned_rows)||
        planned_slots>__SIZE_MAX__/sizeof(uint64_t)||planned_rows>__SIZE_MAX__/sizeof(uint64_t))
       return fail(err,errc::overflow,0,"scan Fitch retained growth metadata overflows");
     if(!scratch.dense.reserve(size_t(planned_slots),err)||!scratch.order.reserve(size_t(planned_slots),err))return false;
@@ -600,7 +606,7 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
     if(!support_rows_.resize(count,err)||!support_cache_.resize(size_t(entries),err))return false;
     for(size_t i=0;i<count;++i){support_rows_[i]=rows[i];support_planes_[i]=uint8_t(i);}
   }
-  if(growth_rows_){
+  if(growth_remaining_){
     if(algorithm.trial_scoring==fitch_trial_scoring::dense_control){
       if(!checked_mul(planned_rows,build.active_sites,planned_cells)||planned_cells>__SIZE_MAX__)
         return fail(err,errc::overflow,0,"scan Fitch retained mask plan overflows");

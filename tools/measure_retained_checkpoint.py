@@ -139,6 +139,21 @@ def validate_report(row, args):
                               ("assigned_ua_score", row["ua_score"]), ("verified_ua_score", row["ua_score"])):
             require(row.get(key) == expected, "productive score disagreement: " + key)
         require(isinstance(row.get("output_mutation_records"), int), "productive output record count missing")
+        if args.spr_normalize_zero is not None:
+            require(row.get("optimizer_normalize_zero_edges") == int(args.spr_normalize_zero == "on"), "normalization policy disagrees")
+        if "optimizer_normalize_zero_edges" in row:
+            fields = ("normalization_attempts", "normalization_completed", "normalization_planned_edges",
+                      "normalization_contractions", "normalization_initial_contractions", "normalization_reparented_edges",
+                      "normalization_work", "materialization_work", "normalization_reprepare_attempts", "normalization_reprepares")
+            require(all(isinstance(row.get(key), int) and 0 <= row[key] <= U64 for key in fields), "invalid normalization counts")
+            require(row["normalization_completed"] <= row["normalization_attempts"] and
+                    row["normalization_contractions"] <= row["normalization_planned_edges"] and
+                    row["normalization_initial_contractions"] <= row["normalization_contractions"] and
+                    row["normalization_reprepares"] <= row["normalization_reprepare_attempts"] and
+                    row["normalization_work"] <= row["materialization_work"] <= row["optimizer_publication_work_limit"],
+                    "normalization counts exceed their inclusive bounds")
+            if not row["optimizer_normalize_zero_edges"]:
+                require(not any(row[key] for key in fields if key != "materialization_work"), "disabled normalization reports work")
         if args.spr_ancestor_targets is not None:
             require(row.get("optimizer_include_ancestors") == int(args.spr_ancestor_targets == "on"), "ancestor policy disagrees")
         if "optimizer_include_ancestors" in row:
@@ -196,6 +211,7 @@ def arguments(argv=None):
     parser.add_argument("--spr-optimizer-neighborhood", choices=("changed", "full"), default=None)
     parser.add_argument("--spr-new-graft-tail", choices=("on", "off"), default=None)
     parser.add_argument("--spr-ancestor-targets", choices=("on", "off"), default=None)
+    parser.add_argument("--spr-normalize-zero", choices=("on", "off"), default=None)
     for flag in ("spr-optimizer-passes", "spr-source-batch", "spr-source-visits", "spr-pairs", "spr-publication-work"):
         parser.add_argument("--" + flag, type=positive, default=None)
     parser.add_argument("--spr-source-removal", choices=("on", "off"), default=None)
@@ -303,7 +319,7 @@ def measure(args, defaults):
             argv.extend(("--" + flag, str(value)))
     for flag in ("spr-source-removal", "spr-sparse-build", "spr-numeric-source",
                  "spr-numeric-records", "spr-numeric-bytes", "spr-numeric-work", "spr-optimizer",
-                 "spr-optimizer-baseline", "spr-optimizer-neighborhood", "spr-new-graft-tail", "spr-ancestor-targets", "spr-optimizer-passes",
+                 "spr-optimizer-baseline", "spr-optimizer-neighborhood", "spr-new-graft-tail", "spr-ancestor-targets", "spr-normalize-zero", "spr-optimizer-passes",
                  "spr-source-batch", "spr-source-visits", "spr-pairs", "spr-publication-work"):
         value = getattr(args, flag.replace("-", "_"))
         if value is not None:
@@ -325,7 +341,7 @@ def measure(args, defaults):
                   "spr_numeric_source": args.spr_numeric_source, "spr_numeric_records": args.spr_numeric_records,
                   "spr_numeric_bytes": args.spr_numeric_bytes, "spr_numeric_work": args.spr_numeric_work,
                   "spr_optimizer": args.spr_optimizer, "spr_optimizer_baseline": args.spr_optimizer_baseline,
-                  "spr_optimizer_neighborhood": args.spr_optimizer_neighborhood, "spr_new_graft_tail": args.spr_new_graft_tail, "spr_ancestor_targets": args.spr_ancestor_targets,
+                  "spr_optimizer_neighborhood": args.spr_optimizer_neighborhood, "spr_new_graft_tail": args.spr_new_graft_tail, "spr_ancestor_targets": args.spr_ancestor_targets, "spr_normalize_zero": args.spr_normalize_zero,
                   "spr_optimizer_passes": args.spr_optimizer_passes, "spr_source_batch": args.spr_source_batch,
                   "spr_source_visits": args.spr_source_visits, "spr_pairs": args.spr_pairs,
                   "spr_publication_work": args.spr_publication_work, "reload_mode": args.reload_mode,
