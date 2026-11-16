@@ -57,6 +57,12 @@ class scan_index {
     uint64_t generation{},epoch{},row{},site{},counts[4]{};
     uint8_t outside{};
   };
+  // Learned completed site responses only. No support/outside preconstruction.
+  struct site_response_slot {
+    uint64_t generation{},epoch{},parent_row{},site{};
+    uint8_t source_mask{},destination_mask{},delta{},ua_old{},ua_new{};
+    bool ua_touched{};
+  };
   // Kept OUTSIDE source_cohort/reset. First opt-in binds finite ceilings;
   // later requests can only narrow, and spent work survives rebind/promotion.
   struct numeric_allowance {
@@ -79,15 +85,16 @@ class scan_index {
     buffer<uint64_t> numeric_savings;
     buffer<region_support_slot> region_support;
     buffer<uint64_t> region_path;
+    buffer<site_response_slot> site_responses;
     uint64_t numeric_generation{},numeric_absent{spr_no_id},numeric_total{},numeric_ua{};
-    bool numeric_ready{},numeric_priority_ready{},region_failed{};
+    bool numeric_ready{},numeric_priority_ready{},region_failed{},response_failed{};
     source_cohort() noexcept=default;
     explicit source_cohort(memory_budget& memory) noexcept
       :ancestors{memory,true},parent_rows{memory,true},sites{memory,true},
        numeric_rows{memory,true},numeric_map{memory,true},numeric_cells{memory,true},
        numeric_previous{memory,true},numeric_next{memory,true},numeric_site_map{memory,true},numeric_savings{memory,true},
-       region_support{memory,true},region_path{memory,true} {}
-    void retire() noexcept {ready=numeric_ready=numeric_priority_ready=direct_cut=region_failed=false;index=nullptr;tree=nullptr;source=nullptr;
+       region_support{memory,true},region_path{memory,true},site_responses{memory,true} {}
+    void retire() noexcept {ready=numeric_ready=numeric_priority_ready=direct_cut=region_failed=response_failed=false;index=nullptr;tree=nullptr;source=nullptr;
       ancestors.clear();parent_rows.clear();sites.clear();seed_count=0;
       numeric_rows.clear();numeric_cells.clear();numeric_previous.clear();numeric_next.clear();
       numeric_savings.clear();region_path.clear(); // Live map/cache tags and capacity survive.
@@ -159,7 +166,7 @@ class scan_index {
                      working_fitch_index_metrics&,uint8_t& outside,error&,ogi::stop_token) const noexcept;
     bool evaluate_virtual_destination(const working_tree&,uint64_t,const uint64_t* max_total,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,bool& completed,
-                     error&,ogi::stop_token,bool ancestor=false) const noexcept;
+                     error&,ogi::stop_token,bool ancestor=false,source_search_result* responses=nullptr) const noexcept;
     query_lane(const scan_index& index,const working_tree& tree,memory_budget& memory) noexcept
       :index_{&index},tree_{&tree},memory_{&memory},epoch_{index.epoch_},scratch_{memory} {}
    public:

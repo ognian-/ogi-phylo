@@ -14,6 +14,7 @@ uint64_t now() noexcept {
 
 bool scan_index::rebind_promoted_lane(const working_tree& tree,query_lane& lane,error& err) const noexcept {
   lane.scratch_.cohort.region_failed=true;
+  lane.scratch_.cohort.response_failed=true;
   if(!ready_||tree_!=&tree||!tree.usable()||tree.trial_pending()||tree.source()!=source_||
       lane.index_!=this||lane.tree_!=&tree||!lane.memory_||!lane.epoch_||
       epoch_<=lane.epoch_||epoch_-lane.epoch_!=1||
@@ -236,16 +237,22 @@ bool scan_index::query_lane::region_outside(uint64_t destination,uint64_t site,
 
 bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tree,uint64_t dst,
     const uint64_t* max_total,working_fitch_index_metrics& observed,uint64_t& out_total,uint64_t& out_ua,
-    bool& completed,error& err,ogi::stop_token stop,bool ancestor) const noexcept {
+    bool& completed,error& err,ogi::stop_token stop,bool ancestor,source_search_result* responses) const noexcept {
   completed=false;const auto& cohort=scratch_.cohort;
+  struct response_guard {
+    source_cohort& data;error& problem;bool active;
+    ~response_guard(){if(active&&problem.code!=errc::none)data.response_failed=true;}
+  } response_completion{scratch_.cohort,err,max_total!=nullptr};
   if(!index_||tree_!=&tree||index_->tree_!=&tree||epoch_!=index_->epoch_||!index_->ready_||
       tree.trial_pending()||!cohort.ready||!cohort.numeric_ready||!cohort.direct_cut||
       cohort.index!=index_||cohort.tree!=&tree||cohort.epoch!=index_->epoch_||
-      (max_total&&!cohort.numeric_priority_ready))
+      (max_total&&(!memory_||!cohort.numeric_priority_ready||cohort.response_failed||
+        !cohort.numeric_generation||!scratch_.numeric_budget.bound)))
     return fail(err,errc::invalid_graph,dst,"virtual graft has no current exact removal forest");
   const auto stopped=[&]() noexcept {
     if(!stop.stop_requested())return false;
     scratch_.cohort.region_failed=true;
+    scratch_.cohort.response_failed=true;
     observed.query_cancelled=true;
     fail(err,errc::unsupported,dst,"virtual graft cancelled at a coordinate boundary");return true;
   };
@@ -292,6 +299,48 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
     const auto& value=cohort.numeric_site_map[size_t(site)];
     return value.generation==cohort.numeric_generation&&value.removed_cost>value.added_cost;
   };
+  const auto response_take=[&](uint64_t count) noexcept {
+    if(stopped())return false;
+    auto& allowance=scratch_.numeric_budget;
+    if(allowance.spent>allowance.work||count>allowance.work-allowance.spent)
+      return fail(err,errc::resource_limit,allowance.spent,"site response cumulative numerical work exhausted");
+    allowance.spent+=count;return add(observed.numeric_source_work,count,err);
+  };
+  const auto response_peak=[&](uint64_t numeric) noexcept {
+    if(numeric>observed.numeric_source_workspace_bytes)observed.numeric_source_workspace_bytes=numeric;
+    const auto held=cohort.payload_bytes(),part=cohort.numeric_payload_bytes(),all=scratch_.payload_bytes();
+    const auto structural=held==__UINT64_MAX__||held<part?__UINT64_MAX__:held-part;
+    const auto other=all==__UINT64_MAX__||all<held?__UINT64_MAX__:all-held;
+    const auto source=structural>__UINT64_MAX__-numeric?__UINT64_MAX__:structural+numeric;
+    const auto query=other>__UINT64_MAX__-source?__UINT64_MAX__:other+source;
+    if(source>observed.source_workspace_bytes)observed.source_workspace_bytes=source;
+    if(query>observed.query_workspace_bytes)observed.query_workspace_bytes=query;
+  };
+  const auto response_storage=[&]() noexcept {
+    auto& entries=scratch_.cohort.site_responses;auto& allowance=scratch_.numeric_budget;
+    constexpr size_t count=1024;
+    // Preparation admits retained payload after every allowance narrowing;
+    // only this first allocation can change this fixed bank's capacity.
+    if(entries.size()==count)return true;
+    if(!entries.empty())return fail(err,errc::invalid_graph,entries.size(),"site response cache extent differs");
+    const auto live=cohort.numeric_payload_bytes();
+    if(live>allowance.bytes)return fail(err,errc::resource_limit,live,"site response retained payload exceeds limit");
+    if(entries.empty()){
+      if(entries.capacity()<count){
+        uint64_t extra{},overlap{};
+        if(!checked_mul(count,sizeof(site_response_slot),extra)||!checked_add(live,extra,overlap))
+          return fail(err,errc::overflow,count,"site response storage extent overflows");
+        if(overlap>allowance.bytes)
+          return fail(err,errc::resource_limit,overlap,"site response payload/growth overlap exceeds limit");
+        if(!response_take(1)||!entries.reserve(count,err))return false;
+        response_peak(overlap);
+      }
+      if(!response_take(count)||!entries.resize(count,err)||
+          !add(observed.numeric_source_map_initializations,count,err))return false;
+      memory_->note_copy(count*sizeof(site_response_slot));
+    }
+    return entries.size()==count||fail(err,errc::invalid_graph,entries.size(),"site response cache extent differs");
+  };
   for(;;){
     if(stopped())return false;
     uint64_t site=spr_no_id;uint8_t source_mask{},destination_mask{};bool cursor_masks{};
@@ -331,6 +380,32 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
     // there is no changed child message to propagate. The prescribed-current
     // nullptr path retains its original complete TOTAL/UA reduction order.
     if(max_total&&intersection==destination_mask)continue;
+    site_response_slot* response_entry{};
+    if(max_total){
+      if(!response_storage()||!response_take(1))return false;
+      const auto hash=(destination_parent*0x9e3779b97f4a7c15ULL)^
+        (site*0xbf58476d1ce4e5b9ULL)^(uint64_t((source_mask<<4)|destination_mask)*0x94d049bb133111ebULL);
+      auto& entry=scratch_.cohort.site_responses[size_t(hash&1023)];
+      if(entry.generation==cohort.numeric_generation&&entry.epoch==epoch_&&
+          entry.parent_row==destination_parent&&entry.site==site&&
+          entry.source_mask==source_mask&&entry.destination_mask==destination_mask){
+        if(entry.delta>1||entry.ua_old>1||entry.ua_new>1||
+            (!entry.ua_touched&&(entry.ua_old||entry.ua_new)))
+          return fail(err,errc::invalid_graph,site,"site response cache scalar is invalid");
+        if(responses&&!add(responses->site_response_hits,1,err))return false;
+        if(entry.ua_touched){
+          if(entry.ua_old>ua)return fail(err,errc::invalid_graph,site,"cached UA local cost exceeds its sum");
+          if(!checked_add(ua-entry.ua_old,entry.ua_new,ua))
+            return fail(err,errc::overflow,site,"cached UA sum overflows");
+        }
+        if(!add(total,entry.delta,err))return false;
+        if(total>*max_total)return true;
+        continue;
+      }
+      if(responses&&!add(responses->site_response_misses,1,err))return false;
+      response_entry=&entry;
+    }
+    bool response_ua_touched{};uint8_t response_ua_old{},response_ua_new{};
     auto message=intersection?intersection:uint8_t(source_mask|destination_mask);
     uint64_t old_sum{},new_sum=intersection?0:1;
     if(!add(observed.node_site_cells,1,err)||!add(observed.edge_site_cells,2,err)||!add(observed.sparse_row_sites,1,err))return false;
@@ -375,6 +450,11 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
         if(old.cost>ua)return fail(err,errc::invalid_graph,site,"virtual graft UA local cost exceeds its sum");
         if(!checked_add(ua-old.cost,current.cost,ua))
           return fail(err,errc::overflow,site,"virtual graft UA sum overflows");
+        if(max_total){
+          if(old.cost>1||current.cost>1)
+            return fail(err,errc::invalid_graph,site,"site response UA is not a unit local cost");
+          response_ua_touched=true;response_ua_old=uint8_t(old.cost);response_ua_new=uint8_t(current.cost);
+        }
       }
       old_message=old.mask;message=current.mask;
       if(!residual_parent(row,row))return false;
@@ -382,6 +462,15 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
     if(new_sum<old_sum||new_sum-old_sum>1)
       return fail(err,errc::invalid_graph,site,"direct graft attachment is not a unit forest increment");
     if(!add(total,new_sum-old_sum,err))return false;
+    if(max_total){
+      if(!response_entry)return fail(err,errc::invalid_graph,site,"completed site response has no admitted slot");
+      if(!response_take(1))return false;
+      site_response_slot learned{};learned.generation=cohort.numeric_generation;learned.epoch=epoch_;
+      learned.parent_row=destination_parent;learned.site=site;learned.source_mask=source_mask;learned.destination_mask=destination_mask;
+      learned.delta=uint8_t(new_sum-old_sum);learned.ua_touched=response_ua_touched;
+      learned.ua_old=response_ua_old;learned.ua_new=response_ua_new;
+      *response_entry=learned;memory_->note_copy(sizeof(site_response_slot));
+    }
     if(max_total&&total>*max_total)return true;
   }
   if(!add(observed.sparse_trial_objectives,1,err)||stopped()||!add(observed.queries,1,err))return false;
@@ -436,7 +525,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   struct accounting {
     query_scratch& scratch;working_fitch_index_metrics& observed;error& problem;uint64_t started;
     ~accounting(){const auto bytes=scratch.payload_bytes();
-      if(problem.code!=errc::none)scratch.cohort.region_failed=true;
+      if(problem.code!=errc::none){scratch.cohort.region_failed=true;scratch.cohort.response_failed=true;}
       if(bytes>observed.query_workspace_bytes)observed.query_workspace_bytes=bytes;
       const auto ended=now();if(ended>=started){const auto elapsed=ended-started;
         observed.query_ns=elapsed>__UINT64_MAX__-observed.query_ns?__UINT64_MAX__:observed.query_ns+elapsed;}}
@@ -527,7 +616,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     auto cutoff=limits.strict_upper-1;
     if(out.found){const auto tied=out.total-uint64_t(dst>=out.dst);if(tied<cutoff)cutoff=tied;}
     uint64_t total{},ua{};bool completed{};
-    if(!evaluate_virtual_destination(tree,dst,&cutoff,observed,total,ua,completed,err,stop,ancestor)){
+    if(!evaluate_virtual_destination(tree,dst,&cutoff,observed,total,ua,completed,err,stop,ancestor,&out)){
       out.cancelled=observed.query_cancelled;return false;
     }
     if(!completed)return add(out.pairs_pruned,1,err);

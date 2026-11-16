@@ -23,6 +23,8 @@ struct source_search_result {
   // Logical pairs include collectively proved regions. These expose actual
   // skipped legal destination scoring separately from invalid bridge roots.
   uint64_t regions_pruned{},pairs_region_skipped{};
+  // Actual key probes after the existing D-subset-S shortcut, SEARCH only.
+  uint64_t site_response_hits{},site_response_misses{};
   // FOUND is one exact TOTAL, not UA or a committed/current witness. A partial
   // source may retain it; every acceptance requires fresh current revalidation.
   bool found{},forest_ready{},source_pruned{},completed{},cancelled{},limit_reached{};
