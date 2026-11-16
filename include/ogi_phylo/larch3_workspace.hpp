@@ -3065,6 +3065,18 @@ struct resident_text_import_report {
   uint64_t output_limit_bytes{},output_current_bytes{},output_peak_bytes{},output_scratch_peak_bytes{};
   bool attempted{},completed{},published{};
 };
+// Original compressed/uncompressed UShER MAT plus explicit raw/one-record FASTA
+// reference. Input/decode phases remain separately timed; decoded input pages
+// are file-backed/capped by input_limits, not hidden in owned-heap metrics.
+// Admitted failure preserves inventory/load_count/result and releases all new
+// graph/input owners; peaks and attempted prefix work remain observable.
+struct resident_usher_import_report {
+  input_metrics inputs[2]{};graph_metrics graph{};
+  uint64_t input_count{},reference_sites{},nodes{},edges{},leaves{},mutations{},alleles{},load_number{};
+  uint64_t input_ns{},reference_ns{},decode_ns{},finalize_ns{},validation_ns{},total_ns{};
+  uint64_t output_limit_bytes{},output_current_bytes{},output_peak_bytes{},output_scratch_peak_bytes{};
+  bool attempted{},completed{},published{},cancelled{};
+};
 class workspace {
   friend struct detail::conditional_plan_access;
   // One concrete budget owner per newly built immutable RS backing. Aliases
@@ -3392,6 +3404,13 @@ class workspace {
   workspace& operator=(const workspace&) = delete;
   ~workspace();
   bool load(const char* name, const char* path, object_handle&, error&) noexcept;
+  // One owned imported TREE directly from original MAT (gzip auto-detected)
+  // and explicit reference; no intermediate native save/reload or subprocess.
+  // Same output_bytes/aggregate/slot/path limits as other owned imports. Full
+  // allele lists and names are copied by the mature loader. Reference
+  // sequence case is preserved; a FASTA header is syntax, not a MAT reference ID.
+  bool load_usher(const char* name,const char* mat,const char* reference,
+                  object_handle&,resident_usher_import_report&,error&) noexcept;
   // Raw owned TREE imports, with no hidden Fitch assignment or CLI subprocess.
   // Use the existing output_bytes private limit, admitted against ALL workspace
   // reservations. Name/slot/path/source roles stage before I/O/allocation; only

@@ -1456,7 +1456,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     ckit::fact_value syntax{};syntax.words[0]=grammar_detail::load_kind;
     syntax.words[15]=uint64_t(imported.mode);const auto origin=context.subject().source.begin;
     const auto names=imported.mode==grammar_detail::text_import_mode::vcf?2u:1u;
-    const auto strings=imported.mode==grammar_detail::text_import_mode::vcf?2u:3u;
+    const auto strings=imported.mode==grammar_detail::text_import_mode::fasta_newick?3u:2u;
     for(unsigned i=0;i<names;++i){const auto token=context.token_at(imported.names[i].begin);
       syntax.words[1+2*i]=token.source.begin-origin;syntax.words[2+2*i]=token.source.end-origin;}
     for(unsigned i=0;i<strings;++i){const auto token=context.token_at(imported.strings[i].begin);const auto word=5+3*i;
@@ -1629,7 +1629,7 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::two_names_output_named)) {
+  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::import_usher)) {
     diagnostics.fail("invalid object command native grammar binding", context.subject().source);
     return failed();
   }
@@ -1662,7 +1662,7 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
         context.subject().source.begin+size_t(end)}); return failed();
     }
   }
-  if(mode==object_action::import_fasta||mode==object_action::import_vcf){
+  if(mode==object_action::import_fasta||mode==object_action::import_vcf||mode==object_action::import_usher){
     const auto strings=mode==object_action::import_fasta?3u:2u;
     for(unsigned i=0;i<strings;++i){const auto word=5+3*i;const auto begin=value.words[word],end=value.words[word+1];
       const ckit::span use{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)};
@@ -1740,7 +1740,7 @@ void resolve_object_command(ckit::context& context, ckit::delta& delta,
     {context.subject().handle,true}, {native.predecessor,bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs,2,{},prepare_object_command,&native,uint16_t(grammar_detail::object_action::two_names_output_named)+1
+    inputs,2,{},prepare_object_command,&native,uint16_t(grammar_detail::object_action::import_usher)+1
   };
   const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
@@ -3641,7 +3641,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       kind == command_kind::drop || kind == command_kind::validate) {
     const auto selector=value.words[15];
     const auto imported=kind==command_kind::load&&(selector==uint64_t(grammar_detail::text_import_mode::fasta_newick)||
-      selector==uint64_t(grammar_detail::text_import_mode::vcf));
+      selector==uint64_t(grammar_detail::text_import_mode::vcf)||selector==uint64_t(grammar_detail::text_import_mode::usher));
     const auto rs=kind==command_kind::stats&&value.words[grammar_detail::object_query_word];
     const auto score_work=rs&&value.words[grammar_detail::object_query_word]==
       uint64_t(grammar_detail::object_query::rs_score)&&value.words[numeric_count_word]==1;
@@ -8348,6 +8348,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const auto import_mode=kind==command_kind::load?value.words[15]:0;
     const bool import_fasta=import_mode==uint64_t(grammar_detail::text_import_mode::fasta_newick);
     const bool import_vcf=import_mode==uint64_t(grammar_detail::text_import_mode::vcf);
+    const bool import_usher=import_mode==uint64_t(grammar_detail::text_import_mode::usher);
     if(import_vcf)expected.names=2;
     if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
     const bool reference_rf=(kind==command_kind::sample_min_many || kind==command_kind::merger_publish_trimmed) &&
@@ -8418,7 +8419,37 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (!workspace.lookup_merger(names[0],cursor_merger,err) ||
           !workspace.inspect_merger_random(cursor_merger,random_cursor,err)) return failed();
     }
-    if(import_fasta||import_vcf){
+    if(import_usher){
+      char strings[2][4096]{};
+      for(unsigned i=0;i<2;++i){const auto word=5+3*i;ckit::fact_value captured{};
+        captured.words[path_begin_word]=value.words[word];captured.words[path_end_word]=value.words[word+1];
+        captured.words[path_owner_word]=value.words[word+2];
+        if(!decode_owned_path(impl_->graph,captured,strings[i],err))return failed();}
+      resident_usher_import_report report{};
+      if(!workspace.load_usher(names[0],strings[0],strings[1],handle,report,err))return failed();
+      ++impl_->committed;
+      if(output){
+        written=fprintf(output,"loaded_usher %s handle=%u:%llu",names[0],handle.slot,
+          static_cast<unsigned long long>(handle.generation));
+        const response_number fields[]{
+          {"loads",workspace.load_count()},{"load_number",report.load_number},{"input_count",report.input_count},
+          {"attempted",report.attempted},{"completed",report.completed},{"published",report.published},
+          {"nodes",report.nodes},{"edges",report.edges},{"leaves",report.leaves},{"sites",report.reference_sites},
+          {"mutations",report.mutations},{"alleles",report.alleles},
+          {"mat_source_bytes",report.inputs[0].source_bytes},{"mat_decoded_bytes",report.inputs[0].decoded_bytes},
+          {"mat_spool_bytes",report.inputs[0].spool_bytes},{"mat_mapped_bytes",report.inputs[0].mapped_bytes},
+          {"mat_codec_peak_bytes",report.inputs[0].codec_peak_bytes},{"mat_compressed",report.inputs[0].compressed},
+          {"reference_source_bytes",report.inputs[1].source_bytes},{"reference_decoded_bytes",report.inputs[1].decoded_bytes},
+          {"input_ns",report.input_ns},{"reference_ns",report.reference_ns},{"decode_ns",report.decode_ns},
+          {"scan_ns",report.graph.scan_ns},{"materialize_ns",report.graph.materialize_ns},
+          {"finalize_ns",report.finalize_ns},{"genome_ns",report.graph.genome_ns},{"validation_ns",report.validation_ns},
+          {"output_limit_bytes",report.output_limit_bytes},{"output_current_bytes",report.output_current_bytes},
+          {"output_peak_bytes",report.output_peak_bytes},{"output_scratch_peak_bytes",report.output_scratch_peak_bytes},
+          {"total_ns",report.total_ns}
+        };
+        if(written>=0&&(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))||fputc('\n',output)==EOF))written=-1;
+      }
+    } else if(import_fasta||import_vcf){
       char strings[3][4096]{};const auto count=import_fasta?3u:2u;
       for(unsigned i=0;i<count;++i){const auto word=5+3*i;ckit::fact_value captured{};
         captured.words[path_begin_word]=value.words[word];captured.words[path_end_word]=value.words[word+1];

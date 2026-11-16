@@ -1,5 +1,6 @@
 #include <ogi_phylo/larch3_workspace.hpp>
 #include "staged_graph_output.hpp"
+#include "reference_sequence_internal.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -16,6 +17,73 @@ void observe_output(void* context,detail::staged_graph_observation phase,const m
     report.output_peak_bytes=budget.peak();report.output_scratch_peak_bytes=budget.scratch_peak();
   }
 }
+void observe_usher_output(void* context,detail::staged_graph_observation phase,const memory_budget& budget) noexcept {
+  auto& report=*static_cast<resident_usher_import_report*>(context);
+  report.output_current_bytes=budget.current();
+  if(phase!=detail::staged_graph_observation::after_graph_cleanup){
+    report.output_peak_bytes=budget.peak();report.output_scratch_peak_bytes=budget.scratch_peak();
+  }
+}
+}
+
+bool workspace::load_usher(const char* name,const char* mat,const char* reference,
+    object_handle& result,resident_usher_import_report& report,error& err) noexcept {
+  report={};timer total{report.total_ns};report.input_count=2;report.output_limit_bytes=options_.output_bytes;
+  uint32_t slot{};
+  if(!graph_slot(name,slot,err)||!path_valid(mat,err)||!path_valid(reference,err))return false;
+  if(!options_.workers||options_.workers>64||!options_.output_bytes)
+    return fail(err,errc::resource_limit,0,"invalid UShER import worker/output plan");
+  if(loads_==__UINT64_MAX__)return fail(err,errc::overflow,0,"workspace load counter exhausted");
+  if(!admission(options_.output_bytes,false,err))return false;
+  const auto stopped=[&]() noexcept {
+    if(!options_.cancellation.stop_requested())return false;
+    report.cancelled=true;return fail(err,errc::unsupported,0,"UShER import cancelled");
+  };
+  if(stopped())return false;
+  detail::staged_graph_output owner{*memory_,{&report,observe_usher_output}};
+  if(!owner.create(options_.output_bytes,err))return false;
+  report.attempted=true;
+  load_options options{.memory=owner.budget(),.storage=options_.storage,.workers=options_.workers,
+    .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+  {
+    input_source inputs[2]{};const char* paths[]{mat,reference};
+    for(unsigned i=0;i<2;++i){
+      const auto start=clock_ns();const auto opened=inputs[i].open(paths[i],options_.input,*owner.budget(),err);
+      report.input_ns+=clock_ns()-start;report.inputs[i]=inputs[i].metrics();
+      if(!opened||stopped())return false;
+    }
+    buffer<uint8_t> sequence{*owner.budget(),true};
+    {
+      timer phase{report.reference_ns};
+      if(!reference_sequence_detail::decode(inputs[1].view(),options.max_record_bytes,*owner.budget(),sequence,err))return false;
+    }
+    report.reference_sites=sequence.size();if(stopped())return false;
+    {
+      timer phase{report.decode_ns};
+      const auto loaded=ogi_phylo::load_usher(inputs[0].view(),{sequence.data(),sequence.size(),0},options,*owner.value(),err);
+      report.graph=owner.value()->metrics;if(!loaded)return false;
+    }
+    if(stopped())return false;
+  } // The graph owns all names/reference/alleles; input mappings/ref bytes retire.
+  {
+    timer phase{report.finalize_ns};
+    const auto ready=finalize_graph(*owner.value(),options,err);report.graph=owner.value()->metrics;
+    if(!ready)return false;
+  }
+  if(stopped())return false;
+  {
+    timer phase{report.validation_ns};
+    if(!validate_semantics(*owner.value(),options,err))return false;
+  }
+  if(stopped())return false;
+  report.nodes=owner.value()->nodes.size();report.edges=owner.value()->edges.size();
+  report.mutations=owner.value()->mutations.size();report.alleles=owner.value()->alleles.size();
+  for(uint64_t i=0;i<report.nodes;++i)report.leaves+=owner.value()->nodes[i].kind==node_kind::leaf;
+  if(stopped())return false;
+  auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);object.value=owner.value();
+  object.private_budget=owner.budget();object.kind=object_kind::imported_tree;object.load_number=++loads_;
+  const object_handle published{slot,object.generation,this};report.load_number=object.load_number;
+  (void)owner.detach();result=published;report.completed=report.published=true;return true;
 }
 
 bool workspace::load_fasta_newick(const char* name,const char* fasta,const char* newick,const char* reference,

@@ -1,4 +1,5 @@
 #include <ogi_phylo/fasta_newick.hpp>
+#include "reference_sequence_internal.hpp"
 #include <ogi_phylo/newick.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/sort.hpp>
@@ -151,7 +152,7 @@ struct scratch {
   }
 };
 bool parse_reference(byte_view input, uint64_t max_record, scratch& work,
-                     wire::slice& name, error& err) noexcept {
+                     wire::slice& name, error& err,bool preserve_case=false) noexcept {
   size_t first{}; while (first < input.size && sequence_space(input.data[first])) ++first;
   if (first == input.size) return fail(err,errc::malformed,input.offset,"empty reference sequence");
   size_t begin{}, end=input.size;
@@ -167,7 +168,7 @@ bool parse_reference(byte_view input, uint64_t max_record, scratch& work,
       "reference accepts concrete A/C/G/T only; ambiguity and gaps are unsupported");
     if (work.reference.size()==uint64_t(__INT32_MAX__))
       return fail(err,errc::overflow,input.offset+i,"reference exceeds INT32_MAX coordinates");
-    if (!work.reference.push(letter(value),err)) return false;
+    if (!work.reference.push(preserve_case?ch:letter(value),err)) return false;
   }
   work.records.clear();
   return !work.reference.empty() || fail(err,errc::malformed,input.offset,"empty reference sequence");
@@ -304,6 +305,14 @@ bool load_impl(byte_view alignment, byte_view newick, byte_view reference,
   return complete;
 }
 }  // namespace
+
+bool reference_sequence_detail::decode(byte_view input,uint64_t max_record,memory_budget& memory,
+    buffer<uint8_t>& output,error& err) noexcept {
+  if(!input_valid(input,err))return false;
+  fasta_newick_metrics unused{};scratch work{memory,unused};wire::slice header{};
+  if(!parse_reference(input,max_record,work,header,err,true))return false;
+  output=static_cast<buffer<uint8_t>&&>(work.reference);return true;
+}
 
 bool load_fasta_newick(byte_view alignment, byte_view newick, byte_view reference,
                       const load_options& options, graph& out, error& err, fasta_newick_metrics& metrics) noexcept {

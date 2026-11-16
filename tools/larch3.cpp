@@ -106,6 +106,7 @@ void usage(FILE* out) {
     "  --spr-publication-prefix PATH --spr-publication-bytes N --spr-publication-count N\n"
     "    optional caller-owned exclusive PB capture of each published checkpoint; capture refusal exits HOST4.\n"
     "                       index uses SCORE; native fanout is independent; descent stays full\n"
+    "  load_usher(NAME,MAT,REFERENCE); original UShER MAT (gzip auto) + explicit raw/one-record FASTA reference.\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); rs_score(TREE_OR_FOLD); sample(TREE,DAG,SEED,ID);\n"
     "  rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
     "  rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"

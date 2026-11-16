@@ -222,7 +222,7 @@ inline constexpr size_t part3_numeric_word=11;
 // Existing LOAD kind, separate layout: dest1/2, optional source3/4, strings in
 // three (begin,end,owner) triples5..13, environment14 and selector15. Syntax
 // triples initially carry quoted/named tags, replaced by captured owner IDs.
-enum class text_import_mode : uint64_t { fasta_newick=16, vcf=17 };
+enum class text_import_mode : uint64_t { fasta_newick=16, vcf=17, usher=18 };
 struct text_import_syntax {
   text_import_mode mode{};
   ckit::grammar::token_range names[2]{},strings[3]{};
@@ -234,7 +234,7 @@ const ckit::grammar::semantic_description& text_import_semantics() noexcept;
 enum class object_action : uint16_t {
   one_name, name_list, input_quoted, input_named, output_quoted, output_named,
   prefixed_name_list, fixed_two_names, zero_names, import_fasta, import_vcf,
-  two_names_output_quoted, two_names_output_named
+  two_names_output_quoted, two_names_output_named, import_usher
 };
 struct object_command_syntax {
   uint64_t kind{}, candidates{}, name_count{};

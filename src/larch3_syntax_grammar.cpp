@@ -426,6 +426,7 @@ constexpr production object_prefix[]{
 };
 constexpr syntax_description object_keywords{object_prefix,5,false};
 constexpr atom fasta_import_keyword{atom_kind::literal,{"load_fasta",10}};
+constexpr atom usher_import_keyword{atom_kind::literal,{"load_usher",10}};
 constexpr atom vcf_import_keyword{atom_kind::literal,{"apply_vcf",9}};
 constexpr atom import_string_quoted[]{quoted},import_string_named[]{alias_name};
 constexpr production import_string_alternatives[]{
@@ -436,12 +437,14 @@ constexpr atom import_string1{atom_kind::family,{}, {},0,1},
   import_string2{atom_kind::family,{}, {},0,2},import_string3{atom_kind::family,{}, {},0,3};
 constexpr atom fasta_import[]{fasta_import_keyword,opening,name,comma,import_string1,comma,import_string2,comma,import_string3,closing};
 constexpr atom vcf_import[]{vcf_import_keyword,opening,name,comma,base_name,comma,import_string2,comma,import_string3,closing};
+constexpr atom usher_import[]{usher_import_keyword,opening,name,comma,import_string1,comma,import_string2,closing};
 constexpr production import_alternatives[]{
-  {16,uint64_t{1}<<(load_kind-1),fasta_import,10},{17,uint64_t{1}<<(load_kind-1),vcf_import,10}
+  {16,uint64_t{1}<<(load_kind-1),fasta_import,10},{17,uint64_t{1}<<(load_kind-1),vcf_import,10},
+  {18,uint64_t{1}<<(load_kind-1),usher_import,8}
 };
-constexpr syntax_description import_syntax{import_alternatives,2,true};
-constexpr production import_prefixes[]{{16,0,fasta_import,1},{17,0,vcf_import,1}};
-constexpr syntax_description import_keywords{import_prefixes,2,false};
+constexpr syntax_description import_syntax{import_alternatives,3,true};
+constexpr production import_prefixes[]{{16,0,fasta_import,1},{17,0,vcf_import,1},{18,0,usher_import,1}};
+constexpr syntax_description import_keywords{import_prefixes,3,false};
 // Error-only probes retain wrong-kind argument spans. They can NEVER
 // publish syntax or accept a command: the exact whole grammar above has failed.
 // A native diagnostic view collapses argument ranges using existing token-tree
@@ -4201,12 +4204,13 @@ ckit::grammar::status recognize_text_import_command(ckit::context& context,size_
     range={input.raw(value.begin),input.raw(value.end-1)+1,true};return true;};
   const auto names=output.mode==text_import_mode::vcf?2u:1u;
   for(unsigned i=0;i<names;++i)if(!capture(i,output.names[i]))return status::invalid;
-  const auto strings=output.mode==text_import_mode::vcf?2u:3u;
+  const auto strings=output.mode==text_import_mode::fasta_newick?3u:2u;
   for(unsigned i=0;i<strings;++i)if(!capture(names+i,output.strings[i]))return status::invalid;
   return status::matched;
 }
 const char* text_import_signature(text_import_mode mode) noexcept {
-  return mode==text_import_mode::vcf?"expected apply_vcf(DEST,SOURCE,VCF,CHROM)":"expected load_fasta(NAME,FASTA,NEWICK,REFERENCE)";
+  return mode==text_import_mode::vcf?"expected apply_vcf(DEST,SOURCE,VCF,CHROM)":
+    mode==text_import_mode::usher?"expected load_usher(NAME,MAT,REFERENCE)":"expected load_fasta(NAME,FASTA,NEWICK,REFERENCE)";
 }
 
 ckit::grammar::status recognize_object_command(ckit::context& context,
