@@ -1,5 +1,81 @@
 # ogi-phylo campaign results
 
+<!-- startmat-spr-delivery:begin -->
+## Startmat strict SPR performance delivery — qualified standalone scope
+
+**The predeclared quality/time gates pass for the finite one-pass primary and
+sustained strict followup.** This is standalone work after C357, with no new
+campaign count, other-track expansion or older-work recount.
+
+| Common original MAT, radius2, four CPUs | Larch3 | matOptimize |
+|---|---:|---:|
+| One-pass median complete wall time |1.220027s|1.794564s|
+| One-pass independent TOTALs |59671,59671,59671|59679,59678,59677|
+| Sustained strict median complete wall time |2.209341s|2.223220s|
+| Sustained independent TOTALs |59646,59646,59646|59646,59647,59648|
+| Sustained median peak RSS |143.0MiB|88.4MiB|
+| Sustained median user+system CPU |4.574s|7.746s|
+
+UA is2 in every output. All12 processes exited normally. The one-pass Larch
+result reports its finite pass limit, without convergence. Sustained Larch
+completes five passes (two full, three filtered),283 accepted strict moves and
+283 actual promotions, taking59946→59646. It ends at a complete radius2 plateau
+with no exhausted budget;7577 same-basis no-gain sources are reused only in the
+unchanged FULL fallback.476 eligible zero edges contract across four fresh
+rebases. These controls do not establish a global optimum.
+
+The [registration](../ogi-phylo-results/startmat-spr-delivery.bdptj4e4/matched32-preregister.json)
+preassigned all six alternating pairs before execution, using the same original
+compressed MAT/reference, affinity0,2,4,6,48GiB address-space ceiling and four
+workers. Both native windows include process launch, input, optimization, fully
+saved output and normal exit. All arms are retained. The roughly32% one-pass
+median reduction is useful; sustained samples overlap variation, so report
+strict parity under the declared median gate. There is no claim of a broad or
+portable sustained speed advantage. [All timings and paired quality checks](../ogi-phylo-results/startmat-spr-delivery.bdptj4e4/matched32-qualification.json).
+
+Outside **all** native timing windows, every owned output was freshly scored by
+the separate full four-state scorer, checked against every original name,
+reference base and inherited allowed-state mask, and loaded in a fresh process.
+This covers33039 leaves,29903 reference positions and987965217 masks per output.
+Each reference conversion additionally passes exact rooted MAT/native identity.
+No source-mask relaxation, subset-only score, forced move, failed-arm deletion,
+post-hoc cost subtraction or timing redraw contributed to qualification.
+[Original observation checks](../ogi-phylo-results/startmat-spr-delivery.bdptj4e4/matched32-observations.log).
+
+Production now carries exact source removal through related destinations,
+learns only completed per-site responses, prunes complete source/region domains,
+balances fully admitted source cohorts under unchanged per-lane pair quotas,
+and converts frozen candidates into successive exact current improvements.
+Sparse event initialization and bulk byte setup reduce preparation overhead;
+zero traceback uses bounded flat assignments. Rebase transfers immutable leaf
+buffers through same-SCORE libogi typed owners, verifies complete leaf/basis
+identity, then recomputes current topology, internal supports, actual UA and DFS
+cores. Every publication remains owned and freshly verified. The selected
+implementation is `bc001c6`; docs-only successors do not alter that code.
+
+The independent SourceBest extension preserves all earlier controls and adds
+36 large-domain requests and790 prescribed full-tree scores over all four
+parent/root geometries, meaningful nonreference UA and partial/exact-end caps.
+Affected Release, ASan with leak detection, nonrecovering UBSan and TSan each
+pass11 tests. Compile and link instrumentation, actual options, exact source
+commit and raw logs are consolidated in the [checkpoint record](../ogi-phylo-results/startmat-spr-delivery.bdptj4e4/selected32-sanitizer-checkpoint.json).
+This is bounded development coverage, not release/full-conformance qualification.
+
+Actual failures and negative measurements remain external: earlier outside and
+retained-assignment experiments, coordinate plans, global-label strengthening,
+found-only sorting and extra one-pass/leaf-lookup arithmetic did not earn a
+measurable startmat benefit and are not shipped. Leaf-reuse accounting review
+holds were repaired without changing numerical/ownership behavior. Its first
+compile failure lacked a direct utility include; the original log, one-include
+repair and affected-only retry are preserved. No native test assertion or
+independent scientific oracle was weakened.
+
+Full RS, neutral drift, other workloads/scales and full non-ML/NN larch2 feature
+parity remain unfinished. This benchmark changes no completed campaign ledger.
+User edits and the two larch2 benchmark edits remain protected; commits are local
+and no push is performed.
+<!-- startmat-spr-delivery:end -->
+
 <!-- C357-App389-verified:begin -->
 ## C357 / App389 — verified scoped delivery
 

@@ -1,5 +1,41 @@
 # ogi-phylo / larch 3 development plan
 
+<!-- startmat-spr-delivery:begin -->
+## Startmat strict SPR performance delivery — qualified standalone scope
+
+The standalone delivery after completed C357 meets its predeclared strict-SPR
+quality/time gate on the original startmat, with four CPUs and common compressed
+MAT/reference input. Three fixed alternating pairs per scope retained every arm.
+Median complete load/optimize/save/normal-exit time is **1.220s versus1.795s** for
+one pass and **2.209s versus2.223s** for sustained strict search. Sustained times
+overlap normal variation; this establishes the declared median criterion, not a
+portable speed advantage. Larch reaches **59671/UA2** after one finite pass and
+**59646/UA2** at an actual full-pass plateau. Every paired reference endpoint is
+matched or improved. Median peak RSS is143.0MiB versus88.4MiB in the sustained
+scope. [Exact paired qualification](../ogi-phylo-results/startmat-spr-delivery.bdptj4e4/matched32-qualification.json).
+
+The production path combines direct MAT ingress, sparse event preparation,
+reusable exact removal forests and completed site responses, source/region
+bounds, fully admitted parallel source cohorts, successive current-score
+revalidation/promotion/recycling, changed-neighborhood scheduling and full-sweep
+completion controls. Zero-edge rebases move immutable leaf support through
+same-provider libogi typed owners and freshly rebuild topology/internal/UA
+responses. Generic pending scoring keeps full closures; direct scoring walks
+ancestors only while messages change. Retired experiments remain external.
+
+All12 outputs pass fresh independent full four-state scoring, exact original
+33039-name/reference/987965217-mask checks and fresh-process reload; reference
+conversion also preserves rooted topology. Expanded independent tests cover
+four source-parent/root roles,36 bounded large-domain queries and790 prescribed
+placements. Current affected Release and ASan/leaks, nonrecovering UBSan and
+TSan each pass11 tests. [Sanitizer checkpoint](../ogi-phylo-results/startmat-spr-delivery.bdptj4e4/selected32-sanitizer-checkpoint.json).
+
+This creates no campaign credit or ledger change. Full RS, neutral-drift
+performance, wider workloads/thread scaling, full non-ML/NN larch2 parity and
+production qualification remain unfinished. Continue those established fronts
+from this implementation; local commits only, no push. See [detailed results](RESULTS.md#startmat-strict-spr-performance-delivery--qualified-standalone-scope).
+<!-- startmat-spr-delivery:end -->
+
 <!-- C357-App389-verified:begin -->
 ## C357 / App389 — verified scoped delivery
 
