@@ -77,3 +77,13 @@ projection only, a separate comparator admits documented optional has_reference
 loss to false/0 when effective reference remains the original literal reference;
 coordinates, full-name binding, order, allele order/multiplicity and every genome
 assertion remain exact. This does not make in-memory metadata optional.
+
+The final tiny opt-in tail-ON control adds one run of the same six-leaf radius2
+fixture. It requires a nonempty real graft snapshot, actual visited tail sources
+and completed work, corroborated by reconstructed active proper new-parent nodes.
+Tail counters are subsets of the inclusive source/pair/accept totals and all
+ordinary caps stay unchanged. Main already attains the independent floor3, so
+the tail must not invent a strict gain. Default-OFF groups are byte-held. The
+tail owner separately survives source retirement/save/finalize and the existing
+fresh-process invocation checks its distinct PB/identity receipt with all original
+name/reference/genome/raw-tail/EOF/rooted-identity oracles.
