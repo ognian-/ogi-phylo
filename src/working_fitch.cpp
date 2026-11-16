@@ -754,7 +754,7 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
     if(!scratch.dense.reserve(size_t(planned_slots),err)||!scratch.order.reserve(size_t(planned_slots),err))return false;
   }
   {timer topology_time{build.topology_ns};if(!scratch.topology(tree,*source,err,cancellation))return false;}
-  {timer discovery_time{build.discovery_ns};if(!scratch.discover(tree,*source,algorithm,err,!parallel,cancellation))return false;}
+  {timer discovery_time{build.discovery_ns};if(!scratch.discover(tree,*source,algorithm,err,!parallel&&!event_sparse,cancellation))return false;}
   if (!checked_mul(build.nodes,build.active_sites,observed.mask_cells) || observed.mask_cells>__SIZE_MAX__)
     return fail(err,errc::overflow,0,"scan Fitch mask cell range overflows");
   uint64_t rows[fitch_support_cache_capacity]{},degrees[fitch_support_cache_capacity]{};size_t count{};
