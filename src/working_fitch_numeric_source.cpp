@@ -160,6 +160,28 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
   }else out.numeric_absent=spr_no_id;
   out.numeric_total=score_;out.numeric_ua=ua_score_;
   if(out.suppressed&&(!take()||!replace(out.numeric_total,costs_[size_t(parent_row)],0,err)))return false;
+  // S/P (non-suppression), or retired P/bridge (direct suppression), are
+  // already complete seed rows of sorted out.sites. No surviving G scan.
+  const auto* removed_seed=sparse_.row_at(size_t(out.suppressed?parent_row:source_row));
+  const auto* bridge_seed=out.direct_cut&&out.suppressed?sparse_.row_at(size_t(bridge_row)):nullptr;
+  size_t removed_cursor{},owner_cursor{},bridge_cursor{};
+  const auto seed_value=[&](const sparse_row* seed,size_t& cursor,uint64_t site,sparse_cell& result) noexcept {
+    if(!seed||site>=sites_.size())return fail(err,errc::invalid_graph,site,"numeric seed cursor is outside its row/site basis");
+    while(cursor<seed->cells.size()&&seed->cells[cursor].site<site){
+      if(!take())return false;
+      ++cursor;
+    }
+    if(cursor<seed->cells.size()&&seed->cells[cursor].site==site){
+      if(!take())return false;
+      result=seed->cells[cursor++];
+    }else{
+      result={};result.site=site;result.mask=sparse_.reference(size_t(site));
+      // Reconstruct the OLD baseline row default, before source removal.
+      if(!seed->leaf)for(unsigned state=0;state<4;++state)
+        if(result.mask&(1U<<state))result.counts[state]=seed->degree;
+    }
+    return add(observed.numeric_source_lookups,1,err);
+  };
   const size_t first=out.suppressed?1:0;
   for(size_t at=first;at<out.ancestors.size();++at){
     if(at>first&&previous.empty())break;
@@ -176,17 +198,41 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
     for(size_t pos=0;pos<count;++pos){
       if(!take(3))return false;
       const auto site=at==first?out.sites[pos]:previous[pos].site;
-      auto cell=sparse_.value(size_t(row),site);const auto old=cell;
+      sparse_cell cell{};
       uint8_t old_mask{},new_mask{};
-      if(at==first){const auto removed=sparse_.value(size_t(out.suppressed?parent_row:source_row),site);
+      if(at==first&&out.direct_cut&&out.suppressed){
+        sparse_cell removed{},bridge{};
+        if(!seed_value(removed_seed,removed_cursor,site,removed))return false;
         old_mask=removed.mask;
-        // Retiring the binary parent removes its whole local scalar, even
-        // when an unchanged outgoing mask skips all later propagation.
-        if(out.suppressed&&!delta(site,removed.cost,0))return false;
-        if(out.suppressed)new_mask=sparse_.value(size_t(bridge_row),site).mask;
-      }else{old_mask=previous[pos].old_mask;new_mask=previous[pos].new_mask;}
-      if(!add(observed.numeric_source_lookups,at==first?(out.suppressed?3:2):1,err))return false;
-      if(out.direct_cut&&out.suppressed&&at==first&&old_mask==new_mask)continue;
+        // Retire P's scalar even when equal P/bridge messages skip G.
+        if(!delta(site,removed.cost,0)||!seed_value(bridge_seed,bridge_cursor,site,bridge))return false;
+        new_mask=bridge.mask;
+        if(old_mask==new_mask)continue;
+        cell=sparse_.value(size_t(row),site);
+        if(!add(observed.numeric_source_lookups,1,err))return false;
+      }else{
+        if(at==first&&!out.suppressed){
+          if(!seed_value(owner,owner_cursor,site,cell))return false;
+        }else{
+          cell=sparse_.value(size_t(row),site);
+          if(!add(observed.numeric_source_lookups,1,err))return false;
+        }
+        if(at==first){
+          sparse_cell removed{};
+          if(!out.suppressed){if(!seed_value(removed_seed,removed_cursor,site,removed))return false;}
+          else{
+            removed=sparse_.value(size_t(parent_row),site);
+            if(!add(observed.numeric_source_lookups,1,err))return false;
+          }
+          old_mask=removed.mask;
+          if(out.suppressed){
+            if(!delta(site,removed.cost,0))return false;
+            new_mask=sparse_.value(size_t(bridge_row),site).mask;
+            if(!add(observed.numeric_source_lookups,1,err))return false;
+          }
+        }else{old_mask=previous[pos].old_mask;new_mask=previous[pos].new_mask;}
+      }
+      const auto old=cell;
       if(!sparse_replace(cell.counts,old_mask,new_mask,err)||
          !sparse_reduce(cell.counts,degree,row==0?old.mask:uint8_t{},cell.mask,cell.cost,err)||
          !replace(out.numeric_total,old.cost,cell.cost,err)||
